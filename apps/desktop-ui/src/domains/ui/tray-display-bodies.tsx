@@ -2,11 +2,30 @@
 // `DomainTray.tsx` so that file stays under the code-file ceiling. Each one reads
 // the host's own projection (`cad_scenes`, `cad_display`) and writes only through
 // the ordinary command path, so the commands own every refusal.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
+import type { ShellStatus } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
+import { Icon } from '../../icons.tsx';
 import { readScenes } from '../concept/scenes.ts';
 import type { ScenesAnswer } from '../concept/scenes.ts';
+import {
+  findSceneName,
+  nextSceneName,
+  sceneNameForCommand,
+  sceneRestoreCommand,
+  sceneSaveCommand,
+  sceneTabsBaseline,
+  sceneTabsTransition,
+} from '../concept/scene-tabs.ts';
+import type { SceneTabsBaseline } from '../concept/scene-tabs.ts';
+import {
+  sceneDeleteCommand,
+  scenePanelFailureText,
+  scenePanelMeta,
+} from '../concept/scenes-panel.ts';
+import type { ScenePanelAction, ScenePanelActionFailure } from '../concept/scenes-panel.ts';
+import '../concept/concept-scenes-panel.css';
 import { readDisplay } from '../concept/display.ts';
 import type { DisplayAnswer } from '../concept/display.ts';
 import {
@@ -25,6 +44,7 @@ import {
 } from '../concept/display-panels.ts';
 import '../concept/concept-display-panels.css';
 import { surfaceModeFromShell, SURFACE_MODE_DOM_CANVAS } from '../../cad/surface.ts';
+import type { CadCommandResult } from '../../cad/cad-command.ts';
 
 /** One scenes read's state; the last good answer survives a failed refresh. */
 type ScenesState =
@@ -32,14 +52,32 @@ type ScenesState =
   | { readonly phase: 'loading'; readonly answer: ScenesAnswer | null; readonly reason: '' }
   | { readonly phase: 'error'; readonly answer: ScenesAnswer | null; readonly reason: string };
 
+/** One in-flight panel request, with the snapshot its outcome is read against. */
+interface PendingSceneAction {
+  readonly kind: ScenePanelAction;
+  readonly name: string;
+  readonly baseline: SceneTabsBaseline<ShellStatus | null>;
+  /** Whether the accepted funnel result has already been observed. */
+  readonly accepted: boolean;
+}
+
+/** The last failed panel request and the real words that explain it. */
+interface ScenePanelProblem {
+  readonly action: ScenePanelAction;
+  readonly failure: ScenePanelActionFailure;
+}
+
 /**
  * The Scenes panel (SketchUp pages).
  *
  * Rows come from the host's `cad_scenes` read of `tables/scenes.json`; a row
- * click dispatches `SCENE RESTORE <name>` and the delete button
- * `SCENE DELETE <name>`, so every write goes through the ordinary command path
- * and the panel never mutates the document itself. Saving captures the current
- * camera/mode/space/style with `SCENE SAVE <name>`.
+ * click dispatches `SCENE RESTORE <name>` and the confirmed delete button
+ * `SCENE DELETE <name>`, so every write goes through the one shell funnel and
+ * the panel never mutates the document itself. The `+` tool saves the first
+ * unused automatic name; the name field is the secondary path for an explicit
+ * name. Row information is only the host's real space/style/3D values, and a
+ * save or delete is reported as done only after a fresh read shows the row
+ * appeared (or disappeared).
  */
 export function ScenesBody() {
   const { t } = useI18n();
@@ -50,105 +88,320 @@ export function ScenesBody() {
   const [name, setName] = useState('');
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });
+  const [active, setActive] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingSceneAction | null>(null);
+  const [problem, setProblem] = useState<ScenePanelProblem | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const pendingRef = useRef<PendingSceneAction | null>(null);
+  pendingRef.current = pending;
+  const readSequenceRef = useRef(0);
+
+  // A new drawing starts with no local selection, draft or in-flight request.
+  useEffect(() => {
+    pendingRef.current = null;
+    setPending(null);
+    setProblem(null);
+    setActive(null);
+    setConfirmDelete(null);
+    setName('');
+  }, [documentLabel]);
+
   useEffect(() => {
     if (documentLabel === null) {
       setState({ phase: 'ready', answer: null, reason: '' });
       return undefined;
     }
+    const sequence = readSequenceRef.current + 1;
+    readSequenceRef.current = sequence;
     let live = true;
     setState(previous => ({ phase: 'loading', answer: previous.answer, reason: '' }));
     readScenes(invoke)
       .then(answer => {
-        if (live) setState({ phase: 'ready', answer, reason: '' });
+        if (!live || readSequenceRef.current !== sequence) return;
+        setState({ phase: 'ready', answer, reason: '' });
+        const current = pendingRef.current;
+        if (current !== null && current.accepted) {
+          if (current.kind === 'save') {
+            const stored = findSceneName(answer.scenes, current.name);
+            pendingRef.current = null;
+            setPending(null);
+            if (stored !== null) {
+              setProblem(null);
+              setActive(stored);
+            } else {
+              setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
+            }
+          } else if (current.kind === 'delete') {
+            const remaining = findSceneName(answer.scenes, current.name);
+            pendingRef.current = null;
+            setPending(null);
+            if (remaining === null) {
+              setProblem(null);
+            } else {
+              setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
+            }
+          }
+        }
+        setActive(previous => (
+          previous !== null && !answer.scenes.some(scene => scene.name === previous)
+            ? null
+            : previous
+        ));
       })
       .catch((error: unknown) => {
-        if (!live) return;
+        if (!live || readSequenceRef.current !== sequence) return;
         const reason = error instanceof Error ? error.message : String(error);
         setState(previous => ({ phase: 'error', answer: previous.answer, reason }));
+        const current = pendingRef.current;
+        if (current !== null && current.accepted && current.kind !== 'restore') {
+          pendingRef.current = null;
+          setPending(null);
+          setProblem({ action: current.kind, failure: { kind: 'unconfirmed' } });
+        }
       });
     return () => { live = false; };
   }, [documentLabel, entityCount, commandCount, nonce]);
+
+  // Settle the in-flight request from the next fresh command/status snapshot.
+  useEffect(() => {
+    const current = pendingRef.current;
+    if (current === null) return;
+    const transition = sceneTabsTransition({
+      baseline: current.baseline,
+      accepted: current.accepted,
+      status: shell.status,
+      commandResult: (shell.commandResult ?? null) as CadCommandResult | null,
+    });
+    if (transition.kind === 'wait') return;
+    if (transition.kind === 'failed') {
+      pendingRef.current = null;
+      setPending(null);
+      setProblem({ action: current.kind, failure: transition.failure });
+      return;
+    }
+    if (current.kind === 'restore') {
+      pendingRef.current = null;
+      setPending(null);
+      setProblem(null);
+      setActive(current.name);
+      setNonce(value => value + 1);
+      return;
+    }
+    // A save/delete waits for its row to appear/disappear in a fresh read; only
+    // the accepted marker is recorded here and the read effect confirms it.
+    const acceptedPending: PendingSceneAction = { ...current, accepted: true };
+    pendingRef.current = acceptedPending;
+    setPending(acceptedPending);
+    setNonce(value => value + 1);
+  }, [shell.status, shell.commandResult, pending]);
 
   if (documentLabel === null) {
     return <p className="concept-panel__hint">{t('concept.scenes.no_document')}</p>;
   }
   const scenes = state.answer?.scenes ?? [];
-  const trimmed = name.trim();
-  const canSave = trimmed !== '' && shell.canCommand('SCENE');
+  const hasAnswer = state.answer !== null;
+  const loading = state.phase === 'loading' || (state.phase === 'ready' && !hasAnswer);
+  const canScene = shell.canCommand('SCENE');
+  const busy = pending !== null || shell.pending;
+  const addDisabled = !canScene || busy || state.phase !== 'ready' || !hasAnswer;
+  const restoreDisabled = !canScene || busy;
+  const namedValid = sceneNameForCommand(name) !== null;
+  const saveDisabled = !canScene || busy || !namedValid || state.phase !== 'ready' || !hasAnswer;
+  const unavailableTitle = t('concept.scenes.unavailable');
+
+  /** Dispatch one real `SCENE` line through the one funnel. */
+  const submitAction = (kind: ScenePanelAction, rawName: string): boolean => {
+    if (pendingRef.current !== null || shell.pending) return false;
+    const sceneName = sceneNameForCommand(rawName);
+    if (sceneName === null || !shell.canCommand('SCENE')) return false;
+    const command = kind === 'save'
+      ? sceneSaveCommand(sceneName)
+      : kind === 'restore'
+        ? sceneRestoreCommand(sceneName)
+        : sceneDeleteCommand(sceneName);
+    if (command === null) return false;
+    const nextPending: PendingSceneAction = {
+      kind,
+      name: sceneName,
+      baseline: sceneTabsBaseline(
+        shell.status,
+        (shell.commandResult ?? null) as CadCommandResult | null,
+      ),
+      accepted: false,
+    };
+    pendingRef.current = nextPending;
+    setPending(nextPending);
+    setProblem(null);
+    setConfirmDelete(null);
+    void shell.submitCommand(command).catch((reason: unknown) => {
+      if (pendingRef.current !== nextPending) return;
+      pendingRef.current = null;
+      setPending(null);
+      setProblem({
+        action: kind,
+        failure: {
+          kind: 'host',
+          detail: reason instanceof Error ? reason.message : String(reason),
+        },
+      });
+    });
+    return true;
+  };
+  const addScene = () => {
+    const existing = scenes.map(scene => scene.name);
+    submitAction('save', nextSceneName(existing, t('concept.scenes.default_name')));
+  };
+  const saveNamed = () => {
+    if (submitAction('save', name)) setName('');
+  };
+  const problemText = problem === null
+    ? null
+    : scenePanelFailureText(t, problem.action, problem.failure);
+
   return (
-    <>
-      <p className="concept-panel__hint">{t('concept.scenes.hint')}</p>
-      <div className="concept-scenes__save">
-        <input
-          type="text"
-          className="concept-scenes__name"
-          value={name}
-          placeholder={t('concept.scenes.name')}
-          aria-label={t('concept.scenes.name')}
-          onChange={event => setName(event.currentTarget.value)}
-        />
+    <div
+      className="concept-scenespanel"
+      aria-busy={busy || loading ? true : undefined}
+    >
+      {state.phase === 'error' ? (
+        <div className="concept-scenespanel__message" role="alert">
+          <span className="concept-scenespanel__message-text">
+            {t('concept.scenes.error', { reason: state.reason })}
+          </span>
+          <button
+            type="button"
+            className="concept-scenespanel__retry"
+            onClick={() => setNonce(value => value + 1)}
+          >
+            {t('concept.scenes.retry')}
+          </button>
+        </div>
+      ) : null}
+      {problemText !== null ? (
+        <div className="concept-scenespanel__message" role="alert">
+          <span className="concept-scenespanel__message-text">{problemText}</span>
+        </div>
+      ) : null}
+      <div className="concept-scenespanel__toolbar">
         <button
           type="button"
-          className="concept-panel__action"
-          disabled={!canSave}
-          onClick={() => {
-            shell.runCommand(`SCENE SAVE ${trimmed}`);
-            setName('');
-            setNonce(value => value + 1);
-          }}
+          className="concept-scenespanel__tool"
+          aria-label={t('concept.scenes.add')}
+          title={addDisabled ? unavailableTitle : t('concept.scenes.add')}
+          disabled={addDisabled}
+          onClick={addScene}
         >
-          {t('concept.scenes.save')}
+          <Icon name="plus" size={14} />
         </button>
       </div>
-      {state.phase === 'error' ? (
-        <p className="concept-panel__hint" role="alert">
-          {t('concept.scenes.error', { reason: state.reason })}
-        </p>
-      ) : null}
       {scenes.length === 0 ? (
-        <p className="concept-panel__hint">
-          {state.phase === 'loading' ? t('concept.scenes.loading') : t('concept.scenes.empty')}
-        </p>
+        state.phase !== 'error' ? (
+          <p className="concept-scenespanel__state">
+            {loading ? t('concept.scenes.loading') : t('concept.scenes.empty')}
+          </p>
+        ) : null
       ) : (
-        <ul className="concept-rows">
-          {scenes.map(scene => (
-            <li key={scene.name}>
-              <button
-                type="button"
-                className="concept-rows__label concept-scenes__restore"
-                title={t('concept.scenes.restore')}
-                onClick={() => shell.runCommand(`SCENE RESTORE ${scene.name}`)}
+        <ul className="concept-scenespanel__list" aria-label={t('concept.scenes.list_label')}>
+          {scenes.map(scene => {
+            const isActive = active === scene.name;
+            const meta = scenePanelMeta(scene, t('concept.scenes.three_d'));
+            return (
+              <li
+                key={scene.name}
+                className="concept-scenespanel__row"
+                data-active={isActive ? 'true' : undefined}
               >
-                {scene.name}
-              </button>
-              <span className="concept-rows__value">
-                {scene.space} · {scene.style}
-                {scene.is3d ? ' · 3D' : ''}
-              </span>
-              <button
-                type="button"
-                className="concept-panel__action"
-                title={t('concept.scenes.delete')}
-                onClick={() => {
-                  shell.runCommand(`SCENE DELETE ${scene.name}`);
-                  setNonce(value => value + 1);
-                }}
-              >
-                ×
-              </button>
-            </li>
-          ))}
+                <div className="concept-scenespanel__card">
+                  <button
+                    type="button"
+                    className="concept-scenespanel__scene"
+                    aria-current={isActive ? 'true' : undefined}
+                    disabled={restoreDisabled}
+                    title={canScene ? t('concept.scenes.restore') : unavailableTitle}
+                    onClick={() => { submitAction('restore', scene.name); }}
+                  >
+                    <span
+                      className="concept-scenespanel__thumb"
+                      role="img"
+                      aria-label={t('concept.scenes.thumbnail_unavailable')}
+                      title={t('concept.scenes.thumbnail_unavailable')}
+                    >
+                      <Icon name="image" size={18} />
+                    </span>
+                    <span className="concept-scenespanel__text">
+                      <span className="concept-scenespanel__name">{scene.name}</span>
+                      {meta.length > 0 ? (
+                        <span className="concept-scenespanel__meta">{meta.join(' · ')}</span>
+                      ) : null}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="concept-scenespanel__delete"
+                    aria-label={t('concept.scenes.delete')}
+                    title={canScene ? t('concept.scenes.delete') : unavailableTitle}
+                    disabled={!canScene || busy}
+                    onClick={() => setConfirmDelete(scene.name)}
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
+                {confirmDelete === scene.name ? (
+                  <div className="concept-scenespanel__confirm">
+                    <span className="concept-scenespanel__confirm-text">
+                      {t('concept.scenes.delete_confirm', { name: scene.name })}
+                    </span>
+                    <button
+                      type="button"
+                      className="concept-scenespanel__confirm-yes"
+                      disabled={!canScene || busy}
+                      onClick={() => { submitAction('delete', scene.name); }}
+                    >
+                      {t('concept.scenes.confirm_delete')}
+                    </button>
+                    <button
+                      type="button"
+                      className="concept-scenespanel__confirm-no"
+                      onClick={() => setConfirmDelete(null)}
+                    >
+                      {t('concept.scenes.cancel')}
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
       {state.answer !== null && state.answer.truncated ? (
-        <p className="concept-panel__hint">
+        <p className="concept-scenespanel__note">
           {t('concept.scenes.truncated', {
             shown: scenes.length,
             total: state.answer.total,
           })}
         </p>
       ) : null}
-    </>
+      <div className="concept-scenespanel__custom">
+        <input
+          type="text"
+          className="concept-scenespanel__input"
+          value={name}
+          placeholder={t('concept.scenes.name')}
+          aria-label={t('concept.scenes.name')}
+          disabled={!canScene || busy}
+          onChange={event => setName(event.currentTarget.value)}
+        />
+        <button
+          type="button"
+          className="concept-scenespanel__save"
+          disabled={saveDisabled}
+          onClick={saveNamed}
+        >
+          {t('concept.scenes.save')}
+        </button>
+      </div>
+      <p className="concept-scenespanel__hint">{t('concept.scenes.hint')}</p>
+    </div>
   );
 }
 

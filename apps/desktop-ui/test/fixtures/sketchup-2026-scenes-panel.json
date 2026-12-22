@@ -1,0 +1,38 @@
+{
+  "source": "Creating Scenes Help page Scenes panel screenshot (image-desktop-scenes.png, 1512x792, downloaded 2026-12-23): tray/panel proportions measured at 1x and adapted to the 359px default tray; concept values locked here.",
+  "referencePhysicalPx": {
+    "panelWidth": 359,
+    "toolbarHeight": 24,
+    "rowHeight": 57,
+    "thumbnailWidth": 66,
+    "thumbnailHeight": 51,
+    "selectedBorderPx": 2
+  },
+  "scenesPanel": {
+    "toolbarHeight": 28,
+    "toolSize": 22,
+    "rowHeight": 58,
+    "thumbnailWidth": 68,
+    "thumbnailHeight": 51,
+    "fontSize": 12,
+    "nameFontSize": 12,
+    "metaFontSize": 11,
+    "activeBorder": 2,
+    "radius": 2
+  },
+  "colors": {
+    "toolbarRgb": [244, 247, 252],
+    "rowRgb": [255, 255, 255],
+    "activeRgb": [255, 255, 255],
+    "hoverRgb": [238, 244, 250],
+    "borderRgb": [201, 204, 210],
+    "rowBorderRgb": [228, 231, 236],
+    "thumbRgb": [236, 238, 241],
+    "thumbIconRgb": [154, 160, 168],
+    "textRgb": [37, 42, 46],
+    "mutedRgb": [91, 98, 107],
+    "iconRgb": [61, 70, 82],
+    "disabledRgb": [154, 159, 165],
+    "accentRgb": [42, 123, 212]
+  }
+}

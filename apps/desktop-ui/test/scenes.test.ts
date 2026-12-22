@@ -70,14 +70,21 @@ test('the concept tray carries a real Scenes panel, not a pending one', () => {
 });
 
 test('the panel restores, saves and deletes through the SCENE command', async () => {
-  // The scenes body moved to the display-bodies module.
+  // The scenes body moved to the display-bodies module; since round 124 it
+  // builds every line with the shared scene helpers and submits it through the
+  // one shell funnel.
   const source = await readModule('domains/ui/tray-display-bodies.tsx');
+  const helpers = await readModule('domains/concept/scenes-panel.ts');
   assert.match(source, /readScenes\(invoke\)/);
-  assert.match(source, /SCENE RESTORE \$\{scene\.name\}/);
-  assert.match(source, /SCENE SAVE \$\{trimmed\}/);
-  assert.match(source, /SCENE DELETE \$\{scene\.name\}/);
+  assert.match(source, /sceneRestoreCommand\(sceneName\)/);
+  assert.match(source, /sceneSaveCommand\(sceneName\)/);
+  assert.match(source, /sceneDeleteCommand\(sceneName\)/);
+  assert.match(source, /shell\.submitCommand\(command\)/);
+  // The delete builder adds nothing to the shared save/restore grammar.
+  assert.match(helpers, /`SCENE DELETE \$\{valid\}`/);
   // The panel never dispatches a bare SCENE (a name/option is required).
   assert.doesNotMatch(source, /runCommand\('SCENE'\)/);
+  assert.doesNotMatch(source, /SCENE (SAVE|RESTORE|DELETE) \$\{/);
 });
 
 test('the scenes panel dispatches admitted SCENE lines verbatim', () => {

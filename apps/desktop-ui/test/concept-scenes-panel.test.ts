@@ -1,0 +1,350 @@
+// Concept Scenes panel contract (round 124).
+//
+// The default-tray Scenes panel was reshaped after the official Scenes panel
+// while staying honest about what this build can do: the rows are the host's
+// real `cad_scenes` rows (name, space, style, 3D marker), the `+` tool saves the
+// first unused automatic name with a real `SCENE SAVE`, the secondary name
+// field saves an explicit name, a row restores with `SCENE RESTORE`, and a
+// confirmed delete sends `SCENE DELETE`. There is no host command for update,
+// animation, export or rename, so the panel shows no such control. A thumbnail
+// slot is a neutral labelled placeholder, never an invented picture.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import { createTranslator } from '../src/i18n.ts';
+import {
+  nextSceneName,
+  sceneRestoreCommand,
+  sceneSaveCommand,
+} from '../src/domains/concept/scene-tabs.ts';
+import {
+  sceneDeleteCommand,
+  scenePanelFailureText,
+  scenePanelMeta,
+} from '../src/domains/concept/scenes-panel.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+const tEn = createTranslator({ en }, 'en');
+const tZh = createTranslator({ 'zh-CN': zh }, 'zh-CN');
+const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bhost\b|宿主/i;
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
+
+test('the + tool names the next scene and builds a real SCENE SAVE line', () => {
+  // The automatic name reuses the shared host-folded collision check, through
+  // the panel's own bilingual template.
+  assert.equal(nextSceneName([], zh['concept.scenes.default_name']), '场景 1');
+  assert.equal(nextSceneName([], en['concept.scenes.default_name']), 'Scene 1');
+  assert.equal(
+    nextSceneName(['场景 1'], zh['concept.scenes.default_name']),
+    '场景 2',
+  );
+  assert.equal(
+    nextSceneName(['scene 1', '  SCENE 2 '], en['concept.scenes.default_name']),
+    'Scene 3',
+  );
+  assert.equal(
+    sceneSaveCommand(nextSceneName(['Scene 1'], en['concept.scenes.default_name'])),
+    'SCENE SAVE Scene 2',
+  );
+  assert.equal(
+    sceneSaveCommand(nextSceneName([], zh['concept.scenes.default_name'])),
+    'SCENE SAVE 场景 1',
+  );
+
+  // The secondary name field trims through the same grammar; an unusable name
+  // never forms a line, and the row actions build their own real lines.
+  assert.equal(sceneSaveCommand('  My Scene  '), 'SCENE SAVE My Scene');
+  assert.equal(sceneSaveCommand('   '), null);
+  assert.equal(sceneSaveCommand('Bad\nName'), null);
+  assert.equal(sceneRestoreCommand('Overview'), 'SCENE RESTORE Overview');
+  assert.equal(sceneDeleteCommand('  Street View '), 'SCENE DELETE Street View');
+  assert.equal(sceneDeleteCommand(''), null);
+  assert.equal(sceneDeleteCommand('Tab\tName'), null);
+
+  for (const line of [
+    'SCENE SAVE Scene 2',
+    'SCENE SAVE 场景 1',
+    'SCENE RESTORE Overview',
+    'SCENE DELETE Street View',
+  ]) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
+});
+
+test('row facts are the host space/style and 3D marker, never invented', () => {
+  const threeD = '3D';
+  assert.deepEqual(
+    scenePanelMeta({ name: 'A', is3d: false, space: 'Model', style: 'SHADED' }, threeD),
+    ['Model', 'SHADED'],
+  );
+  assert.deepEqual(
+    scenePanelMeta({ name: 'B', is3d: true, space: 'A1', style: 'WIREFRAME' }, threeD),
+    ['A1', 'WIREFRAME', '3D'],
+  );
+  // A missing field is omitted rather than filled with a placeholder word.
+  assert.deepEqual(
+    scenePanelMeta({ name: 'C', is3d: false, space: '  ', style: '' }, threeD),
+    [],
+  );
+  assert.deepEqual(
+    scenePanelMeta({ name: 'D', is3d: true, space: '', style: 'SHADED' }, threeD),
+    ['SHADED', '3D'],
+  );
+});
+
+test('panel failures report the host words and the unconfirmed save/delete', () => {
+  assert.equal(
+    scenePanelFailureText(tEn, 'save', { kind: 'host', detail: 'scene.exists: A' }),
+    'Could not save the scene: scene.exists: A',
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'restore', { kind: 'host', detail: 'scene.unknown: A' }),
+    'Could not restore the scene: scene.unknown: A',
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'delete', { kind: 'host', detail: 'scene.unknown: A' }),
+    'Could not delete the scene: scene.unknown: A',
+  );
+  assert.equal(
+    scenePanelFailureText(tZh, 'save', { kind: 'host', detail: 'scene.exists: A' }),
+    '保存场景失败：scene.exists: A',
+  );
+  const unsupported = { kind: 'unsupported', command: 'SCENE SAVE A', reasonKey: 'command.unsupported' };
+  assert.equal(
+    scenePanelFailureText(tEn, 'save', { kind: 'result', result: unsupported }),
+    'Could not save the scene: Command SCENE SAVE A is not supported yet.',
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'delete', {
+      kind: 'result',
+      result: { kind: 'failed', command: 'SCENE DELETE A', error: 'CAD_COMMAND_NOT_ACCEPTED' },
+    }),
+    'Could not delete the scene: Operation failed: CAD_COMMAND_NOT_ACCEPTED',
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'save', { kind: 'unconfirmed' }),
+    en['concept.scenes.save_unconfirmed'],
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'delete', { kind: 'unconfirmed' }),
+    en['concept.scenes.delete_unconfirmed'],
+  );
+});
+
+test('ScenesBody renders the official panel shape over real reads and lines', async () => {
+  const source = await readModule('domains/ui/tray-display-bodies.tsx');
+  const helpers = await readModule('domains/concept/scenes-panel.ts');
+  const needed = [
+    "import '../concept/concept-scenes-panel.css';",
+    'readScenes(invoke)',
+    'sceneNameForCommand(rawName)',
+    'sceneSaveCommand(sceneName)',
+    'sceneRestoreCommand(sceneName)',
+    'sceneDeleteCommand(sceneName)',
+    'sceneTabsBaseline(',
+    'sceneTabsTransition({',
+    'scenePanelFailureText(t, problem.action, problem.failure)',
+    "scenePanelMeta(scene, t('concept.scenes.three_d'))",
+    "nextSceneName(existing, t('concept.scenes.default_name'))",
+    'shell.submitCommand(command)',
+    'findSceneName(answer.scenes, current.name)',
+    "{ action: 'save', failure: { kind: 'unconfirmed' } }",
+    "{ action: 'delete', failure: { kind: 'unconfirmed' } }",
+    "kind: 'host'",
+    'aria-busy={busy || loading ? true : undefined}',
+    'className="concept-scenespanel"',
+    'className="concept-scenespanel__toolbar"',
+    "aria-label={t('concept.scenes.add')}",
+    'disabled={addDisabled}',
+    'onClick={addScene}',
+    'disabled={restoreDisabled}',
+    "title={canScene ? t('concept.scenes.restore') : unavailableTitle}",
+    "onClick={() => { submitAction('restore', scene.name); }}",
+    "aria-label={t('concept.scenes.delete')}",
+    'disabled={!canScene || busy}',
+    'onClick={() => setConfirmDelete(scene.name)}',
+    'confirmDelete === scene.name',
+    "t('concept.scenes.delete_confirm', { name: scene.name })",
+    "t('concept.scenes.confirm_delete')",
+    "t('concept.scenes.cancel')",
+    "onClick={() => { submitAction('delete', scene.name); }}",
+    'className="concept-scenespanel__input"',
+    'disabled={saveDisabled}',
+    'onClick={saveNamed}',
+    "data-active={isActive ? 'true' : undefined}",
+    "aria-current={isActive ? 'true' : undefined}",
+    'role="alert"',
+    "t('concept.scenes.retry')",
+    "t('concept.scenes.error', { reason: state.reason })",
+    "t('concept.scenes.empty')",
+    "t('concept.scenes.loading')",
+    "t('concept.scenes.truncated', {",
+    "t('concept.scenes.no_document')",
+    "t('concept.scenes.list_label')",
+    'role="img"',
+    "aria-label={t('concept.scenes.thumbnail_unavailable')}",
+    'className="concept-scenespanel__hint"',
+    'readSequenceRef',
+  ];
+  for (const needle of needed) assert.ok(source.includes(needle), needle);
+
+  // One read site and one funnel site: no second IPC, no local rows.
+  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(source.split('shell.submitCommand(').length - 1, 1);
+  assert.ok(!source.includes("invoke('cad_command'"), 'never a second cad_command site');
+  assert.ok(!source.includes('localStorage'), 'no local scene persistence');
+  assert.ok(!source.includes('window.confirm'));
+  // A save/delete becomes visible only after the fresh read agrees.
+  assert.ok(
+    source.indexOf('findSceneName(answer.scenes, current.name)')
+      > source.indexOf("setState({ phase: 'ready', answer, reason: '' })"),
+  );
+  // Errors keep the old rows visible and offer the real retry control.
+  assert.ok(source.includes('setState(previous => ({ phase: \'error\', answer: previous.answer, reason }))'));
+  assert.ok(source.includes('setNonce(value => value + 1)'));
+  // No fake controls for official actions this build has no command behind.
+  for (const fake of [
+    'SCENE UPDATE',
+    'SCENE RENAME',
+    'SCENE EXPORT',
+    'SCENE ANIMATION',
+    'SCENE PLAY',
+    '<img',
+    'background-image',
+    'scene.thumbnail',
+  ]) {
+    assert.ok(!source.includes(fake), fake);
+    assert.ok(!helpers.includes(fake), fake);
+  }
+  assert.doesNotMatch(source, /SCENE (SAVE|RESTORE|DELETE) \$\{/);
+  // The delete builder is the only line this module adds.
+  assert.match(helpers, /`SCENE DELETE \$\{valid\}`/);
+});
+
+test('the Scenes panel stylesheet carries the locked metrics and neutral placeholder', async () => {
+  const css = await readModule('domains/concept/concept-scenes-panel.css');
+  const fixture = JSON.parse(await readFile(
+    new URL('./fixtures/sketchup-2026-scenes-panel.json', import.meta.url),
+    'utf8',
+  ));
+  const hex = rgb => `#${rgb.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+  const custom = name => {
+    const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(css);
+    assert.ok(match, `--${name}`);
+    return match[1].trim();
+  };
+  assert.equal(custom('sw-scenespanel-toolbar-h'), `${fixture.scenesPanel.toolbarHeight}px`);
+  assert.equal(custom('sw-scenespanel-tool-size'), `${fixture.scenesPanel.toolSize}px`);
+  assert.equal(custom('sw-scenespanel-row-h'), `${fixture.scenesPanel.rowHeight}px`);
+  assert.equal(custom('sw-scenespanel-thumb-w'), `${fixture.scenesPanel.thumbnailWidth}px`);
+  assert.equal(custom('sw-scenespanel-thumb-h'), `${fixture.scenesPanel.thumbnailHeight}px`);
+  assert.equal(custom('sw-scenespanel-font-size'), `${fixture.scenesPanel.fontSize}px`);
+  assert.equal(custom('sw-scenespanel-name-size'), `${fixture.scenesPanel.nameFontSize}px`);
+  assert.equal(custom('sw-scenespanel-meta-size'), `${fixture.scenesPanel.metaFontSize}px`);
+  assert.equal(custom('sw-scenespanel-active-border'), `${fixture.scenesPanel.activeBorder}px`);
+  assert.equal(custom('sw-scenespanel-radius'), `${fixture.scenesPanel.radius}px`);
+  assert.equal(custom('sw-scenespanel-toolbar-bg'), hex(fixture.colors.toolbarRgb));
+  assert.equal(custom('sw-scenespanel-row-bg'), hex(fixture.colors.rowRgb));
+  assert.equal(custom('sw-scenespanel-active-bg'), hex(fixture.colors.activeRgb));
+  assert.equal(custom('sw-scenespanel-hover-bg'), hex(fixture.colors.hoverRgb));
+  assert.equal(custom('sw-scenespanel-border'), hex(fixture.colors.borderRgb));
+  assert.equal(custom('sw-scenespanel-row-border'), hex(fixture.colors.rowBorderRgb));
+  assert.equal(custom('sw-scenespanel-thumb-bg'), hex(fixture.colors.thumbRgb));
+  assert.equal(custom('sw-scenespanel-thumb-icon'), hex(fixture.colors.thumbIconRgb));
+  assert.equal(custom('sw-scenespanel-text'), hex(fixture.colors.textRgb));
+  assert.equal(custom('sw-scenespanel-muted'), hex(fixture.colors.mutedRgb));
+  assert.equal(custom('sw-scenespanel-icon'), hex(fixture.colors.iconRgb));
+  assert.equal(custom('sw-scenespanel-disabled'), hex(fixture.colors.disabledRgb));
+  assert.equal(custom('sw-scenespanel-accent'), hex(fixture.colors.accentRgb));
+
+  // The measured reference stays ordered the way the panel shows it.
+  assert.ok(fixture.referencePhysicalPx.panelWidth > 0);
+  assert.ok(fixture.referencePhysicalPx.rowHeight >= fixture.referencePhysicalPx.thumbnailHeight);
+  assert.ok(fixture.referencePhysicalPx.selectedBorderPx > 0);
+
+  // The rules drive the panel from those variables and keep the tray scope.
+  assert.match(css, /\.concept-scenespanel__toolbar \{[^}]*min-height: var\(--sw-scenespanel-toolbar-h\)/);
+  assert.match(css, /\.concept-scenespanel__tool \{[^}]*width: var\(--sw-scenespanel-tool-size\)/);
+  assert.match(css, /\.concept-scenespanel__tool \{[^}]*height: var\(--sw-scenespanel-tool-size\)/);
+  assert.match(css, /\.concept-scenespanel__thumb \{[^}]*width: var\(--sw-scenespanel-thumb-w\)/);
+  assert.match(css, /\.concept-scenespanel__thumb \{[^}]*height: var\(--sw-scenespanel-thumb-h\)/);
+  assert.match(css, /\.concept-scenespanel__thumb \{[^}]*background: var\(--sw-scenespanel-thumb-bg\)/);
+  assert.match(css, /\.concept-scenespanel__row\[data-active='true'\] \{[^}]*box-shadow: inset 0 0 0 var\(--sw-scenespanel-active-border\) var\(--sw-scenespanel-accent\)/);
+  assert.match(css, /\.concept-scenespanel__scene \{[^}]*min-height: var\(--sw-scenespanel-row-h\)/);
+  assert.match(css, /\.concept-scenespanel__name \{[^}]*font-size: var\(--sw-scenespanel-name-size\)/);
+  assert.match(css, /\.concept-scenespanel__meta \{[^}]*font-size: var\(--sw-scenespanel-meta-size\)/);
+  assert.match(css, /\.concept-tray--default \.concept-tray__body \.concept-scenespanel \.concept-scenespanel__input \{[^}]*font-size: var\(--sw-scenespanel-font-size\)/);
+  assert.match(css, /\.concept-scenespanel__message \{[^}]*background: #fdf1f1/);
+  assert.match(css, /\.concept-scenespanel__confirm \{[^}]*background: #fff7ea/);
+
+  // The placeholder is a flat neutral slot: no image URL or bitmap anywhere.
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/url\(|background-image|<img/i.test(withoutComments));
+  // Every rule is scoped to the panel or the concept default tray body.
+  const selectors = withoutComments
+    .split('}')
+    .map(chunk => chunk.split('{')[0]?.trim() ?? '')
+    .filter(selector => selector !== '' && !selector.startsWith('@'));
+  for (const selector of selectors) {
+    for (const part of selector.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed === '') continue;
+      assert.ok(
+        trimmed.includes('.concept-scenespanel') || trimmed.includes('.concept-tray--default'),
+        `unscoped selector: ${trimmed}`,
+      );
+    }
+  }
+});
+
+test('the Scenes panel copy is bilingual, user-facing and free of development wording', () => {
+  const zhKeys = Object.keys(zh).filter(key => key.startsWith('concept.scenes.')).sort();
+  const enKeys = Object.keys(en).filter(key => key.startsWith('concept.scenes.')).sort();
+  assert.deepEqual(zhKeys, enKeys);
+  for (const key of zhKeys) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].length > 0 && en[key].length > 0, key);
+    assert.doesNotMatch(zh[key], BANNED, `zh-CN ${key}`);
+    assert.doesNotMatch(en[key], BANNED, `en ${key}`);
+  }
+  for (const suffix of [
+    'add', 'default_name', 'three_d', 'thumbnail_unavailable', 'list_label',
+    'delete_confirm', 'confirm_delete', 'cancel', 'retry', 'unavailable',
+    'save_failed', 'restore_failed', 'delete_failed', 'save_unconfirmed',
+    'delete_unconfirmed',
+  ]) {
+    assert.ok(zhKeys.includes(`concept.scenes.${suffix}`), suffix);
+  }
+  assert.equal(zh['concept.scenes.default_name'], '场景 {n}');
+  assert.equal(en['concept.scenes.default_name'], 'Scene {n}');
+  assert.match(zh['concept.scenes.delete_confirm'], /\{name\}/);
+  assert.match(en['concept.scenes.delete_confirm'], /\{name\}/);
+  for (const key of [
+    'concept.scenes.save_failed',
+    'concept.scenes.restore_failed',
+    'concept.scenes.delete_failed',
+  ]) {
+    assert.match(zh[key], /\{reason\}/, key);
+    assert.match(en[key], /\{reason\}/, key);
+  }
+});

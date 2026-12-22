@@ -1,0 +1,370 @@
+/* Concept profile Scenes panel (default tray).
+ *
+ * The panel follows the scene list in the official Scenes panel: a slim tool
+ * row with the add control, then one card per saved scene with a thumbnail
+ * slot, the stored name and its real space/style/3D facts. There is no image
+ * source for a scene thumbnail in this build, so the slot is a neutral grey
+ * placeholder with a generic icon instead of an invented picture. Every rule
+ * is scoped by the `concept-scenespanel` class so the shared tray and the
+ * other concept panels keep their rules. Values live in the test fixture
+ * `test/fixtures/sketchup-2026-scenes-panel.json`. */
+.concept-scenespanel {
+  --sw-scenespanel-toolbar-h: 28px;
+  --sw-scenespanel-tool-size: 22px;
+  --sw-scenespanel-row-h: 58px;
+  --sw-scenespanel-thumb-w: 68px;
+  --sw-scenespanel-thumb-h: 51px;
+  --sw-scenespanel-font-size: 12px;
+  --sw-scenespanel-name-size: 12px;
+  --sw-scenespanel-meta-size: 11px;
+  --sw-scenespanel-active-border: 2px;
+  --sw-scenespanel-radius: 2px;
+  --sw-scenespanel-toolbar-bg: #f4f7fc;
+  --sw-scenespanel-row-bg: #ffffff;
+  --sw-scenespanel-active-bg: #ffffff;
+  --sw-scenespanel-hover-bg: #eef4fa;
+  --sw-scenespanel-border: #c9ccd2;
+  --sw-scenespanel-row-border: #e4e7ec;
+  --sw-scenespanel-thumb-bg: #eceef1;
+  --sw-scenespanel-thumb-icon: #9aa0a8;
+  --sw-scenespanel-text: #252a2e;
+  --sw-scenespanel-muted: #5b626b;
+  --sw-scenespanel-icon: #3d4652;
+  --sw-scenespanel-disabled: #9a9fa5;
+  --sw-scenespanel-accent: #2a7bd4;
+  margin: -10px -16px -6px;
+  color: var(--sw-scenespanel-text);
+  font-size: var(--sw-scenespanel-font-size);
+  line-height: 1.3;
+}
+
+.concept-scenespanel__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: var(--sw-scenespanel-toolbar-h);
+  padding: 3px 8px;
+  background: var(--sw-scenespanel-toolbar-bg);
+  border-bottom: 1px solid var(--sw-scenespanel-border);
+}
+
+.concept-scenespanel__tool {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--sw-scenespanel-tool-size);
+  height: var(--sw-scenespanel-tool-size);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--sw-scenespanel-radius);
+  background: transparent;
+  color: var(--sw-scenespanel-icon);
+  cursor: pointer;
+}
+
+.concept-scenespanel__tool:hover:not(:disabled) {
+  background: #dbe8f5;
+  border-color: #7fa6cf;
+  color: #1f2326;
+}
+
+.concept-scenespanel__tool:active:not(:disabled) { background: #cfe1f4; }
+.concept-scenespanel__tool:disabled { color: var(--sw-scenespanel-disabled); cursor: default; }
+.concept-scenespanel__tool:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.concept-scenespanel__message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 8px;
+  border-bottom: 1px solid #d9a3a3;
+  background: #fdf1f1;
+  color: #7a2b2b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.concept-scenespanel__message-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.concept-scenespanel__retry {
+  flex: 0 0 auto;
+  margin-left: auto;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid #b08282;
+  border-radius: var(--sw-scenespanel-radius);
+  background: #ffffff;
+  color: #7a2b2b;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.concept-scenespanel__retry:hover { background: #f7e3e3; }
+.concept-scenespanel__retry:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.concept-scenespanel__state {
+  margin: 0;
+  padding: 8px;
+  background: var(--sw-scenespanel-row-bg);
+  border-bottom: 1px solid var(--sw-scenespanel-row-border);
+  color: #3d4652;
+  font-size: var(--sw-scenespanel-font-size);
+}
+
+.concept-scenespanel__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--sw-scenespanel-row-bg);
+  border-bottom: 1px solid var(--sw-scenespanel-border);
+}
+
+.concept-scenespanel__row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--sw-scenespanel-row-bg);
+  border-bottom: 1px solid var(--sw-scenespanel-row-border);
+}
+
+.concept-scenespanel__row:last-child { border-bottom: 0; }
+.concept-scenespanel__row:hover { background: var(--sw-scenespanel-hover-bg); }
+
+.concept-scenespanel__row[data-active='true'] {
+  background: var(--sw-scenespanel-active-bg);
+  box-shadow: inset 0 0 0 var(--sw-scenespanel-active-border) var(--sw-scenespanel-accent);
+}
+
+.concept-scenespanel__row[data-active='true']:hover {
+  background: var(--sw-scenespanel-active-bg);
+}
+
+.concept-scenespanel__card {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+
+.concept-scenespanel__scene {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: var(--sw-scenespanel-row-h);
+  padding: 4px 4px 4px 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.concept-scenespanel__scene:disabled { color: var(--sw-scenespanel-disabled); cursor: default; }
+.concept-scenespanel__scene:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.concept-scenespanel__thumb {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--sw-scenespanel-thumb-w);
+  height: var(--sw-scenespanel-thumb-h);
+  border: 1px solid var(--sw-scenespanel-border);
+  border-radius: var(--sw-scenespanel-radius);
+  background: var(--sw-scenespanel-thumb-bg);
+  color: var(--sw-scenespanel-thumb-icon);
+}
+
+.concept-scenespanel__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.concept-scenespanel__name {
+  overflow: hidden;
+  color: var(--sw-scenespanel-text);
+  font-size: var(--sw-scenespanel-name-size);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-scenespanel__scene:disabled .concept-scenespanel__name { color: var(--sw-scenespanel-disabled); }
+
+.concept-scenespanel__meta {
+  overflow: hidden;
+  color: var(--sw-scenespanel-muted);
+  font-size: var(--sw-scenespanel-meta-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-scenespanel__delete {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sw-scenespanel-radius);
+  background: transparent;
+  color: #5b626b;
+  cursor: pointer;
+}
+
+.concept-scenespanel__delete:hover:not(:disabled) { background: #dbe8f5; color: #1f2326; }
+.concept-scenespanel__delete:disabled { color: #b3b8bf; cursor: default; }
+.concept-scenespanel__delete:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.concept-scenespanel__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: #fff7ea;
+  border-top: 1px solid #e2c99a;
+  font-size: 11px;
+}
+
+.concept-scenespanel__confirm-text {
+  flex: 1 1 120px;
+  min-width: 0;
+  color: #5a4520;
+  overflow-wrap: anywhere;
+}
+
+.concept-scenespanel__confirm-yes,
+.concept-scenespanel__confirm-no {
+  box-sizing: border-box;
+  min-height: 20px;
+  padding: 0 8px;
+  border: 1px solid #a9adb3;
+  border-radius: var(--sw-scenespanel-radius);
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #252a2e;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.concept-scenespanel__confirm-yes:hover:not(:disabled),
+.concept-scenespanel__confirm-no:hover:not(:disabled) {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+
+.concept-scenespanel__confirm-yes:disabled,
+.concept-scenespanel__confirm-no:disabled {
+  background: #f1f2f4;
+  color: #9a9fa5;
+  cursor: default;
+}
+
+.concept-scenespanel__confirm-yes:focus-visible,
+.concept-scenespanel__confirm-no:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.concept-scenespanel__custom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--sw-scenespanel-row-bg);
+  border-bottom: 1px solid var(--sw-scenespanel-border);
+}
+
+.concept-tray--default .concept-tray__body .concept-scenespanel .concept-scenespanel__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 24px;
+  height: 24px;
+  padding: 2px 6px;
+  background: #ffffff;
+  color: var(--sw-scenespanel-text);
+  border: 1px solid #9da1a6;
+  border-radius: var(--sw-scenespanel-radius);
+  font: inherit;
+  font-size: var(--sw-scenespanel-font-size);
+}
+
+.concept-tray--default .concept-tray__body .concept-scenespanel .concept-scenespanel__input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.concept-tray--default .concept-tray__body .concept-scenespanel .concept-scenespanel__input:disabled {
+  background: #f1f2f4;
+  color: var(--sw-scenespanel-disabled);
+}
+
+.concept-scenespanel__save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid #a9adb3;
+  border-radius: var(--sw-scenespanel-radius);
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #252a2e;
+  font: inherit;
+  font-size: var(--sw-scenespanel-font-size);
+  cursor: pointer;
+}
+
+.concept-scenespanel__save:hover:not(:disabled) {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+
+.concept-scenespanel__save:active:not(:disabled) { background: #cfe1f4; }
+
+.concept-scenespanel__save:disabled {
+  background: #f1f2f4;
+  color: var(--sw-scenespanel-disabled);
+  cursor: default;
+}
+
+.concept-scenespanel__save:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+
+.concept-scenespanel__note {
+  margin: 6px 8px 0;
+  color: #3d4652;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.concept-scenespanel__hint {
+  margin: 8px 8px 0;
+  color: var(--sw-scenespanel-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
