@@ -76,6 +76,17 @@ test('the domain fixtures keep the honest pending sets after Symbols and Replace
   const concept = JSON.parse(await read('./fixtures/sketchup-2024-concept.json'));
   assert.deepEqual(
     [...concept.pendingTools].sort(),
-    ['EXTENSIONWAREHOUSE', 'HIDDENGEOMETRY', 'SHORTCUTS'],
+    [
+      'COLLABORATIONBAR',
+      'COMPONENTATTRIBUTES',
+      'COMPONENTOPTIONS',
+      'EXTENSIONMANAGER',
+      'EXTENSIONWAREHOUSE',
+      'HELPCENTER',
+      'HIDDENGEOMETRY',
+      'NEWTRAY',
+      'SHORTCUTS',
+      'WAREHOUSE3D',
+    ],
   );
 });

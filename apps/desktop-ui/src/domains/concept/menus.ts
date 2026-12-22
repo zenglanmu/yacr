@@ -47,9 +47,19 @@ const EDIT_SELECTION = panel('concept.edit.selection', 'concept.section.selectio
 ]);
 
 const EDIT_GROUPS = panel('concept.edit.groups', 'concept.section.group', [
-  { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'group', command: 'GROUP' },
+  { id: 'GROUP', labelKey: 'concept.tool.make_group', icon: 'group', command: 'GROUP' },
+  { id: 'MAKECOMPONENT', labelKey: 'concept.tool.make_component', icon: 'copy', command: 'BLOCK' },
   { id: 'UNGROUP', labelKey: 'draw.kind.ungroup', icon: 'explode', command: 'UNGROUP' },
   { id: 'EXPLODE', labelKey: 'draw.kind.explode', icon: 'explode', command: 'EXPLODE' },
+]);
+
+const EDIT_VISIBILITY = panel('concept.edit.visibility', 'concept.section.visibility', [
+  { id: 'HIDE', labelKey: 'concept.tool.hide', icon: 'eyeOff', command: 'HIDEOBJECTS' },
+  { id: 'UNHIDEALL', labelKey: 'concept.tool.unhide_all', icon: 'eye', command: 'UNISOLATEOBJECTS' },
+]);
+
+const EDIT_CLEANUP = panel('concept.edit.cleanup', 'concept.section.cleanup', [
+  { id: 'PURGEUNUSED', labelKey: 'concept.tool.purge_unused', icon: 'trash', command: 'PURGE' },
 ]);
 
 const VIEW_INTERFACE = panel('concept.view.interface', 'concept.section.interface', [
@@ -79,6 +89,7 @@ const CAMERA_MORE = panel('concept.camera.more', 'concept.section.other_cameras'
   { id: 'WALK', labelKey: 'concept.tool.walk', icon: 'pan', command: 'WALK', hintKey: 'concept.tool.walk.hint' },
   { id: 'LOOKAROUND', labelKey: 'concept.tool.look_around', icon: 'eye', command: 'LOOKAROUND', hintKey: 'concept.tool.look_around.hint' },
   { id: 'MATCHPHOTO', labelKey: 'concept.tool.match_photo', icon: 'reference', action: SHELL_ACTIONS.matchPhoto },
+  { id: 'PROJECTION', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION', activeView: 'perspective' },
 ]);
 
 const DRAW_LINES = panel('concept.draw.lines', 'concept.section.lines', [
@@ -103,6 +114,7 @@ const DRAW_ARCS = panel('concept.draw.arcs', 'concept.section.arcs', [
 
 const TOOLS_SELECT = panel('concept.tools.select', 'concept.section.selection', [
   { id: 'SELECT', labelKey: 'concept.tool.select', icon: 'select', action: SHELL_ACTIONS.select, hintKey: 'concept.tool.select.hint' },
+  { id: 'TOOLSERASE', labelKey: 'concept.tool.eraser', icon: 'erase', command: 'ERASE' },
 ]);
 
 const TOOLS_MODIFY = panel('concept.tools.modify', 'concept.section.modify', [
@@ -141,18 +153,38 @@ const TOOLS_OTHER = panel('concept.tools.other', 'concept.section.other', [
   { id: 'LAYER', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
 ]);
 
-const WINDOW_PREFERENCES = panel('concept.window.preferences', 'concept.section.preferences', [
-  // The official Window menu order: Default Tray, Manage Trays, then Model Info
-  // and Preferences. All four rows are chrome-local actions; the dialogs manage
-  // their own state and send no router command.
+const WINDOW_TRAYS = panel('concept.window.trays', 'concept.section.trays', [
+  // The official Window menu order: Default Tray, Manage Trays, New Tray. The
+  // first two rows are chrome-local actions; a second tray is not modelled, so
+  // New Tray is an explicit pending row instead of a fake submit.
   // SketchUp's Window > Default Tray owns the tray's visibility. This chrome has
   // one tray slot for every profile, so the row toggles it (the tray's own
   // header runs the same `SHELL_ACTIONS.domainTray`). Options, Plugins and the
   // diagnostics reports have one home in the shared File menu.
   { id: 'DEFAULTTRAY', labelKey: 'concept.tool.default_tray', icon: 'palette', action: SHELL_ACTIONS.domainTray },
   { id: 'MANAGETRAYS', labelKey: 'concept.trays.manage', icon: 'palette', action: SHELL_ACTIONS.conceptManageTrays },
+  pending('NEWTRAY', 'concept.tool.new_tray', 'palette'),
+]);
+
+const WINDOW_PREFERENCES = panel('concept.window.preferences', 'concept.section.preferences', [
+  // Model Info and Preferences follow the tray rows in the official order. Both
+  // are chrome-local actions; the dialogs manage their own state and send no
+  // router command.
   { id: 'MODELINFO', labelKey: 'concept.preferences.model_info', icon: 'info', action: SHELL_ACTIONS.conceptModelInfo },
   { id: 'PREFERENCES', labelKey: 'concept.preferences.menu_preferences', icon: 'settings', action: SHELL_ACTIONS.conceptPreferences },
+]);
+
+const WINDOW_SERVICES = panel('concept.window.services', 'concept.section.services', [
+  // The 2026 Help documents two service entries between Preferences and the
+  // component dialogs. Neither service has a host seam in this build, so both
+  // rows are disabled with the shared neutral sentence.
+  pending('WAREHOUSE3D', 'concept.tool.warehouse_3d', 'open'),
+  pending('COLLABORATIONBAR', 'concept.tool.collaboration_bar', 'palette'),
+]);
+
+const WINDOW_COMPONENTS = panel('concept.window.components', 'concept.section.components', [
+  pending('COMPONENTOPTIONS', 'concept.tool.component_options', 'settings'),
+  pending('COMPONENTATTRIBUTES', 'concept.tool.component_attributes', 'properties'),
 ]);
 
 const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
@@ -161,10 +193,12 @@ const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
 ]);
 
 const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extensions', [
+  pending('EXTENSIONMANAGER', 'concept.tool.extension_manager', 'plugins'),
   pending('EXTENSIONWAREHOUSE', 'concept.tool.extension_warehouse', 'open'),
 ]);
 
 const HELP = panel('concept.help.about', 'concept.section.about', [
+  pending('HELPCENTER', 'concept.tool.help_center', 'info'),
   { id: 'ABOUT', labelKey: 'file.about', icon: 'app', action: SHELL_ACTIONS.about },
   pending('SHORTCUTS', 'concept.tool.shortcuts', 'terminal'),
 ]);
@@ -174,12 +208,12 @@ export const CONCEPT_MENUS: readonly RibbonTab[] = Object.freeze([
   // The shared File panel is titled `ribbon.file`; using the same key here keeps
   // the menu from printing a redundant caption above its own rows.
   tab('file', 'ribbon.file', [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL]),
-  tab('edit', 'concept.menu.edit', [EDIT_BASIC, EDIT_SELECTION, EDIT_GROUPS]),
+  tab('edit', 'concept.menu.edit', [EDIT_BASIC, EDIT_SELECTION, EDIT_GROUPS, EDIT_VISIBILITY, EDIT_CLEANUP]),
   tab('view', 'concept.menu.view', [VIEW_INTERFACE, VIEW_STANDARD, VIEW_DISPLAY]),
   tab('camera', 'concept.menu.camera', [CAMERA_NAVIGATE, VIEW_STANDARD, CAMERA_MORE]),
   tab('draw', 'concept.menu.draw', [DRAW_LINES, DRAW_SHAPES, DRAW_ARCS]),
   tab('tools', 'concept.menu.tools', [TOOLS_SELECT, TOOLS_MEASURE, TOOLS_MODIFY, TOOLS_ANNOTATE, TOOLS_SOLID, TOOLS_OTHER]),
-  tab('window', 'concept.menu.window', [WINDOW_PREFERENCES, WINDOW_PANELS]),
+  tab('window', 'concept.menu.window', [WINDOW_TRAYS, WINDOW_PREFERENCES, WINDOW_SERVICES, WINDOW_COMPONENTS, WINDOW_PANELS]),
   tab('extensions', 'concept.menu.extensions', [EXTENSIONS]),
   tab('help', 'concept.menu.help', [HELP]),
 ]);
