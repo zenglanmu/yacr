@@ -8,9 +8,10 @@
 // only closes after the host confirms the read-back. Cancel, the title-bar X
 // and a backdrop click discard the draft. Reset Workspace is an action: it
 // resets the real toolbar/tray stores immediately and keeps the staged settings
-// fields. The Shortcuts page lists the real read-only key table; its editing
-// controls stay disabled. Pages without a real backend keep disabled controls
-// with a neutral title.
+// fields. The Shortcuts page edits the chrome-local shortcut store immediately
+// (custom bindings, clear, reset all); OK/Cancel therefore do not revert those
+// edits. Pages without a real backend keep disabled controls with a neutral
+// title.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -36,7 +37,7 @@ import {
   withConceptPreferencesZoomWheel,
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
-import { CONCEPT_PREFERENCES_SHORTCUTS } from './preferences-shortcuts.ts';
+import { ConceptShortcutsPage } from './ConceptShortcutsPage.tsx';
 import './concept-preferences.css';
 
 type PageId =
@@ -483,108 +484,6 @@ function GraphicsPage({ t }: { readonly t: Translator }) {
   );
 }
 
-function ShortcutsPage({ t }: { readonly t: Translator }) {
-  const [filter, setFilter] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const needle = filter.trim().toLowerCase();
-  const rows = CONCEPT_PREFERENCES_SHORTCUTS.filter(row => {
-    if (needle === '') return true;
-    const name = t(row.labelKey).toLowerCase();
-    const keys = (row.keysKey ? t(row.keysKey) : row.keys).toLowerCase();
-    return name.includes(needle) || keys.includes(needle);
-  });
-  const selected = CONCEPT_PREFERENCES_SHORTCUTS.find(row => row.id === selectedId) ?? null;
-  const selectedKeys = selected ? (selected.keysKey ? t(selected.keysKey) : selected.keys) : '';
-  return (
-    <div className="concept-preferences__shortcuts">
-      <div className="concept-preferences__search">
-        <span className="concept-preferences__search-icon" aria-hidden="true">
-          <Icon name="search" size={13} />
-        </span>
-        <input
-          type="search"
-          className="concept-preferences__search-input"
-          aria-label={t('concept.preferences.shortcuts.search')}
-          placeholder={t('concept.preferences.shortcuts.search_placeholder')}
-          value={filter}
-          onChange={event => setFilter(event.target.value)}
-        />
-      </div>
-      <div className="concept-preferences__shortcuts-body">
-        <ul className="concept-preferences__list" aria-label={t('concept.preferences.shortcuts.function')}>
-          {rows.length === 0 ? (
-            <li className="concept-preferences__list-empty">{t('concept.preferences.shortcuts.no_results')}</li>
-          ) : rows.map(row => {
-            const keys = row.keysKey ? t(row.keysKey) : row.keys;
-            return (
-              <li key={row.id} className="concept-preferences__list-row">
-                <button
-                  type="button"
-                  className={`concept-preferences__list-button${selectedId === row.id ? ' is-selected' : ''}`}
-                  onClick={() => setSelectedId(row.id)}
-                >
-                  <span className="concept-preferences__list-name">{t(row.labelKey)}</span>
-                  <span className="concept-preferences__list-keys">{keys}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="concept-preferences__shortcut-side">
-          <div className="concept-preferences__shortcut-add">
-            <input
-              type="text"
-              className="concept-preferences__input"
-              aria-label={t('concept.preferences.shortcuts.add_shortcut')}
-              placeholder={t('concept.preferences.shortcuts.add_shortcut')}
-              title={unavailable(t)}
-              readOnly
-              disabled
-            />
-            <button
-              type="button"
-              className="concept-preferences__button concept-preferences__button--icon"
-              aria-label={t('concept.preferences.shortcuts.add')}
-              title={unavailable(t)}
-              disabled
-            >
-              <Icon name="plus" size={13} />
-            </button>
-          </div>
-          <h3 className="concept-preferences__assigned-title">{t('concept.preferences.shortcuts.assigned')}</h3>
-          <div className="concept-preferences__assigned-line">
-            <div
-              className="concept-preferences__assigned"
-              role="listbox"
-              aria-label={t('concept.preferences.shortcuts.assigned')}
-              title={unavailable(t)}
-            >
-              {selectedKeys}
-            </div>
-            <button
-              type="button"
-              className="concept-preferences__button concept-preferences__assigned-clear"
-              aria-label={t('concept.preferences.shortcuts.clear')}
-              title={unavailable(t)}
-              disabled
-            >
-              <Icon name="minus" size={13} />
-            </button>
-          </div>
-          <button
-            type="button"
-            className="concept-preferences__button concept-preferences__reset-all"
-            title={unavailable(t)}
-            disabled
-          >
-            {t('concept.preferences.shortcuts.reset_all')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function TemplatePage({ t }: { readonly t: Translator }) {
   return (
     <section className="concept-preferences__group">
@@ -687,7 +586,7 @@ function renderPage(
         />
       );
     case 'graphics': return <GraphicsPage t={t} />;
-    case 'shortcuts': return <ShortcutsPage t={t} />;
+    case 'shortcuts': return <ConceptShortcutsPage t={t} />;
     case 'template': return <TemplatePage t={t} />;
     case 'workspace':
       return (
@@ -752,6 +651,11 @@ function PreferencesWindow() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing || busy) return;
+      // The Shortcuts capture field owns Escape while it is waiting for a key;
+      // its own handler cancels the capture instead of closing the window.
+      if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.shortcutCapture === 'true') {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       closeConceptPreferencesDialog();

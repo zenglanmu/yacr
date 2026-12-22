@@ -520,6 +520,19 @@
   height: 24px;
   padding: 0;
 }
+.concept-preferences__shortcut-add .concept-preferences__input.is-capturing {
+  border-color: #0078d7;
+  background: #eef7fd;
+}
+.concept-preferences__shortcut-hint {
+  margin: 4px 0 0;
+}
+.concept-preferences__shortcut-error {
+  margin: 4px 0 0;
+}
+.concept-preferences__assigned-empty {
+  color: #5f5f5f;
+}
 .concept-preferences__reset-all {
   align-self: flex-start;
   width: 190px;

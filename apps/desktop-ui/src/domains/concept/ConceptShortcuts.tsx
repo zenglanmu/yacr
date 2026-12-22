@@ -1,4 +1,4 @@
-// The one call site for SketchUp's plain-key shortcuts.
+// The one call site for the concept profile's plain-key shortcuts.
 //
 // It is a listener component rather than a branch in `App.tsx` because the
 // drafting accelerators and the domain accelerators have different ownership
@@ -10,11 +10,12 @@
 // Space is the Select state: with a tool active it sends the same `CANCEL`
 // Escape sends; with no tool it is already the idle pointer, so the press is
 // consumed without a wire request.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useShell } from '../../context.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
 import { currentDomain } from '../store.ts';
 import { conceptShortcut } from './shortcuts.ts';
+import { shortcutOverridesSnapshot, subscribeConceptShortcuts } from './shortcut-overrides.ts';
 
 function typingTarget(target: EventTarget | null): boolean {
   if (target instanceof HTMLElement) {
@@ -27,6 +28,14 @@ function typingTarget(target: EventTarget | null): boolean {
 export function ConceptShortcuts() {
   const shell = useShell();
   const active = currentDomain(shell.status) === 'concept';
+  // Subscribe so a binding edit in Preferences refreshes this component; the
+  // handler itself always resolves against the live store snapshot below, so
+  // no stale render closure can keep an old key map alive.
+  useSyncExternalStore(
+    subscribeConceptShortcuts,
+    shortcutOverridesSnapshot,
+    shortcutOverridesSnapshot,
+  );
   // The poll replaces `status` (and therefore `canCommand`) on every tick. A ref
   // keeps the listener installed once per domain while the handler still reads
   // the latest snapshot; re-registering a window listener every 250 ms would be

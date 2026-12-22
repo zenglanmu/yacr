@@ -222,10 +222,20 @@ test('the Preferences window keeps its official page order and live Workspace wi
     assert.match(source, new RegExp(`id: '${page}'[^}]*tall: true`), `${page} uses the tall window`);
   }
 
-  // The editing controls on Shortcuts stay disabled; the real list is read-only.
-  assert.match(source, /placeholder=\{t\('concept\.preferences\.shortcuts\.add_shortcut'\)\}/);
-  assert.match(source, /concept\.preferences\.shortcuts\.reset_all/);
-  assert.match(source, /CONCEPT_PREFERENCES_SHORTCUTS\.filter/);
+  // The Shortcuts page is its own component with real add/clear/reset wiring.
+  assert.match(source, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
+  assert.match(source, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
+  assert.match(source, /dataset\.shortcutCapture === 'true'/);
+  const shortcuts = await readModule('domains/concept/ConceptShortcutsPage.tsx');
+  assert.match(shortcuts, /placeholder=\{t\('concept\.preferences\.shortcuts\.add_shortcut'\)\}/);
+  assert.match(shortcuts, /concept\.preferences\.shortcuts\.reset_all/);
+  assert.match(shortcuts, /CONCEPT_SHORTCUT_FUNCTIONS\.filter/);
+  assert.match(shortcuts, /setShortcut\(selectedCommand, key\)/);
+  assert.match(shortcuts, /clearShortcut\(selectedCommand, activeKey\)/);
+  assert.match(shortcuts, /resetAllShortcuts\(\)/);
+  assert.match(shortcuts, /role="alert"/);
+  assert.match(shortcuts, /event\.key === 'Escape'/);
+  assert.doesNotMatch(shortcuts, /invoke\(|cad_command/);
 });
 
 test('the Shortcuts rows mirror the real key table in default order', async () => {
@@ -288,6 +298,10 @@ test('the new Preferences files avoid product branding and development wording',
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptShortcutsPage.tsx',
+    'domains/concept/shortcut-defaults.ts',
+    'domains/concept/shortcut-commands.ts',
+    'domains/concept/shortcut-overrides.ts',
     'domains/concept/concept-preferences.css',
   ]) {
     const source = await readModule(file);
