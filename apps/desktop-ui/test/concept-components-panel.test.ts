@@ -289,7 +289,10 @@ test('the Components stylesheet matches the measured reference metrics and colou
   assert.ok(css.includes(`color: ${fixture.action.disabledText};`));
   assert.ok(css.includes(`color: ${fixture.action.text};`));
   assert.ok(css.includes(`font-size: ${fixture.action.fontSize}px;`));
-  assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble/i, 'no copied reference image');
+  // Comments may name the fixture file; the CSS rules themselves must carry
+  // no copied reference image or product name.
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(rules, /url\(|data:image|SketchUp|Trimble/i, 'no copied reference image');
   // The component loads its own stylesheet instead of editing shared regions.
   const source = await readModule('domains/concept/ComponentsPanel.tsx');
   assert.match(source, /import '\.\/concept-components\.css';/);
