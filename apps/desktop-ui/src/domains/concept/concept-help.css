@@ -1,0 +1,312 @@
+/* Help Center window: a fixed overlay and a 704 x 470 desktop window with the
+ * dark title bar, the category sidebar, the searchable tool list and the
+ * selected tool's detail pane. Everything is scoped to `.concept-help*`. */
+.concept-help-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 74;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .32);
+}
+.concept-help {
+  display: flex;
+  flex-direction: column;
+  width: min(704px, calc(100vw - 32px));
+  height: 470px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #000000;
+  box-shadow: 0 16px 40px -12px rgba(var(--shadow-rgb), .45);
+  font-family: "Segoe UI", "Noto Sans", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.concept-help__titlebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 31px;
+  padding: 0 4px 0 8px;
+  background: #4c4a48;
+  color: #ffffff;
+}
+.concept-help__title-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1e6fb8;
+}
+.concept-help__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-help__close-x {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+.concept-help__close-x:hover {
+  background: #5d5b59;
+}
+.concept-help__close-x:focus-visible {
+  outline: 1px solid #ffffff;
+  outline-offset: -2px;
+}
+.concept-help__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.concept-help__categories {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 126px;
+  padding: 8px 6px;
+  box-sizing: border-box;
+  border-right: 1px solid #e0e0e0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.concept-help__category {
+  display: block;
+  width: 100%;
+  height: 23px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #000000;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.concept-help__category:hover {
+  background: #eef6fd;
+}
+.concept-help__category.is-active {
+  background: #cce8ff;
+}
+.concept-help__category:focus-visible {
+  outline: 1px dotted #000000;
+  outline-offset: -1px;
+}
+.concept-help__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+.concept-help__search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid #8a8a8a;
+  background: #ffffff;
+}
+.concept-help__search:focus-within {
+  border-color: #1e6fb8;
+}
+.concept-help__search-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: #555555;
+}
+.concept-help__search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #000000;
+  font: inherit;
+}
+.concept-help__workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+}
+.concept-help__results {
+  flex: 0 0 auto;
+  width: 230px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #8a8a8a;
+  background: #ffffff;
+}
+.concept-help__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-color: #858585 #f0f0f0;
+  scrollbar-width: thin;
+}
+.concept-help__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: #000000;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.concept-help__row:hover {
+  background: #eef6fd;
+}
+.concept-help__row.is-selected {
+  background: #cce8ff;
+}
+.concept-help__row:focus-visible {
+  outline: 1px dotted #000000;
+  outline-offset: -1px;
+}
+.concept-help__row-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: #3c3f41;
+}
+.concept-help__row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-help__row-key {
+  flex: 0 0 auto;
+  color: #555555;
+  font-size: 11px;
+}
+.concept-help__empty {
+  padding: 12px 10px;
+  color: #555555;
+}
+.concept-help__detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: #f7f7f7;
+  border: 1px solid #d0d0d0;
+}
+.concept-help__detail-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.concept-help__hint {
+  margin: 0;
+  color: #333333;
+  line-height: 1.4;
+}
+.concept-help__facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.concept-help__fact {
+  display: flex;
+  gap: 8px;
+}
+.concept-help__fact dt {
+  flex: 0 0 64px;
+  color: #555555;
+}
+.concept-help__fact dd {
+  margin: 0;
+}
+.concept-help__command {
+  font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+  font-size: 11px;
+}
+.concept-help__run {
+  align-self: flex-start;
+  min-width: 104px;
+  height: 27px;
+  padding: 0 12px;
+  border: 1px solid #005fb8;
+  background: #005fb8;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+.concept-help__run:hover:not(:disabled) {
+  background: #1a6fc0;
+}
+.concept-help__run:disabled {
+  border-color: #cfcfcf;
+  background: #f0f0f0;
+  color: #787878;
+  cursor: default;
+}
+.concept-help__run:focus-visible {
+  outline: 2px solid #7ec8f2;
+  outline-offset: 1px;
+}
+.concept-help__error {
+  margin: 0;
+  color: #b3261e;
+}
+.concept-help__detail-empty {
+  margin: 0;
+  color: #555555;
+}
+.concept-help__footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-top: 1px solid #e0e0e0;
+  color: #555555;
+}

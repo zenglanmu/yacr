@@ -170,8 +170,12 @@ test('Camera, Tools, Extensions, Help and View carry the audited rows', () => {
 
   assert.deepEqual(rowIds('help'), ['HELPCENTER', 'ABOUT', 'SHORTCUTS']);
   assert.equal(item('help', 'ABOUT').action, SHELL_ACTIONS.about);
-  assert.equal(item('help', 'HELPCENTER').pendingKey, PENDING);
-  assert.equal(item('help', 'HELPCENTER').command, undefined);
+  const helpCenter = item('help', 'HELPCENTER');
+  assert.equal(helpCenter.action, SHELL_ACTIONS.conceptHelp);
+  assert.equal(helpCenter.labelKey, 'concept.tool.help_center');
+  assert.equal(helpCenter.pendingKey, undefined);
+  assert.equal(helpCenter.command, undefined);
+  assert.equal(helpCenter.standardView, undefined);
   const shortcuts = item('help', 'SHORTCUTS');
   assert.equal(shortcuts.action, SHELL_ACTIONS.conceptShortcuts);
   assert.equal(shortcuts.pendingKey, undefined);
@@ -223,7 +227,7 @@ test('every menu action resolves in the shell or panel action table', () => {
 
   for (const key of [
     'domainTray', 'conceptManageTrays', 'conceptNewTray', 'conceptModelInfo', 'conceptPreferences',
-    'conceptShortcuts', 'outliner', 'matchPhoto', 'conceptToolbars', 'make2d',
+    'conceptShortcuts', 'conceptHelp', 'outliner', 'matchPhoto', 'conceptToolbars', 'make2d',
   ]) {
     assert.equal(typeof PANEL_ACTIONS[key], 'function', `PANEL_ACTIONS.${key} is not wired`);
   }

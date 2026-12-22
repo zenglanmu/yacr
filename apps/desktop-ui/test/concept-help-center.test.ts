@@ -1,0 +1,442 @@
+// Concept Help Center (round 131).
+//
+// The catalog rows are checked against the real command-bearing toolbar and
+// menu items, the live shortcut store drives the shortcut view and the detail
+// pane, Run Tool is gated by the shell admission and rides the one submit
+// funnel, and the Help menu entry opens the same chrome-local store. These
+// suites run plain Node: the window itself is source-checked because there is
+// no DOM.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
+import { CONCEPT_TOOLBAR } from '../src/domains/concept/toolbar.ts';
+import { CONCEPT_SHORTCUT_COMMANDS } from '../src/domains/concept/shortcut-commands.ts';
+import { CONCEPT_DEFAULT_SHORTCUTS } from '../src/domains/concept/shortcut-defaults.ts';
+import {
+  CONCEPT_HELP_CATEGORIES,
+  CONCEPT_HELP_ENTRIES,
+  conceptHelpEntryForCommand,
+  conceptHelpEntryShortcut,
+  conceptHelpRunBlock,
+  filterConceptHelpEntries,
+} from '../src/domains/concept/help.ts';
+import {
+  EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
+  clearShortcut,
+  resetAllShortcuts,
+  resetConceptShortcutStoreForTests,
+  setConceptShortcutStorageForTests,
+  setShortcut,
+  shortcutOverridesSnapshot,
+  subscribeConceptShortcuts,
+} from '../src/domains/concept/shortcut-overrides.ts';
+import {
+  closeConceptHelpDialog,
+  conceptHelpDialogOpen,
+  openConceptHelpDialog,
+  subscribeConceptHelpDialog,
+} from '../src/domains/concept/help-dialog.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { commandAllowedInDomain } from '../src/commands/command-domains.ts';
+
+const CONCEPT_FIXTURE = new URL('./fixtures/sketchup-2024-concept.json', import.meta.url);
+const HELP_FIXTURE = new URL('./fixtures/sketchup-2026-help-center.json', import.meta.url);
+const BRAND_OR_DEV_COPY = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bstub\b|\bpending\b/i;
+const SOURCE_BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bstub\b|(?<!\.)\bpending\b/i;
+const EXTERNAL_LINK = /https?:\/\/|www\./i;
+
+const HELP_KEYS = [
+  'concept.help.categories',
+  'concept.help.category.all',
+  'concept.help.category.draw',
+  'concept.help.category.edit',
+  'concept.help.category.view',
+  'concept.help.category.file',
+  'concept.help.category.shortcuts',
+  'concept.help.search_label',
+  'concept.help.search_placeholder',
+  'concept.help.results',
+  'concept.help.empty',
+  'concept.help.detail',
+  'concept.help.select_tool',
+  'concept.help.shortcut',
+  'concept.help.shortcut_none',
+  'concept.help.command',
+  'concept.help.run',
+  'concept.help.run_unavailable',
+  'concept.help.run_no_document',
+  'concept.help.run_failed',
+  'concept.help.no_hint',
+  'concept.help.close',
+  'concept.help.subtitle',
+];
+
+function fakeStorage() {
+  const store = {};
+  return {
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    },
+    setItem(key, value) {
+      store[key] = String(value);
+    },
+  };
+}
+
+function localizer(catalog) {
+  return key => catalog[key] ?? key;
+}
+
+async function catalogs() {
+  return {
+    en: await readCatalog('en'),
+    zh: await readCatalog('zh-CN'),
+  };
+}
+
+function collectRealCommands() {
+  const commands = [];
+  const seen = new Set();
+  function visit(item) {
+    if (item.pendingKey === undefined && 'command' in item && typeof item.command === 'string') {
+      const token = item.command.trim().toUpperCase();
+      if (token.length > 0 && commandAllowedInDomain(token, 'concept') && !seen.has(token)) {
+        seen.add(token);
+        commands.push(token);
+      }
+    }
+    for (const variant of item.variants ?? []) visit(variant);
+  }
+  for (const panel of CONCEPT_TOOLBAR) {
+    for (const item of panel.items) visit(item);
+  }
+  for (const tab of CONCEPT_MENUS) {
+    for (const panel of tab.panels) {
+      for (const item of panel.items) visit(item);
+    }
+  }
+  return commands;
+}
+
+test('help entries are exactly the real concept command rows and add no invented tools', () => {
+  const expected = collectRealCommands();
+  assert.ok(expected.length >= 40, `expected the real command catalog, got ${expected.length}`);
+  assert.deepEqual(CONCEPT_HELP_ENTRIES.map(entry => entry.command), expected);
+  assert.deepEqual(
+    CONCEPT_HELP_ENTRIES.map(entry => entry.command),
+    CONCEPT_SHORTCUT_COMMANDS.map(entry => entry.command),
+    'the help catalog and the bindable command catalog stay one set',
+  );
+  for (const entry of CONCEPT_HELP_ENTRIES) {
+    assert.match(entry.command, /^[A-Z0-9][A-Z0-9 .-]*$/);
+    assert.ok(['draw', 'edit', 'view', 'file'].includes(entry.category));
+    assert.ok(entry.labelKey.length > 0);
+    assert.ok(entry.icon.length > 0);
+    assert.ok(entry.hintKey === null || entry.hintKey.length > 0);
+  }
+  for (const pendingId of [
+    'HIDDENGEOMETRY', 'EXTENSIONWAREHOUSE', 'WAREHOUSE3D',
+    'COLLABORATIONBAR', 'COMPONENTOPTIONS', 'COMPONENTATTRIBUTES',
+  ]) {
+    assert.equal(conceptHelpEntryForCommand(pendingId), null, `${pendingId} has no real command`);
+  }
+  assert.equal(conceptHelpEntryForCommand('NOT_A_REAL_COMMAND'), null);
+  assert.equal(conceptHelpEntryForCommand(''), null);
+  assert.equal(conceptHelpEntryForCommand(null), null);
+
+  const line = conceptHelpEntryForCommand('line');
+  assert.ok(line, 'the lookup canonicalizes the token');
+  assert.equal(line.labelKey, 'draw.kind.line');
+  assert.equal(line.category, 'draw');
+  assert.equal(line.hintKey, 'concept.status.hint.line', 'the real tool hint fills the description');
+  assert.equal(conceptHelpEntryForCommand('ORBIT').category, 'view');
+  assert.equal(conceptHelpEntryForCommand('ERASE').category, 'edit');
+  assert.equal(conceptHelpEntryForCommand('NEW').category, 'file');
+  assert.equal(conceptHelpEntryForCommand('MATERIALS').category, 'edit');
+
+  for (const command of Object.values(CONCEPT_DEFAULT_SHORTCUTS)) {
+    assert.ok(
+      conceptHelpEntryForCommand(command),
+      `${command} has a default binding but no help entry`,
+    );
+  }
+});
+
+test('categories and case-insensitive search filter the real entries and end in a neutral empty state', async () => {
+  const { en, zh } = await catalogs();
+  const tEn = localizer(en);
+  const tZh = localizer(zh);
+  const all = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', '', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.equal(all.length, CONCEPT_HELP_ENTRIES.length);
+
+  for (const id of ['draw', 'edit', 'view', 'file']) {
+    const rows = filterConceptHelpEntries(
+      CONCEPT_HELP_ENTRIES, id, '', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+    );
+    assert.ok(rows.length > 0, `${id} has real rows`);
+    assert.ok(rows.every(row => row.category === id));
+  }
+
+  const lower = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', 'line', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  const upper = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', 'LINE', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.deepEqual(upper.map(entry => entry.command), lower.map(entry => entry.command));
+  assert.ok(lower.some(entry => entry.command === 'LINE'));
+
+  const zhRows = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', '直线', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tZh,
+  );
+  assert.ok(zhRows.some(entry => entry.command === 'LINE'), 'the localized label is searchable');
+
+  const commandRows = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', 'hideos', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.ok(commandRows.some(entry => entry.command === 'HIDEOBJECTS'), 'the command token is searchable');
+
+  const hintRows = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', 'click the start point', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.ok(hintRows.some(entry => entry.command === 'LINE'), 'the real hint text is searchable');
+
+  const empty = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', '__no_such_tool__', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.deepEqual(empty, []);
+
+  const crossTopic = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'draw', 'hideos', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.deepEqual(crossTopic, [], 'the selected category scopes the search');
+
+  const shortcuts = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'shortcuts', '', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.ok(shortcuts.some(entry => entry.command === 'LINE'));
+  assert.ok(shortcuts.some(entry => entry.command === 'FIT'));
+  assert.ok(shortcuts.every(entry => conceptHelpEntryShortcut(
+    entry.command, EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
+  ) !== null));
+  assert.equal(
+    shortcuts.length,
+    CONCEPT_HELP_ENTRIES.filter(entry => conceptHelpEntryShortcut(
+      entry.command, EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
+    ) !== null).length,
+  );
+});
+
+test('the shortcut view and detail pane follow defaults plus live overrides', () => {
+  setConceptShortcutStorageForTests(fakeStorage());
+  resetConceptShortcutStoreForTests();
+  try {
+    assert.equal(conceptHelpEntryShortcut('OFFSET', EMPTY_CONCEPT_SHORTCUT_OVERRIDES), 'F');
+    assert.equal(conceptHelpEntryShortcut('FIT', EMPTY_CONCEPT_SHORTCUT_OVERRIDES), 'Shift+Z');
+    assert.equal(conceptHelpEntryShortcut('NOT_A_COMMAND', EMPTY_CONCEPT_SHORTCUT_OVERRIDES), null);
+
+    const before = filterConceptHelpEntries(
+      CONCEPT_HELP_ENTRIES, 'shortcuts', '', shortcutOverridesSnapshot(), key => key,
+    );
+    assert.ok(before.some(entry => entry.command === 'OFFSET'));
+
+    let calls = 0;
+    const off = subscribeConceptShortcuts(() => { calls += 1; });
+    try {
+      assert.deepEqual(setShortcut('OFFSET', 'w'), { ok: true, changed: true, persisted: true });
+      assert.ok(calls > 0, 'the shortcut store notifies the window');
+      const custom = shortcutOverridesSnapshot();
+      assert.deepEqual(custom, { OFFSET: 'w' });
+      assert.equal(conceptHelpEntryShortcut('OFFSET', custom), 'W');
+      const withCustom = filterConceptHelpEntries(
+        CONCEPT_HELP_ENTRIES, 'shortcuts', '', custom, key => key,
+      );
+      assert.ok(withCustom.some(entry => entry.command === 'OFFSET'));
+
+      assert.deepEqual(clearShortcut('LINE', 'l'), { ok: true, changed: true, persisted: true });
+      const cleared = shortcutOverridesSnapshot();
+      assert.deepEqual(cleared, { OFFSET: 'w', LINE: null });
+      assert.equal(conceptHelpEntryShortcut('LINE', cleared), null, 'a disabled default leaves no key');
+      const after = filterConceptHelpEntries(
+        CONCEPT_HELP_ENTRIES, 'shortcuts', '', cleared, key => key,
+      );
+      assert.equal(after.some(entry => entry.command === 'LINE'), false);
+      assert.ok(after.some(entry => entry.command === 'OFFSET'));
+    } finally {
+      off();
+    }
+  } finally {
+    resetAllShortcuts();
+    resetConceptShortcutStoreForTests();
+    setConceptShortcutStorageForTests(undefined);
+  }
+});
+
+test('Run Tool is gated by the shell and rides the one submit funnel', async () => {
+  assert.equal(conceptHelpRunBlock('LINE', true, false, true), null);
+  assert.equal(conceptHelpRunBlock('LINE', true, true, true), 'busy');
+  assert.equal(conceptHelpRunBlock('LINE', false, false, false), 'no_document');
+  assert.equal(conceptHelpRunBlock('LINE', false, false, true), 'unavailable');
+  assert.equal(conceptHelpRunBlock('', true, false, true), 'unavailable');
+  assert.equal(conceptHelpRunBlock(null, true, false, true), 'unavailable');
+
+  const source = await readModule('domains/concept/ConceptHelpDialog.tsx');
+  assert.ok(source.includes("import { useI18n, useShell } from '../../context.ts';"));
+  assert.ok(source.includes('const shell = useShell();'));
+  assert.ok(source.includes('shell.canCommand(selected.command)'));
+  assert.equal(
+    source.split('shell.submitCommand(').length - 1,
+    1,
+    'the window has exactly one submit call',
+  );
+  assert.ok(source.includes('shell.submitCommand(command)'));
+  assert.ok(source.includes('busy || shell.pending'));
+  assert.ok(source.includes('disabled={block !== null}'));
+  assert.ok(source.includes("t('concept.help.run_no_document')"));
+  assert.ok(source.includes("t('concept.help.run_unavailable')"));
+  assert.ok(source.includes("t('concept.help.run_failed'"));
+  assert.ok(source.includes("reason instanceof Error ? reason.message : String(reason ?? '')"));
+  assert.match(source, /await shell\.submitCommand\(command\)[\s\S]{0,240}closeConceptHelpDialog\(\)/);
+  assert.match(source, /catch \(reason\) \{[\s\S]{0,260}setError\([\s\S]{0,200}return;/);
+  assert.equal(source.includes('invoke('), false, 'no second host call');
+  assert.equal(source.includes("'cad_command'"), false, 'no direct router command');
+  assert.equal(source.includes('runCommand('), false);
+  assert.equal(source.includes('runAction('), false);
+});
+
+test('Help > Help Center opens the real chrome-local store and is no longer pending', async () => {
+  closeConceptHelpDialog();
+  assert.equal(conceptHelpDialogOpen(), false);
+  let calls = 0;
+  const off = subscribeConceptHelpDialog(() => { calls += 1; });
+  openConceptHelpDialog();
+  assert.equal(conceptHelpDialogOpen(), true);
+  assert.equal(calls, 1);
+  openConceptHelpDialog();
+  assert.equal(calls, 1, 'opening an open window is a no-op');
+  closeConceptHelpDialog();
+  assert.equal(conceptHelpDialogOpen(), false);
+  assert.equal(calls, 2);
+  closeConceptHelpDialog();
+  assert.equal(calls, 2, 'closing a closed window is a no-op');
+  off();
+  openConceptHelpDialog();
+  assert.equal(calls, 2, 'unsubscribed listeners stop receiving notifications');
+  closeConceptHelpDialog();
+
+  const helpTab = CONCEPT_MENUS.find(entry => entry.id === 'help');
+  assert.ok(helpTab);
+  const rows = helpTab.panels.flatMap(panel => [...panel.items]);
+  assert.deepEqual(rows.map(row => row.id), ['HELPCENTER', 'ABOUT', 'SHORTCUTS']);
+  const row = rows[0];
+  assert.equal(row.action, SHELL_ACTIONS.conceptHelp);
+  assert.equal(row.action, 'conceptHelp');
+  assert.equal(row.labelKey, 'concept.tool.help_center');
+  assert.equal(row.pendingKey, undefined);
+  assert.equal(row.command, undefined);
+  assert.equal(row.standardView, undefined);
+  for (const shared of [SHELL_ACTIONS.options, SHELL_ACTIONS.plugins, SHELL_ACTIONS.about]) {
+    assert.notEqual(row.action, shared, 'the Help row uses its own concept-specific action');
+  }
+  assert.equal(typeof PANEL_ACTIONS.conceptHelp, 'function');
+  PANEL_ACTIONS.conceptHelp();
+  assert.equal(conceptHelpDialogOpen(), true);
+  closeConceptHelpDialog();
+
+  const fixture = JSON.parse(await readFile(CONCEPT_FIXTURE, 'utf8'));
+  assert.deepEqual([...fixture.pendingTools].sort(), [
+    'COLLABORATIONBAR',
+    'COMPONENTATTRIBUTES',
+    'COMPONENTOPTIONS',
+    'EXTENSIONWAREHOUSE',
+    'HIDDENGEOMETRY',
+    'WAREHOUSE3D',
+  ]);
+  assert.equal(fixture.pendingTools.includes('HELPCENTER'), false);
+
+  const host = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  assert.match(host, /import \{ ConceptHelpDialog \} from '\.\/ConceptHelpDialog\.tsx';/);
+  assert.match(host, /<ConceptHelpDialog \/>/);
+
+  const dialog = await readModule('domains/concept/ConceptHelpDialog.tsx');
+  assert.ok(dialog.includes('role="dialog"'));
+  assert.ok(dialog.includes('aria-modal="true"'));
+  assert.ok(dialog.includes('aria-labelledby="concept-help-title"'));
+  assert.ok(dialog.includes("t('concept.tool.help_center')"));
+  assert.ok(dialog.includes("aria-label={t('concept.help.close')}"));
+  assert.ok(dialog.includes("event.key !== 'Escape'"));
+  assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
+  assert.ok(dialog.includes('previous.focus()'));
+  assert.ok(dialog.includes('searchRef.current?.focus()'));
+  assert.ok(dialog.includes("aria-label={t('concept.help.categories')}"));
+  assert.ok(dialog.includes("aria-label={t('concept.help.search_label')}"));
+  assert.ok(dialog.includes("aria-label={t('concept.help.results')}"));
+  assert.ok(dialog.includes("t('concept.help.empty')"));
+  assert.ok(dialog.includes('aria-pressed={isSelected}'));
+  assert.ok(dialog.includes('aria-live="polite"'));
+  assert.ok(dialog.includes('useSyncExternalStore('));
+  assert.ok(dialog.includes('subscribeConceptShortcuts'));
+  assert.ok(dialog.includes('shortcutOverridesSnapshot'));
+  assert.ok(dialog.includes('subscribeConceptHelpDialog'));
+  assert.ok(dialog.includes('conceptHelpDialogOpen'));
+  assert.ok(dialog.includes('subscribeConceptHelpDialog'));
+});
+
+test('the Help Center copy is bilingual, catalog-backed and free of brand or development wording', async () => {
+  const { en, zh } = await catalogs();
+  for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
+    for (const key of HELP_KEYS) {
+      assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
+      assert.ok(catalog[key].length > 0, `${locale} ${key} is empty`);
+      assert.doesNotMatch(catalog[key], BRAND_OR_DEV_COPY, `${locale} ${key}`);
+    }
+    const t = localizer(catalog);
+    for (const category of CONCEPT_HELP_CATEGORIES) {
+      assert.equal(typeof catalog[category.labelKey], 'string', `${locale} is missing ${category.labelKey}`);
+      assert.doesNotMatch(t(category.labelKey), BRAND_OR_DEV_COPY);
+    }
+    for (const entry of CONCEPT_HELP_ENTRIES) {
+      assert.equal(typeof catalog[entry.labelKey], 'string', `${locale} is missing ${entry.labelKey}`);
+      if (entry.hintKey !== null) {
+        assert.equal(typeof catalog[entry.hintKey], 'string', `${locale} is missing ${entry.hintKey}`);
+      }
+    }
+  }
+  assert.ok(en['concept.help.run_failed'].includes('{reason}'));
+  assert.ok(zh['concept.help.run_failed'].includes('{reason}'));
+
+  for (const file of [
+    'domains/concept/help.ts',
+    'domains/concept/help-dialog.ts',
+    'domains/concept/ConceptHelpDialog.tsx',
+    'domains/concept/concept-help.css',
+  ]) {
+    const source = await readModule(file);
+    assert.doesNotMatch(source, SOURCE_BANNED, `${file} contains wording that must stay out of the UI`);
+    assert.doesNotMatch(source, EXTERNAL_LINK, `${file} must stay a local reference with no links`);
+  }
+});
+
+test('the Help Center window uses the measured desktop geometry and colors', async () => {
+  const fx = JSON.parse(await readFile(HELP_FIXTURE, 'utf8'));
+  const css = await readModule('domains/concept/concept-help.css');
+  assert.deepEqual(fx.categories, CONCEPT_HELP_CATEGORIES.map(entry => entry.id));
+  assert.match(css, new RegExp(`z-index:\\s*${fx.layerZIndex}`));
+  assert.match(css, new RegExp(`width:\\s*min\\(${fx.window.width}px, calc\\(100vw - 32px\\)\\)`));
+  assert.match(css, new RegExp(`height:\\s*${fx.window.height}px`));
+  assert.match(css, new RegExp(`border:\\s*1px solid ${fx.window.border}`));
+  assert.match(css, new RegExp(`height:\\s*${fx.title.height}px[\\s\\S]*?background:\\s*${fx.title.background}`));
+  assert.match(css, new RegExp(`width:\\s*${fx.sidebar.width}px`));
+  assert.match(css, new RegExp(`height:\\s*${fx.search.height}px[\\s\\S]*?border:\\s*1px solid ${fx.search.border}`));
+  assert.match(css, new RegExp(`width:\\s*${fx.list.width}px[\\s\\S]*?border:\\s*1px solid ${fx.list.border}`));
+  assert.match(css, new RegExp(`height:\\s*${fx.list.rowHeight}px`));
+  assert.match(css, new RegExp(`scrollbar-color:\\s*${fx.list.scrollbarThumb}\\s+${fx.list.scrollbarTrack}`));
+  assert.match(css, new RegExp(`background:\\s*${fx.detail.background}[\\s\\S]*?border:\\s*1px solid ${fx.detail.border}`));
+  assert.match(css, new RegExp(`\\.concept-help__run \\{[\\s\\S]*?height:\\s*${fx.button.height}px[\\s\\S]*?background:\\s*${fx.button.background}`));
+  assert.match(css, new RegExp(`\\.concept-help__run:disabled \\{[\\s\\S]*?background:\\s*${fx.button.disabledBackground}[\\s\\S]*?color:\\s*${fx.button.disabledText}`));
+});

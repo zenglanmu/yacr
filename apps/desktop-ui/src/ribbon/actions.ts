@@ -93,6 +93,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptExtensionManager: 'conceptExtensionManager',
   /**
+   * Opens the concept Help Center window. Chrome-local like the other concept
+   * windows: the dialog reads the real toolbar/menu command catalog and the
+   * live shortcut store, so the row is a shell action with no router command.
+   */
+  conceptHelp: 'conceptHelp',
+  /**
    * Opens the concept Model Info window. Chrome-local like Preferences: the
    * dialog reads the live document status and has no payload-free command.
    */

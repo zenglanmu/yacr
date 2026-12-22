@@ -219,7 +219,9 @@ const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extension
 ]);
 
 const HELP = panel('concept.help.about', 'concept.section.about', [
-  pending('HELPCENTER', 'concept.tool.help_center', 'info'),
+  // The in-app Help Center reads the real toolbar/menu command catalog and the
+  // live shortcut bindings; it is a chrome-local action with no router command.
+  { id: 'HELPCENTER', labelKey: 'concept.tool.help_center', icon: 'info', action: SHELL_ACTIONS.conceptHelp },
   { id: 'ABOUT', labelKey: 'file.about', icon: 'app', action: SHELL_ACTIONS.about },
   // The real Shortcuts editor lives on the Preferences window; this row opens
   // that window on its Shortcuts page through the shared preferences store.

@@ -1,0 +1,22 @@
+{
+  "window": { "width": 704, "height": 470, "border": "#000000" },
+  "title": { "height": 31, "background": "#4c4a48" },
+  "layerZIndex": 74,
+  "sidebar": { "width": 126 },
+  "search": { "height": 28, "border": "#8a8a8a" },
+  "list": {
+    "width": 230,
+    "rowHeight": 24,
+    "border": "#8a8a8a",
+    "scrollbarThumb": "#858585",
+    "scrollbarTrack": "#f0f0f0"
+  },
+  "detail": { "background": "#f7f7f7", "border": "#d0d0d0" },
+  "button": {
+    "height": 27,
+    "background": "#005fb8",
+    "disabledBackground": "#f0f0f0",
+    "disabledText": "#787878"
+  },
+  "categories": ["all", "draw", "edit", "view", "file", "shortcuts"]
+}

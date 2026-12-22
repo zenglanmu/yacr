@@ -88,7 +88,6 @@ test('the domain fixtures keep the honest pending sets after Symbols and Replace
       'COMPONENTATTRIBUTES',
       'COMPONENTOPTIONS',
       'EXTENSIONWAREHOUSE',
-      'HELPCENTER',
       'HIDDENGEOMETRY',
       'WAREHOUSE3D',
     ],
