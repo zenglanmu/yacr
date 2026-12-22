@@ -4,7 +4,9 @@
 //! gates, seam refusals and wire shapes are the ones the IPC path runs.
 
 use super::*;
-use cad_ui_core::session::{CadRecoveryFiles, CadYmodelResources, RecoveryEntry};
+use cad_ui_core::session::{
+    CadRecentFiles, CadRecoveryFiles, CadYmodelResources, RecoveryEntry,
+};
 use std::sync::{Arc, Mutex};
 
 use crate::state::{lock, Shared};
@@ -31,6 +33,108 @@ impl crate::state::ShellRecoveryHost for RecordingRecovery {
         self.opened.lock().unwrap().push(key.to_string());
         Ok(())
     }
+}
+
+/// A recent seam that records pin requests and answers a real list.
+#[derive(Default)]
+struct RecordingRecent {
+    opened: Mutex<Vec<(String, String)>>,
+    pins: Mutex<Vec<(String, String, bool)>>,
+}
+
+impl RecordingRecent {
+    fn answer() -> CadRecentFiles {
+        CadRecentFiles::supported(Vec::new())
+    }
+}
+
+impl crate::state::ShellRecentHost for RecordingRecent {
+    fn list(&self) -> Result<CadRecentFiles, String> {
+        Ok(Self::answer())
+    }
+
+    fn open_recent(&self, opaque: &str, display_name: &str) -> Result<(), String> {
+        self.opened
+            .lock()
+            .unwrap()
+            .push((opaque.to_string(), display_name.to_string()));
+        Ok(())
+    }
+
+    fn set_pinned(
+        &self,
+        opaque: &str,
+        display_name: &str,
+        pinned: bool,
+    ) -> Result<CadRecentFiles, String> {
+        self.pins.lock().unwrap().push((
+            opaque.to_string(),
+            display_name.to_string(),
+            pinned,
+        ));
+        Ok(Self::answer())
+    }
+}
+
+#[test]
+fn the_recent_commands_refuse_by_name_without_a_seam() {
+    let shared = shared();
+    assert_eq!(
+        cad_recent_files_impl(&shared).expect_err("no seam must refuse"),
+        "unsupported-runtime: cad_recent_files"
+    );
+    assert_eq!(
+        cad_open_recent_impl(&shared, "/tmp/plan.dwg", "plan.dwg")
+            .expect_err("no seam must refuse"),
+        "unsupported-runtime: cad_open_recent"
+    );
+    assert_eq!(
+        cad_set_recent_pinned_impl(&shared, "/tmp/plan.dwg", "plan.dwg", true)
+            .expect_err("no seam must refuse"),
+        "unsupported-runtime: cad_set_recent_pinned"
+    );
+    assert_eq!(
+        cad_ui_core::session::SET_RECENT_PINNED_COMMAND,
+        "cad_set_recent_pinned"
+    );
+}
+
+#[test]
+fn a_configured_recent_seam_lists_opens_and_pins_the_validated_handle() {
+    let shared = shared();
+    let seam = Arc::new(RecordingRecent::default());
+    crate::state::configure_recent_host(&shared, seam.clone());
+
+    let list = cad_recent_files_impl(&shared).expect("the seam answers");
+    assert_eq!(list, CadRecentFiles::supported(Vec::new()));
+    cad_open_recent_impl(&shared, "/tmp/plan.dwg", "plan.dwg").expect("the seam opens");
+    assert_eq!(
+        seam.opened.lock().unwrap().clone(),
+        vec![("/tmp/plan.dwg".to_string(), "plan.dwg".to_string())]
+    );
+
+    // A blank handle is refused before the seam is called.
+    let error = cad_set_recent_pinned_impl(&shared, "  ", "plan.dwg", true)
+        .expect_err("empty handle");
+    assert!(error.starts_with("recent.invalid_payload:"), "{error}");
+    assert!(seam.pins.lock().unwrap().is_empty());
+
+    let updated = cad_set_recent_pinned_impl(&shared, "/tmp/plan.dwg", "plan.dwg", true)
+        .expect("the seam answers the updated list");
+    assert_eq!(updated, CadRecentFiles::supported(Vec::new()));
+    assert_eq!(
+        seam.pins.lock().unwrap().clone(),
+        vec![(
+            "/tmp/plan.dwg".to_string(),
+            "plan.dwg".to_string(),
+            true
+        )],
+        "the seam receives the handle, display name and marker only"
+    );
+
+    // The row wire spelling (camelCase, optional pinned) is pinned in
+    // `cad-ui-core`'s `session::recent` tests; this seam only forwards the
+    // session's real answer.
 }
 
 #[test]

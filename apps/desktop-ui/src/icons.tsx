@@ -304,6 +304,9 @@ const P = {
   menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
   start: <><path d="M4 11 12 4l8 7" /><path d="M6 10v10h12V10" /></>,
   drawing: <><rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 16l4-4 3 3 3-4 6 6" /></>,
+  // Pushpin (start page Pinned column): a head over a shaft, the conventional
+  // "keep at the top" mark; its filled state is the row's own `pinned` fact.
+  pin: <><path d="M9 3h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 13v8" /></>,
   alert: <><path d="M12 4 21 20H3z" /><path d="M12 10v5M12 17.6h.01" /></>,
   spinner: <><path d="M12 4a8 8 0 1 1-8 8" /></>,
   // Quick View refresh: the conventional circular arrow. It marks the one

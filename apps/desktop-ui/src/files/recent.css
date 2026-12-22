@@ -3,11 +3,15 @@
  * Component-scoped on purpose: the start page owns this list, and these rules
  * use the shared theme tokens (`--row-hover`, `--pressed`, `--field`, `--line-soft`,
  * `--focus`, `--danger`, `--accent-text`) so dark and light need no second copy.
- * The recent view is a three-column table (Name / File Type / Last Opened) whose
- * rows are real buttons: at least 44px high in every layout, because the compact
- * layout has no hover and the same row is the touch target there. Long names and
- * values ellipsize; the button title keeps the full name/refusal. Recovery rows
- * reuse the same button frame with the two-column icon + stacked text layout.
+ * The recent view is a four-column table (Name / File Type / Last Opened /
+ * Pinned) whose rows are real buttons: at least 44px high in every layout,
+ * because the compact layout has no hover and the same row is the touch target
+ * there. The Pinned cell is a separate real toggle button (a sibling, never
+ * nested inside the open button) overlaid on the row's fourth track; pinned
+ * rows sort first in the component while the host keeps its own order. Long
+ * names and values ellipsize; the button title keeps the full name/refusal.
+ * Recovery rows reuse the same button frame with the two-column icon + stacked
+ * text layout.
  */
 .recent-files { display: flex; flex-direction: column; min-width: 0; }
 
@@ -32,12 +36,12 @@
   color: var(--danger);
 }
 
-/* Table header and row share one three-column track so Name / File Type / Last
-   Opened stay aligned at every width. */
+/* Table header and row share one four-column track so Name / File Type / Last
+   Opened / Pinned stay aligned at every width. */
 .recent-files__header,
 .recent-files__row {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(56px, .6fr) minmax(104px, .8fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(56px, .6fr) minmax(104px, .8fr) 32px;
   align-items: center; gap: 8px;
   width: 100%;
   padding: 6px 8px;
@@ -125,16 +129,43 @@
   font-size: 11.5px; font-variant-numeric: tabular-nums;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* The Pinned toggle is a real button in the row's fourth track, layered above
+   the open button's empty fourth cell. Its dim outline is the unpinned state;
+   `is-pinned` (driven by the host's persisted marker, never a local guess)
+   fills it in the accent color. */
+.recent-files__item { position: relative; }
+.recent-files__pin {
+  position: absolute; top: 50%; right: 10px;
+  transform: translateY(-50%);
+  display: grid; place-items: center;
+  width: 28px; height: 28px;
+  border: 1px solid transparent; border-radius: var(--radius);
+  background: transparent; color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.recent-files__pin:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
+.recent-files__pin:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.recent-files__pin:disabled { color: var(--text-disabled); cursor: not-allowed; }
+.recent-files__pin.is-pinned {
+  background: var(--field);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
 .recent-files__path {
   color: var(--text-dim);
   font-family: var(--font-mono); font-size: 11px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* A reopen refusal: one inline row above the list, worded by the catalog's
-   `start.recent_failed`/`start.recovery_open_failed` (the real name and the
-   host's reason, not a generic sentence). The list itself is unchanged, so the
-   failed row stays clickable. */
+/* A reopen or pin refusal: one inline row above the list, worded by the
+   catalog's `start.recent_failed`/`start.recent_pin_failed`/
+   `start.recovery_open_failed` (the real name and the host's reason, not a
+   generic sentence). The list itself is unchanged, so the row stays clickable. */
 .recent-files__error {
   margin: 0 0 8px;
   padding: 6px 8px;

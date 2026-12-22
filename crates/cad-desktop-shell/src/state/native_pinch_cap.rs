@@ -48,10 +48,11 @@ pub trait ShellPopupHost: Send + Sync {
 /// The platform side of the recent-drawings commands.
 ///
 /// Recent drawings are a **host file capability** (the durable list and the
-/// reopen gesture), not CAD document data: the `CadSession` is `!Send` and owned
-/// by the owner thread, so the shared command layer cannot read it directly. A
-/// host installs one seam that knows how to marshal the two calls onto its
-/// session thread; a host that installs none refuses by name
+/// reopen gesture and the pinned marker), not CAD document data: the
+/// `CadSession` is `!Send` and owned by the owner thread, so the shared command
+/// layer cannot read it directly. A host installs one seam that knows how to
+/// marshal the three calls onto its session thread; a host that installs none
+/// refuses by name
 /// (`unsupported-runtime: cad_recent_files`), never with an empty list that
 /// would look like "no recent drawings".
 ///
@@ -66,6 +67,20 @@ pub trait ShellRecentHost: Send + Sync {
     /// is the caller's row label; the host revalidates the handle against its
     /// own list and uses the stored name.
     fn open_recent(&self, opaque: &str, display_name: &str) -> Result<(), String>;
+
+    /// Set one recorded entry's pinned marker and answer the updated real list.
+    /// The host validates the handle against its own durable list (an unknown
+    /// or blank handle is refused without a write), persists the marker and
+    /// rolls it back on a failed write; the list order/openedAt/cap are
+    /// unchanged. A seam whose session has not started yet refuses by name
+    /// (`unsupported-runtime: cad_set_recent_pinned`) rather than writing the
+    /// durable file behind the host's back.
+    fn set_pinned(
+        &self,
+        opaque: &str,
+        display_name: &str,
+        pinned: bool,
+    ) -> Result<CadRecentFiles, String>;
 }
 /// The platform side of the recovery-snapshot commands.
 ///

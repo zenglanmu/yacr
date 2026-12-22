@@ -3,7 +3,7 @@
 //! Recent drawings are a host file capability, but the durable list lives on the
 //! `!Send` [`CadSession`] (the host core) owned by the GTK main thread. The
 //! shared command layer therefore cannot read it directly; this seam marshals
-//! the two calls through [`crate::main_thread`] and answers with the session's
+//! the three calls through [`crate::main_thread`] and answers with the session's
 //! own list/refusal (never a fabricated row).
 //!
 //! Before the native session exists (it is created on the first tick after the
@@ -12,6 +12,8 @@
 //! an `unsupported` answer would be wrong, and the durable rows are real. On the
 //! `dom-canvas` carrier there is no native session by design; that path refuses
 //! by name (the chrome routes it to the wasm adapter, which refuses too).
+//! A pin write before the session exists is refused by name (there is no host
+//! state to persist through yet; writing the file directly would race it).
 //!
 //! [`CadSession`]: cad_ui_core::session::CadSession
 
@@ -20,7 +22,9 @@ use std::sync::Arc;
 
 use cad_desktop_shell::state::ShellRecentHost;
 use cad_host::{recent_files_from_preference, RecentEntry};
-use cad_ui_core::session::{CadRecentFiles, OPEN_RECENT_COMMAND, RECENT_FILES_COMMAND};
+use cad_ui_core::session::{
+    CadRecentFiles, OPEN_RECENT_COMMAND, RECENT_FILES_COMMAND, SET_RECENT_PINNED_COMMAND,
+};
 
 use super::CAD;
 
@@ -54,6 +58,20 @@ impl ShellRecentHost for AppRecentHost {
         let display_name = display_name.to_string();
         crate::main_thread::on_main_thread(&app, move || {
             open_on_main_thread(&opaque, &display_name)
+        })
+    }
+
+    fn set_pinned(
+        &self,
+        opaque: &str,
+        display_name: &str,
+        pinned: bool,
+    ) -> Result<CadRecentFiles, String> {
+        let app = self.app.clone();
+        let opaque = opaque.to_string();
+        let display_name = display_name.to_string();
+        crate::main_thread::on_main_thread(&app, move || {
+            set_pinned_on_main_thread(&opaque, &display_name, pinned)
         })
     }
 }
@@ -91,4 +109,25 @@ fn open_on_main_thread(opaque: &str, display_name: &str) -> Result<(), String> {
             .map(|session| session.open_recent(opaque, display_name))
     })
     .unwrap_or_else(|| Err(format!("unsupported-runtime: {OPEN_RECENT_COMMAND}")))
+}
+
+/// Set one row's pinned marker on the CAD session's own thread and persist it.
+///
+/// Before the native session exists there is no host state to persist through
+/// (writing the file behind it would race the host's next write), so this is an
+/// explicit refusal; the list itself still reads from the durable file.
+fn set_pinned_on_main_thread(
+    opaque: &str,
+    display_name: &str,
+    pinned: bool,
+) -> Result<CadRecentFiles, String> {
+    if crate::backend::surface_mode() == crate::backend::SurfaceMode::DomCanvas {
+        return Err(format!("unsupported-runtime: {SET_RECENT_PINNED_COMMAND}"));
+    }
+    CAD.with(|cad| {
+        cad.borrow()
+            .as_ref()
+            .map(|session| session.set_recent_pinned(opaque, display_name, pinned))
+    })
+    .unwrap_or_else(|| Err(format!("unsupported-runtime: {SET_RECENT_PINNED_COMMAND}")))
 }

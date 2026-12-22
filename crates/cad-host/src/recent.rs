@@ -20,6 +20,14 @@
 //! invented one. An absent file, an absent key or a non-array value is normal
 //! and also yields the empty list.
 //!
+//! `pinned` is the one optional field on read: an older preference file has no
+//! such field on any row and reads as `false` (never pinned), while a
+//! **present** non-boolean value is still a wrong field type and untrusts the
+//! whole list. This host writes an explicit boolean on every row (the older
+//! reader ignores the unknown leaf; the older file still loads here). Pinning is
+//! a marker only: it never reorders the array, changes `openedAtMs` or alters
+//! the cap/dedupe rules — the UI sorts pinned rows first for display.
+//!
 //! The host never parses an opaque handle here: `location` is supplied by the
 //! platform ([`cad_platform::PlatformFiles::recent_location`]), and the handle
 //! itself is passed back to the platform unchanged when a row is reopened.
@@ -49,6 +57,12 @@ pub struct RecentEntry {
     pub opaque: String,
     pub location: Option<String>,
     pub opened_at_ms: u64,
+    /// Whether the user pinned this row on the start page. Missing in older
+    /// files (defaults to `false`); this build writes the explicit boolean on
+    /// every row. A present non-boolean value is a wrong field type and
+    /// untrusts the whole list (see the module docs).
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 impl RecentEntry {
@@ -160,6 +174,13 @@ pub fn record_success(
     location: Option<String>,
     now_ms: u64,
 ) {
+    // Re-opening a pinned row moves it to the front with its pin intact: the
+    // pin is a property of the file handle, not of its previous array index.
+    let pinned = entries
+        .iter()
+        .find(|entry| entry.opaque == target.opaque)
+        .map(|entry| entry.pinned)
+        .unwrap_or(false);
     entries.retain(|entry| entry.opaque != target.opaque);
     entries.insert(
         0,
@@ -168,6 +189,7 @@ pub fn record_success(
             opaque: target.opaque.clone(),
             location,
             opened_at_ms: now_ms,
+            pinned,
         },
     );
     entries.truncate(RECENT_FILES_CAP);
@@ -224,6 +246,45 @@ impl HostCore {
         if let Some(first) = self.recent_files.borrow().first() {
             self.files.set_recent_target(Some(&first.target()));
         }
+    }
+
+    /// Set one recorded recent drawing's pinned marker and persist it.
+    ///
+    /// The handle must be one of this host's own rows (the durable list is the
+    /// only source of a target, exactly like [`Self::open_recent`]); an unknown
+    /// or blank handle is refused before any state or file change, so a
+    /// crafted request never writes a preference. Pinning changes **only** the
+    /// marker: the array order, `openedAtMs`, dedupe and the cap are untouched
+    /// (the UI renders pinned rows first). A persistence failure restores the
+    /// previous list and returns the stable refusal, so a pin that the next
+    /// start would lose is never reported as set. Returns the updated real list.
+    pub fn set_recent_pinned(
+        &self,
+        opaque: &str,
+        display_name: &str,
+        pinned: bool,
+    ) -> CadResult<Vec<RecentEntry>> {
+        if opaque.trim().is_empty() {
+            return Err(CadError::InvalidInput(
+                "recent.invalid_payload: an empty file handle cannot be pinned".into(),
+            ));
+        }
+        let previous = self.recent_files.borrow().clone();
+        let Some(index) = previous.iter().position(|entry| entry.opaque == opaque) else {
+            return Err(CadError::InvalidInput(format!(
+                "recent.unknown: {display_name:?} is not in this host's recent drawings"
+            )));
+        };
+        if previous[index].pinned == pinned {
+            // An idempotent toggle is a real no-op: no write, no rollback risk.
+            return Ok(previous);
+        }
+        self.recent_files.borrow_mut()[index].pinned = pinned;
+        if let Err(error) = self.persist_preference() {
+            *self.recent_files.borrow_mut() = previous;
+            return Err(crate::settings::preference_persist_refusal(&error));
+        }
+        Ok(self.recent_files.borrow().clone())
     }
 
     /// Reopen one recorded recent drawing by its opaque handle.

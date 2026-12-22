@@ -8,9 +8,11 @@
 //
 // The page itself follows the start-tab shape: a left rail (brand, the real
 // Open/New actions, Recent/Recovery navigation) and one content view at a time.
-// Recent is a Name / File Type / Last Opened table derived from real host rows;
-// there is no Pinned, Announcements or Connect surface because this build has no
-// model for them. All copy is short and catalog-driven.
+// Recent is a Name / File Type / Last Opened / Pinned table derived from real
+// host rows; the Pinned cell is a real host-backed toggle (the host persists the
+// marker, the panel sorts pinned rows first and shows a failed write's real
+// reason). There is no Announcements or Connect surface because this build has
+// no model for them. All copy is short and catalog-driven.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
@@ -68,18 +70,35 @@ test('the start panel uses a left rail and one content view, with compact stacki
   assert.ok(panel.includes("setView('recovery')"));
   assert.ok(panel.includes("aria-current={view === 'recent' ? 'page' : undefined}"));
   assert.ok(panel.includes("aria-current={view === 'recovery' ? 'page' : undefined}"));
-  // Recent table: three real columns derived from the host row, plus a local filter.
+  // Recent table: four real columns derived from the host row, plus a local filter.
   assert.ok(panel.includes("t('start.column_name')"));
   assert.ok(panel.includes("t('start.column_file_type')"));
   assert.ok(panel.includes("t('start.column_last_opened')"));
+  assert.ok(panel.includes("t('start.column_pinned')"));
   assert.ok(panel.includes('recentFileType(entry)'));
   assert.ok(panel.includes('recentLastOpened(entry.openedAtMs)'));
   assert.ok(panel.includes('filterRecentEntries(recentEntries, query)'));
+  assert.ok(panel.includes('sortRecentEntries(filterRecentEntries(recentEntries, query))'));
   assert.ok(panel.includes('type="search"'));
   assert.ok(panel.includes("t('start.recent_search')"));
   assert.ok(panel.includes("t('start.recent_no_match')"));
+  // Pinned is a real host-backed toggle: separate button (never nested in the
+  // open button), real label/pressed state, disabled while its write is in
+  // flight, and a refusal is an inline alert with the host's own reason.
+  assert.ok(panel.includes('className="recent-files__item"'));
+  assert.ok(panel.includes('recent-files__pin'));
+  assert.ok(panel.includes('aria-label={pinLabel}'));
+  assert.ok(panel.includes('aria-pressed={entry.pinned}'));
+  assert.ok(panel.includes('title={pinLabel}'));
+  assert.ok(panel.includes('disabled={recent.pinBusy}'));
+  assert.ok(panel.includes('onClick={() => recent.pin(entry, !entry.pinned)}'));
+  assert.ok(panel.includes("t('start.pin'"));
+  assert.ok(panel.includes("t('start.unpin'"));
+  assert.ok(panel.includes("t('start.recent_pin_failed'"));
+  assert.ok(panel.includes('role="alert"'));
+  assert.equal(panel.includes('pinned: true'), false, 'the panel never paints a pin the host did not store');
   // No fake model-backed surfaces or columns.
-  for (const forbidden of ['Pinned', 'pinned', 'Announcements', 'Connect', 'Autodesk Projects', 'Learning', 'My Insights']) {
+  for (const forbidden of ['Announcements', 'Connect', 'Autodesk Projects', 'Learning', 'My Insights', 'AutoCAD', '2024', 'Autodesk']) {
     assert.equal(panel.includes(forbidden), false, `start page must not invent ${forbidden}`);
   }
 
@@ -92,6 +111,9 @@ test('the start panel uses a left rail and one content view, with compact stacki
   assert.ok(recentCss.includes('.recent-files__header'));
   assert.ok(recentCss.includes('.recent-files__type'));
   assert.ok(recentCss.includes('.recent-files__opened'));
+  assert.ok(recentCss.includes('.recent-files__pin'));
+  assert.ok(recentCss.includes('.recent-files__pin.is-pinned'));
+  assert.match(recentCss, /grid-template-columns:\s*minmax\(0, 1\.8fr\) minmax\(56px, \.6fr\) minmax\(104px, \.8fr\) 32px/);
 });
 
 test('recovery is a separate navigation view, not a half-screen column', async () => {
@@ -153,7 +175,15 @@ test('the start page uses short neutral states and no marketing copy', async () 
   assert.equal(en['start.column_name'], 'Name');
   assert.equal(en['start.column_file_type'], 'File Type');
   assert.equal(en['start.column_last_opened'], 'Last Opened');
-  for (const key of ['start.column_name', 'start.column_file_type', 'start.column_last_opened', 'start.recent_search', 'start.recent_no_match', 'start.nav', 'start.viewer_hint']) {
+  assert.equal(en['start.column_pinned'], 'Pinned');
+  assert.equal(zh['start.column_pinned'], '已固定');
+  assert.equal(en['start.pin'], 'Pin {name}');
+  assert.equal(en['start.unpin'], 'Unpin {name}');
+  assert.equal(zh['start.pin'], '固定 {name}');
+  assert.equal(zh['start.unpin'], '取消固定 {name}');
+  assert.equal(en['start.recent_pin_failed'], 'Could not update {name}: {reason}');
+  assert.equal(zh['start.recent_pin_failed'], '无法更新 {name}：{reason}');
+  for (const key of ['start.column_name', 'start.column_file_type', 'start.column_last_opened', 'start.column_pinned', 'start.recent_search', 'start.recent_no_match', 'start.nav', 'start.viewer_hint', 'start.pin', 'start.unpin', 'start.recent_pin_failed']) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
   }

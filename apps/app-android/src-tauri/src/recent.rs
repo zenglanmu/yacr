@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use cad_desktop_shell::state::ShellRecentHost;
 use cad_desktop_shell::threading::{self, MainThread};
-use cad_ui_core::session::{CadRecentFiles, OPEN_RECENT_COMMAND};
+use cad_ui_core::session::{CadRecentFiles, OPEN_RECENT_COMMAND, SET_RECENT_PINNED_COMMAND};
 
 use crate::host::CAD;
 
@@ -68,6 +68,17 @@ impl ShellRecentHost for AndroidRecentHost {
         let display_name = display_name.to_string();
         self.on_loop_thread(move || open_on_owner_thread(&opaque, &display_name))
     }
+
+    fn set_pinned(
+        &self,
+        opaque: &str,
+        display_name: &str,
+        pinned: bool,
+    ) -> Result<CadRecentFiles, String> {
+        let opaque = opaque.to_string();
+        let display_name = display_name.to_string();
+        self.on_loop_thread(move || set_pinned_on_owner_thread(&opaque, &display_name, pinned))
+    }
 }
 
 fn list_on_owner_thread() -> Result<CadRecentFiles, String> {
@@ -88,4 +99,21 @@ fn open_on_owner_thread(opaque: &str, display_name: &str) -> Result<(), String> 
             .map(|session| session.open_recent(opaque, display_name))
     })
     .unwrap_or_else(|| Err(format!("unsupported-runtime: {OPEN_RECENT_COMMAND}")))
+}
+
+/// Set one row's pinned marker on the loop thread and persist it.
+///
+/// Before the session exists this is an explicit refusal rather than a direct
+/// file write that the host's next preference write would race.
+fn set_pinned_on_owner_thread(
+    opaque: &str,
+    display_name: &str,
+    pinned: bool,
+) -> Result<CadRecentFiles, String> {
+    CAD.with(|cad| {
+        cad.borrow()
+            .as_ref()
+            .map(|session| session.set_recent_pinned(opaque, display_name, pinned))
+    })
+    .unwrap_or_else(|| Err(format!("unsupported-runtime: {SET_RECENT_PINNED_COMMAND}")))
 }

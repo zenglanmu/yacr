@@ -52,8 +52,8 @@ pub use impls::{
     cad_fonts_impl, cad_layers_impl, cad_open_recent_impl, cad_open_recovery_impl,
     cad_pick_directory_impl, cad_pick_file_impl, cad_recent_files_impl, cad_recovery_files_impl,
     cad_rename_layer_impl, cad_set_embed_resources_impl, cad_set_layer_property_impl,
-    cad_set_setting_impl, cad_settings_impl, cad_status_impl, cad_status_wire_impl,
-    cad_ymodel_resource_preview_impl, probe_input_impl, probe_status_impl,
+    cad_set_recent_pinned_impl, cad_set_setting_impl, cad_settings_impl, cad_status_impl,
+    cad_status_wire_impl, cad_ymodel_resource_preview_impl, probe_input_impl, probe_status_impl,
 };
 
 // Re-exported for the evidence driver, which must queue through the **same**
@@ -231,6 +231,23 @@ pub fn cad_open_recent(
     display_name: String,
 ) -> Result<CadCommandAck, String> {
     cad_open_recent_impl(&shared.0, &opaque, &display_name)
+}
+
+/// `cad_set_recent_pinned` command: set one recorded recent row's pinned marker.
+///
+/// Arguments are exactly `{ opaque, displayName, pinned }`. The host revalidates
+/// the opaque handle against its own durable list (a crafted or blank handle is
+/// refused without a write), persists `recentFiles` and rolls the marker back
+/// when the write fails. The answer is the updated real list (order, timestamps
+/// and cap unchanged; the UI sorts pinned rows first).
+#[tauri::command]
+pub fn cad_set_recent_pinned(
+    shared: tauri::State<'_, ProbeShared>,
+    opaque: String,
+    display_name: String,
+    pinned: bool,
+) -> Result<CadRecentFiles, String> {
+    cad_set_recent_pinned_impl(&shared.0, &opaque, &display_name, pinned)
 }
 
 /// `cad_recovery_files` command: the recovery snapshots this carrier can open.
