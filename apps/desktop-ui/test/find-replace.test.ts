@@ -70,7 +70,7 @@ test('the dialog stacks Find/Replace All over the host FIND command', async () =
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes("submit('find')"));
   assert.ok(dialog.includes("submit('replace')"));
-  assert.ok(dialog.includes('find-replace__preview'));
+  assert.ok(dialog.includes('find-replace__actions'));
   assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(dialog), false, 'no hardcoded CJK');
 
   const annotate = ANNOTATE_TEXT_PANEL.items.find(item => item.id === 'FIND');
@@ -132,6 +132,27 @@ test('the dialog mirrors the AutoCAD 2024 layout and the real FIND switch wiring
   assert.deepEqual(textPositions, [...textPositions].sort((a, b) => a - b),
     'the six Text Types keep the official order');
 
+  // Official layout groups: Find what / Replace with on the left, Find where on
+  // the right, List results, the action row, then the two option groups.
+  for (const className of [
+    'find-replace__top',
+    'find-replace__fields',
+    'find-replace__where',
+    'find-replace__results-row',
+    'find-replace__actions',
+    'find-replace__groups',
+  ]) {
+    assert.ok(dialog.includes(className), className);
+  }
+  const layoutOrder = [
+    'find-replace__top',
+    'find-replace__results-row',
+    'find-replace__actions',
+    'find-replace__groups',
+  ].map(className => dialog.indexOf(className));
+  assert.deepEqual([...layoutOrder].sort((a, b) => a - b), layoutOrder,
+    'the dialog follows the official vertical order');
+
   // Official buttons and the local real collapse/expand button.
   for (const key of [
     'find_replace.replace_one_action', 'find_replace.replace_action',
@@ -139,6 +160,12 @@ test('the dialog mirrors the AutoCAD 2024 layout and the real FIND switch wiring
   ]) {
     assert.ok(dialog.includes(`'${key}'`), key);
   }
+  const buttonOrder = [
+    'find_replace.replace_one_action', 'find_replace.replace_action',
+    'find_replace.find_action', 'find_replace.done_action', 'find_replace.help_action',
+  ].map(key => dialog.indexOf(`'${key}'`));
+  assert.deepEqual([...buttonOrder].sort((a, b) => a - b), buttonOrder,
+    'Replace / Replace All / Find / Done / Help keep the official order');
   assert.ok(dialog.includes('aria-expanded={optionsOpen}'));
   assert.ok(dialog.includes('aria-controls="find-replace-options"'));
 
@@ -163,14 +190,20 @@ test('the dialog mirrors the AutoCAD 2024 layout and the real FIND switch wiring
   assert.ok(pending.includes('disabled'));
   assert.equal(pending.includes('onClick'), false, 'a pending checkbox has no click handler');
   assert.equal(pending.includes('onChange'), false, 'a pending checkbox has no change handler');
-  assert.ok(pending.includes("t('find_replace.pending')"));
   assert.ok(pending.includes('t(hintKey)'));
+  assert.ok(dialog.includes("t('find_replace.list_results.pending')"));
   assert.ok(dialog.includes("t('find_replace.replace_one.pending')"));
   assert.ok(dialog.includes("t('find_replace.help.pending')"));
   assert.ok(dialog.includes("t('find_replace.find_where.pending')"));
-  assert.ok(dialog.includes("t('find_replace.list_results.pending')"));
-  assert.ok(dialog.includes("t('find_replace.search_options.pending')"));
-  assert.ok(dialog.includes("t('find_replace.text_types.pending')"));
+  // Unmodelled rows are disabled without a visible "unavailable" tag or a
+  // pending paragraph; the short title alone explains them.
+  assert.equal(dialog.includes('find-replace__mode-pending'), false);
+  assert.equal(dialog.includes("t('find_replace.pending')"), false);
+  assert.equal(dialog.includes('find_replace__note'), false);
+  // No command-line preview box and no development wording.
+  assert.equal(dialog.includes('find-replace__preview'), false);
+  assert.equal(dialog.includes('find_replace.preview'), false);
+  assert.equal(/autocad|2024/i.test(dialog), false, 'no product name in the dialog');
   assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(dialog), false, 'no hardcoded CJK');
 });
 
@@ -267,7 +300,7 @@ test('all Find dialog copy is in both catalogs and the CSS uses shared tokens', 
   assert.equal(en['find_replace.needle'], 'Find what:');
   assert.equal(en['find_replace.replacement'], 'Replace with:');
   assert.equal(en['find_replace.find_where'], 'Find where:');
-  assert.equal(en['find_replace.find_where_value'], 'Entire Drawing');
+  assert.equal(en['find_replace.find_where_value'], 'Entire drawing');
   assert.equal(en['find_replace.list_results'], 'List results');
   assert.equal(en['find_replace.replace_one_action'], 'Replace');
   assert.equal(en['find_replace.replace_action'], 'Replace All');

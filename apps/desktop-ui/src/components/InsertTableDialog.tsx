@@ -1,24 +1,24 @@
 // Insert Table dialog (bare `TABLE`).
 //
-// The layout follows the reference insert-table form: the left column carries
+// The layout follows the 2024 Insert Table form: the left column carries
 // `Table style` and `Insert options` (with the `Preview` switch and its grid),
 // the right column carries `Insertion behavior`, `Column & row settings` and
 // `Set cell styles`, and the footer carries `OK` / `Cancel` / `Help`.
 //
-// Real: the reference defaults plus the real reported cursor point seed the draft
+// Real: the defaults plus the real reported cursor point seed the draft
 // (`cad/insert-table-dialog.ts`), the six values that the host's `TABLE` command
 // actually takes are editable, `Preview` shows the real grid those counts
 // describe, and `OK` submits the assembled line through the one command funnel
 // (`shell.submitCommand`), which is what creates the table.
 //
-// Pending: this build's `TABLE` has no named table-style table, no data link
+// Pending: the host's `TABLE` has no named table-style table, no data link
 // manager, no data extraction, no window insertion and no title/header/data cell
-// styles on creation, so those controls are disabled placeholders carrying the
-// pending title and the visible pending note. The dialog never fabricates a value
-// for them and never claims a table was created: OK is admissible only for a line
-// the host admits right now, and the host's own verdict (the `table.created`
-// diagnostic or a named refusal) lands on the command line and in the command
-// log, exactly like a typed `TABLE ...` line.
+// styles on creation, so those controls are disabled with a short neutral title.
+// The dialog never fabricates a value for them and never claims a table was
+// created: OK is admissible only for a line the host admits right now, and the
+// host's own verdict (the `table.created` diagnostic or a named refusal) lands
+// on the command line and in the command log, exactly like a typed `TABLE ...`
+// line.
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -74,7 +74,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
   useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
 
   const pendingTitle = t('insert_table_dialog.pending.hint');
-  const realTitle = t('insert_table_dialog.real.hint');
   const loading = model.loading;
 
   const okTitle = !model.hasDocument
@@ -149,34 +148,27 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
               >
                 <h3 id="insert-table-dialog-style-heading" className="insert-table-dialog__group-title">
                   {t('insert_table_dialog.group.table_style')}
-                  <span className="insert-table-dialog__tag">{t('insert_table_dialog.pending.tag')}</span>
                 </h3>
                 <div className="insert-table-dialog__row">
-                  <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-style">
-                    {t('insert_table_dialog.field.table_style')}
-                  </label>
                   <select
                     id="insert-table-dialog-style"
                     className="insert-table-dialog__control"
                     disabled
                     title={pendingTitle}
-                    aria-describedby="insert-table-dialog-style-hint"
+                    aria-label={t('insert_table_dialog.field.table_style')}
                   >
                     <option>
                       {model.tableStyleName ?? t('insert_table_dialog.value.no_style')}
                     </option>
                   </select>
                   <IconButton
-                    icon="more"
+                    icon="table"
                     size="xs"
                     disabled
                     label={t('insert_table_dialog.field.style_new')}
                     title={pendingTitle}
                   />
                 </div>
-                <p id="insert-table-dialog-style-hint" className="insert-table-dialog__note">
-                  {t('insert_table_dialog.hint.table_style')}
-                </p>
               </section>
 
               <section
@@ -187,7 +179,7 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                 <h3 id="insert-table-dialog-options-heading" className="insert-table-dialog__group-title">
                   {t('insert_table_dialog.group.insert_options')}
                 </h3>
-                <label className="insert-table-dialog__radio" title={realTitle}>
+                <label className="insert-table-dialog__radio">
                   <input
                     type="radio"
                     name="insert-table-dialog-insert-option"
@@ -214,10 +206,10 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     <option>{t('insert_table_dialog.value.no_data_links')}</option>
                   </select>
                   <IconButton
-                    icon="more"
+                    icon="reference"
                     size="xs"
                     disabled
-                    label={t('insert_table_dialog.field.style_new')}
+                    label={t('insert_table_dialog.field.data_link_new')}
                     title={pendingTitle}
                   />
                 </div>
@@ -229,6 +221,9 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                   />
                   <span>{t('insert_table_dialog.option.data_extraction')}</span>
                 </label>
+              </section>
+
+              <section className="insert-table-dialog__preview-toggle">
                 <label className="insert-table-dialog__check">
                   <input
                     type="checkbox"
@@ -253,7 +248,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                       <span key={index} className="insert-table-dialog__cell" />
                     ))}
                   </div>
-                  <p className="insert-table-dialog__note">{t('insert_table_dialog.preview.note')}</p>
                   {grid.clipped ? (
                     <p className="insert-table-dialog__note">
                       {t('insert_table_dialog.preview.clipped', {
@@ -275,7 +269,7 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                 <h3 id="insert-table-dialog-behavior-heading" className="insert-table-dialog__group-title">
                   {t('insert_table_dialog.group.insertion_behavior')}
                 </h3>
-                <label className="insert-table-dialog__radio" title={realTitle}>
+                <label className="insert-table-dialog__radio">
                   <input
                     type="radio"
                     name="insert-table-dialog-behavior"
@@ -292,7 +286,7 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                   />
                   <span>{t('insert_table_dialog.option.insertion_window')}</span>
                 </label>
-                <div className="insert-table-dialog__row">
+                <div className="insert-table-dialog__row insert-table-dialog__row--indent">
                   <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-origin-x">
                     {t('insert_table_dialog.field.insertion_x')}
                   </label>
@@ -303,8 +297,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     inputMode="decimal"
                     data-real="true"
                     value={draft.originX}
-                    title={realTitle}
-                    aria-describedby="insert-table-dialog-origin-hint"
                     aria-invalid={errors.originX !== null || undefined}
                     onChange={event => setField('originX', event.target.value)}
                   />
@@ -318,15 +310,10 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     inputMode="decimal"
                     data-real="true"
                     value={draft.originY}
-                    title={realTitle}
-                    aria-describedby="insert-table-dialog-origin-hint"
                     aria-invalid={errors.originY !== null || undefined}
                     onChange={event => setField('originY', event.target.value)}
                   />
                 </div>
-                <p id="insert-table-dialog-origin-hint" className="insert-table-dialog__note">
-                  {t('insert_table_dialog.hint.insertion_point')}
-                </p>
               </section>
 
               <section
@@ -337,73 +324,76 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                 <h3 id="insert-table-dialog-settings-heading" className="insert-table-dialog__group-title">
                   {t('insert_table_dialog.group.column_row_settings')}
                 </h3>
-                <div className="insert-table-dialog__row">
-                  <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-columns">
-                    {t('insert_table_dialog.field.columns')}
-                  </label>
-                  <input
-                    id="insert-table-dialog-columns"
-                    className="insert-table-dialog__control insert-table-dialog__control--short"
-                    type="text"
-                    inputMode="numeric"
-                    data-real="true"
-                    value={draft.columns}
-                    title={realTitle}
-                    aria-invalid={errors.columns !== null || undefined}
-                    onChange={event => setField('columns', event.target.value)}
-                  />
-                  <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-column-width">
-                    {t('insert_table_dialog.field.column_width')}
-                  </label>
-                  <input
-                    id="insert-table-dialog-column-width"
-                    className="insert-table-dialog__control"
-                    type="text"
-                    inputMode="decimal"
-                    data-real="true"
-                    value={draft.columnWidth}
-                    title={realTitle}
-                    aria-invalid={errors.columnWidth !== null || undefined}
-                    onChange={event => setField('columnWidth', event.target.value)}
-                  />
+                <div className="insert-table-dialog__settings-grid">
+                  <div className="insert-table-dialog__field">
+                    <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-columns">
+                      {t('insert_table_dialog.field.columns')}
+                    </label>
+                    <input
+                      id="insert-table-dialog-columns"
+                      className="insert-table-dialog__control"
+                      type="text"
+                      inputMode="numeric"
+                      data-real="true"
+                      value={draft.columns}
+                      aria-invalid={errors.columns !== null || undefined}
+                      onChange={event => setField('columns', event.target.value)}
+                    />
+                  </div>
+                  <div className="insert-table-dialog__field">
+                    <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-column-width">
+                      {t('insert_table_dialog.field.column_width')}
+                    </label>
+                    <input
+                      id="insert-table-dialog-column-width"
+                      className="insert-table-dialog__control"
+                      type="text"
+                      inputMode="decimal"
+                      data-real="true"
+                      value={draft.columnWidth}
+                      aria-invalid={errors.columnWidth !== null || undefined}
+                      onChange={event => setField('columnWidth', event.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="insert-table-dialog__row">
-                  <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-rows">
-                    {t('insert_table_dialog.field.rows')}
-                  </label>
-                  <input
-                    id="insert-table-dialog-rows"
-                    className="insert-table-dialog__control insert-table-dialog__control--short"
-                    type="text"
-                    inputMode="numeric"
-                    data-real="true"
-                    value={draft.rows}
-                    title={realTitle}
-                    aria-invalid={errors.rows !== null || undefined}
-                    aria-describedby="insert-table-dialog-rows-hint"
-                    onChange={event => setField('rows', event.target.value)}
-                  />
-                  <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-row-height">
-                    {t('insert_table_dialog.field.row_height')}
-                  </label>
-                  <input
-                    id="insert-table-dialog-row-height"
-                    className="insert-table-dialog__control insert-table-dialog__control--short"
-                    type="text"
-                    inputMode="decimal"
-                    data-real="true"
-                    value={draft.rowHeight}
-                    title={realTitle}
-                    aria-invalid={errors.rowHeight !== null || undefined}
-                    onChange={event => setField('rowHeight', event.target.value)}
-                  />
-                  <span className="insert-table-dialog__unit">
-                    {t('insert_table_dialog.field.unit_lines')}
-                  </span>
+                <div className="insert-table-dialog__settings-divider" aria-hidden="true" />
+                <div className="insert-table-dialog__settings-grid">
+                  <div className="insert-table-dialog__field">
+                    <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-rows">
+                      {t('insert_table_dialog.field.rows')}
+                    </label>
+                    <input
+                      id="insert-table-dialog-rows"
+                      className="insert-table-dialog__control"
+                      type="text"
+                      inputMode="numeric"
+                      data-real="true"
+                      value={draft.rows}
+                      aria-invalid={errors.rows !== null || undefined}
+                      onChange={event => setField('rows', event.target.value)}
+                    />
+                  </div>
+                  <div className="insert-table-dialog__field">
+                    <label className="insert-table-dialog__label" htmlFor="insert-table-dialog-row-height">
+                      {t('insert_table_dialog.field.row_height')}
+                    </label>
+                    <div className="insert-table-dialog__row-height">
+                      <input
+                        id="insert-table-dialog-row-height"
+                        className="insert-table-dialog__control"
+                        type="text"
+                        inputMode="decimal"
+                        data-real="true"
+                        value={draft.rowHeight}
+                        aria-invalid={errors.rowHeight !== null || undefined}
+                        onChange={event => setField('rowHeight', event.target.value)}
+                      />
+                      <span className="insert-table-dialog__unit">
+                        {t('insert_table_dialog.field.unit_lines')}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <p id="insert-table-dialog-rows-hint" className="insert-table-dialog__note">
-                  {t('insert_table_dialog.hint.rows')}
-                </p>
               </section>
 
               <section
@@ -416,7 +406,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                   className="insert-table-dialog__group-title"
                 >
                   {t('insert_table_dialog.group.set_cell_styles')}
-                  <span className="insert-table-dialog__tag">{t('insert_table_dialog.pending.tag')}</span>
                 </h3>
                 {INSERT_TABLE_CELL_STYLE_ROWS.map(row => (
                   <div key={row.id} className="insert-table-dialog__row">

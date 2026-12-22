@@ -1,4 +1,9 @@
-// Find and Replace: AutoCAD 2024's text-search dialog over the host FIND line.
+// Find and Replace dialog over the host FIND line.
+//
+// Layout follows the 2024 Find and Replace dialog: Find what / Find where on
+// the first row, Replace with below, List results, then the button row with the
+// advanced-options expander on the left, and the Search Options / Text Types
+// groups underneath.
 //
 // Builds either `FIND <needle>` (report) or `FIND <needle> => <replacement>`
 // (replace in one transaction, empty replacement deletes) and submits it through
@@ -6,12 +11,11 @@
 // (FINDMATCH/FINDINCLUDE) and every refusal; this dialog only refuses client
 // shape mistakes (empty needle, `=>` inside the needle, control characters).
 //
-// Of the AutoCAD 2024 Search Options only `Match case` (FINDMATCH) and `Search
-// blocks` (FINDINCLUDE) are modelled; both read their checked state from
+// Of the Search Options only `Match case` (FINDMATCH) and `Search blocks`
+// (FINDINCLUDE) are modelled; both read their checked state from
 // `cad_status.findOptions` and send the real toggle command (the next status
-// echo is authoritative — no local mirror). Every other control in the official
-// dialog is not modelled by this host and is rendered disabled with an explicit
-// pending hint.
+// echo is authoritative — no local mirror). Every other control in the dialog is
+// not modelled by this host and is rendered disabled with a short neutral title.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -29,7 +33,7 @@ import {
 import type { FindReplaceDraft } from '../search/find-replace.ts';
 import './find-replace.css';
 
-/** One checkbox row of the official Search Options group. */
+/** One checkbox row of the Search Options group. */
 export interface FindOptionRow {
   readonly id: string;
   readonly labelKey: string;
@@ -39,9 +43,9 @@ export interface FindOptionRow {
 }
 
 /**
- * The official AutoCAD 2024 Search Options order (eight rows). Only `Match
- * case` (row 1) and `Search blocks` (row 5) are modelled; the other six stay
- * disabled with an explicit pending hint.
+ * The Search Options order (eight rows). Only `Match case` (row 1) and
+ * `Search blocks` (row 5) are modelled; the other six stay disabled with a
+ * short neutral title.
  */
 export const FIND_SEARCH_OPTIONS: readonly FindOptionRow[] = Object.freeze([
   { id: 'match_case', labelKey: 'find_replace.option.match_case', command: 'FINDMATCH', hintKey: 'find_replace.match_case_hint' },
@@ -60,7 +64,7 @@ export interface FindTextTypeRow {
   readonly labelKey: string;
 }
 
-/** The official AutoCAD 2024 Text Types order (six rows, all disabled). */
+/** The Text Types order (six rows, all disabled). */
 export const FIND_TEXT_TYPES: readonly FindTextTypeRow[] = Object.freeze([
   { id: 'block_attribute', labelKey: 'find_replace.text_type.block_attribute' },
   { id: 'dimension_leader', labelKey: 'find_replace.text_type.dimension_leader' },
@@ -70,7 +74,7 @@ export const FIND_TEXT_TYPES: readonly FindTextTypeRow[] = Object.freeze([
   { id: 'hyperlink', labelKey: 'find_replace.text_type.hyperlink' },
 ]);
 
-/** A disabled, unmodelled checkbox: explicit pending marker and tooltip only. */
+/** A disabled, unmodelled checkbox: disabled input and a short neutral title. */
 function PendingCheckbox({
   id,
   labelKey,
@@ -94,7 +98,6 @@ function PendingCheckbox({
         title={t(hintKey)}
       />
       <span>{t(labelKey)}</span>
-      <span className="find-replace__mode-pending">{t('find_replace.pending')}</span>
     </label>
   );
 }
@@ -241,24 +244,41 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
         <form className="find-replace__form" onSubmit={event => { event.preventDefault(); void submit('replace'); }}>
           <div className="find-replace__body">
             <div className="find-replace__top">
-              <div className="find-replace__field">
-                <label className="find-replace__label" htmlFor="find-replace-needle">
-                  {t('find_replace.needle')}
-                </label>
-                <input
-                  id="find-replace-needle"
-                  ref={needleRef}
-                  className="find-replace__control"
-                  type="text"
-                  value={draft.needle}
-                  placeholder={t('find_replace.needle_placeholder')}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={busy}
-                  aria-describedby="find-replace-hint"
-                  aria-invalid={liveError !== null ? true : undefined}
-                  onChange={event => update('needle', event.target.value)}
-                />
+              <div className="find-replace__fields">
+                <div className="find-replace__field">
+                  <label className="find-replace__label" htmlFor="find-replace-needle">
+                    {t('find_replace.needle')}
+                  </label>
+                  <input
+                    id="find-replace-needle"
+                    ref={needleRef}
+                    className="find-replace__control"
+                    type="text"
+                    value={draft.needle}
+                    placeholder={t('find_replace.needle_placeholder')}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={busy}
+                    aria-invalid={liveError !== null ? true : undefined}
+                    onChange={event => update('needle', event.target.value)}
+                  />
+                </div>
+                <div className="find-replace__field">
+                  <label className="find-replace__label" htmlFor="find-replace-replacement">
+                    {t('find_replace.replacement')}
+                  </label>
+                  <input
+                    id="find-replace-replacement"
+                    className="find-replace__control"
+                    type="text"
+                    value={draft.replacement}
+                    placeholder={t('find_replace.replacement_placeholder')}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={busy}
+                    onChange={event => update('replacement', event.target.value)}
+                  />
+                </div>
               </div>
               <div className="find-replace__where">
                 <label className="find-replace__label" htmlFor="find-replace-where">
@@ -285,41 +305,23 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                   </button>
                 </div>
               </div>
-              <div className="find-replace__field">
-                <label className="find-replace__label" htmlFor="find-replace-replacement">
-                  {t('find_replace.replacement')}
-                </label>
-                <input
-                  id="find-replace-replacement"
-                  className="find-replace__control"
-                  type="text"
-                  value={draft.replacement}
-                  placeholder={t('find_replace.replacement_placeholder')}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={busy}
-                  aria-describedby="find-replace-hint"
-                  onChange={event => update('replacement', event.target.value)}
-                />
-              </div>
-              <div className="find-replace__list-results">
-                <label
-                  className="find-replace__check find-replace__check--pending"
-                  title={t('find_replace.list_results.pending')}
-                >
-                  <input
-                    id="find-replace-list-results"
-                    type="checkbox"
-                    defaultChecked={false}
-                    disabled
-                    title={t('find_replace.list_results.pending')}
-                  />
-                  <span>{t('find_replace.list_results')}</span>
-                  <span className="find-replace__mode-pending">{t('find_replace.pending')}</span>
-                </label>
-              </div>
             </div>
-            <p id="find-replace-hint" className="find-replace__hint">{t('find_replace.hint')}</p>
+            <div className="find-replace__results-row">
+              <label
+                className="find-replace__check find-replace__check--pending"
+                title={t('find_replace.list_results.pending')}
+              >
+                <input
+                  id="find-replace-list-results"
+                  type="checkbox"
+                  defaultChecked={false}
+                  disabled
+                  title={t('find_replace.list_results.pending')}
+                />
+                <span>{t('find_replace.list_results')}</span>
+              </label>
+              <span className="find-replace__rule" aria-hidden="true" />
+            </div>
             {liveError ? <p className="find-replace__error" role="alert">{liveError}</p> : null}
             {reportRefusal ? <p className="find-replace__error" role="alert">{reportRefusal}</p> : null}
             {submitError ? <p className="find-replace__error" role="alert">{submitError}</p> : null}
@@ -335,7 +337,9 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
               >
                 <Icon name={optionsOpen ? 'chevronUp' : 'chevronDown'} size={14} />
               </button>
+              <span className="find-replace__actions-spacer" />
               <Button
+                size="xs"
                 type="button"
                 disabled
                 title={t('find_replace.replace_one.pending')}
@@ -343,6 +347,7 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                 {t('find_replace.replace_one_action')}
               </Button>
               <Button
+                size="xs"
                 type="submit"
                 disabled={busy || replaceLine === null || replaceRefusal !== null}
                 title={replaceRefusal ?? undefined}
@@ -350,6 +355,7 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                 {t('find_replace.replace_action')}
               </Button>
               <Button
+                size="xs"
                 type="button"
                 disabled={busy || reportLine === null || reportRefusal !== null}
                 title={reportRefusal ?? undefined}
@@ -357,10 +363,11 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
               >
                 {t('find_replace.find_action')}
               </Button>
-              <Button type="button" onClick={onClose}>
+              <Button size="xs" type="button" onClick={onClose}>
                 {t('find_replace.done_action')}
               </Button>
               <Button
+                size="xs"
                 type="button"
                 disabled
                 title={t('find_replace.help.pending')}
@@ -419,7 +426,6 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     );
                   })}
                 </div>
-                <p className="find-replace__note">{t('find_replace.search_options.pending')}</p>
               </fieldset>
               <fieldset className="find-replace__group">
                 <legend>{t('find_replace.text_types')}</legend>
@@ -432,25 +438,7 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     />
                   ))}
                 </div>
-                <p className="find-replace__note">{t('find_replace.text_types.pending')}</p>
               </fieldset>
-            </div>
-            <div className="find-replace__preview-box">
-              <span className="find-replace__preview-label">{t('find_replace.preview')}</span>
-              {reportLine === null ? (
-                <code className="find-replace__preview">{t('find_replace.preview_empty')}</code>
-              ) : (
-                <>
-                  <code className="find-replace__preview">
-                    {t('find_replace.preview_find', { command: reportLine })}
-                  </code>
-                  {replaceLine !== null ? (
-                    <code className="find-replace__preview">
-                      {t('find_replace.preview_replace', { command: replaceLine })}
-                    </code>
-                  ) : null}
-                </>
-              )}
             </div>
           </div>
         </form>

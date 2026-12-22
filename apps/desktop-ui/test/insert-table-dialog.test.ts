@@ -363,6 +363,17 @@ test('the dialog renders the reference layout with real values and pending place
   }
   assert.match(dialog, /disabled\s+title=\{pendingTitle\}[\s\S]{0,120}\{t\('insert_table_dialog\.help'\)\}/);
   assert.ok(dialog.includes('t(row.valueKey)'));
+  // The official groups stay free of visible "unavailable" tags and long hint
+  // paragraphs; disabled controls carry only the short neutral title.
+  assert.equal(dialog.includes('insert-table-dialog__tag'), false);
+  assert.equal(dialog.includes('insert_table_dialog.pending.tag'), false);
+  assert.equal(dialog.includes('insert_table_dialog.hint.'), false);
+  assert.equal(dialog.includes('insert_table_dialog.real.hint'), false);
+  assert.equal(dialog.includes('insert_table_dialog.preview.note'), false);
+  // The preview switch, grid and two-column settings keep the official shape.
+  assert.ok(dialog.includes('insert-table-dialog__preview-toggle'));
+  assert.ok(dialog.includes('insert-table-dialog__settings-grid'));
+  assert.ok(dialog.includes('insert-table-dialog__row-height'));
 
   const css = await readModule('components/insert-table-dialog.css');
   for (const rule of [
@@ -372,6 +383,7 @@ test('the dialog renders the reference layout with real values and pending place
   ]) {
     assert.ok(css.includes(rule), rule);
   }
+  assert.match(css, /width:\s*min\(695px,/);
   assert.equal(CJK.test(css), false, 'no hardcoded CJK in the stylesheet');
 });
 
@@ -405,6 +417,7 @@ test('the Insert Table catalog keys exist in both languages without a product na
     'insert_table_dialog.group.column_row_settings',
     'insert_table_dialog.group.set_cell_styles',
     'insert_table_dialog.field.table_style', 'insert_table_dialog.field.style_new',
+    'insert_table_dialog.field.data_link_new',
     'insert_table_dialog.field.columns', 'insert_table_dialog.field.column_width',
     'insert_table_dialog.field.rows', 'insert_table_dialog.field.row_height',
     'insert_table_dialog.field.unit_lines',
@@ -429,7 +442,7 @@ test('the Insert Table catalog keys exist in both languages without a product na
     'insert_table_dialog.error.origin', 'insert_table_dialog.error.not_admitted',
     'insert_table_dialog.error.failed',
   ];
-  assert.equal(keys.length, 51);
+  assert.equal(keys.length, 52);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);

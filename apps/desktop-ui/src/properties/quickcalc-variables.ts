@@ -4,8 +4,9 @@
 // evaluator is case-insensitive and also accepts the official `$Name` form).
 // Names are validated against the built-in constants (`pi`, `e`) and every
 // function name so a variable can never shadow the engine. The official sample
-// geometry functions (`dee`, `ile`, `mee`, `nee`) need point picking and are
-// kept as explicit pending entries instead of fake numbers.
+// geometry functions (`dee`, `ille`, `mee`, `nee`, `rad`, `vee`, `vee1`) need
+// point picking and are kept as explicit pending entries instead of fake
+// numbers.
 import { evaluateExpression } from './quickcalc-engine.ts';
 
 /** One calculator variable. `name` keeps the user's casing. */
@@ -29,7 +30,9 @@ export interface CalcVariableResult {
 }
 
 /** Official sample variables whose geometry semantics are not implemented yet. */
-export const PENDING_SAMPLE_VARIABLES: readonly string[] = Object.freeze(['dee', 'ile', 'mee', 'nee']);
+export const PENDING_SAMPLE_VARIABLES: readonly string[] = Object.freeze([
+  'dee', 'ille', 'mee', 'nee', 'rad', 'vee', 'vee1',
+]);
 
 /** Default sample constant (Lead task: `Phi` = π). */
 export const DEFAULT_CALC_VARIABLES: readonly CalcVariable[] = Object.freeze([
