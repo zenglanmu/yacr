@@ -81,6 +81,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptPreferences: 'conceptPreferences',
   /**
+   * Opens the concept Preferences window directly on its Shortcuts page (the
+   * Help > Shortcuts row). Chrome-local like Preferences: the window edits the
+   * shortcut store itself and has no router command.
+   */
+  conceptShortcuts: 'conceptShortcuts',
+  /**
    * Opens the concept Model Info window. Chrome-local like Preferences: the
    * dialog reads the live document status and has no payload-free command.
    */

@@ -208,8 +208,10 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /event\.key !== 'Escape'/);
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /closeConceptPreferencesDialog\(\)/);
-  assert.match(source, /pageRefs\.current\[DEFAULT_PAGE\]\?\.focus\(\)/);
+  assert.match(source, /pageRefs\.current\[page\]\?\.focus\(\)/);
   assert.match(source, /previous\.isConnected\) previous\.focus\(\)/);
+  assert.doesNotMatch(source, /\[page, setPage\] = useState/, 'the selected page is store-driven so deep links update an open window');
+  assert.match(source, /selectConceptPreferencesPage\(entry\.id\)/);
   assert.match(source, /applyConceptPreferencesToolbarDraft\(draft\)/);
   assert.match(source, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(source, /withConceptPreferencesLargeToolIcons\(current, value\)/);

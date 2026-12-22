@@ -22,9 +22,12 @@ import { invoke } from '../../host/invoke.ts';
 import { readSettings, settleSettings, writeSetting } from '../../options/options.ts';
 import {
   closeConceptPreferencesDialog,
+  conceptPreferencesDialogPage,
   conceptPreferencesDialogOpen,
+  selectConceptPreferencesPage,
   subscribeConceptPreferencesDialog,
 } from './preferences-dialog.ts';
+import type { ConceptPreferencesPageId } from './preferences-dialog.ts';
 import {
   applyConceptPreferencesToolbarDraft,
   conceptPreferencesAutoSaveEnabled,
@@ -43,17 +46,7 @@ import { ConceptShortcutsPage } from './ConceptShortcutsPage.tsx';
 import { ConceptWorkspacePage } from './ConceptWorkspacePage.tsx';
 import './concept-preferences.css';
 
-type PageId =
-  | 'accessibility'
-  | 'applications'
-  | 'compatibility'
-  | 'drawing'
-  | 'files'
-  | 'general'
-  | 'graphics'
-  | 'shortcuts'
-  | 'template'
-  | 'workspace';
+type PageId = ConceptPreferencesPageId;
 
 interface PageEntry {
   readonly id: PageId;
@@ -73,8 +66,6 @@ const PAGES: readonly PageEntry[] = Object.freeze([
   { id: 'template', labelKey: 'concept.preferences.page.template', tall: false },
   { id: 'workspace', labelKey: 'concept.preferences.page.workspace', tall: true },
 ]);
-
-const DEFAULT_PAGE: PageId = 'general';
 
 const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   recoverySeconds: null,
@@ -566,7 +557,11 @@ function renderPage(
 function PreferencesWindow() {
   const { t } = useI18n();
   const shell = useShell();
-  const [page, setPage] = useState<PageId>(DEFAULT_PAGE);
+  const page = useSyncExternalStore(
+    subscribeConceptPreferencesDialog,
+    conceptPreferencesDialogPage,
+    conceptPreferencesDialogPage,
+  );
   const [draft, setDraft] = useState<ConceptPreferencesDraft>(() => conceptPreferencesDraftFrom(EMPTY_SETTINGS));
   const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);
   const [loadPhase, setLoadPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -629,7 +624,7 @@ function PreferencesWindow() {
 
   useEffect(() => {
     const previous = document.activeElement;
-    pageRefs.current[DEFAULT_PAGE]?.focus();
+    pageRefs.current[page]?.focus();
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
@@ -647,7 +642,7 @@ function PreferencesWindow() {
     else return;
     event.preventDefault();
     const target = PAGES[next].id;
-    setPage(target);
+    selectConceptPreferencesPage(target);
     pageRefs.current[target]?.focus();
   }
 
@@ -752,7 +747,7 @@ function PreferencesWindow() {
                 type="button"
                 className={`concept-preferences__page${page === entry.id ? ' is-selected' : ''}`}
                 aria-current={page === entry.id ? 'page' : undefined}
-                onClick={() => setPage(entry.id)}
+                onClick={() => selectConceptPreferencesPage(entry.id)}
                 onKeyDown={event => onPageKeyDown(event, entry.id)}
               >
                 {t(entry.labelKey)}

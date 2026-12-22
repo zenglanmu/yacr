@@ -54,6 +54,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   conceptNewTray: openManageTraysDialogForNewTray,
   // The concept Window > Preferences row: open the chrome-local Preferences window.
   conceptPreferences: openConceptPreferencesDialog,
+  // The concept Help > Shortcuts row: open the same Preferences window on its
+  // Shortcuts page (a deep link, not a second dialog).
+  conceptShortcuts: () => openConceptPreferencesDialog('shortcuts'),
   // The concept Window > Model Info row: open the chrome-local Model Info window.
   conceptModelInfo: openConceptModelInfoDialog,
   // The BIM Analyze > Schedules row: show the tray and open the live component

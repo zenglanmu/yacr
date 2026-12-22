@@ -160,17 +160,21 @@ test('Camera, Tools, Extensions, Help and View carry the audited rows', () => {
   assert.equal(eraser.pendingKey, undefined);
 
   assert.deepEqual(rowIds('extensions'), ['EXTENSIONMANAGER', 'EXTENSIONWAREHOUSE']);
-  for (const id of ['EXTENSIONMANAGER', 'EXTENSIONWAREHOUSE']) {
-    assert.equal(item('extensions', id).pendingKey, PENDING);
-    assert.equal(item('extensions', id).command, undefined);
-  }
+  const extensionManager = item('extensions', 'EXTENSIONMANAGER');
+  assert.equal(extensionManager.action, SHELL_ACTIONS.plugins);
+  assert.equal(extensionManager.pendingKey, undefined);
+  assert.equal(extensionManager.command, undefined);
+  assert.equal(item('extensions', 'EXTENSIONWAREHOUSE').pendingKey, PENDING);
+  assert.equal(item('extensions', 'EXTENSIONWAREHOUSE').command, undefined);
 
   assert.deepEqual(rowIds('help'), ['HELPCENTER', 'ABOUT', 'SHORTCUTS']);
   assert.equal(item('help', 'ABOUT').action, SHELL_ACTIONS.about);
-  for (const id of ['HELPCENTER', 'SHORTCUTS']) {
-    assert.equal(item('help', id).pendingKey, PENDING);
-    assert.equal(item('help', id).command, undefined);
-  }
+  assert.equal(item('help', 'HELPCENTER').pendingKey, PENDING);
+  assert.equal(item('help', 'HELPCENTER').command, undefined);
+  const shortcuts = item('help', 'SHORTCUTS');
+  assert.equal(shortcuts.action, SHELL_ACTIONS.conceptShortcuts);
+  assert.equal(shortcuts.pendingKey, undefined);
+  assert.equal(shortcuts.command, undefined);
 
   assert.equal(item('view', 'TOOLBAR').action, SHELL_ACTIONS.conceptToolbars);
   assert.equal(item('view', 'SECTIONPLANES').command, 'SECTIONPLANE');
@@ -218,7 +222,7 @@ test('every menu action resolves in the shell or panel action table', () => {
 
   for (const key of [
     'domainTray', 'conceptManageTrays', 'conceptNewTray', 'conceptModelInfo', 'conceptPreferences',
-    'outliner', 'matchPhoto', 'conceptToolbars', 'make2d',
+    'conceptShortcuts', 'outliner', 'matchPhoto', 'conceptToolbars', 'make2d',
   ]) {
     assert.equal(typeof PANEL_ACTIONS[key], 'function', `PANEL_ACTIONS.${key} is not wired`);
   }

@@ -211,14 +211,18 @@ const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
 ]);
 
 const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extensions', [
-  pending('EXTENSIONMANAGER', 'concept.tool.extension_manager', 'plugins'),
+  // The shared Options dialog's Plugins page is the one real plugin manager in
+  // this build, reached through the same `plugins` shell action as File > Plugins.
+  { id: 'EXTENSIONMANAGER', labelKey: 'concept.tool.extension_manager', icon: 'plugins', action: SHELL_ACTIONS.plugins },
   pending('EXTENSIONWAREHOUSE', 'concept.tool.extension_warehouse', 'open'),
 ]);
 
 const HELP = panel('concept.help.about', 'concept.section.about', [
   pending('HELPCENTER', 'concept.tool.help_center', 'info'),
   { id: 'ABOUT', labelKey: 'file.about', icon: 'app', action: SHELL_ACTIONS.about },
-  pending('SHORTCUTS', 'concept.tool.shortcuts', 'terminal'),
+  // The real Shortcuts editor lives on the Preferences window; this row opens
+  // that window on its Shortcuts page through the shared preferences store.
+  { id: 'SHORTCUTS', labelKey: 'concept.tool.shortcuts', icon: 'terminal', action: SHELL_ACTIONS.conceptShortcuts },
 ]);
 
 /** The nine official top-level menus, in the documented order. */
