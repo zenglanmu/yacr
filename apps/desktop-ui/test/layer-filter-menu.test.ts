@@ -239,6 +239,18 @@ test('unmodelled entries are disabled with resolvable pending sentences and neve
   }
   assert.ok(en['layers.filter_menu.pending.no_user_filter'].trim());
   assert.ok(zh['layers.filter_menu.pending.no_user_filter'].trim());
+  // Disabled entries carry short, neutral user copy rather than development notes.
+  const devTone = /auto\s*cad|2024|this build|not model|placeholder|\bhost\b|本构建|宿主|未建模|待实现|pending/i;
+  for (const [key, value] of Object.entries(en)) {
+    if (!key.startsWith('layers.filter_menu.')) continue;
+    assert.equal(devTone.test(value), false, `${key}: ${value}`);
+    assert.ok(value.length <= 80, `${key} stays short`);
+  }
+  for (const [key, value] of Object.entries(zh)) {
+    if (!key.startsWith('layers.filter_menu.')) continue;
+    assert.equal(devTone.test(value), false, `${key}: ${value}`);
+    assert.ok(value.length <= 40, `${key} stays short`);
+  }
 });
 
 test('the dispatcher routes the six real flag entries and the user-filter entries, and returns false for pending or unknown ids', () => {

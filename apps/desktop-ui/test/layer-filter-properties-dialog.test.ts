@@ -107,7 +107,7 @@ test('the three real entries map to the dialog and Properties needs a selected u
   assert.equal(LAYER_FILTER_MENU_PENDING_IDS.includes(LAYER_FILTER_MENU_IDS.properties), false);
 });
 
-test('the dialog renders a real editor, real preview, Named Filters and only Help remains pending', async () => {
+test('the dialog renders a real editor, real preview, Named Filters and only Help is unavailable', async () => {
   const dialog = await readModule('components/LayerFilterPropertiesDialog.tsx');
   const css = await readModule('components/layer-filter-properties.css');
   assert.ok(dialog.includes("import './layer-filter-properties.css';"));
@@ -121,9 +121,16 @@ test('the dialog renders a real editor, real preview, Named Filters and only Hel
   assert.ok(dialog.includes("t('layers.filter_props.filter_name')"));
   assert.ok(dialog.includes("t('layers.filter_props.filter_definition')"));
   assert.ok(dialog.includes("t('layers.filter_props.filter_preview')"));
-  assert.ok(dialog.includes("t('layers.filter_props.semantics')"));
+  assert.equal(dialog.includes("t('layers.filter_props.semantics')"), false);
+  assert.equal(dialog.includes('layer-filter-props__semantics'), false, 'no long semantics paragraph');
   assert.ok(dialog.includes('data-session-only="true"'));
   assert.ok(dialog.includes("t('layers.filter_props.session_note')"));
+  assert.ok(
+    dialog.includes('className="layer-filter-props__session"'),
+    'the session note stays as the accessible description',
+  );
+  assert.ok(css.includes('.layer-filter-props__session'));
+  assert.match(css, /\.layer-filter-props__session \{[\s\S]*?clip: rect\(0 0 0 0\)/);
   assert.ok(dialog.includes('sharedLayersStore()'));
   assert.ok(dialog.includes('sharedUserFilterStore()'));
   assert.ok(dialog.includes('useSyncExternalStore(layerStore.subscribe, layerStore.getState)'));
@@ -205,7 +212,7 @@ test('the dialog renders a real editor, real preview, Named Filters and only Hel
   assert.ok(dialog.includes("t('layers.filter_props.save_as')"));
   assert.ok(dialog.includes("t('layers.filter_props.delete_current')"));
 
-  // Footer: OK is live when the draft validates, Cancel closes, Help is pending.
+  // Footer: OK is live when the draft validates, Cancel closes, Help is unavailable.
   const okButton = dialog.slice(dialog.indexOf('layer-filter-props__ok'), dialog.indexOf('layer-filter-props__cancel'));
   assert.ok(okButton.includes('disabled={!canSave}'));
   assert.ok(okButton.includes('onClick={commit}'));
@@ -220,6 +227,9 @@ test('the dialog renders a real editor, real preview, Named Filters and only Hel
   assert.ok(helpButton.includes('disabled'));
   assert.ok(helpButton.includes('data-pending="true"'));
   assert.ok(helpButton.includes("t('layers.filter_props.pending.help')"));
+  assert.ok(helpButton.includes("title={t('layers.filter_props.pending.help')}"));
+  assert.equal(en['layers.filter_props.pending.help'], 'Unavailable');
+  assert.equal(zh['layers.filter_props.pending.help'], '当前不可用');
   assert.equal(helpButton.includes('onClick'), false);
 
   // Portal/backdrop/Escape/initial focus/focus return contract.
@@ -272,7 +282,6 @@ test('the dialog and its models have bilingual labels with the official English 
     'layers.filter_props.help',
     'layers.filter_props.pending.help',
     'layers.filter_props.open_tooltip',
-    'layers.filter_props.semantics',
     'layers.filter_props.session_note',
     'layers.filter_props.named_filters',
     'layers.filter_props.named_current',
@@ -318,5 +327,24 @@ test('the dialog and its models have bilingual labels with the official English 
     const placeholders = source => [...String(source).matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)]
       .map(match => match[1]).sort();
     assert.deepEqual(placeholders(zh[key]), placeholders(en[key]), `${key} placeholders`);
+  }
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'layers.filter_props.semantics',
+      'layers.filter_props.pending.note',
+      'layers.filter_props.pending.field',
+      'layers.filter_props.pending.ok',
+    ]) {
+      assert.equal(key in catalog, false, `drops stale ${key}`);
+    }
+  }
+  assert.equal(en['layers.filter_props.session_note'], 'Filters apply to this session only.');
+  assert.ok(zh['layers.filter_props.session_note'].includes('会话'));
+  const devTone = /auto\s*cad|2024|this build|not model|placeholder|pending|\bhost\b|本构建|宿主|未建模|待实现/i;
+  for (const catalog of [zh, en]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('layers.filter_props.')) continue;
+      assert.equal(devTone.test(value), false, `${key}: ${value}`);
+    }
   }
 });

@@ -486,14 +486,19 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
   assert.equal(dialog.includes("t('layer_walk.inspect_used')"), false);
   assert.equal(dialog.includes("t('layer_walk.inspect_unreferenced')"), false);
   assert.ok(dialog.includes('layerAttributes(inspectLayer)'));
-  assert.ok(dialog.includes("t('layer_walk.inspect_hint')"));
+  assert.equal(dialog.includes("t('layer_walk.inspect_hint')"), false);
   assert.ok(dialog.includes("t('layer_walk.select_objects_pending')"));
-  assert.ok(dialog.includes("t('layer_walk.pending_placeholders')"));
+  assert.equal(dialog.includes("t('layer_walk.pending_placeholders')"), false);
+  assert.equal(dialog.includes('layer-walk__hint'), false, 'no long body explanation');
+  assert.equal(dialog.includes('layer-walk__pending-note'), false, 'no pending placeholder note');
+  assert.equal(dialog.includes('layer-walk__inspect-hint'), false, 'no inspect implementation note');
+  assert.ok(dialog.includes("title={t('layer_walk.hint')}"), 'Apply carries the short behavior tooltip');
   assert.match(
     dialog,
     /disabled\s+data-pending="true"\s+title=\{t\('layer_walk\.select_objects_pending'\)\}/,
   );
   assert.equal(dialog.includes("t('layer_walk.filter_pending')"), false);
+  assert.equal(dialog.includes("t('host.poll_not_ready')"), false, 'no host implementation wording');
   // Clicking a row name only highlights the row; Apply stays the explicit commit.
   const rowButtonStart = dialog.indexOf('className="layer-walk__name-button"');
   assert.ok(rowButtonStart >= 0);
@@ -534,10 +539,9 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
       'layer_walk.layer_state_name_label', 'layer_walk.layer_state_name_placeholder',
       'layer_walk.layer_state_name_invalid', 'layer_walk.layer_state_unavailable',
       'layer_walk.copy_filter_done', 'layer_walk.copy_filter_failed', 'layer_walk.copy_filter_empty',
-      'layer_walk.inspect_title', 'layer_walk.inspect_close', 'layer_walk.inspect_hint',
+      'layer_walk.inspect_title', 'layer_walk.inspect_close',
       'layer_walk.restore_failed',
       'layer_walk.select_objects', 'layer_walk.select_objects_pending',
-      'layer_walk.pending_placeholders',
       'layer_walk.menu.hold_selection', 'layer_walk.menu.release_selection',
       'layer_walk.menu.release_all', 'layer_walk.menu.select_all',
       'layer_walk.menu.clear_all', 'layer_walk.menu.invert_selection',
@@ -575,27 +579,37 @@ test('Inspect aligns to official layer-table attributes without the non-official
       'layer_walk.inspect_reference',
       'layer_walk.inspect_used',
       'layer_walk.inspect_unreferenced',
+      'layer_walk.inspect_hint',
     ]) {
       assert.equal(key in catalog, false, key);
     }
   }
-  assert.match(zh['layer_walk.inspect_hint'], /不含对象引用计数/);
-  assert.match(en['layer_walk.inspect_hint'], /no object reference count/i);
+  assert.equal(dialog.includes('layer-walk__inspect-hint'), false);
 });
 
-test('Layer Walk copy keeps the reference-name ban and documents the pending and dynamic deviations', () => {
+test('Layer Walk copy is short, user-facing and free of development wording', () => {
+  const devTone = /auto\s*cad|2024|this build|not model|placeholder|\(pending\)|\bhost\b|\bbuild\b/i;
   for (const catalog of [zh, en]) {
     for (const [key, value] of Object.entries(catalog)) {
       if (!key.startsWith('layer_walk.')) continue;
-      assert.equal(/auto\s*cad|2024/i.test(value), false, key);
+      assert.equal(devTone.test(value), false, `${key}: ${value}`);
+      assert.ok(value.length <= 120, `${key} stays short`);
+    }
+    for (const key of [
+      'layer_walk.inspect_hint', 'layer_walk.pending_placeholders', 'layer_walk.filter_pending',
+      'layer_walk.menu.pending.copy_as_filter', 'layer_walk.menu.pending.delete_current_filter',
+      'layer_walk.menu.pending.inspect', 'layer_walk.menu.pending.save_current_filter',
+      'layer_walk.menu.pending.save_layer_state', 'layer_walk.menu.pending.select_unreferenced',
+    ]) {
+      assert.equal(key in catalog, false, `drops stale ${key}`);
     }
   }
   assert.match(zh['layer_walk.hint'], /应用/);
   assert.match(en['layer_walk.hint'], /Apply/);
-  assert.match(zh['layer_walk.restore_on_exit_hint'], /LAYUNISO/);
-  assert.match(en['layer_walk.restore_on_exit_hint'], /LAYUNISO/);
-  assert.match(zh['layer_walk.pending_placeholders'], /图纸空间/);
-  assert.match(en['layer_walk.pending_placeholders'], /paper-space/i);
-  assert.match(zh['layer_walk.select_objects_pending'], /选择对象/);
-  assert.match(en['layer_walk.select_objects_pending'], /Select Objects/i);
+  assert.equal(zh['layer_walk.select_objects_pending'], '当前不可用');
+  assert.equal(en['layer_walk.select_objects_pending'], 'Unavailable');
+  assert.ok(en['layer_walk.restore_on_exit_hint'].length <= 80, 'the Restore on Exit tooltip stays short');
+  assert.equal(/LAYUNISO|宿主|host|build/i.test(
+    zh['layer_walk.restore_on_exit_hint'] + en['layer_walk.restore_on_exit_hint'],
+  ), false);
 });
