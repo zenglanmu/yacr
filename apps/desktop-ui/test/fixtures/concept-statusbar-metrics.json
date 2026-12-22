@@ -15,6 +15,11 @@
     "radiusPx": 4,
     "marginRightPx": 8
   },
+  "geo": {
+    "widthPx": 22,
+    "heightPx": 22,
+    "color": "#454b53"
+  },
   "divider": {
     "widthPx": 1,
     "heightPx": 22,

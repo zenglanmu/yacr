@@ -57,6 +57,26 @@ export const CONCEPT_MODEL_INFO_CATEGORIES: readonly ConceptModelInfoCategory[] 
   CATEGORY_ORDER.map(id => Object.freeze({ id, labelKey: CATEGORY_LABELS[id] })),
 );
 
+/** The category the window shows before any deep link or selection. */
+export const DEFAULT_CONCEPT_MODEL_INFO_CATEGORY: ConceptModelInfoCategoryId = 'animation';
+
+const CATEGORY_ID_SET: ReadonlySet<string> = new Set<string>(CATEGORY_ORDER);
+
+/**
+ * Resolve one sidebar category token, or `null` when the token is unknown.
+ *
+ * The eleven ids in {@link CONCEPT_MODEL_INFO_CATEGORIES} are the canonical
+ * tokens. `geo_location` (the label-key spelling used by the catalog) is
+ * accepted as the alias of `geo-location`; case and surrounding whitespace are
+ * ignored so a caller cannot open the window with a near miss.
+ */
+export function resolveConceptModelInfoCategory(value: unknown): ConceptModelInfoCategoryId | null {
+  if (typeof value !== 'string') return null;
+  const token = value.trim().toLowerCase();
+  if (token === 'geo_location') return 'geo-location';
+  return CATEGORY_ID_SET.has(token) ? (token as ConceptModelInfoCategoryId) : null;
+}
+
 /** A real list field the statistics page can count. */
 export interface ModelInfoStatisticsSource {
   readonly entityCount?: number | null;

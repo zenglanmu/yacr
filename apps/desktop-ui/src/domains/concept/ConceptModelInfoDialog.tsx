@@ -8,7 +8,9 @@ import { useI18n, useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
 import {
   closeConceptModelInfoDialog,
+  conceptModelInfoDialogCategory,
   conceptModelInfoDialogOpen,
+  selectConceptModelInfoCategory,
   subscribeConceptModelInfoDialog,
 } from './model-info-dialog.ts';
 import { unitsDraft } from '../../cad/units-dialog.ts';
@@ -306,7 +308,30 @@ function StatisticsPage({
   readonly t: Translator;
   readonly status: ModelInfoStatusSource | null;
 }) {
+  const shell = useShell();
   const rows = modelInfoStatistics(status);
+  // Bare PURGE is the shared Purge dialog selector: the chrome answers it with
+  // the real candidate read and the dialog submits typed `PURGE <KIND> ...`
+  // lines through the one command funnel. Admission decides whether it can run
+  // right now (an open, idle document); the host stays the authority for every
+  // candidate and result, so this page never reports a purge itself.
+  const purgeAdmitted = shell.canCommand('PURGE');
+  const purgeTitle = purgeAdmitted
+    ? t('concept.model_info.statistics.purge_hint')
+    : t(
+      shell.status?.documentLabel
+        ? 'concept.model_info.unavailable'
+        : 'units_dialog.no_document',
+    );
+
+  function runPurge(): void {
+    if (!shell.canCommand('PURGE')) return;
+    // The Purge dialog is its own chrome surface. Closing this window first
+    // leaves the real dialog unobstructed instead of stacking two overlays.
+    closeConceptModelInfoDialog();
+    shell.runCommand('PURGE');
+  }
+
   return (
     <Group titleKey="concept.model_info.statistics.entire_model" t={t}>
       <DisabledCheck labelKey="concept.model_info.statistics.show_nested" t={t} />
@@ -334,7 +359,18 @@ function StatisticsPage({
         </tbody>
       </table>
       <div className="concept-model-info__button-row">
-        <DisabledButton labelKey="concept.model_info.statistics.purge" t={t} />
+        <button
+          type="button"
+          className="concept-model-info__button"
+          disabled={!purgeAdmitted}
+          title={purgeTitle}
+          onClick={runPurge}
+        >
+          {t('concept.model_info.statistics.purge')}
+        </button>
+        {/* No repair command exists: the drawing audit is detect-only, so a
+            button that claims to fix problems stays disabled with a neutral
+            title rather than reporting an audit as a repair. */}
         <DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />
       </div>
     </Group>
@@ -681,7 +717,14 @@ export function ConceptModelInfoDialog() {
     conceptModelInfoDialogOpen,
     conceptModelInfoDialogOpen,
   );
-  const [active, setActive] = useState<ConceptModelInfoCategoryId>('animation');
+  // The store owns the selected category as well as the open flag: a deep link
+  // from the status bar changes it before/while the window is open, and a tab
+  // click writes it back, so there is one source and no stale local copy.
+  const active = useSyncExternalStore(
+    subscribeConceptModelInfoDialog,
+    conceptModelInfoDialogCategory,
+    conceptModelInfoDialogCategory,
+  );
   const activeRef = useRef<ConceptModelInfoCategoryId>(active);
   activeRef.current = active;
   const tabRefs = useRef<Record<ConceptModelInfoCategoryId, HTMLButtonElement | null>>({
@@ -712,7 +755,7 @@ export function ConceptModelInfoDialog() {
   function focusCategory(index: number): void {
     const count = CONCEPT_MODEL_INFO_CATEGORIES.length;
     const next = CONCEPT_MODEL_INFO_CATEGORIES[(index + count) % count];
-    setActive(next.id);
+    selectConceptModelInfoCategory(next.id);
     tabRefs.current[next.id]?.focus();
   }
 
@@ -788,7 +831,7 @@ export function ConceptModelInfoDialog() {
                   aria-selected={selected}
                   aria-controls={`concept-model-info-panel-${category.id}`}
                   tabIndex={selected ? 0 : -1}
-                  onClick={() => setActive(category.id)}
+                  onClick={() => selectConceptModelInfoCategory(category.id)}
                   onKeyDown={event => onCategoryKeyDown(event, index)}
                 >
                   {t(category.labelKey)}

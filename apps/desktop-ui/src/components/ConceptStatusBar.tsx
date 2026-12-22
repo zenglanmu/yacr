@@ -116,6 +116,19 @@ export function ConceptStatusBar() {
       role="contentinfo"
       aria-label={t('concept.status.aria')}
     >
+      {/* Geo-location pin: the reference order is pin, then the circled info
+       * button, then the hint line. The click opens Model Info on its
+       * Geo-location page; the page itself stays empty until the host reports
+       * real location data. */}
+      <button
+        type="button"
+        className="concept-statusbar__geo"
+        aria-label={t('concept.model_info.geo.open')}
+        title={t('concept.model_info.geo.open')}
+        onClick={() => openConceptModelInfoDialog('geo-location')}
+      >
+        <Icon name="pin" size={16} />
+      </button>
       <button
         type="button"
         className="concept-statusbar__model-info"

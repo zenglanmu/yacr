@@ -204,7 +204,14 @@ test('the Units page edits through the shared shell submit funnel, never a fake 
   assert.ok(source.includes('if (!plan || plan.errorKey !== null || !plan.changed || busy) return;'));
   assert.ok(source.includes('setDraft(null)'));
   assert.ok(source.includes('role="alert"'));
-  assert.equal(source.includes('runCommand('), false, 'the page uses the awaiting submit funnel');
+  const unitsStart = source.indexOf('function UnitsPage');
+  const unitsEnd = source.indexOf('function renderPage');
+  assert.ok(unitsStart >= 0 && unitsEnd > unitsStart);
+  assert.equal(
+    source.slice(unitsStart, unitsEnd).includes('runCommand('),
+    false,
+    'the Units page uses the awaiting submit funnel',
+  );
   assert.equal(source.includes('modelInfoUnits(status)'), false, 'the read-only rows are gone');
   assert.equal(source.includes('units.formatRows'), false);
   assert.equal(source.includes('createPortal'), false);
