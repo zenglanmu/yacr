@@ -108,7 +108,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 14] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 15] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
