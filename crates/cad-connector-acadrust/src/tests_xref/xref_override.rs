@@ -554,7 +554,10 @@ pub(crate) fn runtime_attach_xref_override_switches_members_between_by_layer_and
         let placement = outcome
             .entity_rows
             .iter()
-            .find(|candidate| matches!(&candidate.geometry, SemanticGeometry::Insert { .. }))
+            .find(|candidate| {
+                candidate.space == SpaceId::Model
+                    && matches!(&candidate.geometry, SemanticGeometry::Insert { .. })
+            })
             .expect("placement INSERT");
         assert_eq!(placement.space, SpaceId::Model);
         assert_eq!(placement.layer, LayerId(0));

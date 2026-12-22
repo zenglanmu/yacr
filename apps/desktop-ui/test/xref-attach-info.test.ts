@@ -147,7 +147,7 @@ test('parse accepts a real known answer and a truthful unknown/no-path answer', 
   assert.equal(none.format, null);
 });
 
-test('a real preview parses strictly; absent/null is honest and malformed preview refuses the answer', () => {
+test('a real preview parses strictly; absent/null is honest and malformed preview refuses the answer', async () => {
   const withPreview = parseXrefAttachInfoAnswer(ready({ preview: preview() }));
   assert.ok(withPreview);
   assert.equal(withPreview.preview.entityCount, 2);
@@ -339,7 +339,7 @@ test('the dialog debounces the host read, renders real Block Unit values and kee
 
   // Preview renders the real linework as inline SVG or a short neutral state:
   // no thumbnail, no image/canvas, no invented placeholder dash.
-  assert.ok(dialog.includes('className="xref-attach__preview"'));
+  assert.ok(dialog.includes('className="xref-attach__preview xref-attach__preview--drawing"'));
   assert.ok(dialog.includes('attachPreviewDisplay(infoState, { path, pathType })'));
   assert.ok(dialog.includes("previewDisplay.kind === 'preview'"));
   assert.ok(dialog.includes('<svg'));

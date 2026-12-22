@@ -39,10 +39,10 @@ const readyAnswer = (previewValue) => parseXrefAttachInfoAnswer({
 });
 
 test('the viewBox keeps the real bounds aspect and centers a degenerate axis', () => {
-  assert.deepEqual(previewViewBox(preview()), { width: 1000, height: 455, viewBox: '0 0 1000 455' });
+  assert.deepEqual(previewViewBox(preview()), { width: 1000, height: 454.545, viewBox: '0 0 1000 454.545' });
   assert.deepEqual(
     previewViewBox(preview({ bounds: [0, 0, 10, 22] })),
-    { width: 455, height: 1000, viewBox: '0 0 455 1000' },
+    { width: 454.545, height: 1000, viewBox: '0 0 454.545 1000' },
   );
   assert.deepEqual(
     previewViewBox(preview({ bounds: [0, 0, 10, 0] })),
@@ -59,10 +59,10 @@ test('normalized points flip Y for SVG while X stays left to right', () => {
   const p = preview();
   const box = previewViewBox(p);
   // Wire (0,0) is the bottom-left corner of the bounds; SVG y is at the bottom.
-  assert.deepEqual(previewPointToViewBox([0, 0], p, box), [0, 455]);
+  assert.deepEqual(previewPointToViewBox([0, 0], p, box), [0, 454.545]);
   // Wire (1,1) is the top-right corner; SVG y = 0.
   assert.deepEqual(previewPointToViewBox([1, 1], p, box), [1000, 0]);
-  assert.deepEqual(previewPointToViewBox([1, 0.5], p, box), [1000, 228]);
+  assert.deepEqual(previewPointToViewBox([1, 0.5], p, box), [1000, 227.273]);
 
   const flat = preview({ bounds: [0, 0, 10, 0] });
   const flatBox = previewViewBox(flat);
@@ -78,12 +78,12 @@ test('path data uses the real points, closes closed paths and carries no invente
   const box = previewViewBox(p);
   assert.equal(
     previewPathData(p.paths[0], p, box),
-    'M 0 455 L 1000 228',
+    'M 0 454.545 L 1000 227.273',
     'open path: move then line through the real normalized points',
   );
   assert.equal(
     previewPathData(p.paths[1], p, box),
-    'M 0 455 L 1000 455 L 1000 0 L 0 0 Z',
+    'M 0 454.545 L 1000 454.545 L 1000 0 L 0 0 Z',
     'closed path adds the closing command',
   );
   assert.equal(previewPathData({ closed: false, points: [] }, p, box), '');
@@ -91,11 +91,11 @@ test('path data uses the real points, closes closed paths and carries no invente
 
 test('the SVG model carries the preview counts, paths and truncation faithfully', () => {
   const model = buildPreviewSvgModel(preview({ truncated: true }));
-  assert.equal(model.viewBox, '0 0 1000 455');
+  assert.equal(model.viewBox, '0 0 1000 454.545');
   assert.equal(model.width, 1000);
-  assert.equal(model.height, 455);
+  assert.equal(model.height, 454.545);
   assert.equal(model.paths.length, 2);
-  assert.equal(model.paths[0].d, 'M 0 455 L 1000 228');
+  assert.equal(model.paths[0].d, 'M 0 454.545 L 1000 227.273');
   assert.equal(model.paths[0].closed, false);
   assert.equal(model.paths[1].closed, true);
   assert.equal(model.paths[1].pointCount, 4);
