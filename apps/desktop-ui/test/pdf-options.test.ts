@@ -139,23 +139,21 @@ test('the nine PDF Options rows are pinned in order with one editable setting an
   }
 });
 
-test('PDF Options opens only in the Plot-to-file context and needs a drawing', () => {
-  assert.deepEqual(pdfOptionsEntry({ hasDocument: true, plotToFile: true }), {
+test('PDF Options follows the real file output capability and needs a drawing', () => {
+  assert.deepEqual(pdfOptionsEntry({ hasDocument: true }), {
     visible: true, enabled: true, pendingKey: null,
   });
-  assert.deepEqual(pdfOptionsEntry({ hasDocument: false, plotToFile: true }), {
+  assert.deepEqual(pdfOptionsEntry({ hasDocument: false }), {
     visible: true, enabled: false, pendingKey: 'pdf_options.entry.no_document',
   });
-  assert.deepEqual(pdfOptionsEntry({ hasDocument: true, plotToFile: false }), {
-    visible: false, enabled: false, pendingKey: 'pdf_options.entry.not_plot_to_file',
-  });
-  assert.deepEqual(pdfOptionsEntry({ hasDocument: false, plotToFile: false }), {
-    visible: false, enabled: false, pendingKey: 'pdf_options.entry.not_plot_to_file',
-  });
-  for (const key of ['pdf_options.entry.no_document', 'pdf_options.entry.not_plot_to_file']) {
+  for (const key of ['pdf_options.entry.no_document']) {
     assert.ok(zh[key]?.length > 0, key);
     assert.ok(en[key]?.length > 0, key);
   }
+  // The old Plot-to-file gate is gone: this build always has real file output,
+  // so the official unchecked Plot-to-file checkbox never hides PDF Options.
+  assert.equal('pdf_options.entry.not_plot_to_file' in zh, false);
+  assert.equal('pdf_options.entry.not_plot_to_file' in en, false);
 });
 
 test('PdfOptionsDialog makes only Include layer information editable through the host setting path', async () => {
@@ -224,9 +222,9 @@ test('the PDF Options catalog is complete in both languages with no product name
     'pdf_options.reason.bookmarks_pending', 'pdf_options.reason.capture_fonts_na',
     'pdf_options.reason.text_to_geometry',
     'pdf_options.error.not_saved', 'pdf_options.error.not_reported',
-    'pdf_options.entry.not_plot_to_file', 'pdf_options.entry.no_document',
+    'pdf_options.entry.no_document',
   ];
-  assert.equal(keys.length, 34);
+  assert.equal(keys.length, 33);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);

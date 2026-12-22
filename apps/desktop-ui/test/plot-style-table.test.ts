@@ -268,6 +268,9 @@ test('the inspector dialog is read-only with tabs, real entries and verbatim hos
   assert.ok(plotDialog.includes("import { openPlotStyleTableFromPlot } from '../chrome/surfaces.ts';"));
   assert.ok(plotDialog.includes('openPlotStyleTableFromPlot(model.plotStyle)'));
   assert.ok(plotDialog.includes('disabled={model.plotStyle === null}'));
+  // The style-table button uses the table glyph, not the inspector pencil.
+  assert.ok(plotDialog.includes('icon="table"'));
+  assert.equal(plotDialog.includes('icon="pencil"'), false);
 });
 
 test('the inspector copy exists in both languages without the reference product name', async () => {
@@ -309,4 +312,9 @@ test('the inspector copy exists in both languages without the reference product 
   assert.match(en['draw.kind.stylesmanager.hint'], /STYLESMANAGER/);
   assert.match(en['plot_style_table.read_only_note'], /does not apply/i);
   assert.match(en['plot_dialog.style.read_only_note'], /inspector/i);
+  // The Plot style table button tooltip stays neutral.
+  assert.equal(en['plot_dialog.field.plot_style_edit'], 'Plot style table');
+  assert.equal(en['plot_dialog.style.inspect_hint'], 'Plot style table');
+  assert.equal(zh['plot_dialog.field.plot_style_edit'], '打印样式表');
+  assert.equal(zh['plot_dialog.style.inspect_hint'], '打印样式表');
 });

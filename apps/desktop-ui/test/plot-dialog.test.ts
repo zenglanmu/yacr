@@ -273,10 +273,10 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
   assert.deepEqual(controls.scale, { enabled: true, pendingKey: null });
   assert.deepEqual(controls.orientation, { enabled: true, pendingKey: null });
   assert.deepEqual(controls.upsideDown, { enabled: true, pendingKey: null });
-  // Official exclusion 1: Plot to File is always in effect here (this build
-  // writes a vector file), so the number of copies is unavailable.
+  // Official exclusion 1: no plotter is selected, so Plot to file shows the
+  // official unchecked + disabled shape and copies stay unavailable at one.
   assert.deepEqual(controls.plotToFile, {
-    checked: true, enabled: false, pendingKey: 'plot_dialog.plot_to_file_locked',
+    checked: false, enabled: false, pendingKey: 'plot_dialog.plot_to_file_unavailable',
   });
   assert.equal(controls.copies.enabled, false);
   assert.equal(controls.copies.pendingKey, 'plot_dialog.copies_hint');
@@ -397,6 +397,7 @@ test('the official group order and Plot option rows are pinned', () => {
     'plot_dialog.pending.note', 'plot_dialog.pending.hint', 'plot_dialog.pending.tag',
     'plot_dialog.real.hint', 'plot_dialog.edit.hint', 'plot_dialog.option.tag',
     'plot_dialog.option.note', 'plot_dialog.submitted_hint',
+    'plot_dialog.plot_to_file_locked',
   ]) {
     assert.equal(key in en, false, `en ${key} removed`);
     assert.equal(key in zh, false, `zh-CN ${key} removed`);
@@ -479,10 +480,16 @@ test('Printer/plotter and plot style show stored names read-only and never fabri
   assert.ok(sections.includes('plot_dialog.value.printer_description'));
   assert.ok(sections.includes('plot_dialog.value.not_applicable'));
   assert.ok(sections.includes('plot-dialog__printer-grid'));
-  // The stored style name is read-only; the pencil opens the inspector only
-  // when a stored table name exists.
+  // The stored style name is read-only; the table icon opens the inspector only
+  // when a stored table name exists, with a neutral tooltip.
+  assert.ok(dialog.includes('icon="table"'));
+  assert.equal(dialog.includes('icon="pencil"'), false, 'the pencil icon is gone');
   assert.ok(dialog.includes('disabled={model.plotStyle === null}'));
   assert.ok(dialog.includes('openPlotStyleTableFromPlot(model.plotStyle)'));
+  assert.equal(en['plot_dialog.field.plot_style_edit'], 'Plot style table');
+  assert.equal(en['plot_dialog.style.inspect_hint'], 'Plot style table');
+  assert.equal(zh['plot_dialog.field.plot_style_edit'], '打印样式表');
+  assert.equal(zh['plot_dialog.style.inspect_hint'], '打印样式表');
   // No fabricated values in the copy, and no reference-product name.
   for (const [key, text] of Object.entries({
     'printer.description': en['plot_dialog.value.printer_description'],
@@ -636,6 +643,48 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
     assert.equal(source.includes('data-pending'), false);
   }
 
+  // Number of copies is a self-drawn disabled spinbox (value 1 + disabled
+  // up/down arrow buttons) with its accessible name kept.
+  const copies = slice(dialog, 'data-testid="plot-dialog-copies"', '<PlotPlotAreaSection');
+  assert.ok(copies.includes('plot-dialog__spin'));
+  assert.ok(copies.includes('name="chevronUp"'));
+  assert.ok(copies.includes('name="chevronDown"'));
+  assert.ok(copies.includes('disabled'));
+  assert.ok(copies.includes('readOnly'));
+  assert.ok(copies.includes('value={String(model.copies)}'));
+  assert.ok(copies.includes("aria-label={t('plot_dialog.group.number_of_copies')}"));
+  assert.equal(copies.includes('onClick'), false, 'spin arrows are disabled, not editable');
+
+  // Paper size is a real catalog select; unknown/current and Custom... keep the
+  // three editable fields, and every edit still goes through the draft binding.
+  const paperSize = slice(sections, 'export function PlotPaperSizeSection', 'export interface PlotPlotAreaSectionProps');
+  assert.ok(paperSize.includes('plotPaperSelectState('));
+  assert.ok(paperSize.includes('PLOT_PAPER_CUSTOM_VALUE'));
+  assert.ok(paperSize.includes('PLOT_PAPER_STORED_VALUE'));
+  assert.ok(paperSize.includes('<select'));
+  assert.ok(paperSize.includes('data-testid={`${idPrefix}-paper-select`}'));
+  assert.ok(paperSize.includes("onChange('paperName'"));
+  assert.ok(paperSize.includes("onChange('width'"));
+  assert.ok(paperSize.includes("onChange('height'"));
+  assert.ok(paperSize.includes("t('plot_dialog.value.custom_paper')"));
+  assert.ok(paperSize.includes('disabled={!enabled}'));
+  assert.ok(paperSize.includes("id={`${idPrefix}-paper-name`}"));
+  assert.ok(paperSize.includes("id={`${idPrefix}-paper-width`}"));
+  assert.ok(paperSize.includes("id={`${idPrefix}-paper-height`}"));
+
+  // Paper preview is an aspect-correct inline SVG with dimension arrows; the
+  // red printable boundary only appears from real inset data.
+  const preview = slice(sections, 'function PaperPreview', 'export function PlotPrinterSection');
+  assert.ok(sections.includes('plotPaperPreviewGeometry('));
+  assert.ok(preview.includes('<svg'));
+  assert.ok(preview.includes('viewBox="0 0 96 88"'));
+  assert.ok(preview.includes('aria-hidden="true"'));
+  assert.ok(preview.includes('plot-dialog__paper-sheet'));
+  assert.ok(preview.includes('plot-dialog__paper-printable'));
+  assert.ok(preview.includes('plot-dialog__paper-dim-label'));
+  assert.ok(preview.includes('data-testid={`${idPrefix}-paper-preview`}'));
+  assert.ok(preview.includes('geometry.printArea !== null'));
+
   // OK runs the host command directly and reports the host's verdict honestly.
   assert.ok(dialog.includes("invoke('cad_command', { command: 'PLOT' })"));
   assert.ok(dialog.includes('if (busy || !canOk) return;'));
@@ -647,6 +696,15 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('plot_dialog.submitted'));
   assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes('role="status"'));
+  // Feedback moved out of the body: success/submitted and errors render as one
+  // line in the footer, never as the extra body message block.
+  const footer = slice(dialog, '<footer className="plot-dialog__footer">', '</footer>');
+  assert.ok(footer.includes('role="alert"'));
+  assert.ok(footer.includes('role="status"'));
+  assert.ok(footer.includes("t('plot_dialog.submitted')"));
+  assert.ok(footer.includes("t('plot_dialog.applied')"));
+  assert.equal(dialog.includes('plot-dialog__messages'), false, 'no extra body message block');
+  assert.equal(dialog.includes('plot-dialog__submitted'), false);
   // PLOT itself still goes straight to the host command (the bare word is
   // claimed by the local selector), while the page-setup write goes through the
   // shared command funnel exactly like the Page Setup form.
@@ -698,14 +756,16 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.equal(optionsGroup.includes('plot_dialog.option.note'), false);
   assert.equal(optionsGroup.includes('plot_dialog.pending.tag'), false);
 
-  // The PDF Options entry lives in the Plot-to-file context and opens the
-  // independent PDF Options dialog; the Plot dialog itself stays open.
+  // The PDF Options entry follows the real file output capability (a ready
+  // drawing), not the official Plot-to-file checkbox, and opens the independent
+  // PDF Options dialog; the Plot dialog itself stays open.
   assert.ok(dialog.includes("import { PdfOptionsDialog } from './PdfOptionsDialog.tsx'"));
   assert.ok(dialog.includes("import { pdfOptionsEntry } from '../cad/pdf-options.ts'"));
   assert.ok(dialog.includes('const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);'));
-  assert.ok(dialog.includes('pdfOptionsEntry({'));
+  assert.ok(dialog.includes('pdfOptionsEntry({ hasDocument: model.hasDocument })'));
   assert.ok(dialog.includes('hasDocument: model.hasDocument'));
-  assert.ok(dialog.includes('plotToFile: controls.plotToFile.checked'));
+  assert.equal(dialog.includes('plotToFile: controls.plotToFile.checked'), false,
+    'PDF Options no longer depends on the Plot-to-file checkbox state');
   assert.ok(dialog.includes('setPdfOptionsOpen(true)'));
   assert.ok(sections.includes('data-testid={`${idPrefix}-pdf-options`}'));
   assert.ok(sections.includes("t('plot_dialog.pdf_options')"));
@@ -718,6 +778,8 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   const printer = slice(sections, 'export function PlotPrinterSection', 'export interface PlotPaperSizeSectionProps');
   assert.ok(printer.includes('disabled'));
   assert.ok(printer.includes("t('plot_dialog.value.printer_description')"));
+  assert.ok(printer.includes("t(plotToFile.pendingKey)"));
+  assert.ok(printer.includes('checked={plotToFile.checked}'));
   assert.equal((printer.match(/onClick=/g) ?? []).length, 1,
     'only the PDF Options button is clickable in the printer group');
   assert.equal(printer.includes('onChange'), false);
@@ -744,6 +806,10 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(css.includes('min(745px'));
   assert.ok(css.includes('.plot-dialog--page-setup'));
   assert.ok(css.includes('min(700px'));
+  assert.ok(css.includes('.plot-dialog__paper-preview-svg'));
+  assert.ok(css.includes('.plot-dialog__paper-printable'));
+  assert.ok(css.includes('.plot-dialog__spin'));
+  assert.ok(css.includes('.plot-dialog__feedback'));
   assert.equal(CJK.test(css), false, 'no hardcoded CJK in the stylesheet');
 });
 
@@ -800,6 +866,7 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
   assert.equal(en['plot_dialog.help'], 'Help');
   assert.equal(en['plot_dialog.unavailable'], 'Currently unavailable');
   assert.equal(en['plot_dialog.value.page_setup_none'], '<None>');
+  assert.equal(en['plot_dialog.value.custom_paper'], 'Custom...');
   assert.equal(en['plot_dialog.value.layout'], 'Layout');
   assert.equal(en['plot_dialog.field.display_plot_styles'], 'Display plot styles');
   assert.equal(en['plot_dialog.value.printer_description'],
@@ -809,6 +876,14 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
   assert.equal(en['plot_dialog.option.save_changes_to_layout'], 'Save changes to layout');
   assert.equal(en['plot_dialog.pdf_options'], 'PDF Options...');
   assert.equal(en['plot_dialog.field.upside_down'], 'Plot upside-down');
+  assert.equal(en['plot_dialog.plot_to_file_unavailable'], 'No plotter selected');
+  assert.equal(en['plot_dialog.field.plot_style_edit'], 'Plot style table');
+  assert.equal(en['plot_dialog.style.inspect_hint'], 'Plot style table');
+  assert.ok(en['plot_dialog.submitted'].length <= 32, 'submitted stays short');
+  assert.ok(en['plot_dialog.applied'].length <= 32, 'applied stays short');
+  assert.ok(!/\n/.test(en['plot_dialog.submitted']), 'one-line status');
+  assert.equal('pdf_options.entry.not_plot_to_file' in en, false, 'en old PDF entry key removed');
+  assert.equal('pdf_options.entry.not_plot_to_file' in zh, false, 'zh-CN old PDF entry key removed');
   // No product name, version or development tone anywhere in this dialog's copy.
   for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
     for (const key of keys) {
