@@ -502,7 +502,10 @@ pub(crate) fn pagesetup_area_overrides_plot_type_and_preserves_margins_through_u
     assert_eq!(after_second.paper_size_name, "A4");
 
     undo(&mut app, &mut session);
-    assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), Some(after_first));
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(1)).cloned(),
+        Some(after_first.clone())
+    );
     undo(&mut app, &mut session);
     assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), original);
     redo(&mut app, &mut session);
