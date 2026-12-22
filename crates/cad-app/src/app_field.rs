@@ -49,8 +49,11 @@ use cad_connector_acadrust::field_eval::{
     evaluate_field_code, julian_from_unix_seconds, FieldEvalOutcome,
 };
 use cad_db::{DbEntity, TableKind};
-use cad_domain::{FieldRow, FieldSpan, Point3, SemanticGeometry, SpaceId, TextAlignH, TextAlignV};
-use cad_history::drawing_patch;
+use cad_domain::{
+    FieldRow, FieldSpan, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, TextAlignH,
+    TextAlignV,
+};
+use cad_history::{drawing_patch, DrawingUndoRecord};
 
 const FIELD_TEMPLATE: &str = "%<\\_FldIdx 0>%";
 const DATE_EVALUATION_OPTION: i32 = 32;
@@ -273,9 +276,9 @@ impl Application {
             .unwrap_or(0);
         let entity = DbEntity {
             object: cad_db::DbObject {
-                id: cad_db::ObjectId(entity_id.0),
+                id: ObjectId(entity_id.0),
                 type_key: MTEXT_TYPE_KEY.into(),
-                revision: cad_db::Revision(0),
+                revision: Revision(0),
                 source_handle: None,
             },
             id: entity_id,

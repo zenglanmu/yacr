@@ -16,7 +16,7 @@ impl DrawingDatabase {
     pub fn fields(&self) -> BTreeMap<EntityId, cad_domain::FieldRow> {
         self.fields
             .iter()
-            .filter(|(entity, _)| self.entities.contains_key(entity))
+            .filter(|(entity, _)| self.entities.contains_key(*entity))
             .map(|(entity, row)| (*entity, row.clone()))
             .collect()
     }

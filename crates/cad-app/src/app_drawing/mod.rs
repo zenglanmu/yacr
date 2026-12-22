@@ -266,7 +266,9 @@ mod trim_spline;
 mod soften;
 mod trim_targets;
 
-pub(crate) use helpers::{apply_drawing_patches, class_name, next_transaction_id};
+pub(crate) use helpers::{
+    apply_drawing_patches, class_name, next_transaction_id, resolve_created_text_style,
+};
 pub(crate) use layout_record::layout_row;
 pub(crate) use style_tables::resolve_unique;
 
@@ -323,7 +325,7 @@ pub use array::MAX_ARRAY_ENTITIES;
 
 use helpers::{
     distance, geometry_kind, is_finite_point, is_multiline_text_source, offset_arc, offset_circle,
-    offset_line, resolve_created_text_style,
+    offset_line,
 };
 use mirror_curves::mirror_geometry_with_options;
 use offset_polyline::offset_polyline_with_distance;
