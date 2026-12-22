@@ -1,0 +1,40 @@
+{
+  "panel": {
+    "textColor": "#2e3137",
+    "fontSize": 12,
+    "summaryFontSize": 13,
+    "summaryWeight": 700,
+    "separator": "#dbdfe4",
+    "gap": 8
+  },
+  "tabs": {
+    "activeColor": "#085a95",
+    "inactiveColor": "#2e3137",
+    "underline": "#085a95",
+    "underlineWidth": 2,
+    "minHeight": 28,
+    "divider": "#c9ccd1"
+  },
+  "field": {
+    "labelWidth": 68,
+    "border": "#a7a9ad",
+    "background": "#fdfdfd",
+    "color": "#2e3137",
+    "emptyColor": "#a1a3a5",
+    "emptyBackground": "#f1f2f4",
+    "minHeight": 22,
+    "radius": 2,
+    "gap": 6
+  },
+  "preview": {
+    "size": 44,
+    "border": "#c4c8ce",
+    "background": "#fbfcfd"
+  },
+  "list": {
+    "maxHeight": 220,
+    "valueBorder": "#c4c8ce",
+    "valueBackground": "#f7f8fa",
+    "valueColor": "#252a2e"
+  }
+}

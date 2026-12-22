@@ -1,0 +1,285 @@
+/* Entity Info tray body (concept domain). Layout metrics and the default-tray
+   colours follow the measured reference panel: a bold summary line with a
+   separator, Info / Controls tabs with a blue active underline, a 44px preview
+   tile beside the label/value fields, and a scrollable list of the remaining
+   real selection rows. Base rules use theme tokens so the same body keeps
+   working in the mechanical tray; the `.concept-tray--default` rules pin the
+   measured default-tray colours and sizes. */
+
+.concept-entityinfo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+.concept-entityinfo__summary {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.concept-entityinfo__tabs {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+}
+.concept-entityinfo__tab {
+  position: relative;
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-entityinfo__tab:hover { color: var(--text); }
+.concept-entityinfo__tab[aria-selected='true'] {
+  color: var(--focus);
+  font-weight: 600;
+}
+.concept-entityinfo__tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--focus);
+}
+.concept-entityinfo__tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.concept-entityinfo__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.concept-entityinfo__grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.concept-entityinfo__preview {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text-muted);
+}
+.concept-entityinfo__swatch {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+}
+.concept-entityinfo__fields {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.concept-entityinfo__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.concept-entityinfo__label {
+  flex: 0 0 68px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.concept-entityinfo__field {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  min-height: 22px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.concept-entityinfo__field:disabled {
+  opacity: 1;
+  background: var(--field);
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
+}
+.concept-entityinfo__field.is-empty:disabled {
+  background: var(--panel);
+  color: var(--text-muted);
+  -webkit-text-fill-color: var(--text-muted);
+}
+.concept-entityinfo__toggles {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.concept-entityinfo__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text-muted);
+  cursor: default;
+}
+.concept-entityinfo__toggle:disabled { opacity: 0.75; }
+.concept-entityinfo__section {
+  margin: 4px 0 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.concept-entityinfo__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.concept-entityinfo__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 22px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.concept-entityinfo__value.is-empty { color: var(--text-muted); }
+.concept-entityinfo__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.concept-entityinfo__open { align-self: flex-start; }
+
+/* Default tray: the measured reference panel values. */
+.concept-tray--default .concept-tray__body .concept-entityinfo {
+  gap: 8px;
+  color: #2e3137;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__summary {
+  padding-bottom: 8px;
+  border-bottom-color: #dbdfe4;
+  color: #2e3137;
+  font-size: 13px;
+  font-weight: 700;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tabs {
+  border-bottom-color: #c9ccd1;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tab {
+  min-height: 28px;
+  color: #2e3137;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tab[aria-selected='true'] {
+  color: #085a95;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tab[aria-selected='true']::after {
+  height: 2px;
+  background: #085a95;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__preview {
+  flex-basis: 44px;
+  width: 44px;
+  min-height: 44px;
+  border-color: #c4c8ce;
+  background: #fbfcfd;
+  color: #7a8087;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__label {
+  flex-basis: 68px;
+  color: #3d4652;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__field {
+  height: 22px;
+  min-height: 22px;
+  border-color: #a7a9ad;
+  border-radius: 2px;
+  background: #fdfdfd;
+  color: #2e3137;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__field.is-empty:disabled {
+  background: #f1f2f4;
+  color: #a1a3a5;
+  -webkit-text-fill-color: #a1a3a5;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__toggle {
+  border-color: #a7a9ad;
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #3d4652;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__section {
+  border-bottom-color: #dbdfe4;
+  color: #3d4652;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__list {
+  max-height: 220px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__value {
+  border-color: #c4c8ce;
+  background: #f7f8fa;
+  color: #252a2e;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__value.is-empty {
+  color: #a1a3a5;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__empty {
+  color: #3d4652;
+}

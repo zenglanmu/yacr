@@ -26,9 +26,9 @@ import {
 } from '../concept/styles.ts';
 import { toolLabelKey } from '../../commands/commands.ts';
 import { toolStepPromptKey } from '../../cad/cad.ts';
-import { propertyRowLabel } from '../../properties/property-labels.ts';
 import { ThemeToggle } from '../../components/ThemeToggle.tsx';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
+import { EntityInfoPanel } from '../concept/EntityInfoPanel.tsx';
 import type { TrayPanel } from './slots.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
@@ -44,30 +44,7 @@ function refusalText(answer: unknown, command: string): string {
 }
 
 export function EntityInfoBody() {
-  const { t } = useI18n();
-  const shell = useShell();
-  const selection = shell.status?.selection;
-  if (!selection || selection.empty) {
-    return <p className="concept-panel__hint">{t('concept.entity_info.empty')}</p>;
-  }
-  return (
-    <>
-      <p className="concept-panel__hint">{t('concept.entity_info.count', { count: selection.count })}</p>
-      <ul className="concept-rows">
-        {selection.rows.slice(0, 10).map((row: { readonly key: string; readonly value: string | null; readonly mixed: boolean }) => (
-          <li key={row.key}>
-            <span className="concept-rows__label">{propertyRowLabel(t, row.key)}</span>
-            <span className="concept-rows__value" title={row.value ?? undefined}>
-              {row.mixed || row.value === null ? '\u2014' : row.value}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="concept-panel__action" onClick={() => shell.runAction('properties')}>
-        {t('concept.entity_info.open')}
-      </button>
-    </>
-  );
+  return <EntityInfoPanel />;
 }
 
 export function ComponentsBody() {

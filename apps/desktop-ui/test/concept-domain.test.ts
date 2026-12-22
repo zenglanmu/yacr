@@ -200,10 +200,13 @@ test('concept shortcuts decline text entry, popups and terminal text steps', () 
 
 test('the Entity Info and Instructor bodies read the one shell snapshot', async () => {
   const tray = await readModule('domains/ui/tray-bodies.tsx');
-  assert.match(tray, /selection\.empty/);
-  assert.match(tray, /selection\.rows\.slice\(0, 10\)/);
-  assert.match(tray, /propertyRowLabel\(t, row\.key\)/);
-  assert.match(tray, /shell\.runAction\('properties'\)/);
+  const panel = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const helper = await readModule('domains/concept/entity-info.ts');
+  assert.match(tray, /<EntityInfoPanel \/>/);
+  assert.match(panel, /selection\.empty/);
+  assert.match(panel, /shell\.runAction\('properties'\)/);
+  assert.match(helper, /propertyRowLabel\(t, row\.key\)/);
+  assert.match(helper, /entityInfoFields\(/);
   assert.match(tray, /toolStepPromptKey\(tool\)/);
   assert.match(tray, /toolLabelKey\(tool\.key\)/);
   // Tags is a real open action, never a local copy of the layers model.
