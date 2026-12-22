@@ -496,7 +496,7 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
                         .into(),
                 );
             }
-            plot_type = Some(parse_pagesetup_area(*kind)?);
+            plot_type = Some(parse_pagesetup_area(kind)?);
             index += 2;
             continue;
         }

@@ -130,7 +130,7 @@ impl CadSession {
         match name {
             "LAYEREVALCTL" => self.write_layer_eval_ctl(SETVAR_SELECTOR, enabled),
             "SHOWLAYERUSAGE" => self.write_show_layer_usage(SETVAR_SELECTOR, enabled),
-            _ => return self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
+            _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }
 }
