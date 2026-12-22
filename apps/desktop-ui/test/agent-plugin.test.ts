@@ -180,6 +180,65 @@ test('bundled plugin activation receives the routed invoke and shared SQL lane',
   resetUiPluginsForTests();
 });
 
+test('bundled plugin loader resolves injected URLs from the supplied document base in dev mode', async () => {
+  resetUiPluginsForTests();
+  const globals = new Map();
+  const styles = [];
+  const scripts = [];
+  await loadBundledUiPlugin({
+    // Vite dev page: baseURI is http://localhost:1420/, no explicit baseUri.
+    document: { baseURI: 'http://localhost:1420/' } as unknown as Document,
+    exposeReact: () => {},
+    readGlobal: name => globals.get(name),
+    injectStyle: url => styles.push(url),
+    injectScript: async url => {
+      scripts.push(url);
+      globals.set(AI_AGENT_PLUGIN_GLOBAL, pluginModule());
+    },
+    registerSidebar: value => registerSidebarContribution(value),
+  });
+  assert.deepEqual(styles, ['http://localhost:1420/plugins/ai-agent.css']);
+  assert.deepEqual(scripts, ['http://localhost:1420/plugins/ai-agent.js']);
+  resetUiPluginsForTests();
+});
+
+test('bundled plugin loader prefers explicit baseUri and falls back only without a document', async () => {
+  resetUiPluginsForTests();
+  const globals = new Map();
+  const styles = [];
+  const scripts = [];
+  const injectUrls = () => ({
+    readGlobal: name => globals.get(name),
+    injectStyle: url => styles.push(url),
+    injectScript: async url => {
+      scripts.push(url);
+      globals.set(AI_AGENT_PLUGIN_GLOBAL, pluginModule());
+    },
+    registerSidebar: value => registerSidebarContribution(value),
+  });
+  // Explicit baseUri wins over the resolved document base.
+  await loadBundledUiPlugin({
+    baseUri: 'tauri://localhost/',
+    document: { baseURI: 'http://localhost:1420/' } as unknown as Document,
+    ...injectUrls(),
+  });
+  assert.deepEqual(styles, ['tauri://localhost/plugins/ai-agent.css']);
+  assert.deepEqual(scripts, ['tauri://localhost/plugins/ai-agent.js']);
+  resetUiPluginsForTests();
+
+  // No document and no baseUri: keep the Tauri production fallback.
+  globals.clear();
+  styles.length = 0;
+  scripts.length = 0;
+  await loadBundledUiPlugin({
+    document: null,
+    ...injectUrls(),
+  });
+  assert.deepEqual(styles, ['tauri://localhost/plugins/ai-agent.css']);
+  assert.deepEqual(scripts, ['tauri://localhost/plugins/ai-agent.js']);
+  resetUiPluginsForTests();
+});
+
 test('bundled plugin loader rejects malformed globals and failed activation', async () => {
   await assert.rejects(
     loadBundledUiPlugin({

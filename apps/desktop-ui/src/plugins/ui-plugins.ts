@@ -260,9 +260,9 @@ function injectModuleScript(url: string, doc: Document | null): Promise<void> {
   });
 }
 
-/** Resolve the bundled plugin URL against the document base. */
-function pluginUrl(relative: string, deps: BundledUiPluginDeps): string {
-  const base = deps.baseUri ?? deps.document?.baseURI ?? 'tauri://localhost/';
+/** Resolve the bundled plugin URL against the document base actually used by this load. */
+function pluginUrl(relative: string, deps: BundledUiPluginDeps, doc: Document | null): string {
+  const base = deps.baseUri ?? doc?.baseURI ?? 'tauri://localhost/';
   return new URL(relative, base).href;
 }
 
@@ -281,8 +281,8 @@ export async function loadBundledUiPlugin(deps: BundledUiPluginDeps = {}): Promi
 
   if (readGlobal(AI_AGENT_PLUGIN_GLOBAL) === undefined) {
     expose();
-    injectStyle(pluginUrl(AI_AGENT_PLUGIN_STYLE, deps));
-    await injectScript(pluginUrl(AI_AGENT_PLUGIN_SCRIPT, deps));
+    injectStyle(pluginUrl(AI_AGENT_PLUGIN_STYLE, deps, doc));
+    await injectScript(pluginUrl(AI_AGENT_PLUGIN_SCRIPT, deps, doc));
   }
   const module = validateUiPluginModule(readGlobal(AI_AGENT_PLUGIN_GLOBAL), AI_AGENT_PLUGIN_ID);
   await module.activate({
