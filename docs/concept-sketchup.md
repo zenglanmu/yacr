@@ -583,3 +583,17 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   其它域/无 resolver 行为不变。
 - **Components 双击/键盘插入**：真实组件行可双击或聚焦后 Enter/Space 插入（与行按钮
   共用唯一 handler，经 shell funnel），无单击误插入/嵌套按钮冒泡，失败显示原话。
+
+### 6.13 第十四轮（2026-12-23）
+
+- **Scene Tabs 重命名**：tab 双击或 `F2` 进入行内重命名（预填/Enter/Escape/blur），
+  经真实 `SCENE RENAME` 提交；单击恢复加 400ms 延迟消歧双击；成功确认后仅在原 active
+  时 rekey，非 active 重命名不改 active；失败保留编辑并显示宿主原话。
+- **Outliner 右键菜单**：行右键显示真实 Zoom Selection / Erase / Rename / Hide-Show /
+  Group / Remove from Group；菜单项只反映真实门控，禁用有中性提示；键盘/焦点/点击外
+  语义完整；未选中行先走真实选择 wire。
+- **Manage Trays 删除确认**：删除自定义托盘先显示窗口内确认层（含名称与面板回默认
+  说明），确认才删除；取消/Escape/遮罩/切换/外部删除/Reset 均安全清理确认；焦点与
+  aria 完整。
+- **Model Info Credits / Rendering**：Credits 显示真实 author（空态中性），Rendering
+  显示真实 visualStyle/边线/边线颜色/参考线样式；无后端按钮仍禁用，缺失字段显示不可用。
