@@ -624,10 +624,19 @@ pub(crate) fn runtime_reload_applies_visretain_to_nested_xref_layers() {
             .iter()
             .find(|entity| {
                 matches!(entity.geometry, SemanticGeometry::Line { .. })
-                    && entity.space == SpaceId::Block(BlockId(1))
+                    && entity.layer == LayerId(5)
             })
             .expect("nested member line");
-        assert_eq!(member.layer, LayerId(5));
+        assert_ne!(
+            member.space,
+            SpaceId::Block(BlockId(1)),
+            "the loaded inner xref member lives in the nested block, not in OUTER itself"
+        );
+        assert!(outcome.block_rows.iter().any(|(_, _, row)| {
+            row.metadata
+                .as_ref()
+                .is_some_and(|metadata| metadata.name == "OUTER$0$INNER")
+        }));
         if visretain {
             assert!(outcome.updated_layers.is_empty());
         } else {

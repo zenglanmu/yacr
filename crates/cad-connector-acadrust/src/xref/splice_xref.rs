@@ -52,9 +52,19 @@ impl<'a> ImporterBuilder<'a> {
                             layer.name, id.0
                         ),
                     });
+                } else {
+                    // VISRETAIN=1 (or the default): keep the host row exactly
+                    // as it is and only remap the referenced entity onto it.
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_collision".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}' reuses the existing xref-dependent layer \
+                             '{target}'; the host layer attributes win",
+                            layer.name
+                        ),
+                    });
                 }
-                // VISRETAIN=1 (or the default): keep the host row exactly as
-                // it is and only remap the referenced entity onto it.
                 id
             } else if let Some(id) = self.layer_ids.get(&target).copied() {
                 // A non-xref-dependent host row already owns the exact target
