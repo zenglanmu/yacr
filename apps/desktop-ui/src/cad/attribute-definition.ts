@@ -260,7 +260,7 @@ export const ATTDEF_SPECIFY_ON_SCREEN_PENDING_KEY = 'attdef.pending.specify_on_s
 /** The disabled `Align below previous attribute definition` reason key. */
 export const ATTDEF_ALIGN_BELOW_PENDING_KEY = 'attdef.pending.align_below';
 
-/** The `Help` button's pending sentence key. */
+/** The `Help` button's short reason key. */
 export const ATTDEF_HELP_PENDING_KEY = 'attdef.pending.help';
 
 /** The stable refusal keys the dialog translates before IPC. */

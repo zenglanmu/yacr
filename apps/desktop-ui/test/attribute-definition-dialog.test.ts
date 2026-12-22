@@ -397,7 +397,15 @@ test('the dialog mounts the two-column layout, writes through the one funnel', a
   assert.ok(dialog.indexOf('data-group="attribute"') < dialog.indexOf('data-group="text_settings"'));
   // The stylesheet lays the two columns out side by side.
   assert.match(css, /\.attdef-dialog__columns\s*\{[^}]*display:\s*grid/s);
-  assert.match(css, /\.attdef-dialog__columns\s*\{[^}]*grid-template-columns:\s*150px minmax\(0,\s*1fr\)/s);
+  assert.match(css, /\.attdef-dialog__columns\s*\{[^}]*grid-template-columns:\s*158px minmax\(0,\s*1fr\)/s);
+  // The dialog width matches the compact form; the right column uses a shorter
+  // label gutter for Attribute rows and a wider one for Text Settings rows, with
+  // a trailing icon-button column where the form has one.
+  assert.match(css, /\.attdef-dialog\s*\{[^}]*width:\s*min\(458px,\s*calc\(100vw - 32px\)\)/s);
+  assert.match(css, /\.attdef-dialog__row\s*\{[^}]*grid-template-columns:\s*var\(--attdef-label-col\)\s+minmax\(0,\s*1fr\)/s);
+  assert.match(css, /\.attdef-dialog__row--button\s*\{[^}]*grid-template-columns:\s*var\(--attdef-label-col\)\s+minmax\(0,\s*1fr\)\s+18px/s);
+  assert.match(css, /\.attdef-dialog__group\[data-group="text_settings"\]\s+\.attdef-dialog__row\s*\{[^}]*--attdef-label-col:\s*112px/s);
+  assert.match(css, /\.attdef-dialog__label::after\s*\{\s*content:\s*':';?\s*\}/s);
   // The command-preview / pending-note block styles are gone with their JSX.
   assert.equal(css.includes('attdef-dialog__preview'), false);
   assert.equal(css.includes('attdef-dialog__pending'), false);
@@ -448,6 +456,35 @@ test('the dialog mounts the two-column layout, writes through the one funnel', a
   assert.ok(dialog.includes("t('attdef.error.failed', { reason: reasonText(reason) })"));
   assert.ok(dialog.includes("import './attribute-definition-dialog.css'"));
   assert.ok(dialog.includes("onChange={event => set('textStyle', event.target.value)}"));
+  // Default, Text height and Rotation stay real editable inputs; only the
+  // trailing icon buttons are disabled placeholders.
+  assert.ok(dialog.includes("onChange={event => set('defaultValue', event.target.value)}"));
+  assert.ok(dialog.includes("onChange={event => set('height', event.target.value)}"));
+  assert.ok(dialog.includes("onChange={event => set('rotation', event.target.value)}"));
+
+  // Official icon buttons: Insert Field beside Default and the pick buttons
+  // beside Text height, Rotation and Boundary width. Each is a disabled
+  // placeholder with a short neutral tooltip and no handler — no fake pick or
+  // field insertion.
+  for (const [testId, labelKey] of [
+    ['attdef-insert-field', 'attdef.action.insert_field'],
+    ['attdef-pick-height', 'attdef.action.pick_height'],
+    ['attdef-pick-rotation', 'attdef.action.pick_rotation'],
+    ['attdef-pick-width', 'attdef.action.pick_width'],
+  ] as const) {
+    const at = dialog.indexOf(`data-testid="${testId}"`);
+    assert.ok(at > 0, `missing ${testId}`);
+    const open = dialog.lastIndexOf('<IconButton', at);
+    const end = dialog.indexOf('/>', at);
+    assert.ok(open >= 0 && end > at, `${testId} is an IconButton`);
+    const tag = dialog.slice(open, end);
+    assert.ok(tag.includes(`label={t('${labelKey}')}`), `${testId} keeps its accessible label`);
+    assert.ok(tag.includes("title={t('attdef.unavailable')}"), `${testId} uses the short neutral tooltip`);
+    assert.ok(tag.includes('disabled'), `${testId} is disabled`);
+    assert.equal(tag.includes('onClick'), false, `${testId} has no handler`);
+    assert.equal(typeof en[labelKey], 'string', `en missing ${labelKey}`);
+    assert.equal(typeof zh[labelKey], 'string', `zh missing ${labelKey}`);
+  }
 
   // Disabled placeholders: Specify on-screen, Align below previous, Help.
   assert.ok(dialog.includes("t(ATTDEF_SPECIFY_ON_SCREEN_PENDING_KEY)"));
@@ -561,6 +598,28 @@ test('every dialog key exists in both catalogs without the reference product nam
     assert.equal(CJK.test(en[key]), false, `CJK in the English row ${key}`);
     assert.equal(DEV.test(en[key]) || DEV.test(zh[key]), false, `dev tone in ${key}`);
     assert.ok(zh[key].trim().length > 0, key);
+  }
+  // Disabled placeholders use one short neutral phrase and never explain the
+  // implementation or the transport.
+  for (const key of [
+    'attdef.unavailable',
+    'attdef.pending.specify_on_screen',
+    'attdef.pending.align_below',
+    'attdef.pending.help',
+  ]) {
+    assert.equal(en[key], 'Unavailable', key);
+    assert.equal(zh[key], '当前不可用', key);
+  }
+  for (const key of ['attdef.ok_hint', 'attdef.error.not_admitted', 'attdef.refusal.unrepresentable']) {
+    assert.equal(/command line|命令行|sent|发送/i.test(`${en[key]} ${zh[key]}`), false, `transport talk in ${key}`);
+  }
+  assert.equal(en['attdef.ok_hint'], 'Create the attribute definition.');
+  assert.equal(zh['attdef.ok_hint'], '创建属性定义。');
+  assert.equal(en['attdef.action.insert_field'], 'Insert Field');
+  assert.equal(zh['attdef.action.insert_field'], '插入字段');
+  for (const key of ['attdef.action.pick_height', 'attdef.action.pick_rotation', 'attdef.action.pick_width']) {
+    assert.ok(en[key].trim().length > 0, `en missing ${key}`);
+    assert.ok(zh[key].trim().length > 0, `zh missing ${key}`);
   }
   // The failure sentence carries its reason in both locales.
   assert.equal(en['attdef.error.failed'].includes('{reason}'), true);

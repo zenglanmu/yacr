@@ -19,8 +19,10 @@
 // its verdict is what the command line shows. This dialog reports no success of
 // its own.
 //
-// Disabled (never submitting): `Specify on-screen` (no pick flow),
-// `Align below previous attribute definition` and `Help`.
+// Disabled (never submitting): `Specify on-screen` (no pick flow), the
+// `Insert Field` button beside `Default`, the pick buttons beside `Text height`,
+// `Rotation` and `Boundary width`, `Align below previous attribute definition`
+// and `Help`.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -249,7 +251,7 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                     onChange={event => set('prompt', event.target.value)}
                   />
                 </div>
-                <div className="attdef-dialog__row">
+                <div className="attdef-dialog__row attdef-dialog__row--button">
                   <label className="attdef-dialog__label" htmlFor="attdef-default">
                     {t('attdef.field.default')}
                   </label>
@@ -259,6 +261,14 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                     value={draft.defaultValue}
                     disabled={shellBusy}
                     onChange={event => set('defaultValue', event.target.value)}
+                  />
+                  <IconButton
+                    icon="text"
+                    size="xs"
+                    label={t('attdef.action.insert_field')}
+                    title={t('attdef.unavailable')}
+                    disabled
+                    data-testid="attdef-insert-field"
                   />
                 </div>
                 {/* The reference form targets the current block implicitly; the
@@ -333,7 +343,7 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                   />
                   <span>{t('attdef.field.annotative')}</span>
                 </label>
-                <div className="attdef-dialog__row">
+                <div className="attdef-dialog__row attdef-dialog__row--button">
                   <label className="attdef-dialog__label" htmlFor="attdef-height">
                     {t('attdef.field.height')}
                   </label>
@@ -345,8 +355,16 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                     disabled={shellBusy}
                     onChange={event => set('height', event.target.value)}
                   />
+                  <IconButton
+                    icon="select"
+                    size="xs"
+                    label={t('attdef.action.pick_height')}
+                    title={t('attdef.unavailable')}
+                    disabled
+                    data-testid="attdef-pick-height"
+                  />
                 </div>
-                <div className="attdef-dialog__row">
+                <div className="attdef-dialog__row attdef-dialog__row--button">
                   <label className="attdef-dialog__label" htmlFor="attdef-rotation">
                     {t('attdef.field.rotation')}
                   </label>
@@ -358,8 +376,16 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                     disabled={shellBusy}
                     onChange={event => set('rotation', event.target.value)}
                   />
+                  <IconButton
+                    icon="select"
+                    size="xs"
+                    label={t('attdef.action.pick_rotation')}
+                    title={t('attdef.unavailable')}
+                    disabled
+                    data-testid="attdef-pick-rotation"
+                  />
                 </div>
-                <div className="attdef-dialog__row">
+                <div className="attdef-dialog__row attdef-dialog__row--button">
                   <label className="attdef-dialog__label" htmlFor="attdef-boundary-width">
                     {t('attdef.field.boundary_width')}
                   </label>
@@ -371,6 +397,14 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                     disabled={shellBusy || !draft.multipleLines}
                     title={!draft.multipleLines ? t('attdef.hint.boundary_width') : undefined}
                     onChange={event => set('wrapWidth', event.target.value)}
+                  />
+                  <IconButton
+                    icon="select"
+                    size="xs"
+                    label={t('attdef.action.pick_width')}
+                    title={t('attdef.unavailable')}
+                    disabled
+                    data-testid="attdef-pick-width"
                   />
                 </div>
               </fieldset>
