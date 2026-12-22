@@ -5802,7 +5802,7 @@ button, input, select { font: inherit; color: inherit; }
   background-image: none;
   border: 1px solid #9a9da3;
   border-radius: 4px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .24);
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), .24);
 }
 .domain-menubar[data-domain-menu="concept"] .ribbon-menu[data-depth='0'] {
   border-top: 1px solid #9a9da3;

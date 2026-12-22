@@ -203,7 +203,7 @@ test('the measured SketchUp chrome metrics are locked in the concept stylesheet'
   assert.match(dropdown, /background-color:\s*#ffffff/);
   assert.match(dropdown, /background-image:\s*none/);
   assert.match(dropdown, /border:\s*1px solid #9a9da3/);
-  assert.match(dropdown, /box-shadow:\s*0 6px 18px rgba\(0, 0, 0, \.24\)/);
+  assert.match(dropdown, /box-shadow:\s*0 6px 18px rgba\(var\(--shadow-rgb\), \.24\)/);
   const dropdownRow = rule(css, '.domain-menubar[data-domain-menu="concept"] .ribbon-menu__row');
   assert.match(dropdownRow, /min-height:\s*24px/);
   assert.match(dropdownRow, /padding:\s*3px 8px 3px 10px/);
