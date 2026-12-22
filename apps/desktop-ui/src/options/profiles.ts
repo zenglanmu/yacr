@@ -322,7 +322,7 @@ export type ProfilesWriteResult =
 function failureCode(code: string, readHostError?: () => string | null): string {
   const host = readHostError ? readHostError() : null;
   if (typeof host === 'string' && host.trim().startsWith('profiles.')) return host.trim();
-  return code;
+  return code.trim().replace(/^Error:\s*/, '');
 }
 
 /**
