@@ -421,6 +421,10 @@ impl CadSession {
             | COLOR_SELECTOR
             | DASH_COLOR_SELECTOR
             | LINETYPE_SELECTOR => self.extras_argument(selector, argument, text),
+            // `FIELD <category> <name> [FORMAT <fmt>] AT <x> <y> [HEIGHT <h>]`:
+            // the typed creation form of the dynamic-field command. The bare
+            // `FIELD` is answered by the desktop chrome (the Field dialog).
+            super::super::commands::FIELD_SELECTOR => self.field_argument(argument, text),
             // The 2026-11-12 SHAPE family: SHAPE creation, the MINSERT block
             // array and the ADDSELECTED copy-of-type form.
             super::super::commands::SHAPE_SELECTOR

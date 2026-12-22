@@ -136,6 +136,8 @@ pub use helpers::*;
 // code-size gate). Re-exported so every `commands::parse_*` path is unchanged.
 mod arguments;
 pub use arguments::*;
+mod field;
+pub use field::*;
 mod paint_grammar;
 pub use paint_grammar::*;
 mod scene_grammar;

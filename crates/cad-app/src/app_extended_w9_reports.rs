@@ -18,8 +18,8 @@
 //! `UPDATEFIELD` is a real manual update of the selected TEXT/MTEXT field
 //! hosts (one transaction / one undo step); its whole contract lives in the
 //! `update_field` submodule. Automatic update (`FIELDEVAL`) and field display
-//! shading (`FIELDDISPLAY`) are NOT modeled, and `FIELD` creation stays a named
-//! refusal: fields are imported by DXF/DWG import and updated manually.
+//! shading (`FIELDDISPLAY`) are NOT modeled; `FIELD` creation is the separate
+//! `app_field` write for the supported AcVar Date/Document-summary subset.
 //!
 //! The remaining names describe features with no model or API here and are
 //! refused with a stable `CadError::Unsupported` reason: dimension-style

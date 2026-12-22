@@ -179,6 +179,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // `DWGPROPS <field> <text>` / `CUSTOM <name> <text>`: the summary-metadata
     // write forms; the bare selector stays the read-only report.
     DWGPROPS_SELECTOR,
+    // `FIELD <category> <name> [FORMAT <fmt>] AT <x> <y> [HEIGHT <h>]`: the
+    // typed creation form of the dynamic-field command (the bare word opens the
+    // Field dialog in the desktop chrome).
+    FIELD_SELECTOR,
     // `UNITS <unit> <precision>` / `-UNITS <unit> <precision>`: the one
     // representable document-unit write; the bare selectors stay reports.
     UNITS_SELECTOR,

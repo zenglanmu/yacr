@@ -195,4 +195,44 @@ mod tests {
         let unix = (2_452_257.345 - 2_440_587.5) * 86_400.0;
         assert!((julian_from_unix_seconds(unix) - 2_452_257.345).abs() < 1e-9);
     }
+
+    #[test]
+    fn the_supported_date_pictures_and_text_case_formats_evaluate() {
+        let jd = 2_452_257.345; // 2001-12-13T08:16:48Z
+        for (format, expected) in [
+            ("yyyy-MM-dd", "2001-12-13"),
+            ("yyyy/MM/dd", "2001/12/13"),
+            ("MM/dd/yyyy", "12/13/2001"),
+            ("M/d/yyyy", "12/13/2001"),
+            ("dd MMM yyyy", "13 Dec 2001"),
+            ("dddd, MMMM d, yyyy", "Thursday, December 13, 2001"),
+            ("HH:mm:ss", "08:16:48"),
+            ("yyyy-MM-dd HH:mm:ss", "2001-12-13 08:16:48"),
+        ] {
+            let code = format!("\\AcVar Date \\f \"{format}\"");
+            assert_eq!(
+                evaluate_field_code(&code, &metadata(), jd),
+                FieldEvalOutcome::Evaluated(expected.into()),
+                "{format}"
+            );
+        }
+        assert_eq!(
+            evaluate_field_code("\\AcVar Author \\f \"%tc1\"", &metadata(), 0.0),
+            FieldEvalOutcome::Evaluated("LIN".into())
+        );
+        assert_eq!(
+            evaluate_field_code("\\AcVar Author \\f \"%tc2\"", &metadata(), 0.0),
+            FieldEvalOutcome::Evaluated("lin".into())
+        );
+        let mut lower = metadata();
+        lower.title = Some("pump station".into());
+        assert_eq!(
+            evaluate_field_code("\\AcVar Title \\f \"%tc3\"", &lower, 0.0),
+            FieldEvalOutcome::Evaluated("Pump station".into())
+        );
+        assert_eq!(
+            evaluate_field_code("\\AcVar Title \\f \"%tc4\"", &lower, 0.0),
+            FieldEvalOutcome::Evaluated("Pump Station".into())
+        );
+    }
 }

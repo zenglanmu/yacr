@@ -428,7 +428,6 @@ impl Application {
             | ExtendedCommandId::BimExport
             | ExtendedCommandId::DataExtraction
             | ExtendedCommandId::TableInsert
-            | ExtendedCommandId::Field
             | ExtendedCommandId::RText
             | ExtendedCommandId::RTextEdit
             | ExtendedCommandId::Spell
@@ -436,6 +435,9 @@ impl Application {
             | ExtendedCommandId::AlignSpace
             | ExtendedCommandId::VpSync
             | ExtendedCommandId::LayTrans => self.extended_w13_refusals(session, command, ext)?,
+            // `FIELD`: a real write of one MTEXT host plus its supported AcVar
+            // field row (one transaction / one undo step).
+            ExtendedCommandId::Field => self.create_field(session, command)?,
             // `POINTCLOUDATTACH` / `-POINTCLOUDATTACH`: validate the host-read
             // bytes and start one background decode; the host poll embeds the
             // resource and creates the entity (one transaction / one undo).

@@ -183,6 +183,8 @@ mod app_extended_w13_reports;
 mod app_extended_w14_refusals;
 mod app_extended_w15_refusals;
 mod app_extended_w16_refusals;
+// `FIELD`: create one MTEXT host with a supported AcVar field row.
+mod app_field;
 // The Wave 16 read-only raster-image report (`IMAGE` / `-IMAGE`).
 mod app_extended_w16_reports;
 // The 2026-11-07 extras batch dispatcher and its view-only commands.
@@ -476,7 +478,7 @@ pub use command_payload::{
     AttributeSyncCommand, CenterArm, CenterEditPayload, CenterLineCommand, CenterMarkCommand,
     ChangePropertiesRequest, ClipCommand, CommandPayload, DashLayerOps, DeclaredUnits,
     DimEditCommand, DimJogLineCommand, DimOverrideCommand, DimStyleCommand, DimTextEditCommand,
-    DimensionBatchPayload, DimensionChainCommand, DisplayCommand, DwgPropsCommand,
+    DimensionBatchPayload, DimensionChainCommand, DisplayCommand, DwgPropsCommand, FieldCreate,
     EdgeColorCommand, EntityPropertyWrite, FilterExpression, FilterLogic, FilterRequest, FlipAxis,
     GripStretchCommand, GroupCommand, GroupEditCommand, GuideCommand, HatchDrawOrder,
     HatchEditOption, HatchOriginCommand, ImageAdjustCommand, ImageAttachCommand, ImageClipCommand,

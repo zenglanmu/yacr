@@ -107,3 +107,45 @@ pub struct SysVarAssignment {
     pub name: String,
     pub value: String,
 }
+
+/// One typed `FIELD` creation line.
+///
+/// Grammar (`cad-ui-core`: `session/commands/field.rs`):
+/// `FIELD <DATE|DOCUMENT> <name> [FORMAT <fmt>] AT <x> <y> [HEIGHT <h>]`.
+///
+/// The payload carries the parsed tokens only; `cad-app` owns every semantic
+/// refusal (unknown category/evaluator/format, a missing insertion point, an
+/// invalid height) and evaluates the supported AcVar subset before writing.
+/// The category is stored uppercase (`DATE` / `DOCUMENT`); the name is the
+/// user's token and is matched case-insensitively by the handler without
+/// rewriting an unsupported name into a supported one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FieldCreate {
+    pub category: String,
+    pub name: String,
+    /// The `FORMAT` token, or empty when the line carried none.
+    pub format: String,
+    /// The `AT <x> <y>` insertion point (`z = 0`), or `None` when omitted.
+    pub position: Option<cad_domain::Point3>,
+    /// The optional `HEIGHT <h>` override; `None` uses the session text height.
+    pub height: Option<f64>,
+}
+
+/// The date pictures `FIELD` accepts (`AcVar Date \f "…"`).
+///
+/// The same list is offered by the Field dialog and implemented by the
+/// acadrust formatter; an unknown picture is refused by name instead of being
+/// stored as a format that would display differently.
+pub const FIELD_DATE_FORMATS: &[&str] = &[
+    "yyyy-MM-dd",
+    "yyyy/MM/dd",
+    "MM/dd/yyyy",
+    "M/d/yyyy",
+    "dd MMM yyyy",
+    "dddd, MMMM d, yyyy",
+    "HH:mm:ss",
+    "yyyy-MM-dd HH:mm:ss",
+];
+
+/// The five document-summary properties `FIELD DOCUMENT` supports.
+pub const FIELD_DOCUMENT_FIELDS: &[&str] = &["Title", "Author", "Subject", "Keywords", "Comments"];

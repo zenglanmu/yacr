@@ -1,5 +1,5 @@
 //! Wave 13 command group: two real viewport-alignment writes and the named
-//! refusals over plot styles, table block content, fields, remote text,
+//! refusals over plot styles, table block content, remote text,
 //! spelling, super-hatching and layer translation.
 //!
 //! `PSETUPIN`/`-PSETUPIN` are no longer refusals: they are page-setup writes in
@@ -67,11 +67,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         }
         ExtendedCommandId::TableInsert => {
             "tinsert.unsupported: no block-in-cell creation is implemented"
-        }
-        ExtendedCommandId::Field => {
-            "field.unsupported: FIELD creation and the Field dialog are not modeled; fields are \
-             imported from DXF/DWG TEXT/MTEXT hosts and updated manually with UPDATEFIELD \
-             (automatic FIELDEVAL/FIELDDISPLAY is not modeled)"
         }
         ExtendedCommandId::RText => "rtext.unsupported: remote text is not implemented (no RTEXT model)",
         ExtendedCommandId::RTextEdit => {

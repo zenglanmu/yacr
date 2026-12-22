@@ -737,7 +737,7 @@ pub enum CommandPayload {
     MaxActiveViewports(u16),
     /// `JULIAN <date>`: one calendar date; `cad-app` validates it and refuses impossible dates.
     JulianDate(String),
-    DwgProps(DwgPropsCommand),
+    DwgProps(DwgPropsCommand), Field(crate::FieldCreate), // FIELD: typed creation payload
     Units(UnitsCommand),
     SysVarDialog(SysVarDialogCommand),
     /// `SYSVARMONITOR ADD|REMOVE|LIST <name>`: one session-only monitor action
