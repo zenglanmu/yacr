@@ -524,6 +524,19 @@
   min-width: 0;
   grid-column: 1 / -1;
 }
+.dim-style__scale-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.dim-style__scale-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dim-style__scale-row .dim-style__field { flex: 0 1 140px; }
 .dim-style__sub-label {
   color: var(--text-dim);
   font-family: var(--font-ui);

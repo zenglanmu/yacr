@@ -2,8 +2,8 @@
 //
 // Each row is one stored host variable whose normalized value differs between
 // the two style rows. The official dialog exposes only the fields the host
-// stores (the same 70 variables the Modify tabs edit; the 12 minor-71 Batch A1
-// and 16 minor-73 Batch A2 fields are stored-only).
+// stores (the same 77 variables the Modify tabs edit; the 12 minor-71 Batch A1,
+// 16 minor-73 Batch A2 and 7 minor-75 Batch A3 fields are stored-only).
 import type { CadDimStyleStatus } from '../cad/cad-status.ts';
 import {
   DIM_STYLE_ALL_FIELDS,

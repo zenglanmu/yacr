@@ -94,10 +94,16 @@ test('Text and Fit tabs hide raw duplicates already covered by a derived control
   assert.equal(zero.entries.some(entry => entry.kind === 'field' && entry.field === 'zeroSuppression'), false);
   assert.equal(zero.entries.some(entry => entry.kind === 'pending' && entry.id.startsWith('zero')), false);
   assert.ok(zero.entries.some(entry => entry.kind === 'zeroSuppression'));
-  assert.ok(zero.entries.some(entry => entry.kind === 'pending' && entry.id === 'subUnitsFactor'));
+  assert.ok(zero.entries.some(entry => entry.kind === 'field' && entry.field === 'subUnitsFactor'));
+  assert.ok(zero.entries.some(entry => entry.kind === 'field' && entry.field === 'subUnitSuffix'));
+  assert.equal(zero.entries.some(entry => entry.kind === 'pending'), false);
+  const featureScale = tabGroup('fit', 'dimension_feature_scale');
+  assert.ok(featureScale);
+  assert.deepEqual(featureScale.entries.map(entry => entry.kind), ['scaleForFeatures']);
+  assert.equal(featureScale.entries.some(entry => entry.kind === 'field' && entry.field === 'scale'), false);
   // Every stored field still has exactly one layout reference (no loss).
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 70);
-  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 70);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 77);
+  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 77);
   assert.deepEqual([...DIM_STYLE_LAYOUT_FIELDS].sort(), [...DIM_STYLE_ALL_FIELDS].sort());
 });
 

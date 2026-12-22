@@ -62,6 +62,7 @@ import {
   DimensionStyleModifyToleranceMethod,
   DimensionStyleModifyZeroGroup,
 } from './DimensionStyleModifyA2.tsx';
+import { DimensionStyleModifyScale } from './DimensionStyleModifyA3.tsx';
 import type {
   DimStyleFieldEntry,
   DimStyleLayoutEntry,
@@ -719,6 +720,17 @@ export function DimensionStyleModify({
       return (
         <React.Fragment key="toleranceMethod">
           <DimensionStyleModifyToleranceMethod
+            draft={draft}
+            disabled={disabled}
+            onDraftChange={onDraftChange}
+          />
+        </React.Fragment>
+      );
+    }
+    if (entry.kind === 'scaleForFeatures') {
+      return (
+        <React.Fragment key="scaleForFeatures">
+          <DimensionStyleModifyScale
             draft={draft}
             disabled={disabled}
             onDraftChange={onDraftChange}

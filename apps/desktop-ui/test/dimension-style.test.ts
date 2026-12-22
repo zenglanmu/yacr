@@ -171,7 +171,7 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     ['textHeight', '0', 'dim_style.error.positive'],
     ['textHeight', 'abc', 'dim_style.error.number'],
     ['arrowSize', '-1', 'dim_style.error.positive'],
-    ['scale', '0', 'dim_style.error.positive'],
+    ['scale', '-1', 'dim_style.error.nonnegative'],
     ['extOffset', '-0.1', 'dim_style.error.nonnegative'],
     ['rounding', '-1', 'dim_style.error.nonnegative'],
     ['decimals', '9', 'dim_style.error.decimals_range'],
@@ -193,8 +193,11 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
   assert.equal(dimStyleFieldErrorKey('centerMark', '-2'), null);
-  assert.equal(DIM_STYLE_FIELDS.length, 44);
-  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 16);
+  assert.equal(DIM_STYLE_FIELDS.length, 46);
+  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 17);
+  assert.equal(DIM_STYLE_SELECT_FIELDS.length, 8);
+  assert.equal(dimStyleFieldErrorKey('scale', '0'), null,
+    'DIMSCALE 0 is the scale-to-layout value');
   const more = dimStyleModifyPlan(style, {
     ...draft,
     textVerticalPosition: '0.5',
@@ -405,7 +408,7 @@ test('the Dimension Style Manager mounts through the shared chrome surface and k
   }
 });
 
-test('the seven official tabs keep the official order and map all 70 stored fields once', () => {
+test('the seven official tabs keep the official order and map all 77 stored fields once', () => {
   assert.deepEqual(
     DIM_STYLE_TABS.map(tab => tab.id),
     ['lines', 'symbols', 'text', 'fit', 'primaryUnits', 'alternateUnits', 'tolerances'],
@@ -415,8 +418,8 @@ test('the seven official tabs keep the official order and map all 70 stored fiel
     ['Lines', 'Symbols and Arrows', 'Text', 'Fit', 'Primary Units', 'Alternate Units', 'Tolerances'],
   );
   assert.deepEqual(DIM_STYLE_TAB_LAYOUT.map(tab => tab.id), DIM_STYLE_TABS.map(tab => tab.id));
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 70);
-  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 70);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 77);
+  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 77);
   assert.deepEqual([...DIM_STYLE_LAYOUT_FIELDS].sort(), [...DIM_STYLE_ALL_FIELDS].sort());
   for (const field of DIM_STYLE_ALL_FIELDS) {
     assert.ok(DIM_STYLE_FIELD_VARIABLES[field].startsWith('DIM'), field);
@@ -493,6 +496,13 @@ test('the seven official tabs keep the official order and map all 70 stored fiel
     ['toleranceZeroSuppression', 'tolerances', 'tolerance_zero_suppression'],
     ['altToleranceDecimals', 'tolerances', 'alternate_unit_tolerance'],
     ['altToleranceZeroSuppression', 'tolerances', 'alternate_unit_tolerance'],
+    ['extLineLinetype1', 'lines', 'extension_lines'],
+    ['extLineLinetype2', 'lines', 'extension_lines'],
+    ['annotative', 'fit', 'dimension_feature_scale'],
+    ['subUnitsFactor', 'primaryUnits', 'zero_suppression'],
+    ['subUnitSuffix', 'primaryUnits', 'zero_suppression'],
+    ['altSubUnitsFactor', 'alternateUnits', 'alternate_zero_suppression'],
+    ['altSubUnitSuffix', 'alternateUnits', 'alternate_zero_suppression'],
   ]) {
     assert.equal(dimStyleFieldTab(field), tab, field);
     assert.equal(dimStyleFieldGroup(field), group, field);
@@ -529,8 +539,8 @@ test('the seven official tabs keep the official order and map all 70 stored fiel
 });
 
 test('unmodeled official fields are pending placeholders in official tab order', () => {
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 12);
-  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 12);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 4);
+  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 4);
   for (const entry of DIM_STYLE_PENDING_ENTRIES) {
     assert.equal(typeof entry.labelKey, 'string', entry.id);
     assert.ok(en[entry.labelKey]?.trim().length > 0, `en:${entry.labelKey}`);
@@ -544,7 +554,7 @@ test('unmodeled official fields are pending placeholders in official tab order',
   }
   assert.deepEqual(
     dimStyleTabPending('lines').map(entry => entry.id),
-    ['extLineLinetype1', 'extLineLinetype2'],
+    [],
   );
   assert.deepEqual(
     dimStyleTabPending('text').map(entry => entry.id),
@@ -552,18 +562,18 @@ test('unmodeled official fields are pending placeholders in official tab order',
   );
   assert.deepEqual(
     dimStyleTabPending('fit').map(entry => entry.id),
-    ['annotative', 'scaleToLayout'],
+    [],
   );
   assert.deepEqual(
     dimStyleTabPending('symbols').map(entry => entry.id),
     ['breakSize', 'linearJogHeight'],
   );
-  assert.equal(dimStyleTabPending('primaryUnits').length, 2);
-  assert.equal(dimStyleTabPending('alternateUnits').length, 3);
+  assert.equal(dimStyleTabPending('primaryUnits').length, 0);
+  assert.equal(dimStyleTabPending('alternateUnits').length, 1);
   assert.equal(dimStyleTabPending('tolerances').length, 1);
   assert.deepEqual(
     dimStyleTabPending('alternateUnits').map(entry => entry.id),
-    ['altSubUnitsFactor', 'altSubUnitSuffix', 'altPlacement'],
+    ['altPlacement'],
   );
   assert.deepEqual(dimStyleTabPending('tolerances').map(entry => entry.id), ['toleranceAlignment']);
   // The A2 controls are real edits now, not pending placeholders.
@@ -574,6 +584,8 @@ test('unmodeled official fields are pending placeholders in official tab order',
     'toleranceVertical', 'tolZeroLeading', 'tolZeroTrailing', 'tolZeroFeet', 'tolZeroInches',
     'altTolerancePrecision', 'altTolZeroLeading', 'altTolZeroTrailing', 'altTolZeroFeet',
     'altTolZeroInches',
+    'extLineLinetype1', 'extLineLinetype2', 'annotative', 'scaleToLayout',
+    'subUnitsFactor', 'subUnitSuffix', 'altSubUnitsFactor', 'altSubUnitSuffix',
   ]) {
     assert.equal(DIM_STYLE_PENDING_ENTRIES.some(entry => entry.id === gone), false, gone);
   }
@@ -585,6 +597,9 @@ test('unmodeled official fields are pending placeholders in official tab order',
   for (const drifted of ['DIMALUNIT', 'DIMALTPRE', 'DIMALTPOST']) {
     assert.equal(pendingVariables.includes(drifted), false, drifted);
   }
+  assert.equal(pendingVariables.includes('DIMBREAK'), false,
+    'DIMBREAK is a command, not a DIMSTYLE variable');
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.find(entry => entry.id === 'breakSize')?.variable, undefined);
 });
 
 test('Delete is blocked for Standard, current and in-use rows in host order', () => {
