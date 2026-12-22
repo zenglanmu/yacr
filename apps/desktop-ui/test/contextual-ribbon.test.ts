@@ -14,6 +14,7 @@ import {
   contextualTextTab,
   textSelectionType,
 } from '../src/ribbon/contextual-text.ts';
+import { offeredPanels, panelItems } from '../src/ribbon/ribbon-model.ts';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -64,7 +65,7 @@ test('the contextual tab is a frozen tail tab of the eight reference panels', ()
     [...CONTEXTUAL_TEXT_PANEL_IDS],
     'the eight panels keep their reference order',
   );
-  const ids = CONTEXTUAL_TEXT_TAB.panels.flatMap(panel => panel.items.map(item => item.id));
+  const ids = CONTEXTUAL_TEXT_TAB.panels.flatMap(panel => panelItems(panel).map(item => item.id));
   assert.equal(new Set(ids).size, ids.length, 'item ids are unique');
   // The real commands this tab exposed before the eight-panel layout stay
   // reachable: dropping them would remove capability, not a placeholder.
@@ -72,7 +73,7 @@ test('the contextual tab is a frozen tail tab of the eight reference panels', ()
     assert.ok(ids.includes(id), `missing contextual item ${id}`);
   }
   for (const panel of CONTEXTUAL_TEXT_TAB.panels) {
-    for (const item of panel.items) {
+    for (const item of panelItems(panel)) {
       const token = Boolean(item.command || item.action);
       // Exactly one of the two states, never both: a placeholder carries no
       // dispatch token (running it is a no-op) and a live item names no gap.
@@ -82,7 +83,8 @@ test('the contextual tab is a frozen tail tab of the eight reference panels', ()
   const keys = new Set(['ribbon.contextual.text']);
   for (const panel of CONTEXTUAL_TEXT_TAB.panels) {
     keys.add(panel.titleKey);
-    for (const item of panel.items) {
+    for (const group of panel.subgroups ?? []) keys.add(group.titleKey);
+    for (const item of panelItems(panel)) {
       keys.add(item.labelKey);
       if (item.pendingKey) keys.add(item.pendingKey);
       if (item.hintKey) keys.add(item.hintKey);
@@ -117,4 +119,31 @@ test('Ribbon appends the contextual tab at the tail, styles it and restores the 
 test('the contextual module and ribbon carry no hardcoded CJK', async () => {
   assert.equal(/[\u3400-\u9fff]/.test(await readModule('ribbon/contextual-text.ts')), false);
   assert.equal(/[\u3400-\u9fff]/.test(await readModule('components/Ribbon.tsx')), false);
+});
+
+test('panel subgroups flatten after the official rows and keep subgroup-only panels', () => {
+  const style = CONTEXTUAL_TEXT_TAB.panels.find(panel => panel.id === 'contextual_text_style');
+  assert.deepEqual(panelItems(style).map(item => item.id), [
+    ...style.items.map(item => item.id),
+    ...style.subgroups[0].items.map(item => item.id),
+  ]);
+  // A panel whose only rows live in an additional subgroup is not dropped by
+  // the carrier reduction, and the band renders the subgroup caption.
+  const onlySubgroup = {
+    id: 'contextual_probe',
+    titleKey: 'ribbon.subgroup.additional',
+    items: [],
+    subgroups: [{ id: 'contextual_probe_extra', titleKey: 'ribbon.subgroup.additional', items: style.subgroups[0].items }],
+  };
+  assert.deepEqual(offeredPanels([onlySubgroup], false), [onlySubgroup]);
+});
+
+test('the band renders subgroups and the shared helper flattens them for the compact menu', async () => {
+  const ribbon = await readModule('components/Ribbon.tsx');
+  assert.ok(ribbon.includes('ribbon-panel__subgroup'));
+  assert.ok(ribbon.includes('ribbon-panel__subgroup-title'));
+  const menu = await readModule('ribbon/ribbon-menu.ts');
+  assert.ok(menu.includes('panelItems(panel)'), 'collapsed menu includes subgroup rows');
+  const mobile = await readModule('layout/mobile-ribbon.ts');
+  assert.ok(mobile.includes('panelItems(panel)'), 'mobile drawer includes subgroup rows');
 });

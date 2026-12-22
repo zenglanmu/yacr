@@ -147,6 +147,15 @@ export interface RibbonPanel {
   /** Literal title from a plugin contribution; wins over `titleKey`. */
   readonly title?: string;
   readonly items: readonly RibbonItem[];
+  /**
+   * Optional subtitled blocks rendered after `items` inside the same panel.
+   *
+   * An official panel sub-section (the Hatch Creation `Specify Boundary Set`
+   * block) or an additional group of real controls (the contextual tabs'
+   * `Additional` block) lives here, so the panel's `items` stay the documented
+   * control list in its documented order.
+   */
+  readonly subgroups?: readonly RibbonSubgroup[];
   /** The panel's dialog-launcher arrow exists (disabled when it has no target). */
   readonly launcher?: boolean;
   /** The chrome-local selector the launcher arrow runs (see [`panelLauncherCommand`]). */
@@ -167,6 +176,19 @@ export interface RibbonPanel {
    * never carries a fake button.
    */
   readonly pending?: boolean;
+}
+
+/** One subtitled block of items inside a panel. */
+export interface RibbonSubgroup {
+  readonly id: string;
+  readonly titleKey: string;
+  readonly items: readonly RibbonItem[];
+}
+
+/** Every item a panel offers: its own rows, then each subgroup's rows. */
+export function panelItems(panel: RibbonPanel): readonly RibbonItem[] {
+  if (!panel.subgroups || panel.subgroups.length === 0) return panel.items;
+  return [...panel.items, ...panel.subgroups.flatMap(group => group.items)];
 }
 
 /** One tab of the ribbon. */
@@ -262,7 +284,7 @@ export function offeredPanels(
 ): readonly RibbonPanel[] {
   if (palettesAvailable !== false) return panels;
   return panels.filter(panel => panel.pending
-    || offeredItems(panel.items, palettesAvailable, sheetActions).length > 0);
+    || offeredItems(panelItems(panel), palettesAvailable, sheetActions).length > 0);
 }
 
 /**

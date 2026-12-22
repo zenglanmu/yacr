@@ -32,7 +32,7 @@
 //
 // Everything here is DOM-free and deterministic, so the menu contract is
 // testable with plain Node.
-import { RIBBON_TABS, offeredItems, offeredPanels, ribbonTab } from './ribbon-model.ts';
+import { RIBBON_TABS, offeredItems, offeredPanels, panelItems, ribbonTab } from './ribbon-model.ts';
 import type { RibbonItem, RibbonTab } from './ribbon-model.ts';
 import { CONTEXT_MENU_MARGIN, placeContextMenu } from '../commands/context-menu.ts';
 import type { MenuPlacement } from '../commands/context-menu.ts';
@@ -126,7 +126,7 @@ export function ribbonMenuEntryKind(count: number): 'section' | 'panel' {
 export function ribbonMenuEntriesFor(tab: RibbonTab, palettesAvailable?: boolean): RibbonMenuEntry[] {
   const entries: RibbonMenuEntry[] = [];
   for (const panel of offeredPanels(tab.panels, palettesAvailable)) {
-    const items = offeredItems(panel.items, palettesAvailable);
+    const items = offeredItems(panelItems(panel), palettesAvailable);
     if (items.length === 0) continue;
     const kind = ribbonMenuEntryKind(items.length);
     entries.push({

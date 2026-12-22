@@ -1,50 +1,24 @@
 // The drafting profile's selection-time "Text Editor" contextual tab.
 //
 // The strip opens a selection-time tab at the end of the ribbon strip while the
-// current selection is a text-bearing object. This build has **no in-place
-// editor session** (text is edited in the `TEXTEDIT` dialog over the stored
-// string); the dialog's selection toolbar applies Bold, Italic, Underline,
-// Overline, Strikethrough, ACI/true colour and Clear (character, paragraph or
-// all formatting; with dialog-local Undo/Redo that is separate from the
-// drawing's undo stack), but
-// the ribbon has no selection channel into that dialog, so the Formatting
-// panel's character toggles remain placeholders that name the real dialog path
-// instead of claiming no write path exists. The tab keeps the reference
-// editor's eight panels in their reference order while only the controls this
-// host can really run are live:
+// current selection is a text-bearing object. It keeps the eight documented
+// panels in order: `Style`, `Formatting`, `Paragraph`, `Insert`, `Spell Check`,
+// `Tools`, `Options`, `Close`. The documented control rows keep their documented
+// order; every unmodelled control is a disabled placeholder carrying the shared
+// short status (`ribbon.pending.unavailable`).
 //
-//   Style        style + text height + find (the real gallery), text mask pair,
-//                scale text
-//   Formatting   change case (typed forms), fit text
-//   Paragraph    text justification (nine typed positions), text align
-//   Insert       - (all pending: columns, symbol, field)
-//   Spell Check  - (both pending: no dictionary/model)
-//   Tools        find and replace, edit text, properties palette, text to front
-//   Options      undo, redo
-//   Close        - (pending: no editor session to close)
+// Real commands that have no documented row of their own (`TEXTMASK`,
+// `TEXTUNMASK`, `SCALETEXT`, `TEXTFIT`, `TEXTALIGN`, `TEXTEDIT`, the properties
+// palette, `TEXTTOFRONT`) stay in the panel that owns the same concern, inside
+// that panel's `Additional` subgroup at the end — dropping them would remove
+// real capability, and mixing them into the documented rows would misstate the
+// documented panel.
 //
-// Every other control is a **pending item**: a labelled, disabled placeholder
-// that carries the stable `pendingKey` sentence naming the missing capability.
-// The ribbon renderer disables it and shows that sentence as its tooltip (the
-// compact drawer renders the same sentence as visible text), so a placeholder
-// never pretends to be a button and never writes a formatting run the document
-// does not store. Nothing here is a local mirror of host state: live items stay
-// router commands or shell actions through the one shared funnel, and the
-// gallery reads `cad_status.currentProperties` only.
-//
-// Two consequences worth stating, because they look like departures from the
-// reference ordering and are not:
-//
-//   * a command whose input is a typed argument (`JUSTIFYTEXT`, `TEXTALIGN`,
-//     `TCASE`) keeps its bare selector as the button (the same pattern PEDIT and
-//     HATCHEDIT use: pressing the head alone is an explicit refusal that lists
-//     the typed forms) and offers the real argument forms in its caret menu;
-//   * the real commands this tab had before the eight-panel layout
-//     (`TEXTEDIT`, `SCALETEXT`, `TEXTFIT`, `TEXTMASK`, `TEXTUNMASK`,
-//     `TEXTALIGN`, `TEXTTOFRONT`, the properties palette) have no one-to-one
-//     control in the reference editor. They stay in the panel that owns the same
-//     concern, because this tab is their only ribbon entry and dropping them
-//     would remove real capability from the UI rather than a placeholder.
+// Live items stay router commands or shell actions through the one shared
+// funnel, and the gallery reads `cad_status.currentProperties` only. A command
+// whose input is a typed argument (`JUSTIFYTEXT`, `TEXTALIGN`, `TCASE`) keeps
+// its bare selector as the button and offers the real argument forms in its
+// caret menu.
 //
 // Detection is deliberately narrow and host-truth only: the selection must be
 // non-empty and carry a single, unmixed `type` row whose value names a text
@@ -52,7 +26,7 @@
 // mixed or unknown selection shows nothing rather than guessing "some text is
 // selected".
 import type { CadSelection } from '../cad/cad-status-types.ts';
-import type { RibbonCommandItem, RibbonItem, RibbonPanel, RibbonTab } from './ribbon-model.ts';
+import type { RibbonCommandItem, RibbonItem, RibbonPanel, RibbonSubgroup, RibbonTab } from './ribbon-model.ts';
 import { SHELL_ACTIONS } from './actions.ts';
 import { TEXT_STYLE_GALLERY } from './gallery.ts';
 
@@ -82,27 +56,8 @@ export const CONTEXTUAL_TEXT_PANEL_IDS = Object.freeze([
   'contextual_text_close',
 ]);
 
-/** The catalog sentences that word one pending family (see the items below). */
-export const TEXT_EDITOR_PENDING_KEYS = Object.freeze({
-  annotative: 'ribbon.text_editor.pending.annotative',
-  backgroundMask: 'ribbon.text_editor.pending.background_mask',
-  matchFormatting: 'ribbon.text_editor.pending.match_formatting',
-  richText: 'ribbon.text_editor.pending.rich_text',
-  fontAndColor: 'ribbon.text_editor.pending.font_and_color',
-  characterMetrics: 'ribbon.text_editor.pending.character_metrics',
-  bullets: 'ribbon.text_editor.pending.bullets',
-  lineSpacing: 'ribbon.text_editor.pending.line_spacing',
-  paragraphAlignment: 'ribbon.text_editor.pending.paragraph_alignment',
-  paragraphDialog: 'ribbon.text_editor.pending.paragraph_dialog',
-  columns: 'ribbon.text_editor.pending.columns',
-  symbol: 'ribbon.text_editor.pending.symbol',
-  dictionaries: 'ribbon.text_editor.pending.dictionaries',
-  importText: 'ribbon.text_editor.pending.import_text',
-  allCaps: 'ribbon.text_editor.pending.allcaps',
-  more: 'ribbon.text_editor.pending.more',
-  ruler: 'ribbon.text_editor.pending.ruler',
-  close: 'ribbon.text_editor.pending.close',
-});
+/** The shared short status every unmodelled documented control carries. */
+const UNAVAILABLE = 'ribbon.pending.unavailable';
 
 /**
  * The Formatting panel's control order, as the reference product documents it.
@@ -119,8 +74,8 @@ export const TEXT_EDITOR_PENDING_KEYS = Object.freeze({
  * row before the clear-formatting row), so the panel keeps the documented order
  * and this constant pins it.
  *
- * `TEXTFIT` is this build's own width control — the reference Formatting panel
- * has no such row — and trails the list, where the panel puts it.
+ * `TEXTFIT` is an additional width control with no documented row; it lives in
+ * the panel's `Additional` subgroup instead of this order.
  */
 export const CONTEXTUAL_TEXT_FORMATTING_ORDER = Object.freeze([
   'MATCH_FORMATTING',
@@ -139,7 +94,6 @@ export const CONTEXTUAL_TEXT_FORMATTING_ORDER = Object.freeze([
   'OBLIQUE_ANGLE',
   'TRACKING',
   'WIDTH_FACTOR',
-  'TEXTFIT',
 ]);
 
 /** One labelled placeholder: no dispatch token, one stable refusal sentence. */
@@ -201,7 +155,7 @@ const TEXT_JUSTIFICATION: RibbonCommandItem = Object.freeze({
   labelKey: 'ribbon.text_editor.justification',
   icon: 'pencil',
   command: 'JUSTIFYTEXT',
-  hintKey: 'draw.kind.justifytext.hint',
+  hintKey: 'ribbon.text_editor.justification.hint',
   variants: JUSTIFICATION_VARIANTS,
 });
 
@@ -210,12 +164,26 @@ const CHANGE_CASE: RibbonCommandItem = Object.freeze({
   labelKey: 'ribbon.text_editor.change_case',
   icon: 'pencil',
   command: 'TCASE',
-  hintKey: 'draw.kind.tcase.hint',
+  hintKey: 'ribbon.text_editor.change_case.hint',
   variants: CHANGE_CASE_VARIANTS,
 });
 
-function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
+function subgroup(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonSubgroup {
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
+}
+
+function panel(
+  id: string,
+  titleKey: string,
+  items: readonly RibbonItem[],
+  subgroups: readonly RibbonSubgroup[] = [],
+): RibbonPanel {
+  return Object.freeze({
+    id,
+    titleKey,
+    items: Object.freeze([...items]),
+    ...(subgroups.length > 0 ? { subgroups: Object.freeze([...subgroups]) } : {}),
+  });
 }
 
 const STYLE_PANEL: RibbonPanel = Object.freeze({
@@ -223,91 +191,99 @@ const STYLE_PANEL: RibbonPanel = Object.freeze({
     // The real controls sit in this panel's gallery slot: the drawing's stored
     // text styles (`SETVAR TEXTSTYLE`), the session text height (`SETVAR
     // TEXTSIZE`) and the find box (`FIND`), all read from `cad_status`.
-    pendingItem('ANNOTATIVE', 'ribbon.text_editor.annotative', 'refresh', TEXT_EDITOR_PENDING_KEYS.annotative),
-    pendingItem('BACKGROUND_MASK', 'ribbon.text_editor.background_mask', 'palette', TEXT_EDITOR_PENDING_KEYS.backgroundMask),
-    // The mask the document *does* have: an independent wiped-out frame behind
-    // the estimated text extents (estimate, no association — see the hint).
-    commandItem('TEXTMASK', 'draw.kind.textmask', 'eyeOff', 'TEXTMASK', 'draw.kind.textmask.hint'),
-    commandItem('TEXTUNMASK', 'draw.kind.textunmask', 'eye', 'TEXTUNMASK', 'draw.kind.textunmask.hint'),
-    commandItem('SCALETEXT', 'draw.kind.scaletext', 'scale', 'SCALETEXT'),
+    pendingItem('ANNOTATIVE', 'ribbon.text_editor.annotative', 'refresh', UNAVAILABLE),
+    pendingItem('BACKGROUND_MASK', 'ribbon.text_editor.background_mask', 'palette', UNAVAILABLE),
+  ], [
+    // Additional: the mask the document *does* have (an independent wiped-out
+    // frame behind the estimated text extents, no association) and scale text.
+    subgroup('contextual_text_style_extra', 'ribbon.subgroup.additional', [
+      commandItem('TEXTMASK', 'draw.kind.textmask', 'eyeOff', 'TEXTMASK', 'ribbon.text_editor.textmask.hint'),
+      commandItem('TEXTUNMASK', 'draw.kind.textunmask', 'eye', 'TEXTUNMASK', 'ribbon.text_editor.textunmask.hint'),
+      commandItem('SCALETEXT', 'draw.kind.scaletext', 'scale', 'SCALETEXT'),
+    ]),
   ]),
   gallery: TEXT_STYLE_GALLERY,
 });
 
 const FORMATTING_PANEL: RibbonPanel = panel('contextual_text_formatting', 'ribbon.text_editor.panel.formatting', [
-  // Bold/Italic/Strike/Underline/Overline/Color/Clear (character, paragraph
-  // and all scopes) are live inside the Edit Text dialog for a real selection;
-  // the ribbon still cannot start that selection, so these stay pending with
-  // copy that points at the dialog (TEXT_EDITOR_PENDING_KEYS.richText /
-  // .fontAndColor). No fake button.
-  pendingItem('MATCH_FORMATTING', 'ribbon.text_editor.match_formatting', 'matchprop', TEXT_EDITOR_PENDING_KEYS.matchFormatting),
-  pendingItem('BOLD', 'ribbon.text_editor.bold', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('ITALIC', 'ribbon.text_editor.italic', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('STRIKETHROUGH', 'ribbon.text_editor.strikethrough', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('UNDERLINE', 'ribbon.text_editor.underline', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('OVERLINE', 'ribbon.text_editor.overline', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('STACK', 'ribbon.text_editor.stack', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('SUPERSCRIPT', 'ribbon.text_editor.superscript', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('SUBSCRIPT', 'ribbon.text_editor.subscript', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
+  // The character toggles have no ribbon selection channel into the Edit Text
+  // dialog, so they stay disabled placeholders. No fake button.
+  pendingItem('MATCH_FORMATTING', 'ribbon.text_editor.match_formatting', 'matchprop', UNAVAILABLE),
+  pendingItem('BOLD', 'ribbon.text_editor.bold', 'text', UNAVAILABLE),
+  pendingItem('ITALIC', 'ribbon.text_editor.italic', 'text', UNAVAILABLE),
+  pendingItem('STRIKETHROUGH', 'ribbon.text_editor.strikethrough', 'text', UNAVAILABLE),
+  pendingItem('UNDERLINE', 'ribbon.text_editor.underline', 'text', UNAVAILABLE),
+  pendingItem('OVERLINE', 'ribbon.text_editor.overline', 'text', UNAVAILABLE),
+  pendingItem('STACK', 'ribbon.text_editor.stack', 'text', UNAVAILABLE),
+  pendingItem('SUPERSCRIPT', 'ribbon.text_editor.superscript', 'text', UNAVAILABLE),
+  pendingItem('SUBSCRIPT', 'ribbon.text_editor.subscript', 'text', UNAVAILABLE),
   CHANGE_CASE,
-  pendingItem('FONT', 'ribbon.text_editor.font', 'font', TEXT_EDITOR_PENDING_KEYS.fontAndColor),
-  pendingItem('TEXT_COLOR', 'ribbon.text_editor.color', 'palette', TEXT_EDITOR_PENDING_KEYS.fontAndColor),
-  pendingItem('CLEAR_FORMATTING', 'ribbon.text_editor.clear_formatting', 'trash', TEXT_EDITOR_PENDING_KEYS.richText),
-  pendingItem('OBLIQUE_ANGLE', 'ribbon.text_editor.oblique_angle', 'angle', TEXT_EDITOR_PENDING_KEYS.characterMetrics),
-  pendingItem('TRACKING', 'ribbon.text_editor.tracking', 'align', TEXT_EDITOR_PENDING_KEYS.characterMetrics),
-  pendingItem('WIDTH_FACTOR', 'ribbon.text_editor.width_factor', 'scale', TEXT_EDITOR_PENDING_KEYS.characterMetrics),
-  // Fit Text is the width control this build really has: it rewrites the glyph
-  // height to a typed target width (estimated width, see the hint).
-  commandItem('TEXTFIT', 'draw.kind.textfit', 'pencil', 'TEXTFIT', 'draw.kind.textfit.hint'),
+  pendingItem('FONT', 'ribbon.text_editor.font', 'font', UNAVAILABLE),
+  pendingItem('TEXT_COLOR', 'ribbon.text_editor.color', 'palette', UNAVAILABLE),
+  pendingItem('CLEAR_FORMATTING', 'ribbon.text_editor.clear_formatting', 'trash', UNAVAILABLE),
+  pendingItem('OBLIQUE_ANGLE', 'ribbon.text_editor.oblique_angle', 'angle', UNAVAILABLE),
+  pendingItem('TRACKING', 'ribbon.text_editor.tracking', 'align', UNAVAILABLE),
+  pendingItem('WIDTH_FACTOR', 'ribbon.text_editor.width_factor', 'scale', UNAVAILABLE),
+], [
+  // Additional: Fit Text rewrites the glyph height to a typed target width.
+  subgroup('contextual_text_formatting_extra', 'ribbon.subgroup.additional', [
+    commandItem('TEXTFIT', 'draw.kind.textfit', 'pencil', 'TEXTFIT', 'ribbon.text_editor.textfit.hint'),
+  ]),
 ]);
 
 const PARAGRAPH_PANEL: RibbonPanel = panel('contextual_text_paragraph', 'ribbon.text_editor.panel.paragraph', [
   TEXT_JUSTIFICATION,
-  pendingItem('BULLETS', 'ribbon.text_editor.bullets', 'list', TEXT_EDITOR_PENDING_KEYS.bullets),
-  pendingItem('LINE_SPACING', 'ribbon.text_editor.line_spacing', 'align', TEXT_EDITOR_PENDING_KEYS.lineSpacing),
-  pendingItem('ALIGN_LEFT', 'ribbon.text_editor.align_left', 'align', TEXT_EDITOR_PENDING_KEYS.paragraphAlignment),
-  pendingItem('ALIGN_CENTER', 'ribbon.text_editor.align_center', 'align', TEXT_EDITOR_PENDING_KEYS.paragraphAlignment),
-  pendingItem('ALIGN_RIGHT', 'ribbon.text_editor.align_right', 'align', TEXT_EDITOR_PENDING_KEYS.paragraphAlignment),
-  pendingItem('ALIGN_JUSTIFIED', 'ribbon.text_editor.align_justified', 'align', TEXT_EDITOR_PENDING_KEYS.paragraphAlignment),
-  pendingItem('ALIGN_DISTRIBUTED', 'ribbon.text_editor.align_distributed', 'align', TEXT_EDITOR_PENDING_KEYS.paragraphAlignment),
-  pendingItem('PARAGRAPH', 'ribbon.text_editor.paragraph', 'pencil', TEXT_EDITOR_PENDING_KEYS.paragraphDialog),
-  // Aligning several text objects to a common edge is a different operation
-  // from one object's justification; it keeps its own selector (needs two or
-  // more selected texts, which the shared selection gate states by name).
-  commandItem('TEXTALIGN', 'draw.kind.textalign', 'align', 'TEXTALIGN', 'draw.kind.textalign.hint'),
+  pendingItem('BULLETS', 'ribbon.text_editor.bullets', 'list', UNAVAILABLE),
+  pendingItem('LINE_SPACING', 'ribbon.text_editor.line_spacing', 'align', UNAVAILABLE),
+  pendingItem('ALIGN_LEFT', 'ribbon.text_editor.align_left', 'align', UNAVAILABLE),
+  pendingItem('ALIGN_CENTER', 'ribbon.text_editor.align_center', 'align', UNAVAILABLE),
+  pendingItem('ALIGN_RIGHT', 'ribbon.text_editor.align_right', 'align', UNAVAILABLE),
+  pendingItem('ALIGN_JUSTIFIED', 'ribbon.text_editor.align_justified', 'align', UNAVAILABLE),
+  pendingItem('ALIGN_DISTRIBUTED', 'ribbon.text_editor.align_distributed', 'align', UNAVAILABLE),
+  pendingItem('PARAGRAPH', 'ribbon.text_editor.paragraph', 'pencil', UNAVAILABLE),
+], [
+  // Additional: aligning several text objects to a common edge is a different
+  // operation from one object's justification.
+  subgroup('contextual_text_paragraph_extra', 'ribbon.subgroup.additional', [
+    commandItem('TEXTALIGN', 'draw.kind.textalign', 'align', 'TEXTALIGN', 'ribbon.text_editor.textalign.hint'),
+  ]),
 ]);
 
 const INSERT_PANEL: RibbonPanel = panel('contextual_text_insert', 'ribbon.text_editor.panel.insert', [
-  pendingItem('COLUMNS', 'ribbon.text_editor.columns', 'table', TEXT_EDITOR_PENDING_KEYS.columns),
-  pendingItem('SYMBOL', 'ribbon.text_editor.symbol', 'text', TEXT_EDITOR_PENDING_KEYS.symbol),
-  pendingItem('FIELD', 'ribbon.text_editor.field', 'properties', 'draw.kind.field.hint'),
+  pendingItem('COLUMNS', 'ribbon.text_editor.columns', 'table', UNAVAILABLE),
+  pendingItem('SYMBOL', 'ribbon.text_editor.symbol', 'text', UNAVAILABLE),
+  pendingItem('FIELD', 'ribbon.text_editor.field', 'properties', UNAVAILABLE),
 ]);
 
 const SPELL_PANEL: RibbonPanel = panel('contextual_text_spell', 'ribbon.text_editor.panel.spell', [
-  pendingItem('SPELL_CHECK', 'ribbon.text_editor.spell_check', 'check', 'draw.kind.spell.hint'),
-  pendingItem('EDIT_DICTIONARIES', 'ribbon.text_editor.edit_dictionaries', 'list', TEXT_EDITOR_PENDING_KEYS.dictionaries),
+  pendingItem('SPELL_CHECK', 'ribbon.text_editor.spell_check', 'check', UNAVAILABLE),
+  pendingItem('EDIT_DICTIONARIES', 'ribbon.text_editor.edit_dictionaries', 'list', UNAVAILABLE),
 ]);
 
 const TOOLS_PANEL: RibbonPanel = panel('contextual_text_tools', 'ribbon.text_editor.panel.tools', [
   // The chrome-local Find and Replace dialog over the existing `FIND` selector.
   actionItem('FIND_REPLACE', 'ribbon.text_editor.find_replace', 'search', SHELL_ACTIONS.findReplace, true),
-  // This build's editor entry point: the dialog over the stored string.
-  commandItem('TEXTEDIT', 'draw.kind.textedit', 'text', 'TEXTEDIT'),
-  actionItem('PROPERTIES', 'properties.panel', 'properties', SHELL_ACTIONS.properties),
-  commandItem('TEXTTOFRONT', 'draw.kind.texttofront', 'draworder', 'TEXTTOFRONT'),
-  pendingItem('IMPORT_TEXT', 'ribbon.text_editor.import_text', 'open', TEXT_EDITOR_PENDING_KEYS.importText),
-  pendingItem('ALLCAPS', 'ribbon.text_editor.allcaps', 'text', TEXT_EDITOR_PENDING_KEYS.allCaps),
+  pendingItem('IMPORT_TEXT', 'ribbon.text_editor.import_text', 'open', UNAVAILABLE),
+  pendingItem('ALLCAPS', 'ribbon.text_editor.allcaps', 'text', UNAVAILABLE),
+], [
+  // Additional: the real editor entry point (dialog over the stored string),
+  // the properties palette and bring-text-to-front have no documented row.
+  subgroup('contextual_text_tools_extra', 'ribbon.subgroup.additional', [
+    commandItem('TEXTEDIT', 'draw.kind.textedit', 'text', 'TEXTEDIT'),
+    actionItem('PROPERTIES', 'properties.panel', 'properties', SHELL_ACTIONS.properties),
+    commandItem('TEXTTOFRONT', 'draw.kind.texttofront', 'draworder', 'TEXTTOFRONT'),
+  ]),
 ]);
 
 const OPTIONS_PANEL: RibbonPanel = panel('contextual_text_options', 'ribbon.text_editor.panel.options', [
-  pendingItem('MORE', 'ribbon.text_editor.more', 'more', TEXT_EDITOR_PENDING_KEYS.more),
-  pendingItem('RULER', 'ribbon.text_editor.ruler', 'align', TEXT_EDITOR_PENDING_KEYS.ruler),
+  pendingItem('MORE', 'ribbon.text_editor.more', 'more', UNAVAILABLE),
+  pendingItem('RULER', 'ribbon.text_editor.ruler', 'align', UNAVAILABLE),
   commandItem('UNDO', 'toolbar.undo', 'undo', 'UNDO'),
   commandItem('REDO', 'toolbar.redo', 'redo', 'REDO'),
 ]);
 
 const CLOSE_PANEL: RibbonPanel = panel('contextual_text_close', 'ribbon.text_editor.panel.close', [
-  pendingItem('CLOSE_EDITOR', 'ribbon.text_editor.close_editor', 'close', TEXT_EDITOR_PENDING_KEYS.close),
+  pendingItem('CLOSE_EDITOR', 'ribbon.text_editor.close_editor', 'close', UNAVAILABLE),
 ]);
 
 /**
