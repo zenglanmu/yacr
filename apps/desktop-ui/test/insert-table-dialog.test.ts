@@ -419,7 +419,7 @@ test('the Insert Table catalog keys exist in both languages without a product na
     'insert_table_dialog.style.title', 'insert_table_dialog.style.header',
     'insert_table_dialog.style.data',
     'insert_table_dialog.pending.tag', 'insert_table_dialog.pending.hint',
-    'insert_table_dialog.pending.note', 'insert_table_dialog.real.hint',
+    'insert_table_dialog.real.hint',
     'insert_table_dialog.hint.table_style', 'insert_table_dialog.hint.rows',
     'insert_table_dialog.hint.insertion_point', 'insert_table_dialog.preview.note',
     'insert_table_dialog.preview.clipped', 'insert_table_dialog.no_document',
@@ -429,7 +429,7 @@ test('the Insert Table catalog keys exist in both languages without a product na
     'insert_table_dialog.error.origin', 'insert_table_dialog.error.not_admitted',
     'insert_table_dialog.error.failed',
   ];
-  assert.equal(keys.length, 52);
+  assert.equal(keys.length, 51);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -469,4 +469,21 @@ test('the Insert Table catalog keys exist in both languages without a product na
   assert.equal(en['insert_table_dialog.ok'], 'OK');
   assert.equal(en['insert_table_dialog.cancel'], 'Cancel');
   assert.equal(en['insert_table_dialog.help'], 'Help');
+});
+
+test('the Insert Table copy carries no development wording or long notes', () => {
+  const DEV = /not modelled|not modeled|this build|reference implementation|\bhost\b|pending|本构建|未建模|参考实现|宿主|尚未/i;
+  for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('insert_table_dialog.')) continue;
+      assert.equal(DEV.test(value), false, `${locale} ${key}: ${value}`);
+      assert.ok(value.length <= 180, `${locale} ${key} is too long: ${value}`);
+    }
+  }
+  assert.equal(en['insert_table_dialog.pending.note'], undefined, 'long pending note removed');
+  assert.equal(zh['insert_table_dialog.pending.note'], undefined, 'long pending note removed');
+  assert.equal(en['insert_table_dialog.pending.tag'], 'Unavailable');
+  assert.equal(zh['insert_table_dialog.pending.tag'], '当前不可用');
+  assert.equal(en['insert_table_dialog.pending.hint'], 'Unavailable');
+  assert.equal(zh['insert_table_dialog.pending.hint'], '当前不可用');
 });

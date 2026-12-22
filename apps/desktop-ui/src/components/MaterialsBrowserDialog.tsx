@@ -298,8 +298,6 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
           <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
         </header>
         <div className="matbrowser__body">
-          <p className="matbrowser__hint">{t('materials.browser.hint')}</p>
-          <p className="matbrowser__scope">{t('materials.scope_note')}</p>
           <div className="matbrowser__filters" role="group" aria-label={t('materials.browser.filters')}>
             {FILTERS.map(option => {
               const unavailable = option === 'selected' && selection.unavailableKey !== null;
@@ -421,7 +419,6 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
             </p>
           ) : null}
           <h3 className="matbrowser__section">{t('materials.browser.builtin')}</h3>
-          <p className="matbrowser__note">{t('materials.browser.builtin_note')}</p>
           <ul className="matbrowser__list" role="listbox" aria-label={t('materials.browser.builtin')}>
             {visibleBuiltins.map(renderBuiltinRow)}
           </ul>
