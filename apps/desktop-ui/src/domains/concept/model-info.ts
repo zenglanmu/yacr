@@ -4,6 +4,7 @@
 // desktop order). The statistics, file and units helpers map only the fields the
 // host really reports in `cad_status`; a field the host does not report is
 // omitted or marked unavailable instead of being filled with a guessed value.
+import type { CadUnits } from '../../cad/units-format.ts';
 
 export type ConceptModelInfoCategoryId =
   | 'animation'
@@ -174,15 +175,7 @@ export function modelInfoFile(
 }
 
 export interface ModelInfoUnitsSource {
-  readonly units?: {
-    readonly lengthUnit?: string;
-    readonly lengthFormat: string;
-    readonly lengthPrecision: number;
-    readonly angleFormat: string;
-    readonly anglePrecision: number;
-    readonly angleBaseDegrees: number;
-    readonly angleClockwise: boolean;
-  } | null;
+  readonly units?: CadUnits | null;
 }
 
 /** The union of the model-info readers' input shapes. */
@@ -194,7 +187,7 @@ function tokenKey(prefix: string, token: string): string {
 }
 
 /**
- * The Units page's real read-only values. Missing `status.units` leaves every
+ * The units block's real read-only rows. Missing `status.units` leaves every
  * row unavailable; a present block maps each stored token to its catalog key.
  */
 export function modelInfoUnits(

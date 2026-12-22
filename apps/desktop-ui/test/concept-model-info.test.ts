@@ -258,6 +258,11 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   ]) {
     assert.ok(source.includes(groupKey), `${groupKey} must be rendered`);
   }
+  // The Units page edits the real document block through the shared UNITS
+  // draft and submit funnel instead of rendering read-only value rows.
+  assert.ok(source.includes('modelInfoUnitsPlan(units, activeDraft)'));
+  assert.ok(source.includes('await shell.submitCommand(line)'));
+  assert.equal(source.includes('modelInfoUnits(status)'), false);
 });
 
 test('the status bar Model Info button opens the window before the hint line', async () => {
@@ -294,6 +299,7 @@ test('the new Model Info files stay free of product branding and development wor
   for (const file of [
     'domains/concept/model-info-dialog.ts',
     'domains/concept/model-info.ts',
+    'domains/concept/model-info-units.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
     'domains/concept/concept-model-info.css',
   ]) {

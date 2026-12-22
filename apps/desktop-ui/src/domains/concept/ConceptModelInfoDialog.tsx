@@ -11,11 +11,12 @@ import {
   conceptModelInfoDialogOpen,
   subscribeConceptModelInfoDialog,
 } from './model-info-dialog.ts';
+import { unitsDraft } from '../../cad/units-dialog.ts';
+import type { UnitsDraft } from '../../cad/units-dialog.ts';
 import {
   CONCEPT_MODEL_INFO_CATEGORIES,
   modelInfoFile,
   modelInfoStatistics,
-  modelInfoUnits,
 } from './model-info.ts';
 import type {
   ConceptModelInfoCategoryId,
@@ -23,6 +24,17 @@ import type {
   ModelInfoStatusSource,
   ModelInfoValueRow,
 } from './model-info.ts';
+import {
+  MODEL_INFO_ANGLE_FORMAT_OPTIONS,
+  MODEL_INFO_DIRECTION_OPTIONS,
+  MODEL_INFO_LENGTH_FORMAT_OPTIONS,
+  MODEL_INFO_LENGTH_UNIT_OPTIONS,
+  MODEL_INFO_PRECISION_OPTIONS,
+  modelInfoUnitsApplyDisabled,
+  modelInfoUnitsDraft,
+  modelInfoUnitsEditable,
+  modelInfoUnitsPlan,
+} from './model-info-units.ts';
 import './concept-model-info.css';
 
 function Group({
@@ -348,6 +360,62 @@ function TextPage({ t }: { readonly t: Translator }) {
   );
 }
 
+interface UnitsOption {
+  readonly token: string;
+  readonly labelKey?: string;
+  readonly disabled?: boolean;
+}
+
+const UNAVAILABLE_OPTIONS: readonly UnitsOption[] = Object.freeze([
+  Object.freeze({ token: '', labelKey: 'units_dialog.value_unknown' }),
+]);
+
+const UNIT_PRECISION_OPTIONS: readonly UnitsOption[] = Object.freeze(
+  MODEL_INFO_PRECISION_OPTIONS.map(value => Object.freeze({ token: String(value) })),
+);
+
+function unitsReasonText(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason ?? '');
+}
+
+function UnitsSelect({
+  labelKey,
+  t,
+  value,
+  options,
+  disabled,
+  title,
+  onChange,
+}: {
+  readonly labelKey: string;
+  readonly t: Translator;
+  readonly value: string;
+  readonly options: readonly UnitsOption[];
+  readonly disabled: boolean;
+  readonly title: string;
+  readonly onChange?: (value: string) => void;
+}) {
+  return (
+    <label className="concept-model-info__field" title={disabled ? title : undefined}>
+      <span className="concept-model-info__field-label">{t(labelKey)}</span>
+      <select
+        className="concept-model-info__select"
+        value={value}
+        disabled={disabled}
+        title={disabled ? title : undefined}
+        aria-label={t(labelKey)}
+        onChange={event => onChange?.(event.target.value)}
+      >
+        {options.map(option => (
+          <option key={option.token} value={option.token} disabled={option.disabled === true}>
+            {option.labelKey === undefined ? option.token : t(option.labelKey)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function UnitsPage({
   t,
   status,
@@ -355,24 +423,206 @@ function UnitsPage({
   readonly t: Translator;
   readonly status: ModelInfoStatusSource | null;
 }) {
-  const units = modelInfoUnits(status);
+  const shell = useShell();
+  const units = status?.units ?? null;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const [draft, setDraft] = useState<UnitsDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const activeDraft = draft ?? modelInfoUnitsDraft(units);
+  const plan = modelInfoUnitsPlan(units, activeDraft);
+  const editable = modelInfoUnitsEditable(hasDocument, units);
+  const disabled = busy || !editable || activeDraft === null;
+  const applyDisabled = modelInfoUnitsApplyDisabled(editable, plan, busy);
+  const unavailableTitle = t('concept.model_info.unavailable');
+  const applyTitle = applyDisabled
+    ? !hasDocument
+      ? t('units_dialog.no_document')
+      : units === null
+        ? t('concept.model_info.units.unavailable')
+        : plan !== null && plan.errorKey === null && !plan.changed
+          ? t('concept.model_info.units.apply_no_changes')
+          : unavailableTitle
+    : undefined;
+  const lengthFormatOptions = activeDraft ? MODEL_INFO_LENGTH_FORMAT_OPTIONS : UNAVAILABLE_OPTIONS;
+  const lengthUnitOptions = activeDraft
+    ? [
+      ...(activeDraft.lengthUnit === ''
+        ? [Object.freeze({
+          token: '',
+          labelKey: 'concept.model_info.units.length_unit_unset',
+          disabled: true,
+        })]
+        : []),
+      ...MODEL_INFO_LENGTH_UNIT_OPTIONS,
+    ]
+    : UNAVAILABLE_OPTIONS;
+  const angleFormatOptions = activeDraft ? MODEL_INFO_ANGLE_FORMAT_OPTIONS : UNAVAILABLE_OPTIONS;
+  const directionOptions = activeDraft ? MODEL_INFO_DIRECTION_OPTIONS : UNAVAILABLE_OPTIONS;
+
+  function update<K extends keyof UnitsDraft>(field: K, value: UnitsDraft[K]) {
+    if (!units) return;
+    const seed = unitsDraft(units);
+    setDraft(previous => ({ ...(previous ?? seed), [field]: value }));
+    setError(null);
+  }
+
+  // Mirror the Drawing Units apply: sequential real `UNITS ...` lines through
+  // the shared submit funnel. A thrown rejection keeps the draft and shows the
+  // original reason; lines already sent stay applied (the host is the
+  // authority). A refusal the host reports is recorded by the shared command
+  // log, and the next status refresh is what re-seeds the fields.
+  async function applyUnits() {
+    if (!plan || plan.errorKey !== null || !plan.changed || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const line of plan.commands) await shell.submitCommand(line);
+      setDraft(null);
+    } catch (reason) {
+      setError(t('units_dialog.error.failed', { reason: unitsReasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
+      {!hasDocument ? (
+        <p className="concept-model-info__empty">{t('units_dialog.no_document')}</p>
+      ) : units === null ? (
+        <p className="concept-model-info__empty">{t('concept.model_info.units.unavailable')}</p>
+      ) : null}
       <Group titleKey="concept.model_info.units.format" t={t}>
-        {units.formatRows.map(row => (
-          <ValueField key={row.id} row={row} t={t} />
-        ))}
+        <UnitsSelect
+          labelKey="concept.model_info.units.length_format"
+          t={t}
+          value={activeDraft?.lengthFormat ?? ''}
+          options={lengthFormatOptions}
+          disabled={disabled}
+          title={unavailableTitle}
+          onChange={value => update('lengthFormat', value as UnitsDraft['lengthFormat'])}
+        />
+        <UnitsSelect
+          labelKey="concept.model_info.units.length_unit"
+          t={t}
+          value={activeDraft?.lengthUnit ?? ''}
+          options={lengthUnitOptions}
+          disabled={disabled}
+          title={unavailableTitle}
+          onChange={value => update('lengthUnit', value as UnitsDraft['lengthUnit'])}
+        />
+        <UnitsSelect
+          labelKey="concept.model_info.units.area"
+          t={t}
+          value=""
+          options={UNAVAILABLE_OPTIONS}
+          disabled
+          title={unavailableTitle}
+        />
+        <UnitsSelect
+          labelKey="concept.model_info.units.volume"
+          t={t}
+          value=""
+          options={UNAVAILABLE_OPTIONS}
+          disabled
+          title={unavailableTitle}
+        />
+        <UnitsSelect
+          labelKey="concept.model_info.units.precision"
+          t={t}
+          value={activeDraft?.lengthPrecision ?? ''}
+          options={UNIT_PRECISION_OPTIONS}
+          disabled={disabled}
+          title={unavailableTitle}
+          onChange={value => update('lengthPrecision', value)}
+        />
         <DisabledCheck labelKey="concept.model_info.units.enable_length_snapping" t={t} />
+        {activeDraft?.lengthFormat === 'architectural' ? (
+          <DisabledCheck labelKey="concept.model_info.units.force_display_zero" t={t} />
+        ) : null}
+        {activeDraft?.lengthFormat === 'decimal' || activeDraft?.lengthFormat === 'fractional' ? (
+          <DisabledCheck labelKey="concept.model_info.units.display_units_format" t={t} />
+        ) : null}
       </Group>
       <Group titleKey="concept.model_info.units.angle" t={t}>
-        {units.angleRows.map(row => (
-          <ValueField key={row.id} row={row} t={t} />
-        ))}
+        <UnitsSelect
+          labelKey="concept.model_info.units.angle_format"
+          t={t}
+          value={activeDraft?.angleFormat ?? ''}
+          options={angleFormatOptions}
+          disabled={disabled}
+          title={unavailableTitle}
+          onChange={value => update('angleFormat', value as UnitsDraft['angleFormat'])}
+        />
+        <UnitsSelect
+          labelKey="concept.model_info.units.angle_precision"
+          t={t}
+          value={activeDraft?.anglePrecision ?? ''}
+          options={UNIT_PRECISION_OPTIONS}
+          disabled={disabled}
+          title={unavailableTitle}
+          onChange={value => update('anglePrecision', value)}
+        />
+        <UnitsSelect
+          labelKey="concept.model_info.units.angle_direction"
+          t={t}
+          value={activeDraft?.directionPreset ?? ''}
+          options={directionOptions}
+          disabled={disabled}
+          title={unavailableTitle}
+          onChange={value => update('directionPreset', value as UnitsDraft['directionPreset'])}
+        />
+        {activeDraft?.directionPreset === 'other' ? (
+          <label className="concept-model-info__field" title={disabled ? unavailableTitle : undefined}>
+            <span className="concept-model-info__field-label">
+              {t('units_dialog.direction_degrees')}
+            </span>
+            <input
+              type="text"
+              className="concept-model-info__input"
+              value={activeDraft.directionDegrees}
+              disabled={disabled}
+              inputMode="decimal"
+              title={disabled ? unavailableTitle : undefined}
+              aria-label={t('units_dialog.direction_degrees')}
+              onChange={event => update('directionDegrees', event.target.value)}
+            />
+          </label>
+        ) : null}
+        <label
+          className={`concept-model-info__check${disabled ? ' is-disabled' : ''}`}
+          title={disabled ? unavailableTitle : undefined}
+        >
+          <input
+            type="checkbox"
+            checked={activeDraft?.angleClockwise ?? false}
+            disabled={disabled}
+            onChange={event => update('angleClockwise', event.target.checked)}
+          />
+          <span>{t('units_dialog.clockwise')}</span>
+        </label>
         <DisabledCheck labelKey="concept.model_info.units.enable_angle_snapping" t={t} />
       </Group>
-      {units.available ? null : (
-        <p className="concept-model-info__empty">{t('concept.model_info.units.unavailable')}</p>
-      )}
+      {plan?.errorKey !== null && plan?.errorKey !== undefined ? (
+        <p className="concept-model-info__error" role="alert">{t(plan.errorKey)}</p>
+      ) : null}
+      {error !== null ? <p className="concept-model-info__error" role="alert">{error}</p> : null}
+      <div className="concept-model-info__units-actions">
+        <button
+          type="button"
+          className="concept-model-info__button concept-model-info__button--primary"
+          disabled={applyDisabled}
+          title={applyTitle}
+          aria-busy={busy || undefined}
+          onClick={() => { void applyUnits(); }}
+        >
+          {t('concept.model_info.units.apply')}
+        </button>
+        <p className="concept-model-info__apply-note">
+          {t('concept.model_info.units.apply_note')}
+        </p>
+      </div>
     </>
   );
 }
