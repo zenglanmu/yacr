@@ -7,7 +7,7 @@
 （构建/校验层）。校验脚本：`scripts/check-workflows.py`（必需 job 片段 + release job 事件门禁契约 +
 浏览器 build/smoke/deploy 入口契约）、`scripts/test-linux-workflow.py`（变异契约）、
 `scripts/test-web-deploy-workflow.py`（浏览器流水线变异契约）、
-`scripts/test-release-workflows.py`（4 个 release job 的事件门禁与入口契约）、
+`scripts/test-release-workflows.py`（5 个 release job 的事件门禁与入口契约）、
 `scripts/test-ui-migration-guards.py`（迁移守卫契约）、
 `scripts/check-command-docs.py`（§2/§2b/§3.7 的命令名与别名一致性，权威是
 `crates/cad-ui-core/src/session/commands.rs`）与它的自测
@@ -21,7 +21,8 @@
 > （`apps/desktop-ui`、`npm test`、`npm run build`）。**2026-10-23 起**：`windows-check` 编译的是
 > **真实 Windows 宿主**（不再是 NOT IMPLEMENTED 桩），但**仍只是编译门禁**；X11/XWayland 在
 > Linux 宿主中被显式拒绝（退出码 4），CI 不运行 GUI。**2026-11-01 起** 4 个发布 job
-> （`linux-release`/`windows-release`/`macos-release`/`android-release`）已从
+> （`linux-release`/`windows-release`/`macos-release`/`android-release`；2026-12-22 起新增
+> `ios-release`，其 UI 由 `ios-release-ui` 构建）已从
 > `if: false` 重新启用为 **event-gated artifact builder**：仅 `v*` tag 或手工 `workflow_dispatch`
 ] 运行，仅上传 workflow artifact，不发布、不接触商店凭据；Windows/Android/macOS 用仓库自持
 > 密钥自签名（Windows PFX、Android keystore、macOS ad-hoc）、Flatpak 在 GPG 凭据存在时签
@@ -54,7 +55,8 @@
   dispatch 时运行；其余 job 不接触发布凭据。
 - 并发：`concurrency.group = <workflow>-<ref>`，`cancel-in-progress: true`。
 - 字体缓存：`scripts/fetch-fonts.sh` 按文件缓存到 `${XDG_CACHE_HOME:-$HOME/.cache}/yacr/fonts`；
-  `linux-release` / `windows-release` / `macos-release` / `android-release` / `web-build` /
+  `linux-release` / `windows-release` / `macos-release` / `android-release` / `ios-release` /
+  `ios-release-ui` / `web-build` /
   `android-check` 用 `actions/cache`（`key: <os>-yacr-fonts-<run_id>` + 前缀 restore）跨 run 复用，
   避免重复下载 mlightcad 全量目录。缓存只是传输层复用，未改变下载失败仍然硬失败。
 
@@ -80,8 +82,9 @@
 | `windows-release` | build.yml | `windows-latest` | **仅 `v*` tag / 手工 dispatch**；先构建 React 前端 → `bash scripts/package-windows-release.sh`（MSVC 静态 CRT，PE/图标校验）→ 自签 PFX 存在时对两个 `.exe` 做 Authenticode 签名（附 `yacr-dev-codesign.cer`，exe/cer 均在包根目录）并上传 `yacr-windows-release`，否则上传 `yacr-windows-release-unsigned` |
 | `macos-release` | build.yml | `macos-latest` | **仅 `v*` tag / 手工 dispatch**；先构建 React 前端 → `bash scripts/package-macos-release.sh`（universal + `lipo`，Mach-O 仅系统库）→ 默认 ad-hoc `codesign`（`MACOS_SIGN_IDENTITY` 可覆盖）后上传 `.tar.gz` + `.sha256`（未公证；`spctl` 仍会拒绝） |
 | `android-release` | build.yml | `ubuntu-latest` | **仅 `v*` tag / 手工 dispatch**；同上但 `--release`，`zipalign` 后用仓库 keystore 签名（keystore 缺失时预检直接失败）并上传 `android-release`（APK + `SIGNING.txt` + `.sha256`），不产出 unsigned；无商店上传 |
+| `ios-release-ui` / `ios-release` | build.yml | `ubuntu-latest` → `macos-latest` | **仅 `v*` tag / 手工 dispatch**；先构建 iOS 专用 React chrome（无 wasm canvas）与字体包，再由 macOS 构建 `native-below` iOS 宿主并上传 `yacr-ios-release-unsigned`（未签名 IPA + `.sha256`）；需自行重签；设备运行未验收 |
 
-`android-check` 是 capability-gated（`vars.ANDROID_CI_ENABLED`）；`web-deploy` 与上面 4 个
+`android-check` 是 capability-gated（`vars.ANDROID_CI_ENABLED`）；`web-deploy` 与上面 5 个
 release job 是 **event-gated**（`github.event_name == 'workflow_dispatch' ||
 startsWith(github.ref, 'refs/tags/v')`）；条件不满足时 GitHub 显示 **skipped（未运行）**，
 绝不显示为通过。`windows-check`/`macos-check`
@@ -105,6 +108,7 @@ Windows MSVC `clippy`/`check`/release `build`、MinGW GNU release `build`、`app
 | `windows-release` | `yacr-windows-release`（`.zip` + `.sha256`）；无凭据时 `yacr-windows-release-unsigned` | 自签 PFX 配置时签名（非公共信任）；无运行/GPU 验收 |
 | `macos-release` | `.tar.gz`（`Yacr.app`）+ `.sha256` | ad-hoc 签名（或配置的 identity）/未公证；无窗口/Metal/DPI 验收 |
 | `android-release` | `android-release`（APK + `SIGNING.txt` + `.sha256`） | **必须有自持 keystore，缺失时 job 失败**；无商店上传；未安装运行；签名 ≠ 设备/GPU 验收 |
+| `ios-release` | `yacr-ios-release-unsigned`（未签名 IPA + `.sha256`） | 未签名/未公证，安装前必须自行重签；设备/Metal/像素未验收；`ios.yml` 仍负责分支 push 的 iOS CI |
 
 `scripts/check-workflows.py` 与 `scripts/test-release-workflows.py` 固定这些性质：job 必须存在、
 必须调用真实入口脚本、必须保留 `refs/tags/v` / `workflow_dispatch` 门禁、不得出现 `if: false`、
@@ -124,8 +128,8 @@ GitHub Actions 的 workflow artifact 需要登录且会过期，**不能**作为
 `.github/workflows/publish-release.yml` 完成：**仅 `workflow_dispatch`**，是唯一带
 `permissions: contents: write` 的 workflow（并显式 `actions: read` 下载 artifact——一旦声明
 `permissions:`，未列出的 scope 就是 `none`）。它**不构建/不打包/不签名**，只从指定的
-`CI build layers` run 拉取四个平台 artifact：`android-release` 直接取签名 APK；Windows 优先
-`yacr-windows-release`，缺失时回退 `yacr-windows-release-unsigned`；Flatpak artifact 若含 `*.flatpak.gpg` 则一并分发。校验 `.sha256` 后
+`CI build layers` run 拉取五个平台 artifact：`android-release` 直接取签名 APK；Windows 优先
+`yacr-windows-release`，缺失时回退 `yacr-windows-release-unsigned`；`yacr-ios-release-unsigned` 提供未签名 IPA（+`.sha256`）；Flatpak artifact 若含 `*.flatpak.gpg` 则一并分发。校验 `.sha256` 后
 附加到该 tag 的 GitHub Release；release notes 来自仓库内文件（如 `docs/release-notes/v0.1.4.md`），
 按 `docs/release-notes/TEMPLATE.md` 写：只列用户可见变化，证据边界文末一句带过。
 **签名只发生在 build job（自签名/GPG），publisher 从不签名。**
@@ -367,7 +371,9 @@ Linux Flatpak 的本地运行方式见 `docs/flatpak.md`；Windows/macOS 打包�
 
 静态宣传页 `apps/landing/` 部署到 Cloudflare Pages（`https://yacr.pages.dev/`），安装包镜像到
 R2 桶 `yacr-downloads`。R2 只是**最新版**的在线镜像：`upload-r2-downloads.sh` 上传并 HEAD 验证
-新 tag 后删除 `releases/` 下其它 tag 的对象并重新列出一遍确认。GitHub Release 才是归档，
+新 tag（Linux/Windows/macOS/Android/iOS 五类资产）后，按 `R2_KEEP_RELEASES`（默认 **1**，即只保留当前 tag；
+设为 2 可保留当前+上一版）删除 `releases/` 下的更旧 tag 并重新列出确认；`site.yml` 的
+`prune_old_releases` 默认 true，`keep_releases` 默认 1。GitHub Release 才是归档，
 `publish-release.yml` 只追加资产，**不删除任何版本**；两个 workflow 与上传脚本都不含
 `gh release delete`。`.github/workflows/site.yml` 是**手动 dispatch**（发布完成后再跑），
 先 R2 后 Pages；契约测试 `python3 scripts/test-landing-site.py` 已接入 `core-quality`。

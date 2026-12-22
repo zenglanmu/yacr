@@ -893,6 +893,119 @@ jobs:
             echo 'No device/emulator was used and nothing was published.'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  ios-release-ui:
+    name: ios-release-ui (shared React chrome for iOS, tags/dispatch only)
+    # Builds the shared React chrome for the iOS native-below host without any
+    # wasm canvas; the IPA job on macOS consumes these artifacts.
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install the React frontend dependencies
+        working-directory: apps/desktop-ui
+        run: npm ci
+      - name: Cache the downloaded CAD font catalogue
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/yacr/fonts
+          key: ${{ runner.os }}-yacr-fonts-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-yacr-fonts-
+      - name: Build the iOS UI bundle (native-below chrome, no canvas wasm)
+        env:
+          WITH_FONTS: "1"
+        run: bash scripts/build-ios-ui.sh
+      - name: Upload the iOS release UI bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-ui-dist
+          path: apps/app-ios/dist
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the iOS release font package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-font-assets
+          path: apps/app-ios/font-assets
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-release:
+    name: ios-release (unsigned IPA — tags/dispatch only)
+    # Builds the native iOS native-below host on macOS with signing disabled
+    # and uploads an unsigned, unencrypted .ipa (+ sha256). It is artifact
+    # evidence only: re-sign before installing; on-device runtime is NOT
+    # VERIFIED. The iOS CI workflow still runs on branch pushes.
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+    needs: ios-release-ui
+    runs-on: macos-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          targets: aarch64-apple-ios
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Cache iOS release build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-ios-release-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-ios-release-
+      - name: Download the iOS release UI bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-release-ui-dist
+          path: apps/app-ios/dist
+      - name: Download the iOS release font package
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-release-font-assets
+          path: apps/app-ios/font-assets
+      - name: Install the Tauri iOS CLI dependencies
+        working-directory: apps/app-ios
+        run: npm ci
+      - name: Install XcodeGen and CocoaPods
+        run: brew install xcodegen cocoapods
+      - name: Build the unsigned IPA (code signing disabled)
+        shell: bash
+        run: bash scripts/build-ios.sh --release
+      - name: Fail if Cargo.lock was rewritten
+        shell: bash
+        run: git diff --exit-code -- Cargo.lock
+      - name: Record artifact facts
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## ios-release (unsigned IPA)'
+            echo 'Built the native-below iOS host on macos-latest with signing disabled; the .ipa is unsigned and not notarized.'
+            echo 'Re-sign with your own development certificate or sideloading tool before installing. Build/artifact evidence only; on-device runtime, Metal presentation, document picker and pixels are NOT VERIFIED.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the unsigned iOS release IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: yacr-ios-release-unsigned
+          path: |
+            target/ios/*.ipa
+            target/ios/*.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+
   web-build:
     name: web-build (wasm CAD bundle)
     # `scripts/build-web.sh` builds the real `surfaceMode: dom-canvas` session

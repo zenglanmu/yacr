@@ -68,7 +68,8 @@ jobs:
           rm -rf artifacts && mkdir -p artifacts
           for name in \
             yacr-linux-release \
-            yacr-macos-release
+            yacr-macos-release \
+            yacr-ios-release-unsigned
           do
             gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$name" -D "artifacts/$name"
           done
@@ -129,6 +130,8 @@ jobs:
             release-assets/*.tar.gz release-assets/*.tar.gz.sha256
             release-assets/app-universal-release.apk
             release-assets/*.apk.sha256
+            release-assets/*.ipa
+            release-assets/*.ipa.sha256
             release-assets/SIGNING.txt
           )
           if [ "${#files[@]}" -eq 0 ]; then

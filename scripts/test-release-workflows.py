@@ -44,6 +44,7 @@ PUBLISH_ARTIFACTS = (
     "yacr-windows-release-unsigned",
     "yacr-macos-release",
     "android-release",
+    "yacr-ios-release-unsigned",
 )
 
 # The only repository secrets a release job may read: the self-signed Windows
@@ -67,6 +68,7 @@ RELEASE_JOBS = {
     "windows-release": "scripts/package-windows-release.sh",
     "macos-release": "scripts/package-macos-release.sh",
     "android-release": "scripts/build-android.sh",
+    "ios-release": "scripts/build-ios.sh",
 }
 
 
@@ -271,6 +273,7 @@ class PublishWorkflowContracts(unittest.TestCase):
             "android-release",
             "app-universal-release.apk",
             "*.apk.sha256",
+            "*.ipa",
             "*.flatpak.gpg",
         ):
             with self.subTest(name=name):

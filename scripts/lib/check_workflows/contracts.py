@@ -171,6 +171,17 @@ REQUIRED_JOBS: dict[str, tuple[str, ...]] = {
         "SIGNING.txt",
         "app-universal-release.apk",
     ),
+    "ios-release": (
+        "refs/tags/v",
+        "workflow_dispatch",
+        "scripts/build-ios.sh",
+        "--release",
+        "aarch64-apple-ios",
+        "actions/upload-artifact",
+        "*.ipa",
+        "yacr-ios-release-unsigned",
+        "Fail if Cargo.lock was rewritten",
+    ),
     "web-build": (
         # The real wasm CAD bundle (ADR 0024): pinned CLI install, script build,
         # artifact upload that web-smoke and web-deploy consume. The same job also
@@ -220,6 +231,7 @@ GATED_JOBS: tuple[str, ...] = (
     "windows-release",
     "macos-release",
     "android-release",
+    "ios-release",
 )
 
 # `if:` fragment each gated job must retain (the capability/event switch).
@@ -230,6 +242,7 @@ GATED_JOB_IF: dict[str, str] = {
     "windows-release": "refs/tags/v",
     "macos-release": "refs/tags/v",
     "android-release": "refs/tags/v",
+    "ios-release": "refs/tags/v",
 }
 
 # No platform release job is retired any more (2026-11-01): the four release

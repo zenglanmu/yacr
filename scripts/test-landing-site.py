@@ -366,9 +366,12 @@ def check_scripts(errors: list[str]) -> None:
             "releases/",
             "downloads.json",
             "app-universal-release.apk",
+            "Yacr-${VER}-ios-release-unsigned.ipa",
+            "*.ipa",
             "R2_PUBLIC_BASE",
             "dl-yacr.snakeheartgo.top",
             "R2_PRUNE_OLD_RELEASES",
+            "R2_KEEP_RELEASES",
             "R2 still has objects outside",
         ):
             if fragment not in upload:
@@ -397,6 +400,9 @@ def check_workflow(errors: list[str]) -> None:
         "secrets.CLOUDFLARE_ACCOUNT_ID",
         "R2_PUBLIC_BASE",
         "public_base",
+        "prune_old_releases",
+        "keep_releases",
+        "R2_KEEP_RELEASES",
         "concurrency",
         "timeout-minutes",
     ):

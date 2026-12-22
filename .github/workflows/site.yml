@@ -43,6 +43,16 @@ on:
         required: false
         default: "https://dl-yacr.snakeheartgo.top"
         type: string
+      prune_old_releases:
+        description: "Delete older R2 release objects after uploading the new tag"
+        required: false
+        default: true
+        type: boolean
+      keep_releases:
+        description: "How many R2 release tags to keep when pruning (default 1 = current only)"
+        required: false
+        default: "1"
+        type: string
 
 permissions:
   contents: read
@@ -76,6 +86,8 @@ jobs:
           R2_PUBLIC_BASE: ${{ inputs.public_base }}
           GH_TOKEN: ${{ github.token }}
           LANDING_DIR: ${{ github.workspace }}/apps/landing
+          R2_PRUNE_OLD_RELEASES: ${{ inputs.prune_old_releases && '1' || '0' }}
+          R2_KEEP_RELEASES: ${{ inputs.keep_releases }}
         run: bash scripts/upload-r2-downloads.sh
       - name: Deploy the static landing page to Cloudflare Pages
         env:

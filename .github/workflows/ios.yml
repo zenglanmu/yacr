@@ -25,7 +25,10 @@ name: iOS unsigned IPA
 #
 # No job sets `continue-on-error`; no secret/signing material is read.
 on:
+  # Branch pushes run the iOS CI (the release tag is built by build.yml's
+  # ios-release job so the IPA is part of the same release run).
   push:
+    branches: ['**']
   workflow_dispatch:
 
 permissions:

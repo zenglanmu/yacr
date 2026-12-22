@@ -8,10 +8,11 @@
 #   3. verify each expected artifact is non-empty and passes `sha256sum -c`;
 #   4. create the bucket idempotently and enable its managed r2.dev domain;
 #   5. upload every artifact to `releases/<tag>/` with wrangler v4 (`--remote`!);
-#   6. HEAD the four primary packages through r2.dev;
-#   7. delete every older `releases/<other-tag>/...` object, keeping only the
-#      tag just uploaded (`R2_PRUNE_OLD_RELEASES=0` opts out) and re-list the
-#      prefix to prove nothing else remains;
+#   6. HEAD the five primary packages through r2.dev;
+#   7. delete older `releases/<other-tag>/...` objects, keeping only the tag
+#      just uploaded (or the newest `R2_KEEP_RELEASES` release tags, default 1;
+#      `R2_PRUNE_OLD_RELEASES=0` opts out) and re-list the prefix to prove
+#      nothing outside the kept tags remains;
 #   8. atomically rewrite `<landing>/downloads.json` with the CDN base and hashes.
 #
 # GitHub is the archive: this script never deletes a GitHub Release or its
@@ -39,6 +40,9 @@
 #   R2_PRUNE_OLD_RELEASES  `1` (default) deletes older `releases/<tag>/` objects
 #                      after the new release is uploaded and verified; `0` keeps
 #                      them. GitHub Releases are never pruned.
+#   R2_KEEP_RELEASES   how many release tags to keep under `releases/` when
+#                      pruning (default 1 = only the tag just uploaded; e.g. 2
+#                      keeps the current and the previous release).
 #
 # Honesty rules:
 #   * the preferred host is the bucket's custom domain (`dl-yacr.snakeheartgo.top`),
@@ -61,6 +65,7 @@ ASSETS_DIR_OVERRIDE="${ASSETS_DIR:-}"
 WRANGLER_VERSION="${WRANGLER_VERSION:-4}"
 PUBLIC_BASE="${R2_PUBLIC_BASE:-https://dl-yacr.snakeheartgo.top}"
 PRUNE_OLD_RELEASES="${R2_PRUNE_OLD_RELEASES:-1}"
+KEEP_RELEASES="${R2_KEEP_RELEASES:-1}"
 API="https://api.cloudflare.com/client/v4"
 
 die() {
@@ -90,12 +95,14 @@ LINUX="yacr-${VER}-linux-x86_64.flatpak"
 WINDOWS="yacr-${VER}-windows-x86_64.zip"
 MACOS="yacr-${VER}-macos-universal.tar.gz"
 ANDROID="app-universal-release.apk"
+IOS="Yacr-${VER}-ios-release-unsigned.ipa"
 
 required=(
   "$LINUX" "$LINUX.sha256" "$LINUX.gpg"
   "$WINDOWS" "$WINDOWS.sha256"
   "$MACOS" "$MACOS.sha256"
   "$ANDROID" "$ANDROID.sha256"
+  "$IOS" "$IOS.sha256"
   "SIGNING.txt"
 )
 
@@ -166,6 +173,7 @@ mime_for() {
     *.zip) echo "application/zip" ;;
     *.tar.gz) echo "application/gzip" ;;
     *.apk) echo "application/vnd.android.package-archive" ;;
+    *.ipa) echo "application/octet-stream" ;;
     *.sha256 | *.txt) echo "text/plain; charset=utf-8" ;;
     *.gpg) echo "application/pgp-signature" ;;
     *) echo "application/octet-stream" ;;
@@ -192,7 +200,7 @@ else
 fi
 
 # DNS/propagation can lag a few seconds; retry the probe before giving up.
-for file in "$LINUX" "$WINDOWS" "$MACOS" "$ANDROID"; do
+for file in "$LINUX" "$WINDOWS" "$MACOS" "$ANDROID" "$IOS"; do
   echo "verifying $CDN_BASE/$file"
   curl -fsS -I --retry 10 --retry-delay 3 --retry-all-errors \
     "$CDN_BASE/$file" >/dev/null \
@@ -232,17 +240,41 @@ list_release_objects() {
 
 # R2 is only the **live** mirror. GitHub Releases keep every published version
 # (this script and `publish-release.yml` never delete one); the bucket is pruned
-# so it does not grow by a few hundred MiB per release. Only the tag uploaded
-# above survives, and a re-list proves it before the manifest is rewritten.
+# so it does not grow by a few hundred MiB per release. The newest
+# `R2_KEEP_RELEASES` release tags survive (default 1: only the tag uploaded
+# above), and a re-list proves nothing outside them remains before the manifest
+# is rewritten.
 if [ "$PRUNE_OLD_RELEASES" = "1" ]; then
-  KEEP_PREFIX="releases/$TAG/"
+  case "$KEEP_RELEASES" in
+    '' | *[!0-9]*) die "R2_KEEP_RELEASES must be a positive integer, got '$KEEP_RELEASES'" ;;
+  esac
+  [ "$KEEP_RELEASES" -ge 1 ] \
+    || die "R2_KEEP_RELEASES must be at least 1, got '$KEEP_RELEASES'"
   LIST_FILE="$(mktemp "${TMPDIR:-/tmp}/yacr-r2-objects.XXXXXX")"
   trap 'rm -f "$LIST_FILE"' EXIT
   list_release_objects >"$LIST_FILE"
   mapfile -t ALL_KEYS <"$LIST_FILE"
+  declare -A KEEP_TAGS=()
+  KEEP_TAGS["$TAG"]=1
+  if [ "$KEEP_RELEASES" -gt 1 ]; then
+    mapfile -t OTHER_TAGS < <(
+      printf '%s\n' "${ALL_KEYS[@]}" \
+        | awk -F/ '$1 == "releases" && NF >= 3 && $2 != "" { print $2 }' \
+        | sort -u -V
+    )
+    other_count="${#OTHER_TAGS[@]}"
+    keep_other=$(( KEEP_RELEASES - 1 ))
+    start=$(( other_count - keep_other ))
+    [ "$start" -ge 0 ] || start=0
+    for ((i = start; i < other_count; i++)); do
+      KEEP_TAGS["${OTHER_TAGS[$i]}"]=1
+    done
+  fi
   STALE_KEYS=()
   for key in "${ALL_KEYS[@]}"; do
-    if [ "${key#"$KEEP_PREFIX"}" = "$key" ]; then
+    key_tag="${key#releases/}"
+    key_tag="${key_tag%%/*}"
+    if [ -z "${KEEP_TAGS[$key_tag]+x}" ]; then
       STALE_KEYS+=("$key")
     fi
   done
@@ -262,15 +294,17 @@ if [ "$PRUNE_OLD_RELEASES" = "1" ]; then
   mapfile -t ALL_KEYS <"$LIST_FILE"
   REMAINING_KEYS=()
   for key in "${ALL_KEYS[@]}"; do
-    if [ "${key#"$KEEP_PREFIX"}" = "$key" ]; then
+    key_tag="${key#releases/}"
+    key_tag="${key_tag%%/*}"
+    if [ -z "${KEEP_TAGS[$key_tag]+x}" ]; then
       REMAINING_KEYS+=("$key")
     fi
   done
   [ "${#REMAINING_KEYS[@]}" -eq 0 ] \
-    || die "R2 still has objects outside ${KEEP_PREFIX}: ${REMAINING_KEYS[*]}"
+    || die "R2 still has objects outside the kept release prefixes: ${REMAINING_KEYS[*]}"
   rm -f "$LIST_FILE"
   trap - EXIT
-  echo "pruned ${#STALE_KEYS[@]} stale R2 object(s); kept ${KEEP_PREFIX}"
+  echo "pruned ${#STALE_KEYS[@]} stale R2 object(s); kept release tag(s): ${!KEEP_TAGS[*]}"
 else
   echo "R2_PRUNE_OLD_RELEASES=$PRUNE_OLD_RELEASES; keeping older R2 releases"
 fi
@@ -283,13 +317,13 @@ trap 'rm -f "$tmp"' EXIT
 GITHUB_BASE="https://github.com/$REPO/releases/download/$TAG/"
 
 python3 - "$ASSETS_DIR" "$tmp" "$TAG" "$CDN_BASE" "$GITHUB_BASE" \
-  "$LINUX" "$WINDOWS" "$MACOS" "$ANDROID" <<'PY'
+  "$LINUX" "$WINDOWS" "$MACOS" "$ANDROID" "$IOS" <<'PY'
 import json
 import os
 import sys
 
 assets_dir, out, tag, cdn_base, github_base, *files = sys.argv[1:]
-labels = ("linux", "windows", "macos", "android")
+labels = ("linux", "windows", "macos", "android", "ios")
 
 
 def entry(name: str) -> dict:
