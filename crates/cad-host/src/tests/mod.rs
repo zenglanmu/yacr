@@ -101,6 +101,7 @@ mod settings_paths;
 mod settings_pinch;
 mod settings_quick_properties;
 mod settings_quick_properties_customization;
+mod settings_support_file_search_paths;
 mod settings_tool_palettes_view;
 mod settings_units;
 mod settings_zoom_wheel;

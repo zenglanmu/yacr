@@ -6,11 +6,15 @@
 // reason; none of these descriptors carries a settings key, wire name or write
 // callback, so the page can never pretend to edit or apply.
 //
-// `files` is a mixed page: its real fonts rows live in OPTIONS_FIELDS and this
-// module only carries the remaining Files groups and actions. `system` and
+// `files` is a mixed page laid out as the official category tree (the editable
+// Support File Search Path list lives in `options-files.ts`); its real fonts
+// rows are placed in an Additional Settings group below the tree. `system` and
 // `profiles` own no host settings field at all. `modeling3d` is a real page
 // (the ZOOMWHEEL row in OPTIONS_FIELDS) whose remaining official groups are a
 // two-column disabled layout in `options-pending-modeling3d.ts`.
+
+import { FILES_ACTIONS as FILES_MODEL_ACTIONS, FILES_CATEGORIES } from './options-files.ts';
+import type { FilesCategory } from './options-files.ts';
 
 export type PendingTabId =
   | 'files'
@@ -105,8 +109,8 @@ export interface PendingAction {
   readonly labelKey: string;
 }
 
-/** How a page arranges its groups: a form (optionally columnar) or a list. */
-export type PendingPageLayout = 'form' | 'list';
+/** How a page arranges its groups: a form (optionally columnar), a list or a tree. */
+export type PendingPageLayout = 'form' | 'list' | 'tree';
 
 /** Where a page renders its action buttons relative to the groups. */
 export type PendingActionsPlacement = 'right' | 'bottom';
@@ -227,79 +231,41 @@ export function real(fieldId: string): RealFieldSlot {
 }
 
 /**
- * Files tab order. The two real fonts rows (editable directory + effective
- * directory) remain in OPTIONS_FIELDS and are rendered by the dialog above this
- * pending page body.
+ * One official Files category as a tree row descriptor. The row keeps the
+ * official label key; its disabled field descriptor is only metadata for the
+ * catalog-key walker, never a fabricated path value.
  */
-const FILES_GROUPS: readonly PendingGroup[] = Object.freeze([
-  leaf('files', 'support_file_search_path', 'path'),
-  leaf('files', 'working_support_file_search_path', 'path'),
-  leaf('files', 'trusted_locations', 'path'),
-  leaf('files', 'device_driver_file_search_path', 'path'),
-  leaf('files', 'project_files_search_path', 'path'),
-  group('files', 'customization_files', [
-    field('files', 'main_customization_file', 'path'),
-    field('files', 'enterprise_customization_file', 'path'),
-    field('files', 'custom_icon_location', 'path'),
-  ]),
-  group('files', 'help_and_miscellaneous_file_names', [
-    field('files', 'help_file', 'path'),
-    field('files', 'default_internet_location', 'path'),
-    field('files', 'configuration_file', 'path'),
-  ]),
-  group('files', 'text_editor_dictionary_and_font_file_names', [
-    field('files', 'text_editor_application', 'path'),
-    field('files', 'main_dictionary', 'path'),
-    field('files', 'custom_dictionary_file', 'path'),
-    field('files', 'alternate_font_file', 'path'),
-    field('files', 'font_mapping_file', 'path'),
-  ]),
-  group('files', 'print_file_spooler_and_prolog_section_names', [
-    field('files', 'plot_file_name_for_legacy_plotting_scripts', 'path'),
-    field('files', 'print_spool_executable', 'path'),
-    field('files', 'postscript_prolog_section_name', 'path'),
-  ]),
-  group('files', 'printer_support_file_path', [
-    field('files', 'print_spooler_file_location', 'path'),
-    field('files', 'printer_configuration_search_path', 'path'),
-    field('files', 'printer_description_file_search_path', 'path'),
-    field('files', 'plot_style_table_search_path', 'path'),
-  ]),
-  leaf('files', 'automatic_save_file_location', 'path'),
-  leaf('files', 'color_book_locations', 'path'),
-  leaf('files', 'pdf_import_image_location', 'path'),
-  leaf('files', 'data_sources_location', 'path'),
-  group('files', 'template_settings', [
-    field('files', 'drawing_template_file_location', 'path'),
-    field('files', 'sheet_set_template_file_location', 'path'),
-    field('files', 'default_template_file_name_for_qnew', 'path'),
-    field('files', 'default_template_for_sheet_creation_and_page_setup_overrides', 'path'),
-  ]),
-  leaf('files', 'blocks_sync_folder_location', 'path'),
-  leaf('files', 'tool_palettes_file_locations', 'path'),
-  leaf('files', 'authoring_palette_file_locations', 'path'),
-  leaf('files', 'log_file_location', 'path'),
-  group('files', 'action_recorder_settings', [
-    field('files', 'actions_recording_file_location', 'path'),
-    field('files', 'additional_actions_reading_file_locations', 'path'),
-  ]),
-  leaf('files', 'plot_and_publish_log_file_location', 'path'),
-  leaf('files', 'xref_backup_file_location', 'path'),
-  leaf('files', 'temporary_drawing_file_location', 'path'),
-  leaf('files', 'temporary_external_reference_file_location', 'path'),
-  leaf('files', 'texture_maps_search_path', 'path'),
-  leaf('files', 'web_file_search_path', 'path'),
-  leaf('files', 'dgn_mapping_setups_location', 'path'),
-  leaf('files', 'activity_insights_event_location', 'path'),
-]);
+function filesCategoryGroup(category: FilesCategory): PendingGroup {
+  const entry: PendingField = Object.freeze({
+    id: category.id,
+    kind: 'path',
+    labelKey: category.labelKey,
+    referenceKey: PENDING_UNAVAILABLE_KEY,
+  });
+  return Object.freeze({
+    id: category.id,
+    labelKey: category.labelKey,
+    fields: Object.freeze([entry]),
+  });
+}
 
-const FILES_ACTIONS: readonly PendingAction[] = Object.freeze([
-  action('files', 'browse'),
-  action('files', 'add'),
-  action('files', 'remove'),
-  action('files', 'move_up'),
-  action('files', 'move_down'),
-  action('files', 'set_current'),
+// Files tab: the official 28-category tree order. Support File Search Path is
+// the one editable category (its real path rows come from the host snapshot,
+// never from this static table). The other 27 select a neutral unavailable
+// state and show no fake paths.
+const FILES_GROUPS: readonly PendingGroup[] = Object.freeze(
+  FILES_CATEGORIES.map(filesCategoryGroup),
+);
+
+const FILES_ACTIONS: readonly PendingAction[] = Object.freeze(
+  FILES_MODEL_ACTIONS.map(entry => action('files', entry.id)),
+);
+
+// The product's own font-directory rows have no official Files category; they
+// sit in the page's Additional Settings group and never mix into the official
+// Support File Search Path list.
+const FILES_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  group('files', 'additional', [real('fontsDir'), real('fontsDirEffective')]),
 ]);
 
 // System tab: two official columns. Left: hardware acceleration, the current
@@ -391,10 +357,10 @@ const PROFILES_ACTIONS: readonly PendingAction[] = Object.freeze([
 export const PENDING_PAGES: Readonly<Record<'files' | 'system' | 'profiles', PendingPage>> = Object.freeze({
   files: Object.freeze({
     tab: 'files',
-    layout: 'form',
+    layout: 'tree',
     columns: Object.freeze([FILES_GROUPS]),
     groups: FILES_GROUPS,
-    noticeKey: 'options.pending.files.note',
+    additionalGroups: FILES_ADDITIONAL,
     actions: FILES_ACTIONS,
     actionsPlacement: 'right',
   }),

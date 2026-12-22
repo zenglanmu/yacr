@@ -45,11 +45,16 @@ mod gpu;
 pub(crate) use gpu::migrate_persisted_gpu_budget_percent;
 mod import;
 pub(crate) mod paths;
+mod support_file_search_paths;
 mod tool_palettes_view;
 pub use tool_palettes_view::{
     ToolPalettesViewSettings, TOOL_PALETTES_APPLY_TO, TOOL_PALETTES_APPLY_TO_DEFAULT,
     TOOL_PALETTES_IMAGE_DEFAULT_SIZE, TOOL_PALETTES_IMAGE_SIZES, TOOL_PALETTES_VIEW_DEFAULT_STYLE,
     TOOL_PALETTES_VIEW_STYLES,
+};
+pub use support_file_search_paths::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY;
+pub(crate) use support_file_search_paths::{
+    normalize_support_file_search_paths, support_file_search_paths_from_value,
 };
 
 use crate::settings_root::RootPreferences;

@@ -3,13 +3,19 @@ use super::*;
 
 /// Parse one `cad_set_setting` request into the typed key/value pair.
 ///
-/// The wire is `{ key: <stable camelCase key>, value: <bool|string|number> }`.
+/// The wire is `{ key: <stable camelCase key>, value: <bool|string|number|array> }`.
 /// An unknown key is refused with `settings.unknown_key`; a wrong value shape is
 /// refused with `settings.invalid_value`; a `plotFormat` other than `svg`/`pdf`
 /// is refused by the key table's own validation, as is a colour that is not
 /// `#rrggbb`, a crosshair percentage outside `1..=100` and a GPU budget outside
 /// `10..=80` (the same authority the owner thread uses). Nothing is coerced and
 /// no file is touched here.
+///
+/// A JSON array becomes [`CadSettingValue::TextList`] only when every element is
+/// a JSON string; any other element shape is refused at this boundary. The key
+/// table then decides whether the key accepts a list (the Support File Search
+/// Path key does; every scalar key refuses it) and whether each entry is valid
+/// (trimmed, non-empty, no control character).
 ///
 /// A JSON number has two typed shapes: a non-negative integer that fits `u32`
 /// becomes [`CadSettingValue::Number`]; a fractional one becomes
@@ -29,6 +35,16 @@ pub fn parse_setting_request(
     let value = match value {
         serde_json::Value::Bool(enabled) => CadSettingValue::Bool(*enabled),
         serde_json::Value::String(text) => CadSettingValue::Text(text.clone()),
+        serde_json::Value::Array(items) => {
+            let mut paths = Vec::with_capacity(items.len());
+            for item in items {
+                let Some(text) = item.as_str() else {
+                    return Err(super::super::SETTINGS_INVALID_VALUE.to_string());
+                };
+                paths.push(text.to_string());
+            }
+            CadSettingValue::TextList(paths)
+        }
         serde_json::Value::Number(number) => {
             if let Some(integer) = number
                 .as_u64()

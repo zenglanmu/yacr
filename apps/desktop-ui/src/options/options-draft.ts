@@ -18,7 +18,7 @@ export type OptionsDraft = Record<string, string | boolean | null>;
 export interface SettingWrite {
   readonly field: string;
   readonly key: string;
-  readonly value: string | boolean | number;
+  readonly value: string | boolean | number | string[];
 }
 
 /** The `invoke` handle this module needs (the Tauri IPC). */

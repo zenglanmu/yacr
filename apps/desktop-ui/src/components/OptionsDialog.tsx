@@ -7,10 +7,12 @@
 // Preferences → Drafting → 3D Modeling → Selection → Profiles`, then this
 // build's Plugins extension), the page content, then the footer in official
 // order (OK / Cancel / Apply / Help, Help disabled with a pending reason).
-// Everything the dialog edits is
-// **staged**: `cad_settings` is the baseline, the controls edit a local draft,
-// and only Apply/OK send the diff through `cad_set_setting` and re-read the
-// snapshot. Cancel and Escape (owned by `PopupOverlay`) discard the draft and close.
+// The settings controls are **staged**: `cad_settings` is the baseline, the
+// controls edit a local draft, and only Apply/OK send the diff through
+// `cad_set_setting` and re-read the snapshot. Cancel and Escape (owned by
+// `PopupOverlay`) discard the staged draft and close. The Files path list is
+// the one exception: each Add/Remove/Move writes the whole list once and
+// confirms it by re-reading (it is not part of the staged Apply payload).
 //
 // Failure rules, deliberately explicit:
 //
@@ -69,6 +71,7 @@ import {
 import type { OptionTab, OptionsDraft, SettingsSnapshot } from '../options/options.ts';
 import { pageHasRealFields, pendingTab } from '../options/options-pending.ts';
 import { PendingPageView } from './OptionsPendingView.tsx';
+import { OptionsFilesView } from './OptionsFilesView.tsx';
 import {
   DIALOG_FOOT,
   OPTIONS_CONTENT,
@@ -338,6 +341,13 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
 
   const tabEntry = tab ? tabs.find(entry => entry.id === tab) ?? null : null;
   const pluginsTab = tab === 'plugins';
+  const filesTab = tab === 'files';
+  // The Files page writes the Support File Search Path list itself (whole-list
+  // writes confirmed by a read-back); adopting the fresh snapshot keeps the
+  // dialog baseline in step without disturbing any staged draft on other pages.
+  const adoptSettings = useCallback((next: SettingsSnapshot) => {
+    setSettings(next);
+  }, []);
   // An unmodelled shell tab owns no settings field and renders only its
   // pending statement, so it must not wait for (or fail with) `cad_settings`.
   const shellTab = tabEntry?.pending === true;
@@ -371,9 +381,10 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
     );
   };
   // The pending page body is a disabled official layout: the shells (`system`,
-  // `profiles`) render only it, and the mixed `files` page renders its real
-  // fonts rows above it. The seven parity pages (including `modeling3d`)
-  // render their real rows inside the grouped layout through `renderRealField`.
+  // `profiles`) render only it. Files has its own category-tree view with the
+  // product font rows in an Additional Settings group, and the seven parity
+  // pages (including `modeling3d`) render their real rows inside the grouped
+  // layout through `renderRealField`.
   const pending = pendingEntry ? (
     <PendingPageView
       page={pendingEntry.page}
@@ -466,6 +477,14 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
               </p>
               <Button icon="undo" onClick={() => { void load(); }}>{t(OPTIONS_KEYS.retry)}</Button>
             </div>
+          ) : filesTab ? (
+            <OptionsFilesView
+              settings={settings ?? {}}
+              canPick={canPick}
+              renderReal={renderRealField}
+              onSettingsAdopted={adoptSettings}
+              readHostError={() => statusErrorRef.current}
+            />
           ) : groupedPage ? (
             pending
           ) : (

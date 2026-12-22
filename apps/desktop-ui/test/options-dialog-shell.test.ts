@@ -211,17 +211,18 @@ test('the unmodelled shells render official disabled placeholders plus the pendi
       }
     }
   }
-  // Files is a mixed page: the real fonts rows plus the pending statement for
-  // the rest of its official groups (it is not a pure shell).
+  // Files is a mixed page: the real Support File Search Path tree (its own
+  // component) plus the product font rows in an Additional Settings group.
   assert.deepEqual(fieldsForTab('files').map(field => field.id), ['fontsDir', 'fontsDirEffective']);
   const filesEntry = pendingTab('files');
-  assert.ok(filesEntry, 'files keeps its pending layout');
-  assert.equal(filesEntry.page.noticeKey, 'options.pending.files.note');
-  assert.ok(filesEntry.page.groups.length >= 10);
+  assert.ok(filesEntry, 'files keeps its layout entry');
+  assert.equal(filesEntry.page.layout, 'tree');
+  assert.equal(filesEntry.page.noticeKey, undefined);
+  assert.equal(filesEntry.page.groups.length, 28);
   assert.equal(filesEntry.page.actionsPlacement, 'right');
 
-  // Both catalogs carry the shared reason and the Files-specific note.
-  const noticeKeys = [PENDING_UNAVAILABLE_KEY, 'options.pending.files.note'];
+  // Both catalogs carry the shared reason and the Additional Settings label.
+  const noticeKeys = [PENDING_UNAVAILABLE_KEY, 'options.pending.files.group.additional'];
   for (const key of [...noticeKeys, ...Object.values(OPTIONS_KEYS)]) {
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
@@ -380,6 +381,8 @@ test('the dialog and its new model modules carry no hardcoded CJK', async () => 
     'options/options-tables.ts',
     'options/options-draft.ts',
     'options/options.ts',
+    'options/options-files.ts',
+    'components/OptionsFilesView.tsx',
   ]) {
     const source = await readModule(file);
     assert.equal(CJK.test(source), false, `${file} carries hardcoded CJK`);

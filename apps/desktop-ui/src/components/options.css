@@ -334,3 +334,147 @@
 :root[data-layout="mobile"] .options-pending__list {
   width: 100%;
 }
+
+/* Options > Files: the category tree on the left and the official action
+   column on the right, with the product's Additional Settings group below. */
+.options-files {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 10px 0 0;
+}
+.options-files:first-child { margin-top: 0; }
+.options-files__layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.options-files__browser {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.options-files__tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-height: 280px;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--field);
+}
+.options-files__node {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.options-files__category,
+.options-files__path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.options-files__category > span:last-child,
+.options-files__path > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options-files__category:hover,
+.options-files__path:hover { background: var(--chrome-3); }
+.options-files__category.is-selected,
+.options-files__path.is-selected {
+  background: var(--chrome-3);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.options-files__category:focus-visible,
+.options-files__path:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.options-files__twisty {
+  flex: 0 0 auto;
+  width: 10px;
+  color: var(--text-dim);
+}
+.options-files__children {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 18px;
+  min-width: 0;
+}
+.options-files__path {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.options-files__empty {
+  margin: 2px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.options-files__entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.options-files__label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.options-files__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.options-files__unavailable {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.options-files__status {
+  min-height: 14px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.options-files__actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 112px;
+}
+.options-files__actions .ui-button { width: 100%; justify-content: center; }
+:root[data-layout="mobile"] .options-files__layout {
+  flex-direction: column;
+  align-items: stretch;
+}
+:root[data-layout="mobile"] .options-files__actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 100%;
+}
+:root[data-layout="mobile"] .options-files__actions .ui-button { width: auto; }

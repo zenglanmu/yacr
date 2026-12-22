@@ -101,7 +101,7 @@ export type SettingWriteResult =
 export async function writeSetting(
   invoke: Invoke,
   key: string,
-  value: string | boolean | number,
+  value: string | boolean | number | string[],
 ): Promise<SettingWriteResult> {
   try {
     const response = await invoke(SETTINGS_WRITE_COMMAND, { key, value });

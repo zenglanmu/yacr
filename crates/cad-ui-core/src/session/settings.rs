@@ -22,7 +22,7 @@ pub use cad_host::{
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other fifty-three fields correspond
+/// disabled rather than inventing a path. The other fields correspond
 /// to [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
@@ -220,6 +220,12 @@ pub struct CadSettings {
     /// dialog turns into `options.status.fontsDirMissing`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fonts_dir_override: Option<String>,
+    /// Support File Search Path list (root `supportFileSearchPaths` leaf,
+    /// default empty, never fabricated product folders). The order is the
+    /// search order. Always serialized, including the empty list; an older host
+    /// that omits it deserializes to the empty list (the field is additive).
+    #[serde(default)]
+    pub support_file_search_paths: Vec<String>,
     /// Whether [`Self::fonts_dir_override`] no longer names a usable directory.
     ///
     /// `false` when the user never chose one (and on the Web carrier, which has
@@ -292,6 +298,7 @@ impl From<HostSettings> for CadSettings {
             fonts_dir: value.fonts_dir,
             fonts_dir_override: value.fonts_dir_override,
             fonts_dir_missing: value.fonts_dir_missing,
+            support_file_search_paths: value.support_file_search_paths,
             quick_properties_customization: Some(value.quick_properties_customization),
         }
     }
