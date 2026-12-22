@@ -18,7 +18,7 @@ import {
   subscribeConceptPreferencesDialog,
 } from '../src/domains/concept/preferences-dialog.ts';
 import {
-  applyConceptPreferencesDraft,
+  applyConceptPreferencesToolbarDraft,
   conceptPreferencesDraftDirty,
   conceptPreferencesDraftFrom,
   resetConceptWorkspace,
@@ -44,6 +44,10 @@ import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const FIXTURE = new URL('./fixtures/sketchup-2026-preferences-dialog.json', import.meta.url);
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
+
+// The two real settings keys are absent in this pure toolbar-store test; the
+// settings tests below seed them from a real `cad_settings` snapshot.
+const NO_SETTINGS = Object.freeze({ recoverySeconds: null, zoomWheel: null });
 
 async function fixture() {
   return JSON.parse(await readFile(FIXTURE, 'utf8'));
@@ -80,32 +84,38 @@ test('the Preferences dialog open flag notifies only on transitions', () => {
 
 test('opening reads the live toolbar values into a fresh draft', () => {
   restoreDefaults();
-  assert.deepEqual(conceptPreferencesDraftFrom(), { largeToolIcons: false });
+  assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
+    largeToolIcons: false, recoverySecondsText: null, zoomWheel: null,
+  });
   setConceptToolbarLargeIcons(true);
-  assert.deepEqual(conceptPreferencesDraftFrom(), { largeToolIcons: true });
-  assert.deepEqual(conceptPreferencesDraftFrom(conceptToolbarPrefsSnapshot()), { largeToolIcons: true });
+  assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
+    largeToolIcons: true, recoverySecondsText: null, zoomWheel: null,
+  });
+  assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
+    largeToolIcons: true, recoverySecondsText: null, zoomWheel: null,
+  });
   restoreDefaults();
 });
 
 test('Workspace edits stay in the draft until OK commits them', () => {
   restoreDefaults();
-  const initial = conceptPreferencesDraftFrom();
+  const initial = conceptPreferencesDraftFrom(NO_SETTINGS);
   const staged = withConceptPreferencesLargeToolIcons(initial, true);
   assert.equal(staged.largeToolIcons, true);
   assert.equal(withConceptPreferencesLargeToolIcons(staged, true), staged, 'an identical edit keeps the draft');
   assert.equal(conceptToolbarPrefsSnapshot().largeIcons, false, 'editing the draft never writes the store');
-  assert.equal(conceptPreferencesDraftDirty(staged), true);
+  assert.equal(conceptPreferencesDraftDirty(staged, NO_SETTINGS), true);
 
   // The OK sequence: apply the draft, then close the dialog.
-  applyConceptPreferencesDraft(staged);
+  applyConceptPreferencesToolbarDraft(staged);
   closeConceptPreferencesDialog();
   assert.equal(conceptToolbarPrefsSnapshot().largeIcons, true);
-  assert.equal(conceptPreferencesDraftDirty(staged), false, 'after OK the draft matches the store');
-  assert.equal(conceptPreferencesDraftFrom().largeToolIcons, true, 'reopening reads the committed value');
+  assert.equal(conceptPreferencesDraftDirty(staged, NO_SETTINGS), false, 'after OK the draft matches the store');
+  assert.equal(conceptPreferencesDraftFrom(NO_SETTINGS).largeToolIcons, true, 'reopening reads the committed value');
 
   // Staging the opposite value and closing without OK keeps the committed value.
-  const next = withConceptPreferencesLargeToolIcons(conceptPreferencesDraftFrom(), false);
-  assert.equal(conceptPreferencesDraftDirty(next), true);
+  const next = withConceptPreferencesLargeToolIcons(conceptPreferencesDraftFrom(NO_SETTINGS), false);
+  assert.equal(conceptPreferencesDraftDirty(next, NO_SETTINGS), true);
   closeConceptPreferencesDialog();
   assert.equal(conceptToolbarPrefsSnapshot().largeIcons, true, 'Cancel/X discard the staged value');
   restoreDefaults();
@@ -124,8 +134,8 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
   const draft = resetConceptWorkspace();
   assert.deepEqual(conceptToolbarPrefsSnapshot(), { hidden: [], largeIcons: false, tooltips: true });
   assert.deepEqual(conceptTrayLayoutSnapshot().hidden, []);
-  assert.deepEqual(draft, { largeToolIcons: false });
-  assert.equal(conceptPreferencesDraftDirty(draft), false);
+  assert.deepEqual(draft, { largeToolIcons: false, recoverySecondsText: null, zoomWheel: null });
+  assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();
 });
 
@@ -200,8 +210,8 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /closeConceptPreferencesDialog\(\)/);
   assert.match(source, /pageRefs\.current\[DEFAULT_PAGE\]\?\.focus\(\)/);
   assert.match(source, /previous\.isConnected\) previous\.focus\(\)/);
-  assert.match(source, /applyConceptPreferencesDraft\(draft\)/);
-  assert.match(source, /setDraft\(resetConceptWorkspace\(\)\)/);
+  assert.match(source, /applyConceptPreferencesToolbarDraft\(draft\)/);
+  assert.match(source, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(source, /withConceptPreferencesLargeToolIcons\(current, value\)/);
   assert.match(source, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel and the title-bar X discard the draft');
   assert.match(source, /concept\.preferences\.pages_label/);

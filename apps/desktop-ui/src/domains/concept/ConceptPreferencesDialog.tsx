@@ -1,31 +1,41 @@
 // The concept profile's Preferences window.
 //
-// The category sidebar follows the documented category order. Workspace is the one
-// live page: it edits a local draft of the real toolbar preferences and only OK
-// writes `setConceptToolbarLargeIcons`; Cancel, the title-bar X and a backdrop
-// click discard the draft. Reset Workspace is an action: it resets the real
-// toolbar/tray stores immediately and synchronizes the draft. The Shortcuts
-// page lists the real read-only key table; its editing controls stay disabled.
-// Every other page mirrors the documented groups and control shapes with
-// disabled controls (neutral title) because this build has no backend store
-// for them.
+// The category sidebar follows the documented category order. General edits the
+// real `recoveryInterval` seconds (auto-save recovery snapshots), Compatibility
+// edits the real boolean `zoomWheel`, and Workspace edits the local toolbar
+// preferences. The settings values are read from `cad_settings` on open into a
+// local draft; OK writes each changed real key through `cad_set_setting` and
+// only closes after the host confirms the read-back. Cancel, the title-bar X
+// and a backdrop click discard the draft. Reset Workspace is an action: it
+// resets the real toolbar/tray stores immediately and keeps the staged settings
+// fields. The Shortcuts page lists the real read-only key table; its editing
+// controls stay disabled. Pages without a real backend keep disabled controls
+// with a neutral title.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
-import { useI18n } from '../../context.ts';
+import { useI18n, useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
-import { conceptToolbarPrefsSnapshot } from './toolbar-prefs.ts';
+import { invoke } from '../../host/invoke.ts';
+import { readSettings, settleSettings, writeSetting } from '../../options/options.ts';
 import {
   closeConceptPreferencesDialog,
   conceptPreferencesDialogOpen,
   subscribeConceptPreferencesDialog,
 } from './preferences-dialog.ts';
 import {
-  applyConceptPreferencesDraft,
+  applyConceptPreferencesToolbarDraft,
+  conceptPreferencesAutoSaveEnabled,
   conceptPreferencesDraftFrom,
+  conceptPreferencesSettingsFrom,
+  conceptPreferencesWrites,
   resetConceptWorkspace,
+  withConceptPreferencesAutoSave,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesRecoverySecondsText,
+  withConceptPreferencesSettings,
+  withConceptPreferencesZoomWheel,
 } from './preferences-draft.ts';
-import type { ConceptPreferencesDraft } from './preferences-draft.ts';
+import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
 import { CONCEPT_PREFERENCES_SHORTCUTS } from './preferences-shortcuts.ts';
 import './concept-preferences.css';
 
@@ -61,6 +71,11 @@ const PAGES: readonly PageEntry[] = Object.freeze([
 ]);
 
 const DEFAULT_PAGE: PageId = 'general';
+
+const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
+  recoverySeconds: null,
+  zoomWheel: null,
+});
 
 const FILE_ROWS: readonly string[] = Object.freeze([
   'models',
@@ -199,7 +214,23 @@ function ApplicationsPage({ t }: { readonly t: Translator }) {
   );
 }
 
-function CompatibilityPage({ t }: { readonly t: Translator }) {
+function CompatibilityPage({
+  t,
+  draft,
+  busy,
+  settingsReady,
+  onZoomWheel,
+}: {
+  readonly t: Translator;
+  readonly draft: ConceptPreferencesDraft;
+  readonly busy: boolean;
+  readonly settingsReady: boolean;
+  readonly onZoomWheel: (value: boolean) => void;
+}) {
+  const available = settingsReady && draft.zoomWheel !== null;
+  const title = available
+    ? t('concept.preferences.compatibility.invert_wheel_hint')
+    : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -208,7 +239,27 @@ function CompatibilityPage({ t }: { readonly t: Translator }) {
       </section>
       <section className="concept-preferences__group">
         <h3 className="concept-preferences__group-title">{t('concept.preferences.compatibility.mouse_wheel')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-invert-wheel" labelKey="concept.preferences.compatibility.invert_wheel" />
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-invert-wheel"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.zoomWheel === true}
+            disabled={!available || busy}
+            title={title}
+            onChange={event => onZoomWheel(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-invert-wheel"
+            className={`concept-preferences__label${available ? '' : ' concept-preferences__label--disabled'}`}
+            title={title}
+          >
+            {t('concept.preferences.compatibility.invert_wheel')}
+          </label>
+        </div>
+        {available && (
+          <p className="concept-preferences__hint">{t('concept.preferences.compatibility.invert_wheel_hint')}</p>
+        )}
       </section>
     </div>
   );
@@ -269,7 +320,24 @@ function FilesPage({ t }: { readonly t: Translator }) {
   );
 }
 
-function GeneralPage({ t }: { readonly t: Translator }) {
+function GeneralPage({
+  t,
+  draft,
+  busy,
+  settingsReady,
+  onRecoverySecondsText,
+  onAutoSave,
+}: {
+  readonly t: Translator;
+  readonly draft: ConceptPreferencesDraft;
+  readonly busy: boolean;
+  readonly settingsReady: boolean;
+  readonly onRecoverySecondsText: (value: string) => void;
+  readonly onAutoSave: (enabled: boolean) => void;
+}) {
+  const secondsText = draft.recoverySecondsText;
+  const available = settingsReady && secondsText !== null;
+  const title = available ? t('concept.preferences.general.auto_save_hint') : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -280,26 +348,40 @@ function GeneralPage({ t }: { readonly t: Translator }) {
             id="concept-preferences-auto-save"
             type="checkbox"
             className="concept-preferences__check"
-            checked
-            readOnly
-            disabled
-            title={unavailable(t)}
+            checked={conceptPreferencesAutoSaveEnabled(draft)}
+            disabled={!available || busy}
+            title={title}
+            onChange={event => onAutoSave(event.target.checked)}
           />
-          <label htmlFor="concept-preferences-auto-save" className="concept-preferences__label concept-preferences__label--disabled" title={unavailable(t)}>
+          <label
+            htmlFor="concept-preferences-auto-save"
+            className={`concept-preferences__label${available ? '' : ' concept-preferences__label--disabled'}`}
+            title={title}
+          >
             {t('concept.preferences.general.auto_save')}
           </label>
           <span className="concept-preferences__inline">
             <input
+              id="concept-preferences-auto-save-seconds"
               type="number"
               className="concept-preferences__input concept-preferences__input--short"
               aria-label={t('concept.preferences.general.auto_save_interval')}
-              title={unavailable(t)}
-              readOnly
-              disabled
+              min={0}
+              max={3600}
+              step={1}
+              value={secondsText ?? ''}
+              disabled={!available || busy}
+              title={title}
+              onChange={event => onRecoverySecondsText(event.target.value)}
             />
-            <span title={unavailable(t)}>{t('concept.preferences.general.auto_save_interval')}</span>
+            <label htmlFor="concept-preferences-auto-save-seconds" title={title}>
+              {t('concept.preferences.general.auto_save_interval')}
+            </label>
           </span>
         </div>
+        {available && (
+          <p className="concept-preferences__hint">{t('concept.preferences.general.auto_save_hint')}</p>
+        )}
         <DisabledCheck t={t} id="concept-preferences-purge" labelKey="concept.preferences.general.ask_purge" checked />
       </section>
       <section className="concept-preferences__group">
@@ -562,20 +644,48 @@ function WorkspacePage({
   );
 }
 
+interface PreferencesPageControls {
+  readonly busy: boolean;
+  readonly settingsReady: boolean;
+  readonly onLargeToolIcons: (value: boolean) => void;
+  readonly onRecoverySecondsText: (value: string) => void;
+  readonly onAutoSave: (enabled: boolean) => void;
+  readonly onZoomWheel: (value: boolean) => void;
+  readonly onReset: () => void;
+}
+
 function renderPage(
   page: PageId,
   t: Translator,
   draft: ConceptPreferencesDraft,
-  onLargeToolIcons: (value: boolean) => void,
-  onReset: () => void,
+  controls: PreferencesPageControls,
 ) {
   switch (page) {
     case 'accessibility': return <AccessibilityPage t={t} />;
     case 'applications': return <ApplicationsPage t={t} />;
-    case 'compatibility': return <CompatibilityPage t={t} />;
+    case 'compatibility':
+      return (
+        <CompatibilityPage
+          t={t}
+          draft={draft}
+          busy={controls.busy}
+          settingsReady={controls.settingsReady}
+          onZoomWheel={controls.onZoomWheel}
+        />
+      );
     case 'drawing': return <DrawingPage t={t} />;
     case 'files': return <FilesPage t={t} />;
-    case 'general': return <GeneralPage t={t} />;
+    case 'general':
+      return (
+        <GeneralPage
+          t={t}
+          draft={draft}
+          busy={controls.busy}
+          settingsReady={controls.settingsReady}
+          onRecoverySecondsText={controls.onRecoverySecondsText}
+          onAutoSave={controls.onAutoSave}
+        />
+      );
     case 'graphics': return <GraphicsPage t={t} />;
     case 'shortcuts': return <ShortcutsPage t={t} />;
     case 'template': return <TemplatePage t={t} />;
@@ -584,8 +694,8 @@ function renderPage(
         <WorkspacePage
           t={t}
           draft={draft}
-          onLargeToolIcons={onLargeToolIcons}
-          onReset={onReset}
+          onLargeToolIcons={controls.onLargeToolIcons}
+          onReset={controls.onReset}
         />
       );
   }
@@ -593,20 +703,62 @@ function renderPage(
 
 function PreferencesWindow() {
   const { t } = useI18n();
+  const shell = useShell();
   const [page, setPage] = useState<PageId>(DEFAULT_PAGE);
-  const [draft, setDraft] = useState<ConceptPreferencesDraft>(() => conceptPreferencesDraftFrom(conceptToolbarPrefsSnapshot()));
+  const [draft, setDraft] = useState<ConceptPreferencesDraft>(() => conceptPreferencesDraftFrom(EMPTY_SETTINGS));
+  const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);
+  const [loadPhase, setLoadPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const pageRefs = useRef<Partial<Record<PageId, HTMLButtonElement | null>>>({});
+  const statusErrorRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const statusError = shell.status?.error;
+    statusErrorRef.current = typeof statusError === 'string' && statusError.length > 0
+      ? statusError
+      : null;
+  }, [shell.status?.error]);
+
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async (): Promise<void> => {
+      const read = await readSettings(invoke);
+      if (!alive) return;
+      if (read.kind === 'ok') {
+        const settings = conceptPreferencesSettingsFrom(read.settings);
+        setBaseline(settings);
+        setDraft(current => withConceptPreferencesSettings(current, settings));
+        setLoadError(null);
+        setLoadPhase('ready');
+        return;
+      }
+      if (read.kind === 'waiting') {
+        timer = setTimeout(() => { void load(); }, 250);
+        return;
+      }
+      setLoadError(read.error);
+      setLoadPhase('failed');
+    };
+    void load();
+    return () => {
+      alive = false;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.key !== 'Escape' || event.isComposing || busy) return;
       event.preventDefault();
       event.stopPropagation();
       closeConceptPreferencesDialog();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
+  }, [busy]);
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -632,20 +784,71 @@ function PreferencesWindow() {
     pageRefs.current[target]?.focus();
   }
 
-  function confirm(): void {
-    applyConceptPreferencesDraft(draft);
-    closeConceptPreferencesDialog();
+  async function confirm(): Promise<void> {
+    if (busy) return;
+    if (baseline === null) {
+      applyConceptPreferencesToolbarDraft(draft);
+      closeConceptPreferencesDialog();
+      return;
+    }
+    const planned = conceptPreferencesWrites(draft, baseline);
+    if (planned.error !== null) {
+      setError(t('concept.preferences.error.invalid_interval'));
+      return;
+    }
+    if (planned.writes.length === 0) {
+      applyConceptPreferencesToolbarDraft(draft);
+      closeConceptPreferencesDialog();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      for (const write of planned.writes) {
+        const result = await writeSetting(invoke, write.key, write.value);
+        if (result.kind !== 'accepted') {
+          setError(t('concept.preferences.error.write_failed', { reason: result.code }));
+          return;
+        }
+      }
+      const settled = await settleSettings(invoke, planned.writes);
+      if (settled.kind !== 'ok') {
+        const reason = settled.kind === 'failed'
+          ? settled.error
+          : (statusErrorRef.current ?? t('concept.preferences.error.unconfirmed'));
+        setError(t('concept.preferences.error.confirm_failed', { reason }));
+        return;
+      }
+      const next = conceptPreferencesSettingsFrom(settled.settings);
+      setBaseline(next);
+      setDraft(current => withConceptPreferencesSettings(current, next));
+      applyConceptPreferencesToolbarDraft(draft);
+      closeConceptPreferencesDialog();
+    } finally {
+      setBusy(false);
+    }
   }
 
   function resetWorkspace(): void {
-    setDraft(resetConceptWorkspace());
+    setDraft(current => resetConceptWorkspace(current));
+    setError(null);
   }
+
+  const controls: PreferencesPageControls = {
+    busy,
+    settingsReady: loadPhase === 'ready' && baseline !== null,
+    onLargeToolIcons: value => setDraft(current => withConceptPreferencesLargeToolIcons(current, value)),
+    onRecoverySecondsText: value => setDraft(current => withConceptPreferencesRecoverySecondsText(current, value)),
+    onAutoSave: enabled => setDraft(current => withConceptPreferencesAutoSave(current, enabled)),
+    onZoomWheel: value => setDraft(current => withConceptPreferencesZoomWheel(current, value)),
+    onReset: resetWorkspace,
+  };
 
   return (
     <div
       className="concept-preferences-layer"
       onPointerDown={event => {
-        if (event.target === event.currentTarget) closeConceptPreferencesDialog();
+        if (event.target === event.currentTarget && !busy) closeConceptPreferencesDialog();
       }}
     >
       <section
@@ -667,6 +870,7 @@ function PreferencesWindow() {
             aria-label={t('concept.preferences.close')}
             title={t('concept.preferences.close')}
             onClick={closeConceptPreferencesDialog}
+            disabled={busy}
           >
             <Icon name="close" size={14} />
           </button>
@@ -690,7 +894,22 @@ function PreferencesWindow() {
           </nav>
 
           <div className="concept-preferences__content" role="region" aria-label={t(active.labelKey)}>
-            {renderPage(page, t, draft, value => setDraft(current => withConceptPreferencesLargeToolIcons(current, value)), resetWorkspace)}
+            {loadPhase === 'loading' && (
+              <p className="concept-preferences__notice" role="status">
+                {t('concept.preferences.loading')}
+              </p>
+            )}
+            {loadError !== null && (
+              <p className="concept-preferences__notice concept-preferences__notice--error" role="alert">
+                {t('concept.preferences.error.load_failed', { reason: loadError })}
+              </p>
+            )}
+            {error !== null && (
+              <p className="concept-preferences__notice concept-preferences__notice--error" role="alert">
+                {error}
+              </p>
+            )}
+            {renderPage(page, t, draft, controls)}
           </div>
         </div>
 
@@ -708,7 +927,8 @@ function PreferencesWindow() {
           <button
             type="button"
             className="concept-preferences__button concept-preferences__button--default"
-            onClick={confirm}
+            onClick={() => { void confirm(); }}
+            disabled={busy}
           >
             {t('concept.preferences.ok')}
           </button>
@@ -716,6 +936,7 @@ function PreferencesWindow() {
             type="button"
             className="concept-preferences__button concept-preferences__button--cancel"
             onClick={closeConceptPreferencesDialog}
+            disabled={busy}
           >
             {t('concept.preferences.cancel')}
           </button>
