@@ -433,3 +433,20 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   有 variants 时显示 caret。中文术语更新为使用入门、扩展程序、实体信息、默认面板、卷尺、
   橡皮擦、2/3 点弧形、旋转矩形等（未确定的未改）。无长按开菜单；菜单共享 key 与工具栏
   新标签可能不完全一致。
+
+### 6.3 第四轮（2026-12-23）
+
+- **Entity Info**：`EntityInfoPanel` 显示真实选择摘要、Info/Controls 页签、Tag/Instance/
+  Definition/Type 字段与真实选择属性行；Controls/Toggles 无真实数据时为禁用/空态，
+  字段只读（编辑仍走 Properties）。机械的 `mechanical.properties` 会复用此组件。
+- **Components**：`ComponentsPanel` 提供真实搜索过滤（大小写不敏感/无结果）、模型中
+  集合头/真实总数/中性预览、组件行 Insert/Replace 与创建/设为唯一；保留全部既有真实
+  命令；只渲染 status.blocks 前 12 行（超过有真实截断提示，搜索仍覆盖完整列表）；
+  不伪造缩略图/组件库。
+- **Scenes**：Scenes 面板改为真实 `+` 自动命名保存（复用 scene-tabs 命令构造/确认），
+  场景卡片列表（真实名称/space/style/3D，占位缩略图槽），行内 Restore/Delete（删除
+  二次确认），保存/删除等待 `cad_scenes` 读回确认，失败/未确认不假成功；无 Update/
+  Rename/Export/Animation/Play 假按钮。
+- **Outliner**：搜索框（type=search/Escape 清空）、kind 图标、折叠 chevron、眼睛可见性
+  按钮与选中/匹配/隐藏样式；搜索保留匹配行+祖先且不修改原折叠集；过滤期间暂停排序/
+  拖拽/折叠（中性提示），其余真实操作保留。
