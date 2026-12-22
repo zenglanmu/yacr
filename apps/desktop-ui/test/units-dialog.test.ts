@@ -215,7 +215,7 @@ test('the Drawing Units dialog mounts through the shared chrome surface and keys
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes("case 'unitsDialog': openUnitsDialog(); break;"));
   for (const catalog of [zh, en]) {
-    for (const key of ['units_dialog.title', 'units_dialog.hint', 'units_dialog.no_document',
+    for (const key of ['units_dialog.title', 'units_dialog.no_document',
       'units_dialog.no_units', 'units_dialog.section_length', 'units_dialog.section_angle',
       'units_dialog.length_unit', 'units_dialog.unit.drawing', 'units_dialog.unit.mm',
       'units_dialog.unit.cm', 'units_dialog.unit.m', 'units_dialog.unit.in', 'units_dialog.unit.ft',
@@ -229,7 +229,7 @@ test('the Drawing Units dialog mounts through the shared chrome surface and keys
       'units_dialog.direction.east', 'units_dialog.direction.north', 'units_dialog.direction.west',
       'units_dialog.direction.south', 'units_dialog.direction.other',
       'units_dialog.direction_degrees', 'units_dialog.clockwise', 'units_dialog.apply',
-      'units_dialog.reset', 'units_dialog.error.precision', 'units_dialog.error.base_angle',
+      'units_dialog.error.precision', 'units_dialog.error.base_angle',
       'units_dialog.error.unit_required', 'units_dialog.error.failed',
       'draw.kind.units', 'draw.kind.units.hint', 'draw.kind.dashunits', 'draw.kind.dashunits.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
@@ -330,8 +330,9 @@ test('Sample Output derives real length and angle samples from the draft', () =>
   });
 });
 
-test('Drawing Units renders the official groups in order, real Sample Output and pending controls', async () => {
+test('Drawing Units renders the official groups, real Sample Output and disabled model gaps', async () => {
   const dialog = await readModule('components/UnitsDialog.tsx');
+  const css = await readModule('components/units-dialog.css');
   const groupOrder = [
     'units_dialog.section_length',
     'units_dialog.section_angle',
@@ -342,19 +343,53 @@ test('Drawing Units renders the official groups in order, real Sample Output and
   const indexes = groupOrder.map(key => dialog.indexOf(key));
   assert.ok(indexes.every(index => index >= 0), 'every official group is rendered');
   assert.deepEqual([...indexes].sort((left, right) => left - right), indexes, 'official group order');
+  assert.ok(dialog.includes('units-dialog__layout'), 'two-column layout container');
+  assert.ok(css.includes('width: min(350px, calc(100vw - 32px))'), 'official 350 width with responsive clamp');
+  assert.ok(css.includes('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)'), 'Length/Angle two columns');
+  assert.ok(css.includes('.units-dialog__group--wide { grid-column: 1 / -1; }'), 'full-width groups span both columns');
   assert.ok(dialog.includes('unitsSampleOutput(activeDraft)'));
+  assert.ok(dialog.includes('if (!plan.changed)'), 'unchanged OK closes without sending commands');
+  assert.ok(dialog.includes('disabled={disabled || !plan || plan.errorKey !== null}'), 'OK stays enabled with no draft changes');
   assert.ok(dialog.includes('units_dialog.direction_button'));
   assert.ok(dialog.includes('UnitsDirectionDialog'));
-  assert.ok(dialog.includes("t('dialog.options.ok')"));
-  assert.ok(dialog.includes("t('dialog.options.cancel')"));
-  assert.ok(dialog.includes("t('dialog.options.help')"));
-  assert.ok(dialog.includes("t('dialog.options.help_pending')"));
+  const footerStart = dialog.indexOf('className="units-dialog__footer"');
+  const footerEnd = dialog.indexOf('</footer>', footerStart);
+  assert.ok(footerStart >= 0 && footerEnd > footerStart, 'footer is rendered');
+  const footer = dialog.slice(footerStart, footerEnd);
+  const footerKeys = [
+    'dialog.options.ok', 'dialog.options.cancel',
+    'units_dialog.direction_button', 'dialog.options.help',
+  ];
+  const footerIndexes = footerKeys.map(key => footer.indexOf(`t('${key}')`));
+  assert.ok(footerIndexes.every(index => index >= 0), 'OK / Cancel / Direction... / Help are present');
+  assert.deepEqual(
+    [...footerIndexes].sort((left, right) => left - right),
+    footerIndexes,
+    'official footer order',
+  );
+  assert.equal(footer.includes('units_dialog.reset'), false, 'no Reset in the footer');
+  assert.ok(footer.includes("t('dialog.options.help_pending')"));
+  assert.equal(dialog.includes('units_dialog.hint'), false, 'no top hint paragraph');
+  assert.equal(dialog.includes('units-dialog__hint'), false, 'no top hint element');
+  assert.equal(dialog.includes('length_unit_ext'), false, 'no host lengthUnit extension row');
+  assert.equal(dialog.includes('id="units-length-unit"'), false, 'Length only has Type and Precision');
+  assert.ok(dialog.includes('id="units-length-format"'));
+  assert.ok(dialog.includes('id="units-length-precision"'));
+  assert.ok(dialog.includes('id="units-angle-format"'));
+  assert.ok(dialog.includes('id="units-angle-precision"'));
+  assert.ok(dialog.includes('id="units-angle-clockwise"'));
   assert.ok(dialog.includes('id="units-insertion-scale"'));
   assert.ok(dialog.includes('id="units-lighting-units"'));
+  assert.ok(dialog.includes("t('units_dialog.insertion_scale_unavailable')"));
+  assert.ok(dialog.includes("t('units_dialog.lighting_unavailable')"));
+  assert.ok(dialog.includes("t('units_dialog.value_unknown')"));
+  assert.equal(dialog.includes('pending_value'), false, 'no Not modelled option text');
+  assert.equal(dialog.includes('insertion_scale_pending'), false, 'no pending paragraph');
+  assert.equal(dialog.includes('lighting_pending'), false, 'no pending paragraph');
+  assert.equal(dialog.includes('units_dialog.pending_note'), false, 'no pending note');
   assert.equal(dialog.includes('id="units-direction-preset"'), false, 'inline Base direction removed');
   assert.equal(dialog.includes('id="units-direction-degrees"'), false, 'inline Base angle removed');
-  assert.ok(dialog.includes("t('units_dialog.length_unit_ext')"), 'lengthUnit is labelled as a host extension');
-  assert.ok((dialog.match(/data-pending="true"/g) ?? []).length >= 5, 'pending controls carry data-pending');
+  assert.ok((dialog.match(/data-pending="true"/g) ?? []).length >= 3, 'disabled controls carry data-pending');
 
   const direction = await readModule('components/UnitsDirectionDialog.tsx');
   assert.ok(direction.includes('createPortal('));
@@ -372,18 +407,26 @@ test('Drawing Units renders the official groups in order, real Sample Output and
   for (const catalog of [zh, en]) {
     for (const key of [
       'units_dialog.direction_button', 'units_dialog.section_insertion_scale',
-      'units_dialog.insertion_scale_label', 'units_dialog.insertion_scale_pending',
-      'units_dialog.pending_value', 'units_dialog.section_sample_output',
+      'units_dialog.insertion_scale_label', 'units_dialog.insertion_scale_unavailable',
+      'units_dialog.value_unknown', 'units_dialog.section_sample_output',
       'units_dialog.sample_length', 'units_dialog.sample_angle',
       'units_dialog.section_lighting', 'units_dialog.lighting_label',
-      'units_dialog.lighting_pending', 'units_dialog.length_unit_ext',
-      'units_dialog.length_unit_ext_note', 'units_dialog.pending_note',
+      'units_dialog.lighting_unavailable',
       'units_direction.title', 'units_direction.base_angle', 'units_direction.angle',
       'units_direction.pick_type', 'units_direction.pick', 'units_direction.pick_pending',
-      'units_direction.hint', 'units_direction.error.angle', 'units_direction.error.failed',
+      'units_direction.error.angle', 'units_direction.error.failed',
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
+  for (const key of [
+    'units_dialog.insertion_scale_unavailable', 'units_dialog.lighting_unavailable',
+    'units_dialog.value_unknown',
+  ]) {
+    assert.equal(/\b(AutoCAD|2024)\b|not modelled|未建模/i.test(en[key]), false, key);
+    assert.equal(/\b(AutoCAD|2024)\b|未建模/i.test(zh[key]), false, key);
+  }
+  assert.equal(direction.includes('units_direction.hint'), false, 'no top hint in Direction Control');
+  assert.equal(direction.includes('pick-pending'), false, 'Pick an Angle keeps only a short title');
 });

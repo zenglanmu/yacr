@@ -1,4 +1,4 @@
-// AutoCAD Edit Drawing Scales dialog (bare SCALELISTEDIT).
+// Edit Drawing Scales dialog (bare SCALELISTEDIT).
 //
 // Reads the drawing's stored ACAD_SCALELIST rows and CANNOSCALE header value
 // from `cad_status.scales` / `cad_status.activeScale` and dispatches the
@@ -6,15 +6,13 @@
 // owns name uniqueness, ratio rules, reference cascades, the delete refusal and
 // the non-undoable revision.
 //
-// Official 2024 layout: Edit Drawing Scales, the Scale List, the selected-row
+// Layout: Edit Drawing Scales, the Scale List group with the selected-row
 // status line (`1 paper unit = N drawing units`), the Add... / Edit... /
 // Move Up / Move Down / Delete / Reset action column, and OK / Cancel / Help.
-// Add... and Edit... open the official Add Scale / Edit Scale subdialogs
-// (Scale name, Scale properties with Paper units = Drawing units). The ratio
-// fields in Edit Scale are read-only because the host grammar has no ratio
-// edit; Move Up, Move Down, Reset, ratio editing and temporary xref scales are
-// not modelled and render disabled with pending reasons. Help is disabled with
-// a pending reason.
+// Add... and Edit... open the Add Scale / Edit Scale subdialogs (Scale name,
+// Scale properties with Paper units = Drawing units). The ratio fields in Edit
+// Scale are read-only because the host grammar has no ratio edit; Move Up,
+// Move Down, Reset and ratio editing have no host model and stay disabled.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -29,7 +27,6 @@ import {
   scaleListRows,
   scaleNameErrorKey,
   scaleRatioErrorKey,
-  scaleRatioText,
   scaleRenameCommand,
   scaleTypedEditable,
 } from '../cad/scale-list.ts';
@@ -223,67 +220,54 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
           <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
         </header>
         <div className="scale-list__body">
-          <p className="scale-list__hint">{t('scale_list.hint')}</p>
           {!hasDocument ? (
             <p className="scale-list__notice" role="status">{t('scale_list.no_document')}</p>
           ) : (
-            <div className="scale-list__layout">
-              <div className="scale-list__left">
-                <h3 className="scale-list__section">{t('scale_list.scales')}</h3>
-                {rows.length === 0 ? (
-                  <p className="scale-list__notice">{t('scale_list.empty')}</p>
-                ) : (
-                  <ul className="scale-list__list" role="list">
-                    {rows.map(row => (
-                      <li key={row.name}>
-                        <button
-                          type="button"
-                          className={['scale-list__row', row.name === selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
-                          aria-pressed={row.name === selected}
-                          aria-current={row.name === activeRow?.name ? 'true' : undefined}
-                          data-scale-name={row.name}
-                          disabled={disabled}
-                          onClick={() => setSelected(row.name)}
-                        >
-                          <span className="scale-list__row-name" title={row.name}>{row.name}</span>
-                          <span className="scale-list__row-ratio">{scaleRatioText(row)}</span>
-                          {row.name === activeRow?.name ? (
-                            <span className="scale-list__badge">{t('scale_list.current')}</span>
-                          ) : null}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="scale-list__status" data-testid="scale-list-status">{statusText}</p>
-                {selectedRow && !editable ? (
-                  <p className="scale-list__warning">{t('scale_list.typed_unavailable')}</p>
-                ) : null}
-                {mode === 'delete' && selectedRow ? (
-                  <div className="scale-list__confirm" role="alert">
-                    <span>{t('scale_list.delete_confirm', { name: selectedRow.name })}</span>
-                    <Button
-                      size="xs"
-                      variant="solid"
-                      icon="trash"
-                      iconSize={13}
-                      disabled={busy}
-                      onClick={() => { void confirmDelete(); }}
-                    >
-                      {t('scale_list.delete')}
-                    </Button>
-                    <Button size="xs" disabled={busy} onClick={closeSub}>
-                      {t('dialog.options.cancel')}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="scale-list__right">
+            <fieldset className="scale-list__group">
+              <legend>{t('scale_list.scales')}</legend>
+              <div className="scale-list__layout">
+                <div className="scale-list__left">
+                  {rows.length === 0 ? (
+                    <p className="scale-list__notice">{t('scale_list.empty')}</p>
+                  ) : (
+                    <ul className="scale-list__list" role="list">
+                      {rows.map(row => (
+                        <li key={row.name}>
+                          <button
+                            type="button"
+                            className={['scale-list__row', row.name === selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
+                            aria-pressed={row.name === selected}
+                            aria-current={row.name === activeRow?.name ? 'true' : undefined}
+                            data-scale-name={row.name}
+                            disabled={disabled}
+                            onClick={() => setSelected(row.name)}
+                          >
+                            <span className="scale-list__row-name" title={row.name}>{row.name}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {mode === 'delete' && selectedRow ? (
+                    <div className="scale-list__confirm" role="alert">
+                      <span>{t('scale_list.delete_confirm', { name: selectedRow.name })}</span>
+                      <Button
+                        size="xs"
+                        variant="solid"
+                        disabled={busy}
+                        onClick={() => { void confirmDelete(); }}
+                      >
+                        {t('scale_list.delete')}
+                      </Button>
+                      <Button size="xs" disabled={busy} onClick={closeSub}>
+                        {t('dialog.options.cancel')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
                 <div className="scale-list__actions">
                   <Button
                     size="xs"
-                    icon="plus"
-                    iconSize={13}
                     disabled={disabled}
                     onClick={openAdd}
                   >
@@ -291,8 +275,6 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                   </Button>
                   <Button
                     size="xs"
-                    icon="pencil"
-                    iconSize={13}
                     disabled={disabled || !selectedRow || !editable}
                     title={unavailableTitle}
                     onClick={openEdit}
@@ -317,8 +299,6 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                   </Button>
                   <Button
                     size="xs"
-                    icon="trash"
-                    iconSize={13}
                     disabled={disabled || !selectedRow || !editable}
                     title={unavailableTitle}
                     onClick={() => { setMode('delete'); setError(null); }}
@@ -334,62 +314,20 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                     {t('scale_list.reset')}
                   </Button>
                 </div>
-                <p className="scale-list__pending-note" data-pending="true">
-                  {t('scale_list.pending_note')}
-                </p>
-                <div className="scale-list__card">
-                  <h3 className="scale-list__card-title">{t('scale_list.selected_section')}</h3>
-                  {selectedRow ? (
-                    <>
-                      <p className="scale-list__scale-name" title={selectedRow.name}>{selectedRow.name}</p>
-                      <dl className="scale-list__details">
-                        <dt>{t('scale_list.ratio')}</dt><dd>{scaleRatioText(selectedRow)}</dd>
-                        <dt>{t('scale_list.factor')}</dt><dd>{formatScaleNumber(selectedRow.factor)}</dd>
-                      </dl>
-                    </>
-                  ) : (
-                    <p className="scale-list__notice">{t('scale_list.empty')}</p>
-                  )}
-                </div>
-                <div className="scale-list__card">
-                  <h3 className="scale-list__card-title">{t('scale_list.active_section')}</h3>
-                  {active === null ? (
-                    <p className="scale-list__notice">{t('scale_list.active_none')}</p>
-                  ) : (
-                    <>
-                      <p className="scale-list__scale-name" title={active.name}>{active.name}</p>
-                      <dl className="scale-list__details">
-                        <dt>{t('scale_list.active_header_value')}</dt><dd>{formatScaleNumber(active.value)}</dd>
-                        <dt>{t('scale_list.factor')}</dt>
-                        <dd>
-                          {activeRow
-                            ? t('scale_list.active_resolved')
-                            : t('scale_list.active_fallback')}
-                        </dd>
-                      </dl>
-                      {!activeRow ? (
-                        <p className="scale-list__warning">
-                          {t('scale_list.active_not_in_table', {
-                            name: active.name,
-                            value: formatScaleNumber(active.value),
-                          })}
-                        </p>
-                      ) : null}
-                    </>
-                  )}
-                </div>
               </div>
-            </div>
+              <p className="scale-list__status" data-testid="scale-list-status">{statusText}</p>
+            </fieldset>
           )}
           {error !== null && !subOpen ? (
             <p className="scale-list__error" role="alert">{error}</p>
           ) : null}
         </div>
         <footer className="scale-list__footer">
-          <Button type="button" variant="solid" onClick={onClose}>{t('dialog.options.ok')}</Button>
-          <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+          <Button type="button" variant="solid" size="xs" onClick={onClose}>{t('dialog.options.ok')}</Button>
+          <Button type="button" size="xs" onClick={onClose}>{t('dialog.options.cancel')}</Button>
           <Button
             type="button"
+            size="xs"
             disabled
             data-pending="true"
             title={t('dialog.options.help_pending')}
@@ -480,11 +418,6 @@ export function ScaleListDialog({ onClose }: ScaleListDialogProps) {
                       />
                     </label>
                   </div>
-                  {mode === 'edit' ? (
-                    <p className="scale-list__pending-note" data-pending="true">
-                      {t('scale_list.ratio_edit_pending')}
-                    </p>
-                  ) : null}
                 </fieldset>
                 {error !== null ? (
                   <p className="scale-list__error" role="alert">{error}</p>
