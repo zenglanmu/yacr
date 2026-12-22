@@ -101,7 +101,7 @@ export function EntityInfoPanel() {
     setTagWrite(null);
     if (settlement.kind === 'confirmed') setTagFailure(null);
     else if (settlement.kind === 'refused') setTagFailure({ kind: 'host', reason: settlement.reason });
-    else if (settlement.kind === 'unconfirmed') setTagFailure({ kind: 'unconfirmed' });
+    else if (settlement.kind === 'unconfirmed') setTagFailure({ kind: 'unconfirmed', reason: null });
   }, [shell.status]);
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export function EntityInfoPanel() {
       const current = tagWriteRef.current;
       if (current === null || tagWriteKey(current) !== activeTagWriteKey) return;
       setTagWrite(null);
-      setTagFailure({ kind: 'unconfirmed' });
+      setTagFailure({ kind: 'unconfirmed', reason: null });
     }, ENTITY_INFO_TAG_CONFIRM_MS);
     return () => { clearTimeout(timer); };
   }, [activeTagWriteKey]);

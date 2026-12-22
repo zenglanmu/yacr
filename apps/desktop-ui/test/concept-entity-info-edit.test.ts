@@ -227,7 +227,7 @@ test('host refusals keep the host text and tag failures stay user-facing', () =>
   assert.ok(host.includes('property.unknown_layer: this drawing has no layer named "X"'));
   assert.equal(entityInfoTagFailureText(t, null), null);
   assert.equal(
-    entityInfoTagFailureText(t, { kind: 'unconfirmed' }),
+    entityInfoTagFailureText(t, { kind: 'unconfirmed', reason: null }),
     en['concept.entity_info.tag_unconfirmed'],
   );
 
