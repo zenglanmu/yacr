@@ -152,9 +152,7 @@ pub(crate) fn session_profiles_read_startup_preference_and_old_host_missing_fiel
     // empty (no fabricated profile name), never a parse error.
     let session = plain_session();
     let mut old = serde_json::to_value(session.settings()).expect("settings serialize");
-    old.as_object_mut()
-        .expect("object")
-        .remove("profiles");
+    old.as_object_mut().expect("object").remove("profiles");
     let decoded: CadSettings = serde_json::from_value(old).expect("an old host snapshot parses");
     assert_eq!(decoded.profiles.current, "");
     assert!(decoded.profiles.entries.is_empty());

@@ -245,7 +245,10 @@ impl ProfileEntry {
             return Err(PROFILES_INVALID_SETTINGS);
         };
         validate_profile_name(name)?;
-        let Some(description) = object.get("description").and_then(serde_json::Value::as_str) else {
+        let Some(description) = object
+            .get("description")
+            .and_then(serde_json::Value::as_str)
+        else {
             return Err(PROFILES_INVALID_SETTINGS);
         };
         validate_profile_description(description)?;
@@ -329,7 +332,9 @@ pub(crate) fn setting_value_from_json(
     Ok(parsed)
 }
 
-fn validate_settings_map(settings: &BTreeMap<String, serde_json::Value>) -> Result<(), &'static str> {
+fn validate_settings_map(
+    settings: &BTreeMap<String, serde_json::Value>,
+) -> Result<(), &'static str> {
     for (key, raw) in settings {
         let Some(setting_key) = CadSettingKey::parse(key) else {
             return Err(PROFILES_INVALID_SETTINGS);
@@ -453,11 +458,24 @@ fn find_profile(entries: &[ProfileEntry], name: &str) -> Option<usize> {
 /// One parsed profiles action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProfilesAction {
-    SetCurrent { name: String },
-    Add { name: String, description: String },
-    Rename { name: String, new_name: String, description: String },
-    Delete { name: String },
-    Reset { name: String },
+    SetCurrent {
+        name: String,
+    },
+    Add {
+        name: String,
+        description: String,
+    },
+    Rename {
+        name: String,
+        new_name: String,
+        description: String,
+    },
+    Delete {
+        name: String,
+    },
+    Reset {
+        name: String,
+    },
 }
 
 /// Parse one action JSON text strictly: exact field set, recognized action,
@@ -478,10 +496,7 @@ pub fn parse_profiles_action(text: &str) -> Result<ProfilesAction, &'static str>
         "rename" => &["action", "name", "newName", "description"],
         _ => return Err(PROFILES_INVALID_ACTION),
     };
-    if object
-        .keys()
-        .any(|key| !allowed.contains(&key.as_str()))
-    {
+    if object.keys().any(|key| !allowed.contains(&key.as_str())) {
         return Err(PROFILES_INVALID_ACTION);
     }
     let field = |name: &str| -> Result<String, &'static str> {
@@ -568,9 +583,15 @@ impl HostCore {
             CadSettingKey::PdfIncludeLayers,
             Value::Bool(settings.pdf_include_layers),
         );
-        put(CadSettingKey::AcisVersion, Value::from(settings.acis_version));
+        put(
+            CadSettingKey::AcisVersion,
+            Value::from(settings.acis_version),
+        );
         put(CadSettingKey::DxfVersion, Value::from(settings.dxf_version));
-        put(CadSettingKey::SnapEnabled, Value::Bool(settings.snap_enabled));
+        put(
+            CadSettingKey::SnapEnabled,
+            Value::Bool(settings.snap_enabled),
+        );
         put(
             CadSettingKey::HoverPreview,
             Value::Bool(settings.hover_preview),
@@ -599,7 +620,10 @@ impl HostCore {
             CadSettingKey::PinchSwitchChannel,
             Value::Bool(settings.pinch_switch_channel),
         );
-        put(CadSettingKey::DynMode, Value::from(u32::from(settings.dyn_mode)));
+        put(
+            CadSettingKey::DynMode,
+            Value::from(u32::from(settings.dyn_mode)),
+        );
         put(
             CadSettingKey::DynamicPrompt,
             Value::Bool(settings.dynamic_prompt),

@@ -76,9 +76,7 @@ impl HostCore {
                     Ok(None) => root_preferences.profiles = None,
                     Err(reason) => {
                         root_preferences.profiles = None;
-                        diagnostics.push(format!(
-                            "preferences {path} rejected profiles: {reason}"
-                        ));
+                        diagnostics.push(format!("preferences {path} rejected profiles: {reason}"));
                     }
                 }
                 *self.root_preferences.borrow_mut() = root_preferences;

@@ -131,7 +131,10 @@ fn the_profile_whitelist_and_exclusion_table_partition_the_closed_key_table() {
     }
     assert_eq!(seen.len(), CadSettingKey::ALL.len());
     for key in CadSettingKey::ALL {
-        assert!(seen.contains(key.key()), "{key:?} is neither included nor excluded");
+        assert!(
+            seen.contains(key.key()),
+            "{key:?} is neither included nor excluded"
+        );
     }
     for excluded in [
         CadSettingKey::Grid,
@@ -171,8 +174,16 @@ fn the_profile_whitelist_and_exclusion_table_partition_the_closed_key_table() {
         }
     }
     for key in PROFILE_EXCLUDED_SETTING_KEYS {
-        assert!(!captured.contains_key(key.key()), "{} is excluded", key.key());
-        assert!(!defaults.contains_key(key.key()), "{} is excluded", key.key());
+        assert!(
+            !captured.contains_key(key.key()),
+            "{} is excluded",
+            key.key()
+        );
+        assert!(
+            !defaults.contains_key(key.key()),
+            "{} is excluded",
+            key.key()
+        );
     }
     // Factory defaults match the live defaults of a fresh host.
     assert_eq!(captured, defaults);
@@ -198,7 +209,10 @@ fn profiles_from_preference_is_strict_and_refuses_untrusted_leaves() {
         crate::profiles::ProfilesPreference::parse_stored_value(&valid).expect("valid leaf");
     assert_eq!(parsed.current, "A");
     assert_eq!(parsed.entries.len(), 2);
-    assert_eq!(parsed.entries[0].settings["theme"], serde_json::json!("dark"));
+    assert_eq!(
+        parsed.entries[0].settings["theme"],
+        serde_json::json!("dark")
+    );
 
     let cases: [(serde_json::Value, &str); 9] = [
         (
@@ -413,7 +427,8 @@ fn add_rename_delete_set_current_and_reset_round_trip_and_persist() {
         CadSettingValue::Text("light".to_string()),
     )
     .unwrap();
-    core.apply_setting(CadSettingKey::CrosshairSize, CadSettingValue::Number(30)).unwrap();
+    core.apply_setting(CadSettingKey::CrosshairSize, CadSettingValue::Number(30))
+        .unwrap();
     action(
         &core,
         serde_json::json!({ "action": "add", "name": "Day", "description": "light look" }),
@@ -430,12 +445,19 @@ fn add_rename_delete_set_current_and_reset_round_trip_and_persist() {
     let day = entry(&stored, "Day");
     assert_eq!(day["settings"]["theme"], "light");
     assert_eq!(day["settings"]["crosshairSize"], 30);
-    assert!(day["settings"].get("grid").is_none(), "drawing-scoped keys excluded");
-    assert!(day["settings"].get("profiles").is_none(), "profiles never nests");
+    assert!(
+        day["settings"].get("grid").is_none(),
+        "drawing-scoped keys excluded"
+    );
+    assert!(
+        day["settings"].get("profiles").is_none(),
+        "profiles never nests"
+    );
     assert_eq!(stored["profiles"]["current"], DEFAULT_PROFILE_NAME);
 
     // An unrelated write keeps the stored profiles leaf.
-    core.apply_setting(CadSettingKey::Grid, CadSettingValue::Bool(true)).unwrap();
+    core.apply_setting(CadSettingKey::Grid, CadSettingValue::Bool(true))
+        .unwrap();
     let stored: serde_json::Value =
         serde_json::from_str(&persisted(&config).expect("grid write persists")).unwrap();
     assert_eq!(stored["profiles"]["current"], DEFAULT_PROFILE_NAME);
@@ -557,10 +579,7 @@ fn add_rename_delete_set_current_and_reset_round_trip_and_persist() {
     let stored_text = persisted(&config).expect("reset persists");
     let stored: serde_json::Value = serde_json::from_str(&stored_text).unwrap();
     assert_eq!(stored["profiles"]["current"], "Night");
-    assert_eq!(
-        entry(&stored, "Night")["settings"]["theme"],
-        "dark"
-    );
+    assert_eq!(entry(&stored, "Night")["settings"]["theme"], "dark");
     assert_eq!(entry(&stored, "Night")["settings"]["crosshairSize"], 5);
 
     // Reloading the persisted document returns the same view and current.
@@ -647,7 +666,8 @@ fn a_midway_apply_failure_keeps_applied_keys_and_does_not_switch_current() {
         CadSettingValue::Text("21.0".to_string()),
     )
     .unwrap();
-    seed.apply_setting(CadSettingKey::ApertureSize, CadSettingValue::Number(20)).unwrap();
+    seed.apply_setting(CadSettingKey::ApertureSize, CadSettingValue::Number(20))
+        .unwrap();
     action(
         &seed,
         serde_json::json!({ "action": "add", "name": "Big", "description": "" }),
@@ -661,7 +681,7 @@ fn a_midway_apply_failure_keeps_applied_keys_and_does_not_switch_current() {
         persisted: RefCell::new(Vec::new()),
         remaining_ok: Cell::new(None),
     });
-    let core = core_with_settings(store.clone());
+    let core = core_with_config(store.clone());
     core.load_startup();
     // Revert the live values to factory defaults so switching to "Big" really
     // applies at least one key before the failure.
@@ -670,7 +690,8 @@ fn a_midway_apply_failure_keeps_applied_keys_and_does_not_switch_current() {
         CadSettingValue::Text("7.0".to_string()),
     )
     .unwrap();
-    core.apply_setting(CadSettingKey::ApertureSize, CadSettingValue::Number(12)).unwrap();
+    core.apply_setting(CadSettingKey::ApertureSize, CadSettingValue::Number(12))
+        .unwrap();
     assert_eq!(core.settings().acis_version, "7.0");
     assert_eq!(core.settings().aperture_size, 12);
     let current_before = core.settings().profiles.current.clone();

@@ -9,9 +9,9 @@
 //! those leaves.
 
 #![allow(unused_imports, unused_macros)]
-use cad_domain::{CadError, CadResult};
-use super::*;
 use super::RootPreferences;
+use super::*;
+use cad_domain::{CadError, CadResult};
 
 /// Merge the eighteen host-owned leaves into the projected preference document.
 ///
@@ -158,10 +158,7 @@ pub(crate) fn merge_root_preferences_into_preference(
             let value = serde_json::to_value(profiles).map_err(|error| {
                 CadError::InvalidInput(format!("profiles preference is not JSON: {error}"))
             })?;
-            object.insert(
-                crate::profiles::PROFILES_PREFERENCE_KEY.to_string(),
-                value,
-            );
+            object.insert(crate::profiles::PROFILES_PREFERENCE_KEY.to_string(), value);
         }
         None => {
             object.remove(crate::profiles::PROFILES_PREFERENCE_KEY);
