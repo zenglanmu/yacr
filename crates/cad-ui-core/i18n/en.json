@@ -10314,5 +10314,14 @@
   "references.bind.confirm_insert": "Insert {name}? Insert strips the xref name: namespaced blocks `<prefix>$0$<block>` become `<block>` and xref-dependent layers `<prefix>|<layer>` become `<layer>`. No name incrementing occurs: a same-name local block or layer is reused as is (the xref-dependent object assumes the local object's properties), the xref layer/block row is removed, and references are retargeted to the local object. It removes the external-reference row and keeps the reference's entities and placement in place. Undo restores the previous rows and references.",
   "references.bind.submitting_insert": "Inserting {name}…",
   "references.bind.submitting_button_insert": "Inserting…",
-  "references.bind.success_insert": "{name} was inserted. Its blocks and layers were stripped to local names (reusing same-name local objects where present) and its reference row was removed."
+  "references.bind.success_insert": "{name} was inserted. Its blocks and layers were stripped to local names (reusing same-name local objects where present) and its reference row was removed.",
+  "concept.model_info.components.list_label": "Component definitions",
+  "concept.model_info.components.total": "{count} definitions",
+  "concept.model_info.components.members": "{count} members",
+  "concept.model_info.components.unnamed": "Unnamed component",
+  "concept.model_info.components.empty": "This document has no components yet.",
+  "concept.model_info.components.no_document": "Open a document to view component definitions.",
+  "concept.model_info.components.loading": "Reading component definitions…",
+  "concept.model_info.components.unavailable": "Component definitions are unavailable right now.",
+  "concept.model_info.components.read_only": "Read-only list from the current document."
 }

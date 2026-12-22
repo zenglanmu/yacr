@@ -25,6 +25,7 @@ import type {
   ModelInfoStatusSource,
 } from './model-info.ts';
 import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';
+import { ConceptModelInfoComponentsPage } from './ConceptModelInfoComponentsPage.tsx';
 import {
   MODEL_INFO_ANGLE_FORMAT_OPTIONS,
   MODEL_INFO_DIRECTION_OPTIONS,
@@ -142,18 +143,6 @@ function ClassificationsPage({ t }: { readonly t: Translator }) {
       </div>
       <div className="concept-model-info__button-row">
         <DisabledButton labelKey="concept.model_info.classifications.import" t={t} />
-      </div>
-    </Group>
-  );
-}
-
-function ComponentsPage({ t }: { readonly t: Translator }) {
-  return (
-    <Group titleKey="concept.model_info.components.group" t={t}>
-      <div className="concept-model-info__row concept-model-info__row--stacked">
-        <DisabledCheck labelKey="concept.model_info.components.hide_rest" t={t} />
-        <DisabledCheck labelKey="concept.model_info.components.hide_similar" t={t} />
-        <DisabledCheck labelKey="concept.model_info.components.show_axes" t={t} />
       </div>
     </Group>
   );
@@ -629,7 +618,7 @@ function renderPage(
     case 'classifications':
       return <ClassificationsPage t={t} />;
     case 'components':
-      return <ComponentsPage t={t} />;
+      return <ConceptModelInfoComponentsPage t={t} />;
     case 'credits':
       return <CreditsPage t={t} />;
     case 'dimensions':

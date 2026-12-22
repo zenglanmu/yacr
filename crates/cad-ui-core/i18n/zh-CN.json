@@ -10314,5 +10314,14 @@
   "references.bind.confirm_insert": "插入 {name}？插入会剥掉外部参照名称：带命名空间的块 `<prefix>$0$<块名>` 改为 `<块名>`，依赖于外部参照的图层 `<prefix>|<层名>` 改为 `<层名>`。同名本地对象已存在时不递增名称：直接复用本地块或图层（绑定对象采用本地对象的属性），移除对应的外部参照图层/块行，并把引用改指向本地对象。移除该外部参照行，并保留参照的实体和插入位置不变。撤销可恢复之前的行和引用。",
   "references.bind.submitting_insert": "正在插入 {name}…",
   "references.bind.submitting_button_insert": "正在插入…",
-  "references.bind.success_insert": "{name} 已插入：块和图层已剥掉外部参照名称改为本地名称（已有同名本地对象时直接复用），参照行已移除。"
+  "references.bind.success_insert": "{name} 已插入：块和图层已剥掉外部参照名称改为本地名称（已有同名本地对象时直接复用），参照行已移除。",
+  "concept.model_info.components.list_label": "组件定义",
+  "concept.model_info.components.total": "共 {count} 个定义",
+  "concept.model_info.components.members": "{count} 个成员",
+  "concept.model_info.components.unnamed": "未命名组件",
+  "concept.model_info.components.empty": "文档中还没有组件。",
+  "concept.model_info.components.no_document": "打开文档后才能查看组件定义。",
+  "concept.model_info.components.loading": "正在读取组件定义…",
+  "concept.model_info.components.unavailable": "组件定义当前不可用。",
+  "concept.model_info.components.read_only": "列表为只读内容，来自当前文档。"
 }

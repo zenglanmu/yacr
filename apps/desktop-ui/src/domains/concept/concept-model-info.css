@@ -474,3 +474,46 @@
   font-size: 12px;
   line-height: 17px;
 }
+
+/* Model Info > Components: the read-only definition list scrolls inside its
+ * own box; names truncate on one line and the real member count stays aligned
+ * in a tabular right column. Rows are not interactive, so they carry no hover
+ * state. */
+.concept-model-info__components-total {
+  margin: 0 0 4px;
+  color: #000000;
+  font-size: 12px;
+  line-height: 16px;
+}
+.concept-model-info__components-list {
+  max-height: 150px;
+  overflow-y: auto;
+}
+.concept-model-info__components-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 19px;
+  padding: 0 4px;
+  color: #000000;
+  white-space: nowrap;
+}
+.concept-model-info__components-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-model-info__components-members {
+  flex: 0 0 auto;
+  color: #555555;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.concept-model-info__components-note {
+  margin: 3px 0 8px;
+  color: #6b6b6b;
+  font-size: 12px;
+  line-height: 16px;
+}
