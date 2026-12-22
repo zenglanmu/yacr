@@ -569,3 +569,17 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   经真实 `DWGPROPS CUSTOM` 写/删），空名/空值/引号/控制字符/重复校验，失败保留草稿与原话。
 - **Outliner 擦除**：基于宿主真实选择与 `ERASE` 准入新增擦除按钮，走唯一命令 funnel；
   host 单事务/一步撤销，无假确认/假成功，失败显示原话。
+
+### 6.12 第十三轮（2026-12-23）
+
+- **场景重命名**：新增真实 `SCENE RENAME <old> <new>`（支持引号与 `\"`/`\\` 转义）、
+  DB 原位改名保留全部场景内容与顺序/一步撤销、App 诊断 `scene.renamed`；Scenes 面板
+  新增“重命名场景”行内编辑（校验/Enter/Escape/aria/失败原话），确认后共享 active
+  scene store rekey，标签高亮同步；Tabs 暂未双击重命名。
+- **Model Info > 组件**：Components 页展示真实 `cad_status.blocks` 列表（名称/成员数/
+  总数、空态/不可用态），只读不造假，无描述/缩略图/动作。
+- **Default Tray 动态标签**：`Window > 默认面板` 的显隐行根据真实 tray 状态显示
+  “隐藏默认面板”/“显示默认面板”；共享菜单 renderer 支持可选 `menuLabel` resolver，
+  其它域/无 resolver 行为不变。
+- **Components 双击/键盘插入**：真实组件行可双击或聚焦后 Enter/Space 插入（与行按钮
+  共用唯一 handler，经 shell funnel），无单击误插入/嵌套按钮冒泡，失败显示原话。
