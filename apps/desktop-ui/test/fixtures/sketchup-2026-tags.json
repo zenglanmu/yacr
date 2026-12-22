@@ -1,0 +1,23 @@
+{
+  "source": "Reference Tags panel screenshots (Help page 'Controlling Visibility with Tags', last updated 2026-11-10; panel 600x650 and tray 1562x910). Measured at 1x: ~19px row pitch, 19px header, 12px labels, 14px eye glyph, 14px colour swatch height, selection rgb(224,240,250), eye blue rgb(0,121,168), header rgb(244,246,249).",
+  "panel": {
+    "rowHeight": 19,
+    "headerHeight": 19,
+    "toolbarHeight": 28,
+    "fontSize": 12,
+    "eyeSize": 14,
+    "swatchWidth": 20,
+    "swatchHeight": 14,
+    "actionSize": 18,
+    "columns": "22px minmax(0, 1fr) 54px 58px"
+  },
+  "colors": {
+    "rowRgb": [255, 255, 255],
+    "selectionRgb": [224, 240, 250],
+    "rowHoverRgb": [238, 244, 250],
+    "headerRgb": [244, 246, 249],
+    "toolbarRgb": [244, 247, 252],
+    "borderRgb": [201, 204, 210],
+    "eyeRgb": [0, 121, 168]
+  }
+}
