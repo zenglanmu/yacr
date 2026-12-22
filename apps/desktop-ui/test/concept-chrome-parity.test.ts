@@ -159,7 +159,9 @@ test('the top bar and left column subscribe to the shared toolbar prefs store', 
   // the document tab strip rendered by ShellChrome.
   const chrome = await readModule('domains/chrome.tsx');
   assert.ok(chrome.includes("import { ConceptTopToolbar } from './concept/ConceptTopToolbar.tsx';"));
-  assert.ok(chrome.includes("if (profile.surface === 'menu') return <><DomainMenuBar /><ConceptTopToolbar /></>;"));
+  assert.ok(chrome.includes("import { ConceptCustomToolbars } from './concept/ConceptCustomToolbars.tsx';"));
+  assert.ok(chrome.includes("if (profile.surface === 'menu') {"));
+  assert.ok(chrome.includes("return <><DomainMenuBar /><ConceptTopToolbar /><ConceptCustomToolbars /></>;"));
 });
 
 test('the concept menubar keeps the shared renderer and scopes caption hiding', async () => {

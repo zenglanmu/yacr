@@ -18,6 +18,7 @@ import { MobileCommandSurface } from '../components/MobileCommandSurface.tsx';
 import { DomainMenuBar } from './ui/DomainMenuBar.tsx';
 import { DomainRibbonBand } from './ui/DomainRibbonBand.tsx';
 import { ConceptTopToolbar } from './concept/ConceptTopToolbar.tsx';
+import { ConceptCustomToolbars } from './concept/ConceptCustomToolbars.tsx';
 import { withBimContextualTab } from './bim/contextual.ts';
 import { useDomainUi } from './ui/use-ui-layout.ts';
 import { useRenderedDomain } from './ui/use-domain.ts';
@@ -36,7 +37,9 @@ export function DomainRibbon() {
   const domain = useRenderedDomain(shell.status);
   const profile = DOMAIN_PROFILES[domain];
   const layout = useDomainUi(domain);
-  if (profile.surface === 'menu') return <><DomainMenuBar /><ConceptTopToolbar /></>;
+  if (profile.surface === 'menu') {
+    return <><DomainMenuBar /><ConceptTopToolbar /><ConceptCustomToolbars /></>;
+  }
   if (profile.surface === 'domain-ribbon') {
     // A domain-ribbon profile may also register a `menu` slot: the mechanical
     // profile keeps a real menu bar (File/Edit/View/Insert/Tools/Window/Help)

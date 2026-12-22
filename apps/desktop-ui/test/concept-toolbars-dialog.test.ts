@@ -212,7 +212,7 @@ test('the shell mounts the concept dialog host next to the other chrome surfaces
   assert.match(shell, /<ChromeSurfaces \/>\s*<ConceptDialogs \/>/);
 });
 
-test('the dialog exposes tab semantics, keyboard close and the disabled actions', async () => {
+test('the dialog exposes tab semantics, keyboard close and the real custom actions', async () => {
   const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
   assert.match(source, /role="dialog"/);
   assert.match(source, /aria-modal="true"/);
@@ -232,18 +232,20 @@ test('the dialog exposes tab semantics, keyboard close and the disabled actions'
   assert.match(source, /setConceptToolbarLargeIcons\(false\)/);
   assert.match(source, /setConceptToolbarLargeIcons\(true\)/);
   assert.match(source, /setConceptToolbarTooltips\(event\.target\.checked\)/);
-  assert.match(source, /onClick=\{\(\) => resetConceptToolbarVisibility\(\)\}/);
-  assert.match(source, /aria-describedby="concept-toolbars-unavailable"/);
+  assert.match(source, /onClick=\{resetAllToolbars\}/);
+  assert.match(source, /resetConceptToolbarVisibility\(\)/);
+  assert.match(source, /resetCustomToolbarVisibility\(\)/);
+  assert.match(source, /aria-describedby=\{canManageCustom \? undefined : 'concept-toolbars-custom-hint'\}/);
+  assert.match(source, /id="concept-toolbars-custom-hint"/);
 
-  const newButton = source.match(/title=\{t\('concept\.toolbars\.unavailable'\)\}[\s\S]*?>\s*\{t\('concept\.toolbars\.new'\)\}/);
-  assert.ok(newButton, 'the New button keeps the disabled shape');
-  const renameButton = source.match(/title=\{t\('concept\.toolbars\.unavailable'\)\}[\s\S]*?>\s*\{t\('concept\.toolbars\.rename'\)\}/);
-  assert.ok(renameButton, 'the Rename button keeps the disabled shape');
-  const deleteButton = source.match(/title=\{t\('concept\.toolbars\.unavailable'\)\}[\s\S]*?>\s*\{t\('concept\.toolbars\.delete'\)\}/);
-  assert.ok(deleteButton, 'the Delete button keeps the disabled shape');
-  for (const button of [newButton, renameButton, deleteButton]) {
-    assert.match(button[0], /\bdisabled\b/);
-  }
+  assert.match(source, /onClick=\{openNew\}/);
+  assert.match(source, /onClick=\{openRename\}/);
+  assert.match(source, /onClick=\{openDelete\}/);
+  assert.match(source, /disabled=\{!canManageCustom\}/);
+  assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
+  assert.match(source, /renameCustomToolbar\(editor\.id, editor\.name\)/);
+  assert.match(source, /deleteCustomToolbar\(editor\.id\)/);
+  assert.equal(source.includes("title={t('concept.toolbars.unavailable')}"), false);
 });
 
 test('the new concept files avoid product branding and development wording', async () => {
@@ -251,6 +253,8 @@ test('the new concept files avoid product branding and development wording', asy
     'domains/concept/toolbar-prefs.ts',
     'domains/concept/dialogs.ts',
     'domains/concept/ConceptToolbarsDialog.tsx',
+    'domains/concept/custom-toolbars.ts',
+    'domains/concept/ConceptCustomToolbars.tsx',
     'domains/concept/toolbars-dialog.css',
     'domains/concept/ManageTraysDialog.tsx',
     'domains/concept/manage-trays-dialog.ts',

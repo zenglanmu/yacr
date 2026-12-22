@@ -1,0 +1,38 @@
+{
+  "toolbar": {
+    "name": "My Tools",
+    "tools": ["LINE", "CIRCLE", "ARC"]
+  },
+  "emptyToolbar": {
+    "name": "Empty Toolbar",
+    "tools": []
+  },
+  "selectors": {
+    "container": ".concept-custom-toolbars",
+    "name": ".concept-custom-toolbar__name",
+    "modal": ".concept-toolbars__modal",
+    "modalLayer": ".concept-toolbars__modal-layer",
+    "error": ".concept-toolbars__error"
+  },
+  "i18nKeys": [
+    "concept.toolbars.new_title",
+    "concept.toolbars.rename_title",
+    "concept.toolbars.delete_title",
+    "concept.toolbars.name_label",
+    "concept.toolbars.name_placeholder",
+    "concept.toolbars.tools_label",
+    "concept.toolbars.tools_hint",
+    "concept.toolbars.create",
+    "concept.toolbars.save",
+    "concept.toolbars.cancel",
+    "concept.toolbars.delete_confirm",
+    "concept.toolbars.delete_message",
+    "concept.toolbars.select_custom_hint",
+    "concept.toolbars.error.name_required",
+    "concept.toolbars.error.name_invalid",
+    "concept.toolbars.error.name_duplicate",
+    "concept.toolbars.error.tool_unknown",
+    "concept.toolbars.error.tool_duplicate",
+    "concept.toolbars.error.not_found"
+  ]
+}

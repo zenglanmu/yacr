@@ -1,11 +1,15 @@
 // Toolbars window: the two-tab page (toolbar list + options) opened from
 // View > Toolbars. The checkbox list toggles the real toolbar surfaces through
-// `toolbar-prefs.ts`; the reset and display controls write the same store
-// immediately, so closing the window never discards a choice.
+// `toolbar-prefs.ts` and `custom-toolbars.ts`; the reset and display controls
+// write the same stores immediately, so closing the window never discards a
+// choice. New, Rename and Delete edit the session-local custom toolbars; Reset
+// and Reset All restore visibility without deleting a custom toolbar.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n } from '../../context.ts';
+import type { Translator } from '../../i18n.ts';
+import { itemLabel } from '../../ribbon/ribbon-model.ts';
 import {
   CONCEPT_TOOLBAR_CHOICES,
   conceptToolbarPrefsSnapshot,
@@ -17,6 +21,18 @@ import {
   subscribeConceptToolbarPrefs,
 } from './toolbar-prefs.ts';
 import type { ConceptToolbarId } from './toolbar-prefs.ts';
+import {
+  CONCEPT_CUSTOM_TOOLBAR_TOOLS,
+  createCustomToolbar,
+  customToolbarsSnapshot,
+  deleteCustomToolbar,
+  isCustomToolbarVisible,
+  renameCustomToolbar,
+  resetCustomToolbarVisibility,
+  setCustomToolbarVisible,
+  subscribeCustomToolbars,
+} from './custom-toolbars.ts';
+import type { CustomToolbarError } from './custom-toolbars.ts';
 import {
   closeConceptToolbarsDialog,
   conceptToolbarsDialogOpen,
@@ -36,12 +52,33 @@ const TAB_LABEL_KEYS: Readonly<Record<TabId, string>> = {
   options: 'concept.toolbars.tab_options',
 };
 
+type Selection =
+  | { readonly kind: 'builtin'; readonly id: ConceptToolbarId }
+  | { readonly kind: 'custom'; readonly id: string };
+
+type EditorState =
+  | { readonly mode: 'new'; readonly name: string; readonly tools: readonly string[] }
+  | { readonly mode: 'rename'; readonly id: string; readonly name: string }
+  | { readonly mode: 'delete'; readonly id: string; readonly name: string };
+
 function tabId(tab: TabId): string {
   return `concept-toolbars-tab-${tab}`;
 }
 
 function panelId(tab: TabId): string {
   return `concept-toolbars-panel-${tab}`;
+}
+
+function customToolbarErrorText(t: Translator, error: CustomToolbarError): string {
+  switch (error) {
+    case 'name_required': return t('concept.toolbars.error.name_required');
+    case 'name_invalid': return t('concept.toolbars.error.name_invalid');
+    case 'name_duplicate': return t('concept.toolbars.error.name_duplicate');
+    case 'tool_unknown': return t('concept.toolbars.error.tool_unknown');
+    case 'tool_duplicate': return t('concept.toolbars.error.tool_duplicate');
+    case 'not_found': return t('concept.toolbars.error.not_found');
+    default: return t('concept.toolbars.error.not_found');
+  }
 }
 
 export function ConceptToolbarsDialog() {
@@ -51,23 +88,43 @@ export function ConceptToolbarsDialog() {
     conceptToolbarPrefsSnapshot,
     conceptToolbarPrefsSnapshot,
   );
+  const custom = useSyncExternalStore(
+    subscribeCustomToolbars,
+    customToolbarsSnapshot,
+    customToolbarsSnapshot,
+  );
   const [tab, setTab] = useState<TabId>('toolbars');
-  const [selected, setSelected] = useState<ConceptToolbarId | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [editorError, setEditorError] = useState<CustomToolbarError | null>(null);
   const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ toolbars: null, options: null });
   const dialogRef = useRef<HTMLElement | null>(null);
+  const editorRef = useRef<HTMLElement | null>(null);
+  const editorInputRef = useRef<HTMLInputElement | null>(null);
+  const editorReturnFocusRef = useRef<HTMLElement | null>(null);
+  const editorMode = editor?.mode ?? null;
 
-  // Escape closes only this window; capture phase keeps the shell's own Escape
-  // handler from firing a second time for the same press.
+  function closeEditor(): void {
+    setEditor(null);
+    setEditorError(null);
+    const target = editorReturnFocusRef.current;
+    editorReturnFocusRef.current = null;
+    if (target instanceof HTMLElement && target.isConnected) target.focus();
+  }
+
+  // Escape closes the editor first, then this window; capture phase keeps the
+  // shell's own Escape handler from firing a second time for the same press.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      closeConceptToolbarsDialog();
+      if (editor !== null) closeEditor();
+      else closeConceptToolbarsDialog();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
+  }, [editor]);
 
   // Move focus into the window on open; hand it back to the opener on close.
   useEffect(() => {
@@ -78,7 +135,23 @@ export function ConceptToolbarsDialog() {
     };
   }, []);
 
-  const selectedHidden = selected !== null && !conceptToolbarVisible(selected);
+  // Keep focus inside the editor while it is open.
+  useEffect(() => {
+    if (editorMode === null) return;
+    if (editorMode === 'delete') editorRef.current?.focus();
+    else editorInputRef.current?.focus();
+  }, [editorMode]);
+
+  const selectedIsHidden = selected === null
+    ? false
+    : selected.kind === 'builtin'
+      ? !conceptToolbarVisible(selected.id)
+      : custom.toolbars.some(toolbar => toolbar.id === selected.id)
+        && !isCustomToolbarVisible(selected.id);
+  const selectedCustom = selected?.kind === 'custom'
+    ? (custom.toolbars.find(toolbar => toolbar.id === selected.id) ?? null)
+    : null;
+  const canManageCustom = selectedCustom !== null;
 
   function selectTab(next: TabId, moveFocus: boolean): void {
     setTab(next);
@@ -102,8 +175,90 @@ export function ConceptToolbarsDialog() {
   }
 
   function resetSelected(): void {
-    if (selected === null || !selectedHidden) return;
-    setConceptToolbarVisible(selected, true);
+    if (selected === null || !selectedIsHidden) return;
+    if (selected.kind === 'builtin') setConceptToolbarVisible(selected.id, true);
+    else setCustomToolbarVisible(selected.id, true);
+  }
+
+  function resetAllToolbars(): void {
+    resetConceptToolbarVisibility();
+    resetCustomToolbarVisibility();
+  }
+
+  function openEditor(next: EditorState): void {
+    if (document.activeElement instanceof HTMLElement) {
+      editorReturnFocusRef.current = document.activeElement;
+    }
+    setEditorError(null);
+    setEditor(next);
+  }
+
+  function openNew(): void {
+    openEditor({ mode: 'new', name: '', tools: [] });
+  }
+
+  function openRename(): void {
+    if (selectedCustom === null) return;
+    openEditor({ mode: 'rename', id: selectedCustom.id, name: selectedCustom.name });
+  }
+
+  function openDelete(): void {
+    if (selectedCustom === null) return;
+    openEditor({ mode: 'delete', id: selectedCustom.id, name: selectedCustom.name });
+  }
+
+  function changeEditorName(name: string): void {
+    setEditor(current => {
+      if (current === null) return current;
+      if (current.mode === 'new') return { ...current, name };
+      if (current.mode === 'rename') return { ...current, name };
+      return current;
+    });
+    if (editorError !== null) setEditorError(null);
+  }
+
+  function toggleEditorTool(id: string): void {
+    setEditor(current => {
+      if (current === null || current.mode !== 'new') return current;
+      const tools = current.tools.includes(id)
+        ? current.tools.filter(tool => tool !== id)
+        : [...current.tools, id];
+      return { ...current, tools };
+    });
+    if (editorError !== null) setEditorError(null);
+  }
+
+  function submitEditor(): void {
+    if (editor === null) return;
+    if (editor.mode === 'new') {
+      const tools = CONCEPT_CUSTOM_TOOLBAR_TOOLS
+        .filter(tool => editor.tools.includes(tool.id))
+        .map(tool => tool.id);
+      const result = createCustomToolbar(editor.name, tools);
+      if (!result.ok) {
+        setEditorError(result.error);
+        return;
+      }
+      setSelected({ kind: 'custom', id: result.id });
+      closeEditor();
+      return;
+    }
+    if (editor.mode === 'rename') {
+      const result = renameCustomToolbar(editor.id, editor.name);
+      if (!result.ok) {
+        setEditorError(result.error);
+        return;
+      }
+      closeEditor();
+      return;
+    }
+    const removed = deleteCustomToolbar(editor.id);
+    if (!removed) {
+      setEditorError('not_found');
+      return;
+    }
+    if (selected?.kind === 'custom' && selected.id === editor.id) setSelected(null);
+    closeEditor();
   }
 
   return (
@@ -173,25 +328,52 @@ export function ConceptToolbarsDialog() {
             <ul className="concept-toolbars__list" aria-label={t('concept.toolbars.list_label')}>
               {CONCEPT_TOOLBAR_CHOICES.map(choice => {
                 const checkboxId = `concept-toolbars-check-${choice.id}`;
+                const rowSelected = selected?.kind === 'builtin' && selected.id === choice.id;
                 return (
                   <li
                     key={choice.id}
-                    className={`concept-toolbars__row${selected === choice.id ? ' is-selected' : ''}`}
-                    onPointerDown={() => setSelected(choice.id)}
+                    className={`concept-toolbars__row${rowSelected ? ' is-selected' : ''}`}
+                    onPointerDown={() => setSelected({ kind: 'builtin', id: choice.id })}
                   >
                     <input
                       id={checkboxId}
                       type="checkbox"
                       className="concept-toolbars__check"
                       checked={conceptToolbarVisible(choice.id)}
-                      onFocus={() => setSelected(choice.id)}
+                      onFocus={() => setSelected({ kind: 'builtin', id: choice.id })}
                       onChange={event => {
-                        setSelected(choice.id);
+                        setSelected({ kind: 'builtin', id: choice.id });
                         setConceptToolbarVisible(choice.id, event.target.checked);
                       }}
                     />
                     <label htmlFor={checkboxId} className="concept-toolbars__check-label">
                       {t(choice.labelKey)}
+                    </label>
+                  </li>
+                );
+              })}
+              {custom.toolbars.map(toolbar => {
+                const checkboxId = `concept-toolbars-check-${toolbar.id}`;
+                const rowSelected = selected?.kind === 'custom' && selected.id === toolbar.id;
+                return (
+                  <li
+                    key={toolbar.id}
+                    className={`concept-toolbars__row${rowSelected ? ' is-selected' : ''}`}
+                    onPointerDown={() => setSelected({ kind: 'custom', id: toolbar.id })}
+                  >
+                    <input
+                      id={checkboxId}
+                      type="checkbox"
+                      className="concept-toolbars__check"
+                      checked={isCustomToolbarVisible(toolbar.id)}
+                      onFocus={() => setSelected({ kind: 'custom', id: toolbar.id })}
+                      onChange={event => {
+                        setSelected({ kind: 'custom', id: toolbar.id });
+                        setCustomToolbarVisible(toolbar.id, event.target.checked);
+                      }}
+                    />
+                    <label htmlFor={checkboxId} className="concept-toolbars__check-label">
+                      {toolbar.name}
                     </label>
                   </li>
                 );
@@ -203,7 +385,7 @@ export function ConceptToolbarsDialog() {
                 type="button"
                 className="concept-toolbars__button concept-toolbars__button--reset"
                 title={t('concept.toolbars.reset_hint')}
-                disabled={!selectedHidden}
+                disabled={!selectedIsHidden}
                 onClick={resetSelected}
               >
                 {t('concept.toolbars.reset')}
@@ -211,39 +393,39 @@ export function ConceptToolbarsDialog() {
               <button
                 type="button"
                 className="concept-toolbars__button"
-                onClick={() => resetConceptToolbarVisibility()}
+                onClick={resetAllToolbars}
               >
                 {t('concept.toolbars.reset_all')}
               </button>
               <button
                 type="button"
                 className="concept-toolbars__button"
-                title={t('concept.toolbars.unavailable')}
-                aria-describedby="concept-toolbars-unavailable"
-                disabled
+                onClick={openNew}
               >
                 {t('concept.toolbars.new')}
               </button>
               <button
                 type="button"
                 className="concept-toolbars__button"
-                title={t('concept.toolbars.unavailable')}
-                aria-describedby="concept-toolbars-unavailable"
-                disabled
+                title={canManageCustom ? undefined : t('concept.toolbars.select_custom_hint')}
+                aria-describedby={canManageCustom ? undefined : 'concept-toolbars-custom-hint'}
+                disabled={!canManageCustom}
+                onClick={openRename}
               >
                 {t('concept.toolbars.rename')}
               </button>
               <button
                 type="button"
                 className="concept-toolbars__button"
-                title={t('concept.toolbars.unavailable')}
-                aria-describedby="concept-toolbars-unavailable"
-                disabled
+                title={canManageCustom ? undefined : t('concept.toolbars.select_custom_hint')}
+                aria-describedby={canManageCustom ? undefined : 'concept-toolbars-custom-hint'}
+                disabled={!canManageCustom}
+                onClick={openDelete}
               >
                 {t('concept.toolbars.delete')}
               </button>
-              <span id="concept-toolbars-unavailable" className="sr-only">
-                {t('concept.toolbars.unavailable')}
+              <span id="concept-toolbars-custom-hint" className="sr-only">
+                {t('concept.toolbars.select_custom_hint')}
               </span>
             </div>
           </div>
@@ -302,6 +484,112 @@ export function ConceptToolbarsDialog() {
           </button>
         </footer>
       </section>
+
+      {editor !== null ? (
+        <div
+          className="concept-toolbars__modal-layer"
+          onPointerDown={event => {
+            if (event.target === event.currentTarget) closeEditor();
+          }}
+        >
+          <section
+            ref={editorRef}
+            tabIndex={-1}
+            className="concept-toolbars__modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="concept-toolbars-editor-title"
+          >
+            <h3 id="concept-toolbars-editor-title" className="concept-toolbars__modal-title">
+              {editor.mode === 'new'
+                ? t('concept.toolbars.new_title')
+                : editor.mode === 'rename'
+                  ? t('concept.toolbars.rename_title')
+                  : t('concept.toolbars.delete_title')}
+            </h3>
+
+            {editor.mode === 'delete' ? (
+              <p className="concept-toolbars__modal-text">
+                {t('concept.toolbars.delete_message', { name: editor.name })}
+              </p>
+            ) : (
+              <>
+                <label className="concept-toolbars__field">
+                  <span className="concept-toolbars__field-label">
+                    {t('concept.toolbars.name_label')}
+                  </span>
+                  <input
+                    ref={editorInputRef}
+                    type="text"
+                    className="concept-toolbars__input"
+                    value={editor.name}
+                    maxLength={64}
+                    placeholder={t('concept.toolbars.name_placeholder')}
+                    onChange={event => changeEditorName(event.target.value)}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        submitEditor();
+                      }
+                    }}
+                  />
+                </label>
+
+                {editor.mode === 'new' ? (
+                  <fieldset className="concept-toolbars__tool-fieldset">
+                    <legend>{t('concept.toolbars.tools_label')}</legend>
+                    <p className="concept-toolbars__hint">{t('concept.toolbars.tools_hint')}</p>
+                    <ul
+                      className="concept-toolbars__tool-list"
+                      aria-label={t('concept.toolbars.tools_label')}
+                    >
+                      {CONCEPT_CUSTOM_TOOLBAR_TOOLS.map(tool => (
+                        <li key={tool.id}>
+                          <label className="concept-toolbars__tool-option">
+                            <input
+                              type="checkbox"
+                              checked={editor.tools.includes(tool.id)}
+                              onChange={() => toggleEditorTool(tool.id)}
+                            />
+                            {itemLabel(t, tool.item)}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </fieldset>
+                ) : null}
+              </>
+            )}
+
+            {editorError !== null ? (
+              <p className="concept-toolbars__error" role="alert">
+                {customToolbarErrorText(t, editorError)}
+              </p>
+            ) : null}
+
+            <div className="concept-toolbars__modal-actions">
+              <button
+                type="button"
+                className="concept-toolbars__button"
+                onClick={closeEditor}
+              >
+                {t('concept.toolbars.cancel')}
+              </button>
+              <button
+                type="button"
+                className="concept-toolbars__button"
+                onClick={submitEditor}
+              >
+                {editor.mode === 'new'
+                  ? t('concept.toolbars.create')
+                  : editor.mode === 'rename'
+                    ? t('concept.toolbars.save')
+                    : t('concept.toolbars.delete_confirm')}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

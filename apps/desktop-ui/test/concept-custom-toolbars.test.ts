@@ -1,0 +1,359 @@
+// Custom toolbars in the concept profile: the session-local store, the
+// Toolbars window's New / Rename / Delete wiring, the top-chrome renderer and
+// the bilingual copy.
+//
+// The store contract is exercised directly. The React wiring is source-checked
+// because these suites run plain Node without a DOM.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readCss, readModule } from './helpers.ts';
+import {
+  CONCEPT_CUSTOM_TOOLBAR_TOOLS,
+  createCustomToolbar,
+  customToolbarToolItem,
+  customToolbarsSnapshot,
+  deleteCustomToolbar,
+  isCustomToolbarToolId,
+  isCustomToolbarVisible,
+  removeCustomToolbarTool,
+  renameCustomToolbar,
+  resetCustomToolbarVisibility,
+  resetCustomToolbars,
+  setCustomToolbarTools,
+  setCustomToolbarVisible,
+  subscribeCustomToolbars,
+} from '../src/domains/concept/custom-toolbars.ts';
+import {
+  CONCEPT_TOOLBAR,
+  CONCEPT_TOOL_ICON_PX,
+  CONCEPT_TOOL_ICON_PX_LARGE,
+} from '../src/domains/concept/toolbar.ts';
+
+const FIXTURE = new URL('./fixtures/concept-custom-toolbars.json', import.meta.url);
+const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|\bpending\b|not implemented|\bADR\b|\bcontract\b|\bstub\b|\breference\b/i;
+
+async function fixture() {
+  return JSON.parse(await readFile(FIXTURE, 'utf8'));
+}
+
+function restoreEmpty() {
+  resetCustomToolbars();
+}
+
+test('the custom toolbar store starts empty and ignores no-op writes', () => {
+  restoreEmpty();
+  const initial = customToolbarsSnapshot();
+  assert.deepEqual(initial, { toolbars: [], hidden: [] });
+  let calls = 0;
+  const off = subscribeCustomToolbars(() => { calls += 1; });
+  resetCustomToolbars();
+  resetCustomToolbarVisibility();
+  setCustomToolbarVisible('custom.missing', false);
+  assert.equal(deleteCustomToolbar('custom.missing'), false);
+  assert.equal(customToolbarsSnapshot(), initial);
+  assert.equal(calls, 0, 'unknown and no-op writes never notify');
+  off();
+});
+
+test('creating a custom toolbar trims the name, keeps real tool order and starts visible', () => {
+  restoreEmpty();
+  const before = customToolbarsSnapshot();
+
+  assert.deepEqual(createCustomToolbar('   ', ['LINE']), { ok: false, error: 'name_required' });
+  assert.deepEqual(createCustomToolbar('x'.repeat(65), []), { ok: false, error: 'name_invalid' });
+  assert.deepEqual(createCustomToolbar('bad\u0000name', []), { ok: false, error: 'name_invalid' });
+  assert.deepEqual(createCustomToolbar('My Tools', ['LINE', 'LINE']), { ok: false, error: 'tool_duplicate' });
+  assert.deepEqual(createCustomToolbar('My Tools', ['NOT_A_TOOL']), { ok: false, error: 'tool_unknown' });
+  assert.equal(customToolbarsSnapshot(), before, 'refused creates leave the snapshot untouched');
+
+  const created = createCustomToolbar('  My Tools  ', ['LINE', 'CIRCLE', 'ARC']);
+  assert.equal(created.ok, true);
+  assert.match(created.id, /^custom\.\d+$/);
+  const snapshot = customToolbarsSnapshot();
+  assert.notEqual(snapshot, before);
+  assert.deepEqual(snapshot.toolbars, [{
+    id: created.id,
+    name: 'My Tools',
+    tools: ['LINE', 'CIRCLE', 'ARC'],
+  }]);
+  assert.deepEqual(snapshot.hidden, []);
+  assert.equal(isCustomToolbarVisible(created.id), true);
+  assert.equal(Object.isFrozen(snapshot), true);
+  assert.equal(Object.isFrozen(snapshot.toolbars), true);
+  assert.equal(Object.isFrozen(snapshot.toolbars[0]), true);
+  assert.equal(Object.isFrozen(snapshot.toolbars[0].tools), true);
+
+  assert.deepEqual(createCustomToolbar('my tools', ['LINE']), { ok: false, error: 'name_duplicate' });
+  const second = createCustomToolbar('Second', []);
+  assert.equal(second.ok, true);
+  assert.notEqual(second.id, created.id);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[1].tools, [], 'an empty custom toolbar is allowed');
+  assert.equal(isCustomToolbarVisible(second.id), true);
+  restoreEmpty();
+});
+
+test('rename, visibility, tools and delete publish once per real change', () => {
+  restoreEmpty();
+  const created = createCustomToolbar('Tools', ['LINE']);
+  const other = createCustomToolbar('Other', ['CIRCLE']);
+  assert.equal(created.ok, true);
+  assert.equal(other.ok, true);
+  const id = created.id;
+
+  let calls = 0;
+  const off = subscribeCustomToolbars(() => { calls += 1; });
+  const start = customToolbarsSnapshot();
+
+  assert.deepEqual(renameCustomToolbar(id, ' Tools '), { ok: true });
+  assert.deepEqual(setCustomToolbarTools(id, ['LINE']), { ok: true });
+  assert.deepEqual(removeCustomToolbarTool(id, 'ARC'), { ok: true });
+  setCustomToolbarVisible(id, true);
+  assert.equal(customToolbarsSnapshot(), start, 'identical writes keep the snapshot identity');
+  assert.equal(calls, 0);
+
+  assert.deepEqual(renameCustomToolbar(id, 'Renamed'), { ok: true });
+  assert.equal(calls, 1);
+  const renamed = customToolbarsSnapshot();
+  assert.notEqual(renamed, start);
+  assert.equal(renamed.toolbars[0].name, 'Renamed');
+  assert.equal(renamed.hidden, start.hidden, 'rename keeps the hidden list');
+
+  setCustomToolbarVisible(id, false);
+  assert.equal(calls, 2);
+  const hidden = customToolbarsSnapshot();
+  assert.deepEqual(hidden.hidden, [id]);
+  assert.equal(isCustomToolbarVisible(id), false);
+  assert.equal(isCustomToolbarVisible(other.id), true);
+  setCustomToolbarVisible(id, false);
+  assert.equal(calls, 2);
+  assert.equal(customToolbarsSnapshot(), hidden);
+
+  setCustomToolbarVisible(id, true);
+  assert.equal(calls, 3);
+  assert.deepEqual(customToolbarsSnapshot().hidden, []);
+
+  assert.deepEqual(setCustomToolbarTools(id, ['LINE', 'CIRCLE']), { ok: true });
+  assert.equal(calls, 4);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0].tools, ['LINE', 'CIRCLE']);
+  const beforeInvalid = customToolbarsSnapshot();
+  assert.deepEqual(setCustomToolbarTools(id, ['LINE', 'LINE']), { ok: false, error: 'tool_duplicate' });
+  assert.deepEqual(setCustomToolbarTools(id, ['NOPE']), { ok: false, error: 'tool_unknown' });
+  assert.deepEqual(setCustomToolbarTools('custom.404', ['LINE']), { ok: false, error: 'not_found' });
+  assert.equal(customToolbarsSnapshot(), beforeInvalid);
+  assert.equal(calls, 4);
+
+  assert.deepEqual(removeCustomToolbarTool(id, 'CIRCLE'), { ok: true });
+  assert.equal(calls, 5);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0].tools, ['LINE']);
+
+  setCustomToolbarVisible(id, false);
+  const beforeDelete = customToolbarsSnapshot();
+  assert.equal(deleteCustomToolbar('custom.404'), false);
+  assert.equal(customToolbarsSnapshot(), beforeDelete);
+  assert.equal(deleteCustomToolbar(id), true);
+  assert.deepEqual(customToolbarsSnapshot().hidden, [], 'delete removes the visibility entry');
+  assert.equal(customToolbarsSnapshot().toolbars.length, 1);
+  assert.equal(isCustomToolbarVisible(id), false);
+  assert.deepEqual(renameCustomToolbar(id, 'Gone'), { ok: false, error: 'not_found' });
+  off();
+  restoreEmpty();
+});
+
+test('reset restores visibility without deleting and the full reset clears toolbars', () => {
+  restoreEmpty();
+  const first = createCustomToolbar('First', ['LINE']);
+  const second = createCustomToolbar('Second', ['CIRCLE']);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  setCustomToolbarVisible(first.id, false);
+  setCustomToolbarVisible(second.id, false);
+
+  let calls = 0;
+  const off = subscribeCustomToolbars(() => { calls += 1; });
+  resetCustomToolbarVisibility();
+  assert.equal(calls, 1);
+  assert.deepEqual(customToolbarsSnapshot().hidden, []);
+  assert.equal(isCustomToolbarVisible(first.id), true);
+  assert.equal(isCustomToolbarVisible(second.id), true);
+  assert.equal(customToolbarsSnapshot().toolbars.length, 2, 'visibility reset keeps custom toolbars');
+  resetCustomToolbarVisibility();
+  assert.equal(calls, 1, 'an already visible set is a no-op');
+
+  setCustomToolbarVisible(first.id, false);
+  assert.equal(calls, 2);
+  resetCustomToolbars();
+  assert.equal(calls, 3);
+  assert.deepEqual(customToolbarsSnapshot(), { toolbars: [], hidden: [] });
+  resetCustomToolbars();
+  assert.equal(calls, 3, 'resetting an empty store does not notify');
+
+  const recreated = createCustomToolbar('First', ['LINE']);
+  assert.equal(recreated.ok, true, 'a name is reusable after the full reset');
+  off();
+  restoreEmpty();
+});
+
+test('custom toolbar tools are exactly the real non-pending toolbar items', () => {
+  const expected = new Map();
+  for (const item of CONCEPT_TOOLBAR.flatMap(group => [...group.items])) {
+    if (typeof item.pendingKey === 'string') continue;
+    if (!expected.has(item.id)) expected.set(item.id, item);
+  }
+  assert.deepEqual(CONCEPT_CUSTOM_TOOLBAR_TOOLS.map(tool => tool.id), [...expected.keys()]);
+  assert.equal(
+    new Set(CONCEPT_CUSTOM_TOOLBAR_TOOLS.map(tool => tool.id)).size,
+    CONCEPT_CUSTOM_TOOLBAR_TOOLS.length,
+    'tool ids are unique',
+  );
+  for (const tool of CONCEPT_CUSTOM_TOOLBAR_TOOLS) {
+    assert.equal(tool.id, tool.item.id);
+    assert.equal(tool.item, expected.get(tool.id), `${tool.id} is the registered toolbar item`);
+    assert.equal(tool.item.pendingKey, undefined, `${tool.id} is not a pending row`);
+    assert.equal(isCustomToolbarToolId(tool.id), true);
+    assert.equal(customToolbarToolItem(tool.id), tool.item);
+    const tokens = [tool.item.command, tool.item.standardView, tool.item.viewPreset, tool.item.action]
+      .filter(value => typeof value === 'string');
+    assert.equal(tokens.length, 1, `${tool.id} carries exactly one dispatch token`);
+  }
+  assert.equal(isCustomToolbarToolId('NOT_A_TOOL'), false);
+  assert.equal(customToolbarToolItem('NOT_A_TOOL'), null);
+  assert.ok(CONCEPT_CUSTOM_TOOLBAR_TOOLS.some(tool => tool.id === 'LINE'));
+  assert.ok(CONCEPT_CUSTOM_TOOLBAR_TOOLS.some(tool => tool.id === 'concept.select'));
+  assert.equal(CONCEPT_TOOL_ICON_PX, 20);
+  assert.equal(CONCEPT_TOOL_ICON_PX_LARGE, 24);
+});
+
+test('the Toolbars window wires New, Rename and Delete to the custom toolbar store', async () => {
+  const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  assert.match(source, /import \{[\s\S]*?createCustomToolbar,[\s\S]*?\} from '\.\/custom-toolbars\.ts';/);
+  assert.match(source, /const custom = useSyncExternalStore\(\s*subscribeCustomToolbars,\s*customToolbarsSnapshot,\s*customToolbarsSnapshot,\s*\);/);
+  assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
+  assert.match(source, /renameCustomToolbar\(editor\.id, editor\.name\)/);
+  assert.match(source, /deleteCustomToolbar\(editor\.id\)/);
+  assert.match(source, /setCustomToolbarVisible\(toolbar\.id, event\.target\.checked\)/);
+  assert.match(source, /checked=\{isCustomToolbarVisible\(toolbar\.id\)\}/);
+  assert.match(source, /mode: 'new'/);
+  assert.match(source, /mode: 'rename'/);
+  assert.match(source, /mode: 'delete'/);
+  assert.match(source, /onClick=\{openNew\}/);
+  assert.match(source, /onClick=\{openRename\}/);
+  assert.match(source, /onClick=\{openDelete\}/);
+  assert.match(source, /disabled=\{!canManageCustom\}/);
+  assert.match(source, /title=\{canManageCustom \? undefined : t\('concept\.toolbars\.select_custom_hint'\)\}/);
+  assert.match(source, /aria-describedby=\{canManageCustom \? undefined : 'concept-toolbars-custom-hint'\}/);
+  assert.match(source, /id="concept-toolbars-custom-hint"/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /customToolbarErrorText\(t, editorError\)/);
+  assert.match(source, /CONCEPT_CUSTOM_TOOLBAR_TOOLS\.map\(tool => \(/);
+  assert.match(source, /itemLabel\(t, tool\.item\)/);
+  assert.match(source, /t\('concept\.toolbars\.delete_message', \{ name: editor\.name \}\)/);
+  assert.match(source, /onClick=\{resetAllToolbars\}/);
+  assert.match(source, /resetConceptToolbarVisibility\(\)/);
+  assert.match(source, /resetCustomToolbarVisibility\(\)/);
+  assert.equal(source.includes('resetCustomToolbars('), false,
+    'Reset All restores visibility without deleting custom toolbars');
+  assert.match(source, /if \(editor !== null\) closeEditor\(\)/);
+  assert.match(source, /else closeConceptToolbarsDialog\(\)/);
+  assert.match(source, /if \(target instanceof HTMLElement && target\.isConnected\) target\.focus\(\)/);
+  assert.equal(source.includes("title={t('concept.toolbars.unavailable')}"), false);
+
+  const listStart = source.indexOf('<ul className="concept-toolbars__list"');
+  const customRows = source.indexOf('{custom.toolbars.map(toolbar => {');
+  const listEnd = source.indexOf('</ul>', listStart);
+  assert.ok(listStart > 0 && customRows > listStart && customRows < listEnd,
+    'custom rows join the same scrollable toolbar list');
+
+  assert.match(source, /\{open \? <ConceptToolbarsDialog \/> : null\}/);
+  assert.match(source, /<ConceptPreferencesDialog \/>/);
+  assert.match(source, /<ConceptModelInfoDialog \/>/);
+  assert.match(source, /<ManageTraysDialog \/>/);
+  assert.match(source, /document\.body,\n  \);/);
+});
+
+test('custom toolbars render shared top-bar buttons beneath Getting Started', async () => {
+  const renderer = await readModule('domains/concept/ConceptCustomToolbars.tsx');
+  assert.match(renderer, /import \{ TopToolButton \} from '\.\/ConceptTopToolbar\.tsx';/);
+  assert.match(renderer, /subscribeCustomToolbars/);
+  assert.match(renderer, /customToolbarsSnapshot/);
+  assert.match(renderer, /useSyncExternalStore\(/);
+  assert.match(renderer, /subscribeConceptToolbarPrefs/);
+  assert.match(renderer, /prefs\.largeIcons \? CONCEPT_TOOL_ICON_PX_LARGE : CONCEPT_TOOL_ICON_PX/);
+  assert.match(renderer, /tooltips=\{prefs\.tooltips\}/);
+  assert.match(renderer, /custom\.hidden\.includes\(toolbar\.id\)/);
+  assert.match(renderer, /customToolbarToolItem\(id\)/);
+  assert.match(renderer, /<TopToolButton[\s\S]*?item=\{item\}[\s\S]*?iconSize=\{iconSize\}[\s\S]*?tooltips=\{prefs\.tooltips\}/);
+  assert.match(renderer, /aria-label=\{toolbar\.name\}/);
+  assert.match(renderer, /className="concept-custom-toolbar__name"/);
+  assert.equal(renderer.includes('canCommand('), false, 'the custom renderer never re-derives admission');
+  assert.equal(renderer.includes('invoke('), false, 'the custom renderer never calls the host directly');
+  assert.equal(renderer.includes('pendingKey'), false, 'no placeholder button shape');
+  assert.equal(renderer.includes('tools.length'), false, 'an empty toolbar still renders its named row');
+  assert.match(renderer, /currentDomain\(shell\.status\) !== 'concept'/);
+
+  const top = await readModule('domains/concept/ConceptTopToolbar.tsx');
+  assert.match(top, /export function TopToolButton\(/);
+  assert.match(top, /itemEnabled\(shell, item\)/);
+  assert.match(top, /runItem\(shell, item\)/);
+  assert.match(top, /unavailable\(t, item, shell\)/);
+
+  const chrome = await readModule('domains/chrome.tsx');
+  assert.match(chrome, /import \{ ConceptCustomToolbars \} from '\.\/concept\/ConceptCustomToolbars\.tsx';/);
+  assert.match(chrome, /<DomainMenuBar \/><ConceptTopToolbar \/><ConceptCustomToolbars \/>/);
+});
+
+test('the fixture names real tools and the new copy exists in both catalogs', async () => {
+  const fx = await fixture();
+  for (const id of [...fx.toolbar.tools, ...fx.emptyToolbar.tools]) {
+    assert.equal(isCustomToolbarToolId(id), true, `${id} must be a real toolbar tool`);
+  }
+  assert.equal(fx.emptyToolbar.tools.length, 0);
+
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalog key sets match');
+  for (const key of fx.i18nKeys) {
+    assert.ok(zh[key], `zh-CN is missing ${key}`);
+    assert.ok(en[key], `en is missing ${key}`);
+    assert.doesNotMatch(zh[key], BANNED, `zh-CN ${key} uses brand or developer wording`);
+    assert.doesNotMatch(en[key], BANNED, `en ${key} uses brand or developer wording`);
+  }
+  for (const locale of ['zh-CN', 'en']) {
+    const catalog = await readCatalog(locale);
+    for (const key of Object.keys(catalog).filter(name => name.startsWith('concept.toolbars.'))) {
+      assert.doesNotMatch(catalog[key], BANNED, `${locale} ${key} uses brand or developer wording`);
+    }
+  }
+});
+
+test('custom toolbar layout and editor selectors match the stylesheet', async () => {
+  const fx = await fixture();
+  const css = await readCss();
+  const dialogCss = await readModule('domains/concept/toolbars-dialog.css');
+
+  for (const selector of [fx.selectors.container, fx.selectors.name]) {
+    assert.ok(css.includes(`${selector} {`), `${selector} is styled`);
+  }
+  const nameRule = css.slice(css.indexOf(`${fx.selectors.name} {`));
+  assert.match(nameRule, /line-height:\s*34px/);
+  assert.match(nameRule, /text-overflow:\s*ellipsis/);
+  assert.match(nameRule, /white-space:\s*nowrap/);
+
+  for (const selector of [fx.selectors.modal, fx.selectors.modalLayer, fx.selectors.error]) {
+    assert.ok(dialogCss.includes(`${selector} {`), `${selector} is styled`);
+  }
+  assert.match(dialogCss, /\.concept-toolbars__modal \{[\s\S]*?max-height:\s*calc\(100dvh - 32px\)/);
+  assert.match(dialogCss, /\.concept-toolbars__modal-layer \{[\s\S]*?z-index:\s*71/);
+  assert.match(dialogCss, /\.concept-toolbars__error \{[\s\S]*?color:\s*#b3261e/);
+  assert.match(dialogCss, /\.concept-toolbars__tool-list \{[\s\S]*?overflow-y:\s*auto/);
+
+  for (const file of [
+    'domains/concept/custom-toolbars.ts',
+    'domains/concept/ConceptCustomToolbars.tsx',
+    'domains/concept/ConceptToolbarsDialog.tsx',
+    'domains/concept/toolbars-dialog.css',
+  ]) {
+    const source = await readModule(file);
+    assert.doesNotMatch(source, BANNED, `${file} contains wording that must stay out of the UI`);
+  }
+});

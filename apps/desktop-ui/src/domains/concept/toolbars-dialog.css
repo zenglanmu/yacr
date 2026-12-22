@@ -1,7 +1,7 @@
 /* Toolbars window — the desktop dialog with the two page tabs, the checkbox
  * list of available toolbars on the left and the action column on the right.
- * Metrics and colors follow the 2026 desktop layout at its native 408x343
- * size; the window is self-contained like the other domain dialogs. */
+ * Metrics and colors follow the desktop layout at its native 408x343 size;
+ * the window is self-contained like the other domain dialogs. */
 .concept-toolbars-layer {
   position: fixed;
   inset: 0;
@@ -244,4 +244,121 @@
 .concept-toolbars__footer .concept-toolbars__button {
   width: 72px;
   height: 21px;
+}
+/* New / Rename / Delete editor: a small centered card above the Toolbars
+ * window. It shares the window's fill, border and button metrics. */
+.concept-toolbars__modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .24);
+}
+.concept-toolbars__modal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 14px;
+  overflow-y: auto;
+  background: #f0f0f0;
+  color: #000000;
+  border: 1px solid #000000;
+  box-shadow: inset 0 0 0 1px #b7b7b7, 0 16px 40px -12px rgba(0, 0, 0, .45);
+  font-family: "Segoe UI", "Noto Sans", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.2;
+  outline: none;
+}
+.concept-toolbars__modal-title {
+  margin: 0;
+  color: #000000;
+  font-size: 12px;
+  font-weight: 600;
+}
+.concept-toolbars__modal-text {
+  margin: 0;
+  color: #000000;
+  line-height: 1.5;
+}
+.concept-toolbars__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #000000;
+}
+.concept-toolbars__field-label {
+  color: #000000;
+  font-size: 12px;
+}
+.concept-toolbars__input {
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid #828790;
+  background: #ffffff;
+  color: #000000;
+  font: inherit;
+}
+.concept-toolbars__tool-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.concept-toolbars__tool-fieldset legend {
+  padding: 0;
+  color: #000000;
+  font-size: 12px;
+}
+.concept-toolbars__hint {
+  margin: 0;
+  color: #5f6368;
+  font-size: 11px;
+}
+.concept-toolbars__tool-list {
+  max-height: 150px;
+  margin: 0;
+  padding: 4px 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #ffffff;
+  border: 1px solid #828790;
+  list-style: none;
+  scrollbar-color: #858585 #f0f0f0;
+  scrollbar-width: thin;
+}
+.concept-toolbars__tool-option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 19px;
+  color: #000000;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.concept-toolbars__tool-option input {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #005fb8;
+}
+.concept-toolbars__error {
+  margin: 0;
+  color: #b3261e;
+  font-size: 12px;
+}
+.concept-toolbars__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

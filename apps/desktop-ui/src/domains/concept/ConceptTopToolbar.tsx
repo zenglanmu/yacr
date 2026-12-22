@@ -29,7 +29,8 @@ import {
   subscribeConceptToolbarPrefs,
 } from './toolbar-prefs.ts';
 
-function TopToolButton({
+/** One toolbar button, shared by the Getting Started bar and custom toolbars. */
+export function TopToolButton({
   item,
   iconSize,
   tooltips,
