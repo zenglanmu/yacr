@@ -4058,7 +4058,7 @@ button, input, select { font: inherit; color: inherit; }
   z-index: 55;
   display: flex;
   flex-direction: column;
-  width: min(384px, calc(100vw - 16px));
+  width: min(280px, calc(100vw - 16px));
   min-width: min(280px, calc(100vw - 16px));
   max-height: calc(100vh - var(--quickcalc-top) - 16px);
   max-height: calc(100dvh - var(--quickcalc-top) - 16px);
@@ -4071,10 +4071,6 @@ button, input, select { font: inherit; color: inherit; }
   animation: rise var(--t-fast) both;
   outline: none;
 }
-/* Scientific mode is exactly one key column wider (the arithmetic is in
-   `layout/quick-calc-window.ts`): the function strip shares the digits' key
-   module instead of inventing a second rhythm. */
-.quickcalc-window.is-scientific { width: min(473px, calc(100vw - 16px)); }
 .quickcalc-window__head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px;
   flex: 0 0 auto; min-width: 0;
@@ -4096,20 +4092,8 @@ button, input, select { font: inherit; color: inherit; }
   font-size: 12px; font-weight: 600; color: var(--text);
 }
 .quickcalc-window__title .icon { color: var(--accent-text); }
-.quickcalc__modes { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
-.quickcalc__mode {
-  height: 24px; padding: 0 8px;
-  background: transparent; border: 1px solid transparent; border-radius: 2px;
-  color: var(--text-muted);
-  font-size: 10.5px; letter-spacing: .2px; white-space: nowrap;
-  cursor: pointer;
-  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
-}
-.quickcalc__mode:hover { color: var(--text); background: var(--field); }
-.quickcalc__mode[aria-pressed='true'] { background: var(--field); border-color: var(--line); color: var(--accent-text); }
-.quickcalc__mode:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .quickcalc__angle {
-  flex: 0 0 auto; height: 24px; min-width: 36px; padding: 0 6px;
+  flex: 0 0 auto; height: 20px; min-width: 34px; padding: 0 5px;
   background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
   color: var(--text-dim);
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .4px;
@@ -4118,24 +4102,48 @@ button, input, select { font: inherit; color: inherit; }
 }
 .quickcalc__angle:hover { border-color: var(--line); color: var(--text); }
 .quickcalc__angle:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-/* The body is the scroller: the header and the footer buttons never move. */
-.quickcalc-window__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; }
-.quickcalc-window__foot {
-  flex: 0 0 auto;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--line);
-  background: var(--chrome-3);
-  border-radius: 0 0 var(--radius) var(--radius);
+.quickcalc-window__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px; }
+.quickcalc { display: flex; flex-direction: column; gap: 6px; }
+.quickcalc__toolbar {
+  display: flex; align-items: center; gap: 2px;
+  min-height: 26px; padding: 2px 2px 3px;
+  border-bottom: 1px solid var(--line);
 }
-.quickcalc { display: flex; flex-direction: column; gap: 9px; }
+.quickcalc__tool {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; width: 24px; height: 22px; padding: 0;
+  background: transparent; border: 1px solid transparent; border-radius: 2px;
+  color: var(--text-dim); cursor: pointer;
+}
+.quickcalc__tool:hover:not(:disabled) { background: var(--field); border-color: var(--line-soft); color: var(--text); }
+.quickcalc__tool:disabled { opacity: .45; cursor: not-allowed; }
+.quickcalc__tool:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.quickcalc__tool-sep { flex: 0 0 auto; width: 1px; height: 16px; margin: 0 2px; background: var(--line-soft); }
+.quickcalc__modebar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-height: 22px; padding: 0 4px 0 6px;
+  background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
+}
+.quickcalc__mode-label { color: var(--text-dim); font-size: 10.5px; }
+.quickcalc__more-less {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 18px; padding: 0;
+  background: transparent; border: 0; color: var(--text-dim); cursor: pointer;
+}
+.quickcalc__more-less:hover { color: var(--text); }
+.quickcalc__more-less:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.quickcalc__history {
+  min-height: 96px; max-height: 112px; padding: 4px;
+  overflow: auto;
+  background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
+}
 .quickcalc__display {
-  width: 100%; height: 44px; padding: 0 10px;
+  width: 100%; height: 32px; padding: 0 8px;
   background: var(--field);
   border: 1px solid var(--line-soft); border-radius: var(--radius);
   color: var(--text);
-  font-family: var(--font-mono); font-size: 18px; letter-spacing: .4px;
-  text-align: right;
+  font-family: var(--font-mono); font-size: 14px; letter-spacing: .3px;
+  text-align: left;
 }
 .quickcalc__display:focus { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); outline: none; }
 .quickcalc__meta {
@@ -4148,24 +4156,21 @@ button, input, select { font: inherit; color: inherit; }
 .quickcalc__error { color: var(--danger); }
 .quickcalc__memory { color: var(--text-muted); }
 .quickcalc__memory.is-active { color: var(--accent-text); }
-/* The scientific strip fills **column-first**, so each family reads downward:
-   trig, inverse trig, logs/roots, powers, constants/reciprocal. */
+/* Both key areas use the same five-column module, row-first. */
 .quickcalc__funcs {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(3, 32px);
-  grid-auto-flow: column;
-  gap: 5px;
+  gap: 4px;
 }
 .quickcalc__keys {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
 }
 .quickcalc__key {
-  height: 32px;
+  height: 26px;
   background: var(--chrome-3);
   border: 1px solid var(--line-soft); border-radius: var(--radius);
   color: var(--text);
-  font-family: var(--font-mono); font-size: 12.5px;
+  font-family: var(--font-mono); font-size: 11.5px;
   cursor: pointer;
   transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
@@ -4178,32 +4183,30 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--field);
   border-color: var(--line);
   color: var(--text-dim);
-  font-size: 11.5px; letter-spacing: .1px;
+  font-size: 10.5px; letter-spacing: .1px;
 }
 .quickcalc__key.is-func:hover { background: var(--chrome-3); border-color: var(--accent-text); color: var(--text); }
-.quickcalc__copied { margin: 0 auto 0 0; color: var(--ok); font-size: 10.5px; }
-.quickcalc__copy-failed { margin: 0 auto 0 0; color: var(--danger); font-size: 10.5px; }
-/* The added scientific row keeps the same five-column rhythm as the original
-   strip, but flows row-first: logs/powers, angle conversion, rounding. */
-.quickcalc__sci-extra {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-}
 .quickcalc__section {
   display: flex; flex-direction: column; gap: 5px; min-width: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
 }
 .quickcalc__section-head {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  min-height: 18px;
+  min-height: 22px; padding: 0 4px 0 5px;
+  background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
 }
 .quickcalc__section-title {
   margin: 0;
-  color: var(--text-muted);
-  font-size: 10.5px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase;
+  color: var(--text);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .2px; text-transform: none;
 }
+.quickcalc__section-toggle {
+  display: inline-flex; align-items: center; gap: 5px;
+  flex: 1 1 auto; min-width: 0; height: 20px; padding: 0;
+  background: transparent; border: 0; color: var(--text); cursor: pointer; text-align: left;
+}
+.quickcalc__section-toggle:hover .quickcalc__section-title { color: var(--accent-text); }
+.quickcalc__section-toggle .icon { color: var(--text-muted); }
+.quickcalc__section-toggle:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .quickcalc__link {
   height: 22px; padding: 0 6px;
   background: transparent; border: 1px solid var(--line-soft); border-radius: var(--radius);
@@ -4218,8 +4221,7 @@ button, input, select { font: inherit; color: inherit; }
 .quickcalc__empty { margin: 0; color: var(--text-muted); font-size: 10.5px; }
 .quickcalc__history-list {
   display: flex; flex-direction: column; gap: 2px;
-  max-height: 92px; margin: 0; padding: 0;
-  overflow: auto;
+  margin: 0; padding: 0;
   list-style: none;
 }
 .quickcalc__history-item {
@@ -4235,18 +4237,24 @@ button, input, select { font: inherit; color: inherit; }
 .quickcalc__history-expr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quickcalc__history-result { flex: 0 0 auto; color: var(--accent-text); }
 .quickcalc__unit-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.quickcalc__field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.quickcalc__field > span { color: var(--text-muted); font-size: 10px; }
-.quickcalc__field--result { grid-column: 1 / -1; }
+.quickcalc__field {
+  display: grid;
+  grid-template-columns: minmax(82px, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.quickcalc__field > span { color: var(--text-dim); font-size: 10px; }
+.quickcalc__field--result { grid-column: auto; }
 .quickcalc__field input, .quickcalc__field select, .quickcalc__unit-result {
-  width: 100%; height: 26px; padding: 0 6px;
+  width: 100%; height: 24px; padding: 0 5px;
   background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
   color: var(--text);
-  font-family: var(--font-mono); font-size: 11px;
+  font-family: var(--font-mono); font-size: 10.5px;
 }
 .quickcalc__field input:focus, .quickcalc__field select:focus {
   border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); outline: none;
@@ -4300,10 +4308,9 @@ button, input, select { font: inherit; color: inherit; }
    header controls follow so the window stays usable on the mobile layout. */
 @media (pointer: coarse) {
   .quickcalc__key { height: 40px; }
-  .quickcalc__funcs { grid-template-rows: repeat(3, 40px); }
   .quickcalc__field input, .quickcalc__field select, .quickcalc__unit-result,
   .quickcalc__var-edit input, .quickcalc__var-add input, .quickcalc__link { height: 40px; }
-  .quickcalc__mode, .quickcalc__angle { height: 40px; }
+  .quickcalc__angle, .quickcalc__tool { height: 40px; }
   .quickcalc-window__head > .ui-icon-button { width: 40px; height: 40px; }
 }
 

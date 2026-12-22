@@ -32,7 +32,7 @@ export type { AngleMode, CalcState, CalcUnaryKind } from '../chrome/quick-calc.t
 export type CalcBindings = ReadonlyMap<string, number> | Readonly<Record<string, number>>;
 
 /** Which operand transform a unary key applies (mirrors the base engine). */
-export type QuickCalcUnaryKind = 'square' | 'inverse';
+export type QuickCalcUnaryKind = 'square' | 'inverse' | 'cube';
 
 function lookupBinding(bindings: CalcBindings | undefined, name: string): number | undefined {
   if (!bindings) return undefined;
@@ -351,4 +351,10 @@ function currentNumber(state: CalcState, bindings?: CalcBindings): number | null
 export function memoryAddCalc(state: CalcState, bindings?: CalcBindings): CalcState {
   const current = currentNumber(state, bindings);
   return current === null ? state : { ...state, memory: state.memory + current };
+}
+
+/** Replace memory with the current result (`MS`); no number is a no-op. */
+export function memoryStoreCalc(state: CalcState, bindings?: CalcBindings): CalcState {
+  const current = currentNumber(state, bindings);
+  return current === null ? state : { ...state, memory: current };
 }

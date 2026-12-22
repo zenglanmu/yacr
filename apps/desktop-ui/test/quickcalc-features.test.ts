@@ -14,11 +14,13 @@ import { readCatalog, readModule } from './helpers.ts';
 import {
   INITIAL_CALC_STATE,
   appendCalcToken,
+  applyCalcUnary,
   calcCopyText,
   calcPreview,
   evaluateCalc,
   evaluateExpression,
   memoryAddCalc,
+  memoryStoreCalc,
   setCalcExpression,
   submitCalc,
 } from '../src/properties/quickcalc-engine.ts';
@@ -132,6 +134,17 @@ test('preview, copy, memory and submit are variable-aware and history-friendly',
   assert.equal(empty.state.error, true);
 });
 
+test('the cube key and memory store are real transitions', () => {
+  const typed = setCalcExpression(INITIAL_CALC_STATE, '3');
+  assert.equal(applyCalcUnary(typed, 'cube').expression, '3^3');
+  assert.equal(evaluateCalc(applyCalcUnary(typed, 'cube')).value, '27');
+  assert.equal(applyCalcUnary(INITIAL_CALC_STATE, 'cube'), INITIAL_CALC_STATE);
+  assert.equal(memoryStoreCalc(typed).memory, 3);
+  assert.equal(memoryStoreCalc(INITIAL_CALC_STATE).memory, 0, 'no current number is a no-op');
+  assert.equal(memoryStoreCalc(setCalcExpression(INITIAL_CALC_STATE, 'Phi*2'),
+    variableBindings([{ name: 'Phi', value: 3 }])).memory, 6);
+});
+
 // --- History -------------------------------------------------------------
 
 test('history prepends rows, ignores blanks and caps at the session limit', () => {
@@ -174,7 +187,7 @@ test('default variables and pending sample geometry functions are explicit', () 
   assert.equal(DEFAULT_CALC_VARIABLES.length, 1);
   assert.equal(DEFAULT_CALC_VARIABLES[0].name, 'Phi');
   close(DEFAULT_CALC_VARIABLES[0].value, Math.PI, 1e-12);
-  assert.deepEqual([...PENDING_SAMPLE_VARIABLES], ['dee', 'ile', 'mee', 'nee']);
+  assert.deepEqual([...PENDING_SAMPLE_VARIABLES], ['dee', 'ille', 'mee', 'nee', 'rad', 'vee', 'vee1']);
   for (const name of ['pi', 'e', 'sin', 'log10', 'exp', 'r2d', 'd2r', 'rnd', 'trunc']) {
     assert.ok(RESERVED_VARIABLE_NAMES.has(name), `${name} is reserved`);
   }
@@ -289,6 +302,12 @@ test('unit input validation and unsupported selections return null', () => {
 // --- Source and catalogue contracts -------------------------------------
 
 const NEW_KEYS = [
+  'quickcalc.basic_mode', 'quickcalc.memory_store',
+  'quickcalc.panel.collapse', 'quickcalc.panel.expand', 'quickcalc.panel.more_less',
+  'quickcalc.panel.number_pad', 'quickcalc.panel.scientific',
+  'quickcalc.paste_command_line',
+  'quickcalc.tool.angle', 'quickcalc.tool.distance', 'quickcalc.tool.get_coordinates',
+  'quickcalc.tool.help', 'quickcalc.tool.intersection', 'quickcalc.unavailable',
   'quickcalc.history.title', 'quickcalc.history.clear', 'quickcalc.history.empty',
   'quickcalc.units.title', 'quickcalc.units.type', 'quickcalc.units.from', 'quickcalc.units.to',
   'quickcalc.units.value', 'quickcalc.units.result', 'quickcalc.units.invalid',
@@ -303,30 +322,34 @@ const NEW_KEYS = [
   'quickcalc.variables.error.missing',
   'quickcalc.sci.log10', 'quickcalc.sci.ten_pow', 'quickcalc.sci.exp',
   'quickcalc.sci.r2d', 'quickcalc.sci.d2r', 'quickcalc.sci.rnd', 'quickcalc.sci.trunc',
+  'quickcalc.sci.cube',
 ];
 
 test('the dialog orders History above the input and Units/Variables below the keypad', async () => {
   const source = await readModule('components/QuickCalcDialog.tsx');
   const history = source.indexOf('<QuickCalcHistoryPanel');
   const display = source.indexOf('quickcalc__display');
-  const funcs = source.indexOf('quickcalc__funcs');
-  const extra = source.indexOf('quickcalc__sci-extra');
+  const modebar = source.indexOf('quickcalc__modebar');
   const keys = source.indexOf('quickcalc__keys');
+  const funcs = source.indexOf('quickcalc__funcs');
   const units = source.indexOf('<QuickCalcUnitsPanel');
   const variables = source.indexOf('<QuickCalcVariablesPanel');
   assert.ok(history >= 0 && history < display, 'History is above the input box');
-  assert.ok(display < funcs && funcs < extra && extra < keys, 'scientific strips sit above the number pad');
-  assert.ok(keys < units && units < variables, 'Units Conversion is above Variables');
-  // New function keys and the number-pad √ are wired to real engine tokens.
+  assert.ok(display < modebar && modebar < keys && keys < funcs,
+    'the mode bar, Number Pad and Scientific area keep the official order');
+  assert.ok(funcs < units && units < variables, 'Units Conversion is above Variables');
+  // Function keys and the number-pad keys are wired to real engine tokens.
   for (const line of [
-    "fnKey('log10', 'quickcalc.sci.log10', 'log10(')",
-    "fnKey('10^x', 'quickcalc.sci.ten_pow', '10^(')",
+    "fnKey('log', 'quickcalc.sci.log', 'log(')",
+    "fnKey('10^', 'quickcalc.sci.ten_pow', '10^(')",
     "fnKey('e^x', 'quickcalc.sci.exp', 'exp(')",
     "fnKey('r2d', 'quickcalc.sci.r2d', 'r2d(')",
     "fnKey('d2r', 'quickcalc.sci.d2r', 'd2r(')",
     "fnKey('rnd', 'quickcalc.sci.rnd', 'rnd(')",
     "fnKey('trunc', 'quickcalc.sci.trunc', 'trunc(')",
     "tokenKey('√', 'quickcalc.sci.sqrt', 'sqrt(', 'action')",
+    "unaryKey('x³', 'quickcalc.sci.cube', 'cube')",
+    "fnKey('x^y', 'quickcalc.sci.power', '^')",
   ]) {
     assert.ok(source.includes(line), `missing key wiring: ${line}`);
   }
@@ -334,21 +357,28 @@ test('the dialog orders History above the input and Units/Variables below the ke
   assert.ok(source.includes('submitCalc(calc, bindings)'));
   assert.ok(source.includes('pushCalcHistory(submission.entry.expression, submission.entry.result)'));
   assert.ok(source.includes('QuickCalcHistoryPanel'));
-  assert.ok(source.includes('onClear={clearCalcHistory}'));
+  assert.ok(source.includes('onClick={clearCalcHistory}'));
+  assert.ok(source.includes('shell.setCommand(calcCopyText(calc, bindings))'));
+  assert.ok(source.includes('shell.setCommandLineOpen(true)'));
+  assert.equal(/autocad|2024/i.test(source), false, 'no product name in the dialog');
 });
 
 test('the panels expose the official labels and mark pending operations honestly', async () => {
   const panels = await readModule('components/quickcalc-panels.tsx');
+  const dialog = await readModule('components/QuickCalcDialog.tsx');
   for (const keyName of [
-    'quickcalc.history.title', 'quickcalc.history.clear',
+    'quickcalc.history.title',
     'quickcalc.units.title', 'quickcalc.units.type', 'quickcalc.units.from',
     'quickcalc.units.to', 'quickcalc.units.value', 'quickcalc.units.result',
     'quickcalc.variables.title', 'quickcalc.variables.add',
     'quickcalc.variables.organize_pending', 'quickcalc.variables.retrieve_pending',
     'quickcalc.variables.pending_hint',
+    'quickcalc.panel.collapse', 'quickcalc.panel.expand',
   ]) {
     assert.ok(panels.includes(`t('${keyName}')`), `panel uses ${keyName}`);
   }
+  assert.ok(dialog.includes("t('quickcalc.history.clear')"));
+  assert.ok(panels.includes('className="quickcalc__section-toggle"'));
   // Organize / retrieve are disabled pending controls, not fake buttons.
   assert.match(panels, /disabled\s*\n\s*title=\{t\('quickcalc\.variables\.organize_pending'\)\}/);
   assert.match(panels, /disabled\s*\n\s*title=\{t\('quickcalc\.variables\.retrieve_pending'\)\}/);
@@ -364,7 +394,28 @@ test('the panels expose the official labels and mark pending operations honestly
   ]) {
     const text = await readModule(file);
     assert.ok(!cjk.test(text), `${file} has no hardcoded CJK copy`);
+    assert.equal(/autocad|2024/i.test(text), false, `${file} has no product name`);
   }
+});
+
+test('the QuickCalc labels match the official toolbar and panel names', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.equal(en['quickcalc.basic_mode'], 'Basic Calculator Mode');
+  assert.equal(en['quickcalc.panel.number_pad'], 'Number Pad');
+  assert.equal(en['quickcalc.panel.scientific'], 'Scientific');
+  assert.equal(en['quickcalc.units.title'], 'Units Conversion');
+  assert.equal(en['quickcalc.variables.title'], 'Variables');
+  assert.equal(en['quickcalc.paste_command_line'], 'Paste value to command line');
+  assert.equal(en['quickcalc.tool.get_coordinates'], 'Get Coordinates');
+  assert.equal(en['quickcalc.tool.distance'], 'Distance Between Two Points');
+  assert.equal(en['quickcalc.tool.angle'], 'Angle of Line Defined By Two Points');
+  assert.equal(en['quickcalc.tool.intersection'], 'Two Lines Defined By Four Points');
+  assert.equal(en['quickcalc.unavailable'], 'Unavailable');
+  assert.equal(zh['quickcalc.basic_mode'], '基本计算器模式');
+  assert.equal(zh['quickcalc.panel.number_pad'], '数字键区');
+  assert.equal(zh['quickcalc.panel.scientific'], '科学');
+  assert.equal(zh['quickcalc.unavailable'], '当前不可用');
 });
 
 test('every new QuickCalc key exists in both catalogs with non-empty text', async () => {

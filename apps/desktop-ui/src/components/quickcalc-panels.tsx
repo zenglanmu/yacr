@@ -6,6 +6,7 @@
 // modules; there are no placeholder units or fake sample numbers.
 import React, { useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../context.ts';
+import { Icon } from '../icons.tsx';
 import { formatCalcNumber } from '../properties/quickcalc-engine.ts';
 import type { CalcHistoryEntry } from '../properties/quickcalc-history.ts';
 import {
@@ -26,27 +27,45 @@ import {
 } from '../properties/quickcalc-variables.ts';
 import type { CalcVariable, CalcVariableError } from '../properties/quickcalc-variables.ts';
 
-// --- History ---------------------------------------------------------------
-
-export function QuickCalcHistoryPanel({ entries, onRecall, onClear }: {
-  readonly entries: readonly CalcHistoryEntry[];
-  readonly onRecall: (entry: CalcHistoryEntry) => void;
-  readonly onClear: () => void;
+/** A collapsible panel header used by all four function areas. */
+export function QuickCalcPanelHeader({
+  titleKey,
+  open,
+  onToggle,
+  children,
+}: {
+  readonly titleKey: string;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly children?: React.ReactNode;
 }) {
   const { t } = useI18n();
   return (
-    <section className="quickcalc__section quickcalc__history" aria-label={t('quickcalc.history.title')}>
-      <div className="quickcalc__section-head">
-        <h3 className="quickcalc__section-title">{t('quickcalc.history.title')}</h3>
-        <button
-          type="button"
-          className="quickcalc__link"
-          onClick={onClear}
-          disabled={entries.length === 0}
-        >
-          {t('quickcalc.history.clear')}
-        </button>
-      </div>
+    <div className="quickcalc__section-head">
+      <button
+        type="button"
+        className="quickcalc__section-toggle"
+        aria-expanded={open}
+        title={t(open ? 'quickcalc.panel.collapse' : 'quickcalc.panel.expand')}
+        onClick={onToggle}
+      >
+        <span className="quickcalc__section-title">{t(titleKey)}</span>
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={12} />
+      </button>
+      {children}
+    </div>
+  );
+}
+
+// --- History ---------------------------------------------------------------
+
+export function QuickCalcHistoryPanel({ entries, onRecall }: {
+  readonly entries: readonly CalcHistoryEntry[];
+  readonly onRecall: (entry: CalcHistoryEntry) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <section className="quickcalc__history" aria-label={t('quickcalc.history.title')}>
       {entries.length === 0 ? (
         <p className="quickcalc__empty">{t('quickcalc.history.empty')}</p>
       ) : (
@@ -72,7 +91,13 @@ export function QuickCalcHistoryPanel({ entries, onRecall, onClear }: {
 
 // --- Units Conversion ------------------------------------------------------
 
-export function QuickCalcUnitsPanel() {
+export function QuickCalcUnitsPanel({
+  open,
+  onToggle,
+}: {
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
   const { t } = useI18n();
   const [categoryId, setCategoryId] = useState<UnitCategoryId>('length');
   const [fromId, setFromId] = useState('m');
@@ -97,66 +122,72 @@ export function QuickCalcUnitsPanel() {
 
   return (
     <section className="quickcalc__section quickcalc__units" aria-label={t('quickcalc.units.title')}>
-      <div className="quickcalc__section-head">
-        <h3 className="quickcalc__section-title">{t('quickcalc.units.title')}</h3>
-      </div>
-      <div className="quickcalc__unit-grid">
-        <label className="quickcalc__field">
-          <span>{t('quickcalc.units.type')}</span>
-          <select
-            value={categoryId}
-            onChange={event => onCategoryChange(event.target.value as UnitCategoryId)}
-          >
-            {UNIT_CATEGORIES.map(category => (
-              <option key={category.id} value={category.id}>{t(category.labelKey)}</option>
-            ))}
-          </select>
-        </label>
-        <label className="quickcalc__field">
-          <span>{t('quickcalc.units.from')}</span>
-          <select value={fromId} onChange={event => setFromId(event.target.value)}>
-            {units.map(unit => (
-              <option key={unit.id} value={unit.id}>{unit.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="quickcalc__field">
-          <span>{t('quickcalc.units.to')}</span>
-          <select value={toId} onChange={event => setToId(event.target.value)}>
-            {units.map(unit => (
-              <option key={unit.id} value={unit.id}>{unit.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="quickcalc__field">
-          <span>{t('quickcalc.units.value')}</span>
-          <input
-            value={valueText}
-            inputMode="decimal"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={event => setValueText(event.target.value)}
-          />
-        </label>
-        <label className="quickcalc__field quickcalc__field--result">
-          <span>{t('quickcalc.units.result')}</span>
-          <output
-            className={[
-              'quickcalc__unit-result',
-              valueText.trim() !== '' && converted === null ? 'is-invalid' : '',
-            ].filter(Boolean).join(' ')}
-          >
-            {resultText}
-          </output>
-        </label>
-      </div>
+      <QuickCalcPanelHeader titleKey="quickcalc.units.title" open={open} onToggle={onToggle} />
+      {open ? (
+        <div className="quickcalc__unit-grid">
+          <label className="quickcalc__field">
+            <span>{t('quickcalc.units.type')}</span>
+            <select
+              value={categoryId}
+              onChange={event => onCategoryChange(event.target.value as UnitCategoryId)}
+            >
+              {UNIT_CATEGORIES.map(category => (
+                <option key={category.id} value={category.id}>{t(category.labelKey)}</option>
+              ))}
+            </select>
+          </label>
+          <label className="quickcalc__field">
+            <span>{t('quickcalc.units.from')}</span>
+            <select value={fromId} onChange={event => setFromId(event.target.value)}>
+              {units.map(unit => (
+                <option key={unit.id} value={unit.id}>{unit.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="quickcalc__field">
+            <span>{t('quickcalc.units.to')}</span>
+            <select value={toId} onChange={event => setToId(event.target.value)}>
+              {units.map(unit => (
+                <option key={unit.id} value={unit.id}>{unit.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="quickcalc__field">
+            <span>{t('quickcalc.units.value')}</span>
+            <input
+              value={valueText}
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={event => setValueText(event.target.value)}
+            />
+          </label>
+          <label className="quickcalc__field quickcalc__field--result">
+            <span>{t('quickcalc.units.result')}</span>
+            <output
+              className={[
+                'quickcalc__unit-result',
+                valueText.trim() !== '' && converted === null ? 'is-invalid' : '',
+              ].filter(Boolean).join(' ')}
+            >
+              {resultText}
+            </output>
+          </label>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 // --- Variables -------------------------------------------------------------
 
-export function QuickCalcVariablesPanel({ onInsert }: {
+export function QuickCalcVariablesPanel({
+  open,
+  onToggle,
+  onInsert,
+}: {
+  readonly open: boolean;
+  readonly onToggle: () => void;
   readonly onInsert: (name: string) => void;
 }) {
   const { t } = useI18n();
@@ -215,114 +246,119 @@ export function QuickCalcVariablesPanel({ onInsert }: {
 
   return (
     <section className="quickcalc__section quickcalc__variables" aria-label={t('quickcalc.variables.title')}>
-      <div className="quickcalc__section-head">
-        <h3 className="quickcalc__section-title">{t('quickcalc.variables.title')}</h3>
+      <QuickCalcPanelHeader titleKey="quickcalc.variables.title" open={open} onToggle={onToggle}>
         <div className="quickcalc__var-tools">
           <button
             type="button"
-            className="quickcalc__link"
+            className="quickcalc__tool"
             disabled
             title={t('quickcalc.variables.organize_pending')}
+            aria-label={t('quickcalc.variables.organize')}
           >
-            {t('quickcalc.variables.organize')}
+            <Icon name="list" size={13} />
           </button>
           <button
             type="button"
-            className="quickcalc__link"
+            className="quickcalc__tool"
             disabled
             title={t('quickcalc.variables.retrieve_pending')}
+            aria-label={t('quickcalc.variables.retrieve')}
           >
-            {t('quickcalc.variables.retrieve')}
+            <Icon name="reference" size={13} />
           </button>
         </div>
-      </div>
-      {variables.length === 0 ? (
-        <p className="quickcalc__empty">{t('quickcalc.variables.empty')}</p>
-      ) : (
-        <ul className="quickcalc__var-list">
-          {variables.map(variable => (
-            <li key={variable.name} className="quickcalc__var-row">
-              {editing !== null && editing.toLowerCase() === variable.name.toLowerCase() ? (
-                <div className="quickcalc__var-edit">
-                  <input
-                    aria-label={t('quickcalc.variables.name')}
-                    value={editName}
-                    autoComplete="off"
-                    spellCheck={false}
-                    onChange={event => setEditName(event.target.value)}
-                    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitEdit(); } }}
-                  />
-                  <input
-                    aria-label={t('quickcalc.variables.value')}
-                    value={editValue}
-                    inputMode="text"
-                    autoComplete="off"
-                    spellCheck={false}
-                    onChange={event => setEditValue(event.target.value)}
-                    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitEdit(); } }}
-                  />
-                  <button type="button" className="quickcalc__link" onClick={submitEdit}>
-                    {t('quickcalc.variables.save')}
-                  </button>
-                  <button type="button" className="quickcalc__link" onClick={() => { setEditing(null); setError(null); }}>
-                    {t('quickcalc.variables.cancel')}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="quickcalc__var-name"
-                    onClick={() => onInsert(variable.name)}
-                    title={t('quickcalc.variables.insert')}
-                  >
-                    {variable.name}
-                  </button>
-                  <span className="quickcalc__var-value">= {formatCalcNumber(variable.value)}</span>
-                  <button type="button" className="quickcalc__link" onClick={() => startEdit(variable)}>
-                    {t('quickcalc.variables.edit')}
-                  </button>
-                  <button type="button" className="quickcalc__link" onClick={() => remove(variable)}>
-                    {t('quickcalc.variables.delete')}
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="quickcalc__var-add">
-        <input
-          aria-label={t('quickcalc.variables.name')}
-          placeholder={t('quickcalc.variables.name')}
-          value={name}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={event => setName(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitAdd(); } }}
-        />
-        <input
-          aria-label={t('quickcalc.variables.value')}
-          placeholder={t('quickcalc.variables.value')}
-          value={value}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={event => setValue(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitAdd(); } }}
-        />
-        <button type="button" className="quickcalc__link" onClick={submitAdd}>
-          {t('quickcalc.variables.add')}
-        </button>
-      </div>
-      {error ? <p className="quickcalc__error" role="alert">{errorText(error)}</p> : null}
-      <div className="quickcalc__var-pending">
-        <span>{t('quickcalc.variables.pending')}</span>
-        {PENDING_SAMPLE_VARIABLES.map(sample => (
-          <span key={sample} className="quickcalc__pending-chip" title={t('quickcalc.variables.pending_hint')}>
-            {sample}
-          </span>
-        ))}
-      </div>
+      </QuickCalcPanelHeader>
+      {open ? (
+        <>
+          {variables.length === 0 ? (
+            <p className="quickcalc__empty">{t('quickcalc.variables.empty')}</p>
+          ) : (
+            <ul className="quickcalc__var-list">
+              {variables.map(variable => (
+                <li key={variable.name} className="quickcalc__var-row">
+                  {editing !== null && editing.toLowerCase() === variable.name.toLowerCase() ? (
+                    <div className="quickcalc__var-edit">
+                      <input
+                        aria-label={t('quickcalc.variables.name')}
+                        value={editName}
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={event => setEditName(event.target.value)}
+                        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitEdit(); } }}
+                      />
+                      <input
+                        aria-label={t('quickcalc.variables.value')}
+                        value={editValue}
+                        inputMode="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={event => setEditValue(event.target.value)}
+                        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitEdit(); } }}
+                      />
+                      <button type="button" className="quickcalc__link" onClick={submitEdit}>
+                        {t('quickcalc.variables.save')}
+                      </button>
+                      <button type="button" className="quickcalc__link" onClick={() => { setEditing(null); setError(null); }}>
+                        {t('quickcalc.variables.cancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="quickcalc__var-name"
+                        onClick={() => onInsert(variable.name)}
+                        title={t('quickcalc.variables.insert')}
+                      >
+                        {variable.name}
+                      </button>
+                      <span className="quickcalc__var-value">= {formatCalcNumber(variable.value)}</span>
+                      <button type="button" className="quickcalc__link" onClick={() => startEdit(variable)}>
+                        {t('quickcalc.variables.edit')}
+                      </button>
+                      <button type="button" className="quickcalc__link" onClick={() => remove(variable)}>
+                        {t('quickcalc.variables.delete')}
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="quickcalc__var-add">
+            <input
+              aria-label={t('quickcalc.variables.name')}
+              placeholder={t('quickcalc.variables.name')}
+              value={name}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={event => setName(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitAdd(); } }}
+            />
+            <input
+              aria-label={t('quickcalc.variables.value')}
+              placeholder={t('quickcalc.variables.value')}
+              value={value}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={event => setValue(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitAdd(); } }}
+            />
+            <button type="button" className="quickcalc__link" onClick={submitAdd}>
+              {t('quickcalc.variables.add')}
+            </button>
+          </div>
+          {error ? <p className="quickcalc__error" role="alert">{errorText(error)}</p> : null}
+          <div className="quickcalc__var-pending">
+            <span>{t('quickcalc.variables.pending')}</span>
+            {PENDING_SAMPLE_VARIABLES.map(sample => (
+              <span key={sample} className="quickcalc__pending-chip" title={t('quickcalc.variables.pending_hint')}>
+                {sample}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }

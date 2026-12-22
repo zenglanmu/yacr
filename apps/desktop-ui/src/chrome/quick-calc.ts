@@ -51,7 +51,7 @@ export const INITIAL_CALC_STATE: CalcState = Object.freeze({
 });
 
 /** Which operand transform a unary key applies. */
-export type CalcUnaryKind = 'square' | 'inverse';
+export type CalcUnaryKind = 'square' | 'inverse' | 'cube';
 
 /** The number shown as the main line (expression, then last result, then `0`). */
 export function calcDisplay(state: CalcState): string {
@@ -349,14 +349,18 @@ export function clearCalc(state: CalcState): CalcState {
  * Apply a unary key to the current operand (the typed expression, else the last
  * result).
  *
- * `square` appends `^2`; `inverse` wraps the operand as `1/(…)`. With neither an
- * expression nor a value there is nothing to transform, so the state is returned
- * untouched rather than inventing a `0`.
+ * `square` appends `^2`, `cube` appends `^3`, and `inverse` wraps the operand
+ * as `1/(…)`. With neither an expression nor a value there is nothing to
+ * transform, so the state is returned untouched rather than inventing a `0`.
  */
 export function applyCalcUnary(state: CalcState, kind: CalcUnaryKind): CalcState {
   const expression = state.expression !== '' ? state.expression : state.value;
   if (expression === '') return state;
-  const next = kind === 'square' ? `${expression}^2` : `1/(${expression})`;
+  const next = kind === 'square'
+    ? `${expression}^2`
+    : kind === 'cube'
+      ? `${expression}^3`
+      : `1/(${expression})`;
   return { ...state, expression: next, value: '', error: false, justEvaluated: false };
 }
 

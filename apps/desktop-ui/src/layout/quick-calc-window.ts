@@ -8,68 +8,42 @@
 // overhang an edge only as far as `PALETTE_MIN_VISIBLE_WIDTH`, and never lets
 // the header leave vertically.
 //
-// This module owns only what is QuickCalc's own: the two mode widths, the
-// matching nominal heights used to anchor the first placement near the
-// lower-right corner, and the thin wrappers that name the viewport as the layer.
-// No React, no DOM, so `test/quickcalc-window.test.ts` can pin every edge.
+// This module owns only what is QuickCalc's own: the palette width, the
+// nominal height used to anchor the first placement near the lower-right
+// corner, and the thin wrappers that name the viewport as the layer. No React,
+// no DOM, so `test/quickcalc-window.test.ts` can pin every edge.
 import { clampGeometry, clampWidth, moveGeometry } from './palette-window.ts';
 import type { PaletteGeometry, PaletteLayerSize } from './palette-window.ts';
 
-/** Which keypad the window currently shows. */
+/** The historical mode token; the four function areas share one palette. */
 export type QuickCalcMode = 'basic' | 'scientific';
 
 /**
- * The basic card's width. It is the width the old modal used, and it keeps the
- * familiar 4-column numeric keypad at the same key module as before.
+ * The QuickCalc palette width. It keeps the five-column Number Pad and the
+ * five-column Scientific area at one shared key module, close to the compact
+ * portrait palette of the 2024 layout.
  */
-export const QUICKCALC_BASIC_WIDTH = 384;
+export const QUICKCALC_BASIC_WIDTH = 280;
 
 /**
- * The scientific card is exactly one key column wider than the basic one, so
- * the function strip above the keypad uses the *same* key module as the digits
- * instead of inventing a second rhythm.
+ * Scientific is a collapsible area inside the same palette, not a wider card,
+ * so both tokens resolve to the same width.
  */
-export const QUICKCALC_SCIENTIFIC_WIDTH = 473;
+export const QUICKCALC_SCIENTIFIC_WIDTH = QUICKCALC_BASIC_WIDTH;
 
 /**
- * The nominal card heights. They are only used to anchor the first placement
- * (`top = viewport - margin - height`); the real height is content-driven and
- * clamped by the viewport in CSS.
- *
- * The CSS cap is `100dvh - top - 16px`, i.e. the *same* nominal height, so the
- * card can never be taller than this anchor without scrolling. The basic
- * card's history row + display + meta + the six-row keypad measure ~460px:
- * anchoring at 440 left the keypad's last row cut in half behind the footer on
- * a 1080p host, so the anchor carries the measured content height plus the
- * gap that separates the keypad from the units section below it.
+ * The nominal palette height, used to anchor the first placement
+ * (`top = viewport - margin - height`). The real height is content-driven and
+ * clamped by the viewport in CSS; with all four panels expanded the body
+ * scrolls, which is the same behavior as the official palette.
  */
-export const QUICKCALC_BASIC_HEIGHT = 470;
+export const QUICKCALC_BASIC_HEIGHT = 720;
 
 /**
- * The scientific card keeps the *same* content above the keypad and appends two
- * strips to it, so its anchor is the basic one plus exactly those strips.
- *
- * Measured through the real host (WebKitGTK at dpr 1, 1920×1011 DOM) with the
- * scientific keypad showing: 30px header + 149px above the keypad (history,
- * display, meta, their 9px gaps and the body's padding) + 106px function grid
- * (3 rows of 32px + 2×5px) + 9px gap + 69px extras grid (2 rows) + 9px gap +
- * 254px keypad (7 rows of 32px + 6×5px) + 41px footer + 2px borders = 669px.
- *
- * The previous 552px anchor capped the card 117px short of that, so the keypad's
- * `. =`, `3 + ± 0` and part of the `6 - 1 2` row sat below the body's visible
- * bottom (the footer's top edge) and only a scroll revealed them. 672 is the
- * measured 669 plus a 3px guard for the font-metric drift the Windows/macOS
- * hosts may show. The basic anchor stays at 470 for the placement contract it
- * already ships with (it leaves 6px of the keypad's last row to scroll).
- *
- * Like the basic anchor this one is measured with a fresh History list. Once
- * History reaches its own 92px cap (`.quickcalc__history-list`), the same 78px
- * of extra rows push both keypads down (measured: scientific keypad bottom 75px
- * below the body's visible bottom, basic 84px), so a long session scrolls the
- * keypad instead of resizing the card. Anchoring for the capped History instead
- * would need 750px, which no longer fits a 768px-tall laptop window.
+ * Both modes share the same palette height; Scientific is one of the four
+ * collapsible areas inside it.
  */
-export const QUICKCALC_SCIENTIFIC_HEIGHT = 672;
+export const QUICKCALC_SCIENTIFIC_HEIGHT = QUICKCALC_BASIC_HEIGHT;
 
 /**
  * The gap kept between the window and every viewport edge. It mirrors the CSS

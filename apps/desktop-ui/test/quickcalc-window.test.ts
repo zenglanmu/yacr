@@ -1,4 +1,4 @@
-// Contract tests for QuickCalc's floating-window geometry.
+// Contract tests for QuickCalc's floating-window geometry and official layout.
 //
 // QuickCalc is the one non-modal calculator float: `position: fixed` in viewport
 // coordinates, dragged by its header, closable and reopenable without losing
@@ -10,17 +10,17 @@
 //   * a drag clamps at every edge, and the horizontal clamp still keeps 80px of
 //     width visible so the header never becomes ungrabbable;
 //   * a viewport too small for the card still keeps the header reachable;
-//   * the two mode widths match the stylesheet's `min(width, 100vw - 16px)`.
+//   * the palette width matches the stylesheet's `min(width, 100vw - 16px)`.
 //
 // `.ts` by filename only: Node's type stripping runs it, `tsc` never sees it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readCss, readModule } from './helpers.ts';
 import {
   PALETTE_HEADER_HEIGHT,
   PALETTE_MIN_VISIBLE_WIDTH,
 } from '../src/layout/palette-window.ts';
-import { readCss, readModule } from './helpers.ts';
 import {
   QUICKCALC_BASIC_HEIGHT,
   QUICKCALC_BASIC_WIDTH,
@@ -38,69 +38,55 @@ import {
 
 const VIEWPORT = { width: 1280, height: 800 };
 
-test('the scientific card is one key column wider and taller than the basic one', () => {
-  assert.equal(QUICKCALC_BASIC_WIDTH, 384);
-  assert.equal(QUICKCALC_SCIENTIFIC_WIDTH, 473);
-  assert.equal(QUICKCALC_BASIC_HEIGHT, 470);
-  assert.equal(QUICKCALC_SCIENTIFIC_HEIGHT, 672);
-  assert.ok(QUICKCALC_SCIENTIFIC_WIDTH > QUICKCALC_BASIC_WIDTH, 'the function strip needs its own column');
-  assert.ok(QUICKCALC_SCIENTIFIC_HEIGHT > QUICKCALC_BASIC_HEIGHT, 'three function rows need height');
+test('the four function areas share one palette width and height', () => {
+  assert.equal(QUICKCALC_BASIC_WIDTH, 280);
+  assert.equal(QUICKCALC_SCIENTIFIC_WIDTH, QUICKCALC_BASIC_WIDTH);
+  assert.equal(QUICKCALC_BASIC_HEIGHT, 720);
+  assert.equal(QUICKCALC_SCIENTIFIC_HEIGHT, QUICKCALC_BASIC_HEIGHT);
   assert.equal(quickCalcNominalWidth('basic'), QUICKCALC_BASIC_WIDTH);
-  assert.equal(quickCalcNominalWidth('scientific'), QUICKCALC_SCIENTIFIC_WIDTH);
+  assert.equal(quickCalcNominalWidth('scientific'), QUICKCALC_BASIC_WIDTH);
   assert.equal(quickCalcNominalHeight('basic'), QUICKCALC_BASIC_HEIGHT);
-  assert.equal(quickCalcNominalHeight('scientific'), QUICKCALC_SCIENTIFIC_HEIGHT);
+  assert.equal(quickCalcNominalHeight('scientific'), QUICKCALC_BASIC_HEIGHT);
 });
 
-test('the scientific anchor covers both function strips above the keypad', () => {
-  // Measured in the real host: the scientific card is the basic card plus two
-  // grids and their two 9px gaps, i.e. 106 + 9 + 69 + 9 = 193px of extra
-  // content. The 552px anchor did not carry them, so the keypad's last rows
-  // (`. =`, `3 + ± 0` and part of the row above) ended up 117px below the
-  // body's visible bottom and only a scroll revealed them.
-  const strips = 106 + 9 + 69 + 9;
-  assert.ok(
-    QUICKCALC_SCIENTIFIC_HEIGHT - QUICKCALC_BASIC_HEIGHT >= strips,
-    'the scientific anchor leaves room for the function strips instead of scrolling the keypad',
-  );
-  // A 1011px-tall host DOM (the measured one) still places the taller card
-  // fully on-screen with the promised 16px gutter at the bottom.
+test('the nominal height anchors the expanded palette near the lower-right corner', () => {
   const host = { width: 1920, height: 1011 };
   const placement = defaultQuickCalcGeometry(
     host,
-    quickCalcWidth('scientific', host.width),
-    quickCalcNominalHeight('scientific'),
+    quickCalcWidth('basic', host.width),
+    quickCalcNominalHeight('basic'),
   );
   assert.equal(placement.left + placement.width, host.width - QUICKCALC_EDGE_MARGIN);
-  assert.equal(placement.top + QUICKCALC_SCIENTIFIC_HEIGHT, host.height - QUICKCALC_EDGE_MARGIN);
+  assert.equal(placement.top + QUICKCALC_BASIC_HEIGHT, host.height - QUICKCALC_EDGE_MARGIN);
   assert.ok(placement.top > 0, 'the anchor still opens below the header row');
 });
 
 test('the clamp width follows min(nominal, 100vw - 16px)', () => {
-  // A desktop viewport gets the full mode width.
+  // A desktop viewport gets the full palette width.
   assert.equal(quickCalcWidth('basic', VIEWPORT.width), QUICKCALC_BASIC_WIDTH);
-  assert.equal(quickCalcWidth('scientific', VIEWPORT.width), QUICKCALC_SCIENTIFIC_WIDTH);
-  // A viewport narrower than the card hands over the whole width minus the gutter.
-  assert.equal(quickCalcWidth('scientific', 400), 400 - QUICKCALC_EDGE_MARGIN);
-  assert.equal(quickCalcWidth('basic', 300), 300 - QUICKCALC_EDGE_MARGIN);
-  // Below the shared 280px floor the floor wins, so the card stays usable.
+  assert.equal(quickCalcWidth('scientific', VIEWPORT.width), QUICKCALC_BASIC_WIDTH);
+  // The 280px floor is also the nominal width, so a narrower viewport keeps the
+  // floor and the card stays usable.
+  assert.equal(quickCalcWidth('scientific', 400), QUICKCALC_BASIC_WIDTH);
+  assert.equal(quickCalcWidth('basic', 300), QUICKCALC_BASIC_WIDTH);
   assert.equal(quickCalcWidth('scientific', 200), 280);
   assert.equal(quickCalcWidth('basic', 200), 280);
   // No measurement is not an instruction: the nominal width is kept.
-  assert.equal(quickCalcWidth('scientific', undefined), QUICKCALC_SCIENTIFIC_WIDTH);
-  assert.equal(quickCalcWidth('scientific', Number.NaN), QUICKCALC_SCIENTIFIC_WIDTH);
+  assert.equal(quickCalcWidth('scientific', undefined), QUICKCALC_BASIC_WIDTH);
+  assert.equal(quickCalcWidth('scientific', Number.NaN), QUICKCALC_BASIC_WIDTH);
   assert.equal(quickCalcWidth('basic', 0), QUICKCALC_BASIC_WIDTH);
 });
 
 test('the first placement is a lower-right corner inside the viewport', () => {
   const placement = defaultQuickCalcGeometry(VIEWPORT, quickCalcWidth('basic', VIEWPORT.width));
-  assert.deepEqual(placement, { left: 880, top: 314, width: 384 });
+  assert.deepEqual(placement, { left: 984, top: 64, width: 280 });
   // Fully on-screen with the promised gutter on the right and at the bottom.
   assert.equal(placement.left + placement.width, VIEWPORT.width - QUICKCALC_EDGE_MARGIN);
   assert.equal(placement.top + QUICKCALC_BASIC_HEIGHT, VIEWPORT.height - QUICKCALC_EDGE_MARGIN);
   assert.ok(placement.left >= 0 && placement.top >= 0);
-  // Right half, lower half: it never drifts to the palette's left dock.
+  // Right half, upper-middle: it never drifts to the palette's left dock.
   assert.ok(placement.left > VIEWPORT.width / 2);
-  assert.ok(placement.top > VIEWPORT.height / 3);
+  assert.ok(placement.top < VIEWPORT.height / 3);
 });
 
 test('a drag clamps at all four edges', () => {
@@ -114,7 +100,7 @@ test('a drag clamps at all four edges', () => {
   // Bottom: the whole header stays reachable inside the viewport.
   assert.equal(moveQuickCalc(start, 0, 10000, VIEWPORT).top, VIEWPORT.height - PALETTE_HEADER_HEIGHT);
   // An interior move is exact and never changes the width.
-  assert.deepEqual(moveQuickCalc(start, -120, -80, VIEWPORT), { left: 760, top: 234, width: 384 });
+  assert.deepEqual(moveQuickCalc(start, -120, -40, VIEWPORT), { left: 864, top: 24, width: 280 });
 });
 
 test('a stored placement is re-clamped after the viewport changes', () => {
@@ -129,8 +115,8 @@ test('a tiny viewport still keeps the header reachable', () => {
   const tiny = { width: 200, height: 120 };
   const placement = defaultQuickCalcGeometry(
     tiny,
-    quickCalcWidth('scientific', tiny.width),
-    quickCalcNominalHeight('scientific'),
+    quickCalcWidth('basic', tiny.width),
+    quickCalcNominalHeight('basic'),
   );
   // The floor width is kept (the card overhangs, but it stays usable) and the
   // header is pinned to the top so it can always be grabbed.
@@ -186,29 +172,89 @@ test('the header drag reuses the shared predicate and pointer capture', async ()
   assert.ok(source.includes('useSyncExternalStore(subscribePlacement'));
 });
 
-test('the keypad keeps the familiar numeric block and wires the scientific keys', async () => {
+test('the palette follows the official toolbar, display and four-area order', async () => {
+  const source = await readModule('components/QuickCalcDialog.tsx');
+  // Toolbar order: Clear, Clear History, Paste, then the four geometry tools
+  // and Help.
+  const toolbar = [
+    'quickcalc.clear',
+    'quickcalc.history.clear',
+    'quickcalc.paste_command_line',
+    'quickcalc.tool.get_coordinates',
+    'quickcalc.tool.distance',
+    'quickcalc.tool.angle',
+    'quickcalc.tool.intersection',
+    'quickcalc.tool.help',
+  ];
+  const toolbarPositions = toolbar.map(key => source.indexOf(`t('${key}')`));
+  assert.ok(toolbarPositions.every(position => position >= 0), 'every toolbar button is rendered');
+  assert.deepEqual([...toolbarPositions].sort((a, b) => a - b), toolbarPositions,
+    'the toolbar keeps the official icon order');
+  assert.ok(source.includes('className="quickcalc__toolbar"'));
+  assert.ok(source.includes("t('quickcalc.unavailable')"));
+  assert.ok(source.includes('shell.setCommand(calcCopyText(calc, bindings))'));
+  assert.ok(source.includes('shell.setCommandLineOpen(true)'));
+  // History above the input, input above the mode bar, then the four areas.
+  const history = source.indexOf('<QuickCalcHistoryPanel');
+  const display = source.indexOf('quickcalc__display');
+  const modebar = source.indexOf('quickcalc__modebar');
+  const keys = source.indexOf('quickcalc__keys');
+  const funcs = source.indexOf('quickcalc__funcs');
+  const units = source.indexOf('<QuickCalcUnitsPanel');
+  const variables = source.indexOf('<QuickCalcVariablesPanel');
+  assert.ok(history >= 0 && history < display, 'History is above the input box');
+  assert.ok(display < modebar && modebar < keys, 'the mode bar sits above the Number Pad');
+  assert.ok(keys < funcs && funcs < units && units < variables,
+    'Number Pad, Scientific, Units Conversion, Variables keep the official order');
+  assert.ok(source.includes('className="quickcalc__modebar"'));
+  assert.ok(source.includes("t('quickcalc.basic_mode')"));
+  assert.ok(source.includes('aria-expanded={allOpen}'));
+  // Collapsing is per area (four QuickCalcPanelHeader calls) and the More/Less
+  // toggle covers all of them.
+  assert.equal(source.split('<QuickCalcPanelHeader').length - 1, 2);
+  assert.ok(source.includes('toggleAllPanels'));
+});
+
+test('the keypad keeps the official five-column rows and wires every key', async () => {
   const source = await readModule('components/QuickCalcDialog.tsx');
   for (const digit of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0']) {
     assert.ok(source.includes(`tokenKey('${digit}', null, '${digit}', 'digit')`), `digit ${digit} is unchanged`);
   }
-  assert.ok(source.includes("key('±', 'quickcalc.plus_minus'"));
   assert.ok(source.includes("tokenKey('.', 'quickcalc.decimal', '.')"));
+  assert.ok(source.includes("tokenKey('/', 'quickcalc.divide', '/')"));
+  assert.ok(source.includes("tokenKey('*', 'quickcalc.multiply', '*')"));
+  assert.ok(source.includes("tokenKey('+', 'quickcalc.plus', '+')"));
+  assert.ok(source.includes("tokenKey('-', 'quickcalc.minus', '-')"));
+  assert.ok(source.includes("tokenKey('(', 'quickcalc.open_paren', '(')"));
+  assert.ok(source.includes("tokenKey(')', 'quickcalc.close_paren', ')')"));
+  assert.ok(source.includes("tokenKey('√', 'quickcalc.sci.sqrt', 'sqrt(', 'action')"));
+  assert.ok(source.includes("fnKey('pi', 'quickcalc.sci.pi', 'pi')"));
   assert.ok(source.includes("key('=', 'quickcalc.equals', evaluateCalc, 'equals')"));
+  assert.ok(source.includes("unaryKey('x²', 'quickcalc.sci.square', 'square')"));
+  assert.ok(source.includes("unaryKey('x³', 'quickcalc.sci.cube', 'cube')"));
+  assert.ok(source.includes("fnKey('x^y', 'quickcalc.sci.power', '^')"));
+  assert.ok(source.includes("unaryKey('1/x', 'quickcalc.sci.inverse', 'inverse')"));
+  assert.ok(source.includes("key('MS', 'quickcalc.memory_store', memoryStoreCalc, 'action')"));
+  assert.ok(source.includes("key('M+', 'quickcalc.memory_add', memoryAddCalc, 'action')"));
+  assert.ok(source.includes("key('MR', 'quickcalc.memory_recall', memoryRecallCalc, 'action')"));
+  assert.ok(source.includes("key('MC', 'quickcalc.memory_clear', memoryClearCalc, 'action')"));
   // Every scientific key is implemented by the engine, never a placeholder.
   for (const [face, keyName, token] of [
     ['sin', 'quickcalc.sci.sin', 'sin('],
     ['cos', 'quickcalc.sci.cos', 'cos('],
     ['tan', 'quickcalc.sci.tan', 'tan('],
+    ['log', 'quickcalc.sci.log', 'log('],
+    ['10^', 'quickcalc.sci.ten_pow', '10^('],
     ['asin', 'quickcalc.sci.asin', 'asin('],
     ['acos', 'quickcalc.sci.acos', 'acos('],
     ['atan', 'quickcalc.sci.atan', 'atan('],
     ['ln', 'quickcalc.sci.ln', 'ln('],
-    ['log', 'quickcalc.sci.log', 'log('],
-    ['sqrt', 'quickcalc.sci.sqrt', 'sqrt('],
+    ['e^x', 'quickcalc.sci.exp', 'exp('],
+    ['r2d', 'quickcalc.sci.r2d', 'r2d('],
+    ['d2r', 'quickcalc.sci.d2r', 'd2r('],
     ['abs', 'quickcalc.sci.abs', 'abs('],
-    ['xʸ', 'quickcalc.sci.power', '^'],
-    ['π', 'quickcalc.sci.pi', 'pi'],
-    ['e', 'quickcalc.sci.e', 'e'],
+    ['rnd', 'quickcalc.sci.rnd', 'rnd('],
+    ['trunc', 'quickcalc.sci.trunc', 'trunc('],
   ]) {
     assert.ok(
       source.includes(`fnKey('${face}', '${keyName}', '${token}')`),
@@ -216,12 +262,10 @@ test('the keypad keeps the familiar numeric block and wires the scientific keys'
     );
   }
   assert.ok(source.includes('appendCalcToken(state, value)'), 'the function keys share one token transition');
-  assert.ok(source.includes("unaryKey('x²', 'quickcalc.sci.square', 'square')"));
-  assert.ok(source.includes("unaryKey('1/x', 'quickcalc.sci.inverse', 'inverse')"));
   assert.ok(source.includes('applyCalcUnary(state, kind)'), 'the unary keys share one transform transition');
   assert.ok(source.includes('toggleCalcAngle(state)'), 'the DEG/RAD switch is wired');
-  assert.ok(source.includes("inputMode={scientific ? 'text' : 'decimal'}"));
-  assert.ok(source.includes('aria-pressed={mode === value}'));
+  assert.ok(source.includes('inputMode="text"'));
+  assert.ok(source.includes('aria-label={label}'));
 });
 
 test('the stylesheet stacks the float above quick-view and below the popup layer', async () => {
@@ -234,7 +278,7 @@ test('the stylesheet stacks the float above quick-view and below the popup layer
   const window = rule('.quickcalc-window');
   assert.match(window, /position:\s*fixed/);
   assert.match(window, /z-index:\s*55/);
-  assert.match(window, /width:\s*min\(384px, calc\(100vw - 16px\)\)/);
+  assert.match(window, /width:\s*min\(280px, calc\(100vw - 16px\)\)/);
   assert.match(window, /max-height:\s*calc\(100vh - var\(--quickcalc-top\) - 16px\)/);
   assert.match(window, /max-height:\s*calc\(100dvh - var\(--quickcalc-top\) - 16px\)/);
   // 55 is above `.quick-view` (50) and the palette layer (10), below `.popup-overlay` (60).
@@ -244,11 +288,13 @@ test('the stylesheet stacks the float above quick-view and below the popup layer
   const own = Number(/z-index:\s*(\d+)/.exec(window)[1]);
   assert.ok(own > quickView && own > paletteLayer, 'the float is above the drawing chrome');
   assert.ok(own < overlay, 'a modal still covers the float');
-  // Scientific mode is one key column wider and the keypad is the same module.
-  assert.match(rule('.quickcalc-window.is-scientific'), /width:\s*min\(473px, calc\(100vw - 16px\)\)/);
-  assert.match(rule('.quickcalc__keys'), /repeat\(4, minmax\(0, 1fr\)\)/);
+  // Both key areas use the same five-column module.
+  assert.match(rule('.quickcalc__keys'), /repeat\(5, minmax\(0, 1fr\)\)/);
   assert.match(rule('.quickcalc__funcs'), /repeat\(5, minmax\(0, 1fr\)\)/);
-  assert.match(rule('.quickcalc__funcs'), /grid-auto-flow:\s*column/);
+  assert.doesNotMatch(rule('.quickcalc__funcs'), /grid-auto-flow:\s*column/);
+  assert.ok(css.includes('.quickcalc__toolbar'));
+  assert.ok(css.includes('.quickcalc__modebar'));
+  assert.ok(css.includes('.quickcalc__section-toggle'));
   // Coarse pointers get 40px touch targets.
   assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?\.quickcalc__key \{ height: 40px; \}/);
   assert.match(rule('.quickcalc-window__head'), /cursor:\s*grab/);

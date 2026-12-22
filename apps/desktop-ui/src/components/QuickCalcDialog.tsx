@@ -1,4 +1,4 @@
-// QuickCalc: a non-modal, draggable calculator float with two keypads.
+// QuickCalc: a non-modal, draggable calculator float.
 //
 // It is deliberately **not** a dialog: no scrim, no focus trap, no
 // `aria-modal`. The drawing stays visible and usable around it, Escape closes it
@@ -7,26 +7,26 @@
 // where the user put it for the rest of the session (a module-level store, the
 // same idea as the palette windows), so close/reopen restores the position.
 //
+// The palette follows the 2024 QuickCalc layout: a top toolbar (Clear, Clear
+// History, Paste value to command line, the geometry tools and Help), the
+// History area above the input box, a Basic Calculator Mode bar, then four
+// collapsible function areas — Number Pad, Scientific, Units Conversion and
+// Variables. Every key on screen is implemented by the engine; unmodelled
+// geometry tools are disabled with a short neutral title, never fake buttons.
+//
 // The pure pieces live outside the chrome:
 //   * `properties/quickcalc-engine.ts` extends the base arithmetic with
-//     variables and the new scientific functions (Angle/History aware);
+//     variables and the scientific functions (Angle/History aware);
 //   * `properties/quickcalc-history.ts`, `quickcalc-variables.ts` and
 //     `quickcalc-units.ts` own the History, Variables and Units models;
 //   * `layout/quick-calc-window.ts` owns placement/clamping (pure, no DOM);
 //   * this file owns the chrome, the pointer session and the keyboard.
-//
-// The keypad keeps the familiar AutoCAD 4-column numeric block (7 8 9 / 4 5 6 /
-// 1 2 3 / ± 0 .) in **both** modes. Scientific mode adds one 5-column function
-// strip above it, ordered by family down each column — direct trig, inverse
-// trig, logarithms/roots, powers, constants/reciprocal — and a DEG/RAD switch
-// beside the mode switch. Every key on screen is implemented by the engine;
-// there is no placeholder key and no invented function.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
-import { Button, IconButton } from './primitives.tsx';
-import { useI18n } from '../context.ts';
-import { writeClipboardText } from '../clipboard.ts';
+import type { IconName } from '../icons.tsx';
+import { IconButton } from './primitives.tsx';
+import { useI18n, useShell } from '../context.ts';
 import {
   INITIAL_CALC_STATE,
   appendCalcToken,
@@ -42,10 +42,10 @@ import {
   memoryAddCalc,
   memoryClearCalc,
   memoryRecallCalc,
+  memoryStoreCalc,
   setCalcExpression,
   submitCalc,
   toggleCalcAngle,
-  toggleSignCalc,
 } from '../properties/quickcalc-engine.ts';
 import type { CalcState, CalcUnaryKind } from '../properties/quickcalc-engine.ts';
 import {
@@ -63,18 +63,17 @@ import {
 } from '../properties/quickcalc-variables.ts';
 import {
   QuickCalcHistoryPanel,
+  QuickCalcPanelHeader,
   QuickCalcUnitsPanel,
   QuickCalcVariablesPanel,
 } from './quickcalc-panels.tsx';
 import {
-  QUICKCALC_EDGE_MARGIN,
   clampQuickCalc,
   defaultQuickCalcGeometry,
   moveQuickCalc,
   quickCalcNominalHeight,
   quickCalcWidth,
 } from '../layout/quick-calc-window.ts';
-import type { QuickCalcMode } from '../layout/quick-calc-window.ts';
 import { isDragHandleTarget } from '../layout/palette-window.ts';
 import type { DragTargetLike, PaletteGeometry, PaletteLayerSize } from '../layout/palette-window.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
@@ -113,125 +112,100 @@ function fnKey(face: string, labelKey: string, value: string): CalcKey {
   return key(face, labelKey, state => appendCalcToken(state, value), 'func');
 }
 
-/** A scientific key that transforms the current operand. */
+/** A key that transforms the current operand. */
 function unaryKey(face: string, labelKey: string, kind: CalcUnaryKind): CalcKey {
   return key(face, labelKey, state => applyCalcUnary(state, kind), 'func');
 }
 
-// The shared top rows: memory and parentheses/backspace/divide.
-const TOP_ROWS: readonly (readonly CalcKey[])[] = Object.freeze([
+/**
+ * The five-column Number Pad in its official row order: clear / backspace /
+ * square root / divide / reciprocal, digits with the operator column and the
+ * power keys, then 0 . pi ( ), and the memory row.
+ */
+const NUMBER_PAD_ROWS: readonly (readonly CalcKey[])[] = Object.freeze([
   Object.freeze([
-    key('MC', 'quickcalc.memory_clear', memoryClearCalc, 'action'),
-    key('MR', 'quickcalc.memory_recall', memoryRecallCalc, 'action'),
-    key('M+', 'quickcalc.memory_add', memoryAddCalc, 'action'),
     key('C', 'quickcalc.clear', clearCalc, 'action'),
-  ]),
-  Object.freeze([
-    tokenKey('(', 'quickcalc.open_paren', '('),
-    tokenKey(')', 'quickcalc.close_paren', ')'),
     key('⌫', 'quickcalc.backspace', backspaceCalc, 'action'),
-    tokenKey('/', 'quickcalc.divide', '/'),
-  ]),
-  Object.freeze([
     tokenKey('√', 'quickcalc.sci.sqrt', 'sqrt(', 'action'),
+    tokenKey('/', 'quickcalc.divide', '/'),
     unaryKey('1/x', 'quickcalc.sci.inverse', 'inverse'),
   ]),
-]);
-
-// The familiar numeric block. It is identical in both modes on purpose: a
-// scientific toggle must never move the digits the user already knows.
-const NUMERIC_ROWS: readonly (readonly CalcKey[])[] = Object.freeze([
   Object.freeze([
     tokenKey('7', null, '7', 'digit'),
     tokenKey('8', null, '8', 'digit'),
     tokenKey('9', null, '9', 'digit'),
-    tokenKey('×', 'quickcalc.multiply', '*'),
+    tokenKey('*', 'quickcalc.multiply', '*'),
+    unaryKey('x²', 'quickcalc.sci.square', 'square'),
   ]),
   Object.freeze([
     tokenKey('4', null, '4', 'digit'),
     tokenKey('5', null, '5', 'digit'),
     tokenKey('6', null, '6', 'digit'),
-    tokenKey('-', 'quickcalc.minus', '-'),
+    tokenKey('+', 'quickcalc.plus', '+'),
+    unaryKey('x³', 'quickcalc.sci.cube', 'cube'),
   ]),
   Object.freeze([
     tokenKey('1', null, '1', 'digit'),
     tokenKey('2', null, '2', 'digit'),
     tokenKey('3', null, '3', 'digit'),
-    tokenKey('+', 'quickcalc.plus', '+'),
+    tokenKey('-', 'quickcalc.minus', '-'),
+    fnKey('x^y', 'quickcalc.sci.power', '^'),
   ]),
   Object.freeze([
-    key('±', 'quickcalc.plus_minus', toggleSignCalc, 'action'),
     tokenKey('0', null, '0', 'digit'),
     tokenKey('.', 'quickcalc.decimal', '.'),
+    fnKey('pi', 'quickcalc.sci.pi', 'pi'),
+    tokenKey('(', 'quickcalc.open_paren', '('),
+    tokenKey(')', 'quickcalc.close_paren', ')'),
+  ]),
+  Object.freeze([
     key('=', 'quickcalc.equals', evaluateCalc, 'equals'),
+    key('MS', 'quickcalc.memory_store', memoryStoreCalc, 'action'),
+    key('M+', 'quickcalc.memory_add', memoryAddCalc, 'action'),
+    key('MR', 'quickcalc.memory_recall', memoryRecallCalc, 'action'),
+    key('MC', 'quickcalc.memory_clear', memoryClearCalc, 'action'),
   ]),
 ]);
 
-/**
- * The scientific strip, written as five **columns** and rendered with
- * `grid-auto-flow: column` so each family reads downward:
- * trig, inverse trig, logs/roots, powers, constants/reciprocal.
- */
-const FUNCTION_COLUMNS: readonly (readonly CalcKey[])[] = Object.freeze([
+/** The five-column Scientific area in its official three-row order. */
+const SCIENTIFIC_ROWS: readonly (readonly CalcKey[])[] = Object.freeze([
   Object.freeze([
     fnKey('sin', 'quickcalc.sci.sin', 'sin('),
     fnKey('cos', 'quickcalc.sci.cos', 'cos('),
     fnKey('tan', 'quickcalc.sci.tan', 'tan('),
+    fnKey('log', 'quickcalc.sci.log', 'log('),
+    fnKey('10^', 'quickcalc.sci.ten_pow', '10^('),
   ]),
   Object.freeze([
     fnKey('asin', 'quickcalc.sci.asin', 'asin('),
     fnKey('acos', 'quickcalc.sci.acos', 'acos('),
     fnKey('atan', 'quickcalc.sci.atan', 'atan('),
-  ]),
-  Object.freeze([
     fnKey('ln', 'quickcalc.sci.ln', 'ln('),
-    fnKey('log', 'quickcalc.sci.log', 'log('),
-    fnKey('sqrt', 'quickcalc.sci.sqrt', 'sqrt('),
+    fnKey('e^x', 'quickcalc.sci.exp', 'exp('),
   ]),
   Object.freeze([
+    fnKey('r2d', 'quickcalc.sci.r2d', 'r2d('),
+    fnKey('d2r', 'quickcalc.sci.d2r', 'd2r('),
     fnKey('abs', 'quickcalc.sci.abs', 'abs('),
-    unaryKey('x²', 'quickcalc.sci.square', 'square'),
-    fnKey('xʸ', 'quickcalc.sci.power', '^'),
-  ]),
-  Object.freeze([
-    fnKey('π', 'quickcalc.sci.pi', 'pi'),
-    fnKey('e', 'quickcalc.sci.e', 'e'),
+    fnKey('rnd', 'quickcalc.sci.rnd', 'rnd('),
+    fnKey('trunc', 'quickcalc.sci.trunc', 'trunc('),
   ]),
 ]);
 
-const FUNCTION_KEYS: readonly CalcKey[] = Object.freeze(FUNCTION_COLUMNS.flat());
+type PanelKey = 'numberPad' | 'scientific' | 'units' | 'variables';
+type PanelState = Readonly<Record<PanelKey, boolean>>;
 
-/**
- * The additional scientific keys beyond the original three rows: base-10
- * logarithms/10^x, e^x, angle conversion and rounding. Rendered in their own
- * five-column grid so the original function strip keeps its column rhythm.
- */
-const SCIENCE_EXTRA_KEYS: readonly CalcKey[] = Object.freeze([
-  fnKey('log10', 'quickcalc.sci.log10', 'log10('),
-  fnKey('10^x', 'quickcalc.sci.ten_pow', '10^('),
-  fnKey('e^x', 'quickcalc.sci.exp', 'exp('),
-  fnKey('r2d', 'quickcalc.sci.r2d', 'r2d('),
-  fnKey('d2r', 'quickcalc.sci.d2r', 'd2r('),
-  fnKey('rnd', 'quickcalc.sci.rnd', 'rnd('),
-  fnKey('trunc', 'quickcalc.sci.trunc', 'trunc('),
-]);
-
-/** The numeric keypad flattened: top rows then the familiar digit block. */
-const KEYPAD_KEYS: readonly CalcKey[] = Object.freeze([...TOP_ROWS, ...NUMERIC_ROWS].flat());
-
-/** The two mode buttons, in display order. */
-const MODES: readonly (readonly [QuickCalcMode, string])[] = Object.freeze([
-  Object.freeze(['basic', 'quickcalc.mode.basic'] as const),
-  Object.freeze(['scientific', 'quickcalc.mode.scientific'] as const),
-]);
-
-type CopyState = 'idle' | 'copied' | 'failed';
+const INITIAL_PANELS: PanelState = Object.freeze({
+  numberPad: true,
+  scientific: true,
+  units: true,
+  variables: true,
+});
 
 // --- Session placement store ---------------------------------------------
 // One QuickCalc window exists per document, so the store is a single value
 // rather than the palette layer's keyed map. `moved` distinguishes "the user
-// dragged it" (their position wins from now on) from "still at the default"
-// (which is re-solved per mode, because the scientific card is taller).
+// dragged it" (their position wins from now on) from "still at the default".
 
 interface Placement {
   readonly geometry: PaletteGeometry;
@@ -289,15 +263,43 @@ function CalcKeyButton({ item, onRun }: {
   );
 }
 
+/** One toolbar icon button; disabled tools carry the short "Unavailable" title. */
+function ToolButton({
+  icon,
+  label,
+  title,
+  disabled,
+  onClick,
+}: {
+  readonly icon: IconName;
+  readonly label: string;
+  readonly title?: string;
+  readonly disabled?: boolean;
+  readonly onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="quickcalc__tool"
+      aria-label={label}
+      title={title ?? label}
+      disabled={disabled}
+      onClick={disabled ? undefined : onClick}
+    >
+      <Icon name={icon} size={16} />
+    </button>
+  );
+}
+
 interface QuickCalcDialogProps {
   readonly onClose: () => void;
 }
 
 export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
   const { t } = useI18n();
+  const shell = useShell();
   const [calc, setCalc] = useState<CalcState>(INITIAL_CALC_STATE);
-  const [mode, setMode] = useState<QuickCalcMode>('basic');
-  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [panels, setPanels] = useState<PanelState>(INITIAL_PANELS);
   const [dragging, setDragging] = useState(false);
   const [viewport, setViewport] = useState<PaletteLayerSize>(readViewport);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -317,36 +319,43 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
     return () => window.removeEventListener('resize', refresh);
   }, []);
 
-  // The shared panel hook focuses the first control (the mode switch); QuickCalc
-  // wants the expression field, exactly like the old dialog did. Declared after
-  // the hook so this effect runs last and wins the initial focus.
+  // The shared panel hook focuses the first control; QuickCalc wants the
+  // expression field. Declared after the hook so this effect runs last.
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const scientific = mode === 'scientific';
-  const width = quickCalcWidth(mode, viewport.width);
-  const height = quickCalcNominalHeight(mode);
+  const width = quickCalcWidth('basic', viewport.width);
+  const height = quickCalcNominalHeight('basic');
   const placed = stored !== null && stored.moved
     ? stored.geometry
     : defaultQuickCalcGeometry(viewport, width, height);
-  // Width follows the mode, never the stored geometry (the card is not
+  // Width follows the card, never the stored geometry (the card is not
   // resizable), and the whole placement is clamped for the current viewport.
   const view = clampQuickCalc({ ...placed, width }, viewport);
 
   const preview = calcPreview(calc, bindings);
   const display = calcDisplay(calc);
+  const allOpen = panels.numberPad && panels.scientific && panels.units && panels.variables;
+  const unavailable = t('quickcalc.unavailable');
+
+  function togglePanel(panel: PanelKey): void {
+    setPanels(current => ({ ...current, [panel]: !current[panel] }));
+  }
+
+  function toggleAllPanels(): void {
+    const next = !allOpen;
+    setPanels({ numberPad: next, scientific: next, units: next, variables: next });
+  }
 
   function submit(): void {
     const submission = submitCalc(calc, bindings);
     if (submission.entry) pushCalcHistory(submission.entry.expression, submission.entry.result);
     setCalc(submission.state);
-    setCopyState('idle');
   }
 
   function recallHistory(entry: CalcHistoryEntry): void {
     setCalc(state => setCalcExpression(state, recallCalcHistory(entry)));
-    setCopyState('idle');
     inputRef.current?.focus();
   }
 
@@ -355,12 +364,20 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
       const base = state.expression !== '' ? state.expression : '';
       return setCalcExpression(state, base + name);
     });
-    setCopyState('idle');
     inputRef.current?.focus();
   }
 
+  function clearEntry(): void {
+    setCalc(state => clearCalc(state));
+    inputRef.current?.focus();
+  }
+
+  function pasteToCommandLine(): void {
+    shell.setCommand(calcCopyText(calc, bindings));
+    shell.setCommandLineOpen(true);
+  }
+
   function run(item: CalcKey): void {
-    setCopyState('idle');
     if (item.tone === 'equals') {
       submit();
       return;
@@ -369,16 +386,11 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
       setCalc(state => memoryAddCalc(state, bindings));
       return;
     }
-    setCalc(state => item.run(state));
-  }
-
-  async function copyResult(): Promise<void> {
-    try {
-      const copied = await writeClipboardText(calcCopyText(calc, bindings));
-      setCopyState(copied ? 'copied' : 'failed');
-    } catch {
-      setCopyState('failed');
+    if (item.id === 'quickcalc.memory_store') {
+      setCalc(state => memoryStoreCalc(state, bindings));
+      return;
     }
+    setCalc(state => item.run(state));
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLElement>): void {
@@ -431,7 +443,6 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
       ref={panelRef}
       className={[
         'quickcalc-window',
-        scientific ? 'is-scientific' : 'is-basic',
         dragging ? 'is-dragging' : '',
       ].filter(Boolean).join(' ')}
       style={windowStyle}
@@ -452,37 +463,62 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
           <Icon name="settings" size={14} />
           {t('quickcalc.title')}
         </h2>
-        <div className="quickcalc__modes">
-          {MODES.map(([value, labelKey]) => (
-            <button
-              key={value}
-              type="button"
-              className="quickcalc__mode"
-              aria-pressed={mode === value}
-              onClick={() => setMode(value)}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
-        {scientific ? (
-          <button
-            type="button"
-            className="quickcalc__angle"
-            aria-label={calc.angle === 'deg' ? t('quickcalc.angle.deg') : t('quickcalc.angle.rad')}
-            onClick={() => setCalc(state => toggleCalcAngle(state))}
-          >
-            {calc.angle === 'deg' ? 'DEG' : 'RAD'}
-          </button>
-        ) : null}
         <IconButton icon="close" size="xs" label={t('quickcalc.close')} onClick={onClose} />
       </header>
       <div className="quickcalc-window__body">
         <div className="quickcalc">
+          <div className="quickcalc__toolbar" role="toolbar" aria-label={t('quickcalc.title')}>
+            <ToolButton
+              icon="erase"
+              label={t('quickcalc.clear')}
+              onClick={clearEntry}
+            />
+            <ToolButton
+              icon="clearSelection"
+              label={t('quickcalc.history.clear')}
+              onClick={clearCalcHistory}
+            />
+            <ToolButton
+              icon="paste"
+              label={t('quickcalc.paste_command_line')}
+              onClick={pasteToCommandLine}
+            />
+            <span className="quickcalc__tool-sep" aria-hidden="true" />
+            <ToolButton
+              icon="point"
+              label={t('quickcalc.tool.get_coordinates')}
+              title={unavailable}
+              disabled
+            />
+            <ToolButton
+              icon="distance"
+              label={t('quickcalc.tool.distance')}
+              title={unavailable}
+              disabled
+            />
+            <ToolButton
+              icon="angle"
+              label={t('quickcalc.tool.angle')}
+              title={unavailable}
+              disabled
+            />
+            <ToolButton
+              icon="reference"
+              label={t('quickcalc.tool.intersection')}
+              title={unavailable}
+              disabled
+            />
+            <span className="quickcalc__tool-sep" aria-hidden="true" />
+            <ToolButton
+              icon="info"
+              label={t('quickcalc.tool.help')}
+              title={unavailable}
+              disabled
+            />
+          </div>
           <QuickCalcHistoryPanel
             entries={historyEntries}
             onRecall={recallHistory}
-            onClear={clearCalcHistory}
           />
           <input
             ref={inputRef}
@@ -490,12 +526,11 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
             value={display}
             placeholder="0"
             aria-label={t('quickcalc.expression')}
-            inputMode={scientific ? 'text' : 'decimal'}
+            inputMode="text"
             autoComplete="off"
             spellCheck={false}
             onChange={event => {
               setCalc(state => setCalcExpression(state, event.target.value));
-              setCopyState('idle');
             }}
             onKeyDown={event => {
               if (event.key === 'Enter') {
@@ -516,31 +551,73 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
               {calcMemoryActive(calc) ? `M ${formatCalcNumber(calc.memory)}` : t('quickcalc.memory_empty')}
             </span>
           </div>
-          {scientific ? (
-            <div className="quickcalc__funcs">
-              {FUNCTION_KEYS.map(item => <CalcKeyButton key={item.id} item={item} onRun={run} />)}
-            </div>
-          ) : null}
-          {scientific ? (
-            <div className="quickcalc__sci-extra">
-              {SCIENCE_EXTRA_KEYS.map(item => <CalcKeyButton key={item.id} item={item} onRun={run} />)}
-            </div>
-          ) : null}
-          <div className="quickcalc__keys">
-            {KEYPAD_KEYS.map(item => <CalcKeyButton key={item.id} item={item} onRun={run} />)}
+          <div className="quickcalc__modebar">
+            <span className="quickcalc__mode-label">{t('quickcalc.basic_mode')}</span>
+            <button
+              type="button"
+              className="quickcalc__more-less"
+              aria-label={t('quickcalc.panel.more_less')}
+              aria-expanded={allOpen}
+              title={t('quickcalc.panel.more_less')}
+              onClick={toggleAllPanels}
+            >
+              <Icon name={allOpen ? 'chevronUp' : 'chevronDown'} size={13} />
+            </button>
           </div>
-          <QuickCalcUnitsPanel />
-          <QuickCalcVariablesPanel onInsert={insertVariable} />
+          <section
+            className="quickcalc__section quickcalc__panel quickcalc__panel--number-pad"
+            aria-label={t('quickcalc.panel.number_pad')}
+          >
+            <QuickCalcPanelHeader
+              titleKey="quickcalc.panel.number_pad"
+              open={panels.numberPad}
+              onToggle={() => togglePanel('numberPad')}
+            />
+            {panels.numberPad ? (
+              <div className="quickcalc__keys">
+                {NUMBER_PAD_ROWS.flat().map(item => (
+                  <CalcKeyButton key={item.id} item={item} onRun={run} />
+                ))}
+              </div>
+            ) : null}
+          </section>
+          <section
+            className="quickcalc__section quickcalc__panel quickcalc__panel--scientific"
+            aria-label={t('quickcalc.panel.scientific')}
+          >
+            <QuickCalcPanelHeader
+              titleKey="quickcalc.panel.scientific"
+              open={panels.scientific}
+              onToggle={() => togglePanel('scientific')}
+            >
+              <button
+                type="button"
+                className="quickcalc__angle"
+                aria-label={calc.angle === 'deg' ? t('quickcalc.angle.deg') : t('quickcalc.angle.rad')}
+                onClick={() => setCalc(state => toggleCalcAngle(state))}
+              >
+                {calc.angle === 'deg' ? 'DEG' : 'RAD'}
+              </button>
+            </QuickCalcPanelHeader>
+            {panels.scientific ? (
+              <div className="quickcalc__funcs">
+                {SCIENTIFIC_ROWS.flat().map(item => (
+                  <CalcKeyButton key={item.id} item={item} onRun={run} />
+                ))}
+              </div>
+            ) : null}
+          </section>
+          <QuickCalcUnitsPanel
+            open={panels.units}
+            onToggle={() => togglePanel('units')}
+          />
+          <QuickCalcVariablesPanel
+            open={panels.variables}
+            onToggle={() => togglePanel('variables')}
+            onInsert={insertVariable}
+          />
         </div>
       </div>
-      <footer className="quickcalc-window__foot">
-        {copyState === 'copied' ? <span className="quickcalc__copied" role="status">{t('quickcalc.copied')}</span> : null}
-        {copyState === 'failed' ? <span className="quickcalc__copy-failed" role="alert">{t('quickcalc.copy_failed')}</span> : null}
-        <Button variant="chip" icon="copy" iconSize={14} onClick={() => { void copyResult(); }}>
-          {t('quickcalc.copy')}
-        </Button>
-        <Button variant="solid" onClick={onClose}>{t('quickcalc.close')}</Button>
-      </footer>
     </div>
   );
 
