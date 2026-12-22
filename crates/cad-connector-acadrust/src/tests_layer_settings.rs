@@ -89,7 +89,11 @@ fn non_default_unwritten_layer_settings_produce_one_named_note() {
         .iter()
         .filter(|note| note.code == "export.layer_settings.not_written")
         .collect();
-    assert_eq!(notes.len(), 1, "one note lists every non-default unwritten key");
+    assert_eq!(
+        notes.len(),
+        1,
+        "one note lists every non-default unwritten key"
+    );
     assert_eq!(notes[0].outcome, crate::export::ExportOutcome::Note);
     assert!(
         notes[0]

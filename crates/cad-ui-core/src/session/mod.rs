@@ -229,8 +229,8 @@ pub use self::events::{
     EVENT_RING_CAPACITY,
 };
 pub use self::file_pick::{
-    pick_file_failed, pick_file_invalid_filter, PICK_FILE_BUSY, PICK_FILE_COMMAND,
-    PICK_FILE_LOST, UNSUPPORTED_PICK_FILE,
+    pick_file_failed, pick_file_invalid_filter, PICK_FILE_BUSY, PICK_FILE_COMMAND, PICK_FILE_LOST,
+    UNSUPPORTED_PICK_FILE,
 };
 pub use self::fonts::{CadFont, CadFonts};
 pub use self::hatch_arguments::{

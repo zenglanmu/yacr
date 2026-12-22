@@ -41,10 +41,7 @@ impl Application {
             }
             LayerSettingsWrite::XrefOverride(enabled) => {
                 session.set_xrefoverride(*enabled);
-                (
-                    "XREFOVERRIDE",
-                    if *enabled { "1" } else { "0" }.to_string(),
-                )
+                ("XREFOVERRIDE", if *enabled { "1" } else { "0" }.to_string())
             }
         };
         Ok(CommandOutcome {

@@ -329,8 +329,12 @@ fn an_invalid_file_filter_is_refused_before_admission() {
     }));
     crate::state::configure_file_picker(&shared, picker);
 
-    let error = cad_pick_file_impl(&shared, None, Some(vec!["dwg".to_string(), "dw-g".to_string()]))
-        .expect_err("the extension is invalid");
+    let error = cad_pick_file_impl(
+        &shared,
+        None,
+        Some(vec!["dwg".to_string(), "dw-g".to_string()]),
+    )
+    .expect_err("the extension is invalid");
     assert!(
         error.starts_with("pick_file.invalid_filter: "),
         "the filter refusal carries its own prefix: {error}"

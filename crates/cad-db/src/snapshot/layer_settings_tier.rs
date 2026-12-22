@@ -17,12 +17,7 @@ impl DocumentSnapshot {
     /// pre-76 reader refuses the unknown file-settings key instead of silently
     /// dropping the stored value.
     pub fn has_layer_settings(&self) -> bool {
-        const KEYS: [&str; 4] = [
-            "layereval",
-            "layernotify",
-            "visretain",
-            "xrefoverride",
-        ];
+        const KEYS: [&str; 4] = ["layereval", "layernotify", "visretain", "xrefoverride"];
         self.header
             .variables
             .get("file_settings")

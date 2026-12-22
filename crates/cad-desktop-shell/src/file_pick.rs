@@ -74,12 +74,15 @@ fn clean_title(title: Option<String>) -> Option<String> {
     let raw = title?;
     let flattened: String = raw
         .chars()
-        .map(|character| if character.is_control() { ' ' } else { character })
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
         .collect();
-    let collapsed = flattened
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let collapsed = flattened.split_whitespace().collect::<Vec<_>>().join(" ");
     if collapsed.is_empty() {
         return None;
     }
@@ -288,8 +291,11 @@ mod tests {
     }
 
     fn request() -> FilePickRequest {
-        FilePickRequest::new(Some("Attach Reference".to_string()), Some(vec!["dwg".to_string()]))
-            .expect("the request is valid")
+        FilePickRequest::new(
+            Some("Attach Reference".to_string()),
+            Some(vec!["dwg".to_string()]),
+        )
+        .expect("the request is valid")
     }
 
     #[test]
@@ -327,7 +333,9 @@ mod tests {
     fn one_pick_at_a_time_and_the_slot_drains_once() {
         let picker = picker(FilePickOutcome::Path("/tmp/x.dwg".to_string()));
         let receiver = picker.begin(request()).expect("first admitted");
-        let busy = picker.begin(request()).expect_err("a second pick must be refused");
+        let busy = picker
+            .begin(request())
+            .expect_err("a second pick must be refused");
         assert_eq!(busy, PICK_FILE_BUSY);
 
         drain_until_ready(&picker);
@@ -340,7 +348,10 @@ mod tests {
         // The admission is free again after the tick took the terminal.
         let next = picker.begin(request()).expect("a new pick is admitted");
         drain_until_ready(&picker);
-        assert_eq!(next.recv().expect("delivered"), Ok(Some("/tmp/x.dwg".into())));
+        assert_eq!(
+            next.recv().expect("delivered"),
+            Ok(Some("/tmp/x.dwg".into()))
+        );
     }
 
     #[test]
@@ -355,10 +366,7 @@ mod tests {
 
     #[test]
     fn a_carrier_without_a_picker_refuses_by_marker() {
-        assert_eq!(
-            FilePicker::unsupported(),
-            "unsupported-runtime: pick_file"
-        );
+        assert_eq!(FilePicker::unsupported(), "unsupported-runtime: pick_file");
     }
 
     #[test]
@@ -373,7 +381,11 @@ mod tests {
             .begin(
                 FilePickRequest::new(
                     Some("  Select\n\tfile  ".to_string()),
-                    Some(vec![" DWG ".to_string(), "dxf".to_string(), "dwg".to_string()]),
+                    Some(vec![
+                        " DWG ".to_string(),
+                        "dxf".to_string(),
+                        "dwg".to_string(),
+                    ]),
                 )
                 .expect("valid"),
             )
@@ -413,7 +425,16 @@ mod tests {
             "trimmed, ASCII-lowercased and de-duplicated in first-seen order"
         );
 
-        for bad in ["", "   ", ".dwg", "dw-g", "dw_g", "dwg/", "toolongextension17", "é"] {
+        for bad in [
+            "",
+            "   ",
+            ".dwg",
+            "dw-g",
+            "dw_g",
+            "dwg/",
+            "toolongextension17",
+            "é",
+        ] {
             let error = FilePickRequest::new(None, Some(vec![bad.to_string()]))
                 .expect_err("the extension must be refused");
             assert!(

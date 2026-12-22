@@ -140,8 +140,14 @@ impl HostCore {
         // `LAYEREVALCTL`/`SHOWLAYERUSAGE` are persisted Layer Settings root
         // preferences too: a real clear drops the leaves and returns the session
         // mirrors to their documented `1`/`0` defaults.
-        self.controller.borrow_mut().session.set_layer_eval_ctl(true);
-        self.controller.borrow_mut().session.set_show_layer_usage(false);
+        self.controller
+            .borrow_mut()
+            .session
+            .set_layer_eval_ctl(true);
+        self.controller
+            .borrow_mut()
+            .session
+            .set_show_layer_usage(false);
         // `QPMODE`/`QPLOCATION` are persisted registry-style root preferences:
         // a real clear drops both leaves and returns the session mirrors to
         // their documented `-1`/`0` defaults.

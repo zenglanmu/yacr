@@ -141,13 +141,14 @@ pub(crate) fn sysvdlg_applies_drawing_layer_settings_and_refuses_bad_values_with
             &mut app,
             &mut session,
             CommandId::Extended(ExtendedCommandId::SysVarDialog),
-            CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(apply(&[(
-                name, bad,
-            )]))),
+            CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(apply(&[(name, bad)]))),
         )
         .expect_err("an out-of-domain Layer Settings value is refused");
         let text = error.to_string();
-        assert!(text.contains("sysvdlg.invalid_value"), "{name}={bad}: {text}");
+        assert!(
+            text.contains("sysvdlg.invalid_value"),
+            "{name}={bad}: {text}"
+        );
     }
     // Nothing changed and nothing was written by the refused values.
     assert_eq!(session.layereval(), 2);
@@ -185,7 +186,11 @@ pub(crate) fn sysvdlg_applies_layer_preference_mirrors_and_refuses_bad_values() 
             outcome.diagnostics
         );
     }
-    assert_eq!(revision(&app), before, "preferences leave the drawing untouched");
+    assert_eq!(
+        revision(&app),
+        before,
+        "preferences leave the drawing untouched"
+    );
     assert!(!app.can_undo(&DocumentId(1)));
 
     for (name, bad) in [
@@ -198,9 +203,7 @@ pub(crate) fn sysvdlg_applies_layer_preference_mirrors_and_refuses_bad_values() 
             &mut app,
             &mut session,
             CommandId::Extended(ExtendedCommandId::SysVarDialog),
-            CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(apply(&[(
-                name, bad,
-            )]))),
+            CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(apply(&[(name, bad)]))),
         )
         .expect_err("an out-of-domain preference value is refused");
         assert!(
@@ -241,10 +244,7 @@ pub(crate) fn typed_layer_settings_payload_validates_and_viewer_writes_are_refus
     );
 
     for (write, code) in [
-        (
-            LayerSettingsWrite::LayerEval(3),
-            "layer.layereval_invalid",
-        ),
+        (LayerSettingsWrite::LayerEval(3), "layer.layereval_invalid"),
         (
             LayerSettingsWrite::LayerNotify(64),
             "layer.layernotify_invalid",
@@ -271,5 +271,8 @@ pub(crate) fn typed_layer_settings_payload_validates_and_viewer_writes_are_refus
     )
     .expect_err("Viewer mode may not write the stored value");
     assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
-    assert!(session.visretain(), "the refused Viewer write changed nothing");
+    assert!(
+        session.visretain(),
+        "the refused Viewer write changed nothing"
+    );
 }

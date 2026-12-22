@@ -75,10 +75,16 @@ pub(crate) fn layer_settings_survive_save_and_reopen_and_defaults_write_no_keys(
         assert_eq!(controller.session.layernotify(), 63);
         assert!(!controller.session.visretain());
         assert!(controller.session.xrefoverride());
-        assert!(controller.is_dirty(), "the header edit marks the document dirty");
+        assert!(
+            controller.is_dirty(),
+            "the header edit marks the document dirty"
+        );
     }
     core.request_save().expect("native save");
-    assert!(!core.controller.borrow().is_dirty(), "a durable save clears dirty");
+    assert!(
+        !core.controller.borrow().is_dirty(),
+        "a durable save clears dirty"
+    );
 
     let written = archive
         .saved

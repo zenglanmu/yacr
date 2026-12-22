@@ -142,7 +142,10 @@ fn clearing_preferences_drops_the_layer_settings_leaves_and_restores_defaults() 
         .expect("SHOWLAYERUSAGE 1 persists");
     core.clear_user_preference().expect("a real clear");
     assert!(core.layer_eval_ctl(), "the default 1 applies after a clear");
-    assert!(!core.show_layer_usage(), "the default 0 applies after a clear");
+    assert!(
+        !core.show_layer_usage(),
+        "the default 0 applies after a clear"
+    );
     assert!(core.controller.borrow().session.layer_eval_ctl());
     assert!(!core.controller.borrow().session.show_layer_usage());
     let written = persisted(&config).expect("the clear persists");

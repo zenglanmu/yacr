@@ -118,7 +118,9 @@ fn invalid_layereval_and_layernotify_are_refused_in_both_directions() {
         })
         .expect_err("LAYEREVAL=3 is outside 0..=2");
     assert!(
-        error.to_string().contains("file_settings.invalid_layereval"),
+        error
+            .to_string()
+            .contains("file_settings.invalid_layereval"),
         "{error}"
     );
     let error = builder
@@ -148,7 +150,11 @@ fn invalid_layereval_and_layernotify_are_refused_in_both_directions() {
         let error = DrawingDatabase::from_snapshot(&snapshot)
             .expect_err(&format!("{field}={raw} must be refused"));
         assert_eq!(error.marker, cad_domain::ymodel::markers::INVALID_DOCUMENT);
-        assert!(error.detail.contains(code), "{field}={raw}: {}", error.detail);
+        assert!(
+            error.detail.contains(code),
+            "{field}={raw}: {}",
+            error.detail
+        );
     }
 }
 

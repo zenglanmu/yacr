@@ -27,11 +27,9 @@ impl CadSession {
         };
         let write = match name {
             "LAYEREVAL" => match cad_app::SessionState::parse_layereval(value) {
-                Some(value) => {
-                    cad_app::CommandPayload::LayerSettings(cad_app::LayerSettingsWrite::LayerEval(
-                        value,
-                    ))
-                }
+                Some(value) => cad_app::CommandPayload::LayerSettings(
+                    cad_app::LayerSettingsWrite::LayerEval(value),
+                ),
                 None => {
                     return self.refuse_argument(format!(
                         "setvar.invalid_value: LAYEREVAL needs {expected}, got '{value}'; \
