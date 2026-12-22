@@ -394,8 +394,25 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   面板清单（✓ 可见性切换）按 2026.0 Release Notes 行为实现；`tray-layout.ts` 为
   chrome-local 可见性 store。Manage Trays / Make Tray / 面板拖拽/浮动仍 **未实现**。
 - **状态栏/Measurements**：`ConceptStatusBar`（34px 高、左侧提示、右侧 200×28
-  Measurements 框），复用共享参数投影与 `ParameterControls`；Geo-location/Model Info
-  状态栏按钮未建模，**没有**伪造按钮。
+  Measurements 框），复用共享参数投影与 `ParameterControls`；Geo-location 状态栏按钮
+  未建模，**没有**伪造按钮；Model Info 按钮已在第二轮接入（见 6.1）。
 - **证据边界**：像素值来自官方 Help 参考图的人工量取并锁定进前端 fixture/CSS 断言；
   没有许可截图的逐像素 diff、真实宿主鼠标点击或其它平台运行时验收。参考截图不
   入库。详见 `docs/validation-sketchup-ui-2026-12-23.md`。
+
+### 6.1 第二轮（2026-12-23）
+
+- **Preferences / Model Info**：`Window > 首选项` 打开 704×410/492 的
+  `ConceptPreferencesDialog`（10 分类，Workspace 的“使用大工具按钮”与 Reset Workspace
+  真实作用于 toolbar-prefs/tray-layout；Shortcuts 为真实只读表；其余页为官方形状禁用
+  控件）。`Window > 模型信息`（也由状态栏左侧 info 按钮打开）打开 474×396 的
+  `ConceptModelInfoDialog`（11 分类；Statistics/File/Units 显示真实状态数据；其余页
+  禁用控件）。两者均为 chrome-local fixed 覆盖层，不写文档、无新 host 设置通道。
+- **Tags/标记**：`ConceptTagsPanel` 使用真实 `createLayersStore` 支持新建、重命名、
+  设为当前、可见性与删除（宿主原话失败显示）；中文面板标题/文案用官方“标记”。
+- **Materials**：Select 页按官方 2026 面板重做（122px 预览框与颜色推导的 CSS 立方体、
+  只读名称、Select/Edit、来源筛选、5 列立方体网格）；Auto/Cube/Flat 预览模式是
+  chrome-local 会话状态（不持久化），纹理仅显示真实 key 指示；PAINT/MATERIAL/
+  MATERIALS/材质浏览器等真实命令全部保留。
+- **AI 插件**：修复开发模式（Vite）下插件脚本/样式 URL 错误落到 `tauri://localhost/`
+  的问题（使用实际文档 base 解析），开发与生产均能加载 AI 助手侧栏插件。
