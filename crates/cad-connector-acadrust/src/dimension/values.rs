@@ -593,7 +593,7 @@ impl ImporterBuilder<'_> {
             let id = DimStyleId(index as u128);
             let mut diagnostics: Vec<(&'static str, String)> = Vec::new();
             let row = db_dim_style(style, id, &mut diagnostics, &|handle: acadrust::Handle| {
-                self.linetype_name_for_handle(handle)
+                self.dimension_linetype_name_for_handle(handle)
             });
             rows.push(row);
             all_diagnostics.extend(diagnostics);
@@ -612,7 +612,7 @@ impl ImporterBuilder<'_> {
     }
 
     /// The LTYPE table name a `DIMLTEX1`/`DIMLTEX2` handle points at, if any.
-    fn linetype_name_for_handle(&self, handle: acadrust::Handle) -> Option<String> {
+    fn dimension_linetype_name_for_handle(&self, handle: acadrust::Handle) -> Option<String> {
         if handle.is_null() {
             return None;
         }
