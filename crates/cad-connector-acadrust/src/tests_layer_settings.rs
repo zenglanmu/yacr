@@ -8,7 +8,6 @@
 //!   field: each non-default value is reported in one
 //!   `export.layer_settings.not_written` Note and is neither written nor read.
 
-use super::*;
 use crate::tests_multileader_fixtures::{export_db, import_bytes, read_dxf};
 use acadrust::{CadDocument, DxfVersion, DxfWriter};
 use cad_db::{DocumentFileSettings, DrawingDatabase, DrawingDatabaseBuilder, Layer};
