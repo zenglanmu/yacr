@@ -209,3 +209,27 @@
 .concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__ungroup[aria-disabled='true'] {
   opacity: 0.55;
 }
+
+/* Row context menu: the popup surface comes from `concept-tray__menu`; these
+   scoped rules add the active, disabled and separator states the tree menu
+   needs. */
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__menu {
+  z-index: 60;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__menu .concept-tray__menu-item.is-active {
+  background: var(--sw-tray-menu-hover);
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__menu .concept-tray__menu-item[aria-disabled='true'] {
+  color: #9a9fa5;
+  cursor: not-allowed;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__menu .concept-tray__menu-item[aria-disabled='true']:hover,
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__menu .concept-tray__menu-item[aria-disabled='true'].is-active {
+  background: transparent;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__menu-separator {
+  height: 1px;
+  margin: 2px 0;
+  background: var(--sw-tray-menu-border);
+  opacity: 0.35;
+}

@@ -26,28 +26,205 @@
 // refusing an empty selection by name. It is enabled only after the host
 // reports a selection and admission accepts `ERASE`, and sends that line
 // through `submitCommand` without a local confirmation or optimistic removal.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectBimEntities } from '../../bim/selection.ts';
 import { Icon } from '../../icons.tsx';
 import { selectionCount } from '../../cad/selection-wire.ts';
 import {
+  edgeEnabledIndex,
+  nextEnabledIndex,
+  placeContextMenu,
+} from '../../commands/context-menu.ts';
+import {
+  buildOutlinerRowMenu,
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
   outlinerEraseSelectionCommand,
+  outlinerMenuItems,
   outlinerPanelRows,
   outlinerRowIcon,
   outlinerRowKey,
   outlinerZoomSelectionCommand,
+  OUTLINER_MENU_ITEMS,
   ungroupCommands,
   readOutliner,
   reorderPlan,
   selectedOutlinerIds,
 } from '../concept/outliner.ts';
-import type { OutlinerAnswer, OutlinerRow } from '../concept/outliner.ts';
+import type {
+  OutlinerAnswer,
+  OutlinerMenuItem,
+  OutlinerMenuModel,
+  OutlinerRow,
+} from '../concept/outliner.ts';
 import '../concept/concept-outliner-panel.css';
+
+interface OutlinerRowMenuProps {
+  readonly menu: OutlinerMenuModel;
+  readonly anchor: { readonly x: number; readonly y: number };
+  readonly label: string;
+  readonly onRun: (item: OutlinerMenuItem) => void;
+  readonly onDismiss: (restoreFocus: boolean) => void;
+}
+
+/**
+ * The Outliner row's context menu overlay.
+ *
+ * It reuses the concept tray popup surface and the shared pure placement and
+ * keyboard-navigation helpers from `commands/context-menu.ts`: focused root
+ * with `aria-activedescendant`, enabled-only arrow traversal, Escape/Tab close
+ * with focus restored to the row, and outside pointer/window changes dismiss.
+ * Every item is rendered with its real enabled state and neutral tooltip; the
+ * body's run path dispatches only the existing handlers.
+ */
+function OutlinerRowMenu({ menu, anchor, label, onRun, onDismiss }: OutlinerRowMenuProps) {
+  const { t } = useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [placed, setPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const items = useMemo(() => outlinerMenuItems(menu), [menu]);
+  const indexById = useMemo(
+    () => new Map(items.map((item, index) => [item.id, index])),
+    [items],
+  );
+
+  useLayoutEffect(() => {
+    const node = rootRef.current;
+    if (node === null) return;
+    const rect = node.getBoundingClientRect();
+    setPlaced(placeContextMenu({
+      anchor,
+      size: { width: rect.width, height: rect.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    }));
+  }, [anchor, items, t]);
+
+  useEffect(() => {
+    rootRef.current?.focus?.({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const key = event.key;
+      const close = () => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss(true);
+      };
+      if (key === 'Escape' || key === 'Tab') {
+        close();
+        return;
+      }
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveIndex(index => nextEnabledIndex(items, index, key === 'ArrowDown' ? 1 : -1));
+        return;
+      }
+      if (key === 'Home' || key === 'End') {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveIndex(edgeEnabledIndex(items, key === 'Home' ? 'first' : 'last'));
+        return;
+      }
+      if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = items[activeIndex];
+        if (item?.enabled === true) onRun(item);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [items, activeIndex, onDismiss, onRun]);
+
+  useEffect(() => {
+    const dismiss = () => onDismiss(false);
+    const contains = (target: EventTarget | null): boolean => {
+      const root = rootRef.current;
+      return Boolean(root && target && typeof target === 'object' && root.contains(target as Node));
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!contains(event.target)) dismiss();
+    };
+    const onScroll = (event: Event) => {
+      if (!contains(event.target)) dismiss();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [onDismiss]);
+
+  const activeItem = items[activeIndex];
+  const activeId = activeItem ? `concept-outliner-menu-item-${activeItem.id}` : undefined;
+  return (
+    <div
+      ref={rootRef}
+      className={[
+        'concept-tray__menu',
+        'concept-outlinerpanel__menu',
+        placed ? '' : 'is-unplaced',
+      ].filter(Boolean).join(' ')}
+      role="menu"
+      tabIndex={-1}
+      aria-label={label}
+      aria-activedescendant={activeId}
+      style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
+      data-yacr-outliner-menu="row"
+      onContextMenu={event => event.preventDefault()}
+    >
+      {menu.sections.map((section, sectionIndex) => (
+        <React.Fragment key={section.id}>
+          {sectionIndex > 0 ? (
+            <div
+              className="concept-outlinerpanel__menu-separator"
+              role="separator"
+            />
+          ) : null}
+          {section.items.map(item => {
+            const index = indexById.get(item.id) ?? -1;
+            const disabled = item.enabled !== true;
+            return (
+              <button
+                key={item.id}
+                id={`concept-outliner-menu-item-${item.id}`}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={[
+                  'concept-tray__menu-item',
+                  disabled ? 'is-disabled' : '',
+                  index === activeIndex ? 'is-active' : '',
+                ].filter(Boolean).join(' ')}
+                aria-disabled={disabled ? 'true' : undefined}
+                title={t(item.titleKey)}
+                onMouseEnter={() => {
+                  if (!disabled) setActiveIndex(index);
+                }}
+                onClick={() => {
+                  if (!disabled) onRun(item);
+                }}
+              >
+                <span className="concept-tray__menu-label">{t(item.key)}</span>
+              </button>
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
 
 /**
  * The Outliner panel.
@@ -76,11 +253,21 @@ export function OutlinerBody() {
   const [groupName, setGroupName] = useState('');
   const [dragKeys, setDragKeys] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [query, setQuery] = useState('');
+  const [rowMenu, setRowMenu] = useState<{
+    readonly key: string;
+    readonly x: number;
+    readonly y: number;
+    readonly trigger: HTMLElement | null;
+  } | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
   const [state, setState] = useState<{
     phase: 'ready' | 'loading' | 'error';
     answer: OutlinerAnswer | null;
     reason: string;
   }>({ phase: 'ready', answer: null, reason: '' });
+  useEffect(() => {
+    if (renaming !== null) renameInputRef.current?.focus();
+  }, [renaming]);
   useEffect(() => {
     if (documentLabel === null) {
       setState({ phase: 'ready', answer: null, reason: '' });
@@ -96,14 +283,18 @@ export function OutlinerBody() {
         if (!live) return;
         const reason = error instanceof Error ? error.message : String(error);
         setState(previous => ({ phase: 'error', answer: previous.answer, reason }));
-      });
+    });
     return () => { live = false; };
   }, [documentLabel, entityCount, commandCount, nonce]);
+  const rows = state.answer?.rows ?? [];
+  useEffect(() => {
+    if (rowMenu === null) return;
+    if (!rows.some(row => outlinerRowKey(row) === rowMenu.key)) setRowMenu(null);
+  }, [rows, rowMenu]);
 
   if (documentLabel === null) {
     return <p className="concept-panel__hint">{t('concept.outliner.no_document')}</p>;
   }
-  const rows = state.answer?.rows ?? [];
   const view = outlinerPanelRows(rows, collapsed, query);
   const hostSelection = selectionCount(shell.status?.selection);
   const zoomCommand = outlinerZoomSelectionCommand(
@@ -279,6 +470,79 @@ export function OutlinerBody() {
     shell.runCommand(command);
     setRenaming(null);
   };
+  const removeFromGroup = (row: OutlinerRow) => {
+    if (row.parentGroup === null) return;
+    const command = groupEditCommand(row.parentGroup, 'REMOVE', row.selectIds);
+    if (command === null) return;
+    shell.runCommand(command);
+    setNonce(value => value + 1);
+  };
+  const menuRow = rowMenu === null
+    ? null
+    : rows.find(row => outlinerRowKey(row) === rowMenu.key) ?? null;
+  const menuModel = menuRow === null
+    ? null
+    : buildOutlinerRowMenu(menuRow, {
+      selection: hostSelection,
+      canCommand: name => shell.canCommand(name),
+      selectedIds: selectedOutlinerIds(rows, selected),
+      groupName,
+      renaming: renaming === rowMenu.key,
+    });
+  const openRowMenu = (row: OutlinerRow, event: React.MouseEvent<HTMLLIElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.target;
+    if (target instanceof Element) {
+      const button = target.closest('button');
+      if (button !== null && !button.classList.contains('concept-outlinerpanel__name')) return;
+      if (target.closest('input, textarea, select') !== null) return;
+    }
+    // Right-clicking an unselected selectable row selects that row through the
+    // same selection wire as a click; an already selected row keeps the current
+    // multi-selection, and a non-selectable member row changes nothing.
+    if (row.selectable && !selected.has(outlinerRowKey(row))) select(row, false);
+    const trigger = event.currentTarget.querySelector<HTMLElement>(
+      '.concept-outlinerpanel__name',
+    );
+    setRowMenu({ key: outlinerRowKey(row), x: event.clientX, y: event.clientY, trigger });
+  };
+  const dismissRowMenu = (restoreFocus: boolean) => {
+    const trigger = rowMenu?.trigger ?? null;
+    setRowMenu(null);
+    if (restoreFocus) trigger?.focus?.({ preventScroll: true });
+  };
+  const runRowMenu = (item: OutlinerMenuItem) => {
+    const target = menuRow;
+    const trigger = rowMenu?.trigger ?? null;
+    // Close first: a refusal must not leave a live menu over the tree.
+    setRowMenu(null);
+    if (target === null || !item.enabled) return;
+    switch (item.id) {
+      case OUTLINER_MENU_ITEMS.zoom:
+        zoomToSelection();
+        break;
+      case OUTLINER_MENU_ITEMS.erase:
+        eraseSelection();
+        break;
+      case OUTLINER_MENU_ITEMS.rename:
+        beginRename(target);
+        return;
+      case OUTLINER_MENU_ITEMS.visibility:
+        if (target.hidden) show(target);
+        else hide(target);
+        break;
+      case OUTLINER_MENU_ITEMS.group:
+        groupSelected();
+        break;
+      case OUTLINER_MENU_ITEMS.removeFromGroup:
+        removeFromGroup(target);
+        break;
+      default:
+        break;
+    }
+    trigger?.focus?.({ preventScroll: true });
+  };
   return (
     <div className="concept-outlinerpanel">
       <div className="concept-outlinerpanel__search">
@@ -397,6 +661,7 @@ export function OutlinerBody() {
                 key={key}
                 className={rowClass}
                 style={{ paddingInlineStart: `${row.depth * 14}px` }}
+                onContextMenu={event => openRowMenu(row, event)}
                 draggable={!filtering && row.kind !== 'group' && row.selectable}
                 onDragStart={() => {
                   if (filtering || row.kind === 'group' || !row.selectable) return;
@@ -447,6 +712,7 @@ export function OutlinerBody() {
                 {renaming === key ? (
                   <>
                     <input
+                      ref={renameInputRef}
                       type="text"
                       className="concept-scenes__name"
                       value={renameValue}
@@ -527,18 +793,7 @@ export function OutlinerBody() {
                       || !shell.canCommand('GROUPEDIT')}
                     aria-label={t('concept.outliner.remove_named', { name: row.parentGroup })}
                     title={t('concept.outliner.remove_named', { name: row.parentGroup })}
-                    onClick={() => {
-                      if (row.parentGroup === null) return;
-                      const command = groupEditCommand(
-                        row.parentGroup,
-                        'REMOVE',
-                        row.selectIds,
-                      );
-                      if (command !== null) {
-                        shell.runCommand(command);
-                        setNonce(value => value + 1);
-                      }
-                    }}
+                    onClick={() => removeFromGroup(row)}
                   >
                     <Icon name="minus" size={12} />
                   </button>
@@ -628,6 +883,15 @@ export function OutlinerBody() {
         >
           {t('concept.outliner.show_all')}
         </button>
+      ) : null}
+      {rowMenu !== null && menuRow !== null && menuModel !== null ? (
+        <OutlinerRowMenu
+          menu={menuModel}
+          anchor={{ x: rowMenu.x, y: rowMenu.y }}
+          label={t('concept.outliner.menu_label')}
+          onRun={runRowMenu}
+          onDismiss={dismissRowMenu}
+        />
       ) : null}
     </div>
   );

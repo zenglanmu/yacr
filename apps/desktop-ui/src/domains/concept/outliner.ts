@@ -352,6 +352,182 @@ export function outlinerEraseSelectionCommand(
   return OUTLINER_ERASE_COMMAND;
 }
 
+/** The row context menu's item ids, in rendering order (stable). */
+export const OUTLINER_MENU_ITEMS = Object.freeze({
+  zoom: 'outliner.menu.zoom',
+  erase: 'outliner.menu.erase',
+  rename: 'outliner.menu.rename',
+  visibility: 'outliner.menu.visibility',
+  group: 'outliner.menu.group',
+  removeFromGroup: 'outliner.menu.remove_from_group',
+});
+
+/** The row context menu's section ids, in rendering order. */
+export const OUTLINER_MENU_SECTIONS = Object.freeze({
+  view: 'view',
+  object: 'object',
+  group: 'group',
+});
+
+/** One actionable row of the Outliner row menu. */
+export interface OutlinerMenuItem {
+  /** Stable id; tests and the run path key on it. */
+  readonly id: string;
+  /** The label's catalog key. */
+  readonly key: string;
+  /** The tooltip's catalog key (neutral for disabled items). */
+  readonly titleKey: string;
+  /** Whether the action can run now. */
+  readonly enabled: boolean;
+  /** The command line the action dispatches, when it has a fixed one. */
+  readonly command: string | null;
+}
+
+/** One section of the Outliner row menu. */
+export interface OutlinerMenuSection {
+  readonly id: string;
+  readonly items: readonly OutlinerMenuItem[];
+}
+
+/** The Outliner row menu model. */
+export interface OutlinerMenuModel {
+  readonly sections: readonly OutlinerMenuSection[];
+}
+
+/** The facts the row menu reads; every one is real chrome state. */
+export interface OutlinerRowMenuInput {
+  /** Host selection count (`cad_status.selection`), the zoom/erase gate. */
+  readonly selection: unknown;
+  /** Shared command admission (`shell.canCommand`). */
+  readonly canCommand: (command: string) => boolean;
+  /** The local selected rows' ids, as the group button computes them. */
+  readonly selectedIds: readonly number[];
+  /** The new-group name field's current value. */
+  readonly groupName: unknown;
+  /** Whether this row is currently in the inline rename editor. */
+  readonly renaming?: boolean;
+}
+
+function outlinerSelectionEmpty(selection: unknown): boolean {
+  return typeof selection !== 'number' || !Number.isSafeInteger(selection) || selection <= 0;
+}
+
+/**
+ * The row context menu for one real row.
+ *
+ * Every row carries the actions this panel already owns; an action whose gate
+ * is closed stays present and disabled with a neutral title, exactly like the
+ * shared shortcut menu. No item invents a command: zoom, erase, visibility,
+ * grouping and removal carry the same lines the panel's buttons dispatch, while
+ * rename is the existing inline editor and therefore carries no line of its own.
+ */
+export function buildOutlinerRowMenu(
+  row: OutlinerRow,
+  { selection, canCommand, selectedIds, groupName, renaming = false }: OutlinerRowMenuInput,
+): OutlinerMenuModel {
+  const zoom = outlinerZoomSelectionCommand(selection, canCommand('ZOOM OBJECT'));
+  const erase = outlinerEraseSelectionCommand(selection, canCommand('ERASE'));
+  const noSelection = outlinerSelectionEmpty(selection);
+  const renameable = row.kind === 'group' && groupRenameCommand(row.label, row.label) !== null;
+  const renameEnabled = renameable && !renaming && canCommand('GROUPEDIT');
+  const visibilityCommand = row.hidden ? 'SHOWOBJECTS' : 'HIDEOBJECTS';
+  const visibilityEnabled = row.selectable && canCommand(visibilityCommand);
+  const groupCommand = groupCreateCommand(groupName);
+  const groupEnabled = selectedIds.length > 0 && groupCommand !== null && canCommand('GROUP');
+  const removeCommand = row.parentGroup === null
+    ? null
+    : groupEditCommand(row.parentGroup, 'REMOVE', row.selectIds);
+  const removeEnabled = row.selectable && removeCommand !== null && canCommand('GROUPEDIT');
+
+  return {
+    sections: [
+      {
+        id: OUTLINER_MENU_SECTIONS.view,
+        items: [{
+          id: OUTLINER_MENU_ITEMS.zoom,
+          key: 'concept.outliner.zoom_selection',
+          titleKey: zoom !== null
+            ? 'concept.outliner.zoom_selection'
+            : noSelection
+              ? 'concept.outliner.zoom_no_selection'
+              : 'concept.outliner.zoom_unavailable',
+          enabled: zoom !== null,
+          command: zoom,
+        }],
+      },
+      {
+        id: OUTLINER_MENU_SECTIONS.object,
+        items: [
+          {
+            id: OUTLINER_MENU_ITEMS.erase,
+            key: 'concept.outliner.erase_selection',
+            titleKey: erase !== null
+              ? 'concept.outliner.erase_selection'
+              : noSelection
+                ? 'concept.outliner.erase_no_selection'
+                : 'concept.outliner.erase_unavailable',
+            enabled: erase !== null,
+            command: erase,
+          },
+          {
+            id: OUTLINER_MENU_ITEMS.rename,
+            key: 'concept.outliner.rename',
+            titleKey: renameEnabled
+              ? 'concept.outliner.rename'
+              : renameable
+                ? 'concept.outliner.menu_unavailable'
+                : 'concept.outliner.rename_unavailable',
+            enabled: renameEnabled,
+            command: null,
+          },
+          {
+            id: OUTLINER_MENU_ITEMS.visibility,
+            key: row.hidden ? 'concept.outliner.show' : 'concept.outliner.hide',
+            titleKey: visibilityEnabled
+              ? (row.hidden ? 'concept.outliner.show' : 'concept.outliner.hide')
+              : row.selectable
+                ? 'concept.outliner.menu_unavailable'
+                : 'concept.outliner.not_selectable',
+            enabled: visibilityEnabled,
+            command: visibilityEnabled ? visibilityCommand : null,
+          },
+        ],
+      },
+      {
+        id: OUTLINER_MENU_SECTIONS.group,
+        items: [
+          {
+            id: OUTLINER_MENU_ITEMS.group,
+            key: 'concept.outliner.group_selected',
+            titleKey: groupEnabled
+              ? 'concept.outliner.group_selected'
+              : 'concept.outliner.menu_unavailable',
+            enabled: groupEnabled,
+            command: groupEnabled ? groupCommand : null,
+          },
+          {
+            id: OUTLINER_MENU_ITEMS.removeFromGroup,
+            key: 'concept.outliner.remove_from_group',
+            titleKey: removeEnabled
+              ? 'concept.outliner.remove_from_group'
+              : 'concept.outliner.menu_unavailable',
+            enabled: removeEnabled,
+            command: removeEnabled ? removeCommand : null,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** The flat item order keyboard navigation walks (section after section). */
+export function outlinerMenuItems(
+  model: OutlinerMenuModel | null | undefined,
+): readonly OutlinerMenuItem[] {
+  const sections = Array.isArray(model?.sections) ? model.sections : [];
+  return sections.flatMap(section => (Array.isArray(section.items) ? section.items : []));
+}
+
 /** The tree glyph for one row kind (reference Outliner vocabulary). */
 export function outlinerRowIcon(kind: string): IconName {
   if (kind === 'group') return 'group';

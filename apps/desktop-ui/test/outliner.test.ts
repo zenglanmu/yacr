@@ -8,11 +8,14 @@ import test from 'node:test';
 import {
   OUTLINER_ERASE_COMMAND,
   OUTLINER_COMMAND,
+  OUTLINER_MENU_ITEMS,
   OUTLINER_ZOOM_COMMAND,
+  buildOutlinerRowMenu,
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
   outlinerEraseSelectionCommand,
+  outlinerMenuItems,
   selectedOutlinerIds,
   ungroupCommands,
   outlinerRowKey,
@@ -168,6 +171,188 @@ test('erase needs a real selection and the admitted ERASE line', () => {
     }),
     { kind: 'admitted', command: 'ERASE', reasonKey: null },
   );
+});
+
+test('the row context menu offers only the panel’s real actions', () => {
+  const rows = parseOutlinerAnswer({ rows: [
+    { kind: 'entity', id: 10, label: 'AcDbLine #10', depth: 0, selectable: true, selectIds: [10] },
+    { kind: 'group', id: 1, label: 'Walls', depth: 0, hasChildren: true, selectable: true, selectIds: [10, 11] },
+    { kind: 'entity', id: 11, label: 'AcDbLine #11', depth: 1, parentGroup: 'Walls', selectable: true, selectIds: [11] },
+    { kind: 'member', id: 5, label: 'AcDbCircle #5', depth: 1, parentGroup: 'Widget', selectable: false, selectIds: [] },
+  ] }).rows;
+  const commands = ['ZOOM OBJECT', 'ERASE', 'GROUP', 'GROUPEDIT', 'HIDEOBJECTS', 'SHOWOBJECTS'];
+  const canCommand = (command: string) => commands.includes(command);
+  const menu = buildOutlinerRowMenu(rows[0], {
+    selection: 1,
+    canCommand,
+    selectedIds: [10],
+    groupName: 'New Group',
+  });
+  assert.deepEqual(menu.sections.map(section => section.id), ['view', 'object', 'group']);
+  const items = outlinerMenuItems(menu);
+  assert.deepEqual(items.map(item => item.id), [
+    OUTLINER_MENU_ITEMS.zoom,
+    OUTLINER_MENU_ITEMS.erase,
+    OUTLINER_MENU_ITEMS.rename,
+    OUTLINER_MENU_ITEMS.visibility,
+    OUTLINER_MENU_ITEMS.group,
+    OUTLINER_MENU_ITEMS.removeFromGroup,
+  ]);
+  const byId = new Map(items.map(item => [item.id, item]));
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.zoom)?.enabled, true);
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.zoom)?.command, 'ZOOM OBJECT');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.zoom)?.key, 'concept.outliner.zoom_selection');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.erase)?.enabled, true);
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.erase)?.command, 'ERASE');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.rename)?.enabled, false);
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.rename)?.titleKey, 'concept.outliner.rename_unavailable');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.visibility)?.key, 'concept.outliner.hide');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.visibility)?.command, 'HIDEOBJECTS');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.visibility)?.enabled, true);
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.group)?.enabled, true);
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.group)?.command, 'GROUP CREATE "New Group"');
+  assert.equal(byId.get(OUTLINER_MENU_ITEMS.removeFromGroup)?.enabled, false);
+  for (const item of items) {
+    assert.ok(
+      item.command === null
+      || ['ZOOM OBJECT', 'ERASE', 'HIDEOBJECTS', 'SHOWOBJECTS'].includes(item.command)
+      || /^GROUP(EDIT)? /.test(item.command),
+      `non-real command on ${item.id}: ${String(item.command)}`,
+    );
+    assert.ok(
+      Object.values(OUTLINER_MENU_ITEMS).includes(item.id),
+      `unexpected menu item ${item.id}`,
+    );
+  }
+  assert.deepEqual(outlinerMenuItems(null), []);
+});
+
+test('the row menu gates zoom and erase on the host selection like the buttons', () => {
+  const row = parseOutlinerAnswer({ rows: [
+    { kind: 'entity', id: 10, label: 'Line', selectable: true, selectIds: [10] },
+  ] }).rows[0];
+  const menu = (selection: unknown, available: boolean) => outlinerMenuItems(
+    buildOutlinerRowMenu(row, {
+      selection,
+      canCommand: command => available && (command === 'ZOOM OBJECT' || command === 'ERASE'),
+      selectedIds: [],
+      groupName: '',
+    }),
+  );
+  for (const selection of [0, -1, 1.5, '2', null, undefined]) {
+    const items = menu(selection, true);
+    const zoom = items.find(item => item.id === OUTLINER_MENU_ITEMS.zoom);
+    const erase = items.find(item => item.id === OUTLINER_MENU_ITEMS.erase);
+    assert.equal(zoom?.enabled, false);
+    assert.equal(zoom?.command, null);
+    assert.equal(zoom?.titleKey, 'concept.outliner.zoom_no_selection');
+    assert.equal(erase?.enabled, false);
+    assert.equal(erase?.command, null);
+    assert.equal(erase?.titleKey, 'concept.outliner.erase_no_selection');
+  }
+  const admitted = menu(2, true);
+  assert.equal(admitted.find(item => item.id === OUTLINER_MENU_ITEMS.zoom)?.enabled, true);
+  assert.equal(
+    admitted.find(item => item.id === OUTLINER_MENU_ITEMS.zoom)?.titleKey,
+    'concept.outliner.zoom_selection',
+  );
+  assert.equal(admitted.find(item => item.id === OUTLINER_MENU_ITEMS.erase)?.enabled, true);
+  assert.equal(
+    admitted.find(item => item.id === OUTLINER_MENU_ITEMS.erase)?.titleKey,
+    'concept.outliner.erase_selection',
+  );
+  const refused = menu(2, false);
+  assert.equal(refused.find(item => item.id === OUTLINER_MENU_ITEMS.zoom)?.enabled, false);
+  assert.equal(
+    refused.find(item => item.id === OUTLINER_MENU_ITEMS.zoom)?.titleKey,
+    'concept.outliner.zoom_unavailable',
+  );
+  assert.equal(refused.find(item => item.id === OUTLINER_MENU_ITEMS.erase)?.enabled, false);
+  assert.equal(
+    refused.find(item => item.id === OUTLINER_MENU_ITEMS.erase)?.titleKey,
+    'concept.outliner.erase_unavailable',
+  );
+});
+
+test('the row menu mirrors hide/show, rename, grouping and removal state', () => {
+  const rows = parseOutlinerAnswer({ rows: [
+    { kind: 'group', id: 1, label: 'Walls', depth: 0, hasChildren: true, selectable: true, selectIds: [10, 11], hidden: true },
+    { kind: 'entity', id: 10, label: 'Line', depth: 1, parentGroup: 'Walls', selectable: true, selectIds: [10] },
+    { kind: 'member', id: 5, label: 'Circle', depth: 1, parentGroup: 'Widget', selectable: false, selectIds: [] },
+    { kind: 'group', id: 2, label: 'bad"name', selectable: true, selectIds: [12] },
+  ] }).rows;
+  const canAll = (command: string) =>
+    ['SHOWOBJECTS', 'HIDEOBJECTS', 'GROUPEDIT', 'GROUP'].includes(command);
+  const itemsFor = (row: (typeof rows)[number], input: Partial<Parameters<typeof buildOutlinerRowMenu>[1]>) =>
+    outlinerMenuItems(buildOutlinerRowMenu(row, {
+      selection: 1,
+      canCommand: canAll,
+      selectedIds: [],
+      groupName: '',
+      ...input,
+    }));
+
+  const groupItems = itemsFor(rows[0], { selectedIds: [10, 11], groupName: 'New' });
+  const visibility = groupItems.find(item => item.id === OUTLINER_MENU_ITEMS.visibility);
+  assert.equal(visibility?.key, 'concept.outliner.show');
+  assert.equal(visibility?.command, 'SHOWOBJECTS');
+  assert.equal(visibility?.enabled, true);
+  const rename = groupItems.find(item => item.id === OUTLINER_MENU_ITEMS.rename);
+  assert.equal(rename?.enabled, true);
+  assert.equal(rename?.command, null, 'rename stays the existing inline editor');
+
+  const unsafeGroup = itemsFor(rows[3], {});
+  assert.equal(unsafeGroup.find(item => item.id === OUTLINER_MENU_ITEMS.rename)?.enabled, false);
+  assert.equal(
+    unsafeGroup.find(item => item.id === OUTLINER_MENU_ITEMS.rename)?.titleKey,
+    'concept.outliner.rename_unavailable',
+  );
+  const whileRenaming = itemsFor(rows[0], { renaming: true });
+  assert.equal(whileRenaming.find(item => item.id === OUTLINER_MENU_ITEMS.rename)?.enabled, false);
+  assert.equal(
+    whileRenaming.find(item => item.id === OUTLINER_MENU_ITEMS.rename)?.titleKey,
+    'concept.outliner.menu_unavailable',
+  );
+
+  const memberItems = itemsFor(rows[2], {});
+  const memberVisibility = memberItems.find(item => item.id === OUTLINER_MENU_ITEMS.visibility);
+  assert.equal(memberVisibility?.enabled, false);
+  assert.equal(memberVisibility?.titleKey, 'concept.outliner.not_selectable');
+  assert.equal(
+    memberItems.find(item => item.id === OUTLINER_MENU_ITEMS.removeFromGroup)?.enabled,
+    false,
+  );
+  const groupedEntityItems = itemsFor(rows[1], { selectedIds: [10], groupName: 'New' });
+  const remove = groupedEntityItems.find(item => item.id === OUTLINER_MENU_ITEMS.removeFromGroup);
+  assert.equal(remove?.enabled, true);
+  assert.equal(remove?.command, 'GROUPEDIT "Walls" REMOVE 10');
+  assert.equal(
+    groupedEntityItems.find(item => item.id === OUTLINER_MENU_ITEMS.group)?.enabled,
+    true,
+  );
+});
+
+test('group selected is gated like the panel button', () => {
+  const row = parseOutlinerAnswer({ rows: [
+    { kind: 'entity', id: 10, label: 'Line', selectable: true, selectIds: [10] },
+  ] }).rows[0];
+  const group = (
+    selectedIds: readonly number[],
+    groupName: unknown,
+    canGroup: boolean,
+  ) => outlinerMenuItems(buildOutlinerRowMenu(row, {
+    selection: 1,
+    canCommand: command => canGroup && command === 'GROUP',
+    selectedIds,
+    groupName,
+  })).find(item => item.id === OUTLINER_MENU_ITEMS.group);
+  assert.equal(group([10], 'Walls', true)?.enabled, true);
+  assert.equal(group([10], 'Walls', true)?.command, 'GROUP CREATE "Walls"');
+  assert.equal(group([], 'Walls', true)?.enabled, false);
+  assert.equal(group([10], '', true)?.enabled, false);
+  assert.equal(group([10], 'bad"name', true)?.enabled, false);
+  assert.equal(group([10], 'Walls', false)?.enabled, false);
+  assert.equal(group([10], 'Walls', false)?.titleKey, 'concept.outliner.menu_unavailable');
 });
 
 test('the read goes through the one frozen command', async () => {

@@ -340,6 +340,9 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     'concept.outliner.erase_no_selection',
     'concept.outliner.erase_unavailable',
     'concept.outliner.erase_failed',
+    'concept.outliner.menu_label',
+    'concept.outliner.menu_unavailable',
+    'concept.outliner.rename_unavailable',
   ];
   const devCopy = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
   for (const key of added) {
@@ -364,4 +367,96 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     assert.doesNotMatch(zh[key], devCopy, `zh ${key}`);
     assert.doesNotMatch(en[key], devCopy, `en ${key}`);
   }
+});
+
+test('each real row opens the row context menu and inline buttons keep their gestures', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // The row owns the press and suppresses the browser menu.
+  assert.match(source, /onContextMenu=\{event => openRowMenu\(row, event\)\}/);
+  assert.match(source, /event\.preventDefault\(\);/);
+  assert.match(source, /event\.stopPropagation\(\);/);
+  // Right-click on an inline button (except the row's own name button) or a
+  // text field must not open the row menu.
+  assert.match(source, /const button = target\.closest\('button'\);/);
+  assert.match(source, /button\.classList\.contains\('concept-outlinerpanel__name'\)/);
+  assert.match(source, /target\.closest\('input, textarea, select'\)/);
+  // A right-click on an unselected selectable row selects it first through the
+  // same selection wire; an already selected row keeps its multi-selection.
+  assert.match(source, /if \(row\.selectable && !selected\.has\(outlinerRowKey\(row\)\)\) select\(row, false\);/);
+  assert.match(source, /if \(row\.selectable && !selected\.has\(outlinerRowKey\(row\)\)\)/);
+  assert.match(source, /select\(row, false\);/);
+  // The menu resolves the current row by key and does not render for a row that
+  // disappeared from the latest answer.
+  assert.match(source, /const menuRow = rowMenu === null/);
+  assert.match(source, /rows\.find\(row => outlinerRowKey\(row\) === rowMenu\.key\)/);
+  assert.match(source, /rowMenu !== null && menuRow !== null && menuModel !== null/);
+  // The overlay reuses the concept tray popup surface and the shared placement
+  // helper instead of adding a second menu system.
+  assert.match(source, /className=\{\[\s*'concept-tray__menu',/);
+  assert.match(source, /'concept-outlinerpanel__menu',/);
+  assert.match(source, /className=\{\[\s*'concept-tray__menu-item',/);
+  assert.match(source, /placeContextMenu\(/);
+  assert.match(source, /data-yacr-outliner-menu="row"/);
+});
+
+test('the row menu keeps the shared keyboard, dismissal and focus contract', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // Focus stays on the menu root; the active item is exposed through
+  // aria-activedescendant and every item has role="menuitem".
+  assert.match(source, /rootRef\.current\?\.focus\?\.\(\{ preventScroll: true \}\)/);
+  assert.match(source, /role="menu"/);
+  assert.match(source, /role="menuitem"/);
+  assert.match(source, /aria-label=\{label\}/);
+  assert.match(source, /aria-activedescendant=\{activeId\}/);
+  assert.match(source, /aria-disabled=\{disabled \? 'true' : undefined\}/);
+  assert.match(source, /title=\{t\(item\.titleKey\)\}/);
+  // Arrow/Home/End/Enter/Escape/Tab reuse the shared enabled-item navigation.
+  assert.match(source, /nextEnabledIndex\(items, index, key === 'ArrowDown' \? 1 : -1\)/);
+  assert.match(source, /edgeEnabledIndex\(items, key === 'Home' \? 'first' : 'last'\)/);
+  assert.match(source, /if \(key === 'Escape' \|\| key === 'Tab'\)/);
+  assert.match(source, /if \(item\?\.enabled === true\) onRun\(item\)/);
+  // Outside press, scroll, blur and resize close the menu; keyboard dismissal
+  // returns focus to the row, and rename focuses the inline field.
+  assert.match(source, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
+  assert.match(source, /window\.addEventListener\('blur', dismiss\)/);
+  assert.match(source, /window\.addEventListener\('resize', dismiss\)/);
+  assert.match(source, /window\.addEventListener\('scroll', onScroll, true\)/);
+  assert.match(source, /trigger\?\.focus\?\.\(\{ preventScroll: true \}\)/);
+  assert.match(source, /if \(renaming !== null\) renameInputRef\.current\?\.focus\(\);/);
+  assert.match(source, /ref=\{renameInputRef\}/);
+  // No modal backdrop intercepts the press outside.
+  assert.doesNotMatch(source, /concept-outlinerpanel__menu-backdrop|role="presentation"/);
+});
+
+test('the row menu dispatches the existing handlers and never adds a second path', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  assert.match(source, /buildOutlinerRowMenu\(menuRow, \{/);
+  assert.match(source, /selection: hostSelection,/);
+  assert.match(source, /canCommand: name => shell\.canCommand\(name\),/);
+  assert.match(source, /selectedIds: selectedOutlinerIds\(rows, selected\),/);
+  assert.match(source, /renaming: renaming === rowMenu\.key,/);
+  // Every menu branch calls the handler that already owns the real funnel.
+  assert.match(source, /case OUTLINER_MENU_ITEMS\.zoom:\s*zoomToSelection\(\);/);
+  assert.match(source, /case OUTLINER_MENU_ITEMS\.erase:\s*eraseSelection\(\);/);
+  assert.match(source, /case OUTLINER_MENU_ITEMS\.rename:\s*beginRename\(target\);/);
+  assert.match(source, /case OUTLINER_MENU_ITEMS\.visibility:\s*if \(target\.hidden\) show\(target\);\s*else hide\(target\);/);
+  assert.match(source, /case OUTLINER_MENU_ITEMS\.group:\s*groupSelected\(\);/);
+  assert.match(source, /case OUTLINER_MENU_ITEMS\.removeFromGroup:\s*removeFromGroup\(target\);/);
+  // Close before dispatch so a refusal cannot leave the menu over the tree.
+  assert.match(source, /const runRowMenu = \(item: OutlinerMenuItem\) => \{[\s\S]*?setRowMenu\(null\);[\s\S]*?switch \(item\.id\)/);
+  // No fake item, direct command invoke or local confirmation.
+  assert.doesNotMatch(source, /invoke\(\s*['"]/);
+  assert.doesNotMatch(source, /window\.confirm|globalThis\.confirm/);
+  assert.doesNotMatch(source, /cad_command/);
+});
+
+test('the row context menu stylesheet is scoped with neutral disabled states', async () => {
+  const css = await readModule('domains/concept/concept-outliner-panel.css');
+  assert.ok(css.includes('.concept-outlinerpanel__menu'));
+  assert.match(css, /concept-outlinerpanel__menu \.concept-tray__menu-item\[aria-disabled='true'\]/);
+  assert.match(css, /concept-outlinerpanel__menu-separator/);
+  assert.match(css, /concept-outlinerpanel__menu \.concept-tray__menu-item\.is-active/);
+  assert.match(css, /cursor: not-allowed;/);
+  assert.match(css, /background: transparent;/);
+  assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble|2026|2027/i);
 });
