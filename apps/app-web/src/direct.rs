@@ -98,6 +98,11 @@ pub fn unsupported_runtime(name: &str) -> String {
 /// `unsupported-runtime: pick_directory`. The UI already renders the row disabled;
 /// this is the backstop, and it must not answer `null` (which would read as "the
 /// user cancelled").
+///
+/// `cad_pick_file` is the same refusal for the local file chooser (XREF Attach
+/// Browse): a page cannot name a local path, so the row stays disabled in the
+/// chrome and this backstop answers `unsupported-runtime: pick_file`, never
+/// `null` and never a browser `<input type="file">` path.
 pub fn refuse_host_seam_command(name: &str) -> Option<String> {
     match name {
         cad_ui_core::session::YMODEL_PREVIEW_COMMAND
@@ -106,6 +111,9 @@ pub fn refuse_host_seam_command(name: &str) -> Option<String> {
         }
         cad_ui_core::session::PICK_DIRECTORY_COMMAND => {
             Some(cad_ui_core::session::UNSUPPORTED_PICK_DIRECTORY.to_string())
+        }
+        cad_ui_core::session::PICK_FILE_COMMAND => {
+            Some(cad_ui_core::session::UNSUPPORTED_PICK_FILE.to_string())
         }
         _ => None,
     }

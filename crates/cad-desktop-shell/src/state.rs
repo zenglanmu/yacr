@@ -112,8 +112,9 @@ pub use native_pinch_cap::{
     NATIVE_PINCH_CAP,
 };
 pub use new::{
-    configure_directory_picker, configure_host_read_host, configure_recent_host,
-    configure_recovery_host, configure_release_opener, configure_ymodel_host, drain_api_calls,
-    drain_application_domains, drain_directory_pick, drain_embed_resources, lock, new_shared,
-    HostReadFn, HostReadFnBody, ProbeShared,
+    configure_directory_picker, configure_file_picker, configure_host_read_host,
+    configure_recent_host, configure_recovery_host, configure_release_opener,
+    configure_ymodel_host, drain_api_calls, drain_application_domains, drain_directory_pick,
+    drain_embed_resources, drain_file_pick, lock, new_shared, HostReadFn, HostReadFnBody,
+    ProbeShared,
 };

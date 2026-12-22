@@ -42,6 +42,7 @@ mod draw3_arguments;
 mod drawing_arguments;
 mod edge_color_arguments;
 pub mod events;
+mod file_pick;
 mod flip_arguments;
 mod fonts;
 mod guide_arguments;
@@ -226,6 +227,10 @@ pub use self::events::{
     cursor_changed, derive_batch, derive_open_ready, same_status_ignoring_volatile, CadEvent,
     CadEventKind, CanvasJson, DocumentReadyVendor, EventBus, EventSink, StatusFrame,
     EVENT_RING_CAPACITY,
+};
+pub use self::file_pick::{
+    pick_file_failed, pick_file_invalid_filter, PICK_FILE_BUSY, PICK_FILE_COMMAND,
+    PICK_FILE_LOST, UNSUPPORTED_PICK_FILE,
 };
 pub use self::fonts::{CadFont, CadFonts};
 pub use self::hatch_arguments::{

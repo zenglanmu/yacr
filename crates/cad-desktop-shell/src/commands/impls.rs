@@ -198,6 +198,28 @@ pub fn cad_pick_directory_impl(
     }
 }
 
+/// Command body of [`super::cad_pick_file`], without the Tauri wrapper or the await.
+///
+/// Split out so a test can assert the no-picker refusal, the request validation
+/// and the admission without running an async runtime. A carrier with no picker
+/// refuses with the shared marker **before** validating the request: the
+/// capability is the first fact, and an invalid filter on a carrier that cannot
+/// pick at all must not hide that.
+pub fn cad_pick_file_impl(
+    shared: &Arc<Mutex<Shared>>,
+    title: Option<String>,
+    extensions: Option<Vec<String>>,
+) -> Result<crate::file_pick::FilePickReceiver, String> {
+    // Clone the seam and release the shell lock before starting the worker, per
+    // the `Shared` lock-order contract.
+    let picker = lock(shared).file_picker.clone();
+    let Some(picker) = picker else {
+        return Err(cad_ui_core::session::UNSUPPORTED_PICK_FILE.to_string());
+    };
+    let request = crate::file_pick::FilePickRequest::new(title, extensions)?;
+    picker.begin(request)
+}
+
 /// Command body of `cad_create_layer`, without the Tauri state wrapper.
 pub fn cad_create_layer_impl(
     shared: &Arc<Mutex<Shared>>,
