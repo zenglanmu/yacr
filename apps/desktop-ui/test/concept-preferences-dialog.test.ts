@@ -101,7 +101,7 @@ test('Workspace edits stay in the draft until OK commits them', () => {
   closeConceptPreferencesDialog();
   assert.equal(conceptToolbarPrefsSnapshot().largeIcons, true);
   assert.equal(conceptPreferencesDraftDirty(staged), false, 'after OK the draft matches the store');
-  assert.equal(conceptPreferencesDraftFrom().largeIcons, true, 'reopening reads the committed value');
+  assert.equal(conceptPreferencesDraftFrom().largeToolIcons, true, 'reopening reads the committed value');
 
   // Staging the opposite value and closing without OK keeps the committed value.
   const next = withConceptPreferencesLargeToolIcons(conceptPreferencesDraftFrom(), false);
