@@ -237,7 +237,11 @@ test('Update Scene is a real gated panel control and keeps the active row', asyn
   const panel = await readModule('domains/ui/tray-display-bodies.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   for (const needle of [
-    "import {\n  sceneDeleteCommand,\n  scenePanelFailureText,\n  scenePanelMeta,\n  sceneUpdateCommand,\n} from '../concept/scenes-panel.ts';",
+    'sceneDeleteCommand,',
+    'scenePanelFailureText,',
+    'scenePanelMeta,',
+    'sceneUpdateCommand,',
+    "from '../concept/scenes-panel.ts';",
     'sceneUpdateCommand(sceneName)',
     "const updateScene = () => {",
     "submitAction('update', active)",

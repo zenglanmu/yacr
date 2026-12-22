@@ -435,7 +435,13 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   );
   assert.ok(!submit.includes('renameActiveScene'));
   assert.ok(!submit.includes('setActiveScene'));
-  assert.ok(!submit.includes('setRenaming(null)'));
+  // The only clear in submitAction is the guarded non-rename branch; a
+  // rename is never cleared optimistically before the fresh read confirms it.
+  assert.ok(submit.includes("if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }"));
+  assert.equal(submit.split('setRenaming(null)').length - 1, 1);
+  const renameClearLine = submit.split('\n').find(line => line.includes('setRenaming(null)'));
+  assert.ok(renameClearLine !== undefined);
+  assert.match(renameClearLine, /if \(kind !== 'rename'\)/);
   const readBranch = scenesBody.slice(
     scenesBody.indexOf("} else if (current.kind === 'rename'"),
     scenesBody.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
