@@ -87,6 +87,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptShortcuts: 'conceptShortcuts',
   /**
+   * Opens the shared Options dialog on its Plugins page from the concept
+   * Extensions menu. A concept-specific token keeps the cross-domain File
+   * `plugins` action in its one File home while opening the same real manager.
+   */
+  conceptExtensionManager: 'conceptExtensionManager',
+  /**
    * Opens the concept Model Info window. Chrome-local like Preferences: the
    * dialog reads the live document status and has no payload-free command.
    */

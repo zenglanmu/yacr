@@ -212,8 +212,9 @@ const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [
 
 const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extensions', [
   // The shared Options dialog's Plugins page is the one real plugin manager in
-  // this build, reached through the same `plugins` shell action as File > Plugins.
-  { id: 'EXTENSIONMANAGER', labelKey: 'concept.tool.extension_manager', icon: 'plugins', action: SHELL_ACTIONS.plugins },
+  // this build. Its concept-specific action token opens that page without
+  // duplicating the shared File > Plugins action in another menu.
+  { id: 'EXTENSIONMANAGER', labelKey: 'concept.tool.extension_manager', icon: 'plugins', action: SHELL_ACTIONS.conceptExtensionManager },
   pending('EXTENSIONWAREHOUSE', 'concept.tool.extension_warehouse', 'open'),
 ]);
 

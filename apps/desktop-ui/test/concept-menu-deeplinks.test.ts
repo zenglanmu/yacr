@@ -176,19 +176,26 @@ test('the Preferences window follows the store page instead of local page state'
 
 test('Extensions > Extension Manager opens the shared Plugins page and is no longer pending', async () => {
   const row = menuItem('extensions', 'EXTENSIONMANAGER');
-  assert.equal(row.action, SHELL_ACTIONS.plugins);
+  assert.equal(row.action, SHELL_ACTIONS.conceptExtensionManager);
+  assert.equal(row.action, 'conceptExtensionManager');
+  assert.notEqual(row.action, SHELL_ACTIONS.plugins, 'the shared File action is not copied into Extensions');
   assert.equal(row.command, undefined);
   assert.equal(row.standardView, undefined);
   assert.equal(row.pendingKey, undefined);
   assert.equal(row.labelKey, 'concept.tool.extension_manager');
 
-  // The same token File > Plugins uses; no second plugin manager is introduced.
+  // File > Plugins keeps its shared token; no second plugin manager is introduced.
   const filePlugins = menuItem('file', 'plugins');
   assert.equal(filePlugins.action, SHELL_ACTIONS.plugins);
 
   const shell = await readShellSource();
   assert.ok(shell.includes("action === 'plugins'"));
-  assert.ok(shell.includes("openOptionsDialog(requestOpenPopup, 'plugins')"));
+  const branchAt = shell.indexOf("action === 'conceptExtensionManager'");
+  assert.ok(branchAt > 0, 'the concept token has its own runAction branch');
+  assert.ok(
+    shell.slice(branchAt, branchAt + 300).includes("openOptionsDialog(requestOpenPopup, 'plugins')"),
+    'the concept token opens the shared Options Plugins page',
+  );
   assert.equal(shell.includes("requestOpenPopup('plugins')"), false);
 
   const opener = await readModule('options/open-options.ts');
@@ -198,7 +205,7 @@ test('Extensions > Extension Manager opens the shared Plugins page and is no lon
   // The token opens the one existing Options popup on the real Plugins page.
   resetOptionsTabForTests();
   let requested = 0;
-  openOptionsDialog(() => { requested += 1; }, row.action);
+  openOptionsDialog(() => { requested += 1; }, 'plugins');
   assert.equal(requested, 1, 'the shared popup is requested once');
   assert.equal(takeOptionsTab(), 'plugins', 'the Plugins page handoff is real');
   resetOptionsTabForTests();

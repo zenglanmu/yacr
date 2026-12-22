@@ -329,6 +329,9 @@ export function buildShellValue({
       // File > Plugins is the same dialog with one page selected.
       else if (action === 'options') openOptionsDialog(requestOpenPopup);
       else if (action === 'plugins') openOptionsDialog(requestOpenPopup, 'plugins');
+      // The concept Extensions menu opens the same Plugins page through its own
+      // action token, so the shared File action stays in its one File home.
+      else if (action === 'conceptExtensionManager') openOptionsDialog(requestOpenPopup, 'plugins');
     },
     // Suspend the CAD pointer lane while chrome (command line) owns the keyboard.
     // This is the **textFocus** reason only: a blur clears it and leaves a

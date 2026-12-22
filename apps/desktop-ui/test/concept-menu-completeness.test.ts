@@ -161,7 +161,8 @@ test('Camera, Tools, Extensions, Help and View carry the audited rows', () => {
 
   assert.deepEqual(rowIds('extensions'), ['EXTENSIONMANAGER', 'EXTENSIONWAREHOUSE']);
   const extensionManager = item('extensions', 'EXTENSIONMANAGER');
-  assert.equal(extensionManager.action, SHELL_ACTIONS.plugins);
+  assert.equal(extensionManager.action, SHELL_ACTIONS.conceptExtensionManager);
+  assert.notEqual(extensionManager.action, SHELL_ACTIONS.plugins, 'the shared File action stays in File');
   assert.equal(extensionManager.pendingKey, undefined);
   assert.equal(extensionManager.command, undefined);
   assert.equal(item('extensions', 'EXTENSIONWAREHOUSE').pendingKey, PENDING);
