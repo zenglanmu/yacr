@@ -16,9 +16,10 @@
 // hyperlinks and no bookmarks — and paints paths in document order, so an
 // overlapping line overwrites the one beneath it.
 //
-// Context: the entry is only useful while Plot to file is in effect (this build
-// always plots to file; the save dialog's extension decides SVG versus PDF).
-// The dialog itself states that its rows describe the .pdf target only.
+// Context: this build's PLOT always writes a vector file (the save dialog's
+// extension decides SVG versus PDF), so PDF Options is a real output capability
+// whenever a drawing is open. The dialog itself states that its rows describe
+// the .pdf target only.
 
 import { readSettings, writeSetting } from '../options/options.ts';
 import type { SettleOptions } from '../options/options.ts';
@@ -197,23 +198,15 @@ export interface PdfOptionsEntry {
 /**
  * The `PDF Options...` entry for the Plot dialog's current context.
  *
- * The entry only exists while Plot to file is in effect. All rows describe the
- * PDF target, so a plot that could target something else would hide the entry
- * instead of implying the rows apply to every output. A ready drawing is then
- * the only other requirement; the dialog's only write is the persisted layer
+ * The Plot dialog's real output is always a vector file (.svg or .pdf chosen
+ * in the platform save dialog), so the PDF target is a real output capability
+ * regardless of the official Plot-to-file checkbox state. A ready drawing is
+ * the only requirement; the dialog's only write is the persisted layer
  * preference through `cad_set_setting`.
  */
 export function pdfOptionsEntry(input: {
   readonly hasDocument: boolean;
-  readonly plotToFile: boolean;
 }): PdfOptionsEntry {
-  if (!input.plotToFile) {
-    return {
-      visible: false,
-      enabled: false,
-      pendingKey: 'pdf_options.entry.not_plot_to_file',
-    };
-  }
   if (!input.hasDocument) {
     return {
       visible: true,

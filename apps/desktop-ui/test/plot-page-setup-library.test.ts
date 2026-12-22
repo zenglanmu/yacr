@@ -29,6 +29,10 @@ import {
   plotPageSetupModel,
   plotPageSetupSaveCommand,
 } from '../src/cad/plot-dialog.ts';
+import {
+  PLOT_PAPER_STORED_VALUE,
+  plotPaperSelectState,
+} from '../src/cad/plot-paper-catalog.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -222,6 +226,19 @@ test('selecting an entry loads its values; the write is the ordinary record line
   const apply = plotApplyCommand(model, draft);
   assert.equal(apply, 'PAGESETUP Sheet1 "ISO A3 (420.00 x 297.00 MM)" 420 297 1:2 90');
   assert.equal(admitCommandText(apply, { status: DOC_STATUS }).kind, 'admitted');
+  // The loaded entry's printed paper name/dimensions are not a catalog match:
+  // the Paper size select keeps them as the stored extra option and the three
+  // fields, so loading a library entry never reshapes the paper.
+  const paperChoice = plotPaperSelectState({
+    name: draft.paperName, width: draft.width, height: draft.height,
+  }, 'Custom...');
+  assert.equal(paperChoice.match, null);
+  assert.equal(paperChoice.selected, PLOT_PAPER_STORED_VALUE);
+  assert.equal(paperChoice.showInputs, true);
+  assert.equal(
+    paperChoice.options.find(option => option.value === PLOT_PAPER_STORED_VALUE)?.label,
+    'ISO A3 (420.00 x 297.00 MM) (420.00 x 297.00 MM)',
+  );
   // A library entry stored with an upside-down turn loads and writes the exact
   // 180°/270° quarter turn through the same record line.
   const turned = { ...ENTRY_A3, name: 'Upside Down', rotation: 270 };

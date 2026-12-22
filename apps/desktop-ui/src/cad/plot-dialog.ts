@@ -34,6 +34,7 @@ import type {
   PageSetupLibrary,
   PageSetupLibraryEntry,
 } from './page-setup.ts';
+import { plotPaperLabelText } from './plot-paper-catalog.ts';
 
 /** Drawing orientation derived from the stored paper rotation (read-only). */
 export type PlotOrientation = 'portrait' | 'landscape';
@@ -147,7 +148,7 @@ export function formatPlotScaleNumber(value: number): string {
 
 /** The official `Paper size` label for a stored layout paper. */
 export function plotPaperLabel(paper: CadLayoutPaperStatus): string {
-  return `${paper.name} (${formatPlotDimension(paper.width)} x ${formatPlotDimension(paper.height)} MM)`;
+  return plotPaperLabelText(paper.name, paper.width, paper.height);
 }
 
 /**
@@ -343,10 +344,11 @@ export interface PlotCheckControl extends PlotControl {
  *
  * The three official mutual exclusions (NOTES-ROUND16 §3) resolve like this:
  *
- * 1. `Plot to File ⇒ Number of Copies unavailable`. This build's `PLOT` always
- *    writes a vector file through the platform save dialog — it has no device
- *    output at all — so Plot to File is **on and locked**, and the number of
- *    copies is unavailable (it is always one).
+ * 1. `Plot to File ⇒ Number of Copies unavailable`. No plotter device is
+ *    selected, so Plot to file shows the official unchecked + disabled shape
+ *    and the number of copies is unavailable (this build always plots one
+ *    copy). The real file output is still the platform save dialog's `.svg` or
+ *    `.pdf`; `PDF Options...` stays available for that real output.
  * 2. `Plot Area = Layout ⇒ Center the Plot unavailable`. Plot area/offset are
  *    not part of the stored page setup, so both the area select and Center stay
  *    pending with their own reason instead of a fake editable state.
@@ -383,12 +385,13 @@ export function plotDialogControls(model: PlotDialogModel): PlotControls {
     scale: pageSetup,
     orientation: pageSetup,
     upsideDown: pageSetup,
-    // Exclusion 1: Plot to File is always in effect here.
+    // Exclusion 1: no plotter is selected, so Plot to file stays unchecked and
+    // disabled (official None-device shape); copies remain fixed at one.
     copies: pendingControl('plot_dialog.copies_hint'),
     plotToFile: {
-      checked: true,
+      checked: false,
       enabled: false,
-      pendingKey: 'plot_dialog.plot_to_file_locked',
+      pendingKey: 'plot_dialog.plot_to_file_unavailable',
     },
     // Exclusion 3 cannot fire: no fit flag exists in the record.
     fitToPaper: pendingControl('plot_dialog.pending.fit_to_paper'),

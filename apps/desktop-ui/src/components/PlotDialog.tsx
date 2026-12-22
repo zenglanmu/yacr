@@ -100,7 +100,7 @@ export function PlotStyleSection({
           <option>{model.plotStyle ?? t('plot_dialog.value.none')}</option>
         </select>
         <IconButton
-          icon="pencil"
+          icon="table"
           size="xs"
           disabled={model.plotStyle === null}
           label={t('plot_dialog.field.plot_style_edit')}
@@ -139,15 +139,13 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     [shell.status?.documentLabel, shell.status?.loading, shell.status?.activeSpace, shell.status?.layouts],
   );
   const controls = useMemo(() => plotDialogControls(model), [model.editable]);
-  // The PDF Options sub-dialog. Its entry exists only in the Plot-to-file
-  // (PDF-capable) context; the dialog reports the PDF target read-only.
+  // The PDF Options sub-dialog. PLOT really writes a vector file (.svg/.pdf), so
+  // the entry follows a ready drawing rather than the official Plot-to-file
+  // checkbox; the dialog reports the PDF target read-only.
   const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);
   const pdfEntry = useMemo(
-    () => pdfOptionsEntry({
-      hasDocument: model.hasDocument,
-      plotToFile: controls.plotToFile.checked,
-    }),
-    [model.hasDocument, controls.plotToFile.checked],
+    () => pdfOptionsEntry({ hasDocument: model.hasDocument }),
+    [model.hasDocument],
   );
   // The edited page setup: `null` means "show the stored record". A successful
   // write clears the draft so the fields re-project from `cad_status` (the host
@@ -270,9 +268,10 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
 
   function updateField(field: keyof PageSetupDraft, value: string): void {
     if (!controls.paperSize.enabled) return;
-    const seed = draft ?? plotDialogDraft(model);
-    if (seed === null) return;
-    setDraft({ ...seed, [field]: value });
+    setDraft(previous => {
+      const base = previous ?? plotDialogDraft(model);
+      return base === null ? previous : { ...base, [field]: value };
+    });
     setError(null);
     setApplied(false);
   }
@@ -350,6 +349,10 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const whatToPlotKey = model.space?.kind === 'paper'
     ? 'plot_dialog.value.layout'
     : 'plot_dialog.value.display';
+  const alertText = error ?? (firstErrorKey !== null ? t(firstErrorKey) : null);
+  const statusText = applied
+    ? t('plot_dialog.applied')
+    : submitted ? t('plot_dialog.submitted') : null;
 
   return createPortal(
     <div
@@ -485,16 +488,42 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 <h3 id="plot-dialog-copies-heading" className="plot-dialog__group-title">
                   {t('plot_dialog.group.number_of_copies')}
                 </h3>
-                <input
-                  id="plot-dialog-copies"
-                  className="plot-dialog__control plot-dialog__control--short"
-                  type="number"
-                  value={String(model.copies)}
-                  readOnly
-                  disabled
-                  title={t(PLOT_UNAVAILABLE_KEY)}
-                  aria-label={t('plot_dialog.group.number_of_copies')}
-                />
+                <div
+                  className="plot-dialog__spin"
+                  data-testid="plot-dialog-copies-spin"
+                  title={t(controls.copies.pendingKey ?? PLOT_UNAVAILABLE_KEY)}
+                >
+                  <input
+                    id="plot-dialog-copies"
+                    className="plot-dialog__spin-value"
+                    type="text"
+                    value={String(model.copies)}
+                    readOnly
+                    disabled
+                    title={t(controls.copies.pendingKey ?? PLOT_UNAVAILABLE_KEY)}
+                    aria-label={t('plot_dialog.group.number_of_copies')}
+                  />
+                  <span className="plot-dialog__spin-buttons" aria-hidden="true">
+                    <button
+                      type="button"
+                      className="plot-dialog__spin-button"
+                      disabled
+                      tabIndex={-1}
+                      title={t(controls.copies.pendingKey ?? PLOT_UNAVAILABLE_KEY)}
+                    >
+                      <Icon name="chevronUp" size={8} />
+                    </button>
+                    <button
+                      type="button"
+                      className="plot-dialog__spin-button"
+                      disabled
+                      tabIndex={-1}
+                      title={t(controls.copies.pendingKey ?? PLOT_UNAVAILABLE_KEY)}
+                    >
+                      <Icon name="chevronDown" size={8} />
+                    </button>
+                  </span>
+                </div>
               </section>
 
               <PlotPlotAreaSection idPrefix="plot-dialog" whatToPlotKey={whatToPlotKey} />
@@ -525,23 +554,6 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
               />
             </div>
           </div>
-
-          <div className="plot-dialog__messages">
-            {applied ? (
-              <p className="plot-dialog__applied" role="status">{t('plot_dialog.applied')}</p>
-            ) : null}
-            {submitted ? (
-              <div className="plot-dialog__submitted" role="status">
-                <p>{t('plot_dialog.submitted')}</p>
-              </div>
-            ) : null}
-            {firstErrorKey !== null ? (
-              <p className="plot-dialog__error" role="alert">{t(firstErrorKey)}</p>
-            ) : null}
-            {error !== null ? (
-              <p className="plot-dialog__error" role="alert">{error}</p>
-            ) : null}
-          </div>
         </div>
         <footer className="plot-dialog__footer">
           <Button
@@ -551,6 +563,23 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
           >
             {t('plot_dialog.preview')}
           </Button>
+          {alertText !== null ? (
+            <span
+              className="plot-dialog__error plot-dialog__feedback"
+              role="alert"
+              title={alertText}
+            >
+              {alertText}
+            </span>
+          ) : statusText !== null ? (
+            <span
+              className="plot-dialog__applied plot-dialog__feedback"
+              role="status"
+              title={statusText}
+            >
+              {statusText}
+            </span>
+          ) : null}
           <span className="plot-dialog__spacer" />
           <Button
             size="xs"

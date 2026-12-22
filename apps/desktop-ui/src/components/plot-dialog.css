@@ -210,6 +210,18 @@
 }
 .plot-dialog__control--short { flex: 0 0 52px; min-width: 0; }
 .plot-dialog__control--dim { flex: 0 1 96px; min-width: 56px; }
+.plot-dialog__select-wrap {
+  display: flex;
+  flex: 1 1 120px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+.plot-dialog__select-wrap > .plot-dialog__control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .plot-dialog__text {
   flex: 1 1 120px;
   min-width: 0;
@@ -254,20 +266,46 @@
   min-width: 0;
 }
 .plot-dialog__paper-preview {
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-width: 72px;
-  min-height: 92px;
-  padding: 3px 4px;
-  border: 1px solid var(--line);
-  background: var(--chrome-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  min-width: 100px;
+  height: 92px;
   color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 9px;
 }
-.plot-dialog__paper-width { align-self: flex-start; }
-.plot-dialog__paper-height { align-self: flex-end; writing-mode: vertical-rl; }
+.plot-dialog__paper-preview--empty {
+  border: 1px solid var(--line);
+  background: var(--chrome-3);
+}
+.plot-dialog__paper-preview-svg {
+  display: block;
+  width: 96px;
+  height: 88px;
+  overflow: visible;
+}
+.plot-dialog__paper-sheet {
+  fill: var(--chrome-3);
+  stroke: var(--text);
+  stroke-width: 1;
+}
+.plot-dialog__paper-printable {
+  fill: none;
+  stroke: var(--danger, #c0392b);
+  stroke-width: 1;
+}
+.plot-dialog__paper-dim {
+  stroke: var(--text-muted);
+  stroke-width: .75;
+}
+.plot-dialog__paper-arrow { fill: var(--text-muted); }
+.plot-dialog__paper-dim-label {
+  fill: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 7px;
+}
 .plot-dialog__preview-row { display: flex; justify-content: flex-start; }
 .plot-dialog__orientation {
   display: flex;
@@ -292,15 +330,8 @@
   color: var(--text-muted);
   background: var(--chrome);
 }
+/* Page Setup dialog still renders its applied/error rows in this block. */
 .plot-dialog__messages { display: flex; flex-direction: column; gap: 4px; }
-.plot-dialog__submitted {
-  padding: 5px 8px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  background: var(--chrome);
-}
-.plot-dialog__submitted p { margin: 0; color: var(--text); font-family: var(--font-ui); font-size: 11px; line-height: 1.45; }
-.plot-dialog__submitted-hint { color: var(--text-muted) !important; font-size: 10.5px !important; }
 .plot-dialog__error { margin: 0; color: var(--danger, var(--text)); font-family: var(--font-ui); font-size: 11px; line-height: 1.45; }
 .plot-dialog__footer {
   flex: 0 0 auto;
@@ -312,6 +343,57 @@
   background: var(--chrome-3);
 }
 .plot-dialog__spacer { flex: 1 1 auto; }
+.plot-dialog__feedback {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 210px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.plot-dialog__spin {
+  display: inline-flex;
+  align-items: stretch;
+  align-self: flex-start;
+  width: 62px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome-2);
+  overflow: hidden;
+}
+.plot-dialog__spin-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.plot-dialog__spin-value:disabled { opacity: 1; cursor: default; }
+.plot-dialog__spin-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 21px;
+  border-left: 1px solid var(--line);
+}
+.plot-dialog__spin-button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  padding: 0;
+  border: 0;
+  background: var(--chrome-3);
+  color: var(--text-muted);
+  cursor: default;
+}
+.plot-dialog__spin-button + .plot-dialog__spin-button { border-top: 1px solid var(--line-soft); }
 @media (max-width: 680px) {
   .plot-dialog__columns { grid-template-columns: minmax(0, 1fr); }
   .plot-dialog__printer-grid { grid-template-columns: minmax(0, 1fr); }
