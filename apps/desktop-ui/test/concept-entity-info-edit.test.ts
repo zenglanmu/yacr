@@ -323,7 +323,8 @@ test('the panel reads the layer table through its own store and writes through t
   assert.ok(!source.includes('invoke('), 'no direct IPC bypass in the component');
   assert.ok(!source.includes('cad_set_selected_property'), 'the command stays in properties.ts');
   // Busy disables the control; failures use the host reason and the local unconfirmed copy.
-  assert.ok(source.includes('disabled={!tag.editable || tagBusy}'));
+  assert.ok(source.includes('const tagDisabled = !tag.editable || tagBusy;'));
+  assert.ok(source.includes('disabled={tagDisabled}'));
   assert.ok(source.includes("aria-busy={tagBusy ? 'true' : undefined}"));
   assert.ok(source.includes('entityInfoTagSettlement('));
   assert.ok(source.includes('entityInfoTagFailureText(t, tagFailure)'));
