@@ -560,7 +560,7 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   assert.doesNotMatch(editor, /url\(|data:image|Autodesk|Favorites/i, 'no fake texture or library bitmaps');
   assert.doesNotMatch(editor, /[\u4e00-\u9fff]/);
 
-  const tray = await readModule('domains/ui/tray-panels.tsx');
+  const tray = await readModule('domains/concept/MaterialsPanel.tsx');
   assert.ok(tray.includes('openMaterialsBrowser()'));
   assert.ok(tray.includes('concept.materials.browser'));
   assert.ok(tray.includes("shell.runCommand('MATERIALS')"), 'the report entry is kept');

@@ -1,0 +1,321 @@
+/* Materials tray panel: preview box, name row, Select/Edit tabs, real source
+   toolbar and the 5-column thumbnail grid. Every rule is scoped to the concept
+   tray body so no shared dock or palette surface changes. The cube is drawn
+   from three CSS-clipped faces filled by the row's real sRGB colour; no bitmap
+   or external image is used. */
+
+.concept-tray--default .concept-tray__body .concept-materialsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: #252a2e;
+  font-size: 12px;
+}
+
+/* Preview box: dark backdrop with the CSS cube centred and the texture badge
+   in the lower-right corner. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 122px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #c6c9ce;
+  background: #454545;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__cube {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35));
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__cube--preview {
+  width: 86px;
+  height: 96px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__cube--tile {
+  width: 38px;
+  height: 42px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4));
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__face {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__face--top {
+  clip-path: polygon(50% 0%, 100% 26%, 50% 52%, 0% 26%);
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__face--left {
+  clip-path: polygon(0% 26%, 50% 52%, 50% 100%, 0% 74%);
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__face--right {
+  clip-path: polygon(50% 52%, 100% 26%, 100% 74%, 50% 100%);
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__textureBadge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #c6c9ce;
+  background: #f7f7f7;
+  color: #2b3036;
+}
+
+/* Name row: a read-only display of the selected row's real name; only the
+   Edit tab's existing form writes a rename. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__nameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__nameLabel {
+  flex: 0 0 auto;
+  color: #3d4652;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__nameInput {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  padding: 2px 6px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #fbfbfb;
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__nameInput[readonly] {
+  cursor: default;
+}
+
+/* Select / Edit tabs. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 4px;
+  border-bottom: 1px solid #c9ccd1;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tab {
+  min-height: 24px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: #3d4652;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tab[aria-selected='true'] {
+  position: relative;
+  top: 1px;
+  border-color: #c9ccd1;
+  background: #ffffff;
+  color: #1b1f23;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tab:hover:not([aria-selected='true']) {
+  background: #e8edf4;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+/* Notice and empty states. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__notice,
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__empty {
+  margin: 0;
+  color: #3d4652;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__empty {
+  padding: 12px 8px;
+  border: 1px solid #c6c9ce;
+  background: #ffffff;
+  text-align: center;
+}
+
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__select,
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Toolbar: real New / Copy / preview-mode / source-home actions, the source
+   select and the real paint-selected action. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__iconButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #2b3036;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__iconButton:hover:not(:disabled),
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__iconButton.is-active {
+  border-color: #7fa6cf;
+  background: #e0effb;
+  color: #00466f;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__iconButton:disabled {
+  color: #9aa0a6;
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__iconButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__source {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  padding: 1px 6px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__source:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+/* 5-column thumbnail grid: one square cell per material, 4px gutters, a
+   bounded scroll area and a 2px blue border on the selected row. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  box-sizing: border-box;
+  max-height: 270px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid #b8bdc4;
+  background: #ffffff;
+  list-style: none;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__grid > li {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tile {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 2px;
+  border: 1px solid #9ba0a6;
+  border-radius: 0;
+  background: linear-gradient(135deg, #8f8f8f 0%, #666666 55%, #4b4b4b 100%);
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tile:hover:not(:disabled) {
+  border-color: #6f9cc9;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tile.is-selected {
+  padding: 1px;
+  border: 2px solid #2a7bd4;
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__tile:disabled {
+  opacity: .72;
+  filter: grayscale(.55);
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__flat {
+  display: block;
+  width: 58%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgba(0, 0, 0, .35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+
+/* Bottom dialog actions. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #d5d8dd;
+}
+
+/* Preview-mode context menu (session-only state). */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__modeMenu {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  padding: 2px;
+  border: 1px solid #97979a;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .22);
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__modeOption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 25px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  background: transparent;
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__modeOption:hover,
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__modeOption.is-checked {
+  background: #dbe8f5;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__modeOption:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__modeCheck {
+  flex: 0 0 12px;
+  width: 12px;
+  color: #1b6a9e;
+}

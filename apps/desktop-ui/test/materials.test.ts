@@ -280,9 +280,10 @@ test('an edited material rejects unsafe names, colours, transparency and texture
 });
 
 test('the Materials panel dispatches palette, edits, delete and the report', async () => {
-  const source = await readModule('domains/ui/tray-panels.tsx');
+  const source = await readModule('domains/concept/MaterialsPanel.tsx');
   // Every swatch paints a name through the builder; edits and deletes use theirs.
-  assert.match(source, /paintCommand\(material\.name\)/);
+  assert.match(source, /paintCommand\(entry\.name\)/);
+  assert.match(source, /paintCommand\(selectedEntry\.name\)/);
   assert.match(source, /materialEditCommands\(material, editDraft\)/);
   assert.match(source, /materialDeleteCommand\(material\.name\)/);
   assert.match(source, /shell\.runCommand\('MATERIALS'\)/);

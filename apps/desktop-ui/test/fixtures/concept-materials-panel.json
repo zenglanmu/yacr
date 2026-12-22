@@ -1,0 +1,25 @@
+{
+  "preview": {
+    "height": 122,
+    "background": "#454545"
+  },
+  "grid": {
+    "columns": 5,
+    "gap": 4,
+    "maxHeight": 270,
+    "padding": 4
+  },
+  "tile": {
+    "selectedBorderWidth": 2,
+    "selectedBorderColor": "#2a7bd4",
+    "aspectRatio": "1 / 1"
+  },
+  "cube": {
+    "previewWidth": 86,
+    "previewHeight": 96,
+    "tileWidth": 38,
+    "tileHeight": 42
+  },
+  "thumbnailModes": ["auto", "cube", "flat"],
+  "defaultThumbnailMode": "cube"
+}

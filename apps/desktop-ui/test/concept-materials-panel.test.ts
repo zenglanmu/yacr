@@ -1,0 +1,281 @@
+// The Materials tray panel: source filtering and de-duplication, the CSS preview
+// cube colour mapping, the real NEW/COPY lines, the session-only thumbnail mode,
+// Select/Edit wiring, the stylesheet metrics and the bilingual copy.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+import {
+  MATERIAL_PALETTE_SOURCES,
+  MATERIAL_THUMBNAIL_MODES,
+  materialCubeFaces,
+  materialPanelCopyCommand,
+  materialPanelEntries,
+  materialPanelNewCommand,
+  materialSourceLabelKey,
+  materialThumbnailModeLabelKey,
+  materialThumbnailModeSnapshot,
+  materialThumbnailShape,
+  resetMaterialThumbnailMode,
+  setMaterialThumbnailMode,
+  subscribeMaterialThumbnailMode,
+  uniqueNewMaterialName,
+} from '../src/domains/concept/materials-panel.ts';
+import { BUILTIN_MATERIALS } from '../src/domains/concept/materials.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
+
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 1, empty: false, rows: [], mixedKeys: [] },
+};
+
+const KEY = '4c2f2e0a5f3d9b7c1e8a6d4b2c0f9e71.png';
+
+const DOCUMENT = [
+  { name: 'Zinc', color: '#808080', transparency: 0.2, texture: null, entities: [], faces: [] },
+  { name: 'Red', color: '#b22222', transparency: 0, texture: null, entities: [], faces: [] },
+  { name: 'Glass', color: '#aadcf0', transparency: 0.6, texture: null, entities: [], faces: [] },
+];
+
+test('the source filter lists sorted document rows, the frozen palette, and a de-duplicated merge', () => {
+  const documentOnly = materialPanelEntries(DOCUMENT, 'document');
+  assert.deepEqual(documentOnly.map(entry => entry.name), ['Glass', 'Red', 'Zinc']);
+  assert.ok(documentOnly.every(entry => entry.origin === 'document'));
+
+  const builtinOnly = materialPanelEntries(DOCUMENT, 'builtin');
+  assert.equal(builtinOnly.length, BUILTIN_MATERIALS.length);
+  assert.deepEqual(builtinOnly.map(entry => entry.name), BUILTIN_MATERIALS.map(material => material.name));
+  assert.ok(builtinOnly.every(entry => entry.origin === 'builtin' && entry.texture === null));
+  assert.equal(builtinOnly.find(entry => entry.name === 'Glass').transparency, 0.6);
+
+  const merged = materialPanelEntries(DOCUMENT, 'all');
+  assert.deepEqual(merged.map(entry => entry.name), [
+    'Glass', 'Red', 'Zinc',
+    'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Gray', 'White', 'Black', 'Wood',
+  ]);
+  const glass = merged.find(entry => entry.name === 'Glass');
+  assert.equal(glass.origin, 'document');
+  assert.equal(glass.color, '#aadcf0');
+  assert.equal(merged.find(entry => entry.name === 'Orange').origin, 'builtin');
+  assert.deepEqual([...MATERIAL_PALETTE_SOURCES], ['document', 'builtin', 'all']);
+});
+
+test('the merge compares names case-insensitively and keeps the document row values', () => {
+  const rows = [
+    { name: 'red', color: '#010203', transparency: 0.5, texture: KEY, entities: [], faces: [] },
+  ];
+  const merged = materialPanelEntries(rows, 'all');
+  const reds = merged.filter(entry => entry.name.toLowerCase() === 'red');
+  assert.equal(reds.length, 1);
+  assert.equal(reds[0].origin, 'document');
+  assert.equal(reds[0].color, '#010203');
+  assert.equal(reds[0].texture, KEY);
+});
+
+test('the preview cube maps the real sRGB colour, transparency and texture flag', () => {
+  const opaque = materialCubeFaces({ color: '#808080', transparency: 0, texture: null });
+  assert.deepEqual(opaque, {
+    top: '#b0b0b0',
+    left: '#737373',
+    right: '#545454',
+    opacity: 1,
+    textured: false,
+  });
+  const glass = materialCubeFaces({ color: '#aadcf0', transparency: 0.6, texture: KEY });
+  assert.ok(Math.abs(glass.opacity - 0.4) < 1e-9);
+  assert.equal(glass.textured, true);
+  assert.notEqual(glass.top, '#aadcf0', 'the top face is a derived shade of the stored colour');
+  const invalid = materialCubeFaces({ color: 'not-a-colour', transparency: 2, texture: null });
+  assert.equal(invalid.opacity, 1);
+  for (const face of [invalid.top, invalid.left, invalid.right]) {
+    assert.match(face, /^#[0-9a-f]{6}$/);
+  }
+});
+
+test('the toolbar builds real unique NEW/COPY lines that pass chrome admission', () => {
+  assert.equal(uniqueNewMaterialName(['Material', 'Material 2']), 'Material 3');
+  assert.equal(uniqueNewMaterialName(['material', 'MATERIAL 2']), 'Material 3');
+  assert.equal(uniqueNewMaterialName([], 'Material'), 'Material');
+
+  const newLine = materialPanelNewCommand(['Material', 'Red']);
+  assert.equal(newLine, 'MATERIAL "Material 2" NEW 217 217 217');
+  const copyLine = materialPanelCopyCommand('Glass', ['Glass', 'Glass Copy']);
+  assert.equal(copyLine, 'MATERIAL "Glass" COPY "Glass Copy 2"');
+  assert.equal(materialPanelCopyCommand(null, []), null);
+  assert.equal(materialPanelCopyCommand('', []), null);
+
+  for (const line of [newLine, copyLine]) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    }, line);
+  }
+});
+
+test('the thumbnail preview mode is session-only and really changes the drawn shape', () => {
+  resetMaterialThumbnailMode();
+  assert.equal(materialThumbnailModeSnapshot(), 'cube');
+  let calls = 0;
+  const off = subscribeMaterialThumbnailMode(() => { calls += 1; });
+
+  setMaterialThumbnailMode('cube');
+  assert.equal(calls, 0, 'setting the current mode publishes nothing');
+  setMaterialThumbnailMode('flat');
+  assert.equal(materialThumbnailModeSnapshot(), 'flat');
+  assert.equal(calls, 1);
+
+  assert.equal(materialThumbnailShape('cube', { texture: null }), 'cube');
+  assert.equal(materialThumbnailShape('cube', { texture: KEY }), 'cube');
+  assert.equal(materialThumbnailShape('flat', { texture: KEY }), 'flat');
+  assert.equal(materialThumbnailShape('auto', { texture: null }), 'flat');
+  assert.equal(materialThumbnailShape('auto', { texture: KEY }), 'cube');
+  assert.deepEqual([...MATERIAL_THUMBNAIL_MODES], ['auto', 'cube', 'flat']);
+
+  off();
+  setMaterialThumbnailMode('auto');
+  assert.equal(calls, 1, 'unsubscribed listeners are not called');
+  resetMaterialThumbnailMode();
+  assert.equal(materialThumbnailModeSnapshot(), 'cube');
+});
+
+test('the preview mode never persists and the helper module never writes the document', async () => {
+  const helper = await readModule('domains/concept/materials-panel.ts');
+  assert.doesNotMatch(helper, /localStorage|sessionStorage|cad_command|cad_set_|invoke\(/);
+});
+
+test('the Materials panel wires Select/Edit tabs and every real command path', async () => {
+  const source = await readModule('domains/concept/MaterialsPanel.tsx');
+  assert.match(source, /readMaterials\(invoke\)/);
+  assert.match(source, /paintCommand\(entry\.name\)/);
+  assert.match(source, /paintCommand\(selectedEntry\.name\)/);
+  assert.match(source, /materialEditCommands\(material, editDraft\)/);
+  assert.match(source, /materialDeleteCommand\(material\.name\)/);
+  assert.match(source, /materialPanelNewCommand\(knownNames\)/);
+  assert.match(source, /materialPanelCopyCommand\(selectedEntry\.name, knownNames\)/);
+  assert.match(source, /shell\.runCommand\('MATERIALS'\)/);
+  assert.match(source, /openMaterialsBrowser\(\)/);
+  assert.match(source, /shell\.canCommand\('PAINT'\)/);
+  assert.match(source, /shell\.canCommand\('MATERIAL'\)/);
+  assert.match(source, /shell\.canCommand\('MATERIALS'\)/);
+  assert.match(source, /role="tab"/);
+  assert.match(source, /aria-selected=\{tab === 'select'\}/);
+  assert.match(source, /aria-selected=\{tab === 'edit'\}/);
+  assert.match(source, /onContextMenu=/);
+  assert.match(source, /role="menuitemradio"/);
+  assert.match(source, /setMaterialThumbnailMode\(option\)/);
+  assert.match(source, /readOnly/);
+  assert.doesNotMatch(source, /SketchUp|Trimble|2026/);
+  assert.doesNotMatch(source, /metallic|roughness|PBR/i, 'no invented PBR fields');
+  assert.doesNotMatch(source, /[\u4e00-\u9fff]/, 'no hardcoded CJK copy');
+
+  const tray = await readModule('domains/ui/tray-panels.tsx');
+  assert.match(tray, /export \{ MaterialsBody \} from '\.\.\/concept\/MaterialsPanel\.tsx'/);
+  assert.doesNotMatch(tray, /readMaterials\(invoke\)/, 'the tray wrapper no longer owns the read');
+  const body = await readModule('domains/ui/tray-body.tsx');
+  assert.match(body, /case 'materials': return <MaterialsBody \/>;/);
+});
+
+test('the panel stylesheet keeps the reference metrics, 5 columns and the blue selection frame', async () => {
+  const fixture = JSON.parse(await readFile(
+    new URL('./fixtures/concept-materials-panel.json', import.meta.url),
+    'utf8',
+  ));
+  const css = await readModule('domains/concept/concept-materials.css');
+  assert.match(css, /\.concept-tray--default \.concept-tray__body \.concept-materialsPanel/);
+  assert.match(css, new RegExp(
+    `grid-template-columns:\\s*repeat\\(${fixture.grid.columns},\\s*minmax\\(0,\\s*1fr\\)\\)`,
+  ));
+  assert.ok(css.includes(`height: ${fixture.preview.height}px;`));
+  assert.ok(css.includes(`background: ${fixture.preview.background};`));
+  assert.ok(css.includes(`gap: ${fixture.grid.gap}px;`));
+  assert.ok(css.includes(`max-height: ${fixture.grid.maxHeight}px;`));
+  assert.ok(css.includes(`padding: ${fixture.grid.padding}px;`));
+  assert.ok(css.includes('overflow-y: auto;'));
+  assert.ok(css.includes(
+    `border: ${fixture.tile.selectedBorderWidth}px solid ${fixture.tile.selectedBorderColor};`,
+  ));
+  assert.ok(css.includes(`aspect-ratio: ${fixture.tile.aspectRatio};`));
+  assert.ok(css.includes(`width: ${fixture.cube.previewWidth}px;`));
+  assert.ok(css.includes(`height: ${fixture.cube.previewHeight}px;`));
+  assert.ok(css.includes(`width: ${fixture.cube.tileWidth}px;`));
+  assert.ok(css.includes(`height: ${fixture.cube.tileHeight}px;`));
+  assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble/i, 'no copied reference image');
+
+  // Every rule stays scoped under the concept tray body; nothing shared changes.
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = stripped
+    .split('}')
+    .map(rule => rule.split('{')[0].trim())
+    .filter(Boolean);
+  assert.ok(selectors.length > 0);
+  for (const selector of selectors) {
+    for (const one of selector.split(',')) {
+      assert.ok(
+        one.trim().startsWith('.concept-tray--default .concept-tray__body .concept-materialsPanel'),
+        one.trim(),
+      );
+    }
+  }
+});
+
+test('the new Materials copy is bilingual, user-facing and complete', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const staticKeys = [
+    'concept.materials.panel.preview_label',
+    'concept.materials.panel.toolbar',
+    'concept.materials.panel.new',
+    'concept.materials.panel.copy',
+    'concept.materials.panel.preview_mode',
+    'concept.materials.panel.mode_menu',
+    'concept.materials.panel.source_label',
+    'concept.materials.panel.source.document',
+    'concept.materials.panel.grid_label',
+    'concept.materials.panel.textured',
+    'concept.materials.empty',
+  ];
+  for (const key of staticKeys) {
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.ok(zh[key].length > 0 && en[key].length > 0, key);
+  }
+  for (const source of MATERIAL_PALETTE_SOURCES) {
+    const key = materialSourceLabelKey(source);
+    assert.match(key, /^concept\.materials\.panel\.source\./);
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+  }
+  for (const mode of MATERIAL_THUMBNAIL_MODES) {
+    const key = materialThumbnailModeLabelKey(mode);
+    assert.match(key, /^concept\.materials\.panel\.mode\./);
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+  }
+  const banned = /SketchUp|Trimble|2026|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bhost\b|宿主/;
+  for (const key of Object.keys(zh).filter(name => name.startsWith('concept.materials.panel.')
+    || name === 'concept.materials.empty')) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.doesNotMatch(zh[key], banned, `zh-CN ${key}`);
+    assert.doesNotMatch(en[key], banned, `en ${key}`);
+  }
+  const helper = await readModule('domains/concept/materials-panel.ts');
+  const panel = await readModule('domains/concept/MaterialsPanel.tsx');
+  const combined = helper + panel;
+  for (const suffix of [
+    'preview_label', 'toolbar', 'new', 'copy', 'preview_mode', 'mode_menu',
+    'source_label', 'source.document', 'grid_label', 'textured',
+  ]) {
+    assert.ok(combined.includes(`concept.materials.panel.${suffix}`), suffix);
+  }
+});

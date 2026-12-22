@@ -105,7 +105,7 @@ test('both panel bodies dispatch their capability read and refusal action', asyn
   );
   const overlays = source.slice(
     source.indexOf('export function OverlaysBody'),
-    source.indexOf('type MaterialsState'),
+    source.indexOf('export { MaterialsBody }'),
   );
   // Each body reads the host's own statement and dispatches its refusal action.
   assert.match(matchPhoto, /readMatchPhoto\(invoke\)/);
