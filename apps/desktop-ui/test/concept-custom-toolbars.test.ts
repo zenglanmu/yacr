@@ -194,6 +194,50 @@ test('reset restores visibility without deleting and the full reset clears toolb
   restoreEmpty();
 });
 
+test('editing tools keeps the toolbar name and visibility, allows an empty set and refuses bad ids', () => {
+  restoreEmpty();
+  const created = createCustomToolbar('Editable', ['LINE', 'CIRCLE']);
+  assert.equal(created.ok, true);
+  const id = created.id;
+  setCustomToolbarVisible(id, false);
+  const before = customToolbarsSnapshot();
+  assert.deepEqual(before.hidden, [id]);
+
+  let calls = 0;
+  const off = subscribeCustomToolbars(() => { calls += 1; });
+  assert.deepEqual(setCustomToolbarTools(id, ['ARC', 'LINE']), { ok: true });
+  assert.equal(calls, 1);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0], {
+    id,
+    name: 'Editable',
+    tools: ['ARC', 'LINE'],
+  });
+  assert.deepEqual(customToolbarsSnapshot().hidden, [id], 'editing tools keeps visibility');
+
+  const edited = customToolbarsSnapshot();
+  assert.deepEqual(setCustomToolbarTools(id, ['ARC', 'LINE']), { ok: true });
+  assert.deepEqual(setCustomToolbarTools(id, ['NOT_A_TOOL']), { ok: false, error: 'tool_unknown' });
+  assert.deepEqual(setCustomToolbarTools(id, ['LINE', 'LINE']), { ok: false, error: 'tool_duplicate' });
+  assert.deepEqual(setCustomToolbarTools('custom.404', ['LINE']), { ok: false, error: 'not_found' });
+  assert.equal(customToolbarsSnapshot(), edited);
+  assert.equal(calls, 1, 'identical and refused edits never notify');
+
+  assert.deepEqual(setCustomToolbarTools(id, []), { ok: true });
+  assert.equal(calls, 2);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0], {
+    id,
+    name: 'Editable',
+    tools: [],
+  });
+  assert.deepEqual(customToolbarsSnapshot().hidden, [id]);
+
+  assert.deepEqual(setCustomToolbarTools(id, ['CIRCLE']), { ok: true });
+  assert.equal(calls, 3);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0].tools, ['CIRCLE']);
+  off();
+  restoreEmpty();
+});
+
 test('custom toolbar tools are exactly the real non-pending toolbar items', () => {
   const expected = new Map();
   for (const item of CONCEPT_TOOLBAR.flatMap(group => [...group.items])) {
@@ -239,6 +283,13 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(source, /onClick=\{openNew\}/);
   assert.match(source, /onClick=\{openRename\}/);
   assert.match(source, /onClick=\{openDelete\}/);
+  assert.match(source, /onClick=\{openEditTools\}/);
+  assert.match(source, /setCustomToolbarTools,/);
+  assert.match(source, /mode: 'tools'/);
+  assert.match(source, /tools: \[\.\.\.selectedCustom\.tools\]/);
+  assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
+  assert.match(source, /editor\.mode === 'tools'/);
+  assert.match(source, /editor\.mode === 'new' \|\| editor\.mode === 'tools'/);
   assert.match(source, /disabled=\{!canManageCustom\}/);
   assert.match(source, /title=\{canManageCustom \? undefined : t\('concept\.toolbars\.select_custom_hint'\)\}/);
   assert.match(source, /aria-describedby=\{canManageCustom \? undefined : 'concept-toolbars-custom-hint'\}/);
@@ -257,6 +308,29 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(source, /else closeConceptToolbarsDialog\(\)/);
   assert.match(source, /if \(target instanceof HTMLElement && target\.isConnected\) target\.focus\(\)/);
   assert.equal(source.includes("title={t('concept.toolbars.unavailable')}"), false);
+
+  const openToolsStart = source.indexOf('function openEditTools');
+  const openTools = source.slice(openToolsStart, source.indexOf('function openDelete'));
+  assert.ok(openToolsStart > 0);
+  assert.match(openTools, /openEditor\(\{/);
+  assert.equal(openTools.includes('setCustomToolbarTools'), false,
+    'opening the tools editor copies the current tools without writing');
+
+  const editAction = source.indexOf('onClick={openEditTools}');
+  assert.ok(editAction > 0);
+  const editButton = source.slice(source.lastIndexOf('<button', editAction), source.indexOf('</button>', editAction));
+  assert.match(editButton, /disabled=\{!canManageCustom\}/,
+    'Edit Tools is enabled only for a selected custom toolbar');
+  assert.match(editButton, /title=\{canManageCustom \? undefined : t\('concept\.toolbars\.select_custom_hint'\)\}/);
+  assert.match(editButton, /aria-describedby=\{canManageCustom \? undefined : 'concept-toolbars-custom-hint'\}/);
+  assert.match(editButton, /t\('concept\.toolbars\.edit_tools'\)/);
+
+  assert.match(source, /onClick=\{closeEditor\}/, 'Cancel closes the editor without writing');
+  assert.match(source, /className="concept-toolbars__modal"[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"[\s\S]*?aria-labelledby="concept-toolbars-editor-title"/);
+  assert.match(source, /<h3 id="concept-toolbars-editor-title"/);
+  assert.match(source, /className="concept-toolbars__tool-option"[\s\S]*?type="checkbox"/);
+  assert.equal(source.includes('invoke('), false, 'the dialog edits local custom toolbar state only');
+  assert.equal(source.includes('pendingKey'), false, 'the dialog renders no placeholder rows');
 
   const listStart = source.indexOf('<ul className="concept-toolbars__list"');
   const customRows = source.indexOf('{custom.toolbars.map(toolbar => {');
@@ -340,6 +414,9 @@ test('custom toolbar layout and editor selectors match the stylesheet', async ()
   assert.match(nameRule, /white-space:\s*nowrap/);
 
   for (const selector of [fx.selectors.modal, fx.selectors.modalLayer, fx.selectors.error]) {
+    assert.ok(dialogCss.includes(`${selector} {`), `${selector} is styled`);
+  }
+  for (const selector of [fx.selectors.toolList, fx.selectors.toolOption]) {
     assert.ok(dialogCss.includes(`${selector} {`), `${selector} is styled`);
   }
   assert.match(dialogCss, /\.concept-toolbars__modal \{[\s\S]*?max-height:\s*calc\(100dvh - 32px\)/);

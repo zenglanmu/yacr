@@ -2,8 +2,9 @@
 // View > Toolbars. The checkbox list toggles the real toolbar surfaces through
 // `toolbar-prefs.ts` and `custom-toolbars.ts`; the reset and display controls
 // write the same stores immediately, so closing the window never discards a
-// choice. New, Rename and Delete edit the session-local custom toolbars; Reset
-// and Reset All restore visibility without deleting a custom toolbar.
+// choice. New, Edit Tools, Rename and Delete edit the session-local custom
+// toolbars; Reset and Reset All restore visibility without deleting a custom
+// toolbar.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
@@ -29,6 +30,7 @@ import {
   isCustomToolbarVisible,
   renameCustomToolbar,
   resetCustomToolbarVisibility,
+  setCustomToolbarTools,
   setCustomToolbarVisible,
   subscribeCustomToolbars,
 } from './custom-toolbars.ts';
@@ -59,6 +61,12 @@ type Selection =
 
 type EditorState =
   | { readonly mode: 'new'; readonly name: string; readonly tools: readonly string[] }
+  | {
+    readonly mode: 'tools';
+    readonly id: string;
+    readonly name: string;
+    readonly tools: readonly string[];
+  }
   | { readonly mode: 'rename'; readonly id: string; readonly name: string }
   | { readonly mode: 'delete'; readonly id: string; readonly name: string };
 
@@ -80,6 +88,13 @@ function customToolbarErrorText(t: Translator, error: CustomToolbarError): strin
     case 'not_found': return t('concept.toolbars.error.not_found');
     default: return t('concept.toolbars.error.not_found');
   }
+}
+
+/** Selected ids in the built-in column order, dropping anything not offered. */
+function orderedEditorTools(tools: readonly string[]): string[] {
+  return CONCEPT_CUSTOM_TOOLBAR_TOOLS
+    .filter(tool => tools.includes(tool.id))
+    .map(tool => tool.id);
 }
 
 export function ConceptToolbarsDialog() {
@@ -139,7 +154,7 @@ export function ConceptToolbarsDialog() {
   // Keep focus inside the editor while it is open.
   useEffect(() => {
     if (editorMode === null) return;
-    if (editorMode === 'delete') editorRef.current?.focus();
+    if (editorMode === 'delete' || editorMode === 'tools') editorRef.current?.focus();
     else editorInputRef.current?.focus();
   }, [editorMode]);
 
@@ -203,6 +218,16 @@ export function ConceptToolbarsDialog() {
     openEditor({ mode: 'rename', id: selectedCustom.id, name: selectedCustom.name });
   }
 
+  function openEditTools(): void {
+    if (selectedCustom === null) return;
+    openEditor({
+      mode: 'tools',
+      id: selectedCustom.id,
+      name: selectedCustom.name,
+      tools: [...selectedCustom.tools],
+    });
+  }
+
   function openDelete(): void {
     if (selectedCustom === null) return;
     openEditor({ mode: 'delete', id: selectedCustom.id, name: selectedCustom.name });
@@ -220,7 +245,8 @@ export function ConceptToolbarsDialog() {
 
   function toggleEditorTool(id: string): void {
     setEditor(current => {
-      if (current === null || current.mode !== 'new') return current;
+      if (current === null) return current;
+      if (current.mode !== 'new' && current.mode !== 'tools') return current;
       const tools = current.tools.includes(id)
         ? current.tools.filter(tool => tool !== id)
         : [...current.tools, id];
@@ -232,15 +258,23 @@ export function ConceptToolbarsDialog() {
   function submitEditor(): void {
     if (editor === null) return;
     if (editor.mode === 'new') {
-      const tools = CONCEPT_CUSTOM_TOOLBAR_TOOLS
-        .filter(tool => editor.tools.includes(tool.id))
-        .map(tool => tool.id);
+      const tools = orderedEditorTools(editor.tools);
       const result = createCustomToolbar(editor.name, tools);
       if (!result.ok) {
         setEditorError(result.error);
         return;
       }
       setSelected({ kind: 'custom', id: result.id });
+      closeEditor();
+      return;
+    }
+    if (editor.mode === 'tools') {
+      const tools = orderedEditorTools(editor.tools);
+      const result = setCustomToolbarTools(editor.id, tools);
+      if (!result.ok) {
+        setEditorError(result.error);
+        return;
+      }
       closeEditor();
       return;
     }
@@ -421,6 +455,16 @@ export function ConceptToolbarsDialog() {
                 title={canManageCustom ? undefined : t('concept.toolbars.select_custom_hint')}
                 aria-describedby={canManageCustom ? undefined : 'concept-toolbars-custom-hint'}
                 disabled={!canManageCustom}
+                onClick={openEditTools}
+              >
+                {t('concept.toolbars.edit_tools')}
+              </button>
+              <button
+                type="button"
+                className="concept-toolbars__button"
+                title={canManageCustom ? undefined : t('concept.toolbars.select_custom_hint')}
+                aria-describedby={canManageCustom ? undefined : 'concept-toolbars-custom-hint'}
+                disabled={!canManageCustom}
                 onClick={openDelete}
               >
                 {t('concept.toolbars.delete')}
@@ -504,9 +548,11 @@ export function ConceptToolbarsDialog() {
             <h3 id="concept-toolbars-editor-title" className="concept-toolbars__modal-title">
               {editor.mode === 'new'
                 ? t('concept.toolbars.new_title')
-                : editor.mode === 'rename'
-                  ? t('concept.toolbars.rename_title')
-                  : t('concept.toolbars.delete_title')}
+                : editor.mode === 'tools'
+                  ? t('concept.toolbars.edit_tools_title')
+                  : editor.mode === 'rename'
+                    ? t('concept.toolbars.rename_title')
+                    : t('concept.toolbars.delete_title')}
             </h3>
 
             {editor.mode === 'delete' ? (
@@ -515,28 +561,30 @@ export function ConceptToolbarsDialog() {
               </p>
             ) : (
               <>
-                <label className="concept-toolbars__field">
-                  <span className="concept-toolbars__field-label">
-                    {t('concept.toolbars.name_label')}
-                  </span>
-                  <input
-                    ref={editorInputRef}
-                    type="text"
-                    className="concept-toolbars__input"
-                    value={editor.name}
-                    maxLength={64}
-                    placeholder={t('concept.toolbars.name_placeholder')}
-                    onChange={event => changeEditorName(event.target.value)}
-                    onKeyDown={event => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        submitEditor();
-                      }
-                    }}
-                  />
-                </label>
+                {editor.mode === 'tools' ? null : (
+                  <label className="concept-toolbars__field">
+                    <span className="concept-toolbars__field-label">
+                      {t('concept.toolbars.name_label')}
+                    </span>
+                    <input
+                      ref={editorInputRef}
+                      type="text"
+                      className="concept-toolbars__input"
+                      value={editor.name}
+                      maxLength={64}
+                      placeholder={t('concept.toolbars.name_placeholder')}
+                      onChange={event => changeEditorName(event.target.value)}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          submitEditor();
+                        }
+                      }}
+                    />
+                  </label>
+                )}
 
-                {editor.mode === 'new' ? (
+                {editor.mode === 'new' || editor.mode === 'tools' ? (
                   <fieldset className="concept-toolbars__tool-fieldset">
                     <legend>{t('concept.toolbars.tools_label')}</legend>
                     <p className="concept-toolbars__hint">{t('concept.toolbars.tools_hint')}</p>
@@ -583,9 +631,11 @@ export function ConceptToolbarsDialog() {
               >
                 {editor.mode === 'new'
                   ? t('concept.toolbars.create')
-                  : editor.mode === 'rename'
+                  : editor.mode === 'tools'
                     ? t('concept.toolbars.save')
-                    : t('concept.toolbars.delete_confirm')}
+                    : editor.mode === 'rename'
+                      ? t('concept.toolbars.save')
+                      : t('concept.toolbars.delete_confirm')}
               </button>
             </div>
           </section>

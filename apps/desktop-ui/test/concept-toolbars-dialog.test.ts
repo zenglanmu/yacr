@@ -241,6 +241,10 @@ test('the dialog exposes tab semantics, keyboard close and the real custom actio
   assert.match(source, /onClick=\{openNew\}/);
   assert.match(source, /onClick=\{openRename\}/);
   assert.match(source, /onClick=\{openDelete\}/);
+  assert.match(source, /onClick=\{openEditTools\}/);
+  assert.match(source, /mode: 'tools'/);
+  assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
+  assert.match(source, /t\('concept\.toolbars\.edit_tools_title'\)/);
   assert.match(source, /disabled=\{!canManageCustom\}/);
   assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
   assert.match(source, /renameCustomToolbar\(editor\.id, editor\.name\)/);

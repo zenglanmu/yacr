@@ -4103,6 +4103,8 @@
   "concept.toolbars.new_title": "New Toolbar",
   "concept.toolbars.rename_title": "Rename Toolbar",
   "concept.toolbars.delete_title": "Delete Toolbar",
+  "concept.toolbars.edit_tools": "Edit Tools...",
+  "concept.toolbars.edit_tools_title": "Edit Tools",
   "concept.toolbars.name_label": "Name",
   "concept.toolbars.name_placeholder": "Toolbar name",
   "concept.toolbars.tools_label": "Tools",

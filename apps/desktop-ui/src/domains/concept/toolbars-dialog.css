@@ -245,8 +245,8 @@
   width: 72px;
   height: 21px;
 }
-/* New / Rename / Delete editor: a small centered card above the Toolbars
- * window. It shares the window's fill, border and button metrics. */
+/* New / Edit Tools / Rename / Delete editor: a small centered card above the
+ * Toolbars window. It shares the window's fill, border and button metrics. */
 .concept-toolbars__modal-layer {
   position: fixed;
   inset: 0;

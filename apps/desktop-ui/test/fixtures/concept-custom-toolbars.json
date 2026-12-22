@@ -12,12 +12,16 @@
     "name": ".concept-custom-toolbar__name",
     "modal": ".concept-toolbars__modal",
     "modalLayer": ".concept-toolbars__modal-layer",
-    "error": ".concept-toolbars__error"
+    "error": ".concept-toolbars__error",
+    "toolList": ".concept-toolbars__tool-list",
+    "toolOption": ".concept-toolbars__tool-option"
   },
   "i18nKeys": [
     "concept.toolbars.new_title",
     "concept.toolbars.rename_title",
     "concept.toolbars.delete_title",
+    "concept.toolbars.edit_tools_title",
+    "concept.toolbars.edit_tools",
     "concept.toolbars.name_label",
     "concept.toolbars.name_placeholder",
     "concept.toolbars.tools_label",
