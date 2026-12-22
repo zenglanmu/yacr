@@ -467,3 +467,19 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **托盘拖拽/浮动**：面板标题可拖拽重排（Alt+↑/↓ 键盘同效），拖出默认托盘成为页面内
   浮动面板窗（340px、可拖标题、停靠/关闭/焦点/Esc），停靠回默认托盘，Manage Trays 与
   隐藏/Reset 联动；顺序/浮动/位置为会话级不持久化；无 Make Tray/多托盘/托盘间拖拽。
+
+### 6.5 第六轮（2026-12-23）
+
+- **Preferences 真实设置**：General 的自动保存间隔（真实 `recoveryInterval`，精确秒
+  0..3600）与 Compatibility 的鼠标滚轮反转（真实 `zoomWheel`）已通过既有
+  `cad_settings`/`cad_set_setting` 真实读写（OK 只写变化字段并回读确认，失败保留草稿；
+  Cancel/X 丢弃）；其它页仍禁用/只读。
+- **Model Info Units**：Units 页可编辑真实 document units（Length format/precision/unit、
+  Angle format/precision/direction/clockwise），经 `UNITS ...` 命令逐条提交，页面内
+  Apply + 关闭/切页丢弃草稿；Area/Volume/吸附等无后端字段禁用 `—`。
+- **Materials Edit**：Edit 页按官方分组重排，真实 Name/Color/Opacity/Texture 字段与
+  Save/Cancel/Delete 命令保留；PBR/Image Size/Colorize/Section Fill 等无后端字段禁用
+  中性提示；Select 页与预览模式不变。
+- **Default Tray 子菜单**：`Window > 默认面板` 为可勾选子菜单（显示/隐藏默认面板 +
+  14 个面板项），勾选反映真实 tray layout（浮动算可见），通用菜单 renderer 可选
+  `menuChecked` 支持 `menuitemcheckbox`/`aria-checked`；其它域菜单行为不变。
