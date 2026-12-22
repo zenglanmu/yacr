@@ -1,20 +1,21 @@
-// The Scenes panel's pure helpers: the delete line for a row, the real
-// space/style/3D facts a row shows and the panel's own failure sentences.
+// The Scenes panel's pure helpers: the delete and update lines for a row, the
+// real space/style/3D facts a row shows and the panel's own failure sentences.
 //
 // The command grammar is shared with the Scene Tabs strip (`scene-tabs.ts`):
 // save and restore lines come from there, and this module only adds the
-// `SCENE DELETE <name>` builder plus the panel's row copy. Nothing here reads,
-// writes or invents a scene row; the panel validates a name only enough to
-// disable a meaningless click and lets the host re-validate the line.
+// `SCENE DELETE <name>` builder and the update wrapper over the save grammar,
+// plus the panel's row copy. Nothing here reads, writes or invents a scene row;
+// the panel validates a name only enough to disable a meaningless click and
+// lets the host re-validate the line.
 
 import type { Translator } from '../../i18n.ts';
 import { commandMessageFor } from '../../commands/command-message.ts';
-import { sceneNameForCommand } from './scene-tabs.ts';
+import { sceneNameForCommand, sceneSaveCommand } from './scene-tabs.ts';
 import type { SceneTabsFailure } from './scene-tabs.ts';
 import type { SceneRow } from './scenes.ts';
 
 /** One action the panel can request from the host. */
-export type ScenePanelAction = 'save' | 'restore' | 'delete';
+export type ScenePanelAction = 'save' | 'restore' | 'delete' | 'update';
 
 /** A panel action can also fail its post-read confirmation. */
 export type ScenePanelActionFailure =
@@ -25,6 +26,16 @@ export type ScenePanelActionFailure =
 export function sceneDeleteCommand(name: string): string | null {
   const valid = sceneNameForCommand(name);
   return valid === null ? null : `SCENE DELETE ${valid}`;
+}
+
+/**
+ * `SCENE SAVE <name>` for the Update Scene control: the host replaces the row
+ * with the current view/style/tags, or reports `scene.unchanged` when nothing
+ * differs. No separate command exists, and no active name means no line.
+ */
+export function sceneUpdateCommand(name: string | null): string | null {
+  if (name === null) return null;
+  return sceneSaveCommand(name);
 }
 
 /**
@@ -52,6 +63,7 @@ export function scenePanelFailureText(
   failure: ScenePanelActionFailure,
 ): string {
   if (failure.kind === 'unconfirmed') {
+    if (action === 'update') return t('concept.scenes.update_unconfirmed');
     return t(
       action === 'delete' ? 'concept.scenes.delete_unconfirmed' : 'concept.scenes.save_unconfirmed',
     );
@@ -61,5 +73,6 @@ export function scenePanelFailureText(
     : commandMessageFor(failure.result, t)?.text ?? '';
   if (action === 'save') return t('concept.scenes.save_failed', { reason });
   if (action === 'restore') return t('concept.scenes.restore_failed', { reason });
+  if (action === 'update') return t('concept.scenes.update_failed', { reason });
   return t('concept.scenes.delete_failed', { reason });
 }

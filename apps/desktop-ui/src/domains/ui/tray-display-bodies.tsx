@@ -2,7 +2,7 @@
 // `DomainTray.tsx` so that file stays under the code-file ceiling. Each one reads
 // the host's own projection (`cad_scenes`, `cad_display`) and writes only through
 // the ordinary command path, so the commands own every refusal.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import type { ShellStatus } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -23,8 +23,17 @@ import {
   sceneDeleteCommand,
   scenePanelFailureText,
   scenePanelMeta,
+  sceneUpdateCommand,
 } from '../concept/scenes-panel.ts';
 import type { ScenePanelAction, ScenePanelActionFailure } from '../concept/scenes-panel.ts';
+import {
+  activeSceneNameFor,
+  activeSceneSnapshot,
+  bindActiveSceneDocument,
+  setActiveScene,
+  subscribeActiveScene,
+  syncActiveSceneScenes,
+} from '../concept/active-scene.ts';
 import '../concept/concept-scenes-panel.css';
 import { readDisplay } from '../concept/display.ts';
 import type { DisplayAnswer } from '../concept/display.ts';
@@ -75,9 +84,9 @@ interface ScenePanelProblem {
  * `SCENE DELETE <name>`, so every write goes through the one shell funnel and
  * the panel never mutates the document itself. The `+` tool saves the first
  * unused automatic name; the name field is the secondary path for an explicit
- * name. Row information is only the host's real space/style/3D values, and a
- * save or delete is reported as done only after a fresh read shows the row
- * appeared (or disappeared).
+ * name; Update Scene re-saves the shared active row. Row information is only
+ * the host's real space/style/3D values, and a save or delete is reported as
+ * done only after a fresh read shows the row appeared (or disappeared).
  */
 export function ScenesBody() {
   const { t } = useI18n();
@@ -88,20 +97,25 @@ export function ScenesBody() {
   const [name, setName] = useState('');
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });
-  const [active, setActive] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<ScenePanelProblem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const readSequenceRef = useRef(0);
+  const activeSnapshot = useSyncExternalStore(
+    subscribeActiveScene,
+    activeSceneSnapshot,
+    activeSceneSnapshot,
+  );
+  const active = activeSceneNameFor(documentLabel, activeSnapshot);
 
   // A new drawing starts with no local selection, draft or in-flight request.
   useEffect(() => {
     pendingRef.current = null;
     setPending(null);
     setProblem(null);
-    setActive(null);
+    bindActiveSceneDocument(documentLabel);
     setConfirmDelete(null);
     setName('');
   }, [documentLabel]);
@@ -127,7 +141,7 @@ export function ScenesBody() {
             setPending(null);
             if (stored !== null) {
               setProblem(null);
-              setActive(stored);
+              setActiveScene(documentLabel, stored);
             } else {
               setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
             }
@@ -142,11 +156,7 @@ export function ScenesBody() {
             }
           }
         }
-        setActive(previous => (
-          previous !== null && !answer.scenes.some(scene => scene.name === previous)
-            ? null
-            : previous
-        ));
+        syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));
       })
       .catch((error: unknown) => {
         if (!live || readSequenceRef.current !== sequence) return;
@@ -183,7 +193,16 @@ export function ScenesBody() {
       pendingRef.current = null;
       setPending(null);
       setProblem(null);
-      setActive(current.name);
+      setActiveScene(documentLabel, current.name);
+      setNonce(value => value + 1);
+      return;
+    }
+    if (current.kind === 'update') {
+      // The update keeps the same active row; the fresh read refreshes the
+      // row's facts without claiming a write when the host reported no change.
+      pendingRef.current = null;
+      setPending(null);
+      setProblem(null);
       setNonce(value => value + 1);
       return;
     }
@@ -193,7 +212,7 @@ export function ScenesBody() {
     pendingRef.current = acceptedPending;
     setPending(acceptedPending);
     setNonce(value => value + 1);
-  }, [shell.status, shell.commandResult, pending]);
+  }, [shell.status, shell.commandResult, pending, documentLabel]);
 
   if (documentLabel === null) {
     return <p className="concept-panel__hint">{t('concept.scenes.no_document')}</p>;
@@ -207,7 +226,17 @@ export function ScenesBody() {
   const restoreDisabled = !canScene || busy;
   const namedValid = sceneNameForCommand(name) !== null;
   const saveDisabled = !canScene || busy || !namedValid || state.phase !== 'ready' || !hasAnswer;
+  const activeInList = active !== null && scenes.some(scene => scene.name === active);
+  const updateDisabled = !canScene || busy || active === null || !activeInList
+    || state.phase !== 'ready' || !hasAnswer;
   const unavailableTitle = t('concept.scenes.unavailable');
+  const updateTitle = !canScene
+    ? unavailableTitle
+    : active === null || !activeInList
+      ? t('concept.scenes.update_unavailable')
+      : updateDisabled
+        ? unavailableTitle
+        : t('concept.scenes.update');
 
   /** Dispatch one real `SCENE` line through the one funnel. */
   const submitAction = (kind: ScenePanelAction, rawName: string): boolean => {
@@ -218,7 +247,9 @@ export function ScenesBody() {
       ? sceneSaveCommand(sceneName)
       : kind === 'restore'
         ? sceneRestoreCommand(sceneName)
-        : sceneDeleteCommand(sceneName);
+        : kind === 'update'
+          ? sceneUpdateCommand(sceneName)
+          : sceneDeleteCommand(sceneName);
     if (command === null) return false;
     const nextPending: PendingSceneAction = {
       kind,
@@ -253,6 +284,10 @@ export function ScenesBody() {
   };
   const saveNamed = () => {
     if (submitAction('save', name)) setName('');
+  };
+  const updateScene = () => {
+    if (active === null) return;
+    submitAction('update', active);
   };
   const problemText = problem === null
     ? null
@@ -398,6 +433,17 @@ export function ScenesBody() {
           onClick={saveNamed}
         >
           {t('concept.scenes.save')}
+        </button>
+      </div>
+      <div className="concept-scenespanel__actions">
+        <button
+          type="button"
+          className="concept-scenespanel__update"
+          title={updateTitle}
+          disabled={updateDisabled}
+          onClick={updateScene}
+        >
+          {t('concept.scenes.update')}
         </button>
       </div>
       <p className="concept-scenespanel__hint">{t('concept.scenes.hint')}</p>

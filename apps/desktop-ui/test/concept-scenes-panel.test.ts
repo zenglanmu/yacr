@@ -5,9 +5,10 @@
 // real `cad_scenes` rows (name, space, style, 3D marker), the `+` tool saves the
 // first unused automatic name with a real `SCENE SAVE`, the secondary name
 // field saves an explicit name, a row restores with `SCENE RESTORE`, and a
-// confirmed delete sends `SCENE DELETE`. There is no host command for update,
-// animation, export or rename, so the panel shows no such control. A thumbnail
-// slot is a neutral labelled placeholder, never an invented picture.
+// confirmed delete sends `SCENE DELETE`. Update Scene re-saves the shared
+// active row with the same real `SCENE SAVE` grammar; animation, export and
+// rename have no host command and no control. A thumbnail slot is a neutral
+// labelled placeholder, never an invented picture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

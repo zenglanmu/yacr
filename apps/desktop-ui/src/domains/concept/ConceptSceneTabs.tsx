@@ -13,9 +13,10 @@
 // second `cad_command` site. Queue admission is not completion: the action is
 // settled by the next fresh `cad_status` (a new error fails it) and a save
 // additionally waits for its row in a fresh `cad_scenes` read before it becomes
-// active. The active tab is chrome-local (the host reports no active scene);
-// it resets on a document switch and clears when the row disappears.
-import React, { useEffect, useRef, useState } from 'react';
+// active. The active tab lives in the chrome-local store shared with the
+// Scenes tray panel; it resets on a document switch, clears when the row
+// disappears and never guesses an initial active row.
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './concept-scene-tabs.css';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
@@ -24,6 +25,14 @@ import type { CadCommandResult } from '../../cad/cad-command.ts';
 import { useRenderedDomain } from '../ui/use-domain.ts';
 import { readScenes } from './scenes.ts';
 import type { ScenesAnswer } from './scenes.ts';
+import {
+  activeSceneNameFor,
+  activeSceneSnapshot,
+  bindActiveSceneDocument,
+  setActiveScene,
+  subscribeActiveScene,
+  syncActiveSceneScenes,
+} from './active-scene.ts';
 import {
   findSceneName,
   nextSceneName,
@@ -75,20 +84,25 @@ export function ConceptSceneTabs() {
   });
 
   const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });
-  const [active, setActive] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<SceneTabsProblem | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const readSequenceRef = useRef(0);
+  const activeSnapshot = useSyncExternalStore(
+    subscribeActiveScene,
+    activeSceneSnapshot,
+    activeSceneSnapshot,
+  );
+  const active = activeSceneNameFor(documentLabel, activeSnapshot);
 
   // A new drawing starts with no active scene and none of the previous
   // drawing's rows or messages.
   useEffect(() => {
     pendingRef.current = null;
     setPending(null);
-    setActive(null);
+    bindActiveSceneDocument(documentLabel);
     setProblem(null);
     setData({ phase: 'idle', answer: null, reason: '' });
   }, [documentLabel]);
@@ -122,16 +136,14 @@ export function ConceptSceneTabs() {
             pendingRef.current = null;
             setPending(null);
             setProblem(null);
-            setActive(stored);
+            setActiveScene(documentLabel, stored);
           } else {
             pendingRef.current = null;
             setPending(null);
             setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
           }
         }
-        setActive(name => (
-          name !== null && !answer.scenes.some(scene => scene.name === name) ? null : name
-        ));
+        syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));
       })
       .catch((error: unknown) => {
         if (!live || readSequenceRef.current !== sequence) return;
@@ -169,7 +181,7 @@ export function ConceptSceneTabs() {
       pendingRef.current = null;
       setPending(null);
       setProblem(null);
-      setActive(current.name);
+      setActiveScene(documentLabel, current.name);
       setRefreshNonce(value => value + 1);
       return;
     }
@@ -179,7 +191,7 @@ export function ConceptSceneTabs() {
     pendingRef.current = acceptedPending;
     setPending(acceptedPending);
     setRefreshNonce(value => value + 1);
-  }, [visible, shell.status, shell.commandResult, pending]);
+  }, [visible, shell.status, shell.commandResult, pending, documentLabel]);
 
   /** Dispatch one real `SCENE` line and record the pre-submit snapshot. */
   const submitAction = (kind: 'restore' | 'save', rawName: string) => {
