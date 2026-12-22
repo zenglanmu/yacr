@@ -271,8 +271,10 @@ test('the Plot dialog wires the shared named library and keeps selection honest'
   // The Manager edits the same store with the same writers: the two dialogs
   // cannot disagree about what the drawing keeps.
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
+  const pageSetup = await readModule('components/PageSetupDialog.tsx');
   assert.ok(manager.includes('readPageSetupLibrary(invoke)'));
-  assert.ok(manager.includes('pageSetupSaveCommand(typed, model.captureLayout)'));
+  assert.ok(manager.includes('newPageSetupInitialDraft(shell.status, library, base, targetLayout)'));
+  assert.ok(pageSetup.includes('pageSetupSaveCommand(saveAs, selectedLayout.name)'));
   assert.equal(CJK.test(manager), false, 'no hardcoded CJK');
 });
 

@@ -6,9 +6,8 @@ import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import {
-  NEW_PAGE_SETUP_BASE_OPTIONS,
-  NEW_PAGE_SETUP_DEFAULT_BASE,
   PAGE_SETUP_ROTATIONS,
+  defaultNewPageSetupName,
   formatPageSetupNumber,
   initialPageSetupLayout,
   initialPageSetupManagerSelection,
@@ -28,6 +27,7 @@ import {
   pageSetupManagerRows,
   pageSetupPlotSize,
   pageSetupSetCurrentCommand,
+  newPageSetupInitialDraft,
   newPageSetupModel,
   quotePageSetupName,
 } from '../src/cad/page-setup.ts';
@@ -152,12 +152,32 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes("import './plot-dialog.css'"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
 
-  // Official Page Setup title and button trio.
-  assert.ok(dialog.includes("t('page_setup.title_space'"));
+  // Official Page Setup title (`Page Setup - <setup name>`), Name semantics and
+  // footer row. The Name row is a read-only name + sheet icon, never a layout
+  // `<select>`; a layout without a name binding shows `<None>`.
+  assert.ok(dialog.includes("t('page_setup.title_space', { space: setupDisplayName })"));
+  assert.ok(dialog.includes("t('page_setup.name_none')"));
+  assert.ok(dialog.includes('setupName'));
+  assert.ok(dialog.includes('data-testid="page-setup-name-value"'));
+  assert.ok(dialog.includes('<Icon name="drawing" size={28} />'));
+  assert.equal(dialog.includes('<select'), false, 'Name is not a layout selector');
+  assert.equal(dialog.includes('pageSetupLayouts(shell.status).map'), false);
   assert.ok(dialog.includes("t('page_setup.ok')"));
   assert.ok(dialog.includes("t('page_setup.cancel')"));
   assert.ok(dialog.includes("t('page_setup.help')"));
   assert.ok(dialog.includes("t('page_setup.preview')"));
+  assert.ok(
+    /<Button size="xs" disabled title=\{t\(PLOT_UNAVAILABLE_KEY\)\}>\s*\{t\('page_setup\.preview'\)\}/.test(dialog),
+    'Preview... stays a disabled official control',
+  );
+  // A new named setup writes the values to the layout and captures them with
+  // the existing `PAGESETUP SAVE` form (two sequential submits, no new host
+  // command).
+  assert.ok(dialog.includes('pageSetupSaveCommand(saveAs, selectedLayout.name)'));
+  assert.ok(dialog.includes('await shell.submitCommand(line)'));
+  assert.ok(dialog.includes('if (saveLine !== null) await shell.submitCommand(saveLine)'));
+  assert.ok(dialog.includes('onSaved?.()'));
+  assert.ok(dialog.includes("t('page_setup.error.name')"));
 
   // The custom layout-list form is gone: the dialog reuses the Plot dialog's
   // official sections and its Plot options group with the five Page Setup rows.
@@ -204,25 +224,27 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes("case 'pageSetup': openPageSetup(); break;"));
   for (const catalog of [zh, en]) {
-    for (const key of ['page_setup.title', 'page_setup.title_space',
+    for (const key of ['page_setup.title_space', 'page_setup.name_none',
       'page_setup.paper_name', 'page_setup.width', 'page_setup.height',
-      'page_setup.scale', 'page_setup.rotation', 'page_setup.provenance',
+      'page_setup.scale',
       'page_setup.no_paper', 'page_setup.no_document', 'page_setup.empty',
       'page_setup.ok', 'page_setup.cancel', 'page_setup.help',
-      'page_setup.preview', 'page_setup.applied', 'page_setup.error.paper_name',
-      'page_setup.error.size', 'page_setup.error.scale', 'page_setup.error.rotation',
-      'page_setup.error.layout_name', 'page_setup.error.failed', 'draw.kind.pagesetup.hint',
-      'page_setup.provenance.imported', 'page_setup.provenance.authored',
-      'page_setup.provenance.default', 'page_setup.rotation.0', 'page_setup.rotation.90',
-      'page_setup.rotation.180', 'page_setup.rotation.270']) {
+      'page_setup.preview', 'page_setup.applied', 'page_setup.error.name',
+      'page_setup.error.paper_name', 'page_setup.error.size', 'page_setup.error.scale',
+      'page_setup.error.rotation', 'page_setup.error.layout_name', 'page_setup.error.failed',
+      'draw.kind.pagesetup.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
-  // Removed custom-form and development-tone keys.
+  // Removed custom-form, provenance/rotation-label and development-tone keys.
   for (const key of [
     'page_setup.hint', 'page_setup.layouts', 'page_setup.active',
-    'page_setup.apply', 'page_setup.reset',
+    'page_setup.apply', 'page_setup.reset', 'page_setup.title',
+    'page_setup.provenance', 'page_setup.provenance.imported',
+    'page_setup.provenance.authored', 'page_setup.provenance.default',
+    'page_setup.rotation.0', 'page_setup.rotation.90',
+    'page_setup.rotation.180', 'page_setup.rotation.270',
   ]) {
     assert.equal(key in zh, false, `zh-CN ${key} removed`);
     assert.equal(key in en, false, `en ${key} removed`);
@@ -280,22 +302,20 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   assert.equal(model.captureLayout, 'Layout2');
   assert.deepEqual(model.items.map(item => item.key), ['layout:1', 'layout:2', 'layout:3']);
   assert.equal(model.currentLayout.name, 'Layout2');
-  // The current layout stores a real page setup: the `<None>` placeholder would
-  // hide it, and the label stays the layout form without a named-setup suffix.
-  assert.deepEqual(model.currentPageSetup, {
-    paper: 'A3 (420 x 297 mm)',
-    provenanceKey: 'page_setup.provenance.default',
-  });
+  // The layout stores values, never the name of an applied named setup, so the
+  // `Current page setup:` line reports `<None>` instead of the paper size or a
+  // guessed library entry.
+  assert.equal(model.currentPageSetup, null);
   assert.equal(model.buttons.setCurrent.enabled, true);
   assert.equal(model.buttons.setCurrent.command, 'SPACE #1');
   assert.equal(model.buttons.setCurrent.pendingKey, null);
   assert.equal(model.buttons.modify.enabled, true);
   assert.equal(model.buttons.modify.pendingKey, null);
-  // `New...` is real now: the drawing really keeps a named library and the
-  // Manager captures the selected layout's page setup under a typed name.
-  assert.equal(model.buttons.create.enabled, true);
-  assert.equal(model.buttons.create.command, null, 'the name comes from the inline form');
-  assert.equal(model.buttons.create.pendingKey, null);
+  // `New...` opens the New Page Setup dialog only with the drawing's named
+  // library readable (it lists real bases and refuses duplicate names).
+  assert.equal(model.buttons.create.enabled, false);
+  assert.equal(model.buttons.create.command, null);
+  assert.equal(model.buttons.create.pendingKey, 'page_setup_manager.named.unavailable');
   assert.equal(model.buttons.importSetup.enabled, false);
   assert.equal(
     model.buttons.importSetup.pendingKey,
@@ -305,6 +325,8 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   const withLibrary = pageSetupManagerModel(status, 1, { setups: [], cap: 32 });
   assert.equal(withLibrary.buttons.importSetup.enabled, true);
   assert.equal(withLibrary.buttons.importSetup.pendingKey, null);
+  assert.equal(withLibrary.buttons.create.enabled, true);
+  assert.equal(withLibrary.buttons.create.pendingKey, null);
   assert.equal(model.buttons.help.enabled, false);
   assert.equal(model.buttons.help.pendingKey, 'page_setup_manager.pending.help');
   assert.equal(model.buttons.close.enabled, true);
@@ -362,8 +384,9 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
     noPaper.find(detail => detail.id === 'paper_size')?.valueKey,
     'page_setup_manager.detail_value.none',
   );
-  // Model space has no layout-owned record: the Manager says `<None>` rather
-  // than inventing an applied setup.
+  // No name-to-layout binding exists, so the Manager always says `<None>`
+  // rather than showing the paper size or inventing an applied setup.
+  assert.equal(pageSetupManagerCurrentSetup(status), null);
   assert.equal(pageSetupManagerCurrentSetup({ ...status, activeSpace: { kind: 'model' } }), null);
   assert.equal(
     pageSetupManagerCurrentSetup({ ...status, layouts: [layout('Layout1', 1, { paper: null })], activeSpace: { kind: 'paper', id: 1 } }),
@@ -380,7 +403,17 @@ test('Page Setup Manager dialog contract: official layout, real actions and shor
   assert.ok(manager.includes('data-testid="page-setup-manager"'));
   assert.ok(manager.includes('pageSetupManagerModel(shell.status, selectedId, library, selectedSetup)'));
   assert.ok(manager.includes('shell.runCommand(setCurrentCommand)'));
-  assert.ok(manager.includes('<PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />'));
+  assert.ok(manager.includes('<PageSetupDialog'));
+  assert.ok(manager.includes('initialLayout={editing.layout}'));
+  assert.ok(manager.includes('setupName={editing.setupName}'));
+  assert.ok(manager.includes('initialDraft={editing.initialDraft}'));
+  assert.ok(manager.includes("saveAs={editing.kind === 'new' ? editing.setupName : null}"));
+  assert.ok(manager.includes('<NewPageSetupDialog'));
+  assert.ok(manager.includes('library={library}'));
+  assert.ok(manager.includes('targetLayout={model.captureLayout}'));
+  assert.ok(manager.includes('onCreate={createNamedSetup}'));
+  assert.ok(manager.includes('newPageSetupInitialDraft(shell.status, library, base, targetLayout)'));
+  assert.ok(manager.includes("import { NewPageSetupDialog } from './NewPageSetupDialog.tsx'"));
   assert.ok(manager.includes("event.key !== 'Escape'"));
   assert.ok(manager.includes('previousFocusRef'));
   assert.ok(manager.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
@@ -491,107 +524,169 @@ test('Page Setup Manager dialog contract: official layout, real actions and shor
   }
 });
 
-test('New Page Setup model projects the official 2024 fields as disabled pending controls', () => {
-  assert.deepEqual(
-    NEW_PAGE_SETUP_BASE_OPTIONS.map(option => [option.id, option.labelKey]),
-    [
-      ['none', 'new_page_setup.option.none'],
-      ['default_output_device', 'new_page_setup.option.default_output_device'],
-      ['previous_plot', 'new_page_setup.option.previous_plot'],
-    ],
-  );
-  assert.equal(NEW_PAGE_SETUP_DEFAULT_BASE, 'none');
-  const model = newPageSetupModel();
+test('New Page Setup model lists real bases and prefills the selected one', () => {
+  const entry = {
+    name: 'Setup1',
+    paperName: 'A4', width: 210, height: 297,
+    marginLeft: 5, marginBottom: 5, marginRight: 5, marginTop: 5,
+    rotation: 0, scaleNumerator: 1, scaleDenominator: 1,
+    plotType: 'layout', paperUnits: 'mm',
+  };
+  const library = {
+    setups: [entry, { ...entry, name: 'Plot A3', paperName: 'A3', width: 420, height: 297, rotation: 90 }],
+    cap: 32,
+  };
+  const status = {
+    documentLabel: 'plan.dwg',
+    layouts: [layout('Layout1', 1), layout('Layout2', 2)],
+    activeSpace: { kind: 'paper', id: 1 },
+  };
+  assert.equal(defaultNewPageSetupName(null), 'Setup1');
+  assert.equal(defaultNewPageSetupName({ setups: [], cap: 32 }), 'Setup1');
+  assert.equal(defaultNewPageSetupName(library), 'Setup2');
+
+  const model = newPageSetupModel(status, library, 'Layout1');
   assert.equal(model.titleKey, 'new_page_setup.title');
   assert.equal(model.nameLabelKey, 'new_page_setup.name');
-  assert.equal(model.namePlaceholderKey, 'new_page_setup.name_placeholder');
-  assert.equal(model.nameEnabled, false);
-  assert.equal(model.namePendingKey, 'new_page_setup.pending.name');
   assert.equal(model.baseLabelKey, 'new_page_setup.base_setup');
-  assert.equal(model.baseSelected, 'none');
-  assert.equal(model.baseEnabled, false);
-  assert.equal(model.basePendingKey, 'new_page_setup.pending.base_setup');
-  assert.equal(model.baseOptions.length, 3);
-  assert.equal(model.pendingNoticeKey, 'new_page_setup.pending.notice');
-  assert.deepEqual(model.buttons.ok, { enabled: false, pendingKey: 'new_page_setup.pending.ok' });
-  assert.deepEqual(model.buttons.cancel, { enabled: true, pendingKey: null });
-  assert.deepEqual(model.buttons.help, { enabled: false, pendingKey: 'new_page_setup.pending.help' });
+  assert.deepEqual(
+    model.options.map(option => [option.id, option.labelKey, option.label, option.pendingKey]),
+    [
+      ['none', 'new_page_setup.option.none', null, null],
+      ['default_output_device', 'new_page_setup.option.default_output_device', null, 'new_page_setup.unavailable'],
+      ['previous_plot', 'new_page_setup.option.previous_plot', null, 'new_page_setup.unavailable'],
+      ['layout', null, '*Layout1*', null],
+      ['named:Setup1', null, 'Setup1', null],
+      ['named:Plot A3', null, 'Plot A3', null],
+    ],
+  );
+  assert.equal(model.defaultBaseId, 'layout');
+  assert.equal(model.defaultName, 'Setup2');
+  assert.equal(model.nameInvalidKey, 'new_page_setup.name_invalid');
+  assert.equal(model.nameExistsKey, 'new_page_setup.name_exists');
+  assert.equal(model.helpPendingKey, 'new_page_setup.pending.help');
+  const target = newPageSetupModel(status, library, 'Layout2');
+  assert.equal(target.options.find(option => option.id === 'layout')?.label, '*Layout2*');
+
+  const namedOption = model.options.find(option => option.id === 'named:Plot A3');
+  assert.deepEqual(namedOption.base, { kind: 'named', entryName: 'Plot A3' });
+  const expectedBase = {
+    paperName: 'A3', width: '420', height: '297', scale: '1:1', rotation: '90',
+  };
+  assert.deepEqual(newPageSetupInitialDraft(status, library, namedOption.base, 'Layout1'), expectedBase);
+  const layoutOption = model.options.find(option => option.id === 'layout');
+  assert.deepEqual(newPageSetupInitialDraft(status, library, layoutOption.base, 'Layout1'), {
+    paperName: 'A4', width: '210', height: '297', scale: '1:1', rotation: '0',
+  });
+  assert.deepEqual(newPageSetupInitialDraft(status, library, { kind: 'none' }, 'Layout1'), {
+    paperName: 'A4', width: '210', height: '297', scale: '1:1', rotation: '0',
+  });
+  assert.equal(
+    newPageSetupInitialDraft(
+      { ...status, layouts: [layout('Layout1', 1, { paper: null })] },
+      library,
+      { kind: 'none' },
+      'Layout1',
+    ),
+    null,
+  );
+  // The real options never invent named entries or a layout row that is absent.
+  const noPaperLayout = newPageSetupModel({ ...status, layouts: [layout('Layout1', 1, { paper: null })] }, null, 'Layout1');
+  assert.deepEqual(noPaperLayout.options.map(option => option.id), [
+    'none', 'default_output_device', 'previous_plot', 'layout',
+  ]);
 });
 
-test('New Page Setup dialog contract: official fields disabled, pending note and Cancel close', async () => {
+test('New Page Setup dialog is mounted and hands a real name and base to the Page Setup dialog', async () => {
   const dialog = await readModule('components/NewPageSetupDialog.tsx');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('data-testid="new-page-setup"'));
-  assert.ok(dialog.includes('newPageSetupModel()'));
+  assert.ok(dialog.includes('newPageSetupModel(shell.status, library, targetLayout)'));
   assert.ok(dialog.includes("import './page-setup.css'"));
   assert.ok(dialog.includes('t(model.titleKey)'));
   assert.ok(dialog.includes('t(model.nameLabelKey)'));
   assert.ok(dialog.includes('t(model.baseLabelKey)'));
-  assert.ok(dialog.includes('placeholder={t(model.namePlaceholderKey)}'));
-  assert.ok(dialog.includes('t(option.labelKey)'));
-  assert.ok(dialog.includes('data-pending="true"'));
-  assert.ok(dialog.includes('disabled={!model.buttons.ok.enabled}'));
-  assert.ok(dialog.includes('disabled={!model.buttons.cancel.enabled}'));
-  assert.ok(dialog.includes('onClick={onClose}'));
-  assert.ok(dialog.includes('disabled={!model.buttons.help.enabled}'));
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
-  assert.ok(dialog.includes('previousFocusRef'));
-  assert.ok(dialog.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
+  assert.ok(dialog.includes('pageSetupLibraryNameToken(typed)'));
+  assert.ok(dialog.includes('pageSetupLibraryEntry(library, typed)'));
+  assert.ok(dialog.includes('t(model.nameInvalidKey)'));
+  assert.ok(dialog.includes('t(model.nameExistsKey)'));
+  assert.ok(dialog.includes('useConfirmDialogFocus('));
   assert.ok(dialog.includes('page-setup__backdrop--nested'));
-  assert.ok(dialog.includes('if (event.target === event.currentTarget) onClose()'));
-  assert.ok(/<input[\s\S]*?\n\s+readOnly\n\s+disabled\n/.test(dialog), 'name input disabled');
-  assert.ok(/<select[\s\S]*?\n\s+disabled\n/.test(dialog), 'base setup select disabled');
-  assert.ok(/<option key=\{option\.id\} value=\{option\.id\} disabled>/.test(dialog), 'every base option disabled');
+  assert.ok(dialog.includes('data-testid="new-page-setup-name"'));
+  assert.ok(dialog.includes('data-testid="new-page-setup-base"'));
+  assert.ok(dialog.includes('role="listbox"'));
+  assert.ok(dialog.includes('role="option"'));
+  assert.ok(dialog.includes('disabled={disabled}'));
+  assert.ok(dialog.includes('const base: NewPageSetupBase = chosen?.base ?? { kind: \'none\' };'));
+  assert.ok(dialog.includes('onCreate(typed, base)'));
+  assert.ok(dialog.includes('onClick={onClose}'));
+  assert.ok(dialog.includes('disabled title={t(model.helpPendingKey)}'));
+  assert.equal(dialog.includes('data-pending="true"'), false, 'no pending tags');
+  assert.equal(dialog.includes('readOnly'), false, 'name input is editable');
+  assert.equal(dialog.includes('<select'), false, 'Start with is a list, not a dropdown');
+  assert.equal(dialog.includes('name_placeholder'), false, 'no placeholder copy');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
   for (const catalog of [zh, en]) {
     for (const key of [
-      'new_page_setup.title', 'new_page_setup.name', 'new_page_setup.name_placeholder',
-      'new_page_setup.base_setup', 'new_page_setup.option.none',
-      'new_page_setup.option.default_output_device', 'new_page_setup.option.previous_plot',
-      'new_page_setup.ok', 'new_page_setup.cancel', 'new_page_setup.help',
-      'new_page_setup.pending.notice', 'new_page_setup.pending.name',
-      'new_page_setup.pending.base_setup', 'new_page_setup.pending.ok',
-      'new_page_setup.pending.help',
+      'new_page_setup.title', 'new_page_setup.name', 'new_page_setup.base_setup',
+      'new_page_setup.option.none', 'new_page_setup.option.default_output_device',
+      'new_page_setup.option.previous_plot', 'new_page_setup.name_exists',
+      'new_page_setup.name_invalid', 'new_page_setup.ok', 'new_page_setup.cancel',
+      'new_page_setup.help', 'new_page_setup.unavailable', 'new_page_setup.pending.help',
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('new_page_setup.')) continue;
+      assert.equal(/autocad|2024/i.test(value), false, `${key} has forbidden copy`);
+      assert.doesNotMatch(
+        value,
+        /unmounted|legacy|delivered|not (?:modeled|modelled)|this build|this host|本构建|未建模/i,
+        `${key} keeps developer wording`,
+      );
+    }
   }
   assert.equal(en['new_page_setup.title'], 'New Page Setup');
+  assert.equal(en['new_page_setup.name'], 'New page setup name:');
+  assert.equal(en['new_page_setup.base_setup'], 'Start with:');
   assert.equal(en['new_page_setup.option.none'], '<None>');
   assert.equal(en['new_page_setup.option.default_output_device'], '<Default output device>');
   assert.equal(en['new_page_setup.option.previous_plot'], '<Previous Plot>');
   assert.equal(typeof zh['new_page_setup.title'], 'string');
-  // The standalone dialog is an unmounted legacy surface: its copy must not
-  // claim named page setups are unmodelled now that the real `PAGESETUP SAVE`
-  // inline form lives in the Page Setup Manager, and it names that real entry.
+  // The old unmounted-dialog copy and its pending keys are gone.
   for (const key of [
     'new_page_setup.name_placeholder', 'new_page_setup.pending.notice',
     'new_page_setup.pending.name', 'new_page_setup.pending.base_setup',
     'new_page_setup.pending.ok',
   ]) {
-    assert.doesNotMatch(en[key], /not (?:modeled|modelled)/i, key);
-    assert.match(en[key], /Page Setup Manager|legacy|unmounted|delivered/i, key);
-    assert.ok(zh[key].trim().length > 0, key);
+    assert.equal(key in zh, false, `zh-CN ${key} removed`);
+    assert.equal(key in en, false, `en ${key} removed`);
   }
 });
 
 test('Page Setup Manager keeps the real New/Import entries and the official layout', async () => {
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
-  // `New...` is a real inline form and `Import...` opens the source/name form
-  // (`page-setup-import.test.ts`); both stay gated by the host model.
+  // `New...` opens the New Page Setup dialog and `Import...` opens the
+  // source/name form (`page-setup-import.test.ts`); both stay gated by the host
+  // model. The inline New name form is gone.
   assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
-  assert.ok(manager.includes("t(model.buttons.create.pendingKey)"));
+  assert.ok(manager.includes('onClick={openNewPageSetup}'));
   assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
-  assert.ok(manager.includes('pageSetupSaveCommand(typed, model.captureLayout)'));
+  assert.ok(manager.includes("import { NewPageSetupDialog } from './NewPageSetupDialog.tsx'"));
+  assert.ok(manager.includes('newPageSetupInitialDraft(shell.status, library, base, targetLayout)'));
+  assert.equal(manager.includes('pageSetupSaveCommand'), false, 'the save belongs to the Page Setup dialog');
+  assert.equal(manager.includes('startPrompt(\'create\')'), false, 'no inline create prompt');
   assert.equal(manager.includes("t('page_setup_manager.pending.note')"), false);
   assert.equal(manager.includes('data-testid="page-setup-manager-named"'), false);
-  assert.equal(manager.includes("import { NewPageSetupDialog }"), false);
   assert.equal(manager.includes('const [creating, setCreating]'), false);
-  // `Current page setup:` is the real stored record, not a `<None>` placeholder.
-  assert.ok(manager.includes('model.currentPageSetup'));
+  // `Current page setup:` never shows the paper size; without a name binding it
+  // renders `<None>`.
+  assert.ok(manager.includes('data-testid="page-setup-manager-current-setup"'));
+  assert.ok(manager.includes("model.currentPageSetup ?? t('page_setup_manager.none')"));
+  assert.equal(manager.includes('model.currentPageSetup.paper'), false);
   assert.ok(manager.includes('t(detail.valueKey)'));
   assert.ok(manager.includes('detail.value'));
   assert.ok(manager.includes("if (event.key !== 'Escape' || event.isComposing) return;"));

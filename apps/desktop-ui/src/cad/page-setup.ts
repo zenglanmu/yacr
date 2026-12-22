@@ -1,26 +1,16 @@
 // Page Setup dialog model (pure data, no React/DOM).
 //
-// The bare PAGESETUP opens the Page Setup Manager; the typed form
-// `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`
-// writes one authored page setup to the layout's PLOTSETTINGS row. This module
-// reads the status layout/paper projection and builds that command, plus the
-// Manager's list/detail/button projection; the host remains the authority for
-// layout existence, paper validation and rollback.
-//
-// Two stores are projected side by side:
-//
-// * **per layout** — one PLOTSETTINGS record keyed by layout id, with the paper,
-//   scale, rotation and provenance the host reported (the `Page setups` list and
-//   the details group);
-// * **per drawing** — the named page-setup library (`cad_page_setups`), the rows
-//   a user captured under a name and the entry the Plot dialog can apply. This
-//   module reads that library and builds its three writers (`PAGESETUP SAVE`,
-//   `RENAME`, `DELETE`); the host owns the store, its cap and its reasons.
-//
-// The Manager's Page setups list holds both the drawing's paper layouts (the
-// official `*Layout1*` entries) and the drawing's named page setups, in one
-// list. `Import...` is the real `PSETUPIN LIST|FROM` host flow; the Manager's
-// `New...` captures the current layout under a name with `PAGESETUP SAVE`.
+// The bare PAGESETUP opens the Page Setup Manager; `PAGESETUP <layout> <paper>
+// <width> <height> [<num>:<den>] [0|90|180|270]` writes one authored page setup
+// to the layout's PLOTSETTINGS row. Two stores are projected side by side: the
+// per-layout PLOTSETTINGS record (paper/scale/rotation/provenance) and the
+// drawing's named page-setup library (`cad_page_setups`), whose `PAGESETUP
+// SAVE|RENAME|DELETE` writers this module also builds. The host owns layout
+// existence, paper validation, the library cap and rollback. The Manager lists
+// both layouts (`*Layout1*`) and named setups; `Import...` is the real
+// `PSETUPIN LIST|FROM` flow, and `New...` opens the New Page Setup dialog
+// (name + `Start with`) whose Page Setup step writes the chosen values and
+// captures them with `PAGESETUP SAVE <name> <layout>`.
 import type { CadActiveSpace, CadLayoutPaperStatus, CadLayoutTab } from './drawing-status.ts';
 import type { CadStatus } from './cad-status-shape.ts';
 import { layoutSpaceCommand } from '../layout/layout-tabs.ts';
@@ -34,21 +24,6 @@ export interface PageSetupDraft {
 }
 
 export const PAGE_SETUP_ROTATIONS: readonly string[] = Object.freeze(['0', '90', '180', '270']);
-
-/** One `Base setup` entry of the New Page Setup dialog (AutoCAD 2024 order). */
-export interface NewPageSetupBaseOption {
-  readonly id: 'none' | 'default_output_device' | 'previous_plot';
-  readonly labelKey: string;
-}
-
-/** The official 2024 `Base setup` list: `<None>` first, which is the default. */
-export const NEW_PAGE_SETUP_BASE_OPTIONS: readonly NewPageSetupBaseOption[] = Object.freeze([
-  { id: 'none', labelKey: 'new_page_setup.option.none' },
-  { id: 'default_output_device', labelKey: 'new_page_setup.option.default_output_device' },
-  { id: 'previous_plot', labelKey: 'new_page_setup.option.previous_plot' },
-]);
-
-export const NEW_PAGE_SETUP_DEFAULT_BASE = 'none';
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -234,17 +209,8 @@ export interface PageSetupManagerModel {
     readonly kind: 'model' | 'paper' | 'none';
     readonly name: string | null;
   };
-  /**
-   * The page setup applied to the current layout: its real paper label and
-   * provenance, or `null` when the current layout stores no record (rendered as
-   * `<None>`). This is the layout-owned record; the drawing's named library is
-   * projected separately in {@link PageSetupManagerModel.named} instead of being
-   * guessed from matching plot fields.
-   */
-  readonly currentPageSetup: {
-    readonly paper: string;
-    readonly provenanceKey: string;
-  } | null;
+  /** Applied setup name, or `null` (the layout stores values, never a name). */
+  readonly currentPageSetup: string | null;
   readonly rows: readonly PageSetupManagerRow[];
   readonly items: readonly PageSetupManagerItem[];
   readonly selectedItem: PageSetupManagerItem | null;
@@ -284,60 +250,122 @@ export interface PageSetupManagerModel {
   };
 }
 
-/** One button of the New Page Setup dialog; a pending button names why it cannot run. */
-export interface NewPageSetupButton {
-  readonly enabled: boolean;
+/** The page setup values a new named setup starts from. */
+export type NewPageSetupBase =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'layout'; readonly layoutName: string }
+  | { readonly kind: 'named'; readonly entryName: string };
+
+/** One row of the New Page Setup dialog's `Start with` list. */
+export interface NewPageSetupStartOption {
+  readonly id: string;
+  readonly labelKey: string | null;
+  readonly label: string | null;
+  readonly base: NewPageSetupBase | null;
+  /** Non-null when the row has no model here and stays disabled. */
   readonly pendingKey: string | null;
 }
 
-/**
- * The legacy New Page Setup projection (reference fields).
- *
- * Named page setups are delivered through the Page Setup Manager's `New...`
- * inline form and `PAGESETUP SAVE`; this standalone dialog is not mounted by
- * that manager. Its name field and `Base setup` list remain disabled and its
- * copy points at the real manager entry (the base-setup templates are not part
- * of the delivered flow); only `Cancel` closes.
- */
 export interface NewPageSetupModel {
   readonly titleKey: string;
   readonly nameLabelKey: string;
-  readonly namePlaceholderKey: string;
-  readonly nameEnabled: false;
-  readonly namePendingKey: string;
   readonly baseLabelKey: string;
-  readonly baseOptions: readonly NewPageSetupBaseOption[];
-  readonly baseSelected: string;
-  readonly baseEnabled: false;
-  readonly basePendingKey: string;
-  readonly pendingNoticeKey: string;
-  readonly buttons: {
-    readonly ok: NewPageSetupButton;
-    readonly cancel: NewPageSetupButton;
-    readonly help: NewPageSetupButton;
-  };
+  readonly options: readonly NewPageSetupStartOption[];
+  readonly defaultBaseId: string;
+  readonly defaultName: string;
+  readonly nameInvalidKey: string;
+  readonly nameExistsKey: string;
+  readonly helpPendingKey: string;
 }
 
-/** The legacy New Page Setup projection: fields shown, all pending/disabled. */
-export function newPageSetupModel(): NewPageSetupModel {
+/** First unused `SetupN` name (case-insensitive) offered to a new page setup. */
+export function defaultNewPageSetupName(library: PageSetupLibrary | null | undefined): string {
+  const taken = new Set((library?.setups ?? []).map(entry => entry.name.toLowerCase()));
+  for (let index = 1; index <= 9999; index += 1) {
+    const candidate = `Setup${index}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return 'Setup1';
+}
+
+function startOption(
+  id: string, base: NewPageSetupBase | null, pendingKey: string | null,
+  labelKey: string | null = null, label: string | null = null,
+): NewPageSetupStartOption {
+  return { id, labelKey, label, base, pendingKey };
+}
+
+/**
+ * The real `Start with` rows: `<None>`, the two unmodelled output-device
+ * templates (disabled), the target layout's page setup and named setups.
+ */
+export function newPageSetupOptions(
+  status: Partial<CadStatus> | null | undefined,
+  library: PageSetupLibrary | null | undefined,
+  targetLayoutName: string | null = null,
+): readonly NewPageSetupStartOption[] {
+  const layouts = pageSetupLayouts(status);
+  const active = status?.activeSpace;
+  const activeName = active?.kind === 'paper'
+    ? layouts.find(layout => layout.id === active.id)?.name ?? null
+    : null;
+  const layoutName = targetLayoutName ?? activeName ?? layouts[0]?.name ?? null;
+  const layout = layoutName === null ? null : layouts.find(row => row.name === layoutName) ?? null;
+  const options: NewPageSetupStartOption[] = [
+    startOption('none', { kind: 'none' }, null, 'new_page_setup.option.none'),
+    startOption('default_output_device', null, 'new_page_setup.unavailable',
+      'new_page_setup.option.default_output_device'),
+    startOption('previous_plot', null, 'new_page_setup.unavailable',
+      'new_page_setup.option.previous_plot'),
+  ];
+  if (layout !== null) {
+    options.push(startOption('layout', { kind: 'layout', layoutName: layout.name }, null,
+      null, `*${layout.name}*`));
+  }
+  for (const entry of library?.setups ?? []) {
+    options.push(startOption(`named:${entry.name}`,
+      { kind: 'named', entryName: entry.name }, null, null, entry.name));
+  }
+  return options;
+}
+
+/** The New Page Setup dialog model for one drawing and its named library. */
+export function newPageSetupModel(
+  status: Partial<CadStatus> | null | undefined, library: PageSetupLibrary | null | undefined,
+  targetLayoutName: string | null = null,
+): NewPageSetupModel {
+  const options = newPageSetupOptions(status, library, targetLayoutName);
   return {
     titleKey: 'new_page_setup.title',
     nameLabelKey: 'new_page_setup.name',
-    namePlaceholderKey: 'new_page_setup.name_placeholder',
-    nameEnabled: false,
-    namePendingKey: 'new_page_setup.pending.name',
     baseLabelKey: 'new_page_setup.base_setup',
-    baseOptions: NEW_PAGE_SETUP_BASE_OPTIONS,
-    baseSelected: NEW_PAGE_SETUP_DEFAULT_BASE,
-    baseEnabled: false,
-    basePendingKey: 'new_page_setup.pending.base_setup',
-    pendingNoticeKey: 'new_page_setup.pending.notice',
-    buttons: {
-      ok: { enabled: false, pendingKey: 'new_page_setup.pending.ok' },
-      cancel: { enabled: true, pendingKey: null },
-      help: { enabled: false, pendingKey: 'new_page_setup.pending.help' },
-    },
+    options,
+    defaultBaseId: options.some(option => option.id === 'layout') ? 'layout' : 'none',
+    defaultName: defaultNewPageSetupName(library),
+    nameInvalidKey: 'new_page_setup.name_invalid',
+    nameExistsKey: 'new_page_setup.name_exists',
+    helpPendingKey: 'new_page_setup.pending.help',
   };
+}
+
+/**
+ * The values a new named setup starts with: a named base copies that entry;
+ * `<None>` and the layout row copy the target layout's stored page setup.
+ */
+export function newPageSetupInitialDraft(
+  status: Partial<CadStatus> | null | undefined,
+  library: PageSetupLibrary | null | undefined,
+  base: NewPageSetupBase,
+  targetLayoutName: string | null,
+): PageSetupDraft | null {
+  if (base.kind === 'named') {
+    const entry = pageSetupLibraryEntry(library, base.entryName);
+    return entry === null ? null : pageSetupLibraryDraft(entry);
+  }
+  const layoutName = base.kind === 'layout' ? base.layoutName : targetLayoutName;
+  const layout = pageSetupLayouts(status).find(row => row.name === layoutName) ?? null;
+  const paper = layout?.paper ?? null;
+  return paper === null ? null : pageSetupDraft(paper);
 }
 
 function activePaperLayoutId(status: Partial<CadStatus> | null | undefined): number | null {
@@ -380,25 +408,14 @@ export function pageSetupManagerRows(
 }
 
 /**
- * The real page setup applied to the current layout, for the
- * `Current page setup:` line.
- *
- * `null` when no paper layout is current or the current layout stores no
- * record: the Manager then says `<None>` instead of inventing a setup name.
+ * The `Current page setup:` name: always `null`, because a layout's stored page
+ * setup carries values and provenance but never the named setup it came from.
+ * The Manager renders `<None>` instead of guessing an entry.
  */
 export function pageSetupManagerCurrentSetup(
-  status: Partial<CadStatus> | null | undefined,
+  _status: Partial<CadStatus> | null | undefined,
 ): PageSetupManagerModel['currentPageSetup'] {
-  if (!status?.documentLabel) return null;
-  const activeId = activePaperLayoutId(status);
-  if (activeId === null) return null;
-  const layout = pageSetupLayouts(status).find(row => row.id === activeId);
-  const paper = layout?.paper ?? null;
-  if (paper === null) return null;
-  return {
-    paper: pageSetupPlotSize(paper),
-    provenanceKey: `page_setup.provenance.${paper.provenance}`,
-  };
+  return null;
 }
 
 /** The Manager's `Plot size` text: the stored paper name and its dimensions. */
@@ -551,7 +568,8 @@ export function pageSetupManagerModel(
     ? currentLayout.name
     : selected?.name ?? rows[0]?.name ?? null;
   const hasSupportedLayout = rows.some(row => row.supported);
-  const createEnabled = hasDocument && hasSupportedLayout && captureLayout !== null;
+  const createEnabled = hasDocument && hasSupportedLayout
+    && captureLayout !== null && library !== null;
   const importEnabled = hasDocument && library !== null;
   const layoutSetCurrent = pageSetupSetCurrentCommand(selected);
   /** The real write that applies a named page setup to the current layout. */
@@ -597,14 +615,16 @@ export function pageSetupManagerModel(
       : pageSetupManagerDetails(selected),
     buttons: {
       setCurrent,
-      // `New...` opens the Manager's own name form and then dispatches
-      // `PAGESETUP SAVE <name> <layout>`: the drawing really keeps a named
-      // library now, so the button is real whenever a supported paper layout
-      // exists to capture from.
+      // `New...` opens the New Page Setup dialog, then the Page Setup step
+      // writes the values and captures them with `PAGESETUP SAVE <name> <layout>`.
       create: {
         enabled: createEnabled,
         command: null,
-        pendingKey: createEnabled ? null : 'page_setup_manager.pending.new',
+        pendingKey: createEnabled
+          ? null
+          : hasDocument && library === null
+            ? 'page_setup_manager.named.unavailable'
+            : 'page_setup_manager.pending.new',
       },
       modify: {
         enabled: modifyEnabled,
@@ -665,21 +685,11 @@ export function pageSetupManagerModel(
 
 // ---------------------------------------------------------------------------
 // The drawing's **named page-setup library** (`cad_page_setups` +
-// `PAGESETUP SAVE|RENAME|DELETE`).
-//
-// The host owns the bounded library (`crates/cad-app/src/page_setups.rs`, cap
-// 32) and persists it with the drawing (`.ymodel` `document.json` →
-// `variables.page_setups`). This module is the view plus the command writers:
-// it reads the structured `cad_page_setups` host read for the Manager and the
-// Plot dialog, and it builds one `PAGESETUP …` line per edit, so every write
-// keeps the host's own `pagesetup.*` / `layout.*` reasons.
-//
-// The named-library forms are the first word of the existing selector, so no
-// second command id exists: `PAGESETUP SAVE <name> <layout>` captures a layout's
-// stored page setup, `PAGESETUP RENAME <old> <new>` renames one entry and
-// `PAGESETUP DELETE <name>` removes one. Applying an entry stays the ordinary
-// `PAGESETUP <layout> <paper> …` write, so a library edit never replots a sheet
-// by itself.
+// `PAGESETUP SAVE|RENAME|DELETE`): host-owned, bounded (cap 32), persisted in
+// the drawing (`.ymodel` `document.json` → `variables.page_setups`). This
+// module reads the structured host answer and builds one `PAGESETUP …` line
+// per edit so every write keeps the host's own `pagesetup.*` / `layout.*`
+// reasons. Applying an entry stays the ordinary `PAGESETUP <layout> …` write.
 // ---------------------------------------------------------------------------
 
 /** The request-carrying host read for the named page-setup library. */
