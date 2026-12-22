@@ -1,0 +1,33 @@
+{
+  "source": "SketchUp Help Creating Scenes interface imagery (image-sketchup-user-interface.png, 2994x2012): scene-tab row measured 2026-12-23",
+  "referencePhysicalPx": {
+    "stripAboveTabs": 18,
+    "inactiveTabHeight": 51,
+    "activeTabHeight": 55,
+    "tabWidths": [128, 106, 150, 110, 172, 106, 128, 198, 234],
+    "capHeight": 16
+  },
+  "sceneTabs": {
+    "stripHeight": 34,
+    "tabHeight": 30,
+    "activeTabHeight": 32,
+    "tabMinWidth": 88,
+    "tabMaxWidth": 220,
+    "tabPaddingX": 12,
+    "gap": 2,
+    "fontSize": 13,
+    "addSize": 26,
+    "radius": 3
+  },
+  "colors": {
+    "stripRgb": [255, 255, 255],
+    "tabRgb": [224, 225, 234],
+    "activeRgb": [255, 255, 255],
+    "borderRgb": [172, 172, 176],
+    "topBorderRgb": [105, 110, 122],
+    "textRgb": [69, 75, 83],
+    "activeTextRgb": [37, 42, 46],
+    "accentRgb": [0, 126, 192],
+    "hoverRgb": [228, 242, 251]
+  }
+}

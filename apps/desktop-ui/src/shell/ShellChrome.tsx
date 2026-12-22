@@ -25,6 +25,7 @@ import { MobileMenuButton } from '../components/MobileMenuButton.tsx';
 import { MobilePropertiesSheet } from '../components/MobilePropertiesSheet.tsx';
 import { ChromeSurfaces } from '../components/ChromeSurfaces.tsx';
 import { ConceptDialogs } from '../domains/concept/ConceptToolbarsDialog.tsx';
+import { ConceptSceneTabs } from '../domains/concept/ConceptSceneTabs.tsx';
 import type { ChromeVisibility } from '../chrome/visibility.ts';
 import type { ContextMenuState } from '../commands/context-menu.ts';
 import type { MobileDrawerState } from '../layout/mobile-drawer.ts';
@@ -98,6 +99,7 @@ export function ShellChrome({
           {cleanScreen || (mobile && !viewer) ? null : <TitleBar />}
           {mobile || cleanScreen || !chromeVisibility.ribbon ? null : <DomainRibbon />}
           {mobile || cleanScreen || !chromeVisibility.fileTabs ? null : <DocTabs />}
+          <ConceptSceneTabs />
           <Workspace />
           {mobile || cleanScreen ? null : <LayoutTabs />}
           {/* One bottom component per layout: the docked command line below the

@@ -1,0 +1,191 @@
+/* Concept profile Scene Tabs strip (round 123).
+ *
+ * Reference: the scene-tabs row in the official interface imagery and the
+ * Creating Scenes Help page (Help image desktop-scenes): a pale strip of
+ * horizontally scrolled tabs, inactive tabs in the shell grey, the active tab
+ * white and a little taller with a dark top edge, and an add button at the end.
+ * The reference is measured in `test/fixtures/sketchup-2026-scene-tabs.json`
+ * alongside the concept values locked here. Every selector is scoped by the
+ * `concept-scene-tabs` class so the shared chrome and the other concept panels
+ * keep their rules. */
+.concept-scene-tabs {
+  --sw-scene-tabs-strip-h: 34px;
+  --sw-scene-tabs-tab-h: 30px;
+  --sw-scene-tabs-tab-active-h: 32px;
+  --sw-scene-tabs-tab-min-w: 88px;
+  --sw-scene-tabs-tab-max-w: 220px;
+  --sw-scene-tabs-tab-pad-x: 12px;
+  --sw-scene-tabs-gap: 2px;
+  --sw-scene-tabs-font-size: 13px;
+  --sw-scene-tabs-add-size: 26px;
+  --sw-scene-tabs-radius: 3px;
+  --sw-scene-tabs-strip-bg: #ffffff;
+  --sw-scene-tabs-tab-bg: #e0e1ea;
+  --sw-scene-tabs-active-bg: #ffffff;
+  --sw-scene-tabs-border: #acacb0;
+  --sw-scene-tabs-top-border: #696e7a;
+  --sw-scene-tabs-text: #454b53;
+  --sw-scene-tabs-active-text: #252a2e;
+  --sw-scene-tabs-accent: #007ec0;
+  --sw-scene-tabs-hover: #e4f2fb;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--sw-scene-tabs-strip-bg);
+  border-bottom: 1px solid var(--sw-scene-tabs-border);
+  color: var(--sw-scene-tabs-text);
+}
+
+.concept-scene-tabs__strip {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  height: var(--sw-scene-tabs-strip-h);
+  padding: 0 8px;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--sw-scene-tabs-strip-bg);
+  scrollbar-width: none;
+}
+
+.concept-scene-tabs__strip::-webkit-scrollbar { display: none; }
+
+.concept-scene-tabs__tablist {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  gap: var(--sw-scene-tabs-gap);
+  min-width: 0;
+}
+
+.concept-scene-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: var(--sw-scene-tabs-tab-h);
+  min-width: var(--sw-scene-tabs-tab-min-w);
+  max-width: var(--sw-scene-tabs-tab-max-w);
+  padding: 0 var(--sw-scene-tabs-tab-pad-x);
+  border: 1px solid var(--sw-scene-tabs-border);
+  border-top-color: var(--sw-scene-tabs-top-border);
+  border-bottom: none;
+  border-radius: var(--sw-scene-tabs-radius) var(--sw-scene-tabs-radius) 0 0;
+  background: var(--sw-scene-tabs-tab-bg);
+  color: var(--sw-scene-tabs-text);
+  font-family: inherit;
+  font-size: var(--sw-scene-tabs-font-size);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.concept-scene-tabs__tab:hover:not(:disabled) {
+  background: var(--sw-scene-tabs-hover);
+  color: var(--sw-scene-tabs-active-text);
+}
+
+.concept-scene-tabs__tab[aria-selected='true'] {
+  height: var(--sw-scene-tabs-tab-active-h);
+  background: var(--sw-scene-tabs-active-bg);
+  color: var(--sw-scene-tabs-active-text);
+  border-top: 2px solid var(--sw-scene-tabs-accent);
+}
+
+.concept-scene-tabs__tab:focus-visible {
+  outline: 2px solid var(--focus, var(--sw-scene-tabs-accent));
+  outline-offset: -2px;
+}
+
+.concept-scene-tabs__tab:disabled {
+  color: var(--text-disabled, #9aa0a8);
+  cursor: default;
+}
+
+.concept-scene-tabs__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-scene-tabs__empty {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 0 4px;
+  color: var(--text-muted, #626a74);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.concept-scene-tabs__add {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--sw-scene-tabs-add-size);
+  height: var(--sw-scene-tabs-add-size);
+  margin-bottom: 3px;
+  padding: 0;
+  border: 1px solid var(--sw-scene-tabs-border);
+  border-radius: var(--sw-scene-tabs-radius);
+  background: var(--sw-scene-tabs-strip-bg);
+  color: var(--sw-scene-tabs-text);
+  cursor: pointer;
+}
+
+.concept-scene-tabs__add:hover:not(:disabled) {
+  background: var(--sw-scene-tabs-hover);
+  border-color: var(--sw-scene-tabs-accent);
+  color: var(--sw-scene-tabs-accent);
+}
+
+.concept-scene-tabs__add:disabled {
+  color: var(--text-disabled, #9aa0a8);
+  cursor: default;
+}
+
+.concept-scene-tabs__add:focus-visible {
+  outline: 2px solid var(--focus, var(--sw-scene-tabs-accent));
+  outline-offset: -2px;
+}
+
+.concept-scene-tabs__message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border-top: 1px solid #d9a3a3;
+  background: #fdf1f1;
+  color: #7a2b2b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.concept-scene-tabs__message-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.concept-scene-tabs__retry {
+  flex: 0 0 auto;
+  margin-left: auto;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid #b08282;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #7a2b2b;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.concept-scene-tabs__retry:hover { background: #f7e3e3; }
+
+.concept-scene-tabs__retry:focus-visible {
+  outline: 2px solid var(--focus, var(--sw-scene-tabs-accent));
+  outline-offset: -2px;
+}
