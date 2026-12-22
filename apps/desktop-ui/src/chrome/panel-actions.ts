@@ -9,6 +9,7 @@ import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts'
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 import { openConceptToolbarsDialog } from '../domains/concept/dialogs.ts';
+import { openManageTraysDialog } from '../domains/concept/manage-trays-dialog.ts';
 import { openConceptPreferencesDialog } from '../domains/concept/preferences-dialog.ts';
 import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';
 import { openFindReplace, openSqlConsole, openTableCellFormatDialog } from './surfaces.ts';
@@ -29,6 +30,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   make2d: () => focusTrayPanel('concept.make2d'),
   // The concept View > Toolbars row: open the chrome-local Toolbars window.
   conceptToolbars: openConceptToolbarsDialog,
+  // The concept Window > Manage Trays row (and the tray header menu): open the
+  // chrome-local Manage Trays window.
+  conceptManageTrays: openManageTraysDialog,
   // The concept Window > Preferences row: open the chrome-local Preferences window.
   conceptPreferences: openConceptPreferencesDialog,
   // The concept Window > Model Info row: open the chrome-local Model Info window.

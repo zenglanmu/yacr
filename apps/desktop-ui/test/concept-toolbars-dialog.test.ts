@@ -225,6 +225,7 @@ test('the dialog exposes tab semantics, keyboard close and the disabled actions'
   assert.match(source, /tabRefs\.current\.toolbars\?\.focus\(\)/);
   assert.match(source, /<ConceptPreferencesDialog \/>/);
   assert.match(source, /<ConceptModelInfoDialog \/>/);
+  assert.match(source, /<ManageTraysDialog \/>/);
   assert.match(source, /\{open \? <ConceptToolbarsDialog \/> : null\}/);
   assert.match(source, /document\.body,\n  \);/);
   assert.match(source, /setConceptToolbarVisible\(choice\.id, event\.target\.checked\)/);
@@ -251,6 +252,8 @@ test('the new concept files avoid product branding and development wording', asy
     'domains/concept/dialogs.ts',
     'domains/concept/ConceptToolbarsDialog.tsx',
     'domains/concept/toolbars-dialog.css',
+    'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/manage-trays-dialog.ts',
   ]) {
     const source = await readModule(file);
     assert.doesNotMatch(source, BANNED, `${file} contains wording that must stay out of the UI`);

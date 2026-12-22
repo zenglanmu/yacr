@@ -129,14 +129,14 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
   restoreDefaults();
 });
 
-test('Window > Model Info and Preferences are shell-action rows in official order', () => {
+test('Window > Manage Trays, Model Info and Preferences are shell-action rows in official order', () => {
   assert.equal(SHELL_ACTIONS.conceptPreferences, 'conceptPreferences');
   assert.equal(SHELL_ACTIONS.conceptModelInfo, 'conceptModelInfo');
 
   const windowTab = CONCEPT_MENUS.find(tab => tab.id === 'window');
   const panel = windowTab?.panels.find(entry => entry.id === 'concept.window.preferences');
   assert.ok(panel, 'the Window preferences panel exists');
-  assert.deepEqual(panel.items.map(item => item.id), ['MODELINFO', 'PREFERENCES', 'DEFAULTTRAY']);
+  assert.deepEqual(panel.items.map(item => item.id), ['DEFAULTTRAY', 'MANAGETRAYS', 'MODELINFO', 'PREFERENCES']);
 
   const modelInfo = panel.items.find(item => item.id === 'MODELINFO');
   assert.equal(modelInfo?.action, SHELL_ACTIONS.conceptModelInfo);
@@ -153,6 +153,12 @@ test('Window > Model Info and Preferences are shell-action rows in official orde
 
   const tray = panel.items.find(item => item.id === 'DEFAULTTRAY');
   assert.equal(tray?.action, SHELL_ACTIONS.domainTray, 'the Default Tray row is kept');
+
+  const manage = panel.items.find(item => item.id === 'MANAGETRAYS');
+  assert.equal(manage?.action, SHELL_ACTIONS.conceptManageTrays);
+  assert.equal(manage?.labelKey, 'concept.trays.manage');
+  assert.equal(manage?.command, undefined);
+  assert.equal(manage?.pendingKey, undefined);
 });
 
 test('PANEL_ACTIONS maps both new shell tokens to the open functions', async () => {

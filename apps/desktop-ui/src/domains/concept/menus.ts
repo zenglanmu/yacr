@@ -142,16 +142,17 @@ const TOOLS_OTHER = panel('concept.tools.other', 'concept.section.other', [
 ]);
 
 const WINDOW_PREFERENCES = panel('concept.window.preferences', 'concept.section.preferences', [
-  // The official Window menu order: Model Info and Preferences first, then the
-  // Default Tray visibility toggle. All three rows are chrome-local actions;
-  // the two dialogs manage their own state and send no router command.
-  { id: 'MODELINFO', labelKey: 'concept.preferences.model_info', icon: 'info', action: SHELL_ACTIONS.conceptModelInfo },
-  { id: 'PREFERENCES', labelKey: 'concept.preferences.menu_preferences', icon: 'settings', action: SHELL_ACTIONS.conceptPreferences },
+  // The official Window menu order: Default Tray, Manage Trays, then Model Info
+  // and Preferences. All four rows are chrome-local actions; the dialogs manage
+  // their own state and send no router command.
   // SketchUp's Window > Default Tray owns the tray's visibility. This chrome has
   // one tray slot for every profile, so the row toggles it (the tray's own
   // header runs the same `SHELL_ACTIONS.domainTray`). Options, Plugins and the
   // diagnostics reports have one home in the shared File menu.
   { id: 'DEFAULTTRAY', labelKey: 'concept.tool.default_tray', icon: 'palette', action: SHELL_ACTIONS.domainTray },
+  { id: 'MANAGETRAYS', labelKey: 'concept.trays.manage', icon: 'palette', action: SHELL_ACTIONS.conceptManageTrays },
+  { id: 'MODELINFO', labelKey: 'concept.preferences.model_info', icon: 'info', action: SHELL_ACTIONS.conceptModelInfo },
+  { id: 'PREFERENCES', labelKey: 'concept.preferences.menu_preferences', icon: 'settings', action: SHELL_ACTIONS.conceptPreferences },
 ]);
 
 const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [

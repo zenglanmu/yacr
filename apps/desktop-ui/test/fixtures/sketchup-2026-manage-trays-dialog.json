@@ -1,0 +1,16 @@
+{
+  "window": { "width": 504, "height": 518 },
+  "borders": { "window": "#000000", "list": "#b6b6b6" },
+  "title": { "height": 30, "background": "#ffffff", "separator": "#e6e6e6" },
+  "backgrounds": { "client": "#ffffff", "list": "#ffffff" },
+  "list": { "columnWidth": 184, "rowHeight": 24, "checkboxSize": 13, "selected": "#dbedfa" },
+  "button": {
+    "width": 80,
+    "height": 25,
+    "border": "#b6b6b6",
+    "background": "#ffffff",
+    "disabledBorder": "#d1d1d1",
+    "disabledBackground": "#eeeeee",
+    "disabledText": "#8f939c"
+  }
+}

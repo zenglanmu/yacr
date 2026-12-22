@@ -64,6 +64,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptToolbars: 'conceptToolbars',
   /**
+   * Opens the concept Manage Trays window. Chrome-local like Toolbars: the
+   * checkbox list writes the live tray panel visibility store, so the row is a
+   * shell action with no router command.
+   */
+  conceptManageTrays: 'conceptManageTrays',
+  /**
    * Opens the concept Preferences window. Chrome-local like the Toolbars
    * window: the dialog owns its draft and writes the real toolbar preferences
    * on OK, so the row is a shell action with no router command.

@@ -161,7 +161,7 @@ test('every concept action row is a real shell action', () => {
   // The concept menu's chrome-local panel/launcher actions, in the table that
   // actually opens them. They have no router command, so this is the only place
   // they can be proven wired.
-  for (const key of ['make2d', 'outliner', 'matchPhoto', 'domainTray', 'domainSwitcher', 'conceptToolbars']) {
+  for (const key of ['make2d', 'outliner', 'matchPhoto', 'domainTray', 'domainSwitcher', 'conceptToolbars', 'conceptManageTrays']) {
     assert.equal(typeof PANEL_ACTIONS[key], 'function', `PANEL_ACTIONS.${key} is not wired`);
   }
 });

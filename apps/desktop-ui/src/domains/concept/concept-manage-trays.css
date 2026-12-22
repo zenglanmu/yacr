@@ -1,0 +1,184 @@
+/* Manage Trays window — the 504 x 518 desktop dialog with the one real tray
+ * on the left, the panel checkboxes in the middle and the action column on
+ * the right. Metrics and colors follow the measured desktop layout; the window
+ * is self-contained like the other concept dialogs. */
+.concept-manage-trays-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .32);
+}
+.concept-manage-trays {
+  display: flex;
+  flex-direction: column;
+  width: min(504px, calc(100vw - 32px));
+  height: 518px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #000000;
+  box-shadow: 0 16px 40px -12px rgba(var(--shadow-rgb), .45);
+  font-family: "Segoe UI", "Noto Sans", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.concept-manage-trays__titlebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid #e6e6e6;
+  background: #ffffff;
+}
+.concept-manage-trays__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: #000000;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-manage-trays__close-x {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #000000;
+  cursor: pointer;
+}
+.concept-manage-trays__close-x:hover {
+  background: #eef7fd;
+}
+.concept-manage-trays__close-x:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -2px;
+}
+.concept-manage-trays__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  padding: 14px 12px 12px;
+}
+.concept-manage-trays__column {
+  flex: 0 0 184px;
+  display: flex;
+  flex-direction: column;
+  width: 184px;
+  min-height: 0;
+}
+.concept-manage-trays__column + .concept-manage-trays__column {
+  margin-left: 6px;
+}
+.concept-manage-trays__label {
+  flex: 0 0 auto;
+  height: 15px;
+  margin: 0 0 6px;
+  color: #000000;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+}
+.concept-manage-trays__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #b6b6b6;
+  background: #ffffff;
+}
+.concept-manage-trays__tray {
+  height: 17px;
+  padding: 0 8px;
+  color: #000000;
+  font-size: 12px;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-manage-trays__tray.is-selected {
+  background: #dbedfa;
+}
+.concept-manage-trays__row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px 0 9px;
+  color: #000000;
+  font-size: 12px;
+  line-height: 17px;
+  cursor: pointer;
+}
+.concept-manage-trays__row:hover {
+  background: #eef7fd;
+}
+.concept-manage-trays__check {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #005fb8;
+}
+.concept-manage-trays__row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-manage-trays__actions {
+  flex: 0 0 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 80px;
+  margin-left: 26px;
+}
+.concept-manage-trays__button {
+  flex: 0 0 auto;
+  width: 80px;
+  height: 25px;
+  padding: 0 8px;
+  border: 1px solid #b6b6b6;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #000000;
+  font: inherit;
+  font-size: 12px;
+  line-height: 23px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.concept-manage-trays__button:hover:not(:disabled) {
+  background: #eef7fd;
+}
+.concept-manage-trays__button:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -3px;
+}
+.concept-manage-trays__button:disabled {
+  border-color: #d1d1d1;
+  background: #eeeeee;
+  color: #8f939c;
+  cursor: default;
+}
+.concept-manage-trays__button--close {
+  margin-top: auto;
+}

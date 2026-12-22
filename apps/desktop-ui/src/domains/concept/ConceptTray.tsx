@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import { useI18n } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { clearFocusedTrayPanel, toggleTray } from '../store.ts';
+import { openManageTraysDialog } from './manage-trays-dialog.ts';
 import type { TrayPanel } from '../ui/slots.ts';
 import { Body } from '../ui/tray-body.tsx';
 import { placeContextMenu } from '../../commands/context-menu.ts';
@@ -176,7 +177,7 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   useEffect(() => {
     if (menu === null) return undefined;
     const root = menuRef.current;
-    const first = root?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]');
+    const first = root?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]');
     (first ?? root)?.focus({ preventScroll: true });
     const dismiss = () => closeMenu();
     const contains = (target: EventTarget | null): boolean =>
@@ -210,7 +211,7 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
       closeMenu();
       return;
     }
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]'));
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]'));
     if (items.length === 0) return;
     const active = items.indexOf(document.activeElement as HTMLButtonElement);
     let next = active;
@@ -276,6 +277,19 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
               <span className="concept-tray__menu-label">{row.title ?? t(row.titleKey)}</span>
             </button>
           ))}
+          <div className="ribbon-menu__separator" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="concept-tray__menu-item"
+            onClick={() => {
+              closeMenu();
+              openManageTraysDialog();
+            }}
+          >
+            <span className="concept-tray__menu-check" aria-hidden="true" />
+            <span className="concept-tray__menu-label">{t('concept.trays.manage')}</span>
+          </button>
         </div>
       ) : null}
     </aside>
