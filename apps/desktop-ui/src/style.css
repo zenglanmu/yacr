@@ -4723,7 +4723,7 @@ button, input, select { font: inherit; color: inherit; }
 .concept-tray--default .concept-tray__panels {
   display: flex; flex-direction: column; gap: 1px;
   margin: 0 2px 0 5px;
-  border-left: 1px solid #ffffff;
+  border-left: 1px solid var(--field);
   background: var(--sw-tray-body-bg);
 }
 .concept-tray--default .concept-tray__panel {
@@ -4820,7 +4820,7 @@ button, input, select { font: inherit; color: inherit; }
 .concept-tray--default .concept-panel__guide { gap: 8px; font-size: 12px; color: #3d4652; }
 .concept-tray--default .concept-panel__guide input[type='color'] {
   width: 44px; height: 22px; padding: 0;
-  border: 1px solid #9da1a6; border-radius: 2px; background: #ffffff;
+  border: 1px solid #9da1a6; border-radius: 2px; background: var(--field);
 }
 .concept-tray--default .concept-scenes__save {
   display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
@@ -4832,7 +4832,7 @@ button, input, select { font: inherit; color: inherit; }
   box-sizing: border-box;
   min-height: 24px;
   padding: 2px 6px;
-  background: #ffffff;
+  background: var(--field);
   color: var(--sw-tray-menu-text);
   border: 1px solid #9da1a6;
   border-radius: 2px;
@@ -4858,7 +4858,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .concept-tray--default .concept-tray__body input[type='color'] {
   width: 44px; height: 22px; padding: 0;
-  border: 1px solid #9da1a6; border-radius: 2px; background: #ffffff;
+  border: 1px solid #9da1a6; border-radius: 2px; background: var(--field);
 }
 .concept-tray--default .concept-scenes__restore {
   padding: 0 4px; border: 0; background: none; color: inherit;
@@ -4870,7 +4870,7 @@ button, input, select { font: inherit; color: inherit; }
   margin: 0 0 8px;
   border: 1px solid #c9ccd1;
   border-radius: 2px;
-  background: #ffffff;
+  background: var(--field);
 }
 .concept-tray--default .concept-rows li {
   grid-template-columns: minmax(72px, 40%) 1fr;
@@ -4911,7 +4911,7 @@ button, input, select { font: inherit; color: inherit; }
 .concept-tray--default .concept-materials__tab[aria-selected='true'],
 .concept-tray--default .concept-tray__body [role='tab'][aria-selected='true'] {
   position: relative; top: 1px;
-  background: #ffffff;
+  background: var(--field);
   border-color: #c9ccd1;
   color: var(--sw-tray-menu-text);
 }
@@ -4959,7 +4959,7 @@ button, input, select { font: inherit; color: inherit; }
   padding: 6px;
   border: 1px solid #c9ccd1;
   border-radius: 2px;
-  background: #ffffff;
+  background: var(--field);
 }
 .concept-tray--default .concept-material-edit__row {
   display: flex; align-items: center; gap: 6px; min-height: 24px;
@@ -4991,7 +4991,7 @@ button, input, select { font: inherit; color: inherit; }
   gap: 0;
   border: 1px solid #c9ccd1;
   border-radius: 2px;
-  background: #ffffff;
+  background: var(--field);
 }
 .concept-tray--default .concept-outliner li {
   display: flex; align-items: center; gap: 4px;
@@ -5021,7 +5021,7 @@ button, input, select { font: inherit; color: inherit; }
   box-sizing: border-box;
   width: 100%; min-height: 24px; padding: 2px 6px;
   border: 1px solid #9da1a6; border-radius: 2px;
-  background: #ffffff; color: var(--sw-tray-menu-text);
+  background: var(--field); color: var(--sw-tray-menu-text);
   font: inherit; font-size: 12px;
 }
 .concept-tray--default .make2d__select:focus-visible {
@@ -5059,7 +5059,7 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--sw-tray-menu-bg);
   border: 1px solid var(--sw-tray-menu-border);
   border-radius: 0;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, .28);
+  box-shadow: 0 3px 8px rgba(var(--shadow-rgb), .28);
   color: var(--sw-tray-menu-text);
   font-size: var(--sw-tray-menu-size);
 }
