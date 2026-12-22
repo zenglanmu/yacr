@@ -63,9 +63,16 @@ test('the domain source comments no longer list implemented tools as pending or 
   assert.equal(bim.includes('Railings, structural'), false, 'railings and framing are split');
 
   const shortcuts = await readModule('domains/concept/shortcuts.ts');
-  assert.ok(shortcuts.includes('Every key here resolves to a real'));
-  assert.ok(shortcuts.includes('`MATERIALS` reports the document materials'));
+  // The default table moved to shortcut-defaults.ts; shortcuts.ts still owns
+  // the resolution entry point and names the real dispatch funnel.
+  assert.ok(shortcuts.includes('resolved name still goes through `shell.canCommand` + `shell.submitCommand`'));
+  assert.ok(shortcuts.includes('the same one funnel the band/menu use'));
   assert.equal(shortcuts.includes('explicit host refusals'), false);
+  const defaults = await readModule('domains/concept/shortcut-defaults.ts');
+  assert.ok(defaults.includes('Paint Bucket = B'));
+  assert.ok(defaults.includes('have no real command in this build, so they stay unbound'));
+  assert.match(defaults, /b:\s*'MATERIALS'/);
+  assert.equal(defaults.includes('explicit host refusals'), false);
 });
 
 test('the domain fixtures keep the honest pending sets after Symbols and Replace selected', async () => {
