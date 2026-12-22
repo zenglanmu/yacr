@@ -197,7 +197,7 @@ test('categories and case-insensitive search filter the real entries and end in 
   assert.ok(zhRows.some(entry => entry.command === 'LINE'), 'the localized label is searchable');
 
   const commandRows = filterConceptHelpEntries(
-    CONCEPT_HELP_ENTRIES, 'all', 'hideos', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+    CONCEPT_HELP_ENTRIES, 'all', 'hideobj', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
   );
   assert.ok(commandRows.some(entry => entry.command === 'HIDEOBJECTS'), 'the command token is searchable');
 
@@ -212,7 +212,7 @@ test('categories and case-insensitive search filter the real entries and end in 
   assert.deepEqual(empty, []);
 
   const crossTopic = filterConceptHelpEntries(
-    CONCEPT_HELP_ENTRIES, 'draw', 'hideos', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+    CONCEPT_HELP_ENTRIES, 'draw', 'hideobj', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
   );
   assert.deepEqual(crossTopic, [], 'the selected category scopes the search');
 
