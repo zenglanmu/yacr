@@ -4,18 +4,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  builtinMaterialCategories,
+  builtinMaterialCategoryId,
   builtinMaterialRows,
+  documentMaterialTypeKey,
   duplicateMaterialName,
+  filterBuiltinMaterialRows,
   filterDocumentMaterials,
   materialCopyCommand,
   materialMatchesDraft,
   materialNameErrorKey,
   materialNewCommand,
+  materialSphereStyle,
   materialsSelectionContext,
   parseHexColor,
   parseTexturesAnswer,
   readTextures,
   searchMaterialRows,
+  sortMaterialRowsByName,
   TEXTURES_COMMAND,
 } from '../src/cad/materials-browser.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -152,6 +158,62 @@ test('search is case-insensitive over material names and empty means all', () =>
   assert.deepEqual(searchMaterialRows(MATERIALS, 'zzz'), []);
   assert.equal(searchMaterialRows(MATERIALS, '').length, MATERIALS.length);
   assert.equal(searchMaterialRows(MATERIALS, null).length, MATERIALS.length);
+});
+
+test('built-in categories are derived from the real palette transparency rows', () => {
+  const rows = builtinMaterialRows();
+  const categories = builtinMaterialCategories();
+  assert.deepEqual(categories.map(category => category.id), ['opaque', 'transparent']);
+  assert.deepEqual(
+    categories.flatMap(category => category.rows.map(row => row.name)).sort(),
+    rows.map(row => row.name).sort(),
+    'the categories partition every real palette row exactly once',
+  );
+  const transparent = categories.find(category => category.id === 'transparent');
+  assert.ok(transparent !== undefined);
+  assert.deepEqual(transparent.rows.map(row => row.name), ['Glass']);
+  assert.equal(transparent.labelKey, 'materials.browser.category.transparent');
+  assert.equal(builtinMaterialCategoryId({ transparency: 0 }), 'opaque');
+  assert.equal(builtinMaterialCategoryId({ transparency: 0.4 }), 'transparent');
+  assert.deepEqual(
+    filterBuiltinMaterialRows(rows, 'transparent').map(row => row.name),
+    ['Glass'],
+  );
+  assert.equal(filterBuiltinMaterialRows(rows, 'all').length, rows.length);
+  assert.equal(filterBuiltinMaterialRows(rows, 'opaque').length, rows.length - 1);
+});
+
+test('search also matches the derived category/type text', () => {
+  const rows = builtinMaterialRows();
+  const keywords = (row) => [row.transparency > 0 ? 'Transparent' : 'Opaque'];
+  assert.deepEqual(searchMaterialRows(rows, 'trans', keywords).map(row => row.name), ['Glass']);
+  assert.deepEqual(searchMaterialRows(rows, 'OPAQUE', keywords).length, rows.length - 1);
+  assert.deepEqual(searchMaterialRows(rows, 'wood', keywords).map(row => row.name), ['Wood']);
+});
+
+test('name sorting is case-insensitive and stable for equal names', () => {
+  const rows = [{ name: 'beta' }, { name: 'Alpha' }, { name: 'Gamma' }];
+  assert.deepEqual(sortMaterialRowsByName(rows, 'asc').map(row => row.name), ['Alpha', 'beta', 'Gamma']);
+  assert.deepEqual(sortMaterialRowsByName(rows, 'desc').map(row => row.name), ['Gamma', 'beta', 'Alpha']);
+  const ties = [{ name: 'a', id: 1 }, { name: 'A', id: 2 }];
+  assert.deepEqual(sortMaterialRowsByName(ties, 'desc').map(row => row.id), [1, 2]);
+  assert.deepEqual(sortMaterialRowsByName(rows, 'asc').map(row => row.name), ['Alpha', 'beta', 'Gamma']);
+});
+
+test('document type and the CSS sphere derive from the real row values', () => {
+  assert.equal(documentMaterialTypeKey({ texture: null }), 'materials.browser.type.flat');
+  assert.equal(documentMaterialTypeKey({ texture: KEY }), 'materials.browser.type.textured');
+  const red = materialSphereStyle('#b22222', 0.25);
+  assert.match(red.backgroundImage, /^radial-gradient\(circle at 32% 27%/);
+  assert.ok(red.backgroundImage.includes('rgb(178, 34, 34)'), red.backgroundImage);
+  assert.equal(red.backgroundColor, 'rgb(178, 34, 34)');
+  assert.equal(red.opacity, 0.75);
+  assert.equal(materialSphereStyle('#000000', 0).opacity, 1);
+  assert.equal(materialSphereStyle('#000000', 5).opacity, 0);
+  assert.equal(materialSphereStyle('#000000', -2).opacity, 1);
+  const fallback = materialSphereStyle('not-a-colour', 0);
+  assert.equal(fallback.backgroundColor, 'rgb(236, 240, 241)');
+  assert.equal(materialSphereStyle('#000000', Number.NaN).opacity, 1);
 });
 
 test('MATERIAL NEW/COPY builders emit the exact quoted host grammar', () => {
@@ -346,11 +408,42 @@ test('the catalog and i18n advertise the dialog selectors as real, not refusals'
   }
   assert.equal(typeof zh['concept.materials.browser'], 'string');
   assert.equal(typeof en['concept.materials.browser'], 'string');
+  for (const key of [
+    'materials.browser.category.all', 'materials.browser.category.none',
+    'materials.browser.category.opaque', 'materials.browser.category.transparent',
+    'materials.browser.category_filter', 'materials.browser.col.category',
+    'materials.browser.col.name', 'materials.browser.col.type',
+    'materials.browser.document_filtered', 'materials.browser.home',
+    'materials.browser.list_unavailable', 'materials.browser.manage_library',
+    'materials.browser.new_library', 'materials.browser.sort_name',
+    'materials.browser.tree', 'materials.browser.tree_toggle',
+    'materials.browser.type.flat', 'materials.browser.type.textured',
+    'materials.editor.pending.color_by_object', 'materials.editor.preview_label',
+    'materials.editor.section.generic', 'materials.editor.section.transparency',
+    'materials.editor.thumbnail',
+  ]) {
+    assert.equal(typeof zh[key], 'string', `zh ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+  }
+  // Every pending field/section label the Editor derives dynamically exists in
+  // both languages.
+  for (const field of [
+    'color_by_object', 'image', 'image_fade', 'glossiness', 'highlights',
+    'reflectivity', 'cutouts', 'self_illumination', 'bump', 'tint',
+    'description', 'keywords', 'about', 'texture_paths',
+  ]) {
+    assert.equal(typeof zh[`materials.editor.pending.${field}`], 'string', field);
+    assert.equal(typeof en[`materials.editor.pending.${field}`], 'string', field);
+  }
   // New user-visible copy never names the reference product or a release year.
   for (const [locale, catalog] of [['zh', zh], ['en', en]]) {
     for (const [key, value] of Object.entries(catalog)) {
       if (!key.startsWith('materials.') && key !== 'concept.materials.browser') continue;
-      assert.doesNotMatch(String(value), /AutoCAD|2024/i, `${locale} ${key}`);
+      assert.doesNotMatch(
+        String(value),
+        /AutoCAD|2024|Autodesk|Favorites|Custom Library/i,
+        `${locale} ${key} names an invented library or reference product`,
+      );
       assert.doesNotMatch(
         String(value),
         /not modelled|not modeled|this build|reference implementation|\bhost\b|本构建|未建模|参考实现|宿主|待实现/i,
@@ -362,6 +455,7 @@ test('the catalog and i18n advertise the dialog selectors as real, not refusals'
   // The long development notes were removed from the dialog body and catalogs.
   for (const key of [
     'materials.scope_note', 'materials.browser.hint', 'materials.browser.builtin_note',
+    'materials.editor.preview_pending', 'materials.editor.generic_pending',
   ]) {
     assert.equal(en[key], undefined, `en ${key} removed`);
     assert.equal(zh[key], undefined, `zh-CN ${key} removed`);
@@ -382,6 +476,12 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   assert.ok(browser.includes('openMaterialsEditorFromBrowser'));
   assert.ok(browser.includes('paintCommand(name)'));
   assert.ok(browser.includes('materialDeleteCommand'));
+  assert.ok(browser.includes('materialSphereStyle(material.color, material.transparency)'));
+  assert.ok(browser.includes('builtinMaterialCategories'));
+  assert.ok(browser.includes('builtinMaterialCategoryId'));
+  assert.ok(browser.includes('filterBuiltinMaterialRows'));
+  assert.ok(browser.includes('sortMaterialRowsByName'));
+  assert.ok(browser.includes('documentMaterialTypeKey'));
   assert.ok(browser.includes("shell.canCommand('MATERIAL')"));
   assert.ok(browser.includes("shell.canCommand('PAINT')"));
   assert.ok(browser.includes('selectionCount(shell.status?.selection)'));
@@ -391,7 +491,24 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   assert.equal(browser.includes('materials.browser.builtin_note'), false, 'no builtin note in the body');
   assert.ok(browser.includes('role="dialog"'));
   assert.ok(browser.includes('aria-modal="true"'));
+  for (const key of [
+    'materials.browser.document_filtered', 'materials.browser.col.name',
+    'materials.browser.col.type', 'materials.browser.col.category',
+    'materials.browser.sort_name', 'materials.browser.tree_toggle',
+    'materials.browser.category_filter', 'materials.browser.home',
+    'materials.browser.manage_library', 'materials.browser.new_library',
+    'materials.browser.list_unavailable', 'materials.browser.type.flat',
+    'materials.browser.type.textured', 'materials.browser.category.none',
+  ]) {
+    assert.ok(browser.includes(key), key);
+  }
+  assert.ok(browser.includes('aria-pressed={showTree}'), 'the tree toggle is a real toggle');
   assert.doesNotMatch(browser, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(
+    browser,
+    /<img\b|url\(|data:image|Autodesk|Favorites|Custom Library/i,
+    'no fake library entries or bitmaps',
+  );
 
   const editor = await readModule('components/MaterialsEditorDialog.tsx');
   assert.ok(editor.includes('readMaterials(invoke)'));
@@ -400,13 +517,18 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   assert.ok(editor.includes('materialCopyCommand'));
   assert.ok(editor.includes('materialEditCommands'));
   assert.ok(editor.includes('materialMatchesDraft'));
+  assert.ok(editor.includes('materialSphereStyle(draft.color, draft.transparency)'));
+  assert.ok(editor.includes('documentMaterialTypeKey(draft)'));
   assert.ok(editor.includes('openMaterialsBrowser'));
   for (const key of [
     'materials.editor.field.name', 'materials.editor.field.color',
     'materials.editor.field.transparency', 'materials.editor.field.texture',
-    'materials.editor.preview_pending', 'materials.editor.pbr_pending',
+    'materials.editor.preview_label', 'materials.editor.pbr_pending',
     'materials.editor.info_pending', 'materials.editor.show_browser',
-    'materials.editor.apply_failed',
+    'materials.editor.apply_failed', 'materials.editor.section.generic',
+    'materials.editor.section.transparency', 'materials.editor.thumbnail',
+    'materials.editor.pending.color_by_object', 'materials.editor.tab.appearance',
+    'materials.editor.tab.information',
   ]) {
     assert.ok(editor.includes(key), key);
   }
@@ -419,10 +541,21 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   ]) {
     assert.ok(editor.includes(`'${field}'`), field);
   }
+  // Official section order: Reflectivity before the real Transparency section,
+  // then Cutouts / Self Illumination / Bump / Tint from the pending list.
+  const reflectivityAt = editor.indexOf('renderPendingSection(PENDING_SECTIONS[0])');
+  const transparencyAt = editor.indexOf('materials.editor.section.transparency');
+  const trailingAt = editor.indexOf('PENDING_SECTIONS.slice(1).map(renderPendingSection)');
+  assert.ok(reflectivityAt > 0, 'Reflectivity section is rendered');
+  assert.ok(transparencyAt > reflectivityAt, 'Transparency follows Reflectivity');
+  assert.ok(trailingAt > transparencyAt, 'Cutouts…Tint follow Transparency');
+  assert.ok(editor.includes('mateditor-panel-information'), 'Information tab panel is kept');
+  assert.ok(editor.includes('aria-expanded={transparencyOpen}'), 'the real Transparency section toggles');
   assert.ok(editor.includes('data-pending="true"'));
   assert.ok(editor.includes('role="dialog"'));
   assert.ok(editor.includes('aria-modal="true"'));
   assert.doesNotMatch(editor, /<img\b|backgroundImage|<canvas\b/i, 'no fake preview image');
+  assert.doesNotMatch(editor, /url\(|data:image|Autodesk|Favorites/i, 'no fake texture or library bitmaps');
   assert.doesNotMatch(editor, /[\u4e00-\u9fff]/);
 
   const tray = await readModule('domains/ui/tray-panels.tsx');
