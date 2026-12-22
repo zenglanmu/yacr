@@ -416,3 +416,20 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   MATERIALS/材质浏览器等真实命令全部保留。
 - **AI 插件**：修复开发模式（Vite）下插件脚本/样式 URL 错误落到 `tauri://localhost/`
   的问题（使用实际文档 base 解析），开发与生产均能加载 AI 助手侧栏插件。
+
+### 6.2 第三轮（2026-12-23）
+
+- **托盘管理**：`Window > 管理托盘…` 打开 504×518 的 `ManageTraysDialog`（左列默认
+  面板、右列 14 个真实面板复选框改写 `tray-layout` 可见性；New/Rename/Delete 因多托盘
+  未建模而禁用）；托盘/面板标题右键菜单也有入口。
+- **场景标签栏**：文档标签下方新增 concept 专用 `ConceptSceneTabs`：读 `cad_scenes`，
+  点击 `SCENE RESTORE <name>`，`+` 以自动名称 `SCENE SAVE <name>`；确认后才点亮激活态；
+  命令走唯一 `submitCommand` 漏斗，失败显示真实原因。激活态不跨文档持久化。
+- **Shadows/Fog/Soften 面板**：按官方布局重绘；真实接线 `SHADOWS ON|OFF|CAST|SUN`、
+  `FOG ON|OFF|RANGE|COLOR`、`SOFTENEDGES <angle>`；时间/日期/On faces/On ground 等未建模
+  官方控件禁用并中性提示。
+- **工具栏变体与术语**：Line/Arc/Rectangle 的 caret 打开真实变体菜单（Line/Freehand、
+  Arc 三类+Pie、Rectangle/Rotated Rectangle），无 Lasso 不造假项；顶部/左侧工具栏只在
+  有 variants 时显示 caret。中文术语更新为使用入门、扩展程序、实体信息、默认面板、卷尺、
+  橡皮擦、2/3 点弧形、旋转矩形等（未确定的未改）。无长按开菜单；菜单共享 key 与工具栏
+  新标签可能不完全一致。
