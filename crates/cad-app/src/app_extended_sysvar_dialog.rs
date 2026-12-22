@@ -296,6 +296,9 @@ impl Application {
         if let Some(enabled) = parsed.show_layer_usage {
             session.set_show_layer_usage(enabled);
         }
+        if let Some(mode) = parsed.vis_retain_mode {
+            session.set_vis_retain_mode(mode)?;
+        }
         // The seven dynamic-input preference tokens: the session mirror is
         // updated here; the host persists a changed mirror after the command
         // returns through the one settings path.
@@ -457,9 +460,11 @@ struct ParsedAssignments {
     layernotify: Option<u8>,
     visretain: Option<bool>,
     xrefoverride: Option<bool>,
-    // The two persisted Layer Settings preferences.
+    // The persisted Layer Settings preferences (including `VISRETAINMODE`).
     layer_eval_ctl: Option<bool>,
     show_layer_usage: Option<bool>,
+    // `VISRETAINMODE`: the persisted xref property reload bitcode (0..=2047).
+    vis_retain_mode: Option<u16>,
     // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
     dyn_pi_vis: Option<u8>,
     dyn_pi_coords: Option<u8>,
@@ -651,6 +656,13 @@ impl ParsedAssignments {
                     parsed.show_layer_usage = Some(
                         SessionState::parse_show_layer_usage(value)
                             .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "VISRETAINMODE" => {
+                    parsed.vis_retain_mode = Some(
+                        SessionState::parse_vis_retain_mode(value).ok_or_else(|| {
+                            invalid_value(&name, value, "one integer in 0..=2047")
+                        })?,
                     )
                 }
                 // The polar-tracking tokens: the same strict grammars `SETVAR`

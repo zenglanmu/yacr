@@ -26,6 +26,14 @@ impl<'a> ImporterBuilder<'a> {
         // name always stay the host's, so existing host entity references and
         // viewport layer overrides are never invalidated.
         let visretain = self.acad.header.retain_xref_visibility;
+        // `VISRETAINMODE` is a user preference carried by the open-time xref
+        // policy: when `VISRETAIN` keeps overrides, each set bit reloads that
+        // one property from the referenced layer (initial `0` keeps everything).
+        let visretain_mode = self
+            .request
+            .xref
+            .as_ref()
+            .map_or(0, |options| options.visretain_mode);
         let mut layer_map: HashMap<LayerId, LayerId> = HashMap::new();
         for layer in drawing.database.layers() {
             let target = xref_layer_target_name(&prefix, &layer.name);
@@ -49,6 +57,43 @@ impl<'a> ImporterBuilder<'a> {
                             "xref '{prefix}' layer '{}': VISRETAIN is 0, so the referenced \
                              layer's attributes replace the host override on xref-dependent \
                              layer '{target}' (layer id {} is kept)",
+                            layer.name, id.0
+                        ),
+                    });
+                } else if visretain_mode != 0 {
+                    // VISRETAIN=1 + selected VISRETAINMODE bits: reload only the
+                    // selected properties, keep the rest of the host override,
+                    // and preserve the host row id and name.
+                    let Some(existing) = self.builder.layer(id).cloned() else {
+                        return Err(CadError::Invariant(format!(
+                            "xref '{prefix}' layer '{target}' ({id:?}) is recorded as a host \
+                             xref-dependent row but is missing from the layer table"
+                        )));
+                    };
+                    let host_attributes = self.builder.layer_attributes(id).unwrap_or_default();
+                    let source_attributes = drawing.database.layer_attributes(layer.id);
+                    let (attributes, visible) = cad_db::merge_xref_layer_attributes(
+                        &host_attributes,
+                        existing.visible,
+                        &source_attributes,
+                        visretain_mode,
+                    );
+                    if attributes != host_attributes || visible != existing.visible {
+                        self.builder.insert_layer(Layer {
+                            id,
+                            name: target.clone(),
+                            visible,
+                        })?;
+                        self.builder.set_layer_attributes(id, attributes)?;
+                    }
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_reloaded".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}': VISRETAIN is 1 and VISRETAINMODE is \
+                             {visretain_mode}, so the selected properties are reloaded from the \
+                             referenced layer while unselected properties keep the host values on \
+                             xref-dependent layer '{target}' (layer id {} is kept)",
                             layer.name, id.0
                         ),
                     });

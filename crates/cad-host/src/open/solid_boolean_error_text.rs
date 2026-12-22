@@ -58,7 +58,10 @@ pub(crate) const XREF_TOTAL_BYTES_BUDGET: u64 = 1024 * 1024 * 1024;
 /// check stops a symlink inside that root from escaping. Browser/external-byte
 /// opens without a path keep `None` (every reference is `browser-unavailable`).
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn xref_options_for(target: &FileTarget) -> Option<Arc<XrefOptions>> {
+pub(crate) fn xref_options_for(
+    target: &FileTarget,
+    visretain_mode: u16,
+) -> Option<Arc<XrefOptions>> {
     if target.opaque.is_empty() {
         return None;
     }
@@ -82,11 +85,15 @@ pub(crate) fn xref_options_for(target: &FileTarget) -> Option<Arc<XrefOptions>> 
         roots: vec![dir],
         max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
         total_bytes_budget: XREF_TOTAL_BYTES_BUDGET,
+        visretain_mode,
     }))
 }
 /// A wasm carrier has no filesystem handle for an open target: no policy.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn xref_options_for(_target: &FileTarget) -> Option<Arc<XrefOptions>> {
+pub(crate) fn xref_options_for(
+    _target: &FileTarget,
+    _visretain_mode: u16,
+) -> Option<Arc<XrefOptions>> {
     None
 }
 /// What [`HostCore::open_path`] did with an explicit path.

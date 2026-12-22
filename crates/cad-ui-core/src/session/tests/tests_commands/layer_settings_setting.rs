@@ -32,15 +32,23 @@ fn row_value(session: &CadSession, name: &str) -> Option<String> {
 
 struct RecordingConfig {
     persisted: RefCell<Vec<String>>,
+    loaded: RefCell<Option<String>>,
 }
 impl ConfigStore for RecordingConfig {
     fn load_config(&self) -> ConfigLoad {
         ConfigLoad::Absent
     }
     fn load_preference(&self) -> ConfigLoad {
-        ConfigLoad::Absent
+        match self.loaded.borrow().clone() {
+            Some(text) => ConfigLoad::Text {
+                path: "preference.json".into(),
+                text,
+            },
+            None => ConfigLoad::Absent,
+        }
     }
     fn persist_preference(&self, text: &str) -> CadResult<()> {
+        *self.loaded.borrow_mut() = Some(text.to_string());
         self.persisted.borrow_mut().push(text.to_string());
         Ok(())
     }
@@ -59,6 +67,7 @@ fn layer_settings_defaults_project_through_the_status_rows() {
         ("XREFOVERRIDE", "0"),
         ("LAYEREVALCTL", "1"),
         ("SHOWLAYERUSAGE", "0"),
+        ("VISRETAINMODE", "0"),
     ] {
         assert_eq!(
             row_value(&session, name).as_deref(),
@@ -80,6 +89,7 @@ fn layer_settings_defaults_project_through_the_status_rows() {
 fn setvar_and_sysvdlg_write_layer_preferences_persist_and_leave_the_drawing_untouched() {
     let config = Rc::new(RecordingConfig {
         persisted: RefCell::new(Vec::new()),
+        loaded: RefCell::new(None),
     });
     let session = session_with_config(config.clone());
     let before = drawing(&session).revision();
@@ -137,6 +147,49 @@ fn setvar_and_sysvdlg_write_layer_preferences_persist_and_leave_the_drawing_unto
         .expect("persisted");
     let document: serde_json::Value = serde_json::from_str(&persisted).expect("JSON");
     assert_eq!(document["showLayerUsage"], serde_json::json!(false));
+    session
+        .command("SETVAR VISRETAINMODE 16")
+        .expect("SETVAR VISRETAINMODE 16 persists the root preference");
+    assert_eq!(session.core.controller.borrow().session.vis_retain_mode(), 16);
+    let persisted = config
+        .persisted
+        .borrow()
+        .last()
+        .cloned()
+        .expect("persisted");
+    let document: serde_json::Value = serde_json::from_str(&persisted).expect("JSON");
+    assert_eq!(document["visRetainMode"], serde_json::json!(16));
+    assert_eq!(row_value(&session, "VISRETAINMODE").as_deref(), Some("16"));
+
+    session
+        .command("SYSVDLG VISRETAINMODE 1023")
+        .expect("SYSVDLG VISRETAINMODE 1023 persists the root preference");
+    assert_eq!(
+        session.core.controller.borrow().session.vis_retain_mode(),
+        1023
+    );
+    let persisted = config
+        .persisted
+        .borrow()
+        .last()
+        .cloned()
+        .expect("persisted");
+    let document: serde_json::Value = serde_json::from_str(&persisted).expect("JSON");
+    assert_eq!(document["visRetainMode"], serde_json::json!(1023));
+    assert_eq!(row_value(&session, "VISRETAINMODE").as_deref(), Some("1023"));
+
+    // A fresh session over the same durable preference store reloads the mode
+    // and keeps it across an unrelated drawing save/reopen in the same session.
+    let reloaded = session_with_config(config.clone());
+    assert_eq!(
+        reloaded.core.controller.borrow().session.vis_retain_mode(),
+        1023,
+        "the persisted visRetainMode is seeded on the next session"
+    );
+    assert_eq!(
+        row_value(&reloaded, "VISRETAINMODE").as_deref(),
+        Some("1023")
+    );
     assert_eq!(
         drawing(&session).revision(),
         before,
@@ -148,6 +201,7 @@ fn setvar_and_sysvdlg_write_layer_preferences_persist_and_leave_the_drawing_unto
 fn invalid_layer_preferences_are_refused_without_writing() {
     let config = Rc::new(RecordingConfig {
         persisted: RefCell::new(Vec::new()),
+        loaded: RefCell::new(None),
     });
     let session = session_with_config(config.clone());
     for line in [
@@ -157,11 +211,20 @@ fn invalid_layer_preferences_are_refused_without_writing() {
         "SETVAR SHOWLAYERUSAGE 1 0",
         "SYSVDLG LAYEREVALCTL 2",
         "SYSVDLG SHOWLAYERUSAGE ON",
+        "SETVAR VISRETAINMODE 2048",
+        "SETVAR VISRETAINMODE -1",
+        "SETVAR VISRETAINMODE 1.0",
+        "SETVAR VISRETAINMODE ON",
+        "SETVAR VISRETAINMODE 16 32",
+        "SYSVDLG VISRETAINMODE 2048",
+        "SYSVDLG VISRETAINMODE ON",
     ] {
         let error = session.command(line).unwrap_err();
         assert!(error.contains("invalid_value"), "{line}: {error}");
         assert!(
-            error.contains("LAYEREVALCTL") || error.contains("SHOWLAYERUSAGE"),
+            error.contains("LAYEREVALCTL")
+                || error.contains("SHOWLAYERUSAGE")
+                || error.contains("VISRETAINMODE"),
             "{line}: {error}"
         );
     }
@@ -171,6 +234,7 @@ fn invalid_layer_preferences_are_refused_without_writing() {
     );
     assert!(session.core.controller.borrow().session.layer_eval_ctl());
     assert!(!session.core.controller.borrow().session.show_layer_usage());
+    assert_eq!(session.core.controller.borrow().session.vis_retain_mode(), 0);
 }
 
 #[test]
@@ -273,11 +337,16 @@ fn sysvdlg_multi_assignment_writes_drawing_layer_settings_and_viewer_is_refused(
         "SETVAR LAYEREVAL 0",
         "SETVAR LAYEREVALCTL 0",
         "SETVAR SHOWLAYERUSAGE 1",
+        "SETVAR VISRETAINMODE 16",
     ] {
         let error = session.command(line).unwrap_err();
         assert!(error.contains("setvar.viewer_write"), "{line}: {error}");
     }
-    for line in ["SYSVDLG LAYEREVALCTL 0", "SYSVDLG SHOWLAYERUSAGE 1"] {
+    for line in [
+        "SYSVDLG LAYEREVALCTL 0",
+        "SYSVDLG SHOWLAYERUSAGE 1",
+        "SYSVDLG VISRETAINMODE 16",
+    ] {
         let error = session.command(line).unwrap_err();
         assert!(error.contains("sysvdlg.viewer_write"), "{line}: {error}");
     }

@@ -45,6 +45,7 @@
 //! | `XREFOVERRIDE` | session mirror of the drawing `file_settings` value (default `0`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — no ByLayer evaluation consumes it |
 //! | `LAYEREVALCTL` | session mirror of the persisted root `layerEvalCtl` preference (default `1`) | `SETVAR LAYEREVALCTL 0|1` / `SYSVDLG LAYEREVALCTL 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched — stored/reported only |
 //! | `SHOWLAYERUSAGE` | session mirror of the persisted root `showLayerUsage` preference (default `0`) | `SETVAR SHOWLAYERUSAGE 0|1` / `SYSVDLG SHOWLAYERUSAGE 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
+//! | `VISRETAINMODE` | session mirror of the persisted root `visRetainMode` preference (default `0`, `0..=2047` bitcode) | `SETVAR VISRETAINMODE <mask>` / `SYSVDLG VISRETAINMODE <mask>` through the host settings write (durable in `preference.json`); the drawing is untouched — consumed by xref attach/reload when `VISRETAIN` is `1` |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -80,7 +81,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 52] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 53] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -200,12 +201,19 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 52] = [
     "LAYERNOTIFY",
     "VISRETAIN",
     "XREFOVERRIDE",
-    // The two persisted Layer Settings preferences: `LAYEREVALCTL` (default
-    // `1`, mirrored from the root `layerEvalCtl` leaf; no behavior consumer)
-    // and `SHOWLAYERUSAGE` (default `0`, mirrored from the root
-    // `showLayerUsage` leaf; the Layers palette reads it).
+    // The persisted Layer Settings preferences: `LAYEREVALCTL` (default `1`,
+    // mirrored from the root `layerEvalCtl` leaf; no behavior consumer),
+    // `SHOWLAYERUSAGE` (default `0`, mirrored from the root `showLayerUsage`
+    // leaf; the Layers palette reads it) and `VISRETAINMODE` (default `0`,
+    // mirrored from the root `visRetainMode` leaf; the xref merge reads it).
     "LAYEREVALCTL",
     "SHOWLAYERUSAGE",
+    // `VISRETAINMODE` (registry-scoped bitcode, default `0`, `0..=2047`):
+    // persisted in the host's `preference.json` root `visRetainMode` leaf and
+    // mirrored into the session. Each set bit reloads that one xref layer
+    // property from the referenced drawing when the drawing's `VISRETAIN` is
+    // `1`; `0` keeps every host override.
+    "VISRETAINMODE",
 ];
 
 /// The modelled system variables that are **read-only**: a write through
@@ -381,6 +389,9 @@ pub fn modelled_system_variable(
             if session.show_layer_usage() { "1" } else { "0" }.to_string(),
             "integer",
         ),
+        "VISRETAINMODE" => {
+            ModelledValue::Value(session.vis_retain_mode().to_string(), "integer")
+        },
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {
             ToolValue::Number(height) => ModelledValue::Value(height.to_string(), "real"),
             ToolValue::Flag(flag) => ModelledValue::Value(flag.to_string(), "boolean"),

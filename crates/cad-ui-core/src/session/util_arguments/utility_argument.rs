@@ -854,9 +854,11 @@ impl CadSession {
             "LAYEREVAL" | "LAYERNOTIFY" | "VISRETAIN" | "XREFOVERRIDE" => {
                 self.setvar_layer_setting(name, value)
             }
-            // The two persisted Layer Settings preferences (`LAYEREVALCTL`,
-            // `SHOWLAYERUSAGE`).
-            "LAYEREVALCTL" | "SHOWLAYERUSAGE" => self.setvar_layer_preference(name, value),
+            // The three persisted Layer Settings preferences (`LAYEREVALCTL`,
+            // `SHOWLAYERUSAGE`, `VISRETAINMODE`).
+            "LAYEREVALCTL" | "SHOWLAYERUSAGE" | "VISRETAINMODE" => {
+                self.setvar_layer_preference(name, value)
+            }
             _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }

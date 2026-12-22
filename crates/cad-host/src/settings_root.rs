@@ -102,7 +102,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The eighteen host-owned appearance/navigation/notice/sysvar/display/Layer
+/// The nineteen host-owned appearance/navigation/notice/sysvar/display/Layer
 /// Settings/profiles preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
@@ -111,7 +111,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 18] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 19] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -132,6 +132,9 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 18] = [
     "layerEvalCtl",
     // `SHOWLAYERUSAGE` (registry-scoped empty-layer indicator, default `0`).
     "showLayerUsage",
+    // `VISRETAINMODE` (registry-scoped xref layer property reload bitcode,
+    // default `0`, `0..=2047`).
+    "visRetainMode",
     // Local Quick Properties customization object (default applied when absent;
     // untrusted leaves are rejected at startup and fall back to the default).
     crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY,
@@ -150,7 +153,7 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 18] = [
     crate::profiles::PROFILES_PREFERENCE_KEY,
 ];
 
-/// The eighteen host-owned leaves, in the shape the host keeps in memory.
+/// The nineteen host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -179,6 +182,10 @@ pub(crate) struct RootPreferences {
     /// `SHOWLAYERUSAGE` (`showLayerUsage`, default `false` = `0`): whether the
     /// Layers palette indicates unused layers.
     pub(crate) show_layer_usage: Option<bool>,
+    /// `VISRETAINMODE` (`visRetainMode`, default `0`): the bitcode of xref
+    /// layer properties reloaded from the referenced drawing when `VISRETAIN`
+    /// is `1`. Stored in `0..=2047`; malformed leaves fall back to the default.
+    pub(crate) vis_retain_mode: Option<u16>,
     /// `QPMODE` (`qpMode`, default `-1`): the registry-scoped Quick Properties
     /// mode stored verbatim in `-32768..=32767`.
     pub(crate) qp_mode: Option<i16>,
@@ -266,6 +273,12 @@ impl RootPreferences {
         self.show_layer_usage.unwrap_or(false)
     }
 
+    /// The `VISRETAINMODE` bitcode, or the documented `0` default (keep every
+    /// host xref layer override on reload).
+    pub(crate) fn vis_retain_mode(&self) -> u16 {
+        self.vis_retain_mode.unwrap_or(0)
+    }
+
     /// The `QPMODE` preference, or the documented `-1` initial value.
     pub(crate) fn qp_mode(&self) -> i16 {
         self.qp_mode.unwrap_or(-1)
@@ -302,7 +315,7 @@ impl RootPreferences {
     }
 }
 
-/// Extract the eighteen host-owned leaves from a durable preference document.
+/// Extract the nineteen host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -348,6 +361,14 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let show_layer_usage = document
         .get("showLayerUsage")
         .and_then(serde_json::Value::as_bool);
+    // `VISRETAINMODE` is one integer in the closed `0..=2047` bitcode domain;
+    // a non-integer, a negative number or a value above 2047 is ignored as
+    // absent so the documented `0` default applies — never clamped.
+    let vis_retain_mode = document
+        .get("visRetainMode")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| u16::try_from(value).ok())
+        .filter(|value| *value <= cad_db::VISRETAINMODE_MAX);
     // `QPMODE` is stored verbatim in the signed 16-bit domain; anything else
     // (non-integer, out of range) is ignored as absent so the default applies.
     let qp_mode = document
@@ -398,6 +419,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         zoom_wheel,
         layer_eval_ctl,
         show_layer_usage,
+        vis_retain_mode,
         qp_mode,
         qp_location,
         quick_properties_customization: None,
@@ -409,7 +431,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     }
 }
 
-/// Remove the eighteen host-owned leaves from a durable preference document.
+/// Remove the nineteen host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -759,6 +781,36 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_show_layer_usage(enabled);
+        Ok(())
+    }
+
+    /// The persisted `VISRETAINMODE` bitcode (root `visRetainMode` leaf,
+    /// default `0`: no xref layer property is reloaded from the source).
+    pub fn vis_retain_mode(&self) -> u16 {
+        self.root_preferences.borrow().vis_retain_mode()
+    }
+
+    /// Apply `VISRETAINMODE <mask>`: validate `0..=2047`, persist the root
+    /// `visRetainMode` leaf and keep the session mirror in step. All-or-nothing
+    /// like [`Self::apply_layer_eval_ctl`]; the drawing is never touched.
+    pub fn apply_vis_retain_mode(&self, mode: u16) -> CadResult<()> {
+        if mode > cad_db::VISRETAINMODE_MAX {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        }
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .vis_retain_mode
+            .replace(mode);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().vis_retain_mode = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_vis_retain_mode(mode)
+            .expect("a validated VISRETAINMODE is in range");
         Ok(())
     }
 

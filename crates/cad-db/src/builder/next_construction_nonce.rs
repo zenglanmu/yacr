@@ -195,6 +195,17 @@ impl DrawingDatabaseBuilder {
         Ok(())
     }
 
+    /// Read an inserted layer row (the merge plans use this to keep the host
+    /// row's id/name/visibility when merging selected xref properties).
+    pub fn layer(&self, id: LayerId) -> Option<&Layer> {
+        self.database.layer(id)
+    }
+
+    /// Read the attributes recorded for an inserted layer, if any.
+    pub fn layer_attributes(&self, id: LayerId) -> Option<LayerAttributes> {
+        self.database.layer_attributes_ref(id).cloned()
+    }
+
     /// Record the attributes the importer resolved for a layer.
     ///
     /// The layer must already have been inserted; recording attributes for an

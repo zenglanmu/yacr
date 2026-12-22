@@ -41,8 +41,8 @@ pub(crate) fn layer_settings_are_modelled_once_and_report_their_defaults() {
     let before = revision(&app);
     assert_eq!(
         MODELLED_SYSTEM_VARIABLES.len(),
-        52,
-        "the six Layer Settings variables are appended to the closed set"
+        53,
+        "the seven Layer Settings variables are appended to the closed set"
     );
     for name in [
         "LAYEREVAL",
@@ -51,6 +51,7 @@ pub(crate) fn layer_settings_are_modelled_once_and_report_their_defaults() {
         "XREFOVERRIDE",
         "LAYEREVALCTL",
         "SHOWLAYERUSAGE",
+        "VISRETAINMODE",
     ] {
         assert_eq!(
             MODELLED_SYSTEM_VARIABLES
@@ -68,6 +69,11 @@ pub(crate) fn layer_settings_are_modelled_once_and_report_their_defaults() {
     assert!(!session.xrefoverride());
     assert!(session.layer_eval_ctl(), "LAYEREVALCTL defaults to 1");
     assert!(!session.show_layer_usage());
+    assert_eq!(
+        session.vis_retain_mode(),
+        0,
+        "VISRETAINMODE defaults to 0 (no property reloaded)"
+    );
 
     for (name, expected) in [
         ("LAYEREVAL", "LAYEREVAL = 0"),
@@ -76,6 +82,7 @@ pub(crate) fn layer_settings_are_modelled_once_and_report_their_defaults() {
         ("XREFOVERRIDE", "XREFOVERRIDE = 0"),
         ("LAYEREVALCTL", "LAYEREVALCTL = 1"),
         ("SHOWLAYERUSAGE", "SHOWLAYERUSAGE = 0"),
+        ("VISRETAINMODE", "VISRETAINMODE = 0"),
     ] {
         let message = report_value(&mut app, &mut session, name);
         assert!(message.contains(expected), "{name}: {message}");
@@ -172,12 +179,18 @@ pub(crate) fn sysvdlg_applies_layer_preference_mirrors_and_refuses_bad_values() 
         CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(apply(&[
             ("LAYEREVALCTL", "0"),
             ("SHOWLAYERUSAGE", "1"),
+            ("VISRETAINMODE", "2047"),
         ]))),
     )
     .expect("Layer Settings preferences apply");
     assert!(!session.layer_eval_ctl());
     assert!(session.show_layer_usage());
-    for name in ["LAYEREVALCTL", "SHOWLAYERUSAGE"] {
+    assert_eq!(
+        session.vis_retain_mode(),
+        2047,
+        "VISRETAINMODE accepts every defined bit"
+    );
+    for name in ["LAYEREVALCTL", "SHOWLAYERUSAGE", "VISRETAINMODE"] {
         assert!(
             outcome
                 .diagnostics
@@ -200,6 +213,11 @@ pub(crate) fn sysvdlg_applies_layer_preference_mirrors_and_refuses_bad_values() 
         ("LAYEREVALCTL", "ON"),
         ("SHOWLAYERUSAGE", "-1"),
         ("SHOWLAYERUSAGE", "1.0"),
+        ("VISRETAINMODE", "2048"),
+        ("VISRETAINMODE", "-1"),
+        ("VISRETAINMODE", "1.0"),
+        ("VISRETAINMODE", "ON"),
+        ("VISRETAINMODE", "16 32"),
     ] {
         let error = execute(
             &mut app,
@@ -215,6 +233,26 @@ pub(crate) fn sysvdlg_applies_layer_preference_mirrors_and_refuses_bad_values() 
     }
     assert!(!session.layer_eval_ctl());
     assert!(session.show_layer_usage());
+    assert_eq!(session.vis_retain_mode(), 2047);
+
+    // Viewer mode may report VISRETAINMODE but not set it.
+    session.switch_mode(AppMode::Viewer).expect("Viewer mode");
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::SysVarDialog),
+        CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(apply(&[(
+            "VISRETAINMODE",
+            "16",
+        )]))),
+    )
+    .expect_err("Viewer mode may not set VISRETAINMODE");
+    assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
+    assert_eq!(
+        session.vis_retain_mode(),
+        2047,
+        "the refused Viewer write changed nothing"
+    );
 }
 
 #[test]

@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 52-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 52);
+test('the metadata table mirrors the host 53-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 53);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 52\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 53\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 52);
+  assert.equal(hostNames.length, 53);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 52);
+  assert.equal(new Set(hostNames).size, 53);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -109,7 +109,7 @@ test('metadata separates host storage from the reference column', () => {
       'DYNPIVIS', 'DYNPICOORDS', 'DYNPIFORMAT', 'DYNDIGRIP', 'DYNDIVIS',
       'DYNTOOLTIPS', 'DYNINFOTIPS', 'HPASSOC',
       'VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL',
-      'LAYEREVALCTL', 'SHOWLAYERUSAGE',
+      'LAYEREVALCTL', 'SHOWLAYERUSAGE', 'VISRETAINMODE',
     ],
   );
   // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction, initial 0,
@@ -123,8 +123,9 @@ test('metadata separates host storage from the reference column', () => {
   );
   assert.match(en[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /user preferences/i);
   assert.match(zh[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /用户偏好/);
-  // Layer settings: four drawing-saved variables (stored only) and two
-  // session-scoped user preferences. Their descriptions are short, neutral
+  // Layer settings: four drawing-saved variables (stored only) and three
+  // session-scoped user preferences (VISRETAINMODE drives the xref property
+  // reload mask). Their descriptions are short, neutral
   // user copy with no product or development wording.
   for (const [name, initial, savedIn, referenceSavedIn] of [
     ['LAYEREVAL', '0', 'drawing', 'drawing'],
@@ -133,6 +134,7 @@ test('metadata separates host storage from the reference column', () => {
     ['XREFOVERRIDE', '0', 'drawing', 'drawing'],
     ['LAYEREVALCTL', '1', 'session', 'user-settings'],
     ['SHOWLAYERUSAGE', '0', 'session', 'registry'],
+    ['VISRETAINMODE', '0', 'session', 'registry'],
   ] as const) {
     const metadata = systemVariableMetadata(name);
     assert.equal(metadata?.initial, initial, name);
@@ -147,6 +149,21 @@ test('metadata separates host storage from the reference column', () => {
     assert.equal(/AutoCAD|2024|参考实现|本构建/.test(zhCopy), false, name);
     assert.equal(zhCopy.replaceAll('外部参照', '').includes('参照'), false, `${name} zh bare 参照`);
   }
+  // `VISRETAINMODE`: registry-scoped bitcode, initial 0, persisted in this
+  // build's preference file and mirrored in the session.
+  assert.equal(systemVariableMetadata('VISRETAINMODE')?.initial, '0');
+  assert.equal(systemVariableMetadata('VISRETAINMODE')?.savedIn, 'session');
+  assert.equal(systemVariableMetadata('VISRETAINMODE')?.referenceSavedIn, 'registry');
+  assert.equal(
+    systemVariableMetadata('VISRETAINMODE')?.descriptionKey,
+    'system_variables.desc.visretainmode',
+  );
+  assert.match(en[systemVariableMetadata('VISRETAINMODE')!.descriptionKey], /user preferences/i);
+  assert.match(zh[systemVariableMetadata('VISRETAINMODE')!.descriptionKey], /用户偏好/);
+  assert.match(en[systemVariableMetadata('VISRETAINMODE')!.descriptionKey], /0 to 2047/);
+  assert.match(zh[systemVariableMetadata('VISRETAINMODE')!.descriptionKey], /0 至 2047/);
+  assert.match(en[systemVariableMetadata('VISRETAINMODE')!.descriptionKey], /Description/);
+  assert.match(zh[systemVariableMetadata('VISRETAINMODE')!.descriptionKey], /说明/);
   for (const name of PERSISTED_DRAWING_VARIABLES) {
     const metadata = systemVariableMetadata(name);
     assert.equal(metadata?.savedIn, 'drawing', `${name} is saved with the drawing`);
@@ -290,6 +307,14 @@ test('Saved In shows the storage class without development wording', () => {
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('SHOWLAYERUSAGE'), zhTr),
+    '会话',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('VISRETAINMODE'), tr),
+    'Session',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('VISRETAINMODE'), zhTr),
     '会话',
   );
   // No reference class (FSMODE): the storage class only.

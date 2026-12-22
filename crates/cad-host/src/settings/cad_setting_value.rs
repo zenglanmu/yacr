@@ -587,6 +587,16 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_show_layer_usage(show_layer_usage);
+        // `VISRETAINMODE` is a root preference too: seed its session mirror
+        // from the effective `visRetainMode` leaf (default `0`) so a fresh
+        // session and a document replacement agree with `SETVAR` and the xref
+        // attach/reload merge.
+        let vis_retain_mode = self.vis_retain_mode();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_vis_retain_mode(vis_retain_mode)
+            .expect("a stored VISRETAINMODE is in range");
         // `QPMODE`/`QPLOCATION` are persisted root preferences (registry-style):
         // seed their session mirrors from the effective leaves (defaults `-1`
         // and `0`) so a fresh session/replaced document agrees with `SETVAR`.

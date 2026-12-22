@@ -83,6 +83,11 @@ impl HostCore {
                 self.note_post_commit_error(&error);
             }
         }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_vis_retain_mode_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
         result
     }
 
@@ -210,6 +215,27 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_show_layer_usage(effective);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `VISRETAINMODE` session-mirror change made by a
+    /// multi-assignment `SYSVDLG` apply/restore (a single edit writes through
+    /// the host setting directly). No write when the mirror already matches;
+    /// a failed persistence restores the mirror.
+    fn sync_vis_retain_mode_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.vis_retain_mode();
+        let effective = self.vis_retain_mode();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_vis_retain_mode(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_vis_retain_mode(effective)
+                .expect("a stored VISRETAINMODE is in range");
             return Err(error);
         }
         Ok(())

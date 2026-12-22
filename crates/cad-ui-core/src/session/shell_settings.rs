@@ -365,4 +365,27 @@ impl CadSession {
             }
         }
     }
+
+    /// Write the persisted `VISRETAINMODE` bitcode through the host's
+    /// validated root preference (`visRetainMode`) and accept the new session
+    /// state. One funnel for `SETVAR VISRETAINMODE <mask>` and the
+    /// single-edit `SYSVDLG VISRETAINMODE <mask>`; the drawing is untouched.
+    pub(super) fn write_vis_retain_mode(
+        &self,
+        selector: &'static str,
+        mode: u16,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_vis_retain_mode(mode) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
 }

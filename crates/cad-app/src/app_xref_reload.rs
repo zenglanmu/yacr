@@ -193,6 +193,7 @@ impl Application {
         // (`SETVAR`/`SYSVDLG` write it there; the host header sync persists
         // it). Every target of this command sees the same current value.
         let visretain = session.visretain();
+        let visretain_mode = session.vis_retain_mode();
         for (plan, new_raw, target_type) in selected {
             let existing_path_type = plan.reference.effective_path_type();
             let effective_path_type = target_type.unwrap_or(existing_path_type);
@@ -228,6 +229,7 @@ impl Application {
                 resolved_path: loaded.normalized_path,
                 path_type: stored_path_type,
                 visretain,
+                visretain_mode,
             });
         }
         let XrefMergeOutcome {

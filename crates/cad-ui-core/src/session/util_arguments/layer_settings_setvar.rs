@@ -5,9 +5,9 @@
 //!   [`cad_app::CommandPayload::LayerSettings`] payload and the existing
 //!   `CommandId::SetVar` handler; the host's file-settings sync marks the
 //!   drawing header dirty;
-//! * the two preferences (`LAYEREVALCTL`, `SHOWLAYERUSAGE`) go through the
-//!   same persisted root-preference write path `SETVAR HPASSOC`/`ZOOMWHEEL`
-//!   use.
+//! * the three preferences (`LAYEREVALCTL`, `SHOWLAYERUSAGE`, `VISRETAINMODE`)
+//!   go through the same persisted root-preference write path
+//!   `SETVAR HPASSOC`/`ZOOMWHEEL` use.
 //!
 //! Every value is one strict integer in its closed domain; a Viewer session
 //! may report but not set them (`setvar.viewer_write`), and an out-of-domain
@@ -82,8 +82,24 @@ impl CadSession {
     }
 
     /// Write one persisted Layer Settings preference (`LAYEREVALCTL` /
-    /// `SHOWLAYERUSAGE`) through the host's validated root-preference path.
+    /// `SHOWLAYERUSAGE` / `VISRETAINMODE`) through the host's validated
+    /// root-preference path.
     pub(super) fn setvar_layer_preference(&self, name: &str, value: &str) -> Result<(), String> {
+        if name == "VISRETAINMODE" {
+            let Some(mode) = cad_app::SessionState::parse_vis_retain_mode(value) else {
+                return self.refuse_argument(format!(
+                    "setvar.invalid_value: VISRETAINMODE needs one integer in 0..=2047, got \
+                     '{value}'; nothing was written"
+                ));
+            };
+            if self.core.controller.borrow().session.app_mode() == cad_app::AppMode::Viewer {
+                return self.refuse_argument(format!(
+                    "setvar.viewer_write: {name} is a persisted preference; Viewer mode may \
+                     report it but not set it"
+                ));
+            }
+            return self.write_vis_retain_mode(SETVAR_SELECTOR, mode);
+        }
         let enabled = match name {
             "LAYEREVALCTL" => match cad_app::SessionState::parse_layer_eval_ctl(value) {
                 Some(enabled) => enabled,
@@ -113,7 +129,8 @@ impl CadSession {
         }
         match name {
             "LAYEREVALCTL" => self.write_layer_eval_ctl(SETVAR_SELECTOR, enabled),
-            _ => self.write_show_layer_usage(SETVAR_SELECTOR, enabled),
+            "SHOWLAYERUSAGE" => self.write_show_layer_usage(SETVAR_SELECTOR, enabled),
+            _ => return self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }
 }

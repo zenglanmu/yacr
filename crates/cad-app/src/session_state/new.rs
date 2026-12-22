@@ -53,6 +53,7 @@ impl SessionState {
             zoom_wheel_reversed: crate::session_state::zoom_wheel::DEFAULT_ZOOM_WHEEL_REVERSED,
             layer_eval_ctl: crate::session_state::layer_preferences::DEFAULT_LAYER_EVAL_CTL,
             show_layer_usage: crate::session_state::layer_preferences::DEFAULT_SHOW_LAYER_USAGE,
+            vis_retain_mode: crate::session_state::layer_preferences::DEFAULT_VIS_RETAIN_MODE,
             layer_drawing: crate::session_state::LayerDrawingSettings::default(),
             pending_tool_text: None,
             tool_generation: 0,

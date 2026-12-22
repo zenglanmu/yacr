@@ -8,6 +8,7 @@ import {
   LAYER_NOTIFY_BITS,
   LAYER_SETTINGS_COMMAND_ORDER,
   LAYER_SETTINGS_SYSVARS,
+  VISRETAIN_MODE_BITS,
   layerSettingsDraft,
   layerSettingsFromStatus,
   layerSettingsSetCommands,
@@ -17,9 +18,12 @@ import {
   setNotifyEnabled,
   setRetain,
   setShowUsage,
+  setVisRetainReloadEnabled,
   setXrefOverride,
   showLayerUsageEnabled,
   toggleNotifyBit,
+  toggleVisRetainModeBit,
+  visRetainReloadEnabled,
 } from '../src/layers/layer-settings.ts';
 
 function row(name, value, extra = {}) {
@@ -32,6 +36,7 @@ function rowsFor(overrides = {}) {
     LAYEREVAL: '2',
     LAYERNOTIFY: '63',
     VISRETAIN: '1',
+    VISRETAINMODE: '0',
     XREFOVERRIDE: '0',
     SHOWLAYERUSAGE: '1',
   };
@@ -46,13 +51,27 @@ test('the sysvar name table and notify bits match the host contract', () => {
     eval: 'LAYEREVAL',
     notify: 'LAYERNOTIFY',
     retain: 'VISRETAIN',
+    visRetainMode: 'VISRETAINMODE',
     xrefOverride: 'XREFOVERRIDE',
     showUsage: 'SHOWLAYERUSAGE',
   });
   assert.deepEqual(
     [...LAYER_SETTINGS_COMMAND_ORDER],
-    ['evalCtl', 'eval', 'notify', 'retain', 'xrefOverride', 'showUsage'],
+    ['evalCtl', 'eval', 'notify', 'retain', 'visRetainMode', 'xrefOverride', 'showUsage'],
   );
+  assert.deepEqual(VISRETAIN_MODE_BITS, {
+    onOff: 1,
+    freezeThaw: 2,
+    lockUnlock: 4,
+    plotNoPlot: 8,
+    color: 16,
+    linetype: 32,
+    lineweight: 64,
+    transparency: 128,
+    plotStyle: 256,
+    newVpFreeze: 512,
+    description: 1024,
+  });
   assert.deepEqual(LAYER_NOTIFY_BITS, {
     plot: 1,
     open: 2,
@@ -72,6 +91,7 @@ test('status parsing reads live rows and never invents a missing default', () =>
     eval: 2,
     notify: 63,
     retain: true,
+    visRetainMode: 0,
     xrefOverride: false,
     showUsage: true,
   });
@@ -80,6 +100,7 @@ test('status parsing reads live rows and never invents a missing default', () =>
     eval: 2,
     notify: 63,
     retain: true,
+    visRetainMode: 0,
     xrefOverride: false,
     showUsage: true,
   });
@@ -98,12 +119,13 @@ test('status parsing reads live rows and never invents a missing default', () =>
   const onlyOne = layerSettingsFromStatus({ systemVariables: [row('SHOWLAYERUSAGE', '0')] });
   assert.ok(onlyOne);
   assert.deepEqual(onlyOne.missing, [
-    'LAYEREVALCTL', 'LAYEREVAL', 'LAYERNOTIFY', 'VISRETAIN', 'XREFOVERRIDE',
+    'LAYEREVALCTL', 'LAYEREVAL', 'LAYERNOTIFY', 'VISRETAIN', 'VISRETAINMODE', 'XREFOVERRIDE',
   ]);
   assert.equal(onlyOne.live.evalCtl, null);
   assert.equal(onlyOne.live.eval, null);
   assert.equal(onlyOne.live.notify, null);
   assert.equal(onlyOne.live.retain, null);
+  assert.equal(onlyOne.live.visRetainMode, null);
   assert.equal(onlyOne.live.xrefOverride, null);
   assert.equal(onlyOne.live.showUsage, false);
   assert.equal(onlyOne.values, null);
@@ -127,6 +149,7 @@ test('missing, absent and malformed rows are rejected field by field', () => {
     LAYEREVAL: 'eval',
     LAYERNOTIFY: 'notify',
     VISRETAIN: 'retain',
+    VISRETAINMODE: 'visRetainMode',
     XREFOVERRIDE: 'xrefOverride',
     SHOWLAYERUSAGE: 'showUsage',
   };
@@ -141,6 +164,11 @@ test('missing, absent and malformed rows are rejected field by field', () => {
     ['LAYERNOTIFY', '1.0'],
     ['LAYERNOTIFY', '07'],
     ['VISRETAIN', '2'],
+    ['VISRETAINMODE', '2048'],
+    ['VISRETAINMODE', '-1'],
+    ['VISRETAINMODE', '1.0'],
+    ['VISRETAINMODE', '016'],
+    ['VISRETAINMODE', 'ON'],
     ['XREFOVERRIDE', 'true'],
     ['SHOWLAYERUSAGE', ''],
   ]) {
@@ -153,6 +181,7 @@ test('missing, absent and malformed rows are rejected field by field', () => {
   for (const badRow of [
     row('LAYEREVAL', '2', { absent: 'setvar.not_stored: reason' }),
     row('VISRETAIN', '1', { kind: 'string' }),
+    row('VISRETAINMODE', '16', { kind: 'string' }),
     row('SHOWLAYERUSAGE', null),
   ]) {
     const parsed = layerSettingsFromStatus({
@@ -163,6 +192,7 @@ test('missing, absent and malformed rows are rejected field by field', () => {
     assert.equal(parsed.live[{
       LAYEREVAL: 'eval',
       VISRETAIN: 'retain',
+      VISRETAINMODE: 'visRetainMode',
       SHOWLAYERUSAGE: 'showUsage',
     }[badRow.name]], null, `${badRow.name} has no parsed value`);
     assert.equal(parsed.values, null, `${badRow.name} leaves values incomplete`);
@@ -258,6 +288,7 @@ test('commands cover only changed rows in the fixed SETVAR order', () => {
     eval: 2,
     notify: 63,
     retain: true,
+    visRetainMode: 0,
     xrefOverride: false,
     showUsage: true,
   };
@@ -270,6 +301,7 @@ test('commands cover only changed rows in the fixed SETVAR order', () => {
     eval: 0,
     notify: 0,
     retain: false,
+    visRetainMode: 16,
     xrefOverride: true,
     showUsage: false,
   };
@@ -278,6 +310,7 @@ test('commands cover only changed rows in the fixed SETVAR order', () => {
     'SETVAR LAYEREVAL 0',
     'SETVAR LAYERNOTIFY 0',
     'SETVAR VISRETAIN 0',
+    'SETVAR VISRETAINMODE 16',
     'SETVAR XREFOVERRIDE 1',
     'SETVAR SHOWLAYERUSAGE 0',
   ]);
@@ -292,13 +325,63 @@ test('commands cover only changed rows in the fixed SETVAR order', () => {
 
   // Missing rows never produce a command, even when the draft holds a value.
   const liveWithNull = { ...live, notify: null, showUsage: null };
-  const draftWithNull = { ...changed, notify: null, showUsage: null };
+  const draftWithNull = {
+    ...changed,
+    notify: null,
+    showUsage: null,
+    visRetainMode: null,
+  };
   assert.deepEqual(layerSettingsSetCommands(liveWithNull, draftWithNull), [
     'SETVAR LAYEREVALCTL 0',
     'SETVAR LAYEREVAL 0',
     'SETVAR VISRETAIN 0',
     'SETVAR XREFOVERRIDE 1',
   ]);
+});
+
+test('VISRETAINMODE draft: bit toggles, group checkbox and unsupported description', () => {
+  const start = layerSettingsDraft(parsedOf({ VISRETAINMODE: '16' }));
+  assert.equal(start.visRetainMode, 16);
+  assert.equal(visRetainReloadEnabled(start.visRetainMode), true);
+  assert.equal(toggleVisRetainModeBit(start, 16).visRetainMode, 0);
+  assert.equal(toggleVisRetainModeBit(start, 32).visRetainMode, 48);
+  assert.equal(visRetainReloadEnabled(0), false);
+  assert.equal(visRetainReloadEnabled(null), false);
+  // The group checkbox sets every modelled bit and clears only those bits.
+  assert.equal(setVisRetainReloadEnabled(start, true).visRetainMode, 1023);
+  assert.equal(setVisRetainReloadEnabled(start, false).visRetainMode, 0);
+  // Description (1024) is accepted in the host value, never offered by a
+  // control, and stays in the mask when the group checkbox toggles.
+  const description = layerSettingsDraft(parsedOf({ VISRETAINMODE: '1024' }));
+  assert.equal(visRetainReloadEnabled(description.visRetainMode), false);
+  assert.equal(
+    setVisRetainReloadEnabled(description, true).visRetainMode,
+    2047,
+  );
+  assert.equal(
+    setVisRetainReloadEnabled(description, false).visRetainMode,
+    1024,
+  );
+  assert.equal(toggleVisRetainModeBit(description, 16).visRetainMode, 1040);
+  // A mask toggled beyond the valid domain is left untouched.
+  const max = layerSettingsDraft(parsedOf({ VISRETAINMODE: '2047' }));
+  assert.equal(toggleVisRetainModeBit(max, 16).visRetainMode, 2031);
+  // Missing rows never change.
+  const missing = layerSettingsDraft(parsedOf({ VISRETAINMODE: '2048' }));
+  assert.equal(missing.visRetainMode, null);
+  assert.equal(setVisRetainReloadEnabled(missing, true), missing);
+  assert.equal(toggleVisRetainModeBit(missing, 16), missing);
+  // An unchanged mask emits no command.
+  const live = {
+    evalCtl: true,
+    eval: 2,
+    notify: 63,
+    retain: true,
+    visRetainMode: 48,
+    xrefOverride: false,
+    showUsage: true,
+  };
+  assert.deepEqual(layerSettingsSetCommands(live, { ...live, lastEval: 2, lastNotifyMask: 63 }), []);
 });
 
 test('showLayerUsageEnabled is true only for a live integer "1" row', () => {

@@ -107,6 +107,7 @@ mod settings_quick_properties_customization;
 mod settings_support_file_search_paths;
 mod settings_tool_palettes_view;
 mod settings_units;
+mod settings_visretain_mode;
 mod settings_zoom_wheel;
 mod snap_marker;
 mod solid_boolean;

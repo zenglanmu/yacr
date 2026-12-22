@@ -1,6 +1,6 @@
 // Layer Settings dialog model (pure data, no React/DOM).
 //
-// The dialog reads six modelled system variables from
+// The dialog reads seven modelled system variables from
 // `cad_status.systemVariables[]` and writes only the rows the user changed via
 // `SETVAR <name> <value>`. A missing, absent or malformed row stays missing:
 // no default value is invented for it. The draft keeps the last enabled
@@ -10,12 +10,13 @@ import { systemVariablesOf } from '../cad/cad-status.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
 import type { CadSystemVariableStatus } from '../cad/cad-status.ts';
 
-/** The six modelled sysvar names, in command order. */
+/** The seven modelled sysvar names, in command order. */
 export const LAYER_SETTINGS_SYSVARS = {
   evalCtl: 'LAYEREVALCTL',
   eval: 'LAYEREVAL',
   notify: 'LAYERNOTIFY',
   retain: 'VISRETAIN',
+  visRetainMode: 'VISRETAINMODE',
   xrefOverride: 'XREFOVERRIDE',
   showUsage: 'SHOWLAYERUSAGE',
 } as const;
@@ -30,6 +31,7 @@ export const LAYER_SETTINGS_COMMAND_ORDER: readonly LayerSettingsValueKey[] = [
   'eval',
   'notify',
   'retain',
+  'visRetainMode',
   'xrefOverride',
   'showUsage',
 ];
@@ -49,12 +51,41 @@ export type LayerNotifyBit = (typeof LAYER_NOTIFY_BITS)[keyof typeof LAYER_NOTIF
 /** `LAYEREVAL` modes: 0 off, 1 new xref layers only, 2 all new layers. */
 export type LayerEvalMode = 0 | 1 | 2;
 
-/** Complete live values for the six modelled rows. */
+/**
+ * `VISRETAINMODE` bitcode: a set bit reloads that one xref layer property
+ * from the referenced drawing when `VISRETAIN` is 1; `0` keeps every host
+ * override. Bit 1024 (Description) is accepted in the mask but this build has
+ * no layer description field, so that checkbox stays disabled.
+ */
+export const VISRETAIN_MODE_BITS = {
+  onOff: 1,
+  freezeThaw: 2,
+  lockUnlock: 4,
+  plotNoPlot: 8,
+  color: 16,
+  linetype: 32,
+  lineweight: 64,
+  transparency: 128,
+  plotStyle: 256,
+  newVpFreeze: 512,
+  description: 1024,
+} as const;
+
+export type VisRetainModeBit =
+  (typeof VISRETAIN_MODE_BITS)[keyof typeof VISRETAIN_MODE_BITS];
+
+/** The greatest accepted `VISRETAINMODE` bitcode (`0..=2047`). */
+export const VISRETAIN_MODE_MAX = 2047;
+/** Every bit with a model field (all except Description). */
+export const VISRETAIN_MODE_SUPPORTED_MASK = 1023;
+
+/** Complete live values for the seven modelled rows. */
 export interface LayerSettingsValues {
   readonly evalCtl: boolean;
   readonly eval: LayerEvalMode;
   readonly notify: number;
   readonly retain: boolean;
+  readonly visRetainMode: number;
   readonly xrefOverride: boolean;
   readonly showUsage: boolean;
 }
@@ -117,13 +148,27 @@ function notifyFromRow(row: CadSystemVariableStatus | null): number | null {
   return value;
 }
 
+function visRetainModeFromRow(row: CadSystemVariableStatus | null): number | null {
+  if (row === null) return null;
+  const text = row.value;
+  if (typeof text !== 'string' || !INTEGER_PATTERN.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isSafeInteger(value) || value < 0 || value > VISRETAIN_MODE_MAX) return null;
+  return value;
+}
+
+/** Whether any supported (modelled) `VISRETAINMODE` bit is set. */
+export function visRetainReloadEnabled(mode: number | null): boolean {
+  return mode !== null && (mode & VISRETAIN_MODE_SUPPORTED_MASK) !== 0;
+}
+
 /**
- * Parse the six layer-settings rows from a status snapshot.
+ * Parse the seven layer-settings rows from a status snapshot.
  *
  * Missing rows, rows carrying an `absent` reason and illegal values (wrong
  * kind, non-canonical integers, out-of-range numbers) are reported in
  * `missing` and yield `null` for that field — never a fabricated default.
- * `null` is returned when none of the six rows is usable.
+ * `null` is returned when none of the seven rows is usable.
  */
 export function layerSettingsFromStatus(
   status: Partial<CadStatus> | null | undefined,
@@ -135,6 +180,7 @@ export function layerSettingsFromStatus(
   const evalMode = evalFromRow(rowOf('eval'));
   const notify = notifyFromRow(rowOf('notify'));
   const retain = boolFromRow(rowOf('retain'));
+  const visRetainMode = visRetainModeFromRow(rowOf('visRetainMode'));
   const xrefOverride = boolFromRow(rowOf('xrefOverride'));
   const showUsage = boolFromRow(rowOf('showUsage'));
   const live: LayerSettingsLive = {
@@ -142,6 +188,7 @@ export function layerSettingsFromStatus(
     eval: evalMode,
     notify,
     retain,
+    visRetainMode,
     xrefOverride,
     showUsage,
   };
@@ -150,8 +197,9 @@ export function layerSettingsFromStatus(
     .map(key => LAYER_SETTINGS_SYSVARS[key]);
   if (missing.length === LAYER_SETTINGS_COMMAND_ORDER.length) return null;
   const values: LayerSettingsValues | null = evalCtl !== null && evalMode !== null
-    && notify !== null && retain !== null && xrefOverride !== null && showUsage !== null
-    ? { evalCtl, eval: evalMode, notify, retain, xrefOverride, showUsage }
+    && notify !== null && retain !== null && visRetainMode !== null
+    && xrefOverride !== null && showUsage !== null
+    ? { evalCtl, eval: evalMode, notify, retain, visRetainMode, xrefOverride, showUsage }
     : null;
   return { live, missing, values };
 }
@@ -224,6 +272,38 @@ export function setRetain(
   return { ...draft, retain };
 }
 
+/**
+ * Toggle one modelled `VISRETAINMODE` property bit. Bit 1024 (Description) is
+ * never wired to a control; a live bit from the host is preserved verbatim.
+ */
+export function toggleVisRetainModeBit(
+  draft: LayerSettingsDraft,
+  bit: number,
+): LayerSettingsDraft {
+  if (draft.visRetainMode === null) return draft;
+  const next = draft.visRetainMode ^ bit;
+  if (!Number.isSafeInteger(next) || next < 0 || next > VISRETAIN_MODE_MAX) return draft;
+  return { ...draft, visRetainMode: next };
+}
+
+/**
+ * Toggle the `Xref layer properties to reload (except overrides)` group
+ * checkbox: enabling sets every modelled bit (preserving an unsupported
+ * Description bit), disabling clears only the modelled bits.
+ */
+export function setVisRetainReloadEnabled(
+  draft: LayerSettingsDraft,
+  enabled: boolean,
+): LayerSettingsDraft {
+  if (draft.visRetainMode === null) return draft;
+  const unsupported = (draft.visRetainMode & ~VISRETAIN_MODE_SUPPORTED_MASK)
+    & VISRETAIN_MODE_MAX;
+  const next = enabled
+    ? unsupported | VISRETAIN_MODE_SUPPORTED_MASK
+    : unsupported;
+  return { ...draft, visRetainMode: next };
+}
+
 /** Toggle `XREFOVERRIDE` (treat xref object properties as ByLayer). */
 export function setXrefOverride(
   draft: LayerSettingsDraft,
@@ -268,6 +348,12 @@ export function layerSettingsSetCommands(
   }
   if (values.retain !== null && draft.retain !== null && values.retain !== draft.retain) {
     commands.push(`SETVAR ${LAYER_SETTINGS_SYSVARS.retain} ${boolText(draft.retain)}`);
+  }
+  if (values.visRetainMode !== null && draft.visRetainMode !== null
+    && values.visRetainMode !== draft.visRetainMode) {
+    commands.push(
+      `SETVAR ${LAYER_SETTINGS_SYSVARS.visRetainMode} ${draft.visRetainMode}`,
+    );
   }
   if (values.xrefOverride !== null && draft.xrefOverride !== null
     && values.xrefOverride !== draft.xrefOverride) {

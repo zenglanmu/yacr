@@ -427,6 +427,11 @@ pub struct XrefOptions {
     pub max_depth: usize,
     /// Total bytes every referenced file in this tree may consume.
     pub total_bytes_budget: u64,
+    /// `VISRETAINMODE` bitcode (`0..=2047`, initial `0`): which xref layer
+    /// properties the open-time splice reloads from the referenced drawing when
+    /// the host drawing's `VISRETAIN` is `1`. User preference, never drawing
+    /// data; `0` keeps every host override.
+    pub visretain_mode: u16,
 }
 
 impl XrefOptions {
@@ -438,6 +443,7 @@ impl XrefOptions {
             roots: Vec::new(),
             max_depth: ResourceLimits::default().max_xref_depth,
             total_bytes_budget: DEFAULT_XREF_BYTE_BUDGET,
+            visretain_mode: 0,
         }
     }
 
@@ -459,6 +465,13 @@ impl XrefOptions {
         self
     }
 
+    /// Set the `VISRETAINMODE` bitcode the open-time splice applies when the
+    /// host drawing's `VISRETAIN` is `1`.
+    pub fn with_visretain_mode(mut self, visretain_mode: u16) -> Self {
+        self.visretain_mode = visretain_mode;
+        self
+    }
+
     /// Options for one referenced drawing, keeping source/roots/depth.
     ///
     /// `drawing_dir` becomes the referenced file's parent directory and the
@@ -475,6 +488,7 @@ impl XrefOptions {
             roots: self.roots.clone(),
             max_depth: self.max_depth,
             total_bytes_budget: remaining_bytes_budget,
+            visretain_mode: self.visretain_mode,
         }
     }
 }

@@ -97,6 +97,11 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // (default `0`, root `showLayerUsage`; the Layers palette reads it).
     "LAYEREVALCTL",
     "SHOWLAYERUSAGE",
+    // `VISRETAINMODE` (registry-scoped xref layer property reload bitcode,
+    // default `0`, `0..=2047`): persisted in the host's `preference.json` root
+    // `visRetainMode` leaf and mirrored into the session. Consumed by the xref
+    // attach/reload merge when the drawing's `VISRETAIN` is `1`.
+    "VISRETAINMODE",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

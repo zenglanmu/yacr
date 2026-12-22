@@ -134,6 +134,11 @@ pub struct SessionState {
     /// persisted `showLayerUsage` preference. The Layers palette reads it to
     /// indicate unused layers.
     pub(crate) show_layer_usage: bool,
+    /// The `VISRETAINMODE` bitcode (`0` default): mirrored from the host's
+    /// persisted `visRetainMode` preference. When `VISRETAIN` is `1`, each set
+    /// bit makes the xref merge reload that one layer property from the
+    /// referenced drawing; unset bits keep the host value.
+    pub(crate) vis_retain_mode: u16,
     /// The stored-only Layer Settings saved in the drawing (`LAYEREVAL`,
     /// `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`; minor 76). Carried into and
     /// restored from `variables.file_settings` by [`SessionState::persisted_file_settings`]

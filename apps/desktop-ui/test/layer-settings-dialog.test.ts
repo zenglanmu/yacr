@@ -158,7 +158,8 @@ test('the modelled controls edit the draft and the family linkage gates the chil
   assert.ok(dialog.includes('const activeDraft = draft ?? (live ? layerSettingsDraft(live) : null);'));
   assert.ok(dialog.includes('layerSettingsSetCommands(live.live, activeDraft)'));
   // Live helpers cover LAYEREVALCTL, LAYEREVAL, LAYERNOTIFY, VISRETAIN,
-  // XREFOVERRIDE and SHOWLAYERUSAGE; there is no hidden local-only state.
+  // VISRETAINMODE, XREFOVERRIDE and SHOWLAYERUSAGE; there is no hidden
+  // local-only state.
   for (const handler of [
     'onChange={event => update(draft => setEvalCtl(draft, event.target.checked))}',
     'onChange={event => update(draft => setEvalEnabled(draft, event.target.checked))}',
@@ -180,6 +181,7 @@ test('the modelled controls edit the draft and the family linkage gates the chil
     'checked={checked}',
     'checked={activeDraft?.retain === true}',
     'checked={activeDraft?.retain === false}',
+    'checked={reloadChecked}',
     'checked={activeDraft?.xrefOverride === true}',
     'checked={activeDraft?.showUsage === true}',
   ]) {
@@ -240,17 +242,48 @@ test('controls without a row or model stay disabled with a short neutral reason'
     assert.ok(tag.includes('title={unavailable}'));
     assert.equal(tag.includes('onChange'), false);
   }
-  // The reload checkbox and the 11 Xref property checkboxes stay disabled.
+  // The VISRETAINMODE group checkbox and the 10 modelled property checkboxes
+  // are live; the Description checkbox has no bit and stays disabled with the
+  // short neutral reason.
   const reloadAt = dialog.indexOf("t('layers.settings.xref.reload_except_overrides')");
   const reloadStart = dialog.lastIndexOf('<label', reloadAt);
   const reloadBlock = dialog.slice(reloadStart, dialog.indexOf('</label>', reloadAt));
-  assert.ok(reloadBlock.includes('disabled'));
-  assert.equal(reloadBlock.includes('onChange'), false);
-  const propsStart = dialog.indexOf('{LAYER_SETTINGS_XREF_PROPERTIES.map(item => (');
-  const propsBlock = dialog.slice(propsStart, dialog.indexOf('))}', propsStart));
-  assert.ok(propsBlock.includes('disabled'));
-  assert.ok(propsBlock.includes('title={unavailable}'));
-  assert.equal(propsBlock.includes('onChange'), false);
+  assert.ok(reloadBlock.includes('checked={reloadChecked}'));
+  assert.ok(reloadBlock.includes('disabled={reloadDisabled}'));
+  assert.ok(reloadBlock.includes('title={reloadTitle}'));
+  assert.ok(reloadBlock.includes('aria-describedby={reloadDescribedBy}'));
+  assert.ok(reloadBlock.includes('onChange={event => update(draft => setVisRetainReloadEnabled(draft, event.target.checked))}'));
+  const propsBlock = dialog.slice(
+    dialog.indexOf('LAYER_SETTINGS_XREF_PROPERTIES.map(item => {'),
+    dialog.indexOf('</div>', dialog.indexOf('LAYER_SETTINGS_XREF_PROPERTIES.map(item => {')),
+  );
+  assert.ok(propsBlock.includes('const unsupported = item.bit === undefined;'));
+  assert.ok(propsBlock.includes('const disabled = unsupported || reloadDisabled;'));
+  assert.ok(propsBlock.includes('const title = unsupported'));
+  assert.ok(propsBlock.includes('disabled={disabled}'));
+  assert.ok(propsBlock.includes('title={title}'));
+  assert.ok(propsBlock.includes('onChange={() => update(draft => toggleVisRetainModeBit(draft, item.bit ?? 0))}'));
+  assert.ok(propsBlock.includes('aria-describedby={unsupported ? describedBy : reloadDescribedBy}'));
+  // Only Description has no `bit` in the spec list; every other entry names a
+  // VISRETAIN_MODE_BITS member.
+  const specStart = dialog.indexOf('export const LAYER_SETTINGS_XREF_PROPERTIES');
+  const specBlock = dialog.slice(specStart, dialog.indexOf('];', specStart));
+  for (const member of [
+    'onOff', 'color', 'freezeThaw', 'linetype', 'lockUnlock',
+    'lineweight', 'plotNoPlot', 'transparency', 'newVpFreeze', 'plotStyle',
+  ]) {
+    assert.ok(specBlock.includes(`bit: VISRETAIN_MODE_BITS.${member}`), member);
+  }
+  assert.ok(specBlock.includes("id: 'description', labelKey: 'layers.settings.xref.prop.description' }"));
+  assert.equal((specBlock.match(/bit: VISRETAIN_MODE_BITS\./g) ?? []).length, 10);
+  assert.ok(dialog.includes("const visRetainMissing = fieldDisabled('visRetainMode');"));
+  assert.ok(dialog.includes('const reloadDisabled = visRetainMissing'));
+  assert.ok(dialog.includes("|| activeDraft?.retain === false;"));
+  assert.ok(dialog.includes('const reloadTitle = visRetainMissing || retainMissing'));
+  assert.ok(dialog.includes("t('layers.settings.xref.reload_retain_hint')"));
+  assert.ok(dialog.includes('const reloadDescribedBy = visRetainMissing || retainMissing ? describedBy : undefined;'));
+  assert.ok(dialog.includes('const reloadChecked = activeDraft !== null'));
+  assert.ok(dialog.includes('&& visRetainReloadEnabled(activeDraft.visRetainMode);'));
   // Apply layer filter to layer toolbar stays disabled; Indicate layers in use
   // is the one live Dialog Settings control.
   const applyAt = dialog.indexOf('layers.settings.dialog.apply_filter_toolbar');
@@ -423,6 +456,7 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     'layers.settings.isolate.vp_freeze',
     'layers.settings.xref.retain',
     'layers.settings.xref.reload_except_overrides',
+    'layers.settings.xref.reload_retain_hint',
     'layers.settings.xref.dont_retain',
     'layers.settings.xref.treat_by_layer',
     'layers.settings.override.enable_background',
@@ -438,10 +472,11 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     assert.ok(sources.includes(`'${key}'`), `referenced ${key}`);
   }
   // Every `layers.settings.*` key in the catalogs belongs to this dialog and is
-  // referenced by at least one of its sources (54 keys, unchanged).
+  // referenced by at least one of its sources (55 keys: 54 from the base
+  // dialog plus the retain-linkage hint for the VISRETAINMODE group).
   for (const catalog of [en, zh]) {
     const settingsKeys = Object.keys(catalog).filter(key => key.startsWith('layers.settings.'));
-    assert.equal(settingsKeys.length, 54, 'catalog key set matches the dialog contract');
+    assert.equal(settingsKeys.length, 55, 'catalog key set matches the dialog contract');
     assert.equal(settingsKeys.length, keys.size, 'catalog key set matches the dialog contract');
     for (const key of settingsKeys) {
       assert.ok(keys.has(key), `unexpected catalog key ${key}`);

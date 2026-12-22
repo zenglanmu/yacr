@@ -541,6 +541,7 @@ impl HostResources for DesktopResources {
             roots: vec![dir],
             max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
             total_bytes_budget: 128 * 1024 * 1024,
+            visretain_mode: core.vis_retain_mode(),
         }))
     }
 
