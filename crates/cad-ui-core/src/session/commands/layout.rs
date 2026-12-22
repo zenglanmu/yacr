@@ -14,7 +14,8 @@
 //! * `LAYOUTWIZARD <name> [<paper> <width> <height>] [ARRANGE <arrangement>]
 //!   [PLOTDEVICE|PLOTSTYLE|TITLEBLOCK <name>]`;
 //! * `PAGESETUP|-PAGESETUP <layout> <paper> <width> <height> [<num>:<den>]
-//!   [0|90|180|270]`, plus the named-library forms of the same selector:
+//!   [0|90|180|270] [AREA <kind>]`, plus the named-library forms of the same
+//!   selector:
 //!   `APPLY <name> <layout>`, `MODIFY <name> <paper> <width> <height>
 //!   [<num>:<den>] [0|90|180|270]`, `SAVE <name> <layout>`, `RENAME <old> <new>`
 //!   and `DELETE <name>` (reserved unquoted first words; quote a layout named
@@ -47,7 +48,7 @@ use cad_app::{
     LayoutPayload, PaperSetup, StandardViewportConfiguration, UnavailableWizardStep,
     WizardArrangement,
 };
-use cad_db::PlotRotation;
+use cad_db::{PlotRotation, PlotType};
 use cad_domain::Point3;
 
 mod layout_selector;

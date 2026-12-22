@@ -332,6 +332,7 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             },
             scale: None,
             rotation: PlotRotation::None,
+            plot_type: None,
         }
     );
     assert_eq!(
@@ -345,6 +346,7 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             },
             scale: Some((1.0, 2.0)),
             rotation: PlotRotation::Degrees90,
+            plot_type: None,
         },
         "unquoted layout and paper are single tokens, like LAYOUTWIZARD"
     );
@@ -366,6 +368,7 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             },
             scale: Some((1.0, 2.0)),
             rotation: PlotRotation::Degrees90,
+            plot_type: None,
         },
         "a quoted name is one name token, like the drawing's other name arguments"
     );
@@ -390,6 +393,7 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             },
             scale: None,
             rotation: PlotRotation::Degrees270,
+            plot_type: None,
         }
     );
     assert_eq!(
@@ -403,6 +407,7 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             },
             scale: Some((1.0, 1.0)),
             rotation: PlotRotation::Degrees180,
+            plot_type: None,
         }
     );
     // The quarter turns are exact: a value between them is refused by name.
@@ -427,6 +432,108 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
         assert!(error.contains(expected), "{argument}: {error}");
     }
     assert!(parse_pagesetup_argument("SheetOne A4 210").is_err());
+}
+#[test]
+pub(crate) fn pagesetup_area_option_maps_all_tokens_and_refuses_bad_shapes() {
+    use crate::session::commands::parse_pagesetup_argument;
+    use cad_app::{LayoutPayload, PaperSetup};
+    use cad_db::{PlotRotation, PlotType};
+
+    // Every kind is accepted case-insensitively after the existing scale and
+    // rotation tail; `display` is the command spelling of LastScreenDisplay.
+    for (token, expected) in [
+        ("layout", PlotType::Layout),
+        ("Layout", PlotType::Layout),
+        ("extents", PlotType::Extents),
+        ("EXTENTS", PlotType::Extents),
+        ("limits", PlotType::Limits),
+        ("view", PlotType::View),
+        ("Window", PlotType::Window),
+        ("display", PlotType::LastScreenDisplay),
+        ("DISPLAY", PlotType::LastScreenDisplay),
+    ] {
+        let argument = format!("SheetOne A4 210 297 1:2 90 AREA {token}");
+        match parse_pagesetup_argument(&argument).expect(&argument) {
+            LayoutPayload::PageSetup {
+                layout,
+                paper,
+                scale,
+                rotation,
+                plot_type,
+            } => {
+                assert_eq!(layout, "SheetOne");
+                assert_eq!(paper.name, "A4");
+                assert_eq!((paper.width, paper.height), (210.0, 297.0));
+                assert_eq!(scale, Some((1.0, 2.0)));
+                assert_eq!(rotation, PlotRotation::Degrees90);
+                assert_eq!(plot_type, Some(expected), "{argument}");
+            }
+            other => panic!("expected the record form for {argument}, got {other:?}"),
+        }
+    }
+    // The AREA keyword itself is case-insensitive and may appear without the
+    // optional scale/rotation.
+    assert_eq!(
+        parse_pagesetup_argument("SheetOne A4 210 297 area extents").expect("AREA only"),
+        LayoutPayload::PageSetup {
+            layout: "SheetOne".into(),
+            paper: PaperSetup {
+                name: "A4".into(),
+                width: 210.0,
+                height: 297.0,
+            },
+            scale: None,
+            rotation: PlotRotation::None,
+            plot_type: Some(PlotType::Extents),
+        }
+    );
+    assert_eq!(
+        parse_pagesetup_argument("SheetOne A4 210 297 90 AREA display").expect("rotation + AREA"),
+        LayoutPayload::PageSetup {
+            layout: "SheetOne".into(),
+            paper: PaperSetup {
+                name: "A4".into(),
+                width: 210.0,
+                height: 297.0,
+            },
+            scale: None,
+            rotation: PlotRotation::Degrees90,
+            plot_type: Some(PlotType::LastScreenDisplay),
+        }
+    );
+    // A missing value, an unknown kind, a duplicate and any option after AREA
+    // are all the stable `pagesetup.invalid_area` grammar refusal.
+    for argument in [
+        "SheetOne A4 210 297 AREA",
+        "SheetOne A4 210 297 1:2 90 AREA",
+        "SheetOne A4 210 297 AREA nope",
+        "SheetOne A4 210 297 AREA AREA",
+        "SheetOne A4 210 297 AREA extents AREA layout",
+        "SheetOne A4 210 297 AREA extents 90",
+        "SheetOne A4 210 297 AREA extents 1:2",
+    ] {
+        let error = parse_pagesetup_argument(argument).expect_err(argument);
+        assert!(
+            error.contains("pagesetup.invalid_area"),
+            "{argument}: {error}"
+        );
+    }
+    // A layout or paper literally named AREA is still addressable in the two
+    // positional name slots; the keyword is only recognised in the tail.
+    assert_eq!(
+        parse_pagesetup_argument("AREA AREA 210 297").expect("positional AREA names"),
+        LayoutPayload::PageSetup {
+            layout: "AREA".into(),
+            paper: PaperSetup {
+                name: "AREA".into(),
+                width: 210.0,
+                height: 297.0,
+            },
+            scale: None,
+            rotation: PlotRotation::None,
+            plot_type: None,
+        }
+    );
 }
 #[test]
 pub(crate) fn psetupin_and_mview_grammars_are_exact() {

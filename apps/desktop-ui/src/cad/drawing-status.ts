@@ -13,6 +13,17 @@ export interface CadLayoutTab {
   readonly paper?: CadLayoutPaperStatus | null;
 }
 
+/** The stored plot area kind (`PlotSettingsRecord.plot_type` token). */
+export type CadLayoutPlotType = 'display' | 'extents' | 'limits' | 'view' | 'window' | 'layout';
+
+/** Stored unprintable margins in the paper's own units. */
+export interface CadPlotMargins {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
 /** The stored page setup of one paper layout (`cad_status.layouts[].paper`). */
 export interface CadLayoutPaperStatus {
   readonly name: string;
@@ -26,6 +37,10 @@ export interface CadLayoutPaperStatus {
   readonly plotDevice?: string | null;
   /** Stored plot style sheet name; absent on a host that reports none. */
   readonly plotStyle?: string | null;
+  /** Stored plot area kind; absent on an older host. */
+  readonly plotType?: CadLayoutPlotType | null;
+  /** Stored unprintable margins; absent on an older host. */
+  readonly margins?: CadPlotMargins | null;
 }
 
 export interface CadTitleField {
@@ -65,6 +80,25 @@ function isOptionalPlotName(raw: unknown): boolean {
     || (typeof raw === 'string' && raw.trim() !== '');
 }
 
+const PLOT_TYPE_TOKENS: readonly string[] = Object.freeze([
+  'display', 'extents', 'limits', 'view', 'window', 'layout',
+]);
+
+function isOptionalPlotType(raw: unknown): boolean {
+  return raw === undefined || raw === null
+    || (typeof raw === 'string' && PLOT_TYPE_TOKENS.includes(raw));
+}
+
+function isOptionalPlotMargins(raw: unknown): boolean {
+  if (raw === undefined || raw === null) return true;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const margins = raw as Record<string, unknown>;
+  return ['left', 'top', 'right', 'bottom'].every(key => {
+    const value = margins[key];
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  });
+}
+
 function isLayoutPaper(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const paper = value as Record<string, unknown>;
@@ -76,7 +110,9 @@ function isLayoutPaper(value: unknown): boolean {
     && (paper.rotation === 0 || paper.rotation === 90 || paper.rotation === 180 || paper.rotation === 270)
     && (paper.provenance === 'imported' || paper.provenance === 'authored' || paper.provenance === 'default')
     && isOptionalPlotName(paper.plotDevice)
-    && isOptionalPlotName(paper.plotStyle);
+    && isOptionalPlotName(paper.plotStyle)
+    && isOptionalPlotType(paper.plotType)
+    && isOptionalPlotMargins(paper.margins);
 }
 
 export function isLayoutTab(value: unknown): boolean {

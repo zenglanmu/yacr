@@ -190,7 +190,8 @@ test('named plot names feed the Manager details and the Page Setup dialog', asyn
   const dialog = await readModule('components/PageSetupDialog.tsx');
   assert.ok(dialog.includes('pageSetupModifyCommand(setupName, values)'));
   assert.ok(dialog.includes("readonly namedTarget?: boolean"));
-  assert.ok(dialog.includes('if (!named) setDraft(null)'));
+  assert.ok(dialog.includes('if (!named) {'));
+  assert.ok(dialog.includes('setDraft(null);'));
   assert.equal(dialog.includes('<select'), false, 'Name is still not a layout selector');
   assert.ok(/<Button size="xs" disabled title=\{t\(PLOT_UNAVAILABLE_KEY\)\}>\s*\{t\('page_setup\.preview'\)\}/.test(dialog));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');

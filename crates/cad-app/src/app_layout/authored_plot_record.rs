@@ -6,7 +6,9 @@ use super::*;
 /// `prefix` is the stable diagnostic namespace of the caller (`pagesetup` or
 /// `layoutwizard`). Every field not carried by the grammar uses the documented
 /// authored default: zero margins, `PlotType::Layout`, millimetre paper units and
-/// `PlotProvenance::Authored` (never `Imported`/`DefaultPage`).
+/// `PlotProvenance::Authored` (never `Imported`/`DefaultPage`). The typed record
+/// form seeds a new layout from these defaults and then preserves the existing
+/// record's margins/plot area (see `page_setup_write`).
 pub(crate) fn authored_plot_record(
     layout: LayoutId,
     paper: &PaperSetup,

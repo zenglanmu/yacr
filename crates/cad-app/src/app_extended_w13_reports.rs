@@ -14,8 +14,9 @@
 //! Interface honesty: the bare `PAGESETUP` selector opens the Page Setup
 //! Manager in the desktop UI, so this report is the command-line answer (what
 //! `-PAGESETUP` really asks for). The typed
-//! `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`
-//! form is **this build's** write spelling, not the official prompt sequence:
+//! `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]
+//! [AREA <kind>]` form is **this build's** write spelling, not the official
+//! prompt sequence:
 //! the official `-PAGESETUP` asks for a device, paper, orientation, plot area,
 //! scale, offset, plot style and shading one prompt at a time, and none of
 //! those prompts are modelled. The report line below says exactly that instead
@@ -119,8 +120,8 @@ impl Application {
             format!(
                 "{name}: read-only report of the stored page setups; the bare PAGESETUP command \
                  opens the Page Setup Manager, and this build's write form is PAGESETUP <layout> \
-                 <paper> <width> <height> [<num>:<den>] [0|90|180|270] (one transaction, one undo \
-                 step; a name is one token or a quoted \
+                 <paper> <width> <height> [<num>:<den>] [0|90|180|270] [AREA <kind>] (one \
+                 transaction, one undo step; a name is one token or a quoted \
                  \"name with spaces\"). The official prompt sequence (device, paper, orientation, \
                  plot area, scale, offset, plot style, shading) is not modelled."
             ),

@@ -19,6 +19,7 @@ pub(crate) use active_space::{
     layout_list_and_set_are_typed_forms_of_one_selector,
     layoutmerge_and_layoutwizard_apply_and_keep_their_name_grammar,
     layvpi_is_parsed_and_refused_without_ever_freezing_globally,
+    pagesetup_area_option_maps_all_tokens_and_refuses_bad_shapes,
     pagesetup_grammar_parses_paper_and_optional_scale_and_rotation,
     psetupin_and_mview_grammars_are_exact, switch_to_sheet,
     vpclip_rect_is_the_only_grammar_and_degenerate_rects_are_named,
@@ -36,5 +37,6 @@ pub(crate) use page_setup_library::{
 pub(crate) use pagesetup_pagesetupin_and_mview_dispatch_their_r::{
     bare_pagesetup_stays_a_report_while_bare_psetupin_and_mview_need_a_payload,
     dash_psetupin_copies_the_same_stored_record_in_one_step,
+    pagesetup_area_dispatch_writes_the_kind_and_invalid_area_writes_nothing,
     pagesetup_pagesetupin_and_mview_dispatch_their_real_writes,
 };

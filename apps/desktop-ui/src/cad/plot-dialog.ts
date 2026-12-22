@@ -35,6 +35,13 @@ import type {
   PageSetupLibraryEntry,
 } from './page-setup.ts';
 import { plotPaperLabelText } from './plot-paper-catalog.ts';
+import type { PlotPaperPrintableInset } from './plot-paper-catalog.ts';
+import {
+  appendPlotAreaOption,
+  plotPrintableInset,
+  plotTypeFromStatus,
+} from './plot-area.ts';
+import type { PlotAreaKind } from './plot-area.ts';
 
 /** Drawing orientation derived from the stored paper rotation (read-only). */
 export type PlotOrientation = 'portrait' | 'landscape';
@@ -97,6 +104,10 @@ export interface PlotDialogModel {
   readonly plotDevice: string | null;
   /** The stored read-only plot style table name, or `null` when none. */
   readonly plotStyle: string | null;
+  /** The stored plot area kind, or `null` when no paper data/older host. */
+  readonly plotType: PlotAreaKind | null;
+  /** Real printable inset from stored margins, or `null` when none/zero. */
+  readonly printableInset: PlotPaperPrintableInset | null;
 }
 
 /** One disabled pending row in a modelled official group. */
@@ -285,6 +296,8 @@ export function plotDialogModel(
       editable: false,
       plotDevice: null,
       plotStyle: null,
+      plotType: null,
+      printableInset: null,
     };
   }
   const paper = plotPaperForStatus(status);
@@ -316,6 +329,8 @@ export function plotDialogModel(
     editable: target !== null && paper !== null,
     plotDevice: paper?.plotDevice ?? null,
     plotStyle: paper?.plotStyle ?? null,
+    plotType: paper === null ? null : plotTypeFromStatus(paper),
+    printableInset: paper === null ? null : plotPrintableInset(paper.margins),
   };
 }
 
@@ -367,6 +382,8 @@ export interface PlotControls {
   readonly fitToPaper: PlotControl;
   readonly centerPlot: PlotControl;
   readonly scaleLineweights: PlotControl;
+  /** Plot area select: real only with a stored page setup that names one. */
+  readonly plotArea: PlotControl;
 }
 
 const NO_PAGE_SETUP_KEY = 'plot_dialog.pending.no_page_setup';
@@ -398,6 +415,9 @@ export function plotDialogControls(model: PlotDialogModel): PlotControls {
     // Exclusion 2: the offset/center pair is not stored by this build.
     centerPlot: pendingControl('plot_dialog.pending.center_plot'),
     scaleLineweights: pendingControl('plot_dialog.pending.scale_lineweights'),
+    plotArea: model.editable && model.plotType !== null
+      ? { enabled: true, pendingKey: null }
+      : pendingControl(model.editable ? 'plot_dialog.unavailable' : NO_PAGE_SETUP_KEY),
   };
 }
 
@@ -479,6 +499,7 @@ export function plotLayoutTokenError(layoutName: unknown): string | null {
 export function plotApplyCommand(
   model: PlotDialogModel,
   draft: PageSetupDraft,
+  plotType: PlotAreaKind | null = null,
 ): string | null {
   if (!model.editable || model.target === null) return null;
   if (plotDraftError(model, draft) !== null) return null;
@@ -486,7 +507,7 @@ export function plotApplyCommand(
   const paper = quotePageSetupName(draft.paperName);
   if (layout === null || paper === null) return null;
   const [numerator, denominator] = draft.scale.split(':').map(part => part.trim());
-  return [
+  const line = [
     'PAGESETUP',
     layout,
     paper,
@@ -495,6 +516,7 @@ export function plotApplyCommand(
     `${numerator}:${denominator}`,
     draft.rotation.trim(),
   ].join(' ');
+  return appendPlotAreaOption(line, model.plotType, plotType);
 }
 
 // ---------------------------------------------------------------------------

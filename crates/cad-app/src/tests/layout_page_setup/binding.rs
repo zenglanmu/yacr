@@ -367,6 +367,7 @@ pub(crate) fn a_typed_pagesetup_clears_the_binding_and_save_does_not_propagate()
             },
             scale: None,
             rotation: PlotRotation::None,
+            plot_type: None,
         },
     );
     let one = drawing(&app)
@@ -403,4 +404,90 @@ pub(crate) fn a_typed_pagesetup_clears_the_binding_and_save_does_not_propagate()
     assert_eq!(two.paper_size_name, "ISO_A4");
     assert_eq!(two.page_setup_name.as_deref(), Some("Plot A3"));
     assert_eq!(bound(&app, 1), None);
+}
+
+#[test]
+pub(crate) fn named_library_save_apply_modify_preserve_plot_area_and_margins() {
+    let (mut app, mut session) = fixture(&[(1, "Sheet1"), (2, "Sheet2")], true);
+    // Give the capture source a non-default plot area; the fixture's stored
+    // margins are the non-zero `uniform(5.0)`.
+    execute(
+        &mut app,
+        &mut session,
+        LayoutPayload::PageSetup {
+            layout: "Sheet1".into(),
+            paper: PaperSetup {
+                name: "A4".into(),
+                width: 210.0,
+                height: 297.0,
+            },
+            scale: None,
+            rotation: PlotRotation::None,
+            plot_type: Some(cad_db::PlotType::Limits),
+        },
+    );
+
+    // SAVE captures the whole effective record, plot area and margins included.
+    execute(
+        &mut app,
+        &mut session,
+        LayoutPayload::PageSetupSave {
+            name: "Limits A4".into(),
+            layout: "Sheet1".into(),
+        },
+    );
+    let captured = session
+        .page_setups
+        .resolve("Limits A4")
+        .expect("saved row")
+        .clone();
+    assert_eq!(captured.plot_type, cad_db::PlotType::Limits);
+    assert_eq!(captured.margins, cad_db::PlotMargins::uniform(5.0));
+
+    // APPLY copies the captured plot area and margins onto another layout.
+    execute(&mut app, &mut session, apply("Sheet2", "Limits A4"));
+    let applied = drawing(&app)
+        .plot_settings(LayoutId(2))
+        .cloned()
+        .expect("row");
+    assert_eq!(applied.plot_type, cad_db::PlotType::Limits);
+    assert_eq!(applied.margins, cad_db::PlotMargins::uniform(5.0));
+    assert_eq!(applied.page_setup_name.as_deref(), Some("Limits A4"));
+
+    // MODIFY changes only paper/scale/rotation: the named row, its bound layout
+    // and the propagated row keep the plot area and margins.
+    execute(
+        &mut app,
+        &mut session,
+        LayoutPayload::PageSetupModify {
+            name: "Limits A4".into(),
+            paper: PaperSetup {
+                name: "A5".into(),
+                width: 148.0,
+                height: 210.0,
+            },
+            scale: Some((1.0, 2.0)),
+            rotation: PlotRotation::Degrees90,
+        },
+    );
+    let modified = session
+        .page_setups
+        .resolve("Limits A4")
+        .expect("row")
+        .clone();
+    assert_eq!(modified.plot_type, cad_db::PlotType::Limits);
+    assert_eq!(modified.margins, cad_db::PlotMargins::uniform(5.0));
+    let propagated = drawing(&app)
+        .plot_settings(LayoutId(2))
+        .cloned()
+        .expect("row");
+    assert_eq!(propagated.plot_type, cad_db::PlotType::Limits);
+    assert_eq!(propagated.margins, cad_db::PlotMargins::uniform(5.0));
+    assert_eq!(propagated.paper_size_name, "A5");
+    assert_eq!(propagated.rotation, PlotRotation::Degrees90);
+    assert_eq!(propagated.page_setup_name.as_deref(), Some("Limits A4"));
+
+    // The propagation is still one undo step; undo restores the applied row.
+    undo(&mut app, &mut session);
+    assert_eq!(drawing(&app).plot_settings(LayoutId(2)).cloned(), Some(applied));
 }

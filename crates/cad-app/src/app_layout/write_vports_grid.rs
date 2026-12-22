@@ -257,6 +257,7 @@ impl Application {
                 paper,
                 scale,
                 rotation,
+                plot_type,
             } => {
                 let document_id = command.document;
                 let drawing = self.drawing(document_id)?.clone();
@@ -268,6 +269,18 @@ impl Application {
                 if let Some(existing) = drawing.plot_settings(id) {
                     record.device_name = existing.device_name.clone();
                     record.plot_style_sheet = existing.plot_style_sheet.clone();
+                    // The stored margins (imported or authored) are not part of
+                    // the grammar, so the write preserves them; a new record
+                    // keeps the documented zero default from the builder.
+                    record.margins = existing.margins;
+                    // Without an explicit `AREA` the record keeps its stored
+                    // plot area; a new record uses the builder's `Layout`.
+                    if plot_type.is_none() {
+                        record.plot_type = existing.plot_type;
+                    }
+                }
+                if let Some(kind) = plot_type {
+                    record.plot_type = *kind;
                 }
                 // Authoring the values by hand makes the layout its own page
                 // setup, so any previous named-setup binding is cleared.

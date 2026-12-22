@@ -140,9 +140,15 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     assert_eq!(paper.provenance, "default");
     assert_eq!(paper.plot_device, None);
     assert_eq!(paper.plot_style, None);
+    assert_eq!(paper.plot_type.as_deref(), Some("layout"));
+    assert_eq!(
+        paper.margins,
+        Some(CadPlotMargins { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }),
+        "the fallback page reflects its documented layout/zero-margin row"
+    );
 
     session
-        .command("PAGESETUP Sheet1 A3 420 297 1:2 90")
+        .command("PAGESETUP Sheet1 A3 420 297 1:2 90 AREA extents")
         .expect("PAGESETUP writes the authored page setup");
     let after = session.snapshot(None, None, 0);
     let paper = after.layouts[0]
@@ -156,9 +162,19 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     assert_eq!(paper.scale_denominator, 2.0);
     assert_eq!(paper.rotation, 90);
     assert_eq!(paper.provenance, "authored");
+    assert_eq!(paper.plot_type.as_deref(), Some("extents"));
+    assert_eq!(
+        paper.margins,
+        Some(CadPlotMargins { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 })
+    );
     let value = serde_json::to_value(&after).unwrap();
     assert_eq!(value["layouts"][0]["paper"]["name"], "A3");
     assert_eq!(value["layouts"][0]["paper"]["rotation"], 90);
+    assert_eq!(value["layouts"][0]["paper"]["plotType"], "extents");
+    assert_eq!(
+        value["layouts"][0]["paper"]["margins"],
+        serde_json::json!({"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0})
+    );
     // No stored device/style: the additive keys are omitted, not written null.
     assert!(value["layouts"][0]["paper"].get("plotDevice").is_none());
     assert!(value["layouts"][0]["paper"].get("plotStyle").is_none());
@@ -185,11 +201,16 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
             paper_size_name: "ISO_A4".into(),
             paper_width: 210.0,
             paper_height: 297.0,
-            margins: cad_db::PlotMargins::default(),
+            margins: cad_db::PlotMargins {
+                left: 4.0,
+                bottom: 6.0,
+                right: 8.0,
+                top: 10.0,
+            },
             rotation: cad_db::PlotRotation::None,
             scale_numerator: 1.0,
             scale_denominator: 1.0,
-            plot_type: cad_db::PlotType::Layout,
+            plot_type: cad_db::PlotType::Limits,
             paper_units: cad_db::PlotPaperUnits::Millimeters,
             device_name: Some("DWG To PDF.pc3".into()),
             plot_style_sheet: Some("monochrome.ctb".into()),
@@ -217,9 +238,19 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
         .expect("stored page setup is reported");
     assert_eq!(paper.plot_device.as_deref(), Some("DWG To PDF.pc3"));
     assert_eq!(paper.plot_style.as_deref(), Some("monochrome.ctb"));
+    assert_eq!(paper.plot_type.as_deref(), Some("limits"));
+    assert_eq!(
+        paper.margins,
+        Some(CadPlotMargins { left: 4.0, top: 10.0, right: 8.0, bottom: 6.0 })
+    );
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["layouts"][0]["paper"]["plotDevice"], "DWG To PDF.pc3");
     assert_eq!(value["layouts"][0]["paper"]["plotStyle"], "monochrome.ctb");
+    assert_eq!(value["layouts"][0]["paper"]["plotType"], "limits");
+    assert_eq!(
+        value["layouts"][0]["paper"]["margins"],
+        serde_json::json!({"left": 4.0, "top": 10.0, "right": 8.0, "bottom": 6.0})
+    );
 }
 
 #[test]

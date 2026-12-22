@@ -79,6 +79,7 @@ pub(crate) fn pagesetup_library_save_overwrites_by_name_and_moves_to_newest() {
                 },
                 scale: None,
                 rotation: PlotRotation::None,
+                plot_type: None,
             }),
         ),
     )

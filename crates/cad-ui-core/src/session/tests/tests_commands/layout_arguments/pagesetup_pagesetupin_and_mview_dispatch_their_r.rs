@@ -250,6 +250,59 @@ pub(crate) fn pagesetup_writes_a_quoted_layout_and_paper_name_verbatim() {
     };
     assert_eq!(before, after, "the refusal changed nothing");
 }
+#[test]
+pub(crate) fn pagesetup_area_dispatch_writes_the_kind_and_invalid_area_writes_nothing() {
+    let session = session_with_layouts(&[(2, "SheetOne", None)]);
+    let read = || {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        (drawing.revision(), drawing.plot_settings(cad_domain::LayoutId(2)).cloned())
+    };
+
+    // The canonical selector stores the chosen kind.
+    session
+        .command("PAGESETUP SheetOne A4 210 297 AREA extents")
+        .expect("PAGESETUP AREA writes the plot type");
+    let (revision_after, record) = read();
+    let record = record.expect("the record was written");
+    assert_eq!(record.plot_type, cad_db::PlotType::Extents);
+    assert_eq!(record.paper_size_name, "A4");
+    assert!(record.margins.is_zero());
+    assert_eq!(record.provenance, cad_db::PlotProvenance::Authored);
+
+    // Every malformed AREA on either selector is refused by name and leaves
+    // the drawing and its revision untouched.
+    for line in [
+        "PAGESETUP SheetOne A5 148 210 AREA bogus",
+        "PAGESETUP SheetOne A5 148 210 AREA",
+        "PAGESETUP SheetOne A5 148 210 AREA extents AREA layout",
+        "PAGESETUP SheetOne A5 148 210 AREA extents 90",
+        "-PAGESETUP SheetOne A5 148 210 AREA bogus",
+        "-PAGESETUP SheetOne A5 148 210 AREA",
+        "-PAGESETUP SheetOne A5 148 210 AREA view AREA window",
+        "-PAGESETUP SheetOne A5 148 210 AREA limits 1:2",
+    ] {
+        let error = session.command(line).expect_err(line);
+        assert!(error.contains("pagesetup.invalid_area"), "{line}: {error}");
+    }
+    let (revision_after_refusals, unchanged) = read();
+    assert_eq!(revision_after_refusals, revision_after, "refusals write nothing");
+    assert_eq!(unchanged, Some(record));
+
+    // `-PAGESETUP` is the same grammar: the record form keeps the existing
+    // margins and adopts the new AREA kind.
+    session
+        .command("-PAGESETUP SheetOne A5 148 210 1:2 90 AREA layout")
+        .expect("-PAGESETUP shares the AREA grammar");
+    let (_, record) = read();
+    let record = record.expect("the record");
+    assert_eq!(record.plot_type, cad_db::PlotType::Layout);
+    assert_eq!(record.paper_size_name, "A5");
+    assert_eq!((record.paper_width, record.paper_height), (148.0, 210.0));
+    assert_eq!((record.scale_numerator, record.scale_denominator), (1.0, 2.0));
+    assert_eq!(record.rotation, cad_db::PlotRotation::Degrees90);
+    assert!(record.margins.is_zero(), "existing margins are preserved");
+}
 
 #[test]
 pub(crate) fn setvar_and_sysvdlg_maxactvp_write_the_drawing_header() {

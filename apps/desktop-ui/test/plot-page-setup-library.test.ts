@@ -113,10 +113,20 @@ test('PAGESETUP admits SAVE / RENAME / DELETE as well as the record form', () =>
     'SheetOne A4 210 297 270',
     '"Sheet One" "ISO A4" 210 297 1:2 90',
     '"SAVE" "ISO A4" 210 297',
+    'SheetOne A4 210 297 AREA extents',
+    'SheetOne A4 210 297 1:2 90 AREA display',
+    'SheetOne A4 210 297 area layout',
+    'SheetOne A4 210 297 90 AREA limits',
   ]) {
     assert.equal(parse(text), true, text);
   }
-  for (const text of ['Sheet1 A4 0 297', 'SheetOne A4 210 297 45', 'SheetOne A4 210', '"" A4 210 297']) {
+  for (const text of [
+    'Sheet1 A4 0 297', 'SheetOne A4 210 297 45', 'SheetOne A4 210', '"" A4 210 297',
+    'SheetOne A4 210 297 AREA', 'SheetOne A4 210 297 AREA nope',
+    'SheetOne A4 210 297 AREA extents AREA layout',
+    'SheetOne A4 210 297 AREA extents 90',
+    'MODIFY Plot A3 210 297 AREA extents',
+  ]) {
     assert.equal(parse(text), false, text);
   }
 });
@@ -131,6 +141,8 @@ test('the admitted library lines really reach the host funnel as admitted', () =
     'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 0',
     'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 180',
     'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 270',
+    'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 0 AREA extents',
+    '-PAGESETUP Sheet1 "ISO A4" 210 297 AREA display',
   ]) {
     assert.equal(admitCommandText(text, { status: DOC_STATUS }).kind, 'admitted', text);
   }
