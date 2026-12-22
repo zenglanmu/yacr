@@ -73,6 +73,11 @@ pub struct XrefMergeJob {
     /// rows' attributes with the referenced drawing's layer attributes while
     /// keeping the host row id and name.
     pub visretain: bool,
+    /// The user's `VISRETAINMODE` bitcode (`0..=2047`, initial `0`). Applied
+    /// only when `visretain` is `true`: each set bit reloads that one layer
+    /// property from the referenced drawing, while every unset bit keeps the
+    /// host value. `visretain = false` replaces the whole row regardless.
+    pub visretain_mode: u16,
 }
 
 /// One new attachment request: the parsed referenced drawing plus the placement
@@ -93,6 +98,9 @@ pub struct XrefAttachJob {
     /// The drawing's `VISRETAIN` value; applied when an attachment reuses an
     /// existing host xref-dependent layer row under the target name.
     pub visretain: bool,
+    /// The user's `VISRETAINMODE` bitcode; applied only when `visretain` is
+    /// `true` and an existing xref-dependent row is reused.
+    pub visretain_mode: u16,
     /// The parsed referenced drawing (not yet merged into the host).
     pub drawing: ImportedDrawing,
     /// Host layer for the placement `INSERT`; the caller must pass an existing
@@ -180,6 +188,7 @@ struct MergeJobCore<'a> {
     resolved_path: &'a str,
     path_type: Option<XrefPathType>,
     visretain: bool,
+    visretain_mode: u16,
     owned_block_rows: &'a [(BlockId, BlockRow)],
     layer_rows: &'a [(LayerId, LayerRow)],
     nested_xref_rows: &'a [(String, ExternalReference)],
@@ -210,6 +219,7 @@ pub fn plan_xref_merge(
             resolved_path: &job.resolved_path,
             path_type: job.path_type,
             visretain: job.visretain,
+            visretain_mode: job.visretain_mode,
             owned_block_rows: &job.replace.owned_block_rows,
             layer_rows: &job.replace.layer_rows,
             nested_xref_rows: &job.replace.nested_xref_rows,
@@ -252,6 +262,7 @@ pub fn plan_xref_attach(
             resolved_path: &job.resolved_path,
             path_type: job.path_type,
             visretain: job.visretain,
+            visretain_mode: job.visretain_mode,
             owned_block_rows: &[],
             layer_rows: &[],
             nested_xref_rows: &[],
@@ -449,51 +460,36 @@ fn plan_merge_core(
                         layer.name
                     )));
                 }
-                if job.visretain {
-                    diagnostics.push(Diagnostic {
-                        object: None,
-                        code: "import.xref_layer_collision".into(),
-                        message: format!(
-                            "xref '{prefix}' layer '{}' reuses the existing xref-dependent layer \
-                             '{target_name}'; the host layer attributes win",
-                            layer.name
-                        ),
-                    });
-                } else {
-                    let existing_layer = host.layer(existing).cloned().ok_or_else(|| {
-                        CadError::InvalidInput(format!(
-                            "xref.{operation}_layer_missing: xref-dependent layer \
-                             '{target_name}' ({existing:?}) does not exist in this drawing"
-                        ))
-                    })?;
-                    let before = LayerRow {
-                        layer: existing_layer.clone(),
-                        attributes: attributes.clone(),
-                    };
-                    let mut source_attributes = job.drawing.database.layer_attributes(layer.id);
-                    source_attributes.xref_dependent = true;
-                    let after = LayerRow {
-                        layer: Layer {
-                            id: existing,
-                            name: existing_layer.name.clone(),
-                            visible: layer.visible,
-                        },
-                        attributes: source_attributes,
-                    };
-                    if before != after {
-                        updated_layers.push((existing, before, after));
-                    }
-                    diagnostics.push(Diagnostic {
-                        object: None,
-                        code: "import.xref_layer_replaced".into(),
-                        message: format!(
-                            "xref '{prefix}' layer '{}': VISRETAIN is 0, so the referenced \
-                             layer's attributes replace the host override on xref-dependent \
-                             layer '{target_name}' (layer id {} is kept)",
-                            layer.name, existing.0
-                        ),
-                    });
+                let existing_layer = host.layer(existing).cloned().ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "xref.{operation}_layer_missing: xref-dependent layer \
+                         '{target_name}' ({existing:?}) does not exist in this drawing"
+                    ))
+                })?;
+                let before = LayerRow {
+                    layer: existing_layer,
+                    attributes,
+                };
+                let source_attributes = job.drawing.database.layer_attributes(layer.id);
+                let (after, kind) = plan_existing_xref_layer(
+                    existing,
+                    &before,
+                    layer,
+                    &source_attributes,
+                    job.visretain,
+                    job.visretain_mode,
+                );
+                if let Some(after) = after {
+                    updated_layers.push((existing, before, after));
                 }
+                diagnostics.push(existing_layer_diagnostic(
+                    kind,
+                    &prefix,
+                    &layer.name,
+                    &target_name,
+                    existing.0,
+                    job.visretain_mode,
+                ));
                 existing
             } else if let Some((existing, old_row)) = old_owned_layers_by_key.get(&key).cloned() {
                 // The replace plan scheduled this old xref-dependent row for
@@ -501,41 +497,26 @@ fn plan_merge_core(
                 // namespaced layer: reuse the row (and its id) instead of
                 // deleting and recreating it.
                 reused_old_layer_ids.insert(existing);
-                if job.visretain {
-                    diagnostics.push(Diagnostic {
-                        object: None,
-                        code: "import.xref_layer_collision".into(),
-                        message: format!(
-                            "xref '{prefix}' layer '{}' reuses the existing xref-dependent layer \
-                             '{target_name}'; the host layer attributes win",
-                            layer.name
-                        ),
-                    });
-                } else {
-                    let mut source_attributes = job.drawing.database.layer_attributes(layer.id);
-                    source_attributes.xref_dependent = true;
-                    let after = LayerRow {
-                        layer: Layer {
-                            id: existing,
-                            name: old_row.layer.name.clone(),
-                            visible: layer.visible,
-                        },
-                        attributes: source_attributes,
-                    };
-                    if old_row != after {
-                        updated_layers.push((existing, old_row, after));
-                    }
-                    diagnostics.push(Diagnostic {
-                        object: None,
-                        code: "import.xref_layer_replaced".into(),
-                        message: format!(
-                            "xref '{prefix}' layer '{}': VISRETAIN is 0, so the referenced \
-                             layer's attributes replace the host override on xref-dependent \
-                             layer '{target_name}' (layer id {} is kept)",
-                            layer.name, existing.0
-                        ),
-                    });
+                let source_attributes = job.drawing.database.layer_attributes(layer.id);
+                let (after, kind) = plan_existing_xref_layer(
+                    existing,
+                    &old_row,
+                    layer,
+                    &source_attributes,
+                    job.visretain,
+                    job.visretain_mode,
+                );
+                if let Some(after) = after {
+                    updated_layers.push((existing, old_row, after));
                 }
+                diagnostics.push(existing_layer_diagnostic(
+                    kind,
+                    &prefix,
+                    &layer.name,
+                    &target_name,
+                    existing.0,
+                    job.visretain_mode,
+                ));
                 layer_names.insert(key, existing);
                 existing
             } else {
@@ -913,4 +894,105 @@ fn plan_merge_core(
         target_references,
         diagnostics,
     })
+}
+
+/// What happened to one reused xref-dependent layer row.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ExistingXrefLayerKind {
+    /// `VISRETAIN = 1` with `VISRETAINMODE = 0`: the host row wins unchanged.
+    Collision,
+    /// `VISRETAIN = 0`: the whole row takes the referenced layer's properties.
+    Replaced,
+    /// `VISRETAIN = 1` with selected `VISRETAINMODE` bits: only the selected
+    /// properties take the referenced layer's values.
+    Reloaded,
+}
+
+/// Compute the in-place row for one reused xref-dependent layer.
+///
+/// Returns the replacement row only when the row actually changes; the host
+/// `LayerId` and name are always kept. `visible` follows `On/Off` and
+/// `Freeze/Thaw` when either bit reloads, otherwise the host row's own
+/// visibility is preserved.
+fn plan_existing_xref_layer(
+    existing: LayerId,
+    before: &LayerRow,
+    source_layer: &Layer,
+    source_attributes: &LayerAttributes,
+    visretain: bool,
+    visretain_mode: u16,
+) -> (Option<LayerRow>, ExistingXrefLayerKind) {
+    if !visretain {
+        let mut attributes = source_attributes.clone();
+        attributes.xref_dependent = true;
+        let after = LayerRow {
+            layer: Layer {
+                id: existing,
+                name: before.layer.name.clone(),
+                visible: source_layer.visible,
+            },
+            attributes,
+        };
+        let changed = after != *before;
+        return (changed.then_some(after), ExistingXrefLayerKind::Replaced);
+    }
+    if visretain_mode == 0 {
+        return (None, ExistingXrefLayerKind::Collision);
+    }
+    let (attributes, visible) = cad_db::merge_xref_layer_attributes(
+        &before.attributes,
+        before.layer.visible,
+        source_attributes,
+        visretain_mode,
+    );
+    let after = LayerRow {
+        layer: Layer {
+            id: existing,
+            name: before.layer.name.clone(),
+            visible,
+        },
+        attributes,
+    };
+    let changed = after != *before;
+    (changed.then_some(after), ExistingXrefLayerKind::Reloaded)
+}
+
+/// The stable diagnostic for one reused xref-dependent layer row.
+fn existing_layer_diagnostic(
+    kind: ExistingXrefLayerKind,
+    prefix: &str,
+    source_name: &str,
+    target_name: &str,
+    layer_id: u128,
+    visretain_mode: u16,
+) -> Diagnostic {
+    match kind {
+        ExistingXrefLayerKind::Collision => Diagnostic {
+            object: None,
+            code: "import.xref_layer_collision".into(),
+            message: format!(
+                "xref '{prefix}' layer '{source_name}' reuses the existing xref-dependent layer \
+                 '{target_name}'; the host layer attributes win"
+            ),
+        },
+        ExistingXrefLayerKind::Replaced => Diagnostic {
+            object: None,
+            code: "import.xref_layer_replaced".into(),
+            message: format!(
+                "xref '{prefix}' layer '{source_name}': VISRETAIN is 0, so the referenced \
+                 layer's attributes replace the host override on xref-dependent layer \
+                 '{target_name}' (layer id {layer_id} is kept)"
+            ),
+        },
+        ExistingXrefLayerKind::Reloaded => Diagnostic {
+            object: None,
+            code: "import.xref_layer_reloaded".into(),
+            message: format!(
+                "xref '{prefix}' layer '{source_name}': VISRETAIN is 1 and VISRETAINMODE is \
+                 {visretain_mode}, so the selected properties are reloaded from the referenced \
+                 layer while unselected properties keep the host values on xref-dependent layer \
+                 '{target_name}' (layer id {layer_id} is kept)"
+            ),
+        },
+    }
 }

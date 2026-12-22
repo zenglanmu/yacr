@@ -47,7 +47,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 52-variable modelled set, in the host's
+ * Reference metadata for the closed 53-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -462,6 +462,17 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.showlayerusage',
+  },
+  // `VISRETAINMODE`: registry-scoped xref layer property reload bitcode
+  // (default 0, 0..=2047). Persisted in this build's preference file as the
+  // root `visRetainMode` leaf and mirrored into the session for
+  // `SETVAR`/`SYSVDLG` and the xref attach/reload merge.
+  {
+    name: 'VISRETAINMODE',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.visretainmode',
   },
 ];
 

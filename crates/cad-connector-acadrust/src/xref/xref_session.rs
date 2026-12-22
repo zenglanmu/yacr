@@ -3,7 +3,7 @@ use super::*;
 
 /// Session state for one synchronous xref tree.
 ///
-/// The public [`XrefOptions`] stays a plain five-field policy value (so callers
+/// The public [`XrefOptions`] stays a plain six-field policy value (so callers
 /// may build it with a struct literal). The per-tree byte budget and active
 /// path stack live here instead. Resolution is synchronous and recursion happens
 /// on the importing thread, so a thread-local session is sufficient and no

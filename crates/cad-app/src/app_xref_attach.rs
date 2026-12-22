@@ -378,6 +378,7 @@ impl Application {
         // an attachment follows it when an existing xref-dependent layer row
         // is reused under the new reference's namespace.
         let visretain = session.visretain();
+        let visretain_mode = session.vis_retain_mode();
         let job = XrefAttachJob {
             name: name.to_string(),
             overlay: spec.overlay,
@@ -385,6 +386,7 @@ impl Application {
             resolved_path: resolved_path.clone(),
             path_type: stored_path_type,
             visretain,
+            visretain_mode,
             drawing: loaded.drawing,
             placement_layer,
             placement_transform,

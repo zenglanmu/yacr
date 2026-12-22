@@ -113,6 +113,7 @@ impl HostCore {
         let previous_zoom_wheel = self.controller.borrow().session.zoom_wheel_reversed();
         let previous_layer_eval_ctl = self.controller.borrow().session.layer_eval_ctl();
         let previous_show_layer_usage = self.controller.borrow().session.show_layer_usage();
+        let previous_vis_retain_mode = self.controller.borrow().session.vis_retain_mode();
         self.viewer_config.borrow_mut().clear_user_preference();
         // The seven dynamic-input session mirrors follow the cleared preference
         // (their documented defaults), so a later status/`SETVAR` read cannot
@@ -148,6 +149,13 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_show_layer_usage(false);
+        // `VISRETAINMODE` is a persisted root preference too: a real clear
+        // drops the leaf and returns the session mirror to its `0` default.
+        self.controller
+            .borrow_mut()
+            .session
+            .set_vis_retain_mode(0)
+            .expect("the documented VISRETAINMODE default is in range");
         // `QPMODE`/`QPLOCATION` are persisted registry-style root preferences:
         // a real clear drops both leaves and returns the session mirrors to
         // their documented `-1`/`0` defaults.
@@ -203,6 +211,11 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_show_layer_usage(previous_show_layer_usage);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_vis_retain_mode(previous_vis_retain_mode)
+                .expect("a stored VISRETAINMODE is in range");
             self.controller
                 .borrow_mut()
                 .session

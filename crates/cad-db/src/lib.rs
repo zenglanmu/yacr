@@ -37,6 +37,7 @@ mod validate;
 mod xref;
 mod xref_bind;
 mod xref_replace;
+mod xref_visretain_mode;
 
 pub use bim::*;
 pub use bounds::*;
@@ -59,6 +60,7 @@ pub use validate::*;
 pub use xref::*;
 pub use xref_bind::*;
 pub use xref_replace::*;
+pub use xref_visretain_mode::*;
 
 #[cfg(test)]
 mod tests;

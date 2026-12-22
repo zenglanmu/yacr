@@ -4,9 +4,9 @@
 // Right column: `Xref Layer Settings`, `Override Display Settings`, `Dialog Settings`.
 // Every field, label, control type and pair of columns follows that layout.
 //
-// The modelled controls read six system variables from the live status
-// (`LAYEREVALCTL`, `LAYEREVAL`, `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`,
-// `SHOWLAYERUSAGE`) and edit a local draft. `OK` writes only the changed rows
+// The modelled controls read seven system variables from the live status
+// (`LAYEREVALCTL`, `LAYEREVAL`, `LAYERNOTIFY`, `VISRETAIN`, `VISRETAINMODE`,
+// `XREFOVERRIDE`, `SHOWLAYERUSAGE`) and edit a local draft. `OK` writes only the changed rows
 // through `SETVAR NAME VALUE`, one awaited command at a time; a failure keeps
 // the dialog open with the host's own message. Controls whose row is missing
 // or malformed stay disabled with a short neutral "Currently unavailable"
@@ -24,6 +24,7 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
   LAYER_NOTIFY_BITS,
+  VISRETAIN_MODE_BITS,
   layerSettingsDraft,
   layerSettingsFromStatus,
   layerSettingsSetCommands,
@@ -33,8 +34,11 @@ import {
   setNotifyEnabled,
   setRetain,
   setShowUsage,
+  setVisRetainReloadEnabled,
   setXrefOverride,
   toggleNotifyBit,
+  toggleVisRetainModeBit,
+  visRetainReloadEnabled,
 } from '../layers/layer-settings.ts';
 import type {
   LayerSettingsDraft,
@@ -97,16 +101,58 @@ export const LAYER_SETTINGS_NEW_LAYER_CHECKS: readonly LayerSettingsToggleSpec[]
  * then right, with `Description` alone in the final left cell.
  */
 export const LAYER_SETTINGS_XREF_PROPERTIES: readonly LayerSettingsToggleSpec[] = [
-  { id: 'on-off', labelKey: 'layers.settings.xref.prop.on_off' },
-  { id: 'color', labelKey: 'layers.settings.xref.prop.color' },
-  { id: 'freeze-thaw', labelKey: 'layers.settings.xref.prop.freeze_thaw' },
-  { id: 'linetype', labelKey: 'layers.settings.xref.prop.linetype' },
-  { id: 'lock-unlock', labelKey: 'layers.settings.xref.prop.lock_unlock' },
-  { id: 'lineweight', labelKey: 'layers.settings.xref.prop.lineweight' },
-  { id: 'plot-no-plot', labelKey: 'layers.settings.xref.prop.plot_no_plot' },
-  { id: 'transparency', labelKey: 'layers.settings.xref.prop.transparency' },
-  { id: 'new-vp-freeze', labelKey: 'layers.settings.xref.prop.new_vp_freeze' },
-  { id: 'plot-style', labelKey: 'layers.settings.xref.prop.plot_style' },
+  {
+    id: 'on-off',
+    labelKey: 'layers.settings.xref.prop.on_off',
+    bit: VISRETAIN_MODE_BITS.onOff,
+  },
+  {
+    id: 'color',
+    labelKey: 'layers.settings.xref.prop.color',
+    bit: VISRETAIN_MODE_BITS.color,
+  },
+  {
+    id: 'freeze-thaw',
+    labelKey: 'layers.settings.xref.prop.freeze_thaw',
+    bit: VISRETAIN_MODE_BITS.freezeThaw,
+  },
+  {
+    id: 'linetype',
+    labelKey: 'layers.settings.xref.prop.linetype',
+    bit: VISRETAIN_MODE_BITS.linetype,
+  },
+  {
+    id: 'lock-unlock',
+    labelKey: 'layers.settings.xref.prop.lock_unlock',
+    bit: VISRETAIN_MODE_BITS.lockUnlock,
+  },
+  {
+    id: 'lineweight',
+    labelKey: 'layers.settings.xref.prop.lineweight',
+    bit: VISRETAIN_MODE_BITS.lineweight,
+  },
+  {
+    id: 'plot-no-plot',
+    labelKey: 'layers.settings.xref.prop.plot_no_plot',
+    bit: VISRETAIN_MODE_BITS.plotNoPlot,
+  },
+  {
+    id: 'transparency',
+    labelKey: 'layers.settings.xref.prop.transparency',
+    bit: VISRETAIN_MODE_BITS.transparency,
+  },
+  {
+    id: 'new-vp-freeze',
+    labelKey: 'layers.settings.xref.prop.new_vp_freeze',
+    bit: VISRETAIN_MODE_BITS.newVpFreeze,
+  },
+  {
+    id: 'plot-style',
+    labelKey: 'layers.settings.xref.prop.plot_style',
+    bit: VISRETAIN_MODE_BITS.plotStyle,
+  },
+  // Description has no layer field in this database: no bit is wired and the
+  // checkbox stays disabled with the short neutral reason.
   { id: 'description', labelKey: 'layers.settings.xref.prop.description' },
 ];
 
@@ -175,6 +221,22 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
   const notifyEnabled = activeDraft !== null
     && activeDraft.notify !== null
     && activeDraft.notify !== 0;
+  // `VISRETAINMODE` only applies while `VISRETAIN` keeps overrides; its group
+  // stays disabled when the user picks "Don't retain" (the value is kept in
+  // the draft and becomes editable again when "Retain" is selected).
+  const visRetainMissing = fieldDisabled('visRetainMode');
+  const retainMissing = fieldDisabled('retain');
+  const reloadDisabled = visRetainMissing
+    || retainMissing
+    || activeDraft?.retain === false;
+  const reloadTitle = visRetainMissing || retainMissing
+    ? unavailable
+    : activeDraft?.retain === false
+      ? t('layers.settings.xref.reload_retain_hint')
+      : undefined;
+  const reloadDescribedBy = visRetainMissing || retainMissing ? describedBy : undefined;
+  const reloadChecked = activeDraft !== null
+    && visRetainReloadEnabled(activeDraft.visRetainMode);
 
   function update(next: (current: LayerSettingsDraft) => LayerSettingsDraft) {
     if (live === null) return;
@@ -415,31 +477,46 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
                   />
                   <span>{t('layers.settings.xref.retain')}</span>
                 </label>
-                <label className="layer-settings__check layer-settings__indent" title={unavailable}>
+                <label className="layer-settings__check layer-settings__indent" title={reloadTitle}>
                   <input
                     type="checkbox"
-                    disabled
-                    title={unavailable}
-                    aria-describedby={describedBy}
+                    checked={reloadChecked}
+                    disabled={reloadDisabled}
+                    title={reloadTitle}
+                    aria-describedby={reloadDescribedBy}
+                    onChange={event => update(draft => setVisRetainReloadEnabled(draft, event.target.checked))}
                   />
                   <span>{t('layers.settings.xref.reload_except_overrides')}</span>
                 </label>
                 <div className="layer-settings__grid layer-settings__grid--indent">
-                  {LAYER_SETTINGS_XREF_PROPERTIES.map(item => (
-                    <label
-                      key={item.id}
-                      className={['layer-settings__check', item.wide ? 'layer-settings__check--wide' : ''].filter(Boolean).join(' ')}
-                      title={unavailable}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled
-                        title={unavailable}
-                        aria-describedby={describedBy}
-                      />
-                      <span>{t(item.labelKey)}</span>
-                    </label>
-                  ))}
+                  {LAYER_SETTINGS_XREF_PROPERTIES.map(item => {
+                    const unsupported = item.bit === undefined;
+                    const checked = !unsupported
+                      && activeDraft !== null
+                      && activeDraft.visRetainMode !== null
+                      && (activeDraft.visRetainMode & (item.bit ?? 0)) !== 0;
+                    const disabled = unsupported || reloadDisabled;
+                    const title = unsupported
+                      ? unavailable
+                      : reloadTitle;
+                    return (
+                      <label
+                        key={item.id}
+                        className={['layer-settings__check', item.wide ? 'layer-settings__check--wide' : ''].filter(Boolean).join(' ')}
+                        title={title}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={disabled}
+                          title={title}
+                          aria-describedby={unsupported ? describedBy : reloadDescribedBy}
+                          onChange={() => update(draft => toggleVisRetainModeBit(draft, item.bit ?? 0))}
+                        />
+                        <span>{t(item.labelKey)}</span>
+                      </label>
+                    );
+                  })}
                 </div>
                 <label className="layer-settings__check layer-settings__radio layer-settings__radio--group-end" title={fieldTitle('retain')}>
                   <input

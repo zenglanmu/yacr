@@ -99,6 +99,7 @@ fn xref_options_for(input: &Path) -> Option<Arc<XrefOptions>> {
         roots: vec![dir],
         max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
         total_bytes_budget: XREF_TOTAL_BYTES_BUDGET,
+        visretain_mode: 0,
     }))
 }
 

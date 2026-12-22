@@ -20,7 +20,7 @@ mod erase_snapshot;
 mod file_settings;
 // The `HPASSOC` hatch-associativity switch (persisted root preference mirror).
 mod hatch_assoc;
-// The `LAYEREVALCTL`/`SHOWLAYERUSAGE` preference mirrors.
+// The `LAYEREVALCTL`/`SHOWLAYERUSAGE`/`VISRETAINMODE` preference mirrors.
 mod layer_preferences;
 // The stored-only Layer Settings saved in the drawing (`LAYEREVAL`,
 // `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`).

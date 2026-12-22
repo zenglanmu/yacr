@@ -31,12 +31,12 @@ mod tests {
             "file:///tmp/plan.dwg",
         ] {
             assert!(
-                xref_options_for(&target(opaque)).is_none(),
+                xref_options_for(&target(opaque), 0).is_none(),
                 "a scheme handle must not produce an xref policy: {opaque}"
             );
         }
         // A path-less handle stays `None` exactly as before.
-        assert!(xref_options_for(&target("")).is_none());
+        assert!(xref_options_for(&target(""), 0).is_none());
     }
 }
 mod open_configured_drawing;

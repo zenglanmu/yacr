@@ -200,8 +200,9 @@ impl CadSession {
                 };
                 self.write_zoom_wheel(SYSVDLG_SELECTOR, reversed)
             }
-            // `LAYEREVALCTL` / `SHOWLAYERUSAGE`: the single-edit form writes
-            // through the same persisted root-preference path `SETVAR` uses.
+            // `LAYEREVALCTL` / `SHOWLAYERUSAGE` / `VISRETAINMODE`: the
+            // single-edit form writes through the same persisted
+            // root-preference path `SETVAR` uses.
             SysVarDialogArgument::Apply(assignments)
                 if assignments.len() == 1
                     && (assignments[0]
@@ -211,7 +212,11 @@ impl CadSession {
                         || assignments[0]
                             .name
                             .trim()
-                            .eq_ignore_ascii_case("SHOWLAYERUSAGE")) =>
+                            .eq_ignore_ascii_case("SHOWLAYERUSAGE")
+                        || assignments[0]
+                            .name
+                            .trim()
+                            .eq_ignore_ascii_case("VISRETAINMODE")) =>
             {
                 let name = assignments[0].name.trim().to_ascii_uppercase();
                 let value = assignments[0].value.trim();
@@ -229,7 +234,7 @@ impl CadSession {
                         ));
                     };
                     self.write_layer_eval_ctl(SYSVDLG_SELECTOR, enabled)
-                } else {
+                } else if name == "SHOWLAYERUSAGE" {
                     let Some(enabled) = cad_app::SessionState::parse_show_layer_usage(value) else {
                         return self.refuse_argument(format!(
                             "sysvdlg.invalid_value: SHOWLAYERUSAGE needs 0 or 1, got '{value}'; \
@@ -237,6 +242,14 @@ impl CadSession {
                         ));
                     };
                     self.write_show_layer_usage(SYSVDLG_SELECTOR, enabled)
+                } else {
+                    let Some(mode) = cad_app::SessionState::parse_vis_retain_mode(value) else {
+                        return self.refuse_argument(format!(
+                            "sysvdlg.invalid_value: VISRETAINMODE needs one integer in 0..=2047, \
+                             got '{value}'; nothing was written"
+                        ));
+                    };
+                    self.write_vis_retain_mode(SYSVDLG_SELECTOR, mode)
                 }
             }
             // `VPLAYEROVERRIDES` is read-only: refuse by name before dispatch.

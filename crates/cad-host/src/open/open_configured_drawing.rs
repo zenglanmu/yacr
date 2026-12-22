@@ -162,7 +162,7 @@ impl HostCore {
         // Import-only external-reference policy for this delivery: a real host
         // path gets the native filesystem carrier rooted at the drawing's own
         // directory; a path-less (browser/external-byte) open gets `None`.
-        let xref = xref_options_for(&target);
+        let xref = xref_options_for(&target, self.vis_retain_mode());
         // Install the effective `import.maxMeshEdges` before the worker captures
         // its request: one open must never split across two budgets.
         self.install_import_limits();

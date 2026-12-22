@@ -13,7 +13,7 @@ use super::RootPreferences;
 use super::*;
 use cad_domain::{CadError, CadResult};
 
-/// Merge the eighteen host-owned leaves into the projected preference document.
+/// Merge the nineteen host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -92,6 +92,17 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("qpLocation");
+        }
+    }
+    match preferences.vis_retain_mode {
+        Some(mode) => {
+            object.insert(
+                "visRetainMode".to_string(),
+                serde_json::Value::Number(serde_json::Number::from(u64::from(mode))),
+            );
+        }
+        None => {
+            object.remove("visRetainMode");
         }
     }
     match &preferences.quick_properties_customization {
