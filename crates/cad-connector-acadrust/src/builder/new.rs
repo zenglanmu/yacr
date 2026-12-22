@@ -304,8 +304,9 @@ impl<'a> ImporterBuilder<'a> {
     /// `retain_xref_visibility` defaults to `true` in acadrust (the documented
     /// VISRETAIN initial value), so only an explicit `false` stores the key; an
     /// ordinary source keeps the lower minor tier and writes no file-settings
-    /// key. The value is stored only: this build's xref merge behavior is
-    /// unchanged (`VISRETAIN` is not consumed by the reload path).
+    /// key. The open-time splice reads the same header field directly to decide
+    /// whether existing host xref-dependent layer rows keep their overrides
+    /// (true) or take the referenced layer's attributes (false).
     pub(crate) fn read_layer_settings(&mut self) {
         if !self.acad.header.retain_xref_visibility {
             self.builder.set_retain_xref_visibility(false);

@@ -1,8 +1,10 @@
 //! Layer Settings at the `cad-app` command layer: the six modelled system
 //! variables, their documented defaults, the strict value grammars, the typed
 //! `LayerSettings` drawing write, SYSVDLG multi-assignments and the Viewer
-//! refusal. The stored-only boundary (no evaluation/notification/xref/ByLayer
-//! behavior) and the durable host round trip are pinned in `cad-host`.
+//! refusal. `VISRETAIN` is consumed by the xref attach/reload merge;
+//! `LAYEREVAL`/`LAYERNOTIFY`/`XREFOVERRIDE` stay stored-only (no evaluation,
+//! notification or ByLayer behavior). The durable host round trip is pinned
+//! in `cad-host`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

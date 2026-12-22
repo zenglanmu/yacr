@@ -1,6 +1,5 @@
-//! The four stored-only Layer Settings saved in the drawing:
-//! `LAYEREVAL`, `LAYERNOTIFY`, `VISRETAIN` and `XREFOVERRIDE` (minor 76
-//! `variables.file_settings` keys).
+//! The four Layer Settings saved in the drawing: `LAYEREVAL`, `LAYERNOTIFY`,
+//! `VISRETAIN` and `XREFOVERRIDE` (minor 76 `variables.file_settings` keys).
 //!
 //! The values live on [`SessionState`] while a document is open (the live
 //! owner) and are written/read through the `.ymodel` header exactly like the
@@ -8,10 +7,11 @@
 //! through the strict setters below; the host's existing file-settings sync
 //! marks the document header dirty and the archive carries the values.
 //!
-//! **Stored-only boundary:** this build keeps and round-trips the values, but
-//! it does not run new-layer evaluation or produce new-layer notifications,
-//! does not reload xref layers from `VISRETAIN`, and does not evaluate
-//! `XREFOVERRIDE` as ByLayer.
+//! **Behavior boundary:** `VISRETAIN` is consumed by the xref attach/reload
+//! merge (`1` keeps host overrides on xref-dependent layers, `0` replaces
+//! their attributes from the referenced drawing). `LAYEREVAL`/`LAYERNOTIFY`
+//! run no new-layer evaluation or notification, and `XREFOVERRIDE` is not
+//! evaluated as ByLayer.
 
 use cad_domain::{CadError, CadResult};
 

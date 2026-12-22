@@ -842,3 +842,5 @@ fn reload_is_refused_in_viewer_mode() {
     assert!(matches!(error, CadError::PermissionDenied));
     assert_eq!(revision(&app), Revision(0));
 }
+
+mod visretain;

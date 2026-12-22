@@ -8893,7 +8893,7 @@
   "system_variables.desc.layerevalctl": "开启（1）或关闭（0）新图层评估。随用户设置保存；新图层通知当前不可用。",
   "system_variables.desc.layernotify": "检查新图层的事件位码：1 打印警报，2 打开，4 附着/重载外部参照，8 恢复图层状态，16 保存，32 插入。随图形保存；通知当前不可用。",
   "system_variables.desc.showlayerusage": "1 标记图形中未使用的图层，0 不显示空图层标记。随用户设置保存；图层面板据此显示。",
-  "system_variables.desc.visretain": "1 在重载外部参照时保留对外部参照图层特性的替代，0 丢弃。随图形保存；外部参照重载行为当前不可用。",
+  "system_variables.desc.visretain": "1 在重载外部参照时保留对外部参照图层特性的替代，0 重载时用源图形的图层特性更新外部参照图层。随图形保存，并在附着或重载外部参照时生效。",
   "system_variables.desc.xrefoverride": "1 将外部参照对象特性视为随图层，0 保留其存储特性。随图形保存；显示行为当前不可用。",
   "quick_properties.customize.title": "快速特性自定义",
   "quick_properties.customize.objects": "对象类型",

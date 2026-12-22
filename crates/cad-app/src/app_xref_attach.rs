@@ -374,12 +374,17 @@ impl Application {
             XrefPathType::Full => None,
             other => Some(other),
         };
+        // The session is the live owner of the drawing's `VISRETAIN` value;
+        // an attachment follows it when an existing xref-dependent layer row
+        // is reused under the new reference's namespace.
+        let visretain = session.visretain();
         let job = XrefAttachJob {
             name: name.to_string(),
             overlay: spec.overlay,
             new_raw_path: saved_path,
             resolved_path: resolved_path.clone(),
             path_type: stored_path_type,
+            visretain,
             drawing: loaded.drawing,
             placement_layer,
             placement_transform,
@@ -422,6 +427,7 @@ impl Application {
             entity_rows,
             display_states,
             new_layers,
+            updated_layers,
             removed_layers,
             removed_xref_rows,
             xref_rows,
@@ -448,6 +454,14 @@ impl Application {
                 id,
                 before: Some(row),
                 after: None,
+            });
+        }
+        for (id, before, after) in updated_layers {
+            layer_changes.push((id, Some(after.clone())));
+            layer_patches.push(LayerPatch {
+                id,
+                before: Some(before),
+                after: Some(after),
             });
         }
         for (id, row) in removed_blocks {
