@@ -7,7 +7,8 @@
 // current selection; the Edit tab groups the real name/colour/opacity/texture
 // fields and their `MATERIAL ...` commands, with the official fields that have
 // no document value rendered as disabled rows. No values are fabricated and the
-// thumbnail preview mode is session-only chrome state.
+// thumbnail preview mode is chrome-local and remembered per browser profile
+// (never document state), shared by the Select grid and the Edit preview.
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -220,6 +221,9 @@ export function MaterialsBody() {
       }
     : selectedEntry;
   const selectedFaces = previewEntry === null ? null : materialCubeFaces(previewEntry);
+  const previewShape = previewEntry === null
+    ? null
+    : materialThumbnailShape(thumbnailMode, previewEntry);
   const textureValid = editDraft !== null && materialTextureKeyValid(editDraft.texture);
   const saveCommands = material === null || editDraft === null
     ? null
@@ -361,8 +365,16 @@ export function MaterialsBody() {
         role="img"
         aria-label={t('concept.materials.panel.preview_label')}
       >
-        {previewEntry !== null && selectedFaces !== null
-          ? renderCube(selectedFaces, 'concept-materialsPanel__cube--preview')
+        {previewEntry !== null && selectedFaces !== null && previewShape !== null
+          ? (previewShape === 'cube'
+              ? renderCube(selectedFaces, 'concept-materialsPanel__cube--preview')
+              : (
+                  <span
+                    className="concept-materialsPanel__flat concept-materialsPanel__flat--preview"
+                    style={{ backgroundColor: previewEntry.color, opacity: selectedFaces.opacity }}
+                    aria-hidden="true"
+                  />
+                ))
           : null}
         {previewEntry !== null && previewEntry.texture !== null ? (
           <span

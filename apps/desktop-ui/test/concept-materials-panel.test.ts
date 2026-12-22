@@ -1,6 +1,7 @@
 // The Materials tray panel: source filtering and de-duplication, the CSS preview
-// cube colour mapping, the real NEW/COPY lines, the session-only thumbnail mode,
-// Select/Edit wiring, the stylesheet metrics and the bilingual copy.
+// cube colour mapping, the real NEW/COPY lines, the chrome-local persisted
+// thumbnail mode, Select/Edit wiring, the stylesheet metrics and the bilingual
+// copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -139,7 +140,7 @@ test('the toolbar builds real unique NEW/COPY lines that pass chrome admission',
   }
 });
 
-test('the thumbnail preview mode is session-only and really changes the drawn shape', () => {
+test('the thumbnail preview mode really changes the drawn shape and resets to Cube', () => {
   resetMaterialThumbnailMode();
   assert.equal(materialThumbnailModeSnapshot(), 'cube');
   let calls = 0;
@@ -165,12 +166,25 @@ test('the thumbnail preview mode is session-only and really changes the drawn sh
   assert.equal(materialThumbnailModeSnapshot(), 'cube');
 });
 
-test('the preview mode never persists and the helper module never writes the document', async () => {
+test('the panel keeps storage access in its helper module and never writes the document', async () => {
   const helper = await readModule('domains/concept/materials-panel.ts');
   const code = helper
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
+  assert.match(code, /from '\.\/material-preview-storage\.ts'/, 'storage lives in its own module');
+  assert.match(code, /loadMaterialThumbnailMode\(\)/);
+  assert.match(code, /saveMaterialThumbnailMode\(next\)/);
+  assert.match(code, /clearMaterialPreviewStorage\(\)/);
+  assert.doesNotMatch(helper, /session-only/i, 'the stale session-only claim is gone');
   assert.doesNotMatch(code, /localStorage|sessionStorage|cad_command|cad_set_|invoke\(/);
+
+  const storage = await readModule('domains/concept/material-preview-storage.ts');
+  const storageCode = storage
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  assert.match(storageCode, /'yacr\.concept\.materialsView'/);
+  assert.match(storageCode, /localStorage/);
+  assert.doesNotMatch(storageCode, /cad_command|cad_set_|invoke\(/);
 });
 
 test('the Edit tab accepts only canonical texture keys and maps opacity honestly', () => {

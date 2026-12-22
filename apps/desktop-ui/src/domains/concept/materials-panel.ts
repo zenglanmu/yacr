@@ -3,10 +3,20 @@
 // The document rows stay authoritative through `cad_materials`; this module only
 // derives the visible palette (source filter, merged de-duplication, name order),
 // the real `MATERIAL ... NEW|COPY` builders for the toolbar, and the CSS face
-// colours for the preview cube. Nothing here writes the document or persists
-// state: the thumbnail preview mode is a session-only module value.
+// colours for the preview cube. The thumbnail preview mode is chrome-local
+// state remembered through `material-preview-storage.ts` (localStorage in this
+// browser profile, never the document or a host write); nothing here writes
+// the document.
 import { materialEditCommands } from './materials.ts';
 import type { DocumentMaterial, MaterialDraft } from './materials.ts';
+import {
+  MATERIAL_THUMBNAIL_DEFAULT_MODE,
+  MATERIAL_THUMBNAIL_MODES,
+  clearMaterialPreviewStorage,
+  loadMaterialThumbnailMode,
+  saveMaterialThumbnailMode,
+} from './material-preview-storage.ts';
+import type { MaterialThumbnailMode } from './material-preview-storage.ts';
 import {
   builtinMaterialRows,
   duplicateMaterialName,
@@ -15,6 +25,9 @@ import {
   parseHexColor,
   sortMaterialRowsByName,
 } from '../../cad/materials-browser.ts';
+
+export { MATERIAL_THUMBNAIL_MODES };
+export type { MaterialThumbnailMode };
 
 /** The three real list sources the Select tab dropdown offers. */
 export type MaterialPaletteSource = 'document' | 'builtin' | 'all';
@@ -233,15 +246,6 @@ export function materialUnavailableLabelKey(field: MaterialUnavailableField): st
   return `concept.materials.edit_unavailable.${field}`;
 }
 
-/** The three preview modes offered by the right-click/gear menu. */
-export type MaterialThumbnailMode = 'auto' | 'cube' | 'flat';
-
-export const MATERIAL_THUMBNAIL_MODES: readonly MaterialThumbnailMode[] = Object.freeze([
-  'auto',
-  'cube',
-  'flat',
-]);
-
 /** The shape a tile actually draws in the given mode. */
 export function materialThumbnailShape(
   mode: MaterialThumbnailMode,
@@ -259,29 +263,58 @@ export function materialThumbnailModeLabelKey(mode: MaterialThumbnailMode): stri
   return `concept.materials.panel.mode.${mode}`;
 }
 
-// Session-only chrome state. This is deliberately not written to the document,
-// localStorage or any host table: a reload starts at the default Cube mode.
-let thumbnailMode: MaterialThumbnailMode = 'cube';
+// Chrome-local preview state. The chosen mode is remembered per browser profile
+// through `material-preview-storage.ts` (localStorage), never written to the
+// document or a host table. Storage that is unavailable or throws degrades to
+// in-memory state silently; there is no cross-tab synchronization.
+let thumbnailMode: MaterialThumbnailMode | null = null;
 const modeListeners = new Set<() => void>();
 
-export function materialThumbnailModeSnapshot(): MaterialThumbnailMode {
+function ensureThumbnailModeLoaded(): MaterialThumbnailMode {
+  if (thumbnailMode === null) thumbnailMode = loadMaterialThumbnailMode();
   return thumbnailMode;
 }
 
+export function materialThumbnailModeSnapshot(): MaterialThumbnailMode {
+  return ensureThumbnailModeLoaded();
+}
+
 export function setMaterialThumbnailMode(next: MaterialThumbnailMode): void {
-  if (!MATERIAL_THUMBNAIL_MODES.includes(next) || next === thumbnailMode) return;
+  const current = ensureThumbnailModeLoaded();
+  if (!MATERIAL_THUMBNAIL_MODES.includes(next) || next === current) return;
   thumbnailMode = next;
-  for (const listener of modeListeners) listener();
+  saveMaterialThumbnailMode(next);
+  for (const listener of [...modeListeners]) listener();
 }
 
 export function subscribeMaterialThumbnailMode(listener: () => void): () => void {
+  ensureThumbnailModeLoaded();
   modeListeners.add(listener);
   return () => { modeListeners.delete(listener); };
 }
 
-/** Reset the session-only mode to the default Cube. */
+/**
+ * Reset the remembered mode to the default Cube and forget the stored choice,
+ * so a reload starts at Cube too.
+ */
 export function resetMaterialThumbnailMode(): void {
-  if (thumbnailMode === 'cube') return;
-  thumbnailMode = 'cube';
-  for (const listener of modeListeners) listener();
+  const current = ensureThumbnailModeLoaded();
+  clearMaterialPreviewStorage();
+  if (current === MATERIAL_THUMBNAIL_DEFAULT_MODE) return;
+  thumbnailMode = MATERIAL_THUMBNAIL_DEFAULT_MODE;
+  for (const listener of [...modeListeners]) listener();
+}
+
+/**
+ * Test hook: re-read the stored choice as a fresh launch would and notify only
+ * when the value really changed.
+ */
+export function reloadMaterialThumbnailModeFromStorage(): MaterialThumbnailMode {
+  const previous = ensureThumbnailModeLoaded();
+  const next = loadMaterialThumbnailMode();
+  if (next !== previous) {
+    thumbnailMode = next;
+    for (const listener of [...modeListeners]) listener();
+  }
+  return next;
 }

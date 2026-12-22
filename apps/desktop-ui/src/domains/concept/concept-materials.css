@@ -269,6 +269,9 @@
   border: 1px solid rgba(0, 0, 0, .35);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
 }
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__flat--preview {
+  width: 68px;
+}
 
 /* Edit tab: the official grouping, the real colour/opacity/texture controls
    and the greyed official rows that have no document value behind them. */
