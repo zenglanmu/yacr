@@ -15,15 +15,19 @@ import {
   CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayForPanel,
   conceptTrayMenuRows,
+  deleteConceptTray,
   listConceptTrays,
+  subscribeConceptTrayLayout,
 } from './tray-layout.ts';
 
 const LISTENERS = new Set<() => void>();
 const SELECTION_LISTENERS = new Set<() => void>();
 const NEW_INPUT_LISTENERS = new Set<() => void>();
+const DELETE_CONFIRM_LISTENERS = new Set<() => void>();
 let windowOpen = false;
 let selectedTrayId = CONCEPT_DEFAULT_TRAY_ID;
 let newInputOpen = false;
+let pendingDeleteTrayId: string | null = null;
 
 function publishOpen(next: boolean): void {
   if (windowOpen === next) return;
@@ -43,6 +47,28 @@ function publishNewInput(next: boolean): void {
   for (const listener of [...NEW_INPUT_LISTENERS]) listener();
 }
 
+function publishDeleteConfirm(next: string | null): void {
+  if (pendingDeleteTrayId === next) return;
+  pendingDeleteTrayId = next;
+  for (const listener of [...DELETE_CONFIRM_LISTENERS]) listener();
+}
+
+// Another window (or a layout reset) can remove a tray while its confirmation
+// step is open; drop the step as soon as that happens so the id cannot be
+// reused by a later tray.
+subscribeConceptTrayLayout(() => {
+  if (pendingDeleteTrayId !== null
+    && !listConceptTrays().some(tray => tray.id === pendingDeleteTrayId)) {
+    publishDeleteConfirm(null);
+  }
+  // A tray deleted elsewhere (or a layout reset) must not leave a stale
+  // selection behind that a later tray could reuse by id.
+  if (selectedTrayId !== CONCEPT_DEFAULT_TRAY_ID
+    && !listConceptTrays().some(tray => tray.id === selectedTrayId)) {
+    publishSelection(CONCEPT_DEFAULT_TRAY_ID);
+  }
+});
+
 /** Whether the Manage Trays window is currently shown. */
 export function manageTraysDialogOpen(): boolean {
   return windowOpen;
@@ -56,6 +82,8 @@ export function subscribeManageTraysDialog(listener: () => void): () => void {
 
 /** Open the Manage Trays window; already open is a no-op. */
 export function openManageTraysDialog(): void {
+  if (windowOpen) return;
+  publishDeleteConfirm(null);
   publishOpen(true);
 }
 
@@ -63,6 +91,7 @@ export function openManageTraysDialog(): void {
 export function closeManageTraysDialog(): void {
   publishOpen(false);
   publishNewInput(false);
+  publishDeleteConfirm(null);
 }
 
 /** The selected tray id, falling back to Default Tray if the tray went away. */
@@ -86,6 +115,7 @@ export function selectManageTraysTray(id: string): boolean {
   }
   if (selectedTrayId === id) return false;
   publishSelection(id);
+  publishDeleteConfirm(null);
   return true;
 }
 
@@ -102,6 +132,7 @@ export function subscribeManageTraysNewInput(listener: () => void): () => void {
 
 /** Open the inline New Tray name form; already open is a no-op. */
 export function openManageTraysNewInput(): void {
+  publishDeleteConfirm(null);
   publishNewInput(true);
 }
 
@@ -117,6 +148,66 @@ export function closeManageTraysNewInput(): void {
 export function openManageTraysDialogForNewTray(): void {
   openManageTraysDialog();
   openManageTraysNewInput();
+}
+
+/**
+ * The custom tray awaiting delete confirmation, or null when there is none,
+ * when it is no longer the selected tray or when the tray went away (another
+ * window removed it, or the layout was reset).
+ */
+export function manageTraysDeleteConfirmTrayId(): string | null {
+  if (pendingDeleteTrayId === null) return null;
+  if (pendingDeleteTrayId === CONCEPT_DEFAULT_TRAY_ID) return null;
+  if (pendingDeleteTrayId !== manageTraysSelectedTrayId()) return null;
+  const exists = listConceptTrays().some(tray => tray.id === pendingDeleteTrayId);
+  return exists ? pendingDeleteTrayId : null;
+}
+
+/** Subscribe to the delete confirmation target; returns the unsubscribe function. */
+export function subscribeManageTraysDeleteConfirm(listener: () => void): () => void {
+  DELETE_CONFIRM_LISTENERS.add(listener);
+  return () => { DELETE_CONFIRM_LISTENERS.delete(listener); };
+}
+
+/**
+ * Ask to delete the selected custom tray. This only opens the confirmation
+ * step; the tray is untouched until `confirmManageTraysDelete`. Default Tray,
+ * unknown ids and a tray that is not the current selection are refused.
+ */
+export function requestManageTraysDelete(id: string): boolean {
+  if (typeof id !== 'string' || id === CONCEPT_DEFAULT_TRAY_ID) return false;
+  if (id !== manageTraysSelectedTrayId()) return false;
+  if (!listConceptTrays().some(tray => tray.id === id)) return false;
+  if (pendingDeleteTrayId === id) return false;
+  publishDeleteConfirm(id);
+  return true;
+}
+
+/** Cancel the delete confirmation without touching the tray or the selection. */
+export function cancelManageTraysDelete(): void {
+  publishDeleteConfirm(null);
+}
+
+/**
+ * Delete the tray the confirmation step is for. The existing
+ * `deleteConceptTray` call is the only place a tray is removed: its panels
+ * return to Default Tray, the selection goes back to Default Tray, and a
+ * refusal (the tray went away in the meantime) clears the confirmation and
+ * reports `false` without changing the selection.
+ */
+export function confirmManageTraysDelete(): boolean {
+  const id = manageTraysDeleteConfirmTrayId();
+  if (id === null) {
+    publishDeleteConfirm(null);
+    return false;
+  }
+  if (!deleteConceptTray(id)) {
+    publishDeleteConfirm(null);
+    return false;
+  }
+  publishDeleteConfirm(null);
+  selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID);
+  return true;
 }
 
 /** One row of the panel checklist for the selected tray. */

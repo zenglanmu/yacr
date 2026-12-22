@@ -10,18 +10,32 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
+  cancelManageTraysDelete,
   closeManageTraysDialog,
+  confirmManageTraysDelete,
+  manageTraysDeleteConfirmTrayId,
   manageTraysDialogOpen,
   manageTraysPanelRows,
+  manageTraysSelectedTrayId,
   openManageTraysDialog,
+  openManageTraysNewInput,
+  requestManageTraysDelete,
+  selectManageTraysTray,
+  subscribeManageTraysDeleteConfirm,
   subscribeManageTraysDialog,
 } from '../src/domains/concept/manage-trays-dialog.ts';
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
 import {
+  CONCEPT_DEFAULT_TRAY_ID,
+  conceptTrayForPanel,
   conceptTrayLayoutSnapshot,
   conceptTrayPanelIds,
+  createConceptTray,
+  deleteConceptTray,
   isConceptTrayPanelVisible,
+  listConceptTrays,
   resetConceptTrayPanels,
+  setConceptTrayPanel,
   setConceptTrayPanelVisible,
 } from '../src/domains/concept/tray-layout.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
@@ -36,8 +50,11 @@ async function fixture() {
 }
 
 function restoreDefaults() {
-  resetConceptTrayPanels();
+  cancelManageTraysDelete();
   closeManageTraysDialog();
+  selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID);
+  resetConceptTrayPanels();
+  selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID);
 }
 
 test('the Manage Trays open flag notifies only on transitions', () => {
@@ -85,6 +102,117 @@ test('the Dialogs rows follow CONCEPT_TRAY order and the live visibility store',
   restoreDefaults();
 });
 
+test('Delete opens a confirmation step and only Confirm removes the tray', () => {
+  restoreDefaults();
+  openManageTraysDialog();
+  const id = createConceptTray('Work');
+  assert.ok(id);
+  assert.equal(setConceptTrayPanel(id, 'concept.materials', true), true);
+  assert.equal(setConceptTrayPanel(id, 'concept.scenes', true), true);
+  assert.equal(selectManageTraysTray(id), true);
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+
+  assert.equal(requestManageTraysDelete(id), true);
+  assert.equal(manageTraysDeleteConfirmTrayId(), id);
+  assert.equal(listConceptTrays().some(tray => tray.id === id), true, 'Delete asks first');
+  assert.equal(conceptTrayForPanel('concept.materials'), id, 'panels stay in the tray');
+  assert.equal(manageTraysSelectedTrayId(), id, 'selection is unchanged');
+
+  assert.equal(confirmManageTraysDelete(), true);
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(listConceptTrays().some(tray => tray.id === id), false);
+  assert.equal(conceptTrayForPanel('concept.materials'), CONCEPT_DEFAULT_TRAY_ID);
+  assert.equal(conceptTrayForPanel('concept.scenes'), CONCEPT_DEFAULT_TRAY_ID);
+  assert.equal(isConceptTrayPanelVisible('concept.materials'), true);
+  assert.equal(isConceptTrayPanelVisible('concept.scenes'), true);
+  assert.equal(manageTraysSelectedTrayId(), CONCEPT_DEFAULT_TRAY_ID);
+  assert.equal(confirmManageTraysDelete(), false, 'a finished confirmation cannot delete again');
+  restoreDefaults();
+});
+
+test('Cancel and every way out clear the confirmation without deleting or moving the selection', () => {
+  restoreDefaults();
+  openManageTraysDialog();
+  const id = createConceptTray('Work');
+  assert.ok(id);
+  assert.equal(selectManageTraysTray(id), true);
+
+  let calls = 0;
+  const off = subscribeManageTraysDeleteConfirm(() => { calls += 1; });
+  assert.equal(requestManageTraysDelete(id), true);
+  assert.equal(calls, 1);
+  assert.equal(requestManageTraysDelete(id), false, 'asking twice for the same tray is a no-op');
+  assert.equal(calls, 1);
+  cancelManageTraysDelete();
+  assert.equal(calls, 2);
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(listConceptTrays().some(tray => tray.id === id), true);
+  assert.equal(manageTraysSelectedTrayId(), id);
+  cancelManageTraysDelete();
+  assert.equal(calls, 2, 'cancelling with nothing pending is a no-op');
+
+  // Switching selection clears the confirmation.
+  assert.equal(requestManageTraysDelete(id), true);
+  assert.equal(selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID), true);
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(listConceptTrays().some(tray => tray.id === id), true);
+
+  // New clears it too.
+  assert.equal(selectManageTraysTray(id), true);
+  assert.equal(requestManageTraysDelete(id), true);
+  openManageTraysNewInput();
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  closeManageTraysDialog();
+  openManageTraysDialog();
+
+  // Closing the window clears it.
+  assert.equal(requestManageTraysDelete(id), true);
+  closeManageTraysDialog();
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(listConceptTrays().some(tray => tray.id === id), true);
+  assert.equal(manageTraysSelectedTrayId(), id, 'closing keeps the selected tray');
+
+  // A tray deleted elsewhere cannot be confirmed; the refusal is honest.
+  openManageTraysDialog();
+  assert.equal(requestManageTraysDelete(id), true);
+  const beforeExternal = calls;
+  assert.equal(deleteConceptTray(id), true);
+  assert.equal(calls, beforeExternal + 1, 'another window deleting the tray drops the confirmation');
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(confirmManageTraysDelete(), false);
+  assert.equal(manageTraysSelectedTrayId(), CONCEPT_DEFAULT_TRAY_ID);
+
+  // Reset clears the confirmation because its tray no longer exists.
+  const other = createConceptTray('Other');
+  assert.ok(other);
+  assert.equal(selectManageTraysTray(other), true);
+  assert.equal(requestManageTraysDelete(other), true);
+  resetConceptTrayPanels();
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(confirmManageTraysDelete(), false);
+  off();
+  restoreDefaults();
+});
+
+test('Default Tray, unknown ids and non-selected trays cannot enter delete confirmation', () => {
+  restoreDefaults();
+  openManageTraysDialog();
+  const a = createConceptTray('A');
+  const b = createConceptTray('B');
+  assert.ok(a);
+  assert.ok(b);
+  assert.equal(selectManageTraysTray(a), true);
+  assert.equal(requestManageTraysDelete(CONCEPT_DEFAULT_TRAY_ID), false);
+  assert.equal(requestManageTraysDelete('tray-unknown'), false);
+  assert.equal(requestManageTraysDelete(b), false, 'only the selected custom tray can be deleted');
+  assert.equal(manageTraysDeleteConfirmTrayId(), null);
+  assert.equal(listConceptTrays().length, 2);
+  assert.equal(manageTraysSelectedTrayId(), a);
+  assert.equal(confirmManageTraysDelete(), false, 'nothing was armed, nothing is deleted');
+  assert.equal(listConceptTrays().length, 2);
+  restoreDefaults();
+});
+
 test('the Manage Trays source is a self-gated fixed overlay without its own portal', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
   assert.match(source, /export function ManageTraysDialog\(\)/);
@@ -115,8 +243,12 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
     'subscribeConceptTrayLayout',
     'createConceptTray',
     'renameConceptTray',
-    'deleteConceptTray',
     'setConceptTrayVisible',
+    'requestManageTraysDelete',
+    'confirmManageTraysDelete',
+    'cancelManageTraysDelete',
+    'manageTraysDeleteConfirmTrayId',
+    'subscribeManageTraysDeleteConfirm',
   ]) {
     assert.ok(source.includes(symbol), `Manage Trays must import ${symbol}`);
   }
@@ -152,10 +284,10 @@ test('New is live, Rename/Delete are disabled for Default Tray with a neutral hi
     assert.match(button[0], /\bdisabled\b/, `${key} is disabled for Default Tray`);
   }
   assert.match(source, /onClick=\{beginRename\}/);
-  assert.match(source, /onClick=\{deleteSelected\}/);
+  assert.match(source, /onClick=\{beginDelete\}/);
   assert.match(source, /createConceptTray\(name\)/);
   assert.match(source, /renameConceptTray\(renameTray\.id, name\)/);
-  assert.match(source, /deleteConceptTray\(selectedCustom\.id\)/);
+  assert.match(source, /requestManageTraysDelete\(selectedCustom\.id\)/);
   assert.match(source, /setConceptTrayVisible\(selectedCustom\.id, event\.target\.checked\)/);
   assert.match(source, /data-concept-tray-edit="true"/);
   assert.match(source, /role="alert"/);
@@ -174,6 +306,60 @@ test('New is live, Rename/Delete are disabled for Default Tray with a neutral hi
       locale === 'zh-CN' ? '默认托盘不能重命名或删除。' : "The Default Tray can't be renamed or deleted.",
     );
   }
+});
+
+test('the delete confirmation is a nested modal step with real Cancel/Confirm wiring', async () => {
+  const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const store = await readModule('domains/concept/manage-trays-dialog.ts');
+
+  assert.match(source, /className="concept-manage-trays__confirm-layer"/);
+  assert.match(source, /role="alertdialog"/);
+  assert.match(source, /aria-modal="true"/);
+  assert.match(source, /aria-labelledby="concept-manage-trays-delete-title"/);
+  assert.match(source, /aria-describedby="concept-manage-trays-delete-message"/);
+  assert.match(source, /t\('concept\.trays\.delete_confirm_title'\)/);
+  assert.match(source, /t\('concept\.trays\.delete_confirm_message', \{ name: pendingDeleteTray\.name \}\)/);
+  assert.match(source, /t\('concept\.trays\.delete_confirm'\)/);
+  assert.match(source, /t\('concept\.trays\.delete_cancel'\)/);
+  assert.match(source, /onClick=\{confirmDelete\}/);
+  assert.match(source, /onClick=\{cancelManageTraysDelete\}/);
+  assert.match(source, /ref=\{confirmCancelRef\}/);
+  assert.match(source, /confirmCancelRef\.current\?\.focus\(\)/);
+  assert.match(source, /confirmManageTraysDelete\(\)/);
+  assert.match(source, /t\('concept\.trays\.delete_failed'\)/);
+  assert.match(source, /pendingDeleteTray === undefined/);
+  assert.match(source, /event\.key === 'Tab' && deleteConfirmOpen/);
+  assert.match(source, /dialog\.querySelectorAll<HTMLButtonElement>\('button:not\(\[disabled\]\)'\)/);
+  assert.doesNotMatch(source, /createPortal/, 'the confirmation nests inside the window');
+
+  // Escape prefers the confirmation over closing the whole window.
+  assert.ok(
+    source.match(/if \(deleteConfirmOpen\) \{\s*cancelManageTraysDelete\(\);\s*return;\s*\}\s*closeManageTraysDialog\(\);/),
+    'Escape cancels the confirmation before closing Manage Trays',
+  );
+  // The space around the confirmation itself cancels it without closing the window.
+  assert.match(
+    source,
+    /onPointerDown=\{event => \{\s*if \(event\.target !== event\.currentTarget\) return;\s*event\.stopPropagation\(\);\s*cancelManageTraysDelete\(\);/,
+  );
+  // If the tray goes away while the step is open, the pending step is dropped.
+  assert.match(
+    source,
+    /if \(pendingDeleteId !== null && pendingDeleteTray === undefined\) \{\s*cancelManageTraysDelete\(\);/,
+  );
+  // Cancel/backdrop/selection changes never call the real delete; only the
+  // confirmed helper does, and it calls the existing tray store function.
+  assert.doesNotMatch(source, /deleteConceptTray\(/);
+  assert.match(store, /export function confirmManageTraysDelete\(\): boolean/);
+  assert.match(store, /if \(!deleteConceptTray\(id\)\)/);
+  assert.match(store, /selectManageTraysTray\(CONCEPT_DEFAULT_TRAY_ID\)/);
+  assert.match(store, /subscribeConceptTrayLayout\(\(\) => \{[\s\S]*?publishDeleteConfirm\(null\);/);
+  assert.match(store, /export function cancelManageTraysDelete\(\): void \{\s*publishDeleteConfirm\(null\);\s*\}/);
+
+  const css = await readModule('domains/concept/concept-manage-trays.css');
+  assert.match(css, /\.concept-manage-trays \{\s*position: relative;/);
+  assert.match(css, /\.concept-manage-trays__confirm-layer \{\s*position: absolute;\s*inset: 0;\s*z-index: 1;/);
+  assert.match(css, /\.concept-manage-trays__confirm-button--delete/);
 });
 
 test('ConceptDialogs mounts the self-gated Manage Trays window next to the others', async () => {
@@ -282,6 +468,22 @@ test('the Manage Trays copy is bilingual, key-consistent and free of branding', 
     assert.doesNotMatch(zh[key], BANNED, `zh-CN ${key} uses development wording`);
     assert.doesNotMatch(en[key], BANNED, `en ${key} uses development wording`);
   }
+  assert.equal(zh['concept.trays.delete_confirm_title'], '删除托盘');
+  assert.equal(en['concept.trays.delete_confirm_title'], 'Delete Tray');
+  assert.equal(
+    zh['concept.trays.delete_confirm_message'],
+    '确定删除“{name}”吗？其中的面板将回到默认托盘。',
+  );
+  assert.equal(
+    en['concept.trays.delete_confirm_message'],
+    'Delete “{name}”? Its panels return to the Default Tray.',
+  );
+  assert.equal(zh['concept.trays.delete_confirm'], '删除');
+  assert.equal(en['concept.trays.delete_confirm'], 'Delete');
+  assert.equal(zh['concept.trays.delete_cancel'], '取消');
+  assert.equal(en['concept.trays.delete_cancel'], 'Cancel');
+  assert.ok(zh['concept.trays.delete_confirm_message'].includes('{name}'));
+  assert.ok(en['concept.trays.delete_confirm_message'].includes('{name}'));
 
   for (const file of [
     'domains/concept/manage-trays-dialog.ts',

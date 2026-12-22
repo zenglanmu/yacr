@@ -14,6 +14,7 @@
   background: rgba(var(--shadow-rgb), .32);
 }
 .concept-manage-trays {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(504px, calc(100vw - 32px));
@@ -255,4 +256,82 @@
 }
 .concept-manage-trays__button--close {
   margin-top: auto;
+}
+
+/* Delete confirmation: a modal step nested inside the window so the window
+ * itself stays put behind it. Escape and a backdrop click cancel only this
+ * step; the Delete button and the selection are untouched until confirmed. */
+.concept-manage-trays__confirm-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .24);
+}
+.concept-manage-trays__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, 100%);
+  max-height: 100%;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid #000000;
+  background: #f0f0f0;
+  box-shadow: inset 0 0 0 1px #b7b7b7, 0 16px 40px -12px rgba(0, 0, 0, .45);
+  color: #000000;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.concept-manage-trays__confirm-title {
+  margin: 0;
+  color: #000000;
+  font-size: 12px;
+  font-weight: 600;
+}
+.concept-manage-trays__confirm-text {
+  margin: 0;
+  color: #000000;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.concept-manage-trays__confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.concept-manage-trays__confirm-button {
+  width: 73px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid #cfcfcf;
+  border-radius: 2px;
+  background: #fdfdfd;
+  color: #000000;
+  font: inherit;
+  font-size: 12px;
+  line-height: 19px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.concept-manage-trays__confirm-button:hover {
+  background: #f0f0f0;
+}
+.concept-manage-trays__confirm-button:active {
+  background: #e5e5e5;
+}
+.concept-manage-trays__confirm-button:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -3px;
+}
+.concept-manage-trays__confirm-button--delete {
+  border-color: #8a1f1f;
+  color: #8a1f1f;
+}
+.concept-manage-trays__confirm-button--delete:hover {
+  background: #fbeaea;
 }

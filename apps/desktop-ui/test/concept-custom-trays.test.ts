@@ -398,7 +398,9 @@ test('Manage Trays lists every tray and wires real New/Rename/Delete/visibility 
   assert.match(source, /openManageTraysNewInput\(\)/);
   assert.match(source, /createConceptTray\(name\)/);
   assert.match(source, /renameConceptTray\(renameTray\.id, name\)/);
-  assert.match(source, /deleteConceptTray\(selectedCustom\.id\)/);
+  assert.match(source, /requestManageTraysDelete\(selectedCustom\.id\)/);
+  assert.match(source, /confirmManageTraysDelete\(\)/);
+  assert.doesNotMatch(source, /deleteConceptTray\(/, 'Delete asks inside the window before removing the tray');
   assert.match(source, /suggestConceptTrayName\(t\)/);
   assert.match(source, /data-concept-tray-edit="true"/);
   assert.match(source, /role="alert"/);
