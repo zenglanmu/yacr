@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 
 import {
   filterOutlinerRows,
+  outlinerEraseSelectionCommand,
   outlinerPanelRows,
   outlinerRowIcon,
   outlinerRowKey,
@@ -214,6 +215,53 @@ test('zoom to selection uses the host selection and the shared ZOOM OBJECT funne
   assert.equal(source.includes("invoke('cad_command'"), false);
 });
 
+test('erase uses the host selection and the shared ERASE funnel', async () => {
+  // The pure gate: only a positive host selection with an admitted command.
+  assert.equal(outlinerEraseSelectionCommand(2, true), 'ERASE');
+  assert.equal(outlinerEraseSelectionCommand(0, true), null);
+  assert.equal(outlinerEraseSelectionCommand(2, false), null);
+  assert.equal(outlinerEraseSelectionCommand(1.5, true), null);
+  assert.equal(outlinerEraseSelectionCommand('2', true), null);
+
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // Availability is read from the host's real selection count, never from the
+  // panel's highlighted row set.
+  assert.match(source, /const hostSelection = selectionCount\(shell\.status\?\.selection\);/);
+  assert.match(
+    source,
+    /const eraseCommand = outlinerEraseSelectionCommand\(\s*hostSelection,\s*shell\.canCommand\('ERASE'\),\s*\);/,
+  );
+  assert.doesNotMatch(source, /outlinerEraseSelectionCommand\(\s*selected/);
+  // Disabled copy is neutral for no selection, unavailable and no document
+  // (the no-document branch returns before the actions render).
+  assert.match(source, /const eraseTitle = hostSelection === 0/);
+  assert.match(source, /concept\.outliner\.erase_no_selection/);
+  assert.match(source, /concept\.outliner\.erase_unavailable/);
+  assert.match(source, /concept\.outliner\.erase_selection/);
+  // The exact line is dispatched through the one shell command funnel, with no
+  // local confirmation dialog and no optimistic/fake success.
+  assert.match(source, /void shell\.submitCommand\(eraseCommand\)\.catch/);
+  assert.match(source, /setEraseError\(reason instanceof Error \? reason\.message : String\(reason\)\)/);
+  assert.match(source, /disabled=\{eraseCommand === null\}/);
+  assert.match(source, /title=\{eraseTitle\}/);
+  assert.match(source, /onClick=\{eraseSelection\}/);
+  assert.match(source, /t\('concept\.outliner\.erase_failed', \{ reason: eraseError \}\)/);
+  assert.match(source, /role="alert"/);
+  assert.doesNotMatch(source, /window\.confirm|globalThis\.confirm|confirmErase/);
+  assert.doesNotMatch(source, /erase_success|erased_success/);
+  // The Erase button sits in the same action row as Zoom Selection, and the
+  // host refresh still keys on the document, entity count, command log and
+  // explicit nonce (no erase-local refresh path).
+  assert.match(
+    source,
+    /className="concept-outlinerpanel__actions"[\s\S]*?concept\.outliner\.zoom_selection[\s\S]*?concept\.outliner\.erase_selection/,
+  );
+  assert.match(source, /\}, \[documentLabel, entityCount, commandCount, nonce\]\);/);
+  // No direct invoke bypass is added by the erase action.
+  assert.doesNotMatch(source, /invoke\(\s*['"]/);
+  assert.equal(source.includes("invoke('cad_command'"), false);
+});
+
 test('read, error, loading and truncated semantics survive the visual rework', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   assert.match(source, /phase: 'ready' \| 'loading' \| 'error'/);
@@ -269,6 +317,7 @@ test('the panel stylesheet is scoped and carries the fixture metrics', async () 
   assert.ok(css.includes(`border: 1px dashed ${fixture.action.ungroupBorder};`));
   assert.ok(css.includes('.concept-outlinerpanel__actions'));
   assert.ok(css.includes('flex: 1 1 auto;'));
+  assert.match(css, /concept-outlinerpanel__actions \{[^}]*flex-wrap: wrap;/);
   assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble|2026|2027/i, 'no copied reference artwork');
 });
 
@@ -286,6 +335,11 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     'concept.outliner.zoom_no_selection',
     'concept.outliner.zoom_unavailable',
     'concept.outliner.zoom_failed',
+    'concept.outliner.erase_selection',
+    'concept.outliner.erase_hint',
+    'concept.outliner.erase_no_selection',
+    'concept.outliner.erase_unavailable',
+    'concept.outliner.erase_failed',
   ];
   const devCopy = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
   for (const key of added) {
@@ -302,6 +356,8 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
   assert.match(en['concept.outliner.no_match'], /\{query\}/);
   assert.match(zh['concept.outliner.zoom_failed'], /\{reason\}/);
   assert.match(en['concept.outliner.zoom_failed'], /\{reason\}/);
+  assert.match(zh['concept.outliner.erase_failed'], /\{reason\}/);
+  assert.match(en['concept.outliner.erase_failed'], /\{reason\}/);
   // Every existing Outliner key stays bilingual and user-facing too.
   for (const key of Object.keys(zh).filter(name => name.startsWith('concept.outliner.'))) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);

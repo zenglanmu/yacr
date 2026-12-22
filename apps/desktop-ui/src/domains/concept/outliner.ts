@@ -321,6 +321,37 @@ export function outlinerZoomSelectionCommand(
   return OUTLINER_ZOOM_COMMAND;
 }
 
+/**
+ * The one erase line: `ERASE` deletes the current model selection.
+ *
+ * The bare command is payload-free and reads the host session selection: an
+ * empty selection is a named refusal, the selected entities are removed in one
+ * transaction (one undo step), and the host's command result is the only
+ * success evidence. There is no confirmation prompt to mirror, so the panel
+ * only sends the selection the host already holds.
+ */
+export const OUTLINER_ERASE_COMMAND = 'ERASE';
+
+/**
+ * The Outliner's "erase selection" line, or `null` when the action cannot be
+ * taken.
+ *
+ * `selected` is the host's `cad_status.selection` count, not the panel's
+ * highlighted row set: a row click is a request until the host reports the
+ * selection, and erasing a highlighted-but-unselected row would act on a
+ * different set. The command must also pass the shared admission check.
+ */
+export function outlinerEraseSelectionCommand(
+  selected: unknown,
+  commandAvailable: unknown,
+): string | null {
+  if (typeof selected !== 'number' || !Number.isSafeInteger(selected) || selected <= 0) {
+    return null;
+  }
+  if (commandAvailable !== true) return null;
+  return OUTLINER_ERASE_COMMAND;
+}
+
 /** The tree glyph for one row kind (reference Outliner vocabulary). */
 export function outlinerRowIcon(kind: string): IconName {
   if (kind === 'group') return 'group';

@@ -20,6 +20,12 @@
 // shared admission accepts `ZOOM OBJECT`. It travels through the one shell
 // command funnel (`submitCommand`), with failures left to the shared command
 // message and an unexpected rejection shown verbatim.
+//
+// Erase works the same way on the same host selection: the bare `ERASE` line
+// is payload-free and deletes the host's current selection in one transaction,
+// refusing an empty selection by name. It is enabled only after the host
+// reports a selection and admission accepts `ERASE`, and sends that line
+// through `submitCommand` without a local confirmation or optimistic removal.
 import React, { useEffect, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -30,6 +36,7 @@ import {
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
+  outlinerEraseSelectionCommand,
   outlinerPanelRows,
   outlinerRowIcon,
   outlinerRowKey,
@@ -62,6 +69,7 @@ export function OutlinerBody() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [selectionError, setSelectionError] = useState('');
   const [zoomError, setZoomError] = useState('');
+  const [eraseError, setEraseError] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
@@ -112,6 +120,22 @@ export function OutlinerBody() {
     setZoomError('');
     void shell.submitCommand(zoomCommand).catch((reason: unknown) => {
       setZoomError(reason instanceof Error ? reason.message : String(reason));
+    });
+  };
+  const eraseCommand = outlinerEraseSelectionCommand(
+    hostSelection,
+    shell.canCommand('ERASE'),
+  );
+  const eraseTitle = hostSelection === 0
+    ? t('concept.outliner.erase_no_selection')
+    : eraseCommand === null
+      ? t('concept.outliner.erase_unavailable')
+      : t('concept.outliner.erase_selection');
+  const eraseSelection = () => {
+    if (eraseCommand === null) return;
+    setEraseError('');
+    void shell.submitCommand(eraseCommand).catch((reason: unknown) => {
+      setEraseError(reason instanceof Error ? reason.message : String(reason));
     });
   };
   const visible = view.rows;
@@ -284,11 +308,26 @@ export function OutlinerBody() {
         >
           {t('concept.outliner.zoom_selection')}
         </button>
+        <button
+          type="button"
+          className="concept-panel__action"
+          title={eraseTitle}
+          disabled={eraseCommand === null}
+          onClick={eraseSelection}
+        >
+          {t('concept.outliner.erase_selection')}
+        </button>
       </div>
       <p className="concept-panel__hint">{t('concept.outliner.zoom_hint')}</p>
+      <p className="concept-panel__hint">{t('concept.outliner.erase_hint')}</p>
       {zoomError !== '' ? (
         <p className="concept-panel__hint" role="alert">
           {t('concept.outliner.zoom_failed', { reason: zoomError })}
+        </p>
+      ) : null}
+      {eraseError !== '' ? (
+        <p className="concept-panel__hint" role="alert">
+          {t('concept.outliner.erase_failed', { reason: eraseError })}
         </p>
       ) : null}
       <p className="concept-panel__hint">{t('concept.outliner.hint')}</p>

@@ -49,6 +49,7 @@
 }
 .concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
 }

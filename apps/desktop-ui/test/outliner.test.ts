@@ -6,11 +6,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  OUTLINER_ERASE_COMMAND,
   OUTLINER_COMMAND,
   OUTLINER_ZOOM_COMMAND,
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
+  outlinerEraseSelectionCommand,
   selectedOutlinerIds,
   ungroupCommands,
   outlinerRowKey,
@@ -125,6 +127,46 @@ test('zoom to selection needs a real selection and the admitted ZOOM OBJECT line
   assert.deepEqual(
     admitCommandText('ZOOM OBJECT', { status: LOADED, domain: 'concept' }),
     { kind: 'admitted', command: 'ZOOM OBJECT', reasonKey: null },
+  );
+});
+
+test('erase needs a real selection and the admitted ERASE line', () => {
+  assert.equal(OUTLINER_ERASE_COMMAND, 'ERASE');
+  assert.equal(outlinerEraseSelectionCommand(3, true), 'ERASE');
+  assert.equal(outlinerEraseSelectionCommand(1, true), 'ERASE');
+  for (const [selected, available] of [
+    [0, true],
+    [-1, true],
+    [Number.NaN, true],
+    [1.5, true],
+    ['3', true],
+    [null, true],
+    [undefined, true],
+    [true, true],
+    [3, false],
+    [3, undefined],
+    [3, 'yes'],
+    [0, false],
+  ]) {
+    assert.equal(
+      outlinerEraseSelectionCommand(selected, available),
+      null,
+      `${String(selected)} / ${String(available)}`,
+    );
+  }
+  // ERASE is a shared payload-free selection command, admitted in the concept
+  // domain; a zero-selection status does not stop admission, the panel gate
+  // does.
+  assert.deepEqual(
+    admitCommandText('ERASE', { status: LOADED, domain: 'concept' }),
+    { kind: 'admitted', command: 'ERASE', reasonKey: null },
+  );
+  assert.deepEqual(
+    admitCommandText('ERASE', {
+      status: { ...LOADED, selection: { count: 0, empty: true, rows: [], mixedKeys: [] } },
+      domain: 'concept',
+    }),
+    { kind: 'admitted', command: 'ERASE', reasonKey: null },
   );
 });
 
@@ -324,6 +366,12 @@ test('the Outliner body routes every write through the shared builders', async (
   for (const gate of ['GROUP', 'GROUPEDIT', 'DRAWORDER', 'HIDEOBJECTS', 'SHOWOBJECTS']) {
     assert.match(source, new RegExp(`canCommand\\('${gate}'\\)`), gate);
   }
+  // Erase goes through the host selection gate and the one command funnel, not
+  // a local row mutation or a confirmation dialog.
+  assert.match(source, /outlinerEraseSelectionCommand\(/);
+  assert.match(source, /shell\.canCommand\('ERASE'\)/);
+  assert.match(source, /shell\.submitCommand\(eraseCommand\)/);
+  assert.doesNotMatch(source, /window\.confirm|globalThis\.confirm/);
   // No direct document mutation: no group/reorder wire bypasses the command
   // path, and the body never calls `invoke('<command>', …)` itself (its only
   // `invoke` uses are the read/selection helpers, passed by reference).
