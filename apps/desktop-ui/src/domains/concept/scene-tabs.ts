@@ -79,6 +79,31 @@ export function sceneRenameCommand(from: string, to: string): string | null {
   return `SCENE RENAME ${sceneRenameToken(oldName)} ${sceneRenameToken(newName)}`;
 }
 
+/**
+ * Confirm a rename from one fresh scene list and return the stored new name.
+ *
+ * The new name must be stored under the host's folded lookup. Unless the
+ * change is case-only, the old name must also be gone; for a case-only change
+ * the stored spelling must be the requested one, so a stale list that still
+ * shows the old spelling never confirms the rename.
+ */
+export function sceneRenameStoredName(
+  scenes: readonly { readonly name: string }[],
+  from: string,
+  to: string,
+): string | null {
+  const source = from.trim();
+  const target = to.trim();
+  if (target === '') return null;
+  const stored = findSceneName(scenes, target);
+  if (stored === null) return null;
+  if (asciiFold(source) === asciiFold(target)) {
+    return stored === target ? stored : null;
+  }
+  if (findSceneName(scenes, source) !== null) return null;
+  return stored;
+}
+
 /** The host's `eq_ignore_ascii_case` folding, used for name collision checks. */
 function asciiFold(name: string): string {
   return name.replace(/[A-Z]/g, letter => letter.toLowerCase());
@@ -108,6 +133,26 @@ export function findSceneName(
   const wanted = asciiFold(name.trim());
   const found = scenes.find(scene => asciiFold(scene.name.trim()) === wanted);
   return found ? found.name : null;
+}
+
+/** How long one mouse click waits before restoring, so a double-click never
+ *  also restores the scene while opening the rename editor. */
+export const SCENE_TAB_CLICK_DELAY_MS = 400;
+
+/** What one click on a scene tab means from its click count. */
+export type SceneTabClickIntent = 'restore' | 'defer' | 'ignore';
+
+/**
+ * Classify one tab click by its click count.
+ *
+ * A keyboard-activated click (detail 0) restores at once. A first mouse click
+ * may still become a double-click (rename), so it is deferred by the
+ * component; a second or later click never restores.
+ */
+export function sceneTabClickIntent(detail: number): SceneTabClickIntent {
+  if (detail <= 0) return 'restore';
+  if (detail === 1) return 'defer';
+  return 'ignore';
 }
 
 /** What a refused dispatch reports: the host's words or the funnel's result. */
@@ -190,13 +235,17 @@ export function sceneTabsTransition<S>(input: {
 /** The user-visible sentence for one failed scene action. */
 export function sceneTabsFailureText(
   t: Translator,
-  action: 'restore' | 'save',
+  action: 'restore' | 'save' | 'rename',
   failure: SceneTabsActionFailure,
 ): string {
-  if (failure.kind === 'unconfirmed') return t('concept.scene_tabs.save_unconfirmed');
+  if (failure.kind === 'unconfirmed') {
+    if (action === 'rename') return t('concept.scene_tabs.rename_unconfirmed');
+    return t('concept.scene_tabs.save_unconfirmed');
+  }
   const reason = failure.kind === 'host'
     ? failure.detail
     : commandMessageFor(failure.result, t)?.text ?? '';
+  if (action === 'rename') return t('concept.scene_tabs.rename_failed', { reason });
   return t(
     action === 'save' ? 'concept.scene_tabs.save_failed' : 'concept.scene_tabs.restore_failed',
     { reason },

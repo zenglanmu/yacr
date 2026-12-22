@@ -221,6 +221,15 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
   // The restore success scope is after the failure return, never before submit.
   const tabSubmit = tabs.slice(tabs.indexOf('const submitAction'), tabs.indexOf('if (!visible) return null;'));
   assert.ok(!tabSubmit.includes('setActiveScene'), 'tabs never set active optimistically');
+  // A confirmed tab rename reuses the shared store rekey; opening or
+  // submitting the rename field never touches the active name directly.
+  assert.ok(tabs.includes('renameActiveScene(documentLabel, current.name, stored)'));
+  const tabRenameSubmit = tabs.slice(
+    tabs.indexOf('const submitRename = () => {'),
+    tabs.indexOf('return (', tabs.indexOf('const submitRename = () => {')),
+  );
+  assert.ok(!tabRenameSubmit.includes('setActiveScene'));
+  assert.ok(!tabRenameSubmit.includes('renameActiveScene'));
 
   // The panel highlight and the update gate read the same shared name.
   assert.ok(panel.includes("const isActive = active === scene.name;"));

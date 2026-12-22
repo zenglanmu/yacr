@@ -16,6 +16,19 @@
 // active. The active tab lives in the chrome-local store shared with the
 // Scenes tray panel; it resets on a document switch, clears when the row
 // disappears and never guesses an initial active row.
+//
+// A double-click or F2 on a tab opens a controlled rename field in the tab's
+// place (prefilled, focused with its text selected): Enter submits
+// `SCENE RENAME <old> <new>` through the same funnel, Escape or leaving the
+// field cancels without a command. The local validation and the quote-aware
+// line builder are the Scenes panel's own helpers. Mouse clicks on a tab wait
+// briefly before restoring so the first click of a double-click never restores
+// a scene on its way to the rename field; keyboard activation still restores
+// at once. A rename is confirmed only by a fresh list that shows the new name
+// (and, unless the change is case-only, no longer shows the old one); only
+// then does the shared active name follow the edited row, and only when that
+// row was the active one. A failed or unconfirmed rename keeps the field open
+// with the host's own words so it can be retried or cancelled.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './concept-scene-tabs.css';
 import { useI18n, useShell } from '../../context.ts';
@@ -29,20 +42,27 @@ import {
   activeSceneNameFor,
   activeSceneSnapshot,
   bindActiveSceneDocument,
+  renameActiveScene,
   setActiveScene,
   subscribeActiveScene,
   syncActiveSceneScenes,
 } from './active-scene.ts';
+import { sceneRenameValidationError, sceneRenameProblemText } from './scenes-panel.ts';
+import type { SceneRenameProblem } from './scenes-panel.ts';
 import {
   findSceneName,
   nextSceneName,
   sceneNameForCommand,
+  sceneRenameCommand,
+  sceneRenameStoredName,
   sceneRestoreCommand,
   sceneSaveCommand,
+  sceneTabClickIntent,
   sceneTabsBaseline,
   sceneTabsFailureText,
   sceneTabsTransition,
   sceneTabsVisible,
+  SCENE_TAB_CLICK_DELAY_MS,
 } from './scene-tabs.ts';
 import type {
   SceneTabsActionFailure,
@@ -55,17 +75,29 @@ interface SceneTabsData {
   readonly reason: string;
 }
 
+type SceneTabsActionKind = 'restore' | 'save' | 'rename';
+
 interface PendingSceneAction {
-  readonly kind: 'restore' | 'save';
+  readonly kind: SceneTabsActionKind;
   readonly name: string;
+  readonly renameTo?: string;
   readonly baseline: SceneTabsBaseline<unknown>;
   /** Whether the accepted funnel result has already been observed. */
   readonly accepted: boolean;
 }
 
 interface SceneTabsProblem {
-  readonly action: 'restore' | 'save';
+  readonly action: SceneTabsActionKind;
   readonly failure: SceneTabsActionFailure;
+}
+
+interface SceneRenameEdit {
+  /** The stored name of the row this field edits. */
+  readonly from: string;
+  /** The controlled draft, prefilled with the stored name. */
+  readonly draft: string;
+  /** The latest local refusal, cleared as soon as the draft changes. */
+  readonly problem: SceneRenameProblem | null;
 }
 
 export function ConceptSceneTabs() {
@@ -86,34 +118,62 @@ export function ConceptSceneTabs() {
   const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<SceneTabsProblem | null>(null);
+  const [rename, setRename] = useState<SceneRenameEdit | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const readSequenceRef = useRef(0);
+  const restoreTimerRef = useRef<number | null>(null);
+  const restoreActionRef = useRef<
+    (kind: SceneTabsActionKind, rawName: string, rawTarget?: string) => boolean
+  >(() => false);
+  const clearRestoreTimer = () => {
+    if (restoreTimerRef.current !== null) {
+      window.clearTimeout(restoreTimerRef.current);
+      restoreTimerRef.current = null;
+    }
+  };
   const activeSnapshot = useSyncExternalStore(
     subscribeActiveScene,
     activeSceneSnapshot,
     activeSceneSnapshot,
   );
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
+  const busy = pending !== null || shell.pending;
+  const renameFrom = rename?.from ?? null;
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
 
-  // A new drawing starts with no active scene and none of the previous
-  // drawing's rows or messages.
+  // A failed rename keeps its field open; put focus back so Enter can retry
+  // and Escape can cancel without reaching for the mouse.
+  useEffect(() => {
+    if (renameFrom === null || busy) return;
+    renameInputRef.current?.focus();
+  }, [renameFrom, busy]);
+
+  // A pending single-click restore must not fire after the strip goes away.
+  useEffect(() => () => { clearRestoreTimer(); }, []);
+
+  // A new drawing starts with no active scene, editor, timer or messages.
   useEffect(() => {
     pendingRef.current = null;
     setPending(null);
     bindActiveSceneDocument(documentLabel);
     setProblem(null);
+    setRename(null);
+    clearRestoreTimer();
     setData({ phase: 'idle', answer: null, reason: '' });
   }, [documentLabel]);
 
-  // Hiding the strip drops an in-flight action and its sentence; the active
-  // scene is chrome-local and survives a clean-screen toggle.
+  // Hiding the strip drops an in-flight action, a pending click and its
+  // sentence; the active scene is chrome-local and survives a clean-screen
+  // toggle.
   useEffect(() => {
     if (visible) return;
     pendingRef.current = null;
     setPending(null);
     setProblem(null);
+    setRename(null);
+    clearRestoreTimer();
   }, [visible]);
 
   // The read: mount, document change, any executed host command (the command
@@ -142,6 +202,24 @@ export function ConceptSceneTabs() {
             setPending(null);
             setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
           }
+        } else if (
+          current !== null
+          && current.kind === 'rename'
+          && current.accepted
+          && current.renameTo !== undefined
+        ) {
+          const stored = sceneRenameStoredName(answer.scenes, current.name, current.renameTo);
+          pendingRef.current = null;
+          setPending(null);
+          if (stored !== null) {
+            setProblem(null);
+            renameActiveScene(documentLabel, current.name, stored);
+            setRename(previous => (
+              previous !== null && previous.from === current.name ? null : previous
+            ));
+          } else {
+            setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
+          }
         }
         syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));
       })
@@ -154,6 +232,10 @@ export function ConceptSceneTabs() {
           pendingRef.current = null;
           setPending(null);
           setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
+        } else if (current !== null && current.kind === 'rename' && current.accepted) {
+          pendingRef.current = null;
+          setPending(null);
+          setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
         }
       });
     return () => { live = false; };
@@ -185,24 +267,44 @@ export function ConceptSceneTabs() {
       setRefreshNonce(value => value + 1);
       return;
     }
-    // A save waits for its row in a fresh read: only the accepted marker is
-    // recorded here, and the read effect bumps itself to confirm.
+    // A save or rename waits for its row in a fresh read: only the accepted
+    // marker is recorded here, and the read effect bumps itself to confirm.
     const acceptedPending: PendingSceneAction = { ...current, accepted: true };
     pendingRef.current = acceptedPending;
     setPending(acceptedPending);
     setRefreshNonce(value => value + 1);
   }, [visible, shell.status, shell.commandResult, pending, documentLabel]);
 
+  // A row renamed or deleted elsewhere closes its inline editor; an in-flight
+  // rename keeps the editor until its fresh list confirms or refuses it.
+  useEffect(() => {
+    if (rename === null) return;
+    if (pending !== null && pending.kind === 'rename') return;
+    if (data.phase !== 'ready' || data.answer === null) return;
+    if (!data.answer.scenes.some(scene => scene.name === rename.from)) setRename(null);
+  }, [rename, pending, data]);
+
   /** Dispatch one real `SCENE` line and record the pre-submit snapshot. */
-  const submitAction = (kind: 'restore' | 'save', rawName: string) => {
-    if (!visible || pendingRef.current !== null || shell.pending) return;
+  const submitAction = (
+    kind: SceneTabsActionKind,
+    rawName: string,
+    rawTarget?: string,
+  ): boolean => {
+    if (!visible || pendingRef.current !== null || shell.pending) return false;
     const name = sceneNameForCommand(rawName);
-    if (name === null || !shell.canCommand('SCENE')) return;
-    const command = kind === 'save' ? sceneSaveCommand(name) : sceneRestoreCommand(name);
-    if (command === null) return;
+    if (name === null || !shell.canCommand('SCENE')) return false;
+    const targetName = rawTarget === undefined ? null : sceneNameForCommand(rawTarget);
+    if (kind === 'rename' && targetName === null) return false;
+    const command = kind === 'save'
+      ? sceneSaveCommand(name)
+      : kind === 'rename'
+        ? sceneRenameCommand(name, targetName ?? '')
+        : sceneRestoreCommand(name);
+    if (command === null) return false;
     const nextPending: PendingSceneAction = {
       kind,
       name,
+      renameTo: targetName ?? undefined,
       baseline: sceneTabsBaseline(
         shell.status,
         (shell.commandResult ?? null) as CadCommandResult | null,
@@ -224,13 +326,16 @@ export function ConceptSceneTabs() {
         },
       });
     });
+    return true;
   };
+  // A deferred mouse click restores with the latest shell snapshot, not the
+  // one captured when the click was queued.
+  restoreActionRef.current = submitAction;
 
   if (!visible) return null;
 
   const scenes = data.answer?.scenes ?? [];
   const canScene = shell.canCommand('SCENE');
-  const busy = pending !== null || shell.pending;
   const addDisabled = !canScene || busy || data.phase !== 'ready';
   const restoreDisabled = !canScene || busy;
   const loading = data.phase === 'idle' || data.phase === 'loading';
@@ -244,9 +349,59 @@ export function ConceptSceneTabs() {
   const problemText = problem === null
     ? null
     : sceneTabsFailureText(t, problem.action, problem.failure);
+  const renameProblemText = rename !== null && rename.problem !== null
+    ? sceneRenameProblemText(t, rename.problem)
+    : null;
   const dataText = data.phase === 'error'
     ? t('concept.scene_tabs.read_error', { reason: data.reason })
     : null;
+
+  const cancelRename = () => {
+    setRename(null);
+    setProblem(previous => (
+      previous !== null && previous.action === 'rename' ? null : previous
+    ));
+  };
+  const beginRename = (name: string) => {
+    if (restoreDisabled) return;
+    clearRestoreTimer();
+    setProblem(null);
+    setRename({ from: name, draft: name, problem: null });
+  };
+  const queueRestore = (name: string, detail: number) => {
+    if (restoreDisabled) return;
+    const intent = sceneTabClickIntent(detail);
+    clearRestoreTimer();
+    if (intent === 'ignore') return;
+    if (intent === 'restore') {
+      restoreActionRef.current('restore', name);
+      return;
+    }
+    restoreTimerRef.current = window.setTimeout(() => {
+      restoreTimerRef.current = null;
+      restoreActionRef.current('restore', name);
+    }, SCENE_TAB_CLICK_DELAY_MS);
+  };
+  const submitRename = () => {
+    if (rename === null || restoreDisabled) return;
+    const invalid = sceneRenameValidationError(
+      rename.from,
+      rename.draft,
+      scenes.map(scene => scene.name),
+    );
+    if (invalid !== null) {
+      setRename({ ...rename, problem: invalid });
+      return;
+    }
+    const target = rename.draft.trim();
+    if (target === rename.from) {
+      cancelRename();
+      return;
+    }
+    if (submitAction('rename', rename.from, target)) {
+      setRename({ ...rename, draft: target, problem: null });
+    }
+  };
 
   return (
     <div
@@ -261,16 +416,75 @@ export function ConceptSceneTabs() {
         >
           {scenes.map(scene => {
             const selected = active === scene.name;
+            if (rename !== null && rename.from === scene.name) {
+              return (
+                <div
+                  key={scene.name}
+                  className={[
+                    'concept-scene-tabs__tab',
+                    'concept-scene-tabs__tab--editing',
+                    selected ? 'is-active' : '',
+                  ].filter(Boolean).join(' ')}
+                >
+                  <input
+                    ref={renameInputRef}
+                    type="text"
+                    className="concept-scene-tabs__rename-input"
+                    value={rename.draft}
+                    aria-label={t('concept.scene_tabs.rename_input')}
+                    aria-invalid={rename.problem !== null ? true : undefined}
+                    placeholder={t('concept.scene_tabs.rename_input')}
+                    autoFocus
+                    readOnly={busy}
+                    onFocus={event => { event.currentTarget.select(); }}
+                    onChange={event => {
+                      if (busy) return;
+                      const value = event.currentTarget.value;
+                      setRename(previous => (
+                        previous === null ? null : { ...previous, draft: value, problem: null }
+                      ));
+                    }}
+                    onKeyDown={event => {
+                      if (event.nativeEvent.isComposing) return;
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        submitRename();
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        cancelRename();
+                      }
+                    }}
+                    onBlur={() => {
+                      if (pendingRef.current === null) cancelRename();
+                    }}
+                  />
+                </div>
+              );
+            }
             return (
               <button
                 key={scene.name}
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-keyshortcuts="F2"
                 className={['concept-scene-tabs__tab', selected ? 'is-active' : ''].filter(Boolean).join(' ')}
                 disabled={restoreDisabled}
                 title={canScene ? scene.name : t('concept.scene_tabs.unavailable')}
-                onClick={() => submitAction('restore', scene.name)}
+                onClick={event => { queueRestore(scene.name, event.detail); }}
+                onDoubleClick={event => {
+                  event.preventDefault();
+                  beginRename(scene.name);
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'F2') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    beginRename(scene.name);
+                  }
+                }}
               >
                 <span className="concept-scene-tabs__label">{scene.name}</span>
               </button>
@@ -295,10 +509,13 @@ export function ConceptSceneTabs() {
           <Icon name="plus" size={14} />
         </button>
       </div>
-      {problemText !== null || dataText !== null ? (
+      {problemText !== null || renameProblemText !== null || dataText !== null ? (
         <div className="concept-scene-tabs__message" role="alert">
           {problemText !== null ? (
             <span className="concept-scene-tabs__message-text">{problemText}</span>
+          ) : null}
+          {renameProblemText !== null ? (
+            <span className="concept-scene-tabs__message-text">{renameProblemText}</span>
           ) : null}
           {dataText !== null ? (
             <span className="concept-scene-tabs__message-text">{dataText}</span>
