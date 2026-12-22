@@ -135,6 +135,26 @@
   flex-wrap: wrap;
 }
 .plot-dialog__row--top { align-items: flex-start; }
+/* Page Setup `Name:` is a read-only setup name with the drawing sheet icon,
+   not a layout picker. */
+.page-setup__name-row { align-items: center; }
+.page-setup__name-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.page-setup__name-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-strong);
+}
 .plot-dialog__label {
   flex: 0 0 auto;
   min-width: 62px;

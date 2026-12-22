@@ -210,10 +210,15 @@ test('the named-library catalog keys exist in both languages', async () => {
     }
   }
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
+  const dialog = await readModule('components/PageSetupDialog.tsx');
   assert.ok(manager.includes('readPageSetupLibrary(invoke)'));
   assert.ok(manager.includes("invoke('cad_command', { command: line })"));
-  assert.ok(manager.includes('pageSetupSaveCommand(typed, model.captureLayout)'));
+  assert.ok(manager.includes('newPageSetupInitialDraft(shell.status, library, base, targetLayout)'));
   assert.ok(manager.includes('pageSetupRenameCommand(prompt.from, typed)'));
   assert.ok(manager.includes('pageSetupDeleteCommand(prompt.from)'));
+  // The new named setup is captured by the Page Setup dialog after the values
+  // are written to the target layout, with the same `PAGESETUP SAVE` form.
+  assert.ok(dialog.includes('pageSetupSaveCommand(saveAs, selectedLayout.name)'));
+  assert.ok(dialog.includes('await shell.submitCommand(saveLine)'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');
 });

@@ -8,8 +8,9 @@
 //
 // * `Set Current` switches to a layout (`SPACE #<id>`) or applies a named page
 //   setup to the current layout (`PAGESETUP <layout> <paper> …`);
-// * `New...` captures the current layout's page setup under a typed name
-//   (`PAGESETUP SAVE <name> <layout>`);
+// * `New...` opens the New Page Setup dialog (name + `Start with`), whose OK
+//   opens the Page Setup dialog prefilled from that base and captures the
+//   result with `PAGESETUP SAVE <name> <layout>`;
 // * `Modify...` opens the existing Page Setup dialog for the selected layout;
 // * `Import...` opens the `PSETUPIN LIST|FROM` flow;
 // * right-click on a named entry offers the official `Set Current` / `Rename` /
@@ -38,19 +39,22 @@ import {
   pageSetupLibraryEntry,
   pageSetupLibraryLabel,
   pageSetupLibraryNameToken,
+  newPageSetupInitialDraft,
   pageSetupManagerModel,
   pageSetupManagerRows,
   pageSetupRenameCommand,
-  pageSetupSaveCommand,
   pageSetupSetCurrentCommand,
   readPageSetupLibrary,
 } from '../cad/page-setup.ts';
 import type {
+  NewPageSetupBase,
+  PageSetupDraft,
   PageSetupImportState,
   PageSetupLibrary,
   PageSetupManagerItem,
   PageSetupManagerRow,
 } from '../cad/page-setup.ts';
+import { NewPageSetupDialog } from './NewPageSetupDialog.tsx';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
 import './page-setup.css';
 
@@ -63,6 +67,13 @@ interface ManagerMenuState {
   readonly x: number;
   readonly y: number;
   readonly model: ContextMenuModel;
+}
+
+interface EditingState {
+  readonly kind: 'layout' | 'new';
+  readonly layout: string;
+  readonly setupName: string | null;
+  readonly initialDraft: PageSetupDraft | null;
 }
 
 function menuItem(
@@ -82,7 +93,8 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const [selectedId, setSelectedId] = useState<number | null>(
     () => initialPageSetupManagerSelection(shell.status),
   );
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<EditingState | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The drawing's named page setups: `null` until the host read answers (or when
   // the carrier has no such lane, which the model reports as unavailable).
@@ -94,10 +106,10 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const [importSelected, setImportSelected] = useState<string[]>([]);
   const [importConflict, setImportConflict] = useState<string[] | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
-  // The compact name prompt: `create` captures the current layout's page setup,
-  // `rename` renames the selected named entry, `delete` confirms its removal.
+  // The compact name prompt: `rename` renames the selected named entry and
+  // `delete` confirms its removal (`New...` has its own dialog).
   const [prompt, setPrompt] = useState<
-    { readonly kind: 'create' | 'rename' | 'delete'; readonly from: string; readonly value: string } | null
+    { readonly kind: 'rename' | 'delete'; readonly from: string; readonly value: string } | null
   >(null);
   const [menu, setMenu] = useState<ManagerMenuState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,7 +193,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     return true;
   }
 
-  function startPrompt(kind: 'create' | 'rename' | 'delete', from = '', value = ''): void {
+  function startPrompt(kind: 'rename' | 'delete', from = '', value = ''): void {
     setError(null);
     setMenu(null);
     setPrompt({ kind, from, value });
@@ -371,9 +383,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       setError(t('page_setup_manager.named.name_invalid'));
       return;
     }
-    const line = prompt.kind === 'create'
-      ? pageSetupSaveCommand(typed, model.captureLayout)
-      : pageSetupRenameCommand(prompt.from, typed);
+    const line = pageSetupRenameCommand(prompt.from, typed);
     if (line === null) {
       setError(t('page_setup_manager.named.name_invalid'));
       return;
@@ -385,7 +395,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   useEffect(() => {
-    if (editing !== null || prompt !== null || menu !== null) return;
+    if (editing !== null || newOpen || prompt !== null || menu !== null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
@@ -398,7 +408,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editing, importOpen, menu, onClose, prompt]);
+  }, [editing, importOpen, menu, newOpen, onClose, prompt]);
 
   const setCurrentCommand = model.buttons.setCurrent.command;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
@@ -427,7 +437,45 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   function modify() {
     if (!model.buttons.modify.enabled || model.selected === null) return;
     setError(null);
-    setEditing(model.selected.name);
+    setEditing({
+      kind: 'layout',
+      layout: model.selected.name,
+      setupName: null,
+      initialDraft: null,
+    });
+  }
+
+  function openNewPageSetup(): void {
+    if (!model.buttons.create.enabled) return;
+    setError(null);
+    setMenu(null);
+    setPrompt(null);
+    setNewOpen(true);
+  }
+
+  function createNamedSetup(name: string, base: NewPageSetupBase): void {
+    const targetLayout = model.captureLayout;
+    if (targetLayout === null) return;
+    setError(null);
+    setNewOpen(false);
+    setEditing({
+      kind: 'new',
+      layout: targetLayout,
+      setupName: name,
+      initialDraft: newPageSetupInitialDraft(shell.status, library, base, targetLayout),
+    });
+  }
+
+  /** Refresh the named library after a new setup was written and saved. */
+  function finishNewSetup(name: string): void {
+    setEditing(null);
+    setTimeout(() => {
+      if (!mountedRef.current) return;
+      void refreshLibrary().then(answer => {
+        if (!mountedRef.current || answer === null) return;
+        if (pageSetupLibraryEntry(answer, name) !== null) setSelectedSetup(name);
+      });
+    }, 200);
   }
 
   return (
@@ -476,16 +524,12 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                 </legend>
                 <p className="page-setup-manager__current-setup">
                   <span>{t('page_setup_manager.current_page_setup')}</span>
-                  {model.currentPageSetup === null ? (
-                    <span className="page-setup-manager__value">{t('page_setup_manager.none')}</span>
-                  ) : (
-                    <span
-                      className="page-setup-manager__value"
-                      data-testid="page-setup-manager-current-setup"
-                    >
-                      {model.currentPageSetup.paper}
-                    </span>
-                  )}
+                  <span
+                    className="page-setup-manager__value"
+                    data-testid="page-setup-manager-current-setup"
+                  >
+                    {model.currentPageSetup ?? t('page_setup_manager.none')}
+                  </span>
                 </p>
                 <div className="page-setup-manager__layout">
                   <div className="page-setup-manager__list-wrap">
@@ -540,7 +584,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       title={model.buttons.create.pendingKey !== null
                         ? t(model.buttons.create.pendingKey)
                         : undefined}
-                      onClick={() => startPrompt('create')}
+                      onClick={openNewPageSetup}
                     >
                       {t('page_setup_manager.new')}
                     </Button>
@@ -585,11 +629,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       </p>
                     ) : (
                       <label className="page-setup-manager__prompt-field">
-                        <span>
-                          {prompt.kind === 'create'
-                            ? t('page_setup_manager.named.new_name')
-                            : t('page_setup_manager.named.rename_to')}
-                        </span>
+                        <span>{t('page_setup_manager.named.rename_to')}</span>
                         <input
                           type="text"
                           value={prompt.value}
@@ -834,8 +874,28 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
         </div>,
         document.body,
       ) : null}
+      {newOpen ? (
+        <NewPageSetupDialog
+          library={library}
+          targetLayout={model.captureLayout}
+          onClose={() => setNewOpen(false)}
+          onCreate={createNamedSetup}
+        />
+      ) : null}
       {editing !== null ? (
-        <PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />
+        <PageSetupDialog
+          key={editing.kind === 'new'
+            ? `new:${editing.layout}:${editing.setupName ?? ''}`
+            : `layout:${editing.layout}`}
+          initialLayout={editing.layout}
+          setupName={editing.setupName}
+          initialDraft={editing.initialDraft}
+          saveAs={editing.kind === 'new' ? editing.setupName : null}
+          onSaved={editing.kind === 'new' && editing.setupName !== null
+            ? () => { finishNewSetup(editing.setupName ?? ''); }
+            : null}
+          onClose={() => setEditing(null)}
+        />
       ) : null}
     </>
   );
