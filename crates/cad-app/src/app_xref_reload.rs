@@ -194,6 +194,13 @@ impl Application {
         // it). Every target of this command sees the same current value.
         let visretain = session.visretain();
         let visretain_mode = session.vis_retain_mode();
+        let xref_override = session.xrefoverride();
+        // The referenced drawing's own nested xrefs resolve through this policy,
+        // so carry the live value into the load as well as into the merge job.
+        let xref_options = payload
+            .options
+            .as_ref()
+            .map(|options| Arc::new(options.with_xref_override(xref_override)));
         for (plan, new_raw, target_type) in selected {
             let existing_path_type = plan.reference.effective_path_type();
             let effective_path_type = target_type.unwrap_or(existing_path_type);
@@ -208,7 +215,7 @@ impl Application {
             let (saved_path, loaded) = load_runtime_xref_with_path_type(
                 effective_path_type,
                 &raw_to_load,
-                payload.options.as_ref(),
+                xref_options.as_ref(),
                 payload.host_path.as_deref(),
             )
             .map_err(|error| {
@@ -230,6 +237,7 @@ impl Application {
                 path_type: stored_path_type,
                 visretain,
                 visretain_mode,
+                xref_override,
             });
         }
         let XrefMergeOutcome {

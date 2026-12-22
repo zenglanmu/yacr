@@ -240,6 +240,7 @@ fn reload_job(
         path_type: None,
         visretain,
         visretain_mode,
+        xref_override: false,
     }
 }
 
@@ -860,6 +861,7 @@ pub(crate) fn runtime_attach_with_visretain_mode_reloads_selected_property() {
         path_type: None,
         visretain: true,
         visretain_mode: VISRETAINMODE_COLOR,
+        xref_override: false,
         drawing,
         placement_layer: LayerId(0),
         placement_transform: Transform3::identity(),

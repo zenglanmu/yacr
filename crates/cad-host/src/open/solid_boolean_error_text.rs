@@ -86,6 +86,10 @@ pub(crate) fn xref_options_for(
         max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
         total_bytes_budget: XREF_TOTAL_BYTES_BUDGET,
         visretain_mode,
+        // XREFOVERRIDE is saved in the drawing being opened and the source
+        // header reader does not expose it; open-time resolution keeps 0 until
+        // the host can read the incoming drawing's setting.
+        xref_override: false,
     }))
 }
 /// A wasm carrier has no filesystem handle for an open target: no policy.

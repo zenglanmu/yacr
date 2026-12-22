@@ -36,6 +36,7 @@ mod transform;
 mod validate;
 mod xref;
 mod xref_bind;
+mod xref_override;
 mod xref_replace;
 mod xref_visretain_mode;
 
@@ -59,6 +60,7 @@ pub use transform::*;
 pub use validate::*;
 pub use xref::*;
 pub use xref_bind::*;
+pub use xref_override::*;
 pub use xref_replace::*;
 pub use xref_visretain_mode::*;
 

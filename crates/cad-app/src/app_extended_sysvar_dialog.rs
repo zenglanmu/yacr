@@ -272,9 +272,9 @@ impl Application {
         }
         // Layer Settings (minor 76): the four drawing values update the
         // session `file_settings` mirror and the host's existing file-settings
-        // sync marks the drawing header dirty. VISRETAIN is consumed by the
-        // xref attach/reload merge; LAYEREVAL/LAYERNOTIFY/XREFOVERRIDE run no
-        // evaluation, notification or ByLayer behavior.
+        // sync marks the drawing header dirty. VISRETAIN and XREFOVERRIDE are
+        // consumed by the xref merge; LAYEREVAL/LAYERNOTIFY run no evaluation
+        // or notification.
         if let Some(value) = parsed.layereval {
             session.set_layereval(value)?;
         }

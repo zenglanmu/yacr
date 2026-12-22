@@ -34,6 +34,15 @@ impl<'a> ImporterBuilder<'a> {
             .xref
             .as_ref()
             .map_or(0, |options| options.visretain_mode);
+        // `XREFOVERRIDE` is carried by the same open-time xref policy (initial
+        // false). When true, every entity spliced from this referenced drawing
+        // gets its visual properties treated as ByLayer below; the xref layer
+        // rows themselves are untouched.
+        let xref_override = self
+            .request
+            .xref
+            .as_ref()
+            .is_some_and(|options| options.xref_override);
         let mut layer_map: HashMap<LayerId, LayerId> = HashMap::new();
         for layer in drawing.database.layers() {
             let target = xref_layer_target_name(&prefix, &layer.name);
@@ -253,10 +262,9 @@ impl<'a> ImporterBuilder<'a> {
                 geometry,
                 draw_order: entity.draw_order,
             })?;
-            self.builder.set_entity_render_attributes(
-                new_id,
-                drawing.database.entity_render_attributes(old_id),
-            )?;
+            let mut attributes = drawing.database.entity_render_attributes(old_id);
+            cad_db::apply_xref_override(&mut attributes, xref_override);
+            self.builder.set_entity_render_attributes(new_id, attributes)?;
             let mut render = geometry_support.0;
             let mut pick = geometry_support.1;
             for block in &insert_blocks {

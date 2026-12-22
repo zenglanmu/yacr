@@ -9,9 +9,11 @@
 //!
 //! **Behavior boundary:** `VISRETAIN` is consumed by the xref attach/reload
 //! merge (`1` keeps host overrides on xref-dependent layers, `0` replaces
-//! their attributes from the referenced drawing). `LAYEREVAL`/`LAYERNOTIFY`
-//! run no new-layer evaluation or notification, and `XREFOVERRIDE` is not
-//! evaluated as ByLayer.
+//! their attributes from the referenced drawing). `XREFOVERRIDE` is consumed
+//! by the open-time splice and runtime attach/reload: `1` treats the
+//! colour, linetype, lineweight and transparency of entities merged from a
+//! referenced drawing as ByLayer. `LAYEREVAL`/`LAYERNOTIFY` run no new-layer
+//! evaluation or notification.
 
 use cad_domain::{CadError, CadResult};
 
@@ -28,7 +30,7 @@ pub const DEFAULT_VISRETAIN: bool = true;
 /// object properties as ByLayer).
 pub const DEFAULT_XREFOVERRIDE: bool = false;
 
-/// The stored-only Layer Settings of one drawing.
+/// The Layer Settings saved in one drawing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LayerDrawingSettings {
     /// `LAYEREVAL`: `0` off, `1` evaluate new xref layers only, `2` evaluate
@@ -38,7 +40,8 @@ pub struct LayerDrawingSettings {
     pub layernotify: u8,
     /// `VISRETAIN`: whether xref layer property overrides are retained.
     pub visretain: bool,
-    /// `XREFOVERRIDE`: whether xref object properties are treated as ByLayer.
+    /// `XREFOVERRIDE`: whether imported xref object properties are treated as
+    /// ByLayer when merging referenced content.
     pub xrefoverride: bool,
 }
 
@@ -92,7 +95,7 @@ fn parse_bounded(text: &str, max: u32) -> Option<u8> {
 }
 
 impl SessionState {
-    /// The stored-only Layer Settings mirror of the open drawing.
+    /// The Layer Settings mirror of the open drawing.
     pub fn layer_drawing_settings(&self) -> &LayerDrawingSettings {
         &self.layer_drawing
     }

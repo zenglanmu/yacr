@@ -432,6 +432,13 @@ pub struct XrefOptions {
     /// the host drawing's `VISRETAIN` is `1`. User preference, never drawing
     /// data; `0` keeps every host override.
     pub visretain_mode: u16,
+    /// `XREFOVERRIDE` (`0`/`1`, initial `0`): when `true`, entities merged from
+    /// referenced drawings are treated as if their visual properties (colour,
+    /// linetype, lineweight, transparency) were ByLayer. A drawing-saved value:
+    /// runtime attach/reload pass the live session value, while open-time
+    /// callers set it when the host drawing's value is known (the source header
+    /// reader does not expose it, so the host open path currently keeps `false`).
+    pub xref_override: bool,
 }
 
 impl XrefOptions {
@@ -444,6 +451,7 @@ impl XrefOptions {
             max_depth: ResourceLimits::default().max_xref_depth,
             total_bytes_budget: DEFAULT_XREF_BYTE_BUDGET,
             visretain_mode: 0,
+            xref_override: false,
         }
     }
 
@@ -472,6 +480,22 @@ impl XrefOptions {
         self
     }
 
+    /// Copy this policy with a different `XREFOVERRIDE` value.
+    ///
+    /// Used when a runtime merge must apply the live session value rather than
+    /// the value captured in the host's stored policy.
+    pub fn with_xref_override(&self, xref_override: bool) -> Self {
+        XrefOptions {
+            source: Arc::clone(&self.source),
+            drawing_dir: self.drawing_dir.clone(),
+            roots: self.roots.clone(),
+            max_depth: self.max_depth,
+            total_bytes_budget: self.total_bytes_budget,
+            visretain_mode: self.visretain_mode,
+            xref_override,
+        }
+    }
+
     /// Options for one referenced drawing, keeping source/roots/depth.
     ///
     /// `drawing_dir` becomes the referenced file's parent directory and the
@@ -489,6 +513,7 @@ impl XrefOptions {
             max_depth: self.max_depth,
             total_bytes_budget: remaining_bytes_budget,
             visretain_mode: self.visretain_mode,
+            xref_override: self.xref_override,
         }
     }
 }

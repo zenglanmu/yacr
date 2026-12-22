@@ -31,14 +31,16 @@
 //! | `layereval` | `LAYEREVAL` (0, 1 or 2; stored only) | `0` |
 //! | `layernotify` | `LAYERNOTIFY` (6-bit mask 0..=63; stored only) | `0` |
 //! | `visretain` | `VISRETAIN` (DXF/DWG `retain_xref_visibility`) | `true` |
-//! | `xrefoverride` | `XREFOVERRIDE` (stored only) | `false` |
+//! | `xrefoverride` | `XREFOVERRIDE` (consumed by xref merge) | `false` |
 //!
 //! The four Layer Settings fields are stored in the drawing header and
 //! reported. `VISRETAIN` is consumed by the xref attach/reload merge: `true`
 //! keeps overrides on xref-dependent layers, `false` replaces their
-//! attributes from the referenced drawing. `LAYEREVAL`/`LAYERNOTIFY` run no
-//! new-layer evaluation or notification, and `XREFOVERRIDE` is not evaluated
-//! as ByLayer.
+//! attributes from the referenced drawing. `XREFOVERRIDE` is consumed when
+//! referenced content is merged (open-time splice and runtime attach/reload):
+//! `true` treats each imported xref entity's colour, linetype, lineweight and
+//! transparency as ByLayer. `LAYEREVAL`/`LAYERNOTIFY` run no new-layer
+//! evaluation or notification.
 //!
 //! Registry-level variables (`OSMODE`/`QPMODE`/`QPLOCATION`) and the
 //! not-saved ones (`FSMODE`/`EXPLMODE`/`EXPMODE`) stay session-only and are
@@ -134,8 +136,8 @@ pub struct DocumentFileSettings {
     /// to the DXF/DWG `retain_xref_visibility` header field; consumed by the
     /// xref attach/reload merge.
     pub visretain: bool,
-    /// `XREFOVERRIDE`: treat xref object properties as ByLayer. Stored only;
-    /// no ByLayer evaluation consumes it.
+    /// `XREFOVERRIDE`: treat xref object properties as ByLayer. Consumed when
+    /// xref content is merged (open-time splice and runtime attach/reload).
     pub xrefoverride: bool,
 }
 
