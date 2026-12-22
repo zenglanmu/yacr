@@ -15,6 +15,7 @@ import { CONSTRAINT_ARGUMENT_COMMANDS } from './argument-constraint-grammar.ts';
 import { ASSEMBLY_ARGUMENT_COMMANDS } from './argument-assembly-grammar.ts';
 import { DASH_INSERT_ARGUMENT_COMMANDS } from './argument-dash-insert-grammar.ts';
 import { DASH_XREF_ARGUMENT_COMMANDS } from './argument-dash-xref-grammar.ts';
+import { DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS } from './argument-design-center-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import {
@@ -806,6 +807,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * Appended last so no shipped row moves.
    */
   ...DASH_XREF_ARGUMENT_COMMANDS,
+  // `ADCINSERT <path> <kind> <name>`: copy one source block definition and its
+  // dependencies into the current drawing (quote-aware; the host refuses a
+  // non-`BLOCK` kind by name). The typed path/name keep their case through
+  // `CASE_PRESERVING_ARGUMENTS`.
+  ...DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS,
   /**
    * `PUBLISH PDF <path.pdf> [layout...]` publishes the selected paper-space
    * layouts, in the given order, to one multi-page PDF through the host file

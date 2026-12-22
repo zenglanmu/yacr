@@ -317,7 +317,7 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
-            CommandPayload::WeldCutList(input) => *input,
+            CommandPayload::PaperTable(PaperTablePayload::WeldCutList(input)) => *input,
             _ => {
                 return Err(invalid(
                     "drawing.tables_payload",
@@ -360,7 +360,7 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
-            CommandPayload::SheetList(input) => *input,
+            CommandPayload::PaperTable(PaperTablePayload::SheetList(input)) => *input,
             _ => {
                 return Err(invalid(
                     "drawing.tables_payload",
@@ -402,7 +402,7 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
-            CommandPayload::MatList(input) => *input,
+            CommandPayload::PaperTable(PaperTablePayload::MatList(input)) => *input,
             _ => {
                 return Err(invalid(
                     "drawing.tables_payload",
@@ -451,7 +451,7 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
-            CommandPayload::BimTable(input) => *input,
+            CommandPayload::PaperTable(PaperTablePayload::BimTable(input)) => *input,
             _ => {
                 return Err(invalid(
                     "drawing.tables_payload",

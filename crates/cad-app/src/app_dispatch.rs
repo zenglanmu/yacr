@@ -410,15 +410,12 @@ impl Application {
             // ADR-0056: the action-recorder command line lives in the session
             // (`cad-ui-core`); a text-less IPC command has no name/path/message,
             // so it is refused here by name instead of fabricating a recording.
-            ExtendedCommandId::ActRecord
-            | ExtendedCommandId::ActStop
-            | ExtendedCommandId::DashActStop
-            | ExtendedCommandId::ActUserInput
-            | ExtendedCommandId::ActUserMessage
-            | ExtendedCommandId::DashActUserMessage
-            | ExtendedCommandId::ActManager => {
-                self.extended_action_recorder_refusal(command, ext)?
+            ExtendedCommandId::ActionRecorder(kind) => {
+                self.extended_action_recorder_refusal(command, kind)?
             }
+            // `ADCINSERT <path> <kind> <name>`: copy one source block and its
+            // dependencies into the current drawing (one transaction / undo).
+            ExtendedCommandId::AdcInsert => self.design_center_insert(session, command)?,
             ExtendedCommandId::PlotStyleList
             | ExtendedCommandId::DashPlotStyleList
             | ExtendedCommandId::ConvertPlotStyles

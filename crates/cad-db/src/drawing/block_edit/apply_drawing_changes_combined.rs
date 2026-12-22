@@ -273,7 +273,7 @@ impl DrawingDatabase {
         if !style_changes.is_empty() {
             // The batch validators live in `style_edit` and are reused by the
             // public entry, so this path cannot drift from it.
-            self.validate_style_batches_for_combined(style_changes)?;
+            self.validate_style_batches_for_combined(style_changes, &changes)?;
         }
 
         // Phase 1b'': the linetype batch (row existence, the default-name
@@ -281,7 +281,12 @@ impl DrawingDatabase {
         // reference to validate: the mutation cascades every stored name
         // reference itself, so a rename can never leave a dangling one.
         if !linetype_changes.is_empty() {
-            super::super::linetype_edit::validate_linetype_batch(self, linetype_changes)?;
+            super::super::linetype_edit::validate_linetype_batch(
+                self,
+                linetype_changes,
+                layer_changes,
+                &changes,
+            )?;
         }
 
         // Phase 1b''': the external-reference table batch. A row upsert must

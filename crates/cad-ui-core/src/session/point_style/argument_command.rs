@@ -455,6 +455,12 @@ impl CadSession {
             crate::session::xref_arguments::DASH_XREF_SELECTOR => {
                 self.dash_xref_argument(argument, text)
             }
+            // `ADCINSERT <path> <kind> <name>`: copy one source block and its
+            // dependencies into the current drawing (the host supplies the
+            // bounded user-named drawing reader).
+            crate::session::design_center_insert_arguments::ADCINSERT_SELECTOR => {
+                self.design_center_insert_argument(argument, text)
+            }
             // `POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]` and its dash
             // spelling: the session owns the host file read (like ATTIN).
             super::super::commands::POINTCLOUDATTACH_SELECTOR

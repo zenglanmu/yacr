@@ -237,8 +237,9 @@ pub use command_payload::{
     WeldSymbolInput,
 };
 pub use command_payload::{
-    BalloonInput, DatumFeatureInput, FeatureOrderInput, FeatureReorderInput, GeomTolInput,
-    HoleCalloutInput, PaperTableInput, SurfaceFinishInput,
+    BalloonInput, DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand,
+    DatumFeatureInput, FeatureOrderInput, FeatureReorderInput, GeomTolInput, HoleCalloutInput,
+    PaperTableInput, PaperTablePayload, SurfaceFinishInput, DESIGN_CENTER_INSERT_MAX_BYTES,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
@@ -286,7 +287,7 @@ pub use app_chamfer_edge::{
     chamfer_edge_target, fillet_edge_target, press_pull_target, ChamferEdgeTarget, SolidEditTarget,
 };
 pub use app_drawing::solids::SOLID_MODELER_UNSUPPORTED;
-pub use command_id::{AppMode, CommandId, ExtendedCommandId, RefusalId};
+pub use command_id::{ActionRecorderCommandId, AppMode, CommandId, ExtendedCommandId, RefusalId};
 #[cfg(feature = "formats-dgn")]
 pub use connector::DESCRIPTOR_DGN;
 #[cfg(feature = "formats-gltf")]
@@ -526,6 +527,7 @@ mod app_section_props_spline;
 mod app_sweep;
 mod app_sweep_guide;
 mod app_thicken;
+mod design_center_insert;
 
 mod app_assembly;
 mod app_drawing_bom;

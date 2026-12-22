@@ -12,9 +12,12 @@
 // import. Nothing is read recursively; folder listing still reads no file
 // content.
 //
-// What this model never does: insert/attach anything, redefine blocks, open
-// drawings in a second window, show thumbnails, search, or model Favorites.
-// Those are explicitly pending in the UI. History lists locations visited
+// What this model never does: redefine blocks, insert non-block definitions,
+// open drawings in a second window, show thumbnails, search, or model
+// Favorites. Those are explicitly pending in the UI. Inserting a block copies
+// the selected block definition and its dependencies into the current drawing
+// through the build extension command `ADCINSERT "<path>" BLOCK "<name>"`.
+// History lists locations visited
 // through the folder browser during this session only (newest first, at most
 // 20); it is not the cross-session History store and it is never mixed with
 // `recentFiles`.
@@ -61,17 +64,37 @@ export type DesignCenterTabId = 'folders' | 'history';
 
 /** The toolbar actions that stay disabled because their models are not built. */
 export interface DesignCenterPendingAction {
-  readonly id: 'insert' | 'redefine' | 'search' | 'favorites';
+  readonly id: 'redefine' | 'search' | 'favorites';
   readonly labelKey: string;
 }
 
-/** Disabled action order: Insert, Redefine, Search, Favorites. */
+/** Disabled action order: Redefine, Search, Favorites (Insert is wired for blocks). */
 export const DESIGN_CENTER_PENDING_ACTIONS: readonly DesignCenterPendingAction[] = Object.freeze([
-  Object.freeze({ id: 'insert', labelKey: 'design_center.action.insert' }),
   Object.freeze({ id: 'redefine', labelKey: 'design_center.action.redefine' }),
   Object.freeze({ id: 'search', labelKey: 'design_center.action.search' }),
   Object.freeze({ id: 'favorites', labelKey: 'design_center.action.favorites' }),
 ]);
+
+/**
+ * The exact typed line that inserts one block definition from a source drawing
+ * into the current drawing, or `null` when the path/name cannot be quoted.
+ *
+ * The path and the block name are quoted tokens so spaces are preserved; a
+ * double quote or control character inside either field is refused locally
+ * instead of being sent as a different command line. The host validates the
+ * drawing format, the block existence and the source read.
+ */
+export function designCenterInsertCommand(path: string, name: string): string | null {
+  const clean = (value: string): string | null => {
+    const trimmed = value.trim();
+    if (trimmed.length === 0 || /["\u0000-\u001f\u007f]/.test(trimmed)) return null;
+    return trimmed;
+  };
+  const cleanPath = clean(path);
+  const cleanName = clean(name);
+  if (cleanPath === null || cleanName === null) return null;
+  return `ADCINSERT "${cleanPath}" BLOCK "${cleanName}"`;
+}
 
 /** One entry of a listed folder, normalised from the host answer. */
 export interface DesignCenterEntry {

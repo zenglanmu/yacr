@@ -195,6 +195,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `BATTMAN EDIT ...`: the manager's typed definition patch. Tags, prompts and
   // defaults are user text, so the tail keeps its typed spelling byte for byte.
   BATTMAN: () => true,
+  // `ADCINSERT <path> <kind> <name>`: the path and block name are user data and
+  // keep their typed case; the host keywords stay case-insensitive.
+  ADCINSERT: () => true,
 });
 
 /**

@@ -119,28 +119,45 @@ pub(super) const ROWS: &[Row] = &[
     // only the text-less IPC forms).
     (
         "ACTRECORD",
-        CommandId::Extended(ExtendedCommandId::ActRecord),
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::ActRecord,
+        )),
     ),
-    ("ACTSTOP", CommandId::Extended(ExtendedCommandId::ActStop)),
+    (
+        "ACTSTOP",
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::ActStop,
+        )),
+    ),
     (
         "-ACTSTOP",
-        CommandId::Extended(ExtendedCommandId::DashActStop),
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::DashActStop,
+        )),
     ),
     (
         "ACTUSERINPUT",
-        CommandId::Extended(ExtendedCommandId::ActUserInput),
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::ActUserInput,
+        )),
     ),
     (
         "ACTUSERMESSAGE",
-        CommandId::Extended(ExtendedCommandId::ActUserMessage),
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::ActUserMessage,
+        )),
     ),
     (
         "-ACTUSERMESSAGE",
-        CommandId::Extended(ExtendedCommandId::DashActUserMessage),
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::DashActUserMessage,
+        )),
     ),
     (
         "ACTMANAGER",
-        CommandId::Extended(ExtendedCommandId::ActManager),
+        CommandId::Extended(ExtendedCommandId::ActionRecorder(
+            cad_app::ActionRecorderCommandId::ActManager,
+        )),
     ),
     (
         "TABLESTYLE",

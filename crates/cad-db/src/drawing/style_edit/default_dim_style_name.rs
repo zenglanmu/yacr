@@ -171,9 +171,15 @@ impl DrawingDatabase {
         }
 
         // Phase 1: validate every batch before the first mutation.
-        validate_style_batch(self, changes.styles)?;
+        validate_style_batch(
+            self,
+            changes.styles,
+            changes.dim_styles,
+            changes.mleader_styles,
+            None,
+        )?;
         validate_style_attribute_batch(self, changes.styles, changes.style_attributes)?;
-        validate_dim_style_batch(self, changes.dim_styles)?;
+        validate_dim_style_batch(self, changes.dim_styles, None)?;
         validate_mleader_style_batch(self, changes.mleader_styles)?;
 
         // Phase 2: a patch that stages the stored row unchanged is an
@@ -323,10 +329,17 @@ impl DrawingDatabase {
     pub(crate) fn validate_style_batches_for_combined(
         &self,
         changes: StyleTableChanges<'_>,
+        entity_changes: &[(cad_domain::EntityId, Option<crate::entity::DbEntity>)],
     ) -> CadResult<()> {
-        validate_style_batch(self, changes.styles)?;
+        validate_style_batch(
+            self,
+            changes.styles,
+            changes.dim_styles,
+            changes.mleader_styles,
+            Some(entity_changes),
+        )?;
         validate_style_attribute_batch(self, changes.styles, changes.style_attributes)?;
-        validate_dim_style_batch(self, changes.dim_styles)?;
+        validate_dim_style_batch(self, changes.dim_styles, Some(entity_changes))?;
         validate_mleader_style_batch(self, changes.mleader_styles)
     }
 

@@ -66,7 +66,9 @@ fn exec(
         app,
         session,
         CommandId::WeldCutList,
-        CommandPayload::WeldCutList(crate::PaperTableInput { x, y }),
+        CommandPayload::PaperTable(crate::PaperTablePayload::WeldCutList(
+            crate::PaperTableInput { x, y },
+        )),
     )
 }
 
@@ -201,7 +203,10 @@ fn sheetlist_writes_the_layout_index() {
         &mut app,
         &mut session,
         CommandId::SheetList,
-        CommandPayload::SheetList(crate::PaperTableInput { x: 10.0, y: 10.0 }),
+        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(crate::PaperTableInput {
+            x: 10.0,
+            y: 10.0,
+        })),
     )
     .expect("SHEETLIST");
     assert!(
@@ -241,7 +246,10 @@ fn matlist_writes_the_material_rows_and_refuses_an_empty_table() {
         &mut app,
         &mut session,
         CommandId::MatList,
-        CommandPayload::MatList(crate::PaperTableInput { x: 10.0, y: 10.0 }),
+        CommandPayload::PaperTable(crate::PaperTablePayload::MatList(crate::PaperTableInput {
+            x: 10.0,
+            y: 10.0,
+        })),
     )
     .expect_err("no material rows");
     assert!(
@@ -261,7 +269,10 @@ fn matlist_writes_the_material_rows_and_refuses_an_empty_table() {
         &mut app,
         &mut session,
         CommandId::MatList,
-        CommandPayload::MatList(crate::PaperTableInput { x: 10.0, y: 10.0 }),
+        CommandPayload::PaperTable(crate::PaperTablePayload::MatList(crate::PaperTableInput {
+            x: 10.0,
+            y: 10.0,
+        })),
     )
     .expect("MATLIST");
     let rows = table_for(&app, crate::app_drawing_paper_tables::MAT_LIST_ORDER);

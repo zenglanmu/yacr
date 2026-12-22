@@ -17,6 +17,10 @@ pub(super) const ROWS: &[Row] = &[
     // the one References panel on the same `cad_status.references` rows; the
     // rest are stable named refusals. All Viewer-legal.
     ("ATTDISP", CommandId::Extended(ExtendedCommandId::AttDisp)),
+    // `ADCINSERT <path> <kind> <name>`: build extension that copies one block
+    // definition and its dependencies from a user-named drawing into the current
+    // drawing (Work-only; `BLOCK` is the only modelled kind).
+    ("ADCINSERT", CommandId::Extended(ExtendedCommandId::AdcInsert)),
     ("BATTMAN", CommandId::Extended(ExtendedCommandId::BattMan)),
     (
         "BATTORDER",

@@ -7,7 +7,7 @@
 //! (`drawing.tables.*` / `drawing.no_sheet`). A parse refusal is the stable
 //! `drawing.tables_invalid` code.
 
-use cad_app::{CommandId, CommandPayload, PaperTableInput};
+use cad_app::{CommandId, CommandPayload, PaperTableInput, PaperTablePayload};
 
 impl super::super::CadSession {
     /// `WELDCUTLIST <x> <y>`: one paper cut-list table placement.
@@ -16,7 +16,7 @@ impl super::super::CadSession {
         self.dispatch_typed_argument(
             "WELDCUTLIST",
             CommandId::WeldCutList,
-            CommandPayload::WeldCutList(input),
+            CommandPayload::PaperTable(PaperTablePayload::WeldCutList(input)),
         )
     }
 
@@ -26,7 +26,7 @@ impl super::super::CadSession {
         self.dispatch_typed_argument(
             "SHEETLIST",
             CommandId::SheetList,
-            CommandPayload::SheetList(input),
+            CommandPayload::PaperTable(PaperTablePayload::SheetList(input)),
         )
     }
 
@@ -36,7 +36,7 @@ impl super::super::CadSession {
         self.dispatch_typed_argument(
             "MATLIST",
             CommandId::MatList,
-            CommandPayload::MatList(input),
+            CommandPayload::PaperTable(PaperTablePayload::MatList(input)),
         )
     }
 
@@ -46,7 +46,7 @@ impl super::super::CadSession {
         self.dispatch_typed_argument(
             "BIMTABLE",
             CommandId::BimTable,
-            CommandPayload::BimTable(input),
+            CommandPayload::PaperTable(PaperTablePayload::BimTable(input)),
         )
     }
 

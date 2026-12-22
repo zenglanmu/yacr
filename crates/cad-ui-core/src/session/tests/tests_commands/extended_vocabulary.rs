@@ -187,6 +187,9 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // MIRROR3D/ROTATE3D are real world-axis transforms.
                 | ExtendedCommandId::Mirror3D
                 | ExtendedCommandId::Rotate3D
+                // ADCINSERT copies a block definition and its dependencies into
+                // the current drawing (one transaction / one undo).
+                | ExtendedCommandId::AdcInsert
         );
         assert_eq!(
             variant.requires_work_mode(),
