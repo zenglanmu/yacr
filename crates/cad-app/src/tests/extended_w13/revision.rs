@@ -225,29 +225,28 @@ fn field_row(text: &str, evaluator: &str, code: &str) -> cad_domain::FieldRow {
 /// write; its contract lives in `tests/field_create.rs`.)
 #[test]
 pub(crate) fn countfield_stays_a_named_refusal() {
-    for (ext, expected) in [(
+    let (ext, expected) = (
         ExtendedCommandId::Refusal(RefusalId::Countfield),
         "countfield.unsupported: fields are imported as static text only; this build has no \
          object-count field evaluation or update model",
-    )] {
-        let (mut app, mut session) = application_with_document();
-        let before = revision(&app);
-        let error = execute(&mut app, &mut session, ext).expect_err("a refusal never succeeds");
-        match error {
-            CadError::Unsupported(reason) => {
-                assert_eq!(reason, expected);
-                assert!(
-                    reason.contains("update") || reason.contains("static text"),
-                    "{reason}"
-                );
-                assert!(!reason.contains("AutoCAD"), "{reason}");
-                assert!(!reason.contains("2024"), "{reason}");
-            }
-            other => panic!("{ext:?} must be Unsupported, got {other:?}"),
+    );
+    let (mut app, mut session) = application_with_document();
+    let before = revision(&app);
+    let error = execute(&mut app, &mut session, ext).expect_err("a refusal never succeeds");
+    match error {
+        CadError::Unsupported(reason) => {
+            assert_eq!(reason, expected);
+            assert!(
+                reason.contains("update") || reason.contains("static text"),
+                "{reason}"
+            );
+            assert!(!reason.contains("AutoCAD"), "{reason}");
+            assert!(!reason.contains("2024"), "{reason}");
         }
-        assert_eq!(revision(&app), before);
-        assert!(!app.can_undo(&DocumentId(1)));
+        other => panic!("{ext:?} must be Unsupported, got {other:?}"),
     }
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
 }
 
 /// `UPDATEFIELD` is a real command now: an empty selection or a selection

@@ -72,11 +72,7 @@ fn resolve_format(category: &str, name: &str, raw: &str) -> CadResult<String> {
     let trimmed = raw.trim();
     match category {
         "DATE" => {
-            if trimmed.is_empty()
-                || crate::command_payload::FIELD_DATE_FORMATS
-                    .iter()
-                    .any(|format| *format == trimmed)
-            {
+            if trimmed.is_empty() || crate::command_payload::FIELD_DATE_FORMATS.contains(&trimmed) {
                 Ok(trimmed.to_string())
             } else {
                 Err(CadError::Unsupported(format!(

@@ -243,7 +243,18 @@ impl Application {
         let mut linetype_patches: Vec<LinetypePatch> = Vec::new();
         for row in &bundle.dependencies.linetypes {
             let key = row.name.trim().to_lowercase();
-            if linetypes_by_name.contains_key(&key) {
+            if let std::collections::hash_map::Entry::Vacant(entry) = linetypes_by_name.entry(key) {
+                let id = candidate.allocate_linetype_id();
+                let mut new_row = row.clone();
+                new_row.id = id;
+                entry.insert(id);
+                linetype_changes.push((id, Some(new_row.clone())));
+                linetype_patches.push(LinetypePatch {
+                    id,
+                    before: None,
+                    after: Some(new_row),
+                });
+            } else {
                 diagnostics.push(Diagnostic {
                     object: None,
                     code: "adcinsert.dependency_reused".into(),
@@ -252,17 +263,6 @@ impl Application {
                          reused",
                         row.name
                     ),
-                });
-            } else {
-                let id = candidate.allocate_linetype_id();
-                let mut new_row = row.clone();
-                new_row.id = id;
-                linetypes_by_name.insert(key, id);
-                linetype_changes.push((id, Some(new_row.clone())));
-                linetype_patches.push(LinetypePatch {
-                    id,
-                    before: None,
-                    after: Some(new_row),
                 });
             }
         }

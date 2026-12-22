@@ -48,7 +48,7 @@ pub(crate) fn validate_linetype_batch(
             // together with the linetype they referenced, and undo must not be
             // refused because the pre-batch rows still name it.
             let mut layers = 0usize;
-            for (layer_id, _) in db.layers.iter() {
+            for layer_id in db.layers.keys() {
                 let linetype_name: Option<&str> = match layer_changes
                     .iter()
                     .find(|(changed, _)| changed == layer_id)
