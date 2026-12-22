@@ -1,5 +1,5 @@
-// The concept Default Tray's panel visibility, session order, floating panels
-// and named custom trays (chrome-local).
+// The concept Default Tray's panel visibility, order, floating panels and
+// named custom trays (chrome-local).
 //
 // The reference lets the user hide a panel from its header "x" or by unchecking
 // it in the panel-list menu opened from a tray/panel title bar, restore it from
@@ -8,7 +8,7 @@
 // is the one source for all four behaviours:
 //
 //   * `hidden`  — panel ids hidden from the tray, in hide order;
-//   * `order`   — the session-only panel order (the default is `CONCEPT_TRAY`);
+//   * `order`   — the panel order (the default is `CONCEPT_TRAY`);
 //   * `floating`— panel ids currently rendered in their own floating window, in
 //                 stacking order (the last one paints on top);
 //   * `positions` — remembered viewport positions for floating windows.
@@ -21,13 +21,16 @@
 // order slot in the default tray. Docking a floating panel removes it from
 // `floating` and leaves it visible in the default tray.
 //
-// Everything here is session-only chrome state: it never touches the document,
-// never persists, and a reload/Reset Workspace restores the default order with
-// no floating windows. A small external store (`subscribe` + an immutable
-// snapshot) lets `ConceptTray`, `ConceptFloatingTrays` and `ManageTraysDialog`
-// read it through `useSyncExternalStore`. Every transition is a pure state
-// transition over frozen values, which is what the Node tests
-// exercise without a DOM.
+// Everything here is chrome-local state: it never touches the document and
+// never crosses the host boundary. The workspace layout is mirrored into one
+// versioned `localStorage` entry (see `tray-storage.ts`): the module restores
+// it at load, every state change persists the latest snapshot, and Reset
+// Workspace clears the entry and returns to the defaults. A blocked or
+// throwing storage degrades to an in-memory session without an error. A small
+// external store (`subscribe` + an immutable snapshot) lets `ConceptTray`,
+// `ConceptFloatingTrays` and `ManageTraysDialog` read it through
+// `useSyncExternalStore`. Every transition is a pure state transition over
+// frozen values, which is what the Node tests exercise without a DOM.
 //
 // Named trays extend the same store with one ownership invariant: every known
 // panel is either hidden, owned by Default Tray, or owned by exactly one named
@@ -39,6 +42,11 @@
 // its panels stay owned and visible, and Manage Trays can show the window again.
 import { CONCEPT_TRAY } from './tray.ts';
 import type { TrayPanel } from '../ui/slots.ts';
+import {
+  clearConceptTrayLayoutStorage,
+  loadConceptTrayLayoutSnapshot,
+  saveConceptTrayLayoutSnapshot,
+} from './tray-storage.ts';
 
 /** The Default Tray's stable id inside the tray store. */
 export const CONCEPT_DEFAULT_TRAY_ID = 'default';
@@ -62,7 +70,7 @@ export interface ConceptTray {
 /** Which side of the target panel a dragged header will land on. */
 export type ConceptTrayDropPosition = 'before' | 'after';
 
-/** The observable value: session tray state, frozen until something changes. */
+/** The observable value: tray state, frozen until something changes. */
 export interface ConceptTrayLayoutSnapshot {
   /** Panel ids hidden from the tray, in hide order. */
   readonly hidden: readonly string[];
@@ -91,7 +99,43 @@ const INITIAL: ConceptTrayLayoutSnapshot = Object.freeze({
   trayStack: Object.freeze([]) as readonly string[],
 });
 
-let snapshot: ConceptTrayLayoutSnapshot = INITIAL;
+// Floating-window and named-tray position drags fire on every pointer move.
+// Those position-only writes are coalesced into one trailing save; every other
+// state change (order, hidden, floating, tray membership, visibility) writes
+// immediately and cancels any waiting position save.
+const POSITION_PERSIST_DELAY_MS = 150;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let persistWaiting = false;
+
+function cancelPendingPersist(): void {
+  if (persistTimer !== null) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  persistWaiting = false;
+}
+
+function persistLatestSnapshot(): void {
+  cancelPendingPersist();
+  saveConceptTrayLayoutSnapshot(snapshot);
+}
+
+function schedulePositionPersist(): void {
+  persistWaiting = true;
+  if (persistTimer !== null) clearTimeout(persistTimer);
+  const handle: unknown = setTimeout(() => {
+    persistTimer = null;
+    if (!persistWaiting) return;
+    persistWaiting = false;
+    saveConceptTrayLayoutSnapshot(snapshot);
+  }, POSITION_PERSIST_DELAY_MS);
+  if (typeof handle === 'object' && handle !== null) {
+    (handle as { unref?: () => void }).unref?.();
+  }
+  persistTimer = handle as ReturnType<typeof setTimeout>;
+}
+
+let snapshot: ConceptTrayLayoutSnapshot = loadConceptTrayLayoutSnapshot(DEFAULT_ORDER, INITIAL);
 const LISTENERS = new Set<() => void>();
 
 function freezePositions(
@@ -121,7 +165,10 @@ function freezeTrays(trays: readonly ConceptTray[]): readonly ConceptTray[] {
   return Object.freeze(trays.map(freezeTray));
 }
 
-function publish(next: Partial<ConceptTrayLayoutSnapshot>): void {
+function publish(
+  next: Partial<ConceptTrayLayoutSnapshot>,
+  options: { readonly deferPersist?: boolean } = {},
+): void {
   snapshot = Object.freeze({
     hidden: Object.freeze([...(next.hidden ?? snapshot.hidden)]) as readonly string[],
     order: Object.freeze([...(next.order ?? snapshot.order)]) as readonly string[],
@@ -130,6 +177,8 @@ function publish(next: Partial<ConceptTrayLayoutSnapshot>): void {
     trays: freezeTrays(next.trays ?? snapshot.trays),
     trayStack: Object.freeze([...(next.trayStack ?? snapshot.trayStack)]) as readonly string[],
   });
+  if (options.deferPersist === true) schedulePositionPersist();
+  else persistLatestSnapshot();
   for (const listener of [...LISTENERS]) listener();
 }
 
@@ -199,6 +248,23 @@ export function subscribeConceptTrayLayout(listener: () => void): () => void {
   return () => { LISTENERS.delete(listener); };
 }
 
+/**
+ * Re-read and validate the stored layout, replacing the live snapshot and
+ * notifying subscribers. The module already does this synchronously at import;
+ * this entry point covers a later workspace load and tests.
+ */
+export function reloadConceptTrayLayoutFromStorage(): void {
+  cancelPendingPersist();
+  snapshot = loadConceptTrayLayoutSnapshot(DEFAULT_ORDER, INITIAL);
+  for (const listener of [...LISTENERS]) listener();
+}
+
+/** Write a waiting coalesced position save right away. */
+export function flushConceptTrayLayoutPersistence(): void {
+  if (!persistWaiting) return;
+  persistLatestSnapshot();
+}
+
 /** The default tray's panel ids, in the current session order. */
 export function conceptTrayPanelIds(): readonly string[] {
   return snapshot.order;
@@ -242,6 +308,8 @@ export function toggleConceptTrayPanel(id: string): void {
 
 /** Show every panel again, restore default order, close floating windows. */
 export function resetConceptTrayPanels(): void {
+  cancelPendingPersist();
+  clearConceptTrayLayoutStorage();
   const orderIsDefault = snapshot.order.length === DEFAULT_ORDER.length
     && snapshot.order.every((id, index) => id === DEFAULT_ORDER[index]);
   if (
@@ -334,7 +402,7 @@ export function floatConceptTrayPanel(
     if (sanitized === null) return;
     const current = snapshot.positions[id];
     if (current && current.x === sanitized.x && current.y === sanitized.y) return;
-    publish({ positions: { ...snapshot.positions, [id]: sanitized } });
+    publish({ positions: { ...snapshot.positions, [id]: sanitized } }, { deferPersist: true });
     return;
   }
   const positions = { ...snapshot.positions };
@@ -381,7 +449,7 @@ export function setConceptTrayFloatingPanelPosition(
   if (sanitized === null) return false;
   const current = snapshot.positions[id];
   if (current && current.x === sanitized.x && current.y === sanitized.y) return false;
-  publish({ positions: { ...snapshot.positions, [id]: sanitized } });
+  publish({ positions: { ...snapshot.positions, [id]: sanitized } }, { deferPersist: true });
   return true;
 }
 
@@ -698,7 +766,7 @@ export function setConceptTrayPosition(
   }
   publish({
     trays: snapshot.trays.map(entry => entry.id === id ? { ...entry, position: sanitized } : entry),
-  });
+  }, { deferPersist: true });
   return true;
 }
 
