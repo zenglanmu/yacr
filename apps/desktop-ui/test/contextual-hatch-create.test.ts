@@ -1,12 +1,11 @@
 // Hatch Creation contextual tab contract.
 //
-// While a HATCH capture runs the reference application swaps the ribbon band for
-// a Hatch Creation tab. This build models that tab as pure data: seven panels in
-// reference order, real command rows that travel through the one shared funnel,
-// disabled reference rows with their own refusal sentence, and the tab's property
-// rows named as the existing `hatch*` tool parameters instead of fake buttons.
-// This suite pins all four facts, plus the fact that every parameter the model
-// names is one the host really projects for the hatch tools.
+// While a HATCH capture runs the ribbon band swaps for a Hatch Creation tab.
+// The model is pure data: six documented panels in order, the boundary-set
+// sub-section inside Boundaries, real command rows that travel through the one
+// shared funnel, disabled documented rows carrying the shared short status, and
+// the tab's property rows named as the existing `hatch*` tool parameters instead
+// of fake buttons.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
@@ -20,6 +19,7 @@ import {
   contextualHatchCreationTab,
   hatchCreationActive,
 } from '../src/ribbon/contextual-hatch-create.ts';
+import { panelItems } from '../src/ribbon/ribbon-model.ts';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -48,10 +48,9 @@ import {
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 
-/** The reference panel order (the boundary set split out as its own panel). */
+/** The documented panel order (the boundary set inside Boundaries). */
 const PANEL_ORDER = [
   'contextual_hatch_create_boundaries',
-  'contextual_hatch_create_boundary_set',
   'contextual_hatch_create_pattern',
   'contextual_hatch_create_properties',
   'contextual_hatch_create_origin',
@@ -60,10 +59,10 @@ const PANEL_ORDER = [
 ];
 
 function allItems() {
-  return HATCH_CREATION_PANELS.flatMap(panel => panel.items);
+  return HATCH_CREATION_PANELS.flatMap(panel => panelItems(panel));
 }
 
-test('the Hatch Creation tab keeps the seven reference panels in order', () => {
+test('the Hatch Creation tab keeps the six documented panels in order', () => {
   assert.equal(HATCH_CREATION_TAB.id, HATCH_CREATION_TAB_ID);
   assert.equal(HATCH_CREATION_TAB.contextual, true);
   assert.equal(HATCH_CREATION_TAB.labelKey, 'ribbon.contextual.hatch_create');
@@ -71,17 +70,51 @@ test('the Hatch Creation tab keeps the seven reference panels in order', () => {
   assert.deepEqual(HATCH_CREATION_PANELS.map(panel => panel.id), PANEL_ORDER);
   assert.deepEqual(HATCH_CREATION_PANELS.map(panel => panel.titleKey), [
     'ribbon.panel.hatch_boundaries',
-    'ribbon.panel.hatch_boundary_set',
     'ribbon.panel.hatch_pattern',
     'properties.panel',
     'ribbon.panel.hatch_origin',
     'ribbon.panel.hatch_options',
     'ribbon.panel.hatch_close',
   ]);
+  // The boundary set is a sub-section of Boundaries, not a seventh panel.
+  assert.equal(HATCH_CREATION_PANELS.some(panel => panel.id === 'contextual_hatch_create_boundary_set'), false);
+  const boundaries = HATCH_CREATION_PANELS[0];
+  assert.deepEqual(boundaries.items.map(item => item.id), [
+    'HATCHPICKPOINTS',
+    'HATCHSELECTOBJECTS',
+    'HATCHREMOVEBOUNDARIES',
+    'HATCHGENERATEBOUNDARY',
+    'HATCHDISPLAYBOUNDARY',
+    'HATCHRETAINBOUNDARIES',
+  ]);
+  assert.deepEqual((boundaries.subgroups ?? []).map(group => group.id), [
+    'contextual_hatch_create_boundary_set',
+    'contextual_hatch_create_boundaries_extra',
+  ]);
+  const boundarySet = boundaries.subgroups?.[0];
+  assert.equal(en[boundarySet.titleKey], 'Specify Boundary Set');
+  assert.deepEqual(boundarySet.items.map(item => item.id), [
+    'HATCHBOUNDARYSETVIEWPORT',
+    'HATCHBOUNDARYSETNEW',
+  ]);
+  assert.equal(en[boundarySet.items[0].labelKey], 'Use Current Viewport');
+  assert.equal(en[boundarySet.items[1].labelKey], 'Specify Boundary Set');
+  const boundaryExtra = boundaries.subgroups?.[1];
+  assert.equal(en[boundaryExtra.titleKey], 'Additional');
+  assert.deepEqual(boundaryExtra.items.map(item => item.id), ['HATCHADDBOUNDARIES']);
+  // The documented English labels, in the documented order.
+  assert.deepEqual(boundaries.items.map(item => en[item.labelKey]), [
+    'Pick Points',
+    'Select',
+    'Remove',
+    'Recreate',
+    'Display Boundary Objects',
+    'Retain Boundary Objects',
+  ]);
   // The tab is the same frozen model the panels are read from.
   assert.equal(HATCH_CREATION_TAB.panels, HATCH_CREATION_PANELS);
   for (const panel of HATCH_CREATION_PANELS) {
-    assert.ok(panel.items.length > 0, `${panel.id} keeps at least one row`);
+    assert.ok(panelItems(panel).length > 0, `${panel.id} keeps at least one row`);
     assert.equal(Boolean(panel.pending), false, `${panel.id} is not a whole-panel placeholder`);
   }
 });
@@ -114,12 +147,19 @@ test('every creation row is either live with one token or a labelled pending row
     'HATCHSELECTOBJECTS', 'HATCHDISPLAYBOUNDARY', 'HATCHRETAINBOUNDARIES',
     'HATCHBOUNDARYSETVIEWPORT', 'HATCHCUSTOMPATTERN',
     'HATCHCREATIONHATCHCOLOR', 'HATCHCREATIONBACKGROUND', 'HATCHCREATIONTRANSPARENCY',
+    'HATCHCREATIONPATTERNSCALE',
     'HATCHCREATIONLAYER', 'HATCHCREATIONPAPERSPACE', 'HATCHCREATIONISOPENWIDTH',
-    'HATCHCREATIONSETORIGIN', 'HATCHCREATIONORIGINCORNER', 'HATCHCREATIONUSECURRENTORIGIN',
+    'HATCHCREATIONSETORIGIN', 'HATCHCREATIONORIGINBOTTOMLEFT', 'HATCHCREATIONORIGINBOTTOMRIGHT',
+    'HATCHCREATIONORIGINTOPLEFT', 'HATCHCREATIONORIGINTOPRIGHT', 'HATCHCREATIONORIGINCENTER',
+    'HATCHCREATIONUSECURRENTORIGIN',
     'HATCHCREATIONSTOREORIGIN', 'HATCHCREATIONASSOCIATIVE', 'HATCHCREATIONANNOTATIVE',
     'HATCHCREATIONSEPARATE', 'HATCHCREATIONGAP', 'HATCHCREATIONMATCHPROP',
   ]) {
     assert.ok(pending.has(id), `missing pending creation row ${id}`);
+  }
+  // Every unmodelled row carries the shared short status, never a long sentence.
+  for (const item of items.filter(entry => entry.pendingKey !== undefined)) {
+    assert.equal(item.pendingKey, 'ribbon.pending.unavailable', item.id);
   }
   // The Pattern panel's palette row is **live**: it opens the pattern library
   // dialog on the chrome-local action token (no router command, no payload), and
@@ -371,7 +411,7 @@ test('the creation prompt summary reads the real host hatchPick projection and i
     'ribbon.hatch.create.remove_boundaries.hint',
     'ribbon.hatch.create.add_boundaries.hint',
     'ribbon.hatch.create.boundary_set_new.hint',
-    'ribbon.hatch.pending.boundary_set',
+    'ribbon.pending.unavailable',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -386,12 +426,13 @@ test('every creation catalog key exists in both languages and names no reference
   const keys = new Set(['ribbon.contextual.hatch_create']);
   for (const panel of HATCH_CREATION_PANELS) {
     keys.add(panel.titleKey);
-    for (const item of panel.items) {
+    for (const item of panelItems(panel)) {
       keys.add(item.labelKey);
       if (item.hintKey) keys.add(item.hintKey);
       if (item.pendingKey) keys.add(item.pendingKey);
       for (const variant of item.variants ?? []) keys.add(variant.labelKey);
     }
+    for (const group of panel.subgroups ?? []) keys.add(group.titleKey);
     for (const entry of panel.controls) {
       keys.add(entry.labelKey);
       keys.add(entry.hintKey);
@@ -404,8 +445,13 @@ test('every creation catalog key exists in both languages and names no reference
     assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);
     for (const text of [zh[key], en[key]]) {
       assert.equal(/AutoCAD|2024/.test(text), false, `${key} must not name the reference product`);
+      assert.equal(/not model|this build|本构建|未建模|older-host/i.test(text), false,
+        `${key} carries no development wording`);
     }
   }
+  // A pending row's only visible status is the short shared neutral sentence.
+  assert.equal(en['ribbon.pending.unavailable'], 'Unavailable');
+  assert.equal(zh['ribbon.pending.unavailable'], '当前不可用');
 });
 
 test('the creation model is pure data with no React, IPC or dispatch of its own', async () => {

@@ -1,19 +1,18 @@
 // The drafting profile's Hatch Creation contextual tab.
 //
-// The reference application shows this tab while a hatch capture is running: the
-// ribbon-band contextual slot replaces the Hatch and Gradient dialog. The
-// reference help page groups the tab's controls into six panels (`Boundaries`,
-// `Pattern`, `Properties`, `Origin`, `Options`, `Close`) and lists the boundary
-// set as a sub-section of `Boundaries`; this build models the boundary set as its
-// own seventh panel because it is a separate pick mode here, and keeps the
-// reference order otherwise.
+// The tab appears while a hatch capture is running. Its controls follow the six
+// documented panels in order: `Boundaries`, `Pattern`, `Properties`, `Origin`,
+// `Options`, `Close`. The boundary-set controls are the `Specify Boundary Set`
+// sub-section of `Boundaries` (a subtitled subgroup of the same panel), not a
+// separate panel. Real commands that have no documented row of their own (Add
+// Boundaries) sit in an `Additional` subgroup at the end of their panel.
 //
 // Two kinds of row live in this model, and they are never mixed:
 //
 //   * **items** (`RibbonItem`) — the same shape every other ribbon panel uses.
 //     A live item carries one dispatch token that travels through the one shared
-//     admission/dispatch funnel; a reference control this build cannot run stays a
-//     labelled, disabled row with its own refusal sentence (`pendingKey`).
+//     admission/dispatch funnel; an unmodelled control stays a labelled, disabled
+//     row with the shared short status (`ribbon.pending.unavailable`).
 //   * **controls** (`HatchCreationControl`) — the tab's property rows. Their value
 //     is not a command: it is one of the ten `hatch*` tool parameters the host
 //     already projects while HATCH/HATCHPOINT runs, written through the one
@@ -28,7 +27,7 @@
 // missing capability instead of pretending the command exists.
 import type { CadTool } from '../cad/cad-status.ts';
 import type {
-  RibbonItem, RibbonPanel, RibbonPendingItem, RibbonTab,
+  RibbonItem, RibbonPanel, RibbonPendingItem, RibbonSubgroup, RibbonTab,
 } from './ribbon-model.ts';
 import { TOOL_PARAMETER_SPECS } from '../tools/tool-parameter-specs.ts';
 import { hatchPickOptionCommand } from '../tools/hatch-pick-options.ts';
@@ -107,16 +106,25 @@ function control(
   });
 }
 
+/** The shared short status every unmodelled official control carries. */
+const UNAVAILABLE = 'ribbon.pending.unavailable';
+
+function subgroup(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonSubgroup {
+  return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
+}
+
 function panel(
   id: string,
   titleKey: string,
   items: readonly RibbonItem[],
   controls: readonly HatchCreationControl[] = [],
+  subgroups: readonly RibbonSubgroup[] = [],
 ): HatchCreationPanel {
   return Object.freeze({
     id,
     titleKey,
     items: Object.freeze([...items]),
+    ...(subgroups.length > 0 ? { subgroups: Object.freeze([...subgroups]) } : {}),
     controls: Object.freeze([...controls]),
   });
 }
@@ -373,9 +381,9 @@ export const HATCH_PATTERN_PALETTE_ITEM: RibbonItem = Object.freeze({
   hintKey: 'ribbon.hatch.create.pattern_palette.hint',
 });
 
-// --- the seven panels, in reference order -----------------------------------
+// --- the six panels, in documented order ------------------------------------
 
-/** `Boundaries`: how the boundary is defined. */
+/** `Boundaries`: how the boundary is defined, with the boundary-set sub-section. */
 const BOUNDARIES_PANEL = panel(
   'contextual_hatch_create_boundaries',
   'ribbon.panel.hatch_boundaries',
@@ -388,8 +396,7 @@ const BOUNDARIES_PANEL = panel(
       hintKey: 'ribbon.hatch.create.pick_points.hint',
       large: true,
     }),
-    pendingItem('HATCHSELECTOBJECTS', 'ribbon.hatch.create.select_objects', 'select',
-      'ribbon.hatch.pending.select_objects'),
+    pendingItem('HATCHSELECTOBJECTS', 'ribbon.hatch.create.select_objects', 'select', UNAVAILABLE),
     Object.freeze({
       id: 'HATCHREMOVEBOUNDARIES',
       labelKey: 'ribbon.hatch.create.remove_boundaries',
@@ -398,41 +405,40 @@ const BOUNDARIES_PANEL = panel(
       hintKey: 'ribbon.hatch.create.remove_boundaries.hint',
     }),
     Object.freeze({
-      id: 'HATCHADDBOUNDARIES',
-      labelKey: 'ribbon.hatch.create.add_boundaries',
-      icon: 'hatch',
-      command: hatchPickOptionCommand('addBoundaries'),
-      hintKey: 'ribbon.hatch.create.add_boundaries.hint',
-    }),
-    Object.freeze({
       id: 'HATCHGENERATEBOUNDARY',
-      labelKey: 'draw.kind.hatchgenerateboundary',
+      labelKey: 'ribbon.hatch.create.recreate',
       icon: 'hatch',
       command: 'HATCHGENERATEBOUNDARY',
-      hintKey: 'draw.kind.hatchgenerateboundary.hint',
+      hintKey: 'ribbon.hatch.create.recreate.hint',
     }),
-    pendingItem('HATCHDISPLAYBOUNDARY', 'ribbon.hatch.create.display_boundary_objects', 'eye',
-      'ribbon.hatch.pending.display_boundary_objects'),
-    pendingItem('HATCHRETAINBOUNDARIES', 'ribbon.hatch.create.retain_boundaries', 'layers',
-      'ribbon.hatch.pending.retain_boundaries'),
+    pendingItem('HATCHDISPLAYBOUNDARY', 'ribbon.hatch.create.display_boundary_objects', 'eye', UNAVAILABLE),
+    pendingItem('HATCHRETAINBOUNDARIES', 'ribbon.hatch.create.retain_boundaries', 'layers', UNAVAILABLE),
   ],
-);
-
-/** `Specify Boundary Set`: which objects the point pick analyses. */
-const BOUNDARY_SET_PANEL = panel(
-  'contextual_hatch_create_boundary_set',
-  'ribbon.panel.hatch_boundary_set',
+  [],
   [
-    pendingItem('HATCHBOUNDARYSETVIEWPORT', 'ribbon.hatch.create.boundary_set_current_viewport', 'view',
-      'ribbon.hatch.pending.boundary_set'),
-    Object.freeze({
-      id: 'HATCHBOUNDARYSETNEW',
-      labelKey: 'ribbon.hatch.create.boundary_set_new',
-      icon: 'select',
-      command: hatchPickOptionCommand('boundarySet'),
-      hintKey: 'ribbon.hatch.create.boundary_set_new.hint',
-      large: true,
-    }),
+    /** `Specify Boundary Set`: which objects the point pick analyses. */
+    subgroup('contextual_hatch_create_boundary_set', 'ribbon.panel.hatch_boundary_set', [
+      pendingItem('HATCHBOUNDARYSETVIEWPORT', 'ribbon.hatch.create.boundary_set_current_viewport', 'view',
+        UNAVAILABLE),
+      Object.freeze({
+        id: 'HATCHBOUNDARYSETNEW',
+        labelKey: 'ribbon.hatch.create.boundary_set_new',
+        icon: 'select',
+        command: hatchPickOptionCommand('boundarySet'),
+        hintKey: 'ribbon.hatch.create.boundary_set_new.hint',
+        large: true,
+      }),
+    ]),
+    /** Additional: the real add-boundaries option with no documented row of its own. */
+    subgroup('contextual_hatch_create_boundaries_extra', 'ribbon.subgroup.additional', [
+      Object.freeze({
+        id: 'HATCHADDBOUNDARIES',
+        labelKey: 'ribbon.hatch.create.add_boundaries',
+        icon: 'hatch',
+        command: hatchPickOptionCommand('addBoundaries'),
+        hintKey: 'ribbon.hatch.create.add_boundaries.hint',
+      }),
+    ]),
   ],
 );
 
@@ -443,7 +449,7 @@ const PATTERN_PANEL = panel(
   [
     HATCH_PATTERN_PALETTE_ITEM,
     pendingItem('HATCHCUSTOMPATTERN', 'ribbon.hatch.create.custom_pattern', 'reference',
-      'ribbon.hatch.pending.custom_pattern'),
+      UNAVAILABLE),
   ],
   [
     control(
@@ -467,17 +473,19 @@ const PROPERTIES_PANEL = panel(
   'properties.panel',
   [
     pendingItem('HATCHCREATIONHATCHCOLOR', 'ribbon.hatch.create.hatch_color', 'color',
-      'ribbon.hatch.pending.hatch_color'),
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONBACKGROUND', 'ribbon.hatch.create.background_color', 'color',
-      'ribbon.hatch.pending.background_color'),
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONTRANSPARENCY', 'ribbon.hatch.create.transparency', 'properties',
-      'ribbon.hatch.pending.transparency'),
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONPATTERNSCALE', 'ribbon.hatch.create.pattern_scale', 'scale',
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONLAYER', 'ribbon.hatch.create.layer', 'layers',
-      'ribbon.hatch.pending.layer'),
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONPAPERSPACE', 'ribbon.hatch.create.relative_paper_space', 'view',
-      'ribbon.hatch.pending.relative_paper_space'),
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONISOPENWIDTH', 'ribbon.hatch.create.iso_pen_width', 'line',
-      'ribbon.hatch.pending.iso_pen_width'),
+      UNAVAILABLE),
   ],
   [
     control(
@@ -508,6 +516,20 @@ const PROPERTIES_PANEL = panel(
       'number',
     ),
     control(
+      'HATCHCREATIONANGLE',
+      'ribbon.hatch.create.hatch_angle',
+      'status.tool_parameter.hatch_angle.hint',
+      'hatchAngle',
+      'number',
+    ),
+    control(
+      'HATCHCREATIONSPACING',
+      'ribbon.hatch.create.hatch_spacing',
+      'status.tool_parameter.hatch_spacing.hint',
+      'hatchSpacing',
+      'number',
+    ),
+    control(
       'HATCHCREATIONGRADIENTKIND',
       'ribbon.hatch.create.gradient_pattern',
       'status.tool_parameter.hatch_gradient_kind.hint',
@@ -526,20 +548,6 @@ const PROPERTIES_PANEL = panel(
       'number',
     ),
     control(
-      'HATCHCREATIONANGLE',
-      'status.tool_parameter.hatch_angle',
-      'status.tool_parameter.hatch_angle.hint',
-      'hatchAngle',
-      'number',
-    ),
-    control(
-      'HATCHCREATIONSPACING',
-      'status.tool_parameter.hatch_spacing',
-      'status.tool_parameter.hatch_spacing.hint',
-      'hatchSpacing',
-      'number',
-    ),
-    control(
       'HATCHCREATIONDOUBLE',
       'ribbon.hatch.create.double',
       'status.tool_parameter.hatch_double.hint',
@@ -555,13 +563,21 @@ const ORIGIN_PANEL = panel(
   'ribbon.panel.hatch_origin',
   [
     pendingItem('HATCHCREATIONSETORIGIN', 'ribbon.hatch.create.set_origin', 'reference',
-      'ribbon.hatch.pending.origin', true),
-    pendingItem('HATCHCREATIONORIGINCORNER', 'ribbon.hatch.create.origin_corner', 'rectang',
-      'ribbon.hatch.pending.origin'),
+      UNAVAILABLE, true),
+    pendingItem('HATCHCREATIONORIGINBOTTOMLEFT', 'ribbon.hatch.create.origin_bottom_left', 'rectang',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONORIGINBOTTOMRIGHT', 'ribbon.hatch.create.origin_bottom_right', 'rectang',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONORIGINTOPLEFT', 'ribbon.hatch.create.origin_top_left', 'rectang',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONORIGINTOPRIGHT', 'ribbon.hatch.create.origin_top_right', 'rectang',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONORIGINCENTER', 'ribbon.hatch.create.origin_center', 'rectang',
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONUSECURRENTORIGIN', 'ribbon.hatch.create.use_current_origin', 'reference',
-      'ribbon.hatch.pending.origin'),
+      UNAVAILABLE),
     pendingItem('HATCHCREATIONSTOREORIGIN', 'ribbon.hatch.create.store_default_origin', 'save',
-      'ribbon.hatch.pending.origin'),
+      UNAVAILABLE),
   ],
 );
 
@@ -570,24 +586,24 @@ const OPTIONS_PANEL = panel(
   'contextual_hatch_create_options',
   'ribbon.panel.hatch_options',
   [
+    pendingItem('HATCHCREATIONASSOCIATIVE', 'ribbon.hatch.create.associative', 'reference',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONANNOTATIVE', 'ribbon.hatch.create.annotative', 'text',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONMATCHPROP', 'ribbon.hatch.create.match_properties', 'matchprop',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONGAP', 'ribbon.hatch.create.gap_tolerance', 'offset',
+      UNAVAILABLE),
+    pendingItem('HATCHCREATIONSEPARATE', 'ribbon.hatch.create.separate_hatches', 'copy',
+      UNAVAILABLE),
     Object.freeze({
       id: 'HATCHTOBACK',
-      labelKey: 'draw.kind.hatchtoback',
+      labelKey: 'ribbon.hatch.create.send_to_back',
       icon: 'draworder',
       command: 'HATCHTOBACK',
-      hintKey: 'draw.kind.hatchtoback.hint',
+      hintKey: 'ribbon.hatch.create.send_to_back.hint',
       large: true,
     }),
-    pendingItem('HATCHCREATIONASSOCIATIVE', 'ribbon.hatch.create.associative', 'reference',
-      'ribbon.hatch.pending.associative'),
-    pendingItem('HATCHCREATIONANNOTATIVE', 'ribbon.hatch.create.annotative', 'text',
-      'ribbon.hatch.pending.annotative'),
-    pendingItem('HATCHCREATIONSEPARATE', 'ribbon.hatch.create.separate_hatches', 'copy',
-      'ribbon.hatch.pending.separate_hatches'),
-    pendingItem('HATCHCREATIONGAP', 'ribbon.hatch.create.gap_tolerance', 'offset',
-      'ribbon.hatch.pending.gap_tolerance'),
-    pendingItem('HATCHCREATIONMATCHPROP', 'ribbon.hatch.create.match_properties', 'matchprop',
-      'ribbon.hatch.pending.match_properties'),
   ],
   [
     control(
@@ -621,10 +637,9 @@ const CLOSE_PANEL = panel(
   ],
 );
 
-/** The tab's panels in reference order (see the module header for the split). */
+/** The tab's six panels in documented order. */
 export const HATCH_CREATION_PANELS: readonly HatchCreationPanel[] = Object.freeze([
   BOUNDARIES_PANEL,
-  BOUNDARY_SET_PANEL,
   PATTERN_PANEL,
   PROPERTIES_PANEL,
   ORIGIN_PANEL,

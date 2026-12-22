@@ -1,12 +1,12 @@
-// Contextual Table ribbon tab contract (the reference cell-editing tab).
+// Contextual Table ribbon tab contract (the table-cell editing tab).
 //
-// The tab used to carry two panels; the reference groups the cell controls into
-// seven (`Rows`, `Columns`, `Merge`, `Cell Styles`, `Cell Format`, `Insert`,
-// `Data`), which is what this suite pins. Every live row must be a command the
-// router already admits, and every reference row this build cannot address (it
-// needs a typed cell address, or the model does not exist) must stay a labelled
-// disabled row whose sentence names the real typed command line — never a fake
-// button and never an invented cell.
+// The tab groups the cell controls into seven documented panels (`Rows`,
+// `Columns`, `Merge`, `Cell Styles`, `Cell Format`, `Insert`, `Data`), each with
+// its documented rows in documented order. Every live row must be a command the
+// router already admits; every documented row this build cannot address (it
+// needs a typed cell address, or the model does not exist) stays a labelled,
+// disabled placeholder carrying the shared short status. Real controls with no
+// documented row sit in an `Additional` subgroup at the end of their panel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
@@ -14,20 +14,21 @@ import {
   CONTEXTUAL_TABLE_PANEL_IDS,
   CONTEXTUAL_TABLE_TAB,
   CONTEXTUAL_TABLE_TAB_ID,
-  TABLE_CELL_PENDING_KEYS,
   TABLE_CELL_DATA_FORMAT_UNREPORTED_KEY,
   TABLE_SELECTION_TYPES,
   contextualTableTab,
   tableSelectionType,
 } from '../src/ribbon/contextual-table.ts';
+import { panelItems } from '../src/ribbon/ribbon-model.ts';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS } from '../src/commands/gating.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
+const UNAVAILABLE = 'ribbon.pending.unavailable';
 
-/** The reference panel order of the table-cell tab. */
+/** The documented panel order of the table-cell tab. */
 const PANEL_ORDER = [
   'contextual_table_rows',
   'contextual_table_columns',
@@ -38,40 +39,34 @@ const PANEL_ORDER = [
   'contextual_table_data',
 ];
 
-/** The rows this build really dispatches (no cell address needed). */
-const LIVE_ITEM_IDS = ['TABLEDIT', 'TABLESTYLE', 'TABLEEXPORT', 'PROPERTIES'];
-
-/** The reference rows that stay pending, with the command line each one names. */
-const PENDING_COMMAND_FORMS = {
-  TABLEDITMERGE: 'TABLEDIT MERGE',
-  TABLEDITUNMERGE: 'TABLEDIT UNMERGE',
-  MATCHCELL: 'MATCHCELL',
-  TABLEDITSTYLE: 'TABLEDIT STYLE',
-  TABLEDITFORMATDATA: 'TABLEDIT',
-  TABLEDITFORMATALIGN: 'TABLEDIT FORMAT',
-  TABLEDITFORMATROTATION: 'TABLEDIT FORMAT',
-  TABLEDITFORMATTEXTSTYLE: 'TABLESTYLE',
-  TABLEDITFORMATHEIGHT: 'TABLESTYLE',
-  TABLEDITFORMATCOLOR: 'TABLEDIT FORMAT',
-  TABLEDITFORMATFILL: 'TABLEDIT FORMAT',
-  TABLEDITFORMATBORDERCOLOR: 'TABLEDIT FORMAT',
-  TABLEDITFORMATLINEWEIGHT: 'TABLEDIT FORMAT',
-  TABLEDITBORDER: 'TABLEDIT FORMAT',
-  TABLEDITMARGIN: 'TABLEDIT FORMAT',
-  TABLEDITLOCK: 'TABLEDIT LOCK',
-  TABLEROWINSERTABOVE: 'TABLEDIT INSERTROW',
-  TABLEROWINSERTBELOW: 'TABLEDIT INSERTROW',
-  TABLEROWDELETE: 'TABLEDIT DELETEROW',
-  TABLECOLUMNINSERTLEFT: 'TABLEDIT INSERTCOL',
-  TABLECOLUMNINSERTRIGHT: 'TABLEDIT INSERTCOL',
-  TABLECOLUMNDELETE: 'TABLEDIT DELETECOL',
-  TINSERT: 'TINSERT',
-  FIELD: 'FIELD',
-  TABLECELLSYMBOL: 'TABLEDIT',
-  TABLEDATALINK: 'TABLEEXPORT',
-  TABLEDATADOWNLOAD: 'TABLEEXPORT',
-  TABLEDATAEXTRACTION: 'TABLEEXPORT',
+/** The documented English labels of each panel's own rows, in order. */
+const PANEL_ROWS = {
+  contextual_table_rows: ['Insert Above', 'Insert Below', 'Delete Row(s)'],
+  contextual_table_columns: ['Insert Left', 'Insert Right', 'Delete Column(s)'],
+  contextual_table_merge: ['Merge Cells', 'Unmerge Cells'],
+  contextual_table_cell_styles: [
+    'Match Cell', 'Alignment', 'Table Cell Styles', 'Table Cell Background Color', 'Cell Borders',
+  ],
+  contextual_table_cell_format: [
+    'Cell Locking', 'Data Format', 'Preview', 'Format', 'Precision', 'List Separator',
+    'Symbol', 'Append Symbol', 'Negative Numbers', 'X, Y, and Z', 'Additional Format', 'Examples',
+  ],
+  contextual_table_insert: ['Block', 'Field', 'Formula', 'Manage Cell Contents'],
+  contextual_table_data: ['Link Cell', 'Download from Source'],
 };
+
+/** The real controls with no documented row: panel -> additional subgroup items. */
+const EXTENSIONS = {
+  contextual_table_cell_styles: ['TABLESTYLE', 'TABLEDITSTYLE', 'TABLEDITMARGIN'],
+  contextual_table_cell_format: [
+    'TABLEDIT', 'TABLEDITFORMATROTATION', 'TABLEDITFORMATTEXTSTYLE', 'TABLEDITFORMATHEIGHT',
+    'TABLEDITFORMATCOLOR', 'TABLEDITFORMATBORDERCOLOR', 'TABLEDITFORMATLINEWEIGHT', 'PROPERTIES',
+  ],
+  contextual_table_data: ['TABLEEXPORT', 'TABLEDATAEXTRACTION'],
+};
+
+/** The rows this build really dispatches without a cell address. */
+const LIVE_ITEM_IDS = ['TABLEDIT', 'TABLESTYLE', 'TABLEEXPORT', 'PROPERTIES'];
 
 function selection(type, overrides = {}) {
   return {
@@ -85,16 +80,16 @@ function selection(type, overrides = {}) {
   };
 }
 
-function allItems() {
-  return CONTEXTUAL_TABLE_TAB.panels.flatMap(panel => panel.items);
+function allItems(tab = CONTEXTUAL_TABLE_TAB) {
+  return tab.panels.flatMap(panel => panelItems(panel));
 }
 
-function liveItems() {
-  return allItems().filter(item => item.pendingKey === undefined);
+function liveItems(tab = CONTEXTUAL_TABLE_TAB) {
+  return allItems(tab).filter(item => item.pendingKey === undefined);
 }
 
-function pendingItems() {
-  return allItems().filter(item => item.pendingKey !== undefined);
+function pendingItems(tab = CONTEXTUAL_TABLE_TAB) {
+  return allItems(tab).filter(item => item.pendingKey !== undefined);
 }
 
 test('only a single-unmixed AcDbTable selection opens the Table tab', () => {
@@ -117,12 +112,12 @@ test('only a single-unmixed AcDbTable selection opens the Table tab', () => {
   }
 });
 
-test('the Table tab keeps the seven reference panels in order', () => {
+test('the Table tab keeps the seven documented panels in order with their documented rows', () => {
   assert.equal(CONTEXTUAL_TABLE_TAB.id, CONTEXTUAL_TABLE_TAB_ID);
   assert.equal(CONTEXTUAL_TABLE_TAB.contextual, true);
   assert.equal(CONTEXTUAL_TABLE_TAB.labelKey, 'ribbon.contextual.table');
   assert.equal(RIBBON_TABS.some(tab => tab.id === CONTEXTUAL_TABLE_TAB_ID), false);
-  assert.deepEqual([...CONTEXTUAL_TABLE_PANEL_IDS], PANEL_ORDER, 'the exported order is the reference order');
+  assert.deepEqual([...CONTEXTUAL_TABLE_PANEL_IDS], PANEL_ORDER);
   assert.deepEqual(CONTEXTUAL_TABLE_TAB.panels.map(panel => panel.id), PANEL_ORDER);
   assert.deepEqual(CONTEXTUAL_TABLE_TAB.panels.map(panel => panel.titleKey), [
     'ribbon.panel.table_rows',
@@ -134,8 +129,49 @@ test('the Table tab keeps the seven reference panels in order', () => {
     'ribbon.panel.data',
   ]);
   for (const panel of CONTEXTUAL_TABLE_TAB.panels) {
-    assert.ok(panel.items.length > 0, `${panel.id} keeps at least one row`);
+    assert.deepEqual(panel.items.map(item => en[item.labelKey]), PANEL_ROWS[panel.id], panel.id);
   }
+});
+
+test('real commands with no documented row sit in each panel Additional subgroup', () => {
+  for (const [panelId, ids] of Object.entries(EXTENSIONS)) {
+    const panel = CONTEXTUAL_TABLE_TAB.panels.find(candidate => candidate.id === panelId);
+    assert.equal(panel.subgroups?.length, 1, `${panelId} has one additional subgroup`);
+    assert.equal(en[panel.subgroups[0].titleKey], 'Additional');
+    assert.equal(zh[panel.subgroups[0].titleKey], '附加');
+    assert.deepEqual(panel.subgroups[0].items.map(item => item.id), ids, panelId);
+    const official = panel.items.map(item => item.id);
+    for (const id of ids) assert.equal(official.includes(id), false, `${id} is not a documented row`);
+  }
+  for (const panel of CONTEXTUAL_TABLE_TAB.panels) {
+    if (EXTENSIONS[panel.id]) continue;
+    assert.equal(panel.subgroups, undefined, `${panel.id} has no additional subgroup`);
+  }
+  // The documented rows landed in the documented panels.
+  const byId = new Map();
+  for (const panel of CONTEXTUAL_TABLE_TAB.panels) {
+    for (const item of panelItems(panel)) byId.set(item.id, panel.id);
+  }
+  for (const [id, panelId] of [
+    ['TABLEDITFORMATALIGN', 'contextual_table_cell_styles'],
+    ['TABLEDITFORMATFILL', 'contextual_table_cell_styles'],
+    ['MATCHCELL', 'contextual_table_cell_styles'],
+    ['TABLEDITBORDER', 'contextual_table_cell_styles'],
+    ['TABLEDITLOCK', 'contextual_table_cell_format'],
+    ['TABLEDITFORMATDATA', 'contextual_table_cell_format'],
+    ['TABLECELLSYMBOL', 'contextual_table_cell_format'],
+    ['TABLECELLFORMULA', 'contextual_table_insert'],
+    ['TABLECELLMANAGECONTENTS', 'contextual_table_insert'],
+    ['TABLEDATALINK', 'contextual_table_data'],
+    ['TABLEDATADOWNLOAD', 'contextual_table_data'],
+    ['TABLEEXPORT', 'contextual_table_data'],
+    ['TABLEDATAEXTRACTION', 'contextual_table_data'],
+  ]) {
+    assert.equal(byId.get(id), panelId, `${id} lives in ${panelId}`);
+  }
+  // Symbol is no longer an Insert row.
+  const insert = CONTEXTUAL_TABLE_TAB.panels.find(panel => panel.id === 'contextual_table_insert');
+  assert.equal(panelItems(insert).some(item => item.id === 'TABLECELLSYMBOL'), false);
 });
 
 test('every row is either live with one token or a labelled pending row', () => {
@@ -149,29 +185,18 @@ test('every row is either live with one token or a labelled pending row', () => 
       assert.equal(tokens.length, 1, `${item.id} is live and needs a dispatch token`);
     } else {
       assert.equal(tokens.length, 0, `${item.id} is pending and must carry no token`);
+      assert.equal(item.pendingKey, UNAVAILABLE, `${item.id} carries the shared short status`);
     }
   }
-  // The real rows this tab had before the seven-panel layout stay reachable.
   const liveIds = new Set(liveItems().map(item => item.id));
   for (const id of LIVE_ITEM_IDS) assert.ok(liveIds.has(id), `missing live table row ${id}`);
   assert.deepEqual([...liveIds].sort(), [...LIVE_ITEM_IDS].sort(), 'no new row pretends to be live');
-});
-
-test('every pending row names the real command line it would run', () => {
-  const pending = pendingItems();
-  assert.equal(pending.length, Object.keys(PENDING_COMMAND_FORMS).length);
-  for (const item of pending) {
-    const form = PENDING_COMMAND_FORMS[item.id];
-    assert.equal(typeof form, 'string', `${item.id} is a known reference row`);
-    const text = en[item.pendingKey];
-    assert.equal(typeof text, 'string', item.pendingKey);
-    assert.ok(text.includes(form), `${item.id}: sentence must name ${form}`);
-    assert.ok(zh[item.pendingKey].includes(form), `${item.id}: zh sentence must name ${form}`);
+  // Every documented row in the no-cell variant is a disabled placeholder.
+  for (const panel of CONTEXTUAL_TABLE_TAB.panels) {
+    for (const item of panel.items) {
+      assert.equal(item.pendingKey, UNAVAILABLE, `${panel.id}: ${item.id} is pending without a cell`);
+    }
   }
-  // The pending keys are the exported map, so a row cannot drift from its copy.
-  const used = new Set(pending.map(item => item.pendingKey));
-  const exported = new Set(Object.values(TABLE_CELL_PENDING_KEYS));
-  assert.deepEqual([...used].sort(), [...exported].sort());
 });
 
 test('every live row is admitted by the router and gated by the drawing', () => {
@@ -190,35 +215,46 @@ test('every live row is admitted by the router and gated by the drawing', () => 
     assert.equal(ARGUMENT_COMMANDS[base]?.parse(rest.join(' ')), true,
       `${line} must pass the local argument grammar`);
   }
-  // The one shell action is the properties palette, not a CAD command.
   const action = liveItems().find(item => item.id === 'PROPERTIES');
   assert.equal(action.action, 'properties');
   assert.equal(action.command, undefined);
 });
 
-test('every table catalog key exists in both languages and names nothing it cannot run', () => {
+test('every table catalog key exists in both languages and carries no development wording', () => {
   const keys = new Set(['ribbon.contextual.table']);
   for (const panel of CONTEXTUAL_TABLE_TAB.panels) {
     keys.add(panel.titleKey);
-    for (const item of panel.items) {
+    for (const group of panel.subgroups ?? []) keys.add(group.titleKey);
+    for (const item of panelItems(panel)) {
       keys.add(item.labelKey);
       if (item.hintKey) keys.add(item.hintKey);
       if (item.pendingKey) keys.add(item.pendingKey);
       for (const variant of item.variants ?? []) keys.add(variant.labelKey);
     }
   }
-  assert.ok(keys.size >= 40, 'the seven panels carry their own labels and sentences');
+  assert.ok(keys.size >= 40, 'the seven panels carry their own labels and statuses');
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
     assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);
     for (const text of [zh[key], en[key]]) {
       assert.equal(/AutoCAD|2024/.test(text), false, `${key} must not name the reference product`);
+      assert.equal(/type `TABLEDIT|this build|older-host|not model|not modelled|本构建|未建模|旧宿主/i.test(text), false,
+        `${key} carries no development wording: ${text}`);
     }
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(en[key]), false, `${key}: en has no CJK`);
   }
-  // A live row keeps its own hint; a pending row words its gap in `pendingKey`.
-  for (const item of liveItems()) assert.equal(item.pendingKey, undefined, item.id);
+  // The old long pending keys are gone; the shared short status exists.
+  assert.equal(en['ribbon.table.pending.rows'], undefined);
+  assert.equal(en['ribbon.table.pending.cell_style'], undefined);
+  assert.equal(en['ribbon.table.pending.data_format'], undefined);
+  assert.equal(en[UNAVAILABLE], 'Unavailable');
+  assert.equal(zh[UNAVAILABLE], '当前不可用');
+  // The two remaining specific statuses are short and product-neutral.
+  for (const key of ['ribbon.table.pending.data_extraction', 'ribbon.table.pending.data_format_unreported']) {
+    assert.ok(en[key].length < 60, `${key} stays short`);
+    assert.ok(zh[key].length < 30, `${key} stays short`);
+  }
 });
 
 test('the table model stays pure data with no React or IPC import', async () => {
@@ -262,13 +298,18 @@ function cellTab(block) {
 }
 
 function itemsOf(tab) {
-  return tab.panels.flatMap(panel => panel.items);
+  return tab.panels.flatMap(panel => panelItems(panel));
 }
 
 function itemById(tab, id) {
   const item = itemsOf(tab).find(candidate => candidate.id === id);
   assert.ok(item, `missing row ${id}`);
   return item;
+}
+
+function panelOf(tab, id) {
+  const panel = tab.panels.find(candidate => candidate.items.some(item => item.id === id));
+  return panel?.id;
 }
 
 /** Every dispatch line one item can run (its own, plus every split-button variant). */
@@ -286,15 +327,18 @@ const CELL_LIVE_IDS = [
   'TABLECOLUMNINSERTLEFT', 'TABLECOLUMNINSERTRIGHT', 'TABLECOLUMNDELETE',
   'TABLEDITMERGE', 'TABLEDITUNMERGE', 'MATCHCELL', 'TABLEDITBORDER',
   'TABLEDITLOCK', 'TABLEDITFORMATDATA',
-  'TABLEDITFORMATALIGN', 'TABLEDITFORMATROTATION', 'TABLEDITFORMATCOLOR',
-  'TABLEDITFORMATFILL', 'TABLEDITFORMATBORDERCOLOR', 'TABLEDITFORMATLINEWEIGHT',
+  'TABLEDITFORMATALIGN', 'TABLEDITFORMATROTATION', 'TABLEDITFORMATFILL',
+  'TABLEDITFORMATCOLOR', 'TABLEDITFORMATBORDERCOLOR', 'TABLEDITFORMATLINEWEIGHT',
 ];
 
-/** The rows that stay pending even with a cell: the model/value still lacks. */
+/** The documented placeholders that stay pending even with a cell. */
 const CELL_PENDING_IDS = [
   'TABLEDITSTYLE', 'TABLEDITMARGIN',
   'TABLEDITFORMATTEXTSTYLE', 'TABLEDITFORMATHEIGHT',
-  'TINSERT', 'FIELD', 'TABLECELLSYMBOL',
+  'TABLECELLSTYLES', 'TABLECELLPREVIEW', 'TABLECELLFORMAT', 'TABLECELLPRECISION',
+  'TABLECELLLISTSEPARATOR', 'TABLECELLSYMBOL', 'TABLECELLAPPENDSYMBOL',
+  'TABLECELLNEGATIVENUMBERS', 'TABLECELLXYZ', 'TABLECELLADDITIONALFORMAT', 'TABLECELLEXAMPLES',
+  'TINSERT', 'FIELD', 'TABLECELLFORMULA', 'TABLECELLMANAGECONTENTS',
   'TABLEDATALINK', 'TABLEDATADOWNLOAD', 'TABLEDATAEXTRACTION',
 ];
 
@@ -304,35 +348,46 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
   assert.equal(tab.contextual, true);
   assert.notEqual(tab, CONTEXTUAL_TABLE_TAB, 'a cell tab is its own frozen tab');
   assert.deepEqual(tab.panels.map(panel => panel.id), PANEL_ORDER,
-    'the cell variant keeps the reference panel order');
+    'the cell variant keeps the documented panel order');
+  // The documented row labels and order survive in the cell variant.
+  for (const panel of tab.panels) {
+    assert.deepEqual(panel.items.map(item => en[item.labelKey]), PANEL_ROWS[panel.id], panel.id);
+  }
 
   for (const id of CELL_LIVE_IDS) {
     const item = itemById(tab, id);
     assert.equal(item.pendingKey, undefined, `${id} is real with a cell`);
     if (id === 'PROPERTIES') {
-      // The one shell action never touches the CAD protocol.
       assert.equal(item.action, 'properties');
       assert.equal(item.command, undefined);
       continue;
     }
     if (id === 'TABLEDITFORMATDATA') {
-      // The Data Format row opens the Table Cell Format dialog instead of
-      // firing a one-shot DATATYPE line: still a real chrome action, no token.
       assert.equal(item.action, 'tableCellFormat');
       assert.equal(item.command, undefined);
-      assert.equal(item.hintKey, 'table_cell_format.hint');
+      assert.equal(item.hintKey, 'ribbon.table.data_format.hint');
       assert.equal(typeof en[item.hintKey], 'string');
       assert.equal(typeof zh[item.hintKey], 'string');
       continue;
     }
     assert.equal(typeof item.command, 'string', `${id} carries a dispatch line`);
   }
-  // The three address rows splice the picked cell in verbatim (1-based).
+  // The moved rows live in the documented panels.
+  assert.equal(panelOf(tab, 'TABLEDITFORMATALIGN'), 'contextual_table_cell_styles');
+  assert.equal(panelOf(tab, 'TABLEDITFORMATFILL'), 'contextual_table_cell_styles');
+  assert.equal(panelOf(tab, 'TABLEDITLOCK'), 'contextual_table_cell_format');
+  assert.equal(panelOf(tab, 'TABLEDITFORMATDATA'), 'contextual_table_cell_format');
+  assert.equal(
+    tab.panels.find(panel => (panel.subgroups ?? [])
+      .some(group => group.items.some(item => item.id === 'TABLEEXPORT')))?.id,
+    'contextual_table_data',
+    'the export sits in the Data panel additional subgroup',
+  );
+  // The address rows splice the picked cell in verbatim (1-based).
   assert.equal(itemById(tab, 'TABLEDITUNMERGE').command, 'TABLEDIT UNMERGE 2 1');
   assert.ok(itemById(tab, 'TABLEDITMERGE').command.startsWith('TABLEDIT MERGE 2 1 '));
   assert.ok(itemById(tab, 'MATCHCELL').command.startsWith('MATCHCELL 2 1 '));
-  // The six row/column edits are real commands anchored on the reported cell;
-  // the host resolves that cell from session state, so no address is typed.
+  // The six row/column edits are real commands anchored on the reported cell.
   assert.equal(itemById(tab, 'TABLEROWINSERTABOVE').command, 'TABLEDIT INSERTROW ABOVE');
   assert.equal(itemById(tab, 'TABLEROWINSERTBELOW').command, 'TABLEDIT INSERTROW BELOW');
   assert.equal(itemById(tab, 'TABLEROWDELETE').command, 'TABLEDIT DELETEROW');
@@ -343,8 +398,8 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
     ['TABLEDITBORDER', 'BORDER'],
     ['TABLEDITFORMATALIGN', 'ALIGN'],
     ['TABLEDITFORMATROTATION', 'ROTATION'],
-    ['TABLEDITFORMATCOLOR', 'COLOR'],
     ['TABLEDITFORMATFILL', 'FILL'],
+    ['TABLEDITFORMATCOLOR', 'COLOR'],
     ['TABLEDITFORMATBORDERCOLOR', 'BORDERCOLOR'],
     ['TABLEDITFORMATLINEWEIGHT', 'LINEWEIGHT'],
   ]) {
@@ -352,8 +407,7 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
     assert.ok(command.startsWith(`TABLEDIT FORMAT 2 1 ${word} `),
       `${id}: the picked cell leads the line, got ${command}`);
   }
-  // The cell lock row is a real `TABLEDIT LOCK|UNLOCK` extension with all six
-  // lock/unlock choices on the picked cell.
+  // The cell lock row is a real `TABLEDIT LOCK|UNLOCK` split button.
   const lock = itemById(tab, 'TABLEDITLOCK');
   assert.equal(lock.command, 'TABLEDIT LOCK 2 1 CONTENT');
   assert.deepEqual(
@@ -371,14 +425,11 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
     assert.equal(typeof en[variant.labelKey], 'string', variant.labelKey);
     assert.equal(typeof zh[variant.labelKey], 'string', variant.labelKey);
   }
-  // The Data Format row is the Table Cell Format dialog entry (the dialog
-  // assembles the full `TABLEDIT FORMAT … DATATYPE … UNIT … FMT …` line).
   const dataFormat = itemById(tab, 'TABLEDITFORMATDATA');
   assert.equal(dataFormat.action, 'tableCellFormat');
   assert.equal(dataFormat.command, undefined);
   assert.equal(dataFormat.variants, undefined);
-  // A value row offers its alternatives as split-button variants, and every
-  // variant is a complete line on the same cell.
+  // A value row offers its alternatives as split-button variants.
   const align = itemById(tab, 'TABLEDITFORMATALIGN');
   assert.equal(align.variants.length, 9, 'the nine canonical alignment codes');
   for (const variant of align.variants) {
@@ -412,7 +463,6 @@ test('every cell-assembled line passes the local argument grammar', () => {
     assert.equal(ARGUMENT_COMMANDS[base]?.parse(rest.join(' ')), true,
       `${line} must pass the local argument grammar`);
   }
-  // The three table selectors the cell rows dispatch are exactly these.
   assert.deepEqual(
     [...new Set(lines.map(line => line.split(/\s+/)[0]))].sort(),
     ['MATCHCELL', 'TABLEDIT', 'TABLEEXPORT', 'TABLESTYLE'],
@@ -421,26 +471,19 @@ test('every cell-assembled line passes the local argument grammar', () => {
 });
 
 test('a neighbour or span outside the reported grid keeps its row pending', () => {
-  // Last row and last column of a 3 x 2 table: every merge span and both
-  // `MATCHCELL` neighbours would address a cell outside the grid.
   const edge = cellTab(cell({ row: 3, col: 2 }));
   assert.equal(typeof itemById(edge, 'TABLEDITMERGE').pendingKey, 'string',
     'no merge span fits at the last cell');
   assert.equal(typeof itemById(edge, 'MATCHCELL').pendingKey, 'string',
     'no neighbour fits at the last cell');
-  // The address itself is still real: unmerging it needs no neighbour.
   assert.equal(itemById(edge, 'TABLEDITUNMERGE').command, 'TABLEDIT UNMERGE 3 2');
 
-  // The same cell in the middle of a 3 x 2 table only has the "down" merge and
-  // the "down" copy left, and they are the ones offered.
   const interior = cellTab(cell({ row: 1, col: 2 }));
   assert.ok(itemById(interior, 'TABLEDITMERGE').command.startsWith('TABLEDIT MERGE 1 2 2 1'));
   assert.equal(itemById(interior, 'TABLEDITMERGE').variants.length, 1);
   assert.ok(itemById(interior, 'MATCHCELL').command.startsWith('MATCHCELL 1 2 2 2'));
   assert.equal(itemById(interior, 'MATCHCELL').variants.length, 1);
 
-  // Without reported grid dimensions the row keeps its full alternative set: the
-  // host owns the span/neighbour refusal, so nothing is dropped on a guess.
   const unknown = cellTab({ entityId: '7', row: 3, col: 2 });
   assert.equal(itemById(unknown, 'TABLEDITMERGE').variants.length, 3);
   assert.equal(typeof itemById(unknown, 'TABLEDITMERGE').command, 'string');
@@ -456,16 +499,12 @@ test('an unusable cell falls back to the pre-existing pending tab', () => {
     cell({ row: 1.5 }),
     cell({ row: '2' }),
     cell({ entityId: '' }),
-    // Out of the reported grid: the strict status parse already refuses these,
-    // and the tab refuses them too rather than addressing a cell that does not
-    // exist.
     cell({ row: 4, rows: 3 }),
     cell({ col: 3, cols: 2 }),
   ]) {
     assert.equal(contextualTableTab(selection('AcDbTable'), block), CONTEXTUAL_TABLE_TAB,
       `${JSON.stringify(block)} must keep the no-cell tab`);
   }
-  // A non-table selection opens nothing, cell or not.
   assert.equal(contextualTableTab(selection('AcDbLine'), cell()), null);
   assert.equal(contextualTableTab(null, cell()), null);
 });
@@ -480,10 +519,8 @@ test('an old host that omits tableCell.format keeps the Data Format row pending'
   for (const catalog of [en, zh]) {
     assert.equal(typeof catalog[dataFormat.pendingKey], 'string');
     assert.ok(catalog[dataFormat.pendingKey].trim().length > 0);
-    assert.ok(catalog[dataFormat.pendingKey].includes('TABLEDIT FORMAT'));
-    assert.equal(/AutoCAD|2024/.test(catalog[dataFormat.pendingKey]), false);
+    assert.equal(/AutoCAD|2024|this build|older-host|本构建|旧宿主/i.test(catalog[dataFormat.pendingKey]), false);
   }
-  // The rest of the cell-addressed rows are unaffected by the missing format.
   assert.equal(itemById(old, 'TABLEDITFORMATALIGN').command, 'TABLEDIT FORMAT 2 1 ALIGN TL');
   assert.equal(itemById(old, 'TABLEDITFORMATROTATION').command, 'TABLEDIT FORMAT 2 1 ROTATION 0');
 });
@@ -492,7 +529,8 @@ test('the cell variant adds no new catalog key outside the two languages', () =>
   const keys = new Set();
   for (const panel of cellTab(cell()).panels) {
     keys.add(panel.titleKey);
-    for (const item of panel.items) {
+    for (const group of panel.subgroups ?? []) keys.add(group.titleKey);
+    for (const item of panelItems(panel)) {
       keys.add(item.labelKey);
       if (item.hintKey) keys.add(item.hintKey);
       if (item.pendingKey) keys.add(item.pendingKey);
@@ -507,6 +545,4 @@ test('the cell variant adds no new catalog key outside the two languages', () =>
     assert.equal(/AutoCAD|2024/.test(en[key]), false, `${key} must not name the reference product`);
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(en[key]), false, `${key}: en has no CJK`);
   }
-  // The cell variant reuses the frozen pending sentences, it does not reword them.
-  assert.deepEqual([...keys].sort(), [...new Set([...keys])].sort());
 });

@@ -296,6 +296,42 @@ interface PanelProps {
   readonly setOpenMenu: (id: string | null) => void;
 }
 
+/** Split an item list into its large tiles and its small-item grids. */
+function itemGroups(items: readonly RibbonItem[]): RibbonItem[][] {
+  const groups: RibbonItem[][] = [];
+  for (const item of items) {
+    if (item.large) groups.push([item]);
+    else if (groups.length && !groups.at(-1)!.some(entry => entry.large)) groups.at(-1)!.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}
+
+/** One row of groups (large tiles and small grids) inside a panel or subgroup. */
+function RibbonItemGroups({ panelId, items, rows, openMenu, setOpenMenu }: {
+  readonly panelId: string;
+  readonly items: readonly RibbonItem[];
+  readonly rows?: number;
+  readonly openMenu: string | null;
+  readonly setOpenMenu: (id: string | null) => void;
+}) {
+  return (
+    <>
+      {itemGroups(items).map((group, index) => (
+        <div
+          key={`${panelId}-${index}`}
+          className={[
+            group[0].large ? 'ribbon-panel__group is-large' : 'ribbon-panel__group is-small',
+            !group[0].large && rows === 2 ? 'is-rows-2' : '',
+          ].filter(Boolean).join(' ')}
+        >
+          {group.map(item => <PanelItem key={item.id} item={item} openMenu={openMenu} setOpenMenu={setOpenMenu} />)}
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
   const { t } = useI18n();
   const shell = useShell();
@@ -303,15 +339,11 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
   // carrier they would toggle a panel that is never rendered, so they are dropped
   // rather than left as dead buttons; every other carrier keeps the same items.
   const items = offeredItems(panel.items, shell.palettesAvailable);
-  // Group consecutive small items into one cluster; small clusters render as a
-  // column-major grid that wraps across the fixed band height.
-  const groups: RibbonItem[][] = [];
-  for (const item of items) {
-    if (item.large) groups.push([item]);
-    else if (groups.length && !groups.at(-1)!.some(entry => entry.large)) groups.at(-1)!.push(item);
-    else groups.push([item]);
-  }
-  const openItem = items.find(item => item.id === openMenu && item.variants?.length);
+  const subgroups = (panel.subgroups ?? [])
+    .map(group => ({ ...group, items: offeredItems(group.items, shell.palettesAvailable) }))
+    .filter(group => group.items.length > 0);
+  const openItem = [...items, ...subgroups.flatMap(group => group.items)]
+    .find(item => item.id === openMenu && item.variants?.length);
   const galleryKey = panel.gallery ? galleryMenuId(panel.id) : null;
   const galleryOpen = galleryKey !== null && openMenu === galleryKey;
   return (
@@ -346,15 +378,25 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
             onClose={() => setOpenMenu(null)}
           />
         ) : null}
-        {groups.map((group, index) => (
-          <div
-            key={`${panel.id}-${index}`}
-            className={[
-              group[0].large ? 'ribbon-panel__group is-large' : 'ribbon-panel__group is-small',
-              !group[0].large && panel.rows === 2 ? 'is-rows-2' : '',
-            ].filter(Boolean).join(' ')}
-          >
-            {group.map(item => <PanelItem key={item.id} item={item} openMenu={openMenu} setOpenMenu={setOpenMenu} />)}
+        <RibbonItemGroups
+          panelId={panel.id}
+          items={items}
+          rows={panel.rows}
+          openMenu={openMenu}
+          setOpenMenu={setOpenMenu}
+        />
+        {subgroups.map(group => (
+          <div key={group.id} className="ribbon-panel__subgroup" aria-label={t(group.titleKey)}>
+            <span className="ribbon-panel__subgroup-title">{t(group.titleKey)}</span>
+            <div className="ribbon-panel__subgroup-items">
+              <RibbonItemGroups
+                panelId={group.id}
+                items={group.items}
+                rows={panel.rows}
+                openMenu={openMenu}
+                setOpenMenu={setOpenMenu}
+              />
+            </div>
           </div>
         ))}
         {panel.pending ? <p className="ribbon-panel__pending">{t('ribbon.panel_pending')}</p> : null}

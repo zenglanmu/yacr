@@ -103,28 +103,21 @@ test('the history shortcuts are IME safe and limited to the two draft surfaces',
   assert.ok(dialog.includes('pendingSelectionRef.current = restoreMtextSelection(next, view, start, end);'));
 });
 
-test('the ribbon Formatting panel remains pending with honest copy', () => {
+test('the ribbon Formatting panel remains pending with the shared neutral status', () => {
   // Still no live command on the character toggles: they stay pending items
-  // carrying a pendingKey (the existing contextual-text contract also pins
+  // carrying the shared short status (the contextual-text contract also pins
   // this; this assertion guards the fake-button regression).
   for (const id of ['BOLD', 'ITALIC', 'STRIKETHROUGH', 'UNDERLINE', 'OVERLINE']) {
     const line = contextual.split('\n').find(candidate => candidate.includes(`pendingItem('${id}'`));
     assert.ok(line, `${id} must stay a pendingItem`);
     assert.equal(/\bcommandItem\(/.test(line), false, `${id} must not send a command`);
   }
-  const richEn = en['ribbon.text_editor.pending.rich_text'];
-  const richZh = zh['ribbon.text_editor.pending.rich_text'];
-  for (const word of ['overline', 'strikethrough', 'undo', 'redo', 'paragraph']) {
-    assert.ok(richEn.toLowerCase().includes(word), word);
-  }
-  for (const word of ['上划线', '删除线', '撤销', '重做', '段落']) {
-    assert.ok(richZh.includes(word), word);
-  }
-  assert.equal(/implemented|已实现|已支持/i.test(richEn), false);
-  assert.equal(/已实现|已支持/.test(richZh), false);
-  // The dialog-only scope is still stated (no in-place ribbon editor).
-  assert.match(richEn, /ribbon has no in-place editor session/i);
-  assert.match(richZh, /ribbon 仍无在位编辑会话/);
+  // The old long per-family pending sentence is gone; the row uses the shared
+  // short status instead.
+  assert.equal(en['ribbon.text_editor.pending.rich_text'], undefined);
+  assert.equal(en['ribbon.pending.unavailable'], 'Unavailable');
+  assert.equal(zh['ribbon.pending.unavailable'], '当前不可用');
+  assert.ok(contextual.includes("const UNAVAILABLE = 'ribbon.pending.unavailable';"));
 });
 
 test('the new dialog keys are bilingual and product-neutral', () => {

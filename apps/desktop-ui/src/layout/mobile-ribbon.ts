@@ -22,7 +22,7 @@
 //     bar and no docking, and its top bar is the only way back to the menu, so
 //     neither switch has an effect worth offering. They are dropped here only;
 //     the desktop ribbon keeps both.
-import { RIBBON_TABS, SHEET_PALETTE_ACTIONS, SHELL_ACTIONS, offeredItems, offeredPanels, ribbonTab } from '../ribbon/ribbon-model.ts';
+import { RIBBON_TABS, SHEET_PALETTE_ACTIONS, SHELL_ACTIONS, offeredItems, offeredPanels, panelItems, ribbonTab } from '../ribbon/ribbon-model.ts';
 import type { RibbonItem, RibbonTab } from '../ribbon/ribbon-model.ts';
 
 /**
@@ -87,7 +87,7 @@ function mobileItem(item: RibbonItem): boolean {
 export function mobileRibbonSectionsFor(tab: RibbonTab, palettesAvailable = false): MobileRibbonSection[] {
   const sections: MobileRibbonSection[] = [];
   for (const panel of offeredPanels(tab.panels, palettesAvailable, SHEET_PALETTE_ACTIONS)) {
-    const items = offeredItems(panel.items, palettesAvailable, SHEET_PALETTE_ACTIONS).filter(mobileItem);
+    const items = offeredItems(panelItems(panel), palettesAvailable, SHEET_PALETTE_ACTIONS).filter(mobileItem);
     if (items.length > 0) sections.push({ id: panel.id, titleKey: panel.titleKey, items });
   }
   return sections;
