@@ -10,12 +10,16 @@
 
 import type { Translator } from '../../i18n.ts';
 import { commandMessageFor } from '../../commands/command-message.ts';
-import { sceneNameForCommand, sceneSaveCommand } from './scene-tabs.ts';
+import {
+  sceneNameForCommand,
+  sceneRenameCommand,
+  sceneSaveCommand,
+} from './scene-tabs.ts';
 import type { SceneTabsFailure } from './scene-tabs.ts';
 import type { SceneRow } from './scenes.ts';
 
 /** One action the panel can request from the host. */
-export type ScenePanelAction = 'save' | 'restore' | 'delete' | 'update';
+export type ScenePanelAction = 'save' | 'restore' | 'delete' | 'update' | 'rename';
 
 /** A panel action can also fail its post-read confirmation. */
 export type ScenePanelActionFailure =
@@ -36,6 +40,59 @@ export function sceneDeleteCommand(name: string): string | null {
 export function sceneUpdateCommand(name: string | null): string | null {
   if (name === null) return null;
   return sceneSaveCommand(name);
+}
+
+/** A local rename refusal before any command line is built. */
+export type SceneRenameProblem = 'empty' | 'control' | 'too_long' | 'duplicate';
+
+/** The host's named-view name ceiling. */
+export const SCENE_NAME_MAX_CHARS = 255;
+
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+
+function sceneNameFold(name: string): string {
+  return name.trim().replace(/[A-Z]/g, letter => letter.toLowerCase());
+}
+
+/**
+ * Check the draft of the active scene rename.
+ *
+ * The active row itself is excluded from the duplicate check, so a case-only
+ * change (`overview` → `Overview`) stays possible; another row with the same
+ * folded name is refused locally. The host still re-validates the line.
+ */
+export function sceneRenameValidationError(
+  from: string,
+  to: string,
+  existing: readonly string[],
+): SceneRenameProblem | null {
+  const target = to.trim();
+  if (target === '') return 'empty';
+  if (CONTROL_CHARACTER.test(target)) return 'control';
+  if ([...target].length > SCENE_NAME_MAX_CHARS) return 'too_long';
+  const foldedFrom = sceneNameFold(from);
+  const foldedTarget = sceneNameFold(target);
+  if (existing.some(name => {
+    const folded = sceneNameFold(name);
+    return folded === foldedTarget && folded !== foldedFrom;
+  })) return 'duplicate';
+  return null;
+}
+
+/** The neutral sentence for one local rename refusal. */
+export function sceneRenameProblemText(
+  t: Translator,
+  problem: SceneRenameProblem,
+): string {
+  if (problem === 'empty') return t('concept.scenes.rename_empty');
+  if (problem === 'control') return t('concept.scenes.rename_invalid');
+  if (problem === 'too_long') return t('concept.scenes.rename_too_long');
+  return t('concept.scenes.rename_duplicate');
+}
+
+/** `SCENE RENAME <old> <new>` with quote-aware tokens. */
+export function sceneRenamePanelCommand(from: string, to: string): string | null {
+  return sceneRenameCommand(from, to);
 }
 
 /**
@@ -64,6 +121,7 @@ export function scenePanelFailureText(
 ): string {
   if (failure.kind === 'unconfirmed') {
     if (action === 'update') return t('concept.scenes.update_unconfirmed');
+    if (action === 'rename') return t('concept.scenes.rename_unconfirmed');
     return t(
       action === 'delete' ? 'concept.scenes.delete_unconfirmed' : 'concept.scenes.save_unconfirmed',
     );
@@ -74,5 +132,6 @@ export function scenePanelFailureText(
   if (action === 'save') return t('concept.scenes.save_failed', { reason });
   if (action === 'restore') return t('concept.scenes.restore_failed', { reason });
   if (action === 'update') return t('concept.scenes.update_failed', { reason });
+  if (action === 'rename') return t('concept.scenes.rename_failed', { reason });
   return t('concept.scenes.delete_failed', { reason });
 }

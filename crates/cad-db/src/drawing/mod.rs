@@ -115,7 +115,7 @@ pub use param::{
     PARAM_MAX_CONFIG_BYTES, PARAM_MAX_TABLE_BYTES,
 };
 pub use scale_edit::{ScalePatch, ScaleReferenceCounts};
-pub use scene::{ScenePatch, SceneWrite};
+pub use scene::{ScenePatch, SceneRename, SceneWrite};
 pub use section::SectionPatch;
 pub use style_edit::{
     DimStylePatch, MLeaderStylePatch, StyleAttributesPatch, StylePatch, StyleTableChanges,

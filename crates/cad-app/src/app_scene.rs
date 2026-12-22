@@ -1,12 +1,13 @@
-//! `SCENE SAVE|RESTORE|LIST|DELETE`: persisted scenes (SketchUp pages).
+//! `SCENE SAVE|RESTORE|LIST|DELETE|RENAME`: persisted scenes.
 //!
 //! A scene captures **presentation state**: the camera, 2D/3D mode, saved 2D
 //! camera, work plane and active space (the same payload a named view stores),
 //! the visual-style token this build implements (`WIREFRAME`/`SHADED`), the
 //! **visible tags/layers** at save time, the document **Shadows/Fog record** and
 //! the explicit per-entity **soften angles**.
-//! Saving and deleting write `tables/scenes.json` as one revision and one undo
-//! step; restoring is a session apply (camera/space/style/tag visibility), exactly
+//! Saving, deleting and renaming write `tables/scenes.json` as one revision and
+//! one undo step; renaming keeps every captured field and only changes the row
+//! name. Restoring is a session apply (camera/space/style/tag visibility), exactly
 //! like `VIEW RESTORE`, and records a `ZOOM PREVIOUS` snapshot so `VIEWBACK`
 //! undoes the view part. Tag visibility lives in the same session-only override
 //! set as `LAYEROFF`, so a restore never rewrites the layer table. A saved
@@ -16,8 +17,8 @@
 //!
 //! Refusals: `scene.name_required`, `scene.unknown`, `scene.invalid_view`,
 //! `scene.style_invalid`, plus the database's cap/duplicate markers. `SAVE` and
-//! `DELETE` refuse in Viewer mode (`PermissionDenied`); `RESTORE`/`LIST` are
-//! Viewer-legal.
+//! `DELETE`/`RENAME` refuse in Viewer mode (`PermissionDenied`); `RESTORE`/`LIST`
+//! are Viewer-legal.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

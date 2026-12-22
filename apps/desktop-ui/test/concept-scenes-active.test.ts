@@ -17,6 +17,7 @@ import {
   activeSceneSnapshot,
   bindActiveSceneDocument,
   clearActiveScene,
+  renameActiveScene,
   resetActiveSceneStore,
   setActiveScene,
   subscribeActiveScene,
@@ -106,6 +107,50 @@ test('a fresh scene list keeps a present active row and clears a vanished one', 
   // A list with one scene does not guess an active row.
   syncActiveSceneScenes('fixture.dwg', ['Massing']);
   assert.equal(activeSceneNameFor('fixture.dwg'), null);
+});
+
+test('a confirmed rename re-keys only the matching active row', () => {
+  resetActiveSceneStore();
+  bindActiveSceneDocument('fixture.dwg');
+  setActiveScene('fixture.dwg', 'Old Name');
+  let notifications = 0;
+  const unsubscribe = subscribeActiveScene(() => { notifications += 1; });
+
+  // Another active row is untouched and does not notify.
+  assert.equal(renameActiveScene('fixture.dwg', 'Other', 'New'), false);
+  assert.equal(activeSceneNameFor('fixture.dwg'), 'Old Name');
+  assert.equal(notifications, 0);
+  // A blank target or a stale document is ignored.
+  assert.equal(renameActiveScene('fixture.dwg', 'Old Name', '   '), false);
+  assert.equal(renameActiveScene('other.dwg', 'Old Name', 'New'), false);
+  assert.equal(activeSceneNameFor('fixture.dwg'), 'Old Name');
+  assert.equal(activeSceneNameFor('other.dwg'), null);
+  // The confirmed rename publishes once and keeps the document binding.
+  assert.equal(renameActiveScene('fixture.dwg', 'Old Name', ' New Name '), true);
+  assert.equal(activeSceneNameFor('fixture.dwg'), 'New Name');
+  assert.equal(notifications, 1);
+  assert.deepEqual(activeSceneSnapshot(), { document: 'fixture.dwg', name: 'New Name' });
+  // Repeating the same rename is a no-op.
+  assert.equal(renameActiveScene('fixture.dwg', 'Old Name', 'New Name'), false);
+  assert.equal(renameActiveScene('fixture.dwg', 'New Name', 'New Name'), false);
+  assert.equal(notifications, 1);
+
+  // The fresh list after the rename keeps the new name; a stale old list
+  // would still clear an unknown active name (the existing rule).
+  syncActiveSceneScenes('fixture.dwg', ['New Name', 'Other']);
+  assert.equal(activeSceneNameFor('fixture.dwg'), 'New Name');
+  // A document switch still clears the shared value and ignores late renames.
+  bindActiveSceneDocument('second.dwg');
+  assert.equal(activeSceneNameFor('second.dwg'), null);
+  assert.equal(renameActiveScene('fixture.dwg', 'New Name', 'Late'), false);
+  assert.equal(activeSceneNameFor('second.dwg'), null);
+  setActiveScene('second.dwg', 'Plan');
+  unsubscribe();
+  const before = notifications;
+  renameActiveScene('second.dwg', 'Plan', 'AfterUnsubscribe');
+  assert.equal(notifications, before);
+  assert.equal(activeSceneNameFor('second.dwg'), 'AfterUnsubscribe');
+  resetActiveSceneStore();
 });
 
 test('Update Scene reuses the real SCENE SAVE grammar and own failure copy', () => {
@@ -212,7 +257,6 @@ test('Update Scene is a real gated panel control and keeps the active row', asyn
   assert.equal(panel.split('shell.submitCommand(').length - 1, 1);
   assert.ok(panel.includes('shell.submitCommand(command)'));
   assert.ok(!panel.includes('SCENE UPDATE'));
-  assert.ok(!panel.includes('SCENE RENAME'));
   assert.ok(!panel.includes("invoke('cad_command'"));
   const scenesBody = panel.slice(
     panel.indexOf('export function ScenesBody()'),

@@ -6,7 +6,7 @@
 
 use super::super::*;
 use super::test_support::*;
-use crate::session::commands::parse_scene_argument;
+use crate::session::commands::{invalid_scene_argument_reason, parse_scene_argument};
 use cad_app::SceneCommand;
 
 fn fresh_session() -> CadSession {
@@ -29,10 +29,68 @@ fn the_scene_grammar_is_narrow_and_case_insensitive() {
         parse_scene_argument("delete  Old  "),
         Some(SceneCommand::Delete("Old".into()))
     );
+    assert_eq!(
+        parse_scene_argument("RENAME A B"),
+        Some(SceneCommand::Rename {
+            from: "A".into(),
+            to: "B".into()
+        })
+    );
+    assert_eq!(
+        parse_scene_argument("rename  A   B "),
+        Some(SceneCommand::Rename {
+            from: "A".into(),
+            to: "B".into()
+        }),
+        "unquoted tokens are whitespace separated"
+    );
+    assert_eq!(
+        parse_scene_argument(r#"RENAME "My Scene" "New Scene""#),
+        Some(SceneCommand::Rename {
+            from: "My Scene".into(),
+            to: "New Scene".into()
+        })
+    );
+    assert_eq!(
+        parse_scene_argument(r#"RENAME "Wall \"A\"" "Wall \\ B""#),
+        Some(SceneCommand::Rename {
+            from: "Wall \"A\"".into(),
+            to: "Wall \\ B".into()
+        })
+    );
+    assert_eq!(
+        parse_scene_argument("RENAME\tA\tB"),
+        Some(SceneCommand::Rename {
+            from: "A".into(),
+            to: "B".into()
+        })
+    );
     assert_eq!(parse_scene_argument("LIST"), Some(SceneCommand::List));
-    for refused in ["", "SAVE", "RESTORE", "DELETE", "LIST extra", "BOGUS"] {
+    for refused in [
+        "",
+        "SAVE",
+        "RESTORE",
+        "DELETE",
+        "LIST extra",
+        "BOGUS",
+        "RENAME",
+        "RENAME A",
+        "RENAME A B C",
+        "RENAME My Scene New Scene",
+        "RENAME \"A B\"",
+        "RENAME \"A B\" \"C",
+        "RENAME \"\" B",
+        "RENAME A B\"",
+        "RENAME A\"B\" C",
+        "RENAME A\\\" B C",
+        "RENAME \"A\\nB\" C",
+        "RENAME \"A\tB\" C",
+        "RENAME A\nB C",
+        "RENAME \"A\"\"B\" C",
+    ] {
         assert_eq!(parse_scene_argument(refused), None, "{refused:?}");
     }
+    assert!(invalid_scene_argument_reason("SCENE BOGUS").contains("RENAME <old> <new>"));
     assert_eq!(
         typed_command_argument("SCENE SAVE Overview"),
         Some(("SCENE", "SAVE Overview"))
@@ -58,6 +116,31 @@ fn scene_save_list_restore_delete_round_trip_through_the_session() {
     // The next undo brings the row back: delete is one document write.
     session.command("UNDO").expect("UNDO");
     session.command("SCENE LIST").expect("list after undo");
+}
+
+#[test]
+fn scene_rename_round_trips_through_the_session_with_quoted_names() {
+    let session = fresh_session();
+    session
+        .command("SCENE SAVE A B")
+        .expect("save a spaced name");
+    session
+        .command(r#"SCENE RENAME "A B" "C D""#)
+        .expect("rename a spaced name with quoted tokens");
+    let answer = session.scenes();
+    assert_eq!(answer.total, 1);
+    assert_eq!(answer.scenes[0].name, "C D");
+    session
+        .command("SCENE RESTORE C D")
+        .expect("the new name restores");
+    assert!(
+        session.command("SCENE RESTORE A B").is_err(),
+        "the old name is gone"
+    );
+    session.command("UNDO").expect("undo the rename");
+    assert_eq!(session.scenes().scenes[0].name, "A B");
+    session.command("REDO").expect("redo the rename");
+    assert_eq!(session.scenes().scenes[0].name, "C D");
 }
 
 #[test]

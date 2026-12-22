@@ -10,13 +10,18 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let CommandPayload::Scene(option) = &command.payload else {
             return Err(CadError::InvalidInput(
-                "SCENE needs SAVE <name>, RESTORE <name>, LIST or DELETE <name>".into(),
+                "SCENE needs SAVE <name>, RESTORE <name>, LIST, DELETE <name> or RENAME <old> \
+                 <new>"
+                    .into(),
             ));
         };
-        // RESTORE/LIST are session view state; SAVE/DELETE write the document
-        // table, so they refuse in Viewer instead of a hidden write.
+        // RESTORE/LIST are session view state; SAVE/DELETE/RENAME write the
+        // document table, so they refuse in Viewer instead of a hidden write.
         if session.app_mode() == AppMode::Viewer
-            && matches!(option, SceneCommand::Save(_) | SceneCommand::Delete(_))
+            && matches!(
+                option,
+                SceneCommand::Save(_) | SceneCommand::Delete(_) | SceneCommand::Rename { .. }
+            )
         {
             return Err(CadError::PermissionDenied);
         }
@@ -106,6 +111,34 @@ impl Application {
                 Ok(scene_outcome(
                     "scene.deleted",
                     format!("SCENE DELETE: removed scene `{name}` ({count} scene(s) left)"),
+                ))
+            }
+            SceneCommand::Rename { from, to } => {
+                let from = checked_scene_name(from)?;
+                let to = checked_scene_name(to)?;
+                let planned = self
+                    .drawing(command.document)?
+                    .plan_rename_scene(&from, &to)?;
+                let Some(planned) = planned else {
+                    return Ok(scene_outcome(
+                        "scene.unchanged",
+                        format!("`{from}` already has that name; nothing was written"),
+                    ));
+                };
+                let from = planned.from;
+                let to = planned.to;
+                self.write_scenes(
+                    command.document,
+                    planned.patches,
+                    &format!("SCENE RENAME {from} {to}"),
+                )?;
+                let count = self.drawing(command.document)?.scenes().len();
+                Ok(scene_outcome(
+                    "scene.renamed",
+                    format!(
+                        "SCENE RENAME: renamed scene `{from}` to `{to}` ({count} scene(s) in \
+                         the drawing)"
+                    ),
                 ))
             }
         }
@@ -246,6 +279,16 @@ impl Application {
         patch: cad_db::ScenePatch,
         label: &str,
     ) -> CadResult<()> {
+        self.write_scenes(document, vec![patch], label)
+    }
+
+    /// Commit scene-table patches and record them as one undo step.
+    fn write_scenes(
+        &mut self,
+        document: DocumentId,
+        patches: Vec<cad_db::ScenePatch>,
+        label: &str,
+    ) -> CadResult<()> {
         let transaction = crate::app_drawing::next_transaction_id();
         let changes = {
             let document = self
@@ -254,7 +297,7 @@ impl Application {
                 .get_mut(&document)
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
             Arc::make_mut(&mut document.drawing).apply_scene_patches(
-                std::slice::from_ref(&patch),
+                &patches,
                 transaction,
                 label,
             )?
@@ -265,7 +308,7 @@ impl Application {
             .history
             .entry(document)
             .or_default()
-            .record_drawing_with_scenes(record, vec![patch.clone()])
+            .record_drawing_with_scenes(record, patches.clone())
         {
             // Put the row back: a refused history record must not leave a table
             // edit the user cannot undo.
@@ -274,8 +317,10 @@ impl Application {
                 .documents
                 .get_mut(&document)
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            let inverse: Vec<cad_db::ScenePatch> =
+                patches.iter().rev().map(|patch| patch.inverse()).collect();
             Arc::make_mut(&mut document.drawing).apply_scene_patches(
-                std::slice::from_ref(&patch.inverse()),
+                &inverse,
                 crate::app_drawing::next_transaction_id(),
                 "SCENE rollback",
             )?;

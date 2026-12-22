@@ -68,6 +68,9 @@ test('SCENE takes one keyword and a free-form name, or LIST alone', () => {
     'SCENE RESTORE My Scene',
     'SCENE DELETE My Scene',
     'scene save lower',
+    'SCENE RENAME A B',
+    'scene rename "Old Name" "New Name"',
+    'SCENE RENAME "Wall \\"A\\"" "Wall \\\\ B"',
   ]) {
     admitted(line);
   }
@@ -80,6 +83,14 @@ test('SCENE takes one keyword and a free-form name, or LIST alone', () => {
     'SCENE DELETE',
     'SCENE LIST X',
     'SCENE OPEN Overview',
+    'SCENE RENAME',
+    'SCENE RENAME A',
+    'SCENE RENAME A B C',
+    'SCENE RENAME "A B"',
+    'SCENE RENAME "A B" "C',
+    'SCENE RENAME "" B',
+    'SCENE RENAME A\nB',
+    'SCENE RENAME "A\\nB" C',
     // The host splits the keyword on space/tab only, so a newline is part of the
     // keyword and the line is not a valid option; the local gate must agree.
     'SCENE SAVE\nA',
@@ -91,6 +102,11 @@ test('SCENE takes one keyword and a free-form name, or LIST alone', () => {
   assert.equal(isSceneArgument('save A B'), true);
   assert.equal(isSceneArgument('  LIST  '), true);
   assert.equal(isSceneArgument('LIST A'), false);
+  assert.equal(isSceneArgument('RENAME A B'), true);
+  assert.equal(isSceneArgument('RENAME "A B" "C D"'), true);
+  assert.equal(isSceneArgument('RENAME A'), false);
+  assert.equal(isSceneArgument('RENAME A B C'), false);
+  assert.equal(isSceneArgument('RENAME "A B" "C'), false);
   assert.equal(isSceneArgument('SAVE\nA'), false);
   assert.equal(isSceneArgument(''), false);
 });

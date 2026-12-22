@@ -27,10 +27,11 @@ function isChannel(token: string): boolean {
 }
 
 /**
- * `SCENE SAVE <name>|RESTORE <name>|DELETE <name>|LIST`.
+ * `SCENE SAVE <name>|RESTORE <name>|DELETE <name>|LIST|RENAME <old> <new>`.
  *
  * A name is the whole trimmed remainder and may contain spaces; the keyword is
- * case-insensitive. Bare `SCENE` is not an argument form (the selector's
+ * case-insensitive. `RENAME` takes exactly two quote-aware tokens (quoted names
+ * escape `\"` and `\\`). Bare `SCENE` is not an argument form (the selector's
  * name-only funnel is unchanged).
  */
 export function isSceneArgument(argument: string): boolean {
@@ -44,7 +45,57 @@ export function isSceneArgument(argument: string): boolean {
   const keyword = match[1].toUpperCase();
   const rest = (match[2] ?? '').trim();
   if (keyword === 'LIST') return rest === '';
+  if (keyword === 'RENAME') return rest !== '' && sceneRenameTokens(rest) !== null;
   return (keyword === 'SAVE' || keyword === 'RESTORE' || keyword === 'DELETE') && rest !== '';
+}
+
+/** Split a RENAME remainder into exactly two names, mirroring the host parser. */
+function sceneRenameTokens(text: string): readonly string[] | null {
+  // The host refuses every control character in a RENAME remainder except the
+  // separating tab.
+  if (/[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/.test(text)) return null;
+  const tokens: string[] = [];
+  let index = 0;
+  const isSpace = (ch: string | undefined): boolean => ch !== undefined && /\s/.test(ch);
+  while (index < text.length) {
+    while (index < text.length && isSpace(text[index])) index += 1;
+    if (index >= text.length) break;
+    let token = '';
+    if (text[index] === '"') {
+      index += 1;
+      let closed = false;
+      while (index < text.length) {
+        const ch = text[index];
+        index += 1;
+        if (ch === '"') {
+          closed = true;
+          break;
+        }
+        if (ch === '\\') {
+          const next = text[index];
+          index += 1;
+          if (next === '"' || next === '\\') token += next;
+          else return null;
+        } else if (/[\u0000-\u001f\u007f-\u009f]/.test(ch)) {
+          return null;
+        } else {
+          token += ch;
+        }
+      }
+      if (!closed || (index < text.length && !isSpace(text[index]))) return null;
+    } else {
+      while (index < text.length && !isSpace(text[index])) {
+        const ch = text[index];
+        if (ch === '"' || /[\u0000-\u001f\u007f-\u009f]/.test(ch)) return null;
+        token += ch;
+        index += 1;
+      }
+    }
+    if (token === '') return null;
+    tokens.push(token);
+    if (tokens.length > 2) return null;
+  }
+  return tokens.length === 2 ? tokens : null;
 }
 
 /**

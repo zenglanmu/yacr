@@ -196,9 +196,10 @@
   开放 `LWPOLYLINE`（一次事务/一步撤销）；点击未拖动是 `sketch.too_few_points`，3D 视图是
   `sketch.requires_plan_view`，两者都不写文档。
   **场景**（2026-11-27，ADR-0063）：`tables/scenes.json`（minor 20）存命名相机/空间/样式快照，
-  `SCENE SAVE/RESTORE/LIST/DELETE` 各按一条 revision/一步撤销（RESTORE 是会话应用，记
-  `ZOOM PREVIOUS`），托盘 Scenes 面板通过 `cad_scenes` host read 列表并 dispatch 恢复/保存/
-  删除；可见 Tags、阴影/雾、柔化、顶层隐藏实体与剖面随场景切换（ADR-0065/0090/0094/0102/0103），场景缩略图仍未建模。
+  `SCENE SAVE/RESTORE/LIST/DELETE/RENAME` 各按一条 revision/一步撤销（RESTORE 是会话应用，记
+  `ZOOM PREVIOUS`；`RENAME <old> <new>` 用两个可带引号的 token，保留整行内容与行位置，
+  只改行名且不会恢复视图），托盘 Scenes 面板通过 `cad_scenes` host read 列表并 dispatch 恢复/保存/
+  删除/重命名；可见 Tags、阴影/雾、柔化、顶层隐藏实体与剖面随场景切换（ADR-0065/0090/0094/0102/0103），场景缩略图仍未建模。
   **材质**（2026-11-27，ADR-0062；纹理 2026-11-30，ADR-0112）：`tables/materials.json` 存命名材质
   （颜色 + 透明度 + 可选纹理 key，minor 55）与每个实体一个赋值，`PAINT <名称>` 涂当前选择（内置
   12 色首次涂刷落成文档行），渲染在展开时用材质色覆盖实体颜色/透明度、材质纹理覆盖 display
@@ -318,7 +319,7 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 | Tags | partial | 独立概念 Tags 面板（`conceptTags`，`ConceptTagsPanel.tsx`）：读 `cad_layers`（自己的 `createLayersStore`，不与 Layers 面板共享 store），切换可见性走 `cad_set_layer_visible`，显示当前标签与空态/错误；Layers 面板仍保留。**未建模**：新建/重命名/删除标签、设为当前 |
 | Instructor | full | 工具提示/步骤 |
 | Materials | partial | 托盘真实列出**文档自己的**材质（`cad_materials` / `kind:"materials"`：名称、sRGB 色、透明度、可选纹理 key、实体/面赋值；来自 `tables/materials.json`）并可直接 `PAINT <name>` 重涂；下方保留内置 12 色调色板（首次涂刷落成文档行），`MATERIALS` 报告仍可用。**逐面涂刷**：选中网格面（pick 的 `SubElementId` / `Mesh.face_sources` key）时只涂该面，材质表行的 `faces` 快照（minor 25）；渲染器按材质把网格拆成多个 fragment（未涂面保留实体颜色，透明材质乘实体 alpha），陈旧 face key 不重映射并报 `representation.material_face_inert`。**编辑器**：`MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE` 直接改文档材质行（rename 保 seq/赋值；delete 清实体与面赋值；一步撤销）；面板文档材质行提供 **Edit**（名称/颜色/透明度/纹理 key，按变更字段各发一条命令；多字段保存是多步撤销）与 **Delete**。**纹理**：`cad_textures`（`kind:"textures"`）列出连接器已存入文档的 base-colour 纹理 key 与字节数（glTF/SKP 导入；无文档=空列表，无 lane 的载体具名拒绝）；材质行可引用其中一个 key（minor 55），`PAINT` 后渲染期把 key 落到 `Mesh`/`MeshWithStoredEdges`，无 UV 时生成平面 XY UV（importer UV 优先，文本 glyph 除外）；**未建模**：独立纹理文件导入命令、UV 编辑器/投影/平铺比例偏移、非网格实体纹理、材质缩略图/拖放；整实体涂刷仍在 |
-| Scenes | partial | 真实面板 + `SCENE SAVE/RESTORE/LIST/DELETE`：场景保存相机、2D/3D、工作平面、空间与 `WIREFRAME`/`SHADED` 样式（`tables/scenes.json`，minor 20），保存每个图层**保存时的有效可见性**（行的 `tags` 快照，minor 23）、文档 **Shadows/Fog 记录**（行的 `display` 快照，minor 24）、**显式逐实体柔化角度**（行的 `soften` 快照，minor 28）、**无显式柔化的 body 列表**（行的 `soften_cleared`，minor 29）、**会话隐藏的顶层实体**（行的 `hidden`，minor 31；空数组是真实快照，旧档缺字段则不触碰隐藏集）与**文档剖面**（行的 `section`，minor 32；`null` 是真实“无平面”捕获）；恢复把标签快照作为会话图层覆盖应用（不写图层表），阴影/雾各写一次，柔化按一次 display 属性事务写回显式值并清空 cleared body，隐藏集只替换当前文档的顶层 refs（嵌套/子元素隐藏保留），剖面有差异时写一次 section slot（一步撤销），Viewer 下有差异的恢复在改动前按 `PermissionDenied` 拒绝。**未建模**：场景缩略图、隐藏几何/边级快照、多剖面/section box；剖面带孔/非流形切面不封盖、不裁 wipeout mask/点云 |
+| Scenes | partial | 真实面板 + `SCENE SAVE/RESTORE/LIST/DELETE/RENAME`：场景保存相机、2D/3D、工作平面、空间与 `WIREFRAME`/`SHADED` 样式（`tables/scenes.json`，minor 20），保存每个图层**保存时的有效可见性**（行的 `tags` 快照，minor 23）、文档 **Shadows/Fog 记录**（行的 `display` 快照，minor 24）、**显式逐实体柔化角度**（行的 `soften` 快照，minor 28）、**无显式柔化的 body 列表**（行的 `soften_cleared`，minor 29）、**会话隐藏的顶层实体**（行的 `hidden`，minor 31；空数组是真实快照，旧档缺字段则不触碰隐藏集）与**文档剖面**（行的 `section`，minor 32；`null` 是真实“无平面”捕获）；恢复把标签快照作为会话图层覆盖应用（不写图层表），阴影/雾各写一次，柔化按一次 display 属性事务写回显式值并清空 cleared body，隐藏集只替换当前文档的顶层 refs（嵌套/子元素隐藏保留），剖面有差异时写一次 section slot（一步撤销），Viewer 下有差异的恢复在改动前按 `PermissionDenied` 拒绝。`RENAME <old> <new>` 只改行名（旧/新名可带空格或引号；一次 revision/一步撤销，保留全部快照与行位置；活动场景名由面板在确认后同步），不恢复视图。**未建模**：场景缩略图、隐藏几何/边级快照、多剖面/section box；剖面带孔/非流形切面不封盖、不裁 wipeout mask/点云 |
 | Shadows | partial | 托盘面板（开关 + 方位角/高度角 + 应用）+ `SHADOWS [ON|OFF|SUN <az> <elev>|CAST ON|OFF]`：把文档太阳当作方向光替换相机相对 key light，`tables/display.json`（minor 22），一次写入一步撤销。**投射阴影**（ADR-0113）：`cast` 行（minor 56）开启时原生 wgpu 建 2048² 深度图 + 3×3 PCF，只乘太阳漫反射项；2D 与 cast 关闭不建 pass，cast 关闭像素不变。`dom-canvas` 拒绝 `CAST ON`（`unsupported-runtime: shadows.cast`）。**未建模**：地面接收体/shadow catcher、软阴影/半径、light/dark 滑杆、日期时间/北向角、逐面 cast/receive、拖动实时预览；面板 hint 与命令报告都写明 |
 | Fog | partial | 托盘面板（开关 + 区间 + 颜色）+ `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`：可见颜色 shader 按片元到视点距离向雾色混合（模型单位区间，`tables/display.json` minor 22）；没有天空/背景混合、没有距离百分比表达 |
 | Match Photo | partial | 真实面板 + host read（`cad_match_photo` / `kind:"matchPhoto"`）：明确报告 `modeled:false` 与稳定原因（照片匹配模型未建模：无照片导入/相机求解/照片背景），Camera 菜单行打开该面板（`SHELL_ACTIONS.matchPhoto`），面板动作按钮 dispatch `MATCHPHOTO`，命令以 `matchphoto.not_implemented` 具名拒绝；不伪造照片列表 |

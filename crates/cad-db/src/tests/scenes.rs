@@ -7,11 +7,14 @@
 //! table only when it holds a row; and undo/redo is the same patch with its sides
 //! swapped.
 
-use cad_domain::scene::{markers, Scene, SceneTable, SceneVisualStyle, SCENE_CAP};
+use cad_domain::display::DisplaySettings;
+use cad_domain::scene::{
+    markers, Scene, SceneSoften, SceneTable, SceneTag, SceneVisualStyle, SCENE_CAP,
+};
 use cad_domain::view::{NamedView, ViewCamera, ViewProjection};
 use cad_domain::{
-    DatabaseId, DocumentIdentity, LayoutId, Point3, Revision, SpaceId, TransactionId, UnitContext,
-    WorkPlane,
+    DatabaseId, DocumentIdentity, EntityId, LayoutId, Point3, Revision, SpaceId, TransactionId,
+    UnitContext, WorkPlane,
 };
 
 use super::*;
@@ -223,6 +226,134 @@ fn a_document_without_the_table_loads_with_no_scenes() {
     assert!(snapshot.tables.get(TableKind::Scenes).is_none());
     let loaded = DrawingDatabase::from_snapshot(&snapshot).unwrap();
     assert!(loaded.scenes().is_empty());
+}
+
+#[test]
+fn a_rename_keeps_the_row_content_position_and_reverts_as_one_step() {
+    let mut db = empty_db();
+    for (transaction, name) in [(1, "A"), (2, "Old Name"), (3, "C")] {
+        let mut row = scene(name);
+        if name == "Old Name" {
+            row.style = SceneVisualStyle::Shaded;
+            row.tags = Some(vec![SceneTag {
+                name: "Layer 0".into(),
+                visible: false,
+            }]);
+            row.display = Some(DisplaySettings::default());
+            row.soften = Some(vec![SceneSoften {
+                entity: EntityId(7),
+                angle: 30.0,
+            }]);
+            row.soften_cleared = Some(vec![EntityId(8)]);
+            row.hidden = Some(vec![EntityId(9)]);
+            row.section = Some(None);
+        }
+        let planned = db.plan_save_scene(row).unwrap().unwrap();
+        db.apply_scene_patches(
+            std::slice::from_ref(&planned.patch),
+            TransactionId(transaction),
+            "save",
+        )
+        .unwrap();
+    }
+    let before = db.scenes().clone();
+    let before_revision = db.revision();
+    let planned = db
+        .plan_rename_scene("old name", "New Name")
+        .expect("the rename plans")
+        .expect("the target name differs");
+    assert_eq!(planned.from, "Old Name");
+    assert_eq!(planned.to, "New Name");
+    assert_eq!(planned.patches.len(), 1);
+    let changes = db
+        .apply_scene_patches(&planned.patches, TransactionId(4), "rename")
+        .unwrap();
+    assert_eq!(db.revision(), Revision(before_revision.0 + 1));
+    assert_eq!(changes.after, db.revision());
+    assert!(changes.changes.is_empty());
+    assert!(changes.scope.tables.contains(&TableKind::Scenes));
+    assert!(!changes.scope.header);
+    assert!(db.scenes().resolve("Old Name").is_none());
+    let renamed = db
+        .scenes()
+        .resolve("new name")
+        .expect("the new row resolves");
+    assert_eq!(renamed.name(), "New Name");
+    let mut expected = scene("New Name");
+    expected.style = SceneVisualStyle::Shaded;
+    expected.tags = Some(vec![SceneTag {
+        name: "Layer 0".into(),
+        visible: false,
+    }]);
+    expected.display = Some(DisplaySettings::default());
+    expected.soften = Some(vec![SceneSoften {
+        entity: EntityId(7),
+        angle: 30.0,
+    }]);
+    expected.soften_cleared = Some(vec![EntityId(8)]);
+    expected.hidden = Some(vec![EntityId(9)]);
+    expected.section = Some(None);
+    assert_eq!(renamed, &expected, "every captured field survives");
+    let names: Vec<&str> = db.scenes().scenes().map(Scene::name).collect();
+    assert_eq!(names, ["A", "New Name", "C"], "the row keeps its position");
+
+    let undo = planned.patches[0].inverse();
+    db.apply_scene_patches(std::slice::from_ref(&undo), TransactionId(5), "undo")
+        .unwrap();
+    assert_eq!(db.scenes(), &before, "undo restores order and every field");
+    let redo = undo.inverse();
+    db.apply_scene_patches(std::slice::from_ref(&redo), TransactionId(6), "redo")
+        .unwrap();
+    assert_eq!(db.scenes().resolve("New Name"), Some(&expected));
+    assert!(db.scenes().resolve("Old Name").is_none());
+}
+
+#[test]
+fn a_rename_refuses_missing_conflicting_invalid_and_repeats_but_allows_case_changes() {
+    let mut db = empty_db();
+    for (transaction, name) in [(1, "Old"), (2, "Other")] {
+        let planned = db.plan_save_scene(scene(name)).unwrap().unwrap();
+        db.apply_scene_patches(
+            std::slice::from_ref(&planned.patch),
+            TransactionId(transaction),
+            "save",
+        )
+        .unwrap();
+    }
+    let before = db.scenes().clone();
+    let revision = db.revision();
+    assert_eq!(db.plan_rename_scene("Old", "Old").unwrap(), None);
+    for (from, to, marker) in [
+        ("Old", " other ", markers::SCENE_DUPLICATE_NAME),
+        ("Old", "OTHER", markers::SCENE_DUPLICATE_NAME),
+        ("Missing", "X", markers::SCENE_UNKNOWN),
+        ("Old", "bad\nname", markers::SCENE_INVALID_VIEW),
+    ] {
+        let error = db.plan_rename_scene(from, to).unwrap_err();
+        assert!(
+            format!("{error:?}").contains(marker),
+            "{from:?} -> {to:?}: {error:?}"
+        );
+    }
+    for (from, to) in [("", "X"), ("Old", ""), ("   ", "X"), ("Old", "   ")] {
+        let error = db.plan_rename_scene(from, to).unwrap_err();
+        assert!(
+            format!("{error:?}").contains("scene.name_required"),
+            "{from:?} -> {to:?}: {error:?}"
+        );
+    }
+    assert_eq!(db.revision(), revision, "refusals write nothing");
+    assert_eq!(db.scenes(), &before);
+
+    let planned = db
+        .plan_rename_scene("old", "OLD")
+        .unwrap()
+        .expect("a case-only change is a real rename");
+    db.apply_scene_patches(&planned.patches, TransactionId(3), "case rename")
+        .unwrap();
+    assert_eq!(db.scenes().resolve("old").unwrap().name(), "OLD");
+    assert_eq!(db.scenes().len(), 2);
+    assert_eq!(db.plan_rename_scene("OLD", "OLD").unwrap(), None);
 }
 
 #[test]

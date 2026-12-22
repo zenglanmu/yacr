@@ -1,7 +1,7 @@
 //! The typed `SCENE` payload row.
 
 /// The option of a typed `SCENE <option>` line: `SAVE <name>`, `RESTORE <name>`,
-/// `LIST` or `DELETE <name>`.
+/// `LIST`, `DELETE <name>` or `RENAME <old> <new>`.
 ///
 /// The store is the persisted document table `tables/scenes.json` (bounded to 32
 /// case-insensitively unique names). A scene captures the camera, 2D/3D mode,
@@ -17,4 +17,11 @@ pub enum SceneCommand {
     List,
     /// Drop one saved scene.
     Delete(String),
+    /// Rename a saved scene, keeping every captured presentation field.
+    Rename {
+        /// The current stored name (resolved like `RESTORE`).
+        from: String,
+        /// The new stored name (trimmed, unique case-insensitively).
+        to: String,
+    },
 }

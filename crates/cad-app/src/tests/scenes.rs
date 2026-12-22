@@ -10,12 +10,18 @@ use super::*;
 use cad_domain::scene::{markers, SceneVisualStyle};
 
 mod a_viewer_restore_with_a_different_soften_value_i;
+mod rename;
 mod scene;
 pub(crate) use a_viewer_restore_with_a_different_soften_value_i::{
     a_scene_captures_and_restores_hidden_top_level_entities,
     a_scene_without_an_explicit_soften_clears_the_later_value,
     a_viewer_restore_with_a_different_soften_value_is_refused,
     an_empty_hidden_capture_clears_the_session_hidden_set_on_restore,
+};
+pub(crate) use rename::{
+    rename_coexists_with_save_delete_and_viewer_refusal,
+    rename_keeps_every_field_moves_nothing_and_undoes_as_one_step,
+    rename_refuses_bad_names_and_conflicts_without_a_write,
 };
 pub(crate) use scene::{
     a_document_store_round_trip_keeps_the_scene_table,

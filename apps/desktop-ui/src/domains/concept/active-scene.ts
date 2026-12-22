@@ -92,6 +92,28 @@ export function clearActiveScene(document: string | null): void {
 }
 
 /**
+ * Re-key a confirmed rename for the bound document.
+ *
+ * Only the row that is currently active under `from` moves to `to`; another
+ * active scene (or another document's late confirmation) is untouched, and a
+ * blank target is ignored. The document binding and subscription stay intact.
+ * Returns whether the shared snapshot changed.
+ */
+export function renameActiveScene(
+  document: string | null,
+  from: string,
+  to: string,
+): boolean {
+  if (document === null || current.document !== document) return false;
+  const target = to.trim();
+  if (target === '' || current.name === null) return false;
+  if (current.name !== from) return false;
+  if (target === from) return false;
+  publish({ document, name: target });
+  return true;
+}
+
+/**
  * Apply a fresh scene list: an active name the list no longer contains is
  * cleared. A stale answer from another document is ignored.
  */

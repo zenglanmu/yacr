@@ -7,8 +7,9 @@
 //! two write paths mirror the view table exactly:
 //!
 //! * [`DrawingDatabase::plan_save_scene`] / [`DrawingDatabase::plan_delete_scene`]
-//!   validate against the current table and return the reversible [`ScenePatch`]
-//!   before anything mutates (an identical save is `None`: no revision);
+//!   / [`DrawingDatabase::plan_rename_scene`] validate against the current
+//!   table and return the reversible [`ScenePatch`] before anything mutates
+//!   (an identical save or rename is `None`: no revision);
 //! * [`DrawingDatabase::apply_scene_patches`] applies the patches as **one**
 //!   revision and one `tables/scenes.json` dirty mark.
 //!
@@ -26,8 +27,15 @@ use crate::{ChangeScope, ChangeSet};
 /// A reversible scene row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScenePatch {
-    /// The row name (trimmed, exactly as stored).
+    /// The row name this patch is planned against (trimmed, exactly as
+    /// stored). A rename patch keeps the old row name here while `before` and
+    /// `after` carry the old and new rows, so `inverse` swaps the two rows and
+    /// the history replay restores the rename exactly.
     pub name: String,
+    /// Whether this patch renames the row in place instead of replacing it at
+    /// the end of the table. Only `plan_rename_scene` sets this; a save that
+    /// changes only the spelling case stays an ordinary save replacement.
+    pub rename: bool,
     /// The row before the write; `None` for a create.
     pub before: Option<Scene>,
     /// The row after the write; `None` for a delete.
@@ -39,10 +47,22 @@ impl ScenePatch {
     pub fn inverse(&self) -> ScenePatch {
         ScenePatch {
             name: self.name.clone(),
+            rename: self.rename,
             before: self.after.clone(),
             after: self.before.clone(),
         }
     }
+}
+
+/// What one planned rename will change.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SceneRename {
+    /// The stored name being replaced.
+    pub from: String,
+    /// The new stored name.
+    pub to: String,
+    /// The reversible patch list (one rename patch with both row sides).
+    pub patches: Vec<ScenePatch>,
 }
 
 /// What one planned write will change.
@@ -85,6 +105,7 @@ impl DrawingDatabase {
         Ok(Some(SceneWrite {
             patch: ScenePatch {
                 name,
+                rename: false,
                 before: before.clone(),
                 after: Some(scene),
             },
@@ -110,11 +131,57 @@ impl DrawingDatabase {
         Ok(SceneWrite {
             patch: ScenePatch {
                 name,
+                rename: false,
                 before: Some(before),
                 after: None,
             },
             replaced: false,
         })
+    }
+
+    /// Validate a scene rename and return the patch it would write.
+    ///
+    /// `from` resolves like `SCENE RESTORE` (exact first, then the unique
+    /// case-insensitive row). `to` is trimmed; an exact repeat of the stored
+    /// name is `None` (no revision, no history step), while a case-only change
+    /// (`overview` to `Overview`) is a real rename. The new name must be a
+    /// valid scene row name and must not collide (case-insensitively) with any
+    /// **other** scene; the replaced row keeps its table position on apply.
+    pub fn plan_rename_scene(&self, from: &str, to: &str) -> CadResult<Option<SceneRename>> {
+        let from = from.trim();
+        let to = to.trim();
+        if from.is_empty() || to.is_empty() {
+            return Err(scene_name_required());
+        }
+        let before = self
+            .scenes
+            .resolve(from)
+            .cloned()
+            .ok_or_else(|| unknown_scene(from))?;
+        let from_name = before.view.name.clone();
+        if from_name == to {
+            return Ok(None);
+        }
+        let mut after = before.clone();
+        after.view.name = to.to_string();
+        after
+            .validate()
+            .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+        if let Some(conflict) = self.scenes.resolve(to) {
+            if !conflict.has_name(&from_name) {
+                return Err(duplicate_scene(to));
+            }
+        }
+        Ok(Some(SceneRename {
+            from: from_name.clone(),
+            to: to.to_string(),
+            patches: vec![ScenePatch {
+                name: from_name,
+                rename: true,
+                before: Some(before),
+                after: Some(after),
+            }],
+        }))
     }
 
     /// Apply scene patches as **one** revision and one table dirty mark.
@@ -160,14 +227,41 @@ impl DrawingDatabase {
 
         let mut next = self.scenes.clone();
         for patch in patches {
-            match &patch.after {
-                Some(after) => {
-                    next.save(after.clone())
-                        .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+            let rename = match (&patch.before, &patch.after) {
+                (Some(before), Some(after)) if patch.rename && before.name() != after.name() => {
+                    Some((before.name().to_string(), after))
                 }
-                None => {
-                    next.remove(&patch.name);
+                _ => None,
+            };
+            if let Some((before_name, after)) = rename {
+                if let Some(conflict) = next.resolve(after.name()) {
+                    if !conflict.has_name(&before_name) {
+                        return Err(duplicate_scene(after.name()));
+                    }
                 }
+                let mut rebuilt = SceneTable::new();
+                let mut replaced = false;
+                for row in next.scenes() {
+                    if !replaced && row.has_name(&before_name) {
+                        rebuilt
+                            .save(after.clone())
+                            .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+                        replaced = true;
+                    } else {
+                        rebuilt
+                            .save(row.clone())
+                            .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+                    }
+                }
+                if !replaced {
+                    return Err(unknown_scene(&before_name));
+                }
+                next = rebuilt;
+            } else if let Some(after) = &patch.after {
+                next.save(after.clone())
+                    .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+            } else if let Some(before) = &patch.before {
+                next.remove(before.name());
             }
         }
         if next == self.scenes {
@@ -198,6 +292,17 @@ fn unknown_scene(name: &str) -> CadError {
     CadError::InvalidInput(format!(
         "{}: there is no scene named `{name}` in this drawing",
         markers::SCENE_UNKNOWN
+    ))
+}
+
+fn scene_name_required() -> CadError {
+    CadError::InvalidInput("scene.name_required: a scene needs a non-empty name".into())
+}
+
+fn duplicate_scene(name: &str) -> CadError {
+    CadError::InvalidInput(format!(
+        "{}: a scene named `{name}` already exists in this drawing",
+        markers::SCENE_DUPLICATE_NAME
     ))
 }
 

@@ -6,9 +6,10 @@
 // first unused automatic name with a real `SCENE SAVE`, the secondary name
 // field saves an explicit name, a row restores with `SCENE RESTORE`, and a
 // confirmed delete sends `SCENE DELETE`. Update Scene re-saves the shared
-// active row with the same real `SCENE SAVE` grammar; animation, export and
-// rename have no host command and no control. A thumbnail slot is a neutral
-// labelled placeholder, never an invented picture.
+// active row with the same real `SCENE SAVE` grammar; Rename edits the active
+// name inline and sends the quote-aware `SCENE RENAME <old> <new>` line.
+// Animation and export still have no host command and no control. A thumbnail
+// slot is a neutral labelled placeholder, never an invented picture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,6 +17,7 @@ import { readCatalog, readModule } from './helpers.ts';
 import { createTranslator } from '../src/i18n.ts';
 import {
   nextSceneName,
+  sceneRenameCommand,
   sceneRestoreCommand,
   sceneSaveCommand,
 } from '../src/domains/concept/scene-tabs.ts';
@@ -23,6 +25,9 @@ import {
   sceneDeleteCommand,
   scenePanelFailureText,
   scenePanelMeta,
+  sceneRenamePanelCommand,
+  sceneRenameProblemText,
+  sceneRenameValidationError,
 } from '../src/domains/concept/scenes-panel.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { HOST_NAMES } from './helpers.ts';
@@ -225,7 +230,6 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
   // No fake controls for official actions this build has no command behind.
   for (const fake of [
     'SCENE UPDATE',
-    'SCENE RENAME',
     'SCENE EXPORT',
     'SCENE ANIMATION',
     'SCENE PLAY',
@@ -317,6 +321,163 @@ test('the Scenes panel stylesheet carries the locked metrics and neutral placeho
   }
 });
 
+test('Rename builds a quote-aware SCENE RENAME line the host admits', () => {
+  assert.equal(sceneRenameCommand('A', 'B'), 'SCENE RENAME A B');
+  assert.equal(
+    sceneRenameCommand('  My Scene  ', 'New Name'),
+    'SCENE RENAME "My Scene" "New Name"',
+  );
+  assert.equal(
+    sceneRenameCommand('Wall "A"', 'Wall \\ B'),
+    'SCENE RENAME "Wall \\"A\\"" "Wall \\\\ B"',
+  );
+  assert.equal(sceneRenamePanelCommand('A', 'B'), 'SCENE RENAME A B');
+  assert.equal(sceneRenameCommand('', 'B'), null);
+  assert.equal(sceneRenameCommand('A', '   '), null);
+  assert.equal(sceneRenameCommand('A', 'Bad\nName'), null);
+  assert.equal(sceneRenameCommand('Bad\tName', 'B'), null);
+  for (const line of [
+    'SCENE RENAME A B',
+    'SCENE RENAME "My Scene" "New Name"',
+    'SCENE RENAME "Wall \\"A\\"" "Wall \\\\ B"',
+  ]) {
+    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+      kind: 'admitted',
+      command: line,
+      reasonKey: null,
+    });
+  }
+});
+
+test('Rename validates the draft locally without blocking a case-only change', () => {
+  const existing = ['Overview', 'Scene 1', 'Other'];
+  assert.equal(sceneRenameValidationError('Overview', '   ', existing), 'empty');
+  assert.equal(sceneRenameValidationError('Overview', 'Bad\nName', existing), 'control');
+  assert.equal(sceneRenameValidationError('Overview', 'x'.repeat(256), existing), 'too_long');
+  assert.equal(sceneRenameValidationError('Overview', 'x'.repeat(255), existing), null);
+  assert.equal(sceneRenameValidationError('Overview', ' scene 1 ', existing), 'duplicate');
+  assert.equal(sceneRenameValidationError('Overview', 'Scene 2', existing), null);
+  assert.equal(sceneRenameValidationError('Overview', 'overview', existing), null);
+  assert.equal(sceneRenameValidationError('Overview', '  Overview  ', existing), null);
+  assert.equal(sceneRenameProblemText(tEn, 'empty'), en['concept.scenes.rename_empty']);
+  assert.equal(sceneRenameProblemText(tZh, 'control'), zh['concept.scenes.rename_invalid']);
+  assert.equal(sceneRenameProblemText(tEn, 'too_long'), en['concept.scenes.rename_too_long']);
+  assert.equal(
+    sceneRenameProblemText(tEn, 'duplicate'),
+    en['concept.scenes.rename_duplicate'],
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'rename', {
+      kind: 'host',
+      detail: 'scene.duplicate_name: a scene named `B` already exists in this drawing',
+    }),
+    'Could not rename the scene: scene.duplicate_name: a scene named `B` already exists in this drawing',
+  );
+  assert.equal(
+    scenePanelFailureText(tZh, 'rename', { kind: 'host', detail: 'scene.unknown: A' }),
+    '重命名场景失败：scene.unknown: A',
+  );
+  assert.equal(
+    scenePanelFailureText(tEn, 'rename', { kind: 'unconfirmed' }),
+    en['concept.scenes.rename_unconfirmed'],
+  );
+});
+
+test('Rename is a real active-row editor over the one submit funnel', async () => {
+  const panel = await readModule('domains/ui/tray-display-bodies.tsx');
+  const helpers = await readModule('domains/concept/scenes-panel.ts');
+  const tabs = await readModule('domains/concept/scene-tabs.ts');
+  const scenesBody = panel.slice(
+    panel.indexOf('export function ScenesBody()'),
+    panel.indexOf('function DisabledSliderRow'),
+  );
+  for (const needle of [
+    'sceneRenamePanelCommand(sceneName, targetName ?? \'\')',
+    'sceneRenameValidationError(',
+    'sceneRenameProblemText(t, renameProblem)',
+    'renameActiveScene(documentLabel, current.name, stored)',
+    'const oldRemaining = findSceneName(answer.scenes, current.name);',
+    'if (stored !== null && oldRemaining === null)',
+    "{ action: 'rename', failure: { kind: 'unconfirmed' } }",
+    'className="concept-scenespanel__rename"',
+    'className="concept-scenespanel__rename-editor"',
+    'className="concept-scenespanel__rename-input"',
+    'className="concept-scenespanel__rename-confirm"',
+    'className="concept-scenespanel__rename-cancel"',
+    'className="concept-scenespanel__rename-error"',
+    'aria-label={t(\'concept.scenes.rename_input\')}',
+    "t('concept.scenes.rename')",
+    "t('concept.scenes.rename_unavailable')",
+    "t('concept.scenes.rename_confirm')",
+    'autoFocus',
+    "event.key === 'Enter'",
+    "event.key === 'Escape'",
+    'if (target === renaming) { cancelRename(); return; }',
+    "if (submitAction('rename', renaming, target)) setRenameProblem(null);",
+    'disabled={updateDisabled}',
+    'setRenaming(active); setRenameDraft(active);',
+    "if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }",
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  assert.ok(helpers.includes('export function sceneRenamePanelCommand('));
+  assert.ok(helpers.includes('return sceneRenameCommand(from, to);'));
+  assert.ok(helpers.includes('export function sceneRenameValidationError('));
+  assert.ok(helpers.includes("if (action === 'rename') return t('concept.scenes.rename_failed', { reason });"));
+  assert.ok(tabs.includes('export function sceneRenameCommand('));
+  assert.ok(tabs.includes("return `SCENE RENAME ${sceneRenameToken(oldName)} ${sceneRenameToken(newName)}`;"));
+  // One command site, no optimistic rename, and the confirmed read re-keys
+  // the shared active store before the list sync can clear an old name.
+  assert.equal(scenesBody.split('shell.submitCommand(').length - 1, 1);
+  const submit = scenesBody.slice(
+    scenesBody.indexOf('const submitAction'),
+    scenesBody.indexOf('const addScene'),
+  );
+  assert.ok(!submit.includes('renameActiveScene'));
+  assert.ok(!submit.includes('setActiveScene'));
+  assert.ok(!submit.includes('setRenaming(null)'));
+  const readBranch = scenesBody.slice(
+    scenesBody.indexOf("} else if (current.kind === 'rename'"),
+    scenesBody.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
+  );
+  assert.ok(readBranch.includes('renameActiveScene(documentLabel, current.name, stored)'));
+  assert.ok(
+    readBranch.indexOf('renameActiveScene(')
+      < readBranch.indexOf('setRenaming(previous => (previous === current.name ? null : previous))'),
+  );
+  assert.ok(
+    readBranch.indexOf('renameActiveScene(') > readBranch.indexOf('const stored = findSceneName('),
+  );
+  // The rename gate matches Update Scene and never guesses an active row.
+  assert.ok(scenesBody.includes('const renameTitle = !canScene ? unavailableTitle'));
+  assert.ok(scenesBody.includes(': active === null || !activeInList ? t(\'concept.scenes.rename_unavailable\')'));
+  assert.ok(scenesBody.includes(': updateDisabled ? unavailableTitle : t(\'concept.scenes.rename\');'));
+  assert.ok(!scenesBody.includes('SCENE UPDATE'));
+  assert.ok(!scenesBody.includes("invoke('cad_command'"));
+  assert.ok(!scenesBody.includes('localStorage'));
+});
+
+test('the Rename action and inline editor use the panel styling', async () => {
+  const css = await readModule('domains/concept/concept-scenes-panel.css');
+  assert.match(css, /\.concept-scenespanel__rename \{[^}]*min-height: 24px/);
+  assert.match(css, /\.concept-scenespanel__rename \{[^}]*background: linear-gradient\(#fdfdfd, #eceef1\)/);
+  assert.match(css, /\.concept-scenespanel__rename:disabled \{[^}]*color: var\(--sw-scenespanel-disabled\)/);
+  assert.match(css, /\.concept-scenespanel__rename:focus-visible \{[^}]*outline: 2px solid var\(--focus\)/);
+  assert.match(css, /\.concept-scenespanel__rename-editor \{[^}]*display: flex/);
+  assert.match(css, /\.concept-scenespanel__rename-input \{[^}]*min-height: 22px/);
+  assert.match(css, /\.concept-scenespanel__rename-error \{[^}]*overflow-wrap: anywhere/);
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const selectorList of [...withoutComments.matchAll(/([^{}]+)\{/g)].map(match => match[1].trim())) {
+    for (const selector of selectorList.split(',').map(part => part.trim()).filter(Boolean)) {
+      assert.ok(
+        selector.includes('.concept-scenespanel') || selector.includes('.concept-tray--default'),
+        `unscoped selector: ${selector}`,
+      );
+    }
+  }
+  assert.ok(!/url\(|data:image/i.test(css));
+});
+
 test('the Scenes panel copy is bilingual, user-facing and free of development wording', () => {
   const zhKeys = Object.keys(zh).filter(key => key.startsWith('concept.scenes.')).sort();
   const enKeys = Object.keys(en).filter(key => key.startsWith('concept.scenes.')).sort();
@@ -333,6 +494,9 @@ test('the Scenes panel copy is bilingual, user-facing and free of development wo
     'delete_confirm', 'confirm_delete', 'cancel', 'retry', 'unavailable',
     'save_failed', 'restore_failed', 'delete_failed', 'save_unconfirmed',
     'delete_unconfirmed',
+    'rename', 'rename_unavailable', 'rename_input', 'rename_confirm',
+    'rename_failed', 'rename_unconfirmed', 'rename_empty', 'rename_invalid',
+    'rename_too_long', 'rename_duplicate',
   ]) {
     assert.ok(zhKeys.includes(`concept.scenes.${suffix}`), suffix);
   }
@@ -344,6 +508,7 @@ test('the Scenes panel copy is bilingual, user-facing and free of development wo
     'concept.scenes.save_failed',
     'concept.scenes.restore_failed',
     'concept.scenes.delete_failed',
+    'concept.scenes.rename_failed',
   ]) {
     assert.match(zh[key], /\{reason\}/, key);
     assert.match(en[key], /\{reason\}/, key);

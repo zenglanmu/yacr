@@ -2,10 +2,13 @@
 // command lines, the automatic name and the command/status transition.
 //
 // The host grammar (`cad-ui-core`'s `parse_scene_argument`) takes the trimmed
-// remainder after `SAVE`/`RESTORE` as the name, spaces included; there is no
-// quoting layer, so the builder appends the trimmed name verbatim. The host
-// resolves names case-insensitively (ASCII) and replaces a save with the same
-// folded name, so the automatic name avoids collisions with the same folding.
+// remainder after `SAVE`/`RESTORE`/`DELETE` as the name, spaces included; there
+// is no quoting layer there, so those builders append the trimmed name
+// verbatim. `RENAME` takes two quote-aware tokens (quoted names escape `\"` and
+// `\\`), so its builder quotes only when a name contains whitespace, a quote or
+// a backslash. The host resolves names case-insensitively (ASCII) and replaces
+// a save with the same folded name, so the automatic name avoids collisions
+// with the same folding.
 //
 // Nothing here writes or invents rows: the component reads `cad_scenes` and
 // sends `SCENE SAVE/RESTORE` through the one shell command funnel. A result
@@ -41,7 +44,7 @@ export function sceneTabsVisible(input: SceneTabsVisibility): boolean {
 }
 
 /** Control characters cannot be part of one command line. */
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** The host's trimmed command name, or `null` when it cannot be sent. */
 export function sceneNameForCommand(name: string): string | null {
@@ -60,6 +63,20 @@ export function sceneSaveCommand(name: string): string | null {
 export function sceneRestoreCommand(name: string): string | null {
   const valid = sceneNameForCommand(name);
   return valid === null ? null : `SCENE RESTORE ${valid}`;
+}
+
+/** One RENAME token: bare when unambiguous, otherwise quoted with escapes. */
+function sceneRenameToken(name: string): string {
+  if (!/[\s"\\]/.test(name)) return name;
+  return `"${name.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+}
+
+/** `SCENE RENAME <old> <new>` with the host's quote-aware two-token grammar. */
+export function sceneRenameCommand(from: string, to: string): string | null {
+  const oldName = sceneNameForCommand(from);
+  const newName = sceneNameForCommand(to);
+  if (oldName === null || newName === null) return null;
+  return `SCENE RENAME ${sceneRenameToken(oldName)} ${sceneRenameToken(newName)}`;
 }
 
 /** The host's `eq_ignore_ascii_case` folding, used for name collision checks. */

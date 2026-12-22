@@ -23,13 +23,21 @@ import {
   sceneDeleteCommand,
   scenePanelFailureText,
   scenePanelMeta,
+  sceneRenamePanelCommand,
+  sceneRenameProblemText,
+  sceneRenameValidationError,
   sceneUpdateCommand,
 } from '../concept/scenes-panel.ts';
-import type { ScenePanelAction, ScenePanelActionFailure } from '../concept/scenes-panel.ts';
+import type {
+  ScenePanelAction,
+  ScenePanelActionFailure,
+  SceneRenameProblem,
+} from '../concept/scenes-panel.ts';
 import {
   activeSceneNameFor,
   activeSceneSnapshot,
   bindActiveSceneDocument,
+  renameActiveScene,
   setActiveScene,
   subscribeActiveScene,
   syncActiveSceneScenes,
@@ -65,6 +73,7 @@ type ScenesState =
 interface PendingSceneAction {
   readonly kind: ScenePanelAction;
   readonly name: string;
+  readonly renameTo?: string;
   readonly baseline: SceneTabsBaseline<ShellStatus | null>;
   /** Whether the accepted funnel result has already been observed. */
   readonly accepted: boolean;
@@ -100,6 +109,9 @@ export function ScenesBody() {
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<ScenePanelProblem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const readSequenceRef = useRef(0);
@@ -117,6 +129,7 @@ export function ScenesBody() {
     setProblem(null);
     bindActiveSceneDocument(documentLabel);
     setConfirmDelete(null);
+    setRenaming(null); setRenameDraft(''); setRenameProblem(null);
     setName('');
   }, [documentLabel]);
 
@@ -153,6 +166,19 @@ export function ScenesBody() {
               setProblem(null);
             } else {
               setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
+            }
+          } else if (current.kind === 'rename' && current.renameTo !== undefined) {
+            const stored = findSceneName(answer.scenes, current.renameTo);
+            const oldRemaining = findSceneName(answer.scenes, current.name);
+            pendingRef.current = null;
+            setPending(null);
+            if (stored !== null && oldRemaining === null) {
+              setProblem(null);
+              renameActiveScene(documentLabel, current.name, stored);
+              setRenaming(previous => (previous === current.name ? null : previous));
+              setRenameDraft('');
+            } else {
+              setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
             }
           }
         }
@@ -237,23 +263,31 @@ export function ScenesBody() {
       : updateDisabled
         ? unavailableTitle
         : t('concept.scenes.update');
+  const renameTitle = !canScene ? unavailableTitle
+    : active === null || !activeInList ? t('concept.scenes.rename_unavailable')
+      : updateDisabled ? unavailableTitle : t('concept.scenes.rename');
 
   /** Dispatch one real `SCENE` line through the one funnel. */
-  const submitAction = (kind: ScenePanelAction, rawName: string): boolean => {
+  const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {
     if (pendingRef.current !== null || shell.pending) return false;
     const sceneName = sceneNameForCommand(rawName);
     if (sceneName === null || !shell.canCommand('SCENE')) return false;
+    const targetName = rawTarget === undefined ? null : sceneNameForCommand(rawTarget);
+    if (kind === 'rename' && targetName === null) return false;
     const command = kind === 'save'
       ? sceneSaveCommand(sceneName)
       : kind === 'restore'
         ? sceneRestoreCommand(sceneName)
         : kind === 'update'
           ? sceneUpdateCommand(sceneName)
+          : kind === 'rename'
+            ? sceneRenamePanelCommand(sceneName, targetName ?? '')
           : sceneDeleteCommand(sceneName);
     if (command === null) return false;
     const nextPending: PendingSceneAction = {
       kind,
       name: sceneName,
+      renameTo: targetName ?? undefined,
       baseline: sceneTabsBaseline(
         shell.status,
         (shell.commandResult ?? null) as CadCommandResult | null,
@@ -264,6 +298,7 @@ export function ScenesBody() {
     setPending(nextPending);
     setProblem(null);
     setConfirmDelete(null);
+    if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }
     void shell.submitCommand(command).catch((reason: unknown) => {
       if (pendingRef.current !== nextPending) return;
       pendingRef.current = null;
@@ -288,6 +323,16 @@ export function ScenesBody() {
   const updateScene = () => {
     if (active === null) return;
     submitAction('update', active);
+  };
+  const cancelRename = () => { setRenaming(null); setRenameDraft(''); setRenameProblem(null); };
+  const submitRename = () => {
+    if (renaming === null) return;
+    const invalid = sceneRenameValidationError(
+      renaming, renameDraft, scenes.map(scene => scene.name));
+    if (invalid !== null) { setRenameProblem(invalid); return; }
+    const target = renameDraft.trim();
+    if (target === renaming) { cancelRename(); return; }
+    if (submitAction('rename', renaming, target)) setRenameProblem(null);
   };
   const problemText = problem === null
     ? null
@@ -403,6 +448,14 @@ export function ScenesBody() {
                     </button>
                   </div>
                 ) : null}
+                {isActive && renaming === scene.name ? (
+                  <div className="concept-scenespanel__rename-editor">
+                    <input type="text" className="concept-scenespanel__rename-input" value={renameDraft} aria-label={t('concept.scenes.rename_input')} placeholder={t('concept.scenes.rename_input')} autoFocus disabled={busy} onChange={event => { setRenameDraft(event.currentTarget.value); setRenameProblem(null); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }} />
+                    <button type="button" className="concept-scenespanel__rename-confirm" disabled={busy || !canScene} onClick={submitRename}>{t('concept.scenes.rename_confirm')}</button>
+                    <button type="button" className="concept-scenespanel__rename-cancel" onClick={cancelRename}>{t('concept.scenes.cancel')}</button>
+                    {renameProblem !== null ? <span className="concept-scenespanel__rename-error" role="alert">{sceneRenameProblemText(t, renameProblem)}</span> : null}
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -444,6 +497,15 @@ export function ScenesBody() {
           onClick={updateScene}
         >
           {t('concept.scenes.update')}
+        </button>
+        <button
+          type="button"
+          className="concept-scenespanel__rename"
+          title={renameTitle}
+          disabled={updateDisabled}
+          onClick={() => { if (active !== null) { setRenaming(active); setRenameDraft(active); setRenameProblem(null); setConfirmDelete(null); setProblem(null); } }}
+        >
+          {t('concept.scenes.rename')}
         </button>
       </div>
       <p className="concept-scenespanel__hint">{t('concept.scenes.hint')}</p>
