@@ -397,6 +397,22 @@ impl<'a> ImporterBuilder<'a> {
 
     pub(crate) fn read_styles(&mut self) -> CadResult<()> {
         for (index, style) in self.acad.text_styles.iter().enumerate() {
+            // A source STYLE table can carry a row with no name (the acadrust
+            // reader preserves unnamed shape-file styles). `cad_db::Style`
+            // rows are keyed by a non-empty name in the status projection, so
+            // keep skipping it rather than importing an invalid empty-named
+            // style; the source index still owns every later style's id.
+            if style.name.trim().is_empty() {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.text_style_unnamed".into(),
+                    message: format!(
+                        "STYLE table row {index} has no name and was skipped; no text style \
+                         row was created for it"
+                    ),
+                });
+                continue;
+            }
             let id = StyleId(index as u128);
             self.style_ids.insert(style.name.clone(), id);
             let mut keys = Vec::new();

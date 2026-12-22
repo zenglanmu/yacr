@@ -164,6 +164,61 @@ fn importer_style_font_chain_is_typed_face_then_group_3_then_scan() {
     );
 }
 
+#[test]
+fn unnamed_style_row_is_skipped_without_renumbering_the_following_style() {
+    // A real drawing's STYLE table can carry an unnamed row. The frontend
+    // rejects a text style whose name is empty, so `read_styles` must skip it
+    // (and report it) while keeping each later named style's source index as
+    // its `StyleId`.
+    let bytes = style_table_dxf("0\nSTYLE\n2\n\n3\nghost.shx\n0\nSTYLE\n2\nNamedStyle\n3\ntxt.shx");
+    let acad = parse_dxf(&bytes);
+    let unnamed_index = acad
+        .text_styles
+        .iter()
+        .position(|style| style.name.trim().is_empty())
+        .expect("the unnamed STYLE row stays in the source table");
+    let named_index = acad
+        .text_styles
+        .iter()
+        .position(|style| style.name == "NamedStyle")
+        .expect("the named STYLE entry is parsed");
+    assert_eq!(
+        named_index,
+        unnamed_index + 1,
+        "the fixture places the unnamed row before the named style"
+    );
+    let req = request(bytes);
+    let stats = ReadStats::default();
+    let mut importer = ImporterBuilder::new(&req, &acad, stats, compute_identity(&[]));
+    importer.read_styles().unwrap();
+    assert!(
+        !importer.style_ids.contains_key(""),
+        "the unnamed row does not become a style_ids key"
+    );
+    assert!(
+        !importer.style_fonts.contains_key(""),
+        "the unnamed row does not become a style_fonts key"
+    );
+    let diagnostics = std::mem::take(&mut importer.diagnostics);
+    let db = importer.builder.finish().expect("database");
+    assert!(
+        db.style(StyleId(unnamed_index as u128)).is_none(),
+        "the unnamed row is not inserted as a cad_db style"
+    );
+    assert_eq!(
+        db.style(StyleId(named_index as u128))
+            .map(|style| style.name.as_str()),
+        Some("NamedStyle"),
+        "the named style keeps its source index as its id"
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "import.text_style_unnamed"),
+        "the skipped row is reported instead of being silently dropped"
+    );
+}
+
 /// The drawing's own text code page (`$DWGCODEPAGE`) must survive import into
 /// `cad-db`; it is the only authority for the text locale and must not be
 /// dropped or guessed.
