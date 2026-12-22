@@ -8,22 +8,30 @@
 // why it cannot be selected. No local "selected" state: the host's
 // `cad_status.selection` is the authority. Every write (group, rename, reorder,
 // hide/show, ungroup) goes through the ordinary command path.
+//
+// The search field is a local view over the host's real rows: it keeps matching
+// rows and their ancestors, and never invents a row. While a query is active the
+// order-sensitive gestures (drag regroup, reorder) pause; selection, rename and
+// hide/show still address the host's real rows through the same commands.
 import React, { useEffect, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectBimEntities } from '../../bim/selection.ts';
+import { Icon } from '../../icons.tsx';
 import {
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
+  outlinerPanelRows,
+  outlinerRowIcon,
   outlinerRowKey,
   ungroupCommands,
   readOutliner,
   reorderPlan,
   selectedOutlinerIds,
-  visibleOutlinerRows,
 } from '../concept/outliner.ts';
 import type { OutlinerAnswer, OutlinerRow } from '../concept/outliner.ts';
+import '../concept/concept-outliner-panel.css';
 
 /**
  * The Outliner panel.
@@ -49,6 +57,7 @@ export function OutlinerBody() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [groupName, setGroupName] = useState('');
   const [dragKeys, setDragKeys] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [query, setQuery] = useState('');
   const [state, setState] = useState<{
     phase: 'ready' | 'loading' | 'error';
     answer: OutlinerAnswer | null;
@@ -77,8 +86,11 @@ export function OutlinerBody() {
     return <p className="concept-panel__hint">{t('concept.outliner.no_document')}</p>;
   }
   const rows = state.answer?.rows ?? [];
-  const visible = visibleOutlinerRows(rows, collapsed);
+  const view = outlinerPanelRows(rows, collapsed, query);
+  const visible = view.rows;
+  const filtering = view.filter.active;
   const toggle = (row: OutlinerRow) => {
+    if (filtering) return;
     const key = outlinerRowKey(row);
     setCollapsed(previous => {
       const next = new Set(previous);
@@ -107,6 +119,7 @@ export function OutlinerBody() {
     && candidate.selectable
     && candidate.kind !== 'group');
   const reorder = (row: OutlinerRow, direction: 'up' | 'down') => {
+    if (filtering) return;
     const plan = reorderPlan(rows, outlinerRowKey(row), direction);
     if (plan === null) return;
     setSelectionError('');
@@ -120,6 +133,7 @@ export function OutlinerBody() {
     });
   };
   const dropToUngroup = () => {
+    if (filtering) return;
     const commands = ungroupCommands(rows, dragKeys);
     if (commands.length === 0) return;
     for (const command of commands) shell.runCommand(command);
@@ -127,6 +141,7 @@ export function OutlinerBody() {
     setNonce(value => value + 1);
   };
   const dropOnGroup = (row: OutlinerRow) => {
+    if (filtering) return;
     if (row.kind !== 'group') return;
     const dragged = draggedRows();
     if (dragged.length === 0) return;
@@ -214,9 +229,35 @@ export function OutlinerBody() {
     setRenaming(null);
   };
   return (
-    <>
+    <div className="concept-outlinerpanel">
+      <div className="concept-outlinerpanel__search">
+        <Icon name="search" size={14} className="concept-outlinerpanel__search-icon" />
+        <input
+          type="search"
+          className="concept-outlinerpanel__search-input"
+          value={query}
+          placeholder={t('concept.outliner.search_placeholder')}
+          aria-label={t('concept.outliner.search_label')}
+          onChange={event => setQuery(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && query !== '') {
+              event.preventDefault();
+              setQuery('');
+            }
+          }}
+        />
+      </div>
       <p className="concept-panel__hint">{t('concept.outliner.hint')}</p>
-      <p className="concept-panel__hint">{t('concept.outliner.regroup_hint')}</p>
+      {filtering ? (
+        <p className="concept-panel__hint">{t('concept.outliner.filter_paused')}</p>
+      ) : (
+        <p className="concept-panel__hint">{t('concept.outliner.regroup_hint')}</p>
+      )}
+      {filtering && rows.length > 0 ? (
+        <p className="concept-outlinerpanel__summary" role="status">
+          {t('concept.outliner.filter_summary', { count: view.filter.matchedKeys.size })}
+        </p>
+      ) : null}
       <div className="concept-scenes__save">
         <input
           type="text"
@@ -251,21 +292,34 @@ export function OutlinerBody() {
         <p className="concept-panel__hint">
           {state.phase === 'loading' ? t('concept.outliner.loading') : t('concept.outliner.empty')}
         </p>
+      ) : visible.length === 0 ? (
+        <p className="concept-panel__hint" role="status">
+          {t('concept.outliner.no_match', { query: view.filter.query })}
+        </p>
       ) : (
         <ul className="concept-outliner">
           {visible.map(row => {
             const key = outlinerRowKey(row);
             const isCollapsed = collapsed.has(key);
+            const isSelected = selected.has(key);
+            const isMatch = view.filter.matchedKeys.has(key);
+            const rowClass = [
+              'concept-outlinerpanel__row',
+              isMatch ? 'concept-outlinerpanel__row--match' : '',
+              row.hidden ? 'concept-outlinerpanel__row--hidden' : '',
+              isSelected ? 'concept-outlinerpanel__row--selected' : '',
+            ].filter(part => part !== '').join(' ');
             return (
               <li
                 key={key}
+                className={rowClass}
                 style={{ paddingInlineStart: `${row.depth * 14}px` }}
-                draggable={row.kind !== 'group' && row.selectable}
+                draggable={!filtering && row.kind !== 'group' && row.selectable}
                 onDragStart={() => {
-                  if (row.kind === 'group' || !row.selectable) return;
+                  if (filtering || row.kind === 'group' || !row.selectable) return;
                   setDragKeys(selected.has(key) ? selected : new Set([key]));
                 }}
-                onDragOver={row.kind === 'group'
+                onDragOver={!filtering && row.kind === 'group'
                   ? event => {
                     if (groupEditCommand(
                       row.label,
@@ -276,7 +330,7 @@ export function OutlinerBody() {
                     }
                   }
                   : undefined}
-                onDrop={row.kind === 'group'
+                onDrop={!filtering && row.kind === 'group'
                   ? event => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -287,15 +341,26 @@ export function OutlinerBody() {
                 {row.hasChildren ? (
                   <button
                     type="button"
-                    className="concept-outliner__toggle"
+                    className="concept-outliner__toggle concept-outlinerpanel__toggle"
                     aria-label={t(isCollapsed ? 'concept.outliner.expand' : 'concept.outliner.collapse')}
+                    aria-expanded={!(isCollapsed && !filtering)}
+                    disabled={filtering}
+                    title={filtering ? t('concept.outliner.filter_paused') : undefined}
                     onClick={() => toggle(row)}
                   >
-                    {isCollapsed ? '\u25B8' : '\u25BE'}
+                    <Icon name={isCollapsed && !filtering ? 'chevronRight' : 'chevronDown'} size={12} />
                   </button>
                 ) : (
-                  <span className="concept-outliner__toggle" aria-hidden="true" />
+                  <span
+                    className="concept-outliner__toggle concept-outlinerpanel__toggle-placeholder"
+                    aria-hidden="true"
+                  />
                 )}
+                <Icon
+                  name={outlinerRowIcon(row.kind)}
+                  size={14}
+                  className="concept-outlinerpanel__icon"
+                />
                 {renaming === key ? (
                   <>
                     <input
@@ -329,9 +394,9 @@ export function OutlinerBody() {
                 ) : row.selectable ? (
                   <button
                     type="button"
-                    className="concept-rows__label concept-outliner__name"
+                    className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"
                     title={t('concept.outliner.select', { name: row.label })}
-                    aria-pressed={selected.has(key)}
+                    aria-pressed={isSelected}
                     onClick={event => select(
                       row,
                       event.ctrlKey || event.metaKey || event.shiftKey,
@@ -341,7 +406,7 @@ export function OutlinerBody() {
                   </button>
                 ) : (
                   <span
-                    className="concept-outliner__name concept-outliner__member"
+                    className="concept-outliner__name concept-outliner__member concept-outlinerpanel__name"
                     title={t('concept.outliner.not_selectable')}
                   >
                     {row.label}
@@ -350,34 +415,34 @@ export function OutlinerBody() {
                 {row.hidden ? (
                   <span className="concept-outliner__hidden">{t('concept.outliner.hidden')}</span>
                 ) : null}
-                {row.hidden && row.selectable ? (
+                {row.selectable ? (
                   <button
                     type="button"
-                    className="concept-panel__action"
-                    disabled={!shell.canCommand('SHOWOBJECTS')}
-                    title={t('concept.outliner.show_named', { name: row.label })}
-                    onClick={() => show(row)}
+                    className="concept-outlinerpanel__eye"
+                    aria-label={t(
+                      row.hidden ? 'concept.outliner.show_named' : 'concept.outliner.hide_named',
+                      { name: row.label },
+                    )}
+                    aria-pressed={row.hidden}
+                    disabled={row.hidden
+                      ? !shell.canCommand('SHOWOBJECTS')
+                      : !shell.canCommand('HIDEOBJECTS')}
+                    title={t(
+                      row.hidden ? 'concept.outliner.show_named' : 'concept.outliner.hide_named',
+                      { name: row.label },
+                    )}
+                    onClick={() => (row.hidden ? show(row) : hide(row))}
                   >
-                    {t('concept.outliner.show')}
-                  </button>
-                ) : null}
-                {row.selectable && !row.hidden ? (
-                  <button
-                    type="button"
-                    className="concept-panel__action"
-                    disabled={!shell.canCommand('HIDEOBJECTS')}
-                    title={t('concept.outliner.hide_named', { name: row.label })}
-                    onClick={() => hide(row)}
-                  >
-                    {t('concept.outliner.hide')}
+                    <Icon name={row.hidden ? 'eyeOff' : 'eye'} size={14} />
                   </button>
                 ) : null}
                 {row.parentGroup !== null && row.selectable ? (
                   <button
                     type="button"
-                    className="concept-panel__action"
+                    className="concept-outlinerpanel__iconbtn"
                     disabled={groupEditCommand(row.parentGroup, 'REMOVE', row.selectIds) === null
                       || !shell.canCommand('GROUPEDIT')}
+                    aria-label={t('concept.outliner.remove_named', { name: row.parentGroup })}
                     title={t('concept.outliner.remove_named', { name: row.parentGroup })}
                     onClick={() => {
                       if (row.parentGroup === null) return;
@@ -392,7 +457,7 @@ export function OutlinerBody() {
                       }
                     }}
                   >
-                    {t('concept.outliner.remove_from_group')}
+                    <Icon name="minus" size={12} />
                   </button>
                 ) : null}
                 {(row.depth === 0 && row.kind !== 'group' && row.selectable)
@@ -400,23 +465,31 @@ export function OutlinerBody() {
                   <>
                     <button
                       type="button"
-                      className="concept-panel__action"
-                      disabled={reorderPlan(rows, key, 'up') === null
+                      className="concept-outlinerpanel__iconbtn"
+                      disabled={filtering
+                        || reorderPlan(rows, key, 'up') === null
                         || !shell.canCommand('DRAWORDER')}
-                      title={t('concept.outliner.move_up')}
+                      aria-label={t('concept.outliner.move_up')}
+                      title={filtering
+                        ? t('concept.outliner.filter_paused')
+                        : t('concept.outliner.move_up')}
                       onClick={() => reorder(row, 'up')}
                     >
-                      {'\u2191'}
+                      <Icon name="chevronUp" size={12} />
                     </button>
                     <button
                       type="button"
-                      className="concept-panel__action"
-                      disabled={reorderPlan(rows, key, 'down') === null
+                      className="concept-outlinerpanel__iconbtn"
+                      disabled={filtering
+                        || reorderPlan(rows, key, 'down') === null
                         || !shell.canCommand('DRAWORDER')}
-                      title={t('concept.outliner.move_down')}
+                      aria-label={t('concept.outliner.move_down')}
+                      title={filtering
+                        ? t('concept.outliner.filter_paused')
+                        : t('concept.outliner.move_down')}
                       onClick={() => reorder(row, 'down')}
                     >
-                      {'\u2193'}
+                      <Icon name="chevronDown" size={12} />
                     </button>
                   </>
                 ) : null}
@@ -424,11 +497,13 @@ export function OutlinerBody() {
                   && groupRenameCommand(row.label, row.label) !== null ? (
                   <button
                     type="button"
-                    className="concept-panel__action"
+                    className="concept-outlinerpanel__iconbtn"
                     disabled={!shell.canCommand('GROUPEDIT')}
+                    aria-label={t('concept.outliner.rename')}
+                    title={t('concept.outliner.rename')}
                     onClick={() => beginRename(row)}
                   >
-                    {t('concept.outliner.rename')}
+                    <Icon name="pencil" size={12} />
                   </button>
                 ) : null}
               </li>
@@ -437,13 +512,15 @@ export function OutlinerBody() {
         </ul>
       )}
       <div
-        className="concept-outliner__ungroup"
+        className="concept-outliner__ungroup concept-outlinerpanel__ungroup"
+        aria-disabled={filtering ? 'true' : undefined}
+        title={filtering ? t('concept.outliner.filter_paused') : undefined}
         onDragOver={event => {
-          if (ungroupCommands(rows, dragKeys).length > 0) event.preventDefault();
+          if (!filtering && ungroupCommands(rows, dragKeys).length > 0) event.preventDefault();
         }}
         onDrop={event => {
           event.preventDefault();
-          dropToUngroup();
+          if (!filtering) dropToUngroup();
         }}
       >
         {t('concept.outliner.drop_to_ungroup')}
@@ -469,6 +546,6 @@ export function OutlinerBody() {
           {t('concept.outliner.show_all')}
         </button>
       ) : null}
-    </>
+    </div>
   );
 }

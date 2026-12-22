@@ -20,6 +20,7 @@
 // ```
 
 import type { Invoke } from '../../host/invoke.ts';
+import type { IconName } from '../../icons.tsx';
 
 /** The one read command (`kind: "outliner"`). */
 export const OUTLINER_COMMAND = 'cad_outliner';
@@ -289,6 +290,104 @@ export function visibleOutlinerRows(
     if (row.hasChildren && collapsed.has(outlinerRowKey(row))) hiddenDepth = row.depth;
   }
   return visible;
+}
+
+/** The tree glyph for one row kind (reference Outliner vocabulary). */
+export function outlinerRowIcon(kind: string): IconName {
+  if (kind === 'group') return 'group';
+  if (kind === 'insert' || kind === 'member') return 'app';
+  return 'drawing';
+}
+
+/** The result of the panel's local name search. */
+export interface OutlinerFilter {
+  /** The trimmed query that was applied (`''` means no filter). */
+  readonly query: string;
+  /** Whether a filter is active. */
+  readonly active: boolean;
+  /** Matching rows plus their ancestors, in wire order. */
+  readonly rows: readonly OutlinerRow[];
+  /** Keys of rows whose own label matched. */
+  readonly matchedKeys: ReadonlySet<string>;
+  /** Keys of rows kept only as ancestors of a match. */
+  readonly ancestorKeys: ReadonlySet<string>;
+}
+
+/**
+ * Filter the host tree by name, case-insensitively.
+ *
+ * Only real rows are kept: a matching row and its ancestors (for context). A
+ * child that does not match is not dragged in just because its parent matched,
+ * and a non-matching row is never synthesised. The wire order and each row's
+ * `depth` are preserved so indentation and the host's row identity stay intact.
+ * An empty or blank query returns the whole tree unchanged.
+ */
+export function filterOutlinerRows(
+  rows: readonly OutlinerRow[],
+  query: unknown,
+): OutlinerFilter {
+  const text = typeof query === 'string' ? query.trim() : '';
+  const needle = text.toLowerCase();
+  if (needle === '') {
+    return {
+      query: '',
+      active: false,
+      rows,
+      matchedKeys: new Set<string>(),
+      ancestorKeys: new Set<string>(),
+    };
+  }
+  const matchedKeys = new Set<string>();
+  const ancestorKeys = new Set<string>();
+  const keep = new Set<string>();
+  const stack: OutlinerRow[] = [];
+  for (const row of rows) {
+    while (stack.length > 0 && stack[stack.length - 1].depth >= row.depth) stack.pop();
+    if (row.label.toLowerCase().includes(needle)) {
+      const key = outlinerRowKey(row);
+      matchedKeys.add(key);
+      keep.add(key);
+      for (const ancestor of stack) {
+        const ancestorKey = outlinerRowKey(ancestor);
+        if (!matchedKeys.has(ancestorKey) && !ancestorKeys.has(ancestorKey)) {
+          ancestorKeys.add(ancestorKey);
+        }
+        keep.add(ancestorKey);
+      }
+    }
+    stack.push(row);
+  }
+  return {
+    query: text,
+    active: true,
+    rows: rows.filter(row => keep.has(outlinerRowKey(row))),
+    matchedKeys,
+    ancestorKeys,
+  };
+}
+
+/** The panel's visible rows plus the filter that produced them. */
+export interface OutlinerPanelView {
+  readonly rows: readonly OutlinerRow[];
+  readonly filter: OutlinerFilter;
+}
+
+/**
+ * The rows the panel shows for one collapse state and query.
+ *
+ * Without an active query this is exactly `visibleOutlinerRows`. With a query
+ * the ancestors of every match are shown regardless of collapse state so a
+ * match is never hidden behind a collapsed row; the user's collapse set is left
+ * untouched and applies again as soon as the query is cleared.
+ */
+export function outlinerPanelRows(
+  rows: readonly OutlinerRow[],
+  collapsed: ReadonlySet<string>,
+  query: unknown,
+): OutlinerPanelView {
+  const filter = filterOutlinerRows(rows, query);
+  if (filter.active) return { rows: filter.rows, filter };
+  return { rows: visibleOutlinerRows(rows, collapsed), filter };
 }
 
 /** The one read. */

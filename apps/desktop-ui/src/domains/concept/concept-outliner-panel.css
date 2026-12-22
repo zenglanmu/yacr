@@ -1,0 +1,202 @@
+/* Outliner tray panel: search field, indented tree rows with kind icons and a
+   right-hand visibility eye, selection/hover/match backgrounds. Loaded from the
+   Outliner body module; every rule is scoped to the concept default tray. */
+
+.concept-tray--default .concept-tray__body .concept-outlinerpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: #252a2e;
+  font-size: 12px;
+}
+
+.concept-tray--default .concept-outlinerpanel__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.concept-tray--default .concept-outlinerpanel__search-icon {
+  position: absolute;
+  left: 6px;
+  color: #6b7280;
+  pointer-events: none;
+}
+.concept-tray--default .concept-outlinerpanel__search-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px 0 24px;
+  background: #ffffff;
+  color: #252a2e;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  font: inherit;
+  font-size: 12px;
+}
+.concept-tray--default .concept-outlinerpanel__search-input::placeholder {
+  color: #8a919a;
+}
+.concept-tray--default .concept-outlinerpanel__search-input:focus-visible {
+  outline: 2px solid #3b8cd6;
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-outlinerpanel__summary {
+  margin: 0;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.concept-tray--default .concept-outlinerpanel .concept-outliner {
+  gap: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid #c9ccd1;
+  border-radius: 2px;
+  background: #ffffff;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-height: 24px;
+  padding-right: 4px;
+  border-bottom: 1px solid #e2e4e8;
+  background: #ffffff;
+  color: #252a2e;
+  font-size: 12px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li:last-child {
+  border-bottom: 0;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li:nth-child(even) {
+  background: #ffffff;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li:hover {
+  background: #dbe8f5;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li.concept-outlinerpanel__row--match {
+  background: #fff4c2;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li.concept-outlinerpanel__row--selected {
+  background: #cfe1f4;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner li.concept-outlinerpanel__row--selected:hover {
+  background: #cfe1f4;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__row--hidden .concept-outlinerpanel__name {
+  color: #8a919a;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__toggle {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3d4652;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__toggle:hover:not(:disabled) {
+  color: #1b1b1b;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__toggle:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__toggle-placeholder {
+  display: inline-block;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__icon {
+  flex: 0 0 auto;
+  color: #4b5563;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__name:hover {
+  background: #dbe8f5;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner__member {
+  color: #8a919a;
+  cursor: default;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner__member:hover {
+  background: none;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__eye,
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__iconbtn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3d4652;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__iconbtn {
+  width: 18px;
+  height: 18px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__eye:hover:not(:disabled),
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__iconbtn:hover:not(:disabled) {
+  background: #cfe1f4;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__eye:disabled,
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__iconbtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__eye:focus-visible,
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__iconbtn:focus-visible,
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__toggle:focus-visible,
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__name:focus-visible {
+  outline: 2px solid #3b8cd6;
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outliner__hidden {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 11px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-panel__action {
+  min-height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__ungroup {
+  padding: 4px 6px;
+  border: 1px dashed #9da1a6;
+  border-radius: 2px;
+  color: #3d4652;
+  font-size: 11px;
+  text-align: center;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__ungroup[aria-disabled='true'] {
+  opacity: 0.55;
+}

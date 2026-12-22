@@ -1,0 +1,44 @@
+{
+  "panel": {
+    "fontSize": 12,
+    "textColor": "#252a2e",
+    "gap": 4
+  },
+  "search": {
+    "height": 24,
+    "fontSize": 12,
+    "background": "#ffffff",
+    "border": "#9da1a6",
+    "radius": 2,
+    "paddingInlineStart": 24,
+    "iconSize": 14,
+    "iconColor": "#6b7280",
+    "placeholder": "#8a919a",
+    "focusOutline": "#3b8cd6"
+  },
+  "tree": {
+    "border": "#c9ccd1",
+    "background": "#ffffff",
+    "rowHeight": 24,
+    "rowLine": "#e2e4e8",
+    "indentPx": 14,
+    "iconSize": 14,
+    "iconColor": "#4b5563",
+    "fontSize": 12,
+    "textColor": "#252a2e",
+    "hover": "#dbe8f5",
+    "selected": "#cfe1f4",
+    "match": "#fff4c2",
+    "hiddenText": "#8a919a",
+    "toggleSize": 18,
+    "eyeSize": 22,
+    "glyphColor": "#3d4652",
+    "disabledOpacity": 0.55,
+    "maxHeight": 320
+  },
+  "action": {
+    "rowActionHeight": 22,
+    "rowActionFontSize": 11,
+    "ungroupBorder": "#9da1a6"
+  }
+}

@@ -1,0 +1,270 @@
+// Outliner panel parity: the local name filter over the host's real rows, the
+// safe behaviour while filtering, the stylesheet metrics fixture and the
+// bilingual copy. Node tests have no DOM, so component assertions scan source.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+import {
+  filterOutlinerRows,
+  outlinerPanelRows,
+  outlinerRowIcon,
+  outlinerRowKey,
+  parseOutlinerAnswer,
+} from '../src/domains/concept/outliner.ts';
+import { readCatalog, readModule } from './helpers.ts';
+
+const ROWS = parseOutlinerAnswer({ rows: [
+  {
+    kind: 'group', id: 1, label: 'Walls', depth: 0, hasChildren: true,
+    selectable: true, selectIds: [10, 11],
+  },
+  {
+    kind: 'entity', id: 10, label: 'AcDbLine #10', depth: 1, parentGroup: 'Walls',
+    selectable: true, selectIds: [10],
+  },
+  {
+    kind: 'group', id: 2, label: 'Roof Group', depth: 1, parentGroup: 'Walls',
+    hasChildren: true, selectable: true, selectIds: [11],
+  },
+  {
+    kind: 'entity', id: 11, label: 'Roof Panel', depth: 2, parentGroup: 'Roof Group',
+    selectable: true, selectIds: [11],
+  },
+  {
+    kind: 'insert', id: 4, label: 'Widget #4', depth: 0, hasChildren: true,
+    selectable: true, selectIds: [4],
+  },
+  {
+    kind: 'member', id: 5, label: 'AcDbCircle #5', depth: 1, parentGroup: 'Widget',
+    selectable: false, selectIds: [],
+  },
+] }).rows;
+
+test('an empty or blank query leaves the whole tree untouched', () => {
+  for (const query of ['', '   ', '\t', undefined, null, 3]) {
+    const filter = filterOutlinerRows(ROWS, query);
+    assert.equal(filter.active, false);
+    assert.equal(filter.query, '');
+    assert.equal(filter.rows, ROWS, 'the host row array is returned as-is');
+    assert.equal(filter.matchedKeys.size, 0);
+    assert.equal(filter.ancestorKeys.size, 0);
+  }
+});
+
+test('matching is case-insensitive and keeps the matched rows in wire order', () => {
+  const filter = filterOutlinerRows(ROWS, '  ROOF ');
+  assert.equal(filter.active, true);
+  assert.equal(filter.query, 'ROOF');
+  assert.deepEqual(filter.rows.map(row => row.label), [
+    'Walls',
+    'Roof Group',
+    'Roof Panel',
+  ]);
+  const matched = [...filter.matchedKeys];
+  assert.deepEqual(matched, [
+    outlinerRowKey(ROWS[2]),
+    outlinerRowKey(ROWS[3]),
+  ]);
+  assert.deepEqual([...filter.ancestorKeys], [outlinerRowKey(ROWS[0])]);
+});
+
+test('a matching leaf keeps every ancestor for context and nothing else', () => {
+  const filter = filterOutlinerRows(ROWS, 'line #10');
+  assert.deepEqual(filter.rows.map(row => row.label), ['Walls', 'AcDbLine #10']);
+  assert.deepEqual([...filter.matchedKeys], [outlinerRowKey(ROWS[1])]);
+  assert.deepEqual([...filter.ancestorKeys], [outlinerRowKey(ROWS[0])]);
+  assert.deepEqual(filter.rows.map(row => row.depth), [0, 1]);
+});
+
+test('a matching parent does not pull in non-matching children', () => {
+  const filter = filterOutlinerRows(ROWS, 'widget');
+  assert.deepEqual(filter.rows.map(row => row.label), ['Widget #4']);
+  assert.deepEqual([...filter.matchedKeys], [outlinerRowKey(ROWS[4])]);
+  assert.equal(filter.ancestorKeys.size, 0);
+});
+
+test('no match returns no rows and never invents a placeholder row', () => {
+  const filter = filterOutlinerRows(ROWS, 'no-such-object');
+  assert.equal(filter.active, true);
+  assert.deepEqual(filter.rows, []);
+  assert.equal(filter.matchedKeys.size, 0);
+  assert.equal(filter.ancestorKeys.size, 0);
+});
+
+test('the panel view ignores collapse while filtering and restores it after', () => {
+  const walls = outlinerRowKey(ROWS[0]);
+  const collapsed = new Set([walls]);
+  const plain = outlinerPanelRows(ROWS, collapsed, '');
+  assert.equal(plain.filter.active, false);
+  assert.deepEqual(plain.rows.map(row => row.id), [1, 4, 5]);
+
+  const filtered = outlinerPanelRows(ROWS, collapsed, 'panel');
+  assert.equal(filtered.filter.active, true);
+  assert.deepEqual(filtered.rows.map(row => row.label), [
+    'Walls',
+    'Roof Group',
+    'Roof Panel',
+  ]);
+  // The caller's collapse state is never mutated by the filter.
+  assert.deepEqual([...collapsed], [walls]);
+  const restored = outlinerPanelRows(ROWS, collapsed, '');
+  assert.deepEqual(restored.rows.map(row => row.id), [1, 4, 5]);
+});
+
+test('each row kind maps to an existing tree glyph', () => {
+  assert.equal(outlinerRowIcon('group'), 'group');
+  assert.equal(outlinerRowIcon('insert'), 'app');
+  assert.equal(outlinerRowIcon('member'), 'app');
+  assert.equal(outlinerRowIcon('entity'), 'drawing');
+  assert.equal(outlinerRowIcon('something-else'), 'drawing');
+});
+
+test('the panel renders a search field, tree icons and eye visibility buttons', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  assert.match(source, /import '\.\.\/concept\/concept-outliner-panel\.css';/);
+  assert.match(source, /type="search"/);
+  assert.match(source, /aria-label=\{t\('concept\.outliner\.search_label'\)\}/);
+  assert.match(source, /placeholder=\{t\('concept\.outliner\.search_placeholder'\)\}/);
+  assert.match(source, /value=\{query\}/);
+  assert.match(source, /onChange=\{event => setQuery\(event\.currentTarget\.value\)\}/);
+  assert.match(source, /event\.key === 'Escape'/);
+  assert.match(source, /t\('concept\.outliner\.no_match', \{ query: view\.filter\.query \}\)/);
+  assert.match(source, /t\('concept\.outliner\.filter_summary', \{ count: view\.filter\.matchedKeys\.size \}\)/);
+  assert.match(source, /t\('concept\.outliner\.filter_paused'\)/);
+  // Kind icons come from the shared icon set, never copied artwork.
+  assert.match(source, /name=\{outlinerRowIcon\(row\.kind\)\}/);
+  assert.match(source, /className="concept-outlinerpanel__toggle/);
+  assert.match(source, /name=\{isCollapsed && !filtering \? 'chevronRight' : 'chevronDown'\}/);
+  // The right-hand visibility control is an eye button with an accessible name.
+  assert.match(source, /className="concept-outlinerpanel__eye"/);
+  assert.match(source, /name=\{row\.hidden \? 'eyeOff' : 'eye'\}/);
+  assert.match(source, /concept\.outliner\.show_named/);
+  assert.match(source, /concept\.outliner\.hide_named/);
+  assert.match(source, /aria-pressed=\{row\.hidden\}/);
+  // Selection highlight and match highlight are rendered from real state.
+  assert.match(source, /concept-outlinerpanel__row--selected/);
+  assert.match(source, /concept-outlinerpanel__row--match/);
+  assert.match(source, /style=\{\{ paddingInlineStart: `\$\{row\.depth \* 14\}px` \}\}/);
+});
+
+test('order-sensitive gestures pause while filtering, safe commands stay wired', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // Drag regroup and reorder are refused while a query is active.
+  assert.match(source, /draggable=\{!filtering && row\.kind !== 'group' && row\.selectable\}/);
+  assert.match(source, /onDragOver=\{!filtering && row\.kind === 'group'/);
+  assert.match(source, /onDrop=\{!filtering && row\.kind === 'group'/);
+  assert.match(source, /if \(filtering\) return;/);
+  assert.match(source, /disabled=\{filtering\s*\|\| reorderPlan\(rows, key, 'up'\)/);
+  assert.match(source, /disabled=\{filtering\s*\|\| reorderPlan\(rows, key, 'down'\)/);
+  assert.match(source, /disabled=\{filtering\}/);
+  assert.match(source, /aria-disabled=\{filtering \? 'true' : undefined\}/);
+  // Safe operations still use the existing host command paths.
+  assert.match(source, /shell\.runCommand\('HIDEOBJECTS'\)/);
+  assert.match(source, /shell\.runCommand\('SHOWOBJECTS'\)/);
+  assert.match(source, /shell\.runCommand\('UNISOLATEOBJECTS'\)/);
+  assert.match(source, /shell\.runCommand\(plan\.command\)/);
+  assert.match(source, /shell\.runCommand\(command\)/);
+  assert.match(source, /groupCreateCommand\(groupName\)/);
+  assert.match(source, /groupEditCommand\(/);
+  assert.match(source, /groupRenameCommand\(row\.label, renameValue\)/);
+  assert.match(source, /ungroupCommands\(rows, dragKeys\)/);
+  assert.match(source, /selectedOutlinerIds\(rows, selected\)/);
+  assert.match(source, /selectBimEntities\(invoke, ids\)/);
+  assert.match(source, /selectBimEntities\(invoke, row\.selectIds\)/);
+  // All capability gates survive.
+  for (const gate of ['GROUP', 'GROUPEDIT', 'HIDEOBJECTS', 'SHOWOBJECTS', 'UNISOLATEOBJECTS', 'DRAWORDER']) {
+    assert.ok(source.includes(`shell.canCommand('${gate}')`), gate);
+  }
+  // The read is still the one frozen command and no new IPC name is invented.
+  assert.match(source, /readOutliner\(invoke\)/);
+  assert.doesNotMatch(source, /invoke\(\s*['"]/);
+});
+
+test('read, error, loading and truncated semantics survive the visual rework', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  assert.match(source, /phase: 'ready' \| 'loading' \| 'error'/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /t\('concept\.outliner\.error', \{ reason: state\.reason \}\)/);
+  assert.match(source, /t\('concept\.outliner\.selection_failed', \{ reason: selectionError \}\)/);
+  assert.match(source, /state\.phase === 'loading' \? t\('concept\.outliner\.loading'\) : t\('concept\.outliner\.empty'\)/);
+  assert.match(source, /state\.answer\.truncated/);
+  assert.match(source, /t\('concept\.outliner\.truncated'/);
+  assert.match(source, /t\('concept\.outliner\.no_document'\)/);
+  // Failure paths return early instead of reporting a fake success.
+  assert.match(source, /if \(result\.kind === 'error'\) \{[\s\S]*?setSelectionError\(result\.reason\);[\s\S]*?return;/);
+});
+
+test('the panel stylesheet is scoped and carries the fixture metrics', async () => {
+  const fixture = JSON.parse(await readFile(
+    new URL('./fixtures/sketchup-2026-outliner-panel.json', import.meta.url),
+    'utf8',
+  ));
+  const css = await readModule('domains/concept/concept-outliner-panel.css');
+  assert.ok(css.includes('.concept-tray--default .concept-tray__body .concept-outlinerpanel'));
+  // Panel
+  assert.ok(css.includes(`gap: ${fixture.panel.gap}px;`));
+  assert.ok(css.includes(`font-size: ${fixture.panel.fontSize}px;`));
+  assert.ok(css.includes(`color: ${fixture.panel.textColor};`));
+  // Search
+  assert.ok(css.includes(`height: ${fixture.search.height}px;`));
+  assert.ok(css.includes(`padding: 0 6px 0 ${fixture.search.paddingInlineStart}px;`));
+  assert.ok(css.includes(`background: ${fixture.search.background};`));
+  assert.ok(css.includes(`border: 1px solid ${fixture.search.border};`));
+  assert.ok(css.includes(`border-radius: ${fixture.search.radius}px;`));
+  assert.ok(css.includes(`color: ${fixture.search.iconColor};`));
+  assert.ok(css.includes(`color: ${fixture.search.placeholder};`));
+  assert.ok(css.includes(`outline: 2px solid ${fixture.search.focusOutline};`));
+  // Tree
+  assert.ok(css.includes(`border: 1px solid ${fixture.tree.border};`));
+  assert.ok(css.includes(`min-height: ${fixture.tree.rowHeight}px;`));
+  assert.ok(css.includes(`border-bottom: 1px solid ${fixture.tree.rowLine};`));
+  assert.ok(css.includes(`color: ${fixture.tree.iconColor};`));
+  assert.ok(css.includes(`background: ${fixture.tree.hover};`));
+  assert.ok(css.includes(`background: ${fixture.tree.selected};`));
+  assert.ok(css.includes(`background: ${fixture.tree.match};`));
+  assert.ok(css.includes(`color: ${fixture.tree.hiddenText};`));
+  assert.ok(css.includes(`flex: 0 0 ${fixture.tree.toggleSize}px;`));
+  assert.ok(css.includes(`width: ${fixture.tree.eyeSize}px;`));
+  assert.ok(css.includes(`height: ${fixture.tree.eyeSize}px;`));
+  assert.ok(css.includes(`color: ${fixture.tree.glyphColor};`));
+  assert.ok(css.includes(`opacity: ${fixture.tree.disabledOpacity};`));
+  assert.ok(css.includes(`max-height: ${fixture.tree.maxHeight}px;`));
+  // Row actions and drop zone
+  assert.ok(css.includes(`min-height: ${fixture.action.rowActionHeight}px;`));
+  assert.ok(css.includes(`font-size: ${fixture.action.rowActionFontSize}px;`));
+  assert.ok(css.includes(`border: 1px dashed ${fixture.action.ungroupBorder};`));
+  assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble|2026|2027/i, 'no copied reference artwork');
+});
+
+test('the new Outliner copy is bilingual, neutral and free of development wording', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const added = [
+    'concept.outliner.search_label',
+    'concept.outliner.search_placeholder',
+    'concept.outliner.filter_summary',
+    'concept.outliner.no_match',
+    'concept.outliner.filter_paused',
+  ];
+  const devCopy = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
+  for (const key of added) {
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.ok(zh[key].length > 0, `zh empty ${key}`);
+    assert.ok(en[key].length > 0, `en empty ${key}`);
+    assert.doesNotMatch(zh[key], devCopy, `zh ${key}`);
+    assert.doesNotMatch(en[key], devCopy, `en ${key}`);
+  }
+  assert.match(zh['concept.outliner.filter_summary'], /\{count\}/);
+  assert.match(en['concept.outliner.filter_summary'], /\{count\}/);
+  assert.match(zh['concept.outliner.no_match'], /\{query\}/);
+  assert.match(en['concept.outliner.no_match'], /\{query\}/);
+  // Every existing Outliner key stays bilingual and user-facing too.
+  for (const key of Object.keys(zh).filter(name => name.startsWith('concept.outliner.'))) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.doesNotMatch(zh[key], devCopy, `zh ${key}`);
+    assert.doesNotMatch(en[key], devCopy, `en ${key}`);
+  }
+});
