@@ -31,6 +31,118 @@ export function builtinMaterialRows(): readonly BuiltinMaterialRow[] {
 }
 
 /**
+ * The only grouping the built-in palette data actually carries: transparency.
+ * Every opaque entry is `opaque`; an entry with a non-zero transparency is
+ * `transparent` (`Glass` is the one such palette entry today). This is derived
+ * from the frozen palette rows, never a hand-written category list.
+ */
+export type BuiltinMaterialCategoryId = 'opaque' | 'transparent';
+
+/** `'all'` plus the derived built-in categories. */
+export type BuiltinCategoryFilter = 'all' | BuiltinMaterialCategoryId;
+
+export interface BuiltinMaterialCategory {
+  readonly id: BuiltinMaterialCategoryId;
+  /** The i18n key of the category name. */
+  readonly labelKey: string;
+  readonly rows: readonly BuiltinMaterialRow[];
+}
+
+/** The derived category of one built-in palette row. */
+export function builtinMaterialCategoryId(
+  material: Pick<BuiltinMaterialRow, 'transparency'>,
+): BuiltinMaterialCategoryId {
+  return material.transparency > 0 ? 'transparent' : 'opaque';
+}
+
+/** The built-in palette's real categories, in a stable display order. */
+export function builtinMaterialCategories(
+  rows: readonly BuiltinMaterialRow[] = builtinMaterialRows(),
+): readonly BuiltinMaterialCategory[] {
+  const order: readonly BuiltinMaterialCategoryId[] = ['opaque', 'transparent'];
+  return order.map(id => ({
+    id,
+    labelKey: `materials.browser.category.${id}`,
+    rows: rows.filter(row => builtinMaterialCategoryId(row) === id),
+  }));
+}
+
+/** Filter the built-in palette by one derived category (`'all'` keeps all). */
+export function filterBuiltinMaterialRows(
+  rows: readonly BuiltinMaterialRow[],
+  category: BuiltinCategoryFilter,
+): readonly BuiltinMaterialRow[] {
+  if (category === 'all') return rows;
+  return rows.filter(row => builtinMaterialCategoryId(row) === category);
+}
+
+/** The name sort direction of the document material list. */
+export type MaterialSortDirection = 'asc' | 'desc';
+
+/** Case-insensitive name order; equal names keep their source order. */
+export function sortMaterialRowsByName<T extends { readonly name: string }>(
+  rows: readonly T[],
+  direction: MaterialSortDirection,
+): readonly T[] {
+  const sign = direction === 'desc' ? -1 : 1;
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((left, right) => {
+      const a = left.row.name.toLowerCase();
+      const b = right.row.name.toLowerCase();
+      if (a < b) return -sign;
+      if (a > b) return sign;
+      return left.index - right.index;
+    })
+    .map(item => item.row);
+}
+
+/** The document material's derived type: flat colour or a document texture. */
+export function documentMaterialTypeKey(
+  material: Pick<DocumentMaterial, 'texture'>,
+): string {
+  return material.texture === null ? 'materials.browser.type.flat' : 'materials.browser.type.textured';
+}
+
+/** One CSS-ready sphere fill derived from the real sRGB colour + transparency. */
+export interface MaterialSphereStyle {
+  readonly backgroundImage: string;
+  readonly backgroundColor: string;
+  readonly opacity: number;
+}
+
+function mixChannel(channel: number, target: number, amount: number): number {
+  return Math.round(channel + (target - channel) * amount);
+}
+
+function rgbString(channels: readonly number[]): string {
+  return `rgb(${channels[0]}, ${channels[1]}, ${channels[2]})`;
+}
+
+/**
+ * A CSS radial-gradient sphere for a material's real colour and transparency.
+ *
+ * The highlight and shade stops are derived from the stored sRGB bytes; no
+ * bitmap, external image or invented texture is involved. Transparency maps to
+ * the sphere's alpha, and an unreadable colour falls back to the neutral editor
+ * default instead of drawing an arbitrary colour.
+ */
+export function materialSphereStyle(color: unknown, transparency: unknown): MaterialSphereStyle {
+  const parsed = parseHexColor(color);
+  const channels = parsed === null ? [236, 240, 241] : [parsed.r, parsed.g, parsed.b];
+  const light = channels.map(channel => mixChannel(channel, 255, 0.62));
+  const deep = channels.map(channel => mixChannel(channel, 0, 0.42));
+  const alpha = typeof transparency === 'number' && Number.isFinite(transparency)
+    ? Math.min(1, Math.max(0, 1 - transparency))
+    : 1;
+  return {
+    backgroundImage: `radial-gradient(circle at 32% 27%, ${rgbString(light)} 0%, ${rgbString(channels)} 46%, ${rgbString(deep)} 100%)`,
+    backgroundColor: rgbString(channels),
+    opacity: alpha,
+  };
+}
+
+/**
  * What `cad_status.selection` lets the Selected filter prove.
  *
  * The selection block carries property rows, not a list of entity ids: a single
@@ -122,14 +234,23 @@ export function filterDocumentMaterials(
     material.entities.includes(entity) || material.faces.some(faceRow => faceRow.entity === entity));
 }
 
-/** Case-insensitive name search over any material row list. */
+/**
+ * Case-insensitive search over any material row list. The name is always
+ * searched; an optional `keywords` callback adds the row's other real text
+ * (derived type / category labels) so the search covers names and categories.
+ */
 export function searchMaterialRows<T extends { readonly name: string }>(
   rows: readonly T[],
   query: unknown,
+  keywords?: (row: T) => readonly string[],
 ): readonly T[] {
   const needle = typeof query === 'string' ? query.trim().toLowerCase() : '';
   if (needle === '') return rows;
-  return rows.filter(row => row.name.toLowerCase().includes(needle));
+  return rows.filter(row => {
+    if (row.name.toLowerCase().includes(needle)) return true;
+    if (keywords === undefined) return false;
+    return keywords(row).some(term => term.toLowerCase().includes(needle));
+  });
 }
 
 const CONTROL = /[\u0000-\u001f\u007f]/;

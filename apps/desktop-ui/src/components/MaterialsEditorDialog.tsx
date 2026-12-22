@@ -1,17 +1,19 @@
 // Materials Editor dialog (document-material subset, chrome-local).
 //
-// Official 2024 shape: Appearance and Information tabs. The real fields are the
-// document row's name, sRGB color, transparency and document texture key (the
-// texture list comes from `cad_textures`; a failed read disables the control
-// with a pending reason instead of inventing keys). The official Generic PBR
-// fields, preview thumbnail and Information metadata are listed as pending and
-// never filled with fake values. Saving emits typed `MATERIAL` commands and
-// verifies the result by re-reading `cad_materials`; each command is one undo
-// step.
+// Vertical tool-palette layout: Appearance and Information tabs on top, a title
+// rail on the left, and the official section rhythm in Appearance. The real
+// document fields are name, sRGB colour, transparency and document texture key
+// (the texture list comes from `cad_textures`; a failed read disables the
+// control with a pending reason instead of inventing keys). The preview is a
+// CSS sphere painted from the draft's real colour and transparency. Colour by
+// Object, Image, Image Fade, Glossiness, Highlights and the Reflectivity /
+// Cutouts / Self Illumination / Bump / Tint sections are not part of the
+// document-material model and stay disabled with a short neutral badge. Saving
+// emits typed `MATERIAL` commands and verifies the result by re-reading
+// `cad_materials`; each command is one undo step.
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
-import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import {
@@ -21,11 +23,13 @@ import {
 import type { DocumentMaterial, MaterialDraft } from '../domains/concept/materials.ts';
 import {
   builtinMaterialRows,
+  documentMaterialTypeKey,
   duplicateMaterialName,
   materialCopyCommand,
   materialMatchesDraft,
   materialNameErrorKey,
   materialNewCommand,
+  materialSphereStyle,
   parseHexColor,
   readTextures,
   validTransparency,
@@ -43,14 +47,14 @@ export interface MaterialsEditorDialogProps {
 type EditorMode = 'create' | 'copy' | 'edit';
 type EditorTab = 'appearance' | 'information';
 type LoadPhase = 'loading' | 'ready' | 'error';
+type PendingSection = 'reflectivity' | 'cutouts' | 'self_illumination' | 'bump' | 'tint';
 
 const DEFAULT_COLOR = '#ecf0f1';
 
-const PENDING_APPEARANCE = [
-  'image', 'image_fade', 'glossiness', 'highlights', 'reflectivity',
-  'cutouts', 'self_illumination', 'bump', 'tint',
-] as const;
-
+const PENDING_GENERIC = ['image', 'image_fade', 'glossiness', 'highlights'] as const;
+const PENDING_SECTIONS: readonly PendingSection[] = [
+  'reflectivity', 'cutouts', 'self_illumination', 'bump', 'tint',
+];
 const PENDING_INFORMATION = ['description', 'keywords', 'about', 'texture_paths'] as const;
 
 function reasonText(error: unknown): string {
@@ -83,6 +87,8 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
   const [textures, setTextures] = useState<TexturesAnswer | null>(null);
   const [textureError, setTextureError] = useState('');
   const [tab, setTab] = useState<EditorTab>('appearance');
+  const [genericOpen, setGenericOpen] = useState(true);
+  const [transparencyOpen, setTransparencyOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,6 +114,7 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
           setSourceLabel(null);
           setSourceDocumentRow(null);
           setDraft({ name: '', color: DEFAULT_COLOR, transparency: 0, texture: null });
+          setTab('information');
           setPhase('ready');
         };
         const openEdit = (row: DocumentMaterial) => {
@@ -122,6 +129,7 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
           setSourceLabel(null);
           setSourceDocumentRow(row);
           setDraft(baseline);
+          setTab('appearance');
           setPhase('ready');
         };
         if (request.mode === 'create') {
@@ -172,6 +180,7 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
         setSourceLabel(sourceName);
         setSourceDocumentRow(documentRow);
         setDraft(baseline);
+        setTab('appearance');
         setPhase('ready');
       })
       .catch((reason: unknown) => {
@@ -332,7 +341,6 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
   }
 
   const infoRows: Array<{ readonly key: string; readonly value: string }> = [
-    { key: 'materials.editor.field.name', value: draft.name.trim() === '' ? '—' : draft.name.trim() },
     { key: 'materials.editor.field.color', value: draft.color },
     { key: 'materials.editor.field.transparency', value: formatTransparency(draft.transparency) },
     { key: 'materials.editor.field.texture', value: draft.texture ?? t('materials.browser.flat') },
@@ -352,6 +360,24 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
 
   const ready = phase === 'ready' && initError === '' && mode !== null;
 
+  function renderPendingSection(section: PendingSection) {
+    const label = t(`materials.editor.pending.${section}`);
+    return (
+      <button
+        key={section}
+        type="button"
+        className="mateditor__section-head is-disabled"
+        disabled
+        aria-expanded="false"
+        title={`${label} — ${t('materials.pending')}`}
+      >
+        <span className="mateditor__toggle" aria-hidden="true" />
+        <span>{label}</span>
+        <span className="mateditor__pending-badge">{t('materials.pending')}</span>
+      </button>
+    );
+  }
+
   return createPortal(
     <div
       className="mateditor__backdrop"
@@ -364,186 +390,258 @@ export function MaterialsEditorDialog({ request, onClose }: MaterialsEditorDialo
         aria-labelledby="materials-editor-heading"
         data-testid="materials-editor"
       >
-        <header className="mateditor__head">
-          <h2 id="materials-editor-heading"><Icon name="palette" size={15} />{t(titleKey)}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
-        </header>
-        <div className="mateditor__body">
-          {phase === 'loading' ? (
-            <p className="mateditor__notice" role="status">{t('materials.loading')}</p>
-          ) : !ready ? (
-            <p className="mateditor__error" role="alert">{initError !== '' ? initError : t('materials.loading')}</p>
-          ) : (
-            <>
-              <div className="mateditor__tabs" role="tablist" aria-label={t('materials.editor.tabs')}>
-                <button
-                  type="button"
-                  role="tab"
-                  id="mateditor-tab-appearance"
-                  aria-selected={tab === 'appearance'}
-                  aria-controls="mateditor-panel-appearance"
-                  className={['mateditor__tab', tab === 'appearance' ? 'is-active' : ''].filter(Boolean).join(' ')}
-                  onClick={() => setTab('appearance')}
-                >
-                  {t('materials.editor.tab.appearance')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  id="mateditor-tab-information"
-                  aria-selected={tab === 'information'}
-                  aria-controls="mateditor-panel-information"
-                  className={['mateditor__tab', tab === 'information' ? 'is-active' : ''].filter(Boolean).join(' ')}
-                  onClick={() => setTab('information')}
-                >
-                  {t('materials.editor.tab.information')}
-                </button>
-              </div>
-              {error !== null ? <p className="mateditor__error" role="alert">{error}</p> : null}
-              {validationErrorKey !== null ? (
-                <p className="mateditor__warning" role="status">{t(validationErrorKey)}</p>
-              ) : null}
-              {tab === 'appearance' ? (
-                <div
-                  className="mateditor__panel"
-                  role="tabpanel"
-                  id="mateditor-panel-appearance"
-                  aria-labelledby="mateditor-tab-appearance"
-                >
-                  <div className="mateditor__preview" data-pending="true">
-                    {t('materials.editor.preview_pending')}
-                  </div>
-                  <div className="mateditor__field">
-                    <label htmlFor="mateditor-name">{t('materials.editor.field.name')}</label>
-                    <input
-                      id="mateditor-name"
-                      type="text"
-                      value={draft.name}
-                      disabled={busy}
-                      aria-label={t('materials.editor.field.name')}
-                      onChange={event => updateDraft({ name: event.currentTarget.value })}
-                    />
-                  </div>
-                  <div className="mateditor__field">
-                    <label htmlFor="mateditor-color">{t('materials.editor.field.color')}</label>
-                    <input
-                      id="mateditor-color"
-                      type="color"
-                      value={/^#[0-9a-fA-F]{6}$/.test(draft.color) ? draft.color : DEFAULT_COLOR}
-                      disabled={busy}
-                      aria-label={t('materials.editor.field.color')}
-                      onChange={event => updateDraft({ color: event.currentTarget.value })}
-                    />
-                    <span className="mateditor__value">{draft.color}</span>
-                  </div>
-                  <div className="mateditor__field">
-                    <label htmlFor="mateditor-transparency">{t('materials.editor.field.transparency')}</label>
-                    <input
-                      id="mateditor-transparency"
-                      type="number"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={Number.isFinite(draft.transparency) ? draft.transparency : ''}
-                      disabled={busy}
-                      aria-label={t('materials.editor.field.transparency')}
-                      onChange={event => updateDraft({ transparency: Number(event.currentTarget.value) })}
-                    />
-                  </div>
-                  <div className="mateditor__field">
-                    <label htmlFor="mateditor-texture">{t('materials.editor.field.texture')}</label>
-                    <select
-                      id="mateditor-texture"
-                      value={draft.texture ?? ''}
-                      disabled={busy || textures === null}
-                      aria-label={t('materials.editor.field.texture')}
-                      onChange={event => updateDraft({
-                        texture: event.currentTarget.value === '' ? null : event.currentTarget.value,
-                      })}
-                    >
-                      <option value="">{t('materials.editor.texture_none')}</option>
-                      {draft.texture !== null && !textureKeys.some(item => item.key === draft.texture) ? (
-                        <option value={draft.texture}>{draft.texture}</option>
-                      ) : null}
-                      {textureKeys.map(item => (
-                        <option key={item.key} value={item.key}>{`${item.key} (${item.bytes} B)`}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {textures === null ? (
-                    <p className="mateditor__pending" data-pending="true" role="status">
-                      {textureError !== ''
-                        ? t('materials.editor.texture_pending_reason', { reason: textureError })
-                        : t('materials.editor.texture_loading')}
-                    </p>
-                  ) : textures.textures.length === 0 ? (
-                    <p className="mateditor__note">{t('materials.editor.texture_empty')}</p>
-                  ) : null}
-                  {textures !== null && textures.truncated ? (
-                    <p className="mateditor__note">{t('materials.editor.texture_truncated')}</p>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="mateditor__button"
-                    disabled={busy}
-                    onClick={() => openMaterialsBrowser()}
+        <aside className="mateditor__rail">
+          <div className="mateditor__rail-grip" aria-hidden="true"><span /><span /></div>
+          <h2 id="materials-editor-heading" className="mateditor__rail-title">{t(titleKey)}</h2>
+        </aside>
+        <div className="mateditor__main">
+          <div className="mateditor__tabsbar">
+            <div className="mateditor__tabs" role="tablist" aria-label={t('materials.editor.tabs')}>
+              <button
+                type="button"
+                role="tab"
+                id="mateditor-tab-appearance"
+                aria-selected={tab === 'appearance'}
+                aria-controls="mateditor-panel-appearance"
+                className={['mateditor__tab', tab === 'appearance' ? 'is-active' : ''].filter(Boolean).join(' ')}
+                onClick={() => setTab('appearance')}
+              >
+                {t('materials.editor.tab.appearance')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="mateditor-tab-information"
+                aria-selected={tab === 'information'}
+                aria-controls="mateditor-panel-information"
+                className={['mateditor__tab', tab === 'information' ? 'is-active' : ''].filter(Boolean).join(' ')}
+                onClick={() => setTab('information')}
+              >
+                {t('materials.editor.tab.information')}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="mateditor__icon"
+              aria-label={t('dialog.options.close')}
+              title={t('dialog.options.close')}
+              onClick={onClose}
+            >
+              <Icon name="close" size={15} />
+            </button>
+          </div>
+          <div className="mateditor__body">
+            {phase === 'loading' ? (
+              <p className="mateditor__notice" role="status">{t('materials.loading')}</p>
+            ) : !ready ? (
+              <p className="mateditor__error" role="alert">{initError !== '' ? initError : t('materials.loading')}</p>
+            ) : (
+              <>
+                {error !== null ? <p className="mateditor__error" role="alert">{error}</p> : null}
+                {validationErrorKey !== null ? (
+                  <p className="mateditor__warning" role="status">{t(validationErrorKey)}</p>
+                ) : null}
+                {tab === 'appearance' ? (
+                  <div
+                    className="mateditor__panel"
+                    role="tabpanel"
+                    id="mateditor-panel-appearance"
+                    aria-labelledby="mateditor-tab-appearance"
                   >
-                    {t('materials.editor.show_browser')}
-                  </button>
-                  <h3 className="mateditor__section">{t('materials.editor.generic_pending')}</h3>
-                  <p className="mateditor__note">{t('materials.editor.pbr_pending')}</p>
-                  <ul className="mateditor__pending-list">
-                    {PENDING_APPEARANCE.map(field => (
-                      <li key={field} data-pending="true">
-                        <span>{t(`materials.editor.pending.${field}`)}</span>
-                        <span className="mateditor__pending-badge">{t('materials.pending')}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <div
-                  className="mateditor__panel"
-                  role="tabpanel"
-                  id="mateditor-panel-information"
-                  aria-labelledby="mateditor-tab-information"
-                >
-                  <dl className="mateditor__info">
-                    {infoRows.map(row => (
-                      <div key={row.key} className="mateditor__info-row">
-                        <dt>{t(row.key)}</dt>
-                        <dd>{row.value}</dd>
+                    <div
+                      className="mateditor__preview"
+                      role="group"
+                      aria-label={t('materials.editor.preview_label')}
+                    >
+                      <span
+                        className="mateditor__sphere"
+                        style={materialSphereStyle(draft.color, draft.transparency)}
+                        aria-hidden="true"
+                      />
+                      <div className="mateditor__preview-meta">
+                        <span className="mateditor__type">{t(documentMaterialTypeKey(draft))}</span>
+                        <button
+                          type="button"
+                          className="mateditor__preview-tool"
+                          disabled
+                          title={`${t('materials.editor.thumbnail')} — ${t('materials.pending')}`}
+                          aria-label={t('materials.editor.thumbnail')}
+                        >
+                          <Icon name="image" size={14} />
+                        </button>
                       </div>
-                    ))}
-                  </dl>
-                  <h3 className="mateditor__section">{t('materials.editor.info_pending')}</h3>
-                  <ul className="mateditor__pending-list">
-                    {PENDING_INFORMATION.map(field => (
-                      <li key={field} data-pending="true">
-                        <span>{t(`materials.editor.pending.${field}`)}</span>
-                        <span className="mateditor__pending-badge">{t('materials.pending')}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          )}
+                    </div>
+
+                    <section className="mateditor__group">
+                      <button
+                        type="button"
+                        className="mateditor__section-head"
+                        aria-expanded={genericOpen}
+                        onClick={() => setGenericOpen(value => !value)}
+                      >
+                        <Icon name={genericOpen ? 'chevronDown' : 'chevronRight'} size={11} />
+                        <span>{t('materials.editor.section.generic')}</span>
+                      </button>
+                      {genericOpen ? (
+                        <div className="mateditor__section-body">
+                          <div className="mateditor__row">
+                            <span className="mateditor__label">{t('materials.editor.pending.color_by_object')}</span>
+                            <span className="mateditor__pending-value" data-pending="true">{t('materials.pending')}</span>
+                          </div>
+                          <div className="mateditor__row">
+                            <label className="mateditor__label" htmlFor="mateditor-color">{t('materials.editor.field.color')}</label>
+                            <span className="mateditor__color">
+                              <input
+                                id="mateditor-color"
+                                type="color"
+                                value={/^#[0-9a-fA-F]{6}$/.test(draft.color) ? draft.color : DEFAULT_COLOR}
+                                disabled={busy}
+                                aria-label={t('materials.editor.field.color')}
+                                onChange={event => updateDraft({ color: event.currentTarget.value })}
+                              />
+                              <span className="mateditor__value">{draft.color}</span>
+                            </span>
+                          </div>
+                          {PENDING_GENERIC.map(field => (
+                            <div key={field} className="mateditor__row">
+                              <span className="mateditor__label">{t(`materials.editor.pending.${field}`)}</span>
+                              <span className="mateditor__pending-value" data-pending="true">{t('materials.pending')}</span>
+                            </div>
+                          ))}
+                          <div className="mateditor__row">
+                            <label className="mateditor__label" htmlFor="mateditor-texture">{t('materials.editor.field.texture')}</label>
+                            <select
+                              id="mateditor-texture"
+                              value={draft.texture ?? ''}
+                              disabled={busy || textures === null}
+                              aria-label={t('materials.editor.field.texture')}
+                              onChange={event => updateDraft({
+                                texture: event.currentTarget.value === '' ? null : event.currentTarget.value,
+                              })}
+                            >
+                              <option value="">{t('materials.editor.texture_none')}</option>
+                              {draft.texture !== null && !textureKeys.some(item => item.key === draft.texture) ? (
+                                <option value={draft.texture}>{draft.texture}</option>
+                              ) : null}
+                              {textureKeys.map(item => (
+                                <option key={item.key} value={item.key}>{`${item.key} (${item.bytes} B)`}</option>
+                              ))}
+                            </select>
+                          </div>
+                          {textures === null ? (
+                            <p className="mateditor__pending" data-pending="true" role="status">
+                              {textureError !== ''
+                                ? t('materials.editor.texture_pending_reason', { reason: textureError })
+                                : t('materials.editor.texture_loading')}
+                            </p>
+                          ) : textures.textures.length === 0 ? (
+                            <p className="mateditor__note">{t('materials.editor.texture_empty')}</p>
+                          ) : null}
+                          {textures !== null && textures.truncated ? (
+                            <p className="mateditor__note">{t('materials.editor.texture_truncated')}</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </section>
+
+                    <section className="mateditor__group">
+                      {renderPendingSection(PENDING_SECTIONS[0])}
+                      <button
+                        type="button"
+                        className="mateditor__section-head"
+                        aria-expanded={transparencyOpen}
+                        onClick={() => setTransparencyOpen(value => !value)}
+                      >
+                        <Icon name={transparencyOpen ? 'chevronDown' : 'chevronRight'} size={11} />
+                        <span className="mateditor__toggle" aria-hidden="true" />
+                        <span>{t('materials.editor.section.transparency')}</span>
+                      </button>
+                      {transparencyOpen ? (
+                        <div className="mateditor__section-body">
+                          <div className="mateditor__row">
+                            <label className="mateditor__label" htmlFor="mateditor-transparency">{t('materials.editor.field.transparency')}</label>
+                            <input
+                              id="mateditor-transparency"
+                              type="number"
+                              min={0}
+                              max={1}
+                              step={0.05}
+                              value={Number.isFinite(draft.transparency) ? draft.transparency : ''}
+                              disabled={busy}
+                              aria-label={t('materials.editor.field.transparency')}
+                              onChange={event => updateDraft({ transparency: Number(event.currentTarget.value) })}
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                      {PENDING_SECTIONS.slice(1).map(renderPendingSection)}
+                    </section>
+                    <p className="mateditor__note">{t('materials.editor.pbr_pending')}</p>
+                  </div>
+                ) : (
+                  <div
+                    className="mateditor__panel"
+                    role="tabpanel"
+                    id="mateditor-panel-information"
+                    aria-labelledby="mateditor-tab-information"
+                  >
+                    <div className="mateditor__row">
+                      <label className="mateditor__label" htmlFor="mateditor-name">{t('materials.editor.field.name')}</label>
+                      <input
+                        id="mateditor-name"
+                        type="text"
+                        value={draft.name}
+                        disabled={busy}
+                        aria-label={t('materials.editor.field.name')}
+                        onChange={event => updateDraft({ name: event.currentTarget.value })}
+                      />
+                    </div>
+                    <dl className="mateditor__info">
+                      {infoRows.map(row => (
+                        <div key={row.key} className="mateditor__info-row">
+                          <dt>{t(row.key)}</dt>
+                          <dd>{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <h3 className="mateditor__section">{t('materials.editor.info_pending')}</h3>
+                    <ul className="mateditor__pending-list">
+                      {PENDING_INFORMATION.map(field => (
+                        <li key={field} data-pending="true">
+                          <span>{t(`materials.editor.pending.${field}`)}</span>
+                          <span className="mateditor__pending-badge">{t('materials.pending')}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          <footer className="mateditor__foot">
+            <span className="mateditor__foot-note">{t('materials.editor.scope_note')}</span>
+            <button
+              type="button"
+              className="mateditor__button"
+              disabled={busy}
+              onClick={() => openMaterialsBrowser()}
+            >
+              {t('materials.editor.show_browser')}
+            </button>
+            <span className="mateditor__foot-spacer" />
+            <button type="button" className="mateditor__button" disabled={busy} onClick={onClose}>
+              {t('dialog.options.cancel')}
+            </button>
+            <button
+              type="button"
+              className="mateditor__button is-primary"
+              disabled={!canSave}
+              onClick={() => { void submit(); }}
+            >
+              {t('dialog.options.ok')}
+            </button>
+          </footer>
         </div>
-        <footer className="mateditor__foot">
-          <span className="mateditor__foot-note">{t('materials.editor.scope_note')}</span>
-          <button type="button" className="mateditor__button" disabled={busy} onClick={onClose}>
-            {t('dialog.options.cancel')}
-          </button>
-          <button
-            type="button"
-            className="mateditor__button is-primary"
-            disabled={!canSave}
-            onClick={() => { void submit(); }}
-          >
-            {t('dialog.options.ok')}
-          </button>
-        </footer>
       </section>
     </div>,
     document.body,

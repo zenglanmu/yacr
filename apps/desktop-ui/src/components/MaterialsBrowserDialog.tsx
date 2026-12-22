@@ -1,16 +1,17 @@
 // Materials Browser dialog (document-material subset, chrome-local).
 //
-// Official 2024 shell: Document Materials with the Show All / Applied /
-// Selected / Unused filters, the search box, the Create / Duplicate / Edit /
-// Apply / Delete toolbar, and the built-in palette shown as the only "library"
-// this build has (no Autodesk/User material library, no thumbnails). The
-// document rows come from `cad_materials`; every write is a real typed
-// `MATERIAL ...` or `PAINT ...` command and the dialog re-reads the host after
-// a delete instead of optimistically editing its own copy.
+// Vertical tool-palette layout: a narrow title rail on the left, the search box
+// and tree toggle on top, the "Document Materials: <filter>" table with real
+// Name / Type / Category columns and real name sorting, then the library area
+// (the built-in palette is the only library this build has; its categories are
+// derived from the real palette rows). Thumbnails are CSS spheres painted from
+// each row's stored sRGB colour and transparency. The document rows come from
+// `cad_materials`; every write is a real typed `MATERIAL ...` or `PAINT ...`
+// command and the dialog re-reads the host after a delete instead of
+// optimistically editing its own copy.
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
-import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import { selectionCount } from '../cad/selection-wire.ts';
@@ -21,12 +22,23 @@ import {
 } from '../domains/concept/materials.ts';
 import type { DocumentMaterial, MaterialsAnswer } from '../domains/concept/materials.ts';
 import {
+  builtinMaterialCategories,
+  builtinMaterialCategoryId,
   builtinMaterialRows,
+  documentMaterialTypeKey,
+  filterBuiltinMaterialRows,
   filterDocumentMaterials,
+  materialSphereStyle,
   materialsSelectionContext,
   searchMaterialRows,
+  sortMaterialRowsByName,
 } from '../cad/materials-browser.ts';
-import type { BuiltinMaterialRow, MaterialBrowserFilter } from '../cad/materials-browser.ts';
+import type {
+  BuiltinCategoryFilter,
+  BuiltinMaterialRow,
+  MaterialBrowserFilter,
+  MaterialSortDirection,
+} from '../cad/materials-browser.ts';
 import { openMaterialsEditorFromBrowser } from '../chrome/surfaces.ts';
 import './materials-browser.css';
 
@@ -66,14 +78,35 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showTree, setShowTree] = useState(true);
+  const [sortDirection, setSortDirection] = useState<MaterialSortDirection>('asc');
+  const [category, setCategory] = useState<BuiltinCategoryFilter>('all');
 
   const selection = useMemo(() => materialsSelectionContext(shell.status), [shell.status?.selection]);
   const materials = useMemo(() => state.answer?.materials ?? [], [state.answer]);
   const visibleDocumentMaterials = useMemo(
-    () => searchMaterialRows(filterDocumentMaterials(materials, filter, selection), search),
-    [materials, filter, selection, search],
+    () => sortMaterialRowsByName(
+      searchMaterialRows(
+        filterDocumentMaterials(materials, filter, selection),
+        search,
+        material => [t(documentMaterialTypeKey(material))],
+      ),
+      sortDirection,
+    ),
+    [materials, filter, selection, search, sortDirection, t],
   );
-  const visibleBuiltins = useMemo(() => searchMaterialRows(builtins, search), [builtins, search]);
+  const builtinCategories = useMemo(() => builtinMaterialCategories(builtins), [builtins]);
+  const visibleBuiltins = useMemo(
+    () => searchMaterialRows(
+      filterBuiltinMaterialRows(builtins, category),
+      search,
+      material => [
+        t(`materials.browser.category.${builtinMaterialCategoryId(material)}`),
+        t('materials.browser.type.flat'),
+      ],
+    ),
+    [builtins, category, search, t],
+  );
 
   // A failed or empty refresh keeps the last good answer on screen; the read
   // is repeated on the status facts that a material write changes (entity and
@@ -154,6 +187,20 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
       : selectedDocument === null
         ? t('materials.browser.select_document_row')
         : undefined;
+  const createDisabledTitle = !canEditMaterial ? t('materials.no_document') : undefined;
+  const duplicateDisabledTitle = !canEditMaterial
+    ? t('materials.no_document')
+    : selectedName === null
+      ? t('materials.browser.select_row')
+      : undefined;
+  const applyTitle = applyDisabledTitle
+    ?? (selectedName === null ? t('materials.browser.select_row') : t('materials.browser.apply'));
+  const deleteDisabled = selectedDocument === null || !canEditMaterial || busy
+    || materialDeleteCommand(selectedDocument?.name ?? '') === null;
+  const deleteTitle = editDisabledTitle
+    ?? (selectedDocument !== null && materialDeleteCommand(selectedDocument.name) === null
+      ? t('materials.browser.delete_title')
+      : t('materials.browser.delete'));
 
   function refresh(): void {
     setRefreshToken(value => value + 1);
@@ -198,6 +245,8 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
   function renderDocumentRow(material: DocumentMaterial) {
     const key = `doc:${material.name}`;
     const active = selectedKey === key;
+    const typeLabel = t(documentMaterialTypeKey(material));
+    const detail = `${material.color} · ${t('materials.browser.transparency')}: ${formatTransparency(material.transparency)} · ${material.texture ?? t('materials.browser.flat')} · ${t('materials.browser.counts', { entities: material.entities.length, faces: material.faces.length })}`;
     return (
       <li key={key}>
         <button
@@ -206,6 +255,8 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
           aria-selected={active}
           className={['matbrowser__row', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
           data-material-id={key}
+          data-material-type={material.texture === null ? 'flat' : 'textured'}
+          title={detail}
           onClick={() => { setSelectedKey(key); setConfirmDelete(null); setActionError(null); }}
         >
           <span
@@ -213,46 +264,34 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
             style={{ backgroundColor: material.color, opacity: 1 - material.transparency }}
           />
           <span className="matbrowser__name" title={material.name}>{material.name}</span>
-          <span className="matbrowser__meta">{material.color}</span>
-          <span className="matbrowser__meta">
-            {t('materials.browser.transparency')}: {formatTransparency(material.transparency)}
-          </span>
-          <span className="matbrowser__meta">
-            {material.texture ?? t('materials.browser.flat')}
-          </span>
-          <span className="matbrowser__meta">
-            {t('materials.browser.counts', {
-              entities: material.entities.length,
-              faces: material.faces.length,
-            })}
-          </span>
+          <span className="matbrowser__cell">{typeLabel}</span>
+          <span className="matbrowser__cell matbrowser__cell--none" title={t('materials.browser.category.none')}>—</span>
         </button>
       </li>
     );
   }
 
-  function renderBuiltinRow(material: BuiltinMaterialRow) {
+  function renderBuiltinTile(material: BuiltinMaterialRow) {
     const key = `builtin:${material.name}`;
     const active = selectedKey === key;
+    const categoryLabel = t(`materials.browser.category.${builtinMaterialCategoryId(material)}`);
     return (
-      <li key={key}>
+      <li key={key} className="matbrowser__tile-item">
         <button
           type="button"
           role="option"
           aria-selected={active}
-          className={['matbrowser__row', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
+          className={['matbrowser__tile', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
           data-material-id={key}
+          title={`${material.name} · ${categoryLabel}`}
           onClick={() => { setSelectedKey(key); setConfirmDelete(null); setActionError(null); }}
         >
           <span
-            className="matbrowser__swatch"
-            style={{ backgroundColor: material.color, opacity: 1 - material.transparency }}
+            className="matbrowser__sphere"
+            style={materialSphereStyle(material.color, material.transparency)}
+            aria-hidden="true"
           />
-          <span className="matbrowser__name" title={material.name}>{material.name}</span>
-          <span className="matbrowser__meta">{material.color}</span>
-          <span className="matbrowser__meta">
-            {t('materials.browser.transparency')}: {formatTransparency(material.transparency)}
-          </span>
+          <span className="matbrowser__tile-name">{material.name}</span>
         </button>
       </li>
     );
@@ -293,11 +332,51 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
         aria-labelledby="materials-browser-heading"
         data-testid="materials-browser"
       >
-        <header className="matbrowser__head">
-          <h2 id="materials-browser-heading"><Icon name="palette" size={15} />{t('materials.browser.title')}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
-        </header>
-        <div className="matbrowser__body">
+        <aside className="matbrowser__rail">
+          <div className="matbrowser__rail-grip" aria-hidden="true"><span /><span /></div>
+          <h2 id="materials-browser-heading" className="matbrowser__rail-title">
+            {t('materials.browser.title')}
+          </h2>
+        </aside>
+        <div className="matbrowser__main">
+          <header className="matbrowser__head">
+            <div className="matbrowser__search-wrap">
+              <input
+                type="search"
+                className="matbrowser__search"
+                value={search}
+                aria-label={t('materials.browser.search')}
+                placeholder={t('materials.browser.search')}
+                onChange={event => setSearch(event.currentTarget.value)}
+              />
+              <Icon name="search" size={14} className="matbrowser__search-icon" />
+            </div>
+            <button
+              type="button"
+              className={['matbrowser__icon', showTree ? 'is-active' : ''].filter(Boolean).join(' ')}
+              aria-pressed={showTree}
+              aria-label={t('materials.browser.tree_toggle')}
+              title={t('materials.browser.tree_toggle')}
+              onClick={() => setShowTree(value => !value)}
+            >
+              <Icon name="layers" size={15} />
+            </button>
+            <button
+              type="button"
+              className="matbrowser__icon"
+              aria-label={t('dialog.options.close')}
+              title={t('dialog.options.close')}
+              onClick={onClose}
+            >
+              <Icon name="close" size={15} />
+            </button>
+          </header>
+
+          <div className="matbrowser__doc-head">
+            <span className="matbrowser__doc-title">
+              {t('materials.browser.document_filtered', { filter: t(`materials.filter.${filter}`) })}
+            </span>
+          </div>
           <div className="matbrowser__filters" role="group" aria-label={t('materials.browser.filters')}>
             {FILTERS.map(option => {
               const unavailable = option === 'selected' && selection.unavailableKey !== null;
@@ -318,65 +397,181 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
               );
             })}
           </div>
-          <input
-            type="search"
-            className="matbrowser__search"
-            value={search}
-            aria-label={t('materials.browser.search')}
-            placeholder={t('materials.browser.search')}
-            onChange={event => setSearch(event.currentTarget.value)}
-          />
-          <div className="matbrowser__toolbar" role="toolbar" aria-label={t('materials.browser.toolbar')}>
+          <div className="matbrowser__columns">
+            <span className="matbrowser__col-spacer" aria-hidden="true" />
             <button
               type="button"
-              className="matbrowser__button"
+              className="matbrowser__col-sort"
+              aria-label={t('materials.browser.sort_name')}
+              title={t('materials.browser.sort_name')}
+              onClick={() => setSortDirection(direction => (direction === 'asc' ? 'desc' : 'asc'))}
+            >
+              <span>{t('materials.browser.col.name')}</span>
+              <Icon name={sortDirection === 'asc' ? 'chevronUp' : 'chevronDown'} size={11} />
+            </button>
+            <span className="matbrowser__col-label">{t('materials.browser.col.type')}</span>
+            <span className="matbrowser__col-label">{t('materials.browser.col.category')}</span>
+          </div>
+          <div className="matbrowser__doc-scroll">
+            {confirmDelete !== null ? (
+              <div className="matbrowser__confirm" role="alertdialog" aria-label={t('materials.browser.delete_title')}>
+                <p>{t('materials.browser.delete_confirm', { name: confirmDelete })}</p>
+                <div className="matbrowser__confirm-actions">
+                  <button
+                    type="button"
+                    className="matbrowser__button"
+                    disabled={busy}
+                    onClick={() => { void deleteSelected(confirmDelete); }}
+                  >
+                    {t('materials.browser.confirm_delete')}
+                  </button>
+                  <button
+                    type="button"
+                    className="matbrowser__button"
+                    disabled={busy}
+                    onClick={() => { setConfirmDelete(null); setActionError(null); }}
+                  >
+                    {t('dialog.options.cancel')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {actionError !== null ? <p className="matbrowser__error" role="alert">{actionError}</p> : null}
+            {documentList}
+            {state.phase === 'error' && state.answer !== null ? (
+              <p className="matbrowser__warning" role="status">
+                {t('materials.error')}: {state.reason}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="matbrowser__library">
+            <div className="matbrowser__library-bar">
+              <span className="matbrowser__home">{t('materials.browser.home')}</span>
+              <span className="matbrowser__library-select" title={t('materials.browser.builtin')}>
+                {t('materials.browser.builtin')}
+              </span>
+              <select
+                className="matbrowser__category"
+                aria-label={t('materials.browser.category_filter')}
+                value={category}
+                onChange={event => setCategory(event.currentTarget.value as BuiltinCategoryFilter)}
+              >
+                <option value="all">{t('materials.browser.category.all')}</option>
+                {builtinCategories.map(node => (
+                  <option key={node.id} value={node.id}>{t(node.labelKey)}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="matbrowser__icon"
+                disabled
+                aria-label={t('materials.browser.list_unavailable')}
+                title={t('materials.browser.list_unavailable')}
+              >
+                <Icon name="list" size={14} />
+              </button>
+            </div>
+            <div className="matbrowser__library-body">
+              {showTree ? (
+                <nav className="matbrowser__tree" aria-label={t('materials.browser.tree')}>
+                  <ul role="tree" aria-label={t('materials.browser.tree')}>
+                    <li role="treeitem" aria-expanded="true">
+                      <button
+                        type="button"
+                        className="matbrowser__tree-root"
+                        aria-pressed={category === 'all'}
+                        onClick={() => setCategory('all')}
+                      >
+                        <Icon name="layers" size={13} />
+                        <span>{t('materials.browser.builtin')}</span>
+                      </button>
+                      <ul role="group">
+                        {builtinCategories.map(node => (
+                          <li key={node.id} role="treeitem" aria-selected={category === node.id}>
+                            <button
+                              type="button"
+                              aria-pressed={category === node.id}
+                              onClick={() => setCategory(node.id)}
+                            >
+                              <span className="matbrowser__tree-dot" aria-hidden="true" />
+                              <span>{t(node.labelKey)}</span>
+                              <span className="matbrowser__count">{node.rows.length}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  </ul>
+                </nav>
+              ) : null}
+              <div className="matbrowser__grid-scroll">
+                {visibleBuiltins.length === 0 ? (
+                  <p className="matbrowser__notice">{t('materials.browser.empty_filtered')}</p>
+                ) : (
+                  <ul className="matbrowser__grid" role="listbox" aria-label={t('materials.browser.builtin')}>
+                    {visibleBuiltins.map(renderBuiltinTile)}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <footer className="matbrowser__foot" role="toolbar" aria-label={t('materials.browser.toolbar')}>
+            <button
+              type="button"
+              className="matbrowser__icon"
               disabled={!canEditMaterial || busy}
-              title={!canEditMaterial ? t('materials.no_document') : undefined}
+              title={createDisabledTitle ?? t('materials.browser.create')}
+              aria-label={t('materials.browser.create')}
               onClick={() => openMaterialsEditorFromBrowser({ mode: 'create', material: null })}
             >
-              {t('materials.browser.create')}
+              <Icon name="plus" size={15} />
             </button>
             <button
               type="button"
-              className="matbrowser__button"
+              className="matbrowser__icon"
               disabled={selectedName === null || !canEditMaterial || busy}
-              title={!canEditMaterial ? t('materials.no_document') : selectedName === null ? t('materials.browser.select_row') : undefined}
+              title={duplicateDisabledTitle ?? t('materials.browser.duplicate')}
+              aria-label={t('materials.browser.duplicate')}
               onClick={() => {
                 if (selectedName !== null) {
                   openMaterialsEditorFromBrowser({ mode: 'copy', material: selectedName });
                 }
               }}
             >
-              {t('materials.browser.duplicate')}
+              <Icon name="copy" size={15} />
             </button>
             <button
               type="button"
-              className="matbrowser__button"
+              className="matbrowser__icon"
               disabled={selectedDocument === null || !canEditMaterial || busy}
-              title={editDisabledTitle}
+              title={editDisabledTitle ?? t('materials.browser.edit')}
+              aria-label={t('materials.browser.edit')}
               onClick={() => {
                 if (selectedDocument !== null) {
                   openMaterialsEditorFromBrowser({ mode: 'edit', material: selectedDocument.name });
                 }
               }}
             >
-              {t('materials.browser.edit')}
+              <Icon name="pencil" size={15} />
             </button>
             <button
               type="button"
-              className="matbrowser__button"
+              className="matbrowser__icon"
               disabled={selectedName === null || !canApply || busy}
-              title={selectedName === null ? t('materials.browser.select_row') : applyDisabledTitle}
+              title={applyTitle}
+              aria-label={t('materials.browser.apply')}
               onClick={() => { if (selectedName !== null) void applySelected(selectedName); }}
             >
-              {t('materials.browser.apply')}
+              <Icon name="palette" size={15} />
             </button>
             <button
               type="button"
-              className="matbrowser__button"
-              disabled={selectedDocument === null || !canEditMaterial || busy
-                || materialDeleteCommand(selectedDocument?.name ?? '') === null}
-              title={editDisabledTitle}
+              className="matbrowser__icon"
+              disabled={deleteDisabled}
+              title={deleteTitle}
+              aria-label={t('materials.browser.delete')}
               onClick={() => {
                 if (selectedDocument !== null) {
                   setConfirmDelete(selectedDocument.name);
@@ -384,53 +579,29 @@ export function MaterialsBrowserDialog({ onClose }: MaterialsBrowserDialogProps)
                 }
               }}
             >
-              {t('materials.browser.delete')}
+              <Icon name="trash" size={15} />
             </button>
-          </div>
-          {confirmDelete !== null ? (
-            <div className="matbrowser__confirm" role="alertdialog" aria-label={t('materials.browser.delete_title')}>
-              <p>{t('materials.browser.delete_confirm', { name: confirmDelete })}</p>
-              <div className="matbrowser__confirm-actions">
-                <button
-                  type="button"
-                  className="matbrowser__button"
-                  disabled={busy}
-                  onClick={() => { void deleteSelected(confirmDelete); }}
-                >
-                  {t('materials.browser.confirm_delete')}
-                </button>
-                <button
-                  type="button"
-                  className="matbrowser__button"
-                  disabled={busy}
-                  onClick={() => { setConfirmDelete(null); setActionError(null); }}
-                >
-                  {t('dialog.options.cancel')}
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {actionError !== null ? <p className="matbrowser__error" role="alert">{actionError}</p> : null}
-          <h3 className="matbrowser__section">{t('materials.browser.document')}</h3>
-          {documentList}
-          {state.phase === 'error' && state.answer !== null ? (
-            <p className="matbrowser__warning" role="status">
-              {t('materials.error')}: {state.reason}
-            </p>
-          ) : null}
-          <h3 className="matbrowser__section">{t('materials.browser.builtin')}</h3>
-          <ul className="matbrowser__list" role="listbox" aria-label={t('materials.browser.builtin')}>
-            {visibleBuiltins.map(renderBuiltinRow)}
-          </ul>
-          {visibleBuiltins.length === 0 ? (
-            <p className="matbrowser__notice">{t('materials.browser.empty_filtered')}</p>
-          ) : null}
+            <span className="matbrowser__foot-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="matbrowser__icon"
+              disabled
+              title={`${t('materials.browser.manage_library')} — ${t('materials.pending')}`}
+              aria-label={t('materials.browser.manage_library')}
+            >
+              <Icon name="settings" size={15} />
+            </button>
+            <button
+              type="button"
+              className="matbrowser__icon"
+              disabled
+              title={`${t('materials.browser.new_library')} — ${t('materials.pending')}`}
+              aria-label={t('materials.browser.new_library')}
+            >
+              <Icon name="new" size={15} />
+            </button>
+          </footer>
         </div>
-        <footer className="matbrowser__foot">
-          <button type="button" className="matbrowser__button" onClick={onClose}>
-            {t('dialog.options.close')}
-          </button>
-        </footer>
       </section>
     </div>,
     document.body,

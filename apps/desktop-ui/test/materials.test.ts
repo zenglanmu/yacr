@@ -15,6 +15,11 @@ import {
   paintCommand,
   parseMaterialsAnswer,
 } from '../src/domains/concept/materials.ts';
+import {
+  builtinMaterialCategories,
+  builtinMaterialRows,
+  materialSphereStyle,
+} from '../src/cad/materials-browser.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { HOST_NAMES, readModule } from './helpers.ts';
 
@@ -135,6 +140,42 @@ test('both lists dispatch the same PAINT selector', () => {
   assert.equal(paintCommand('Glass'), 'PAINT Glass');
   assert.ok(BUILTIN_MATERIALS.length >= 12);
   assert.equal(BUILTIN_MATERIALS[0].name, 'Red');
+});
+
+test('the built-in palette categories cover the frozen palette exactly, with no invented rows', () => {
+  const rows = builtinMaterialRows();
+  assert.equal(rows.length, BUILTIN_MATERIALS.length);
+  for (const material of BUILTIN_MATERIALS) {
+    assert.match(material.color, /^#[0-9a-f]{6}$/);
+    const transparency = material.transparency ?? 0;
+    assert.ok(transparency >= 0 && transparency <= 1, material.name);
+  }
+  assert.equal(new Set(rows.map(row => row.name)).size, rows.length, 'palette names are unique');
+
+  const categories = builtinMaterialCategories(rows);
+  assert.deepEqual(categories.map(category => category.id), ['opaque', 'transparent']);
+  const covered = categories.flatMap(category => category.rows.map(row => row.name));
+  assert.deepEqual(
+    [...covered].sort(),
+    BUILTIN_MATERIALS.map(material => material.name).sort(),
+    'every real row is listed and nothing else is',
+  );
+  assert.equal(new Set(covered).size, covered.length, 'a row appears in exactly one category');
+  for (const category of categories) {
+    for (const row of category.rows) {
+      if (category.id === 'opaque') assert.equal(row.transparency, 0, row.name);
+      else assert.ok(row.transparency > 0, row.name);
+    }
+  }
+});
+
+test('the browser/editor sphere style is a CSS gradient of the real colour, never a bitmap', () => {
+  for (const material of BUILTIN_MATERIALS) {
+    const style = materialSphereStyle(material.color, material.transparency ?? 0);
+    assert.match(style.backgroundImage, /^radial-gradient\(/);
+    assert.doesNotMatch(style.backgroundImage, /url\(|data:image/i);
+    assert.equal(style.opacity, 1 - (material.transparency ?? 0));
+  }
 });
 
 test('the palette and material edits pass chrome admission as typed', () => {
