@@ -17,6 +17,7 @@ use cad_resources::{ResourceLimits, XrefFileSource, XrefSourceError};
 
 mod attach_info;
 mod dir;
+mod preview;
 #[path = "tests_xref_nested.rs"]
 mod nested;
 mod runtime_path_and_units;

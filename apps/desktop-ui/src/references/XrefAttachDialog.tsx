@@ -18,8 +18,11 @@
 // path/path-type changes: Found in / Saved path show the host's real resolved
 // path when available (otherwise the lexical derivation), and Block Unit shows
 // the real source unit/factor read-only, with an unknown unit or old host
-// leaving the factor blank and the fields disabled. Preview stays an honest
-// empty placeholder. While the attach command is in flight it waits; on
+// leaving the factor blank and the fields disabled. Preview draws the source's
+// real model-space linework as inline SVG paths (from the host's bounded
+// wireframe preview), or shows a short neutral no-preview/loading sentence when
+// there is no drawable geometry or the host has no preview. While the attach
+// command is in flight it waits; on
 // failure the host's own words (or the local catalog key) are shown verbatim
 // and the typed inputs stay in place; on success the controller closes and
 // resets the dialog and the panel already renders the host's refreshed rows.
@@ -42,6 +45,7 @@ import {
   XREF_ATTACH_INFO_DEBOUNCE_MS,
 } from './xref-attach-info.ts';
 import type { XrefAttachInfoState } from './xref-attach-info.ts';
+import { attachPreviewDisplay } from './xref-preview.ts';
 import type { XrefAttachPhase } from './use-xref-attach.ts';
 import './xref-detach.css';
 
@@ -131,6 +135,7 @@ export function XrefAttachDialog({
   const refusals = attachInputRefusals(input);
   const pathInfo = attachPathInfoDisplay(infoState, { path, pathType });
   const blockUnit = attachBlockUnitDisplay(infoState, { path, pathType });
+  const previewDisplay = attachPreviewDisplay(infoState, { path, pathType });
   const unitLabelKey = blockUnit.available ? attachUnitLabelKey(blockUnit.unit) : null;
   const unitText = unitLabelKey === null ? '—' : t(unitLabelKey);
   const factorText = blockUnit.factor === null ? '—' : formatAttachFactor(blockUnit.factor);
@@ -256,13 +261,37 @@ export function XrefAttachDialog({
             <section className="xref-attach__column">
               <fieldset className="xref-attach__group">
                 <legend>{t('references.attach.preview_group')}</legend>
-                <div
-                  className="xref-attach__preview"
-                  aria-disabled="true"
-                  title={t('references.attach.preview_reason')}
-                >
-                  <span>{t('references.attach.preview_placeholder')}</span>
-                </div>
+                {previewDisplay.kind === 'preview' ? (
+                  <div className="xref-attach__preview xref-attach__preview--drawing">
+                    <svg
+                      className="xref-attach__preview-svg"
+                      viewBox={previewDisplay.model.viewBox}
+                      preserveAspectRatio="xMidYMid meet"
+                      role="img"
+                      aria-label={t(previewDisplay.ariaLabelKey)}
+                    >
+                      {previewDisplay.model.paths.map((shape, index) => (
+                        <path
+                          key={index}
+                          d={shape.d}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                    </svg>
+                    {previewDisplay.truncatedKey !== null ? (
+                      <p className="xref-attach__preview-status" role="status">
+                        {t(previewDisplay.truncatedKey)}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="xref-attach__preview xref-attach__preview--empty" role="status">
+                    <span>{t(previewDisplay.messageKey)}</span>
+                  </div>
+                )}
               </fieldset>
               <fieldset className="xref-attach__group">
                 <legend>{t('references.attach.type_label')}</legend>

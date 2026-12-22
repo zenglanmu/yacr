@@ -826,6 +826,16 @@ fn the_xref_attach_info_kind_round_trips_and_has_its_own_no_seam_word() {
         host_unit: "in".into(),
         factor: Some(1.0 / 25.4),
         factor_known: true,
+        preview: Some(crate::xref_attach_info::XrefAttachPreview {
+            entity_count: 1,
+            segment_count: 1,
+            truncated: false,
+            bounds: [0.0, 0.0, 1.0, 0.0],
+            paths: vec![crate::xref_attach_info::XrefAttachPreviewPath {
+                closed: false,
+                points: vec![[0.0, 0.5], [1.0, 0.5]],
+            }],
+        }),
     };
     let answer = HostReadAnswer::XrefAttachInfo(response);
     let value = serde_json::to_value(&answer).expect("serialize");
@@ -838,8 +848,27 @@ fn the_xref_attach_info_kind_round_trips_and_has_its_own_no_seam_word() {
     assert_eq!(value["sourceUnit"], "mm");
     assert_eq!(value["hostUnit"], "in");
     assert_eq!(value["factorKnown"], true);
+    assert_eq!(value["preview"]["entityCount"], 1);
+    assert_eq!(value["preview"]["segmentCount"], 1);
+    assert_eq!(value["preview"]["truncated"], false);
+    assert_eq!(value["preview"]["bounds"], serde_json::json!([0.0, 0.0, 1.0, 0.0]));
+    assert_eq!(value["preview"]["paths"][0]["closed"], false);
+    assert_eq!(value["preview"]["paths"][0]["points"][1], serde_json::json!([1.0, 0.5]));
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);
+
+    // Additive field: an older answer with no `preview` still decodes as null.
+    let mut legacy = serde_json::to_value(&answer).expect("serialize");
+    legacy
+        .as_object_mut()
+        .expect("object")
+        .remove("preview")
+        .expect("preview was present");
+    let decoded: HostReadAnswer = serde_json::from_value(legacy).expect("legacy decode");
+    match decoded {
+        HostReadAnswer::XrefAttachInfo(response) => assert_eq!(response.preview, None),
+        other => panic!("expected XrefAttachInfo, got {other:?}"),
+    }
 
     let error = HostReadSeam::default()
         .read(&request)

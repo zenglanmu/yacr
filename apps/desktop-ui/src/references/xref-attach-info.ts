@@ -8,7 +8,9 @@
 // path type. Nothing here guesses a unit or factor: an unknown unit is the
 // token `unknown`, a missing factor is `null` with `factorKnown: false`, and a
 // failed/old-host read falls back to the lexical path display with the Block
-// Unit fields disabled.
+// Unit fields disabled. The optional `preview` carries the source's real
+// model-space linework (normalized points plus real world bounds) or `null`
+// when there is none; an older host that omits the field decodes as `null`.
 import type { Invoke } from '../host/invoke.ts';
 import { attachPathInfo, parseXrefPathType } from './xref-attach.ts';
 import type { AttachPathInfo, XrefPathType } from './xref-attach.ts';
@@ -29,6 +31,40 @@ export const XREF_ATTACH_UNIT_TOKENS = Object.freeze([
 
 export type XrefAttachUnitToken = (typeof XREF_ATTACH_UNIT_TOKENS)[number];
 
+/** The largest preview path count the host may emit. */
+export const XREF_ATTACH_PREVIEW_MAX_PATHS = 256;
+
+/** The largest total preview point count the host may emit. */
+export const XREF_ATTACH_PREVIEW_MAX_POINTS = 4096;
+
+/**
+ * One real linework path from the source drawing's model space.
+ *
+ * `points` are normalized `0..1` independently per axis: X runs left→right and
+ * Y runs **bottom→top** (CAD Y up). `closed` means the path returns to its
+ * first point.
+ */
+export interface XrefAttachPreviewPath {
+  readonly closed: boolean;
+  readonly points: readonly (readonly [number, number])[];
+}
+
+/**
+ * The bounded wireframe preview of one referenced drawing.
+ *
+ * `bounds` is the real world-space `[minX, minY, maxX, maxY]` of the emitted
+ * linework; the paths are normalized against it. `entityCount` counts drawn
+ * entities, `segmentCount` emitted segments and `truncated` marks a dropped
+ * path/point cap. Nothing here is a thumbnail or a guessed shape.
+ */
+export interface XrefAttachPreview {
+  readonly entityCount: number;
+  readonly segmentCount: number;
+  readonly truncated: boolean;
+  readonly bounds: readonly [number, number, number, number];
+  readonly paths: readonly XrefAttachPreviewPath[];
+}
+
 /** One validated `cad_xref_attach_info` answer. */
 export interface XrefAttachInfoAnswer {
   readonly readOnly: true;
@@ -42,6 +78,8 @@ export interface XrefAttachInfoAnswer {
   readonly hostUnit: XrefAttachUnitToken;
   readonly factor: number | null;
   readonly factorKnown: boolean;
+  /** Real-geometry linework preview, or `null` when none is available. */
+  readonly preview: XrefAttachPreview | null;
 }
 
 export type XrefAttachInfoPhase = 'idle' | 'loading' | 'ready' | 'error';
@@ -76,6 +114,88 @@ function nullableString(value: unknown): { ok: boolean; value: string | null } {
   return { ok: true, value };
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isUnitCoordinate(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0 && value <= 1;
+}
+
+function parsePreviewPath(value: unknown): XrefAttachPreviewPath | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.closed !== 'boolean') return null;
+  if (!Array.isArray(value.points) || value.points.length < 2) return null;
+  const points: (readonly [number, number])[] = [];
+  for (const rawPoint of value.points) {
+    if (!Array.isArray(rawPoint) || rawPoint.length !== 2) return null;
+    const x = rawPoint[0];
+    const y = rawPoint[1];
+    if (!isUnitCoordinate(x) || !isUnitCoordinate(y)) return null;
+    points.push(Object.freeze([x, y] as const));
+  }
+  return Object.freeze({ closed: value.closed, points: Object.freeze(points) });
+}
+
+/**
+ * Parse the optional `preview` field.
+ *
+ * Absent or `null` is the honest no-preview state (old host or no drawable
+ * linework). A present preview is validated strictly: finite normalized
+ * coordinates in `0..1`, ordered bounds, at most 256 paths / 4096 points, and
+ * exact entity/segment counts. Any malformed preview refuses the whole answer
+ * instead of rendering invented linework.
+ */
+function parsePreview(value: unknown): { ok: boolean; value: XrefAttachPreview | null } {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (!isRecord(value)) return { ok: false, value: null };
+  const { entityCount, segmentCount, truncated, bounds, paths } = value;
+  if (!Number.isSafeInteger(entityCount) || (entityCount as number) < 0) {
+    return { ok: false, value: null };
+  }
+  if (!Number.isSafeInteger(segmentCount) || (segmentCount as number) < 0) {
+    return { ok: false, value: null };
+  }
+  const entityCountValue = entityCount as number;
+  const segmentCountValue = segmentCount as number;
+  if (typeof truncated !== 'boolean') return { ok: false, value: null };
+  if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(isFiniteNumber)) {
+    return { ok: false, value: null };
+  }
+  const [minX, minY, maxX, maxY] = bounds as [number, number, number, number];
+  if (maxX < minX || maxY < minY) return { ok: false, value: null };
+  if (!Number.isFinite(maxX - minX) || !Number.isFinite(maxY - minY)) {
+    return { ok: false, value: null };
+  }
+  if (!Array.isArray(paths) || paths.length === 0 || paths.length > XREF_ATTACH_PREVIEW_MAX_PATHS) {
+    return { ok: false, value: null };
+  }
+  const parsedPaths: XrefAttachPreviewPath[] = [];
+  let totalPoints = 0;
+  let totalSegments = 0;
+  for (const rawPath of paths) {
+    const path = parsePreviewPath(rawPath);
+    if (path === null) return { ok: false, value: null };
+    totalPoints += path.points.length;
+    if (totalPoints > XREF_ATTACH_PREVIEW_MAX_POINTS) return { ok: false, value: null };
+    totalSegments += path.closed ? path.points.length : path.points.length - 1;
+    parsedPaths.push(path);
+  }
+  if (entityCountValue !== parsedPaths.length || segmentCountValue !== totalSegments) {
+    return { ok: false, value: null };
+  }
+  return {
+    ok: true,
+    value: Object.freeze({
+      entityCount: entityCountValue,
+      segmentCount: segmentCountValue,
+      truncated: truncated as boolean,
+      bounds: Object.freeze([minX, minY, maxX, maxY] as const),
+      paths: Object.freeze(parsedPaths),
+    }),
+  };
+}
+
 /**
  * Parse one `cad_xref_attach_info` answer, or `null` when malformed.
  *
@@ -101,6 +221,8 @@ export function parseXrefAttachInfoAnswer(value: unknown): XrefAttachInfoAnswer 
   const sourceUnit = value.sourceUnit;
   const hostUnit = value.hostUnit;
   if (!isUnitToken(sourceUnit) || !isUnitToken(hostUnit)) return null;
+  const preview = parsePreview(value.preview);
+  if (!preview.ok) return null;
   const factorKnown = value.factorKnown;
   if (typeof factorKnown !== 'boolean') return null;
   const factor = value.factor;
@@ -113,6 +235,7 @@ export function parseXrefAttachInfoAnswer(value: unknown): XrefAttachInfoAnswer 
   if (pathType === 'none') {
     if (resolvedPath.value !== null || foundIn.value !== null || savedPath.value !== null) return null;
     if (parsedFormat !== null) return null;
+    if (preview.value !== null) return null;
   } else {
     if (resolvedPath.value === null || savedPath.value === null) return null;
     if (parsedFormat === null) return null;
@@ -129,6 +252,7 @@ export function parseXrefAttachInfoAnswer(value: unknown): XrefAttachInfoAnswer 
     hostUnit,
     factor: factorKnown ? factor as number : null,
     factorKnown,
+    preview: preview.value,
   });
 }
 

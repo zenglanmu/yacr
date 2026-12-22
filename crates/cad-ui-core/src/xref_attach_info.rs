@@ -14,6 +14,11 @@
 //! travel as the token `"unknown"`, `factor` is `null` and `factor_known` is
 //! `false`. A factor is only returned when both the source and the host drawing
 //! have a known unit; the math is the connector's one `xref_unit_factor`.
+//!
+//! The optional `preview` is the connector's bounded real-geometry linework
+//! projection (normalized points plus real world bounds); it is `null` when
+//! the source has no drawable linework, for path type `none`, and on answers
+//! from an older host that never sent the additively added field.
 
 use cad_domain::Unit;
 use serde::{Deserialize, Serialize};
@@ -50,6 +55,57 @@ pub fn attach_path_type_token(path_type: &cad_db::XrefPathType) -> &'static str 
     }
 }
 
+/// One normalized linework path of the source drawing's preview.
+///
+/// Points are normalized `0..1` independently per axis: X runs left to right
+/// and **Y runs bottom to top** (CAD Y up). The UI flips Y when it builds SVG
+/// path data. `closed` means the path returns to its first point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct XrefAttachPreviewPath {
+    pub closed: bool,
+    pub points: Vec<[f64; 2]>,
+}
+
+/// Bounded wireframe preview of one referenced drawing's model-space linework.
+///
+/// The geometry is the real source linework projected by the connector (never
+/// a thumbnail or an invented sketch). `bounds` is the real world-space
+/// `[minX, minY, maxX, maxY]` of the emitted geometry; each emitted path is
+/// normalized to `0..1` against that box. `entityCount` is the number of drawn
+/// entities, `segmentCount` the number of emitted segments (closed paths
+/// include the closing segment), and `truncated` is `true` when a path/point
+/// cap dropped further drawable geometry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct XrefAttachPreview {
+    pub entity_count: usize,
+    pub segment_count: usize,
+    pub truncated: bool,
+    pub bounds: [f64; 4],
+    pub paths: Vec<XrefAttachPreviewPath>,
+}
+
+/// Project the connector's preview into the wire shape.
+pub fn attach_preview_from_source(
+    preview: cad_app::xref_attach_info::XrefAttachPreview,
+) -> XrefAttachPreview {
+    XrefAttachPreview {
+        entity_count: preview.entity_count,
+        segment_count: preview.segment_count,
+        truncated: preview.truncated,
+        bounds: preview.bounds,
+        paths: preview
+            .paths
+            .into_iter()
+            .map(|path| XrefAttachPreviewPath {
+                closed: path.closed,
+                points: path.points,
+            })
+            .collect(),
+    }
+}
+
 /// The read-only source-unit/path answer for one Attach-dialog source.
 ///
 /// `path` is the requested path as typed (trimmed). `resolved_path`, `found_in`,
@@ -82,6 +138,11 @@ pub struct XrefAttachInfoResponse {
     pub factor: Option<f64>,
     /// Whether `factor` is a real computed ratio (never guessed).
     pub factor_known: bool,
+    /// Real-geometry linework preview, or `null` when there is no drawable
+    /// linework (empty/text-only source, old host, or path type `none`).
+    /// Absent on an older host's answer, which decodes as `null`.
+    #[serde(default)]
+    pub preview: Option<XrefAttachPreview>,
 }
 
 #[cfg(test)]
@@ -118,6 +179,7 @@ mod tests {
             host_unit: "in".into(),
             factor: Some(1.0 / 25.4),
             factor_known: true,
+            preview: None,
         };
         let value = serde_json::to_value(&response).expect("serialize");
         assert_eq!(value["readOnly"], true);
@@ -143,10 +205,89 @@ mod tests {
             host_unit: "mm".into(),
             factor: None,
             factor_known: false,
+            preview: None,
         };
         let value = serde_json::to_value(&unknown).expect("serialize");
         assert_eq!(value["sourceUnit"], "unknown");
         assert_eq!(value["factor"], serde_json::Value::Null);
         assert_eq!(value["factorKnown"], false);
+        assert_eq!(value["preview"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn the_preview_wire_shape_is_camel_case_and_an_old_answer_decodes_without_it() {
+        let response = XrefAttachInfoResponse {
+            read_only: true,
+            path: "refs/site.dxf".into(),
+            path_type: "relative".into(),
+            resolved_path: Some("/drawings/refs/site.dxf".into()),
+            found_in: Some("/drawings/refs".into()),
+            saved_path: Some("refs/site.dxf".into()),
+            format: Some("dxf".into()),
+            source_unit: "mm".into(),
+            host_unit: "mm".into(),
+            factor: Some(1.0),
+            factor_known: true,
+            preview: Some(XrefAttachPreview {
+                entity_count: 2,
+                segment_count: 5,
+                truncated: false,
+                bounds: [0.0, 0.0, 10.0, 10.0],
+                paths: vec![
+                    XrefAttachPreviewPath {
+                        closed: false,
+                        points: vec![[0.0, 0.0], [1.0, 0.5]],
+                    },
+                    XrefAttachPreviewPath {
+                        closed: true,
+                        points: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                    },
+                ],
+            }),
+        };
+        let value = serde_json::to_value(&response).expect("serialize");
+        assert_eq!(value["preview"]["entityCount"], 2);
+        assert_eq!(value["preview"]["segmentCount"], 5);
+        assert_eq!(value["preview"]["truncated"], false);
+        assert_eq!(value["preview"]["bounds"], serde_json::json!([0.0, 0.0, 10.0, 10.0]));
+        assert_eq!(value["preview"]["paths"][0]["closed"], false);
+        assert_eq!(
+            value["preview"]["paths"][1]["points"][2],
+            serde_json::json!([1.0, 1.0])
+        );
+        let decoded: XrefAttachInfoResponse = serde_json::from_value(value).expect("decode");
+        assert_eq!(decoded, response);
+
+        // An older host omits `preview` entirely; it must decode as null, not fail.
+        let mut old = serde_json::to_value(&response).expect("serialize");
+        old.as_object_mut()
+            .expect("object")
+            .remove("preview")
+            .expect("preview was present");
+        let decoded: XrefAttachInfoResponse =
+            serde_json::from_value(old).expect("old answer decodes");
+        assert_eq!(decoded.preview, None);
+    }
+
+    #[test]
+    fn the_connector_preview_projects_into_the_wire_shape() {
+        let projected = attach_preview_from_source(
+            cad_app::xref_attach_info::XrefAttachPreview {
+                entity_count: 1,
+                segment_count: 1,
+                truncated: true,
+                bounds: [0.0, 0.0, 2.0, 1.0],
+                paths: vec![cad_app::xref_attach_info::XrefAttachPreviewPath {
+                    closed: false,
+                    points: vec![[0.0, 0.0], [1.0, 1.0]],
+                }],
+            },
+        );
+        assert_eq!(projected.entity_count, 1);
+        assert_eq!(projected.segment_count, 1);
+        assert!(projected.truncated);
+        assert_eq!(projected.bounds, [0.0, 0.0, 2.0, 1.0]);
+        assert_eq!(projected.paths.len(), 1);
+        assert_eq!(projected.paths[0].points, vec![[0.0, 0.0], [1.0, 1.0]]);
     }
 }

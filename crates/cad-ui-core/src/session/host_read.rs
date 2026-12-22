@@ -56,8 +56,8 @@ use crate::scene::ScenesResponse;
 use crate::sheet_set::{SheetSetResponse, SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED};
 use crate::texture::TexturesResponse;
 use crate::xref_attach_info::{
-    attach_path_type_token, attach_unit_token, XrefAttachInfoResponse,
-    XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
+    attach_path_type_token, attach_preview_from_source, attach_unit_token,
+    XrefAttachInfoResponse, XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
 };
 
 use super::wire::QueueReads;
@@ -564,6 +564,7 @@ impl CadSession {
                 host_unit: host_token,
                 factor: None,
                 factor_known: false,
+                preview: None,
             });
         }
         let options = self.core.resources.xref_options(&self.core);
@@ -591,6 +592,7 @@ impl CadSession {
             host_unit: host_token,
             factor_known: factor.is_some(),
             factor,
+            preview: info.preview.map(attach_preview_from_source),
         })
     }
 

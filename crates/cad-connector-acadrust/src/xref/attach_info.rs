@@ -10,10 +10,16 @@
 //! The read is read-only and bounded: the path goes through the same lexical
 //! policy (`check_xref_path`) and carrier source as a runtime attach, only the
 //! one named source file is read, its byte size is checked against the runtime
-//! xref bound, and only the header's `$INSUNITS` value is projected. No
-//! database, document, revision, undo entry or selection is touched.
+//! xref bound, the header's `$INSUNITS` value is projected, and a bounded
+//! linework preview is derived from the temporary import database (see
+//! [`super::preview`]). No database, document, revision, undo entry or
+//! selection is touched.
 
 use super::runtime_load::{resolve_runtime_xref_path, same_file, RUNTIME_XREF_MAX_TOTAL_BYTES};
+pub use super::preview::{
+    XrefAttachPreview, XrefAttachPreviewPath, XREF_PREVIEW_CIRCLE_SEGMENTS,
+    XREF_PREVIEW_MAX_PATHS, XREF_PREVIEW_MAX_POINTS,
+};
 pub use super::unit_factor::xref_unit_factor;
 use super::*;
 
@@ -35,6 +41,9 @@ pub struct XrefAttachSourceInfo {
     pub found_in: Option<String>,
     /// The source drawing's `$INSUNITS` unit context.
     pub units: UnitContext,
+    /// Bounded real-geometry linework preview of the source's model space, or
+    /// `None` when the source has no drawable linework.
+    pub preview: Option<XrefAttachPreview>,
 }
 
 /// Why the dialog could not read the source drawing's unit/path information.
@@ -228,6 +237,11 @@ pub fn inspect_xref_attach_source(
     let format = detect_format(trimmed, &bytes)?;
     let format_name = format.as_str().to_string();
     let units = read_units(trimmed, &bytes, format)?;
+    // Read-only linework preview from the same source bytes through the same
+    // bounded importer the attach command uses. A source with no drawable
+    // geometry (or a preview-side import refusal) answers `None`; it never
+    // fails the unit/path read that already succeeded.
+    let preview = super::preview::preview_source_drawing(&bytes);
     let found_in = resolved
         .normalized_path
         .parent()
@@ -239,6 +253,7 @@ pub fn inspect_xref_attach_source(
         resolved_path: resolved.normalized_path.to_string_lossy().into_owned(),
         found_in,
         units,
+        preview,
     })
 }
 
