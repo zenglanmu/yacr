@@ -1,12 +1,14 @@
 // `ADCINSERT "<path>" <kind> "<name>" [REDEFINE]` local admission.
 //
 // Mirrors the host's quote-aware parser for the build extension that copies one
-// source block definition and its dependencies into the current drawing (or
-// redefines an existing block when the optional trailing `REDEFINE` is present):
-// three non-empty tokens plus an optional fourth `REDEFINE` token
-// (case-insensitive), no control characters, any kind token accepted at the
-// grammar level (the host refuses non-`BLOCK` kinds with
-// `adcinsert.kind_unsupported`). The path/name spelling is preserved by
+// source definition into the current drawing (or redefines an existing block
+// when the optional trailing `REDEFINE` is present): three non-empty tokens
+// plus an optional fourth `REDEFINE` token (case-insensitive), no control
+// characters. Any kind token is accepted at the grammar level; the host
+// supports `BLOCK`, `LAYER`, `LINETYPE` and `STYLE` (plus `TEXTSTYLE`/
+// `TEXT_STYLE`), refuses other kinds with `adcinsert.kind_unsupported`, and
+// refuses non-`BLOCK` kinds with the trailing flag with
+// `adcinsert.redefine_unsupported`. The path/name spelling is preserved by
 // `CASE_PRESERVING_ARGUMENTS`; semantics stay on the host.
 import { splitQuotedTokens } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';

@@ -8,10 +8,12 @@
 // styles parsed from a temporary import. Selecting a block enables Insert (and
 // each block row offers the same action), which sends `ADCINSERT "<path>" BLOCK
 // "<name>"` through the one command funnel and refreshes the content index.
-// Redefine (top and row actions) sends the same line with a trailing `REDEFINE`
-// and is enabled only when `cad_status.blocks` confirms a same-name block in the
-// current drawing; an older host without `blocks` stays disabled instead of
-// guessing a target. No thumbnail, no non-block insert and no second window.
+// Layers, linetypes and text styles are selectable too and insert with
+// `ADCINSERT "<path>" <LAYER|LINETYPE|STYLE> "<name>"`; dimension styles stay
+// disabled. Redefine (top and row actions) sends the same block line with a
+// trailing `REDEFINE` and is enabled only when `cad_status.blocks` confirms a
+// same-name block in the current drawing; an older host without `blocks` stays
+// disabled instead of guessing a target. No thumbnail and no second window.
 // History lists the locations visited during this session only.
 //
 // Search and Favorites stay disabled with a short title, and the Open Drawings
@@ -32,13 +34,13 @@ import {
   DESIGN_CENTER_PENDING_ACTIONS,
   DESIGN_CENTER_TABS,
   designCenterContentTotal,
+  designCenterContentHasDefinition,
   designCenterCurrentBlockExists,
   designCenterCurrentBlockMemberCount,
   designCenterEntryKindKey,
   designCenterEntrySizeText,
-  designCenterFlagText,
-  designCenterHexColor,
   designCenterHistorySnapshot,
+  designCenterInsertDefinitionCommand,
   designCenterInsertCommand,
   designCenterRedefineCommand,
   joinDesignCenterPath,
@@ -50,9 +52,12 @@ import {
 } from '../tools/design-center.ts';
 import type {
   DesignCenterContentAnswer,
+  DesignCenterDefinitionKind,
+  DesignCenterDefinitionSelection,
   DesignCenterFolderAnswer,
   DesignCenterTabId,
 } from '../tools/design-center.ts';
+import { DesignCenterDefinitionSections } from './DesignCenterDefinitionSections.tsx';
 import './design-center.css';
 
 interface DesignCenterPanelProps {
@@ -92,7 +97,9 @@ export function DesignCenterPanel({
   const [content, setContent] = useState<DesignCenterContentAnswer | null>(null);
   const [contentError, setContentError] = useState('');
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
+  const [selectedDefinition, setSelectedDefinition] = useState<DesignCenterDefinitionSelection | null>(null);
   const [inserting, setInserting] = useState(false);
+  const [insertTarget, setInsertTarget] = useState<'block' | 'definition'>('block');
   const [insertError, setInsertError] = useState('');
   const [redefining, setRedefining] = useState(false);
   const [redefineError, setRedefineError] = useState('');
@@ -119,6 +126,8 @@ export function DesignCenterPanel({
     setContentPhase('idle');
     setContentError('');
     setSelectedBlock(null);
+    setSelectedDefinition(null);
+    setInsertTarget('block');
     setInsertError('');
     setRedefineError('');
     setRedefineNoticeKey('');
@@ -164,6 +173,7 @@ export function DesignCenterPanel({
     setInputError(null);
     if (!keepSelection) {
       setSelectedBlock(null);
+      setSelectedDefinition(null);
       redefineWatch.current = false;
       redefineTarget.current = null;
     }
@@ -185,6 +195,10 @@ export function DesignCenterPanel({
         setSelectedBlock(previous => previous !== null && answer.blocks.some(block => block.name === previous)
           ? previous
           : null);
+        setSelectedDefinition(previous => previous !== null
+          && designCenterContentHasDefinition(answer, previous)
+          ? previous
+          : null);
       }
     } catch (reason) {
       if (contentSeq.current !== seq) return;
@@ -192,6 +206,7 @@ export function DesignCenterPanel({
       setContentError(reasonText(reason));
       setContentPhase('error');
       setSelectedBlock(null);
+      setSelectedDefinition(null);
     }
   }
 
@@ -215,23 +230,23 @@ export function DesignCenterPanel({
   }
 
   /**
-   * Submit `ADCINSERT "<path>" BLOCK "<name>"` through the one command funnel
-   * and refresh the inspected content index. A host refusal is shown verbatim
-   * from the next host status/command answer; nothing here fabricates success.
+   * Submit one `ADCINSERT ...` line through the one command funnel and refresh
+   * the inspected content index. A host refusal is shown verbatim from the
+   * next host status/command answer; nothing here fabricates success.
    */
-  async function insertBlock(sourcePath: string, blockName: string): Promise<void> {
+  async function submitInsertLine(
+    sourcePath: string,
+    line: string,
+    target: 'block' | 'definition',
+  ): Promise<void> {
     if (inserting || redefining || contentBusy) return;
-    const line = designCenterInsertCommand(sourcePath, blockName);
-    if (line === null) {
-      setInsertError(t('design_center.insert.invalid_name'));
-      return;
-    }
     redefineWatch.current = false;
     setRedefineError('');
     setRedefineNoticeKey('');
     const status = shell.status as { readonly error?: unknown } | null;
     insertBaseline.current = status !== null && typeof status.error === 'string' ? status.error : '';
     insertWatch.current = true;
+    setInsertTarget(target);
     setInsertError('');
     setInserting(true);
     try {
@@ -245,6 +260,53 @@ export function DesignCenterPanel({
     } finally {
       setInserting(false);
     }
+  }
+
+  /**
+   * Insert one block definition (`ADCINSERT "<path>" BLOCK "<name>"`).
+   */
+  async function insertBlock(sourcePath: string, blockName: string): Promise<void> {
+    if (inserting || redefining || contentBusy) return;
+    const line = designCenterInsertCommand(sourcePath, blockName);
+    if (line === null) {
+      setInsertTarget('block');
+      setInsertError(t('design_center.insert.invalid_name'));
+      return;
+    }
+    await submitInsertLine(sourcePath, line, 'block');
+  }
+
+  /**
+   * Insert one layer, linetype or text style
+   * (`ADCINSERT "<path>" <LAYER|LINETYPE|STYLE> "<name>"`).
+   */
+  async function insertDefinition(
+    sourcePath: string,
+    kind: DesignCenterDefinitionKind,
+    name: string,
+  ): Promise<void> {
+    if (inserting || redefining || contentBusy) return;
+    const line = designCenterInsertDefinitionCommand(sourcePath, kind, name);
+    if (line === null) {
+      setInsertTarget('definition');
+      setInsertError(t('design_center.insert.invalid_definition_name'));
+      return;
+    }
+    await submitInsertLine(sourcePath, line, 'definition');
+  }
+
+  /**
+   * Select one layer/linetype/text style row and clear the block selection so
+   * the top Insert action targets exactly one definition.
+   */
+  function selectDefinition(kind: DesignCenterDefinitionKind, name: string): void {
+    setSelectedBlock(null);
+    setSelectedDefinition({ kind, name });
+    setInsertError('');
+    setRedefineError('');
+    setRedefineNoticeKey('');
+    redefineWatch.current = false;
+    redefineTarget.current = null;
   }
 
   /**
@@ -379,16 +441,26 @@ export function DesignCenterPanel({
   const pendingTitle = t('design_center.pending.note');
   const busy = phase === 'loading';
   const contentBusy = contentPhase === 'loading';
-  const yes = t('design_center.content.yes');
-  const no = t('design_center.content.no');
-  const unavailable = t('design_center.size.unavailable');
-  const insertLine = content !== null && selectedBlock !== null
+  const blockInsertLine = content !== null && selectedBlock !== null
     ? designCenterInsertCommand(content.path, selectedBlock)
     : null;
+  const definitionInsertLine = content !== null && selectedDefinition !== null
+    ? designCenterInsertDefinitionCommand(
+      content.path,
+      selectedDefinition.kind,
+      selectedDefinition.name,
+    )
+    : null;
+  const insertLine = blockInsertLine ?? definitionInsertLine;
+  const hasInsertSelection = selectedBlock !== null || selectedDefinition !== null;
+  const hasNonBlockDefinitions = content !== null
+    && (content.layers.length > 0 || content.linetypes.length > 0 || content.textStyles.length > 0);
+  const hasInsertableDefinitions = content !== null
+    && (content.blocks.length > 0 || hasNonBlockDefinitions);
   const selectedBlockRow = content !== null && selectedBlock !== null
     ? content.blocks.find(block => block.name === selectedBlock) ?? null
     : null;
-  const insertReady = contentPhase === 'ready' && content !== null && selectedBlock !== null
+  const insertReady = contentPhase === 'ready' && content !== null && hasInsertSelection
     && insertLine !== null;
   const canInsert = insertReady && insertLine !== null && !inserting && !redefining && !contentBusy
     && shell.canCommand(insertLine);
@@ -396,11 +468,19 @@ export function DesignCenterPanel({
     ? insertLine
     : contentPhase !== 'ready' || content === null
       ? t('design_center.insert.unavailable')
-      : selectedBlock === null
-        ? t('design_center.insert.select_block')
-        : insertLine === null
-          ? t('design_center.insert.invalid_name')
-          : t('design_center.insert.unavailable');
+      : !hasInsertableDefinitions
+        ? t('design_center.insert.none')
+        : !hasInsertSelection
+          ? t(hasNonBlockDefinitions
+            ? 'design_center.insert.select_item'
+            : 'design_center.insert.select_block')
+          : insertLine === null
+            ? t(selectedDefinition !== null
+              ? 'design_center.insert.invalid_definition_name'
+              : 'design_center.insert.invalid_name')
+            : !shell.canCommand(insertLine) || inserting || redefining || contentBusy
+              ? t('design_center.insert.disabled')
+              : t('design_center.insert.unavailable');
   const redefineLine = content !== null && selectedBlock !== null
     ? designCenterRedefineCommand(content.path, selectedBlock)
     : null;
@@ -447,8 +527,15 @@ export function DesignCenterPanel({
             disabled={!canInsert}
             title={insertTitle}
             onClick={() => {
-              if (canInsert && content !== null && selectedBlock !== null) {
+              if (!canInsert || content === null) return;
+              if (selectedBlock !== null) {
                 void insertBlock(content.path, selectedBlock);
+              } else if (selectedDefinition !== null) {
+                void insertDefinition(
+                  content.path,
+                  selectedDefinition.kind,
+                  selectedDefinition.name,
+                );
               }
             }}
           >
@@ -662,7 +749,11 @@ export function DesignCenterPanel({
                 </div>
 
                 {inserting ? (
-                  <p className="design-center__status" role="status">{t('design_center.insert.inserting')}</p>
+                  <p className="design-center__status" role="status">
+                    {t(insertTarget === 'definition'
+                      ? 'design_center.insert.inserting_definition'
+                      : 'design_center.insert.inserting')}
+                  </p>
                 ) : null}
 
                 {redefining ? (
@@ -675,7 +766,11 @@ export function DesignCenterPanel({
 
                 {insertError !== '' ? (
                   <div className="design-center__error" role="alert" data-testid="design-center-insert-error">
-                    <p>{t('design_center.insert.failed')}</p>
+                    <p>
+                      {t(insertTarget === 'definition'
+                        ? 'design_center.insert.failed_definition'
+                        : 'design_center.insert.failed')}
+                    </p>
                     <pre className="design-center__reason">{insertError}</pre>
                   </div>
                 ) : null}
@@ -753,6 +848,7 @@ export function DesignCenterPanel({
                                           : 'design-center__block'}
                                         onClick={() => {
                                           setSelectedBlock(block.name);
+                                          setSelectedDefinition(null);
                                           setInsertError('');
                                           setRedefineError('');
                                           setRedefineNoticeKey('');
@@ -795,135 +891,18 @@ export function DesignCenterPanel({
                           )}
                         </section>
 
-                        <section className="design-center__content-section" data-testid="design-center-content-layers">
-                          <h4>
-                            {t('design_center.content.layers')}
-                            <span className="design-center__count">{content.counts.layers}</span>
-                          </h4>
-                          {content.layers.length === 0 ? (
-                            <p className="quick-view__empty">{t('design_center.content.empty.layers')}</p>
-                          ) : (
-                            <table className="design-center__grid">
-                              <thead>
-                                <tr>
-                                  <th scope="col">{t('design_center.content.column.name')}</th>
-                                  <th scope="col">{t('design_center.content.column.visible')}</th>
-                                  <th scope="col">{t('design_center.content.column.locked')}</th>
-                                  <th scope="col">{t('design_center.content.column.color')}</th>
-                                  <th scope="col">{t('design_center.content.column.linetype')}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {content.layers.map((layer, index) => (
-                                  <tr key={`${layer.name}:${index}`}>
-                                    <th scope="row">{layer.name}</th>
-                                    <td>{designCenterFlagText(layer.visible, yes, no, unavailable)}</td>
-                                    <td>{designCenterFlagText(layer.locked, yes, no, unavailable)}</td>
-                                    <td>{designCenterHexColor(layer.colorRgb)}</td>
-                                    <td>{layer.linetype}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </section>
-
-                        <section className="design-center__content-section" data-testid="design-center-content-linetypes">
-                          <h4>
-                            {t('design_center.content.linetypes')}
-                            <span className="design-center__count">{content.counts.linetypes}</span>
-                          </h4>
-                          {content.linetypes.length === 0 ? (
-                            <p className="quick-view__empty">{t('design_center.content.empty.linetypes')}</p>
-                          ) : (
-                            <table className="design-center__grid">
-                              <thead>
-                                <tr>
-                                  <th scope="col">{t('design_center.content.column.name')}</th>
-                                  <th scope="col">{t('design_center.content.column.pattern')}</th>
-                                  <th scope="col">{t('design_center.content.column.complex')}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {content.linetypes.map((linetype, index) => (
-                                  <tr key={`${linetype.name}:${index}`}>
-                                    <th scope="row">{linetype.name}</th>
-                                    <td>
-                                      {linetype.pattern.length === 0
-                                        ? t('design_center.content.continuous')
-                                        : linetype.pattern.map(element => String(element)).join(', ')}
-                                    </td>
-                                    <td>{designCenterFlagText(linetype.complex, yes, no, unavailable)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </section>
-
-                        <section className="design-center__content-section" data-testid="design-center-content-textstyles">
-                          <h4>
-                            {t('design_center.content.text_styles')}
-                            <span className="design-center__count">{content.counts.textStyles}</span>
-                          </h4>
-                          {content.textStyles.length === 0 ? (
-                            <p className="quick-view__empty">{t('design_center.content.empty.text_styles')}</p>
-                          ) : (
-                            <table className="design-center__grid">
-                              <thead>
-                                <tr>
-                                  <th scope="col">{t('design_center.content.column.name')}</th>
-                                  <th scope="col">{t('design_center.content.column.fonts')}</th>
-                                  <th scope="col">{t('design_center.content.column.height')}</th>
-                                  <th scope="col">{t('design_center.content.column.annotative')}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {content.textStyles.map((style, index) => (
-                                  <tr key={`${style.name}:${index}`}>
-                                    <th scope="row">{style.name}</th>
-                                    <td>{style.fonts.length === 0 ? unavailable : style.fonts.join(', ')}</td>
-                                    <td>{style.height === null ? unavailable : String(style.height)}</td>
-                                    <td>{designCenterFlagText(style.annotative, yes, no, unavailable)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </section>
-
-                        <section className="design-center__content-section" data-testid="design-center-content-dimstyles">
-                          <h4>
-                            {t('design_center.content.dim_styles')}
-                            <span className="design-center__count">{content.counts.dimStyles}</span>
-                          </h4>
-                          {content.dimStyles.length === 0 ? (
-                            <p className="quick-view__empty">{t('design_center.content.empty.dim_styles')}</p>
-                          ) : (
-                            <table className="design-center__grid">
-                              <thead>
-                                <tr>
-                                  <th scope="col">{t('design_center.content.column.name')}</th>
-                                  <th scope="col">{t('design_center.content.column.text_height')}</th>
-                                  <th scope="col">{t('design_center.content.column.arrow_size')}</th>
-                                  <th scope="col">{t('design_center.content.column.scale')}</th>
-                                  <th scope="col">{t('design_center.content.column.text_style')}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {content.dimStyles.map((style, index) => (
-                                  <tr key={`${style.name}:${index}`}>
-                                    <th scope="row">{style.name}</th>
-                                    <td>{String(style.textHeight)}</td>
-                                    <td>{String(style.arrowSize)}</td>
-                                    <td>{String(style.scale)}</td>
-                                    <td>{style.textStyle}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </section>
+                        <DesignCenterDefinitionSections
+                          content={content}
+                          selected={selectedDefinition}
+                          busy={inserting || redefining || contentBusy}
+                          canCommand={shell.canCommand}
+                          onSelect={selectDefinition}
+                          onInsert={(kind, name) => {
+                            if (content !== null) {
+                              void insertDefinition(content.path, kind, name);
+                            }
+                          }}
+                        />
                       </div>
                     )}
                   </div>

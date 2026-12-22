@@ -743,7 +743,7 @@ fn adcredefine_refuses_an_unsupported_kind_without_writes() {
         source_with(source_dxf("TITLE", "INNER", 0.0, 0.0)),
     );
     if let CommandPayload::DesignCenterInsert(command) = &mut payload {
-        command.kind = "LAYER".to_string();
+        command.kind = "DIMSTYLE".to_string();
     }
     let error = app
         .execute(

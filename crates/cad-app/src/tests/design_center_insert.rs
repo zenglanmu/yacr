@@ -334,8 +334,8 @@ fn adcinsert_refuses_an_existing_block_name_without_writes() {
 fn adcinsert_refuses_unsupported_kind_without_writes() {
     let (mut app, mut session) = application_with_document();
     let before_revision = revision(&app);
-    let error = run(&mut app, &mut session, "LAYER", "WALLS", source())
-        .expect_err("non-BLOCK kind must refuse");
+    let error = run(&mut app, &mut session, "DIMSTYLE", "Standard", source())
+        .expect_err("unsupported kind must refuse");
     assert!(
         refusal_message(&error).starts_with("adcinsert.kind_unsupported"),
         "{error}"

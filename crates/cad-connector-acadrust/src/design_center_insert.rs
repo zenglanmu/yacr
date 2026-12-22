@@ -117,7 +117,10 @@ fn detect_format(bytes: &[u8]) -> Result<(), String> {
     )
 }
 
-fn import_source(file_name: &str, bytes: &[u8]) -> Result<crate::ImportedDrawing, String> {
+pub(crate) fn import_source(
+    file_name: &str,
+    bytes: &[u8],
+) -> Result<crate::ImportedDrawing, String> {
     let trimmed = file_name.trim();
     let name = trimmed
         .rsplit(['/', '\\'])

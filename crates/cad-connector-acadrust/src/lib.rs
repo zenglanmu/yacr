@@ -53,6 +53,8 @@ pub use export::{DESCRIPTOR_DWG, DESCRIPTOR_DXF};
 pub mod design_center;
 /// Read-only extraction of one source block and its dependencies for `ADCINSERT`.
 pub mod design_center_insert;
+/// Read-only extraction of one source layer / linetype / text style for `ADCINSERT`.
+pub mod design_center_definition;
 /// Read-only CTB/STB plot style table inspection (acadrust `plot_style`).
 pub mod plot_style;
 /// Read-only Sheet Set (DST) inspection (acadrust `sheet_set`).

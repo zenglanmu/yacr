@@ -1,12 +1,14 @@
-//! `ADCINSERT <path> BLOCK <name> [REDEFINE]`: copy one source block and its
-//! dependencies into the current drawing, or redefine an existing block in
-//! place when the trailing `REDEFINE` token is present.
+//! `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy one source block and its
+//! dependencies into the current drawing (or redefine an existing block in place
+//! when the trailing `REDEFINE` token is present), or copy one source layer,
+//! linetype or text style through `design_center_definition`.
 //!
 //! The typed line is parsed in `cad-ui-core`, which carries the host file source
 //! in the payload (the session never touches the filesystem). This handler:
 //!
-//! 1. validates the typed shape and refuses a non-`BLOCK` kind
-//!    (`adcinsert.kind_unsupported`), an insert name that already exists in the
+//! 1. validates the typed shape and refuses an unsupported kind
+//!    (`adcinsert.kind_unsupported`), `REDEFINE` on a non-`BLOCK` kind
+//!    (`adcinsert.redefine_unsupported`), an insert name that already exists in the
 //!    current drawing (`adcinsert.block_exists`), a missing redefine target
 //!    (`adcinsert.block_missing`), an unsupported redefine target (dynamic,
 //!    anonymous or xref-dependent; `adcinsert.block_unsupported`), a carrier
@@ -30,8 +32,8 @@
 //!    undo step) and only then replaces the open document.
 //!
 //! Refusals after the first mutation attempt still write nothing: all candidate
-//! work happens on a clone that is dropped on error. Non-`BLOCK` kinds stay
-//! unsupported.
+//! work happens on a clone that is dropped on error. Dimension styles stay
+//! unsupported, and `REDEFINE` remains block-only.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -40,6 +42,7 @@ use std::sync::Arc;
 use super::*;
 use crate::app_drawing::next_transaction_id;
 use crate::app_utility::document_drawing;
+use cad_connector_acadrust::design_center_definition::DesignCenterDefinitionKind;
 use cad_connector_acadrust::design_center_insert::{
     DesignCenterBlockBundle, DesignCenterBlockCopy,
 };
@@ -56,6 +59,7 @@ use cad_history::{DrawingPatch, DrawingUndoRecord};
 
 /// The rows copied for one bundle's dependencies plus the maps that remap the
 /// copied members onto them.
+#[derive(Default)]
 pub(crate) struct CopiedDependencies {
     pub(crate) layer_map: HashMap<LayerId, LayerId>,
     pub(crate) style_map: HashMap<StyleId, StyleId>,
@@ -70,10 +74,61 @@ pub(crate) struct CopiedDependencies {
     pub(crate) dim_style_patches: Vec<cad_db::DimStylePatch>,
 }
 
+/// Read one user-named source drawing through the payload's host file source,
+/// enforcing the same bounded, no-filesystem and stable `adcinsert.*` refusals
+/// for the block and non-block paths.
+pub(crate) fn read_design_center_source(
+    payload: &DesignCenterInsertCommand,
+    path: &str,
+) -> CadResult<Arc<[u8]>> {
+    let Some(source) = payload.source.as_ref() else {
+        return Err(CadError::InvalidInput(
+            "adcinsert.no-file-access: this host has no user-named drawing file source; the \
+             source file cannot be read"
+                .into(),
+        ));
+    };
+    let bytes = match source.read(Path::new(path), DESIGN_CENTER_INSERT_MAX_BYTES) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => {
+            return Err(CadError::InvalidInput(
+                "adcinsert.no-file-access: this host has no filesystem for a user-named drawing \
+                 file; the source file cannot be read"
+                    .into(),
+            ))
+        }
+        Err(DesignCenterFileError::Missing(reason)) => {
+            return Err(CadError::InvalidInput(format!(
+                "adcinsert.path_missing: {path}: {reason}"
+            )))
+        }
+        Err(DesignCenterFileError::Unreadable(reason)) => {
+            return Err(CadError::InvalidInput(format!(
+                "adcinsert.unreadable: {path}: {reason}"
+            )))
+        }
+        Err(DesignCenterFileError::TooLarge { size, limit }) => {
+            return Err(CadError::InvalidInput(format!(
+                "adcinsert.too_large: {path} is {size} bytes; the limit is {limit} bytes"
+            )))
+        }
+    };
+    if bytes.len() as u64 > DESIGN_CENTER_INSERT_MAX_BYTES {
+        return Err(CadError::InvalidInput(format!(
+            "adcinsert.too_large: {path} is {} bytes; the limit is \
+             {DESIGN_CENTER_INSERT_MAX_BYTES} bytes",
+            bytes.len()
+        )));
+    }
+    Ok(bytes)
+}
+
 impl Application {
     /// `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy one ordinary block
     /// definition and its dependencies into the current drawing in one
-    /// transaction, or redefine an existing block definition in place.
+    /// transaction, or redefine an existing block definition in place. The
+    /// non-block kinds (`LAYER`, `LINETYPE`, `STYLE`) are dispatched to
+    /// `design_center_definition`; `REDEFINE` stays block-only.
     pub(crate) fn design_center_insert(
         &mut self,
         _session: &mut SessionState,
@@ -118,32 +173,88 @@ impl Application {
             )));
         }
         let kind = payload.kind.trim();
-        if !kind.eq_ignore_ascii_case("BLOCK") {
+        let is_block = kind.eq_ignore_ascii_case("BLOCK");
+        let definition_kind = if is_block {
+            None
+        } else if let Some(kind) = DesignCenterDefinitionKind::parse(kind) {
+            Some(kind)
+        } else {
             return Err(CadError::InvalidInput(format!(
-                "adcinsert.kind_unsupported: ADCINSERT copies BLOCK definitions only; `{}` is \
-                 not supported",
-                kind
+                "adcinsert.kind_unsupported: ADCINSERT copies BLOCK, LAYER, LINETYPE and STYLE \
+                 definitions; `{kind}` is not supported"
             )));
-        }
+        };
         let name = payload.name.trim();
         if name.is_empty() {
             return Err(CadError::InvalidInput(
-                "adcinsert.invalid_name: ADCINSERT needs a non-empty block name".into(),
+                if is_block {
+                    "adcinsert.invalid_name: ADCINSERT needs a non-empty block name".to_string()
+                } else {
+                    "adcinsert.invalid_name: ADCINSERT needs a non-empty definition name"
+                        .to_string()
+                },
             ));
         }
         if name.contains(['\r', '\n']) {
             return Err(CadError::InvalidInput(
-                "adcinsert.invalid_name: the block name must be a single line".into(),
+                if is_block {
+                    "adcinsert.invalid_name: the block name must be a single line".to_string()
+                } else {
+                    "adcinsert.invalid_name: the definition name must be a single line".to_string()
+                },
             ));
         }
         let characters = name.chars().count();
         if characters > MAX_TOOL_TEXT_CHARS {
             return Err(CadError::InvalidInput(format!(
                 "adcinsert.invalid_name: ADCINSERT allows at most {MAX_TOOL_TEXT_CHARS} \
-                 characters in the block name, got {characters}"
+                 characters in the {} name, got {characters}",
+                if is_block { "block" } else { "definition" }
+            )));
+        }
+        if definition_kind.is_some() && payload.redefine {
+            return Err(CadError::InvalidInput(format!(
+                "adcinsert.redefine_unsupported: REDEFINE only applies to BLOCK definitions; \
+                 `{kind}` definitions cannot be redefined"
             )));
         }
         let drawing = document_drawing(self, command)?.as_ref().clone();
+        if let Some(definition_kind) = definition_kind {
+            if let Some((existing_name, id)) =
+                crate::design_center_definition::design_center_definition_exists(
+                    &drawing,
+                    definition_kind,
+                    name,
+                )
+            {
+                return Err(crate::design_center_definition::design_center_item_exists_error(
+                    definition_kind,
+                    &existing_name,
+                    id,
+                ));
+            }
+            if definition_kind == DesignCenterDefinitionKind::Linetype
+                && name.eq_ignore_ascii_case(cad_db::DEFAULT_LINETYPE_NAME)
+            {
+                return Err(CadError::InvalidInput(format!(
+                    "adcinsert.definition_unsupported: linetype '{}' is the drawing's default \
+                     linetype and cannot be inserted as a new table row",
+                    cad_db::DEFAULT_LINETYPE_NAME
+                )));
+            }
+            let bytes = read_design_center_source(payload, path)?;
+            let bundle =
+                cad_connector_acadrust::design_center_definition::extract_design_center_definition(
+                    path,
+                    &bytes,
+                    definition_kind,
+                    name,
+                )
+                .map_err(CadError::InvalidInput)?;
+            return crate::design_center_definition::merge_design_center_definition(
+                self, command, &drawing, &bundle, path,
+            );
+        }
         let redefine_target = if payload.redefine {
             let existing = drawing.block_by_name(name).ok_or_else(|| {
                 CadError::InvalidInput(format!(
@@ -169,45 +280,7 @@ impl Application {
             }
             None
         };
-        let Some(source) = payload.source.as_ref() else {
-            return Err(CadError::InvalidInput(
-                "adcinsert.no-file-access: this host has no user-named drawing file source; the \
-                 source file cannot be read"
-                    .into(),
-            ));
-        };
-        let bytes = match source.read(Path::new(path), DESIGN_CENTER_INSERT_MAX_BYTES) {
-            Ok(Some(bytes)) => bytes,
-            Ok(None) => {
-                return Err(CadError::InvalidInput(
-                    "adcinsert.no-file-access: this host has no filesystem for a user-named \
-                     drawing file; the source file cannot be read"
-                        .into(),
-                ))
-            }
-            Err(DesignCenterFileError::Missing(reason)) => {
-                return Err(CadError::InvalidInput(format!(
-                    "adcinsert.path_missing: {path}: {reason}"
-                )))
-            }
-            Err(DesignCenterFileError::Unreadable(reason)) => {
-                return Err(CadError::InvalidInput(format!(
-                    "adcinsert.unreadable: {path}: {reason}"
-                )))
-            }
-            Err(DesignCenterFileError::TooLarge { size, limit }) => {
-                return Err(CadError::InvalidInput(format!(
-                    "adcinsert.too_large: {path} is {size} bytes; the limit is {limit} bytes"
-                )))
-            }
-        };
-        if bytes.len() as u64 > DESIGN_CENTER_INSERT_MAX_BYTES {
-            return Err(CadError::InvalidInput(format!(
-                "adcinsert.too_large: {path} is {} bytes; the limit is \
-                 {DESIGN_CENTER_INSERT_MAX_BYTES} bytes",
-                bytes.len()
-            )));
-        }
+        let bytes = read_design_center_source(payload, path)?;
         let bundle = cad_connector_acadrust::design_center_insert::extract_design_center_block(
             path, &bytes, name,
         )
