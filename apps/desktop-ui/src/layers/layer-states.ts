@@ -105,7 +105,7 @@ export type LayerStateManagerActionId =
 /**
  * How much of one button this build really does.
  *
- * * `real` — dispatches a real host write: `New...` focuses the inline form that
+ * * `real` — dispatches a real host write: `New...` opens the naming dialog that
  *   saves through `LAYERSTATE SAVE <name>`, `Update` re-saves the current layer
  *   table under the selected name (the host replaces that snapshot), `Delete`
  *   uses the two-step confirmation and `LAYERSTATE DELETE <name>`, `Export...`

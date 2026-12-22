@@ -1,10 +1,11 @@
 // Layer States Manager P1 contract: wire normalisation (description/space/raw
 // mask/captured layers), typed LAYERSTATE builders for New/Update/Rename plus
-// the existing actions, mask-bit helpers, read-back verdicts, the Manager and
-// Edit dialogs read as source (no DOM), and bilingual catalog keys.
+// the existing actions, mask-bit helpers, read-back verdicts and the pure
+// list/space view model. The component and catalog parity suite lives in
+// layer-states-ui.test.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog } from './helpers.ts';
 import {
   LAYER_STATES_COMMAND,
   LAYER_STATE_MANAGER_ACTIONS,
@@ -39,6 +40,11 @@ import {
 } from '../src/layers/layer-states.ts';
 import { isLayerStateArgument } from '../src/commands/argument-3d-and-leader-grammar.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
+import {
+  LAYER_STATE_EMPTY_CELL,
+  LAYER_STATE_LIST_COLUMN_KEYS,
+  layerStateSpaceLabelKey,
+} from '../src/layers/layer-states-view.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -645,335 +651,20 @@ test('the local LAYERSTATE grammar admits all real options and the text tail kee
   assert.equal(commandTextForHost(splitCommandText('LAYERSTATESAVE Plan A'), 'LAYERSTATESAVE Plan A'), 'LAYERSTATESAVE Plan A');
 });
 
-test('the dialog reads cad_layer_states, writes via the shared funnel and is a portalled modal', async () => {
-  const dialog = await readModule('components/LayerStatesDialog.tsx');
-  assert.ok((await readModule('layers/layer-states.ts')).includes("export const LAYER_STATES_COMMAND = 'cad_layer_states'"));
-  assert.ok(dialog.includes('readLayerStates(invoke)'));
-  assert.ok(dialog.includes('shell.submitCommand(line)'), 'writes stay on the one command funnel');
-  assert.ok(dialog.includes("import { createPortal } from 'react-dom'"));
-  assert.ok(dialog.includes('document.body'));
-  assert.ok(dialog.includes('role="dialog"'));
-  assert.ok(dialog.includes('aria-modal="true"'));
-  assert.ok(dialog.includes('aria-labelledby="layer-states-title"'));
-  assert.ok(dialog.includes('aria-describedby="layer-states-hint"'));
-  assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
-  assert.ok(dialog.includes('event.stopPropagation()'));
-  assert.ok(dialog.includes('confirmDelete'), 'delete is a two-step confirmation inside the dialog');
-  assert.ok(dialog.includes('void runSave()'));
-  assert.ok(dialog.includes('runRestoreOrDelete(\'restore\''), 'double-click/row restore shares the action path');
-  assert.ok(dialog.includes('runRestoreOrDelete(\'delete\''));
-  assert.ok(dialog.includes('onChanged?.()'));
-  assert.ok(dialog.includes("t('layers.states.read_failed'"));
-  assert.ok(dialog.includes("t('layers.states.write_failed'"));
-  assert.ok(dialog.includes('nameRef.current?.focus?.({ preventScroll: true })'));
-  assert.ok(dialog.includes('if (loading || initialFocusDone.current) return;'), 'focus lands after loading enables the field');
-  assert.ok(dialog.includes('const focusNewState = useCallback('));
-  assert.ok(dialog.includes('nameRef.current?.select?.()'));
-  assert.ok(dialog.includes('onClick={focusNewState}'));
-});
-
-test('the Manager shows real metadata columns and writes description/mask via New/Update', async () => {
-  const dialog = await readModule('components/LayerStatesDialog.tsx');
-  const wire = await readModule('layers/layer-states.ts');
-  // Columns and row cells come from the host answer, never invented values.
-  for (const key of ['layers.states.col_layers', 'layers.states.col_description', 'layers.states.col_space']) {
-    assert.ok(dialog.includes(`t('${key}')`), `column ${key}`);
+test('the list columns follow the official order and raw space values become readable labels', () => {
+  assert.deepEqual(
+    LAYER_STATE_LIST_COLUMN_KEYS.map(key => en[key]),
+    ['Name', 'Space', 'Same as DWG', 'Description'],
+  );
+  for (const key of LAYER_STATE_LIST_COLUMN_KEYS) {
+    assert.ok(zh[key]?.trim(), `zh ${key}`);
+    assert.ok(en[key]?.trim(), `en ${key}`);
   }
-  assert.ok(dialog.includes("t('layers.states.space_raw_value'"));
-  assert.ok(dialog.includes('row.spaceRaw ?? 0'));
-  assert.ok(dialog.includes('row.description'));
-  assert.equal(dialog.includes('>Model<'), false, 'the raw space cell is never labelled Model');
-  assert.equal(dialog.includes('>Layout<'), false, 'the raw space cell is never labelled Layout');
-  // New/Update metadata builder and expected read-back.
-  assert.ok(wire.includes('export function layerStateSaveCommand('));
-  assert.ok(wire.includes('export function layerStateUpdateCommand('));
-  assert.ok(dialog.includes('id="layer-states-description"'));
-  assert.ok(dialog.includes('descriptionDraft'));
-  assert.ok(dialog.includes('layerStateSaveCommand(name, description, maskDraft)'));
-  assert.ok(dialog.includes('layerStateUpdateCommand(name, description, maskDraft)'));
-  assert.ok(dialog.includes('normalizeLayerStateDescription(descriptionDraft)'));
-  assert.ok(dialog.includes('confirmLayerStateUpdate(name, await liveLayerCount(invoke), latest, description, maskDraft)'));
-  assert.ok(dialog.includes("t('layers.states.description_invalid'"));
-  assert.ok(dialog.includes("t('layers.states.update_metadata_mismatch'"));
-  assert.ok(dialog.includes("'layers.states.save_unconfirmed'"));
-  assert.ok(wire.includes('refreshLayers(invoke)'), 'the live layer count cross-checks the snapshot size');
-  // The 11 property checkboxes mirror and write the real restore-mask bits.
-  assert.ok(dialog.includes('LAYER_STATE_PROPERTY_LABEL_KEYS.map((key, index)'));
-  assert.ok(dialog.includes('checked={layerStateMaskHasBit(maskDraft, index)}'));
-  assert.ok(dialog.includes('toggleLayerStateMaskBit(mask, index)'));
-  assert.ok(dialog.includes('setMaskDraft(LAYER_STATE_MASK_ALL)'));
-  assert.ok(dialog.includes('setMaskDraft(0)'));
-  assert.ok(dialog.includes('layerStateMaskUnknownBits(maskDraft)'));
-  assert.ok(dialog.includes("t('layers.states.mask_note'"));
-  assert.ok(dialog.includes("t('layers.states.mask_unknown_bits'"));
-  // Restore options stay disabled pending with their own sentence.
-  assert.ok(dialog.includes('LAYER_STATE_RESTORE_OPTION_LABEL_KEYS.map('));
-  assert.ok(dialog.includes("t('layers.states.pending_restore_options')"));
-  // Restore is mask-aware: the checkboxes gate the host write and the result is
-  // verified from the live layer table; an older host without a mask field only
-  // gets the plain full-snapshot restore.
-  assert.ok(dialog.includes('layerStateRestoreCommand(name, maskDraft)'));
-  assert.ok(dialog.includes('restoreLayerStateAndConfirm(invoke, row, maskDraft)'));
-  assert.ok(dialog.includes('layerStateRowReportsMask(row)'));
-  assert.ok(dialog.includes("t('layers.states.restore_mask_unsupported_host'"));
-  assert.ok(dialog.includes("t('layers.states.restore_mismatch'"));
-  assert.ok(dialog.includes("t('layers.states.restore_missing_layer'"));
-  assert.ok(dialog.includes("t('layers.states.restore_unconfirmed'"));
-  assert.ok(wire.includes('export function confirmLayerStateRestore('));
-  assert.ok(wire.includes('export function layerStateRestoreCommand('));
-});
-
-test('Rename is a real inline form confirmed by the host read-back', async () => {
-  const dialog = await readModule('components/LayerStatesDialog.tsx');
-  const wire = await readModule('layers/layer-states.ts');
-  assert.ok(wire.includes('export function layerStateRenameCommand('));
-  assert.ok(dialog.includes('layerStateRenameCommand(oldName, newName)'));
-  assert.ok(dialog.includes('confirmLayerStateRename(before, latest, oldName, newName)'));
-  assert.ok(dialog.includes('id="layer-states-rename"'));
-  assert.ok(dialog.includes('ref={renameRef}'));
-  assert.ok(dialog.includes('setRenameOld(selected)'));
-  assert.ok(dialog.includes('action.id === \'rename\''));
-  assert.ok(dialog.includes("t('layers.states.rename_label', { name: renameOld })"));
-  assert.ok(dialog.includes("t('layers.states.rename_hint')"));
-  assert.ok(dialog.includes("t('layers.states.rename_invalid')"));
-  assert.ok(dialog.includes("t('layers.states.renamed'"));
-  assert.ok(dialog.includes("t('layers.states.rename_unconfirmed'"));
-  // The manager's Escape handler cancels an open rename form before closing.
-  assert.ok(dialog.includes('if (renameOld !== null) {'));
-  // Pending fallback branch remains for future actions, but no list action uses it.
-  assert.ok(dialog.includes('action.pendingKey !== null ? t(action.pendingKey) : undefined'));
-});
-
-test('Edit... opens the read-only captured-layer dialog; unmodelled controls stay pending', async () => {
-  const dialog = await readModule('components/LayerStatesDialog.tsx');
-  const edit = await readModule('components/LayerStateEditDialog.tsx');
-  assert.ok(dialog.includes("import { LayerStateEditDialog } from './LayerStateEditDialog.tsx'"));
-  assert.ok(dialog.includes('<LayerStateEditDialog'));
-  assert.ok(dialog.includes('row={editRow}'));
-  assert.ok(dialog.includes('const canEdit = selected !== null && !loading && !busy;'));
-  assert.ok(dialog.includes('onClick={() => { if (selected !== null) setEditName(selected); }}'));
-  assert.ok(dialog.includes("title={t('layers.states.edit_hint')}"));
-  assert.ok(dialog.includes('aria-haspopup="dialog"'));
-  assert.ok(dialog.includes('if (editName !== null) return;'));
-  assert.ok(edit.includes('aria-labelledby="layer-state-edit-title"'));
-  assert.ok(edit.includes('aria-describedby="layer-state-edit-hint"'));
-  assert.ok(edit.includes('row.layers ?? []'));
-  assert.ok(edit.includes('LAYER_STATE_PROPERTY_LABEL_KEYS.map((key, index)'));
-  assert.ok(edit.includes('checked={layerStateMaskHasBit(mask, index)}'));
-  assert.ok(edit.includes('readOnly'));
-  assert.ok(edit.includes("t('layers.states.edit_mask_readonly_note'"));
-  assert.ok(edit.includes("t('layers.states.select_layers_to_add'"));
-  assert.ok(edit.includes("t('layers.states.pending_select_layers'"));
-  assert.ok(edit.includes("t('layers.states.pending_restore_options'"));
-  assert.ok(edit.includes('layer.name ?? t(\'layers.states.edit_missing_layer\''));
-  assert.ok(edit.includes('layerStateLineweight') === false);
-  assert.ok(edit.includes('layers.states.value.by_layer'));
-  assert.ok(edit.includes('layers.states.value.color_aci'));
-  assert.ok(edit.includes('layers.states.value.plot_style') === false);
-  // The Edit dialog never dispatches a command or reports a change.
-  assert.equal(edit.includes('submitCommand'), false);
-  assert.equal(edit.includes('onChanged'), false);
-  assert.ok(edit.includes('onClick={onClose}'));
-  assert.ok(edit.includes("window.addEventListener('keydown', onKeyDown, true)"));
-});
-
-test('Import.../Export... are real: path form, status confirmation and read-back, never ack-only', async () => {
-  const dialog = await readModule('components/LayerStatesDialog.tsx');
-  const wire = await readModule('layers/layer-states.ts');
-  assert.ok(wire.includes('export function layerStateExportCommand('));
-  assert.ok(wire.includes('export function layerStateImportCommand('));
-  assert.ok(dialog.includes('layerStateExportCommand(name, path)'));
-  assert.ok(dialog.includes('layerStateImportCommand(path, replace)'));
-  assert.ok(dialog.includes('runExport(pathDraft)'));
-  assert.ok(dialog.includes('runImport(pathDraft, replaceExisting)'));
-  assert.ok(dialog.includes('await shell.submitCommand(line)'));
-  assert.ok(dialog.includes('confirmLayerStateExportStatus(status, name, path)'));
-  assert.ok(dialog.includes('confirmLayerStateImportStatus(status, path, replace)'));
-  assert.ok(dialog.includes('confirmLayerStateImport(before, latest, importedName, replace)'));
-  assert.ok(dialog.includes("t('layers.states.export_unconfirmed'"));
-  assert.ok(dialog.includes("t('layers.states.import_unconfirmed'"));
-  assert.ok(dialog.includes("t('layers.states.path_invalid'"));
-  assert.ok(dialog.includes("t('layers.states.replace_existing')"));
-  assert.ok(dialog.includes('checked={replaceExisting}'));
-  assert.ok(dialog.includes('id="layer-states-path"'));
-  assert.ok(dialog.includes("action.id === 'export'"));
-  assert.ok(dialog.includes("action.id === 'import'"));
-  assert.ok(dialog.includes("setFileForm('export')"));
-  assert.ok(dialog.includes("setFileForm('import')"));
-});
-
-test('the dialog mirrors the official layout and keeps unmodelled controls disabled', async () => {
-  const dialog = await readModule('components/LayerStatesDialog.tsx');
-  for (const key of [
-    'layers.states.manager', 'layers.states.list_group', 'layers.states.xref_filter',
-    'layers.states.restore_options', 'layers.states.properties_group', 'layers.states.current_state',
-    'layers.states.columns_omitted', 'layers.states.pending_note', 'layers.states.help',
-    'layers.states.restore', 'layers.states.close', 'layers.states.select_all',
-    'layers.states.clear_all', 'layers.states.collapse_properties', 'layers.states.expand_properties',
-  ]) {
-    assert.ok(dialog.includes(`t('${key}')`), `dialog renders ${key}`);
-  }
-  assert.ok(dialog.includes("t('layers.column.name')"));
-  // Disabled placeholders: Xref filter and the two Restore options in the manager.
-  assert.equal(dialog.match(/type="checkbox" disabled/g)?.length, 2, 'Xref + restore options');
-  assert.equal(dialog.includes('defaultChecked'), false, 'placeholder checkboxes never fake a saved selection');
-  assert.ok(dialog.includes("title={t('layers.states.pending_xref')}"));
-  assert.ok(dialog.includes("title={t('layers.states.pending_help')}"));
-  assert.equal(en['layers.states.current_state'], 'Current layer state: not tracked in this build');
-  assert.ok(dialog.includes('hidden={!propertiesExpanded}'));
-  assert.ok(dialog.includes('aria-expanded={propertiesExpanded}'));
-  assert.ok(dialog.includes("icon={propertiesExpanded ? 'chevronLeft' : 'chevronRight'}"));
-  assert.ok(dialog.includes('onClick={() => setPropertiesExpanded(open => !open)}'));
-  assert.ok(dialog.includes('id="layer-states-pending-note"'));
-});
-
-test('the Edit dialog renders the real captured layer table read-only', async () => {
-  const edit = await readModule('components/LayerStateEditDialog.tsx');
-  for (const key of [
-    'layers.states.edit_title', 'layers.states.edit_intro', 'layers.states.edit_metadata_group',
-    'layers.states.description_label', 'layers.states.col_space', 'layers.states.edit_mask_label',
-    'layers.states.edit_layers_group', 'layers.states.edit_restore_group',
-    'layers.states.edit_empty_layers', 'layers.states.edit_no_properties', 'layers.states.col_xref',
-    'layers.states.value.on', 'layers.states.value.off', 'layers.states.value.frozen',
-    'layers.states.value.thawed', 'layers.states.value.locked', 'layers.states.value.unlocked',
-    'layers.states.value.plot', 'layers.states.value.no_plot', 'layers.states.value.yes',
-    'layers.states.value.no', 'layers.states.value.by_layer', 'layers.states.value.default',
-  ]) {
-    assert.ok(edit.includes(`'${key}'`), `edit renders ${key}`);
-  }
-  assert.ok(edit.includes('<table className="layer-states__layer-table">'));
-  assert.ok(edit.includes('layers.map(layer => ('));
-  assert.ok(edit.includes('layer.layerId'));
-  assert.ok(edit.includes('layer.linetype'));
-  assert.ok(edit.includes('layer.opacity'));
-  assert.ok(edit.includes('layer.plotStyle'));
-  assert.ok(edit.includes('layer.frozenInNewViewport'));
-  assert.ok(edit.includes('layer.xrefDependent'));
-  assert.ok(edit.includes("t('layers.states.edit_missing_layer', { id: layer.layerId })"));
-  // The Edit dialog's Restore column is a read-only mirror of the mask bits;
-  // restore options stay disabled pending.
-  assert.ok(edit.includes('checked={layerStateMaskHasBit(mask, index)}'));
-  assert.equal(edit.match(/type="checkbox" disabled/g)?.length, 1, 'restore options only; the mask mirror is multiline');
-  assert.ok(edit.includes('aria-describedby="layer-state-edit-pending"'));
-  assert.ok(edit.includes('id="layer-state-edit-pending"'));
-});
-
-test('the Layers palette exposes the manager trigger and reloads its table after a restore', async () => {
-  const tools = await readModule('components/LayersPaletteTools.tsx');
-  const palette = await readModule('components/LayersPalette.tsx');
-  assert.ok(tools.includes('layers__states-trigger'));
-  assert.ok(tools.includes("t('layers.states.manager')"));
-  assert.ok(tools.includes('aria-haspopup="dialog"'));
-  assert.ok(tools.includes('aria-expanded={statesOpen}'));
-  assert.ok(palette.includes("import { LayerStatesDialog } from './LayerStatesDialog.tsx'"));
-  assert.ok(palette.includes('<LayerStatesDialog'));
-  assert.ok(palette.includes('void store.load()'), 'restore refreshes the layer table');
-  assert.ok(palette.includes('statesTriggerRef.current?.focus?.({ preventScroll: true })'));
-});
-
-test('all Layer States Manager copy exists in both catalogs and the sources carry no CJK', async () => {
-  const keys = [
-    'layers.states.manager', 'layers.states.hint', 'layers.states.count',
-    'layers.states.name_label', 'layers.states.new_placeholder', 'layers.states.save',
-    'layers.states.restore', 'layers.states.delete', 'layers.states.delete_confirm',
-    'layers.states.confirm_delete', 'layers.states.close', 'layers.states.empty',
-    'layers.states.name_empty', 'layers.states.name_invalid', 'layers.states.read_failed',
-    'layers.states.write_failed', 'layers.states.saved', 'layers.states.restored',
-    'layers.states.restore_mask_unsupported_host', 'layers.states.restore_mismatch',
-    'layers.states.restore_missing_layer', 'layers.states.restore_unconfirmed',
-    'layers.states.deleted', 'layers.states.col_layers', 'layers.states.col_description',
-    'layers.states.col_space', 'layers.states.space_raw_note', 'layers.states.space_raw_value',
-    'layers.states.description_label', 'layers.states.description_placeholder',
-    'layers.states.description_invalid', 'layers.states.busy', 'layers.states.new',
-    'layers.states.update', 'layers.states.edit', 'layers.states.rename',
-    'layers.states.import', 'layers.states.export', 'layers.states.help',
-    'layers.states.list_group', 'layers.states.xref_filter', 'layers.states.restore_options',
-    'layers.states.turn_off_missing', 'layers.states.viewport_overrides',
-    'layers.states.properties_group', 'layers.states.select_all', 'layers.states.clear_all',
-    'layers.states.current_state', 'layers.states.columns_omitted', 'layers.states.pending_note',
-    'layers.states.update_hint', 'layers.states.updated', 'layers.states.update_unconfirmed',
-    'layers.states.update_count_mismatch', 'layers.states.update_metadata_mismatch',
-    'layers.states.save_unconfirmed', 'layers.states.edit_hint', 'layers.states.edit_title',
-    'layers.states.edit_intro', 'layers.states.edit_no_properties', 'layers.states.edit_restore_group',
-    'layers.states.edit_pending_note', 'layers.states.ok', 'layers.states.pending_help',
-    'layers.states.pending_restore_options', 'layers.states.pending_select_layers',
-    'layers.states.pending_xref', 'layers.states.collapse_properties',
-    'layers.states.expand_properties', 'layers.states.export_hint', 'layers.states.import_hint',
-    'layers.states.export_path_label', 'layers.states.import_path_label',
-    'layers.states.path_placeholder', 'layers.states.replace_existing',
-    'layers.states.export_action', 'layers.states.import_action', 'layers.states.path_invalid',
-    'layers.states.exported', 'layers.states.imported', 'layers.states.export_unconfirmed',
-    'layers.states.import_unconfirmed', 'layers.states.rename_action', 'layers.states.rename_hint',
-    'layers.states.rename_label', 'layers.states.renamed', 'layers.states.rename_invalid',
-    'layers.states.rename_unconfirmed', 'layers.states.mask_note', 'layers.states.mask_unknown_bits',
-    'layers.states.select_layers_to_add', 'layers.states.edit_layers_group',
-    'layers.states.edit_metadata_group', 'layers.states.edit_mask_label',
-    'layers.states.edit_mask_value', 'layers.states.edit_mask_readonly_note',
-    'layers.states.edit_empty_layers', 'layers.states.edit_missing_layer', 'layers.states.col_xref',
-    ...LAYER_STATE_PROPERTY_LABEL_KEYS,
-    ...LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
-  ];
-  const sources = [
-    await readModule('components/LayerStatesDialog.tsx'),
-    await readModule('components/LayerStateEditDialog.tsx'),
-    await readModule('components/LayersPaletteTools.tsx'),
-    await readModule('layers/layer-states.ts'),
-  ].join('\n');
-  for (const key of keys) {
-    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
-    assert.equal(typeof en[key], 'string', `en ${key}`);
-    assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);
-  }
-  for (const name of [
-    'components/LayerStatesDialog.tsx', 'components/LayerStateEditDialog.tsx',
-    'components/LayersPaletteTools.tsx', 'layers/layer-states.ts',
-  ]) {
-    const source = await readModule(name);
-    assert.equal(/[\u3400-\u9fff]/.test(source), false, name);
-  }
-  const placeholders = value => (String(value).match(/\{[a-z]+\}/gi) ?? []).sort().join(',');
-  for (const key of [
-    'layers.states.count', 'layers.states.delete_confirm', 'layers.states.read_failed',
-    'layers.states.saved', 'layers.states.restored', 'layers.states.deleted',
-    'layers.states.updated', 'layers.states.update_unconfirmed',
-    'layers.states.update_count_mismatch', 'layers.states.exported', 'layers.states.imported',
-    'layers.states.export_unconfirmed', 'layers.states.import_unconfirmed',
-    'layers.states.space_raw_value', 'layers.states.rename_label', 'layers.states.renamed',
-    'layers.states.rename_unconfirmed', 'layers.states.save_unconfirmed',
-    'layers.states.update_metadata_mismatch', 'layers.states.mask_unknown_bits',
-    'layers.states.restore_mask_unsupported_host', 'layers.states.restore_mismatch',
-    'layers.states.restore_missing_layer', 'layers.states.restore_unconfirmed',
-    'layers.states.edit_mask_value', 'layers.states.edit_missing_layer',
-  ]) {
-    assert.equal(placeholders(zh[key]), placeholders(en[key]), key);
-  }
-  for (const banned of ['AutoCAD', '2024']) {
-    for (const key of keys.filter(k => k.startsWith('layers.states.'))) {
-      assert.equal(String(en[key]).includes(banned), false, `${key} carries no ${banned}`);
-      assert.equal(String(zh[key]).includes(banned), false, `${key} carries no ${banned}`);
-    }
-  }
-});
-
-test('the dialog styles use chrome tokens and style the new metadata/table/form regions', async () => {
-  const css = await readModule('components/layer-states.css');
-  for (const token of ['var(--chrome-2)', 'var(--field)', 'var(--line-soft)', 'var(--focus)', 'var(--danger)', 'var(--accent-strong)']) {
-    assert.ok(css.includes(token), `uses ${token}`);
-  }
-  assert.ok(css.includes('.layer-states__backdrop'));
-  assert.ok(css.includes('position: fixed'));
-  assert.ok(css.includes('.layer-states__row.is-selected'));
-  assert.ok(css.includes('max-height: calc(100dvh - 32px)'));
-  for (const selector of [
-    '.layer-states__state-actions', '.layer-states__check', '.layer-states__properties',
-    '.layer-states__pending', '.layer-states__current', '.layer-states__collapse',
-    '.layer-states__rename-form', '.layer-states__name-wide', '.layer-states__details',
-    '.layer-states__layer-table-wrap', '.layer-states__layer-table', '.layer-states__row-description',
-    '.layer-states__row-space', '.layer-states--edit',
-  ]) {
-    assert.ok(css.includes(selector), `styles ${selector}`);
-  }
-  // Grid templates for the list header/row include the description and space columns.
-  assert.match(css, /grid-template-columns: minmax\(0, 1\.3fr\) 54px minmax\(0, 1fr\) 72px/);
+  assert.equal(layerStateSpaceLabelKey(0), 'layers.states.space.model');
+  assert.equal(en[layerStateSpaceLabelKey(0)], 'Model');
+  assert.equal(layerStateSpaceLabelKey(1), 'layers.states.space.layout');
+  assert.equal(en[layerStateSpaceLabelKey(1)], 'Layout');
+  assert.equal(layerStateSpaceLabelKey(undefined), null);
+  assert.equal(layerStateSpaceLabelKey(2), null);
+  assert.equal(LAYER_STATE_EMPTY_CELL, '—');
 });

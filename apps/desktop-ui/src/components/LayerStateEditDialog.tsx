@@ -17,6 +17,7 @@ import {
   layerStateMaskHasBit,
 } from '../layers/layer-states.ts';
 import type { LayerStateLayerRow, LayerStateRow } from '../layers/layer-states.ts';
+import { LAYER_STATE_EMPTY_CELL, layerStateSpaceLabelKey } from '../layers/layer-states-view.ts';
 
 export interface LayerStateEditDialogProps {
   readonly row: LayerStateRow;
@@ -35,6 +36,7 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
   const { t } = useI18n();
   const layers = row.layers ?? [];
   const mask = row.restoreMask ?? LAYER_STATE_MASK_ALL;
+  const spaceKey = layerStateSpaceLabelKey(row.spaceRaw);
 
   // The shell owns Escape while it is open (the manager's handler stands down);
   // stopPropagation keeps the key from cancelling a tool behind both dialogs.
@@ -75,7 +77,6 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-state-edit-title"
-        aria-describedby="layer-state-edit-hint"
       >
         <header className="layer-states__head">
           <h2 id="layer-state-edit-title"><Icon name="layers" size={15} />{t('layers.states.edit_title')}</h2>
@@ -87,9 +88,6 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
           />
         </header>
         <div className="layer-states__body">
-          <p id="layer-state-edit-hint" className="layer-states__hint">
-            {t('layers.states.edit_intro')}
-          </p>
           <fieldset className="layer-states__group">
             <legend>{t('layers.states.edit_metadata_group')}</legend>
             <p className="layer-states__row-name">{row.name}</p>
@@ -97,9 +95,7 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
               <dt>{t('layers.states.description_label')}</dt>
               <dd>{row.description || '—'}</dd>
               <dt>{t('layers.states.col_space')}</dt>
-              <dd title={t('layers.states.space_raw_note')}>
-                {t('layers.states.space_raw_value', { value: row.spaceRaw ?? 0 })}
-              </dd>
+              <dd>{spaceKey ? t(spaceKey) : LAYER_STATE_EMPTY_CELL}</dd>
               <dt>{t('layers.states.edit_mask_label')}</dt>
               <dd>{t('layers.states.edit_mask_value', { mask })}</dd>
             </dl>
@@ -151,13 +147,11 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
             {layers.length === 0 ? (
               <p className="layer-states__empty">{t('layers.states.edit_empty_layers')}</p>
             ) : null}
-            <p className="layer-states__omitted">{t('layers.states.edit_no_properties')}</p>
             <Button
               variant="ghost"
               size="xs"
               disabled
               title={t('layers.states.pending_select_layers')}
-              aria-describedby="layer-state-edit-pending"
             >
               {t('layers.states.select_layers_to_add')}
             </Button>
@@ -180,7 +174,6 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
                 </li>
               ))}
             </ul>
-            <p className="layer-states__pending">{t('layers.states.edit_mask_readonly_note')}</p>
           </fieldset>
           <fieldset className="layer-states__group">
             <legend>{t('layers.states.restore_options')}</legend>
@@ -190,14 +183,11 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
                 className="layer-states__check"
                 title={t('layers.states.pending_restore_options')}
               >
-                <input type="checkbox" disabled aria-describedby="layer-state-edit-pending" />
+                <input type="checkbox" disabled />
                 <span>{t(key)}</span>
               </label>
             ))}
           </fieldset>
-          <p id="layer-state-edit-pending" className="layer-states__pending">
-            {t('layers.states.edit_pending_note')}
-          </p>
         </div>
         <footer className="layer-states__footer">
           <span className="layer-states__spacer" />
@@ -212,7 +202,6 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
             size="xs"
             disabled
             title={t('layers.states.pending_help')}
-            aria-describedby="layer-state-edit-pending"
           >
             {t('layers.states.help')}
           </Button>
