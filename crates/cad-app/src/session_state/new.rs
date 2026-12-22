@@ -51,6 +51,9 @@ impl SessionState {
             vplayer_overrides_mode:
                 crate::session_state::viewport_overrides_mode::DEFAULT_VPLAYER_OVERRIDES_MODE,
             zoom_wheel_reversed: crate::session_state::zoom_wheel::DEFAULT_ZOOM_WHEEL_REVERSED,
+            layer_eval_ctl: crate::session_state::layer_preferences::DEFAULT_LAYER_EVAL_CTL,
+            show_layer_usage: crate::session_state::layer_preferences::DEFAULT_SHOW_LAYER_USAGE,
+            layer_drawing: crate::session_state::LayerDrawingSettings::default(),
             pending_tool_text: None,
             tool_generation: 0,
             generation: 0,

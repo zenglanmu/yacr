@@ -79,10 +79,12 @@ mod acis_version;
 mod export_with_constraints;
 #[cfg(test)]
 mod tests;
+mod write_layer_settings;
 mod write_linetype_scale;
 pub use acis_version::{export, AcisVersion, DxfTarget, ExportOptions, ExportRequest};
 pub use export_with_constraints::export_with_constraints;
 pub(crate) use export_with_constraints::{write_point_display_style, write_units};
+pub(crate) use write_layer_settings::write_layer_settings;
 pub(crate) use write_linetype_scale::{
     scale_list_dictionary, write_header_points, write_linetype_scale, write_scale_list,
 };

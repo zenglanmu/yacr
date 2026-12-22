@@ -111,6 +111,8 @@ impl HostCore {
         let previous_qp_mode = self.controller.borrow().session.qp_mode();
         let previous_qp_location = self.controller.borrow().session.qp_location();
         let previous_zoom_wheel = self.controller.borrow().session.zoom_wheel_reversed();
+        let previous_layer_eval_ctl = self.controller.borrow().session.layer_eval_ctl();
+        let previous_show_layer_usage = self.controller.borrow().session.show_layer_usage();
         self.viewer_config.borrow_mut().clear_user_preference();
         // The seven dynamic-input session mirrors follow the cleared preference
         // (their documented defaults), so a later status/`SETVAR` read cannot
@@ -135,6 +137,11 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_zoom_wheel_reversed(false);
+        // `LAYEREVALCTL`/`SHOWLAYERUSAGE` are persisted Layer Settings root
+        // preferences too: a real clear drops the leaves and returns the session
+        // mirrors to their documented `1`/`0` defaults.
+        self.controller.borrow_mut().session.set_layer_eval_ctl(true);
+        self.controller.borrow_mut().session.set_show_layer_usage(false);
         // `QPMODE`/`QPLOCATION` are persisted registry-style root preferences:
         // a real clear drops both leaves and returns the session mirrors to
         // their documented `-1`/`0` defaults.
@@ -182,6 +189,14 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_zoom_wheel_reversed(previous_zoom_wheel);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_layer_eval_ctl(previous_layer_eval_ctl);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_show_layer_usage(previous_show_layer_usage);
             self.controller
                 .borrow_mut()
                 .session

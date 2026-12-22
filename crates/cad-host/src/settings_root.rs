@@ -99,8 +99,8 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The fourteen host-owned appearance/navigation/notice/sysvar/display preference
-/// keys.
+/// The seventeen host-owned appearance/navigation/notice/sysvar/display/Layer
+/// Settings preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
 /// [`WGPU_BACKEND_PREFERENCE_KEY`]: they describe the React shell (theme,
@@ -108,7 +108,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 15] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 17] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -125,6 +125,10 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 15] = [
     "qpLocation",
     // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default `0`).
     "zoomWheel",
+    // `LAYEREVALCTL` (user-scoped new-layer evaluation control, default `1`).
+    "layerEvalCtl",
+    // `SHOWLAYERUSAGE` (registry-scoped empty-layer indicator, default `0`).
+    "showLayerUsage",
     // Local Quick Properties customization object (default applied when absent;
     // untrusted leaves are rejected at startup and fall back to the default).
     crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY,
@@ -140,7 +144,7 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 15] = [
     "refPathType",
 ];
 
-/// The fifteen host-owned leaves, in the shape the host keeps in memory.
+/// The seventeen host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -162,6 +166,13 @@ pub(crate) struct RootPreferences {
     /// `ZOOMWHEEL` (`zoomWheel`, default `false` = `0`): whether wheel-forward
     /// zooms out and wheel-backward zooms in.
     pub(crate) zoom_wheel: Option<bool>,
+    /// `LAYEREVALCTL` (`layerEvalCtl`, default `true` = `1`): whether new-layer
+    /// evaluation is controlled. Stored and reported only; no unreconciled-layer
+    /// filter or new-layer notification consumes it in this build.
+    pub(crate) layer_eval_ctl: Option<bool>,
+    /// `SHOWLAYERUSAGE` (`showLayerUsage`, default `false` = `0`): whether the
+    /// Layers palette indicates unused layers.
+    pub(crate) show_layer_usage: Option<bool>,
     /// `QPMODE` (`qpMode`, default `-1`): the registry-scoped Quick Properties
     /// mode stored verbatim in `-32768..=32767`.
     pub(crate) qp_mode: Option<i16>,
@@ -236,6 +247,16 @@ impl RootPreferences {
         self.zoom_wheel.unwrap_or(false)
     }
 
+    /// The `LAYEREVALCTL` switch, or the documented `true` default (`1`).
+    pub(crate) fn layer_eval_ctl(&self) -> bool {
+        self.layer_eval_ctl.unwrap_or(true)
+    }
+
+    /// The `SHOWLAYERUSAGE` switch, or the documented `false` default (`0`).
+    pub(crate) fn show_layer_usage(&self) -> bool {
+        self.show_layer_usage.unwrap_or(false)
+    }
+
     /// The `QPMODE` preference, or the documented `-1` initial value.
     pub(crate) fn qp_mode(&self) -> i16 {
         self.qp_mode.unwrap_or(-1)
@@ -264,7 +285,7 @@ impl RootPreferences {
     }
 }
 
-/// Extract the fifteen host-owned leaves from a durable preference document.
+/// Extract the seventeen host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -303,6 +324,12 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         .and_then(serde_json::Value::as_bool);
     let zoom_wheel = document
         .get("zoomWheel")
+        .and_then(serde_json::Value::as_bool);
+    let layer_eval_ctl = document
+        .get("layerEvalCtl")
+        .and_then(serde_json::Value::as_bool);
+    let show_layer_usage = document
+        .get("showLayerUsage")
         .and_then(serde_json::Value::as_bool);
     // `QPMODE` is stored verbatim in the signed 16-bit domain; anything else
     // (non-integer, out of range) is ignored as absent so the default applies.
@@ -352,6 +379,8 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         hatch_assoc,
         vplayer_overrides_mode,
         zoom_wheel,
+        layer_eval_ctl,
+        show_layer_usage,
         qp_mode,
         qp_location,
         quick_properties_customization: None,
@@ -362,7 +391,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     }
 }
 
-/// Remove the fifteen host-owned leaves from a durable preference document.
+/// Remove the seventeen host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -381,7 +410,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the fifteen host-owned leaves into the projected preference document.
+/// Merge the seventeen host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -417,6 +446,8 @@ pub(crate) fn merge_root_preferences_into_preference(
         ("hatchAssoc", preferences.hatch_assoc),
         ("vplayerOverridesMode", preferences.vplayer_overrides_mode),
         ("zoomWheel", preferences.zoom_wheel),
+        ("layerEvalCtl", preferences.layer_eval_ctl),
+        ("showLayerUsage", preferences.show_layer_usage),
     ] {
         match value {
             Some(enabled) => {
@@ -803,6 +834,57 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_zoom_wheel_reversed(reversed);
+        Ok(())
+    }
+
+    /// The persisted `LAYEREVALCTL` switch (root `layerEvalCtl` leaf, default
+    /// `true` = `1`). Stored and reported only.
+    pub fn layer_eval_ctl(&self) -> bool {
+        self.root_preferences.borrow().layer_eval_ctl()
+    }
+
+    /// Apply `LAYEREVALCTL 0|1`: persist the root `layerEvalCtl` leaf and keep
+    /// the session mirror in step. All-or-nothing like [`Self::apply_hatch_assoc`].
+    pub fn apply_layer_eval_ctl(&self, enabled: bool) -> CadResult<()> {
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .layer_eval_ctl
+            .replace(enabled);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().layer_eval_ctl = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_layer_eval_ctl(enabled);
+        Ok(())
+    }
+
+    /// The persisted `SHOWLAYERUSAGE` switch (root `showLayerUsage` leaf,
+    /// default `false` = `0`).
+    pub fn show_layer_usage(&self) -> bool {
+        self.root_preferences.borrow().show_layer_usage()
+    }
+
+    /// Apply `SHOWLAYERUSAGE 0|1`: persist the root `showLayerUsage` leaf and
+    /// keep the session mirror the Layers palette reads in step. All-or-nothing
+    /// like [`Self::apply_hatch_assoc`].
+    pub fn apply_show_layer_usage(&self, enabled: bool) -> CadResult<()> {
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .show_layer_usage
+            .replace(enabled);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().show_layer_usage = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_show_layer_usage(enabled);
         Ok(())
     }
 

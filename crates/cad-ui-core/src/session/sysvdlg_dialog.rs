@@ -200,6 +200,45 @@ impl CadSession {
                 };
                 self.write_zoom_wheel(SYSVDLG_SELECTOR, reversed)
             }
+            // `LAYEREVALCTL` / `SHOWLAYERUSAGE`: the single-edit form writes
+            // through the same persisted root-preference path `SETVAR` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && (assignments[0]
+                        .name
+                        .trim()
+                        .eq_ignore_ascii_case("LAYEREVALCTL")
+                        || assignments[0]
+                            .name
+                            .trim()
+                            .eq_ignore_ascii_case("SHOWLAYERUSAGE")) =>
+            {
+                let name = assignments[0].name.trim().to_ascii_uppercase();
+                let value = assignments[0].value.trim();
+                if self.core.controller.borrow().session.app_mode() == AppMode::Viewer {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.viewer_write: SYSVDLG {name} is a settings write; Viewer mode \
+                         may report values but not set them"
+                    ));
+                }
+                if name == "LAYEREVALCTL" {
+                    let Some(enabled) = cad_app::SessionState::parse_layer_eval_ctl(value) else {
+                        return self.refuse_argument(format!(
+                            "sysvdlg.invalid_value: LAYEREVALCTL needs 0 or 1, got '{value}'; \
+                             nothing was written"
+                        ));
+                    };
+                    self.write_layer_eval_ctl(SYSVDLG_SELECTOR, enabled)
+                } else {
+                    let Some(enabled) = cad_app::SessionState::parse_show_layer_usage(value) else {
+                        return self.refuse_argument(format!(
+                            "sysvdlg.invalid_value: SHOWLAYERUSAGE needs 0 or 1, got '{value}'; \
+                             nothing was written"
+                        ));
+                    };
+                    self.write_show_layer_usage(SYSVDLG_SELECTOR, enabled)
+                }
+            }
             // `VPLAYEROVERRIDES` is read-only: refuse by name before dispatch.
             SysVarDialogArgument::Apply(assignments)
                 if assignments.len() == 1

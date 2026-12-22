@@ -73,6 +73,16 @@ impl HostCore {
                 self.note_post_commit_error(&error);
             }
         }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_layer_eval_ctl_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_show_layer_usage_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
         result
     }
 
@@ -157,6 +167,49 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_vplayer_overrides_mode(effective);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `LAYEREVALCTL` session-mirror change made by a multi-assignment
+    /// `SYSVDLG` apply/restore (a single `SETVAR` / `SYSVDLG` edit already
+    /// writes through the host setting directly).
+    ///
+    /// No write happens when the mirror already equals the effective root
+    /// preference. A failed persistence restores the mirror so the session does
+    /// not report a value the preference file never stored.
+    fn sync_layer_eval_ctl_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.layer_eval_ctl();
+        let effective = self.layer_eval_ctl();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_layer_eval_ctl(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_layer_eval_ctl(effective);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `SHOWLAYERUSAGE` session-mirror change made by a
+    /// multi-assignment `SYSVDLG` apply/restore (a single edit writes through
+    /// the host setting directly). No write when the mirror already matches;
+    /// a failed persistence restores the mirror.
+    fn sync_show_layer_usage_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.show_layer_usage();
+        let effective = self.show_layer_usage();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_show_layer_usage(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_show_layer_usage(effective);
             return Err(error);
         }
         Ok(())

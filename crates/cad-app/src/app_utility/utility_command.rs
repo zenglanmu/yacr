@@ -30,6 +30,9 @@ impl Application {
                 CommandPayload::MaxActiveViewports(value) => {
                     self.set_max_active_viewports_command(session, command, *value)
                 }
+                CommandPayload::LayerSettings(write) => {
+                    self.write_layer_setting_command(session, command, write)
+                }
                 _ => self.setvar_report(session, command),
             },
             CommandId::Time => self.time_report(command),

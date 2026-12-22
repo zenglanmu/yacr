@@ -13,6 +13,7 @@ use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer}
 mod dyn_input_sysvar;
 mod entity;
 mod hpassoc_sysvar;
+mod layer_settings_sysvar;
 mod mredo_applies_each_requested_step_and_refuses_an;
 mod pickadd_sysvar;
 mod purge_more;

@@ -20,6 +20,11 @@ mod erase_snapshot;
 mod file_settings;
 // The `HPASSOC` hatch-associativity switch (persisted root preference mirror).
 mod hatch_assoc;
+// The `LAYEREVALCTL`/`SHOWLAYERUSAGE` preference mirrors.
+mod layer_preferences;
+// The stored-only Layer Settings saved in the drawing (`LAYEREVAL`,
+// `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`).
+mod layer_drawing_settings;
 // The `VPLAYEROVERRIDESMODE` switch (persisted root preference mirror) and
 // the read-only `VPLAYEROVERRIDES` current-viewport query.
 mod viewport_overrides_mode;
@@ -72,6 +77,7 @@ use crate::{AppMode, CommandId};
 pub use clipboard::ClipboardEntry;
 pub use drafting_extras::{ChamferMethod, DraftingExtras, IsoPlane, WipeoutFrames};
 pub use dyn_settings::{parse_dyn_input_setting, DynInputSetting, DynInputSettings};
+pub use layer_drawing_settings::LayerDrawingSettings;
 pub use erase_snapshot::{EraseEntry, EraseSnapshot};
 pub use modify_options::ModifyOptions;
 pub(crate) use navigation::NavigationStepKind;

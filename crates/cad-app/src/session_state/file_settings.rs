@@ -2,7 +2,9 @@
 //!
 //! AutoCAD 2024 saves `SNAPUNIT`, `GRID`, `SNAP`, `ORTHO`, `TEXTSIZE`,
 //! `WIPEOUTFRAME`, `CVPORT`, `ELEV`, `CECOLOR`, `CELTYPE`, `CELWEIGHT`,
-//! `CETRANSPARENCY`, `TEXTSTYLE` and the named UCS table **in the drawing**.
+//! `CETRANSPARENCY`, `TEXTSTYLE`, the four stored-only Layer Settings
+//! (`LAYEREVAL`, `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`) and the named UCS
+//! table **in the drawing**.
 //! This build keeps them on [`SessionState`] while a document is open (the
 //! live owner) and writes/reads them through the `.ymodel` header
 //! (`document.json` → `variables.file_settings` / `variables.named_ucs`):
@@ -40,6 +42,10 @@ impl SessionState {
             current_lineweight: self.drafting_extras.current_lineweight().to_string(),
             current_transparency: self.drafting_extras.current_transparency().to_string(),
             current_text_style: self.drafting_extras.current_text_style().to_string(),
+            layereval: self.layer_drawing.layereval,
+            layernotify: self.layer_drawing.layernotify,
+            visretain: self.layer_drawing.visretain,
+            xrefoverride: self.layer_drawing.xrefoverride,
         }
     }
 
@@ -92,6 +98,12 @@ impl SessionState {
             .set_current_transparency(settings.current_transparency.clone());
         self.drafting_extras
             .set_current_text_style(settings.current_text_style.clone());
+        self.layer_drawing = LayerDrawingSettings {
+            layereval: settings.layereval,
+            layernotify: settings.layernotify,
+            visretain: settings.visretain,
+            xrefoverride: settings.xrefoverride,
+        };
     }
 
     /// Install the named UCS table decoded from a `.ymodel` archive.

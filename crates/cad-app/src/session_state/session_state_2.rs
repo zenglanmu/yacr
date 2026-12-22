@@ -126,6 +126,19 @@ pub struct SessionState {
     /// settings write (through `SETVAR`/`SYSVDLG`) keeps it in step. Never a
     /// drawing value.
     pub(crate) zoom_wheel_reversed: bool,
+    /// The `LAYEREVALCTL` switch (`1` default): mirrored from the host's
+    /// persisted `layerEvalCtl` preference. Stored and reported only; this build
+    /// has no unreconciled-layer filter or new-layer notification consumer.
+    pub(crate) layer_eval_ctl: bool,
+    /// The `SHOWLAYERUSAGE` switch (`0` default): mirrored from the host's
+    /// persisted `showLayerUsage` preference. The Layers palette reads it to
+    /// indicate unused layers.
+    pub(crate) show_layer_usage: bool,
+    /// The stored-only Layer Settings saved in the drawing (`LAYEREVAL`,
+    /// `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`; minor 76). Carried into and
+    /// restored from `variables.file_settings` by [`SessionState::persisted_file_settings`]
+    /// and [`SessionState::restore_file_settings`].
+    pub(crate) layer_drawing: LayerDrawingSettings,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
     /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every

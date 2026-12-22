@@ -849,6 +849,14 @@ impl CadSession {
                 };
                 self.write_zoom_wheel(SETVAR_SELECTOR, reversed)
             }
+            // The four stored-only Layer Settings drawing values (`LAYEREVAL`,
+            // `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`).
+            "LAYEREVAL" | "LAYERNOTIFY" | "VISRETAIN" | "XREFOVERRIDE" => {
+                self.setvar_layer_setting(name, value)
+            }
+            // The two persisted Layer Settings preferences (`LAYEREVALCTL`,
+            // `SHOWLAYERUSAGE`).
+            "LAYEREVALCTL" | "SHOWLAYERUSAGE" => self.setvar_layer_preference(name, value),
             _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }

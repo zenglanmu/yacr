@@ -112,7 +112,9 @@ pub(crate) fn encode_with_times(
     }
     Ok(Value::Object(map))
 }
-/// The file-level drawing settings block (`SNAPUNIT`/`GRID`/.../`TEXTSTYLE`).
+/// The file-level drawing settings block (`SNAPUNIT`/`GRID`/.../`TEXTSTYLE`
+/// plus the stored-only Layer Settings values `LAYEREVAL`/`LAYERNOTIFY`/
+/// `VISRETAIN`/`XREFOVERRIDE`).
 ///
 /// Only fields that differ from the documented default are written; an absent
 /// field inside a present block is the default. `cvport` is an array of
@@ -183,6 +185,21 @@ pub(crate) fn encode_file_settings(settings: &DocumentFileSettings) -> Value {
         map.insert(
             "textstyle".to_string(),
             Value::from(settings.current_text_style.as_str()),
+        );
+    }
+    if settings.layereval != default.layereval {
+        map.insert("layereval".to_string(), Value::from(settings.layereval));
+    }
+    if settings.layernotify != default.layernotify {
+        map.insert("layernotify".to_string(), Value::from(settings.layernotify));
+    }
+    if settings.visretain != default.visretain {
+        map.insert("visretain".to_string(), Value::Bool(settings.visretain));
+    }
+    if settings.xrefoverride != default.xrefoverride {
+        map.insert(
+            "xrefoverride".to_string(),
+            Value::Bool(settings.xrefoverride),
         );
     }
     Value::Object(map)

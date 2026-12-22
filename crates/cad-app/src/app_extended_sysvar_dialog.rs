@@ -270,6 +270,31 @@ impl Application {
         if let Some(reversed) = parsed.zoom_wheel {
             session.set_zoom_wheel_reversed(reversed);
         }
+        // Layer Settings (minor 76, stored only): the four drawing values
+        // update the session `file_settings` mirror and the host's existing
+        // file-settings sync marks the drawing header dirty; no evaluation,
+        // notification, xref reload or ByLayer behavior runs.
+        if let Some(value) = parsed.layereval {
+            session.set_layereval(value)?;
+        }
+        if let Some(value) = parsed.layernotify {
+            session.set_layernotify(value)?;
+        }
+        if let Some(retain) = parsed.visretain {
+            session.set_visretain(retain);
+        }
+        if let Some(enabled) = parsed.xrefoverride {
+            session.set_xrefoverride(enabled);
+        }
+        // The two persisted preferences: update the session mirror; the host
+        // persists a changed mirror after the command returns (multi-assignment
+        // `SYSVDLG` only; single edits write through the host directly).
+        if let Some(enabled) = parsed.layer_eval_ctl {
+            session.set_layer_eval_ctl(enabled);
+        }
+        if let Some(enabled) = parsed.show_layer_usage {
+            session.set_show_layer_usage(enabled);
+        }
         // The seven dynamic-input preference tokens: the session mirror is
         // updated here; the host persists a changed mirror after the command
         // returns through the one settings path.
@@ -426,6 +451,14 @@ struct ParsedAssignments {
     vplayer_overrides_mode: Option<bool>,
     // `ZOOMWHEEL`: the persisted mouse-wheel zoom direction (0/1).
     zoom_wheel: Option<bool>,
+    // The four stored-only Layer Settings drawing values (minor 76).
+    layereval: Option<u8>,
+    layernotify: Option<u8>,
+    visretain: Option<bool>,
+    xrefoverride: Option<bool>,
+    // The two persisted Layer Settings preferences.
+    layer_eval_ctl: Option<bool>,
+    show_layer_usage: Option<bool>,
     // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
     dyn_pi_vis: Option<u8>,
     dyn_pi_coords: Option<u8>,
@@ -580,6 +613,42 @@ impl ParsedAssignments {
                 "ZOOMWHEEL" => {
                     parsed.zoom_wheel = Some(
                         SessionState::parse_zoom_wheel(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "LAYEREVAL" => {
+                    parsed.layereval = Some(
+                        SessionState::parse_layereval(value)
+                            .ok_or_else(|| invalid_value(&name, value, "one integer in 0..=2"))?,
+                    )
+                }
+                "LAYERNOTIFY" => {
+                    parsed.layernotify = Some(
+                        SessionState::parse_layernotify(value)
+                            .ok_or_else(|| invalid_value(&name, value, "one integer in 0..=63"))?,
+                    )
+                }
+                "VISRETAIN" => {
+                    parsed.visretain = Some(
+                        SessionState::parse_visretain(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "XREFOVERRIDE" => {
+                    parsed.xrefoverride = Some(
+                        SessionState::parse_xrefoverride(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "LAYEREVALCTL" => {
+                    parsed.layer_eval_ctl = Some(
+                        SessionState::parse_layer_eval_ctl(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "SHOWLAYERUSAGE" => {
+                    parsed.show_layer_usage = Some(
+                        SessionState::parse_show_layer_usage(value)
                             .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
                     )
                 }

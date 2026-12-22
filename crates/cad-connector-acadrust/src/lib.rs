@@ -473,6 +473,8 @@ mod tests;
 mod tests_constraints;
 #[cfg(test)]
 mod tests_export_constraints;
+#[cfg(test)]
+mod tests_layer_settings;
 
 #[cfg(test)]
 mod tests_dim_style_a1;
