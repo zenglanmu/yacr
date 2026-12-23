@@ -26,6 +26,8 @@ import type {
 } from './model-info.ts';
 import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';
 import { ConceptModelInfoComponentsPage } from './ConceptModelInfoComponentsPage.tsx';
+import { ConceptModelInfoDimensionsPage } from './ConceptModelInfoDimensionsPage.tsx';
+import { ConceptModelInfoTextPage } from './ConceptModelInfoTextPage.tsx';
 import { modelInfoCredits } from './model-info-credits.ts';
 import { modelInfoRendering } from './model-info-rendering.ts';
 import {
@@ -194,47 +196,6 @@ function CreditsPage({ t }: { readonly t: Translator }) {
   );
 }
 
-function DimensionsPage({ t }: { readonly t: Translator }) {
-  return (
-    <>
-      <Group titleKey="concept.model_info.dimensions.font" t={t}>
-        <div className="concept-model-info__button-row">
-          <DisabledButton labelKey="concept.model_info.dimensions.fonts" t={t} />
-          <DisabledButton labelKey="concept.model_info.dimensions.color" t={t} />
-        </div>
-      </Group>
-      <Group titleKey="concept.model_info.dimensions.leader" t={t}>
-        <div className="concept-model-info__field">
-          <span className="concept-model-info__field-label">
-            {t('concept.model_info.dimensions.leader')}
-          </span>
-          <input
-            type="text"
-            className="concept-model-info__input"
-            value=""
-            readOnly
-            disabled
-            title={t('concept.model_info.unavailable')}
-            aria-label={t('concept.model_info.dimensions.leader')}
-          />
-        </div>
-      </Group>
-      <Group titleKey="concept.model_info.dimensions.alignment" t={t}>
-        <fieldset className="concept-model-info__radio-group" disabled>
-          <label className="concept-model-info__radio" title={t('concept.model_info.unavailable')}>
-            <input type="radio" name="concept-model-info-dimension-alignment" disabled />
-            <span>{t('concept.model_info.dimensions.align_screen')}</span>
-          </label>
-          <label className="concept-model-info__radio" title={t('concept.model_info.unavailable')}>
-            <input type="radio" name="concept-model-info-dimension-alignment" disabled />
-            <span>{t('concept.model_info.dimensions.align_dimension')}</span>
-          </label>
-        </fieldset>
-      </Group>
-    </>
-  );
-}
-
 function GeoPage({ t }: { readonly t: Translator }) {
   return (
     <>
@@ -390,25 +351,6 @@ function StatisticsPage({
         <DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />
       </div>
     </Group>
-  );
-}
-
-function TextPage({ t }: { readonly t: Translator }) {
-  return (
-    <>
-      <Group titleKey="concept.model_info.text.screen" t={t}>
-        <div className="concept-model-info__button-row">
-          <DisabledButton labelKey="concept.model_info.text.fonts" t={t} />
-          <DisabledButton labelKey="concept.model_info.text.color" t={t} />
-        </div>
-      </Group>
-      <Group titleKey="concept.model_info.text.leader" t={t}>
-        <div className="concept-model-info__button-row">
-          <DisabledButton labelKey="concept.model_info.text.fonts" t={t} />
-          <DisabledButton labelKey="concept.model_info.text.color" t={t} />
-        </div>
-      </Group>
-    </>
   );
 }
 
@@ -695,7 +637,7 @@ function renderPage(
     case 'credits':
       return <CreditsPage t={t} />;
     case 'dimensions':
-      return <DimensionsPage t={t} />;
+      return <ConceptModelInfoDimensionsPage t={t} />;
     case 'file':
       return <ConceptModelInfoFilePage t={t} source={fileSource} />;
     case 'geo-location':
@@ -705,7 +647,7 @@ function renderPage(
     case 'statistics':
       return <StatisticsPage t={t} status={status} />;
     case 'text':
-      return <TextPage t={t} />;
+      return <ConceptModelInfoTextPage t={t} />;
     case 'units':
       return <UnitsPage t={t} status={status} />;
   }

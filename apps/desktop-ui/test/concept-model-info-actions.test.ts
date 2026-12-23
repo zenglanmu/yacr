@@ -157,7 +157,7 @@ test('the dialog reads and writes the shared category store instead of a local c
 
 test('Statistics Purge Unused is admission-gated and runs the real PURGE selector', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const statistics = section(source, 'function StatisticsPage', 'function TextPage');
+  const statistics = section(source, 'function StatisticsPage', 'interface UnitsOption');
 
   assert.ok(statistics.includes('modelInfoStatistics(status)'));
   assert.ok(statistics.includes("const purgeAdmitted = shell.canCommand('PURGE');"));

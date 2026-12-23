@@ -560,3 +560,103 @@
   border: 1px solid #8a8a8a;
   border-radius: 2px;
 }
+
+/* Model Info > Dimensions / Text styles: compact read-only cards in a
+ * scrollable list. Each card carries the stored style name, real badges and a
+ * two-column set of stored fields; rows are not interactive and show no hover
+ * or pointer state. */
+.concept-model-info__styles-total {
+  margin: 0 0 4px;
+  color: #000000;
+  font-size: 12px;
+  line-height: 16px;
+}
+.concept-model-info__styles-list {
+  margin: 0;
+  padding: 0;
+  max-height: 168px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  list-style: none;
+  border: 1px solid #d0d0d0;
+  scrollbar-color: #858585 #f0f0f0;
+  scrollbar-width: thin;
+}
+.concept-model-info__styles-row {
+  padding: 4px;
+  border-bottom: 1px solid #ececec;
+  color: #000000;
+  cursor: default;
+}
+.concept-model-info__styles-row:last-child {
+  border-bottom: 0;
+}
+.concept-model-info__styles-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 17px;
+}
+.concept-model-info__styles-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.concept-model-info__styles-badges {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.concept-model-info__styles-badge {
+  padding: 0 4px;
+  border-radius: 2px;
+  background: #dceefb;
+  color: #1f5772;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.concept-model-info__styles-badge.is-muted {
+  background: #efefef;
+  color: #5c5c5c;
+}
+.concept-model-info__styles-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  margin: 3px 0 0;
+}
+.concept-model-info__styles-field {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.concept-model-info__styles-field dt {
+  flex: 0 0 auto;
+  color: #6b6b6b;
+}
+.concept-model-info__styles-field dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: #000000;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.concept-model-info__styles-field.is-unavailable dd {
+  color: #6b6b6b;
+}
+.concept-model-info__styles-note {
+  margin: 3px 0 8px;
+  color: #6b6b6b;
+  font-size: 12px;
+  line-height: 16px;
+}

@@ -222,6 +222,8 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const filePage = await readModule('domains/concept/ConceptModelInfoFilePage.tsx');
   const componentsPage = await readModule('domains/concept/ConceptModelInfoComponentsPage.tsx');
+  const dimensionsPage = await readModule('domains/concept/ConceptModelInfoDimensionsPage.tsx');
+  const textPage = await readModule('domains/concept/ConceptModelInfoTextPage.tsx');
   assert.match(source, /export function ConceptModelInfoDialog\(\)/);
   assert.match(source, /useSyncExternalStore\(/);
   assert.match(source, /subscribeConceptModelInfoDialog/);
@@ -243,7 +245,11 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.ok(source.includes("t('concept.model_info.categories')"));
   assert.ok(!source.includes('createPortal'), 'the host dialog layer owns the portal');
   assert.ok(!source.includes('useState<ConceptModelInfoCategoryId>(\'file\')'));
-  const rendered = `${source}\n${filePage}\n${componentsPage}`;
+  assert.ok(source.includes("import { ConceptModelInfoDimensionsPage } from './ConceptModelInfoDimensionsPage.tsx';"));
+  assert.ok(source.includes("import { ConceptModelInfoTextPage } from './ConceptModelInfoTextPage.tsx';"));
+  assert.ok(!source.includes('function DimensionsPage'), 'the dimensions page is its own module');
+  assert.ok(!source.includes('function TextPage'), 'the text page is its own module');
+  const rendered = `${source}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}`;
   for (const groupKey of [
     'concept.model_info.animation.scene_transitions',
     'concept.model_info.animation.scene_delay',
@@ -310,6 +316,9 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/model-info-components.ts',
     'domains/concept/model-info-credits.ts',
     'domains/concept/model-info-rendering.ts',
+    'domains/concept/model-info-styles.ts',
+    'domains/concept/ConceptModelInfoDimensionsPage.tsx',
+    'domains/concept/ConceptModelInfoTextPage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);

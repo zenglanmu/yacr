@@ -245,7 +245,7 @@ test('Rendering strips every field on loading and no-document states', () => {
 
 test('the Credits page reads the real status author and stays read-only', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const credits = section(dialog, 'function CreditsPage', 'function DimensionsPage');
+  const credits = section(dialog, 'function CreditsPage', 'function GeoPage');
   assert.ok(credits.includes('useShell()'));
   assert.ok(credits.includes('status?.documentProperties'));
   assert.ok(credits.includes('documentLabel: status?.documentLabel ?? null'));
@@ -379,7 +379,7 @@ test('the Credits and Rendering catalog keys exist in both locales', async () =>
   // Every literal key the two pages reference exists in both catalogs.
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   for (const source of [
-    section(dialog, 'function CreditsPage', 'function DimensionsPage'),
+    section(dialog, 'function CreditsPage', 'function GeoPage'),
     section(dialog, 'function RenderingPage', 'function StatisticsPage'),
   ]) {
     for (const match of source.matchAll(/'(concept\.(?:model_info|styles)\.[a-z_.]+)'/g)) {
