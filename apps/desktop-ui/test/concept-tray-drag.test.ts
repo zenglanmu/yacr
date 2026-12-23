@@ -299,6 +299,7 @@ test('viewport clamping keeps the floating window inside the viewport', () => {
 
 test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const hook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
   const list = await readModule('domains/concept/DefaultTrayPanelList.tsx');
   const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
@@ -333,7 +334,7 @@ test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', 
   assert.ok(source.includes('order={layout.order}'), 'the tray passes the session order to the shell');
   // Reordering still flows through the shared renderer and panel bodies.
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
-  assert.match(source, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
+  assert.match(hook, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
   assert.match(panel, /<Body panel=\{panel\} \/>/);
 });
 

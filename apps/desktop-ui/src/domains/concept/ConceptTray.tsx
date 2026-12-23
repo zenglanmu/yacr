@@ -8,7 +8,9 @@
 //   * a 29px title row with the real hide-tray control;
 //   * collapsed-by-default panel headers (chevron left, title, "x" right);
 //   * the panel-visibility menu on right-click of the tray title or a panel
-//     header (all panels listed, checked when shown, click toggles);
+//     header (all panels listed, checked when shown, click toggles) — its
+//     open state, placement, dismissal, keyboard navigation and actions live
+//     in `useDefaultTrayMenu.ts`;
 //   * a focus request (`focusedPanel`, from a menu action) shows the panel,
 //     expands it and scrolls it into view (or raises its floating window);
 //   * dragging a panel header reorders the session panel order, with a drop
@@ -21,17 +23,12 @@
 // Panel visibility, order and floating windows are session-only chrome state in
 // `tray-layout.ts`; they never write the document and never persist.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useI18n } from '../../context.ts';
 import { clearFocusedTrayPanel, setTrayHidden, toggleTray } from '../store.ts';
-import { openManageTraysDialog } from './manage-trays-dialog.ts';
 import type { TrayPanel } from '../ui/slots.ts';
-import { placeContextMenu } from '../../commands/context-menu.ts';
 import { DefaultTrayShell } from './DefaultTrayShell.tsx';
-import type { MenuAnchor } from './DefaultTrayShell.tsx';
 import {
   CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayLayoutSnapshot,
-  conceptTrayMenuRows,
   dockConceptDefaultTray,
   floatConceptTrayPanel,
   hideConceptTrayPanel,
@@ -40,15 +37,12 @@ import {
   moveConceptTrayPanel,
   raiseConceptTrayFloatingPanel,
   reorderConceptTrayPanel,
-  setConceptDefaultTrayDock,
   setConceptDefaultTrayPosition,
   setConceptTrayPanelVisible,
   subscribeConceptTrayLayout,
-  toggleConceptTrayPanel,
   visibleConceptTrayPanels,
 } from './tray-layout.ts';
-import type { ConceptDefaultTrayDock, ConceptTrayDropPosition } from './tray-layout.ts';
-import { trayPanelMenuAnchor, trayPanelMenuKey } from './tray-panel-menu.ts';
+import type { ConceptTrayDropPosition } from './tray-layout.ts';
 import {
   CONCEPT_FLOATING_TRAY_WIDTH,
   clampConceptFloatingTrayPosition,
@@ -62,27 +56,9 @@ import {
   endConceptTrayPanelDrag,
   markConceptTrayPanelDropHandled,
 } from './tray-drag.ts';
+import { panelMenuTrigger, useDefaultTrayMenu } from './useDefaultTrayMenu.ts';
 import './concept-tray-drag.css';
 import './concept-default-tray.css';
-
-/**
- * The panel header or its collapse toggle that owns a keyboard menu gesture.
- * Nested controls (the close button, body fields and other buttons) never
- * qualify, so their own keys and focus behavior stay untouched.
- */
-function panelMenuTrigger(
-  currentTarget: HTMLElement,
-  target: EventTarget | null,
-): HTMLElement | null {
-  if (target === currentTarget) return currentTarget;
-  if (!(target instanceof Element)) return null;
-  const toggle = target.closest<HTMLElement>('button.concept-tray__toggle');
-  if (toggle === null) return null;
-  if (currentTarget.classList.contains('concept-tray__toggle')) {
-    return currentTarget === toggle ? currentTarget : null;
-  }
-  return currentTarget.contains(toggle) ? toggle : null;
-}
 
 export interface ConceptTrayProps {
   readonly panels: readonly TrayPanel[];
@@ -105,7 +81,6 @@ export function ConceptTray({
   side = 'right',
   floating = false,
 }: ConceptTrayProps) {
-  const { t } = useI18n();
   const layout = useSyncExternalStore(
     subscribeConceptTrayLayout,
     conceptTrayLayoutSnapshot,
@@ -114,12 +89,8 @@ export function ConceptTray({
   // All panels start collapsed; a click on the header toggles one section and
   // the menu focus request below expands the named one.
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
-  const [menu, setMenu] = useState<MenuAnchor | null>(null);
-  const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ readonly id: string; readonly position: ConceptTrayDropPosition } | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const menuTriggerRef = useRef<HTMLElement | null>(null);
   const trayRef = useRef<HTMLElement | null>(null);
   const sections = useRef(new Map<string, HTMLElement>());
   const pendingScroll = useRef<string | null>(null);
@@ -135,10 +106,6 @@ export function ConceptTray({
 
   const visible = useMemo(
     () => visibleConceptTrayPanels(panels, layout.hidden),
-    [panels, layout.hidden, layout.order, layout.floating],
-  );
-  const menuRows = useMemo(
-    () => conceptTrayMenuRows(panels, layout.hidden),
     [panels, layout.hidden, layout.order, layout.floating],
   );
 
@@ -210,22 +177,21 @@ export function ConceptTray({
     if (floating) trayRef.current?.focus({ preventScroll: true });
   }, [floating]);
 
-  const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    menuTriggerRef.current = null;
-    setMenuPlaced(null);
-    setMenu({ x: event.clientX, y: event.clientY });
-  }, []);
-
-  const closeMenu = useCallback(() => {
-    // Only the keyboard entry records a trigger; the mouse path leaves it null.
-    const trigger = menuTriggerRef.current;
-    menuTriggerRef.current = null;
-    setMenu(null);
-    setMenuPlaced(null);
-    if (trigger !== null && trigger.isConnected) trigger.focus({ preventScroll: true });
-  }, []);
+  // The panel-visibility menu state, placement, dismissal and actions live in
+  // the hook; it is called here so its effects keep their registration order
+  // after the tray focus/scroll/floating effects and before the panel drag.
+  const {
+    menu,
+    menuRef,
+    menuPlaced,
+    menuRows,
+    openMenu,
+    onMenuKeyDown,
+    openPanelMenuByKey,
+    toggleMenuPanel,
+    chooseMenuDock,
+    openManageFromMenu,
+  } = useDefaultTrayMenu({ panels, layout });
 
   // --- panel header drag: reorder inside the tray, or float outside ---------
   const beginDrag = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
@@ -313,20 +279,8 @@ export function ConceptTray({
     }
     const trigger = panelMenuTrigger(event.currentTarget, event.target);
     if (trigger === null) return;
-    const gesture = trayPanelMenuKey(
-      event.key,
-      event.nativeEvent.isComposing || event.keyCode === 229,
-      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
-      { menuOpen: menu !== null },
-    );
-    if (gesture === null) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const anchor = trayPanelMenuAnchor(trigger.getBoundingClientRect());
-    menuTriggerRef.current = trigger;
-    setMenuPlaced(null);
-    setMenu({ x: anchor.x, y: anchor.y });
-  }, [menu]);
+    openPanelMenuByKey(event, trigger);
+  }, [openPanelMenuByKey]);
 
   const floatingWidth = size.width > 0 ? size.width : CONCEPT_FLOATING_TRAY_WIDTH;
   const floatingPosition = floating
@@ -401,85 +355,8 @@ export function ConceptTray({
     dockFloatingDefaultTray();
   }
 
-  useLayoutEffect(() => {
-    if (menu === null) return;
-    const node = menuRef.current;
-    if (node === null) return;
-    const rect = node.getBoundingClientRect();
-    setMenuPlaced(placeContextMenu({
-      anchor: { x: menu.x, y: menu.y },
-      size: { width: rect.width, height: rect.height },
-      viewport: { width: window.innerWidth, height: window.innerHeight },
-    }));
-  }, [menu, menuRows, t]);
-
-  useEffect(() => {
-    if (menu === null) return undefined;
-    const root = menuRef.current;
-    const first = root?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]');
-    (first ?? root)?.focus({ preventScroll: true });
-    const dismiss = () => closeMenu();
-    const contains = (target: EventTarget | null): boolean =>
-      root !== null && target instanceof Node && root.contains(target);
-    const onPointerDown = (event: PointerEvent) => { if (!contains(event.target)) dismiss(); };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      dismiss();
-    };
-    const onScroll = (event: Event) => { if (!contains(event.target)) dismiss(); };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    // Capture phase so Escape closes this menu before any shell-level cancel.
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('blur', dismiss);
-    window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', onScroll, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('blur', dismiss);
-      window.removeEventListener('resize', dismiss);
-      window.removeEventListener('scroll', onScroll, true);
-    };
-  }, [menu, closeMenu]);
-
-  const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      closeMenu();
-      return;
-    }
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]'));
-    if (items.length === 0) return;
-    const active = items.indexOf(document.activeElement as HTMLButtonElement);
-    let next = active;
-    if (event.key === 'ArrowDown') next = active < 0 ? 0 : (active + 1) % items.length;
-    else if (event.key === 'ArrowUp') next = active < 0 ? items.length - 1 : (active - 1 + items.length) % items.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    else return;
-    event.preventDefault();
-    items[next]?.focus();
-  };
-
   function hidePanel(id: string): void {
     hideConceptTrayPanel(id);
-  }
-
-  function toggleMenuPanel(id: string): void {
-    toggleConceptTrayPanel(id);
-    closeMenu();
-  }
-
-  function chooseMenuDock(dock: ConceptDefaultTrayDock): void {
-    setConceptDefaultTrayDock(dock);
-    closeMenu();
-  }
-
-  function openManageFromMenu(): void {
-    closeMenu();
-    openManageTraysDialog();
   }
 
   // --- panel list drop target: accept a cross-tray drag on the empty list ----

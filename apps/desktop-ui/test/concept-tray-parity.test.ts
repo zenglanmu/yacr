@@ -144,6 +144,7 @@ test('the concept tray mounts the default component on either edge; other profil
 
 test('ConceptTray defaults to collapsed headers and renders only visible panels', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const hook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const list = await readModule('domains/concept/DefaultTrayPanelList.tsx');
   const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
@@ -151,7 +152,7 @@ test('ConceptTray defaults to collapsed headers and renders only visible panels'
   // All panels start collapsed; there is no always-open body.
   assert.match(source, /useState<readonly string\[\]>\(\[\]\)/);
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
-  assert.match(source, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
+  assert.match(hook, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
   assert.match(panel, /'concept-tray__panel'/);
   assert.match(panel, /'concept-tray__section'/);
   assert.match(panel, /className=\{className\}/);
@@ -183,7 +184,7 @@ test('a focusedPanel request shows, expands and scrolls to the panel, then consu
   const source = await readModule('domains/concept/ConceptTray.tsx');
   const focusEffect = source.slice(
     source.indexOf('if (focusedPanel === null) return;'),
-    source.indexOf('const openMenu = useCallback'),
+    source.indexOf('const id = pendingScroll.current;'),
   );
   assert.match(focusEffect, /setConceptTrayPanelVisible\(panel\.id, true\)/);
   assert.match(focusEffect, /setOpenIds\(current => current\.includes\(panel\.id\) \? current : \[\.\.\.current, panel\.id\]\)/);
@@ -195,6 +196,7 @@ test('a focusedPanel request shows, expands and scrolls to the panel, then consu
 
 test('the title row and panel headers open the keyboard-accessible panel list menu', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const hook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
   const menu = await readModule('domains/concept/ConceptTrayMenu.tsx');
@@ -202,24 +204,24 @@ test('the title row and panel headers open the keyboard-accessible panel list me
   assert.match(shell, /className="concept-tray__head" onContextMenu=\{onOpenMenu\}/);
   assert.match(source, /onOpenMenu=\{openMenu\}/);
   assert.match(panel, /className="concept-tray__panel-head" onContextMenu=\{onOpenMenu\}/);
-  assert.match(source, /event\.preventDefault\(\);/);
+  assert.match(hook, /event\.preventDefault\(\);/);
   // The menu renders role=menu and checkable rows for every panel.
   assert.match(menu, /role="menu"/);
   assert.match(menu, /role="menuitemcheckbox"/);
   assert.match(menu, /aria-checked=\{row\.visible\}/);
   assert.match(menu, /row\.visible \? '✓' : ''/);
   assert.match(menu, /onClick=\{\(\) => onTogglePanel\(row\.id\)\}/);
-  assert.match(source, /toggleConceptTrayPanel\(id\)/);
+  assert.match(hook, /toggleConceptTrayPanel\(id\)/);
   // Escape and outside presses dismiss it; arrow/Home/End move focus.
-  assert.match(source, /event\.key !== 'Escape'/);
-  assert.match(source, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
-  assert.match(source, /window\.addEventListener\('keydown', onKeyDown, true\)/);
-  assert.match(source, /event\.key === 'ArrowDown'/);
-  assert.match(source, /event\.key === 'ArrowUp'/);
-  assert.match(source, /event\.key === 'Home'/);
-  assert.match(source, /event\.key === 'End'/);
+  assert.match(hook, /event\.key !== 'Escape'/);
+  assert.match(hook, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
+  assert.match(hook, /window\.addEventListener\('keydown', onKeyDown, true\)/);
+  assert.match(hook, /event\.key === 'ArrowDown'/);
+  assert.match(hook, /event\.key === 'ArrowUp'/);
+  assert.match(hook, /event\.key === 'Home'/);
+  assert.match(hook, /event\.key === 'End'/);
   // Placement uses the shared viewport-clamped helper.
-  assert.match(source, /placeContextMenu\(/);
+  assert.match(hook, /placeContextMenu\(/);
 });
 
 test('the concept tray stylesheet carries the measured 2026 metrics and colours', async () => {

@@ -299,16 +299,17 @@ test('panel headers keep drag, Alt+Arrow reorder, collapse and close while right
 
 test('the Default Tray panel menu keeps its existing global-visibility behavior', async () => {
   const defaultTray = await readModule('domains/concept/ConceptTray.tsx');
+  const defaultHook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const defaultMenu = await readModule('domains/concept/ConceptTrayMenu.tsx');
   const defaultShell = await readModule('domains/concept/DefaultTrayShell.tsx');
-  assert.match(defaultTray, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
-  assert.match(defaultTray, /toggleConceptTrayPanel\(id\)/);
+  assert.match(defaultHook, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
+  assert.match(defaultHook, /toggleConceptTrayPanel\(id\)/);
   assert.match(defaultMenu, /onClick=\{\(\) => onTogglePanel\(row\.id\)\}/);
   assert.match(defaultMenu, /aria-checked=\{row\.visible\}/);
   assert.match(defaultMenu, /role="menuitemcheckbox"/);
   assert.match(defaultShell, /onContextMenu=\{onOpenMenu\}/);
   assert.match(defaultTray, /onOpenMenu=\{openMenu\}/);
-  assert.doesNotMatch(`${defaultTray}\n${defaultShell}\n${defaultMenu}`, /conceptCustomTrayMenuRows|toggleConceptCustomTrayPanel/);
+  assert.doesNotMatch(`${defaultTray}\n${defaultHook}\n${defaultShell}\n${defaultMenu}`, /conceptCustomTrayMenuRows|toggleConceptCustomTrayPanel/);
 
   const helper = await readModule('domains/concept/tray-menu.ts');
   assert.match(helper, /export function conceptTrayMenuChecked\(/);

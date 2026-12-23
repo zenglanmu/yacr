@@ -578,18 +578,18 @@ test('Window > Manage Trays is a real shell action opening the store', async () 
 });
 
 test('the tray title and panel header menu add the real Manage Trays entry', async () => {
-  const source = await readModule('domains/concept/ConceptTray.tsx');
+  const hook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const menu = await readModule('domains/concept/ConceptTrayMenu.tsx');
-  assert.match(source, /import \{ openManageTraysDialog \} from '\.\/manage-trays-dialog\.ts';/);
+  assert.match(hook, /import \{ openManageTraysDialog \} from '\.\/manage-trays-dialog\.ts';/);
   assert.match(menu, /role="menuitem"/);
   assert.match(menu, /t\('concept\.trays\.manage'\)/);
   assert.match(menu, /onClick=\{onManage\}/);
-  assert.match(source, /openManageTraysDialog\(\)/);
+  assert.match(hook, /openManageTraysDialog\(\)/);
   // The existing visibility toggle stays the row's action.
-  assert.match(source, /toggleConceptTrayPanel\(id\)/);
+  assert.match(hook, /toggleConceptTrayPanel\(id\)/);
   assert.match(menu, /onClick=\{\(\) => onTogglePanel\(row\.id\)\}/);
   // Arrow/Home/End navigation now includes the plain menuitem as well.
-  assert.match(source, /'\[role="menuitemcheckbox"\], \[role="menuitem"\]'/);
+  assert.match(hook, /'\[role="menuitemcheckbox"\], \[role="menuitem"\]'/);
 });
 
 test('the Manage Trays stylesheet carries the measured geometry and colors', async () => {

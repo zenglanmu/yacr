@@ -1,9 +1,10 @@
 // Concept default tray display split structure (round 180).
 //
-// The default tray body keeps every shared state owner, the panel visibility
-// menu state, the placement/dismissal effects, the menu keyboard navigation,
-// the panel drag/drop dispatch and the store/host action calls. The panel
-// section and the controlled menu markup live in two display-only siblings.
+// The default tray body keeps the panel state owner, the focus request, the
+// panel drag/drop dispatch and the store/host action calls; the panel
+// visibility menu state, placement/dismissal effects and keyboard navigation
+// live in `useDefaultTrayMenu.ts` (round 188). The panel section and the
+// controlled menu markup live in two display-only siblings.
 // This suite pins the named exports, the import/render chain, the DOM/aria
 // contract, the exact import sets, the no-cycle boundary, the state ownership
 // and the line headroom so either markup cannot drift back into the body.
@@ -12,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const TRAY = 'domains/concept/ConceptTray.tsx';
+const HOOK = 'domains/concept/useDefaultTrayMenu.ts';
 const PANEL = 'domains/concept/ConceptTrayPanel.tsx';
 const MENU = 'domains/concept/ConceptTrayMenu.tsx';
 const LIST = 'domains/concept/DefaultTrayPanelList.tsx';
@@ -32,6 +34,7 @@ test('the panel section and menu are named siblings imported and rendered by the
   const menu = await readModule(MENU);
   const list = await readModule(LIST);
   const shell = await readModule(SHELL);
+  const hook = await readModule(HOOK);
 
   assert.match(panel, /export function ConceptTrayPanel\(/);
   assert.ok(panel.includes('interface ConceptTrayPanelProps {'));
@@ -43,9 +46,13 @@ test('the panel section and menu are named siblings imported and rendered by the
   assert.match(shell, /export function DefaultTrayShell\(/);
   assert.ok(shell.includes('export interface DefaultTrayShellProps {'));
   assert.ok(shell.includes('export interface MenuAnchor {'));
+  assert.match(hook, /export function useDefaultTrayMenu\(/);
+  assert.ok(hook.includes('export interface DefaultTrayMenuOptions {'));
+  assert.ok(hook.includes('export interface DefaultTrayMenu {'));
 
   assert.ok(tray.includes("import { DefaultTrayShell } from './DefaultTrayShell.tsx';"));
-  assert.ok(tray.includes("import type { MenuAnchor } from './DefaultTrayShell.tsx';"));
+  assert.ok(hook.includes("import type { MenuAnchor } from './DefaultTrayShell.tsx';"));
+  assert.ok(tray.includes("import { panelMenuTrigger, useDefaultTrayMenu } from './useDefaultTrayMenu.ts';"));
   assert.ok(shell.includes("import { ConceptTrayMenu } from './ConceptTrayMenu.tsx';"));
   assert.ok(shell.includes("import type { ConceptTrayMenuDockRow } from './ConceptTrayMenu.tsx';"));
   assert.ok(shell.includes("import { DefaultTrayPanelList } from './DefaultTrayPanelList.tsx';"));
@@ -186,6 +193,7 @@ test('the controlled menu keeps its exact role, aria, placement, rows and order'
   const menu = await readModule(MENU);
   const tray = await readModule(TRAY);
   const shell = await readModule(SHELL);
+  const hook = await readModule(HOOK);
 
   for (const needle of [
     'ref={menuRef}',
@@ -225,7 +233,7 @@ test('the controlled menu keeps its exact role, aria, placement, rows and order'
   assert.equal((menu.match(/role="menuitemcheckbox"/g) ?? []).length, 1);
   assert.equal((menu.match(/role="menuitem"/g) ?? []).length, 2);
 
-  // State, placement, focus return and every dispatch stay in the tray body.
+  // Menu state, placement, focus return and every menu dispatch live in the hook.
   for (const needle of [
     'const [menu, setMenu] = useState<MenuAnchor | null>(null);',
     'const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);',
@@ -233,7 +241,7 @@ test('the controlled menu keeps its exact role, aria, placement, rows and order'
     'const menuTriggerRef = useRef<HTMLElement | null>(null);',
     'const menuRows = useMemo(',
     'conceptTrayMenuRows(panels, layout.hidden)',
-    'const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {',
+    'const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {',
     "event.key === 'Tab'",
     "event.key === 'ArrowDown'",
     "event.key === 'ArrowUp'",
@@ -255,10 +263,31 @@ test('the controlled menu keeps its exact role, aria, placement, rows and order'
     'function openManageFromMenu(): void {',
     'closeMenu();',
     'openManageTraysDialog();',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
+  // The panel close alone stays in the tray body.
+  for (const needle of [
     'function hidePanel(id: string): void {',
     'hideConceptTrayPanel(id);',
   ]) {
     assert.ok(tray.includes(needle), needle);
+  }
+  // The body keeps no second menu state, trigger, placement or dismissal.
+  for (const needle of [
+    'const [menu, setMenu]',
+    'const [menuPlaced, setMenuPlaced]',
+    'const menuRef = useRef',
+    'const menuTriggerRef = useRef',
+    'conceptTrayMenuRows(',
+    'placeContextMenu(',
+    "document.addEventListener('pointerdown'",
+    "window.addEventListener('keydown'",
+    'function toggleMenuPanel(',
+    'function chooseMenuDock(',
+    'function openManageFromMenu(',
+  ]) {
+    assert.ok(!tray.includes(needle), `tray must not keep ${needle}`);
   }
   // The dock-row model moved with the shell while the menu itself stays controlled.
   for (const needle of [
@@ -278,6 +307,7 @@ test('the new components import only their display boundary and nothing cycles',
   const menu = await readModule(MENU);
   const list = await readModule(LIST);
   const shell = await readModule(SHELL);
+  const hook = await readModule(HOOK);
 
   assert.deepEqual(importSet(panel), [
     '../../context.ts',
@@ -307,7 +337,17 @@ test('the new components import only their display boundary and nothing cycles',
     './tray-layout.ts',
     'react',
   ]);
-  for (const [name, source] of [['panel', panel], ['menu', menu], ['list', list], ['shell', shell]]) {
+  assert.deepEqual(importSet(hook), [
+    '../../commands/context-menu.ts',
+    '../../context.ts',
+    '../ui/slots.ts',
+    './DefaultTrayShell.tsx',
+    './manage-trays-dialog.ts',
+    './tray-layout.ts',
+    './tray-panel-menu.ts',
+    'react',
+  ]);
+  for (const [name, source] of [['panel', panel], ['menu', menu], ['list', list], ['shell', shell], ['hook', hook]]) {
     for (const match of source.matchAll(/from ['"](\.[^'"]+)['"]/g)) {
       assert.match(match[1], /\.(ts|tsx)$/, `${name}: explicit ${match[1]}`);
     }
@@ -326,6 +366,10 @@ test('the new components import only their display boundary and nothing cycles',
   assert.match(shell, /^import type \{ TrayPanel \} from '\.\.\/ui\/slots\.ts';$/m);
   assert.match(shell, /^import type \{ ConceptTrayMenuDockRow \} from '\.\/ConceptTrayMenu\.tsx';$/m);
   assert.match(shell, /^import type \{ ConceptDefaultTrayDock, ConceptTrayDropPosition, ConceptTrayMenuRow \} from '\.\/tray-layout\.ts';$/m);
+  assert.match(hook, /^import type \{ KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject \} from 'react';$/m);
+  assert.match(hook, /^import type \{ TrayPanel \} from '\.\.\/ui\/slots\.ts';$/m);
+  assert.match(hook, /^import type \{ MenuAnchor \} from '\.\/DefaultTrayShell\.tsx';$/m);
+  assert.match(hook, /^import type \{\n  ConceptDefaultTrayDock,\n  ConceptTrayLayoutSnapshot,\n  ConceptTrayMenuRow,\n\} from '\.\/tray-layout\.ts';$/m);
 
   // The display siblings never import the body, and nothing cycles back.
   assert.doesNotMatch(panel, /from ['"][^'"]*ConceptTray\.tsx['"]/);
@@ -343,6 +387,8 @@ test('the new components import only their display boundary and nothing cycles',
   }
   assert.doesNotMatch(list, /from ['"]\.\/(ConceptTrayMenu|DefaultTrayShell)\.tsx['"]/);
   assert.doesNotMatch(shell, /from ['"]\.\/(ConceptTrayPanel|DefaultTrayShell)\.tsx['"]/);
+  assert.doesNotMatch(hook, /from ['"][^'"]*ConceptTray\.tsx['"]/, 'the hook never imports the tray body');
+  assert.doesNotMatch(hook, /from ['"][^'"]*(ConceptTrayPanel|ConceptTrayMenu|DefaultTrayPanelList)\.tsx['"]/);
   for (const [name, source] of [
     ['tray', tray],
     ['host', await readModule('domains/concept/ConceptFloatingTrays.tsx')],
@@ -394,15 +440,12 @@ test('every shared state owner, effect, drag handler and dispatch stays in the t
   const menu = await readModule(MENU);
   const list = await readModule(LIST);
   const shell = await readModule(SHELL);
+  const hook = await readModule(HOOK);
 
   for (const needle of [
     'const [openIds, setOpenIds] = useState<readonly string[]>([]);',
-    'const [menu, setMenu] = useState<MenuAnchor | null>(null);',
-    'const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);',
     'const [dragId, setDragId] = useState<string | null>(null);',
     'const [dropTarget, setDropTarget] = useState<{ readonly id: string; readonly position: ConceptTrayDropPosition } | null>(null);',
-    'const menuRef = useRef<HTMLDivElement | null>(null);',
-    'const menuTriggerRef = useRef<HTMLElement | null>(null);',
     'const trayRef = useRef<HTMLElement | null>(null);',
     'const sections = useRef(new Map<string, HTMLElement>());',
     'const pendingScroll = useRef<string | null>(null);',
@@ -412,18 +455,14 @@ test('every shared state owner, effect, drag handler and dispatch stays in the t
     'const [viewport, setViewport] = useState(() => ({',
     'const [size, setSize] = useState({ width: CONCEPT_FLOATING_TRAY_WIDTH, height: 0 });',
     'const visible = useMemo(',
-    'const menuRows = useMemo(',
     'const registerSection = useCallback(',
     'const togglePanel = useCallback(',
-    'const openMenu = useCallback(',
-    'const closeMenu = useCallback(',
     'const beginDrag = useCallback(',
     'const overPanel = useCallback(',
     'const dropOnPanel = useCallback(',
     'const endDrag = useCallback(',
     'const trackDrag = useCallback(',
     'const moveByKey = useCallback(',
-    'function panelMenuTrigger(',
     'reorderConceptTrayPanel(dragId, id, position)',
     'floatConceptTrayPanel(id, { x, y })',
     'moveConceptTrayPanel(id, event.key === \'ArrowUp\' ? -1 : 1)',
@@ -442,15 +481,37 @@ test('every shared state owner, effect, drag handler and dispatch stays in the t
   ]) {
     assert.ok(tray.includes(needle), needle);
   }
+  // The panel-visibility menu state, rows and menu callbacks live in the hook.
+  for (const needle of [
+    'const [menu, setMenu] = useState<MenuAnchor | null>(null);',
+    'const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);',
+    'const menuRef = useRef<HTMLDivElement | null>(null);',
+    'const menuTriggerRef = useRef<HTMLElement | null>(null);',
+    'const menuRows = useMemo(',
+    'const openMenu = useCallback(',
+    'const closeMenu = useCallback(',
+    'function panelMenuTrigger(',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
   assert.ok(tray.includes('toggleTray={toggleTray}'), 'the body still passes the hide-tray dispatch');
   assert.ok(shell.includes('onClick={toggleTray}'), 'the shell keeps the real hide-tray control');
-  assert.equal((tray.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'all seven state components stay in the body');
-  assert.equal((tray.match(/\buseRef(?:<|\()/g) ?? []).length, 8, 'all eight refs stay in the body');
-  assert.equal((tray.match(/\buseEffect\(/g) ?? []).length, 5, 'all five effects stay in the body');
-  assert.equal((tray.match(/\buseLayoutEffect\(/g) ?? []).length, 2, 'both layout effects stay in the body');
-  assert.equal((tray.match(/\buseMemo\(/g) ?? []).length, 2, 'both memoized panel lists stay in the body');
-  assert.equal((tray.match(/\buseCallback\(/g) ?? []).length, 10, 'all ten callbacks stay in the body');
+  assert.equal((tray.match(/\buseState(?:<|\()/g) ?? []).length, 5, 'the body keeps its five state components');
+  assert.equal((tray.match(/\buseRef(?:<|\()/g) ?? []).length, 6, 'the body keeps its six refs');
+  assert.equal((tray.match(/\buseEffect\(/g) ?? []).length, 4, 'the body keeps its four effects');
+  assert.equal((tray.match(/\buseLayoutEffect\(/g) ?? []).length, 1, 'the body keeps its floating measure layout effect');
+  assert.equal((tray.match(/\buseMemo\(/g) ?? []).length, 1, 'the body keeps its visible panel list memo');
+  assert.equal((tray.match(/\buseCallback\(/g) ?? []).length, 8, 'the body keeps its eight callbacks');
   assert.equal((tray.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the shared layout store stays in the body');
+  assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 2, 'two menu states live in the hook');
+  assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 2, 'two menu refs live in the hook');
+  assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 1, 'one dismissal effect lives in the hook');
+  assert.equal((hook.match(/\buseLayoutEffect\(/g) ?? []).length, 1, 'one placement layout effect lives in the hook');
+  assert.equal((hook.match(/\buseMemo\(/g) ?? []).length, 1, 'one menu rows memo lives in the hook');
+  assert.equal((hook.match(/\buseCallback\(/g) ?? []).length, 3, 'three menu callbacks live in the hook');
+  assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 0, 'the hook does not subscribe to the store');
+  assert.equal((tray.match(/\buseI18n\(/g) ?? []).length, 0, 'the body no longer reads the translator for placement');
+  assert.equal((hook.match(/\buseI18n\(/g) ?? []).length, 1, 'the hook reads the translator for placement');
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0);
   assert.equal((menu.match(/\buseState(?:<|\()/g) ?? []).length, 0);
   assert.equal((list.match(/\buseState(?:<|\()/g) ?? []).length, 0);
@@ -467,26 +528,31 @@ test('every shared state owner, effect, drag handler and dispatch stays in the t
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const tray = await readModule(TRAY);
+  const hook = await readModule(HOOK);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
   const list = await readModule(LIST);
   const shell = await readModule(SHELL);
 
   const trayLines = physicalLines(tray);
+  const hookLines = physicalLines(hook);
   const panelLines = physicalLines(panel);
   const menuLines = physicalLines(menu);
   const listLines = physicalLines(list);
   const shellLines = physicalLines(shell);
-  assert.ok(trayLines >= 500 && trayLines <= 560, `ConceptTray.tsx is ${trayLines} lines`);
+  assert.ok(trayLines >= 420 && trayLines <= 500, `ConceptTray.tsx is ${trayLines} lines`);
+  assert.ok(hookLines >= 150 && hookLines <= 260, `useDefaultTrayMenu.ts is ${hookLines} lines`);
   assert.ok(panelLines > 0 && panelLines <= 1000, `ConceptTrayPanel.tsx is ${panelLines} lines`);
   assert.ok(menuLines > 0 && menuLines <= 1000, `ConceptTrayMenu.tsx is ${menuLines} lines`);
   assert.ok(listLines >= 60 && listLines <= 120, `DefaultTrayPanelList.tsx is ${listLines} lines`);
   assert.ok(shellLines >= 150 && shellLines <= 260, `DefaultTrayShell.tsx is ${shellLines} lines`);
   assert.ok(trayLines < 1000, 'tray body under the code-file ceiling');
+  assert.ok(hookLines < 1000, 'menu hook under the code-file ceiling');
   assert.ok(listLines < 1000 && shellLines < 1000, 'new display files under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptTray.tsx', tray],
+    ['useDefaultTrayMenu.ts', hook],
     ['ConceptTrayPanel.tsx', panel],
     ['ConceptTrayMenu.tsx', menu],
     ['DefaultTrayPanelList.tsx', list],

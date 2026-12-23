@@ -18,6 +18,7 @@ import {
 } from '../src/domains/concept/tray-panel-menu.ts';
 
 const TRAY = 'domains/concept/ConceptTray.tsx';
+const HOOK = 'domains/concept/useDefaultTrayMenu.ts';
 const PANEL = 'domains/concept/ConceptTrayPanel.tsx';
 const MENU = 'domains/concept/ConceptTrayMenu.tsx';
 const SHELL = 'domains/concept/DefaultTrayShell.tsx';
@@ -52,8 +53,8 @@ function moveKeySlice(source: string): string {
 
 function triggerSlice(source: string): string {
   const start = source.indexOf('function panelMenuTrigger(');
-  const end = source.indexOf('export interface ConceptTrayProps');
-  assert.ok(start >= 0 && end > start, 'panelMenuTrigger sits before ConceptTrayProps');
+  const end = source.indexOf('export interface DefaultTrayMenuOptions');
+  assert.ok(start >= 0 && end > start, 'panelMenuTrigger sits before DefaultTrayMenuOptions');
   return source.slice(start, end);
 }
 
@@ -98,10 +99,12 @@ test('the keyboard anchor is the real header/toggle box, never a fake zero point
 
 test('only the panel header and its collapse toggle own the keyboard menu wiring', async () => {
   const source = await readModule(TRAY);
+  const hook = await readModule(HOOK);
   const shell = await readModule(SHELL);
   const panel = panelSlice(await readModule(PANEL));
 
-  assert.match(source, /import \{ trayPanelMenuAnchor, trayPanelMenuKey \} from '\.\/tray-panel-menu\.ts';/);
+  assert.match(hook, /import \{ trayPanelMenuAnchor, trayPanelMenuKey \} from '\.\/tray-panel-menu\.ts';/);
+  assert.ok(source.includes("import { panelMenuTrigger, useDefaultTrayMenu } from './useDefaultTrayMenu.ts';"));
   // The header keeps its right-click menu, drag handles, Alt+Arrow keydown and
   // gains the same handler; the toggle has the keyboard handler too. Exactly
   // these two elements in the default tray reference the panel key handler.
@@ -125,7 +128,7 @@ test('only the panel header and its collapse toggle own the keyboard menu wiring
 
   // Target qualification: the header itself or its own collapse toggle only.
   // The close button, body controls and every other target return early.
-  const trigger = triggerSlice(source);
+  const trigger = triggerSlice(hook);
   assert.ok(trigger.includes('if (target === currentTarget) return currentTarget;'));
   assert.ok(trigger.includes('if (!(target instanceof Element)) return null;'));
   assert.ok(trigger.includes("target.closest<HTMLElement>('button.concept-tray__toggle')"));
@@ -142,10 +145,15 @@ test('only the panel header and its collapse toggle own the keyboard menu wiring
 
 test('keyboard open reuses the pure helper and existing menu state with a real rect', async () => {
   const source = await readModule(TRAY);
+  const hook = await readModule(HOOK);
   const move = moveKeySlice(source);
-  const menuPart = move.slice(move.indexOf('const trigger = panelMenuTrigger'));
+  const menuStart = hook.indexOf('const openPanelMenuByKey = useCallback');
+  const menuEnd = hook.indexOf('useLayoutEffect(() => {');
+  assert.ok(menuStart >= 0 && menuEnd > menuStart, 'openPanelMenuByKey sits before the placement effect');
+  const menuPart = hook.slice(menuStart, menuEnd);
 
   assert.ok(move.includes('panelMenuTrigger(event.currentTarget, event.target)'));
+  assert.ok(move.includes('openPanelMenuByKey(event, trigger)'));
   assert.ok(menuPart.includes('trayPanelMenuKey('));
   assert.ok(menuPart.includes('event.nativeEvent.isComposing || event.keyCode === 229'));
   assert.ok(menuPart.includes('{ ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey }'));
@@ -161,7 +169,7 @@ test('keyboard open reuses the pure helper and existing menu state with a real r
 });
 
 test('keyboard-opened menus keep existing focus return, dismissal and navigation', async () => {
-  const source = await readModule(TRAY);
+  const source = await readModule(HOOK);
   const menu = await readModule(MENU);
   const openMenu = source.slice(
     source.indexOf('const openMenu = useCallback'),
@@ -172,7 +180,7 @@ test('keyboard-opened menus keep existing focus return, dismissal and navigation
 
   const closeMenu = source.slice(
     source.indexOf('const closeMenu = useCallback'),
-    source.indexOf('// --- panel header drag'),
+    source.indexOf('const openPanelMenuByKey = useCallback'),
   );
   assert.ok(closeMenu.includes('const trigger = menuTriggerRef.current;'));
   assert.ok(closeMenu.includes('menuTriggerRef.current = null;'));
@@ -212,11 +220,15 @@ test('keyboard-opened menus keep existing focus return, dismissal and navigation
 
 test('the keyboard entry adds no state, command, IPC or storage path', async () => {
   const source = await readModule(TRAY);
+  const hook = await readModule(HOOK);
   assert.doesNotMatch(source, /\binvoke\s*\(|\brunCommand\s*\(|\blocalStorage\b|\bsessionStorage\b/);
-  assert.equal((source.match(/useState<MenuAnchor \| null>\(null\)/g) ?? []).length, 1);
-  assert.equal((source.match(/const \[menu, setMenu\] = useState/g) ?? []).length, 1);
+  assert.doesNotMatch(hook, /\binvoke\s*\(|\brunCommand\s*\(|\blocalStorage\b|\bsessionStorage\b/);
+  assert.equal((hook.match(/useState<MenuAnchor \| null>\(null\)/g) ?? []).length, 1);
+  assert.equal((hook.match(/const \[menu, setMenu\] = useState/g) ?? []).length, 1);
+  assert.equal((source.match(/const \[menu, setMenu\]/g) ?? []).length, 0, 'the body keeps no second menu state');
   // The keyboard trigger is a ref, not a second menu state or a stored value.
-  assert.equal((source.match(/const menuTriggerRef = useRef/g) ?? []).length, 1);
+  assert.equal((hook.match(/const menuTriggerRef = useRef/g) ?? []).length, 1);
+  assert.equal((source.match(/menuTriggerRef/g) ?? []).length, 0, 'the body keeps no trigger ref');
 
   const helper = await readModule(TRAY_MENU);
   assert.doesNotMatch(helper, /\binvoke\s*\(|\brunCommand\s*\(|\blocalStorage\b|\bsessionStorage\b/);
@@ -225,6 +237,7 @@ test('the keyboard entry adds no state, command, IPC or storage path', async () 
 
 test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regress', async () => {
   const source = await readModule(TRAY);
+  const hook = await readModule(HOOK);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
   const shell = await readModule(SHELL);
@@ -232,8 +245,6 @@ test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regres
     'moveConceptTrayPanel(id, event.key === \'ArrowUp\' ? -1 : 1)',
     'event.altKey',
     'hideConceptTrayPanel(id)',
-    'toggleConceptTrayPanel(id)',
-    'setConceptDefaultTrayDock(dock)',
     'setConceptTrayPanelVisible(panel.id, true)',
     'clearFocusedTrayPanel()',
     'dockConceptDefaultTray(\'right\')',
@@ -241,6 +252,12 @@ test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regres
     'onOpenMenu={openMenu}',
   ]) {
     assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    'toggleConceptTrayPanel(id)',
+    'setConceptDefaultTrayDock(dock)',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
   }
   assert.match(shell, /onClick=\{toggleTray\}/);
   assert.match(shell, /className="concept-tray__head" onContextMenu=\{onOpenMenu\}/);

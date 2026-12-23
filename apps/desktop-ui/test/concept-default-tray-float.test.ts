@@ -314,6 +314,7 @@ test('Workspace follows defaultDock and reserves no column while the Default Tra
 
 test('the floating Default Tray is a fixed dialog that drags, clamps, docks, closes and handles Escape', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const hook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   const menu = await readModule('domains/concept/ConceptTrayMenu.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
@@ -343,7 +344,7 @@ test('the floating Default Tray is a fixed dialog that drags, clamps, docks, clo
   assert.match(shell, /<Icon name="pin" size=\{12\} \/>/);
   assert.match(shell, /<Icon name="close" size=\{11\} \/>/);
 
-  assert.match(source, /setConceptDefaultTrayDock\(dock\)/);
+  assert.match(hook, /setConceptDefaultTrayDock\(dock\)/);
   assert.match(menu, /data-dock=\{entry\.dock\}/);
   assert.match(menu, /aria-current=\{defaultDock === entry\.dock \? 'true' : undefined\}/);
   assert.match(shell, /concept\.tray\.dock_left/);
@@ -352,16 +353,17 @@ test('the floating Default Tray is a fixed dialog that drags, clamps, docks, clo
   assert.match(menu, /concept-default-tray__dock-item/);
 
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
-  assert.match(source, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
+  assert.match(hook, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
   assert.match(source, /reorderConceptTrayPanel\(dragId, id, position\)/);
   assert.match(source, /floatConceptTrayPanel\(id, \{ x, y \}\)/);
   assert.match(source, /moveConceptTrayPanel\(id, event\.key === 'ArrowUp' \? -1 : 1\)/);
   assert.match(source, /hideConceptTrayPanel\(id\)/);
   assert.match(source, /onClosePanel=\{hidePanel\}/);
   assert.match(source, /beginConceptTrayPanelDrag\(id\)/);
-  assert.match(source, /openManageTraysDialog\(\)/);
+  assert.match(hook, /openManageTraysDialog\(\)/);
   assert.match(panel, /<Body panel=\{panel\} \/>/);
   assert.doesNotMatch(source, /@tauri-apps|\binvoke\(|cad_command/);
+  assert.doesNotMatch(hook, /@tauri-apps|\binvoke\(|cad_command/);
   assert.doesNotMatch(shell, /@tauri-apps|\binvoke\(|cad_command/);
 });
 
@@ -413,6 +415,7 @@ test('new Default Tray copy is bilingual and free of branding or development wor
     'domains/concept/tray-storage.ts',
     'domains/concept/floating-panels.ts',
     'domains/concept/ConceptTray.tsx',
+    'domains/concept/useDefaultTrayMenu.ts',
     'domains/concept/ConceptTrayMenu.tsx',
     'domains/concept/ConceptTrayPanel.tsx',
     'domains/concept/DefaultTrayShell.tsx',

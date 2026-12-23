@@ -274,9 +274,10 @@ test('floating tray host renders only floating trays and the docked rail only do
   assert.doesNotMatch(rail, /createPortal|@tauri-apps|\binvoke\(|cad_command/);
 
   const defaultTray = await readModule('domains/concept/ConceptTray.tsx');
+  const defaultHook = await readModule('domains/concept/useDefaultTrayMenu.ts');
   const defaultMenu = await readModule('domains/concept/ConceptTrayMenu.tsx');
-  assert.doesNotMatch(`${defaultTray}\n${defaultMenu}`, /setConceptTrayDock\(/);
-  assert.match(defaultTray, /setConceptDefaultTrayDock\(dock\)/);
+  assert.doesNotMatch(`${defaultTray}\n${defaultHook}\n${defaultMenu}`, /setConceptTrayDock\(/);
+  assert.match(defaultHook, /setConceptDefaultTrayDock\(dock\)/);
   assert.match(defaultMenu, /onSelectDock\(entry\.dock\)/);
 });
 
