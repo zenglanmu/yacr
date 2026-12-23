@@ -128,6 +128,7 @@ test('each row kind maps to an existing tree glyph', () => {
 
 test('the panel renders a search field, tree icons and eye visibility buttons', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   assert.match(source, /import '\.\.\/concept\/concept-outliner-panel\.css';/);
   assert.match(source, /type="search"/);
   assert.match(source, /aria-label=\{t\('concept\.outliner\.search_label'\)\}/);
@@ -139,31 +140,42 @@ test('the panel renders a search field, tree icons and eye visibility buttons', 
   assert.match(source, /t\('concept\.outliner\.filter_summary', \{ count: view\.filter\.matchedKeys\.size \}\)/);
   assert.match(source, /t\('concept\.outliner\.filter_paused'\)/);
   // Kind icons come from the shared icon set, never copied artwork.
-  assert.match(source, /name=\{outlinerRowIcon\(row\.kind\)\}/);
-  assert.match(source, /className="concept-outliner__toggle concept-outlinerpanel__toggle"/);
-  assert.match(source, /name=\{isCollapsed && !filtering \? 'chevronRight' : 'chevronDown'\}/);
+  assert.match(rowSource, /name=\{outlinerRowIcon\(row\.kind\)\}/);
+  assert.match(rowSource, /className="concept-outliner__toggle concept-outlinerpanel__toggle"/);
+  assert.match(rowSource, /name=\{collapsed && !filtering \? 'chevronRight' : 'chevronDown'\}/);
   // The right-hand visibility control is an eye button with an accessible name.
-  assert.match(source, /className="concept-outlinerpanel__eye"/);
-  assert.match(source, /name=\{row\.hidden \? 'eyeOff' : 'eye'\}/);
-  assert.match(source, /concept\.outliner\.show_named/);
-  assert.match(source, /concept\.outliner\.hide_named/);
-  assert.match(source, /aria-pressed=\{row\.hidden\}/);
+  assert.match(rowSource, /className="concept-outlinerpanel__eye"/);
+  assert.match(rowSource, /name=\{row\.hidden \? 'eyeOff' : 'eye'\}/);
+  assert.match(rowSource, /concept\.outliner\.show_named/);
+  assert.match(rowSource, /concept\.outliner\.hide_named/);
+  assert.match(rowSource, /aria-pressed=\{row\.hidden\}/);
   // Selection highlight and match highlight are rendered from real state.
   assert.match(source, /concept-outlinerpanel__row--selected/);
   assert.match(source, /concept-outlinerpanel__row--match/);
-  assert.match(source, /style=\{\{ paddingInlineStart: `\$\{row\.depth \* 14\}px` \}\}/);
+  assert.match(rowSource, /style=\{\{ paddingInlineStart: `\$\{row\.depth \* 14\}px` \}\}/);
 });
 
 test('order-sensitive gestures pause while filtering, safe commands stay wired', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   // Drag regroup and reorder are refused while a query is active.
-  assert.match(source, /draggable=\{!filtering && row\.kind !== 'group' && row\.selectable\}/);
-  assert.match(source, /onDragOver=\{!filtering && row\.kind === 'group'/);
-  assert.match(source, /onDrop=\{!filtering && row\.kind === 'group'/);
+  assert.match(rowSource, /draggable=\{!filtering && row\.kind !== 'group' && row\.selectable\}/);
+  assert.match(rowSource, /onDragOver=\{!filtering && row\.kind === 'group'/);
+  assert.match(rowSource, /onDrop=\{!filtering && row\.kind === 'group'/);
   assert.match(source, /if \(filtering\) return;/);
-  assert.match(source, /disabled=\{filtering\s*\|\| reorderPlan\(rows, key, 'up'\)/);
-  assert.match(source, /disabled=\{filtering\s*\|\| reorderPlan\(rows, key, 'down'\)/);
-  assert.match(source, /disabled=\{filtering\}/);
+  // The body folds the query and capability gates into one disable flag per
+  // move control; the row only renders the resulting disabled state.
+  assert.match(
+    source,
+    /canMoveUp=\{!filtering\s*&& reorderPlan\(rows, key, 'up'\) !== null\s*&& shell\.canCommand\('DRAWORDER'\)\}/,
+  );
+  assert.match(
+    source,
+    /canMoveDown=\{!filtering\s*&& reorderPlan\(rows, key, 'down'\) !== null\s*&& shell\.canCommand\('DRAWORDER'\)\}/,
+  );
+  assert.match(rowSource, /disabled=\{!canMoveUp\}/);
+  assert.match(rowSource, /disabled=\{!canMoveDown\}/);
+  assert.match(rowSource, /disabled=\{filtering\}/);
   assert.match(source, /aria-disabled=\{filtering \? 'true' : undefined\}/);
   // Safe operations still use the existing host command paths.
   assert.match(source, /shell\.runCommand\('HIDEOBJECTS'\)/);
@@ -380,9 +392,11 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
 
 test('each real row opens the row context menu and inline buttons keep their gestures', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
   // The row owns the press and suppresses the browser menu.
-  assert.match(source, /onContextMenu=\{event => openRowMenu\(row, event\)\}/);
+  assert.match(rowSource, /onContextMenu=\{event => onOpenMenu\(row, event\)\}/);
+  assert.match(source, /onOpenMenu=\{openRowMenu\}/);
   assert.match(source, /event\.preventDefault\(\);/);
   assert.match(source, /event\.stopPropagation\(\);/);
   // Right-click on an inline button (except the row's own name button) or a
@@ -411,6 +425,7 @@ test('each real row opens the row context menu and inline buttons keep their ges
 
 test('the row menu keeps the shared keyboard, dismissal and focus contract', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
   // Focus stays on the menu root; the active item is exposed through
   // aria-activedescendant and every item has role="menuitem".
@@ -434,10 +449,11 @@ test('the row menu keeps the shared keyboard, dismissal and focus contract', asy
   assert.match(menuSource, /window\.addEventListener\('scroll', onScroll, true\)/);
   assert.match(source, /trigger\?\.focus\?\.\(\{ preventScroll: true \}\)/);
   assert.match(source, /if \(renaming !== null\) renameInputRef\.current\?\.focus\(\);/);
-  assert.match(source, /ref=\{renameInputRef\}/);
+  assert.match(source, /renameInputRef=\{renameInputRef\}/);
+  assert.match(rowSource, /ref=\{renameInputRef\}/);
   // No modal backdrop intercepts the press outside.
   assert.doesNotMatch(
-    `${source}\n${menuSource}`,
+    `${source}\n${rowSource}\n${menuSource}`,
     /concept-outlinerpanel__menu-backdrop|role="presentation"/,
   );
 });
@@ -477,6 +493,7 @@ test('the row context menu stylesheet is scoped with neutral disabled states', a
 
 test('F2 and name double-click open the existing rename editor only for real renamable rows', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
   // The row gate is the concept outliner model's pure check, using the same
   // GROUPEDIT admission and addressable-name rule as the rename button.
@@ -487,7 +504,8 @@ test('F2 and name double-click open the existing rename editor only for real ren
   );
   // F2 lives on the row and only fires for a focused row/name, never from a
   // text field or another nested control.
-  assert.match(source, /onKeyDown=\{event => rowRenameKeyDown\(row, event\)\}/);
+  assert.match(source, /onRowKeyDown=\{rowRenameKeyDown\}/);
+  assert.match(rowSource, /onKeyDown=\{event => onRowKeyDown\(row, event\)\}/);
   const keyBody = source.slice(
     source.indexOf('const rowRenameKeyDown ='),
     source.indexOf('const rowRenameDoubleClick ='),
@@ -518,7 +536,7 @@ test('F2 and name double-click open the existing rename editor only for real ren
   // span) and reuses beginRename once; the row keeps selection, drag,
   // context menu and collapse gestures.
   assert.equal(
-    source.split('onDoubleClick={event => rowRenameDoubleClick(row, event)}').length - 1,
+    rowSource.split('onDoubleClick={event => onNameDoubleClick(row, event)}').length - 1,
     2,
   );
   const clickBody = source.slice(
@@ -535,41 +553,50 @@ test('F2 and name double-click open the existing rename editor only for real ren
   assert.ok(!clickBody.includes('runCommand'));
   // The second click of a rename double-click no longer selects, so selection
   // happens at most once; keyboard activation (detail 0) still selects.
-  assert.ok(source.includes('if (canRenameRow(row) && event.detail >= 2) return;'));
-  assert.ok(source.includes('select(row, event.ctrlKey || event.metaKey || event.shiftKey)'));
-  assert.ok(source.includes('onClick={() => toggle(row)}'));
-  assert.ok(source.includes('onContextMenu={event => openRowMenu(row, event)}'));
-  assert.ok(source.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
+  assert.ok(source.includes('canRename={canRenameRow(row)}'));
+  assert.ok(rowSource.includes('if (canRename && event.detail >= 2) return;'));
+  assert.ok(rowSource.includes('onSelect(row, event.ctrlKey || event.metaKey || event.shiftKey)'));
+  assert.ok(rowSource.includes('onClick={() => onToggle(row)}'));
+  assert.ok(rowSource.includes('onContextMenu={event => onOpenMenu(row, event)}'));
+  assert.ok(rowSource.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
   // A renamable name keeps advertising F2; a selected erasable row also
   // advertises Delete, and a row with neither shortcut keeps no attribute.
   assert.ok(source.includes("canRenameRow(row) ? 'F2' : null"));
   assert.ok(source.includes("rowDeletable ? 'Delete' : null"));
-  assert.ok(source.includes("aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}"));
+  assert.ok(rowSource.includes("aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}"));
   assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.rename_f2_hint')}</p>"));
   assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.delete_hint')}</p>"));
   // Enter saves, Escape cancels and focus moves to the prefilled field with its
   // text selected; the existing rename button and handlers are unchanged.
-  assert.ok(source.includes("if (event.key === 'Enter') commitRename(row);"));
-  assert.ok(source.includes("if (event.key === 'Escape') setRenaming(null);"));
+  assert.ok(rowSource.includes("if (event.key === 'Enter') onCommitRename(row);"));
+  assert.ok(rowSource.includes("if (event.key === 'Escape') onCancelRename();"));
+  assert.ok(source.includes('onCommitRename={commitRename}'));
+  assert.ok(source.includes('onCancelRename={() => setRenaming(null)}'));
   assert.ok(source.includes('if (renaming !== null) renameInputRef.current?.focus();'));
-  assert.ok(source.includes('onFocus={event => { event.currentTarget.select(); }}'));
-  assert.ok(source.includes('onClick={() => beginRename(row)}'));
+  assert.ok(rowSource.includes('onFocus={event => { event.currentTarget.select(); }}'));
+  assert.ok(rowSource.includes('onClick={() => onBeginRename(row)}'));
+  assert.ok(source.includes('onBeginRename={beginRename}'));
   // No new command, state or IPC path: the shortcuts reuse beginRename and the
   // existing GROUPEDIT gate, and the body still never invokes a command itself.
   assert.doesNotMatch(source, /invoke\(\s*['"]/);
   assert.doesNotMatch(source, /cad_command/);
   const bodyStateCalls = (source.match(/useState[(<]/g) ?? []).length;
   const menuStateCalls = (menuSource.match(/useState[(<]/g) ?? []).length;
+  const rowStateCalls = (rowSource.match(/useState[(<]/g) ?? []).length;
   assert.equal(bodyStateCalls, 13, 'no rename shortcut state in the body');
   // The overlay owns only its placement and active-row index state.
   assert.equal(menuStateCalls, 2, 'only the row menu overlay state');
-  assert.equal(bodyStateCalls + menuStateCalls, 15, 'no rename shortcut state');
+  // The row renderer is presentational and owns no state of its own.
+  assert.equal(rowStateCalls, 0, 'the row renderer owns no state');
+  assert.equal(bodyStateCalls + menuStateCalls + rowStateCalls, 15, 'no rename shortcut state');
 });
 
 test('Delete on a focused selected row reuses the existing host ERASE handler', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   // The row keeps its single key handler; F2 and Delete share it.
-  assert.match(source, /onKeyDown=\{event => rowRenameKeyDown\(row, event\)\}/);
+  assert.match(source, /onRowKeyDown=\{rowRenameKeyDown\}/);
+  assert.match(rowSource, /onKeyDown=\{event => onRowKeyDown\(row, event\)\}/);
   const deleteBody = source.slice(
     source.indexOf('const rowDeleteKeyDown ='),
     source.indexOf('const rowRenameKeyDown ='),
@@ -652,6 +679,49 @@ test('the Outliner body keeps its public entry while the row menu overlay is its
   assert.match(trayBody, /case 'outliner': return <OutlinerBody \/>;/);
 });
 
+test('the Outliner row renderer is its own presentational module with state owned by the body', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
+  // The row renderer is a named export and the body imports and renders it.
+  assert.match(rowSource, /export interface OutlinerRowProps \{/);
+  assert.match(rowSource, /export function OutlinerRow\(/);
+  assert.match(source, /import \{ OutlinerRow as OutlinerRowView \} from '\.\/outliner-row\.tsx';/);
+  assert.match(source, /<OutlinerRowView\b/);
+  assert.doesNotMatch(source, /function OutlinerRow\b/);
+  // No import cycle: the child never imports the body, the menu overlay or the
+  // shared menu/system modules, and the body only pulls the row renderer in.
+  assert.doesNotMatch(rowSource, /from ['"]\.\/outliner-body\.tsx['"]/);
+  assert.doesNotMatch(rowSource, /outliner-row-menu|concept-outliner-panel\.css|commands\/context-menu/);
+  assert.doesNotMatch(rowSource, /^import ['"]/m, 'no side-effect imports in the row renderer');
+  const specifiers = [...rowSource.matchAll(/from '([^']+)';/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(specifiers)].sort(), [
+    '../../context.ts',
+    '../../icons.tsx',
+    '../concept/outliner.ts',
+    'react',
+  ].sort());
+  // State ownership stays in the body: no hook state, effects or refs in the
+  // row renderer, while the body keeps all thirteen useState and one useRef.
+  assert.doesNotMatch(rowSource, /\buse(State|Ref|Effect|LayoutEffect|Memo|Reducer|Callback)\b/);
+  assert.equal((source.match(/\buseState[(<]/g) ?? []).length, 13);
+  assert.equal((source.match(/\buseRef[(<]/g) ?? []).length, 1);
+  // The child only wires props to callbacks: no command, IPC, storage, global
+  // event wiring or local confirmation path.
+  for (const forbidden of [
+    'invoke(', 'runCommand', 'submitCommand', 'shell.', 'cad_command',
+    'localStorage', 'sessionStorage', 'window.', 'document.', 'addEventListener',
+    'window.confirm', 'globalThis.confirm',
+  ]) {
+    assert.ok(!rowSource.includes(forbidden), forbidden);
+  }
+  // Both modules stay under the code-file ceiling; the body stays in the
+  // target band after handing the row JSX to the child.
+  const bodyLines = source.split('\n').length;
+  const rowLines = rowSource.split('\n').length;
+  assert.ok(bodyLines >= 650 && bodyLines <= 780, `outliner-body.tsx is ${bodyLines} lines`);
+  assert.ok(rowLines <= 1000, `outliner-row.tsx is ${rowLines} lines`);
+});
+
 test('collapse all derives real collapsible keys including nested groups but never leaves', () => {
   const keys = outlinerCollapsibleKeys(ROWS);
   assert.deepEqual([...keys], ['group:1', 'group:2', 'insert:4']);
@@ -718,6 +788,7 @@ test('collapsed all hides real subtrees and survives search filtering', () => {
 
 test('the Outliner toolbar exposes real local expand-all and collapse-all controls', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
   // Keys come from the host's real rows, never a fixed list or invented rows.
   assert.match(source, /const collapsibleKeys = outlinerCollapsibleKeys\(rows\);/);
   assert.match(source, /const canExpandOrCollapse = collapsibleKeys\.size > 0;/);
@@ -755,13 +826,13 @@ test('the Outliner toolbar exposes real local expand-all and collapse-all contro
   assert.equal(source.includes("invoke('cad_command'"), false);
   // Existing row affordances remain: per-row caret, rename F2/double-click,
   // context menu and drag regroup keep their own paths.
-  assert.ok(source.includes('onClick={() => toggle(row)}'));
-  assert.ok(source.includes('onClick={() => beginRename(row)}'));
-  assert.ok(source.includes('onClick={() => removeFromGroup(row)}'));
-  assert.ok(source.includes('onContextMenu={event => openRowMenu(row, event)}'));
-  assert.ok(source.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
+  assert.ok(rowSource.includes('onClick={() => onToggle(row)}'));
+  assert.ok(rowSource.includes('onClick={() => onBeginRename(row)}'));
+  assert.ok(rowSource.includes('onClick={() => onRemoveFromGroup(row)}'));
+  assert.ok(rowSource.includes('onContextMenu={event => onOpenMenu(row, event)}'));
+  assert.ok(rowSource.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
   assert.equal(
-    source.split('onDoubleClick={event => rowRenameDoubleClick(row, event)}').length - 1,
+    rowSource.split('onDoubleClick={event => onNameDoubleClick(row, event)}').length - 1,
     2,
   );
 });

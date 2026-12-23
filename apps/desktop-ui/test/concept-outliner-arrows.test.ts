@@ -150,6 +150,7 @@ test('IME, modifier chords and an open rename editor or row menu keep navigation
 
 test('the panel wires navigation to the enabled selectable row name buttons only', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const rowSource = await readModule('domains/ui/outliner-row.tsx');
 
   assert.ok(source.includes('outlinerRowNameNavigation,'));
 
@@ -191,53 +192,60 @@ test('the panel wires navigation to the enabled selectable row name buttons only
 
   // The name button carries the key attribute and the one navigation binding;
   // Enter/Space keep native activation (no click hand-written).
-  const nameAt = source.indexOf('className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"');
+  const nameAt = rowSource.indexOf('className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"');
   assert.ok(nameAt > 0);
-  const nameStart = source.lastIndexOf('<button', nameAt);
-  const nameEnd = source.indexOf('</button>', nameAt);
-  const nameButton = source.slice(nameStart, nameEnd);
-  assert.ok(nameButton.includes('data-outliner-key={key}'));
-  assert.ok(nameButton.includes('onKeyDown={event => outlinerRowNameKeyDown(key, event)}'));
+  const nameStart = rowSource.lastIndexOf('<button', nameAt);
+  const nameEnd = rowSource.indexOf('</button>', nameAt);
+  const nameButton = rowSource.slice(nameStart, nameEnd);
+  assert.ok(nameButton.includes('data-outliner-key={rowKey}'));
+  assert.ok(nameButton.includes('onKeyDown={event => onNameKeyDown(rowKey, event)}'));
   assert.ok(nameButton.includes("t('concept.outliner.name_nav_hint')"));
   assert.ok(nameButton.includes('aria-keyshortcuts={rowShortcuts'));
   assert.ok(nameButton.includes('onDoubleClick'));
   assert.ok(!nameButton.includes('.click('));
   assert.equal(
-    source.split('onKeyDown={event => outlinerRowNameKeyDown(key, event)}').length - 1,
+    rowSource.split('onKeyDown={event => onNameKeyDown(rowKey, event)}').length - 1,
     1,
     'one navigation binding on the selectable name button',
   );
+  assert.ok(source.includes('onNameKeyDown={outlinerRowNameKeyDown}'));
 
   // The non-selectable member span stays out of navigation.
-  const memberAt = source.indexOf('className="concept-outliner__name concept-outliner__member concept-outlinerpanel__name"');
-  const memberStart = source.lastIndexOf('<span', memberAt);
-  const memberEnd = source.indexOf('</span>', memberAt);
-  const memberSpan = source.slice(memberStart, memberEnd);
+  const memberAt = rowSource.indexOf('className="concept-outliner__name concept-outliner__member concept-outlinerpanel__name"');
+  const memberStart = rowSource.lastIndexOf('<span', memberAt);
+  const memberEnd = rowSource.indexOf('</span>', memberAt);
+  const memberSpan = rowSource.slice(memberStart, memberEnd);
   assert.ok(!memberSpan.includes('onKeyDown'));
   assert.ok(!memberSpan.includes('data-outliner-key'));
-  assert.ok(!memberSpan.includes('outlinerRowNameKeyDown'));
+  assert.ok(!memberSpan.includes('onNameKeyDown'));
+  assert.ok(!memberSpan.includes('onRowKeyDown'));
 
   // The row keeps its single F2/Delete handler and the name key still bubbles
   // to it, because the navigation handler only consumes its own keys.
-  assert.match(source, /onKeyDown=\{event => rowRenameKeyDown\(row, event\)\}/);
-  assert.equal((source.match(/onKeyDown=\{event => rowRenameKeyDown\(row, event\)\}/g) ?? []).length, 1);
+  assert.ok(source.includes('onRowKeyDown={rowRenameKeyDown}'));
+  assert.match(rowSource, /onKeyDown=\{event => onRowKeyDown\(row, event\)\}/);
+  assert.equal((rowSource.match(/onKeyDown=\{event => onRowKeyDown\(row, event\)\}/g) ?? []).length, 1);
   assert.ok(source.includes("if (event.key === 'Delete')"));
   assert.ok(source.includes('rowDeleteKeyDown(row, event);'));
   assert.ok(source.includes("event.key !== 'F2'"));
-  assert.ok(source.includes('rowRenameDoubleClick(row, event)'));
-  assert.ok(source.includes('onClick={() => toggle(row)}'));
-  assert.ok(source.includes('onClick={() => beginRename(row)}'));
-  assert.ok(source.includes('onClick={() => removeFromGroup(row)}'));
-  assert.ok(source.includes('onContextMenu={event => openRowMenu(row, event)}'));
-  assert.ok(source.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
+  assert.ok(source.includes('onNameDoubleClick={rowRenameDoubleClick}'));
+  assert.ok(rowSource.includes('onDoubleClick={event => onNameDoubleClick(row, event)}'));
+  assert.ok(rowSource.includes('onClick={() => onToggle(row)}'));
+  assert.ok(rowSource.includes('onClick={() => onBeginRename(row)}'));
+  assert.ok(rowSource.includes('onClick={() => onRemoveFromGroup(row)}'));
+  assert.ok(rowSource.includes('onContextMenu={event => onOpenMenu(row, event)}'));
+  assert.ok(rowSource.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
 
   // No new state, ref, IPC, storage or command path was added for navigation.
   assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 13);
   assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1);
+  assert.equal((rowSource.match(/\buseState[<(]/g) ?? []).length, 0);
+  assert.equal((rowSource.match(/\buseRef[<(]/g) ?? []).length, 0);
   assert.doesNotMatch(source, /invoke\(\s*['"]/);
   assert.ok(!source.includes('cad_command'));
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
+  assert.ok(rowSource.includes('onSelect(row, event.ctrlKey || event.metaKey || event.shiftKey)'));
 
   // Existing Outliner behavior stays wired: selection, multi-select, collapse,
   // bulk expand/collapse, search, grouping, hide/show, reorder and erase.
@@ -249,7 +257,6 @@ test('the panel wires navigation to the enabled selectable row name buttons only
     'outlinerCollapsibleKeys(rows)',
     "if (event.key === 'Escape' && query !== '')",
     'setQuery(event.currentTarget.value)',
-    'select(row, event.ctrlKey || event.metaKey || event.shiftKey)',
     'select(row, false)',
     'groupCreateCommand(groupName)',
     'groupEditCommand(',

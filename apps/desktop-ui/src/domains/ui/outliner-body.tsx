@@ -1,7 +1,7 @@
 // The Outliner tray body, split out of `tray-panels.tsx` so that file stays under
-// the code-file ceiling. The row's context menu overlay lives in
-// `outliner-row-menu.tsx`; this module keeps the menu model, anchor and
-// dispatch table.
+// the code-file ceiling. The row presentation lives in `outliner-row.tsx` and
+// the row's context menu overlay lives in `outliner-row-menu.tsx`; this module
+// keeps the row state, handlers, menu model, anchor and dispatch table.
 //
 // The host's tree is a flat pre-order list (`cad_outliner`); the panel only
 // applies the user's collapse state and renders the indentation. Clicking a
@@ -45,7 +45,6 @@ import {
   outlinerEraseSelectionCommand,
   outlinerPanelRows,
   outlinerRowDeletable,
-  outlinerRowIcon,
   outlinerRowKey,
   outlinerRowNameNavigation,
   outlinerRowRenamable,
@@ -61,6 +60,7 @@ import type {
   OutlinerMenuItem,
   OutlinerRow,
 } from '../concept/outliner.ts';
+import { OutlinerRow as OutlinerRowView } from './outliner-row.tsx';
 import { OutlinerRowMenu } from './outliner-row-menu.tsx';
 import '../concept/concept-outliner-panel.css';
 
@@ -277,6 +277,22 @@ export function OutlinerBody() {
     shell.runCommand(addCommand);
     setDragKeys(new Set());
     setNonce(value => value + 1);
+  };
+  const beginDrag = (row: OutlinerRow) => {
+    if (filtering || row.kind === 'group' || !row.selectable) return;
+    const key = outlinerRowKey(row);
+    setDragKeys(selected.has(key) ? selected : new Set([key]));
+  };
+  const rowDragOver = (row: OutlinerRow, event: React.DragEvent<HTMLLIElement>) => {
+    if (filtering || row.kind !== 'group') return;
+    if (groupEditCommand(row.label, 'ADD', selectedOutlinerIds(rows, dragKeys)) !== null) {
+      event.preventDefault();
+    }
+  };
+  const rowDrop = (row: OutlinerRow, event: React.DragEvent<HTMLLIElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dropOnGroup(row);
   };
   const groupSelected = () => {
     const ids = selectedOutlinerIds(rows, selected);
@@ -634,205 +650,55 @@ export function OutlinerBody() {
               isSelected ? 'concept-outlinerpanel__row--selected' : '',
             ].filter(part => part !== '').join(' ');
             return (
-              <li
+              <OutlinerRowView
                 key={key}
-                className={rowClass}
-                style={{ paddingInlineStart: `${row.depth * 14}px` }}
-                onContextMenu={event => openRowMenu(row, event)}
-                onKeyDown={event => rowRenameKeyDown(row, event)}
-                draggable={!filtering && row.kind !== 'group' && row.selectable}
-                onDragStart={() => {
-                  if (filtering || row.kind === 'group' || !row.selectable) return;
-                  setDragKeys(selected.has(key) ? selected : new Set([key]));
-                }}
-                onDragOver={!filtering && row.kind === 'group'
-                  ? event => {
-                    if (groupEditCommand(
-                      row.label,
-                      'ADD',
-                      selectedOutlinerIds(rows, dragKeys),
-                    ) !== null) {
-                      event.preventDefault();
-                    }
-                  }
-                  : undefined}
-                onDrop={!filtering && row.kind === 'group'
-                  ? event => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    dropOnGroup(row);
-                  }
-                  : undefined}
-              >
-                {row.hasChildren ? (
-                  <button
-                    type="button"
-                    className="concept-outliner__toggle concept-outlinerpanel__toggle"
-                    aria-label={t(isCollapsed ? 'concept.outliner.expand' : 'concept.outliner.collapse')}
-                    aria-expanded={!(isCollapsed && !filtering)}
-                    disabled={filtering}
-                    title={filtering ? t('concept.outliner.filter_paused') : undefined}
-                    onClick={() => toggle(row)}
-                  >
-                    <Icon name={isCollapsed && !filtering ? 'chevronRight' : 'chevronDown'} size={12} />
-                  </button>
-                ) : (
-                  <span
-                    className="concept-outliner__toggle concept-outlinerpanel__toggle-placeholder"
-                    aria-hidden="true"
-                  />
-                )}
-                <Icon
-                  name={outlinerRowIcon(row.kind)}
-                  size={14}
-                  className="concept-outlinerpanel__icon"
-                />
-                {renaming === key ? (
-                  <>
-                    <input
-                      ref={renameInputRef}
-                      type="text"
-                      className="concept-scenes__name"
-                      value={renameValue}
-                      aria-label={t('concept.outliner.rename')}
-                      onFocus={event => { event.currentTarget.select(); }}
-                      onChange={event => setRenameValue(event.currentTarget.value)}
-                      onKeyDown={event => {
-                        if (event.key === 'Enter') commitRename(row);
-                        if (event.key === 'Escape') setRenaming(null);
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="concept-panel__action"
-                      disabled={groupRenameCommand(row.label, renameValue) === null
-                        || !shell.canCommand('GROUPEDIT')}
-                      onClick={() => commitRename(row)}
-                    >
-                      {t('concept.outliner.rename_save')}
-                    </button>
-                    <button
-                      type="button"
-                      className="concept-panel__action"
-                      onClick={() => setRenaming(null)}
-                    >
-                      {t('concept.outliner.rename_cancel')}
-                    </button>
-                  </>
-                ) : row.selectable ? (
-                  <button
-                    type="button"
-                    className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"
-                    data-outliner-key={key}
-                    title={`${t('concept.outliner.select', { name: row.label })} · ${t('concept.outliner.name_nav_hint')}`}
-                    aria-pressed={isSelected}
-                    aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}
-                    onKeyDown={event => outlinerRowNameKeyDown(key, event)}
-                    onClick={event => {
-                      // The second click of a rename double-click is already
-                      // covered by the first click's selection; skipping it
-                      // keeps selection at one request and lets the double
-                      // click open the editor once.
-                      if (canRenameRow(row) && event.detail >= 2) return;
-                      select(row, event.ctrlKey || event.metaKey || event.shiftKey);
-                    }}
-                    onDoubleClick={event => rowRenameDoubleClick(row, event)}
-                  >
-                    {row.label}
-                  </button>
-                ) : (
-                  <span
-                    className="concept-outliner__name concept-outliner__member concept-outlinerpanel__name"
-                    title={t('concept.outliner.not_selectable')}
-                    onDoubleClick={event => rowRenameDoubleClick(row, event)}
-                  >
-                    {row.label}
-                  </span>
-                )}
-                {row.hidden ? (
-                  <span className="concept-outliner__hidden">{t('concept.outliner.hidden')}</span>
-                ) : null}
-                {row.selectable ? (
-                  <button
-                    type="button"
-                    className="concept-outlinerpanel__eye"
-                    aria-label={t(
-                      row.hidden ? 'concept.outliner.show_named' : 'concept.outliner.hide_named',
-                      { name: row.label },
-                    )}
-                    aria-pressed={row.hidden}
-                    disabled={row.hidden
-                      ? !shell.canCommand('SHOWOBJECTS')
-                      : !shell.canCommand('HIDEOBJECTS')}
-                    title={t(
-                      row.hidden ? 'concept.outliner.show_named' : 'concept.outliner.hide_named',
-                      { name: row.label },
-                    )}
-                    onClick={() => (row.hidden ? show(row) : hide(row))}
-                  >
-                    <Icon name={row.hidden ? 'eyeOff' : 'eye'} size={14} />
-                  </button>
-                ) : null}
-                {row.parentGroup !== null && row.selectable ? (
-                  <button
-                    type="button"
-                    className="concept-outlinerpanel__iconbtn"
-                    disabled={groupEditCommand(row.parentGroup, 'REMOVE', row.selectIds) === null
-                      || !shell.canCommand('GROUPEDIT')}
-                    aria-label={t('concept.outliner.remove_named', { name: row.parentGroup })}
-                    title={t('concept.outliner.remove_named', { name: row.parentGroup })}
-                    onClick={() => removeFromGroup(row)}
-                  >
-                    <Icon name="minus" size={12} />
-                  </button>
-                ) : null}
-                {(row.depth === 0 && row.kind !== 'group' && row.selectable)
-                  || (row.depth === 1 && row.kind === 'entity' && row.parentGroup !== null) ? (
-                  <>
-                    <button
-                      type="button"
-                      className="concept-outlinerpanel__iconbtn"
-                      disabled={filtering
-                        || reorderPlan(rows, key, 'up') === null
-                        || !shell.canCommand('DRAWORDER')}
-                      aria-label={t('concept.outliner.move_up')}
-                      title={filtering
-                        ? t('concept.outliner.filter_paused')
-                        : t('concept.outliner.move_up')}
-                      onClick={() => reorder(row, 'up')}
-                    >
-                      <Icon name="chevronUp" size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className="concept-outlinerpanel__iconbtn"
-                      disabled={filtering
-                        || reorderPlan(rows, key, 'down') === null
-                        || !shell.canCommand('DRAWORDER')}
-                      aria-label={t('concept.outliner.move_down')}
-                      title={filtering
-                        ? t('concept.outliner.filter_paused')
-                        : t('concept.outliner.move_down')}
-                      onClick={() => reorder(row, 'down')}
-                    >
-                      <Icon name="chevronDown" size={12} />
-                    </button>
-                  </>
-                ) : null}
-                {renaming !== key && row.kind === 'group'
-                  && groupRenameCommand(row.label, row.label) !== null ? (
-                  <button
-                    type="button"
-                    className="concept-outlinerpanel__iconbtn"
-                    disabled={!shell.canCommand('GROUPEDIT')}
-                    aria-label={t('concept.outliner.rename')}
-                    title={t('concept.outliner.rename')}
-                    onClick={() => beginRename(row)}
-                  >
-                    <Icon name="pencil" size={12} />
-                  </button>
-                ) : null}
-              </li>
+                row={row}
+                rowKey={key}
+                filtering={filtering}
+                collapsed={isCollapsed}
+                selected={isSelected}
+                renaming={renaming === key}
+                rowClass={rowClass}
+                rowShortcuts={rowShortcuts}
+                canRename={canRenameRow(row)}
+                canSaveRename={groupRenameCommand(row.label, renameValue) !== null
+                  && shell.canCommand('GROUPEDIT')}
+                canGroupEdit={shell.canCommand('GROUPEDIT')}
+                showRenameButton={renaming !== key && row.kind === 'group'
+                  && groupRenameCommand(row.label, row.label) !== null}
+                canRemoveFromGroup={groupEditCommand(
+                  row.parentGroup,
+                  'REMOVE',
+                  row.selectIds,
+                ) !== null && shell.canCommand('GROUPEDIT')}
+                canMoveUp={!filtering
+                  && reorderPlan(rows, key, 'up') !== null
+                  && shell.canCommand('DRAWORDER')}
+                canMoveDown={!filtering
+                  && reorderPlan(rows, key, 'down') !== null
+                  && shell.canCommand('DRAWORDER')}
+                canShow={shell.canCommand('SHOWOBJECTS')}
+                canHide={shell.canCommand('HIDEOBJECTS')}
+                renameValue={renameValue}
+                renameInputRef={renameInputRef}
+                onToggle={toggle}
+                onSelect={select}
+                onDragStart={beginDrag}
+                onDragOver={rowDragOver}
+                onDrop={rowDrop}
+                onReorder={reorder}
+                onHide={hide}
+                onShow={show}
+                onRemoveFromGroup={removeFromGroup}
+                onBeginRename={beginRename}
+                onCommitRename={commitRename}
+                onCancelRename={() => setRenaming(null)}
+                onChangeRenameValue={setRenameValue}
+                onOpenMenu={openRowMenu}
+                onRowKeyDown={rowRenameKeyDown}
+                onNameKeyDown={outlinerRowNameKeyDown}
+                onNameDoubleClick={rowRenameDoubleClick}
+              />
             );
           })}
         </ul>
