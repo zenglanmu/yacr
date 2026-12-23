@@ -362,11 +362,14 @@ test('the page uses real file download live file input and the atomic replace he
 
 test('the import/export helpers stay pure and the dialog footer placeholders are gone', async () => {
   const io = await readModule('domains/concept/shortcuts-io.ts');
+  const ioCode = io
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
   for (const forbidden of [
     'localStorage', 'sessionStorage', 'document.', 'window.', 'Blob',
     'createObjectURL', 'fetch(', 'invoke(', '@tauri-apps', 'addEventListener',
   ]) {
-    assert.ok(!io.includes(forbidden), `shortcuts-io must not use ${forbidden}`);
+    assert.ok(!ioCode.includes(forbidden), `shortcuts-io must not use ${forbidden}`);
   }
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/);
