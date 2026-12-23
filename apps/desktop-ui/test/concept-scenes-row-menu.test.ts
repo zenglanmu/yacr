@@ -176,15 +176,12 @@ test('delete asks for confirmation and only the confirm item carries the command
 
 test('the panel builds the shared menu from the shared active store and row facts', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   const required = [
     'buildSceneTabMenu,',
     'sceneTabDeleteConfirmMenu,',
-    'sceneTabMenuItems,',
     'SCENE_TAB_MENU_CONFIRM_ITEMS,',
     'SCENE_TAB_MENU_ITEMS,',
-    'edgeEnabledIndex,',
-    'nextEnabledIndex,',
-    'placeContextMenu,',
     'const ready = state.phase === \'ready\' && hasAnswer;',
     'const menuRow = menu === null',
     'scenes.find(scene => scene.name === menu.rowName)',
@@ -204,6 +201,16 @@ test('the panel builds the shared menu from the shared active store and row fact
     'setMenu(null);',
   ];
   for (const needle of required) assert.ok(source.includes(needle), needle);
+  // The overlay's own pure helper imports live with the overlay module; the
+  // body still builds the shared menu model and hands it over as props.
+  for (const needle of [
+    "import { sceneTabMenuItems } from './scene-tabs.ts';",
+    'edgeEnabledIndex,',
+    'nextEnabledIndex,',
+    'placeContextMenu,',
+  ]) {
+    assert.ok(menuSource.includes(needle), needle);
+  }
 
   // The menu reads a row that still exists in the fresh answer; a row that
   // disappeared closes its menu. A document switch also clears the menu.
@@ -231,10 +238,12 @@ test('the panel builds the shared menu from the shared active store and row fact
 
 test('a real row opens the controlled menu without restoring or changing active', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   // Only the real row and the overlay itself carry a context-menu handler.
-  assert.equal(source.split('onContextMenu={').length - 1, 2);
+  assert.equal(source.split('onContextMenu={').length - 1, 1);
   assert.ok(source.includes('onContextMenu={event => { openRowMenu(scene.name, event); }}'));
-  assert.ok(source.includes('onContextMenu={event => event.preventDefault()}'));
+  assert.equal(menuSource.split('onContextMenu={').length - 1, 1);
+  assert.ok(menuSource.includes('onContextMenu={event => event.preventDefault()}'));
   assert.equal(source.split('openRowMenu(scene.name, event)').length - 1, 1);
   assert.match(
     source,
@@ -421,6 +430,15 @@ test('non-active row renames and deletes leave the shared active scene alone', (
 
 test('the row menu overlay keeps the shared keyboard, focus, placement and aria contract', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
+  // The body still stores the trigger and restores focus from its dismiss
+  // handler; the overlay module owns keyboard traversal, placement and aria.
+  for (const needle of [
+    'const trigger = menu?.trigger ?? null;',
+    'if (restoreFocus) trigger?.focus?.({ preventScroll: true });',
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
   const required = [
     'rootRef.current?.focus?.({ preventScroll: true })',
     'role="menu"',
@@ -445,22 +463,18 @@ test('the row menu overlay keeps the shared keyboard, focus, placement and aria 
     "window.addEventListener('scroll', onScroll, true)",
     'const dismiss = () => onDismiss(false);',
     'onDismiss(true);',
-    'trigger?.focus?.({ preventScroll: true })',
     'data-yacr-scenes-panel-menu="row"',
     'message !== null ? (',
     'className="concept-scenespanel__menu-message"',
   ];
-  for (const needle of required) assert.ok(source.includes(needle), needle);
+  for (const needle of required) assert.ok(menuSource.includes(needle), needle);
   assert.ok(!source.includes('concept-scenespanel__menu-backdrop'));
   assert.ok(!source.includes('role="presentation"'));
+  assert.ok(!menuSource.includes('concept-scenespanel__menu-backdrop'));
+  assert.ok(!menuSource.includes('role="presentation"'));
   // Arrow/Enter only run enabled items; the click path checks the same gate.
-  assert.ok(source.includes('if (!disabled) onRun(item);'));
-  assert.ok(source.includes('if (!disabled) setActiveIndex(index);'));
-
-  // The focused root closes on Escape/Tab and returns focus to the row trigger
-  // stored when the menu opened.
-  assert.ok(source.includes('const trigger = menu?.trigger ?? null;'));
-  assert.ok(source.includes('if (restoreFocus) trigger?.focus?.({ preventScroll: true });'));
+  assert.ok(menuSource.includes('if (!disabled) onRun(item);'));
+  assert.ok(menuSource.includes('if (!disabled) setActiveIndex(index);'));
 
   // Placement reuses the shared helper: flip near an edge, clamp to margin.
   assert.deepEqual(
