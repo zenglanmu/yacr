@@ -315,7 +315,7 @@ test('the Preferences window mounts the extracted Workspace page with live wirin
   assert.match(dialog, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
   assert.match(
     dialog,
-    /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+busy=\{controls\.busy\}\s+settingsReady=\{controls\.settingsReady\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onTheme=\{controls\.onTheme\}\s+onNavbarVisible=\{controls\.onNavbarVisible\}\s+onViewCubeIn2d=\{controls\.onViewCubeIn2d\}\s+onViewCubeIn3d=\{controls\.onViewCubeIn3d\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
+    /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+busy=\{controls\.busy\}\s+settingsReady=\{controls\.settingsReady\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onTheme=\{controls\.onTheme\}\s+onBackgroundModelText=\{controls\.onBackgroundModelText\}\s+onBackgroundPaperText=\{controls\.onBackgroundPaperText\}\s+onNavbarVisible=\{controls\.onNavbarVisible\}\s+onViewCubeIn2d=\{controls\.onViewCubeIn2d\}\s+onViewCubeIn3d=\{controls\.onViewCubeIn3d\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
   );
   assert.doesNotMatch(dialog, /function WorkspacePage\(/);
   assert.match(dialog, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
