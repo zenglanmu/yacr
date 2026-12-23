@@ -355,7 +355,7 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(hook, /tools: \[\.\.\.selectedCustom\.tools\]/);
   assert.match(hook, /setCustomToolbarTools\(editor\.id, tools\)/);
   assert.match(hook, /editor\.mode === 'tools'/);
-  assert.match(hook, /editor\.mode === 'new' \|\| editor\.mode === 'tools'/);
+  assert.match(hook, /current\.mode !== 'new' && current\.mode !== 'tools'/);
   assert.match(source, /canManageCustom=\{canManageCustom\}/);
   assert.match(list, /disabled=\{!canManageCustom\}/);
   assert.match(list, /title=\{canManageCustom \? undefined : t\('concept\.toolbars\.select_custom_hint'\)\}/);
