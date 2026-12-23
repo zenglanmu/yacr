@@ -221,6 +221,7 @@ test('the transition never treats queue admission as completion', () => {
 
 test('the component reads hosts rows and dispatches only real SCENE lines', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const needed = [
     "import './concept-scene-tabs.css';",
     'useRenderedDomain(shell.status)',
@@ -235,6 +236,11 @@ test('the component reads hosts rows and dispatches only real SCENE lines', asyn
     'sceneTabsBaseline(',
     'findSceneName(answer.scenes, current.name)',
     "kind: 'unconfirmed'",
+    'if (!visible) return null;',
+    'readSequenceRef',
+  ];
+  for (const needle of needed) assert.ok(source.includes(needle), needle);
+  const displayNeeded = [
     'role="tablist"',
     'role="tab"',
     'aria-selected={selected}',
@@ -248,21 +254,20 @@ test('the component reads hosts rows and dispatches only real SCENE lines', asyn
     "t('concept.scene_tabs.read_error', { reason: data.reason })",
     "t('concept.scene_tabs.empty')",
     "t('concept.scene_tabs.loading')",
-    'if (!visible) return null;',
-    'readSequenceRef',
   ];
-  for (const needle of needed) assert.ok(source.includes(needle), needle);
+  for (const needle of displayNeeded) assert.ok(strip.includes(needle), needle);
 
   // One funnel site and one read site: no second cad_command, no local rows.
-  assert.equal(source.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
-  assert.ok(!source.includes("invoke('cad_command'"), 'never a second cad_command site');
-  assert.ok(!source.includes("'cad_command'"), 'no cad_command string');
-  assert.ok(!source.includes('localStorage'), 'no local scene persistence');
-  assert.ok(!source.includes('window.confirm'));
+  const code = `${source}\n${strip}`;
+  assert.equal(code.split('shell.submitCommand(').length - 1, 1);
+  assert.equal(code.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!code.includes("invoke('cad_command'"), 'never a second cad_command site');
+  assert.ok(!code.includes("'cad_command'"), 'no cad_command string');
+  assert.ok(!code.includes('localStorage'), 'no local scene persistence');
+  assert.ok(!code.includes('window.confirm'));
   // Scene tabs carry no per-tab close control: deletion stays behind the tab
   // context menu's confirming second step.
-  assert.ok(!source.includes('<Icon name="close"'));
+  assert.ok(!code.includes('<Icon name="close"'));
   // A save only becomes active after the fresh list shows its row.
   assert.ok(source.indexOf('findSceneName(answer.scenes, current.name)') > source.indexOf('setData({ phase: \'ready\''));
   assert.ok(source.indexOf("setProblem({ action: 'save', failure: { kind: 'unconfirmed' } })") > 0);
@@ -404,6 +409,7 @@ test('the Scene Tabs copy is bilingual and free of product or development wordin
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
     'domains/concept/concept-scene-tabs.css',

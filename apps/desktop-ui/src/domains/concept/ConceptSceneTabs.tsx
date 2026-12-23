@@ -2,49 +2,22 @@
 // drawing tabs, with the add-scene control at its end.
 //
 // The host owns the rows (`cad_scenes` -> `kind: "scenes"`). This component
-// reads them on mount, on a document change and whenever the host's command
-// log grows (a save/delete from the Scenes tray is a host command too), and it
-// never invents a row: an unreadable answer shows the real error and a retry,
-// and an empty answer shows the empty sentence.
+// reads them on mount, on a document change, whenever the host's command log
+// grows and on an explicit retry, and never invents a row: an unreadable
+// answer shows the real error and a retry, an empty answer the empty sentence.
 //
-// Clicking a tab dispatches the same `SCENE RESTORE <name>` line the Scenes
-// tray uses; `+` dispatches `SCENE SAVE <name>` with the first unused automatic
-// name. Both travel through the one shell funnel (`submitCommand`), never a
-// second `cad_command` site. Queue admission is not completion: the action is
-// settled by the next fresh `cad_status` (a new error fails it) and a save
-// additionally waits for its row in a fresh `cad_scenes` read before it becomes
-// active. The active tab lives in the chrome-local store shared with the
-// Scenes tray panel; it resets on a document switch, clears when the row
-// disappears and never guesses an initial active row.
+// Tab clicks and `+` dispatch real `SCENE RESTORE`/`SCENE SAVE` lines through
+// the one shell funnel (`submitCommand`), never a second `cad_command` site.
+// Queue admission is not completion: the next fresh `cad_status` settles the
+// action and a save also waits for its row in a fresh `cad_scenes` read. An
+// inline rename, a controlled context menu and Shift+F10/ContextMenu drive the
+// same strip: Enter submits, Escape/blur cancels, delete asks for a second
+// confirming step. The active tab lives in the shared chrome-local store.
 //
-// A double-click or F2 on a tab opens a controlled rename field in the tab's
-// place (prefilled, focused with its text selected): Enter submits
-// `SCENE RENAME <old> <new>` through the same funnel, Escape or leaving the
-// field cancels without a command. The local validation and the quote-aware
-// line builder are the Scenes panel's own helpers. Mouse clicks on a tab wait
-// briefly before restoring so the first click of a double-click never restores
-// a scene on its way to the rename field; keyboard activation still restores
-// at once. A rename is confirmed only by a fresh list that shows the new name
-// (and, unless the change is case-only, no longer shows the old one); only
-// then does the shared active name follow the edited row, and only when that
-// row was the active one. A failed or unconfirmed rename keeps the field open
-// with the host's own words so it can be retried or cancelled.
-//
-// Right-clicking a tab opens a controlled context menu with the strip's real
-// capabilities: restore the scene, update it when it is the active row, open
-// the existing inline rename editor, or delete it behind a confirming second
-// step. The menu reads the same admission gates as the buttons, carries a
-// neutral title on every disabled item and never changes the active row by
-// opening. Delete dispatches only after the confirming item is chosen; the
-// fresh scene list confirms the row disappeared and clears a deleted active
-// name through the shared store.
-//
-// A focused tab button also answers Shift+F10 and the ContextMenu key with the
-// same controlled menu, anchored at that button's own box and restoring focus
-// to it on dismissal; plain F10 stays the application's polar key.
-//
-// The menu's own overlay lives in `SceneTabContextMenu.tsx`; this module owns
-// the menu state, row model and dispatch.
+// The display-only tab strip and message row live in `SceneTabStrip.tsx`; the
+// context-menu overlay in `SceneTabContextMenu.tsx`. This module owns every
+// state owner, ref, effect, host read, command funnel, focus return and
+// keyboard/menu handler.
 import React, {
   useEffect,
   useRef,
@@ -53,7 +26,6 @@ import React, {
 } from 'react';
 import './concept-scene-tabs.css';
 import { useI18n, useShell } from '../../context.ts';
-import { Icon } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
 import { useRenderedDomain } from '../ui/use-domain.ts';
@@ -71,7 +43,6 @@ import {
 import {
   sceneDeleteCommand,
   sceneRenameValidationError,
-  sceneRenameProblemText,
   sceneUpdateCommand,
 } from './scenes-panel.ts';
 import type { SceneRenameProblem } from './scenes-panel.ts';
@@ -90,7 +61,6 @@ import {
   sceneTabMenuAllowed,
   sceneTabMenuAnchor,
   sceneTabsBaseline,
-  sceneTabsFailureText,
   sceneTabsTransition,
   sceneTabsVisible,
   SCENE_TAB_MENU_CONFIRM_ITEMS,
@@ -103,6 +73,7 @@ import type {
   SceneTabsBaseline,
 } from './scene-tabs.ts';
 import { SceneTabContextMenu } from './SceneTabContextMenu.tsx';
+import { SceneTabStrip, SceneTabsMessage } from './SceneTabStrip.tsx';
 
 interface SceneTabsData {
   readonly phase: 'idle' | 'loading' | 'ready' | 'error';
@@ -422,22 +393,6 @@ export function ConceptSceneTabs() {
   const addDisabled = !canScene || busy || data.phase !== 'ready';
   const restoreDisabled = !canScene || busy;
   const loading = data.phase === 'idle' || data.phase === 'loading';
-  const emptyText = scenes.length === 0
-    ? loading
-      ? t('concept.scene_tabs.loading')
-      : data.phase === 'ready'
-        ? t('concept.scene_tabs.empty')
-        : null
-    : null;
-  const problemText = problem === null
-    ? null
-    : sceneTabsFailureText(t, problem.action, problem.failure);
-  const renameProblemText = rename !== null && rename.problem !== null
-    ? sceneRenameProblemText(t, rename.problem)
-    : null;
-  const dataText = data.phase === 'error'
-    ? t('concept.scene_tabs.read_error', { reason: data.reason })
-    : null;
   const ready = data.phase === 'ready' && data.answer !== null;
   const menuRow = menu === null
     ? null
@@ -511,6 +466,18 @@ export function ConceptSceneTabs() {
     if (submitAction('rename', rename.from, target)) {
       setRename({ ...rename, draft: target, problem: null });
     }
+  };
+  const changeRenameDraft = (value: string) => {
+    if (busy) return;
+    setRename(previous => (previous === null ? null : { ...previous, draft: value, problem: null }));
+  };
+  const renameBlur = () => {
+    if (pendingRef.current === null) cancelRename();
+  };
+  const addScene = () => {
+    const existing = scenes.map(scene => scene.name);
+    const name = nextSceneName(existing, t('concept.scene_tabs.default_name'));
+    submitAction('save', name);
   };
   // Shift+F10 / ContextMenu on a focused tab button open the same controlled
   // tab menu as a right-click, anchored at that button's own painted box.
@@ -604,131 +571,33 @@ export function ConceptSceneTabs() {
       className="region concept-scene-tabs app-region"
       aria-busy={busy || loading ? true : undefined}
     >
-      <div className="concept-scene-tabs__strip">
-        <div
-          className="concept-scene-tabs__tablist"
-          role="tablist"
-          aria-label={t('concept.scene_tabs.label')}
-        >
-          {scenes.map(scene => {
-            const selected = active === scene.name;
-            if (rename !== null && rename.from === scene.name) {
-              return (
-                <div
-                  key={scene.name}
-                  className={[
-                    'concept-scene-tabs__tab',
-                    'concept-scene-tabs__tab--editing',
-                    selected ? 'is-active' : '',
-                  ].filter(Boolean).join(' ')}
-                >
-                  <input
-                    ref={renameInputRef}
-                    type="text"
-                    className="concept-scene-tabs__rename-input"
-                    value={rename.draft}
-                    aria-label={t('concept.scene_tabs.rename_input')}
-                    aria-invalid={rename.problem !== null ? true : undefined}
-                    placeholder={t('concept.scene_tabs.rename_input')}
-                    autoFocus
-                    readOnly={busy}
-                    onFocus={event => { event.currentTarget.select(); }}
-                    onChange={event => {
-                      if (busy) return;
-                      const value = event.currentTarget.value;
-                      setRename(previous => (
-                        previous === null ? null : { ...previous, draft: value, problem: null }
-                      ));
-                    }}
-                    onKeyDown={event => {
-                      if (event.nativeEvent.isComposing) return;
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        submitRename();
-                      } else if (event.key === 'Escape') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        cancelRename();
-                      }
-                    }}
-                    onBlur={() => {
-                      if (pendingRef.current === null) cancelRename();
-                    }}
-                  />
-                </div>
-              );
-            }
-            return (
-              <button
-                key={scene.name}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-keyshortcuts="F2"
-                className={['concept-scene-tabs__tab', selected ? 'is-active' : ''].filter(Boolean).join(' ')}
-                disabled={restoreDisabled}
-                title={canScene ? scene.name : t('concept.scene_tabs.unavailable')}
-                onClick={event => { queueRestore(scene.name, event.detail); }}
-                onContextMenu={event => { openTabMenu(scene.name, event); }}
-                onDoubleClick={event => {
-                  event.preventDefault();
-                  beginRename(scene.name);
-                }}
-                onKeyDown={event => {
-                  if (openTabMenuByKey(scene.name, event)) return;
-                  if (event.key === 'F2') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    beginRename(scene.name);
-                  }
-                }}
-              >
-                <span className="concept-scene-tabs__label">{scene.name}</span>
-              </button>
-            );
-          })}
-        </div>
-        {emptyText !== null ? (
-          <span className="concept-scene-tabs__empty">{emptyText}</span>
-        ) : null}
-        <button
-          type="button"
-          className="concept-scene-tabs__add"
-          aria-label={t('concept.scene_tabs.add')}
-          title={addDisabled ? t('concept.scene_tabs.unavailable') : t('concept.scene_tabs.add')}
-          disabled={addDisabled}
-          onClick={() => {
-            const existing = scenes.map(scene => scene.name);
-            const name = nextSceneName(existing, t('concept.scene_tabs.default_name'));
-            submitAction('save', name);
-          }}
-        >
-          <Icon name="plus" size={14} />
-        </button>
-      </div>
-      {problemText !== null || renameProblemText !== null || dataText !== null ? (
-        <div className="concept-scene-tabs__message" role="alert">
-          {problemText !== null ? (
-            <span className="concept-scene-tabs__message-text">{problemText}</span>
-          ) : null}
-          {renameProblemText !== null ? (
-            <span className="concept-scene-tabs__message-text">{renameProblemText}</span>
-          ) : null}
-          {dataText !== null ? (
-            <span className="concept-scene-tabs__message-text">{dataText}</span>
-          ) : null}
-          {data.phase === 'error' ? (
-            <button
-              type="button"
-              className="concept-scene-tabs__retry"
-              onClick={() => setRefreshNonce(value => value + 1)}
-            >
-              {t('concept.scene_tabs.retry')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <SceneTabStrip
+        scenes={scenes}
+        active={active}
+        rename={rename}
+        renameInputRef={renameInputRef}
+        canScene={canScene}
+        busy={busy}
+        restoreDisabled={restoreDisabled}
+        addDisabled={addDisabled}
+        loading={loading}
+        phase={data.phase}
+        queueRestore={queueRestore}
+        openTabMenu={openTabMenu}
+        openTabMenuByKey={openTabMenuByKey}
+        beginRename={beginRename}
+        changeRenameDraft={changeRenameDraft}
+        submitRename={submitRename}
+        cancelRename={cancelRename}
+        renameBlur={renameBlur}
+        addScene={addScene}
+      />
+      <SceneTabsMessage
+        data={data}
+        problem={problem}
+        rename={rename}
+        onRetry={() => setRefreshNonce(value => value + 1)}
+      />
       {menu !== null && menuRow !== null && menuModel !== null ? (
         <SceneTabContextMenu
           menu={menuModel}

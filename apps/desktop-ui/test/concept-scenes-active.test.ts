@@ -186,6 +186,7 @@ test('Update Scene reuses the real SCENE SAVE grammar and own failure copy', () 
 
 test('Scene Tabs and the Scenes panel read and write the same active store', async () => {
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   for (const [label, source] of [['tabs', tabs], ['panel', panel]]) {
@@ -205,8 +206,8 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
 
   // The tabs highlight from the shared name, and a save/restore only records it
   // after the host confirmed it (fresh read for a save, transition for restore).
-  assert.ok(tabs.includes('aria-selected={selected}'));
-  assert.ok(tabs.includes('const selected = active === scene.name;'));
+  assert.ok(strip.includes('aria-selected={selected}'));
+  assert.ok(strip.includes('const selected = active === scene.name;'));
   assert.ok(
     tabs.indexOf('setActiveScene(documentLabel, stored)')
       > tabs.indexOf('findSceneName(answer.scenes, current.name)'),

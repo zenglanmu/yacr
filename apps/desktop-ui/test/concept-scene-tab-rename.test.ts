@@ -186,6 +186,7 @@ test('renaming a non-active tab never moves the shared active row', () => {
 
 test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const needed = [
     'sceneRenameCommand(name, targetName ?? \'\')',
     'sceneRenameStoredName(answer.scenes, current.name, current.renameTo)',
@@ -194,6 +195,14 @@ test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur',
     'SCENE_TAB_CLICK_DELAY_MS',
     'window.setTimeout(',
     'window.clearTimeout(',
+    'if (pendingRef.current === null) cancelRename();',
+    'setRename({ from: name, draft: name, problem: null })',
+    'sceneRenameValidationError(',
+    'scenes.map(scene => scene.name)',
+    'setRename(previous => (',
+  ];
+  for (const needle of needed) assert.ok(source.includes(needle), needle);
+  const displayNeeded = [
     'event.detail',
     'onDoubleClick={event => {',
     'beginRename(scene.name);',
@@ -214,22 +223,21 @@ test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur',
     "event.key === 'Escape'",
     'cancelRename();',
     'onBlur={() => {',
-    'if (pendingRef.current === null) cancelRename();',
-    'setRename({ from: name, draft: name, problem: null })',
-    'sceneRenameValidationError(',
-    'scenes.map(scene => scene.name)',
     'sceneRenameProblemText(t, rename.problem)',
     'aria-invalid={rename.problem !== null ? true : undefined}',
     'role="alert"',
-    'setRename(previous => (',
   ];
-  for (const needle of needed) assert.ok(source.includes(needle), needle);
+  for (const needle of displayNeeded) assert.ok(strip.includes(needle), needle);
   // The inline editor reuses the Scenes panel's validation helpers; the
   // import also carries the tab menu's update/delete command helpers, so pin
   // the real multi-line import block instead of one formatted line.
   assert.match(
     source,
-    /import \{\s*sceneDeleteCommand,\s*sceneRenameValidationError,\s*sceneRenameProblemText,\s*sceneUpdateCommand,\s*\} from '\.\/scenes-panel\.ts';/,
+    /import \{\s*sceneDeleteCommand,\s*sceneRenameValidationError,\s*sceneUpdateCommand,\s*\} from '\.\/scenes-panel\.ts';/,
+  );
+  assert.match(
+    strip,
+    /import \{ sceneRenameProblemText \} from '\.\/scenes-panel\.ts';/,
   );
 
   // One funnel site, one read site, no second command path or local rows.
@@ -264,9 +272,9 @@ test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur',
 
   // The double-click handler only opens the editor; the first click's restore
   // was deferred and is cleared when a double-click arrives.
-  const doubleClick = source.slice(
-    source.indexOf('onDoubleClick={event => {'),
-    source.indexOf('onKeyDown={event => {', source.indexOf('onDoubleClick={event => {')),
+  const doubleClick = strip.slice(
+    strip.indexOf('onDoubleClick={event => {'),
+    strip.indexOf('onKeyDown={event => {', strip.indexOf('onDoubleClick={event => {')),
   );
   assert.ok(doubleClick.includes('event.preventDefault();'));
   assert.ok(doubleClick.includes('beginRename(scene.name);'));
@@ -434,6 +442,7 @@ test('the Scene Tabs rename copy is bilingual and free of product or development
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
     'domains/concept/concept-scene-tabs.css',
@@ -443,6 +452,7 @@ test('the Scene Tabs rename copy is bilingual and free of product or development
   }
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
   ]) {

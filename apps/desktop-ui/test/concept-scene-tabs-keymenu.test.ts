@@ -91,6 +91,7 @@ test('the tab menu opens only with an available tab, no editor and no open menu'
 
 test('the tab button opens the existing tab menu from a real button rect', async () => {
   const source = await readModule(TABS);
+  const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const helper = keyboardOpenSlice(source);
 
   for (const needle of [
@@ -158,24 +159,24 @@ test('the tab button opens the existing tab menu from a real button rect', async
 
   // The tab keyboard handler tries the keyboard menu before the existing F2
   // branch; click, double-click and right-click stay untouched.
-  const buttonKeyDownAt = source.indexOf('onKeyDown={event => {', source.indexOf('onDoubleClick={event => {'));
+  const buttonKeyDownAt = strip.indexOf('onKeyDown={event => {', strip.indexOf('onDoubleClick={event => {'));
   assert.ok(buttonKeyDownAt > 0, 'tab button keydown exists');
-  const handler = source.slice(buttonKeyDownAt, source.indexOf('</button>', buttonKeyDownAt));
+  const handler = strip.slice(buttonKeyDownAt, strip.indexOf('</button>', buttonKeyDownAt));
   const menuAt = handler.indexOf('if (openTabMenuByKey(scene.name, event)) return;');
   const f2At = handler.indexOf("if (event.key === 'F2')");
   assert.ok(menuAt >= 0 && f2At > menuAt, 'keyboard menu runs before F2');
   assert.ok(handler.includes('beginRename(scene.name);'));
   assert.equal(handler.split('event.preventDefault();').length - 1, 1);
   assert.equal(handler.split('event.stopPropagation();').length - 1, 1);
-  assert.ok(source.includes('onClick={event => { queueRestore(scene.name, event.detail); }}'));
-  assert.ok(source.includes('onContextMenu={event => { openTabMenu(scene.name, event); }}'));
-  assert.ok(source.includes('onDoubleClick={event => {'));
-  assert.equal(source.split('openTabMenuByKey(scene.name, event)').length - 1, 1);
-  assert.equal(source.split('onKeyDown={').length - 1, 2, 'rename input and tab button keep their own handlers');
+  assert.ok(strip.includes('onClick={event => { queueRestore(scene.name, event.detail); }}'));
+  assert.ok(strip.includes('onContextMenu={event => { openTabMenu(scene.name, event); }}'));
+  assert.ok(strip.includes('onDoubleClick={event => {'));
+  assert.equal(strip.split('openTabMenuByKey(scene.name, event)').length - 1, 1);
+  assert.equal(strip.split('onKeyDown={').length - 1, 2, 'rename input and tab button keep their own handlers');
   // The add control and the blank strip carry no keyboard menu handler.
-  const addBranch = source.slice(
-    source.indexOf('className="concept-scene-tabs__add"'),
-    source.indexOf('</button>', source.indexOf('className="concept-scene-tabs__add"')),
+  const addBranch = strip.slice(
+    strip.indexOf('className="concept-scene-tabs__add"'),
+    strip.indexOf('</button>', strip.indexOf('className="concept-scene-tabs__add"')),
   );
   assert.ok(addBranch.length > 0);
   assert.ok(!addBranch.includes('onKeyDown'));

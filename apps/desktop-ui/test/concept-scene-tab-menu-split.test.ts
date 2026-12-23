@@ -13,10 +13,12 @@ import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
 
 const TABS = 'domains/concept/ConceptSceneTabs.tsx';
+const STRIP = 'domains/concept/SceneTabStrip.tsx';
 const MENU = 'domains/concept/SceneTabContextMenu.tsx';
 
 test('the Scene Tabs strip keeps its public entry and mounts the extracted tab menu', async () => {
   const tabs = await readModule(TABS);
+  const strip = await readModule(STRIP);
   const menu = await readModule(MENU);
   const shell = await readModule('shell/ShellChrome.tsx');
 
@@ -25,7 +27,18 @@ test('the Scene Tabs strip keeps its public entry and mounts the extracted tab m
   assert.ok(shell.includes("import { ConceptSceneTabs } from '../domains/concept/ConceptSceneTabs.tsx';"));
   assert.ok(shell.includes('<ConceptSceneTabs />'));
   assert.ok(tabs.includes("import './concept-scene-tabs.css';"), 'body keeps the stylesheet');
+  assert.ok(!strip.includes('.css'), 'tab strip view relies on the body stylesheet');
   assert.ok(!menu.includes('.css'), 'overlay relies on the body stylesheet');
+
+  // The display-only strip and message row are imported, rendered with
+  // explicit props, and no longer defined inside the strip body.
+  assert.match(tabs, /import \{ SceneTabStrip, SceneTabsMessage \} from '\.\/SceneTabStrip\.tsx';/);
+  assert.match(tabs, /<SceneTabStrip\b/);
+  assert.match(tabs, /<SceneTabsMessage\b/);
+  assert.match(strip, /export function SceneTabStrip\(/);
+  assert.match(strip, /export function SceneTabsMessage\(/);
+  assert.doesNotMatch(tabs, /function SceneTabStrip\b/);
+  assert.doesNotMatch(tabs, /function SceneTabsMessage\b/);
 
   // The overlay is imported, rendered with explicit props, and no longer
   // defined inside the strip body.
@@ -75,8 +88,8 @@ test('the Scene Tabs strip keeps its public entry and mounts the extracted tab m
       `${name}: no cycle to the overlay`,
     );
   }
-  // Only the overlay chrome moved: the body keeps the row markup, the menu
-  // model and the dispatch table.
+  // Only the overlay chrome moved: the body keeps the menu model and the
+  // dispatch table; the display view owns the tab, rename and add markup.
   assert.ok(!menu.includes('role="tab"'));
   assert.ok(!menu.includes('concept-scene-tabs__tablist'));
   assert.ok(!menu.includes('concept-scene-tabs__tab--editing'));
@@ -85,23 +98,26 @@ test('the Scene Tabs strip keeps its public entry and mounts the extracted tab m
   assert.ok(!menu.includes('runTabMenu'));
   assert.ok(tabs.includes('const menuModel = menu !== null && menuRow !== null'));
   assert.ok(tabs.includes('const runTabMenu = (item: SceneTabMenuItem) => {'));
-  assert.ok(tabs.includes('role="tablist"'));
+  assert.ok(strip.includes('role="tablist"'));
   assert.ok(tabs.includes('const openTabMenu ='));
   assert.ok(tabs.includes('const openTabMenuByKey ='));
   assert.ok(tabs.includes('const dismissTabMenu ='));
   assert.equal(tabs.split('<SceneTabContextMenu').length - 1, 1, 'one render site');
 
-  // Both files stay under the code-file ceiling; the strip body keeps the
-  // agreed round-175 headroom and the overlay stays small.
+  // All three files stay under the code-file ceiling; the strip body keeps the
+  // agreed round-182 headroom and the display views stay small.
   const tabLines = tabs.split('\n').length;
+  const stripLines = strip.split('\n').length;
   const menuLines = menu.split('\n').length;
-  assert.ok(tabLines >= 650 && tabLines <= 780, `strip body ${tabLines} lines within 650-780`);
+  assert.ok(tabLines >= 520 && tabLines <= 620, `strip body ${tabLines} lines within 520-620`);
   assert.ok(tabLines < 1000, 'strip body under the code-file ceiling');
+  assert.ok(stripLines > 0 && stripLines < 1000, `tab strip view ${stripLines} lines under the ceiling`);
   assert.ok(menuLines < 1000, `overlay ${menuLines} lines under the code-file ceiling`);
 });
 
 test('the body keeps the shared menu state and the overlay only owns placement', async () => {
   const tabs = await readModule(TABS);
+  const strip = await readModule(STRIP);
   const menu = await readModule(MENU);
 
   // The overlay owns only its placement and active-row index state.
@@ -117,6 +133,8 @@ test('the body keeps the shared menu state and the overlay only owns placement',
   assert.ok(!menu.includes('menuModel'), 'overlay never builds the menu model');
   const bodyStateCalls = (tabs.match(/useState[(<]/g) ?? []).length;
   assert.equal(bodyStateCalls, 6, 'strip body keeps read, action, editor and menu state');
+  const stripStateCalls = (strip.match(/useState[(<]/g) ?? []).length;
+  assert.equal(stripStateCalls, 0, 'tab strip view renders values handed to it');
 
   // Every shared state owner, timer and ref stays in the body.
   for (const needle of [

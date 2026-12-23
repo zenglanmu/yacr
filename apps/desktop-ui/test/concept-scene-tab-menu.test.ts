@@ -228,12 +228,17 @@ test('a confirmed delete clears only the deleted active scene from the shared st
 
 test('a real tab opens the controlled menu without restoring or changing active', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const overlay = await readModule('domains/concept/SceneTabContextMenu.tsx');
 
   // The handlers share the one scene command funnel and the panel's builders.
   assert.match(
     source,
-    /import \{\s*sceneDeleteCommand,\s*sceneRenameValidationError,\s*sceneRenameProblemText,\s*sceneUpdateCommand,\s*\} from '\.\/scenes-panel\.ts';/,
+    /import \{\s*sceneDeleteCommand,\s*sceneRenameValidationError,\s*sceneUpdateCommand,\s*\} from '\.\/scenes-panel\.ts';/,
+  );
+  assert.match(
+    strip,
+    /import \{ sceneRenameProblemText \} from '\.\/scenes-panel\.ts';/,
   );
   for (const needle of [
     'buildSceneTabMenu,',
@@ -254,22 +259,22 @@ test('a real tab opens the controlled menu without restoring or changing active'
 
   // Only the real tab button carries the context-menu handler.
   assert.ok(
-    source.includes('onContextMenu={event => { openTabMenu(scene.name, event); }}'),
+    strip.includes('onContextMenu={event => { openTabMenu(scene.name, event); }}'),
   );
-  assert.equal(source.split('openTabMenu(scene.name, event)').length - 1, 1);
-  assert.equal(source.split('onContextMenu={').length - 1, 1);
+  assert.equal(strip.split('openTabMenu(scene.name, event)').length - 1, 1);
+  assert.equal(strip.split('onContextMenu={').length - 1, 1);
   assert.equal(overlay.split('onContextMenu={').length - 1, 1);
   assert.ok(overlay.includes('onContextMenu={event => event.preventDefault()}'));
   // The inline rename editor replaces the tab before the button branch, so a
   // right-click inside the editor never opens the menu.
   assert.ok(
-    source.indexOf('if (rename !== null && rename.from === scene.name)')
-      < source.indexOf('onContextMenu={event => { openTabMenu'),
+    strip.indexOf('if (rename !== null && rename.from === scene.name)')
+      < strip.indexOf('onContextMenu={event => { openTabMenu'),
   );
   // The add control and the blank strip carry no handler.
-  const addBranch = source.slice(
-    source.indexOf('className="concept-scene-tabs__add"'),
-    source.indexOf('</button>', source.indexOf('className="concept-scene-tabs__add"')),
+  const addBranch = strip.slice(
+    strip.indexOf('className="concept-scene-tabs__add"'),
+    strip.indexOf('</button>', strip.indexOf('className="concept-scene-tabs__add"')),
   );
   assert.ok(addBranch.length > 0);
   assert.ok(!addBranch.includes('onContextMenu'));
@@ -364,6 +369,7 @@ test('the tab menu keeps the shared keyboard, focus, placement and aria contract
 
 test('the menu run path reuses real handlers and only deletes after confirmation', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const runBody = source.slice(
     source.indexOf('const runTabMenu ='),
     source.indexOf('return (', source.indexOf('const runTabMenu =')),
@@ -452,7 +458,7 @@ test('the menu run path reuses real handlers and only deletes after confirmation
   assert.ok(!updateBranch.includes('setActiveScene'));
   assert.ok(!updateBranch.includes('renameActiveScene'));
   // A failed transition surfaces the real failure text for every action kind.
-  assert.ok(source.includes('sceneTabsFailureText(t, problem.action, problem.failure)'));
+  assert.ok(strip.includes('sceneTabsFailureText(t, problem.action, problem.failure)'));
 });
 
 test('the tab menu stylesheet is scoped with neutral disabled states', async () => {
