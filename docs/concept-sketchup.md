@@ -854,3 +854,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **preferences-draft 拆分**：设置词汇/类型/解析 helper 抽到
   `preferences-draft-defaults.ts`（277 行），`preferences-draft.ts` 867→669 行；
   58 个导出 API 兼容，writes 顺序/wire/Reset 语义不变。
+
+### 6.43 第四十四轮（2026-12-23）
+
+- **Shortcuts 导入/导出**：Preferences > Shortcuts 新增真实“导入…/导出…”：
+  - 导出生成 version 1 `{version:1,shortcuts:{...}}` JSON（只导出非 null 覆盖、键排序）
+    并通过 Blob/anchor 下载为 `yacr-shortcuts.json`；
+  - 导入经标准文件 input + File.text() 读取，严格校验命令/key/重复/默认冲突后**全量
+    替换** overrides（空 shortcuts 清空；非法整档拒绝并显示局部错误，不改现有覆盖）；
+  - 复用现有存储 key/version 1 与 setShortcut 冲突规则；无新命令/IPC/Rust；真实文件
+    选择/保存未做人工验收，仅 anchor download 能力探针与 Node 测试。
