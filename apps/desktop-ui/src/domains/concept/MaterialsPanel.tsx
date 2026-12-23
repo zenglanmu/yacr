@@ -12,9 +12,10 @@
 // The Select grid moves focus with the arrow keys, Home and End in its real
 // column count; Enter and Space stay the tile button's native activation.
 // The preview box lives in `MaterialsPreview.tsx`, the Select toolbar/grid in
-// `MaterialsGallery.tsx` and the Edit form in `MaterialsPanelEdit.tsx`; this
-// module keeps every shared state owner, handler, tile ref, the mode menu and
-// the command dispatch.
+// `MaterialsGallery.tsx`, the Edit form in `MaterialsPanelEdit.tsx` and the
+// name row, tabs, notice, footer actions and mode menu in their own display
+// modules; this module keeps every shared state owner, handler, tile ref, the
+// mode menu anchor and dismissal and the command dispatch.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -28,7 +29,6 @@ import {
 } from './materials.ts';
 import type { DocumentMaterial, MaterialDraft, MaterialsAnswer } from './materials.ts';
 import {
-  MATERIAL_THUMBNAIL_MODES,
   isMaterialGridKey,
   materialCubeFaces,
   materialGridColumnCount,
@@ -38,7 +38,6 @@ import {
   materialPanelEntries,
   materialPanelNewCommand,
   materialTextureKeyValid,
-  materialThumbnailModeLabelKey,
   materialThumbnailModeSnapshot,
   materialThumbnailShape,
   materialTransparencyFromOpacity,
@@ -48,9 +47,16 @@ import {
 import type {
   MaterialPaletteSource,
   MaterialPanelEntry,
+  MaterialThumbnailMode,
 } from './materials-panel.ts';
 import { MaterialsGallery } from './MaterialsGallery.tsx';
+import { MaterialsPanelActions } from './MaterialsPanelActions.tsx';
 import { MaterialsPanelEdit } from './MaterialsPanelEdit.tsx';
+import { MaterialsPanelHeader } from './MaterialsPanelHeader.tsx';
+import { MaterialsPanelModeMenu } from './MaterialsPanelModeMenu.tsx';
+import { MaterialsPanelNotice } from './MaterialsPanelNotice.tsx';
+import type { MaterialsPanelNoticeKind } from './MaterialsPanelNotice.tsx';
+import { MaterialsPanelTabs } from './MaterialsPanelTabs.tsx';
 import { MaterialsPreview } from './MaterialsPreview.tsx';
 import './concept-materials.css';
 
@@ -168,6 +174,10 @@ export function MaterialsBody() {
     if (material === null) return;
     setEditor({ material: material.name, draft: next });
   };
+  const changeName = (name: string) => {
+    if (nameDraft === null || !canEditMaterial) return;
+    updateDraft({ ...nameDraft, name });
+  };
   const commitEdit = () => {
     if (material === null || editDraft === null || saveCommands === null
       || saveCommands.length === 0) return;
@@ -282,6 +292,10 @@ export function MaterialsBody() {
     const rect = event.currentTarget.getBoundingClientRect();
     setModeMenu({ x: rect.left, y: rect.bottom + 2 });
   };
+  const selectThumbnailMode = (option: MaterialThumbnailMode) => {
+    setMaterialThumbnailMode(option);
+    setModeMenu(null);
+  };
   const onGridContextMenu = (event: React.MouseEvent<HTMLUListElement>) => {
     event.preventDefault();
     setModeMenu({ x: event.clientX, y: event.clientY });
@@ -312,15 +326,13 @@ export function MaterialsBody() {
     candidate.focus();
   };
 
-  const notice = state.phase === 'error' ? (
-    <p className="concept-materialsPanel__notice" role="alert">
-      {t('concept.materials.error')}: {state.reason}
-    </p>
-  ) : documentLabel === null ? (
-    <p className="concept-materialsPanel__notice">{t('concept.materials.no_document')}</p>
-  ) : state.phase === 'loading' && state.answer === null ? (
-    <p className="concept-materialsPanel__notice">{t('concept.materials.loading')}</p>
-  ) : null;
+  const noticeKind: MaterialsPanelNoticeKind | null = state.phase === 'error'
+    ? 'error'
+    : documentLabel === null
+      ? 'no_document'
+      : state.phase === 'loading' && state.answer === null
+        ? 'loading'
+        : null;
 
   const showEmpty = documentLabel !== null && state.phase === 'ready' && entries.length === 0;
   const documentEmpty = documentLabel !== null && state.phase === 'ready'
@@ -334,44 +346,16 @@ export function MaterialsBody() {
     <div className="concept-materialsPanel">
       <MaterialsPreview entry={previewEntry} faces={selectedFaces} shape={previewShape} />
 
-      <label className="concept-materialsPanel__nameRow">
-        <span className="concept-materialsPanel__nameLabel">{t('concept.materials.edit_name')}</span>
-        <input
-          type="text"
-          className="concept-materialsPanel__nameInput"
-          value={nameDraft !== null ? nameDraft.name : (selectedEntry?.name ?? '')}
-          readOnly={nameDraft === null || !canEditMaterial}
-          aria-readonly={nameDraft === null || !canEditMaterial}
-          aria-label={t('concept.materials.edit_name')}
-          onChange={event => {
-            if (nameDraft === null || !canEditMaterial) return;
-            updateDraft({ ...nameDraft, name: event.currentTarget.value });
-          }}
-        />
-      </label>
+      <MaterialsPanelHeader
+        nameDraft={nameDraft}
+        selectedName={selectedEntry?.name ?? null}
+        canEditMaterial={canEditMaterial}
+        onNameChange={changeName}
+      />
 
-      <div className="concept-materialsPanel__tabs" role="tablist" aria-label={t('concept.panel.materials')}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'select'}
-          className="concept-materialsPanel__tab"
-          onClick={() => switchTab('select')}
-        >
-          {t('concept.materials.select')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'edit'}
-          className="concept-materialsPanel__tab"
-          onClick={() => switchTab('edit')}
-        >
-          {t('concept.materials.edit')}
-        </button>
-      </div>
+      <MaterialsPanelTabs tab={tab} onSwitchTab={switchTab} />
 
-      {notice}
+      <MaterialsPanelNotice kind={noticeKind} reason={state.reason} />
 
       {tab === 'select' ? (
         <MaterialsGallery
@@ -416,54 +400,19 @@ export function MaterialsBody() {
         />
       )}
 
-      <div className="concept-materialsPanel__actions">
-        <button
-          type="button"
-          className="concept-panel__action"
-          onClick={() => openMaterialsBrowser()}
-        >
-          {t('concept.materials.browser')}
-        </button>
-        <button
-          type="button"
-          className="concept-panel__action"
-          disabled={!canReadReport}
-          onClick={() => shell.runCommand('MATERIALS')}
-        >
-          {t('concept.materials.report')}
-        </button>
-      </div>
+      <MaterialsPanelActions
+        canReadReport={canReadReport}
+        onOpenBrowser={() => openMaterialsBrowser()}
+        onReport={() => shell.runCommand('MATERIALS')}
+      />
 
       {modeMenu !== null && modeMenuPoint !== null ? (
-        <div
-          className="concept-materialsPanel__modeMenu"
-          role="menu"
-          aria-label={t('concept.materials.panel.mode_menu')}
-          style={{ left: `${modeMenuPoint.left}px`, top: `${modeMenuPoint.top}px` }}
-          onContextMenu={event => event.preventDefault()}
-        >
-          {MATERIAL_THUMBNAIL_MODES.map(option => (
-            <button
-              key={option}
-              type="button"
-              role="menuitemradio"
-              aria-checked={thumbnailMode === option}
-              className={[
-                'concept-materialsPanel__modeOption',
-                thumbnailMode === option ? 'is-checked' : '',
-              ].filter(Boolean).join(' ')}
-              onClick={() => {
-                setMaterialThumbnailMode(option);
-                setModeMenu(null);
-              }}
-            >
-              <span className="concept-materialsPanel__modeCheck" aria-hidden="true">
-                {thumbnailMode === option ? '✓' : ''}
-              </span>
-              <span>{t(materialThumbnailModeLabelKey(option))}</span>
-            </button>
-          ))}
-        </div>
+        <MaterialsPanelModeMenu
+          left={modeMenuPoint.left}
+          top={modeMenuPoint.top}
+          mode={thumbnailMode}
+          onSelect={selectThumbnailMode}
+        />
       ) : null}
     </div>
   );

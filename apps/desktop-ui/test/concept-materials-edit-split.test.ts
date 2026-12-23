@@ -29,6 +29,9 @@ function importSet(source: string): string[] {
 test('the Edit view is a named component imported and rendered by the panel after the tabs', async () => {
   const panel = await readModule(PANEL);
   const edit = await readModule(EDIT);
+  const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
+  const tabs = await readModule('domains/concept/MaterialsPanelTabs.tsx');
+  const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
 
   assert.match(edit, /export function MaterialsPanelEdit\(/);
   assert.ok(edit.includes('interface MaterialsPanelEditProps {'));
@@ -45,17 +48,20 @@ test('the Edit view is a named component imported and rendered by the panel afte
   // DOM order: preview, name row, tabs, then the Select/Edit tab bodies, then
   // the shared browser/report actions. Source order is Render order.
   const previewAt = panel.indexOf('<MaterialsPreview');
-  const nameAt = panel.indexOf('concept-materialsPanel__nameRow');
-  const tabsAt = panel.indexOf('concept-materialsPanel__tabs');
+  const headerAt = panel.indexOf('<MaterialsPanelHeader');
+  const tabsAt = panel.indexOf('<MaterialsPanelTabs');
   const galleryAt = panel.indexOf('<MaterialsGallery');
   const editAt = panel.indexOf('<MaterialsPanelEdit');
-  const actionsAt = panel.indexOf('concept-materialsPanel__actions');
+  const actionsAt = panel.indexOf('<MaterialsPanelActions');
   assert.ok(previewAt > 0, 'preview is rendered');
-  assert.ok(nameAt > previewAt, 'the name row follows the preview');
-  assert.ok(tabsAt > nameAt, 'the tabs follow the name row');
+  assert.ok(headerAt > previewAt, 'the name row follows the preview');
+  assert.ok(tabsAt > headerAt, 'the tabs follow the name row');
   assert.ok(galleryAt > tabsAt, 'the Select view follows the tabs');
   assert.ok(editAt > galleryAt, 'the Edit view follows the tabs in the other branch');
   assert.ok(actionsAt > editAt, 'the shared actions follow the tab bodies');
+  assert.ok(header.includes('concept-materialsPanel__nameRow'), 'the header draws the name row');
+  assert.ok(tabs.includes('concept-materialsPanel__tabs'), 'the tabs module draws the tab strip');
+  assert.ok(actions.includes('concept-materialsPanel__actions'), 'the actions module draws the footer');
 
   // The body binds every shared value as an explicit prop.
   for (const needle of [
@@ -282,7 +288,7 @@ test('the split files stay within the line budget and carry no brand or developm
 
   const panelLines = physicalLines(panel);
   const editLines = physicalLines(edit);
-  assert.ok(panelLines >= 450 && panelLines <= 600, `MaterialsPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 350 && panelLines <= 430, `MaterialsPanel.tsx is ${panelLines} lines`);
   assert.ok(editLines > 0 && editLines <= 1000, `MaterialsPanelEdit.tsx is ${editLines} lines`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
 

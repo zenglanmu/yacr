@@ -561,7 +561,9 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   assert.doesNotMatch(editor, /[\u4e00-\u9fff]/);
 
   const tray = await readModule('domains/concept/MaterialsPanel.tsx');
+  const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
   assert.ok(tray.includes('openMaterialsBrowser()'));
-  assert.ok(tray.includes('concept.materials.browser'));
+  assert.ok(actions.includes('concept.materials.browser'));
+  assert.ok(!tray.includes('concept.materials.browser'), 'the browser button markup moved out of the body');
   assert.ok(tray.includes("shell.runCommand('MATERIALS')"), 'the report entry is kept');
 });

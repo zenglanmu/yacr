@@ -255,25 +255,31 @@ test('the official Edit fields without a document value stay disabled and labell
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
+  const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
+  const tabs = await readModule('domains/concept/MaterialsPanelTabs.tsx');
+  const notice = await readModule('domains/concept/MaterialsPanelNotice.tsx');
   // Real fields, grouped after the preview/name/tabs, in the reference order.
   const previewAt = source.indexOf('<MaterialsPreview');
-  const nameAt = source.indexOf('concept-materialsPanel__nameRow');
-  const tabsAt = source.indexOf('concept-materialsPanel__tabs');
+  const headerAt = source.indexOf('<MaterialsPanelHeader');
+  const tabsAt = source.indexOf('<MaterialsPanelTabs');
   const editAt = source.indexOf('<MaterialsPanelEdit');
   const editPanelAt = edit.indexOf('concept-materialsPanel__edit');
   const formAt = edit.indexOf('concept-materialsPanel__form');
   assert.ok(preview.includes('concept-materialsPanel__preview'), 'preview box is drawn');
   assert.ok(previewAt > 0, 'preview is drawn');
-  assert.ok(nameAt > previewAt, 'the name row follows the preview');
-  assert.ok(tabsAt > nameAt, 'the Select/Edit tabs follow the name row');
+  assert.ok(headerAt > previewAt, 'the name row follows the preview');
+  assert.ok(tabsAt > headerAt, 'the Select/Edit tabs follow the name row');
   assert.ok(editAt > tabsAt, 'the Edit view follows the tabs');
+  assert.ok(header.includes('concept-materialsPanel__nameRow'), 'the header draws the name row');
+  assert.ok(tabs.includes('concept-materialsPanel__tabs'), 'the tabs module draws the tab strip');
   assert.ok(editPanelAt >= 0 && editPanelAt < formAt, 'the Edit form sits inside the Edit tab panel');
 
   assert.match(source, /materialOpacityPercent\(editDraft\.transparency\)/);
   assert.match(source, /materialTransparencyFromOpacity\(percent\)/);
   assert.match(source, /materialTextureKeyValid\(editDraft\.texture\)/);
   assert.match(source, /const nameDraft = tab === 'edit'/);
-  assert.match(source, /readOnly=\{nameDraft === null \|\| !canEditMaterial\}/);
+  assert.match(header, /readOnly=\{nameDraft === null \|\| !canEditMaterial\}/);
+  assert.ok(!source.includes('readOnly={nameDraft'), 'the name input moved out of the body');
   assert.match(source, /const previewEntry = tab === 'edit'/);
   assert.match(edit, /type="range"/);
   assert.equal((edit.match(/type="range"/g) ?? []).length, 1, 'only the real opacity slider');
@@ -285,8 +291,10 @@ test('the official Edit fields without a document value stay disabled and labell
   );
   assert.match(edit, /disabled=\{!canSave\}/);
   assert.match(source, /saveCommands === null/);
-  assert.match(source, /role="alert"/);
+  assert.match(notice, /role="alert"/);
   assert.match(edit, /role="alert"/);
+  assert.ok(!source.includes('role="alert"'), 'the notice markup moved out of the body');
+  assert.ok(source.includes('<MaterialsPanelNotice kind={noticeKind} reason={state.reason} />'));
   assert.match(source, /state\.reason/);
   assert.match(source, /const canDelete = canEditMaterial && deleteCommand !== null;/);
   assert.match(edit, /disabled=\{!canDelete\}/);
@@ -311,6 +319,10 @@ test('the official Edit fields without a document value stay disabled and labell
 
 test('the Materials panel wires Select/Edit tabs and every real command path', async () => {
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
+  const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
+  const tabs = await readModule('domains/concept/MaterialsPanelTabs.tsx');
+  const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
+  const modeMenu = await readModule('domains/concept/MaterialsPanelModeMenu.tsx');
   assert.match(source, /readMaterials\(invoke\)/);
   assert.match(source, /paintCommand\(entry\.name\)/);
   assert.match(source, /paintCommand\(selectedEntry\.name\)/);
@@ -323,13 +335,19 @@ test('the Materials panel wires Select/Edit tabs and every real command path', a
   assert.match(source, /shell\.canCommand\('PAINT'\)/);
   assert.match(source, /shell\.canCommand\('MATERIAL'\)/);
   assert.match(source, /shell\.canCommand\('MATERIALS'\)/);
-  assert.match(source, /role="tab"/);
-  assert.match(source, /aria-selected=\{tab === 'select'\}/);
-  assert.match(source, /aria-selected=\{tab === 'edit'\}/);
-  assert.match(source, /onContextMenu=/);
-  assert.match(source, /role="menuitemradio"/);
+  assert.match(tabs, /role="tab"/);
+  assert.match(tabs, /aria-selected=\{tab === 'select'\}/);
+  assert.match(tabs, /aria-selected=\{tab === 'edit'\}/);
+  assert.match(tabs, /onSwitchTab/);
+  assert.match(modeMenu, /onContextMenu=/);
+  assert.match(modeMenu, /role="menuitemradio"/);
+  assert.match(modeMenu, /onSelect\(option\)/);
   assert.match(source, /setMaterialThumbnailMode\(option\)/);
-  assert.match(source, /readOnly/);
+  assert.match(header, /readOnly/);
+  assert.match(actions, /disabled=\{!canReadReport\}/);
+  assert.ok(!source.includes('role="tab"'), 'the tab markup moved out of the body');
+  assert.ok(!source.includes('role="menuitemradio"'), 'the mode menu moved out of the body');
+  assert.ok(!source.includes('readOnly'), 'the name input moved out of the body');
   assert.doesNotMatch(source, /SketchUp|Trimble|2026/);
   assert.doesNotMatch(source, /\bPBR\b/i, 'no invented PBR write path');
   assert.doesNotMatch(
@@ -443,7 +461,13 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
-  const combined = helper + panel + gallery + preview + edit;
+  const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
+  const tabs = await readModule('domains/concept/MaterialsPanelTabs.tsx');
+  const notice = await readModule('domains/concept/MaterialsPanelNotice.tsx');
+  const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
+  const modeMenu = await readModule('domains/concept/MaterialsPanelModeMenu.tsx');
+  const combined = helper + panel + gallery + preview + edit
+    + header + tabs + notice + actions + modeMenu;
   for (const suffix of [
     'preview_label', 'toolbar', 'new', 'copy', 'preview_mode', 'mode_menu',
     'source_label', 'source.document', 'grid_label', 'textured',

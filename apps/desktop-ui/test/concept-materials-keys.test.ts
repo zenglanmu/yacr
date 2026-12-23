@@ -116,8 +116,8 @@ test('the tile grid handles Arrow/Home/End on real tile buttons only', async () 
 
   const handlerStart = source.indexOf('const onGridKeyDown');
   assert.ok(handlerStart > 0, 'the grid handler exists');
-  const handlerEnd = source.indexOf('const notice =', handlerStart);
-  assert.ok(handlerEnd > handlerStart, 'the handler ends before the notice');
+  const handlerEnd = source.indexOf('const noticeKind', handlerStart);
+  assert.ok(handlerEnd > handlerStart, 'the handler ends before the notice derivation');
   const handler = source.slice(handlerStart, handlerEnd);
   assert.match(handler, /const key = event\.key;/);
   assert.match(handler, /if \(!isMaterialGridKey\(key\)\) return;/);

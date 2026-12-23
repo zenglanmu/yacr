@@ -15,30 +15,65 @@ test('the preview box and Select gallery are named components imported and rende
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
+  const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
+  const tabs = await readModule('domains/concept/MaterialsPanelTabs.tsx');
+  const notice = await readModule('domains/concept/MaterialsPanelNotice.tsx');
+  const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
+  const modeMenu = await readModule('domains/concept/MaterialsPanelModeMenu.tsx');
   const trayPanels = await readModule('domains/ui/tray-panels.tsx');
   const trayBody = await readModule('domains/ui/tray-body.tsx');
 
   assert.match(gallery, /export function MaterialsGallery\(/);
   assert.match(preview, /export function MaterialsPreview\(/);
   assert.match(edit, /export function MaterialsPanelEdit\(/);
+  assert.match(header, /export function MaterialsPanelHeader\(/);
+  assert.match(tabs, /export function MaterialsPanelTabs\(/);
+  assert.match(notice, /export function MaterialsPanelNotice\(/);
+  assert.match(actions, /export function MaterialsPanelActions\(/);
+  assert.match(modeMenu, /export function MaterialsPanelModeMenu\(/);
   assert.match(preview, /export function renderCube\(/);
   assert.ok(gallery.includes('interface MaterialsGalleryProps {'));
   assert.ok(preview.includes('interface MaterialsPreviewProps {'));
   assert.ok(edit.includes('interface MaterialsPanelEditProps {'));
+  assert.ok(header.includes('interface MaterialsPanelHeaderProps {'));
+  assert.ok(tabs.includes('interface MaterialsPanelTabsProps {'));
+  assert.ok(notice.includes('interface MaterialsPanelNoticeProps {'));
+  assert.ok(actions.includes('interface MaterialsPanelActionsProps {'));
+  assert.ok(modeMenu.includes('interface MaterialsPanelModeMenuProps {'));
 
   assert.ok(panel.includes("import { MaterialsGallery } from './MaterialsGallery.tsx';"));
   assert.ok(panel.includes("import { MaterialsPanelEdit } from './MaterialsPanelEdit.tsx';"));
   assert.ok(panel.includes("import { MaterialsPreview } from './MaterialsPreview.tsx';"));
+  assert.ok(panel.includes("import { MaterialsPanelHeader } from './MaterialsPanelHeader.tsx';"));
+  assert.ok(panel.includes("import { MaterialsPanelTabs } from './MaterialsPanelTabs.tsx';"));
+  assert.ok(panel.includes("import { MaterialsPanelNotice } from './MaterialsPanelNotice.tsx';"));
+  assert.ok(panel.includes("import { MaterialsPanelActions } from './MaterialsPanelActions.tsx';"));
+  assert.ok(panel.includes("import { MaterialsPanelModeMenu } from './MaterialsPanelModeMenu.tsx';"));
   assert.match(panel, /<MaterialsGallery\b/);
   assert.match(panel, /<MaterialsPanelEdit\b/);
   assert.match(panel, /<MaterialsPreview\b/);
+  assert.match(panel, /<MaterialsPanelHeader\b/);
+  assert.match(panel, /<MaterialsPanelTabs\b/);
+  assert.match(panel, /<MaterialsPanelNotice\b/);
+  assert.match(panel, /<MaterialsPanelActions\b/);
+  assert.match(panel, /<MaterialsPanelModeMenu\b/);
   assert.ok(!panel.includes('export function MaterialsGallery('));
   assert.ok(!panel.includes('export function MaterialsPanelEdit('));
   assert.ok(!panel.includes('export function MaterialsPreview('));
+  assert.ok(!panel.includes('export function MaterialsPanelHeader('));
+  assert.ok(!panel.includes('export function MaterialsPanelTabs('));
+  assert.ok(!panel.includes('export function MaterialsPanelNotice('));
+  assert.ok(!panel.includes('export function MaterialsPanelActions('));
+  assert.ok(!panel.includes('export function MaterialsPanelModeMenu('));
   assert.ok(!panel.includes('export function renderCube('));
   assert.ok(!panel.includes('interface MaterialsGalleryProps'));
   assert.ok(!panel.includes('interface MaterialsPanelEditProps'));
   assert.ok(!panel.includes('interface MaterialsPreviewProps'));
+  assert.ok(!panel.includes('interface MaterialsPanelHeaderProps'));
+  assert.ok(!panel.includes('interface MaterialsPanelTabsProps'));
+  assert.ok(!panel.includes('interface MaterialsPanelNoticeProps'));
+  assert.ok(!panel.includes('interface MaterialsPanelActionsProps'));
+  assert.ok(!panel.includes('interface MaterialsPanelModeMenuProps'));
 
   // The tray entry still reaches the same named body export.
   assert.ok(trayPanels.includes("export { MaterialsBody } from '../concept/MaterialsPanel.tsx';"));
@@ -160,18 +195,83 @@ test('the preview box and Select gallery are named components imported and rende
     assert.ok(gallery.includes(needle), needle);
   }
 
-  // The shared shell, name row, tabs, actions and mode menu stay in the panel;
-  // the Edit tab markup moved to its own display module.
+  // The shared shell stays in the panel with the empty-document notice; the
+  // name row, tabs, notice, footer actions and mode menu moved to their own
+  // display modules and keep their real DOM contract.
+  assert.ok(panel.includes('const documentEmpty ='));
   for (const needle of [
     'concept-materialsPanel__nameRow',
-    'concept-materialsPanel__tabs',
-    'concept-materialsPanel__actions',
-    'concept-materialsPanel__modeMenu',
-    'role="menuitemradio"',
-    'const documentEmpty =',
+    'concept-materialsPanel__nameLabel',
+    'concept-materialsPanel__nameInput',
+    'readOnly={nameDraft === null || !canEditMaterial}',
+    'aria-readonly={nameDraft === null || !canEditMaterial}',
+    "t('concept.materials.edit_name')",
+    'onNameChange(event.currentTarget.value)',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(header.includes(needle), `header: ${needle}`);
+    assert.ok(!panel.includes(needle), `panel no longer renders ${needle}`);
   }
+  assert.match(header, /<label className="concept-materialsPanel__nameRow">/);
+  for (const needle of [
+    'concept-materialsPanel__tabs',
+    'role="tablist"',
+    'role="tab"',
+    "aria-selected={tab === 'select'}",
+    "aria-selected={tab === 'edit'}",
+    "t('concept.materials.select')",
+    "t('concept.materials.edit')",
+    "onSwitchTab('select')",
+    "onSwitchTab('edit')",
+  ]) {
+    assert.ok(tabs.includes(needle), `tabs: ${needle}`);
+    assert.ok(!panel.includes(needle), `panel no longer renders ${needle}`);
+  }
+  for (const needle of [
+    'concept-materialsPanel__notice',
+    'role="alert"',
+    "t('concept.materials.error')",
+    "t('concept.materials.no_document')",
+    "t('concept.materials.loading')",
+    "kind === 'error'",
+    "kind === 'no_document'",
+    "kind === 'loading'",
+  ]) {
+    assert.ok(notice.includes(needle), `notice: ${needle}`);
+  }
+  assert.ok(!panel.includes('concept-materialsPanel__notice'), 'panel no longer renders the notice line');
+  assert.ok(panel.includes('<MaterialsPanelNotice kind={noticeKind} reason={state.reason} />'));
+  for (const needle of [
+    'concept-materialsPanel__actions',
+    'concept-panel__action',
+    "t('concept.materials.browser')",
+    "t('concept.materials.report')",
+    'disabled={!canReadReport}',
+    'onClick={() => onOpenBrowser()}',
+    'onClick={() => onReport()}',
+  ]) {
+    assert.ok(actions.includes(needle), `actions: ${needle}`);
+    assert.ok(!panel.includes(needle), `panel no longer renders ${needle}`);
+  }
+  for (const needle of [
+    'concept-materialsPanel__modeOption',
+    'concept-materialsPanel__modeCheck',
+    'role="menu"',
+    'role="menuitemradio"',
+    "t('concept.materials.panel.mode_menu')",
+    'aria-checked={mode === option}',
+    'onContextMenu={event => event.preventDefault()}',
+    'onClick={() => onSelect(option)}',
+    "t(materialThumbnailModeLabelKey(option))",
+  ]) {
+    assert.ok(modeMenu.includes(needle), `mode menu: ${needle}`);
+    assert.ok(!panel.includes(needle), `panel no longer renders ${needle}`);
+  }
+  assert.ok(modeMenu.includes('className="concept-materialsPanel__modeMenu"'));
+  // The body keeps only the dismissal guard for the menu's class name, never
+  // its markup.
+  assert.ok(panel.includes("target.closest('.concept-materialsPanel__modeMenu')"));
+  assert.ok(!panel.includes('role="menu"'));
+  assert.ok(!panel.includes('role="menuitemradio"'));
   for (const needle of [
     'concept-materialsPanel__edit',
     'concept-materialsPanel__form',
@@ -202,6 +302,11 @@ test('the split components are display-only with exact imports and no cycle back
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
+  const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
+  const tabs = await readModule('domains/concept/MaterialsPanelTabs.tsx');
+  const notice = await readModule('domains/concept/MaterialsPanelNotice.tsx');
+  const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
+  const modeMenu = await readModule('domains/concept/MaterialsPanelModeMenu.tsx');
   const helper = await readModule('domains/concept/materials-panel.ts');
   const storage = await readModule('domains/concept/material-preview-storage.ts');
 
@@ -226,6 +331,22 @@ test('the split components are display-only with exact imports and no cycle back
     './materials.ts',
     'react',
   ].sort());
+  const headerImports = [...header.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(headerImports)].sort(), [
+    '../../context.ts',
+    './materials.ts',
+  ].sort());
+  const tabsImports = [...tabs.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(tabsImports)].sort(), ['../../context.ts']);
+  const noticeImports = [...notice.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(noticeImports)].sort(), ['../../context.ts']);
+  const actionsImports = [...actions.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(actionsImports)].sort(), ['../../context.ts']);
+  const modeMenuImports = [...modeMenu.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(modeMenuImports)].sort(), [
+    '../../context.ts',
+    './materials-panel.ts',
+  ].sort());
 
   // No import cycle: neither child imports the body, the helper or the storage
   // module, and the gallery's only sibling edge is the cube renderer.
@@ -237,10 +358,28 @@ test('the split components are display-only with exact imports and no cycle back
   assert.doesNotMatch(preview, /MaterialsGallery/);
   assert.doesNotMatch(gallery, /MaterialsPanelEdit/);
   assert.doesNotMatch(preview, /MaterialsPanelEdit/);
-  assert.doesNotMatch(helper, /MaterialsGallery|MaterialsPreview|MaterialsPanelEdit/);
-  assert.doesNotMatch(storage, /MaterialsGallery|MaterialsPreview|MaterialsPanelEdit/);
+  for (const [name, source] of [
+    ['header', header],
+    ['tabs', tabs],
+    ['notice', notice],
+    ['actions', actions],
+    ['modeMenu', modeMenu],
+  ]) {
+    assert.doesNotMatch(source, /from ['"][^'"]*MaterialsPanel[^'"]*['"]/, `${name}: never imports the body`);
+    assert.doesNotMatch(source, /MaterialsGallery|MaterialsPreview|MaterialsPanelEdit/, `${name}: no sibling cycle`);
+  }
+  assert.doesNotMatch(helper, /MaterialsGallery|MaterialsPreview|MaterialsPanelEdit|MaterialsPanelHeader|MaterialsPanelTabs|MaterialsPanelNotice|MaterialsPanelActions|MaterialsPanelModeMenu/);
+  assert.doesNotMatch(storage, /MaterialsGallery|MaterialsPreview|MaterialsPanelEdit|MaterialsPanelHeader|MaterialsPanelTabs|MaterialsPanelNotice|MaterialsPanelActions|MaterialsPanelModeMenu/);
 
-  for (const [name, source] of [['gallery', gallery], ['preview', preview]]) {
+  for (const [name, source] of [
+    ['gallery', gallery],
+    ['preview', preview],
+    ['header', header],
+    ['tabs', tabs],
+    ['notice', notice],
+    ['actions', actions],
+    ['modeMenu', modeMenu],
+  ]) {
     assert.doesNotMatch(
       source,
       /\buse(State|Ref|Effect|LayoutEffect|Memo|Reducer|Callback|SyncExternalStore)\b/,
@@ -289,6 +428,7 @@ test('the split components are display-only with exact imports and no cycle back
     'const [modeMenu, setModeMenu] = useState<MenuAnchor | null>(null);',
     'const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);',
     'const updateDraft = (next: MaterialDraft) => {',
+    'const changeName = (name: string) => {',
     'const commitEdit = () => {',
     'const removeSelectedMaterial = () => {',
     'const createMaterial = () => {',
@@ -300,6 +440,7 @@ test('the split components are display-only with exact imports and no cycle back
     'const updateOpacityPercent = (percent: number) => {',
     'const cancelEdit = () => setEditor(null);',
     'const toggleModeMenu = (event: React.MouseEvent<HTMLButtonElement>) => {',
+    'const selectThumbnailMode = (option: MaterialThumbnailMode) => {',
     'const onGridContextMenu = (event: React.MouseEvent<HTMLUListElement>) => {',
     'const onGridKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {',
     'const previewShape = previewEntry === null',
@@ -310,6 +451,7 @@ test('the split components are display-only with exact imports and no cycle back
     'materialPanelCopyCommand(selectedEntry.name, knownNames)',
     'materialEditCommands(material, editDraft)',
     'materialDeleteCommand(material.name)',
+    'const noticeKind: MaterialsPanelNoticeKind | null = state.phase === \'error\'',
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
@@ -354,10 +496,20 @@ test('the split components are display-only with exact imports and no cycle back
   const galleryLines = gallery.split('\n').length;
   const previewLines = preview.split('\n').length;
   const editLines = edit.split('\n').length;
-  assert.ok(panelLines >= 450 && panelLines <= 600, `MaterialsPanel.tsx is ${panelLines} lines`);
+  const headerLines = header.split('\n').length;
+  const tabsLines = tabs.split('\n').length;
+  const noticeLines = notice.split('\n').length;
+  const actionsLines = actions.split('\n').length;
+  const modeMenuLines = modeMenu.split('\n').length;
+  assert.ok(panelLines >= 350 && panelLines <= 430, `MaterialsPanel.tsx is ${panelLines} lines`);
   assert.ok(galleryLines <= 1000, `MaterialsGallery.tsx is ${galleryLines} lines`);
   assert.ok(previewLines <= 1000, `MaterialsPreview.tsx is ${previewLines} lines`);
   assert.ok(editLines > 0 && editLines <= 1000, `MaterialsPanelEdit.tsx is ${editLines} lines`);
+  assert.ok(headerLines > 0 && headerLines <= 1000, `MaterialsPanelHeader.tsx is ${headerLines} lines`);
+  assert.ok(tabsLines > 0 && tabsLines <= 1000, `MaterialsPanelTabs.tsx is ${tabsLines} lines`);
+  assert.ok(noticeLines > 0 && noticeLines <= 1000, `MaterialsPanelNotice.tsx is ${noticeLines} lines`);
+  assert.ok(actionsLines > 0 && actionsLines <= 1000, `MaterialsPanelActions.tsx is ${actionsLines} lines`);
+  assert.ok(modeMenuLines > 0 && modeMenuLines <= 1000, `MaterialsPanelModeMenu.tsx is ${modeMenuLines} lines`);
 
   // No copied reference, brand or development wording enters the panel or the
   // new display modules.
@@ -366,6 +518,11 @@ test('the split components are display-only with exact imports and no cycle back
     ['gallery', gallery],
     ['preview', preview],
     ['edit', edit],
+    ['header', header],
+    ['tabs', tabs],
+    ['notice', notice],
+    ['actions', actions],
+    ['modeMenu', modeMenu],
   ]) {
     assert.doesNotMatch(source, /[\u4e00-\u9fff]/, `${name}: no hardcoded CJK copy`);
     assert.doesNotMatch(
