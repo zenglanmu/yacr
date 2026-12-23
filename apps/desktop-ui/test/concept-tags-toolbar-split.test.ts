@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const PANEL = 'domains/concept/ConceptTagsPanel.tsx';
+const LIST = 'domains/concept/TagsPanelList.tsx';
 const TOOLBAR = 'domains/concept/TagsPanelToolbar.tsx';
 const NOTICE = 'domains/concept/TagsPanelNotice.tsx';
 const HEADER = 'domains/concept/TagsPanelHeader.tsx';
@@ -31,6 +32,7 @@ function importSet(source: string): string[] {
 
 test('the toolbar, notice and header are named exports wired through the old panel entry', async () => {
   const panel = await readModule(PANEL);
+  const list = await readModule(LIST);
   const toolbar = await readModule(TOOLBAR);
   const notice = await readModule(NOTICE);
   const header = await readModule(HEADER);
@@ -71,22 +73,29 @@ test('the toolbar, notice and header are named exports wired through the old pan
   assert.ok(notice.includes('readonly current: string | null;'));
   assert.match(header, /export function TagsPanelTableHead\(/);
 
-  // The panel imports each module and renders every view exactly once.
+  // The panel and the list import each module and render every view once.
   assert.ok(panel.includes("import { TagsPanelToolbar } from './TagsPanelToolbar.tsx';"));
   assert.ok(panel.includes(
-    "import { TagsPanelCurrentLine, TagsPanelEmptyStates, TagsPanelNotice } from './TagsPanelNotice.tsx';",
+    "import { TagsPanelCurrentLine, TagsPanelNotice } from './TagsPanelNotice.tsx';",
   ));
-  assert.ok(panel.includes("import { TagsPanelTableHead } from './TagsPanelHeader.tsx';"));
+  assert.ok(panel.includes("import { TagsPanelList } from './TagsPanelList.tsx';"));
+  assert.ok(list.includes("import { TagsPanelEmptyStates } from './TagsPanelNotice.tsx';"));
+  assert.ok(list.includes("import { TagsPanelTableHead } from './TagsPanelHeader.tsx';"));
   for (const name of [
     'TagsPanelToolbar',
     'TagsPanelNotice',
-    'TagsPanelEmptyStates',
     'TagsPanelCurrentLine',
-    'TagsPanelTableHead',
+    'TagsPanelList',
   ]) {
     assert.equal(panel.split(`<${name}`).length - 1, 1, `${name}: one render site`);
     assert.doesNotMatch(panel, new RegExp(`export function ${name}\\(`), `${name}: not redefined`);
     assert.ok(!panel.includes(`interface ${name}Props`), `${name}: props type lives in its module`);
+  }
+  for (const name of ['TagsPanelEmptyStates', 'TagsPanelTableHead']) {
+    assert.equal(list.split(`<${name}`).length - 1, 1, `${name}: one render site in the list`);
+    assert.doesNotMatch(list, new RegExp(`export function ${name}\\(`), `${name}: not redefined`);
+    assert.ok(!list.includes(`interface ${name}Props`), `${name}: props type lives in its module`);
+    assert.ok(!panel.includes(`<${name}`), `${name}: moved out of the body`);
   }
 
   // The moved markup is gone from the body and no class name is duplicated.
@@ -230,6 +239,7 @@ test('the notice, list states, current line and header keep their exact DOM and 
 
 test('the new views stay presentational, one-way and outside the shared state', async () => {
   const panel = await readModule(PANEL);
+  const list = await readModule(LIST);
   const toolbar = await readModule(TOOLBAR);
   const notice = await readModule(NOTICE);
   const header = await readModule(HEADER);
@@ -265,6 +275,7 @@ test('the new views stay presentational, one-way and outside the shared state', 
 
   // No cycle: no new view imports the panel or a sibling view, and the helper
   // never reaches back to them.
+  assert.doesNotMatch(list, /from ['"][^'"]*ConceptTagsPanel[^'"]*['"]/, 'list: no panel import');
   for (const [name, source] of [
     ['toolbar', toolbar],
     ['notice', notice],
@@ -273,12 +284,12 @@ test('the new views stay presentational, one-way and outside the shared state', 
     assert.doesNotMatch(source, /from ['"][^'"]*ConceptTagsPanel[^'"]*['"]/, `${name}: no panel import`);
     assert.doesNotMatch(
       source,
-      /from ['"][^'"]*Tags(?:PanelRow|ColorEditor|PanelToolbar|PanelNotice|PanelHeader)[^'"]*['"]/,
+      /from ['"][^'"]*Tags(?:PanelRow|ColorEditor|PanelToolbar|PanelNotice|PanelHeader|PanelList)[^'"]*['"]/,
       `${name}: no sibling view import`,
     );
     assert.doesNotMatch(
       source,
-      /<ConceptTagsPanel|<TagsPanelRow|<TagsColorEditor|<TagsPanelToolbar|<TagsPanelNotice|<TagsPanelEmptyStates|<TagsPanelCurrentLine|<TagsPanelTableHead/,
+      /<ConceptTagsPanel|<TagsPanelRow|<TagsColorEditor|<TagsPanelToolbar|<TagsPanelNotice|<TagsPanelEmptyStates|<TagsPanelCurrentLine|<TagsPanelTableHead|<TagsPanelList/,
       `${name}: no view render`,
     );
   }
@@ -290,6 +301,7 @@ test('the new views stay presentational, one-way and outside the shared state', 
     'TagsPanelNotice',
     'TagsPanelHeader',
     'TagsPanelTableHead',
+    'TagsPanelList',
   ]) {
     assert.ok(!helper.includes(viewName), `the helper never reaches back to ${viewName}`);
   }
@@ -299,6 +311,7 @@ test('the new views stay presentational, one-way and outside the shared state', 
     ['toolbar', toolbar],
     ['notice', notice],
     ['header', header],
+    ['list', list],
   ]) {
     assert.doesNotMatch(source, /\buse(State|Effect|LayoutEffect|Ref|Memo|Reducer|Callback|SyncExternalStore)\b/,
       `${name}: no local state, ref or effect`);
@@ -374,6 +387,7 @@ test('the new views stay presentational, one-way and outside the shared state', 
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const panel = await readModule(PANEL);
+  const list = await readModule(LIST);
   const toolbar = await readModule(TOOLBAR);
   const notice = await readModule(NOTICE);
   const header = await readModule(HEADER);
@@ -381,12 +395,14 @@ test('the split files stay within the line budget and carry no brand or developm
   const editor = await readModule(EDITOR);
 
   const panelLines = physicalLines(panel);
+  const listLines = physicalLines(list);
   const toolbarLines = physicalLines(toolbar);
   const noticeLines = physicalLines(notice);
   const headerLines = physicalLines(header);
   const rowLines = physicalLines(row);
   const editorLines = physicalLines(editor);
-  assert.ok(panelLines >= 400 && panelLines <= 500, `ConceptTagsPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 330 && panelLines <= 430, `ConceptTagsPanel.tsx is ${panelLines} lines`);
+  assert.ok(listLines > 0 && listLines <= 1000, `TagsPanelList.tsx is ${listLines} lines`);
   assert.ok(toolbarLines > 0 && toolbarLines <= 1000, `TagsPanelToolbar.tsx is ${toolbarLines} lines`);
   assert.ok(noticeLines > 0 && noticeLines <= 1000, `TagsPanelNotice.tsx is ${noticeLines} lines`);
   assert.ok(headerLines > 0 && headerLines <= 1000, `TagsPanelHeader.tsx is ${headerLines} lines`);
@@ -395,6 +411,7 @@ test('the split files stay within the line budget and carry no brand or developm
 
   for (const [name, source] of [
     ['ConceptTagsPanel.tsx', panel],
+    ['TagsPanelList.tsx', list],
     ['TagsPanelToolbar.tsx', toolbar],
     ['TagsPanelNotice.tsx', notice],
     ['TagsPanelHeader.tsx', header],
@@ -410,7 +427,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
-  for (const source of [toolbar, notice, header, row, editor]) {
+  for (const source of [list, toolbar, notice, header, row, editor]) {
     for (const match of source.matchAll(/t\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size > 0, 'the split views render catalog copy');

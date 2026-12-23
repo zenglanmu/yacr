@@ -34,7 +34,6 @@ import {
   conceptTagNameErrorKey,
   conceptTagNameProblem,
   conceptTagNameNavigation,
-  conceptTagLinetypeField,
   conceptTagLinetypePlan,
   conceptTagRowKeyAction,
   conceptTagsBeginColorEdit,
@@ -63,10 +62,8 @@ import type {
   ConceptTagsFormState,
   ConceptTagLinetypeField,
 } from './tags.ts';
-import { TagsColorEditor } from './TagsColorEditor.tsx';
-import { TagsPanelTableHead } from './TagsPanelHeader.tsx';
-import { TagsPanelCurrentLine, TagsPanelEmptyStates, TagsPanelNotice } from './TagsPanelNotice.tsx';
-import { TagsPanelRow } from './TagsPanelRow.tsx';
+import { TagsPanelList } from './TagsPanelList.tsx';
+import { TagsPanelCurrentLine, TagsPanelNotice } from './TagsPanelNotice.tsx';
 import { TagsPanelToolbar } from './TagsPanelToolbar.tsx';
 
 let conceptTags: LayersStore | null = null;
@@ -391,105 +388,38 @@ export function ConceptTagsPanel() {
         onSearch={changeSearch}
       />
       <TagsPanelNotice message={message} reason={state.error?.reason ?? null} />
-      <div className="concept-tags__list">
-        <div className="concept-tags__table" role="table" aria-label={t('concept.tags.list')}>
-          <TagsPanelTableHead />
-          {rows.map(layer => {
-            const renameDraft = form.rename !== null && form.rename.layer === layer.name
-              ? form.rename
-              : null;
-            const linetype = conceptTagLinetypeField(linetypeOptions, layer.linetype);
-            return (
-              <TagsPanelRow
-                key={layer.name}
-                layer={layer}
-                current={current}
-                busy={state.busy}
-                renameText={renameDraft === null ? null : renameDraft.text}
-                linetype={linetype}
-                colorEditing={colorLayer === layer.name}
-                renameRef={renameField}
-                swatchRef={node => { swatchRefs.current[layer.name] = node; }}
-                onToggleVisible={() => {
-                  void store.setVisible(layer.name, toggledVisibility(layer));
-                }}
-                onRenameText={text => setForm(previous => conceptTagsRenameText(previous, text))}
-                onRenameKeyDown={renameFieldKeyDown}
-                onNameDoubleClick={() => {
-                  setColorDraft(null);
-                  setForm(previous => conceptTagsBeginRename(previous, layer.name));
-                }}
-                onNameKeyDown={event => rowNameKeyDown(layer, event)}
-                onOpenColor={() => openColorEditor(layer)}
-                onLinetypeChange={value => { void submitLinetype(layer, linetype, value); }}
-                onMakeCurrent={() => makeCurrent(layer)}
-                onRename={() => {
-                  setColorDraft(null);
-                  setForm(previous => conceptTagsBeginRename(previous, layer.name));
-                }}
-                onDelete={() => {
-                  setColorDraft(null);
-                  setForm(previous => conceptTagsRequestRemove(previous, layer.name));
-                }}
-              />
-            );
-          })}
-        </div>
-        <TagsPanelEmptyStates empty={empty} noMatches={noMatches} trimmedQuery={trimmedQuery} />
-      </div>
-      {colorDraft !== null ? (
-        <TagsColorEditor
-          draft={colorDraft}
-          pickerValue={colorPicker}
-          plan={colorPlan}
-          busy={state.busy}
-          fieldRef={colorField}
-          onPickHex={value => {
-            setColorDraft(previous => previous === null
-              ? null
-              : conceptTagsColorPickHex(previous, value));
-          }}
-          onHexText={value => {
-            setColorDraft(previous => previous === null
-              ? null
-              : conceptTagsColorText(previous, 'hex', value));
-          }}
-          onAciText={value => {
-            setColorDraft(previous => previous === null
-              ? null
-              : conceptTagsColorText(previous, 'aci', value));
-          }}
-          onFieldKeyDown={colorFieldKeyDown}
-          onApply={() => { void submitColor(); }}
-          onCancel={() => setColorDraft(null)}
-          onGroupKeyDown={colorEditorKeyDown}
-        />
-      ) : null}
-      {removing !== null ? (
-        <div
-          className="concept-tags__confirm"
-          role="group"
-          aria-label={t('concept.tags.delete_confirm', { name: removing })}
-        >
-          <span className="concept-tags__confirm-text">{t('concept.tags.delete_confirm', { name: removing })}</span>
-          <button
-            type="button"
-            className="concept-tags__confirm-yes"
-            disabled={state.busy}
-            onClick={() => { void confirmRemove(removing); }}
-          >
-            {t('concept.tags.delete_yes')}
-          </button>
-          <button
-            type="button"
-            className="concept-tags__confirm-no"
-            disabled={state.busy}
-            onClick={() => setForm(previous => conceptTagsCancelRemove(previous))}
-          >
-            {t('concept.tags.delete_no')}
-          </button>
-        </div>
-      ) : null}
+      <TagsPanelList
+        rows={rows} current={current} busy={state.busy} rename={form.rename}
+        linetypeOptions={linetypeOptions} colorLayer={colorLayer}
+        colorDraft={colorDraft} colorPicker={colorPicker} colorPlan={colorPlan}
+        colorField={colorField} renameField={renameField}
+        empty={empty} noMatches={noMatches} trimmedQuery={trimmedQuery} removing={removing}
+        onSwatchRef={(name, node) => { swatchRefs.current[name] = node; }}
+        onToggleVisible={layer => { void store.setVisible(layer.name, toggledVisibility(layer)); }}
+        onRenameText={text => setForm(previous => conceptTagsRenameText(previous, text))}
+        onRenameKeyDown={renameFieldKeyDown}
+        onNameDoubleClick={layer => {
+          setColorDraft(null);
+          setForm(previous => conceptTagsBeginRename(previous, layer.name));
+        }}
+        onNameKeyDown={rowNameKeyDown} onOpenColor={openColorEditor} onMakeCurrent={makeCurrent}
+        onLinetypeChange={(layer, linetype, value) => { void submitLinetype(layer, linetype, value); }}
+        onRename={layer => {
+          setColorDraft(null);
+          setForm(previous => conceptTagsBeginRename(previous, layer.name));
+        }}
+        onDelete={layer => {
+          setColorDraft(null);
+          setForm(previous => conceptTagsRequestRemove(previous, layer.name));
+        }}
+        onPickHex={value => setColorDraft(previous => previous === null ? null : conceptTagsColorPickHex(previous, value))}
+        onHexText={value => setColorDraft(previous => previous === null ? null : conceptTagsColorText(previous, 'hex', value))}
+        onAciText={value => setColorDraft(previous => previous === null ? null : conceptTagsColorText(previous, 'aci', value))}
+        onFieldKeyDown={colorFieldKeyDown} onApply={() => { void submitColor(); }}
+        onCancel={() => setColorDraft(null)} onGroupKeyDown={colorEditorKeyDown}
+        onConfirmRemove={() => { if (removing !== null) void confirmRemove(removing); }}
+        onCancelRemove={() => setForm(previous => conceptTagsCancelRemove(previous))}
+      />
       <TagsPanelCurrentLine current={current} />
     </div>
   );

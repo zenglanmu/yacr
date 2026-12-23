@@ -102,6 +102,7 @@ test('IME, modifier chords and open editors or confirmations keep navigation ine
 
 test('the panel wires navigation to the enabled row name buttons only', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const list = await readModule('domains/concept/TagsPanelList.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
   const editor = await readModule('domains/concept/TagsColorEditor.tsx');
 
@@ -171,7 +172,8 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
   assert.ok(nameButton.includes('data-tag-name={layer.name}'));
   assert.ok(nameButton.includes('aria-keyshortcuts="F2 Delete"'));
   assert.ok(nameButton.includes('onKeyDown={onNameKeyDown}'));
-  assert.ok(source.includes('onNameKeyDown={event => rowNameKeyDown(layer, event)}'));
+  assert.ok(source.includes('onNameKeyDown={rowNameKeyDown}'));
+  assert.ok(list.includes('onNameKeyDown={event => onNameKeyDown(layer, event)}'));
   assert.ok(nameButton.includes("t('concept.tags.name_nav_hint')"));
   assert.ok(nameButton.includes("t('concept.tags.row_keys_hint')"));
   assert.ok(nameButton.includes('onDoubleClick={onNameDoubleClick}'));
@@ -180,15 +182,18 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
   assert.ok(!nameButton.includes('.click('));
 
   // The list/table/row and the other row controls stay without this handler.
-  const listAt = source.indexOf('className="concept-tags__list"');
-  const listOpen = source.slice(source.lastIndexOf('<div', listAt), source.indexOf('>', listAt) + 1);
+  const listAt = list.indexOf('className="concept-tags__list"');
+  const listOpen = list.slice(list.lastIndexOf('<div', listAt), list.indexOf('>', listAt) + 1);
   assert.ok(!listOpen.includes('onKeyDown'));
   const rowAt = row.indexOf('className="concept-tags__row"');
   assert.ok(rowAt > 0);
   const rowOpen = row.slice(row.lastIndexOf('<div', rowAt), row.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'));
   assert.equal(source.split('onKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 0);
-  assert.equal(source.split('onNameKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 1);
+  assert.equal(source.split('onNameKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 0);
+  assert.equal(source.split('onNameKeyDown={rowNameKeyDown}').length - 1, 1);
+  assert.equal(list.split('onKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 0);
+  assert.equal(list.split('onNameKeyDown={event => onNameKeyDown(layer, event)}').length - 1, 1);
   assert.equal(row.split('onKeyDown={onNameKeyDown}').length - 1, 1);
   assert.ok(!source.includes('cad_command'), 'no new host command or IPC name');
   assert.ok(!source.includes('runCommand'), 'no command dispatch from navigation');
@@ -219,10 +224,10 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
     assert.ok(source.includes(needle), needle);
   }
   assert.ok(row.includes("aria-current={layer.name === current ? 'true' : undefined}"));
-  assert.ok(source.includes('className="concept-tags__confirm"'));
-  assert.ok(source.includes('<TagsColorEditor'));
+  assert.ok(list.includes('className="concept-tags__confirm"'));
+  assert.ok(list.includes('<TagsColorEditor'));
   assert.ok(editor.includes('className="concept-tags__color"'));
-  assert.ok(source.includes('role="table"'));
+  assert.ok(list.includes('role="table"'));
 });
 
 test('the navigation hint is bilingual and names no product or development term', async () => {

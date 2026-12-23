@@ -336,6 +336,7 @@ test('the store single-flight guard refuses a second colour write and sends one 
 
 test('the panel sends colour through the store path only and keeps every existing action', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const list = await readModule('domains/concept/TagsPanelList.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
   const editor = await readModule('domains/concept/TagsColorEditor.tsx');
   for (const needle of [
@@ -353,13 +354,15 @@ test('the panel sends colour through the store path only and keeps every existin
     "event.key === 'Escape'",
     'event.stopPropagation()',
     'setColorDraft(null)',
+    'onApply={() => { void submitColor(); }}',
+    'onCancel={() => setColorDraft(null)}',
+  ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
     'draft={colorDraft}',
     'pickerValue={colorPicker}',
     'plan={colorPlan}',
     'colorEditing={colorLayer === layer.name}',
-    'onApply={() => { void submitColor(); }}',
-    'onCancel={() => setColorDraft(null)}',
-  ]) assert.ok(source.includes(needle), needle);
+  ]) assert.ok(list.includes(needle), needle);
   for (const needle of [
     "aria-label={t('concept.tags.color_edit', { name: layer.name })}",
     'aria-expanded={colorEditing}',
@@ -411,8 +414,8 @@ test('the panel sends colour through the store path only and keeps every existin
     'conceptTagsBeginRename',
     'conceptTagsRequestRemove(previous, layer.name)',
     'conceptTagsCancelRemove',
-    'role="table"',
   ]) assert.ok(source.includes(needle), needle);
+  assert.ok(list.includes('role="table"'));
   for (const needle of [
     'aria-pressed={layer.visible}',
     'onDoubleClick={onNameDoubleClick}',

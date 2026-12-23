@@ -303,20 +303,20 @@ test('the store single-flight guard refuses a second linetype write and sends on
 
 test('the panel wires search and linetype editing through the real store and keeps the old actions', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const list = await readModule('domains/concept/TagsPanelList.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
   const toolbar = await readModule('domains/concept/TagsPanelToolbar.tsx');
   const notice = await readModule('domains/concept/TagsPanelNotice.tsx');
   for (const needle of [
     'const linetypeOptions = currentProperties?.linetypeOptions;',
     'const rows = conceptTagsFilterRows(state.layers, query);',
-    'conceptTagLinetypeField(linetypeOptions, layer.linetype)',
     'conceptTagsHiddenEditors(state.layers, text,',
     'const plan = conceptTagLinetypePlan(layer.name, field, value);',
     "store.setProperty(plan.layer, 'linetype', plan.value)",
     'applyingLinetype.current',
     'if (state.busy || applyingLinetype.current) return;',
     "if (plan.kind !== 'write') return;",
-    'disabled={state.busy}',
+    'busy={state.busy}',
     'conceptTagsMessage(t, state.error, form.draftError)',
     'store.createLayer(name)',
     'store.renameLayer(rename.layer, name)',
@@ -326,9 +326,14 @@ test('the panel wires search and linetype editing through the real store and kee
     'conceptTagsBeginRename',
     'conceptTagsRequestRemove(previous, layer.name)',
     'conceptTagsCancelRemove',
-    'role="table"',
-    'onLinetypeChange={value => { void submitLinetype(layer, linetype, value); }}',
+    'onLinetypeChange={(layer, linetype, value) => { void submitLinetype(layer, linetype, value); }}',
   ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    'conceptTagLinetypeField(linetypeOptions, layer.linetype)',
+    'disabled={busy}',
+    'role="table"',
+    'onLinetypeChange={value => { onLinetypeChange(layer, linetype, value); }}',
+  ]) assert.ok(list.includes(needle), needle);
   for (const needle of [
     'type="search"',
     "placeholder={t('concept.tags.search')}",

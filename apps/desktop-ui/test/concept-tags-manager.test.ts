@@ -196,6 +196,7 @@ test('a refused tag write keeps the host rows and reports the host reason', asyn
 
 test('the panel wires every real write and sends delete only after confirmation', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const list = await readModule('domains/concept/TagsPanelList.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
   const needed = [
     "import './concept-tags.css';",
@@ -210,13 +211,14 @@ test('the panel wires every real write and sends delete only after confirmation'
     "event.key === 'Enter'",
     "event.key === 'Escape'",
     'composing(event)',
-    'disabled={state.busy',
-    'role="table"',
     'conceptTagsMessage(t, state.error, form.draftError)',
     'conceptTagsEmptyState(state)',
     'conceptTagNameProblem(name)',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  assert.ok(source.includes('busy={state.busy}'));
+  assert.ok(list.includes('disabled={busy}'));
+  assert.ok(list.includes('role="table"'));
   for (const needle of [
     'aria-pressed={layer.visible}',
     'layer.color.rgb',
@@ -229,7 +231,7 @@ test('the panel wires every real write and sends delete only after confirmation'
   assert.equal(source.split('store.deleteLayer').length - 1, 1);
   assert.ok(source.indexOf('store.deleteLayer') > source.indexOf('const confirmRemove'));
   assert.ok(source.includes('void confirmRemove(removing)'));
-  assert.ok(source.includes("t('concept.tags.delete_confirm', { name: removing })"));
+  assert.ok(list.includes("t('concept.tags.delete_confirm', { name: removing })"));
   // The folder control stays absent (the host has no folder source); search is
   // a real local filter over the host rows, not a fabricated folder tree.
   assert.ok(!source.includes('concept.tags.folder'));

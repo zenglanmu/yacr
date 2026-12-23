@@ -52,6 +52,7 @@ test('a busy store or any open editor, confirmation or colour draft blocks the k
 
 test('the panel binds the keys to the row name button only and reuses the existing form transitions', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const list = await readModule('domains/concept/TagsPanelList.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
 
   // The helper is imported from the tags module and called once.
@@ -89,7 +90,8 @@ test('the panel binds the keys to the row name button only and reuses the existi
   assert.ok(!handler.includes('renameLayer'));
   assert.equal(source.split('rowNameKeyDown').length - 1, 2,
     'handler definition plus one pass to the row name button');
-  assert.ok(source.includes('onNameKeyDown={event => rowNameKeyDown(layer, event)}'));
+  assert.ok(source.includes('onNameKeyDown={rowNameKeyDown}'));
+  assert.ok(list.includes('onNameKeyDown={event => onNameKeyDown(layer, event)}'));
 
   // The binding lives on the name button, not on the row or its other controls.
   assert.ok(row.includes('onKeyDown={onNameKeyDown}'));
@@ -105,7 +107,7 @@ test('the panel binds the keys to the row name button only and reuses the existi
   assert.ok(nameButton.includes('onDoubleClick={onNameDoubleClick}'));
   assert.ok(nameButton.includes('disabled={busy}'));
   assert.ok(source.includes('conceptTagsBeginRename(previous, layer.name)'));
-  assert.ok(source.includes('onNameDoubleClick={() => {'));
+  assert.ok(list.includes('onNameDoubleClick={() => {'));
 
   const rowAt = row.indexOf('className="concept-tags__row"');
   assert.ok(rowAt > 0);
@@ -125,8 +127,8 @@ test('the panel binds the keys to the row name button only and reuses the existi
   assert.ok(!row.includes('onKeyDown={rowNameKeyDown'));
 
   // Only the rows the search leaves visible reach the name button.
-  const rowsAt = source.indexOf('rows.map(layer =>');
-  const rowComponentAt = source.indexOf('<TagsPanelRow');
+  const rowsAt = list.indexOf('rows.map(layer =>');
+  const rowComponentAt = list.indexOf('<TagsPanelRow');
   assert.ok(rowsAt > 0 && rowComponentAt > rowsAt, 'filtered rows feed the row component');
   assert.ok(source.indexOf('const rows = conceptTagsFilterRows(state.layers, query);') > 0);
   assert.ok(row.includes('data-tag-name={layer.name}'));
@@ -148,6 +150,7 @@ test('the panel binds the keys to the row name button only and reuses the existi
 
 test('the existing pointer, search, colour, linetype and confirmation controls stay intact', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const list = await readModule('domains/concept/TagsPanelList.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
   const toolbar = await readModule('domains/concept/TagsPanelToolbar.tsx');
   for (const needle of [
@@ -167,11 +170,13 @@ test('the existing pointer, search, colour, linetype and confirmation controls s
     'conceptTagsCancelRemove',
     'conceptTagsBeginRename',
     'conceptTagsEndRename',
+  ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
     'role="table"',
     "t('concept.tags.delete_confirm', { name: removing })",
     "t('concept.tags.delete_yes')",
     "t('concept.tags.delete_no')",
-  ]) assert.ok(source.includes(needle), needle);
+  ]) assert.ok(list.includes(needle), needle);
   assert.ok(toolbar.includes('type="search"'));
   assert.ok(toolbar.includes('className="concept-tags__search-input"'));
   assert.ok(toolbar.includes('value={query}'));

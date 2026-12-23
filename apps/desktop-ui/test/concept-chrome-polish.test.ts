@@ -52,6 +52,7 @@ const MODIFIED_FILES = [
   'domains/concept/TagsPanelToolbar.tsx',
   'domains/concept/TagsPanelNotice.tsx',
   'domains/concept/TagsPanelHeader.tsx',
+  'domains/concept/TagsPanelList.tsx',
   'domains/concept/ManageTraysDialog.tsx',
   'domains/concept/ManageTraysChrome.tsx',
   'domains/concept/ManageTraysList.tsx',
