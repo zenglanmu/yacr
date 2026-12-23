@@ -20,6 +20,7 @@ import {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
@@ -79,6 +80,10 @@ export function conceptPreferenceWriteVisible(
     }
     case WGPU_BACKEND_SETTING: {
       const value = settings?.[WGPU_BACKEND_SETTING];
+      return typeof value === 'string' && value === write.value;
+    }
+    case MSAA_MODE_SETTING: {
+      const value = settings?.[MSAA_MODE_SETTING];
       return typeof value === 'string' && value === write.value;
     }
     case FONTS_DIR_SETTING: {

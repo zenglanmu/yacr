@@ -46,6 +46,7 @@ const NO_SETTINGS = Object.freeze({
   viewCubeIn2d: null,
   viewCubeIn3d: null,
   wgpuBackend: null,
+  msaaMode: null,
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
@@ -142,6 +143,7 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
+    msaaMode: '2x',
   };
   const draft = resetConceptWorkspace(kept);
 
@@ -162,11 +164,13 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
+    msaaMode: '2x',
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
   });
   assert.equal(draft.wgpuBackend, 'vulkan', 'Reset Workspace keeps the root graphics backend');
+  assert.equal(draft.msaaMode, '2x', 'Reset Workspace keeps the root anti-aliasing setting');
   off();
   restoreDefaults();
 });

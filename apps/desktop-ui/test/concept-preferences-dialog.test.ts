@@ -62,6 +62,7 @@ const NO_SETTINGS = Object.freeze({
   viewCubeIn2d: null,
   viewCubeIn3d: null,
   wgpuBackend: null,
+  msaaMode: null,
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
@@ -115,6 +116,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
@@ -133,6 +135,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
@@ -150,6 +153,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
@@ -207,6 +211,7 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
@@ -316,7 +321,9 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
   assert.match(source, /<ConceptPreferencesGraphicsPage/);
   assert.match(source, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
+  assert.match(source, /onMsaaMode=\{controls\.onMsaaMode\}/);
   assert.match(source, /withConceptPreferencesWgpuBackend\(current, value\)/);
+  assert.match(source, /withConceptPreferencesMsaaMode\(current, value\)/);
   assert.match(source, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
   assert.match(source, /const canPick = canPickDirectory\(shell\);/);
   assert.match(source, /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/);

@@ -75,6 +75,7 @@ test('the real read keys are strict booleans on the cad_settings snapshot', () =
     navbarVisible: false,
     viewCubeIn2d: true,
     viewCubeIn3d: false,
+    msaaMode: '2x',
   });
   assert.equal(mixed.navbarVisible, false, 'a reported false is a real value');
   assert.equal(mixed.viewCubeIn2d, true);
@@ -244,6 +245,7 @@ test('Reset Workspace resets toolbar/tray state but keeps staged navigation sett
     navbarVisible: false,
     viewCubeIn2d: true,
     viewCubeIn3d: false,
+    msaaMode: '2x',
   });
   assert.deepEqual(conceptToolbarPrefsSnapshot(), { hidden: [], largeIcons: false, tooltips: true });
   assert.equal(draft.largeToolIcons, false);
@@ -252,6 +254,7 @@ test('Reset Workspace resets toolbar/tray state but keeps staged navigation sett
   assert.equal(draft.viewCubeIn3d, false);
   assert.equal(draft.grid, true);
   assert.equal(draft.pickboxSizeText, '12');
+  assert.equal(draft.msaaMode, '2x', 'Reset Workspace keeps the staged anti-aliasing setting');
   restoreDefaults();
 });
 

@@ -90,6 +90,12 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
     assert.ok(pages.includes(key), `static page keeps ${key}`);
   }
   assert.ok(graphics.includes('concept.preferences.graphics.gpu_selection'), 'Graphics keeps its disabled reference rows');
+  assert.match(graphics, /id="concept-preferences-graphics-msaa"/, 'Graphics renders the real anti-aliasing select');
+  assert.match(graphics, /MSAA_MODE_CHOICES\.map\(choice =>/, 'the anti-aliasing choices come from the Options token list');
+  assert.match(graphics, /id="concept-preferences-fast-feedback" labelKey="concept\.preferences\.graphics\.fast_feedback"/);
+  assert.match(graphics, /id="concept-preferences-max-texture" labelKey="concept\.preferences\.graphics\.max_texture"/);
+  assert.match(dialog, /onMsaaMode=\{controls\.onMsaaMode\}/);
+  assert.match(dialog, /withConceptPreferencesMsaaMode\(current, value\)/);
   assert.match(pages, /title=\{unavailable\(t\)\}/);
   assert.match(pages, /className="concept-preferences__group"/);
   assert.match(pages, /disabled/);

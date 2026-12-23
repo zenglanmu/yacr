@@ -73,6 +73,8 @@ import {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  MSAA_MODE_CHOICES,
+  MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
@@ -84,6 +86,7 @@ import {
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   frozenSupportPaths,
+  isMsaaMode,
   isWgpuBackend,
   optionalSupportPathsEqual,
   parseCrosshairSize,
@@ -93,6 +96,7 @@ import {
   settingsRecoverySeconds,
 } from './preferences-draft-defaults.ts';
 import type {
+  ConceptMsaaMode,
   ConceptPreferenceWrite,
   ConceptPreferencesDraft,
   ConceptPreferencesPathAddResult,
@@ -114,6 +118,8 @@ export {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  MSAA_MODE_CHOICES,
+  MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
@@ -125,12 +131,14 @@ export {
   WGPU_BACKEND_CHOICES,
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
+  isMsaaMode,
   isWgpuBackend,
   parseCrosshairSize,
   parsePickboxSize,
   parseRecoverySeconds,
 } from './preferences-draft-defaults.ts';
 export type {
+  ConceptMsaaMode,
   ConceptPreferenceWrite,
   ConceptPreferencesDraft,
   ConceptPreferencesPathAddResult,
@@ -154,6 +162,7 @@ export function conceptPreferencesSettingsFrom(
   const viewCubeIn2d = snapshot?.[VIEW_CUBE_IN_2D_SETTING];
   const viewCubeIn3d = snapshot?.[VIEW_CUBE_IN_3D_SETTING];
   const wgpuBackend = snapshot?.[WGPU_BACKEND_SETTING];
+  const msaaMode = snapshot?.[MSAA_MODE_SETTING];
   const fontsDirValue = snapshot?.fontsDir;
   const fontsDir = fontsDirKnown(snapshot) && typeof fontsDirValue === 'string'
     ? fontsDirValue.trim()
@@ -178,6 +187,7 @@ export function conceptPreferencesSettingsFrom(
     viewCubeIn2d: typeof viewCubeIn2d === 'boolean' ? viewCubeIn2d : null,
     viewCubeIn3d: typeof viewCubeIn3d === 'boolean' ? viewCubeIn3d : null,
     wgpuBackend: isWgpuBackend(wgpuBackend) ? wgpuBackend : null,
+    msaaMode: isMsaaMode(msaaMode) ? msaaMode : null,
     fontsDir,
     fontsDirOverride,
     fontsDirMissing: fontsDirMissing(snapshot),
@@ -218,6 +228,7 @@ export function conceptPreferencesDraftFrom(
     viewCubeIn2d: settings.viewCubeIn2d ?? null,
     viewCubeIn3d: settings.viewCubeIn3d ?? null,
     wgpuBackend: settings.wgpuBackend ?? null,
+    msaaMode: settings.msaaMode ?? null,
     fontsDirOverride: draftFontsDirOverride(settings),
     fontsDirEffective: draftFontsDirEffective(settings),
     fontsDirMissing: settings.fontsDirMissing === true,
@@ -240,6 +251,7 @@ export function withConceptPreferencesSettings(
     ? null
     : String(settings.pickboxSize);
   const wgpuBackend = settings.wgpuBackend ?? null;
+  const msaaMode = settings.msaaMode ?? null;
   const fontsDirOverride = draftFontsDirOverride(settings);
   const fontsDirEffective = draftFontsDirEffective(settings);
   const fontsDirMissing = settings.fontsDirMissing === true;
@@ -255,6 +267,7 @@ export function withConceptPreferencesSettings(
     && draft.viewCubeIn2d === settings.viewCubeIn2d
     && draft.viewCubeIn3d === settings.viewCubeIn3d
     && draft.wgpuBackend === wgpuBackend
+    && draft.msaaMode === msaaMode
     && draft.fontsDirOverride === fontsDirOverride
     && draft.fontsDirEffective === fontsDirEffective
     && draft.fontsDirMissing === fontsDirMissing
@@ -274,6 +287,7 @@ export function withConceptPreferencesSettings(
     viewCubeIn2d: settings.viewCubeIn2d,
     viewCubeIn3d: settings.viewCubeIn3d,
     wgpuBackend,
+    msaaMode,
     fontsDirOverride,
     fontsDirEffective,
     fontsDirMissing,
@@ -405,6 +419,12 @@ export function withConceptPreferencesWgpuBackend(
   if (draft.wgpuBackend === null || !isWgpuBackend(value)) return draft;
   if (draft.wgpuBackend === value) return draft;
   return Object.freeze({ ...draft, wgpuBackend: value });
+}
+
+/** Stage the Graphics anti-aliasing choice; unknown tokens and unavailable stay put. */
+export function withConceptPreferencesMsaaMode(draft: ConceptPreferencesDraft, value: string): ConceptPreferencesDraft {
+  if (draft.msaaMode === null || !isMsaaMode(value) || draft.msaaMode === value) return draft;
+  return Object.freeze({ ...draft, msaaMode: value });
 }
 
 /** Stage the saved fonts directory; `''` clears it, unavailable stays put. */
@@ -614,6 +634,13 @@ export function conceptPreferencesWrites(
       value: draft.wgpuBackend,
     });
   }
+  if (baseline.msaaMode !== null && draft.msaaMode !== null && draft.msaaMode !== baseline.msaaMode) {
+    writes.push({
+      field: MSAA_MODE_SETTING,
+      key: MSAA_MODE_SETTING,
+      value: draft.msaaMode,
+    });
+  }
   return { writes, error: null };
 }
 
@@ -662,6 +689,7 @@ export function resetConceptWorkspace(
     viewCubeIn2d: keep.viewCubeIn2d ?? null,
     viewCubeIn3d: keep.viewCubeIn3d ?? null,
     wgpuBackend: keep.wgpuBackend ?? null,
+    msaaMode: keep.msaaMode ?? null,
     fontsDirOverride: keep.fontsDirOverride ?? null,
     fontsDirEffective: keep.fontsDirEffective ?? null,
     fontsDirMissing: keep.fontsDirMissing ?? false,

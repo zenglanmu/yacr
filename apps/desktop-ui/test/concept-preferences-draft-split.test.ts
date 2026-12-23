@@ -33,16 +33,19 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'PICKBOX_SIZE_MAX',
     'DEFAULT_RECOVERY_SECONDS',
     'WGPU_BACKEND_CHOICES',
+    'MSAA_MODE_SETTING',
+    'MSAA_MODE_CHOICES',
   ]) {
     assert.match(defaults, new RegExp(`export const ${name}\\b`), `${name} is defined in the defaults module`);
     assert.doesNotMatch(draft, new RegExp(`export const ${name}\\b`), `${name} is not redefined by the draft`);
   }
-  for (const name of ['isWgpuBackend', 'parseRecoverySeconds', 'parseCrosshairSize', 'parsePickboxSize']) {
+  for (const name of ['isWgpuBackend', 'isMsaaMode', 'parseRecoverySeconds', 'parseCrosshairSize', 'parsePickboxSize']) {
     assert.match(defaults, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
     assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
   }
   for (const name of [
     'ConceptWgpuBackend',
+    'ConceptMsaaMode',
     'ConceptPreferencesSettings',
     'ConceptPreferenceWrite',
     'ConceptPreferencesDraft',
@@ -50,7 +53,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'ConceptPreferencesPathAddResult',
     'ConceptPreferencesStagedSettings',
   ]) {
-    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptPreferenceWrite'
+    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptMsaaMode' || name === 'ConceptPreferenceWrite'
       ? 'export type'
       : 'export interface';
     assert.match(defaults, new RegExp(`${declaration} ${name}`), `${name} is declared in the defaults module`);
@@ -73,8 +76,11 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'FONTS_DIR_SETTING',
     'FONTS_DIR_OVERRIDE_FIELD',
     'WGPU_BACKEND_CHOICES',
+    'MSAA_MODE_SETTING',
+    'MSAA_MODE_CHOICES',
     'CROSSHAIR_PERCENT_FIELD',
     'isWgpuBackend',
+    'isMsaaMode',
     'parseRecoverySeconds',
     'parseCrosshairSize',
     'parsePickboxSize',
@@ -86,6 +92,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   const typeNames = typeReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
   for (const name of [
     'ConceptWgpuBackend',
+    'ConceptMsaaMode',
     'ConceptPreferencesSettings',
     'ConceptPreferenceWrite',
     'ConceptPreferencesDraft',
@@ -103,6 +110,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'withConceptPreferencesSettings',
     'withConceptPreferencesAutoSave',
     'withConceptPreferencesLargeToolIcons',
+    'withConceptPreferencesMsaaMode',
     'withConceptPreferencesSupportPaths',
     'conceptPreferencesWrites',
     'conceptPreferencesDraftDirty',
@@ -123,10 +131,11 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     [...new Set(imports)].sort(),
     [
       '../../cad/format-notice-setting.ts',
+      '../../options/msaa-fields.ts',
       '../../options/options-files.ts',
       '../../options/options.ts',
     ],
-    'the defaults helper imports only key definitions and the backend token list',
+    'the defaults helper imports only key definitions and the shared token lists',
   );
   const draftImports = [...draft.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.ok(draftImports.includes('./preferences-draft-defaults.ts'));

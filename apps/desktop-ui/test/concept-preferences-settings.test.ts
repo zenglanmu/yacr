@@ -20,6 +20,7 @@ import {
   FONTS_DIR_SETTING,
   FORMAT_NOTICE_SETTING,
   GRID_SETTING,
+  MSAA_MODE_SETTING,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
   PICKBOX_SIZE_SETTING,
@@ -47,6 +48,7 @@ import {
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesMsaaMode,
   withConceptPreferencesNavbarVisible,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
@@ -78,6 +80,7 @@ function makeSettings(overrides = {}) {
     viewCubeIn2d: true,
     viewCubeIn3d: true,
     wgpuBackend: 'auto',
+    msaaMode: '4x',
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: false,
@@ -98,6 +101,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpu_backend: 'vulkan',
+    msaaMode: '2x',
     fontsDir: ' /usr/share/fonts ',
     fontsDirOverride: ' /opt/fonts ',
     fontsDirMissing: true,
@@ -113,6 +117,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
+    msaaMode: '2x',
     fontsDir: '/usr/share/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: true,
@@ -129,6 +134,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpu_backend: 'dx12',
+    msaaMode: 'off',
   }), {
     recoverySeconds: 0,
     zoomWheel: false,
@@ -141,6 +147,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpuBackend: 'dx12',
+    msaaMode: 'off',
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -160,6 +167,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -215,6 +223,17 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
       `supportFileSearchPaths ${JSON.stringify(invalid)} is unavailable`,
     );
   }
+  // Anti-aliasing reads only the three Options tokens; anything else is absent.
+  for (const token of ['off', '2x', '4x']) {
+    assert.equal(conceptPreferencesSettingsFrom({ msaaMode: token }).msaaMode, token);
+  }
+  for (const invalid of ['8x', '1x', 'OFF', 2, null, true]) {
+    assert.equal(
+      conceptPreferencesSettingsFrom({ msaaMode: invalid }).msaaMode,
+      null,
+      `msaaMode ${String(invalid)} is unavailable`,
+    );
+  }
   assert.deepEqual(conceptPreferencesSettingsFrom(null), {
     recoverySeconds: null,
     zoomWheel: null,
@@ -227,6 +246,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -281,6 +301,7 @@ test('the draft seeds from real settings and only changed keys become writes', (
     viewCubeIn2d: true,
     viewCubeIn3d: true,
     wgpuBackend: 'auto',
+    msaaMode: '4x',
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
@@ -350,6 +371,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -368,6 +390,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    msaaMode: null,
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
@@ -384,6 +407,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
   assert.equal(withConceptPreferencesViewCubeIn2d(draft, true), draft);
   assert.equal(withConceptPreferencesViewCubeIn3d(draft, true), draft);
   assert.equal(withConceptPreferencesWgpuBackend(draft, 'vulkan'), draft);
+  assert.equal(withConceptPreferencesMsaaMode(draft, '2x'), draft);
   assert.equal(withConceptPreferencesFontsDirOverride(draft, '/opt/fonts'), draft);
   assert.deepEqual(addConceptPreferencesSupportPath(draft, '/opt/a'), { draft, error: null });
   assert.equal(removeConceptPreferencesSupportPath(draft, 0), draft);
@@ -483,6 +507,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       formatNoticeEnabled: false,
       supportPaths: ['/opt/x', '/opt/y'],
       wgpuBackend: 'dx12',
+      msaaMode: '2x',
     })),
     {
       largeToolIcons: true,
@@ -497,6 +522,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       viewCubeIn2d: true,
       viewCubeIn3d: true,
       wgpuBackend: 'dx12',
+      msaaMode: '2x',
       fontsDirOverride: '/opt/fonts',
       fontsDirEffective: '/opt/fonts',
       fontsDirMissing: false,
@@ -523,6 +549,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpuBackend: 'vulkan',
+    msaaMode: 'off',
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
@@ -540,6 +567,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpuBackend: 'vulkan',
+    msaaMode: 'off',
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
@@ -597,6 +625,18 @@ test('write visibility compares each key exactly, including path order and absen
   assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'vulkan' }, backendWrite), true);
   assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'auto' }, backendWrite), false);
   assert.equal(conceptPreferenceWriteVisible({ wgpuBackend: 'vulkan' }, backendWrite), false);
+
+  const msaaWrite = conceptPreferencesWrites(
+    withConceptPreferencesMsaaMode(draft, 'off'),
+    baseline,
+  ).writes[0];
+  assert.equal(msaaWrite.field, MSAA_MODE_SETTING);
+  assert.equal(msaaWrite.key, 'msaaMode');
+  assert.equal(msaaWrite.value, 'off');
+  assert.equal(conceptPreferenceWriteVisible({ msaaMode: 'off' }, msaaWrite), true);
+  assert.equal(conceptPreferenceWriteVisible({ msaaMode: '4x' }, msaaWrite), false);
+  assert.equal(conceptPreferenceWriteVisible({ msaa_mode: 'off' }, msaaWrite), false);
+  assert.equal(conceptPreferenceWriteVisible({}, msaaWrite), false);
 });
 
 test('the fonts directory writes through fontsDir and confirms through fontsDirOverride', () => {
@@ -738,7 +778,9 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(draftSource, /export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';/);
   assert.match(draftSource, /export const PICKBOX_SIZE_SETTING = 'pickboxSize';/);
   assert.match(draftSource, /export const WGPU_BACKEND_SETTING = 'wgpu_backend';/);
+  assert.match(draftSource, /export const MSAA_MODE_SETTING = 'msaaMode';/);
   assert.match(draftSource, /snapshot\?\.\[WGPU_BACKEND_SETTING\]/);
+  assert.match(draftSource, /snapshot\?\.\[MSAA_MODE_SETTING\]/);
   assert.match(draftSource, /export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';/);
   assert.match(draftSource, /snapshot\?\.\[RECOVERY_INTERVAL_SETTING\]/);
   assert.match(draftSource, /snapshot\?\.\[ZOOM_WHEEL_SETTING\]/);
@@ -760,6 +802,7 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(draftSource, /value: crosshair/);
   assert.match(draftSource, /value: pickbox/);
   assert.match(draftSource, /field: WGPU_BACKEND_SETTING,\s*\n\s*key: WGPU_BACKEND_SETTING,\s*\n\s*value: draft\.wgpuBackend,/);
+  assert.match(draftSource, /field: MSAA_MODE_SETTING,\s*\n\s*key: MSAA_MODE_SETTING,\s*\n\s*value: draft\.msaaMode,/);
   assert.doesNotMatch(draftSource, /invoke\(|localStorage|sessionStorage/);
 });
 

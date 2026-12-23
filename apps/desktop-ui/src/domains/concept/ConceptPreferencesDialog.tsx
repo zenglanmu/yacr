@@ -44,6 +44,7 @@ import {
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesMsaaMode,
   withConceptPreferencesNavbarVisible,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
@@ -103,6 +104,7 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   viewCubeIn2d: null,
   viewCubeIn3d: null,
   wgpuBackend: null,
+  msaaMode: null,
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
@@ -303,6 +305,7 @@ interface PreferencesPageControls {
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
   readonly onWgpuBackend: (value: string) => void;
+  readonly onMsaaMode: (value: string) => void;
   readonly onReset: () => void;
 }
 
@@ -369,6 +372,7 @@ function renderPage(
           busy={controls.busy}
           settingsReady={controls.settingsReady}
           onWgpuBackend={controls.onWgpuBackend}
+          onMsaaMode={controls.onMsaaMode}
         />
       );
     case 'shortcuts': return <ConceptShortcutsPage t={t} />;
@@ -556,6 +560,7 @@ function PreferencesWindow() {
     onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),
     onWgpuBackend: value => setDraft(current => withConceptPreferencesWgpuBackend(current, value)),
+    onMsaaMode: value => setDraft(current => withConceptPreferencesMsaaMode(current, value)),
     onReset: resetWorkspace,
   };
 
