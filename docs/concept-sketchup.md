@@ -816,3 +816,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Tags 行名称焦点导航**：可见真实标签名称按钮支持 ArrowUp/Down/Home/End 焦点移动，
   跳过禁用/不存在项；F2/Delete 编辑/删除确认语义保留，编辑器/确认/颜色/busy 打开时
   不导航；无 store/IPC/新状态。
+
+### 6.38 第三十九轮（2026-12-23）
+
+- **Scenes/Outliner 行焦点导航**：Scenes 行主按钮与 Outliner 可选择行名称按钮支持
+  ArrowUp/Down/Home/End 本地焦点移动（按可见/启用 DOM 顺序、clamp 不绕回、跳过
+  disabled/不可选择项）；Enter/Space 原生 click（恢复/选择一次）；F2/Delete/选择/
+  折叠/搜索/右键/播放/拖拽/分组等语义保留；无新命令/IPC/状态。
