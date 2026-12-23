@@ -203,3 +203,76 @@ export function componentActionGates(input: ComponentActionAvailability): Compon
     canExplode: input.explodeCommandAvailable === true && hasSelection,
   };
 }
+
+/** The keys a focused component row uses to move focus between the painted rows. */
+export const COMPONENT_ROW_NAVIGATION_KEYS = Object.freeze([
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+] as const);
+
+/** One handled component-row focus navigation key. */
+export type ComponentRowNavigationKey = (typeof COMPONENT_ROW_NAVIGATION_KEYS)[number];
+
+/** Whether a key moves focus between component rows (never activation). */
+export function isComponentRowNavigationKey(key: string): key is ComponentRowNavigationKey {
+  return (COMPONENT_ROW_NAVIGATION_KEYS as readonly string[]).includes(key);
+}
+
+/** The held modifiers on a component-row key event: any modifier keeps it inert. */
+export interface ComponentRowKeyModifiers {
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
+/** The outcome of one component-row focus key: handled and where focus goes. */
+export interface ComponentRowNavigation {
+  /** `false` for an unhandled key or an IME/modifier event. */
+  readonly handled: boolean;
+  /** The rendered row position to focus, or `null` when focus stays put. */
+  readonly target: number | null;
+}
+
+/**
+ * Move focus between the currently rendered component list rows.
+ *
+ * `rows` holds the render positions (`data-component-row`) of the currently
+ * rendered focusable rows in list order; the caller reads them from the DOM at
+ * key time, so search filtering and rows whose insert is unavailable are
+ * already reflected. Arrow Up/Down move one focusable row and clamp at the
+ * ends, Home/End go to the first/last focusable row; focus never wraps. An
+ * unknown current row, an empty list, a single row or an edge already at the
+ * target stays put (`target: null`). Enter and Space are not navigation keys,
+ * so row activation stays on its existing path; IME composition and any
+ * modifier leave the key to the browser (`handled: false`).
+ */
+export function componentsRowNavigation(
+  rows: readonly number[],
+  current: number,
+  key: string,
+  composing: boolean,
+  modifiers: ComponentRowKeyModifiers,
+): ComponentRowNavigation {
+  if (!isComponentRowNavigationKey(key)) return { handled: false, target: null };
+  if (composing) return { handled: false, target: null };
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) {
+    return { handled: false, target: null };
+  }
+  const count = rows.length;
+  const index = rows.indexOf(current);
+  if (count === 0 || index < 0) return { handled: true, target: null };
+  let next = index;
+  if (key === 'ArrowUp') {
+    if (index > 0) next = index - 1;
+  } else if (key === 'ArrowDown') {
+    if (index + 1 < count) next = index + 1;
+  } else if (key === 'Home') {
+    next = 0;
+  } else if (key === 'End') {
+    next = count - 1;
+  }
+  return { handled: true, target: next === index ? null : rows[next] };
+}

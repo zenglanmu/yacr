@@ -4777,6 +4777,7 @@
   "concept.components.empty": "This drawing has no components.",
   "concept.components.members": "{count} members",
   "concept.components.hint": "Insert a component, or create a new one from the current selection.",
+  "concept.components.row_nav_hint": "Arrow keys move focus between components, Home and End jump to the first and last",
   "concept.components.name": "New component name",
   "concept.components.create": "Create from selection",
   "concept.components.make_unique": "Make unique",

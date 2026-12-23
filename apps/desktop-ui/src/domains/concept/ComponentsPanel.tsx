@@ -30,6 +30,7 @@ import {
   componentReplaceCommand,
   componentRowInsertCommand,
 } from './components.ts';
+import { componentRowFocusByKey } from './components-row-focus.ts';
 import './concept-components.css';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
@@ -125,6 +126,29 @@ export function ComponentsPanel() {
     }
   };
 
+  // Arrow Up/Down/Home/End move focus between the painted component rows; the
+  // currently rendered, focusable rows are read from the DOM at key time, so
+  // search filtering and rows without Insert stay out. Enter/Space, IME,
+  // modifier chords and inner row buttons keep their own behavior.
+  const navigateRow = (event: React.KeyboardEvent<HTMLLIElement>): boolean => {
+    if (event.defaultPrevented || event.target !== event.currentTarget) return false;
+    const scope = event.currentTarget.closest('.concept-components__list');
+    const rows = scope === null
+      ? []
+      : Array.from(scope.querySelectorAll<HTMLElement>('.concept-components__row'));
+    const handled = componentRowFocusByKey(
+      rows,
+      Number(event.currentTarget.dataset.componentRow),
+      event.key,
+      event.nativeEvent.isComposing || event.keyCode === 229,
+      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
+    );
+    if (!handled) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  };
+
   return (
     <div className="concept-components">
       <div className="concept-components__collection">
@@ -141,7 +165,9 @@ export function ComponentsPanel() {
         </span>
       </div>
 
-      <p className="concept-components__hint">{t('concept.components.hint')}</p>
+      <p className="concept-components__hint">
+        {t('concept.components.hint')} {t('concept.components.row_nav_hint')}
+      </p>
 
       <div className="concept-components__toolbar" role="search" aria-label={t('concept.components.search')}>
         <span className="concept-components__toolbarLabel">{t('concept.components.in_model')}</span>
@@ -223,6 +249,7 @@ export function ComponentsPanel() {
               <li
                 key={`${block.name ?? 'unnamed'}-${index}`}
                 className="concept-components__row"
+                data-component-row={index}
                 title={rowTitle}
                 tabIndex={insertDisabled ? undefined : 0}
                 onDoubleClick={event => {
@@ -234,6 +261,7 @@ export function ComponentsPanel() {
                 }}
                 onKeyDown={event => {
                   if (event.target !== event.currentTarget) return;
+                  if (navigateRow(event)) return;
                   if (event.key !== 'Enter' && event.key !== ' ') return;
                   if (event.repeat) return;
                   event.preventDefault();

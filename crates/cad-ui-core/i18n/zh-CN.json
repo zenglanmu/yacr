@@ -4777,6 +4777,7 @@
   "concept.components.empty": "此图形没有组件。",
   "concept.components.members": "{count} 个成员",
   "concept.components.hint": "插入组件，或从当前选择创建新组件。",
+  "concept.components.row_nav_hint": "方向键在组件间移动焦点，Home/End 到首尾",
   "concept.components.name": "新组件名称",
   "concept.components.create": "从选择创建",
   "concept.components.make_unique": "设为唯一",
