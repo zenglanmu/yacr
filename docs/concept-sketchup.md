@@ -1078,3 +1078,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   effects 抽到 `useToolbarsDialogState.ts`（308 行）；`ConceptSceneTabs.tsx` 504→345 行，
   数据读取/结算/effect 抽到 `useSceneTabsData.ts`（297 行，两个 hook）；窗口/标签/命令
   漏斗/菜单/重命名/DOM/导出与行为保持。
+
+### 6.72 第七十三轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptDockedTrays.tsx` 467→310 行，菜单状态/placement/
+  dismissal/键盘/focus/动作抽到 `useDockedTrayMenu.ts`（241 行）；
+  `ConceptFloatingTrays.tsx` 453→303 行，对应菜单逻辑抽到 `useFloatingTrayMenu.ts`
+  （218 行）；托盘布局/拖拽/停靠/关闭/DOM/导出保持。
