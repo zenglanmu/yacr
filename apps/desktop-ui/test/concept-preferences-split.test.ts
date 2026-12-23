@@ -1,0 +1,148 @@
+// Concept Preferences window split structure (round 148).
+//
+// The static presentation pages (Accessibility, Applications, Graphics,
+// Template) and the shared DisabledCheck helper live in their own module. The
+// window keeps every piece of shared state (draft, baseline, load phase and
+// error, busy/confirm, selected page, focus refs) plus the live pages, the page
+// order, the sidebar and the footer. This suite pins that boundary, the named
+// exports and the one-way import so neither file grows back across the ceiling
+// or imports the other cyclically.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readModule } from './helpers.ts';
+
+const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
+
+test('the Preferences window keeps its public entry and mounts the extracted static pages', async () => {
+  const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
+  const host = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+
+  // The dialog host still reaches the window through its named export.
+  assert.match(dialog, /export function ConceptPreferencesDialog\(\)/);
+  assert.match(dialog, /if \(!open\) return null;/);
+  assert.match(host, /import \{ ConceptPreferencesDialog \} from '\.\/ConceptPreferencesDialog\.tsx';/);
+  assert.match(host, /<ConceptPreferencesDialog \/>/);
+
+  // The static pages are imported with explicit props and no longer defined
+  // inside the window module.
+  const staticImport = dialog.match(/import \{([^}]+)\} from '\.\/ConceptPreferencesStaticPages\.tsx';/);
+  assert.ok(staticImport, 'the window imports the static pages module');
+  const imported = staticImport[1].split(',').map(entry => entry.trim()).filter(Boolean).sort();
+  assert.deepEqual(imported, [
+    'AccessibilityPage',
+    'ApplicationsPage',
+    'DisabledCheck',
+    'GraphicsPage',
+    'TemplatePage',
+    'unavailable',
+  ]);
+  for (const name of ['AccessibilityPage', 'ApplicationsPage', 'DisabledCheck', 'GraphicsPage', 'TemplatePage', 'unavailable']) {
+    assert.match(pages, new RegExp(`export function ${name}\\(`), `${name} is a named export of the static pages`);
+    assert.doesNotMatch(dialog, new RegExp(`function ${name}\\(`), `${name} is no longer defined in the window`);
+  }
+  assert.match(dialog, /case 'accessibility': return <AccessibilityPage t=\{t\} \/>;/);
+  assert.match(dialog, /case 'applications': return <ApplicationsPage t=\{t\} \/>;/);
+  assert.match(dialog, /case 'graphics': return <GraphicsPage t=\{t\} \/>;/);
+  assert.match(dialog, /case 'template': return <TemplatePage t=\{t\} \/>;/);
+  assert.doesNotMatch(pages, /function renderPage\(/);
+
+  // The static module only imports the translator type and React: it cannot
+  // reach back into the window, the shell, the settings store or a command.
+  const pageImports = [...pages.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(pageImports)].sort(), ['../../i18n.ts', 'react']);
+  for (const forbidden of [
+    'ConceptPreferencesDialog',
+    'preferences-dialog',
+    'closeConceptPreferencesDialog',
+    'useState',
+    'useEffect',
+    'useRef',
+    'useSyncExternalStore',
+    'useShell',
+    'invoke(',
+    'submitCommand',
+    'localStorage',
+    'sessionStorage',
+    'createPortal',
+  ]) {
+    assert.ok(!pages.includes(forbidden), `static pages must not use ${forbidden}`);
+  }
+  for (const file of [
+    await readModule('domains/concept/preferences-dialog.ts'),
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-settings.ts'),
+  ]) {
+    assert.ok(!file.includes('ConceptPreferencesStaticPages'), 'no cycle back from the store/helpers');
+  }
+
+  // The static pages keep their disabled reference rows with the neutral
+  // title and the measured group/row classes.
+  for (const key of [
+    'concept.preferences.accessibility.axis_colors',
+    'concept.preferences.applications.image_editor',
+    'concept.preferences.graphics.gpu_selection',
+    'concept.preferences.template.list',
+  ]) {
+    assert.ok(pages.includes(key), `static page keeps ${key}`);
+  }
+  assert.match(pages, /title=\{unavailable\(t\)\}/);
+  assert.match(pages, /className="concept-preferences__group"/);
+  assert.match(pages, /disabled/);
+
+  assert.ok(dialog.split('\n').length < 1000, 'window stays under the code-file ceiling');
+  assert.ok(pages.split('\n').length < 1000, 'static pages stay under the code-file ceiling');
+  for (const [name, source] of [
+    ['ConceptPreferencesDialog.tsx', dialog],
+    ['ConceptPreferencesStaticPages.tsx', pages],
+  ]) {
+    assert.doesNotMatch(source, BANNED, `${name} contains wording that must stay out of the UI`);
+  }
+});
+
+test('the window keeps the shared Preferences state and the live page wiring', async () => {
+  const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
+
+  // Every shared state owner, effect and commit/reset path stays in the window.
+  for (const needle of [
+    'const [draft, setDraft] = useState<ConceptPreferencesDraft>',
+    'const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);',
+    "const [loadPhase, setLoadPhase] = useState<'loading' | 'ready' | 'failed'>('loading');",
+    'const [loadError, setLoadError] = useState<string | null>(null);',
+    'const [busy, setBusy] = useState(false);',
+    'const [error, setError] = useState<string | null>(null);',
+    'const pageRefs = useRef<Partial<Record<PageId, HTMLButtonElement | null>>>({});',
+    'const statusErrorRef = useRef<string | null>(null);',
+    'async function confirm(): Promise<void> {',
+    'function resetWorkspace(): void {',
+    'readSettings(invoke)',
+    'writeSetting(invoke, write.key, write.value)',
+    'settleConceptPreferencesSettings(invoke, planned.writes)',
+    'applyConceptPreferencesToolbarDraft(draft)',
+    'setDraft(current => resetConceptWorkspace(current))',
+  ]) {
+    assert.ok(dialog.includes(needle), needle);
+  }
+  for (const needle of ['useState', 'useEffect', 'useRef', 'useSyncExternalStore', 'pageRefs', 'baseline', 'EMPTY_SETTINGS']) {
+    assert.ok(!pages.includes(needle), `static pages must not own ${needle}`);
+  }
+
+  // The live pages, the page order, the sidebar and the footer stay mounted by
+  // the window with their explicit props.
+  for (const [name, path] of [
+    ['ConceptPreferencesDrawingPage', './ConceptPreferencesDrawingPage.tsx'],
+    ['ConceptPreferencesFilesPage', './ConceptPreferencesFilesPage.tsx'],
+    ['ConceptShortcutsPage', './ConceptShortcutsPage.tsx'],
+    ['ConceptWorkspacePage', './ConceptWorkspacePage.tsx'],
+  ]) {
+    assert.ok(dialog.includes(`import { ${name} } from '${path}';`), `${name} import stays in the window`);
+  }
+  assert.match(dialog, /const PAGES: readonly PageEntry\[\] = Object.freeze\(\[/);
+  assert.match(dialog, /selectConceptPreferencesPage\(entry\.id\)/);
+  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /concept\.preferences\.shortcuts\.import/);
+  assert.match(dialog, /concept\.preferences\.shortcuts\.export/);
+  assert.ok(dialog.includes("import './concept-preferences.css';"), 'the window keeps the stylesheet');
+  assert.ok(!pages.includes('concept-preferences.css'), 'static pages rely on the window stylesheet');
+});
