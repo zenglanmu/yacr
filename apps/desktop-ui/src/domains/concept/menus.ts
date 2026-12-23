@@ -67,7 +67,10 @@ const EDIT_CLEANUP = panel('concept.edit.cleanup', 'concept.section.cleanup', [
 const VIEW_INTERFACE = panel('concept.view.interface', 'concept.section.interface', [
   { id: 'TOOLBAR', labelKey: 'concept.toolbars.menu', icon: 'menu', action: SHELL_ACTIONS.conceptToolbars },
   { id: 'GRID', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
-  { id: 'UCSICON', labelKey: 'draw.kind.ucs', icon: 'axes', command: 'UCS' },
+  // The bare `UCSICON` toggles the host's UCS-icon flag. The View row shows
+  // the live `cad_status.ucs.iconVisible` check; the Construction toolbar's
+  // `UCS` work-plane tool keeps its own command.
+  { id: 'UCSICON', labelKey: 'draw.kind.ucsicon', icon: 'axes', command: 'UCSICON', hintKey: 'draw.kind.ucsicon.hint' },
 ]);
 
 const VIEW_STANDARD = panel('concept.view.standard', 'concept.section.standard_views', standardViewItems());

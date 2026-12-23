@@ -8,14 +8,16 @@
 //     object that has not arrived yet) stays `undefined`, so the row remains a
 //     plain menuitem instead of displaying a guessed check or cross.
 //   * UCSICON reads `cad_status.ucs.iconVisible` — the host's UCS-icon flag the
-//     `UCSICON ON|OFF` command and the UCS manager write. A missing `ucs` block
-//     (no drawing open, older host) also stays `undefined`, exactly like
-//     `ucsIconVisible` in `cad/ucs-manager.ts`.
+//     View > Interface row toggles with the bare `UCSICON` command (the same
+//     flag the `UCSICON ON|OFF` forms and the UCS manager write). A missing
+//     `ucs` block (no drawing open, older host) also stays `undefined`, exactly
+//     like `ucsIconVisible` in `cad/ucs-manager.ts`.
 //
 // These are pure reads over the status value the caller passes in on each
 // render; the menu bar re-renders from the shell context whenever the host
 // publishes a new `cad_status`, so an open menu and the next reopened one both
-// see the latest state. No store, no local state, no new command or IPC.
+// see the latest state. No store, no local state, no new command id or IPC; the
+// row's click rides the existing menu funnel into the shared command router.
 import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
 import { conceptTrayMenuChecked } from './tray-menu.ts';
 
@@ -37,8 +39,9 @@ function ucsIconVisibleFlag(ucs: unknown): boolean | undefined {
  * is not a real host-backed View checkbox.
  *
  * GRID maps the host's `gridEnabled` boolean directly; UCSICON maps the host's
- * UCS-icon visibility. A known `false` is a real unchecked box; a missing or
- * non-boolean fact is `undefined` (plain menuitem), never a fabricated state.
+ * UCS-icon visibility, the same flag the row's `UCSICON` command toggles. A
+ * known `false` is a real unchecked box; a missing or non-boolean fact is
+ * `undefined` (plain menuitem), never a fabricated state.
  */
 export function conceptViewMenuChecked(
   item: RibbonItem,

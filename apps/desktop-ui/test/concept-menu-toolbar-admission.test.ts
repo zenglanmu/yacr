@@ -119,9 +119,11 @@ test('every concept toolbar command passes chrome admission', () => {
     );
   }
 
-  // The column is a shortcut surface, never a second vocabulary: a token the
-  // menubar lacks would be a tool the user cannot name or discover in a menu,
-  // and the two transcriptions would have drifted apart.
+  // The column is a shortcut surface, never a second vocabulary: a toolbar
+  // command normally needs a menubar row too, so the two transcriptions cannot
+  // drift apart. The two documented exceptions below are explicit UI roles,
+  // not silent omissions (TOOLBAR opens the dialog; UCS stays a construction
+  // tool while its former View row toggles the UCS icon with `UCSICON`).
   const menuCommands = commandSet(menuItems());
   for (const command of commands) {
     if (command === 'TOOLBAR') {
@@ -133,6 +135,23 @@ test('every concept toolbar command passes chrome admission', () => {
         menuCommands.has('TOOLBAR'),
         false,
         'View > Interface > Toolbars opens the dialog; it is not the toggle command',
+      );
+      continue;
+    }
+    if (command === 'UCS') {
+      // The Construction column's UCS work-plane tool is still admitted (the
+      // loop above proves it). Its former View row now toggles the UCS icon
+      // with the real bare `UCSICON` command, so the report/selector has no
+      // second menubar copy and is reached from the column or the command line.
+      assert.equal(
+        menuCommands.has('UCS'),
+        false,
+        'View > Interface > UCS icon must not fire the UCS work-plane report',
+      );
+      assert.equal(
+        menuCommands.has('UCSICON'),
+        true,
+        'View > Interface > UCS icon must expose the real UCSICON toggle',
       );
       continue;
     }

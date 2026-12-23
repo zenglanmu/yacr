@@ -314,13 +314,34 @@ test('the bindable vocabulary is the real concept command surface', () => {
   assert.ok(CONCEPT_SHORTCUT_COMMANDS.length > CONCEPT_PREFERENCES_SHORTCUTS.length);
   assert.equal(isBindableConceptCommand('LINE'), true);
   assert.equal(isBindableConceptCommand('ZOOMOUT'), true);
+  assert.equal(isBindableConceptCommand('UCSICON'), true, 'the View > Interface icon toggle is a real command');
   assert.equal(isBindableConceptCommand('NOPE'), false);
   assert.equal(isBindableConceptCommand('SELECT'), false);
   for (const entry of CONCEPT_SHORTCUT_COMMANDS) {
     assert.equal(commandAllowedInDomain(entry.command, 'concept'), true, entry.command);
     assert.ok(entry.labelKey.length > 0, entry.command);
   }
+  const ucsIcon = CONCEPT_SHORTCUT_COMMANDS.find(entry => entry.command === 'UCSICON');
+  assert.ok(ucsIcon, 'the UCS icon toggle is offered by the Shortcuts editor');
+  assert.equal(ucsIcon.labelKey, 'draw.kind.ucsicon');
+  const ucsTool = CONCEPT_SHORTCUT_COMMANDS.find(entry => entry.command === 'UCS');
+  assert.equal(ucsTool?.labelKey, 'concept.tool.axes', 'the UCS work-plane tool keeps its own label');
+  const ucsIconFunction = CONCEPT_SHORTCUT_FUNCTIONS.find(row => row.command === 'UCSICON');
+  assert.ok(ucsIconFunction, 'the Shortcuts page lists the UCS icon toggle');
+  assert.equal(ucsIconFunction.labelKey, 'draw.kind.ucsicon');
   assert.equal(addShortcut, setShortcut);
+});
+
+test('the View UCS icon toggle can be bound and cleared as a real shortcut', () => {
+  freshStore();
+  assert.equal(defaultKeyForCommand('UCSICON'), null, 'the toggle ships without a default key');
+  assert.deepEqual(setShortcut('UCSICON', 'u'), { ok: true, changed: true, persisted: true });
+  assert.deepEqual(conceptShortcut({ key: 'u' }), { kind: 'command', command: 'UCSICON' });
+  assert.deepEqual(clearShortcut('UCSICON', 'u'), { ok: true, changed: true, persisted: true });
+  assert.deepEqual(conceptShortcut({ key: 'u' }), { kind: 'none' });
+  resetAllShortcuts();
+  resetConceptShortcutStoreForTests();
+  setConceptShortcutStorageForTests(undefined);
 });
 
 test('the Preferences function catalog stays in default order and adds real commands', async () => {

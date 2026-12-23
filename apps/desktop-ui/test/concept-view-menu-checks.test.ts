@@ -1,15 +1,19 @@
-// View > Interface GRID and UCSICON checked states (round 137).
+// View > Interface GRID and UCSICON checked states (round 137) and the real
+// UCSICON toggle (round 138).
 //
 // The concept View menu shows real checkmarks on two rows whose state is a host
 // fact (`cad_status.gridEnabled` and `cad_status.ucs.iconVisible`). This suite
-// locks the row data (the existing GRID/UCS commands, no new action or
-// pending), the pure resolver's honesty (known false is unchecked, missing or
-// non-boolean is `undefined` rather than a fabricated check), the combination
-// with the Default Tray resolver, the concept-only wiring of the menubar, and
-// the absence of local mirrors or new IPC.
+// locks the row data (GRID keeps its toggle, UCSICON runs the admitted bare
+// `UCSICON` icon toggle instead of the `UCS` report, no new action or pending),
+// the pure resolver's honesty (known false is unchecked, missing or non-boolean
+// is `undefined` rather than a fabricated check), the combination with the
+// Default Tray resolver, the concept-only wiring of the menubar, the single
+// menu dispatch funnel, and the absence of local mirrors or new IPC.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCatalog, readModule } from './helpers.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { commandAllowedInDomain } from '../src/commands/command-domains.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import {
   conceptMenuChecked,
@@ -25,6 +29,20 @@ import {
 } from '../src/domains/concept/tray-layout.ts';
 import { resetDomainStore, setTrayHidden, trayHidden } from '../src/domains/store.ts';
 
+setCommandCatalog(HOST_NAMES);
+
+const LOADED = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 3, empty: false, rows: [], mixedKeys: [] },
+};
+
 function viewPanel() {
   const view = CONCEPT_MENUS.find(tab => tab.id === 'view');
   assert.ok(view, 'the View menu must exist');
@@ -39,7 +57,7 @@ function interfaceRow(id) {
   return row;
 }
 
-test('GRID and UCSICON stay real commands with unchanged labels and no new action', () => {
+test('GRID and UCSICON stay real commands with no new action or pending', () => {
   const panel = viewPanel();
   assert.deepEqual(panel.items.map(item => item.id), ['TOOLBAR', 'GRID', 'UCSICON']);
 
@@ -52,12 +70,55 @@ test('GRID and UCSICON stay real commands with unchanged labels and no new actio
   assert.equal(grid.standardView, undefined);
 
   const ucs = interfaceRow('UCSICON');
-  assert.equal(ucs.labelKey, 'draw.kind.ucs');
+  assert.equal(ucs.labelKey, 'draw.kind.ucsicon');
   assert.equal(ucs.icon, 'axes');
-  assert.equal(ucs.command, 'UCS');
+  assert.equal(ucs.command, 'UCSICON');
+  assert.notEqual(ucs.command, 'UCS', 'the icon toggle is not the UCS report');
+  assert.equal(ucs.hintKey, 'draw.kind.ucsicon.hint');
   assert.equal(ucs.action, undefined, 'UCSICON stays the real router command');
   assert.equal(ucs.pendingKey, undefined);
   assert.equal(ucs.standardView, undefined);
+});
+
+test('the UCSICON row runs the admitted bare toggle, not the UCS report', () => {
+  const ucs = interfaceRow('UCSICON');
+  assert.equal(ucs.command, 'UCSICON');
+  assert.deepEqual(
+    admitCommandText(ucs.command, { status: LOADED }),
+    { kind: 'admitted', command: 'UCSICON', reasonKey: null },
+    'the View row command passes the shared chrome admission',
+  );
+  assert.equal(
+    admitCommandText('UCS', { status: LOADED }).kind,
+    'admitted',
+    'the Construction toolbar UCS work-plane tool keeps its own admitted command',
+  );
+  assert.equal(commandAllowedInDomain('UCSICON', 'concept'), true);
+  assert.equal(commandAllowedInDomain('UCSICON', 'cad2d'), true);
+});
+
+test('activating the UCSICON row rides the unique menu funnel and never calls the host directly', async () => {
+  const menus = await readModule('domains/concept/menus.ts');
+  assert.match(
+    menus,
+    /\{ id: 'UCSICON', labelKey: 'draw\.kind\.ucsicon', icon: 'axes', command: 'UCSICON', hintKey: 'draw\.kind\.ucsicon\.hint' \}/,
+  );
+  assert.doesNotMatch(menus, /\{ id: 'UCSICON'[^\n]*command: 'UCS'/);
+
+  const bar = await readModule('components/RibbonMenuBar.tsx');
+  assert.ok(bar.includes("import { itemEnabled, runItem } from './Ribbon.tsx';"));
+  assert.ok(bar.includes('if (!view?.enabled) return;'));
+  assert.ok(bar.includes('if (!view.item || !itemEnabled(shell, view.item)) return;'));
+  assert.ok(bar.includes('runItem(shell, view.item);'));
+  assert.ok(bar.includes('closeAll(true);'));
+  assert.doesNotMatch(bar, /invoke\(|cad_command|@tauri-apps/);
+
+  const ribbon = await readModule('components/Ribbon.tsx');
+  assert.ok(ribbon.includes('if (item.command) return shell.runCommand(item.command);'));
+  assert.ok(ribbon.includes('item.command ? shell.canCommand(item.command)'));
+
+  const views = await readModule('components/ribbon-menu-views.ts');
+  assert.doesNotMatch(views, /invoke\(|cad_command|@tauri-apps/);
 });
 
 test('the GRID check reads the live gridEnabled boolean and never fabricates one', () => {
@@ -184,8 +245,11 @@ test('the View check helper only reads the status and adds no state, command or 
   assert.doesNotMatch(helper, /SHELL_ACTIONS|PANEL_ACTIONS|dispatch/i, 'the resolver never dispatches a command');
 });
 
-test('the Grid/UCS row copy exists in both catalogs without brand or development wording', async () => {
-  const keys = ['overlay.grid', 'draw.kind.ucs', 'concept.section.interface', 'concept.menu.view'];
+test('the Grid/UCS icon row copy exists in both catalogs without brand or development wording', async () => {
+  const keys = [
+    'overlay.grid', 'draw.kind.ucsicon', 'draw.kind.ucsicon.hint',
+    'concept.section.interface', 'concept.menu.view',
+  ];
   const brandOrDev = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bstub\b|\bpending\b/i;
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);
@@ -196,6 +260,9 @@ test('the Grid/UCS row copy exists in both catalogs without brand or development
   }
   assert.equal((await readCatalog('zh-CN'))['overlay.grid'], '网格');
   assert.equal((await readCatalog('en'))['overlay.grid'], 'Grid');
+  assert.equal((await readCatalog('zh-CN'))['draw.kind.ucsicon'], 'UCS 图标（UCSICON）');
+  assert.equal((await readCatalog('en'))['draw.kind.ucsicon'], 'UCS icon (UCSICON)');
+  // The toolbar UCS tool's own label is untouched by the View row change.
   assert.equal((await readCatalog('zh-CN'))['draw.kind.ucs'], '用户坐标系（UCS）');
   assert.equal((await readCatalog('en'))['draw.kind.ucs'], 'User coordinate system (UCS)');
 });

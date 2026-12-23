@@ -163,6 +163,17 @@ test('help entries are exactly the real concept command rows and add no invented
   assert.equal(conceptHelpEntryForCommand('NEW').category, 'file');
   assert.equal(conceptHelpEntryForCommand('MATERIALS').category, 'edit');
 
+  const ucsIcon = conceptHelpEntryForCommand('UCSICON');
+  assert.ok(ucsIcon, 'the View > Interface UCS icon toggle has a Help row');
+  assert.equal(ucsIcon.labelKey, 'draw.kind.ucsicon');
+  assert.equal(ucsIcon.hintKey, 'draw.kind.ucsicon.hint');
+  assert.equal(ucsIcon.icon, 'axes');
+  assert.equal(ucsIcon.category, 'view');
+  const ucsTool = conceptHelpEntryForCommand('UCS');
+  assert.ok(ucsTool, 'the Construction UCS work-plane tool keeps its Help row');
+  assert.equal(ucsTool.labelKey, 'concept.tool.axes');
+  assert.equal(ucsTool.category, 'draw');
+
   for (const command of Object.values(CONCEPT_DEFAULT_SHORTCUTS)) {
     assert.ok(
       conceptHelpEntryForCommand(command),
