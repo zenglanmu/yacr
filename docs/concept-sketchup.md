@@ -951,3 +951,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   无状态标题栏/侧边栏/footer 抽到 `ConceptPreferencesChrome.tsx`（111 行）、General 页
   抽到 `ConceptPreferencesGeneralPage.tsx`（136 行）；具名导出/状态所有权/DOM/交互行为
   与测试断言保持。
+
+### 6.55 第五十六轮（2026-12-23）
+
+- **结构拆分（行为不变）**：`ConceptScenesPanel.tsx` 847→720 行，header/list/actions 抽到
+  `ScenesPanelHeader.tsx`（62 行）、`ScenesPanelList.tsx`（98 行）、
+  `ScenesPanelActions.tsx`（123 行）；`preferences-draft.ts` 808→637 行，严格 snapshot
+  映射/seed/字体目录草稿 helper 抽到 `preferences-draft-settings.ts`（190 行），原导出
+  经重导出保持；行为/所有权/测试断言保持。
