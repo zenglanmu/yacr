@@ -187,7 +187,6 @@ test('renaming a non-active tab never moves the shared active row', () => {
 test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
   const needed = [
-    "import { sceneRenameValidationError, sceneRenameProblemText } from './scenes-panel.ts';",
     'sceneRenameCommand(name, targetName ?? \'\')',
     'sceneRenameStoredName(answer.scenes, current.name, current.renameTo)',
     'renameActiveScene(documentLabel, current.name, stored)',
@@ -225,6 +224,13 @@ test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur',
     'setRename(previous => (',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  // The inline editor reuses the Scenes panel's validation helpers; the
+  // import also carries the tab menu's update/delete command helpers, so pin
+  // the real multi-line import block instead of one formatted line.
+  assert.match(
+    source,
+    /import \{\s*sceneDeleteCommand,\s*sceneRenameValidationError,\s*sceneRenameProblemText,\s*sceneUpdateCommand,\s*\} from '\.\/scenes-panel\.ts';/,
+  );
 
   // One funnel site, one read site, no second command path or local rows.
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);

@@ -442,6 +442,7 @@ test('the menu run path reuses real handlers and only deletes after confirmation
 
 test('the tab menu stylesheet is scoped with neutral disabled states', async () => {
   const css = await readModule('domains/concept/concept-scene-tabs.css');
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(css.includes('.concept-scene-tabs__menu'));
   assert.match(css, /\.concept-scene-tabs__menu \{[^}]*position: fixed/);
   assert.match(css, /\.concept-scene-tabs__menu-item\[aria-disabled='true'\]/);
@@ -450,8 +451,8 @@ test('the tab menu stylesheet is scoped with neutral disabled states', async () 
   assert.match(css, /\.concept-scene-tabs__menu-message/);
   assert.match(css, /cursor: not-allowed;/);
   assert.match(css, /background: transparent;/);
-  assert.doesNotMatch(css, /SketchUp|Trimble|2026|2027|url\(|data:image/i);
-  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  // Comments cite the measured reference fixture, so scan only shipped rules.
+  assert.doesNotMatch(withoutComments, /SketchUp|Trimble|2026|2027|url\(|data:image/i);
   const selectors = [...withoutComments.matchAll(/([^{}]+)\{/g)].map(match => match[1].trim());
   for (const selectorList of selectors) {
     for (const selector of selectorList.split(',').map(part => part.trim()).filter(Boolean)) {
