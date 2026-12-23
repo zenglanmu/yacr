@@ -5037,6 +5037,7 @@
   "concept.scenes.three_d": "3D",
   "concept.scenes.thumbnail_unavailable": "缩略图不可用",
   "concept.scenes.list_label": "场景列表",
+  "concept.scenes.menu_label": "场景行菜单",
   "concept.scenes.delete_confirm": "删除场景“{name}”？",
   "concept.scenes.confirm_delete": "删除",
   "concept.scenes.cancel": "取消",

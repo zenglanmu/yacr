@@ -515,3 +515,89 @@
   font-size: 11px;
   line-height: 1.4;
 }
+
+/* Row context menu: a lightweight controlled overlay above the tray, opened
+ * on a real scene row's right-click. Placement comes from the shared
+ * `placeContextMenu` helper; these rules only style the surface, enabled and
+ * active rows, disabled rows and separators within the panel's scope. */
+.concept-scenespanel__menu {
+  position: fixed;
+  z-index: 80;
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: 280px;
+  max-height: calc(100vh - 16px);
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid var(--sw-scenespanel-border);
+  border-radius: var(--sw-scenespanel-radius);
+  background: #ffffff;
+  color: var(--sw-scenespanel-text);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  font-family: inherit;
+  font-size: var(--sw-scenespanel-font-size);
+  line-height: 1.2;
+}
+
+.concept-scenespanel__menu.is-unplaced {
+  visibility: hidden;
+}
+
+.concept-scenespanel__menu:focus {
+  outline: none;
+}
+
+.concept-scenespanel__menu-message {
+  padding: 6px 12px;
+  color: var(--sw-scenespanel-text);
+  overflow-wrap: anywhere;
+}
+
+.concept-scenespanel__menu-item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.concept-scenespanel__menu-item.is-active,
+.concept-scenespanel__menu-item:hover:not([aria-disabled='true']) {
+  background: var(--sw-scenespanel-hover-bg);
+}
+
+.concept-scenespanel__menu-item[aria-disabled='true'] {
+  color: var(--sw-scenespanel-disabled);
+  cursor: not-allowed;
+}
+
+.concept-scenespanel__menu-item[aria-disabled='true']:hover,
+.concept-scenespanel__menu-item[aria-disabled='true'].is-active {
+  background: transparent;
+}
+
+.concept-scenespanel__menu-item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.concept-scenespanel__menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-scenespanel__menu-separator {
+  height: 1px;
+  margin: 3px 0;
+  background: var(--sw-scenespanel-border);
+  opacity: 0.6;
+}

@@ -2,24 +2,50 @@
 // stay under the code-file ceiling. It reads the host's own projection
 // (`cad_scenes`) and writes only through the ordinary command path, so the
 // commands own every refusal.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+//
+// Right-clicking a real scene row opens a controlled menu with the panel's own
+// real capabilities: restore, update the active row, open that row's inline
+// rename editor, or delete behind a confirming second step. The menu reuses the
+// Scene Tabs menu model and never changes the active row by opening.
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import type { ShellStatus } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { Icon } from '../../icons.tsx';
+import {
+  edgeEnabledIndex,
+  nextEnabledIndex,
+  placeContextMenu,
+} from '../../commands/context-menu.ts';
 import { readScenes } from './scenes.ts';
 import type { ScenesAnswer } from './scenes.ts';
 import {
+  buildSceneTabMenu,
   findSceneName,
   nextSceneName,
   sceneNameForCommand,
   sceneRenameStoredName,
   sceneRestoreCommand,
   sceneSaveCommand,
+  sceneTabDeleteConfirmMenu,
+  sceneTabMenuItems,
   sceneTabsBaseline,
   sceneTabsTransition,
+  SCENE_TAB_MENU_CONFIRM_ITEMS,
+  SCENE_TAB_MENU_ITEMS,
 } from './scene-tabs.ts';
-import type { SceneTabsBaseline } from './scene-tabs.ts';
+import type {
+  SceneTabMenuItem,
+  SceneTabMenuModel,
+  SceneTabsBaseline,
+} from './scene-tabs.ts';
 import {
   sceneDeleteCommand,
   scenePanelFailureText,
@@ -68,6 +94,188 @@ interface ScenePanelProblem {
   readonly failure: ScenePanelActionFailure;
 }
 
+interface ScenePanelMenuState {
+  /** The stored name of the real row this menu belongs to. */
+  readonly rowName: string;
+  readonly x: number;
+  readonly y: number;
+  readonly phase: 'main' | 'confirmDelete';
+  readonly trigger: HTMLButtonElement | null;
+}
+
+interface ScenePanelMenuProps {
+  readonly menu: SceneTabMenuModel;
+  readonly anchor: { readonly x: number; readonly y: number };
+  readonly label: string;
+  readonly message: string | null;
+  readonly onRun: (item: SceneTabMenuItem) => void;
+  readonly onDismiss: (restoreFocus: boolean) => void;
+}
+
+/**
+ * The scene row's context-menu overlay.
+ *
+ * It uses the shared pure placement and enabled-item navigation helpers from
+ * `commands/context-menu.ts`: the focused root drives `aria-activedescendant`,
+ * arrows/Home/End walk enabled rows, Enter/Space run, Escape/Tab close with
+ * focus restored to the row, and an outside press, window blur, resize or
+ * scroll dismisses. No backdrop intercepts the press outside.
+ */
+function ScenePanelContextMenu({
+  menu,
+  anchor,
+  label,
+  message,
+  onRun,
+  onDismiss,
+}: ScenePanelMenuProps) {
+  const { t } = useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [placed, setPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const items = useMemo(() => sceneTabMenuItems(menu), [menu]);
+  const indexById = useMemo(
+    () => new Map(items.map((item, index) => [item.id, index])),
+    [items],
+  );
+
+  useLayoutEffect(() => {
+    const node = rootRef.current;
+    if (node === null) return;
+    const rect = node.getBoundingClientRect();
+    setPlaced(placeContextMenu({
+      anchor,
+      size: { width: rect.width, height: rect.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    }));
+  }, [anchor, items, t]);
+
+  useEffect(() => {
+    rootRef.current?.focus?.({ preventScroll: true });
+  }, []);
+
+  // A phase change is a different menu (main vs confirming delete): start
+  // with no active item so a stale index never selects a removed row.
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [menu]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const key = event.key;
+      const close = () => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss(true);
+      };
+      if (key === 'Escape' || key === 'Tab') {
+        close();
+        return;
+      }
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveIndex(index => nextEnabledIndex(items, index, key === 'ArrowDown' ? 1 : -1));
+        return;
+      }
+      if (key === 'Home' || key === 'End') {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveIndex(edgeEnabledIndex(items, key === 'Home' ? 'first' : 'last'));
+        return;
+      }
+      if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = items[activeIndex];
+        if (item?.enabled === true) onRun(item);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [items, activeIndex, onDismiss, onRun]);
+
+  useEffect(() => {
+    const dismiss = () => onDismiss(false);
+    const contains = (target: EventTarget | null): boolean => {
+      const root = rootRef.current;
+      return Boolean(root && target && typeof target === 'object' && root.contains(target as Node));
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!contains(event.target)) dismiss();
+    };
+    const onScroll = (event: Event) => {
+      if (!contains(event.target)) dismiss();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [onDismiss]);
+
+  const activeItem = items[activeIndex];
+  const activeId = activeItem ? `concept-scenespanel-menu-item-${activeItem.id}` : undefined;
+  return (
+    <div
+      ref={rootRef}
+      className={['concept-scenespanel__menu', placed ? '' : 'is-unplaced'].filter(Boolean).join(' ')}
+      role="menu"
+      tabIndex={-1}
+      aria-label={label}
+      aria-activedescendant={activeId}
+      style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
+      data-yacr-scenes-panel-menu="row"
+      onContextMenu={event => event.preventDefault()}
+    >
+      {message !== null ? (
+        <div className="concept-scenespanel__menu-message">{message}</div>
+      ) : null}
+      {menu.sections.map((section, sectionIndex) => (
+        <React.Fragment key={section.id}>
+          {sectionIndex > 0 ? (
+            <div className="concept-scenespanel__menu-separator" role="separator" />
+          ) : null}
+          {section.items.map(item => {
+            const index = indexById.get(item.id) ?? -1;
+            const disabled = item.enabled !== true;
+            return (
+              <button
+                key={item.id}
+                id={`concept-scenespanel-menu-item-${item.id}`}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={[
+                  'concept-scenespanel__menu-item',
+                  disabled ? 'is-disabled' : '',
+                  index === activeIndex ? 'is-active' : '',
+                ].filter(Boolean).join(' ')}
+                aria-disabled={disabled ? 'true' : undefined}
+                title={t(item.titleKey)}
+                onMouseEnter={() => {
+                  if (!disabled) setActiveIndex(index);
+                }}
+                onClick={() => {
+                  if (!disabled) onRun(item);
+                }}
+              >
+                <span className="concept-scenespanel__menu-label">{t(item.key)}</span>
+              </button>
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The Scenes panel (SketchUp pages).
  *
@@ -95,6 +303,7 @@ export function ScenesBody() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
+  const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const readSequenceRef = useRef(0);
@@ -113,6 +322,7 @@ export function ScenesBody() {
     bindActiveSceneDocument(documentLabel);
     setConfirmDelete(null);
     setRenaming(null); setRenameDraft(''); setRenameProblem(null);
+    setMenu(null);
     setName('');
   }, [documentLabel]);
 
@@ -180,6 +390,13 @@ export function ScenesBody() {
       });
     return () => { live = false; };
   }, [documentLabel, entityCount, commandCount, nonce]);
+
+  // A row that disappeared from a fresh list closes its menu.
+  useEffect(() => {
+    if (menu === null) return;
+    if (state.phase !== 'ready' || state.answer === null) return;
+    if (!state.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);
+  }, [menu, state]);
 
   // Settle the in-flight request from the next fresh command/status snapshot.
   useEffect(() => {
@@ -249,6 +466,32 @@ export function ScenesBody() {
   const renameTitle = !canScene ? unavailableTitle
     : active === null || !activeInList ? t('concept.scenes.rename_unavailable')
       : updateDisabled ? unavailableTitle : t('concept.scenes.rename');
+  const ready = state.phase === 'ready' && hasAnswer;
+  const menuRow = menu === null
+    ? null
+    : (scenes.find(scene => scene.name === menu.rowName) ?? null);
+  const menuModel = menu !== null && menuRow !== null
+    ? menu.phase === 'confirmDelete'
+      ? sceneTabDeleteConfirmMenu({
+        name: menuRow.name,
+        activeName: active,
+        canScene,
+        busy,
+        ready,
+        renaming: renaming !== null,
+      })
+      : buildSceneTabMenu({
+        name: menuRow.name,
+        activeName: active,
+        canScene,
+        busy,
+        ready,
+        renaming: renaming !== null,
+      })
+    : null;
+  const menuMessage = menu !== null && menuRow !== null && menu.phase === 'confirmDelete'
+    ? t('concept.scenes.delete_confirm', { name: menuRow.name })
+    : null;
 
   /** Dispatch one real `SCENE` line through the one funnel. */
   const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {
@@ -317,6 +560,79 @@ export function ScenesBody() {
     if (target === renaming) { cancelRename(); return; }
     if (submitAction('rename', renaming, target)) setRenameProblem(null);
   };
+  const beginRename = (rowName: string) => {
+    if (restoreDisabled) return;
+    setMenu(null);
+    setProblem(null);
+    setRenaming(rowName);
+    setRenameDraft(rowName);
+    setRenameProblem(null);
+    setConfirmDelete(null);
+  };
+  const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (restoreDisabled || renaming !== null) return;
+    const target = event.target;
+    if (target instanceof Element) {
+      const button = target.closest('button');
+      if (button !== null && !button.classList.contains('concept-scenespanel__scene')) return;
+      if (target.closest('input, textarea, select') !== null) return;
+      if (target.closest('.concept-scenespanel__confirm') !== null) return;
+      if (target.closest('.concept-scenespanel__rename-editor') !== null) return;
+    }
+    const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
+      '.concept-scenespanel__scene',
+    );
+    setConfirmDelete(null);
+    setMenu({
+      rowName,
+      x: event.clientX,
+      y: event.clientY,
+      phase: 'main',
+      trigger,
+    });
+  };
+  const dismissRowMenu = (restoreFocus: boolean) => {
+    const trigger = menu?.trigger ?? null;
+    setMenu(null);
+    if (restoreFocus) trigger?.focus?.({ preventScroll: true });
+  };
+  const runRowMenu = (item: SceneTabMenuItem) => {
+    const current = menu;
+    const row = menuRow;
+    if (current === null || row === null || !item.enabled) {
+      setMenu(null);
+      return;
+    }
+    if (current.phase === 'confirmDelete') {
+      dismissRowMenu(true);
+      if (item.id === SCENE_TAB_MENU_CONFIRM_ITEMS.confirm) {
+        submitAction('delete', row.name);
+      }
+      return;
+    }
+    switch (item.id) {
+      case SCENE_TAB_MENU_ITEMS.restore:
+        dismissRowMenu(true);
+        submitAction('restore', row.name);
+        break;
+      case SCENE_TAB_MENU_ITEMS.update:
+        dismissRowMenu(true);
+        submitAction('update', row.name);
+        break;
+      case SCENE_TAB_MENU_ITEMS.rename:
+        setMenu(null);
+        beginRename(row.name);
+        break;
+      case SCENE_TAB_MENU_ITEMS.delete:
+        setMenu({ ...current, phase: 'confirmDelete' });
+        break;
+      default:
+        setMenu(null);
+        break;
+    }
+  };
   const problemText = problem === null
     ? null
     : scenePanelFailureText(t, problem.action, problem.failure);
@@ -373,6 +689,7 @@ export function ScenesBody() {
                 key={scene.name}
                 className="concept-scenespanel__row"
                 data-active={isActive ? 'true' : undefined}
+                onContextMenu={event => { openRowMenu(scene.name, event); }}
               >
                 <div className="concept-scenespanel__card">
                   <button
@@ -431,7 +748,7 @@ export function ScenesBody() {
                     </button>
                   </div>
                 ) : null}
-                {isActive && renaming === scene.name ? (
+                {renaming === scene.name ? (
                   <div className="concept-scenespanel__rename-editor">
                     <input type="text" className="concept-scenespanel__rename-input" value={renameDraft} aria-label={t('concept.scenes.rename_input')} placeholder={t('concept.scenes.rename_input')} autoFocus disabled={busy} onChange={event => { setRenameDraft(event.currentTarget.value); setRenameProblem(null); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }} />
                     <button type="button" className="concept-scenespanel__rename-confirm" disabled={busy || !canScene} onClick={submitRename}>{t('concept.scenes.rename_confirm')}</button>
@@ -492,6 +809,16 @@ export function ScenesBody() {
         </button>
       </div>
       <p className="concept-scenespanel__hint">{t('concept.scenes.hint')}</p>
+      {menu !== null && menuRow !== null && menuModel !== null ? (
+        <ScenePanelContextMenu
+          menu={menuModel}
+          anchor={{ x: menu.x, y: menu.y }}
+          label={t('concept.scenes.menu_label')}
+          message={menuMessage}
+          onRun={runRowMenu}
+          onDismiss={dismissRowMenu}
+        />
+      ) : null}
     </div>
   );
 }

@@ -5037,6 +5037,7 @@
   "concept.scenes.three_d": "3D",
   "concept.scenes.thumbnail_unavailable": "Thumbnails unavailable",
   "concept.scenes.list_label": "Scene list",
+  "concept.scenes.menu_label": "Scene row menu",
   "concept.scenes.delete_confirm": "Delete the scene \"{name}\"?",
   "concept.scenes.confirm_delete": "Delete",
   "concept.scenes.cancel": "Cancel",
