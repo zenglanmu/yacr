@@ -198,6 +198,17 @@ export interface ConceptTagRowKeyGuards {
   readonly colorEditing: boolean;
 }
 
+/** Whether a row key event belongs to an IME, a modifier chord or an open editor. */
+function conceptTagRowKeyInert(
+  composing: boolean,
+  modifiers: ConceptTagRowKeyModifiers,
+  guards: ConceptTagRowKeyGuards,
+): boolean {
+  if (composing) return true;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) return true;
+  return guards.busy || guards.renaming || guards.confirming || guards.colorEditing;
+}
+
 /**
  * Decide the one row keyboard action for a focused tag name.
  *
@@ -213,12 +224,73 @@ export function conceptTagRowKeyAction(
   modifiers: ConceptTagRowKeyModifiers,
   guards: ConceptTagRowKeyGuards,
 ): ConceptTagRowKeyAction | null {
-  if (composing) return null;
-  if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) return null;
-  if (guards.busy || guards.renaming || guards.confirming || guards.colorEditing) return null;
+  if (conceptTagRowKeyInert(composing, modifiers, guards)) return null;
   if (key === 'F2') return 'rename';
   if (key === 'Delete') return 'remove';
   return null;
+}
+
+/** The keys a focused tag name uses to move focus between the painted rows. */
+export const CONCEPT_TAG_NAME_NAVIGATION_KEYS = Object.freeze([
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+] as const);
+
+/** One handled tag-name focus navigation key. */
+export type ConceptTagNameNavigationKey = (typeof CONCEPT_TAG_NAME_NAVIGATION_KEYS)[number];
+
+/** Whether a key moves focus between tag name controls (never activation). */
+export function isConceptTagNameNavigationKey(key: string): key is ConceptTagNameNavigationKey {
+  return (CONCEPT_TAG_NAME_NAVIGATION_KEYS as readonly string[]).includes(key);
+}
+
+/** The outcome of one tag-name focus key: handled and where focus goes. */
+export interface ConceptTagNameNavigation {
+  /** `false` for an unhandled key or a guarded/IME/modifier event. */
+  readonly handled: boolean;
+  /** The row name to focus, or `null` when focus stays on the current row. */
+  readonly target: string | null;
+}
+
+/**
+ * Move focus between the currently painted tag name controls.
+ *
+ * `names` is the row names of the enabled name buttons in paint order (the
+ * caller reads them from the DOM, so search filtering, a rename field that
+ * replaced one name button and disabled rows are already reflected). Arrow
+ * Up/Down move one row and clamp at the ends, Home/End go to the first/last
+ * row; focus never wraps. An unknown current name, an empty list, a single row
+ * or an edge already at the target stays put (`target: null`). Enter, Space,
+ * F2 and Delete are not navigation keys, so native activation and the row
+ * rename/delete keys stay untouched; IME composition, any modifier or an open
+ * editor/confirmation leaves the key to the browser (`handled: false`).
+ */
+export function conceptTagNameNavigation(
+  names: readonly string[],
+  current: string,
+  key: string,
+  composing: boolean,
+  modifiers: ConceptTagRowKeyModifiers,
+  guards: ConceptTagRowKeyGuards,
+): ConceptTagNameNavigation {
+  if (!isConceptTagNameNavigationKey(key)) return { handled: false, target: null };
+  if (conceptTagRowKeyInert(composing, modifiers, guards)) return { handled: false, target: null };
+  const count = names.length;
+  const index = names.indexOf(current);
+  if (count === 0 || index < 0) return { handled: true, target: null };
+  let next = index;
+  if (key === 'ArrowUp') {
+    if (index > 0) next = index - 1;
+  } else if (key === 'ArrowDown') {
+    if (index + 1 < count) next = index + 1;
+  } else if (key === 'Home') {
+    next = 0;
+  } else if (key === 'End') {
+    next = count - 1;
+  }
+  return { handled: true, target: next === index ? null : names[next] };
 }
 
 /** The two colour spellings the Tags editor accepts from the host's layer grammar. */

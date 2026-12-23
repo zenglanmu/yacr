@@ -4866,6 +4866,7 @@
   "concept.tags.rename": "Rename tag {name}",
   "concept.tags.rename_hint": "Double-click to rename {name}",
   "concept.tags.row_keys_hint": "F2 renames, Delete deletes (asks first)",
+  "concept.tags.name_nav_hint": "Arrow keys move between tags, Home and End jump to the first and last",
   "concept.tags.delete": "Delete tag {name}",
   "concept.tags.delete_confirm": "Delete tag “{name}”?",
   "concept.tags.delete_yes": "Delete",

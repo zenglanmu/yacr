@@ -35,6 +35,7 @@ import {
   EMPTY_CONCEPT_TAGS_FORM,
   conceptTagNameErrorKey,
   conceptTagNameProblem,
+  conceptTagNameNavigation,
   conceptTagLinetypeField,
   conceptTagLinetypePlan,
   conceptTagRowKeyAction,
@@ -280,14 +281,55 @@ export function ConceptTagsPanel() {
     }
   };
 
-  // The row name is the keyboard handle for its own tag: F2 opens the same
-  // inline rename as the pencil/double-click and Delete opens the same delete
-  // confirmation as the trash button. Both stay inert while a write, rename,
-  // confirmation or colour editor is already active. The handler sits on the
-  // name button alone, so the input, select and the row's other controls keep
-  // their own keys and never bubble here.
+  // Arrow Up/Down/Home/End move focus between the painted row name buttons.
+  // The list is read from the DOM at key time, so search filtering, a rename
+  // field replacing its name button and disabled rows are reflected; focus
+  // clamps at the ends and never wraps or activates a row. Enter/Space, IME
+  // composition, modifier chords and any open editor are left alone.
+  const navigateRowName = (event: React.KeyboardEvent<HTMLButtonElement>): boolean => {
+    if (event.defaultPrevented || event.target !== event.currentTarget) return false;
+    const scope = event.currentTarget.closest('.concept-tags__list');
+    const buttons = scope === null
+      ? []
+      : Array.from(scope.querySelectorAll<HTMLButtonElement>('button.concept-tags__name:not(:disabled)'));
+    const names = buttons.map(button => button.dataset.tagName ?? button.textContent ?? '');
+    const focusedName = event.currentTarget.dataset.tagName ?? event.currentTarget.textContent ?? '';
+    const navigation = conceptTagNameNavigation(
+      names,
+      focusedName,
+      event.key,
+      composing(event),
+      {
+        ctrl: event.ctrlKey,
+        alt: event.altKey,
+        meta: event.metaKey,
+        shift: event.shiftKey,
+      },
+      {
+        busy: state.busy,
+        renaming: form.rename !== null,
+        confirming: form.remove !== null,
+        colorEditing: colorDraft !== null,
+      },
+    );
+    if (!navigation.handled) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (navigation.target === null) return true;
+    const next = buttons.find(button => (button.dataset.tagName ?? button.textContent ?? '') === navigation.target);
+    if (next !== undefined && !next.disabled) next.focus();
+    return true;
+  };
+
+  // The row name is the keyboard handle for its own tag: arrow keys move focus
+  // between rows, F2 opens the same inline rename as the pencil/double-click
+  // and Delete opens the same delete confirmation as the trash button. All
+  // stay inert while a write, rename, confirmation or colour editor is active.
+  // The handler sits on the name button alone, so the input, select and the
+  // row's other controls keep their own keys and never bubble here.
   const rowNameKeyDown = (layer: LayerRow, event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.defaultPrevented) return;
+    if (navigateRowName(event)) return;
     const action = conceptTagRowKeyAction(
       event.key,
       composing(event),
@@ -462,7 +504,8 @@ export function ConceptTagsPanel() {
                     <button
                       type="button"
                       className="concept-tags__name"
-                      title={`${t('concept.tags.rename_hint', { name: layer.name })} · ${t('concept.tags.row_keys_hint')}`}
+                      data-tag-name={layer.name}
+                      title={`${t('concept.tags.rename_hint', { name: layer.name })} · ${t('concept.tags.row_keys_hint')} · ${t('concept.tags.name_nav_hint')}`}
                       aria-keyshortcuts="F2 Delete"
                       disabled={state.busy}
                       onDoubleClick={() => {

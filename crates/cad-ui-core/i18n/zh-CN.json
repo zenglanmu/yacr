@@ -4866,6 +4866,7 @@
   "concept.tags.rename": "重命名标记 {name}",
   "concept.tags.rename_hint": "双击重命名 {name}",
   "concept.tags.row_keys_hint": "F2 重命名，Delete 删除（会先确认）",
+  "concept.tags.name_nav_hint": "方向键在标记间移动，Home/End 到首尾",
   "concept.tags.delete": "删除标记 {name}",
   "concept.tags.delete_confirm": "删除标记“{name}”？",
   "concept.tags.delete_yes": "删除",
