@@ -299,6 +299,7 @@ test('viewport clamping keeps the floating window inside the viewport', () => {
 
 test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
   assert.match(source, /import '\.\/concept-tray-drag\.css';/);
   assert.match(source, /reorderConceptTrayPanel\(dragId, id, position\)/);
   assert.match(source, /floatConceptTrayPanel\(id, \{ x, y \}\)/);
@@ -306,30 +307,30 @@ test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', 
   assert.match(source, /raiseConceptTrayFloatingPanel\(panel\.id\)/);
   assert.match(source, /event\.dataTransfer\.setData\('text\/plain', id\)/);
   assert.match(source, /event\.dataTransfer\.effectAllowed = 'move'/);
-  assert.match(source, /draggable=\{draggable\}/);
-  assert.match(source, /onDragStart=\{event => onDragStart\(event, panel\.id\)\}/);
-  assert.match(source, /onDragOver=\{event => onDragOver\(event, panel\.id\)\}/);
-  assert.match(source, /onDrop=\{event => onDrop\(event, panel\.id\)\}/);
-  assert.match(source, /onDragEnd=\{event => onDragEnd\(event, panel\.id\)\}/);
-  assert.match(source, /onDrag=\{onDrag\}/);
+  assert.match(panel, /draggable=\{draggable\}/);
+  assert.match(panel, /onDragStart=\{event => onDragStart\(event, panel\.id\)\}/);
+  assert.match(panel, /onDragOver=\{event => onDragOver\(event, panel\.id\)\}/);
+  assert.match(panel, /onDrop=\{event => onDrop\(event, panel\.id\)\}/);
+  assert.match(panel, /onDragEnd=\{event => onDragEnd\(event, panel\.id\)\}/);
+  assert.match(panel, /onDrag=\{onDrag\}/);
   assert.match(source, /const reported = event\.clientX !== 0 \|\| event\.clientY !== 0;/);
-  assert.match(source, /onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/);
+  assert.match(panel, /onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/);
   assert.match(source, /dropHandled\.current = true/);
   assert.match(source, /const inside = rect !== undefined/);
   assert.match(source, /if \(x === 0 && y === 0\) return;/);
-  assert.match(source, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
+  assert.match(panel, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
   assert.match(source, /event\.altKey/);
-  assert.match(source, /concept\.tray\.drag_hint/);
-  assert.match(source, /data-dragging=\{dragging \? 'true' : undefined\}/);
-  assert.match(source, /data-drop=\{dropPosition \?\? undefined\}/);
-  assert.match(source, /concept-traymanager__drag-source/);
-  assert.match(source, /concept-traymanager__drop-before/);
-  assert.match(source, /concept-traymanager__drop-after/);
+  assert.match(panel, /concept\.tray\.drag_hint/);
+  assert.match(panel, /data-dragging=\{dragging \? 'true' : undefined\}/);
+  assert.match(panel, /data-drop=\{dropPosition \?\? undefined\}/);
+  assert.match(panel, /concept-traymanager__drag-source/);
+  assert.match(panel, /concept-traymanager__drop-before/);
+  assert.match(panel, /concept-traymanager__drop-after/);
   assert.match(source, /draggable=\{layout\.order\.includes\(panel\.id\)\}/);
   // Reordering still flows through the shared renderer and panel bodies.
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
   assert.match(source, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
-  assert.match(source, /<Body panel=\{panel\} \/>/);
+  assert.match(panel, /<Body panel=\{panel\} \/>/);
 });
 
 test('ConceptFloatingTrays renders shared bodies in a real fixed window with dock/close/Escape', async () => {

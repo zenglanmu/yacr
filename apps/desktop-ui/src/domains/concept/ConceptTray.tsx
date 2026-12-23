@@ -26,8 +26,10 @@ import { Icon } from '../../icons.tsx';
 import { clearFocusedTrayPanel, setTrayHidden, toggleTray } from '../store.ts';
 import { openManageTraysDialog } from './manage-trays-dialog.ts';
 import type { TrayPanel } from '../ui/slots.ts';
-import { Body } from '../ui/tray-body.tsx';
 import { placeContextMenu } from '../../commands/context-menu.ts';
+import { ConceptTrayMenu } from './ConceptTrayMenu.tsx';
+import type { ConceptTrayMenuDockRow } from './ConceptTrayMenu.tsx';
+import { ConceptTrayPanel } from './ConceptTrayPanel.tsx';
 import {
   CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayLayoutSnapshot,
@@ -65,10 +67,7 @@ import {
 import './concept-tray-drag.css';
 import './concept-default-tray.css';
 
-const DEFAULT_DOCK_ROWS: readonly {
-  readonly dock: ConceptDefaultTrayDock;
-  readonly labelKey: string;
-}[] = [
+const DEFAULT_DOCK_ROWS: readonly ConceptTrayMenuDockRow[] = [
   { dock: 'left', labelKey: 'concept.tray.dock_left' },
   { dock: 'right', labelKey: 'concept.tray.dock_right' },
   { dock: 'floating', labelKey: 'concept.tray.float_default' },
@@ -91,101 +90,6 @@ function panelMenuTrigger(
     return currentTarget === toggle ? currentTarget : null;
   }
   return currentTarget.contains(toggle) ? toggle : null;
-}
-
-interface PanelSectionProps {
-  readonly panel: TrayPanel;
-  readonly open: boolean;
-  readonly register: (id: string, node: HTMLElement | null) => void;
-  readonly onToggle: (id: string) => void;
-  readonly onOpenMenu: (event: React.MouseEvent<HTMLElement>) => void;
-  readonly draggable: boolean;
-  readonly dragging: boolean;
-  readonly dropPosition: ConceptTrayDropPosition | null;
-  readonly onDragStart: (event: React.DragEvent<HTMLElement>, id: string) => void;
-  readonly onDragOver: (event: React.DragEvent<HTMLElement>, id: string) => void;
-  readonly onDrop: (event: React.DragEvent<HTMLElement>, id: string) => void;
-  readonly onDragEnd: (event: React.DragEvent<HTMLElement>, id: string) => void;
-  readonly onDrag: (event: React.DragEvent<HTMLElement>) => void;
-  readonly onMoveKey: (event: React.KeyboardEvent<HTMLElement>, id: string) => void;
-}
-
-function PanelSection({
-  panel,
-  open,
-  register,
-  onToggle,
-  onOpenMenu,
-  draggable,
-  dragging,
-  dropPosition,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
-  onDrag,
-  onMoveKey,
-}: PanelSectionProps) {
-  const { t } = useI18n();
-  const bodyId = useId();
-  const title = panel.title ?? t(panel.titleKey);
-  const className = [
-    'concept-tray__panel',
-    'concept-tray__section',
-    dragging ? 'concept-traymanager__drag-source' : '',
-    dropPosition === 'before' ? 'concept-traymanager__drop-before' : '',
-    dropPosition === 'after' ? 'concept-traymanager__drop-after' : '',
-  ].filter(Boolean).join(' ');
-  return (
-    <section
-      ref={node => register(panel.id, node)}
-      className={className}
-      data-kind={panel.kind}
-      data-open={open ? 'true' : undefined}
-      data-dragging={dragging ? 'true' : undefined}
-      data-drop={dropPosition ?? undefined}
-      aria-label={title}
-    >
-      <div className="concept-tray__panel-head" onContextMenu={onOpenMenu}
-        tabIndex={-1}
-        draggable={draggable}
-        onDragStart={event => onDragStart(event, panel.id)}
-        onDragOver={event => onDragOver(event, panel.id)}
-        onDrop={event => onDrop(event, panel.id)}
-        onDragEnd={event => onDragEnd(event, panel.id)}
-        onDrag={onDrag}
-        onKeyDown={event => onMoveKey(event, panel.id)}
-      >
-        <button
-          type="button"
-          className="concept-tray__toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          title={t('concept.tray.drag_hint')}
-          onClick={() => onToggle(panel.id)}
-          onKeyDown={event => onMoveKey(event, panel.id)}
-        >
-          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
-          <span className="concept-tray__panel-title">{title}</span>
-        </button>
-        <button
-          type="button"
-          className="concept-tray__panel-close"
-          aria-label={t('concept.tray.close_panel', { name: title })}
-          title={t('concept.tray.close_panel', { name: title })}
-          onClick={() => hideConceptTrayPanel(panel.id)}
-        >
-          <Icon name="close" size={11} />
-        </button>
-      </div>
-      {open ? (
-        <div id={bodyId} className="concept-tray__body" role="region" aria-label={title}>
-          <Body panel={panel} />
-        </div>
-      ) : null}
-    </section>
-  );
 }
 
 export interface ConceptTrayProps {
@@ -572,6 +476,25 @@ export function ConceptTray({
     items[next]?.focus();
   };
 
+  function hidePanel(id: string): void {
+    hideConceptTrayPanel(id);
+  }
+
+  function toggleMenuPanel(id: string): void {
+    toggleConceptTrayPanel(id);
+    closeMenu();
+  }
+
+  function chooseMenuDock(dock: ConceptDefaultTrayDock): void {
+    setConceptDefaultTrayDock(dock);
+    closeMenu();
+  }
+
+  function openManageFromMenu(): void {
+    closeMenu();
+    openManageTraysDialog();
+  }
+
   const panelList = (
     <div
       className="concept-tray__panels"
@@ -594,13 +517,14 @@ export function ConceptTray({
       }}
     >
       {visible.map(panel => (
-        <PanelSection
+        <ConceptTrayPanel
           key={panel.id}
           panel={panel}
           open={openIds.includes(panel.id)}
           register={registerSection}
           onToggle={togglePanel}
           onOpenMenu={openMenu}
+          onClosePanel={hidePanel}
           draggable={layout.order.includes(panel.id)}
           dragging={dragId === panel.id}
           dropPosition={dropTarget !== null && dropTarget.id === panel.id && dragId !== panel.id
@@ -618,64 +542,17 @@ export function ConceptTray({
   );
 
   const menuNode = menu !== null ? (
-    <div
-      ref={menuRef}
-      className={['concept-tray__menu', menuPlaced === null ? 'is-unplaced' : ''].filter(Boolean).join(' ')}
-      role="menu"
-      tabIndex={-1}
-      aria-label={t('concept.tray.menu')}
-      style={{ left: `${menuPlaced?.left ?? 0}px`, top: `${menuPlaced?.top ?? 0}px` }}
+    <ConceptTrayMenu
+      menuRef={menuRef}
+      placed={menuPlaced}
+      rows={menuRows}
+      dockRows={DEFAULT_DOCK_ROWS}
+      defaultDock={layout.defaultDock}
       onKeyDown={onMenuKeyDown}
-      onContextMenu={event => event.preventDefault()}
-    >
-      {menuRows.map(row => (
-        <button
-          key={row.id}
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={row.visible}
-          className="concept-tray__menu-item"
-          onClick={() => {
-            toggleConceptTrayPanel(row.id);
-            closeMenu();
-          }}
-        >
-          <span className="concept-tray__menu-check" aria-hidden="true">{row.visible ? '✓' : ''}</span>
-          <span className="concept-tray__menu-label">{row.title ?? t(row.titleKey)}</span>
-        </button>
-      ))}
-      <div className="ribbon-menu__separator" role="separator" />
-      {DEFAULT_DOCK_ROWS.map(entry => (
-        <button
-          key={entry.dock}
-          type="button"
-          role="menuitem"
-          data-dock={entry.dock}
-          aria-current={layout.defaultDock === entry.dock ? 'true' : undefined}
-          className={['concept-tray__menu-item', 'concept-default-tray__dock-item', layout.defaultDock === entry.dock ? 'is-current' : ''].filter(Boolean).join(' ')}
-          onClick={() => {
-            setConceptDefaultTrayDock(entry.dock);
-            closeMenu();
-          }}
-        >
-          <span className="concept-tray__menu-check" aria-hidden="true">{layout.defaultDock === entry.dock ? '✓' : ''}</span>
-          <span className="concept-tray__menu-label">{t(entry.labelKey)}</span>
-        </button>
-      ))}
-      <div className="ribbon-menu__separator" role="separator" />
-      <button
-        type="button"
-        role="menuitem"
-        className="concept-tray__menu-item"
-        onClick={() => {
-          closeMenu();
-          openManageTraysDialog();
-        }}
-      >
-        <span className="concept-tray__menu-check" aria-hidden="true" />
-        <span className="concept-tray__menu-label">{t('concept.trays.manage')}</span>
-      </button>
-    </div>
+      onTogglePanel={toggleMenuPanel}
+      onSelectDock={chooseMenuDock}
+      onManage={openManageFromMenu}
+    />
   ) : null;
 
   if (floating) {

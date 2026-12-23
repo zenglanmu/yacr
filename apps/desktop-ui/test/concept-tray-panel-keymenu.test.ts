@@ -18,6 +18,8 @@ import {
 } from '../src/domains/concept/tray-panel-menu.ts';
 
 const TRAY = 'domains/concept/ConceptTray.tsx';
+const PANEL = 'domains/concept/ConceptTrayPanel.tsx';
+const MENU = 'domains/concept/ConceptTrayMenu.tsx';
 const TRAY_MENU = 'domains/concept/tray-panel-menu.ts';
 const CSS = [
   'domains/concept/concept-default-tray.css',
@@ -35,10 +37,9 @@ function gesture(key: string, modifiers = {}, composing = false, guards = {}) {
 }
 
 function panelSlice(source: string): string {
-  const start = source.indexOf('function PanelSection(');
-  const end = source.indexOf('export interface ConceptTrayProps');
-  assert.ok(start >= 0 && end > start, 'PanelSection sits before ConceptTrayProps');
-  return source.slice(start, end);
+  const start = source.indexOf('export function ConceptTrayPanel(');
+  assert.ok(start >= 0, 'ConceptTrayPanel is the named panel section');
+  return source.slice(start);
 }
 
 function moveKeySlice(source: string): string {
@@ -50,8 +51,8 @@ function moveKeySlice(source: string): string {
 
 function triggerSlice(source: string): string {
   const start = source.indexOf('function panelMenuTrigger(');
-  const end = source.indexOf('interface PanelSectionProps');
-  assert.ok(start >= 0 && end > start, 'panelMenuTrigger sits before PanelSectionProps');
+  const end = source.indexOf('export interface ConceptTrayProps');
+  assert.ok(start >= 0 && end > start, 'panelMenuTrigger sits before ConceptTrayProps');
   return source.slice(start, end);
 }
 
@@ -96,7 +97,7 @@ test('the keyboard anchor is the real header/toggle box, never a fake zero point
 
 test('only the panel header and its collapse toggle own the keyboard menu wiring', async () => {
   const source = await readModule(TRAY);
-  const panel = panelSlice(source);
+  const panel = panelSlice(await readModule(PANEL));
 
   assert.match(source, /import \{ trayPanelMenuAnchor, trayPanelMenuKey \} from '\.\/tray-panel-menu\.ts';/);
   // The header keeps its right-click menu, drag handles, Alt+Arrow keydown and
@@ -115,7 +116,7 @@ test('only the panel header and its collapse toggle own the keyboard menu wiring
   assert.match(toggle, /aria-controls=\{bodyId\}/);
   assert.match(toggle, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
   assert.equal(
-    (source.match(/onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/g) ?? []).length,
+    (panel.match(/onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/g) ?? []).length,
     2,
     'the header and toggle are the only panel keydown wiring',
   );
@@ -158,6 +159,7 @@ test('keyboard open reuses the pure helper and existing menu state with a real r
 
 test('keyboard-opened menus keep existing focus return, dismissal and navigation', async () => {
   const source = await readModule(TRAY);
+  const menu = await readModule(MENU);
   const openMenu = source.slice(
     source.indexOf('const openMenu = useCallback'),
     source.indexOf('const closeMenu = useCallback'),
@@ -190,14 +192,18 @@ test('keyboard-opened menus keep existing focus return, dismissal and navigation
     "event.key === 'Home'",
     "event.key === 'End'",
     "event.key === 'Tab'",
+    "placeContextMenu(",
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
     "role=\"menu\"",
     "role=\"menuitemcheckbox\"",
     "role=\"menuitem\"",
     "aria-checked={row.visible}",
     "aria-label={t('concept.tray.menu')}",
-    "placeContextMenu(",
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(menu.includes(needle), needle);
   }
 });
 
@@ -216,9 +222,23 @@ test('the keyboard entry adds no state, command, IPC or storage path', async () 
 
 test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regress', async () => {
   const source = await readModule(TRAY);
+  const panel = await readModule(PANEL);
+  const menu = await readModule(MENU);
   for (const needle of [
     'moveConceptTrayPanel(id, event.key === \'ArrowUp\' ? -1 : 1)',
     'event.altKey',
+    'hideConceptTrayPanel(id)',
+    'toggleConceptTrayPanel(id)',
+    'setConceptDefaultTrayDock(dock)',
+    'setConceptTrayPanelVisible(panel.id, true)',
+    'clearFocusedTrayPanel()',
+    'dockConceptDefaultTray(\'right\')',
+    'onClick={toggleTray}',
+    'className="concept-tray__head" onContextMenu={openMenu}',
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
     'onContextMenu={onOpenMenu}',
     'onDragStart={event => onDragStart(event, panel.id)}',
     'onDragOver={event => onDragOver(event, panel.id)}',
@@ -230,22 +250,21 @@ test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regres
     'aria-controls={bodyId}',
     'aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"',
     "aria-label={t('concept.tray.close_panel', { name: title })}",
-    'hideConceptTrayPanel(panel.id)',
-    'toggleConceptTrayPanel(row.id)',
-    'aria-checked={row.visible}',
-    'setConceptTrayPanelVisible(panel.id, true)',
-    'clearFocusedTrayPanel()',
-    'dockConceptDefaultTray(\'right\')',
-    'onClick={toggleTray}',
-    'className="concept-tray__head" onContextMenu={openMenu}',
+    'onClick={() => onClosePanel(panel.id)}',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'aria-checked={row.visible}',
+    'onClick={() => onTogglePanel(row.id)}',
+  ]) {
+    assert.ok(menu.includes(needle), needle);
   }
   // The panel body remains outside the header keydown scope.
-  const panel = panelSlice(source);
-  assert.ok(panel.indexOf('className="concept-tray__panel-head"') < panel.indexOf('className="concept-tray__body"'));
-  assert.match(panel, /<div id=\{bodyId\} className="concept-tray__body" role="region" aria-label=\{title\}>/);
-  assert.match(panel, /<Body panel=\{panel\} \/>/);
+  const section = panelSlice(panel);
+  assert.ok(section.indexOf('className="concept-tray__panel-head"') < section.indexOf('className="concept-tray__body"'));
+  assert.match(section, /<div id=\{bodyId\} className="concept-tray__body" role="region" aria-label=\{title\}>/);
+  assert.match(section, /<Body panel=\{panel\} \/>/);
 });
 
 test('the tray copy and stylesheets stay bilingual and free of branding or development tone', async () => {
