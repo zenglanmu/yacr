@@ -6,6 +6,9 @@
 // command path, so the commands own every refusal.
 // The play-interval field and its local state live in `ScenePlayInterval.tsx`;
 // this module keeps playback itself, its timer and its queue.
+// The row list, row main button, confirmation strip and inline rename editor
+// live in `ScenePanelRow.tsx`; this module keeps every shared state owner,
+// handler and the command dispatch the row props call back into.
 //
 // Right-clicking a real scene row opens a controlled menu with the panel's own
 // real capabilities: restore, update the active row, open that row's inline
@@ -45,7 +48,6 @@ import {
   sceneDeleteCommand,
   scenePanelFailureReason,
   scenePanelFailureText,
-  scenePanelMeta,
   scenePlayAvailable,
   scenePlayOrder,
   sceneRenamePanelCommand,
@@ -68,6 +70,7 @@ import {
   syncActiveSceneScenes,
 } from './active-scene.ts';
 import { ScenePanelContextMenu } from './ScenePanelContextMenu.tsx';
+import { ScenePanelRows } from './ScenePanelRow.tsx';
 import { sceneRowFocusByKey } from './scene-row-focus.ts';
 import {
   ScenePlayInterval,
@@ -683,6 +686,9 @@ export function ScenesBody() {
     : problem.playback === true
       ? t('concept.scenes.play_failed', { reason: scenePanelFailureReason(t, problem.failure) })
       : scenePanelFailureText(t, problem.action, problem.failure);
+  const renameProblemText = renameProblem === null
+    ? null
+    : sceneRenameProblemText(t, renameProblem);
 
   return (
     <div
@@ -727,92 +733,20 @@ export function ScenesBody() {
           </p>
         ) : null
       ) : (
-        <ul className="concept-scenespanel__list" aria-label={t('concept.scenes.list_label')}>
-          {scenes.map(scene => {
-            const isActive = active === scene.name;
-            const meta = scenePanelMeta(scene, t('concept.scenes.three_d'));
-            const renameKeyReady = !restoreDisabled && renaming === null
-              && confirmDelete === null && menu === null;
-            const deleteKeyReady = !restoreDisabled && renaming === null && menu === null;
-            return (
-              <li
-                key={scene.name}
-                className="concept-scenespanel__row"
-                data-active={isActive ? 'true' : undefined}
-                onContextMenu={event => { openRowMenu(scene.name, event); }}
-              >
-                <div className="concept-scenespanel__card">
-                  <button
-                    type="button"
-                    className="concept-scenespanel__scene"
-                    data-scene-name={scene.name}
-                    aria-current={isActive ? 'true' : undefined}
-                    disabled={restoreDisabled}
-                    title={canScene ? t('concept.scenes.restore') : unavailableTitle}
-                    aria-keyshortcuts={renameKeyReady ? 'ArrowUp ArrowDown Home End F2 Delete' : deleteKeyReady ? 'Delete' : undefined}
-                    onKeyDown={event => { rowKeyDown(scene.name, event); }}
-                    onClick={() => { submitAction('restore', scene.name); }}
-                  >
-                    <span
-                      className="concept-scenespanel__thumb"
-                      role="img"
-                      aria-label={t('concept.scenes.thumbnail_unavailable')}
-                      title={t('concept.scenes.thumbnail_unavailable')}
-                    >
-                      <Icon name="image" size={18} />
-                    </span>
-                    <span className="concept-scenespanel__text">
-                      <span className="concept-scenespanel__name">{scene.name}</span>
-                      {meta.length > 0 ? (
-                        <span className="concept-scenespanel__meta">{meta.join(' · ')}</span>
-                      ) : null}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="concept-scenespanel__delete"
-                    aria-label={t('concept.scenes.delete')}
-                    title={canScene ? t('concept.scenes.delete') : unavailableTitle}
-                    disabled={!canScene || busy}
-                    onClick={() => setConfirmDelete(scene.name)}
-                  >
-                    <Icon name="trash" size={14} />
-                  </button>
-                </div>
-                {confirmDelete === scene.name ? (
-                  <div className="concept-scenespanel__confirm">
-                    <span className="concept-scenespanel__confirm-text">
-                      {t('concept.scenes.delete_confirm', { name: scene.name })}
-                    </span>
-                    <button
-                      type="button"
-                      className="concept-scenespanel__confirm-yes"
-                      disabled={!canScene || busy}
-                      onClick={() => { submitAction('delete', scene.name); }}
-                    >
-                      {t('concept.scenes.confirm_delete')}
-                    </button>
-                    <button
-                      type="button"
-                      className="concept-scenespanel__confirm-no"
-                      onClick={() => setConfirmDelete(null)}
-                    >
-                      {t('concept.scenes.cancel')}
-                    </button>
-                  </div>
-                ) : null}
-                {renaming === scene.name ? (
-                  <div className="concept-scenespanel__rename-editor">
-                    <input type="text" className="concept-scenespanel__rename-input" value={renameDraft} aria-label={t('concept.scenes.rename_input')} placeholder={t('concept.scenes.rename_input')} autoFocus disabled={busy} onChange={event => { setRenameDraft(event.currentTarget.value); setRenameProblem(null); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }} />
-                    <button type="button" className="concept-scenespanel__rename-confirm" disabled={busy || !canScene} onClick={submitRename}>{t('concept.scenes.rename_confirm')}</button>
-                    <button type="button" className="concept-scenespanel__rename-cancel" onClick={cancelRename}>{t('concept.scenes.cancel')}</button>
-                    {renameProblem !== null ? <span className="concept-scenespanel__rename-error" role="alert">{sceneRenameProblemText(t, renameProblem)}</span> : null}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+        <ScenePanelRows
+          scenes={scenes} active={active} canScene={canScene} busy={busy}
+          unavailableTitle={unavailableTitle} restoreDisabled={restoreDisabled}
+          renaming={renaming} confirmDelete={confirmDelete} menuOpen={menu !== null}
+          renameDraft={renameDraft} renameProblemText={renameProblemText}
+          onContextMenu={openRowMenu}
+          onRestore={name => { submitAction('restore', name); }}
+          onDeleteRequest={name => setConfirmDelete(name)}
+          onConfirmDelete={name => { submitAction('delete', name); }}
+          onCancelDelete={() => setConfirmDelete(null)} onRowKeyDown={rowKeyDown}
+          onRenameDraftChange={raw => { setRenameDraft(raw); setRenameProblem(null); }}
+          onRenameKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }}
+          onSubmitRename={submitRename} onCancelRename={cancelRename}
+        />
       )}
       {state.answer !== null && state.answer.truncated ? (
         <p className="concept-scenespanel__note">

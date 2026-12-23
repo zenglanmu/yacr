@@ -168,6 +168,7 @@ test('panel failures report the host words and the unconfirmed save/delete', () 
 
 test('ScenesBody renders the official panel shape over real reads and lines', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const needed = [
     "import './concept-scenes-panel.css';",
@@ -179,7 +180,6 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     'sceneTabsBaseline(',
     'sceneTabsTransition({',
     'scenePanelFailureText(t, problem.action, problem.failure)',
-    "scenePanelMeta(scene, t('concept.scenes.three_d'))",
     "nextSceneName(existing, t('concept.scenes.default_name'))",
     'shell.submitCommand(command)',
     'findSceneName(answer.scenes, current.name)',
@@ -192,22 +192,9 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     "aria-label={t('concept.scenes.add')}",
     'disabled={addDisabled}',
     'onClick={addScene}',
-    'disabled={restoreDisabled}',
-    "title={canScene ? t('concept.scenes.restore') : unavailableTitle}",
-    "onClick={() => { submitAction('restore', scene.name); }}",
-    "aria-label={t('concept.scenes.delete')}",
-    'disabled={!canScene || busy}',
-    'onClick={() => setConfirmDelete(scene.name)}',
-    'confirmDelete === scene.name',
-    "t('concept.scenes.delete_confirm', { name: scene.name })",
-    "t('concept.scenes.confirm_delete')",
-    "t('concept.scenes.cancel')",
-    "onClick={() => { submitAction('delete', scene.name); }}",
     'className="concept-scenespanel__input"',
     'disabled={saveDisabled}',
     'onClick={saveNamed}',
-    "data-active={isActive ? 'true' : undefined}",
-    "aria-current={isActive ? 'true' : undefined}",
     'role="alert"',
     "t('concept.scenes.retry')",
     "t('concept.scenes.error', { reason: state.reason })",
@@ -215,13 +202,47 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     "t('concept.scenes.loading')",
     "t('concept.scenes.truncated', {",
     "t('concept.scenes.no_document')",
-    "t('concept.scenes.list_label')",
-    'role="img"',
-    "aria-label={t('concept.scenes.thumbnail_unavailable')}",
     'className="concept-scenespanel__hint"',
     'readSequenceRef',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  // The row markup and row-only display props live in the extracted module;
+  // the body owns the state, handlers and the one command funnel it binds.
+  const rowNeeded = [
+    "scenePanelMeta(scene, t('concept.scenes.three_d'))",
+    'disabled={restoreDisabled}',
+    "title={canScene ? t('concept.scenes.restore') : unavailableTitle}",
+    "aria-label={t('concept.scenes.delete')}",
+    'disabled={!canScene || busy}',
+    'confirmDelete === scene.name',
+    "t('concept.scenes.delete_confirm', { name })",
+    "t('concept.scenes.confirm_delete')",
+    "t('concept.scenes.cancel')",
+    "data-active={isActive ? 'true' : undefined}",
+    "aria-current={isActive ? 'true' : undefined}",
+    "t('concept.scenes.list_label')",
+    'role="img"',
+    "aria-label={t('concept.scenes.thumbnail_unavailable')}",
+    'className="concept-scenespanel__row"',
+    'className="concept-scenespanel__scene"',
+    'className="concept-scenespanel__card"',
+    'className="concept-scenespanel__delete"',
+    'className="concept-scenespanel__confirm"',
+    'className="concept-scenespanel__rename-editor"',
+    'onClick={onRestore}',
+    'onClick={onDeleteRequest}',
+    'onClick={onConfirmDelete}',
+    'onClick={onCancelDelete}',
+  ];
+  for (const needle of rowNeeded) assert.ok(row.includes(needle), needle);
+  for (const needle of [
+    'onRestore={name => { submitAction(\'restore\', name); }}',
+    'onDeleteRequest={name => setConfirmDelete(name)}',
+    'onConfirmDelete={name => { submitAction(\'delete\', name); }}',
+    'onCancelDelete={() => setConfirmDelete(null)}',
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
 
   // One read site and one funnel site: no second IPC, no local rows.
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
@@ -248,6 +269,7 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     'scene.thumbnail',
   ]) {
     assert.ok(!source.includes(fake), fake);
+    assert.ok(!row.includes(fake), fake);
     assert.ok(!helpers.includes(fake), fake);
   }
   assert.doesNotMatch(source, /SCENE (SAVE|RESTORE|DELETE) \$\{/);
@@ -478,6 +500,7 @@ test('a confirmed case-only rename rekeys the active row to the stored spelling 
 
 test('Rename is a real active-row editor over the one submit funnel', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const tabs = await readModule('domains/concept/scene-tabs.ts');
   const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
@@ -489,16 +512,8 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
     'const stored = sceneRenameStoredName(',
     "{ action: 'rename', failure: { kind: 'unconfirmed' } }",
     'className="concept-scenespanel__rename"',
-    'className="concept-scenespanel__rename-editor"',
-    'className="concept-scenespanel__rename-input"',
-    'className="concept-scenespanel__rename-confirm"',
-    'className="concept-scenespanel__rename-cancel"',
-    'className="concept-scenespanel__rename-error"',
-    'aria-label={t(\'concept.scenes.rename_input\')}',
     "t('concept.scenes.rename')",
     "t('concept.scenes.rename_unavailable')",
-    "t('concept.scenes.rename_confirm')",
-    'autoFocus',
     "event.key === 'Enter'",
     "event.key === 'Escape'",
     'if (target === renaming) { cancelRename(); return; }',
@@ -508,6 +523,18 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
     "if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }",
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'className="concept-scenespanel__rename-editor"',
+    'className="concept-scenespanel__rename-input"',
+    'className="concept-scenespanel__rename-confirm"',
+    'className="concept-scenespanel__rename-cancel"',
+    'className="concept-scenespanel__rename-error"',
+    "aria-label={t('concept.scenes.rename_input')}",
+    "t('concept.scenes.rename_confirm')",
+    'autoFocus',
+  ]) {
+    assert.ok(row.includes(needle), needle);
   }
   assert.ok(helpers.includes('export function sceneRenamePanelCommand('));
   assert.ok(helpers.includes('return sceneRenameCommand(from, to);'));

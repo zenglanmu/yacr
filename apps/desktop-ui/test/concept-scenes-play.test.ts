@@ -205,22 +205,29 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
 
 test('Play Animation disables conflicting edits while Stop stays usable', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
   for (const needle of [
     'const actionBusy = pending !== null || shell.pending;',
     'const busy = actionBusy || playing;',
     'const restoreDisabled = !canScene || busy;',
-    'disabled={restoreDisabled}',
     'disabled={updateDisabled}',
     'disabled={saveDisabled}',
     'disabled={!canScene || busy}',
-    'disabled={busy}',
     "if (playingRef.current) { stopPlayback(); return; }",
     'const playDisabled = !playing && !playAvailable;',
     'disabled={playDisabled}',
   ]) {
     assert.ok(body.includes(needle), needle);
   }
+  for (const needle of [
+    'disabled={restoreDisabled}',
+    'disabled={busy}',
+    'disabled={!canScene || busy}',
+  ]) {
+    assert.ok(row.includes(needle), needle);
+  }
+  assert.ok((row.match(/disabled=\{!canScene \|\| busy\}/g) ?? []).length >= 2);
   // The Play button becomes Stop and is not disabled by its own playback.
   const markup = body.slice(body.indexOf('className="concept-scenespanel__play"'));
   assert.ok(markup.includes("data-playing={playing ? 'true' : undefined}"));

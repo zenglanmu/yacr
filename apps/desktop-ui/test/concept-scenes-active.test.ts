@@ -187,6 +187,7 @@ test('Update Scene reuses the real SCENE SAVE grammar and own failure copy', () 
 test('Scene Tabs and the Scenes panel read and write the same active store', async () => {
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   for (const [label, source] of [['tabs', tabs], ['panel', panel]]) {
     assert.ok(source.includes('useSyncExternalStore('), label);
     assert.ok(source.includes('subscribeActiveScene'), label);
@@ -232,9 +233,13 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
   assert.ok(!tabRenameSubmit.includes('renameActiveScene'));
 
   // The panel highlight and the update gate read the same shared name.
-  assert.ok(panel.includes("const isActive = active === scene.name;"));
-  assert.ok(panel.includes("data-active={isActive ? 'true' : undefined}"));
-  assert.ok(panel.includes("aria-current={isActive ? 'true' : undefined}"));
+  assert.ok(row.includes("const isActive = active === scene.name;"));
+  assert.ok(row.includes("data-active={isActive ? 'true' : undefined}"));
+  assert.ok(row.includes("aria-current={isActive ? 'true' : undefined}"));
+  assert.ok(panel.includes('active={active}'));
+  assert.ok(!row.includes('useSyncExternalStore('));
+  assert.ok(!row.includes('setActiveScene'));
+  assert.ok(!row.includes('active-scene.ts'));
   assert.ok(panel.includes('const activeInList = active !== null && scenes.some(scene => scene.name === active);'));
   // A stale/absent active disables Update; no list-based guess.
   assert.ok(panel.includes('const updateDisabled = !canScene || busy || active === null || !activeInList'));
@@ -244,11 +249,11 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
 
 test('Update Scene is a real gated panel control and keeps the active row', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   for (const needle of [
     'sceneDeleteCommand,',
     'scenePanelFailureText,',
-    'scenePanelMeta,',
     'sceneUpdateCommand,',
     "from './scenes-panel.ts';",
     'sceneUpdateCommand(sceneName)',
@@ -263,6 +268,8 @@ test('Update Scene is a real gated panel control and keeps the active row', asyn
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
+  assert.ok(row.includes('scenePanelMeta'));
+  assert.ok(row.includes("from './scenes-panel.ts';"));
   assert.match(helpers, /export function sceneUpdateCommand\(name: string \| null\): string \| null/);
   assert.ok(helpers.includes('return sceneSaveCommand(name);'));
 

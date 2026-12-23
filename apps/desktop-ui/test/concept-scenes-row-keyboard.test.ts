@@ -28,8 +28,9 @@ function sceneButtonSlice(source: string): string {
 
 test('the row main button wires F2/Delete to the existing rename and confirm states only', async () => {
   const source = await readModule(PANEL);
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const handler = handlerSlice(source);
-  const button = sceneButtonSlice(source);
+  const button = sceneButtonSlice(row);
 
   // The handler calls the existing local state setters and never a command.
   assert.ok(handler.includes('beginRename(rowName);'));
@@ -80,19 +81,22 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
   // names. aria-keyshortcuts advertises the arrow focus keys plus both row
   // keys while rename is available, and only Delete while another row's
   // confirmation is open.
-  assert.equal(source.split('onKeyDown={event => { rowKeyDown(scene.name, event); }}').length - 1, 1);
+  assert.equal(row.split('onRowKeyDown={event => { onRowKeyDown(scene.name, event); }}').length - 1, 1);
+  assert.equal(source.split('onRowKeyDown={rowKeyDown}').length - 1, 1);
   assert.equal(button.split('type="button"').length - 1, 1);
   assert.ok(button.includes('aria-keyshortcuts={renameKeyReady ? \'ArrowUp ArrowDown Home End F2 Delete\' : deleteKeyReady ? \'Delete\' : undefined}'));
-  assert.ok(button.includes("onClick={() => { submitAction('restore', scene.name); }}"));
+  assert.ok(button.includes('onClick={onRestore}'));
+  assert.ok(source.includes("onRestore={name => { submitAction('restore', name); }}"));
   assert.ok(button.includes('disabled={restoreDisabled}'));
-  assert.ok(source.includes('const renameKeyReady = !restoreDisabled && renaming === null'));
-  assert.ok(source.includes('&& confirmDelete === null && menu === null;'));
-  assert.ok(source.includes('const deleteKeyReady = !restoreDisabled && renaming === null && menu === null;'));
+  assert.ok(row.includes('const renameKeyReady = !restoreDisabled && renaming === null'));
+  assert.ok(row.includes('&& confirmDelete === null && !menuOpen;'));
+  assert.ok(row.includes('const deleteKeyReady = !restoreDisabled && renaming === null && !menuOpen;'));
   assert.ok(!/SketchUp|Trimble|2026|2027/.test(button), 'no brand in the row shortcut copy');
 });
 
 test('the existing delete, confirm, rename and restore behavior is unchanged', async () => {
   const source = await readModule(PANEL);
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
 
   // One read site and one command funnel remain; keyboard handling adds no IPC.
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
@@ -103,11 +107,16 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
 
   // Row delete button only opens the existing confirmation; the confirm bar
   // still owns the only delete dispatch, and the row menu wiring is intact.
-  assert.ok(source.includes('onClick={() => setConfirmDelete(scene.name)}'));
-  assert.ok(source.includes("onClick={() => { submitAction('delete', scene.name); }}"));
-  assert.ok(source.includes('{confirmDelete === scene.name ? ('));
-  assert.ok(source.includes('onContextMenu={event => { openRowMenu(scene.name, event); }}'));
-  assert.ok(source.includes("onClick={() => { submitAction('restore', scene.name); }}"));
+  assert.ok(source.includes('onDeleteRequest={name => setConfirmDelete(name)}'));
+  assert.ok(row.includes('onClick={onDeleteRequest}'));
+  assert.ok(source.includes("onConfirmDelete={name => { submitAction('delete', name); }}"));
+  assert.ok(row.includes('onClick={onConfirmDelete}'));
+  assert.ok(row.includes('confirming={confirmDelete === scene.name}'));
+  assert.ok(row.includes('{confirming ? ('));
+  assert.ok(source.includes('onContextMenu={openRowMenu}'));
+  assert.ok(row.includes('onContextMenu={event => { onContextMenu(scene.name, event); }}'));
+  assert.ok(source.includes("onRestore={name => { submitAction('restore', name); }}"));
+  assert.ok(row.includes('onClick={onRestore}'));
   // The row menu's confirmDelete branch and its switch actions stay untouched.
   assert.ok(source.includes("if (current.phase === 'confirmDelete') {"));
   assert.ok(source.includes("setMenu({ ...current, phase: 'confirmDelete' });"));
@@ -129,9 +138,9 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
   // fresh-read confirmation, not through either keyboard key.
   assert.ok(source.includes('setActiveScene(documentLabel, current.name);'));
   assert.ok(source.includes('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));'));
-  assert.ok(source.includes('const isActive = active === scene.name;'));
-  assert.ok(source.includes('aria-current={isActive ? \'true\' : undefined}'));
-  assert.ok(source.includes('data-active={isActive ? \'true\' : undefined}'));
+  assert.ok(row.includes('const isActive = active === scene.name;'));
+  assert.ok(row.includes('aria-current={isActive ? \'true\' : undefined}'));
+  assert.ok(row.includes('data-active={isActive ? \'true\' : undefined}'));
 });
 
 test('focus-visible and keyboard entry stay inside the Scenes panel stylesheet', async () => {

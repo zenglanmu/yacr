@@ -168,6 +168,7 @@ test('the focus glue moves focus only to the enabled target and never clicks', (
 
 test('the panel wires navigation to the enabled row main buttons only', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const focus = await readModule('domains/concept/scene-row-focus.ts');
 
   assert.ok(source.includes("import { sceneRowFocusByKey } from './scene-row-focus.ts';"));
@@ -246,46 +247,58 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   // The main button carries the row name, the arrow shortcut list and the same
   // single key binding; native activation stays untouched (no extra onClick,
   // no click dispatch).
-  const buttonStart = source.indexOf('className="concept-scenespanel__scene"');
-  const buttonEnd = source.indexOf('className="concept-scenespanel__delete"', buttonStart);
+  const buttonStart = row.indexOf('className="concept-scenespanel__scene"');
+  const buttonEnd = row.indexOf('className="concept-scenespanel__delete"', buttonStart);
   assert.ok(buttonStart > 0 && buttonEnd > buttonStart);
-  const button = source.slice(buttonStart, buttonEnd);
-  assert.ok(button.includes('data-scene-name={scene.name}'));
+  const button = row.slice(buttonStart, buttonEnd);
+  assert.ok(button.includes('data-scene-name={name}'));
   assert.ok(button.includes('disabled={restoreDisabled}'));
   assert.ok(button.includes('title={canScene ? t(\'concept.scenes.restore\') : unavailableTitle}'));
   assert.ok(button.includes("aria-keyshortcuts={renameKeyReady ? 'ArrowUp ArrowDown Home End F2 Delete' : deleteKeyReady ? 'Delete' : undefined}"));
-  assert.ok(button.includes('onKeyDown={event => { rowKeyDown(scene.name, event); }}'));
-  assert.ok(button.includes("onClick={() => { submitAction('restore', scene.name); }}"));
+  assert.ok(button.includes('onKeyDown={onRowKeyDown}'));
+  assert.ok(button.includes('onClick={onRestore}'));
   assert.equal(button.split('onClick=').length - 1, 1);
   assert.equal(button.split('onKeyDown=').length - 1, 1);
   assert.ok(!button.includes('.click('));
-  assert.equal(source.split('onKeyDown={event => { rowKeyDown(scene.name, event); }}').length - 1, 1);
+  assert.equal(row.split('onRowKeyDown={event => { onRowKeyDown(scene.name, event); }}').length - 1, 1);
+  assert.equal(source.split('onRowKeyDown={rowKeyDown}').length - 1, 1);
+  assert.ok(source.includes("onRestore={name => { submitAction('restore', name); }}"));
 
   // The list/row and the row's other controls keep their own keys; delete,
   // confirm, rename and play stay unchanged.
-  const listAt = source.indexOf('className="concept-scenespanel__list"');
-  const listOpen = source.slice(source.lastIndexOf('<ul', listAt), source.indexOf('>', listAt) + 1);
+  const listAt = row.indexOf('className="concept-scenespanel__list"');
+  const listOpen = row.slice(row.lastIndexOf('<ul', listAt), row.indexOf('>', listAt) + 1);
   assert.ok(!listOpen.includes('onKeyDown'));
-  const rowAt = source.indexOf('className="concept-scenespanel__row"');
-  const rowOpen = source.slice(source.lastIndexOf('<li', rowAt), source.indexOf('>', rowAt) + 1);
+  const rowAt = row.indexOf('className="concept-scenespanel__row"');
+  const rowOpen = row.slice(row.lastIndexOf('<li', rowAt), row.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'));
   for (const needle of [
-    'onClick={() => setConfirmDelete(scene.name)}',
-    "onClick={() => { submitAction('delete', scene.name); }}",
-    'confirmDelete === scene.name ? (',
-    'renaming === scene.name ? (',
     "if (submitAction('rename', renaming, target)) setRenameProblem(null);",
     'renameActiveScene(documentLabel, current.name, stored)',
     'setActiveScene(documentLabel, current.name);',
     'syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));',
-    "const isActive = active === scene.name;",
-    "aria-current={isActive ? 'true' : undefined}",
-    "data-active={isActive ? 'true' : undefined}",
+    'onDeleteRequest={name => setConfirmDelete(name)}',
+    "onConfirmDelete={name => { submitAction('delete', name); }}",
+    'onCancelDelete={() => setConfirmDelete(null)}',
     'const startPlayback = () => {',
     'const stopPlayback = () => {',
     "{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}",
   ]) {
     assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    'confirmDelete === scene.name',
+    'renaming === scene.name',
+    '{confirming ? (',
+    '{renaming ? (',
+    "const isActive = active === scene.name;",
+    "aria-current={isActive ? 'true' : undefined}",
+    "data-active={isActive ? 'true' : undefined}",
+    'onClick={onDeleteRequest}',
+    'onClick={onConfirmDelete}',
+    'onClick={onCancelDelete}',
+  ]) {
+    assert.ok(row.includes(needle), needle);
   }
 
   // One read site and one command funnel remain; navigation adds no IPC,

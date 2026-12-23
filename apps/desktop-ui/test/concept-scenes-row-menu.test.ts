@@ -238,16 +238,19 @@ test('the panel builds the shared menu from the shared active store and row fact
 
 test('a real row opens the controlled menu without restoring or changing active', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   // Only the real row and the overlay itself carry a context-menu handler.
   assert.equal(source.split('onContextMenu={').length - 1, 1);
-  assert.ok(source.includes('onContextMenu={event => { openRowMenu(scene.name, event); }}'));
+  assert.ok(source.includes('onContextMenu={openRowMenu}'));
   assert.equal(menuSource.split('onContextMenu={').length - 1, 1);
   assert.ok(menuSource.includes('onContextMenu={event => event.preventDefault()}'));
-  assert.equal(source.split('openRowMenu(scene.name, event)').length - 1, 1);
+  assert.equal(row.split('onContextMenu={event => { onContextMenu(scene.name, event); }}').length - 1, 1);
+  assert.equal(row.split('onContextMenu={').length - 1, 2);
+  assert.equal(source.split('openRowMenu(scene.name, event)').length - 1, 0);
   assert.match(
-    source,
-    /<li[\s\S]*?className="concept-scenespanel__row"[\s\S]*?onContextMenu=\{event => \{ openRowMenu\(scene\.name, event\); \}\}/,
+    row,
+    /<li[\s\S]*?className="concept-scenespanel__row"[\s\S]*?onContextMenu=\{onContextMenu\}/,
   );
 
   const openBody = source.slice(
@@ -288,15 +291,21 @@ test('a real row opens the controlled menu without restoring or changing active'
 
   // The row's own restore and delete buttons keep their existing handlers; the
   // inline confirm strip and rename editor are the row's other controls.
-  assert.ok(source.includes("onClick={() => { submitAction('restore', scene.name); }}"));
-  assert.ok(source.includes('onClick={() => setConfirmDelete(scene.name)}'));
-  assert.ok(source.includes('{confirmDelete === scene.name ? ('));
-  assert.ok(source.includes("onClick={() => { submitAction('delete', scene.name); }}"));
-  assert.ok(source.includes('onClick={() => setConfirmDelete(null)}'));
+  assert.ok(source.includes("onRestore={name => { submitAction('restore', name); }}"));
+  assert.ok(row.includes('onClick={onRestore}'));
+  assert.ok(source.includes('onDeleteRequest={name => setConfirmDelete(name)}'));
+  assert.ok(row.includes('onClick={onDeleteRequest}'));
+  assert.ok(row.includes('confirming={confirmDelete === scene.name}'));
+  assert.ok(row.includes('{confirming ? ('));
+  assert.ok(source.includes("onConfirmDelete={name => { submitAction('delete', name); }}"));
+  assert.ok(row.includes('onClick={onConfirmDelete}'));
+  assert.ok(source.includes('onCancelDelete={() => setConfirmDelete(null)}'));
+  assert.ok(row.includes('onClick={onCancelDelete}'));
 });
 
 test('the menu actions reuse the panel handlers and delete confirms before dispatch', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const runBody = source.slice(
     source.indexOf('const runRowMenu ='),
     source.indexOf('const problemText ='),
@@ -357,8 +366,10 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
 
   // Rename is now available on every row: the editor is keyed by the row name
   // only, while the confirmed read still re-keys only a matching active row.
-  assert.ok(source.includes('{renaming === scene.name ? ('));
+  assert.ok(row.includes('{renaming ? ('));
+  assert.ok(row.includes('renaming={renaming === scene.name}'));
   assert.ok(!source.includes('isActive && renaming === scene.name'));
+  assert.ok(!row.includes('isActive && renaming === scene.name'));
   assert.ok(source.includes('if (submitAction(\'rename\', renaming, target)) setRenameProblem(null);'));
   assert.ok(source.includes('renameActiveScene(documentLabel, current.name, stored)'));
   // The bottom Rename button keeps its active-only gate and markup.
@@ -550,16 +561,25 @@ test('the row menu copy is bilingual and free of product or development wording'
 
 test('the existing delete confirmation strip and Scene Tabs menu do not regress', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const row = await readModule('domains/concept/ScenePanelRow.tsx');
   for (const needle of [
-    'onClick={() => setConfirmDelete(scene.name)}',
-    '{confirmDelete === scene.name ? (',
-    "t('concept.scenes.delete_confirm', { name: scene.name })",
-    "className=\"concept-scenespanel__confirm-yes\"",
-    "onClick={() => { submitAction('delete', scene.name); }}",
-    "className=\"concept-scenespanel__confirm-no\"",
-    'onClick={() => setConfirmDelete(null)}',
+    'onDeleteRequest={name => setConfirmDelete(name)}',
+    "onConfirmDelete={name => { submitAction('delete', name); }}",
+    'onCancelDelete={() => setConfirmDelete(null)}',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'onClick={onDeleteRequest}',
+    'onClick={onConfirmDelete}',
+    'onClick={onCancelDelete}',
+    'confirming={confirmDelete === scene.name}',
+    '{confirming ? (',
+    "t('concept.scenes.delete_confirm', { name })",
+    "className=\"concept-scenespanel__confirm-yes\"",
+    "className=\"concept-scenespanel__confirm-no\"",
+  ]) {
+    assert.ok(row.includes(needle), needle);
   }
 
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
