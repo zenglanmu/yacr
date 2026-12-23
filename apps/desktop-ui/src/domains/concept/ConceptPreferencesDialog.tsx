@@ -4,9 +4,10 @@
 // real `recoveryInterval` seconds and `formatNoticeEnabled` switch,
 // Compatibility edits the real boolean `zoomWheel`, Files edits the real
 // `supportFileSearchPaths` list, and Workspace edits the local toolbar
-// preferences. The settings values are read from `cad_settings` on open into a
-// local draft; OK writes each changed real key through `cad_set_setting` and
-// only closes after the host confirms the read-back. Cancel, the title-bar X
+// preferences plus the real root navigation/ViewCube switches. The settings
+// values are read from `cad_settings` on open into a local draft; OK writes each
+// changed real key through `cad_set_setting` and only closes after the host
+// confirms the read-back. Cancel, the title-bar X
 // and a backdrop click discard the draft. Reset Workspace is an action: it
 // resets the real toolbar/tray stores immediately and keeps the staged settings
 // fields. The Workspace Getting Started / Large Tool Set checkboxes write the
@@ -41,10 +42,13 @@ import {
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesNavbarVisible,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
   withConceptPreferencesSupportPaths,
+  withConceptPreferencesViewCubeIn2d,
+  withConceptPreferencesViewCubeIn3d,
   withConceptPreferencesZoomWheel,
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
@@ -84,6 +88,9 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   grid: null,
   crosshairSize: null,
   pickboxSize: null,
+  navbarVisible: null,
+  viewCubeIn2d: null,
+  viewCubeIn3d: null,
 });
 
 function unavailable(t: Translator): string {
@@ -483,6 +490,9 @@ interface PreferencesPageControls {
   readonly onCrosshairSizeText: (value: string) => void;
   readonly onPickboxSizeText: (value: string) => void;
   readonly onSupportPaths: (paths: readonly string[]) => void;
+  readonly onNavbarVisible: (value: boolean) => void;
+  readonly onViewCubeIn2d: (value: boolean) => void;
+  readonly onViewCubeIn3d: (value: boolean) => void;
   readonly onReset: () => void;
 }
 
@@ -547,7 +557,12 @@ function renderPage(
         <ConceptWorkspacePage
           t={t}
           draft={draft}
+          busy={controls.busy}
+          settingsReady={controls.settingsReady}
           onLargeToolIcons={controls.onLargeToolIcons}
+          onNavbarVisible={controls.onNavbarVisible}
+          onViewCubeIn2d={controls.onViewCubeIn2d}
+          onViewCubeIn3d={controls.onViewCubeIn3d}
           onReset={controls.onReset}
         />
       );
@@ -713,6 +728,9 @@ function PreferencesWindow() {
     onCrosshairSizeText: value => setDraft(current => withConceptPreferencesCrosshairSizeText(current, value)),
     onPickboxSizeText: value => setDraft(current => withConceptPreferencesPickboxSizeText(current, value)),
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
+    onNavbarVisible: value => setDraft(current => withConceptPreferencesNavbarVisible(current, value)),
+    onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
+    onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),
     onReset: resetWorkspace,
   };
 

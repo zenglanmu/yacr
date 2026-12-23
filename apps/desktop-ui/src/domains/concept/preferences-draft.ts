@@ -24,6 +24,12 @@
 // `crosshairPercent`, while `cad_set_setting` accepts it under the write key
 // `crosshairSize`; the draft stores the text the user sees and the plan writes
 // the write keys only.
+//
+// The Workspace page also edits three real root navigation booleans:
+// `navbarVisible`, `viewCubeIn2d` and `viewCubeIn3d`. The `cad_settings`
+// snapshot reports those same camelCase keys; the page never touches the
+// derived ViewCube display bitmask directly. They are staged in this draft
+// like the other settings and Reset Workspace leaves them untouched.
 import {
   conceptToolbarPrefsSnapshot,
   resetConceptToolbarVisibility,
@@ -53,6 +59,9 @@ export const ZOOM_WHEEL_SETTING = 'zoomWheel';
 export const GRID_SETTING = 'grid';
 export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';
 export const PICKBOX_SIZE_SETTING = 'pickboxSize';
+export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
+export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
+export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
 
 /** The read field `cad_settings` reports the crosshair size under. */
 export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
@@ -87,6 +96,12 @@ export interface ConceptPreferencesSettings {
   readonly crosshairSize: number | null;
   /** `pickboxSize` as whole pixels 1..50, or `null` when not reported. */
   readonly pickboxSize: number | null;
+  /** Root `navbarVisible` boolean, or `null` when not reported. */
+  readonly navbarVisible: boolean | null;
+  /** Root `viewCubeIn2d` boolean, or `null` when not reported. */
+  readonly viewCubeIn2d: boolean | null;
+  /** Root `viewCubeIn3d` boolean, or `null` when not reported. */
+  readonly viewCubeIn3d: boolean | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -125,6 +140,21 @@ export type ConceptPreferenceWrite =
     readonly field: typeof PICKBOX_SIZE_SETTING;
     readonly key: typeof PICKBOX_SIZE_SETTING;
     readonly value: number;
+  }
+  | {
+    readonly field: typeof NAVBAR_VISIBLE_SETTING;
+    readonly key: typeof NAVBAR_VISIBLE_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof VIEW_CUBE_IN_2D_SETTING;
+    readonly key: typeof VIEW_CUBE_IN_2D_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof VIEW_CUBE_IN_3D_SETTING;
+    readonly key: typeof VIEW_CUBE_IN_3D_SETTING;
+    readonly value: boolean;
   };
 
 /** The staged edits of one window session. */
@@ -141,6 +171,12 @@ export interface ConceptPreferencesDraft {
   readonly crosshairSizeText: string | null;
   /** Exact pixel text, or `null` when the host did not report the key. */
   readonly pickboxSizeText: string | null;
+  /** Staged navigation-bar checkbox, or `null` when not reported. */
+  readonly navbarVisible: boolean | null;
+  /** Staged 2D ViewCube checkbox, or `null` when not reported. */
+  readonly viewCubeIn2d: boolean | null;
+  /** Staged 3D ViewCube checkbox, or `null` when not reported. */
+  readonly viewCubeIn3d: boolean | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
@@ -168,6 +204,9 @@ export interface ConceptPreferencesStagedSettings {
   readonly grid: boolean | null;
   readonly crosshairSizeText: string | null;
   readonly pickboxSizeText: string | null;
+  readonly navbarVisible: boolean | null;
+  readonly viewCubeIn2d: boolean | null;
+  readonly viewCubeIn3d: boolean | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
@@ -247,6 +286,9 @@ export function conceptPreferencesSettingsFrom(
   const grid = snapshot?.[GRID_SETTING];
   const crosshair = snapshot?.[CROSSHAIR_PERCENT_FIELD];
   const pickbox = snapshot?.[PICKBOX_SIZE_SETTING];
+  const navbar = snapshot?.[NAVBAR_VISIBLE_SETTING];
+  const viewCubeIn2d = snapshot?.[VIEW_CUBE_IN_2D_SETTING];
+  const viewCubeIn3d = snapshot?.[VIEW_CUBE_IN_3D_SETTING];
   return Object.freeze({
     recoverySeconds,
     zoomWheel: typeof zoom === 'boolean' ? zoom : null,
@@ -259,6 +301,9 @@ export function conceptPreferencesSettingsFrom(
       CROSSHAIR_SIZE_MAX,
     ),
     pickboxSize: settingsBoundedInteger(pickbox, PICKBOX_SIZE_MIN, PICKBOX_SIZE_MAX),
+    navbarVisible: typeof navbar === 'boolean' ? navbar : null,
+    viewCubeIn2d: typeof viewCubeIn2d === 'boolean' ? viewCubeIn2d : null,
+    viewCubeIn3d: typeof viewCubeIn3d === 'boolean' ? viewCubeIn3d : null,
   });
 }
 
@@ -280,6 +325,9 @@ export function conceptPreferencesDraftFrom(
     pickboxSizeText: settings.pickboxSize === null || settings.pickboxSize === undefined
       ? null
       : String(settings.pickboxSize),
+    navbarVisible: settings.navbarVisible ?? null,
+    viewCubeIn2d: settings.viewCubeIn2d ?? null,
+    viewCubeIn3d: settings.viewCubeIn3d ?? null,
   });
 }
 
@@ -306,6 +354,9 @@ export function withConceptPreferencesSettings(
     && draft.grid === grid
     && draft.crosshairSizeText === crosshairSizeText
     && draft.pickboxSizeText === pickboxSizeText
+    && draft.navbarVisible === settings.navbarVisible
+    && draft.viewCubeIn2d === settings.viewCubeIn2d
+    && draft.viewCubeIn3d === settings.viewCubeIn3d
   ) {
     return draft;
   }
@@ -318,6 +369,9 @@ export function withConceptPreferencesSettings(
     grid,
     crosshairSizeText,
     pickboxSizeText,
+    navbarVisible: settings.navbarVisible,
+    viewCubeIn2d: settings.viewCubeIn2d,
+    viewCubeIn3d: settings.viewCubeIn3d,
   });
 }
 
@@ -409,6 +463,33 @@ export function withConceptPreferencesPickboxSizeText(
 ): ConceptPreferencesDraft {
   if (draft.pickboxSizeText === null || draft.pickboxSizeText === value) return draft;
   return Object.freeze({ ...draft, pickboxSizeText: value });
+}
+
+/** Stage the navigation-bar checkbox; unavailable stays untouched. */
+export function withConceptPreferencesNavbarVisible(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.navbarVisible === null || draft.navbarVisible === value) return draft;
+  return Object.freeze({ ...draft, navbarVisible: value });
+}
+
+/** Stage the 2D ViewCube checkbox; unavailable stays untouched. */
+export function withConceptPreferencesViewCubeIn2d(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.viewCubeIn2d === null || draft.viewCubeIn2d === value) return draft;
+  return Object.freeze({ ...draft, viewCubeIn2d: value });
+}
+
+/** Stage the 3D ViewCube checkbox; unavailable stays untouched. */
+export function withConceptPreferencesViewCubeIn3d(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.viewCubeIn3d === null || draft.viewCubeIn3d === value) return draft;
+  return Object.freeze({ ...draft, viewCubeIn3d: value });
 }
 
 function replaceSupportPaths(
@@ -548,6 +629,39 @@ export function conceptPreferencesWrites(
       });
     }
   }
+  if (
+    baseline.navbarVisible !== null
+    && draft.navbarVisible !== null
+    && draft.navbarVisible !== baseline.navbarVisible
+  ) {
+    writes.push({
+      field: NAVBAR_VISIBLE_SETTING,
+      key: NAVBAR_VISIBLE_SETTING,
+      value: draft.navbarVisible,
+    });
+  }
+  if (
+    baseline.viewCubeIn2d !== null
+    && draft.viewCubeIn2d !== null
+    && draft.viewCubeIn2d !== baseline.viewCubeIn2d
+  ) {
+    writes.push({
+      field: VIEW_CUBE_IN_2D_SETTING,
+      key: VIEW_CUBE_IN_2D_SETTING,
+      value: draft.viewCubeIn2d,
+    });
+  }
+  if (
+    baseline.viewCubeIn3d !== null
+    && draft.viewCubeIn3d !== null
+    && draft.viewCubeIn3d !== baseline.viewCubeIn3d
+  ) {
+    writes.push({
+      field: VIEW_CUBE_IN_3D_SETTING,
+      key: VIEW_CUBE_IN_3D_SETTING,
+      value: draft.viewCubeIn3d,
+    });
+  }
   return { writes, error: null };
 }
 
@@ -592,5 +706,8 @@ export function resetConceptWorkspace(
     grid: keep.grid ?? null,
     crosshairSizeText: keep.crosshairSizeText ?? null,
     pickboxSizeText: keep.pickboxSizeText ?? null,
+    navbarVisible: keep.navbarVisible ?? null,
+    viewCubeIn2d: keep.viewCubeIn2d ?? null,
+    viewCubeIn3d: keep.viewCubeIn3d ?? null,
   });
 }

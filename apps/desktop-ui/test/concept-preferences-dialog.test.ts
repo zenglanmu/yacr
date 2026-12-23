@@ -55,6 +55,9 @@ const NO_SETTINGS = Object.freeze({
   grid: null,
   crosshairSize: null,
   pickboxSize: null,
+  navbarVisible: null,
+  viewCubeIn2d: null,
+  viewCubeIn3d: null,
 });
 
 async function fixture() {
@@ -101,6 +104,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     grid: null,
     crosshairSizeText: null,
     pickboxSizeText: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
@@ -112,6 +118,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     grid: null,
     crosshairSizeText: null,
     pickboxSizeText: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
     largeToolIcons: true,
@@ -122,6 +131,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     grid: null,
     crosshairSizeText: null,
     pickboxSizeText: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   restoreDefaults();
 });
@@ -172,6 +184,9 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     grid: null,
     crosshairSizeText: null,
     pickboxSizeText: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();

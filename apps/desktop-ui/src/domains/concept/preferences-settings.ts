@@ -18,8 +18,11 @@ import {
 import {
   CROSSHAIR_SIZE_SETTING,
   GRID_SETTING,
+  NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
+  VIEW_CUBE_IN_2D_SETTING,
+  VIEW_CUBE_IN_3D_SETTING,
   ZOOM_WHEEL_SETTING,
   conceptPreferencesSettingsFrom,
 } from './preferences-draft.ts';
@@ -59,6 +62,18 @@ export function conceptPreferenceWriteVisible(
       return mapped.crosshairSize === write.value;
     case PICKBOX_SIZE_SETTING:
       return mapped.pickboxSize === write.value;
+    case NAVBAR_VISIBLE_SETTING: {
+      const value = settings?.[NAVBAR_VISIBLE_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case VIEW_CUBE_IN_2D_SETTING: {
+      const value = settings?.[VIEW_CUBE_IN_2D_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case VIEW_CUBE_IN_3D_SETTING: {
+      const value = settings?.[VIEW_CUBE_IN_3D_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
     default:
       return false;
   }

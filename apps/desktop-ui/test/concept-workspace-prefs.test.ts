@@ -42,6 +42,9 @@ const NO_SETTINGS = Object.freeze({
   grid: null,
   crosshairSize: null,
   pickboxSize: null,
+  navbarVisible: null,
+  viewCubeIn2d: null,
+  viewCubeIn3d: null,
 });
 
 function restoreDefaults() {
@@ -131,6 +134,9 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     zoomWheel: true,
     formatNoticeEnabled: false,
     supportPaths: ['/opt/support'],
+    navbarVisible: false,
+    viewCubeIn2d: true,
+    viewCubeIn3d: false,
   };
   const draft = resetConceptWorkspace(kept);
 
@@ -147,6 +153,9 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     grid: null,
     crosshairSizeText: null,
     pickboxSizeText: null,
+    navbarVisible: false,
+    viewCubeIn2d: true,
+    viewCubeIn3d: false,
   });
   off();
   restoreDefaults();
@@ -229,9 +238,18 @@ test('the Workspace page binds both switches to the shared store through useSync
   assert.match(page, /onChange=\{event => onLargeToolIcons\(event\.target\.checked\)\}/);
   assert.match(page, /onClick=\{onReset\}/);
 
-  assert.doesNotMatch(page, /disabled/, 'the switches are live, never disabled placeholders');
-  assert.doesNotMatch(page, /title=/, 'no unavailable tooltip replaces a real control');
-  assert.doesNotMatch(page, /unavailable\(/);
+  const liveRows = page.slice(
+    page.indexOf('concept.preferences.workspace.toolbars_section'),
+    page.indexOf('concept.preferences.workspace.reset_section'),
+  );
+  assert.doesNotMatch(liveRows, /disabled/, 'the toolbar switches are live, never disabled placeholders');
+  assert.doesNotMatch(liveRows, /title=/, 'no unavailable tooltip replaces a real toolbar switch');
+  assert.doesNotMatch(liveRows, /unavailable\(/);
+  const optionsRow = page.slice(
+    page.indexOf('id="concept-preferences-large-tool-buttons"'),
+    page.indexOf('concept.preferences.workspace.navigation_section'),
+  );
+  assert.doesNotMatch(optionsRow, /disabled/, 'the large tool buttons choice stays live');
   assert.doesNotMatch(page, /aria-hidden="true"/, 'the checkbox labels stay exposed');
   assert.doesNotMatch(page, /useState/);
   assert.doesNotMatch(page, /localStorage|invoke\(|cad_command|shell\.submitCommand|createPortal/);
@@ -242,11 +260,14 @@ test('the Preferences window mounts the extracted Workspace page with live wirin
   assert.match(dialog, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
   assert.match(
     dialog,
-    /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
+    /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+busy=\{controls\.busy\}\s+settingsReady=\{controls\.settingsReady\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onNavbarVisible=\{controls\.onNavbarVisible\}\s+onViewCubeIn2d=\{controls\.onViewCubeIn2d\}\s+onViewCubeIn3d=\{controls\.onViewCubeIn3d\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
   );
   assert.doesNotMatch(dialog, /function WorkspacePage\(/);
   assert.match(dialog, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(dialog, /withConceptPreferencesLargeToolIcons\(current, value\)/);
+  assert.match(dialog, /withConceptPreferencesNavbarVisible\(current, value\)/);
+  assert.match(dialog, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
+  assert.match(dialog, /withConceptPreferencesViewCubeIn3d\(current, value\)/);
   assert.match(dialog, /applyConceptPreferencesToolbarDraft\(draft\)/);
 });
 
@@ -308,10 +329,13 @@ test('the Workspace switches reuse the measured checkbox rows and labelled contr
   assert.match(page, /className="concept-preferences__check"/);
   assert.match(page, /className="concept-preferences__label"/);
 
-  const ids = [...page.matchAll(/<input\s+id="(concept-preferences-[a-z-]+)"\s+type="checkbox"/g)]
+  const ids = [...page.matchAll(/<input\s+id="(concept-preferences-[a-z0-9-]+)"\s+type="checkbox"/g)]
     .map(match => match[1]);
   assert.deepEqual(ids, [
     'concept-preferences-large-tool-buttons',
+    'concept-preferences-show-navbar',
+    'concept-preferences-show-viewcube-2d',
+    'concept-preferences-show-viewcube-3d',
     'concept-preferences-show-getting-started',
     'concept-preferences-show-large-tool-set',
   ]);

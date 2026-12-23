@@ -1,10 +1,16 @@
-// Preferences > Workspace: tool palette display options and toolbar visibility.
+// Preferences > Workspace: tool palette display options, toolbar visibility and
+// the real navigation/ViewCube visibility switches.
 //
 // "Use large tool buttons" stays in the staged draft: OK commits it and
 // Cancel discards it. The Getting Started and Large Tool Set checkboxes write
 // the shared toolbar-prefs store immediately (the same writer the Toolbars
 // window uses) and read it through `useSyncExternalStore`, so hiding from
 // either window and Reset Workspace update both surfaces at once.
+//
+// The navigation-bar and 2D/3D ViewCube switches are real root settings in
+// the same staged draft as the other Preferences pages: they are read from
+// `cad_settings`, written through the shared OK path and disabled with the
+// neutral unavailable title when the host does not report the key.
 import React, { useSyncExternalStore } from 'react';
 import type { Translator } from '../../i18n.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
@@ -14,15 +20,29 @@ import {
   subscribeConceptToolbarPrefs,
 } from './toolbar-prefs.ts';
 
+function unavailable(t: Translator): string {
+  return t('concept.preferences.unavailable');
+}
+
 export function ConceptWorkspacePage({
   t,
   draft,
+  busy,
+  settingsReady,
   onLargeToolIcons,
+  onNavbarVisible,
+  onViewCubeIn2d,
+  onViewCubeIn3d,
   onReset,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
+  readonly busy: boolean;
+  readonly settingsReady: boolean;
   readonly onLargeToolIcons: (value: boolean) => void;
+  readonly onNavbarVisible: (value: boolean) => void;
+  readonly onViewCubeIn2d: (value: boolean) => void;
+  readonly onViewCubeIn3d: (value: boolean) => void;
   readonly onReset: () => void;
 }) {
   const prefs = useSyncExternalStore(
@@ -32,6 +52,18 @@ export function ConceptWorkspacePage({
   );
   const gettingStartedVisible = !prefs.hidden.includes('gettingStarted');
   const largeToolSetVisible = !prefs.hidden.includes('largeToolSet');
+  const navbarAvailable = settingsReady && draft.navbarVisible !== null;
+  const viewCube2dAvailable = settingsReady && draft.viewCubeIn2d !== null;
+  const viewCube3dAvailable = settingsReady && draft.viewCubeIn3d !== null;
+  const navbarTitle = navbarAvailable
+    ? t('concept.preferences.workspace.show_navbar')
+    : unavailable(t);
+  const viewCube2dTitle = viewCube2dAvailable
+    ? t('concept.preferences.workspace.show_viewcube_2d')
+    : unavailable(t);
+  const viewCube3dTitle = viewCube3dAvailable
+    ? t('concept.preferences.workspace.show_viewcube_3d')
+    : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -46,6 +78,63 @@ export function ConceptWorkspacePage({
           />
           <label htmlFor="concept-preferences-large-tool-buttons" className="concept-preferences__label">
             {t('concept.preferences.workspace.large_tool_buttons')}
+          </label>
+        </div>
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.workspace.navigation_section')}</h3>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-show-navbar"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.navbarVisible === true}
+            disabled={!navbarAvailable || busy}
+            title={navbarTitle}
+            onChange={event => onNavbarVisible(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-show-navbar"
+            className={`concept-preferences__label${navbarAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={navbarTitle}
+          >
+            {t('concept.preferences.workspace.show_navbar')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-show-viewcube-2d"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.viewCubeIn2d === true}
+            disabled={!viewCube2dAvailable || busy}
+            title={viewCube2dTitle}
+            onChange={event => onViewCubeIn2d(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-show-viewcube-2d"
+            className={`concept-preferences__label${viewCube2dAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={viewCube2dTitle}
+          >
+            {t('concept.preferences.workspace.show_viewcube_2d')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-show-viewcube-3d"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.viewCubeIn3d === true}
+            disabled={!viewCube3dAvailable || busy}
+            title={viewCube3dTitle}
+            onChange={event => onViewCubeIn3d(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-show-viewcube-3d"
+            className={`concept-preferences__label${viewCube3dAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={viewCube3dTitle}
+          >
+            {t('concept.preferences.workspace.show_viewcube_3d')}
           </label>
         </div>
       </section>

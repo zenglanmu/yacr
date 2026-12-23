@@ -43,10 +43,13 @@ import {
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesNavbarVisible,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
   withConceptPreferencesSupportPaths,
+  withConceptPreferencesViewCubeIn2d,
+  withConceptPreferencesViewCubeIn3d,
   withConceptPreferencesZoomWheel,
 } from '../src/domains/concept/preferences-draft.ts';
 import {
@@ -66,6 +69,9 @@ function makeSettings(overrides = {}) {
     grid: true,
     crosshairSize: 60,
     pickboxSize: 12,
+    navbarVisible: true,
+    viewCubeIn2d: true,
+    viewCubeIn3d: true,
     ...overrides,
   });
 }
@@ -79,6 +85,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     grid: true,
     crosshairPercent: 60,
     pickboxSize: 12,
+    navbarVisible: false,
+    viewCubeIn2d: true,
+    viewCubeIn3d: false,
   }), {
     recoverySeconds: 90,
     zoomWheel: true,
@@ -87,6 +96,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     grid: true,
     crosshairSize: 60,
     pickboxSize: 12,
+    navbarVisible: false,
+    viewCubeIn2d: true,
+    viewCubeIn3d: false,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: 0,
@@ -96,6 +108,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     grid: false,
     crosshairPercent: 100,
     pickboxSize: 50,
+    navbarVisible: true,
+    viewCubeIn2d: false,
+    viewCubeIn3d: true,
   }), {
     recoverySeconds: 0,
     zoomWheel: false,
@@ -104,6 +119,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     grid: false,
     crosshairSize: 100,
     pickboxSize: 50,
+    navbarVisible: true,
+    viewCubeIn2d: false,
+    viewCubeIn3d: true,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: RECOVERY_SECONDS_MAX,
@@ -116,6 +134,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     grid: null,
     crosshairSize: null,
     pickboxSize: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   for (const invalid of [-1, 3601, 1.5, 'abc', null, true]) {
     assert.equal(
@@ -176,6 +197,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     grid: null,
     crosshairSize: null,
     pickboxSize: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
 });
 
@@ -223,6 +247,9 @@ test('the draft seeds from real settings and only changed keys become writes', (
     grid: true,
     crosshairSizeText: '60',
     pickboxSizeText: '12',
+    navbarVisible: true,
+    viewCubeIn2d: true,
+    viewCubeIn3d: true,
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -285,6 +312,9 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     grid: null,
     crosshairSize: null,
     pickboxSize: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.deepEqual(draft, {
@@ -296,6 +326,9 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     grid: null,
     crosshairSizeText: null,
     pickboxSizeText: null,
+    navbarVisible: null,
+    viewCubeIn2d: null,
+    viewCubeIn3d: null,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
@@ -305,6 +338,9 @@ test('an unreported key stays unavailable and is never edited or written', () =>
   assert.equal(withConceptPreferencesGrid(draft, true), draft);
   assert.equal(withConceptPreferencesCrosshairSizeText(draft, '60'), draft);
   assert.equal(withConceptPreferencesPickboxSizeText(draft, '12'), draft);
+  assert.equal(withConceptPreferencesNavbarVisible(draft, true), draft);
+  assert.equal(withConceptPreferencesViewCubeIn2d(draft, true), draft);
+  assert.equal(withConceptPreferencesViewCubeIn3d(draft, true), draft);
   assert.deepEqual(addConceptPreferencesSupportPath(draft, '/opt/a'), { draft, error: null });
   assert.equal(removeConceptPreferencesSupportPath(draft, 0), draft);
   assert.equal(moveConceptPreferencesSupportPathUp(draft, 0), draft);
@@ -412,6 +448,9 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       grid: true,
       crosshairSizeText: '60',
       pickboxSizeText: '12',
+      navbarVisible: true,
+      viewCubeIn2d: true,
+      viewCubeIn3d: true,
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -431,6 +470,9 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     grid: true,
     crosshairSizeText: '60',
     pickboxSizeText: '12',
+    navbarVisible: false,
+    viewCubeIn2d: false,
+    viewCubeIn3d: true,
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -441,6 +483,9 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     grid: true,
     crosshairSizeText: '60',
     pickboxSizeText: '12',
+    navbarVisible: false,
+    viewCubeIn2d: false,
+    viewCubeIn3d: true,
   });
 });
 
