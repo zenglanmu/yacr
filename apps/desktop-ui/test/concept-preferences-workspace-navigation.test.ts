@@ -258,7 +258,10 @@ test('Reset Workspace resets toolbar/tray state but keeps staged navigation sett
 test('the Workspace page renders the three navigation checkboxes with real staged wiring', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const draftSource = [
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
+  ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 
   assert.match(page, /export function ConceptWorkspacePage\(/);

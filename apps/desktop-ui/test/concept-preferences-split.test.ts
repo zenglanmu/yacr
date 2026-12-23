@@ -74,6 +74,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   for (const file of [
     await readModule('domains/concept/preferences-dialog.ts'),
     await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
     await readModule('domains/concept/preferences-settings.ts'),
   ]) {
     assert.ok(!file.includes('ConceptPreferencesStaticPages'), 'no cycle back from the store/helpers');
@@ -109,6 +110,7 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
   const filesPage = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
   const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const draftDefaults = await readModule('domains/concept/preferences-draft-defaults.ts');
 
   // Every shared state owner, effect and commit/reset path stays in the window.
   for (const needle of [
@@ -171,4 +173,5 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   assert.doesNotMatch(filesPage, /localStorage|sessionStorage/);
   assert.ok(filesPage.split('\n').length < 1000, 'the Files page stays under the code-file ceiling');
   assert.ok(draftSource.split('\n').length < 1000, 'the draft stays under the code-file ceiling');
+  assert.ok(draftDefaults.split('\n').length < 1000, 'the draft defaults stay under the code-file ceiling');
 });

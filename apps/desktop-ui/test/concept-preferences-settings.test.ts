@@ -706,7 +706,10 @@ test('settle reports stale when the read-back never matches and failed keeps the
 
 test('Preferences reads settings on open and writes each changed key through cad_set_setting', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const draftSource = [
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
+  ].join('\n');
 
   assert.match(source, /import \{ readSettings, writeSetting \} from '\.\.\/\.\.\/options\/options\.ts';/);
   assert.match(source, /import \{ invoke \} from '\.\.\/\.\.\/host\/invoke\.ts';/);

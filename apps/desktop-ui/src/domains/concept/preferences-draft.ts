@@ -62,281 +62,83 @@ import {
   sameSupportPaths,
   supportPathsPayload,
 } from '../../options/options-files.ts';
-import { WGPU_BACKENDS } from '../../options/options.ts';
 import { fontsDirKnown, fontsDirMissing } from '../../options/fonts-dir.ts';
 import { addConceptSupportPath, supportPathsSettingFrom } from './preferences-files.ts';
+import {
+  CROSSHAIR_PERCENT_FIELD,
+  CROSSHAIR_SIZE_MAX,
+  CROSSHAIR_SIZE_MIN,
+  CROSSHAIR_SIZE_SETTING,
+  DEFAULT_RECOVERY_SECONDS,
+  FONTS_DIR_OVERRIDE_FIELD,
+  FONTS_DIR_SETTING,
+  GRID_SETTING,
+  NAVBAR_VISIBLE_SETTING,
+  PICKBOX_SIZE_MAX,
+  PICKBOX_SIZE_MIN,
+  PICKBOX_SIZE_SETTING,
+  RECOVERY_INTERVAL_SETTING,
+  RECOVERY_SECONDS_MAX,
+  VIEW_CUBE_IN_2D_SETTING,
+  VIEW_CUBE_IN_3D_SETTING,
+  WGPU_BACKEND_SETTING,
+  ZOOM_WHEEL_SETTING,
+  frozenSupportPaths,
+  isWgpuBackend,
+  optionalSupportPathsEqual,
+  parseCrosshairSize,
+  parsePickboxSize,
+  parseRecoverySeconds,
+  settingsBoundedInteger,
+  settingsRecoverySeconds,
+} from './preferences-draft-defaults.ts';
+import type {
+  ConceptPreferenceWrite,
+  ConceptPreferencesDraft,
+  ConceptPreferencesPathAddResult,
+  ConceptPreferencesPlan,
+  ConceptPreferencesSettings,
+  ConceptPreferencesStagedSettings,
+  ConceptWgpuBackend,
+} from './preferences-draft-defaults.ts';
 
 export { FORMAT_NOTICE_SETTING };
 export { SUPPORT_FILE_SEARCH_PATHS_KEY };
 
-/** The real settings keys this window reads and writes. */
-export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';
-export const ZOOM_WHEEL_SETTING = 'zoomWheel';
-export const GRID_SETTING = 'grid';
-export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';
-export const PICKBOX_SIZE_SETTING = 'pickboxSize';
-export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
-export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
-export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
-export const WGPU_BACKEND_SETTING = 'wgpu_backend';
-export const FONTS_DIR_SETTING = 'fontsDir';
-export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';
-
-/** The three graphics-backend tokens the Options table and host share. */
-export type ConceptWgpuBackend = 'auto' | 'vulkan' | 'dx12';
-
-/** Whether a value is one of the real graphics-backend wire tokens. */
-export function isWgpuBackend(value: unknown): value is ConceptWgpuBackend {
-  return typeof value === 'string' && WGPU_BACKENDS.includes(value);
-}
-
-/** The selectable backend tokens in the Options table's order. */
-export const WGPU_BACKEND_CHOICES: readonly ConceptWgpuBackend[] = Object.freeze(
-  WGPU_BACKENDS.filter(isWgpuBackend),
-);
-
-/** The read field `cad_settings` reports the crosshair size under. */
-export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
-
-/** Recovery snapshot ceiling, in seconds (the host key's inclusive maximum). */
-export const RECOVERY_SECONDS_MAX = 3600;
-
-/** Crosshair span in whole percent (the Options field's inclusive range). */
-export const CROSSHAIR_SIZE_MIN = 1;
-export const CROSSHAIR_SIZE_MAX = 100;
-
-/** Pickbox size in whole pixels (the Options field's inclusive range). */
-export const PICKBOX_SIZE_MIN = 1;
-export const PICKBOX_SIZE_MAX = 50;
-
-/** The interval staged when auto-save is checked while it is currently off. */
-export const DEFAULT_RECOVERY_SECONDS = 300;
-
-/** The real settings values the window seeds from `cad_settings`. */
-export interface ConceptPreferencesSettings {
-  /** `recoveryInterval` in seconds, 0..3600, or `null` when not reported. */
-  readonly recoverySeconds: number | null;
-  /** `zoomWheel` as a boolean, or `null` when not reported. */
-  readonly zoomWheel: boolean | null;
-  /** `formatNoticeEnabled` as a boolean, or `null` when not reported. */
-  readonly formatNoticeEnabled: boolean | null;
-  /** `supportFileSearchPaths` in order, or `null` when not reported. */
-  readonly supportPaths: readonly string[] | null;
-  /** `grid` as a boolean, or `null` when not reported. */
-  readonly grid: boolean | null;
-  /** `crosshairPercent` as whole percent 1..100, or `null` when not reported. */
-  readonly crosshairSize: number | null;
-  /** `pickboxSize` as whole pixels 1..50, or `null` when not reported. */
-  readonly pickboxSize: number | null;
-  /** Root `navbarVisible` boolean, or `null` when not reported. */
-  readonly navbarVisible: boolean | null;
-  /** Root `viewCubeIn2d` boolean, or `null` when not reported. */
-  readonly viewCubeIn2d: boolean | null;
-  /** Root `viewCubeIn3d` boolean, or `null` when not reported. */
-  readonly viewCubeIn3d: boolean | null;
-  /** Root `wgpu_backend` token, or `null` when missing or unrecognised. */
-  readonly wgpuBackend: ConceptWgpuBackend | null;
-  /** Effective fonts directory reported under `fontsDir`, or `null`. */
-  readonly fontsDir: string | null;
-  /** Saved fonts override reported under `fontsDirOverride`, or `null`. */
-  readonly fontsDirOverride: string | null;
-  /** Host verdict that the saved fonts choice no longer resolves. */
-  readonly fontsDirMissing: boolean;
-}
-
-/** One changed settings write, in the shape `cad_set_setting` accepts. */
-export type ConceptPreferenceWrite =
-  | {
-    readonly field: typeof RECOVERY_INTERVAL_SETTING;
-    readonly key: typeof RECOVERY_INTERVAL_SETTING;
-    readonly value: number;
-  }
-  | {
-    readonly field: typeof ZOOM_WHEEL_SETTING;
-    readonly key: typeof ZOOM_WHEEL_SETTING;
-    readonly value: boolean;
-  }
-  | {
-    readonly field: typeof FORMAT_NOTICE_SETTING;
-    readonly key: typeof FORMAT_NOTICE_SETTING;
-    readonly value: boolean;
-  }
-  | {
-    readonly field: typeof SUPPORT_FILE_SEARCH_PATHS_KEY;
-    readonly key: typeof SUPPORT_FILE_SEARCH_PATHS_KEY;
-    readonly value: string[];
-  }
-  | {
-    readonly field: typeof GRID_SETTING;
-    readonly key: typeof GRID_SETTING;
-    readonly value: boolean;
-  }
-  | {
-    readonly field: typeof CROSSHAIR_SIZE_SETTING;
-    readonly key: typeof CROSSHAIR_SIZE_SETTING;
-    readonly value: number;
-  }
-  | {
-    readonly field: typeof PICKBOX_SIZE_SETTING;
-    readonly key: typeof PICKBOX_SIZE_SETTING;
-    readonly value: number;
-  }
-  | {
-    readonly field: typeof NAVBAR_VISIBLE_SETTING;
-    readonly key: typeof NAVBAR_VISIBLE_SETTING;
-    readonly value: boolean;
-  }
-  | {
-    readonly field: typeof VIEW_CUBE_IN_2D_SETTING;
-    readonly key: typeof VIEW_CUBE_IN_2D_SETTING;
-    readonly value: boolean;
-  }
-  | {
-    readonly field: typeof VIEW_CUBE_IN_3D_SETTING;
-    readonly key: typeof VIEW_CUBE_IN_3D_SETTING;
-    readonly value: boolean;
-  }
-  | {
-    readonly field: typeof WGPU_BACKEND_SETTING;
-    readonly key: typeof WGPU_BACKEND_SETTING;
-    readonly value: ConceptWgpuBackend;
-  }
-  | {
-    readonly field: typeof FONTS_DIR_SETTING;
-    readonly key: typeof FONTS_DIR_SETTING;
-    readonly value: string;
-  };
-
-/** The staged edits of one window session. */
-export interface ConceptPreferencesDraft {
-  readonly largeToolIcons: boolean;
-  /** Exact seconds text, or `null` when the host did not report the key. */
-  readonly recoverySecondsText: string | null;
-  readonly zoomWheel: boolean | null;
-  readonly formatNoticeEnabled: boolean | null;
-  readonly supportPaths: readonly string[] | null;
-  /** Staged grid checkbox, or `null` when the host did not report the key. */
-  readonly grid: boolean | null;
-  /** Exact percent text, or `null` when the host did not report the key. */
-  readonly crosshairSizeText: string | null;
-  /** Exact pixel text, or `null` when the host did not report the key. */
-  readonly pickboxSizeText: string | null;
-  /** Staged navigation-bar checkbox, or `null` when not reported. */
-  readonly navbarVisible: boolean | null;
-  /** Staged 2D ViewCube checkbox, or `null` when not reported. */
-  readonly viewCubeIn2d: boolean | null;
-  /** Staged 3D ViewCube checkbox, or `null` when not reported. */
-  readonly viewCubeIn3d: boolean | null;
-  /** Staged graphics backend token, or `null` when not reported. */
-  readonly wgpuBackend: ConceptWgpuBackend | null;
-  /** Staged saved fonts override (`''` clears), or `null` when unavailable. */
-  readonly fontsDirOverride: string | null;
-  /** Effective fonts directory for display, from the last real snapshot. */
-  readonly fontsDirEffective: string | null;
-  /** Host verdict for the missing-directory warning. */
-  readonly fontsDirMissing: boolean;
-}
-
-/** The writes a draft implies, plus a local validation error if one exists. */
-export interface ConceptPreferencesPlan {
-  readonly writes: readonly ConceptPreferenceWrite[];
-  readonly error:
-    | 'invalid_recovery_seconds'
-    | 'invalid_crosshair_size'
-    | 'invalid_pickbox_size'
-    | null;
-}
-
-/** The result of staging one path add. */
-export interface ConceptPreferencesPathAddResult {
-  readonly draft: ConceptPreferencesDraft;
-  readonly error: string | null;
-}
-
-/** The settings fields kept across a Workspace reset. */
-export interface ConceptPreferencesStagedSettings {
-  readonly recoverySecondsText: string | null;
-  readonly zoomWheel: boolean | null;
-  readonly formatNoticeEnabled: boolean | null;
-  readonly supportPaths: readonly string[] | null;
-  readonly grid: boolean | null;
-  readonly crosshairSizeText: string | null;
-  readonly pickboxSizeText: string | null;
-  readonly navbarVisible: boolean | null;
-  readonly viewCubeIn2d: boolean | null;
-  readonly viewCubeIn3d: boolean | null;
-  readonly wgpuBackend: ConceptWgpuBackend | null;
-  readonly fontsDirOverride: string | null;
-  readonly fontsDirEffective: string | null;
-  readonly fontsDirMissing: boolean;
-}
-
-/** Parse an exact whole-second interval in the host's 0..3600 range. */
-export function parseRecoverySeconds(text: string): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const seconds = Number(trimmed);
-  if (!Number.isSafeInteger(seconds)) return null;
-  if (seconds < 0 || seconds > RECOVERY_SECONDS_MAX) return null;
-  return seconds;
-}
-
-function settingsRecoverySeconds(value: unknown): number | null {
-  if (typeof value === 'number') {
-    if (!Number.isInteger(value) || value < 0 || value > RECOVERY_SECONDS_MAX) return null;
-    return value;
-  }
-  if (typeof value === 'string') return parseRecoverySeconds(value);
-  return null;
-}
-
-function parseBoundedIntegerText(
-  text: string,
-  min: number,
-  max: number,
-): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const value = Number(trimmed);
-  if (!Number.isSafeInteger(value)) return null;
-  if (value < min || value > max) return null;
-  return value;
-}
-
-/** Parse the crosshair size text as a whole percent in 1..100. */
-export function parseCrosshairSize(text: string): number | null {
-  return parseBoundedIntegerText(text, CROSSHAIR_SIZE_MIN, CROSSHAIR_SIZE_MAX);
-}
-
-/** Parse the pickbox size text as whole pixels in 1..50. */
-export function parsePickboxSize(text: string): number | null {
-  return parseBoundedIntegerText(text, PICKBOX_SIZE_MIN, PICKBOX_SIZE_MAX);
-}
-
-function settingsBoundedInteger(
-  value: unknown,
-  min: number,
-  max: number,
-): number | null {
-  if (typeof value !== 'number') return null;
-  if (!Number.isInteger(value) || value < min || value > max) return null;
-  return value;
-}
-
-function frozenSupportPaths(
-  paths: readonly string[] | null | undefined,
-): readonly string[] | null {
-  if (paths === null || paths === undefined) return null;
-  return Object.freeze([...paths]);
-}
-
-function optionalSupportPathsEqual(
-  left: readonly string[] | null,
-  right: readonly string[] | null,
-): boolean {
-  if (left === null || right === null) return left === right;
-  return sameSupportPaths(left, right);
-}
+export {
+  CROSSHAIR_PERCENT_FIELD,
+  CROSSHAIR_SIZE_MAX,
+  CROSSHAIR_SIZE_MIN,
+  CROSSHAIR_SIZE_SETTING,
+  DEFAULT_RECOVERY_SECONDS,
+  FONTS_DIR_OVERRIDE_FIELD,
+  FONTS_DIR_SETTING,
+  GRID_SETTING,
+  NAVBAR_VISIBLE_SETTING,
+  PICKBOX_SIZE_MAX,
+  PICKBOX_SIZE_MIN,
+  PICKBOX_SIZE_SETTING,
+  RECOVERY_INTERVAL_SETTING,
+  RECOVERY_SECONDS_MAX,
+  VIEW_CUBE_IN_2D_SETTING,
+  VIEW_CUBE_IN_3D_SETTING,
+  WGPU_BACKEND_CHOICES,
+  WGPU_BACKEND_SETTING,
+  ZOOM_WHEEL_SETTING,
+  isWgpuBackend,
+  parseCrosshairSize,
+  parsePickboxSize,
+  parseRecoverySeconds,
+} from './preferences-draft-defaults.ts';
+export type {
+  ConceptPreferenceWrite,
+  ConceptPreferencesDraft,
+  ConceptPreferencesPathAddResult,
+  ConceptPreferencesPlan,
+  ConceptPreferencesSettings,
+  ConceptPreferencesStagedSettings,
+  ConceptWgpuBackend,
+} from './preferences-draft-defaults.ts';
 
 /** Map the `cad_settings` snapshot to the real keys this window owns. */
 export function conceptPreferencesSettingsFrom(

@@ -374,7 +374,10 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 
-  const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const draftSource = [
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
+  ].join('\n');
   assert.match(draftSource, /snapshot\?\.\[CROSSHAIR_PERCENT_FIELD\]/);
   assert.match(draftSource, /field: CROSSHAIR_SIZE_SETTING,\s*\n\s*key: CROSSHAIR_SIZE_SETTING,/);
   assert.match(draftSource, /field: PICKBOX_SIZE_SETTING,\s*\n\s*key: PICKBOX_SIZE_SETTING,/);

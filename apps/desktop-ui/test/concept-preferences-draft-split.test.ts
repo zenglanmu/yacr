@@ -1,0 +1,163 @@
+// Preferences draft helper split structure (round 163).
+//
+// The settings vocabulary (real keys, numeric bounds, staged shapes, exact-text
+// parsers and snapshot coercion helpers) lives in preferences-draft-defaults.ts;
+// the draft transitions, write plan and reset stay in preferences-draft.ts.
+// This suite pins the named exports and the one-way import so the two files
+// cannot grow back across the ceiling or import each other cyclically.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readModule } from './helpers.ts';
+
+test('the draft defaults module owns the settings vocabulary and the draft re-exports it', async () => {
+  const draft = await readModule('domains/concept/preferences-draft.ts');
+  const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
+
+  for (const name of [
+    'RECOVERY_INTERVAL_SETTING',
+    'ZOOM_WHEEL_SETTING',
+    'GRID_SETTING',
+    'CROSSHAIR_SIZE_SETTING',
+    'PICKBOX_SIZE_SETTING',
+    'NAVBAR_VISIBLE_SETTING',
+    'VIEW_CUBE_IN_2D_SETTING',
+    'VIEW_CUBE_IN_3D_SETTING',
+    'WGPU_BACKEND_SETTING',
+    'FONTS_DIR_SETTING',
+    'FONTS_DIR_OVERRIDE_FIELD',
+    'CROSSHAIR_PERCENT_FIELD',
+    'RECOVERY_SECONDS_MAX',
+    'CROSSHAIR_SIZE_MIN',
+    'CROSSHAIR_SIZE_MAX',
+    'PICKBOX_SIZE_MIN',
+    'PICKBOX_SIZE_MAX',
+    'DEFAULT_RECOVERY_SECONDS',
+    'WGPU_BACKEND_CHOICES',
+  ]) {
+    assert.match(defaults, new RegExp(`export const ${name}\\b`), `${name} is defined in the defaults module`);
+    assert.doesNotMatch(draft, new RegExp(`export const ${name}\\b`), `${name} is not redefined by the draft`);
+  }
+  for (const name of ['isWgpuBackend', 'parseRecoverySeconds', 'parseCrosshairSize', 'parsePickboxSize']) {
+    assert.match(defaults, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
+  for (const name of [
+    'ConceptWgpuBackend',
+    'ConceptPreferencesSettings',
+    'ConceptPreferenceWrite',
+    'ConceptPreferencesDraft',
+    'ConceptPreferencesPlan',
+    'ConceptPreferencesPathAddResult',
+    'ConceptPreferencesStagedSettings',
+  ]) {
+    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptPreferenceWrite'
+      ? 'export type'
+      : 'export interface';
+    assert.match(defaults, new RegExp(`${declaration} ${name}`), `${name} is declared in the defaults module`);
+    assert.doesNotMatch(draft, new RegExp(`${declaration} ${name}`), `${name} is not redeclared by the draft`);
+  }
+
+  const valueReexport = draft.match(/export \{([^}]+)\} from '\.\/preferences-draft-defaults\.ts';/);
+  assert.ok(valueReexport, 'the draft re-exports the defaults value names');
+  const valueNames = valueReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'RECOVERY_INTERVAL_SETTING',
+    'ZOOM_WHEEL_SETTING',
+    'GRID_SETTING',
+    'CROSSHAIR_SIZE_SETTING',
+    'PICKBOX_SIZE_SETTING',
+    'NAVBAR_VISIBLE_SETTING',
+    'VIEW_CUBE_IN_2D_SETTING',
+    'VIEW_CUBE_IN_3D_SETTING',
+    'WGPU_BACKEND_SETTING',
+    'FONTS_DIR_SETTING',
+    'FONTS_DIR_OVERRIDE_FIELD',
+    'WGPU_BACKEND_CHOICES',
+    'CROSSHAIR_PERCENT_FIELD',
+    'isWgpuBackend',
+    'parseRecoverySeconds',
+    'parseCrosshairSize',
+    'parsePickboxSize',
+  ]) {
+    assert.ok(valueNames.includes(name), `${name} stays a named export of the draft`);
+  }
+  const typeReexport = draft.match(/export type \{([^}]+)\} from '\.\/preferences-draft-defaults\.ts';/);
+  assert.ok(typeReexport, 'the draft re-exports the defaults type names');
+  const typeNames = typeReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'ConceptWgpuBackend',
+    'ConceptPreferencesSettings',
+    'ConceptPreferenceWrite',
+    'ConceptPreferencesDraft',
+    'ConceptPreferencesPlan',
+    'ConceptPreferencesPathAddResult',
+    'ConceptPreferencesStagedSettings',
+  ]) {
+    assert.ok(typeNames.includes(name), `${name} stays a named type export of the draft`);
+  }
+
+  // The transitions, write plan and reset stay in the draft module.
+  for (const name of [
+    'conceptPreferencesSettingsFrom',
+    'conceptPreferencesDraftFrom',
+    'withConceptPreferencesSettings',
+    'withConceptPreferencesAutoSave',
+    'withConceptPreferencesLargeToolIcons',
+    'withConceptPreferencesSupportPaths',
+    'conceptPreferencesWrites',
+    'conceptPreferencesDraftDirty',
+    'applyConceptPreferencesToolbarDraft',
+    'resetConceptWorkspace',
+  ]) {
+    assert.match(draft, new RegExp(`export function ${name}\\(`), `${name} stays in the draft`);
+  }
+  assert.match(draft, /import \{[\s\S]*?\} from '\.\/preferences-draft-defaults\.ts';/);
+});
+
+test('the draft defaults helper is pure, one-way and under the file ceiling', async () => {
+  const draft = await readModule('domains/concept/preferences-draft.ts');
+  const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
+
+  const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(
+    [...new Set(imports)].sort(),
+    [
+      '../../cad/format-notice-setting.ts',
+      '../../options/options-files.ts',
+      '../../options/options.ts',
+    ],
+    'the defaults helper imports only key definitions and the backend token list',
+  );
+  const draftImports = [...draft.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.ok(draftImports.includes('./preferences-draft-defaults.ts'));
+  assert.ok(
+    ![...draftImports, ...imports].includes('./preferences-draft.ts'),
+    'the defaults helper never reaches back into the draft module',
+  );
+
+  for (const forbidden of [
+    'react',
+    'useState',
+    'useEffect',
+    'useRef',
+    'useSyncExternalStore',
+    'useShell',
+    'useI18n',
+    'invoke(',
+    'submitCommand',
+    'localStorage',
+    'sessionStorage',
+    'createPortal',
+    'writeSetting',
+    'readSettings',
+    'setConceptToolbar',
+    'resetConceptTrayPanels',
+    'ConceptPreferencesDialog',
+  ]) {
+    assert.ok(!defaults.includes(forbidden), `the defaults helper must not use ${forbidden}`);
+  }
+
+  assert.ok(draft.split('\n').length >= 550, 'the draft keeps the draft transitions');
+  assert.ok(draft.split('\n').length < 700, 'the draft stays below its split target');
+  assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays below the code-file ceiling');
+});

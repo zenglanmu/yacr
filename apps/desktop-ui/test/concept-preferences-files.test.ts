@@ -511,7 +511,10 @@ test('directory picker is gated by native-below and keeps cancel distinct from a
 test('the Files page renders the real fonts directory row with picker and clear', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const draftSource = [
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
+  ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 
   assert.match(source, /import \{ invoke \} from '\.\.\/\.\.\/host\/invoke\.ts';/);

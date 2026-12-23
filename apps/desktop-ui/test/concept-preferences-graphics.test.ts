@@ -214,7 +214,10 @@ test('Reset Workspace keeps the staged backend and read-back adoption follows it
 test('the Graphics page renders a real backend select wired through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const draftSource = [
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
+  ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 
   assert.match(page, /export function ConceptPreferencesGraphicsPage\(/);
