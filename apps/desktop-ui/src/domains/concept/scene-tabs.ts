@@ -156,6 +156,73 @@ export function sceneTabClickIntent(detail: number): SceneTabClickIntent {
   return 'ignore';
 }
 
+/** The modifier facts of one scene-tab keystroke. */
+export interface SceneTabKeyModifiers {
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
+/** One scene-tab keystroke that opens the tab context menu. */
+export type SceneTabContextMenuKey = 'shift-f10' | 'context-menu';
+
+/**
+ * Map a scene-tab keystroke to the tab context-menu gesture, or `null`.
+ *
+ * Shift+F10 (never with Ctrl/Alt/Meta) and the dedicated ContextMenu key
+ * (with no modifier at all) open the same tab menu as a right-click. IME
+ * composition, plain F10 (the application's own polar key), modified variants
+ * and every other key return `null`, so the caller leaves them alone.
+ */
+export function sceneTabContextMenuKey(
+  key: string,
+  composing: boolean,
+  modifiers: SceneTabKeyModifiers,
+): SceneTabContextMenuKey | null {
+  if (composing) return null;
+  if (key === 'ContextMenu') {
+    if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) return null;
+    return 'context-menu';
+  }
+  if (key !== 'F10' || !modifiers.shift) return null;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null;
+  return 'shift-f10';
+}
+
+/** The tab button's own box that anchors a keyboard-opened menu. */
+export interface SceneTabMenuAnchorRect {
+  readonly left: number;
+  readonly bottom: number;
+}
+
+/** The menu anchor point from the tab button's real painted box. */
+export function sceneTabMenuAnchor(
+  rect: SceneTabMenuAnchorRect,
+): { readonly x: number; readonly y: number } {
+  return { x: rect.left, y: rect.bottom };
+}
+
+/** The tab menu gate: unavailable/busy tab, open editor or open menu. */
+export interface SceneTabMenuGate {
+  readonly busy: boolean;
+  readonly restoreDisabled: boolean;
+  readonly renaming: boolean;
+  readonly menuOpen: boolean;
+}
+
+/**
+ * Whether a tab context menu may open from the keyboard. The caller still
+ * consumes its own key when this is false and the key belongs to the focused
+ * tab button, so the key never falls through to plain F10 or the browser menu.
+ */
+export function sceneTabMenuAllowed(gate: SceneTabMenuGate): boolean {
+  return !gate.busy
+    && !gate.restoreDisabled
+    && !gate.renaming
+    && !gate.menuOpen;
+}
+
 /** The row context menu's item ids, in rendering order (stable). */
 export const SCENE_TAB_MENU_ITEMS = Object.freeze({
   restore: 'scene_tab.menu.restore',

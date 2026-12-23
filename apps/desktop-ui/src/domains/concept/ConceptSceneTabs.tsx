@@ -38,6 +38,10 @@
 // opening. Delete dispatches only after the confirming item is chosen; the
 // fresh scene list confirms the row disappeared and clears a deleted active
 // name through the shared store.
+//
+// A focused tab button also answers Shift+F10 and the ContextMenu key with the
+// same controlled menu, anchored at that button's own box and restoring focus
+// to it on dismissal; plain F10 stays the application's polar key.
 import React, {
   useEffect,
   useLayoutEffect,
@@ -86,6 +90,9 @@ import {
   sceneSaveCommand,
   sceneTabDeleteConfirmMenu,
   sceneTabClickIntent,
+  sceneTabContextMenuKey,
+  sceneTabMenuAllowed,
+  sceneTabMenuAnchor,
   sceneTabMenuItems,
   sceneTabsBaseline,
   sceneTabsFailureText,
@@ -683,6 +690,39 @@ export function ConceptSceneTabs() {
       setRename({ ...rename, draft: target, problem: null });
     }
   };
+  // Shift+F10 / ContextMenu on a focused tab button open the same controlled
+  // tab menu as a right-click, anchored at that button's own painted box.
+  // Only the tab button itself answers; IME composition, modified variants and
+  // every other key fall through. A recognized gesture is consumed even when
+  // the gate refuses it, so plain F10 and the browser menu never see it.
+  const openTabMenuByKey = (name: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {
+    const key = sceneTabContextMenuKey(
+      event.key,
+      event.nativeEvent.isComposing || event.keyCode === 229,
+      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
+    );
+    if (key === null || event.target !== event.currentTarget) return false;
+    if (!event.currentTarget.classList.contains('concept-scene-tabs__tab')) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    const allowed = sceneTabMenuAllowed({
+      busy,
+      restoreDisabled,
+      renaming: rename !== null,
+      menuOpen: menu !== null,
+    });
+    if (!allowed) return true;
+    const anchor = sceneTabMenuAnchor(event.currentTarget.getBoundingClientRect());
+    clearRestoreTimer();
+    setMenu({
+      rowName: name,
+      x: anchor.x,
+      y: anchor.y,
+      phase: 'main',
+      trigger: event.currentTarget,
+    });
+    return true;
+  };
   const openTabMenu = (name: string, event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -814,6 +854,7 @@ export function ConceptSceneTabs() {
                   beginRename(scene.name);
                 }}
                 onKeyDown={event => {
+                  if (openTabMenuByKey(scene.name, event)) return;
                   if (event.key === 'F2') {
                     event.preventDefault();
                     event.stopPropagation();
