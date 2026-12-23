@@ -15,6 +15,7 @@ import {
   CONCEPT_TOOL_ICON_PX_LARGE,
   CONCEPT_TOP_TOOLBAR,
   CONCEPT_TOP_SEARCH_ID,
+  CONCEPT_TOP_EXTENSIONS_ID,
   conceptToolbarGroupHidden,
 } from '../src/domains/concept/toolbar.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -55,7 +56,7 @@ function rule(css, selector) {
 
 test('the Getting Started top bar is the documented order over real toolbar rows', () => {
   assert.deepEqual(CONCEPT_TOP_TOOLBAR.map(group => group.id), [
-    'search', 'select', 'draw', 'edit', 'measure', 'navigate',
+    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'extensions',
   ]);
   assert.deepEqual(TOP_ITEMS.map(item => item.id), [
     CONCEPT_TOP_SEARCH_ID,
@@ -64,15 +65,18 @@ test('the Getting Started top bar is the documented order over real toolbar rows
     'PRESSPULL', 'OFFSET', 'MOVE', 'ROTATE', 'SCALE', 'MIRROR',
     'DIST', 'MATERIALS',
     'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'FIT',
+    CONCEPT_TOP_EXTENSIONS_ID,
   ]);
+  assert.equal(CONCEPT_TOP_TOOLBAR.at(-1).id, 'extensions', 'Extension Manager is the rightmost group');
   assert.equal(new Set(TOP_ITEMS.map(item => item.id)).size, TOP_ITEMS.length, 'duplicate top-bar ids');
   for (const group of CONCEPT_TOP_TOOLBAR) {
     assert.ok(group.items.length > 0, `${group.id} must not be empty`);
     for (const item of group.items) {
-      if (item.id === CONCEPT_TOP_SEARCH_ID) {
-        // Search is the one top-only action row: it focuses the InfoCenter
-        // field and must never enter the left tool column.
-        assert.equal(TOOLBAR_ITEMS.includes(item), false, 'Search must stay out of the left tool column');
+      if (item.id === CONCEPT_TOP_SEARCH_ID || item.id === CONCEPT_TOP_EXTENSIONS_ID) {
+        // Search and Extension Manager are the two top-only action rows: they
+        // focus the InfoCenter field and open the real Plugins page, and must
+        // never enter the left tool column.
+        assert.equal(TOOLBAR_ITEMS.includes(item), false, `${item.id} must stay out of the left tool column`);
       } else {
         assert.ok(TOOLBAR_ITEMS.includes(item), `${item.id} must be the registered toolbar item`);
       }
