@@ -903,3 +903,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   （`gripObjLimit` 0–32767 对象）、捕捉间距（`snapSpacing` >0–1,000,000）；严格类型/
   范围/文本草稿解析、缺失禁用不猜、仅变化写/回读确认、失败保留/取消丢弃/Reset 保留；
   transitions 拆出后写入顺序兼容；无新 host/Rust/IPC/存储 key。
+
+### 6.49 第五十轮（2026-12-23）
+
+- **Preferences > Drawing 指针与导航**：新增真实组：左键拖动平移（`leftDragPans`）、
+  3D 环绕灵敏度（`orbitSensitivityPercent` 25–200%）、双指平移/缩放死区
+  （`pinchPanDeadzonePx`/`pinchZoomDeadzonePx` 2–48 px）、允许双指手势中途切换
+  （`pinchSwitchChannel`）；严格类型/范围/文本解析、缺失禁用不猜、仅变化写/回读精确
+  确认、失败保留/取消丢弃/Reset 保留；新 `preferences-draft-pointer.ts` 承载映射，
+  无新 host/Rust/IPC/存储 key。
