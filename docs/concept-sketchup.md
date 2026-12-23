@@ -653,3 +653,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   十字光标大小（`crosshairSize` 1..100%）、拾取框大小（`pickboxSize` 1..50px），经
   既有设置读写/草稿/回读确认；读取 `crosshairPercent`、写入 `crosshairSize`；
   官方禁用控件保持不动。
+
+### 6.19 第二十轮（2026-12-23）
+
+- **Tags 颜色编辑**：点击标记色块展开行内编辑器，可输入真彩色 #RRGGBB（原生取色器）
+  或索引色 aci:1–255，经真实 `setProperty(layer,'color',...)` 写入并重读刷新；ACI 与
+  RGB 分开（改 RGB 明确转为 true color）、本地校验、失败原话/取消不写/焦点返回。
+- **Manage Trays 默认托盘停靠**：选中 Default Tray 时显示真实“停靠位置：左/右/浮动”
+  单选，直接读写 Default Tray 停靠状态并持久化；隐藏时仍可设置偏好；与自定义托盘
+  停靠控件互不串扰；无新 i18n/新 IPC。
