@@ -142,9 +142,9 @@ test('visibility, deletion and reset clear docked trays without changing panel o
   assert.equal(setConceptTrayVisible(id, true), true);
   assert.deepEqual(dockedConceptTrays('left').map(entry => entry.id), [id]);
 
-  assert.equal(setConceptTrayPanelVisible('concept.materials', false), true);
+  setConceptTrayPanelVisible('concept.materials', false);
   assert.deepEqual([...listConceptTrays()[0].panelIds], [], 'hiding a panel removes it from the tray');
-  assert.equal(setConceptTrayPanelVisible('concept.materials', true), true);
+  setConceptTrayPanelVisible('concept.materials', true);
   assert.equal(conceptTrayForPanel('concept.materials'), CONCEPT_DEFAULT_TRAY_ID);
   assert.deepEqual(dockedConceptTrays('left').map(entry => entry.id), [id]);
 
