@@ -325,11 +325,49 @@
 
 .concept-scenespanel__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 0 8px 8px;
   background: var(--sw-scenespanel-row-bg);
 }
+
+.concept-scenespanel__play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid #a9adb3;
+  border-radius: var(--sw-scenespanel-radius);
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #252a2e;
+  font: inherit;
+  font-size: var(--sw-scenespanel-font-size);
+  cursor: pointer;
+}
+
+.concept-scenespanel__play:hover:not(:disabled) {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+
+.concept-scenespanel__play:active:not(:disabled) { background: #cfe1f4; }
+
+.concept-scenespanel__play[data-playing='true'] {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+
+.concept-scenespanel__play:disabled {
+  background: #f1f2f4;
+  color: var(--sw-scenespanel-disabled);
+  cursor: default;
+}
+
+.concept-scenespanel__play:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 
 .concept-scenespanel__update {
   display: inline-flex;

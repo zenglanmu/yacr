@@ -47,9 +47,13 @@ import type {
   SceneTabsBaseline,
 } from './scene-tabs.ts';
 import {
+  SCENE_PLAY_DELAY_MS,
   sceneDeleteCommand,
+  scenePanelFailureReason,
   scenePanelFailureText,
   scenePanelMeta,
+  scenePlayAvailable,
+  scenePlayOrder,
   sceneRenamePanelCommand,
   sceneRenameProblemText,
   sceneRenameValidationError,
@@ -92,6 +96,8 @@ interface PendingSceneAction {
 interface ScenePanelProblem {
   readonly action: ScenePanelAction;
   readonly failure: ScenePanelActionFailure;
+  /** True when the failure stopped the panel's own play animation. */
+  readonly playback?: boolean;
 }
 
 interface ScenePanelMenuState {
@@ -304,8 +310,18 @@ export function ScenesBody() {
   const [renameDraft, setRenameDraft] = useState('');
   const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
   const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);
+  const [playing, setPlaying] = useState(false);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
+  const playingRef = useRef(false);
+  const playTimerRef = useRef<number | null>(null);
+  const playQueueRef = useRef<readonly string[]>([]);
+  const playIndexRef = useRef(0);
+  const playAwaitingRef = useRef<string | null>(null);
+  const playConfirmedRef = useRef<string | null>(null);
+  const playSubmitRef = useRef<() => void>(() => {});
+  const playDocumentRef = useRef<string | null>(null);
+  const sceneNamesRef = useRef<readonly string[]>([]);
   const readSequenceRef = useRef(0);
   const activeSnapshot = useSyncExternalStore(
     subscribeActiveScene,
@@ -313,9 +329,80 @@ export function ScenesBody() {
     activeSceneSnapshot,
   );
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
+  const documentRef = useRef<string | null>(documentLabel);
+  documentRef.current = documentLabel;
+
+  const clearPlayTimer = () => {
+    if (playTimerRef.current !== null) {
+      window.clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+  };
+
+  // Session-local playback; a restore already accepted settles normally.
+  const stopPlayback = () => {
+    clearPlayTimer();
+    playingRef.current = false;
+    playQueueRef.current = [];
+    playIndexRef.current = 0;
+    playAwaitingRef.current = null;
+    playConfirmedRef.current = null;
+    setPlaying(false);
+  };
+
+  const scheduleNextPlayStep = () => {
+    if (!playingRef.current) return;
+    if (playIndexRef.current >= playQueueRef.current.length) {
+      stopPlayback();
+      return;
+    }
+    clearPlayTimer();
+    playTimerRef.current = window.setTimeout(() => {
+      playTimerRef.current = null;
+      if (!playingRef.current) return;
+      if (documentRef.current !== playDocumentRef.current) {
+        stopPlayback();
+        return;
+      }
+      playSubmitRef.current();
+    }, SCENE_PLAY_DELAY_MS);
+  };
+
+  // A click outside Play/Stop ends playback before it reaches a row or the tabs.
+  useEffect(() => {
+    if (!playing) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.concept-scenespanel__play') !== null) return;
+      stopPlayback();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [playing]);
+
+  // Unmounting (closing the tray) drops the timer; StrictMode is unharmed.
+  useEffect(() => () => {
+    if (playTimerRef.current !== null) {
+      window.clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+    playingRef.current = false;
+    playQueueRef.current = [];
+  }, []);
+
+  // Another surface (tabs, a reset, a fresh list) changed active: stop.
+  useEffect(() => {
+    if (!playingRef.current) return;
+    if (active !== null && active === playAwaitingRef.current) return;
+    if (playConfirmedRef.current !== null && active === playConfirmedRef.current) return;
+    if (active === null && playConfirmedRef.current === null
+      && activeSnapshot.document === documentRef.current) return;
+    stopPlayback();
+  }, [active, activeSnapshot]);
 
   // A new drawing starts with no local selection, draft or in-flight request.
   useEffect(() => {
+    stopPlayback();
     pendingRef.current = null;
     setPending(null);
     setProblem(null);
@@ -381,6 +468,7 @@ export function ScenesBody() {
         if (!live || readSequenceRef.current !== sequence) return;
         const reason = error instanceof Error ? error.message : String(error);
         setState(previous => ({ phase: 'error', answer: previous.answer, reason }));
+        if (playingRef.current) stopPlayback();
         const current = pendingRef.current;
         if (current !== null && current.accepted && current.kind !== 'restore') {
           pendingRef.current = null;
@@ -412,15 +500,30 @@ export function ScenesBody() {
     if (transition.kind === 'failed') {
       pendingRef.current = null;
       setPending(null);
-      setProblem({ action: current.kind, failure: transition.failure });
+      if (playingRef.current && current.kind === 'restore') {
+        stopPlayback();
+        setProblem({ action: current.kind, failure: transition.failure, playback: true });
+      } else {
+        setProblem({ action: current.kind, failure: transition.failure });
+      }
       return;
     }
     if (current.kind === 'restore') {
       pendingRef.current = null;
       setPending(null);
       setProblem(null);
+      const playbackStep = playingRef.current && playAwaitingRef.current === current.name;
+      if (playbackStep) {
+        playAwaitingRef.current = null;
+        playConfirmedRef.current = current.name;
+      }
       setActiveScene(documentLabel, current.name);
       setNonce(value => value + 1);
+      if (playbackStep) {
+        scheduleNextPlayStep();
+      } else if (playingRef.current) {
+        stopPlayback();
+      }
       return;
     }
     if (current.kind === 'update') {
@@ -444,10 +547,13 @@ export function ScenesBody() {
     return <p className="concept-panel__hint">{t('concept.scenes.no_document')}</p>;
   }
   const scenes = state.answer?.scenes ?? [];
+  const sceneNames = scenes.map(scene => scene.name);
+  sceneNamesRef.current = sceneNames;
   const hasAnswer = state.answer !== null;
   const loading = state.phase === 'loading' || (state.phase === 'ready' && !hasAnswer);
   const canScene = shell.canCommand('SCENE');
-  const busy = pending !== null || shell.pending;
+  const actionBusy = pending !== null || shell.pending;
+  const busy = actionBusy || playing;
   const addDisabled = !canScene || busy || state.phase !== 'ready' || !hasAnswer;
   const restoreDisabled = !canScene || busy;
   const namedValid = sceneNameForCommand(name) !== null;
@@ -467,6 +573,23 @@ export function ScenesBody() {
     : active === null || !activeInList ? t('concept.scenes.rename_unavailable')
       : updateDisabled ? unavailableTitle : t('concept.scenes.rename');
   const ready = state.phase === 'ready' && hasAnswer;
+  const editing = renaming !== null || confirmDelete !== null || menu !== null;
+  const playAvailable = scenePlayAvailable({
+    canScene,
+    ready,
+    sceneCount: scenes.length,
+    busy: actionBusy,
+    editing,
+  });
+  const playDisabled = !playing && !playAvailable;
+  const playDisabledTitle = !canScene || !ready || actionBusy || editing
+    ? unavailableTitle
+    : t('concept.scenes.play_disabled');
+  const playTitle = playing
+    ? t('concept.scenes.stop')
+    : playDisabled
+      ? playDisabledTitle
+      : t('concept.scenes.play_hint');
   const menuRow = menu === null
     ? null
     : (scenes.find(scene => scene.name === menu.rowName) ?? null);
@@ -529,12 +652,15 @@ export function ScenesBody() {
       if (pendingRef.current !== nextPending) return;
       pendingRef.current = null;
       setPending(null);
+      const playback = kind === 'restore' && playingRef.current;
+      if (playback) stopPlayback();
       setProblem({
         action: kind,
         failure: {
           kind: 'host',
           detail: reason instanceof Error ? reason.message : String(reason),
         },
+        playback,
       });
     });
     return true;
@@ -572,6 +698,7 @@ export function ScenesBody() {
   const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {
     event.preventDefault();
     event.stopPropagation();
+    if (playingRef.current) { stopPlayback(); return; }
     if (restoreDisabled || renaming !== null) return;
     const target = event.target;
     if (target instanceof Element) {
@@ -633,9 +760,45 @@ export function ScenesBody() {
         break;
     }
   };
+  const submitPlayStep = () => {
+    if (!playingRef.current) return;
+    const order = playQueueRef.current;
+    const index = playIndexRef.current;
+    if (index >= order.length) {
+      stopPlayback();
+      return;
+    }
+    const target = order[index];
+    if (!sceneNamesRef.current.includes(target)) {
+      stopPlayback();
+      return;
+    }
+    playIndexRef.current = index + 1;
+    playAwaitingRef.current = target;
+    if (!submitAction('restore', target)) stopPlayback();
+  };
+  playSubmitRef.current = submitPlayStep;
+  const startPlayback = () => {
+    if (playingRef.current || !playAvailable) return;
+    clearPlayTimer();
+    setMenu(null);
+    setConfirmDelete(null);
+    setRenaming(null); setRenameDraft(''); setRenameProblem(null);
+    setProblem(null);
+    playQueueRef.current = scenePlayOrder(scenes, active);
+    playIndexRef.current = 0;
+    playAwaitingRef.current = null;
+    playConfirmedRef.current = null;
+    playDocumentRef.current = documentLabel;
+    playingRef.current = true;
+    setPlaying(true);
+    submitPlayStep();
+  };
   const problemText = problem === null
     ? null
-    : scenePanelFailureText(t, problem.action, problem.failure);
+    : problem.playback === true
+      ? t('concept.scenes.play_failed', { reason: scenePanelFailureReason(t, problem.failure) })
+      : scenePanelFailureText(t, problem.action, problem.failure);
 
   return (
     <div
@@ -789,6 +952,17 @@ export function ScenesBody() {
         </button>
       </div>
       <div className="concept-scenespanel__actions">
+        <button
+          type="button"
+          className="concept-scenespanel__play"
+          data-playing={playing ? 'true' : undefined}
+          aria-label={playing ? t('concept.scenes.stop') : t('concept.scenes.play')}
+          title={playTitle}
+          disabled={playDisabled}
+          onClick={playing ? stopPlayback : startPlayback}
+        >
+          {playing ? t('concept.scenes.stop') : t('concept.scenes.play')}
+        </button>
         <button
           type="button"
           className="concept-scenespanel__update"

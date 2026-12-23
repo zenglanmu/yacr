@@ -8,7 +8,8 @@
 // confirmed delete sends `SCENE DELETE`. Update Scene re-saves the shared
 // active row with the same real `SCENE SAVE` grammar; Rename edits the active
 // name inline and sends the quote-aware `SCENE RENAME <old> <new>` line.
-// Animation and export still have no host command and no control. A thumbnail
+// Play Animation is a local sequence over the same real restore line (no new
+// host command); export still has no host command and no control. A thumbnail
 // slot is a neutral labelled placeholder, never an invented picture.
 import test from 'node:test';
 import assert from 'node:assert/strict';

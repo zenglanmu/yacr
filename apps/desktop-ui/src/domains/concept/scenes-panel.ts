@@ -113,6 +113,17 @@ export function scenePanelMeta(scene: SceneRow, threeDLabel: string): readonly s
   return parts;
 }
 
+/** The host's or funnel's own words for one failure, or `''` when unconfirmed. */
+export function scenePanelFailureReason(
+  t: Translator,
+  failure: ScenePanelActionFailure,
+): string {
+  if (failure.kind === 'unconfirmed') return '';
+  return failure.kind === 'host'
+    ? failure.detail
+    : commandMessageFor(failure.result, t)?.text ?? '';
+}
+
 /** The user-visible sentence for one failed panel action. */
 export function scenePanelFailureText(
   t: Translator,
@@ -126,12 +137,53 @@ export function scenePanelFailureText(
       action === 'delete' ? 'concept.scenes.delete_unconfirmed' : 'concept.scenes.save_unconfirmed',
     );
   }
-  const reason = failure.kind === 'host'
-    ? failure.detail
-    : commandMessageFor(failure.result, t)?.text ?? '';
+  const reason = scenePanelFailureReason(t, failure);
   if (action === 'save') return t('concept.scenes.save_failed', { reason });
   if (action === 'restore') return t('concept.scenes.restore_failed', { reason });
   if (action === 'update') return t('concept.scenes.update_failed', { reason });
   if (action === 'rename') return t('concept.scenes.rename_failed', { reason });
   return t('concept.scenes.delete_failed', { reason });
+}
+
+/** The wait between two scene restores while the panel plays its animation. */
+export const SCENE_PLAY_DELAY_MS = 1500;
+
+/** What makes the Play Animation control actionable. */
+export interface ScenePlayGate {
+  readonly canScene: boolean;
+  readonly ready: boolean;
+  readonly sceneCount: number;
+  readonly busy: boolean;
+  readonly editing: boolean;
+}
+
+/** Play Animation needs a ready list of at least two scenes and no dialog. */
+export function scenePlayAvailable(gate: ScenePlayGate): boolean {
+  return gate.canScene
+    && gate.ready
+    && gate.sceneCount >= 2
+    && !gate.busy
+    && !gate.editing;
+}
+
+/**
+ * The scene names to visit while playing, each once.
+ *
+ * The walk starts after the active row and wraps to the front, so an unknown
+ * active row starts at the first scene; when the active row is the last scene
+ * the order is simply the list order. The result is a new array and never
+ * invents a row.
+ */
+export function scenePlayOrder(
+  scenes: readonly { readonly name: string }[],
+  active: string | null,
+): readonly string[] {
+  const names = scenes.map(scene => scene.name);
+  if (names.length === 0 || active === null) return names;
+  const folded = active.trim().replace(/[A-Z]/g, letter => letter.toLowerCase());
+  const index = names.findIndex(
+    name => name.trim().replace(/[A-Z]/g, letter => letter.toLowerCase()) === folded,
+  );
+  if (index < 0) return names;
+  return [...names.slice(index + 1), ...names.slice(0, index + 1)];
 }
