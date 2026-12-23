@@ -15,6 +15,7 @@ import { CONCEPT_TOOLBAR, CONCEPT_SELECT_ACTION } from '../src/domains/concept/t
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
 import { CONCEPT_SHORTCUTS, conceptShortcut } from '../src/domains/concept/shortcuts.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { splitCommandText } from '../src/commands/command-text.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
@@ -128,7 +129,16 @@ test('every item is either exactly one dispatch token or an explicit pending sen
       continue;
     }
     if (typeof item.command === 'string') {
-      assert.ok(knownCommands.has(item.command) || local.has(item.command), `${item.id}: unknown command ${item.command}`);
+      // A variant row may carry a typed argument of a real selector
+      // (`EXPORT DXF`, `ZOOM WINDOW`, `SECTIONPLANE ON`) instead of a catalog
+      // id of its own. Accept either the whole canonical token or its base
+      // selector, but still reject a token whose base is unknown.
+      const split = splitCommandText(item.command);
+      const known = knownCommands.has(split.text)
+        || local.has(split.text)
+        || knownCommands.has(split.name)
+        || local.has(split.name);
+      assert.ok(known, `${item.id}: unknown command ${item.command}`);
     }
     if (typeof item.standardView === 'string') {
       assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown standard view`);
