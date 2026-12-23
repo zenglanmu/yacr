@@ -1092,3 +1092,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   派生/键盘抽到 `useEntityInfoData.ts`（399 行）；`ManageTraysDialog.tsx` 461→281 行，
   state/refs/effects/store/动作抽到 `useManageTraysState.ts`（262 行）；窗口/面板/Fields/
   Controls/DOM/导出与行为保持。
+
+### 6.74 第七十五轮（2026-12-24）
+
+- **Scenes / Materials 面板本地搜索**：Scenes 与 Materials 分别新增搜索框、清除按钮与
+  “无匹配”状态（仅按真实场景名/材质名 trim+大小写不敏感过滤）；过滤仅影响列表/tile
+  显示，active/编辑/命令/播放/选择仍按完整集合；行/tile 键盘导航按过滤后可见项；
+  搜索为本地会话态，不持久化、不写 host/IPC/存储。真实 Linux 合成 DOM 探针与截图验证
+  Scenes 搜索 `Al` 只剩 Alpha、`zzz` 显示无匹配、Escape 清空恢复 3 行；Materials 搜索
+  仅 Node 契约，未做真实探针/截图。
