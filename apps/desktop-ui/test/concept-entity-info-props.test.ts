@@ -445,31 +445,35 @@ test('attribute failures keep the host wording and use user-facing local copy', 
 
 test('the panel queues real attribute writes, waits for the host echo and disables while busy', async () => {
   const source = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const controls = await readModule('domains/concept/EntityInfoControls.tsx');
+  const fields = await readModule('domains/concept/EntityInfoFields.tsx');
   const helper = await readModule('domains/concept/entity-info-attributes.ts');
   assert.ok(source.includes('shell.applySelectedProperty(key, commit.value)'));
   assert.ok(source.includes('entityInfoAttributeField(attribute)'));
   assert.ok(source.includes('entityInfoAttributeCommit(field, draft)'));
   assert.ok(source.includes('entityInfoAttributeSettlement('));
-  assert.ok(source.includes('entityInfoAttributeFailureText(t, failure)'));
+  assert.ok(controls.includes('entityInfoAttributeFailureText(t, failure)'));
   assert.ok(source.includes('ENTITY_INFO_ATTR_CONFIRM_POLLS'));
   assert.ok(source.includes('ENTITY_INFO_ATTR_CONFIRM_MS'));
   assert.ok(!source.includes('invoke('), 'no direct IPC bypass in the component');
+  assert.ok(!controls.includes('invoke('), 'the display rows add no IPC');
+  assert.ok(!fields.includes('invoke('), 'the display rows add no IPC');
   assert.ok(!source.includes('cad_set_selected_property'), 'the existing channel stays in properties.ts');
   assert.ok(!helper.includes('invoke('));
   assert.ok(!helper.includes('cad_set_selected_property'));
   // No optimistic host write: the picker shows the host value and the text field a draft.
-  assert.ok(source.includes('value={field.value}'));
-  assert.ok(source.includes('value={draft}'));
-  assert.ok(source.includes('const draft = drafts[attribute.key] ?? field.value;'));
+  assert.ok(controls.includes('value={field.value}'));
+  assert.ok(controls.includes('value={draft}'));
+  assert.ok(controls.includes('const draft = drafts[attribute.key] ?? field.value;'));
   // Busy disables the attribute controls and marks the writing row.
-  assert.ok(source.includes('const busy = attrWrite !== null;'));
-  assert.ok(source.includes('disabled={busy}'));
-  assert.ok(source.includes("aria-disabled={busy ? 'true' : undefined}"));
-  assert.ok(source.includes("aria-busy={rowBusy ? 'true' : undefined}"));
+  assert.ok(controls.includes('const busy = attrWrite !== null;'));
+  assert.ok(controls.includes('disabled={busy}'));
+  assert.ok(controls.includes("aria-disabled={busy ? 'true' : undefined}"));
+  assert.ok(controls.includes("aria-busy={rowBusy ? 'true' : undefined}"));
   // Failure line and retry for an unconfirmed write.
-  assert.ok(source.includes('role="alert"'));
-  assert.ok(source.includes('concept.entity_info.attr_retry'));
-  assert.ok(source.includes("failure?.kind === 'unconfirmed'"));
+  assert.ok(controls.includes('role="alert"'));
+  assert.ok(controls.includes('concept.entity_info.attr_retry'));
+  assert.ok(controls.includes("failure?.kind === 'unconfirmed'"));
   // Selection/document change abandons the queued write and draft.
   assert.match(
     source,
@@ -479,20 +483,27 @@ test('the panel queues real attribute writes, waits for the host echo and disabl
   assert.ok(source.includes("settlement.kind === 'refused'"));
   assert.ok(source.includes("settlement.kind === 'unconfirmed'"));
   // Options are only the host row's: the component does not name grammar values.
-  assert.ok(source.includes("field.control === 'select' ?"));
-  assert.ok(source.includes('field.choices.map(choice =>'));
+  assert.ok(controls.includes("field.control === 'select' ?"));
+  assert.ok(controls.includes('field.choices.map(choice =>'));
+  assert.doesNotMatch(controls, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
   assert.doesNotMatch(source, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
+  assert.doesNotMatch(fields, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
   // The existing Tag editor stays intact.
-  assert.ok(source.includes('const tagDisabled = !tag.editable || tagBusy;'));
+  assert.ok(fields.includes('const tagDisabled = !tag.editable || tagBusy;'));
   assert.ok(source.includes("shell.applySelectedProperty('layer', name)"));
   assert.ok(source.includes('entityInfoTagField(selection.rows, layersState)'));
   assert.ok(source.includes('entityInfoTagSettlement('));
-  assert.ok(source.includes('entityInfoTagFailureText(t, tagFailure)'));
+  assert.ok(fields.includes('entityInfoTagFailureText(t, tagFailure)'));
   // No hardcoded copy or reference-brand/development wording.
-  assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
-  assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027|not implemented|\bADR\b|\bstub\b|\bpending\b/i);
-  assert.doesNotMatch(helper, /[\u4e00-\u9fff]/);
-  assert.doesNotMatch(helper, /SketchUp|Trimble|2026|2027|not implemented|\bADR\b|\bstub\b|\bpending\b/i);
+  for (const [name, module] of [
+    ['panel', source],
+    ['controls', controls],
+    ['fields', fields],
+    ['helper', helper],
+  ] as const) {
+    assert.doesNotMatch(module, /[\u4e00-\u9fff]/, `${name}: no hardcoded copy`);
+    assert.doesNotMatch(module, /SketchUp|Trimble|2026|2027|not implemented|\bADR\b|\bstub\b|\bpending\b/i, name);
+  }
 });
 
 test('attribute edit styles stay scoped, accessible and free of internal wording', async () => {

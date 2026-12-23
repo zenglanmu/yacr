@@ -161,6 +161,8 @@ test('the preview shows a swatch only for an explicit colour value', () => {
 
 test('the Entity Info panel renders the official structure and honest states', async () => {
   const source = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const fields = await readModule('domains/concept/EntityInfoFields.tsx');
+  const controls = await readModule('domains/concept/EntityInfoControls.tsx');
   const tray = await readModule('domains/ui/tray-bodies.tsx');
   // The shared Body dispatcher still reaches a thin EntityInfoBody wrapper.
   assert.match(tray, /import \{ EntityInfoPanel \} from '\.\.\/concept\/EntityInfoPanel\.tsx'/);
@@ -183,8 +185,13 @@ test('the Entity Info panel renders the official structure and honest states', a
   assert.match(source, /entityInfoPreview\(selection\.rows\)/);
   assert.match(source, /entityInfoFields\(selection\.rows\)/);
   assert.match(source, /entityInfoAttributes\(t, selection\.rows\)/);
-  assert.match(source, /className="concept-entityinfo__list"/);
+  assert.match(controls, /className="concept-entityinfo__list"/);
   assert.match(source, /selection\.rows\.length/);
+  // The extracted display modules are mounted by the panel.
+  assert.match(source, /<EntityInfoTagField\b/);
+  assert.match(source, /<EntityInfoFieldValue\b/);
+  assert.match(source, /<EntityInfoToggles\b/);
+  assert.match(source, /<EntityInfoAttributes\b/);
   // Real document / selection / row-set states.
   assert.match(source, /shell\.status\?\.documentLabel/);
   assert.match(source, /concept\.entity_info\.no_document/);
@@ -196,16 +203,20 @@ test('the Entity Info panel renders the official structure and honest states', a
   // disabled inputs and the toggles stay disabled with a neutral title.
   assert.match(source, /field\.id === 'tag'/);
   assert.match(source, /entityInfoTagField\(selection\.rows, layersState\)/);
-  assert.match(source, /readOnly[\s\S]*disabled[\s\S]*aria-disabled="true"[\s\S]*title=\{title\}/);
-  assert.match(source, /className="concept-entityinfo__toggle"[\s\S]*disabled[\s\S]*aria-disabled="true"/);
-  assert.match(source, /TOGGLE_ICONS\.map/);
-  assert.match(source, /t\('concept\.entity_info\.control_unavailable'\)/);
+  assert.match(fields, /readOnly[\s\S]*disabled[\s\S]*aria-disabled="true"[\s\S]*title=\{title\}/);
+  assert.match(fields, /className="concept-entityinfo__toggle"[\s\S]*disabled[\s\S]*aria-disabled="true"/);
+  assert.match(fields, /TOGGLE_ICONS\.map/);
+  assert.match(fields, /t\('concept\.entity_info\.control_unavailable'\)/);
   // The Properties action stays available alongside the Tag edit; no new IPC is added.
   assert.match(source, /shell\.runAction\('properties'\)/);
   assert.doesNotMatch(source, /invoke\(/);
+  assert.doesNotMatch(fields, /invoke\(/);
+  assert.doesNotMatch(controls, /invoke\(/);
   // No hardcoded copy or reference-brand/development wording in the component.
-  assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
-  assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i);
+  for (const [name, module] of [['panel', source], ['fields', fields], ['controls', controls]] as const) {
+    assert.doesNotMatch(module, /[\u4e00-\u9fff]/, `${name}: no hardcoded copy`);
+    assert.doesNotMatch(module, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i, name);
+  }
 });
 
 test('the Entity Info stylesheet keeps the measured reference metrics and colours', async () => {

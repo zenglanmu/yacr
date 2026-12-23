@@ -311,6 +311,7 @@ test('a queued tag write settles only against the host layer row, refusal or sel
 
 test('the panel reads the layer table through its own store and writes through the existing property API', async () => {
   const source = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const fields = await readModule('domains/concept/EntityInfoFields.tsx');
   assert.ok(source.includes("import { createLayersStore } from '../../layers/layers.ts';"));
   assert.ok(source.includes('createLayersStore(invoke)'));
   assert.ok(source.includes('useSyncExternalStore(store.subscribe, store.getState)'));
@@ -323,18 +324,21 @@ test('the panel reads the layer table through its own store and writes through t
   assert.ok(!source.includes('invoke('), 'no direct IPC bypass in the component');
   assert.ok(!source.includes('cad_set_selected_property'), 'the command stays in properties.ts');
   // Busy disables the control; failures use the host reason and the local unconfirmed copy.
-  assert.ok(source.includes('const tagDisabled = !tag.editable || tagBusy;'));
-  assert.ok(source.includes('disabled={tagDisabled}'));
-  assert.ok(source.includes("aria-busy={tagBusy ? 'true' : undefined}"));
+  assert.ok(fields.includes('const tagDisabled = !tag.editable || tagBusy;'));
+  assert.ok(fields.includes('disabled={tagDisabled}'));
+  assert.ok(fields.includes("aria-busy={tagBusy ? 'true' : undefined}"));
   assert.ok(source.includes('entityInfoTagSettlement('));
-  assert.ok(source.includes('entityInfoTagFailureText(t, tagFailure)'));
-  assert.ok(source.includes('role="alert"'));
+  assert.ok(fields.includes('entityInfoTagFailureText(t, tagFailure)'));
+  assert.ok(fields.includes('role="alert"'));
   assert.ok(source.includes('void store.load();'));
-  assert.ok(source.includes('entityInfoTagMessageKey(tag.status)'));
-  assert.ok(source.includes("tag.status === 'read_failed' || tag.status === 'waiting'"));
+  assert.ok(fields.includes('entityInfoTagMessageKey(tag.status)'));
+  assert.ok(fields.includes("tag.status === 'read_failed' || tag.status === 'waiting'"));
+  assert.ok(!fields.includes('invoke('), 'the display row adds no IPC');
   // No hardcoded copy or reference-brand/development wording in the component.
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
   assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i);
+  assert.doesNotMatch(fields, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(fields, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i);
 });
 
 test('the property write channel, shell value and host layer semantics stay the real ones', async () => {

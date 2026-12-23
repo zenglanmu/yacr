@@ -46,6 +46,9 @@ const MODIFIED_FILES = [
   'domains/concept/ConceptToolbarsDialog.tsx',
   'domains/concept/ToolbarsDialogList.tsx',
   'domains/concept/ToolbarsDialogEditor.tsx',
+  'domains/concept/EntityInfoPanel.tsx',
+  'domains/concept/EntityInfoFields.tsx',
+  'domains/concept/EntityInfoControls.tsx',
 ];
 const BRAND = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bADR\b|\bcontract\b|\bstub\b/i;
 

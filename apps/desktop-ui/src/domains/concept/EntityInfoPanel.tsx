@@ -15,7 +15,6 @@
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
-import type { IconName } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
 import { createLayersStore } from '../../layers/layers.ts';
 import type { LayersStore } from '../../layers/layers.ts';
@@ -24,16 +23,13 @@ import {
   ENTITY_INFO_TAG_CONFIRM_MS,
   ENTITY_INFO_TAG_CONFIRM_POLLS,
   entityInfoAttributes,
-  entityInfoFieldTitleKey,
   entityInfoFields,
   entityInfoPreview,
   entityInfoSummary,
   entityInfoTabForKey,
   entityInfoTabLabelKey,
   entityInfoTagErrorReason,
-  entityInfoTagFailureText,
   entityInfoTagField,
-  entityInfoTagMessageKey,
   entityInfoTagSettlement,
   entityInfoTagStatusError,
 } from './entity-info.ts';
@@ -47,7 +43,6 @@ import {
   ENTITY_INFO_ATTR_CONFIRM_MS,
   ENTITY_INFO_ATTR_CONFIRM_POLLS,
   entityInfoAttributeCommit,
-  entityInfoAttributeFailureText,
   entityInfoAttributeField,
   entityInfoAttributeSettlement,
 } from './entity-info-attributes.ts';
@@ -55,13 +50,13 @@ import type {
   EntityInfoAttributeFailure,
   EntityInfoAttributeWrite,
 } from './entity-info-attributes.ts';
+import { EntityInfoAttributes } from './EntityInfoControls.tsx';
+import {
+  EntityInfoFieldValue,
+  EntityInfoTagField,
+  EntityInfoToggles,
+} from './EntityInfoFields.tsx';
 import './concept-entity-info.css';
-
-const EMPTY_VALUE = '\u2014';
-
-// The four official Toggle glyphs are shown disabled until the host exposes
-// real visibility / lock / shadow switches for the selection.
-const TOGGLE_ICONS: readonly IconName[] = ['eye', 'lock', 'sun', 'view'];
 
 let entityInfoLayers: LayersStore | null = null;
 
@@ -238,24 +233,6 @@ export function EntityInfoPanel() {
   const hasRows = selection.rows.length > 0;
 
   const tag = entityInfoTagField(selection.rows, layersState);
-  const tagBusy = tagWrite !== null;
-  const tagReason = tag.readError ?? '';
-  const localizeTag = (key: string | null): string | null => {
-    if (key === null) return null;
-    return key === 'concept.entity_info.tag_read_failed'
-      ? t(key, { reason: tagReason })
-      : t(key);
-  };
-  const tagTitle = tagBusy
-    ? t('concept.entity_info.tag_busy')
-    : tag.editable
-      ? tag.display ?? undefined
-      : localizeTag(tag.titleKey) ?? tag.display ?? undefined;
-  const tagMessage = tag.readError !== null
-    ? t('concept.entity_info.tag_read_failed', { reason: tag.readError })
-    : localizeTag(entityInfoTagMessageKey(tag.status));
-  const tagFailureMessage = entityInfoTagFailureText(t, tagFailure);
-  const tagSwatch = tag.choices.find(option => option.name === tag.current)?.color ?? null;
 
   const scheduleTagWrite = async (name: string) => {
     if (documentLabel === null || tagWrite !== null || !tag.editable) return;
@@ -423,222 +400,37 @@ export function EntityInfoPanel() {
                   )}
                 </div>
                 <div className="concept-entityinfo__fields">
-                  {fields.map(field => {
-                    if (field.id === 'tag') {
-                      const tagDisabled = !tag.editable || tagBusy;
-                      return (
-                        <div key={field.id} className="concept-entityinfo__tag-field">
-                          <label className="concept-entityinfo__row">
-                            <span className="concept-entityinfo__label">{t(field.labelKey)}</span>
-                            <span className="concept-entityinfo__tag-control">
-                              {tagSwatch !== null ? (
-                                <span
-                                  className="concept-entityinfo__tag-swatch"
-                                  style={{ background: tagSwatch }}
-                                  title={tagSwatch}
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                              <select
-                                id={`${baseId}-tag`}
-                                className={`concept-entityinfo__field concept-entityinfo__tag${tag.current === null ? ' is-empty' : ''}`}
-                                value={tag.current ?? ''}
-                                disabled={tagDisabled}
-                                aria-disabled={tagDisabled ? 'true' : undefined}
-                                aria-busy={tagBusy ? 'true' : undefined}
-                                aria-label={t(field.labelKey)}
-                                title={tagTitle}
-                                onChange={event => { void scheduleTagWrite(event.currentTarget.value); }}
-                              >
-                                {tag.current === null ? <option value="">{EMPTY_VALUE}</option> : null}
-                                {tag.choices.map(option => (
-                                  <option key={option.name} value={option.name}>{option.name}</option>
-                                ))}
-                              </select>
-                            </span>
-                          </label>
-                          {tagMessage !== null ? (
-                            <p className="concept-entityinfo__tag-message">
-                              {tagMessage}
-                              {tag.readError !== null || tag.status === 'read_failed' || tag.status === 'waiting' ? (
-                                <button
-                                  type="button"
-                                  className="concept-entityinfo__tag-retry"
-                                  onClick={() => { void store.load(); }}
-                                >
-                                  {t('concept.entity_info.tag_retry')}
-                                </button>
-                              ) : null}
-                            </p>
-                          ) : null}
-                          {tagFailureMessage !== null ? (
-                            <p
-                              className="concept-entityinfo__tag-message is-error"
-                              role="alert"
-                              title={tagFailure?.reason ?? undefined}
-                            >
-                              {tagFailureMessage}
-                            </p>
-                          ) : null}
-                        </div>
-                      );
-                    }
-                    const empty = field.state !== 'value';
-                    const title = field.state === 'value'
-                      ? field.value ?? undefined
-                      : t(entityInfoFieldTitleKey(field.state) ?? 'concept.entity_info.unavailable');
-                    return (
-                      <label key={field.id} className="concept-entityinfo__row">
-                        <span className="concept-entityinfo__label">{t(field.labelKey)}</span>
-                        <input
-                          type="text"
-                          className={`concept-entityinfo__field${empty ? ' is-empty' : ''}`}
-                          value={field.state === 'value' ? field.value ?? '' : EMPTY_VALUE}
-                          readOnly
-                          disabled
-                          aria-disabled="true"
-                          title={title}
-                        />
-                      </label>
-                    );
-                  })}
-                  <div className="concept-entityinfo__row">
-                    <span className="concept-entityinfo__label">{t('concept.entity_info.field_toggles')}</span>
-                    <span className="concept-entityinfo__toggles" title={t('concept.entity_info.control_unavailable')}>
-                      {TOGGLE_ICONS.map(name => (
-                        <button
-                          key={name}
-                          type="button"
-                          className="concept-entityinfo__toggle"
-                          disabled
-                          aria-disabled="true"
-                          aria-label={t('concept.entity_info.control_unavailable')}
-                          title={t('concept.entity_info.control_unavailable')}
-                        >
-                          <Icon name={name} size={14} />
-                        </button>
-                      ))}
-                    </span>
-                  </div>
+                  {fields.map(field => (
+                    field.id === 'tag' ? (
+                      <EntityInfoTagField
+                        key={field.id}
+                        baseId={baseId}
+                        field={field}
+                        tag={tag}
+                        tagBusy={tagWrite !== null}
+                        tagFailure={tagFailure}
+                        onTagChange={name => { void scheduleTagWrite(name); }}
+                        onRetry={() => { void store.load(); }}
+                      />
+                    ) : (
+                      <EntityInfoFieldValue key={field.id} field={field} />
+                    )
+                  ))}
+                  <EntityInfoToggles />
                 </div>
               </div>
               {attributes.length > 0 ? (
-                <>
-                  <h3 className="concept-entityinfo__section">{t('concept.entity_info.more_attributes')}</h3>
-                  <ul className="concept-entityinfo__list">
-                    {attributes.map(attribute => {
-                      const field = entityInfoAttributeField(attribute);
-                      if (field.editable && field.value !== null) {
-                        const busy = attrWrite !== null;
-                        const rowBusy = attrWrite?.key === attribute.key;
-                        const draft = drafts[attribute.key] ?? field.value;
-                        const failure = attrFailure !== null && attrFailure.key === attribute.key
-                          ? attrFailure
-                          : null;
-                        const failureText = entityInfoAttributeFailureText(t, failure);
-                        const title = busy
-                          ? t('concept.entity_info.attr_busy')
-                          : failure?.reason ?? field.value;
-                        const inputId = `${baseId}-attr-${attribute.key}`;
-                        return (
-                          <li key={attribute.key} className="concept-entityinfo__attr-field">
-                            <div className="concept-entityinfo__row">
-                              <label
-                                className="concept-entityinfo__label"
-                                htmlFor={inputId}
-                                title={attribute.label}
-                              >
-                                {attribute.label}
-                              </label>
-                              {field.control === 'select' ? (
-                                <select
-                                  id={inputId}
-                                  className="concept-entityinfo__field concept-entityinfo__attr-input"
-                                  value={field.value}
-                                  disabled={busy}
-                                  aria-disabled={busy ? 'true' : undefined}
-                                  aria-busy={rowBusy ? 'true' : undefined}
-                                  aria-label={attribute.label}
-                                  title={title}
-                                  onChange={event => {
-                                    void submitAttribute(attribute.key, event.currentTarget.value);
-                                  }}
-                                >
-                                  {field.choices.map(choice => (
-                                    <option key={choice} value={choice}>{choice}</option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <input
-                                  id={inputId}
-                                  type="text"
-                                  className="concept-entityinfo__field concept-entityinfo__attr-input"
-                                  value={draft}
-                                  disabled={busy}
-                                  aria-disabled={busy ? 'true' : undefined}
-                                  aria-busy={rowBusy ? 'true' : undefined}
-                                  aria-label={attribute.label}
-                                  title={title}
-                                  spellCheck={false}
-                                  autoComplete="off"
-                                  onChange={event => {
-                                    changeDraft(attribute.key, event.currentTarget.value);
-                                  }}
-                                  onBlur={event => {
-                                    commitAttributeOnBlur(attribute, event.currentTarget.value);
-                                  }}
-                                  onKeyDown={event => {
-                                    if (event.key === 'Enter') {
-                                      event.preventDefault();
-                                      void submitAttribute(attribute.key, event.currentTarget.value);
-                                    } else if (event.key === 'Escape') {
-                                      event.preventDefault();
-                                      resetDraft(attribute.key);
-                                    }
-                                  }}
-                                />
-                              )}
-                            </div>
-                            {failureText !== null ? (
-                              <p
-                                className="concept-entityinfo__attr-message is-error"
-                                role="alert"
-                                title={failure?.reason ?? undefined}
-                              >
-                                {failureText}
-                                {failure?.kind === 'unconfirmed' ? (
-                                  <button
-                                    type="button"
-                                    className="concept-entityinfo__attr-retry"
-                                    onClick={() => {
-                                      void submitAttribute(attribute.key, failure.target ?? draft);
-                                    }}
-                                  >
-                                    {t('concept.entity_info.attr_retry')}
-                                  </button>
-                                ) : null}
-                              </p>
-                            ) : null}
-                          </li>
-                        );
-                      }
-                      const empty = attribute.value === null;
-                      const title = field.titleKey !== null
-                        ? t(field.titleKey)
-                        : empty
-                          ? t(attribute.mixed ? 'concept.entity_info.mixed' : 'concept.entity_info.unavailable')
-                          : attribute.value ?? undefined;
-                      return (
-                        <li key={attribute.key} className="concept-entityinfo__row">
-                          <span className="concept-entityinfo__label" title={attribute.label}>{attribute.label}</span>
-                          <span className={`concept-entityinfo__value${empty ? ' is-empty' : ''}`} title={title}>
-                            {attribute.value ?? EMPTY_VALUE}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
+                <EntityInfoAttributes
+                  attributes={attributes}
+                  baseId={baseId}
+                  attrWrite={attrWrite}
+                  attrFailure={attrFailure}
+                  drafts={drafts}
+                  onSubmit={submitAttribute}
+                  onChange={changeDraft}
+                  onBlur={commitAttributeOnBlur}
+                  onReset={resetDraft}
+                />
               ) : null}
             </>
           ) : (
