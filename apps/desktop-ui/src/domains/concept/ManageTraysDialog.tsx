@@ -36,10 +36,12 @@ import {
 } from './manage-trays-dialog.ts';
 import {
   CONCEPT_DEFAULT_TRAY_ID,
+  conceptDefaultTrayDock,
   conceptTrayLayoutSnapshot,
   conceptTrayNameTaken,
   createConceptTray,
   renameConceptTray,
+  setConceptDefaultTrayDock,
   setConceptTrayDock,
   setConceptTrayPanel,
   setConceptTrayVisible,
@@ -479,7 +481,36 @@ function ManageTraysWindow() {
                   </div>
                 </div>
               </>
-            ) : null}
+            ) : (
+              <div
+                className="concept-manage-trays__dock concept-manage-trays__dock--default"
+                role="radiogroup"
+                aria-label={t('concept.trays.dock_label')}
+                data-manage-trays-dock="default"
+              >
+                <span className="concept-manage-trays__label">
+                  {t('concept.trays.dock_label')}
+                </span>
+                <div className="concept-manage-trays__dock-options">
+                  {([
+                    { dock: 'left', labelKey: 'concept.trays.dock_left' },
+                    { dock: 'right', labelKey: 'concept.trays.dock_right' },
+                    { dock: 'floating', labelKey: 'concept.trays.dock_float' },
+                  ] as const).map(entry => (
+                    <button
+                      key={entry.dock}
+                      type="button"
+                      role="radio"
+                      aria-checked={conceptDefaultTrayDock() === entry.dock}
+                      className="concept-manage-trays__dock-option"
+                      onClick={() => setConceptDefaultTrayDock(entry.dock)}
+                    >
+                      {t(entry.labelKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div
               className="concept-manage-trays__list"
               role="group"

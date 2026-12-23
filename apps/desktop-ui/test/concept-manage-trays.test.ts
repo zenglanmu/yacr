@@ -27,6 +27,7 @@ import {
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
 import {
   CONCEPT_DEFAULT_TRAY_ID,
+  conceptDefaultTrayDock,
   conceptTrayForPanel,
   conceptTrayLayoutSnapshot,
   conceptTrayPanelIds,
@@ -34,10 +35,20 @@ import {
   deleteConceptTray,
   isConceptTrayPanelVisible,
   listConceptTrays,
+  reloadConceptTrayLayoutFromStorage,
   resetConceptTrayPanels,
+  setConceptDefaultTrayDock,
   setConceptTrayPanel,
   setConceptTrayPanelVisible,
+  setConceptTrayDock,
+  subscribeConceptTrayLayout,
 } from '../src/domains/concept/tray-layout.ts';
+import {
+  CONCEPT_TRAY_LAYOUT_STORAGE_KEY,
+  resetConceptTrayStorageForTests,
+  setConceptTrayStorageForTests,
+} from '../src/domains/concept/tray-storage.ts';
+import { resetDomainStore, setTrayHidden, trayHidden } from '../src/domains/store.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
@@ -53,6 +64,8 @@ function restoreDefaults() {
   cancelManageTraysDelete();
   closeManageTraysDialog();
   selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID);
+  resetConceptTrayStorageForTests();
+  resetDomainStore();
   resetConceptTrayPanels();
   selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID);
 }
@@ -265,6 +278,117 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
 
   const css = await readModule('domains/concept/concept-manage-trays.css');
   assert.match(css, /\.concept-manage-trays-layer \{\s*position: fixed;\s*inset: 0;/);
+});
+
+test('Manage Trays shows the Default Tray dock choice from the real store', async () => {
+  const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  assert.match(source, /conceptDefaultTrayDock,/);
+  assert.match(source, /setConceptDefaultTrayDock,/);
+
+  // The Default selection renders the same radiogroup as a named tray, using
+  // its own dock scope and the real Default Tray getter/setter.
+  assert.match(source, /className="concept-manage-trays__dock concept-manage-trays__dock--default"/);
+  assert.match(source, /data-manage-trays-dock="default"/);
+  assert.match(source, /role="radiogroup"/);
+  assert.match(source, /aria-label=\{t\('concept\.trays\.dock_label'\)\}/);
+  assert.match(source, /aria-checked=\{conceptDefaultTrayDock\(\) === entry\.dock\}/);
+  assert.match(source, /onClick=\{\(\) => setConceptDefaultTrayDock\(entry\.dock\)\}/);
+  assert.match(source, /labelKey: 'concept\.trays\.dock_left'/);
+  assert.match(source, /labelKey: 'concept\.trays\.dock_right'/);
+  assert.match(source, /labelKey: 'concept\.trays\.dock_float'/);
+
+  // The selected named tray keeps its own radiogroup wired to its own dock value.
+  assert.match(source, /aria-checked=\{selectedCustom\.dock === entry\.dock\}/);
+  assert.match(source, /onClick=\{\(\) => setConceptTrayDock\(selectedCustom\.id, entry\.dock\)\}/);
+  assert.doesNotMatch(source, /useState[^\n]*[Dd]ock/, 'no local dock copy');
+  assert.doesNotMatch(source, /@tauri-apps|\binvoke\(|cad_command/);
+
+  const css = await readModule('domains/concept/concept-manage-trays.css');
+  assert.match(css, /\.concept-manage-trays__dock--default \{\s*margin-top: 0;/);
+  const shared = await readModule('domains/concept/concept-docked-trays.css');
+  assert.match(shared, /\.concept-manage-trays__dock-option\[aria-checked='true'\]/);
+
+  for (const locale of ['zh-CN', 'en']) {
+    const catalog = await readCatalog(locale);
+    for (const key of [
+      'concept.trays.dock_label',
+      'concept.trays.dock_left',
+      'concept.trays.dock_right',
+      'concept.trays.dock_float',
+    ]) {
+      assert.ok(catalog[key]?.length > 0, `${locale} ${key}`);
+      assert.doesNotMatch(catalog[key], BANNED, `${locale} ${key}`);
+    }
+  }
+});
+
+test('the Default Tray dock preference reads and writes the live store while hidden', () => {
+  restoreDefaults();
+  const customId = createConceptTray('Work');
+  assert.ok(customId);
+  assert.equal(setConceptTrayDock(customId, 'left'), true);
+  assert.equal(conceptDefaultTrayDock(), 'right');
+
+  const before = conceptTrayLayoutSnapshot();
+  assert.equal(setConceptDefaultTrayDock('right'), false, 'the current side is a no-op');
+  assert.equal(conceptTrayLayoutSnapshot(), before);
+
+  let calls = 0;
+  const stop = subscribeConceptTrayLayout(() => { calls += 1; });
+  assert.equal(setConceptDefaultTrayDock('left'), true);
+  assert.equal(conceptDefaultTrayDock(), 'left');
+  assert.equal(calls, 1);
+  assert.equal(setConceptDefaultTrayDock('left'), false);
+  assert.equal(calls, 1, 'an unchanged choice writes nothing');
+  assert.equal(setConceptDefaultTrayDock('floating'), true);
+  assert.equal(conceptDefaultTrayDock(), 'floating');
+  assert.equal(calls, 2);
+
+  // Named trays keep their own dock value; changing one never crosses over.
+  assert.equal(listConceptTrays().find(tray => tray.id === customId)?.dock, 'left');
+  assert.equal(setConceptTrayDock(customId, 'right'), true);
+  assert.equal(conceptDefaultTrayDock(), 'floating');
+
+  // A hidden Default Tray still accepts the preference; hiding stays separate.
+  setTrayHidden(true);
+  assert.equal(trayHidden(), true);
+  const beforeHidden = calls;
+  assert.equal(setConceptDefaultTrayDock('right'), true);
+  assert.equal(conceptDefaultTrayDock(), 'right');
+  assert.equal(calls, beforeHidden + 1);
+  assert.equal(trayHidden(), true);
+  assert.equal(setConceptDefaultTrayDock('right'), false, 'unchanged while hidden is a no-op');
+  setTrayHidden(false);
+  stop();
+  restoreDefaults();
+});
+
+test('the Default Tray dock chosen in Manage Trays is persisted', () => {
+  restoreDefaults();
+  const data = new Map<string, string>();
+  const writes: string[] = [];
+  const storage = {
+    getItem(key: string) {
+      return data.has(key) ? data.get(key) ?? null : null;
+    },
+    setItem(key: string, value: string) {
+      writes.push(key);
+      data.set(key, String(value));
+    },
+    removeItem(key: string) {
+      data.delete(key);
+    },
+  };
+  setConceptTrayStorageForTests(storage);
+  const before = writes.length;
+  assert.equal(setConceptDefaultTrayDock('left'), true);
+  assert.equal(writes.length, before + 1, 'a real change persists immediately');
+  assert.equal(JSON.parse(data.get(CONCEPT_TRAY_LAYOUT_STORAGE_KEY) ?? '{}').defaultDock, 'left');
+  assert.equal(setConceptDefaultTrayDock('left'), false);
+  assert.equal(writes.length, before + 1, 'an unchanged choice writes nothing');
+  reloadConceptTrayLayoutFromStorage();
+  assert.equal(conceptDefaultTrayDock(), 'left');
+  restoreDefaults();
 });
 
 test('New is live, Rename/Delete are disabled for Default Tray with a neutral hint', async () => {

@@ -164,6 +164,12 @@
   margin-bottom: 4px;
   border-bottom: 1px solid #e6e6e6;
 }
+/* The Default Tray selection reuses the shared dock radiogroup selectors from
+ * concept-docked-trays.css. It has no "Show tray window" row above it, so the
+ * dock choice sits directly under the Dialogs label. */
+.concept-manage-trays__dock--default {
+  margin-top: 0;
+}
 .concept-manage-trays__edit {
   flex: 0 0 auto;
   margin-top: 8px;
