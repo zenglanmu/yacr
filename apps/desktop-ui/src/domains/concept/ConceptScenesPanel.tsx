@@ -533,6 +533,35 @@ export function ScenesBody() {
     setRenameProblem(null);
     setConfirmDelete(null);
   };
+  // F2/Delete on a focused scene row only open the existing inline rename
+  // editor or the existing delete confirmation; they never submit a command
+  // or restore. Nested controls (inputs, the rename editor, the confirm bar,
+  // the menu or the row's own buttons) keep their keys.
+  const rowKeyTargetAllowed = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return true;
+    if (target.closest('input, textarea, select') !== null) return false;
+    if (target.closest('.concept-scenespanel__confirm') !== null) return false;
+    if (target.closest('.concept-scenespanel__rename-editor') !== null) return false;
+    const button = target.closest('button');
+    return button === null || button.classList.contains('concept-scenespanel__scene');
+  };
+  const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.key !== 'F2' && event.key !== 'Delete') return;
+    if (!rowKeyTargetAllowed(event.target)) return;
+    if (event.key === 'F2') {
+      if (restoreDisabled || renaming !== null || confirmDelete !== null || menu !== null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      beginRename(rowName);
+      return;
+    }
+    if (restoreDisabled || renaming !== null || menu !== null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setConfirmDelete(rowName);
+  };
   const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -685,6 +714,9 @@ export function ScenesBody() {
           {scenes.map(scene => {
             const isActive = active === scene.name;
             const meta = scenePanelMeta(scene, t('concept.scenes.three_d'));
+            const renameKeyReady = !restoreDisabled && renaming === null
+              && confirmDelete === null && menu === null;
+            const deleteKeyReady = !restoreDisabled && renaming === null && menu === null;
             return (
               <li
                 key={scene.name}
@@ -699,6 +731,8 @@ export function ScenesBody() {
                     aria-current={isActive ? 'true' : undefined}
                     disabled={restoreDisabled}
                     title={canScene ? t('concept.scenes.restore') : unavailableTitle}
+                    aria-keyshortcuts={renameKeyReady ? 'F2 Delete' : deleteKeyReady ? 'Delete' : undefined}
+                    onKeyDown={event => { rowKeyDown(scene.name, event); }}
                     onClick={() => { submitAction('restore', scene.name); }}
                   >
                     <span
