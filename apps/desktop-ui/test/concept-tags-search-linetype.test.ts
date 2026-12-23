@@ -304,6 +304,8 @@ test('the store single-flight guard refuses a second linetype write and sends on
 test('the panel wires search and linetype editing through the real store and keeps the old actions', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
+  const toolbar = await readModule('domains/concept/TagsPanelToolbar.tsx');
+  const notice = await readModule('domains/concept/TagsPanelNotice.tsx');
   for (const needle of [
     'const linetypeOptions = currentProperties?.linetypeOptions;',
     'const rows = conceptTagsFilterRows(state.layers, query);',
@@ -314,13 +316,7 @@ test('the panel wires search and linetype editing through the real store and kee
     'applyingLinetype.current',
     'if (state.busy || applyingLinetype.current) return;',
     "if (plan.kind !== 'write') return;",
-    'type="search"',
-    "placeholder={t('concept.tags.search')}",
-    "aria-label={t('concept.tags.search')}",
-    "t('concept.tags.search_clear')",
-    "t('concept.tags.search_empty', { query: trimmedQuery })",
     'disabled={state.busy}',
-    'role="alert"',
     'conceptTagsMessage(t, state.error, form.draftError)',
     'store.createLayer(name)',
     'store.renameLayer(rename.layer, name)',
@@ -333,6 +329,22 @@ test('the panel wires search and linetype editing through the real store and kee
     'role="table"',
     'onLinetypeChange={value => { void submitLinetype(layer, linetype, value); }}',
   ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    'type="search"',
+    "placeholder={t('concept.tags.search')}",
+    "aria-label={t('concept.tags.search')}",
+    "t('concept.tags.search_clear')",
+    'disabled={busy}',
+    'readOnly={busy}',
+    'onChange={event => onSearch(event.currentTarget.value)}',
+    "if (event.key === 'Escape' && query !== '') {",
+    "onClick={() => onSearch('')}",
+  ]) assert.ok(toolbar.includes(needle), needle);
+  for (const needle of [
+    "t('concept.tags.search_empty', { query: trimmedQuery })",
+    'role="alert"',
+    'role="status"',
+  ]) assert.ok(notice.includes(needle), needle);
   for (const needle of [
     '<select',
     'className="concept-tags__linetype"',

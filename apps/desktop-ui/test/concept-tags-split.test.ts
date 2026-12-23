@@ -14,6 +14,9 @@ import { readCatalog, readModule } from './helpers.ts';
 const PANEL = 'domains/concept/ConceptTagsPanel.tsx';
 const ROW = 'domains/concept/TagsPanelRow.tsx';
 const EDITOR = 'domains/concept/TagsColorEditor.tsx';
+const TOOLBAR = 'domains/concept/TagsPanelToolbar.tsx';
+const NOTICE = 'domains/concept/TagsPanelNotice.tsx';
+const HEADER = 'domains/concept/TagsPanelHeader.tsx';
 const HELPER = 'domains/concept/tags.ts';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bstub\b|\bADR\b|\bcontract\b/;
 
@@ -25,10 +28,13 @@ function importSet(source: string): string[] {
   return [...new Set([...source.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]))].sort();
 }
 
-test('the panel keeps its public entry and mounts the extracted row and colour editor once', async () => {
+test('the panel keeps its public entry and mounts the extracted views once', async () => {
   const panel = await readModule(PANEL);
   const row = await readModule(ROW);
   const editor = await readModule(EDITOR);
+  const toolbar = await readModule(TOOLBAR);
+  const notice = await readModule(NOTICE);
+  const header = await readModule(HEADER);
   const dispatcher = await readModule('domains/ui/tray-body.tsx');
 
   // The host entry and the tray chain still reach the same named export.
@@ -38,35 +44,65 @@ test('the panel keeps its public entry and mounts the extracted row and colour e
   assert.ok(dispatcher.includes("import { ConceptTagsPanel } from '../concept/ConceptTagsPanel.tsx';"));
   assert.ok(dispatcher.includes("case 'conceptTags': return <ConceptTagsPanel />;"));
 
-  // Both extracted views are named exports, imported and rendered exactly once.
+  // Every extracted view is a named export, imported and rendered exactly once.
   assert.match(row, /export function TagsPanelRow\(/);
   assert.ok(row.includes('interface TagsPanelRowProps {'));
   assert.match(editor, /export function TagsColorEditor\(/);
   assert.ok(editor.includes('interface TagsColorEditorProps {'));
+  assert.match(toolbar, /export function TagsPanelToolbar\(/);
+  assert.ok(toolbar.includes('interface TagsPanelToolbarProps {'));
+  assert.match(notice, /export function TagsPanelNotice\(/);
+  assert.ok(notice.includes('interface TagsPanelNoticeProps {'));
+  assert.match(notice, /export function TagsPanelEmptyStates\(/);
+  assert.ok(notice.includes('interface TagsPanelEmptyStatesProps {'));
+  assert.match(notice, /export function TagsPanelCurrentLine\(/);
+  assert.ok(notice.includes('interface TagsPanelCurrentLineProps {'));
+  assert.match(header, /export function TagsPanelTableHead\(/);
   assert.ok(panel.includes("import { TagsPanelRow } from './TagsPanelRow.tsx';"));
   assert.ok(panel.includes("import { TagsColorEditor } from './TagsColorEditor.tsx';"));
-  for (const name of ['TagsPanelRow', 'TagsColorEditor']) {
+  assert.ok(panel.includes("import { TagsPanelToolbar } from './TagsPanelToolbar.tsx';"));
+  assert.ok(panel.includes("import { TagsPanelTableHead } from './TagsPanelHeader.tsx';"));
+  assert.ok(panel.includes(
+    "import { TagsPanelCurrentLine, TagsPanelEmptyStates, TagsPanelNotice } from './TagsPanelNotice.tsx';",
+  ));
+  for (const name of [
+    'TagsPanelRow',
+    'TagsColorEditor',
+    'TagsPanelToolbar',
+    'TagsPanelNotice',
+    'TagsPanelEmptyStates',
+    'TagsPanelCurrentLine',
+    'TagsPanelTableHead',
+  ]) {
     assert.equal(panel.split(`<${name}`).length - 1, 1, `${name}: one render site`);
     assert.doesNotMatch(panel, new RegExp(`export function ${name}\\(`), `${name}: not redefined`);
     assert.ok(!panel.includes(`interface ${name}Props`), `${name}: props type lives in its module`);
   }
   assert.ok(!row.includes('export function TagsColorEditor('));
   assert.ok(!editor.includes('export function TagsPanelRow('));
+  assert.ok(!toolbar.includes('export function TagsPanelRow('));
+  assert.ok(!notice.includes('export function TagsPanelToolbar('));
+  assert.ok(!header.includes('export function TagsPanelNotice('));
 
-  // DOM order in the body: toolbar, message, table/list, rows, colour editor,
-  // delete confirmation, current line.
-  const toolbarAt = panel.indexOf('concept-tags__toolbar');
-  const messageAt = panel.indexOf('concept-tags__message');
+  // DOM order in the body: toolbar, message, table/list, header, rows, colour
+  // editor, delete confirmation, current line.
+  const toolbarAt = panel.indexOf('<TagsPanelToolbar');
+  const messageAt = panel.indexOf('<TagsPanelNotice');
   const listAt = panel.indexOf('className="concept-tags__list"');
+  const headerAt = panel.indexOf('<TagsPanelTableHead');
   const rowAt = panel.indexOf('<TagsPanelRow');
   const editorAt = panel.indexOf('<TagsColorEditor');
   const confirmAt = panel.indexOf('concept-tags__confirm');
-  const currentAt = panel.indexOf('concept-tags__current-line');
+  const currentAt = panel.indexOf('<TagsPanelCurrentLine');
   assert.ok(toolbarAt > 0 && toolbarAt < messageAt && messageAt < listAt, 'toolbar then message then list');
-  assert.ok(listAt < rowAt && rowAt < editorAt, 'rows are inside the list before the colour editor');
+  assert.ok(listAt < headerAt && headerAt < rowAt && rowAt < editorAt,
+    'header, rows and the colour editor are inside the list in order');
   assert.ok(editorAt < confirmAt && confirmAt < currentAt, 'colour editor then confirmation then current line');
   assert.ok(panel.includes('role="table"'));
-  assert.ok(panel.includes('className="concept-tags__head"'));
+  assert.ok(header.includes('className="concept-tags__head"'));
+  assert.ok(toolbar.includes('className="concept-tags__toolbar"'));
+  assert.ok(notice.includes('className="concept-tags__message"'));
+  assert.ok(notice.includes('className="concept-tags__current-line"'));
 
   // The body binds every shared value as an explicit prop.
   for (const needle of [
@@ -107,6 +143,20 @@ test('the panel keeps its public entry and mounts the extracted row and colour e
     'onApply={() => { void submitColor(); }}',
     'onCancel={() => setColorDraft(null)}',
     'onGroupKeyDown={colorEditorKeyDown}',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'createText={form.createText}',
+    'query={query}',
+    'onCreateText={value => setForm(previous => conceptTagsCreateText(previous, value))}',
+    'onCreate={() => { void submitCreate(); }}',
+    'onClearCreate={() => setForm(previous => conceptTagsClearCreate(previous))}',
+    'onSearch={changeSearch}',
+    '<TagsPanelNotice message={message} reason={state.error?.reason ?? null} />',
+    '<TagsPanelEmptyStates empty={empty} noMatches={noMatches} trimmedQuery={trimmedQuery} />',
+    '<TagsPanelCurrentLine current={current} />',
+    '<TagsPanelTableHead />',
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
@@ -247,6 +297,9 @@ test('the split imports stay one-way; the body owns state, writes and keys', asy
   const panel = await readModule(PANEL);
   const row = await readModule(ROW);
   const editor = await readModule(EDITOR);
+  const toolbar = await readModule(TOOLBAR);
+  const notice = await readModule(NOTICE);
+  const header = await readModule(HEADER);
   const helper = await readModule(HELPER);
 
   assert.deepEqual(importSet(row), [
@@ -261,7 +314,19 @@ test('the split imports stay one-way; the body owns state, writes and keys', asy
     './tags.ts',
     'react',
   ]);
-  for (const source of [row, editor]) {
+  assert.deepEqual(importSet(toolbar), [
+    '../../context.ts',
+    '../../icons.tsx',
+    'react',
+  ]);
+  assert.deepEqual(importSet(notice), [
+    '../../context.ts',
+    './tags.ts',
+  ]);
+  assert.deepEqual(importSet(header), [
+    '../../context.ts',
+  ]);
+  for (const source of [row, editor, toolbar, notice, header]) {
     for (const match of source.matchAll(/from ['"](\.[^'"]+)['"]/g)) {
       assert.match(match[1], /\.(ts|tsx)$/, `explicit ${match[1]}`);
     }
@@ -277,19 +342,48 @@ test('the split imports stay one-way; the body owns state, writes and keys', asy
   assert.doesNotMatch(editor, /^import \{[^}]*\} from ['"]\.\/tags\.ts['"]/m);
   assert.ok(row.includes("import { useI18n } from '../../context.ts';"));
   assert.ok(editor.includes("import { useI18n } from '../../context.ts';"));
+  assert.ok(toolbar.includes("import type { KeyboardEvent } from 'react';"));
+  assert.ok(toolbar.includes("import { useI18n } from '../../context.ts';"));
+  assert.ok(toolbar.includes("import { Icon } from '../../icons.tsx';"));
+  assert.ok(notice.includes("import { useI18n } from '../../context.ts';"));
+  assert.ok(notice.includes("import type { ConceptTagsEmpty } from './tags.ts';"));
+  assert.doesNotMatch(notice, /^import \{[^}]*\} from ['"]\.\/tags\.ts['"]/m);
+  assert.ok(header.includes("import { useI18n } from '../../context.ts';"));
 
-  // No cycle: neither view imports the panel or each other, and the helper
-  // never reaches back to either view.
-  assert.doesNotMatch(row, /from ['"][^'"]*ConceptTagsPanel[^'"]*['"]/);
-  assert.doesNotMatch(row, /from ['"][^'"]*TagsColorEditor[^'"]*['"]/);
-  assert.doesNotMatch(editor, /from ['"][^'"]*ConceptTagsPanel[^'"]*['"]/);
-  assert.doesNotMatch(editor, /from ['"][^'"]*TagsPanelRow[^'"]*['"]/);
-  assert.doesNotMatch(row, /<ConceptTagsPanel|<TagsColorEditor/);
-  assert.doesNotMatch(editor, /<ConceptTagsPanel|<TagsPanelRow/);
-  assert.ok(!helper.includes('TagsPanelRow'));
-  assert.ok(!helper.includes('TagsColorEditor'));
-  assert.ok(!helper.includes('ConceptTagsPanel'));
-  for (const [name, source] of [['row', row], ['editor', editor]]) {
+  // No cycle: the views never import the panel or each other, and the helper
+  // never reaches back to any view.
+  const splitViews = [
+    ['row', row],
+    ['editor', editor],
+    ['toolbar', toolbar],
+    ['notice', notice],
+    ['header', header],
+  ];
+  for (const [name, source] of splitViews) {
+    assert.doesNotMatch(source, /from ['"][^'"]*ConceptTagsPanel[^'"]*['"]/, `${name}: no panel import`);
+    assert.doesNotMatch(
+      source,
+      /from ['"][^'"]*Tags(?:PanelRow|ColorEditor|PanelToolbar|PanelNotice|PanelHeader)[^'"]*['"]/,
+      `${name}: no sibling view import`,
+    );
+    assert.doesNotMatch(
+      source,
+      /<ConceptTagsPanel|<TagsPanelRow|<TagsColorEditor|<TagsPanelToolbar|<TagsPanelNotice|<TagsPanelEmptyStates|<TagsPanelCurrentLine|<TagsPanelTableHead/,
+      `${name}: no view render`,
+    );
+  }
+  for (const name of [
+    'ConceptTagsPanel',
+    'TagsPanelRow',
+    'TagsColorEditor',
+    'TagsPanelToolbar',
+    'TagsPanelNotice',
+    'TagsPanelHeader',
+    'TagsPanelTableHead',
+  ]) {
+    assert.ok(!helper.includes(name), `the helper never reaches back to ${name}`);
+  }
+  for (const [name, source] of splitViews) {
     assert.doesNotMatch(source, /\buse(State|Effect|LayoutEffect|Ref|Memo|Reducer|Callback|SyncExternalStore)\b/,
       `${name}: no local state, ref or effect`);
     for (const forbidden of [
@@ -353,18 +447,30 @@ test('the split files stay within the line budget and carry no brand or developm
   const panel = await readModule(PANEL);
   const row = await readModule(ROW);
   const editor = await readModule(EDITOR);
+  const toolbar = await readModule(TOOLBAR);
+  const notice = await readModule(NOTICE);
+  const header = await readModule(HEADER);
 
   const panelLines = physicalLines(panel);
   const rowLines = physicalLines(row);
   const editorLines = physicalLines(editor);
-  assert.ok(panelLines >= 450 && panelLines <= 580, `ConceptTagsPanel.tsx is ${panelLines} lines`);
+  const toolbarLines = physicalLines(toolbar);
+  const noticeLines = physicalLines(notice);
+  const headerLines = physicalLines(header);
+  assert.ok(panelLines >= 400 && panelLines <= 500, `ConceptTagsPanel.tsx is ${panelLines} lines`);
   assert.ok(rowLines > 0 && rowLines <= 1000, `TagsPanelRow.tsx is ${rowLines} lines`);
   assert.ok(editorLines > 0 && editorLines <= 1000, `TagsColorEditor.tsx is ${editorLines} lines`);
+  assert.ok(toolbarLines > 0 && toolbarLines <= 1000, `TagsPanelToolbar.tsx is ${toolbarLines} lines`);
+  assert.ok(noticeLines > 0 && noticeLines <= 1000, `TagsPanelNotice.tsx is ${noticeLines} lines`);
+  assert.ok(headerLines > 0 && headerLines <= 1000, `TagsPanelHeader.tsx is ${headerLines} lines`);
 
   for (const [name, source] of [
     ['ConceptTagsPanel.tsx', panel],
     ['TagsPanelRow.tsx', row],
     ['TagsColorEditor.tsx', editor],
+    ['TagsPanelToolbar.tsx', toolbar],
+    ['TagsPanelNotice.tsx', notice],
+    ['TagsPanelHeader.tsx', header],
   ]) {
     assert.ok(!/[\u4e00-\u9fff]/.test(source), `${name}: no hardcoded CJK copy`);
     assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/, `${name}: no brand or year`);
@@ -375,12 +481,13 @@ test('the split files stay within the line budget and carry no brand or developm
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
-  for (const source of [row, editor]) {
+  for (const source of [row, editor, toolbar, notice, header]) {
     for (const match of source.matchAll(/t\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size > 0, 'the split views render catalog copy');
+  const sharedHostKeys = new Set(['host.poll_not_ready']);
   for (const key of keys) {
-    assert.ok(key.startsWith('concept.tags.'), key);
+    if (!sharedHostKeys.has(key)) assert.ok(key.startsWith('concept.tags.'), key);
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
     assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);

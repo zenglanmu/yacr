@@ -149,6 +149,7 @@ test('the panel binds the keys to the row name button only and reuses the existi
 test('the existing pointer, search, colour, linetype and confirmation controls stay intact', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
+  const toolbar = await readModule('domains/concept/TagsPanelToolbar.tsx');
   for (const needle of [
     "import './concept-tags.css';",
     'store.createLayer(name)',
@@ -166,12 +167,14 @@ test('the existing pointer, search, colour, linetype and confirmation controls s
     'conceptTagsCancelRemove',
     'conceptTagsBeginRename',
     'conceptTagsEndRename',
-    'type="search"',
     'role="table"',
     "t('concept.tags.delete_confirm', { name: removing })",
     "t('concept.tags.delete_yes')",
     "t('concept.tags.delete_no')",
   ]) assert.ok(source.includes(needle), needle);
+  assert.ok(toolbar.includes('type="search"'));
+  assert.ok(toolbar.includes('className="concept-tags__search-input"'));
+  assert.ok(toolbar.includes('value={query}'));
   for (const needle of [
     'className="concept-tags__linetype"',
     'className="concept-tags__swatch"',

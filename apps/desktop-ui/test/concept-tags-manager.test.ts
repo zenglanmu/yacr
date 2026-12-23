@@ -243,9 +243,15 @@ test('the panel wires every real write and sends delete only after confirmation'
 
 test('the panel keeps the honest empty, loading, waiting and alert states', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const notice = await readModule('domains/concept/TagsPanelNotice.tsx');
   for (const needle of [
     'documentLabel === null',
     "t('concept.tags.no_document')",
+    'conceptTagsEmptyState(state)',
+    'conceptTagsMessage(t, state.error, form.draftError)',
+    'currentConceptTag(state)',
+  ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
     "empty === 'loading'",
     "empty === 'waiting'",
     "t('host.poll_not_ready')",
@@ -253,8 +259,7 @@ test('the panel keeps the honest empty, loading, waiting and alert states', asyn
     "t('concept.tags.empty')",
     'role="alert"',
     "t('concept.tags.current_line'",
-    'currentConceptTag(state)',
-  ]) assert.ok(source.includes(needle), needle);
+  ]) assert.ok(notice.includes(needle), needle);
 });
 
 test('the Tags copy is bilingual with the official tag term', () => {

@@ -105,6 +105,7 @@ test('the tray dispatcher mounts ConceptTagsPanel next to the shared BIM TagsBod
 
 test('the concept Tags body reads cad_layers through its own layers store', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const notice = await readModule('domains/concept/TagsPanelNotice.tsx');
   assert.ok(source.includes("import { createLayersStore } from '../../layers/layers.ts';"));
   assert.ok(source.includes('createLayersStore(invoke)'));
   assert.ok(source.includes('const state = useSyncExternalStore(store.subscribe, store.getState);'));
@@ -113,7 +114,7 @@ test('the concept Tags body reads cad_layers through its own layers store', asyn
     'the toggle rides the store write path');
   assert.ok(source.includes('conceptTagsEmptyState(state)'));
   assert.ok(source.includes('currentConceptTag(state)'));
-  assert.ok(source.includes("t('concept.tags.current_line'"));
+  assert.ok(notice.includes("t('concept.tags.current_line'"));
   // Independent of the Layers palette and of the BIM body.
   assert.ok(!source.includes('sharedLayersStore'), 'it must not share the Layers palette store');
   assert.ok(!source.includes('TagsBody'), 'it must not reuse the BIM TagsBody');
@@ -274,14 +275,19 @@ test('the Tags copy is bilingual, honest about tags-as-layers, and names no prod
 test('the body renders every state from the store, never a fabricated row', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
   const row = await readModule('domains/concept/TagsPanelRow.tsx');
+  const notice = await readModule('domains/concept/TagsPanelNotice.tsx');
   assert.ok(source.includes("documentLabel === null"));
   assert.ok(source.includes("t('concept.tags.no_document')"));
-  assert.ok(source.includes("empty === 'loading'"));
-  assert.ok(source.includes("empty === 'waiting'"));
-  assert.ok(source.includes("t('host.poll_not_ready')"));
-  assert.ok(source.includes("empty === 'empty'"));
-  assert.ok(source.includes("t('concept.tags.empty')"));
-  assert.ok(source.includes('role="alert"'));
+  assert.ok(source.includes('const empty = conceptTagsEmptyState(state);'),
+    'the panel keeps the state selection');
+  assert.ok(source.includes('const message = conceptTagsMessage(t, state.error, form.draftError);'),
+    'the panel keeps the refusal line selection');
+  assert.ok(notice.includes("empty === 'loading'"));
+  assert.ok(notice.includes("empty === 'waiting'"));
+  assert.ok(notice.includes("t('host.poll_not_ready')"));
+  assert.ok(notice.includes("empty === 'empty'"));
+  assert.ok(notice.includes("t('concept.tags.empty')"));
+  assert.ok(notice.includes('role="alert"'));
   assert.ok(row.includes("aria-pressed={layer.visible}"));
   assert.ok(row.includes("concept.tags.visible"));
   assert.ok(row.includes("concept.tags.hidden"));

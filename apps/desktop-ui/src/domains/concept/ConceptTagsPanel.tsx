@@ -25,12 +25,10 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './concept-tags.css';
 import { useI18n, useShell } from '../../context.ts';
-import { Icon } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
 import type { CadCurrentProperties } from '../../cad/cad-status-types.ts';
 import { createLayersStore } from '../../layers/layers.ts';
-import type { LayersStore } from '../../layers/layers.ts';
-import type { LayerRow } from '../../layers/layers.ts';
+import type { LayerRow, LayersStore } from '../../layers/layers.ts';
 import {
   EMPTY_CONCEPT_TAGS_FORM,
   conceptTagNameErrorKey,
@@ -66,7 +64,10 @@ import type {
   ConceptTagLinetypeField,
 } from './tags.ts';
 import { TagsColorEditor } from './TagsColorEditor.tsx';
+import { TagsPanelTableHead } from './TagsPanelHeader.tsx';
+import { TagsPanelCurrentLine, TagsPanelEmptyStates, TagsPanelNotice } from './TagsPanelNotice.tsx';
 import { TagsPanelRow } from './TagsPanelRow.tsx';
+import { TagsPanelToolbar } from './TagsPanelToolbar.tsx';
 
 let conceptTags: LayersStore | null = null;
 
@@ -380,85 +381,19 @@ export function ConceptTagsPanel() {
 
   return (
     <div className="concept-tags" aria-busy={state.busy || undefined}>
-      <div className="concept-tags__toolbar" role="toolbar" aria-label={t('concept.tags.toolbar')}>
-        <button
-          type="button"
-          className="concept-tags__add"
-          aria-label={t('concept.tags.add')}
-          title={t('concept.tags.add')}
-          disabled={state.busy}
-          onClick={() => { void submitCreate(); }}
-        >
-          <Icon name="plus" size={14} />
-        </button>
-        <input
-          className="concept-tags__new"
-          type="text"
-          value={form.createText}
-          placeholder={t('concept.tags.new_name')}
-          aria-label={t('concept.tags.new_name')}
-          readOnly={state.busy}
-          onChange={event => {
-            const value = event.currentTarget.value;
-            setForm(previous => conceptTagsCreateText(previous, value));
-          }}
-          onKeyDown={event => {
-            if (composing(event)) return;
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              void submitCreate();
-            } else if (event.key === 'Escape') {
-              event.stopPropagation();
-              setForm(previous => conceptTagsClearCreate(previous));
-            }
-          }}
-        />
-        <span className="concept-tags__search">
-          <Icon name="search" size={13} />
-          <input
-            type="search"
-            className="concept-tags__search-input"
-            value={query}
-            placeholder={t('concept.tags.search')}
-            aria-label={t('concept.tags.search')}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={event => changeSearch(event.currentTarget.value)}
-            onKeyDown={event => {
-              if (composing(event)) return;
-              if (event.key === 'Escape' && query !== '') {
-                event.preventDefault();
-                event.stopPropagation();
-                changeSearch('');
-              }
-            }}
-          />
-          {query !== '' ? (
-            <button
-              type="button"
-              className="concept-tags__search-clear"
-              title={t('concept.tags.search_clear')}
-              aria-label={t('concept.tags.search_clear')}
-              onClick={() => changeSearch('')}
-            >
-              <Icon name="close" size={11} />
-            </button>
-          ) : null}
-        </span>
-      </div>
-      {message !== null ? (
-        <p className="concept-tags__message" role="alert" title={state.error?.reason ?? undefined}>
-          {message}
-        </p>
-      ) : null}
+      <TagsPanelToolbar
+        busy={state.busy}
+        createText={form.createText}
+        query={query}
+        onCreateText={value => setForm(previous => conceptTagsCreateText(previous, value))}
+        onCreate={() => { void submitCreate(); }}
+        onClearCreate={() => setForm(previous => conceptTagsClearCreate(previous))}
+        onSearch={changeSearch}
+      />
+      <TagsPanelNotice message={message} reason={state.error?.reason ?? null} />
       <div className="concept-tags__list">
         <div className="concept-tags__table" role="table" aria-label={t('concept.tags.list')}>
-          <div className="concept-tags__head" role="row">
-            <span role="columnheader" className="concept-tags__head-eye" aria-label={t('concept.tags.col_visible')} />
-            <span role="columnheader" className="concept-tags__head-name">{t('concept.tags.col_name')}</span>
-            <span role="columnheader" className="concept-tags__head-dashes">{t('concept.tags.col_dashes')}</span>
-            <span role="columnheader" className="concept-tags__head-actions" aria-label={t('concept.tags.col_actions')} />
-          </div>
+          <TagsPanelTableHead />
           {rows.map(layer => {
             const renameDraft = form.rename !== null && form.rename.layer === layer.name
               ? form.rename
@@ -500,20 +435,7 @@ export function ConceptTagsPanel() {
             );
           })}
         </div>
-        {empty === 'loading' ? (
-          <p className="concept-tags__state">{t('concept.tags.loading')}</p>
-        ) : null}
-        {empty === 'waiting' ? (
-          <p className="concept-tags__state">{t('host.poll_not_ready')}</p>
-        ) : null}
-        {empty === 'empty' ? (
-          <p className="concept-tags__state">{t('concept.tags.empty')}</p>
-        ) : null}
-        {noMatches ? (
-          <p className="concept-tags__state" role="status">
-            {t('concept.tags.search_empty', { query: trimmedQuery })}
-          </p>
-        ) : null}
+        <TagsPanelEmptyStates empty={empty} noMatches={noMatches} trimmedQuery={trimmedQuery} />
       </div>
       {colorDraft !== null ? (
         <TagsColorEditor
@@ -568,9 +490,7 @@ export function ConceptTagsPanel() {
           </button>
         </div>
       ) : null}
-      <p className="concept-tags__current-line">
-        {t('concept.tags.current_line', { name: current ?? t('concept.tags.no_current') })}
-      </p>
+      <TagsPanelCurrentLine current={current} />
     </div>
   );
 }
