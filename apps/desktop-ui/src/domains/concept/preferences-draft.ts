@@ -49,6 +49,8 @@
 // documented "nothing saved" value (`''`) when the host names a local fonts
 // directory; a carrier without one leaves the draft `null`. The effective
 // directory and the host's `fontsDirMissing` verdict are for display only.
+// The same page stages the root `refPathType` token (`full`, `relative` or
+// `none`); a missing or unknown value stays `null` and is never guessed.
 // The snapshot mapping and the fresh-draft seed helper live in
 // preferences-draft-settings.ts; this module re-exports them and keeps the
 // adopt transition, per-field staging, dirty check, toolbar commit and reset.
@@ -149,6 +151,8 @@ export {
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   RECOVERY_SECONDS_MAX,
+  REF_PATH_TYPE_CHOICES,
+  REF_PATH_TYPE_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
   SNAP_SPACING_MAX,
   SNAP_SPACING_MIN,
@@ -163,6 +167,7 @@ export {
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   isMsaaMode,
+  isRefPathType,
   isTheme,
   isWgpuBackend,
   parseApertureSize,
@@ -175,6 +180,7 @@ export {
   parsePickboxSize,
   parseRecoverySeconds,
   parseSnapSpacing,
+  withConceptPreferencesRefPathType,
   withConceptPreferencesTheme,
 } from './preferences-draft-defaults.ts';
 export {
@@ -198,6 +204,7 @@ export type {
   ConceptPreferencesStagedSettings,
   ConceptTheme,
   ConceptWgpuBackend,
+  ConceptRefPathType,
 } from './preferences-draft-defaults.ts';
 export type {
   ConceptPreferencesBackgroundDraft,
@@ -230,6 +237,7 @@ export function withConceptPreferencesSettings(
   const wgpuBackend = settings.wgpuBackend ?? null;
   const msaaMode = settings.msaaMode ?? null;
   const theme = settings.theme ?? null;
+  const refPathType = settings.refPathType ?? null;
   const fontsDirOverride = draftFontsDirOverride(settings);
   const fontsDirEffective = draftFontsDirEffective(settings);
   const fontsDirMissing = settings.fontsDirMissing === true;
@@ -257,6 +265,7 @@ export function withConceptPreferencesSettings(
     && draft.wgpuBackend === wgpuBackend
     && draft.msaaMode === msaaMode
     && draft.theme === theme
+    && draft.refPathType === refPathType
     && draft.fontsDirOverride === fontsDirOverride
     && draft.fontsDirEffective === fontsDirEffective
     && draft.fontsDirMissing === fontsDirMissing
@@ -289,6 +298,7 @@ export function withConceptPreferencesSettings(
     wgpuBackend,
     msaaMode,
     theme,
+    refPathType,
     fontsDirOverride,
     fontsDirEffective,
     fontsDirMissing,
@@ -628,6 +638,7 @@ export function resetConceptWorkspace(
     wgpuBackend: keep.wgpuBackend ?? null,
     msaaMode: keep.msaaMode ?? null,
     theme: keep.theme ?? null,
+    refPathType: keep.refPathType ?? null,
     fontsDirOverride: keep.fontsDirOverride ?? null,
     fontsDirEffective: keep.fontsDirEffective ?? null,
     fontsDirMissing: keep.fontsDirMissing ?? false,

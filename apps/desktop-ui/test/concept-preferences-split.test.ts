@@ -189,6 +189,9 @@ test('the window keeps the shared Preferences state and the live page wiring', a
     /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/,
   );
   assert.match(hook, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
+  assert.match(pageContent, /onRefPathType=\{controls\.onRefPathType\}/);
+  assert.match(hook, /onRefPathType: value => setDraft\(current => withConceptPreferencesRefPathType\(current, value\)\)/);
+  assert.match(filesPage, /id="concept-preferences-ref-path-type"/);
   assert.match(filesPage, /export function ConceptPreferencesFilesPage\(/);
   assert.match(filesPage, /const picked = await pickDirectory\(invoke\);/);
   assert.match(filesPage, /onFontsDirOverride\(picked\);/);

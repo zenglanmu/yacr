@@ -53,6 +53,7 @@ import {
   withConceptPreferencesPinchZoomDeadzoneText,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
+  withConceptPreferencesRefPathType,
   withConceptPreferencesSelectionHighlight,
   withConceptPreferencesSettings,
   withConceptPreferencesSnapSpacingText,
@@ -123,6 +124,7 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
+  refPathType: null,
 });
 
 export function useConceptPreferencesDialog() {
@@ -321,6 +323,7 @@ export function useConceptPreferencesDialog() {
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
     canPick,
     onFontsDirOverride: value => setDraft(current => withConceptPreferencesFontsDirOverride(current, value)),
+    onRefPathType: value => setDraft(current => withConceptPreferencesRefPathType(current, value)),
     onNavbarVisible: value => setDraft(current => withConceptPreferencesNavbarVisible(current, value)),
     onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),

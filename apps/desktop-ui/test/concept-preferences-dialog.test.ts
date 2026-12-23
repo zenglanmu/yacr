@@ -83,6 +83,7 @@ const NO_SETTINGS = Object.freeze({
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
+  refPathType: null,
 });
 
 async function fixture() {
@@ -154,6 +155,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
@@ -190,6 +192,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
     largeToolIcons: true,
@@ -225,6 +228,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   restoreDefaults();
 });
@@ -300,6 +304,7 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();
@@ -310,6 +315,7 @@ test('a staged fonts directory is discarded by Cancel and only OK sends the font
   const baseline = conceptPreferencesSettingsFrom({
     fontsDir: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
   });
   const staged = withConceptPreferencesFontsDirOverride(
     conceptPreferencesDraftFrom(baseline),

@@ -77,6 +77,7 @@ function snapshot(overrides = {}) {
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
     ...overrides,
   });
 }

@@ -127,6 +127,7 @@ test('the page switch keeps every branch in the documented order with its origin
     'canPick={controls.canPick}',
     'onSupportPaths={controls.onSupportPaths}',
     'onFontsDirOverride={controls.onFontsDirOverride}',
+    'onRefPathType={controls.onRefPathType}',
     'onRecoverySecondsText={controls.onRecoverySecondsText}',
     'onAutoSave={controls.onAutoSave}',
     'onFormatNotice={controls.onFormatNotice}',

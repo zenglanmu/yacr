@@ -29,6 +29,7 @@ import {
   PINCH_ZOOM_DEADZONE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
+  REF_PATH_TYPE_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
   SNAP_SPACING_SETTING,
   SNAP_ENABLED_SETTING,
@@ -124,6 +125,17 @@ export function conceptPreferencesWrites(
         value: fontsDirOverride,
       });
     }
+  }
+  if (
+    baseline.refPathType !== null
+    && draft.refPathType !== null
+    && draft.refPathType !== baseline.refPathType
+  ) {
+    writes.push({
+      field: REF_PATH_TYPE_SETTING,
+      key: REF_PATH_TYPE_SETTING,
+      value: draft.refPathType,
+    });
   }
   if (
     baseline.grid !== null

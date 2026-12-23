@@ -36,6 +36,7 @@ import {
   PINCH_ZOOM_DEADZONE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
+  REF_PATH_TYPE_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
   SNAP_SPACING_SETTING,
   SNAP_ENABLED_SETTING,
@@ -163,6 +164,10 @@ export function conceptPreferenceWriteVisible(
           || (typeof actual === 'string' && actual.trim().length === 0);
       }
       return typeof actual === 'string' && actual.trim() === expected;
+    }
+    case REF_PATH_TYPE_SETTING: {
+      const value = settings?.[REF_PATH_TYPE_SETTING];
+      return typeof value === 'string' && value === write.value;
     }
     default:
       return false;

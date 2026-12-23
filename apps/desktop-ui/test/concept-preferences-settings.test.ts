@@ -95,6 +95,7 @@ function makeSettings(overrides = {}) {
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
     ...overrides,
   });
 }
@@ -125,6 +126,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: ' /usr/share/fonts ',
     fontsDirOverride: ' /opt/fonts ',
     fontsDirMissing: true,
+    refPathType: null,
   }), {
     recoverySeconds: 90,
     zoomWheel: true,
@@ -150,6 +152,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: '/usr/share/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: true,
+    refPathType: null,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: 0,
@@ -190,6 +193,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: RECOVERY_SECONDS_MAX,
@@ -219,6 +223,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   for (const invalid of [-1, 3601, 1.5, 'abc', null, true]) {
     assert.equal(
@@ -318,6 +323,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
 });
 
@@ -382,6 +388,7 @@ test('the draft seeds from real settings and only changed keys become writes', (
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -461,6 +468,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.deepEqual(draft, {
@@ -489,6 +497,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
@@ -632,6 +641,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       fontsDirOverride: '/opt/fonts',
       fontsDirEffective: '/opt/fonts',
       fontsDirMissing: false,
+      refPathType: null,
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -668,6 +678,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -695,6 +706,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
   });
 });
 
@@ -770,6 +782,7 @@ test('the fonts directory writes through fontsDir and confirms through fontsDirO
     fontsDir: '/opt/fonts',
     fontsDirOverride: null,
     fontsDirMissing: false,
+    refPathType: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.equal(draft.fontsDirOverride, '');
@@ -791,6 +804,7 @@ test('the fonts directory writes through fontsDir and confirms through fontsDirO
       fontsDir: '/opt/fonts',
       fontsDirOverride: '/opt/old',
       fontsDirMissing: false,
+      refPathType: null,
     }), TOOLBAR),
     '',
   );
@@ -798,6 +812,7 @@ test('the fonts directory writes through fontsDir and confirms through fontsDirO
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/old',
     fontsDirMissing: false,
+    refPathType: null,
   }));
   assert.deepEqual(clearedPlan.writes, [{ field: 'fontsDir', key: 'fontsDir', value: '' }]);
   assert.equal(conceptPreferenceWriteVisible({}, clearedPlan.writes[0]), true);
@@ -924,6 +939,10 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(draftSource, /export const FONTS_DIR_SETTING = 'fontsDir';/);
   assert.match(draftSource, /export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';/);
   assert.match(draftSource, /fontsDirOverride: keep\.fontsDirOverride \?\? null,/);
+  assert.match(draftSource, /export const REF_PATH_TYPE_SETTING = 'refPathType';/);
+  assert.match(draftSource, /snapshot\?\.\[REF_PATH_TYPE_SETTING\]/);
+  assert.match(draftSource, /refPathType: keep\.refPathType \?\? null,/);
+  assert.match(draftSource, /value: draft\.refPathType,/);
   assert.match(draftSource, /value: seconds/);
   assert.match(draftSource, /value: draft\.zoomWheel/);
   assert.match(draftSource, /value: draft\.formatNoticeEnabled/);

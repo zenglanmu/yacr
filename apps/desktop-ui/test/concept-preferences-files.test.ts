@@ -246,6 +246,8 @@ test('the Files page exposes the real list editor and keeps the disabled locatio
   assert.match(source, /concept\.preferences\.files\.locations/);
   assert.match(source, /concept\.preferences\.files\.open_folder/);
   assert.match(source, /FILE_ROWS/);
+  assert.match(source, /id="concept-preferences-ref-path-type"/);
+  assert.match(source, /REF_PATH_TYPE_CHOICES\.map\(choice =>/);
   assert.match(source, /readOnly[\s\S]{0,40}disabled/);
   assert.doesNotMatch(source, /invoke\(|cad_settings|cad_set_setting|localStorage|sessionStorage|fetch\(/);
   assert.doesNotMatch(source, BANNED);
@@ -253,6 +255,8 @@ test('the Files page exposes the real list editor and keeps the disabled locatio
   assert.match(pageContent, /import \{ ConceptPreferencesFilesPage \} from '\.\/ConceptPreferencesFilesPage\.tsx';/);
   assert.match(pageContent, /<ConceptPreferencesFilesPage[\s\S]*?onSupportPaths=\{controls\.onSupportPaths\}[\s\S]*?\/>/);
   assert.match(hook, /onSupportPaths: paths => setDraft\(current => withConceptPreferencesSupportPaths\(current, paths\)\)/);
+  assert.match(hook, /onRefPathType: value => setDraft\(current => withConceptPreferencesRefPathType\(current, value\)\)/);
+  assert.match(pageContent, /onRefPathType=\{controls\.onRefPathType\}/);
   assert.doesNotMatch(dialog, /function FilesPage\(/);
 
   assert.match(css, /\.concept-preferences__paths \{[^}]*?max-height:\s*96px[^}]*?overflow-y:\s*auto/);
@@ -289,6 +293,7 @@ test('fonts directory reads the saved override, effective directory and missing 
     fontsDir: ' /opt/fonts ',
     fontsDirOverride: ' /opt/choice ',
     fontsDirMissing: true,
+    refPathType: null,
   });
   assert.equal(full.fontsDir, '/opt/fonts');
   assert.equal(full.fontsDirOverride, '/opt/choice');
@@ -299,6 +304,7 @@ test('fonts directory reads the saved override, effective directory and missing 
   const noOverride = conceptPreferencesSettingsFrom({
     fontsDir: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
   });
   assert.equal(noOverride.fontsDirOverride, null, 'an absent override is unset, not a fabricated path');
   assert.equal(noOverride.fontsDir, '/opt/fonts');
@@ -336,6 +342,7 @@ test('fonts draft stages picks and clears without writing until OK', () => {
   const baseline = conceptPreferencesSettingsFrom({
     fontsDir: '/opt/fonts',
     fontsDirMissing: false,
+    refPathType: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.equal(draft.fontsDirOverride, '', 'an absent override seeds the documented empty choice');
@@ -359,6 +366,7 @@ test('fonts draft stages picks and clears without writing until OK', () => {
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/old',
     fontsDirMissing: false,
+    refPathType: null,
   });
   const savedDraft = conceptPreferencesDraftFrom(savedBaseline, TOOLBAR);
   assert.equal(savedDraft.fontsDirOverride, '/opt/old');
@@ -376,6 +384,7 @@ test('fonts draft stages picks and clears without writing until OK', () => {
     fontsDir: '/usr/share/fonts',
     fontsDirOverride: '/opt/gone',
     fontsDirMissing: true,
+    refPathType: null,
   });
   const missingDraft = conceptPreferencesDraftFrom(missingChoice, TOOLBAR);
   assert.equal(missingDraft.fontsDirEffective, '/usr/share/fonts');
@@ -401,6 +410,7 @@ test('fonts read-back compares fontsDirOverride, never the effective directory o
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/old',
     fontsDirMissing: false,
+    refPathType: null,
   });
   const writes = conceptPreferencesWrites(
     withConceptPreferencesFontsDirOverride(conceptPreferencesDraftFrom(baseline, TOOLBAR), '/opt/new'),
@@ -438,6 +448,7 @@ test('fonts settle waits for fontsDirOverride and reports failure or stale hones
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/old',
     fontsDirMissing: false,
+    refPathType: null,
   });
   const writes = conceptPreferencesWrites(
     withConceptPreferencesFontsDirOverride(conceptPreferencesDraftFrom(baseline, TOOLBAR), '/opt/new'),
@@ -453,6 +464,7 @@ test('fonts settle waits for fontsDirOverride and reports failure or stale hones
       fontsDir: reads === 2 ? '/opt/fonts' : '/opt/new',
       fontsDirOverride: reads === 2 ? '/opt/old' : '/opt/new',
       fontsDirMissing: false,
+      refPathType: null,
     };
   };
   const settled = await settleConceptPreferencesSettings(invoke, writes, {

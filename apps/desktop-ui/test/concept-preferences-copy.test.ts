@@ -32,6 +32,11 @@ test('new Preferences setting copy is bilingual, placeholder-matched and unbrand
     'concept.preferences.files.fonts_choose',
     'concept.preferences.files.fonts_clear',
     'concept.preferences.files.fonts_pick_failed',
+    'concept.preferences.files.reference_path_type',
+    'concept.preferences.files.ref_path_help',
+    'concept.preferences.files.ref_path_full',
+    'concept.preferences.files.ref_path_relative',
+    'concept.preferences.files.ref_path_none',
     'concept.preferences.compatibility.invert_wheel_hint',
     'concept.preferences.graphics.backend',
     'concept.preferences.graphics.backend_hint',
@@ -51,5 +56,7 @@ test('new Preferences setting copy is bilingual, placeholder-matched and unbrand
   assert.equal(en['concept.preferences.general.format_notice'], 'Show format conversion notices');
   assert.equal(zh['concept.preferences.files.support_paths'], '支持文件搜索路径');
   assert.equal(en['concept.preferences.files.support_paths'], 'Support File Search Paths');
+  assert.equal(zh['concept.preferences.files.reference_path_type'], '引用路径类型');
+  assert.equal(en['concept.preferences.files.reference_path_type'], 'Reference path type');
   assert.equal(zh['concept.preferences.unavailable'], '此设置不可用');
 });

@@ -39,6 +39,7 @@ export const BACKGROUND_MODEL_SETTING = 'backgroundModel';
 export const BACKGROUND_PAPER_SETTING = 'backgroundPaper';
 export const FONTS_DIR_SETTING = 'fontsDir';
 export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';
+export const REF_PATH_TYPE_SETTING = 'refPathType';
 
 /** The three graphics-backend tokens the Options table and host share. */
 export type ConceptWgpuBackend = 'auto' | 'vulkan' | 'dx12';
@@ -78,6 +79,21 @@ export function isTheme(value: unknown): value is ConceptTheme {
 export const THEME_SETTING_CHOICES: readonly ConceptTheme[] = Object.freeze(
   THEME_CHOICES.filter(isTheme),
 );
+
+/** The three reference-path tokens the host setting and the Files page share. */
+export type ConceptRefPathType = 'full' | 'relative' | 'none';
+
+/** Whether a value is one of the real reference-path wire tokens. */
+export function isRefPathType(value: unknown): value is ConceptRefPathType {
+  return value === 'full' || value === 'relative' || value === 'none';
+}
+
+/** The selectable reference-path tokens in the Files page's order. */
+export const REF_PATH_TYPE_CHOICES: readonly ConceptRefPathType[] = Object.freeze([
+  'full',
+  'relative',
+  'none',
+]);
 
 /** The read field `cad_settings` reports the crosshair size under. */
 export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
@@ -190,6 +206,8 @@ export interface ConceptPreferencesSettings {
   readonly fontsDirOverride: string | null;
   /** Host verdict that the saved fonts choice no longer resolves. */
   readonly fontsDirMissing: boolean;
+  /** Root `refPathType` token, or `null` when missing or unrecognised. */
+  readonly refPathType: ConceptRefPathType | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -343,6 +361,11 @@ export type ConceptPreferenceWrite =
     readonly field: typeof FONTS_DIR_SETTING;
     readonly key: typeof FONTS_DIR_SETTING;
     readonly value: string;
+  }
+  | {
+    readonly field: typeof REF_PATH_TYPE_SETTING;
+    readonly key: typeof REF_PATH_TYPE_SETTING;
+    readonly value: ConceptRefPathType;
   };
 
 /** The staged edits of one window session. */
@@ -409,6 +432,8 @@ export interface ConceptPreferencesDraft {
   readonly fontsDirEffective: string | null;
   /** Host verdict for the missing-directory warning. */
   readonly fontsDirMissing: boolean;
+  /** Staged reference-path token, or `null` when not reported. */
+  readonly refPathType: ConceptRefPathType | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
@@ -470,6 +495,7 @@ export interface ConceptPreferencesStagedSettings {
   readonly fontsDirOverride: string | null;
   readonly fontsDirEffective: string | null;
   readonly fontsDirMissing: boolean;
+  readonly refPathType: ConceptRefPathType | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
@@ -619,4 +645,15 @@ export function themePreferenceWrite(
 ): ConceptPreferenceWrite | null {
   if (baseline.theme === null || draft.theme === null || draft.theme === baseline.theme) return null;
   return { field: THEME_SETTING, key: THEME_SETTING, value: draft.theme };
+}
+
+/** Stage the reference-path choice; unknown tokens and unavailable stay put. */
+export function withConceptPreferencesRefPathType(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.refPathType === null || !isRefPathType(value) || draft.refPathType === value) {
+    return draft;
+  }
+  return Object.freeze({ ...draft, refPathType: value });
 }

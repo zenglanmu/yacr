@@ -39,6 +39,7 @@ import {
   PICKBOX_SIZE_MIN,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
+  REF_PATH_TYPE_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
   SNAP_ENABLED_SETTING,
   SNAP_HINTS_SETTING,
@@ -49,6 +50,7 @@ import {
   ZOOM_WHEEL_SETTING,
   frozenSupportPaths,
   isMsaaMode,
+  isRefPathType,
   isWgpuBackend,
   optionalNumberText,
   settingsBoundedInteger,
@@ -94,6 +96,7 @@ export function conceptPreferencesSettingsFrom(
   const wgpuBackend = snapshot?.[WGPU_BACKEND_SETTING];
   const msaaMode = snapshot?.[MSAA_MODE_SETTING];
   const theme = themeSettingFrom(snapshot);
+  const refPathType = snapshot?.[REF_PATH_TYPE_SETTING];
   const fontsDirValue = snapshot?.fontsDir;
   const fontsDir = fontsDirKnown(snapshot) && typeof fontsDirValue === 'string'
     ? fontsDirValue.trim()
@@ -129,6 +132,7 @@ export function conceptPreferencesSettingsFrom(
     wgpuBackend: isWgpuBackend(wgpuBackend) ? wgpuBackend : null,
     msaaMode: isMsaaMode(msaaMode) ? msaaMode : null,
     theme,
+    refPathType: isRefPathType(refPathType) ? refPathType : null,
     fontsDir,
     fontsDirOverride,
     fontsDirMissing: fontsDirMissing(snapshot),
@@ -181,6 +185,7 @@ export function conceptPreferencesDraftFrom(
     wgpuBackend: settings.wgpuBackend ?? null,
     msaaMode: settings.msaaMode ?? null,
     theme: settings.theme ?? null,
+    refPathType: settings.refPathType ?? null,
     fontsDirOverride: draftFontsDirOverride(settings),
     fontsDirEffective: draftFontsDirEffective(settings),
     fontsDirMissing: settings.fontsDirMissing === true,

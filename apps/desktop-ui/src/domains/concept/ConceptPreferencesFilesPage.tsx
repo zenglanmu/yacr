@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import type { Translator } from '../../i18n.ts';
 import { Icon } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
+import { REF_PATH_TYPE_CHOICES } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
 import {
   addConceptSupportPath,
@@ -47,6 +48,7 @@ export function ConceptPreferencesFilesPage({
   canPick,
   onSupportPaths,
   onFontsDirOverride,
+  onRefPathType,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -55,6 +57,7 @@ export function ConceptPreferencesFilesPage({
   readonly canPick: boolean;
   readonly onSupportPaths: (paths: readonly string[]) => void;
   readonly onFontsDirOverride: (value: string) => void;
+  readonly onRefPathType: (value: string) => void;
 }) {
   const [input, setInput] = useState('');
   const [pathError, setPathError] = useState<string | null>(null);
@@ -70,6 +73,10 @@ export function ConceptPreferencesFilesPage({
   const fontsTitle = fontsAvailable ? t('options.help.fontsDir') : unavailable(t);
   const savedFonts = draft.fontsDirOverride ?? '';
   const effectiveFonts = draft.fontsDirEffective;
+  const refPathAvailable = settingsReady && draft.refPathType !== null;
+  const refPathTitle = refPathAvailable
+    ? t('concept.preferences.files.ref_path_help')
+    : unavailable(t);
 
   async function chooseFontsDir(): Promise<void> {
     if (fontsDisabled) return;
@@ -285,6 +292,37 @@ export function ConceptPreferencesFilesPage({
             </button>
           </div>
         ))}
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.files.reference_path_type')}</h3>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-ref-path-type"
+            className={`concept-preferences__label${refPathAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={refPathTitle}
+          >
+            {t('concept.preferences.files.reference_path_type')}
+          </label>
+          <select
+            id="concept-preferences-ref-path-type"
+            className="concept-preferences__select"
+            aria-label={t('concept.preferences.files.reference_path_type')}
+            value={draft.refPathType ?? ''}
+            disabled={!refPathAvailable || busy}
+            title={refPathTitle}
+            onChange={event => onRefPathType(event.target.value)}
+          >
+            {draft.refPathType === null && (
+              <option value="" disabled>{t('concept.preferences.unavailable')}</option>
+            )}
+            {REF_PATH_TYPE_CHOICES.map(choice => (
+              <option key={choice} value={choice}>{t(`concept.preferences.files.ref_path_${choice}`)}</option>
+            ))}
+          </select>
+        </div>
+        {refPathAvailable && (
+          <p className="concept-preferences__hint">{t('concept.preferences.files.ref_path_help')}</p>
+        )}
       </section>
     </div>
   );

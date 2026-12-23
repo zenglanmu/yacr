@@ -46,6 +46,8 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'WGPU_BACKEND_SETTING',
     'FONTS_DIR_SETTING',
     'FONTS_DIR_OVERRIDE_FIELD',
+    'REF_PATH_TYPE_SETTING',
+    'REF_PATH_TYPE_CHOICES',
     'CROSSHAIR_PERCENT_FIELD',
     'RECOVERY_SECONDS_MAX',
     'CROSSHAIR_SIZE_MIN',
@@ -82,6 +84,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'isWgpuBackend',
     'isMsaaMode',
     'isTheme',
+    'isRefPathType',
     'parseRecoverySeconds',
     'parseCrosshairSize',
     'parsePickboxSize',
@@ -100,6 +103,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'ConceptWgpuBackend',
     'ConceptMsaaMode',
     'ConceptTheme',
+    'ConceptRefPathType',
     'ConceptPreferencesSettings',
     'ConceptPreferenceWrite',
     'ConceptPreferencesDraft',
@@ -107,7 +111,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'ConceptPreferencesPathAddResult',
     'ConceptPreferencesStagedSettings',
   ]) {
-    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptMsaaMode' || name === 'ConceptTheme' || name === 'ConceptPreferenceWrite'
+    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptMsaaMode' || name === 'ConceptTheme' || name === 'ConceptRefPathType' || name === 'ConceptPreferenceWrite'
       ? 'export type'
       : 'export interface';
     assert.match(defaults, new RegExp(`${declaration} ${name}`), `${name} is declared in the defaults module`);
@@ -143,6 +147,8 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'WGPU_BACKEND_SETTING',
     'FONTS_DIR_SETTING',
     'FONTS_DIR_OVERRIDE_FIELD',
+    'REF_PATH_TYPE_SETTING',
+    'REF_PATH_TYPE_CHOICES',
     'WGPU_BACKEND_CHOICES',
     'MSAA_MODE_SETTING',
     'MSAA_MODE_CHOICES',
@@ -152,7 +158,9 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'isWgpuBackend',
     'isMsaaMode',
     'isTheme',
+    'isRefPathType',
     'withConceptPreferencesTheme',
+    'withConceptPreferencesRefPathType',
     'parseRecoverySeconds',
     'parseCrosshairSize',
     'parsePickboxSize',
@@ -173,6 +181,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'ConceptWgpuBackend',
     'ConceptMsaaMode',
     'ConceptTheme',
+    'ConceptRefPathType',
     'ConceptPreferencesSettings',
     'ConceptPreferenceWrite',
     'ConceptPreferencesDraft',
