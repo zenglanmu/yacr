@@ -5,7 +5,9 @@
 // admission, refusal copy and dispatch are the shared helpers, so a button can
 // never run something the rest of the chrome refuses. The leading Search row
 // and the trailing Extension Manager row are the top-bar-only actions: they
-// focus the shared InfoCenter field and open the real Plugins page.
+// focus the shared InfoCenter field and open the real Plugins page. Zoom
+// Window is the top-bar-only command row, reused verbatim from the View
+// navigate panel and dispatched through the same shared command funnel.
 //
 // Visibility and sizing are the toolbar preferences (owned by
 // `toolbar-prefs.ts`): hiding `gettingStarted` removes this bar, `largeIcons`

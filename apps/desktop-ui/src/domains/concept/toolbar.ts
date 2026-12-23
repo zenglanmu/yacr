@@ -10,6 +10,7 @@ import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import type { CadTool } from '../../cad/cad-status.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
+import { VIEW_NAVIGATE_PANEL } from '../../ribbon/panel-items.ts';
 import { SECTION_PLANE_ITEM } from './section-menu.ts';
 
 /** The id of the Select tool, shared by the top bar and the left tool column. */
@@ -70,6 +71,15 @@ const TOP_EXTENSIONS: RibbonItem = {
   icon: 'plugins',
   action: SHELL_ACTIONS.conceptExtensionManager,
 };
+
+/**
+ * The View navigate panel's real `ZOOM WINDOW` row. The Getting Started top
+ * bar reuses that exact item (label, icon, hint and command) rather than
+ * defining a second row: `ZOOM WINDOW` is the typed argument form of the
+ * existing `ZOOM` selector and travels as one full command line through the
+ * shared admission and dispatch funnel.
+ */
+export const CONCEPT_TOP_ZOOM_WINDOW_ID = 'ZOOM WINDOW';
 
 // Official 2026 Getting Started toolbar splits (Toolbars Help, "Getting
 // Started"): Line carries Freehand, Arc carries the other arc construction
@@ -281,6 +291,12 @@ function toolbarItem(groupId: string, itemId: string): RibbonItem {
   return item;
 }
 
+function viewNavigateItem(itemId: string): RibbonItem {
+  const item = VIEW_NAVIGATE_PANEL.items.find(entry => entry.id === itemId);
+  if (!item) throw new Error(`concept toolbar: missing View navigate ${itemId}`);
+  return item;
+}
+
 function topGroup(id: string, items: readonly RibbonItem[]): ConceptTopToolbarGroup {
   return Object.freeze({ id, items: Object.freeze([...items]) });
 }
@@ -292,9 +308,14 @@ function topGroup(id: string, items: readonly RibbonItem[]): ConceptTopToolbarGr
  * actions: Search focuses the shared InfoCenter field and Extension Manager
  * opens the real Plugins page, neither runs a tool.
  *
+ * Zoom Window is the one top-bar-only command row: it is the View navigate
+ * panel's own item, so it rides the shared `ZOOM WINDOW` admission and stays
+ * out of the left tool column, the display catalog and the bindable shortcut
+ * table.
+ *
  * Search | Select | Erase, Line, Arc, Rectangle | Push/Pull, Offset, Move,
  * Rotate, Scale, Mirror | Tape Measure, Paint Bucket | Orbit, Pan, Zoom In,
- * Zoom Out, Zoom Extents | Extension Manager.
+ * Zoom Out, Zoom Window, Zoom Extents | Extension Manager.
  */
 export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.freeze([
   topGroup('search', [TOP_SEARCH]),
@@ -324,6 +345,7 @@ export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.fre
     toolbarItem('concept.camera', 'PAN'),
     toolbarItem('concept.camera', 'ZOOMIN'),
     toolbarItem('concept.camera', 'ZOOMOUT'),
+    viewNavigateItem(CONCEPT_TOP_ZOOM_WINDOW_ID),
     toolbarItem('concept.camera', 'FIT'),
   ]),
   topGroup('extensions', [TOP_EXTENSIONS]),

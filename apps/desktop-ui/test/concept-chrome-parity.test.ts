@@ -16,12 +16,13 @@ import {
   CONCEPT_TOP_TOOLBAR,
   CONCEPT_TOP_SEARCH_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
+  CONCEPT_TOP_ZOOM_WINDOW_ID,
   conceptToolbarGroupHidden,
 } from '../src/domains/concept/toolbar.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
-import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
+import { ARGUMENT_COMMANDS, LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
-import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { admitCommandText, setCommandCatalog, splitCommandText } from '../src/commands/commands.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -45,6 +46,13 @@ const ORBIT_REFUSAL = Object.freeze({
 
 const TOOLBAR_ITEMS = CONCEPT_TOOLBAR.flatMap(group => [...group.items]);
 const TOP_ITEMS = CONCEPT_TOP_TOOLBAR.flatMap(group => [...group.items]);
+// The three top-bar-only rows: Search and Extension Manager are chrome actions;
+// Zoom Window is the View navigate command row. None enters the left column.
+const TOP_ONLY_IDS = new Set([
+  CONCEPT_TOP_SEARCH_ID,
+  CONCEPT_TOP_ZOOM_WINDOW_ID,
+  CONCEPT_TOP_EXTENSIONS_ID,
+]);
 
 function rule(css, selector) {
   const at = css.indexOf(`${selector} {`);
@@ -64,7 +72,7 @@ test('the Getting Started top bar is the documented order over real toolbar rows
     'ERASE', 'LINE', 'ARC', 'RECTANG',
     'PRESSPULL', 'OFFSET', 'MOVE', 'ROTATE', 'SCALE', 'MIRROR',
     'DIST', 'MATERIALS',
-    'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'FIT',
+    'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT',
     CONCEPT_TOP_EXTENSIONS_ID,
   ]);
   assert.equal(CONCEPT_TOP_TOOLBAR.at(-1).id, 'extensions', 'Extension Manager is the rightmost group');
@@ -72,10 +80,11 @@ test('the Getting Started top bar is the documented order over real toolbar rows
   for (const group of CONCEPT_TOP_TOOLBAR) {
     assert.ok(group.items.length > 0, `${group.id} must not be empty`);
     for (const item of group.items) {
-      if (item.id === CONCEPT_TOP_SEARCH_ID || item.id === CONCEPT_TOP_EXTENSIONS_ID) {
-        // Search and Extension Manager are the two top-only action rows: they
-        // focus the InfoCenter field and open the real Plugins page, and must
-        // never enter the left tool column.
+      if (TOP_ONLY_IDS.has(item.id)) {
+        // Search, Zoom Window and Extension Manager are the top-only rows:
+        // Search/Extensions focus the InfoCenter field and open the real
+        // Plugins page, Zoom Window is the View navigate command row, and none
+        // may enter the left tool column.
         assert.equal(TOOLBAR_ITEMS.includes(item), false, `${item.id} must stay out of the left tool column`);
       } else {
         assert.ok(TOOLBAR_ITEMS.includes(item), `${item.id} must be the registered toolbar item`);
@@ -102,7 +111,17 @@ test('every top-bar item is a real dispatch and none is pending', () => {
     ].filter(value => value !== null);
     assert.equal(tokens.length, 1, `${item.id} must carry exactly one dispatch token`);
     if (typeof item.command === 'string') {
-      assert.ok(knownCommands.has(item.command) || local.has(item.command), `${item.id}: unknown command ${item.command}`);
+      // A typed argument form (`ZOOM WINDOW`) carries no catalog row of its
+      // own; accept the whole canonical token, its base selector, or a base
+      // selector that owns the typed-argument grammar, but still reject a
+      // token whose base is unknown.
+      const split = splitCommandText(item.command);
+      const known = knownCommands.has(split.text)
+        || local.has(split.text)
+        || knownCommands.has(split.name)
+        || local.has(split.name)
+        || (split.argument !== null && ARGUMENT_COMMANDS[split.name] !== undefined);
+      assert.ok(known, `${item.id}: unknown command ${item.command}`);
       if (item.command === 'ORBIT') {
         assert.deepEqual(admitCommandText('ORBIT', { status: LOADED }), ORBIT_REFUSAL);
       } else {
