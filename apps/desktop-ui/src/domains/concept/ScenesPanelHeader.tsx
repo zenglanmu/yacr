@@ -10,6 +10,8 @@ interface ScenesPanelHeaderProps {
   readonly problemText: string | null;
   readonly addDisabled: boolean;
   readonly unavailableTitle: string;
+  readonly query: string;
+  readonly onQueryChange: (query: string) => void;
   readonly onRetry: () => void;
   readonly onAdd: () => void;
 }
@@ -20,6 +22,8 @@ export function ScenesPanelHeader({
   problemText,
   addDisabled,
   unavailableTitle,
+  query,
+  onQueryChange,
   onRetry,
   onAdd,
 }: ScenesPanelHeaderProps) {
@@ -56,6 +60,43 @@ export function ScenesPanelHeader({
         >
           <Icon name="plus" size={14} />
         </button>
+        <span
+          className="concept-scenespanel__search"
+          role="search"
+          aria-label={t('concept.scenes.search')}
+        >
+          <Icon name="search" size={13} />
+          <input
+            type="search"
+            className="concept-scenespanel__search-input"
+            value={query}
+            placeholder={t('concept.scenes.search')}
+            aria-label={t('concept.scenes.search')}
+            title={t('concept.scenes.search')}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={event => { onQueryChange(event.currentTarget.value); }}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === 'Escape' && query !== '') {
+                event.preventDefault();
+                event.stopPropagation();
+                onQueryChange('');
+              }
+            }}
+          />
+          {query !== '' ? (
+            <button
+              type="button"
+              className="concept-scenespanel__search-clear"
+              title={t('concept.scenes.search_clear')}
+              aria-label={t('concept.scenes.search_clear')}
+              onClick={() => onQueryChange('')}
+            >
+              <Icon name="close" size={11} />
+            </button>
+          ) : null}
+        </span>
       </div>
     </>
   );

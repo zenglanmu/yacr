@@ -230,7 +230,7 @@ test('read state ownership moves to the data hook and the body keeps the funnel 
   assert.ok(!panel.includes('sessionStorage'));
 
   // Exact hook state ownership counts.
-  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 0, 'body keeps no state hooks');
+  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 1, 'body keeps only the local search query state');
   assert.equal((panel.match(/\buseRef[<(]/g) ?? []).length, 1, 'body keeps only the submitAction bridge ref');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'body keeps the document reset and settle effects');
   assert.equal((data.match(/\buseState[<(]/g) ?? []).length, 4, 'data hook owns four state hooks');

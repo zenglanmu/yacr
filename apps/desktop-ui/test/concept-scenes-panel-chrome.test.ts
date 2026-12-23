@@ -87,7 +87,8 @@ test('the Scenes body keeps its public entry and mounts the three extracted view
     assert.ok(panel.includes(needle), needle);
   }
   for (const needle of [
-    'scenes={scenes}',
+    'scenes={filteredScenes}',
+    'sceneCount={scenes.length}',
     'active={active}',
     'canScene={canScene}',
     'busy={busy}',
@@ -436,7 +437,7 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
   ]) {
     assert.ok(playback.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 0, 'body keeps no panel state');
+  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 1, 'body keeps only the local search query state');
   assert.equal((dataHook.match(/\buseState[<(]/g) ?? []).length, 4, 'data hook owns the read state');
   assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2, 'menu hook owns menu and confirm state');
   assert.equal((renameHook.match(/\buseState[<(]/g) ?? []).length, 4, 'rename hook owns the name and rename editor state');

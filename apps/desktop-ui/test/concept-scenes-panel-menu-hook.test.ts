@@ -280,7 +280,7 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   ]) {
     assert.ok(renameHook.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no body state owners');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'body keeps only the local search query state');
   assert.equal((dataHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'data hook owns four state owners');
   assert.equal((stateHook.match(/\buseState(?:<|\()/g) ?? []).length, 2, 'two menu/confirm state owners');
   assert.equal((menuHook.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no state in the menu handlers hook');
@@ -300,8 +300,8 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   // The body's reset effects, the command funnel and the rename editor close
   // menu and confirmation through the hook's own setters; the hook never
   // duplicates the state.
-  assert.equal((panel.match(/setMenu\(null\)/g) ?? []).length, 2, 'play start and document reset');
-  assert.equal((panel.match(/setConfirmDelete\(null\)/g) ?? []).length, 3, 'play start, document reset and submit');
+  assert.equal((panel.match(/setMenu\(null\)/g) ?? []).length, 3, 'play start, document reset and hidden-row search filter');
+  assert.equal((panel.match(/setConfirmDelete\(null\)/g) ?? []).length, 4, 'play start, document reset, submit and hidden-row search filter');
   assert.equal((renameHook.match(/setMenu\(null\)/g) ?? []).length, 1, 'row rename closes the menu');
   assert.equal((renameHook.match(/setConfirmDelete\(null\)/g) ?? []).length, 2, 'row rename and the bottom Rename button');
 

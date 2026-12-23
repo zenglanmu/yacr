@@ -97,6 +97,35 @@ export function sceneRenamePanelCommand(from: string, to: string): string | null
 }
 
 /**
+ * Whether one scene's stored name contains the local search query.
+ *
+ * The query and the name are trimmed and compared case-insensitively; an empty
+ * or whitespace-only query matches every row. Only the stored scene name is
+ * searched, never the space/style/3D facts the row also displays.
+ */
+export function sceneNameMatches(name: string, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return true;
+  return name.trim().toLowerCase().includes(needle);
+}
+
+/**
+ * The scene rows a local search query shows.
+ *
+ * This is a display filter only: it returns the same row objects in stored
+ * order and returns the original list untouched for an empty query. It never
+ * names, creates or changes a scene; callers keep using the full list for the
+ * active row, playback, validation and commands.
+ */
+export function filteredSceneRows(
+  scenes: readonly SceneRow[],
+  query: string,
+): readonly SceneRow[] {
+  if (query.trim() === '') return scenes;
+  return scenes.filter(scene => sceneNameMatches(scene.name, query));
+}
+
+/**
  * The real row facts, in display order: the active space, the display style
  * and the 3D marker when the scene captured the 3D observation mode.
  *

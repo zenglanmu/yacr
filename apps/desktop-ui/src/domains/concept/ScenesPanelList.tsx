@@ -9,6 +9,8 @@ import type { SceneRow } from './scenes.ts';
 
 interface ScenesPanelListProps {
   readonly scenes: readonly SceneRow[];
+  /** The full stored row count, so a filter with no matches is not empty/loading. */
+  readonly sceneCount: number;
   readonly active: string | null;
   readonly canScene: boolean;
   readonly busy: boolean;
@@ -38,6 +40,7 @@ interface ScenesPanelListProps {
 /** The Scenes panel empty/loading state, row list and truncated note. */
 export function ScenesPanelList({
   scenes,
+  sceneCount,
   active,
   canScene,
   busy,
@@ -68,9 +71,15 @@ export function ScenesPanelList({
     <>
       {scenes.length === 0 ? (
         !errorPhase ? (
-          <p className="concept-scenespanel__state">
-            {loading ? t('concept.scenes.loading') : t('concept.scenes.empty')}
-          </p>
+          sceneCount > 0 ? (
+            <p className="concept-scenespanel__state" role="status">
+              {t('concept.scenes.no_matches')}
+            </p>
+          ) : (
+            <p className="concept-scenespanel__state">
+              {loading ? t('concept.scenes.loading') : t('concept.scenes.empty')}
+            </p>
+          )
         ) : null
       ) : (
         <ScenePanelRows

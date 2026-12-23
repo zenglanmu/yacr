@@ -330,7 +330,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
   assert.ok(!source.includes('runCommand'));
-  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 0);
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 1);
   assert.equal((dataHook.match(/\buseState[<(]/g) ?? []).length, 4);
   assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2);
   assert.equal((renameHook.match(/\buseState[<(]/g) ?? []).length, 4);

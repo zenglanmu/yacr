@@ -37,7 +37,7 @@ test('the Scenes row list is a named component imported and rendered by the body
   // The body binds its existing state, handlers and display values as props;
   // the row module renders them without owning any of that state.
   for (const needle of [
-    'scenes={scenes}',
+    'scenes={filteredScenes}',
     'active={active}',
     'canScene={canScene}',
     'busy={busy}',

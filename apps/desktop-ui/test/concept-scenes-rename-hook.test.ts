@@ -211,7 +211,7 @@ test('state ownership moves to the hook and the body keeps the read, funnel and 
     assert.ok(!panel.includes(forbidden), `body must not keep ${forbidden}`);
   }
 
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no body state owners');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'body keeps only the local search query state');
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'one body ref');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'two body effects');
   assert.equal((dataHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'data hook owns four state owners');

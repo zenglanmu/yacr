@@ -5,15 +5,15 @@
 // own hook, the row menu and delete confirmation live in `useScenePanelMenu.ts`,
 // the name draft and inline rename editor live in `useScenePanelRename.ts`, and
 // writes go through the one command funnel so the commands own every refusal.
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
   nextSceneName, sceneNameForCommand, sceneRestoreCommand, sceneSaveCommand,
   sceneTabsBaseline, sceneTabsTransition,
 } from './scene-tabs.ts';
 import {
-  sceneDeleteCommand, scenePanelFailureReason, scenePanelFailureText, scenePlayAvailable,
-  sceneRenamePanelCommand, sceneUpdateCommand,
+  filteredSceneRows, sceneDeleteCommand, scenePanelFailureReason, scenePanelFailureText,
+  scenePlayAvailable, sceneRenamePanelCommand, sceneUpdateCommand,
 } from './scenes-panel.ts';
 import type { ScenePanelAction } from './scenes-panel.ts';
 import {
@@ -51,6 +51,8 @@ export function ScenesBody() {
   const activeSnapshot = useSyncExternalStore(subscribeActiveScene, activeSceneSnapshot, activeSceneSnapshot);
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
   const scenes = state.answer?.scenes ?? [];
+  const [query, setQuery] = useState('');
+  const filteredScenes = filteredSceneRows(scenes, query);
   const hasAnswer = state.answer !== null;
   const canScene = shell.canCommand('SCENE');
   const actionBusy = pending !== null || shell.pending;
@@ -118,6 +120,7 @@ export function ScenesBody() {
     setConfirmDelete(null);
     resetEditors();
     setMenu(null);
+    setQuery('');
   }, [documentLabel]);
 
   useScenesPanelRead({
@@ -301,6 +304,16 @@ export function ScenesBody() {
     if (active === null) return;
     submitAction('update', active);
   };
+  // Search only filters what the list paints. When the query hides a row that
+  // owns an open rename editor, delete confirmation or menu, close that
+  // transient surface instead of leaving a hidden row's controls active.
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    const visible = new Set(filteredSceneRows(scenes, next).map(scene => scene.name));
+    if (renaming !== null && !visible.has(renaming)) cancelRename();
+    if (confirmDelete !== null && !visible.has(confirmDelete)) setConfirmDelete(null);
+    if (menu !== null && !visible.has(menu.rowName)) setMenu(null);
+  };
   // Arrow Up/Down/Home/End move focus between painted row main buttons;
   // Enter/Space, IME, modifier chords and open editors/confirm/menu stay out.
   const navigateRow = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {
@@ -356,9 +369,11 @@ export function ScenesBody() {
     >
       <ScenesPanelHeader errorReason={errorReason} problemText={problemText}
         addDisabled={addDisabled} unavailableTitle={unavailableTitle}
+        query={query} onQueryChange={changeQuery}
         onRetry={() => setNonce(value => value + 1)} onAdd={addScene} />
       <ScenesPanelList
-        scenes={scenes} active={active} canScene={canScene} busy={busy} unavailableTitle={unavailableTitle}
+        scenes={filteredScenes} sceneCount={scenes.length}
+        active={active} canScene={canScene} busy={busy} unavailableTitle={unavailableTitle}
         restoreDisabled={restoreDisabled} renaming={renaming} confirmDelete={confirmDelete} menuOpen={menu !== null}
         renameDraft={renameDraft} renameProblemText={renameProblemText} errorPhase={state.phase === 'error'} loading={loading}
         truncated={state.answer !== null && state.answer.truncated} total={state.answer?.total ?? 0}
