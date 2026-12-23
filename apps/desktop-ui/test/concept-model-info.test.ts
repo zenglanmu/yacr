@@ -226,6 +226,9 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   const componentsPage = await readModule('domains/concept/ConceptModelInfoComponentsPage.tsx');
   const dimensionsPage = await readModule('domains/concept/ConceptModelInfoDimensionsPage.tsx');
   const textPage = await readModule('domains/concept/ConceptModelInfoTextPage.tsx');
+  const creditsPage = await readModule('domains/concept/ConceptModelInfoCreditsPage.tsx');
+  const renderingPage = await readModule('domains/concept/ConceptModelInfoRenderingPage.tsx');
+  const statisticsPage = await readModule('domains/concept/ConceptModelInfoStatisticsPage.tsx');
   assert.match(source, /export function ConceptModelInfoDialog\(\)/);
   assert.match(source, /useSyncExternalStore\(/);
   assert.match(source, /subscribeConceptModelInfoDialog/);
@@ -253,7 +256,7 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.ok(!source.includes('function DimensionsPage'), 'the dimensions page is its own module');
   assert.ok(!source.includes('function TextPage'), 'the text page is its own module');
   const rendered =
-    `${source}\n${sidebar}\n${staticPages}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}`;
+    `${source}\n${sidebar}\n${staticPages}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}\n${creditsPage}\n${renderingPage}\n${statisticsPage}`;
   for (const groupKey of [
     'concept.model_info.animation.scene_transitions',
     'concept.model_info.animation.scene_delay',
@@ -320,6 +323,9 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/ConceptModelInfoSidebar.tsx',
     'domains/concept/ConceptModelInfoFilePage.tsx',
     'domains/concept/ConceptModelInfoComponentsPage.tsx',
+    'domains/concept/ConceptModelInfoCreditsPage.tsx',
+    'domains/concept/ConceptModelInfoRenderingPage.tsx',
+    'domains/concept/ConceptModelInfoStatisticsPage.tsx',
     'domains/concept/model-info-components.ts',
     'domains/concept/model-info-credits.ts',
     'domains/concept/model-info-rendering.ts',

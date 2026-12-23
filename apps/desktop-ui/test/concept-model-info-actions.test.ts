@@ -33,14 +33,6 @@ function resetModelInfo() {
   closeConceptModelInfoDialog();
 }
 
-function section(source, startMarker, endMarker) {
-  const start = source.indexOf(startMarker);
-  assert.ok(start >= 0, `${startMarker} must exist`);
-  const end = source.indexOf(endMarker, start + startMarker.length);
-  assert.ok(end > start, `${endMarker} must follow ${startMarker}`);
-  return source.slice(start, end);
-}
-
 test('all eleven category tokens resolve; geo_location aliases geo-location', () => {
   assert.equal(CONCEPT_MODEL_INFO_CATEGORIES.length, 11);
   assert.equal(DEFAULT_CONCEPT_MODEL_INFO_CATEGORY, 'animation');
@@ -164,31 +156,32 @@ test('the dialog reads and writes the shared category store instead of a local c
 
 test('Statistics Purge Unused is admission-gated and runs the real PURGE selector', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const statistics = section(source, 'function StatisticsPage', 'interface UnitsOption');
+  const statistics = await readModule('domains/concept/ConceptModelInfoStatisticsPage.tsx');
 
-  assert.ok(statistics.includes('modelInfoStatistics(status)'));
-  assert.ok(statistics.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
-  assert.ok(statistics.includes("if (!shell.canCommand('PURGE')) return;"));
+  assert.ok(source.includes('modelInfoStatistics(status)'));
+  assert.ok(source.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
+  assert.ok(source.includes("if (!shell.canCommand('PURGE')) return;"));
   assert.ok(statistics.includes('disabled={!purgeAdmitted}'));
   assert.ok(statistics.includes('title={purgeTitle}'));
   assert.ok(statistics.includes('onClick={runPurge}'));
-  assert.ok(statistics.includes("shell.runCommand('PURGE')"));
-  assert.ok(statistics.includes('closeConceptModelInfoDialog()'));
+  assert.ok(source.includes("shell.runCommand('PURGE')"));
+  assert.ok(source.includes('closeConceptModelInfoDialog()'));
   assert.ok(statistics.includes("t('concept.model_info.statistics.purge')"));
-  assert.ok(statistics.includes("t('concept.model_info.statistics.purge_hint')"));
-  assert.ok(statistics.includes("'units_dialog.no_document'"));
-  assert.ok(statistics.includes("'concept.model_info.unavailable'"));
+  assert.ok(source.includes("t('concept.model_info.statistics.purge_hint')"));
+  assert.ok(source.includes("'units_dialog.no_document'"));
+  assert.ok(source.includes("'concept.model_info.unavailable'"));
 
   // Fix Problems stays disabled with a neutral title: the drawing audit is
   // detect-only, so wiring it to a repair-labelled button would be false.
   assert.ok(statistics.includes('<DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />'));
   // The real detect-only AUDIT command now has its own Check Drawing action;
   // it is never wired to the disabled Fix Problems entry.
-  assert.ok(statistics.includes("shell.runCommand('AUDIT')"));
-  const auditRunAt = statistics.indexOf("shell.runCommand('AUDIT')");
+  assert.ok(source.includes("shell.runCommand('AUDIT')"));
+  const auditRunAt = source.indexOf("shell.runCommand('AUDIT')");
   const fixAt = statistics.indexOf("labelKey=\"concept.model_info.statistics.fix\"");
   assert.ok(
-    auditRunAt >= 0 && fixAt > auditRunAt,
+    auditRunAt >= 0 && fixAt >= 0 &&
+      statistics.indexOf('onClick={runAudit}') < fixAt,
     'the audit run belongs to the audit action, ahead of the disabled fix button',
   );
 
@@ -196,10 +189,21 @@ test('Statistics Purge Unused is admission-gated and runs the real PURGE selecto
   // the shared command funnel and status banner own the real outcome.
   assert.equal(source.includes('invoke('), false);
   assert.equal(source.includes('cad_command'), false);
-  assert.equal(statistics.includes('setError'), false);
-  assert.equal(statistics.includes('setCommandResult'), false);
-  assert.equal(statistics.includes('commandResult'), false);
-  assert.equal(/success|成功/i.test(statistics), false);
+  const purgeRunStart = source.indexOf('function runPurge(): void {');
+  const purgeRunEnd = source.indexOf('\n  }', purgeRunStart);
+  const auditRunStart = source.indexOf('function runAudit(): void {');
+  const auditRunEnd = source.indexOf('\n  }', auditRunStart);
+  assert.ok(purgeRunStart >= 0 && purgeRunEnd > purgeRunStart);
+  assert.ok(auditRunStart >= 0 && auditRunEnd > auditRunStart);
+  const statisticsBehaviour = [
+    statistics,
+    source.slice(purgeRunStart, purgeRunEnd),
+    source.slice(auditRunStart, auditRunEnd),
+  ].join('\n');
+  assert.equal(statisticsBehaviour.includes('setError'), false);
+  assert.equal(statisticsBehaviour.includes('setCommandResult'), false);
+  assert.equal(statisticsBehaviour.includes('commandResult'), false);
+  assert.equal(/success|成功/i.test(statisticsBehaviour), false);
 });
 
 test('PURGE admission requires an open idle document in the concept domain', () => {

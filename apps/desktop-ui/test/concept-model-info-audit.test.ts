@@ -16,34 +16,26 @@ import { DOCUMENT_SCOPED_COMMANDS } from '../src/commands/gating.ts';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bstub\b/i;
 const REPAIR_WORDING = /\bfix\b|\brepair\b|修复|修正/i;
 
-function section(source, startMarker, endMarker) {
-  const start = source.indexOf(startMarker);
-  assert.ok(start >= 0, `${startMarker} must exist`);
-  const end = source.indexOf(endMarker, start + startMarker.length);
-  assert.ok(end > start, `${endMarker} must follow ${startMarker}`);
-  return source.slice(start, end);
-}
-
 async function statisticsSource() {
-  const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  return section(source, 'function StatisticsPage', 'interface UnitsOption');
+  return readModule('domains/concept/ConceptModelInfoStatisticsPage.tsx');
 }
 
 test('Statistics has a real Check Drawing button gated on AUDIT admission', async () => {
+  const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const statistics = await statisticsSource();
 
-  assert.ok(statistics.includes("const auditAdmitted = shell.canCommand('AUDIT');"));
+  assert.ok(dialog.includes("const auditAdmitted = shell.canCommand('AUDIT');"));
   assert.ok(statistics.includes('disabled={!auditAdmitted}'));
   assert.ok(statistics.includes('title={auditTitle}'));
   assert.ok(statistics.includes('aria-label={t(\'concept.model_info.statistics.audit\')}'));
   assert.ok(statistics.includes('onClick={runAudit}'));
   assert.ok(statistics.includes("{t('concept.model_info.statistics.audit')}"));
-  assert.ok(statistics.includes("t('concept.model_info.statistics.audit_hint')"));
+  assert.ok(dialog.includes("t('concept.model_info.statistics.audit_hint')"));
 
   // Without a document the neutral "no drawing is open" title is used; with a
   // document but a pending command the shared unavailable title is used.
-  assert.ok(statistics.includes("'units_dialog.no_document'"));
-  assert.ok(statistics.includes("'concept.model_info.unavailable'"));
+  assert.ok(dialog.includes("'units_dialog.no_document'"));
+  assert.ok(dialog.includes("'concept.model_info.unavailable'"));
 
   // The button is a real <button> in the shared row, reusing the existing
   // stylesheet class rather than inventing a new visual treatment.
@@ -60,12 +52,12 @@ test('Statistics has a real Check Drawing button gated on AUDIT admission', asyn
 
 test('clicking Check Drawing closes the window and runs AUDIT through the one funnel', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const statistics = section(source, 'function StatisticsPage', 'interface UnitsOption');
-  const runStart = statistics.indexOf('function runAudit(): void {');
+  const statistics = await statisticsSource();
+  const runStart = source.indexOf('function runAudit(): void {');
   assert.ok(runStart >= 0, 'runAudit must exist');
-  const runEnd = statistics.indexOf('\n  }', runStart);
+  const runEnd = source.indexOf('\n  }', runStart);
   assert.ok(runEnd > runStart, 'runAudit must be a complete function');
-  const runAudit = statistics.slice(runStart, runEnd);
+  const runAudit = source.slice(runStart, runEnd);
 
   assert.ok(runAudit.includes("if (!shell.canCommand('AUDIT')) return;"));
   assert.ok(runAudit.includes('closeConceptModelInfoDialog();'));
@@ -91,6 +83,11 @@ test('clicking Check Drawing closes the window and runs AUDIT through the one fu
 
   // No local result/success state could pretend the audit reported anything:
   // the shared command funnel owns the real report.
+  const purgeStart = source.indexOf('function runPurge(): void {');
+  assert.ok(purgeStart >= 0, 'runPurge must exist');
+  const purgeEnd = source.indexOf('\n  }', purgeStart);
+  assert.ok(purgeEnd > purgeStart, 'runPurge must be a complete function');
+  const runPurge = source.slice(purgeStart, purgeEnd);
   for (const forbidden of [
     'setCommandResult',
     'commandResult',
@@ -100,30 +97,33 @@ test('clicking Check Drawing closes the window and runs AUDIT through the one fu
     'success',
   ]) {
     assert.equal(statistics.includes(forbidden), false, `Statistics must not fake: ${forbidden}`);
+    assert.equal(runPurge.includes(forbidden), false, `Purge must not fake: ${forbidden}`);
+    assert.equal(runAudit.includes(forbidden), false, `Audit must not fake: ${forbidden}`);
   }
 
   // The disabled Fix Problems button is not this action and never runs AUDIT.
   const fixAt = statistics.indexOf("labelKey=\"concept.model_info.statistics.fix\"");
-  assert.ok(fixAt > runStart);
+  assert.ok(fixAt >= 0, 'the disabled Fix Problems button stays in the statistics page');
   assert.ok(statistics.includes('<DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />'));
   assert.ok(statistics.indexOf('onClick={runAudit}') < fixAt, 'Check Drawing sits before Fix Problems');
   assert.equal(/<button[^>]*>\s*\{t\('concept.model_info.statistics.fix'\)\}/.test(statistics), false);
 });
 
 test('the existing Purge action and the statistics content are unchanged', async () => {
+  const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const statistics = await statisticsSource();
 
   // Purge keeps its admission gate, real selector, and close-before-run order.
-  assert.ok(statistics.includes('modelInfoStatistics(status)'));
-  assert.ok(statistics.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
-  assert.ok(statistics.includes("if (!shell.canCommand('PURGE')) return;"));
+  assert.ok(dialog.includes('modelInfoStatistics(status)'));
+  assert.ok(dialog.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
+  assert.ok(dialog.includes("if (!shell.canCommand('PURGE')) return;"));
   assert.ok(statistics.includes('disabled={!purgeAdmitted}'));
   assert.ok(statistics.includes('title={purgeTitle}'));
   assert.ok(statistics.includes('onClick={runPurge}'));
-  assert.ok(statistics.includes("shell.runCommand('PURGE')"));
-  assert.ok(statistics.includes('closeConceptModelInfoDialog();'));
+  assert.ok(dialog.includes("shell.runCommand('PURGE')"));
+  assert.ok(dialog.includes('closeConceptModelInfoDialog();'));
   assert.ok(statistics.includes("{t('concept.model_info.statistics.purge')}"));
-  assert.ok(statistics.includes("t('concept.model_info.statistics.purge_hint')"));
+  assert.ok(dialog.includes("t('concept.model_info.statistics.purge_hint')"));
   assert.ok(statistics.indexOf('onClick={runPurge}') < statistics.indexOf('onClick={runAudit}'));
 
   // Rows, headers, the empty state and the disabled Show nested checkbox stay.
@@ -136,7 +136,7 @@ test('the existing Purge action and the statistics content are unchanged', async
 
   // The audit action is confined to the statistics page; other pages still
   // render through their own cases.
-  const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const source = dialog;
   for (const page of [
     "case 'animation':",
     "case 'components':",
@@ -146,10 +146,12 @@ test('the existing Purge action and the statistics content are unchanged', async
   ]) {
     assert.ok(source.includes(page), `${page} must remain`);
   }
-  const outsideStatistics = source
-    .replace(statistics, '')
-    .replace(/closeConceptModelInfoDialog\(\);\n\s*shell\.runCommand\('AUDIT'\);/g, '');
-  assert.equal(outsideStatistics.includes("runCommand('AUDIT')"), false);
+  const runAuditStart = source.indexOf('function runAudit(): void {');
+  const runAuditEnd = source.indexOf('\n  }', runAuditStart);
+  assert.ok(runAuditStart >= 0 && runAuditEnd > runAuditStart);
+  const outsideAudit = source.replace(source.slice(runAuditStart, runAuditEnd), '');
+  assert.equal(outsideAudit.includes("runCommand('AUDIT')"), false);
+  assert.equal(statistics.includes("runCommand('AUDIT')"), false);
 });
 
 test('AUDIT admission needs an open idle document in the concept domain', () => {
@@ -216,5 +218,6 @@ test('the dialog stays under the code-file ceiling', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const lines = source.split('\n').length;
   assert.ok(lines < 1000, `ConceptModelInfoDialog.tsx has ${lines} lines`);
-  assert.ok(lines <= 750, `ConceptModelInfoDialog.tsx has ${lines} lines, expected <= 750`);
+  assert.ok(lines >= 500, `ConceptModelInfoDialog.tsx has ${lines} lines, expected >= 500`);
+  assert.ok(lines <= 620, `ConceptModelInfoDialog.tsx has ${lines} lines, expected <= 620`);
 });

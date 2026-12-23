@@ -1,12 +1,12 @@
-// Concept Model Info dialog split structure (round 148).
+// Concept Model Info dialog split structure (round 148, page split round 178).
 //
 // The window keeps every piece of shared state (open flag and active category
 // from the shared store, tab refs, focus movement, Escape handling, and the
 // editable Units draft/busy/error state) while the reusable display primitives,
-// the sidebar tablist and the static pages without a backing store live in
-// their own modules. This suite pins that module boundary, the named exports
-// and the import chain so the dialog stays under the code-file ceiling and no
-// new module imports it back cyclically.
+// the sidebar tablist, the static pages and the read-only Credits, Rendering
+// and Statistics pages live in their own modules. This suite pins that module
+// boundary, the named exports and the import chain so the dialog stays under
+// the code-file ceiling and no new module imports it back cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -56,7 +56,7 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   // The dialog imports and renders the extracted modules with explicit props.
   assert.ok(
     dialog.includes(
-      "import { DisabledButton, DisabledCheck, Group } from './ConceptModelInfoControls.tsx';",
+      "import { DisabledCheck, Group } from './ConceptModelInfoControls.tsx';",
     ),
   );
   assert.ok(
@@ -220,14 +220,18 @@ test('the dialog keeps the shared window state and the editable Units page', asy
     assert.ok(dialog.includes(needle), needle);
   }
 
-  // The split keeps both files under the code-file ceiling and the dialog in
-  // the intended target band.
+  // The split keeps every file under the code-file ceiling and the dialog in
+  // the intended target band after the page split.
   const dialogLines = dialog.split('\n').length;
-  assert.ok(dialogLines <= 750, `dialog has ${dialogLines} lines, expected <= 750`);
+  assert.ok(dialogLines >= 500, `dialog has ${dialogLines} lines, expected >= 500`);
+  assert.ok(dialogLines <= 620, `dialog has ${dialogLines} lines, expected <= 620`);
   for (const name of [
     'ConceptModelInfoControls.tsx',
     'ConceptModelInfoStaticPages.tsx',
     'ConceptModelInfoSidebar.tsx',
+    'ConceptModelInfoCreditsPage.tsx',
+    'ConceptModelInfoRenderingPage.tsx',
+    'ConceptModelInfoStatisticsPage.tsx',
   ]) {
     const source = await readModule(`domains/concept/${name}`);
     const lines = source.split('\n').length;

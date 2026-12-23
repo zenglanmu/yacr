@@ -303,13 +303,16 @@ test('Rendering strips every field on loading and no-document states', () => {
 
 test('the Credits page reads the real status author and stays read-only', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const credits = section(dialog, 'function CreditsPage', 'function RenderingPage');
-  assert.ok(credits.includes('useShell()'));
-  assert.ok(credits.includes('status?.documentProperties'));
-  assert.ok(credits.includes('documentLabel: status?.documentLabel ?? null'));
-  assert.ok(credits.includes('loading: status?.loading === true'));
-  assert.ok(credits.includes('documentProperties: status?.documentProperties ?? null'));
-  assert.ok(credits.includes('modelInfoCredits({'));
+  const credits = await readModule('domains/concept/ConceptModelInfoCreditsPage.tsx');
+  // The dialog owns the host status read and passes the resolved view down.
+  assert.ok(dialog.includes('useShell()'));
+  assert.ok(dialog.includes('status?.documentProperties'));
+  assert.ok(dialog.includes('documentLabel: shell.status?.documentLabel ?? null'));
+  assert.ok(dialog.includes('loading: shell.status?.loading === true'));
+  assert.ok(dialog.includes('documentProperties: shell.status?.documentProperties ?? null'));
+  assert.ok(dialog.includes('modelInfoCredits({'));
+  assert.ok(dialog.includes("case 'credits':"));
+  assert.ok(dialog.includes('return <ConceptModelInfoCreditsPage t={t} view={inputs.credits} />;'));
   assert.ok(credits.includes('{view.author}'), 'the stored author string is rendered verbatim');
   assert.ok(credits.includes('className="concept-model-info__list concept-model-info__credits-list"'));
   assert.ok(credits.includes('className="concept-model-info__credits-author"'));
@@ -326,14 +329,17 @@ test('the Credits page reads the real status author and stays read-only', async 
 
 test('the Rendering page reads the real display fields and stays read-only', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const rendering = section(dialog, 'function RenderingPage', 'function StatisticsPage');
-  assert.ok(rendering.includes('useShell()'));
-  assert.ok(rendering.includes('status?.visualStyle'));
-  assert.ok(rendering.includes('status?.bodyEdges'));
-  assert.ok(rendering.includes('status?.bodyEdgeColor'));
-  assert.ok(rendering.includes('status?.guideStyle'));
-  assert.ok(rendering.includes('status?.msaaMode'));
-  assert.ok(rendering.includes('modelInfoRendering({'));
+  const rendering = await readModule('domains/concept/ConceptModelInfoRenderingPage.tsx');
+  // The dialog owns the host status read and passes the resolved view down.
+  assert.ok(dialog.includes('useShell()'));
+  assert.ok(dialog.includes('status?.visualStyle'));
+  assert.ok(dialog.includes('status?.bodyEdges'));
+  assert.ok(dialog.includes('status?.bodyEdgeColor'));
+  assert.ok(dialog.includes('status?.guideStyle'));
+  assert.ok(dialog.includes('status?.msaaMode'));
+  assert.ok(dialog.includes('modelInfoRendering({'));
+  assert.ok(dialog.includes("case 'rendering':"));
+  assert.ok(dialog.includes('return <ConceptModelInfoRenderingPage t={t} view={inputs.rendering} />;'));
   assert.ok(rendering.includes('concept.model_info.rendering.current_group'));
   assert.ok(rendering.includes('concept.model_info.rendering.group'));
   assert.ok(rendering.includes('labelKey="concept.model_info.rendering.anti_aliased"'));
@@ -374,9 +380,9 @@ test('the dialog wires both extracted helpers', async () => {
   assert.ok(dialog.includes("import { modelInfoCredits } from './model-info-credits.ts';"));
   assert.ok(dialog.includes("import { modelInfoRendering } from './model-info-rendering.ts';"));
   assert.ok(dialog.includes("case 'credits':"));
-  assert.ok(dialog.includes('return <CreditsPage t={t} />;'));
+  assert.ok(dialog.includes('return <ConceptModelInfoCreditsPage t={t} view={inputs.credits} />;'));
   assert.ok(dialog.includes("case 'rendering':"));
-  assert.ok(dialog.includes('return <RenderingPage t={t} />;'));
+  assert.ok(dialog.includes('return <ConceptModelInfoRenderingPage t={t} view={inputs.rendering} />;'));
   // Navigation, focus and Escape handling stay untouched.
   assert.ok(dialog.includes("event.key !== 'Escape'"));
   assert.ok(dialog.includes('<ConceptModelInfoSidebar'));
@@ -455,10 +461,9 @@ test('the Credits and Rendering catalog keys exist in both locales', async () =>
     assert.ok(key in en, `en is missing ${key}`);
   }
   // Every literal key the two pages reference exists in both catalogs.
-  const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   for (const source of [
-    section(dialog, 'function CreditsPage', 'function RenderingPage'),
-    section(dialog, 'function RenderingPage', 'function StatisticsPage'),
+    await readModule('domains/concept/ConceptModelInfoCreditsPage.tsx'),
+    await readModule('domains/concept/ConceptModelInfoRenderingPage.tsx'),
   ]) {
     for (const match of source.matchAll(/'(concept\.(?:model_info|styles)\.[a-z_.]+)'/g)) {
       const key = match[1];
@@ -479,6 +484,9 @@ test('the new Credits and Rendering files stay free of branding and development 
     'domains/concept/ConceptModelInfoControls.tsx',
     'domains/concept/ConceptModelInfoStaticPages.tsx',
     'domains/concept/ConceptModelInfoSidebar.tsx',
+    'domains/concept/ConceptModelInfoCreditsPage.tsx',
+    'domains/concept/ConceptModelInfoRenderingPage.tsx',
+    'domains/concept/ConceptModelInfoStatisticsPage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);

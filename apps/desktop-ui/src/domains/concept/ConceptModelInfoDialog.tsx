@@ -22,20 +22,26 @@ import {
 import type {
   ConceptModelInfoCategoryId,
   ModelInfoFileSource,
+  ModelInfoStatRow,
   ModelInfoStatusSource,
 } from './model-info.ts';
 import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';
 import { ConceptModelInfoComponentsPage } from './ConceptModelInfoComponentsPage.tsx';
+import { ConceptModelInfoCreditsPage } from './ConceptModelInfoCreditsPage.tsx';
 import { ConceptModelInfoDimensionsPage } from './ConceptModelInfoDimensionsPage.tsx';
+import { ConceptModelInfoRenderingPage } from './ConceptModelInfoRenderingPage.tsx';
+import { ConceptModelInfoStatisticsPage } from './ConceptModelInfoStatisticsPage.tsx';
 import { ConceptModelInfoTextPage } from './ConceptModelInfoTextPage.tsx';
-import { DisabledButton, DisabledCheck, Group } from './ConceptModelInfoControls.tsx';
+import { DisabledCheck, Group } from './ConceptModelInfoControls.tsx';
 import {
   AnimationPage,
   ClassificationsPage,
   GeoPage,
 } from './ConceptModelInfoStaticPages.tsx';
 import { ConceptModelInfoSidebar } from './ConceptModelInfoSidebar.tsx';
+import type { ModelInfoCreditsView } from './model-info-credits.ts';
 import { modelInfoCredits } from './model-info-credits.ts';
+import type { ModelInfoRenderingView } from './model-info-rendering.ts';
 import { modelInfoRendering } from './model-info-rendering.ts';
 import {
   MODEL_INFO_ANGLE_FORMAT_OPTIONS,
@@ -50,225 +56,19 @@ import {
 } from './model-info-units.ts';
 import './concept-model-info.css';
 
-function CreditsPage({ t }: { readonly t: Translator }) {
-  const shell = useShell();
-  const status = shell.status;
-  const view = modelInfoCredits({
-    documentLabel: status?.documentLabel ?? null,
-    loading: status?.loading === true,
-    documentProperties: status?.documentProperties ?? null,
-  });
-  const message =
-    view.state === 'loading'
-      ? t('concept.model_info.credits.loading')
-      : view.state === 'no-document'
-        ? t('concept.model_info.credits.no_document')
-        : view.state === 'empty'
-          ? t('concept.model_info.credits.empty')
-          : null;
-  return (
-    <>
-      <Group titleKey="concept.model_info.credits.model_credit" t={t}>
-        <div className="concept-model-info__button-row">
-          <DisabledButton labelKey="concept.model_info.credits.claim" t={t} />
-        </div>
-      </Group>
-      <Group titleKey="concept.model_info.credits.authors" t={t}>
-        {view.state === 'author' && view.author !== null ? (
-          <ul
-            className="concept-model-info__list concept-model-info__credits-list"
-            aria-label={t('concept.model_info.credits.authors')}
-          >
-            <li
-              className="concept-model-info__credits-author"
-              title={t('concept.model_info.read_only')}
-            >
-              {view.author}
-            </li>
-          </ul>
-        ) : message !== null ? (
-          <p className="concept-model-info__empty">{message}</p>
-        ) : null}
-      </Group>
-    </>
-  );
-}
-
-function RenderingPage({ t }: { readonly t: Translator }) {
-  const shell = useShell();
-  const status = shell.status;
-  const view = modelInfoRendering({
-    documentLabel: status?.documentLabel ?? null,
-    loading: status?.loading === true,
-    visualStyle: status?.visualStyle,
-    bodyEdges: status?.bodyEdges,
-    bodyEdgeColor: status?.bodyEdgeColor,
-    guideStyle: status?.guideStyle,
-    msaaMode: status?.msaaMode,
-  });
-  const message =
-    view.state === 'loading'
-      ? t('concept.model_info.rendering.loading')
-      : view.state === 'no-document'
-        ? t('concept.model_info.rendering.no_document')
-        : null;
-  return (
-    <>
-      {message !== null ? <p className="concept-model-info__empty">{message}</p> : null}
-      <Group titleKey="concept.model_info.rendering.current_group" t={t}>
-        {view.rows.map(row => (
-          <div
-            key={row.id}
-            className="concept-model-info__field concept-model-info__rendering-row"
-            title={t(
-              row.available
-                ? 'concept.model_info.read_only'
-                : 'concept.model_info.unavailable',
-            )}
-          >
-            <span className="concept-model-info__field-label">{t(row.labelKey)}</span>
-            <span
-              className={`concept-model-info__value${row.available ? '' : ' is-unavailable'}`}
-            >
-              {row.swatch !== undefined ? (
-                <span
-                  className="concept-model-info__swatch"
-                  style={{ background: row.swatch }}
-                  aria-hidden="true"
-                />
-              ) : null}
-              {row.available
-                ? row.valueKey !== undefined
-                  ? t(row.valueKey)
-                  : row.value ?? ''
-                : t('concept.model_info.unavailable')}
-            </span>
-          </div>
-        ))}
-      </Group>
-      <Group titleKey="concept.model_info.rendering.group" t={t}>
-        <DisabledCheck
-          labelKey="concept.model_info.rendering.anti_aliased"
-          checked={view.antiAliased.checked === true}
-          valueKey={view.antiAliased.available
-            ? view.antiAliased.valueKey
-            : 'concept.model_info.unavailable'}
-          titleKey={view.antiAliased.available
-            ? 'options.help.msaaMode'
-            : 'concept.model_info.unavailable'}
-          unavailable={!view.antiAliased.available}
-          t={t}
-        />
-      </Group>
-    </>
-  );
-}
-
-function StatisticsPage({
-  t,
-  status,
-}: {
+interface ModelInfoPageInputs {
   readonly t: Translator;
   readonly status: ModelInfoStatusSource | null;
-}) {
-  const shell = useShell();
-  const rows = modelInfoStatistics(status);
-  // Bare PURGE is the shared Purge dialog selector: the chrome answers it with
-  // the real candidate read and the dialog submits typed `PURGE <KIND> ...`
-  // lines through the one command funnel. Admission decides whether it can run
-  // right now (an open, idle document); the host stays the authority for every
-  // candidate and result, so this page never reports a purge itself.
-  const purgeAdmitted = shell.canCommand('PURGE');
-  const purgeTitle = purgeAdmitted
-    ? t('concept.model_info.statistics.purge_hint')
-    : t(
-      shell.status?.documentLabel
-        ? 'concept.model_info.unavailable'
-        : 'units_dialog.no_document',
-    );
-
-  function runPurge(): void {
-    if (!shell.canCommand('PURGE')) return;
-    // The Purge dialog is its own chrome surface. Closing this window first
-    // leaves the real dialog unobstructed instead of stacking two overlays.
-    closeConceptModelInfoDialog();
-    shell.runCommand('PURGE');
-  }
-
-  // Bare AUDIT is the real detect-only drawing audit: the host checks the
-  // drawing's stored data and reports what it finds without changing the
-  // model, so this button never claims to repair anything. Admission already
-  // needs an open, idle drawing; the shared command funnel owns the report.
-  const auditAdmitted = shell.canCommand('AUDIT');
-  const auditTitle = auditAdmitted
-    ? t('concept.model_info.statistics.audit_hint')
-    : t(
-      shell.status?.documentLabel
-        ? 'concept.model_info.unavailable'
-        : 'units_dialog.no_document',
-    );
-
-  function runAudit(): void {
-    if (!shell.canCommand('AUDIT')) return;
-    // The audit report is presented by the shared chrome. Closing this window
-    // first keeps that feedback visible instead of stacking two overlays.
-    closeConceptModelInfoDialog();
-    shell.runCommand('AUDIT');
-  }
-
-  return (
-    <Group titleKey="concept.model_info.statistics.entire_model" t={t}>
-      <DisabledCheck labelKey="concept.model_info.statistics.show_nested" t={t} />
-      <table className="concept-model-info__table">
-        <thead>
-          <tr>
-            <th scope="col">{t('concept.model_info.statistics.name')}</th>
-            <th scope="col" className="concept-model-info__count-cell">
-              {t('concept.model_info.statistics.count')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(row => (
-            <tr key={row.id}>
-              <td>{t(row.labelKey)}</td>
-              <td className="concept-model-info__count-cell">{row.count}</td>
-            </tr>
-          ))}
-          {rows.length === 0 ? (
-            <tr className="is-placeholder">
-              <td colSpan={2}>{t('concept.model_info.statistics.empty')}</td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-      <div className="concept-model-info__button-row">
-        <button
-          type="button"
-          className="concept-model-info__button"
-          disabled={!purgeAdmitted}
-          title={purgeTitle}
-          onClick={runPurge}
-        >
-          {t('concept.model_info.statistics.purge')}
-        </button>
-        <button
-          type="button"
-          className="concept-model-info__button"
-          disabled={!auditAdmitted}
-          title={auditTitle}
-          aria-label={t('concept.model_info.statistics.audit')}
-          onClick={runAudit}
-        >
-          {t('concept.model_info.statistics.audit')}
-        </button>
-        {/* No repair command exists: the drawing audit is detect-only, so a
-            button that claims to fix problems stays disabled with a neutral
-            title rather than reporting an audit as a repair. */}
-        <DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />
-      </div>
-    </Group>
-  );
+  readonly fileSource: ModelInfoFileSource | null;
+  readonly credits: ModelInfoCreditsView;
+  readonly rendering: ModelInfoRenderingView;
+  readonly statisticsRows: readonly ModelInfoStatRow[];
+  readonly purgeAdmitted: boolean;
+  readonly purgeTitle: string;
+  readonly auditAdmitted: boolean;
+  readonly auditTitle: string;
+  readonly runPurge: () => void;
+  readonly runAudit: () => void;
 }
 
 interface UnitsOption {
@@ -540,10 +340,9 @@ function UnitsPage({
 
 function renderPage(
   id: ConceptModelInfoCategoryId,
-  t: Translator,
-  status: ModelInfoStatusSource | null,
-  fileSource: ModelInfoFileSource | null,
+  inputs: ModelInfoPageInputs,
 ): React.ReactNode {
+  const { t, status, fileSource } = inputs;
   switch (id) {
     case 'animation':
       return <AnimationPage t={t} />;
@@ -552,7 +351,7 @@ function renderPage(
     case 'components':
       return <ConceptModelInfoComponentsPage t={t} />;
     case 'credits':
-      return <CreditsPage t={t} />;
+      return <ConceptModelInfoCreditsPage t={t} view={inputs.credits} />;
     case 'dimensions':
       return <ConceptModelInfoDimensionsPage t={t} />;
     case 'file':
@@ -560,9 +359,20 @@ function renderPage(
     case 'geo-location':
       return <GeoPage t={t} />;
     case 'rendering':
-      return <RenderingPage t={t} />;
+      return <ConceptModelInfoRenderingPage t={t} view={inputs.rendering} />;
     case 'statistics':
-      return <StatisticsPage t={t} status={status} />;
+      return (
+        <ConceptModelInfoStatisticsPage
+          t={t}
+          rows={inputs.statisticsRows}
+          purgeAdmitted={inputs.purgeAdmitted}
+          purgeTitle={inputs.purgeTitle}
+          auditAdmitted={inputs.auditAdmitted}
+          auditTitle={inputs.auditTitle}
+          runPurge={inputs.runPurge}
+          runAudit={inputs.runAudit}
+        />
+      );
     case 'text':
       return <ConceptModelInfoTextPage t={t} />;
     case 'units':
@@ -659,6 +469,53 @@ export function ConceptModelInfoDialog() {
     documentLabel: shell.documentLabel ?? status?.documentLabel ?? null,
     documentProperties: status?.documentProperties ?? null,
   };
+  // The window reads the host status and owns the command actions; the
+  // extracted pages only receive resolved views and callbacks as props.
+  const creditsView = modelInfoCredits({
+    documentLabel: shell.status?.documentLabel ?? null,
+    loading: shell.status?.loading === true,
+    documentProperties: shell.status?.documentProperties ?? null,
+  });
+  const renderingView = modelInfoRendering({
+    documentLabel: shell.status?.documentLabel ?? null,
+    loading: shell.status?.loading === true,
+    visualStyle: shell.status?.visualStyle,
+    bodyEdges: shell.status?.bodyEdges,
+    bodyEdgeColor: shell.status?.bodyEdgeColor,
+    guideStyle: shell.status?.guideStyle,
+    msaaMode: shell.status?.msaaMode,
+  });
+  const statisticsRows = modelInfoStatistics(status);
+  const purgeAdmitted = shell.canCommand('PURGE');
+  const purgeTitle = purgeAdmitted
+    ? t('concept.model_info.statistics.purge_hint')
+    : t(
+      shell.status?.documentLabel
+        ? 'concept.model_info.unavailable'
+        : 'units_dialog.no_document',
+    );
+  function runPurge(): void {
+    if (!shell.canCommand('PURGE')) return;
+    // The Purge dialog is its own chrome surface. Closing this window first
+    // leaves the real dialog unobstructed instead of stacking two overlays.
+    closeConceptModelInfoDialog();
+    shell.runCommand('PURGE');
+  }
+  const auditAdmitted = shell.canCommand('AUDIT');
+  const auditTitle = auditAdmitted
+    ? t('concept.model_info.statistics.audit_hint')
+    : t(
+      shell.status?.documentLabel
+        ? 'concept.model_info.unavailable'
+        : 'units_dialog.no_document',
+    );
+  function runAudit(): void {
+    if (!shell.canCommand('AUDIT')) return;
+    // The audit report is presented by the shared chrome. Closing this window
+    // first keeps that feedback visible instead of stacking two overlays.
+    closeConceptModelInfoDialog();
+    shell.runCommand('AUDIT');
+  }
 
   return (
     <div
@@ -704,7 +561,20 @@ export function ConceptModelInfoDialog() {
             id={`concept-model-info-panel-${active}`}
             aria-labelledby={`concept-model-info-tab-${active}`}
           >
-            {renderPage(active, t, status, fileSource)}
+            {renderPage(active, {
+              t,
+              status,
+              fileSource,
+              credits: creditsView,
+              rendering: renderingView,
+              statisticsRows,
+              purgeAdmitted,
+              purgeTitle,
+              auditAdmitted,
+              auditTitle,
+              runPurge,
+              runAudit,
+            })}
           </div>
         </div>
       </section>
