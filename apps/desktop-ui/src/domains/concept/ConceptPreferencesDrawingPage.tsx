@@ -15,6 +15,11 @@
 // The four selection/grip/snap fields are exact text drafts read strictly from
 // their same-named root numbers and parsed to whole pixels/objects or a finite
 // positive drawing-unit spacing before any write.
+// The Pointer & Navigation group adds five real root settings: the
+// `leftDragPans` and `pinchSwitchChannel` booleans, the `orbitSensitivityPercent`
+// rate (25..200, decimals accepted like the Options real field) and the
+// `pinchPanDeadzonePx` / `pinchZoomDeadzonePx` whole-pixel deadzones (2..48).
+// Their label, help and unit copy reuses the Options keys.
 import React from 'react';
 import type { Translator } from '../../i18n.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
@@ -27,6 +32,12 @@ import {
   GRIP_OBJ_LIMIT_MIN,
   GRIP_SIZE_MAX,
   GRIP_SIZE_MIN,
+  ORBIT_SENSITIVITY_MAX,
+  ORBIT_SENSITIVITY_MIN,
+  PINCH_PAN_DEADZONE_MAX,
+  PINCH_PAN_DEADZONE_MIN,
+  PINCH_ZOOM_DEADZONE_MAX,
+  PINCH_ZOOM_DEADZONE_MIN,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
   SNAP_SPACING_MAX,
@@ -90,6 +101,11 @@ export function ConceptPreferencesDrawingPage({
   onGripSizeText,
   onGripObjLimitText,
   onSnapSpacingText,
+  onLeftDragPans,
+  onOrbitSensitivityText,
+  onPinchPanDeadzoneText,
+  onPinchZoomDeadzoneText,
+  onPinchSwitchChannel,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -107,6 +123,11 @@ export function ConceptPreferencesDrawingPage({
   readonly onGripSizeText: (value: string) => void;
   readonly onGripObjLimitText: (value: string) => void;
   readonly onSnapSpacingText: (value: string) => void;
+  readonly onLeftDragPans: (value: boolean) => void;
+  readonly onOrbitSensitivityText: (value: string) => void;
+  readonly onPinchPanDeadzoneText: (value: string) => void;
+  readonly onPinchZoomDeadzoneText: (value: string) => void;
+  readonly onPinchSwitchChannel: (value: boolean) => void;
 }) {
   const gridAvailable = settingsReady && draft.grid !== null;
   const crosshairAvailable = settingsReady && draft.crosshairSizeText !== null;
@@ -120,6 +141,11 @@ export function ConceptPreferencesDrawingPage({
   const gripSizeAvailable = settingsReady && draft.gripSizeText !== null;
   const gripObjLimitAvailable = settingsReady && draft.gripObjLimitText !== null;
   const snapSpacingAvailable = settingsReady && draft.snapSpacingText !== null;
+  const leftDragPansAvailable = settingsReady && draft.leftDragPans !== null;
+  const orbitSensitivityAvailable = settingsReady && draft.orbitSensitivityText !== null;
+  const pinchPanDeadzoneAvailable = settingsReady && draft.pinchPanDeadzoneText !== null;
+  const pinchZoomDeadzoneAvailable = settingsReady && draft.pinchZoomDeadzoneText !== null;
+  const pinchSwitchChannelAvailable = settingsReady && draft.pinchSwitchChannel !== null;
   const gridTitle = gridAvailable
     ? t('concept.preferences.drawing.show_grid')
     : unavailable(t);
@@ -140,6 +166,19 @@ export function ConceptPreferencesDrawingPage({
   const gripSizeTitle = gripSizeAvailable ? t('options.help.gripSize') : unavailable(t);
   const gripObjLimitTitle = gripObjLimitAvailable ? t('options.help.gripObjLimit') : unavailable(t);
   const snapSpacingTitle = snapSpacingAvailable ? t('options.help.snapSpacing') : unavailable(t);
+  const leftDragPansTitle = leftDragPansAvailable ? t('options.help.leftDragPans') : unavailable(t);
+  const orbitSensitivityTitle = orbitSensitivityAvailable
+    ? t('options.help.orbitSensitivity')
+    : unavailable(t);
+  const pinchPanDeadzoneTitle = pinchPanDeadzoneAvailable
+    ? t('options.help.pinchPanDeadzone')
+    : unavailable(t);
+  const pinchZoomDeadzoneTitle = pinchZoomDeadzoneAvailable
+    ? t('options.help.pinchZoomDeadzone')
+    : unavailable(t);
+  const pinchSwitchChannelTitle = pinchSwitchChannelAvailable
+    ? t('options.help.pinchSwitchChannel')
+    : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -410,6 +449,120 @@ export function ConceptPreferencesDrawingPage({
             />
             <span className="concept-preferences__unit">{t('options.unit.drawing_units')}</span>
           </span>
+        </div>
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.drawing.pointer_navigation')}</h3>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-left-drag-pans"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.leftDragPans === true}
+            disabled={!leftDragPansAvailable || busy}
+            title={leftDragPansTitle}
+            onChange={event => onLeftDragPans(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-left-drag-pans"
+            className={`concept-preferences__label${leftDragPansAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={leftDragPansTitle}
+          >
+            {t('options.field.leftDragPans')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-orbit-sensitivity"
+            className={`concept-preferences__label${orbitSensitivityAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={orbitSensitivityTitle}
+          >
+            {t('options.field.orbitSensitivity')}
+          </label>
+          <span className="concept-preferences__inline">
+            <input
+              id="concept-preferences-orbit-sensitivity"
+              type="number"
+              className="concept-preferences__input concept-preferences__input--short"
+              aria-label={t('options.field.orbitSensitivity')}
+              min={ORBIT_SENSITIVITY_MIN}
+              max={ORBIT_SENSITIVITY_MAX}
+              step="any"
+              value={draft.orbitSensitivityText ?? ''}
+              disabled={!orbitSensitivityAvailable || busy}
+              title={orbitSensitivityTitle}
+              onChange={event => onOrbitSensitivityText(event.target.value)}
+            />
+            <span className="concept-preferences__unit">{t('options.unit.percent')}</span>
+          </span>
+        </div>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-pinch-pan-deadzone"
+            className={`concept-preferences__label${pinchPanDeadzoneAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={pinchPanDeadzoneTitle}
+          >
+            {t('options.field.pinchPanDeadzone')}
+          </label>
+          <span className="concept-preferences__inline">
+            <input
+              id="concept-preferences-pinch-pan-deadzone"
+              type="number"
+              className="concept-preferences__input concept-preferences__input--short"
+              aria-label={t('options.field.pinchPanDeadzone')}
+              min={PINCH_PAN_DEADZONE_MIN}
+              max={PINCH_PAN_DEADZONE_MAX}
+              step={1}
+              value={draft.pinchPanDeadzoneText ?? ''}
+              disabled={!pinchPanDeadzoneAvailable || busy}
+              title={pinchPanDeadzoneTitle}
+              onChange={event => onPinchPanDeadzoneText(event.target.value)}
+            />
+            <span className="concept-preferences__unit">{t('options.unit.pixel')}</span>
+          </span>
+        </div>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-pinch-zoom-deadzone"
+            className={`concept-preferences__label${pinchZoomDeadzoneAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={pinchZoomDeadzoneTitle}
+          >
+            {t('options.field.pinchZoomDeadzone')}
+          </label>
+          <span className="concept-preferences__inline">
+            <input
+              id="concept-preferences-pinch-zoom-deadzone"
+              type="number"
+              className="concept-preferences__input concept-preferences__input--short"
+              aria-label={t('options.field.pinchZoomDeadzone')}
+              min={PINCH_ZOOM_DEADZONE_MIN}
+              max={PINCH_ZOOM_DEADZONE_MAX}
+              step={1}
+              value={draft.pinchZoomDeadzoneText ?? ''}
+              disabled={!pinchZoomDeadzoneAvailable || busy}
+              title={pinchZoomDeadzoneTitle}
+              onChange={event => onPinchZoomDeadzoneText(event.target.value)}
+            />
+            <span className="concept-preferences__unit">{t('options.unit.pixel')}</span>
+          </span>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-pinch-switch-channel"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.pinchSwitchChannel === true}
+            disabled={!pinchSwitchChannelAvailable || busy}
+            title={pinchSwitchChannelTitle}
+            onChange={event => onPinchSwitchChannel(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-pinch-switch-channel"
+            className={`concept-preferences__label${pinchSwitchChannelAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={pinchSwitchChannelTitle}
+          >
+            {t('options.field.pinchSwitchChannel')}
+          </label>
         </div>
       </section>
       <section className="concept-preferences__group">

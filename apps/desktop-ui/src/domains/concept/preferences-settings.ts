@@ -25,8 +25,13 @@ import {
   GRIP_OBJ_LIMIT_SETTING,
   GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
+  LEFT_DRAG_PANS_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_SENSITIVITY_SETTING,
+  PINCH_PAN_DEADZONE_SETTING,
+  PINCH_SWITCH_CHANNEL_SETTING,
+  PINCH_ZOOM_DEADZONE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
@@ -104,6 +109,20 @@ export function conceptPreferenceWriteVisible(
       return mapped.gripObjLimit === write.value;
     case SNAP_SPACING_SETTING:
       return mapped.snapSpacing === write.value;
+    case LEFT_DRAG_PANS_SETTING: {
+      const value = settings?.[LEFT_DRAG_PANS_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case ORBIT_SENSITIVITY_SETTING:
+      return mapped.orbitSensitivityPercent === write.value;
+    case PINCH_PAN_DEADZONE_SETTING:
+      return mapped.pinchPanDeadzonePx === write.value;
+    case PINCH_ZOOM_DEADZONE_SETTING:
+      return mapped.pinchZoomDeadzonePx === write.value;
+    case PINCH_SWITCH_CHANNEL_SETTING: {
+      const value = settings?.[PINCH_SWITCH_CHANNEL_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
     case NAVBAR_VISIBLE_SETTING: {
       const value = settings?.[NAVBAR_VISIBLE_SETTING];
       return typeof value === 'boolean' && value === write.value;

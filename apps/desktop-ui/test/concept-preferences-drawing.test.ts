@@ -847,12 +847,16 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
     'concept.preferences.drawing.cursor_grid_hint',
     'concept.preferences.drawing.display_helpers',
     'concept.preferences.drawing.selection_grips_snap',
+    'concept.preferences.drawing.pointer_navigation',
     'concept.preferences.error.invalid_crosshair_size',
     'concept.preferences.error.invalid_pickbox_size',
     'concept.preferences.error.invalid_aperture_size',
     'concept.preferences.error.invalid_grip_size',
     'concept.preferences.error.invalid_grip_obj_limit',
     'concept.preferences.error.invalid_snap_spacing',
+    'concept.preferences.error.invalid_orbit_sensitivity',
+    'concept.preferences.error.invalid_pinch_pan_deadzone',
+    'concept.preferences.error.invalid_pinch_zoom_deadzone',
   ];
   for (const key of keys) {
     assert.ok(zh[key], `zh-CN ${key} exists`);
@@ -871,6 +875,8 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
   assert.equal(en['concept.preferences.drawing.display_helpers'], 'Display helpers');
   assert.equal(zh['concept.preferences.drawing.selection_grips_snap'], '选择、夹点与捕捉');
   assert.equal(en['concept.preferences.drawing.selection_grips_snap'], 'Selection, Grips & Snapping');
+  assert.equal(zh['concept.preferences.drawing.pointer_navigation'], '指针与导航');
+  assert.equal(en['concept.preferences.drawing.pointer_navigation'], 'Pointer & Navigation');
   for (const field of [
     'axes',
     'selectionHighlight',
@@ -881,6 +887,11 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
     'gripSize',
     'gripObjLimit',
     'snapSpacing',
+    'leftDragPans',
+    'orbitSensitivity',
+    'pinchPanDeadzone',
+    'pinchZoomDeadzone',
+    'pinchSwitchChannel',
   ]) {
     for (const prefix of ['options.field.', 'options.help.']) {
       const key = `${prefix}${field}`;

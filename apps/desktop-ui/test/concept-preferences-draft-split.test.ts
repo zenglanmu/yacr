@@ -31,6 +31,11 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'GRIP_SIZE_SETTING',
     'GRIP_OBJ_LIMIT_SETTING',
     'SNAP_SPACING_SETTING',
+    'LEFT_DRAG_PANS_SETTING',
+    'ORBIT_SENSITIVITY_SETTING',
+    'PINCH_PAN_DEADZONE_SETTING',
+    'PINCH_ZOOM_DEADZONE_SETTING',
+    'PINCH_SWITCH_CHANNEL_SETTING',
     'NAVBAR_VISIBLE_SETTING',
     'VIEW_CUBE_IN_2D_SETTING',
     'VIEW_CUBE_IN_3D_SETTING',
@@ -51,6 +56,12 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'GRIP_OBJ_LIMIT_MAX',
     'SNAP_SPACING_MIN',
     'SNAP_SPACING_MAX',
+    'ORBIT_SENSITIVITY_MIN',
+    'ORBIT_SENSITIVITY_MAX',
+    'PINCH_PAN_DEADZONE_MIN',
+    'PINCH_PAN_DEADZONE_MAX',
+    'PINCH_ZOOM_DEADZONE_MIN',
+    'PINCH_ZOOM_DEADZONE_MAX',
     'DEFAULT_RECOVERY_SECONDS',
     'WGPU_BACKEND_CHOICES',
     'MSAA_MODE_SETTING',
@@ -72,6 +83,9 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'parseGripSize',
     'parseGripObjLimit',
     'parseSnapSpacing',
+    'parseOrbitSensitivity',
+    'parsePinchPanDeadzone',
+    'parsePinchZoomDeadzone',
   ]) {
     assert.match(defaults, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
     assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
@@ -112,6 +126,11 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'GRIP_SIZE_SETTING',
     'GRIP_OBJ_LIMIT_SETTING',
     'SNAP_SPACING_SETTING',
+    'LEFT_DRAG_PANS_SETTING',
+    'ORBIT_SENSITIVITY_SETTING',
+    'PINCH_PAN_DEADZONE_SETTING',
+    'PINCH_ZOOM_DEADZONE_SETTING',
+    'PINCH_SWITCH_CHANNEL_SETTING',
     'NAVBAR_VISIBLE_SETTING',
     'VIEW_CUBE_IN_2D_SETTING',
     'VIEW_CUBE_IN_3D_SETTING',
@@ -135,6 +154,9 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'parseGripSize',
     'parseGripObjLimit',
     'parseSnapSpacing',
+    'parseOrbitSensitivity',
+    'parsePinchPanDeadzone',
+    'parsePinchZoomDeadzone',
   ]) {
     assert.ok(valueNames.includes(name), `${name} stays a named export of the draft`);
   }
@@ -180,12 +202,25 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   assert.match(draft, /export \{ conceptPreferencesWrites \};/, 'the draft re-exports the write plan');
   assert.match(draft, /import \{[\s\S]*?\} from '\.\/preferences-draft-defaults\.ts';/);
   assert.match(draft, /import \{ conceptPreferencesWrites \} from '\.\/preferences-draft-transitions\.ts';/);
+  const pointerReexport = draft.match(/export \{([^}]+)\} from '\.\/preferences-draft-pointer\.ts';/);
+  assert.ok(pointerReexport, 'the draft re-exports the pointer/navigation staging names');
+  const pointerNames = pointerReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'withConceptPreferencesLeftDragPans',
+    'withConceptPreferencesOrbitSensitivityText',
+    'withConceptPreferencesPinchPanDeadzoneText',
+    'withConceptPreferencesPinchZoomDeadzoneText',
+    'withConceptPreferencesPinchSwitchChannel',
+  ]) {
+    assert.ok(pointerNames.includes(name), `${name} stays a named export of the draft`);
+  }
 });
 
 test('the draft defaults helper is pure, one-way and under the file ceiling', async () => {
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
+  const pointer = await readModule('domains/concept/preferences-draft-pointer.ts');
 
   const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.deepEqual(
@@ -201,6 +236,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   const draftImports = [...draft.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.ok(draftImports.includes('./preferences-draft-defaults.ts'));
   assert.ok(draftImports.includes('./preferences-draft-transitions.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-pointer.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
     'the defaults helper never reaches back into the draft module',
@@ -218,6 +254,19 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(
     !transitionImports.includes('./preferences-draft.ts'),
     'the transitions helper never reaches back into the draft module',
+  );
+  const pointerImports = [...pointer.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(
+    [...new Set(pointerImports)].sort(),
+    [
+      '../../options/options.ts',
+      './preferences-draft-defaults.ts',
+    ],
+    'the pointer helper imports only the vocabulary and the snapshot type',
+  );
+  assert.ok(
+    !pointerImports.includes('./preferences-draft.ts'),
+    'the pointer helper never reaches back into the draft module',
   );
 
   for (const forbidden of [
@@ -241,10 +290,12 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   ]) {
     assert.ok(!defaults.includes(forbidden), `the defaults helper must not use ${forbidden}`);
     assert.ok(!transitions.includes(forbidden), `the transitions helper must not use ${forbidden}`);
+    assert.ok(!pointer.includes(forbidden), `the pointer helper must not use ${forbidden}`);
   }
 
   assert.ok(draft.split('\n').length >= 550, 'the draft keeps the draft transitions');
   assert.ok(draft.split('\n').length < 800, 'the draft stays below its split target');
   assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays below the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions helper stays below the code-file ceiling');
+  assert.ok(pointer.split('\n').length < 1000, 'the pointer helper stays below the code-file ceiling');
 });

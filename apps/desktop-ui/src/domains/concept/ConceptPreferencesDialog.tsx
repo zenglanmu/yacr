@@ -51,9 +51,14 @@ import {
   withConceptPreferencesGripObjLimitText,
   withConceptPreferencesGripSizeText,
   withConceptPreferencesHoverPreview,
+  withConceptPreferencesLeftDragPans,
   withConceptPreferencesLargeToolIcons,
   withConceptPreferencesMsaaMode,
   withConceptPreferencesNavbarVisible,
+  withConceptPreferencesOrbitSensitivityText,
+  withConceptPreferencesPinchPanDeadzoneText,
+  withConceptPreferencesPinchSwitchChannel,
+  withConceptPreferencesPinchZoomDeadzoneText,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSelectionHighlight,
@@ -122,6 +127,11 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   gripSize: null,
   gripObjLimit: null,
   snapSpacing: null,
+  leftDragPans: null,
+  orbitSensitivityPercent: null,
+  pinchPanDeadzonePx: null,
+  pinchZoomDeadzonePx: null,
+  pinchSwitchChannel: null,
   navbarVisible: null,
   viewCubeIn2d: null,
   viewCubeIn3d: null,
@@ -330,6 +340,11 @@ interface PreferencesPageControls {
   readonly onGripSizeText: (value: string) => void;
   readonly onGripObjLimitText: (value: string) => void;
   readonly onSnapSpacingText: (value: string) => void;
+  readonly onLeftDragPans: (value: boolean) => void;
+  readonly onOrbitSensitivityText: (value: string) => void;
+  readonly onPinchPanDeadzoneText: (value: string) => void;
+  readonly onPinchZoomDeadzoneText: (value: string) => void;
+  readonly onPinchSwitchChannel: (value: boolean) => void;
   readonly onSupportPaths: (paths: readonly string[]) => void;
   readonly canPick: boolean;
   readonly onFontsDirOverride: (value: string) => void;
@@ -380,6 +395,11 @@ function renderPage(
           onGripSizeText={controls.onGripSizeText}
           onGripObjLimitText={controls.onGripObjLimitText}
           onSnapSpacingText={controls.onSnapSpacingText}
+          onLeftDragPans={controls.onLeftDragPans}
+          onOrbitSensitivityText={controls.onOrbitSensitivityText}
+          onPinchPanDeadzoneText={controls.onPinchPanDeadzoneText}
+          onPinchZoomDeadzoneText={controls.onPinchZoomDeadzoneText}
+          onPinchSwitchChannel={controls.onPinchSwitchChannel}
         />
       );
     case 'files':
@@ -547,6 +567,9 @@ function PreferencesWindow() {
         invalid_grip_size: 'concept.preferences.error.invalid_grip_size',
         invalid_grip_obj_limit: 'concept.preferences.error.invalid_grip_obj_limit',
         invalid_snap_spacing: 'concept.preferences.error.invalid_snap_spacing',
+        invalid_orbit_sensitivity: 'concept.preferences.error.invalid_orbit_sensitivity',
+        invalid_pinch_pan_deadzone: 'concept.preferences.error.invalid_pinch_pan_deadzone',
+        invalid_pinch_zoom_deadzone: 'concept.preferences.error.invalid_pinch_zoom_deadzone',
       } as const;
       setError(t(errorKey[planned.error]));
       return;
@@ -613,6 +636,11 @@ function PreferencesWindow() {
     onGripSizeText: value => setDraft(current => withConceptPreferencesGripSizeText(current, value)),
     onGripObjLimitText: value => setDraft(current => withConceptPreferencesGripObjLimitText(current, value)),
     onSnapSpacingText: value => setDraft(current => withConceptPreferencesSnapSpacingText(current, value)),
+    onLeftDragPans: value => setDraft(current => withConceptPreferencesLeftDragPans(current, value)),
+    onOrbitSensitivityText: value => setDraft(current => withConceptPreferencesOrbitSensitivityText(current, value)),
+    onPinchPanDeadzoneText: value => setDraft(current => withConceptPreferencesPinchPanDeadzoneText(current, value)),
+    onPinchZoomDeadzoneText: value => setDraft(current => withConceptPreferencesPinchZoomDeadzoneText(current, value)),
+    onPinchSwitchChannel: value => setDraft(current => withConceptPreferencesPinchSwitchChannel(current, value)),
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
     canPick,
     onFontsDirOverride: value => setDraft(current => withConceptPreferencesFontsDirOverride(current, value)),

@@ -27,6 +27,12 @@
 // pixels, 1..255), `gripObjLimit` (whole objects, 0..32767) and `snapSpacing`
 // (a finite positive drawing-unit spacing up to 1,000,000). Each missing or
 // out-of-range snapshot value stays `null` and is never guessed or written.
+// The Pointer & Navigation group edits five more real root settings:
+// `leftDragPans` and `pinchSwitchChannel` booleans, `orbitSensitivityPercent`
+// (a finite 25..200 rate, read as exact text and parsed like the Options real
+// field) and the two-finger deadzones `pinchPanDeadzonePx` and
+// `pinchZoomDeadzonePx` (whole pixels 2..48). Missing or invalid values stay
+// `null` and are never guessed or written.
 //
 // The Workspace page also edits three real root navigation booleans:
 // `navbarVisible`, `viewCubeIn2d` and `viewCubeIn3d`. The `cad_settings`
@@ -82,9 +88,20 @@ import {
   GRIP_SIZE_MIN,
   GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
+  LEFT_DRAG_PANS_SETTING,
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_SENSITIVITY_MAX,
+  ORBIT_SENSITIVITY_MIN,
+  ORBIT_SENSITIVITY_SETTING,
+  PINCH_PAN_DEADZONE_MAX,
+  PINCH_PAN_DEADZONE_MIN,
+  PINCH_PAN_DEADZONE_SETTING,
+  PINCH_SWITCH_CHANNEL_SETTING,
+  PINCH_ZOOM_DEADZONE_MAX,
+  PINCH_ZOOM_DEADZONE_MIN,
+  PINCH_ZOOM_DEADZONE_SETTING,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
   PICKBOX_SIZE_SETTING,
@@ -105,6 +122,9 @@ import {
   isWgpuBackend,
   optionalSupportPathsEqual,
   optionalNumberText,
+  parseOrbitSensitivity,
+  parsePinchPanDeadzone,
+  parsePinchZoomDeadzone,
   parseRecoverySeconds,
   settingsSnapSpacing,
   settingsBoundedInteger,
@@ -120,6 +140,12 @@ import type {
 } from './preferences-draft-defaults.ts';
 import { themeSettingFrom } from './preferences-draft-defaults.ts';
 import { conceptPreferencesWrites } from './preferences-draft-transitions.ts';
+import {
+  pointerDraftFields,
+  pointerKeepFields,
+  pointerSettingsFrom,
+  samePointerDraftFields,
+} from './preferences-draft-pointer.ts';
 
 export { FORMAT_NOTICE_SETTING };
 export { SUPPORT_FILE_SEARCH_PATHS_KEY };
@@ -145,9 +171,20 @@ export {
   GRIP_SIZE_MIN,
   GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
+  LEFT_DRAG_PANS_SETTING,
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_SENSITIVITY_MAX,
+  ORBIT_SENSITIVITY_MIN,
+  ORBIT_SENSITIVITY_SETTING,
+  PINCH_PAN_DEADZONE_MAX,
+  PINCH_PAN_DEADZONE_MIN,
+  PINCH_PAN_DEADZONE_SETTING,
+  PINCH_SWITCH_CHANNEL_SETTING,
+  PINCH_ZOOM_DEADZONE_MAX,
+  PINCH_ZOOM_DEADZONE_MIN,
+  PINCH_ZOOM_DEADZONE_SETTING,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
   PICKBOX_SIZE_SETTING,
@@ -173,11 +210,21 @@ export {
   parseCrosshairSize,
   parseGripObjLimit,
   parseGripSize,
+  parseOrbitSensitivity,
+  parsePinchPanDeadzone,
+  parsePinchZoomDeadzone,
   parsePickboxSize,
   parseRecoverySeconds,
   parseSnapSpacing,
   withConceptPreferencesTheme,
 } from './preferences-draft-defaults.ts';
+export {
+  withConceptPreferencesLeftDragPans,
+  withConceptPreferencesOrbitSensitivityText,
+  withConceptPreferencesPinchPanDeadzoneText,
+  withConceptPreferencesPinchSwitchChannel,
+  withConceptPreferencesPinchZoomDeadzoneText,
+} from './preferences-draft-pointer.ts';
 export type {
   ConceptMsaaMode,
   ConceptPreferenceWrite,
@@ -189,6 +236,10 @@ export type {
   ConceptTheme,
   ConceptWgpuBackend,
 } from './preferences-draft-defaults.ts';
+export type {
+  ConceptPreferencesPointerDraft,
+  ConceptPreferencesPointerSettings,
+} from './preferences-draft-pointer.ts';
 
 /** Map the `cad_settings` snapshot to the real keys this window owns. */
 export function conceptPreferencesSettingsFrom(
@@ -253,6 +304,7 @@ export function conceptPreferencesSettingsFrom(
     fontsDir,
     fontsDirOverride,
     fontsDirMissing: fontsDirMissing(snapshot),
+    ...pointerSettingsFrom(snapshot),
   });
 }
 
@@ -303,6 +355,7 @@ export function conceptPreferencesDraftFrom(
     fontsDirOverride: draftFontsDirOverride(settings),
     fontsDirEffective: draftFontsDirEffective(settings),
     fontsDirMissing: settings.fontsDirMissing === true,
+    ...pointerDraftFields(settings),
   });
 }
 
@@ -331,6 +384,7 @@ export function withConceptPreferencesSettings(
   const fontsDirOverride = draftFontsDirOverride(settings);
   const fontsDirEffective = draftFontsDirEffective(settings);
   const fontsDirMissing = settings.fontsDirMissing === true;
+  const pointer = pointerDraftFields(settings);
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
@@ -357,6 +411,7 @@ export function withConceptPreferencesSettings(
     && draft.fontsDirOverride === fontsDirOverride
     && draft.fontsDirEffective === fontsDirEffective
     && draft.fontsDirMissing === fontsDirMissing
+    && samePointerDraftFields(draft, pointer)
   ) {
     return draft;
   }
@@ -387,6 +442,7 @@ export function withConceptPreferencesSettings(
     fontsDirOverride,
     fontsDirEffective,
     fontsDirMissing,
+    ...pointer,
   });
 }
 
@@ -724,5 +780,6 @@ export function resetConceptWorkspace(
     fontsDirOverride: keep.fontsDirOverride ?? null,
     fontsDirEffective: keep.fontsDirEffective ?? null,
     fontsDirMissing: keep.fontsDirMissing ?? false,
+    ...pointerKeepFields(keep),
   });
 }

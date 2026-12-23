@@ -24,6 +24,11 @@ export const APERTURE_SIZE_SETTING = 'apertureSize';
 export const GRIP_SIZE_SETTING = 'gripSize';
 export const GRIP_OBJ_LIMIT_SETTING = 'gripObjLimit';
 export const SNAP_SPACING_SETTING = 'snapSpacing';
+export const LEFT_DRAG_PANS_SETTING = 'leftDragPans';
+export const ORBIT_SENSITIVITY_SETTING = 'orbitSensitivityPercent';
+export const PINCH_PAN_DEADZONE_SETTING = 'pinchPanDeadzonePx';
+export const PINCH_ZOOM_DEADZONE_SETTING = 'pinchZoomDeadzonePx';
+export const PINCH_SWITCH_CHANNEL_SETTING = 'pinchSwitchChannel';
 export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
 export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
 export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
@@ -102,6 +107,18 @@ export const GRIP_OBJ_LIMIT_MAX = 32767;
 export const SNAP_SPACING_MIN = Number.MIN_VALUE;
 export const SNAP_SPACING_MAX = 1_000_000;
 
+/** 3D orbit drag rate in percent (the Options field's closed f64 range). */
+export const ORBIT_SENSITIVITY_MIN = 25;
+export const ORBIT_SENSITIVITY_MAX = 200;
+
+/** Two-finger pan deadzone in whole CSS pixels (2..48). */
+export const PINCH_PAN_DEADZONE_MIN = 2;
+export const PINCH_PAN_DEADZONE_MAX = 48;
+
+/** Two-finger zoom deadzone in whole CSS pixels (2..48). */
+export const PINCH_ZOOM_DEADZONE_MIN = 2;
+export const PINCH_ZOOM_DEADZONE_MAX = 48;
+
 /** The interval staged when auto-save is checked while it is currently off. */
 export const DEFAULT_RECOVERY_SECONDS = 300;
 
@@ -139,6 +156,16 @@ export interface ConceptPreferencesSettings {
   readonly gripObjLimit: number | null;
   /** `snapSpacing` as a finite positive spacing in drawing units, or `null`. */
   readonly snapSpacing: number | null;
+  /** `leftDragPans` as a boolean, or `null` when not reported. */
+  readonly leftDragPans: boolean | null;
+  /** `orbitSensitivityPercent` as a finite 25..200 rate, or `null`. */
+  readonly orbitSensitivityPercent: number | null;
+  /** `pinchPanDeadzonePx` as whole pixels 2..48, or `null`. */
+  readonly pinchPanDeadzonePx: number | null;
+  /** `pinchZoomDeadzonePx` as whole pixels 2..48, or `null`. */
+  readonly pinchZoomDeadzonePx: number | null;
+  /** `pinchSwitchChannel` as a boolean, or `null` when not reported. */
+  readonly pinchSwitchChannel: boolean | null;
   /** Root `navbarVisible` boolean, or `null` when not reported. */
   readonly navbarVisible: boolean | null;
   /** Root `viewCubeIn2d` boolean, or `null` when not reported. */
@@ -242,6 +269,31 @@ export type ConceptPreferenceWrite =
     readonly value: number;
   }
   | {
+    readonly field: typeof LEFT_DRAG_PANS_SETTING;
+    readonly key: typeof LEFT_DRAG_PANS_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof ORBIT_SENSITIVITY_SETTING;
+    readonly key: typeof ORBIT_SENSITIVITY_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof PINCH_PAN_DEADZONE_SETTING;
+    readonly key: typeof PINCH_PAN_DEADZONE_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof PINCH_ZOOM_DEADZONE_SETTING;
+    readonly key: typeof PINCH_ZOOM_DEADZONE_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof PINCH_SWITCH_CHANNEL_SETTING;
+    readonly key: typeof PINCH_SWITCH_CHANNEL_SETTING;
+    readonly value: boolean;
+  }
+  | {
     readonly field: typeof NAVBAR_VISIBLE_SETTING;
     readonly key: typeof NAVBAR_VISIBLE_SETTING;
     readonly value: boolean;
@@ -309,6 +361,16 @@ export interface ConceptPreferencesDraft {
   readonly gripObjLimitText: string | null;
   /** Exact snap spacing text, or `null` when not reported. */
   readonly snapSpacingText: string | null;
+  /** Staged left-drag-pans checkbox, or `null` when not reported. */
+  readonly leftDragPans: boolean | null;
+  /** Exact orbit sensitivity percent text, or `null` when not reported. */
+  readonly orbitSensitivityText: string | null;
+  /** Exact two-finger pan deadzone text, or `null` when not reported. */
+  readonly pinchPanDeadzoneText: string | null;
+  /** Exact two-finger zoom deadzone text, or `null` when not reported. */
+  readonly pinchZoomDeadzoneText: string | null;
+  /** Staged pinch switch-channel checkbox, or `null` when not reported. */
+  readonly pinchSwitchChannel: boolean | null;
   /** Staged navigation-bar checkbox, or `null` when not reported. */
   readonly navbarVisible: boolean | null;
   /** Staged 2D ViewCube checkbox, or `null` when not reported. */
@@ -340,6 +402,9 @@ export interface ConceptPreferencesPlan {
     | 'invalid_grip_size'
     | 'invalid_grip_obj_limit'
     | 'invalid_snap_spacing'
+    | 'invalid_orbit_sensitivity'
+    | 'invalid_pinch_pan_deadzone'
+    | 'invalid_pinch_zoom_deadzone'
     | null;
 }
 
@@ -367,6 +432,11 @@ export interface ConceptPreferencesStagedSettings {
   readonly gripSizeText: string | null;
   readonly gripObjLimitText: string | null;
   readonly snapSpacingText: string | null;
+  readonly leftDragPans: boolean | null;
+  readonly orbitSensitivityText: string | null;
+  readonly pinchPanDeadzoneText: string | null;
+  readonly pinchZoomDeadzoneText: string | null;
+  readonly pinchSwitchChannel: boolean | null;
   readonly navbarVisible: boolean | null;
   readonly viewCubeIn2d: boolean | null;
   readonly viewCubeIn3d: boolean | null;
@@ -445,6 +515,30 @@ export function settingsSnapSpacing(value: unknown): number | null {
   if (typeof value !== 'number') return null;
   if (!Number.isFinite(value) || value <= 0 || value > SNAP_SPACING_MAX) return null;
   return value;
+}
+
+/** Parse the orbit sensitivity text as a finite 25..200 percent rate. */
+export function parseOrbitSensitivity(text: string): number | null {
+  return parseRealText(text, { min: ORBIT_SENSITIVITY_MIN, max: ORBIT_SENSITIVITY_MAX });
+}
+
+/** Read a strictly finite orbit sensitivity rate within the field bounds. */
+export function settingsOrbitSensitivity(value: unknown): number | null {
+  if (typeof value !== 'number') return null;
+  if (!Number.isFinite(value) || value < ORBIT_SENSITIVITY_MIN || value > ORBIT_SENSITIVITY_MAX) {
+    return null;
+  }
+  return value;
+}
+
+/** Parse the two-finger pan deadzone text as whole pixels in 2..48. */
+export function parsePinchPanDeadzone(text: string): number | null {
+  return parseBoundedIntegerText(text, PINCH_PAN_DEADZONE_MIN, PINCH_PAN_DEADZONE_MAX);
+}
+
+/** Parse the two-finger zoom deadzone text as whole pixels in 2..48. */
+export function parsePinchZoomDeadzone(text: string): number | null {
+  return parseBoundedIntegerText(text, PINCH_ZOOM_DEADZONE_MIN, PINCH_ZOOM_DEADZONE_MAX);
 }
 
 /** Format an optional numeric setting as exact text without inventing a default. */

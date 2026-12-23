@@ -20,8 +20,13 @@ import {
   GRIP_OBJ_LIMIT_SETTING,
   GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
+  LEFT_DRAG_PANS_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_SENSITIVITY_SETTING,
+  PINCH_PAN_DEADZONE_SETTING,
+  PINCH_SWITCH_CHANNEL_SETTING,
+  PINCH_ZOOM_DEADZONE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
@@ -36,6 +41,9 @@ import {
   parseCrosshairSize,
   parseGripObjLimit,
   parseGripSize,
+  parseOrbitSensitivity,
+  parsePinchPanDeadzone,
+  parsePinchZoomDeadzone,
   parsePickboxSize,
   parseRecoverySeconds,
   parseSnapSpacing,
@@ -284,6 +292,61 @@ export function conceptPreferencesWrites(
         value: snapSpacing,
       });
     }
+  }
+  if (
+    baseline.leftDragPans !== null
+    && draft.leftDragPans !== null
+    && draft.leftDragPans !== baseline.leftDragPans
+  ) {
+    writes.push({
+      field: LEFT_DRAG_PANS_SETTING,
+      key: LEFT_DRAG_PANS_SETTING,
+      value: draft.leftDragPans,
+    });
+  }
+  if (baseline.orbitSensitivityPercent !== null && draft.orbitSensitivityText !== null) {
+    const orbit = parseOrbitSensitivity(draft.orbitSensitivityText);
+    if (orbit === null) return { writes: [], error: 'invalid_orbit_sensitivity' };
+    if (orbit !== baseline.orbitSensitivityPercent) {
+      writes.push({
+        field: ORBIT_SENSITIVITY_SETTING,
+        key: ORBIT_SENSITIVITY_SETTING,
+        value: orbit,
+      });
+    }
+  }
+  if (baseline.pinchPanDeadzonePx !== null && draft.pinchPanDeadzoneText !== null) {
+    const panDeadzone = parsePinchPanDeadzone(draft.pinchPanDeadzoneText);
+    if (panDeadzone === null) return { writes: [], error: 'invalid_pinch_pan_deadzone' };
+    if (panDeadzone !== baseline.pinchPanDeadzonePx) {
+      writes.push({
+        field: PINCH_PAN_DEADZONE_SETTING,
+        key: PINCH_PAN_DEADZONE_SETTING,
+        value: panDeadzone,
+      });
+    }
+  }
+  if (baseline.pinchZoomDeadzonePx !== null && draft.pinchZoomDeadzoneText !== null) {
+    const zoomDeadzone = parsePinchZoomDeadzone(draft.pinchZoomDeadzoneText);
+    if (zoomDeadzone === null) return { writes: [], error: 'invalid_pinch_zoom_deadzone' };
+    if (zoomDeadzone !== baseline.pinchZoomDeadzonePx) {
+      writes.push({
+        field: PINCH_ZOOM_DEADZONE_SETTING,
+        key: PINCH_ZOOM_DEADZONE_SETTING,
+        value: zoomDeadzone,
+      });
+    }
+  }
+  if (
+    baseline.pinchSwitchChannel !== null
+    && draft.pinchSwitchChannel !== null
+    && draft.pinchSwitchChannel !== baseline.pinchSwitchChannel
+  ) {
+    writes.push({
+      field: PINCH_SWITCH_CHANNEL_SETTING,
+      key: PINCH_SWITCH_CHANNEL_SETTING,
+      value: draft.pinchSwitchChannel,
+    });
   }
   return { writes, error: null };
 }
