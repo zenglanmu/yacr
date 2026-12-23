@@ -1030,3 +1030,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   模式菜单抽到 `MaterialsPanelHeader.tsx`（44 行）、`MaterialsPanelTabs.tsx`（39 行）、
   `MaterialsPanelNotice.tsx`（35 行）、`MaterialsPanelActions.tsx`（41 行）、
   `MaterialsPanelModeMenu.tsx`（59 行）；共享状态/命令/键盘/DOM 与导出保持。
+
+### 6.65 第六十六轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptTagsPanel.tsx` 496→426 行，列表区域抽到
+  `TagsPanelList.tsx`（185 行）；`ConceptTray.tsx` 628→548 行，面板列表/默认托盘壳抽到
+  `DefaultTrayPanelList.tsx`（82 行）、`DefaultTrayShell.tsx`（218 行）；共享状态/命令/
+  拖拽/键盘/焦点/DOM 与导出保持。
