@@ -29,12 +29,33 @@
 // then does the shared active name follow the edited row, and only when that
 // row was the active one. A failed or unconfirmed rename keeps the field open
 // with the host's own words so it can be retried or cancelled.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+//
+// Right-clicking a tab opens a controlled context menu with the strip's real
+// capabilities: restore the scene, update it when it is the active row, open
+// the existing inline rename editor, or delete it behind a confirming second
+// step. The menu reads the same admission gates as the buttons, carries a
+// neutral title on every disabled item and never changes the active row by
+// opening. Delete dispatches only after the confirming item is chosen; the
+// fresh scene list confirms the row disappeared and clears a deleted active
+// name through the shared store.
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import './concept-scene-tabs.css';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
+import {
+  edgeEnabledIndex,
+  nextEnabledIndex,
+  placeContextMenu,
+} from '../../commands/context-menu.ts';
 import { useRenderedDomain } from '../ui/use-domain.ts';
 import { readScenes } from './scenes.ts';
 import type { ScenesAnswer } from './scenes.ts';
@@ -47,9 +68,15 @@ import {
   subscribeActiveScene,
   syncActiveSceneScenes,
 } from './active-scene.ts';
-import { sceneRenameValidationError, sceneRenameProblemText } from './scenes-panel.ts';
+import {
+  sceneDeleteCommand,
+  sceneRenameValidationError,
+  sceneRenameProblemText,
+  sceneUpdateCommand,
+} from './scenes-panel.ts';
 import type { SceneRenameProblem } from './scenes-panel.ts';
 import {
+  buildSceneTabMenu,
   findSceneName,
   nextSceneName,
   sceneNameForCommand,
@@ -57,14 +84,20 @@ import {
   sceneRenameStoredName,
   sceneRestoreCommand,
   sceneSaveCommand,
+  sceneTabDeleteConfirmMenu,
   sceneTabClickIntent,
+  sceneTabMenuItems,
   sceneTabsBaseline,
   sceneTabsFailureText,
   sceneTabsTransition,
   sceneTabsVisible,
+  SCENE_TAB_MENU_CONFIRM_ITEMS,
+  SCENE_TAB_MENU_ITEMS,
   SCENE_TAB_CLICK_DELAY_MS,
 } from './scene-tabs.ts';
 import type {
+  SceneTabMenuItem,
+  SceneTabMenuModel,
   SceneTabsActionFailure,
   SceneTabsBaseline,
 } from './scene-tabs.ts';
@@ -75,7 +108,7 @@ interface SceneTabsData {
   readonly reason: string;
 }
 
-type SceneTabsActionKind = 'restore' | 'save' | 'rename';
+type SceneTabsActionKind = 'restore' | 'save' | 'rename' | 'update' | 'delete';
 
 interface PendingSceneAction {
   readonly kind: SceneTabsActionKind;
@@ -100,6 +133,188 @@ interface SceneRenameEdit {
   readonly problem: SceneRenameProblem | null;
 }
 
+interface SceneTabMenuState {
+  /** The stored name of the real row this menu belongs to. */
+  readonly rowName: string;
+  readonly x: number;
+  readonly y: number;
+  readonly phase: 'main' | 'confirmDelete';
+  readonly trigger: HTMLButtonElement | null;
+}
+
+interface SceneTabContextMenuProps {
+  readonly menu: SceneTabMenuModel;
+  readonly anchor: { readonly x: number; readonly y: number };
+  readonly label: string;
+  readonly message: string | null;
+  readonly onRun: (item: SceneTabMenuItem) => void;
+  readonly onDismiss: (restoreFocus: boolean) => void;
+}
+
+/**
+ * The scene tab's context-menu overlay.
+ *
+ * It uses the shared pure placement and enabled-item navigation helpers from
+ * `commands/context-menu.ts`: the focused root drives `aria-activedescendant`,
+ * arrows/Home/End walk enabled rows, Enter/Space run, Escape/Tab close with
+ * focus restored to the tab, and an outside press, window blur, resize or
+ * scroll dismisses. No backdrop intercepts the press outside.
+ */
+function SceneTabContextMenu({
+  menu,
+  anchor,
+  label,
+  message,
+  onRun,
+  onDismiss,
+}: SceneTabContextMenuProps) {
+  const { t } = useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [placed, setPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const items = useMemo(() => sceneTabMenuItems(menu), [menu]);
+  const indexById = useMemo(
+    () => new Map(items.map((item, index) => [item.id, index])),
+    [items],
+  );
+
+  useLayoutEffect(() => {
+    const node = rootRef.current;
+    if (node === null) return;
+    const rect = node.getBoundingClientRect();
+    setPlaced(placeContextMenu({
+      anchor,
+      size: { width: rect.width, height: rect.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    }));
+  }, [anchor, items, t]);
+
+  useEffect(() => {
+    rootRef.current?.focus?.({ preventScroll: true });
+  }, []);
+
+  // A phase change is a different menu (main vs confirming delete): start
+  // with no active item so a stale index never selects a removed row.
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [menu]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      const key = event.key;
+      const close = () => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss(true);
+      };
+      if (key === 'Escape' || key === 'Tab') {
+        close();
+        return;
+      }
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveIndex(index => nextEnabledIndex(items, index, key === 'ArrowDown' ? 1 : -1));
+        return;
+      }
+      if (key === 'Home' || key === 'End') {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveIndex(edgeEnabledIndex(items, key === 'Home' ? 'first' : 'last'));
+        return;
+      }
+      if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = items[activeIndex];
+        if (item?.enabled === true) onRun(item);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [items, activeIndex, onDismiss, onRun]);
+
+  useEffect(() => {
+    const dismiss = () => onDismiss(false);
+    const contains = (target: EventTarget | null): boolean => {
+      const root = rootRef.current;
+      return Boolean(root && target && typeof target === 'object' && root.contains(target as Node));
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!contains(event.target)) dismiss();
+    };
+    const onScroll = (event: Event) => {
+      if (!contains(event.target)) dismiss();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [onDismiss]);
+
+  const activeItem = items[activeIndex];
+  const activeId = activeItem ? `concept-scene-tabs-menu-item-${activeItem.id}` : undefined;
+  return (
+    <div
+      ref={rootRef}
+      className={['concept-scene-tabs__menu', placed ? '' : 'is-unplaced'].filter(Boolean).join(' ')}
+      role="menu"
+      tabIndex={-1}
+      aria-label={label}
+      aria-activedescendant={activeId}
+      style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
+      data-yacr-scene-tab-menu="row"
+      onContextMenu={event => event.preventDefault()}
+    >
+      {message !== null ? (
+        <div className="concept-scene-tabs__menu-message">{message}</div>
+      ) : null}
+      {menu.sections.map((section, sectionIndex) => (
+        <React.Fragment key={section.id}>
+          {sectionIndex > 0 ? (
+            <div className="concept-scene-tabs__menu-separator" role="separator" />
+          ) : null}
+          {section.items.map(item => {
+            const index = indexById.get(item.id) ?? -1;
+            const disabled = item.enabled !== true;
+            return (
+              <button
+                key={item.id}
+                id={`concept-scene-tabs-menu-item-${item.id}`}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={[
+                  'concept-scene-tabs__menu-item',
+                  disabled ? 'is-disabled' : '',
+                  index === activeIndex ? 'is-active' : '',
+                ].filter(Boolean).join(' ')}
+                aria-disabled={disabled ? 'true' : undefined}
+                title={t(item.titleKey)}
+                onMouseEnter={() => {
+                  if (!disabled) setActiveIndex(index);
+                }}
+                onClick={() => {
+                  if (!disabled) onRun(item);
+                }}
+              >
+                <span className="concept-scene-tabs__menu-label">{t(item.key)}</span>
+              </button>
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 export function ConceptSceneTabs() {
   const { t } = useI18n();
   const shell = useShell();
@@ -119,6 +334,7 @@ export function ConceptSceneTabs() {
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<SceneTabsProblem | null>(null);
   const [rename, setRename] = useState<SceneRenameEdit | null>(null);
+  const [menu, setMenu] = useState<SceneTabMenuState | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
@@ -160,6 +376,7 @@ export function ConceptSceneTabs() {
     bindActiveSceneDocument(documentLabel);
     setProblem(null);
     setRename(null);
+    setMenu(null);
     clearRestoreTimer();
     setData({ phase: 'idle', answer: null, reason: '' });
   }, [documentLabel]);
@@ -173,6 +390,7 @@ export function ConceptSceneTabs() {
     setPending(null);
     setProblem(null);
     setRename(null);
+    setMenu(null);
     clearRestoreTimer();
   }, [visible]);
 
@@ -220,6 +438,15 @@ export function ConceptSceneTabs() {
           } else {
             setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
           }
+        } else if (current !== null && current.kind === 'delete' && current.accepted) {
+          const remaining = findSceneName(answer.scenes, current.name);
+          pendingRef.current = null;
+          setPending(null);
+          if (remaining === null) {
+            setProblem(null);
+          } else {
+            setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
+          }
         }
         syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));
       })
@@ -236,6 +463,14 @@ export function ConceptSceneTabs() {
           pendingRef.current = null;
           setPending(null);
           setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
+        } else if (current !== null && current.kind === 'delete' && current.accepted) {
+          pendingRef.current = null;
+          setPending(null);
+          setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
+        } else if (current !== null && current.kind === 'update' && current.accepted) {
+          pendingRef.current = null;
+          setPending(null);
+          setProblem({ action: 'update', failure: { kind: 'unconfirmed' } });
         }
       });
     return () => { live = false; };
@@ -267,6 +502,13 @@ export function ConceptSceneTabs() {
       setRefreshNonce(value => value + 1);
       return;
     }
+    if (current.kind === 'update') {
+      pendingRef.current = null;
+      setPending(null);
+      setProblem(null);
+      setRefreshNonce(value => value + 1);
+      return;
+    }
     // A save or rename waits for its row in a fresh read: only the accepted
     // marker is recorded here, and the read effect bumps itself to confirm.
     const acceptedPending: PendingSceneAction = { ...current, accepted: true };
@@ -284,6 +526,14 @@ export function ConceptSceneTabs() {
     if (!data.answer.scenes.some(scene => scene.name === rename.from)) setRename(null);
   }, [rename, pending, data]);
 
+  // A row deleted or renamed elsewhere closes its menu; an in-flight delete
+  // keeps it out of the way because its run path closed the menu first.
+  useEffect(() => {
+    if (menu === null) return;
+    if (data.phase !== 'ready' || data.answer === null) return;
+    if (!data.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);
+  }, [menu, data]);
+
   /** Dispatch one real `SCENE` line and record the pre-submit snapshot. */
   const submitAction = (
     kind: SceneTabsActionKind,
@@ -299,7 +549,11 @@ export function ConceptSceneTabs() {
       ? sceneSaveCommand(name)
       : kind === 'rename'
         ? sceneRenameCommand(name, targetName ?? '')
-        : sceneRestoreCommand(name);
+        : kind === 'update'
+          ? sceneUpdateCommand(name)
+          : kind === 'delete'
+            ? sceneDeleteCommand(name)
+            : sceneRestoreCommand(name);
     if (command === null) return false;
     const nextPending: PendingSceneAction = {
       kind,
@@ -355,6 +609,32 @@ export function ConceptSceneTabs() {
   const dataText = data.phase === 'error'
     ? t('concept.scene_tabs.read_error', { reason: data.reason })
     : null;
+  const ready = data.phase === 'ready' && data.answer !== null;
+  const menuRow = menu === null
+    ? null
+    : (scenes.find(scene => scene.name === menu.rowName) ?? null);
+  const menuModel = menu !== null && menuRow !== null
+    ? menu.phase === 'confirmDelete'
+      ? sceneTabDeleteConfirmMenu({
+        name: menuRow.name,
+        activeName: active,
+        canScene,
+        busy,
+        ready,
+        renaming: rename !== null,
+      })
+      : buildSceneTabMenu({
+        name: menuRow.name,
+        activeName: active,
+        canScene,
+        busy,
+        ready,
+        renaming: rename !== null,
+      })
+    : null;
+  const menuMessage = menu !== null && menuRow !== null && menu.phase === 'confirmDelete'
+    ? t('concept.scene_tabs.delete_confirm', { name: menuRow.name })
+    : null;
 
   const cancelRename = () => {
     setRename(null);
@@ -365,6 +645,7 @@ export function ConceptSceneTabs() {
   const beginRename = (name: string) => {
     if (restoreDisabled) return;
     clearRestoreTimer();
+    setMenu(null);
     setProblem(null);
     setRename({ from: name, draft: name, problem: null });
   };
@@ -400,6 +681,59 @@ export function ConceptSceneTabs() {
     }
     if (submitAction('rename', rename.from, target)) {
       setRename({ ...rename, draft: target, problem: null });
+    }
+  };
+  const openTabMenu = (name: string, event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (restoreDisabled || rename !== null) return;
+    clearRestoreTimer();
+    setMenu({
+      rowName: name,
+      x: event.clientX,
+      y: event.clientY,
+      phase: 'main',
+      trigger: event.currentTarget,
+    });
+  };
+  const dismissTabMenu = (restoreFocus: boolean) => {
+    const trigger = menu?.trigger ?? null;
+    setMenu(null);
+    if (restoreFocus) trigger?.focus?.({ preventScroll: true });
+  };
+  const runTabMenu = (item: SceneTabMenuItem) => {
+    const current = menu;
+    const row = menuRow;
+    if (current === null || row === null) {
+      setMenu(null);
+      return;
+    }
+    if (current.phase === 'confirmDelete') {
+      dismissTabMenu(true);
+      if (item.id === SCENE_TAB_MENU_CONFIRM_ITEMS.confirm) {
+        submitAction('delete', row.name);
+      }
+      return;
+    }
+    switch (item.id) {
+      case SCENE_TAB_MENU_ITEMS.restore:
+        dismissTabMenu(true);
+        submitAction('restore', row.name);
+        break;
+      case SCENE_TAB_MENU_ITEMS.update:
+        dismissTabMenu(true);
+        submitAction('update', row.name);
+        break;
+      case SCENE_TAB_MENU_ITEMS.rename:
+        setMenu(null);
+        beginRename(row.name);
+        break;
+      case SCENE_TAB_MENU_ITEMS.delete:
+        setMenu({ ...current, phase: 'confirmDelete' });
+        break;
+      default:
+        setMenu(null);
+        break;
     }
   };
 
@@ -474,6 +808,7 @@ export function ConceptSceneTabs() {
                 disabled={restoreDisabled}
                 title={canScene ? scene.name : t('concept.scene_tabs.unavailable')}
                 onClick={event => { queueRestore(scene.name, event.detail); }}
+                onContextMenu={event => { openTabMenu(scene.name, event); }}
                 onDoubleClick={event => {
                   event.preventDefault();
                   beginRename(scene.name);
@@ -530,6 +865,16 @@ export function ConceptSceneTabs() {
             </button>
           ) : null}
         </div>
+      ) : null}
+      {menu !== null && menuRow !== null && menuModel !== null ? (
+        <SceneTabContextMenu
+          menu={menuModel}
+          anchor={{ x: menu.x, y: menu.y }}
+          label={t('concept.scene_tabs.menu_label')}
+          message={menuMessage}
+          onRun={runTabMenu}
+          onDismiss={dismissTabMenu}
+        />
       ) : null}
     </div>
   );

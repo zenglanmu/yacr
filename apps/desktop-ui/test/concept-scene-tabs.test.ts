@@ -260,9 +260,8 @@ test('the component reads hosts rows and dispatches only real SCENE lines', asyn
   assert.ok(!source.includes("'cad_command'"), 'no cad_command string');
   assert.ok(!source.includes('localStorage'), 'no local scene persistence');
   assert.ok(!source.includes('window.confirm'));
-  // Scene tabs carry no per-tab close control: deletion stays in the Scenes tray.
-  assert.ok(!source.includes('SCENE DELETE'));
-  assert.ok(!source.includes('concept.scene_tabs.delete'));
+  // Scene tabs carry no per-tab close control: deletion stays behind the tab
+  // context menu's confirming second step.
   assert.ok(!source.includes('<Icon name="close"'));
   // A save only becomes active after the fresh list shows its row.
   assert.ok(source.indexOf('findSceneName(answer.scenes, current.name)') > source.indexOf('setData({ phase: \'ready\''));
@@ -372,6 +371,20 @@ test('the Scene Tabs copy is bilingual and free of product or development wordin
     'concept.scene_tabs.retry',
     'concept.scene_tabs.unavailable',
     'concept.scene_tabs.default_name',
+    'concept.scene_tabs.menu_label',
+    'concept.scene_tabs.menu_restore',
+    'concept.scene_tabs.menu_update',
+    'concept.scene_tabs.menu_rename',
+    'concept.scene_tabs.menu_delete',
+    'concept.scene_tabs.menu_unavailable',
+    'concept.scene_tabs.menu_update_inactive',
+    'concept.scene_tabs.delete_confirm',
+    'concept.scene_tabs.delete_confirm_action',
+    'concept.scene_tabs.cancel',
+    'concept.scene_tabs.update_failed',
+    'concept.scene_tabs.update_unconfirmed',
+    'concept.scene_tabs.delete_failed',
+    'concept.scene_tabs.delete_unconfirmed',
   ];
   assert.deepEqual(zhKeys, added.slice().sort());
   for (const key of added) {

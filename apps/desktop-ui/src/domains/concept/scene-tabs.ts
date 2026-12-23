@@ -19,6 +19,7 @@
 import type { CadCommandResult } from '../../cad/cad-command.ts';
 import type { Translator } from '../../i18n.ts';
 import { commandMessageFor } from '../../commands/command-message.ts';
+import { sceneDeleteCommand, sceneUpdateCommand } from './scenes-panel.ts';
 
 /** Whether the strip renders at all for this shell snapshot. */
 export interface SceneTabsVisibility {
@@ -155,6 +156,192 @@ export function sceneTabClickIntent(detail: number): SceneTabClickIntent {
   return 'ignore';
 }
 
+/** The row context menu's item ids, in rendering order (stable). */
+export const SCENE_TAB_MENU_ITEMS = Object.freeze({
+  restore: 'scene_tab.menu.restore',
+  update: 'scene_tab.menu.update',
+  rename: 'scene_tab.menu.rename',
+  delete: 'scene_tab.menu.delete',
+});
+
+/** The row context menu's section ids, in rendering order. */
+export const SCENE_TAB_MENU_SECTIONS = Object.freeze({
+  scene: 'scene',
+  edit: 'edit',
+});
+
+/** The delete confirmation menu's item ids, in rendering order. */
+export const SCENE_TAB_MENU_CONFIRM_ITEMS = Object.freeze({
+  confirm: 'scene_tab.menu.delete_confirm',
+  cancel: 'scene_tab.menu.delete_cancel',
+});
+
+/** One actionable row of a scene tab context menu. */
+export interface SceneTabMenuItem {
+  /** Stable id; tests and the run path key on it. */
+  readonly id: string;
+  /** The label's catalog key. */
+  readonly key: string;
+  /** The tooltip's catalog key (neutral for disabled items). */
+  readonly titleKey: string;
+  /** Whether the action can run now. */
+  readonly enabled: boolean;
+  /** The real `SCENE` line the action dispatches, or `null` (inline editor / disabled). */
+  readonly command: string | null;
+}
+
+/** One section of a scene tab context menu. */
+export interface SceneTabMenuSection {
+  readonly id: string;
+  readonly items: readonly SceneTabMenuItem[];
+}
+
+/** The scene tab context menu model. */
+export interface SceneTabMenuModel {
+  readonly sections: readonly SceneTabMenuSection[];
+}
+
+/** The facts one real scene row's menu reads; every one is chrome state. */
+export interface SceneTabMenuInput {
+  /** The stored name of the real row this menu belongs to. */
+  readonly name: string;
+  /** The shared active scene name for the current document, or `null`. */
+  readonly activeName: string | null;
+  /** Shared command admission (`shell.canCommand('SCENE')`). */
+  readonly canScene: boolean;
+  /** A scene action is in flight or the shell is busy. */
+  readonly busy: boolean;
+  /** The scene list is a fresh ready answer. */
+  readonly ready: boolean;
+  /** This row is currently in its inline rename editor. */
+  readonly renaming?: boolean;
+}
+
+function sceneTabMenuBase(input: SceneTabMenuInput): boolean {
+  return sceneNameForCommand(input.name) !== null
+    && input.canScene
+    && !input.busy
+    && input.ready
+    && input.renaming !== true;
+}
+
+/**
+ * The context menu for one real scene tab.
+ *
+ * The items are the strip's own real capabilities: restore (`SCENE RESTORE`),
+ * update the active row (`SCENE SAVE <active>`), the existing inline rename
+ * editor (no command of its own), and delete (`SCENE DELETE`) behind a second
+ * confirming step. Update is the active row's action only and stays disabled
+ * with a neutral title on every other row; every disabled item carries a
+ * neutral title and never dispatches. No item invents a command or a row.
+ */
+export function buildSceneTabMenu(input: SceneTabMenuInput): SceneTabMenuModel {
+  const base = sceneTabMenuBase(input);
+  const restoreLine = base ? sceneRestoreCommand(input.name) : null;
+  const restoreEnabled = restoreLine !== null;
+  const active = input.activeName !== null && input.activeName === input.name;
+  const updateLine = active ? sceneUpdateCommand(input.name) : null;
+  const updateEnabled = base && updateLine !== null;
+  const renameEnabled = base;
+  const deleteLine = base ? sceneDeleteCommand(input.name) : null;
+  const deleteEnabled = deleteLine !== null;
+  return {
+    sections: [
+      {
+        id: SCENE_TAB_MENU_SECTIONS.scene,
+        items: [
+          {
+            id: SCENE_TAB_MENU_ITEMS.restore,
+            key: 'concept.scene_tabs.menu_restore',
+            titleKey: restoreEnabled
+              ? 'concept.scene_tabs.menu_restore'
+              : 'concept.scene_tabs.menu_unavailable',
+            enabled: restoreEnabled,
+            command: restoreEnabled ? restoreLine : null,
+          },
+          {
+            id: SCENE_TAB_MENU_ITEMS.update,
+            key: 'concept.scene_tabs.menu_update',
+            titleKey: updateEnabled
+              ? 'concept.scene_tabs.menu_update'
+              : active
+                ? 'concept.scene_tabs.menu_unavailable'
+                : 'concept.scene_tabs.menu_update_inactive',
+            enabled: updateEnabled,
+            command: updateEnabled ? updateLine : null,
+          },
+        ],
+      },
+      {
+        id: SCENE_TAB_MENU_SECTIONS.edit,
+        items: [
+          {
+            id: SCENE_TAB_MENU_ITEMS.rename,
+            key: 'concept.scene_tabs.menu_rename',
+            titleKey: renameEnabled
+              ? 'concept.scene_tabs.menu_rename'
+              : 'concept.scene_tabs.menu_unavailable',
+            enabled: renameEnabled,
+            command: null,
+          },
+          {
+            id: SCENE_TAB_MENU_ITEMS.delete,
+            key: 'concept.scene_tabs.menu_delete',
+            titleKey: deleteEnabled
+              ? 'concept.scene_tabs.menu_delete'
+              : 'concept.scene_tabs.menu_unavailable',
+            enabled: deleteEnabled,
+            command: deleteEnabled ? deleteLine : null,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** The flat item order keyboard navigation walks (section after section). */
+export function sceneTabMenuItems(
+  model: SceneTabMenuModel | null | undefined,
+): readonly SceneTabMenuItem[] {
+  const sections = Array.isArray(model?.sections) ? model.sections : [];
+  return sections.flatMap(section => (Array.isArray(section.items) ? section.items : []));
+}
+
+/**
+ * The second step of Delete: the same row, now asking before anything runs.
+ *
+ * Confirm is the only item that can dispatch `SCENE DELETE <name>` and is
+ * disabled whenever the row is no longer actionable; Cancel is always present
+ * and enabled so the menu can never trap the user.
+ */
+export function sceneTabDeleteConfirmMenu(input: SceneTabMenuInput): SceneTabMenuModel {
+  const line = sceneTabMenuBase(input) ? sceneDeleteCommand(input.name) : null;
+  const enabled = line !== null;
+  return {
+    sections: [{
+      id: 'confirm',
+      items: [
+        {
+          id: SCENE_TAB_MENU_CONFIRM_ITEMS.confirm,
+          key: 'concept.scene_tabs.delete_confirm_action',
+          titleKey: enabled
+            ? 'concept.scene_tabs.delete_confirm_action'
+            : 'concept.scene_tabs.menu_unavailable',
+          enabled,
+          command: enabled ? line : null,
+        },
+        {
+          id: SCENE_TAB_MENU_CONFIRM_ITEMS.cancel,
+          key: 'concept.scene_tabs.cancel',
+          titleKey: 'concept.scene_tabs.cancel',
+          enabled: true,
+          command: null,
+        },
+      ],
+    }],
+  };
+}
+
 /** What a refused dispatch reports: the host's words or the funnel's result. */
 export type SceneTabsFailure =
   | { readonly kind: 'host'; readonly detail: string }
@@ -235,17 +422,21 @@ export function sceneTabsTransition<S>(input: {
 /** The user-visible sentence for one failed scene action. */
 export function sceneTabsFailureText(
   t: Translator,
-  action: 'restore' | 'save' | 'rename',
+  action: 'restore' | 'save' | 'rename' | 'update' | 'delete',
   failure: SceneTabsActionFailure,
 ): string {
   if (failure.kind === 'unconfirmed') {
     if (action === 'rename') return t('concept.scene_tabs.rename_unconfirmed');
+    if (action === 'update') return t('concept.scene_tabs.update_unconfirmed');
+    if (action === 'delete') return t('concept.scene_tabs.delete_unconfirmed');
     return t('concept.scene_tabs.save_unconfirmed');
   }
   const reason = failure.kind === 'host'
     ? failure.detail
     : commandMessageFor(failure.result, t)?.text ?? '';
   if (action === 'rename') return t('concept.scene_tabs.rename_failed', { reason });
+  if (action === 'update') return t('concept.scene_tabs.update_failed', { reason });
+  if (action === 'delete') return t('concept.scene_tabs.delete_failed', { reason });
   return t(
     action === 'save' ? 'concept.scene_tabs.save_failed' : 'concept.scene_tabs.restore_failed',
     { reason },

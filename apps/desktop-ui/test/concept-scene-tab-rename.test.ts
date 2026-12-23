@@ -234,7 +234,6 @@ test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur',
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('window.confirm'));
   assert.ok(!source.includes('SCENE DELETE'));
-  assert.ok(!source.includes('concept.scene_tabs.delete'));
 
   // Opening the editor never submits, never restores and never changes active.
   const beginBody = source.slice(
