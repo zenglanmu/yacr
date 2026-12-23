@@ -1007,3 +1007,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `SceneTabStrip.tsx`（239 行）；`ConceptCustomTrays.tsx` 662→532 行，面板/菜单抽到
   `CustomTrayPanel.tsx`（125 行）、`CustomTrayMenu.tsx`（92 行），host 保留兼容包装与
   状态所有权。
+
+### 6.62 第六十三轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptPreferencesDrawingPage.tsx` 588→169 行，四组设置抽到
+  `DrawingPreferencesGrid.tsx`（125 行）、`DrawingPreferencesHelpers.tsx`（142 行）、
+  `DrawingPreferencesSelection.tsx`（156 行）、`DrawingPreferencesPointer.tsx`（178 行）；
+  `ConceptModelInfoDialog.tsx` 583→428 行，Units 页抽到
+  `ConceptModelInfoUnitsPage.tsx`（229 行），状态/提交漏斗/导出/键盘保持。
