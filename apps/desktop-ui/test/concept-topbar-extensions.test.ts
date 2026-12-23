@@ -72,7 +72,9 @@ test('Extension Manager stays out of the left tool column, command catalog and s
 
 test('the top bar carries only the two real top-only actions and no warehouse or layout fake button', () => {
   const topActions = TOP_ITEMS.filter(item => typeof item.action === 'string').map(item => item.action).sort();
-  assert.deepEqual(topActions, ['conceptExtensionManager', 'conceptSearch']);
+  // `select` is the existing active-tool action; the two `concept*` rows are
+  // the only top-only actions added for Search / Extension Manager.
+  assert.deepEqual(topActions, ['conceptExtensionManager', 'conceptSearch', 'select']);
   const ids = new Set(TOP_ITEMS.map(item => item.id));
   for (const id of ['EXTENSIONWAREHOUSE', '3DWAREHOUSE', 'WAREHOUSE', 'LAYOUT', 'EXTENSIONMANAGER']) {
     assert.equal(ids.has(id), false, `${id} must not become a top-bar row`);
