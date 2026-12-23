@@ -4157,6 +4157,8 @@
   "concept.preferences.loading": "正在读取当前设置…",
   "concept.preferences.error.load_failed": "无法读取当前设置：{reason}",
   "concept.preferences.error.invalid_interval": "自动保存间隔必须是 0 到 3600 之间的整数秒",
+  "concept.preferences.error.invalid_background_model": "模型背景色必须是 #RRGGBB 形式的十六进制颜色",
+  "concept.preferences.error.invalid_background_paper": "图纸背景色必须是 #RRGGBB 形式的十六进制颜色",
   "concept.preferences.error.invalid_crosshair_size": "十字光标大小必须是 1 到 100 之间的整数百分比",
   "concept.preferences.error.invalid_pickbox_size": "拾取框大小必须是 1 到 50 之间的整数像素",
   "concept.preferences.error.invalid_aperture_size": "对象捕捉靶框必须是 1 到 50 之间的整数像素",

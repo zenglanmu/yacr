@@ -73,6 +73,8 @@ import {
   APERTURE_SIZE_MIN,
   APERTURE_SIZE_SETTING,
   AXES_SETTING,
+  BACKGROUND_MODEL_SETTING,
+  BACKGROUND_PAPER_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
   CROSSHAIR_SIZE_MIN,
@@ -141,6 +143,12 @@ import type {
 import { themeSettingFrom } from './preferences-draft-defaults.ts';
 import { conceptPreferencesWrites } from './preferences-draft-transitions.ts';
 import {
+  backgroundDraftFields,
+  backgroundKeepFields,
+  backgroundSettingsFrom,
+  sameBackgroundDraftFields,
+} from './preferences-draft-background.ts';
+import {
   pointerDraftFields,
   pointerKeepFields,
   pointerSettingsFrom,
@@ -156,6 +164,8 @@ export {
   APERTURE_SIZE_MIN,
   APERTURE_SIZE_SETTING,
   AXES_SETTING,
+  BACKGROUND_MODEL_SETTING,
+  BACKGROUND_PAPER_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
   CROSSHAIR_SIZE_MIN,
@@ -219,6 +229,10 @@ export {
   withConceptPreferencesTheme,
 } from './preferences-draft-defaults.ts';
 export {
+  withConceptPreferencesBackgroundModelText,
+  withConceptPreferencesBackgroundPaperText,
+} from './preferences-draft-background.ts';
+export {
   withConceptPreferencesLeftDragPans,
   withConceptPreferencesOrbitSensitivityText,
   withConceptPreferencesPinchPanDeadzoneText,
@@ -236,6 +250,10 @@ export type {
   ConceptTheme,
   ConceptWgpuBackend,
 } from './preferences-draft-defaults.ts';
+export type {
+  ConceptPreferencesBackgroundDraft,
+  ConceptPreferencesBackgroundSettings,
+} from './preferences-draft-background.ts';
 export type {
   ConceptPreferencesPointerDraft,
   ConceptPreferencesPointerSettings,
@@ -304,6 +322,7 @@ export function conceptPreferencesSettingsFrom(
     fontsDir,
     fontsDirOverride,
     fontsDirMissing: fontsDirMissing(snapshot),
+    ...backgroundSettingsFrom(snapshot),
     ...pointerSettingsFrom(snapshot),
   });
 }
@@ -355,6 +374,7 @@ export function conceptPreferencesDraftFrom(
     fontsDirOverride: draftFontsDirOverride(settings),
     fontsDirEffective: draftFontsDirEffective(settings),
     fontsDirMissing: settings.fontsDirMissing === true,
+    ...backgroundDraftFields(settings),
     ...pointerDraftFields(settings),
   });
 }
@@ -411,6 +431,7 @@ export function withConceptPreferencesSettings(
     && draft.fontsDirOverride === fontsDirOverride
     && draft.fontsDirEffective === fontsDirEffective
     && draft.fontsDirMissing === fontsDirMissing
+    && sameBackgroundDraftFields(draft, backgroundDraftFields(settings))
     && samePointerDraftFields(draft, pointer)
   ) {
     return draft;
@@ -442,6 +463,7 @@ export function withConceptPreferencesSettings(
     fontsDirOverride,
     fontsDirEffective,
     fontsDirMissing,
+    ...backgroundDraftFields(settings),
     ...pointer,
   });
 }
@@ -780,6 +802,7 @@ export function resetConceptWorkspace(
     fontsDirOverride: keep.fontsDirOverride ?? null,
     fontsDirEffective: keep.fontsDirEffective ?? null,
     fontsDirMissing: keep.fontsDirMissing ?? false,
+    ...backgroundKeepFields(keep),
     ...pointerKeepFields(keep),
   });
 }

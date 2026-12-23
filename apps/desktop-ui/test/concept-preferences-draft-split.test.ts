@@ -15,6 +15,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
+  const background = await readModule('domains/concept/preferences-draft-background.ts');
 
   for (const name of [
     'RECOVERY_INTERVAL_SETTING',
@@ -68,6 +69,8 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'MSAA_MODE_CHOICES',
     'THEME_SETTING',
     'THEME_SETTING_CHOICES',
+    'BACKGROUND_MODEL_SETTING',
+    'BACKGROUND_PAPER_SETTING',
   ]) {
     assert.match(defaults, new RegExp(`export const ${name}\\b`), `${name} is defined in the defaults module`);
     assert.doesNotMatch(draft, new RegExp(`export const ${name}\\b`), `${name} is not redefined by the draft`);
@@ -214,6 +217,33 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   ]) {
     assert.ok(pointerNames.includes(name), `${name} stays a named export of the draft`);
   }
+  const backgroundReexport = draft.match(/export \{([^}]+)\} from '\.\/preferences-draft-background\.ts';/);
+  assert.ok(backgroundReexport, 'the draft re-exports the background staging names');
+  const backgroundNames = backgroundReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'withConceptPreferencesBackgroundModelText',
+    'withConceptPreferencesBackgroundPaperText',
+  ]) {
+    assert.ok(backgroundNames.includes(name), `${name} stays a named export of the draft`);
+  }
+  const backgroundTypeReexport = draft.match(/export type \{([^}]+)\} from '\.\/preferences-draft-background\.ts';/);
+  assert.ok(backgroundTypeReexport, 'the draft re-exports the background draft types');
+  const backgroundTypeNames = backgroundTypeReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'ConceptPreferencesBackgroundDraft',
+    'ConceptPreferencesBackgroundSettings',
+  ]) {
+    assert.ok(backgroundTypeNames.includes(name), `${name} stays a named type export of the draft`);
+  }
+  for (const name of [
+    'backgroundColourSettingFrom',
+    'canonicalBackgroundColour',
+    'backgroundPreferenceWrites',
+    'backgroundPreferenceWriteVisible',
+  ]) {
+    assert.match(background, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
 });
 
 test('the draft defaults helper is pure, one-way and under the file ceiling', async () => {
@@ -221,6 +251,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const pointer = await readModule('domains/concept/preferences-draft-pointer.ts');
+  const background = await readModule('domains/concept/preferences-draft-background.ts');
 
   const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.deepEqual(
@@ -237,6 +268,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(draftImports.includes('./preferences-draft-defaults.ts'));
   assert.ok(draftImports.includes('./preferences-draft-transitions.ts'));
   assert.ok(draftImports.includes('./preferences-draft-pointer.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-background.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
     'the defaults helper never reaches back into the draft module',
@@ -247,6 +279,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     [
       '../../cad/format-notice-setting.ts',
       '../../options/options-files.ts',
+      './preferences-draft-background.ts',
       './preferences-draft-defaults.ts',
     ],
     'the transitions helper imports only the vocabulary and the Options key helpers',
@@ -267,6 +300,20 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(
     !pointerImports.includes('./preferences-draft.ts'),
     'the pointer helper never reaches back into the draft module',
+  );
+  const backgroundImports = [...background.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(
+    [...new Set(backgroundImports)].sort(),
+    [
+      '../../options/options-tables.ts',
+      '../../options/options.ts',
+      './preferences-draft-defaults.ts',
+    ],
+    'the background helper imports only the vocabulary, snapshot type and hex pattern',
+  );
+  assert.ok(
+    !backgroundImports.includes('./preferences-draft.ts'),
+    'the background helper never reaches back into the draft module',
   );
 
   for (const forbidden of [
@@ -291,11 +338,15 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     assert.ok(!defaults.includes(forbidden), `the defaults helper must not use ${forbidden}`);
     assert.ok(!transitions.includes(forbidden), `the transitions helper must not use ${forbidden}`);
     assert.ok(!pointer.includes(forbidden), `the pointer helper must not use ${forbidden}`);
+    assert.ok(!background.includes(forbidden), `the background helper must not use ${forbidden}`);
   }
 
   assert.ok(draft.split('\n').length >= 550, 'the draft keeps the draft transitions');
-  assert.ok(draft.split('\n').length < 800, 'the draft stays below its split target');
+  // Round 172 adds the two background colour fields and their re-exports; the
+  // colour parsing/staging/write logic itself lives in its own helper module.
+  assert.ok(draft.split('\n').length < 820, 'the draft stays below its split target');
   assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays below the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions helper stays below the code-file ceiling');
   assert.ok(pointer.split('\n').length < 1000, 'the pointer helper stays below the code-file ceiling');
+  assert.ok(background.split('\n').length < 1000, 'the background helper stays below the code-file ceiling');
 });

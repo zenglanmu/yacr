@@ -18,6 +18,8 @@ import {
 import {
   APERTURE_SIZE_SETTING,
   AXES_SETTING,
+  BACKGROUND_MODEL_SETTING,
+  BACKGROUND_PAPER_SETTING,
   CROSSHAIR_SIZE_SETTING,
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
@@ -47,6 +49,7 @@ import {
 } from './preferences-draft.ts';
 import type { ConceptPreferenceWrite } from './preferences-draft.ts';
 import { supportPathsSettingFrom } from './preferences-files.ts';
+import { backgroundPreferenceWriteVisible } from './preferences-draft-background.ts';
 
 /** The host's settled answer: the verified snapshot, or why there is none. */
 export type ConceptPreferencesSettleResult =
@@ -147,6 +150,10 @@ export function conceptPreferenceWriteVisible(
       const value = settings?.[THEME_SETTING];
       return typeof value === 'string' && value === write.value;
     }
+    case BACKGROUND_MODEL_SETTING:
+      return backgroundPreferenceWriteVisible(settings?.[BACKGROUND_MODEL_SETTING], write.value);
+    case BACKGROUND_PAPER_SETTING:
+      return backgroundPreferenceWriteVisible(settings?.[BACKGROUND_PAPER_SETTING], write.value);
     case FONTS_DIR_SETTING: {
       const actual = settings?.[FONTS_DIR_OVERRIDE_FIELD];
       const expected = write.value.trim();

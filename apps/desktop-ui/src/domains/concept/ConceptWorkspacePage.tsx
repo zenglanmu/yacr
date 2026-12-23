@@ -15,10 +15,19 @@
 // The interface-theme select reads the real root `theme` (`dark`/`light`) from
 // the same snapshot. It stages the choice in the draft; OK writes the changed
 // key and the host confirms it before the interface switches.
+//
+// The two background colour rows read the real root `backgroundModel` and
+// `backgroundPaper` hex settings from the same snapshot. Each row has a native
+// colour picker and an editable `#RRGGBB` text field; both stage the draft and
+// OK writes only the changed canonical lowercase keys after the theme write.
+// A missing or invalid snapshot value disables the row with the neutral
+// unavailable title, and invalid typed text reports a neutral error without
+// changing or writing anything.
 import React, { useSyncExternalStore } from 'react';
 import type { Translator } from '../../i18n.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
 import { THEME_SETTING_CHOICES } from './preferences-draft.ts';
+import { canonicalBackgroundColour } from './preferences-draft-background.ts';
 import {
   conceptToolbarPrefsSnapshot,
   setConceptToolbarVisible,
@@ -36,6 +45,8 @@ export function ConceptWorkspacePage({
   settingsReady,
   onLargeToolIcons,
   onTheme,
+  onBackgroundModelText,
+  onBackgroundPaperText,
   onNavbarVisible,
   onViewCubeIn2d,
   onViewCubeIn3d,
@@ -47,6 +58,8 @@ export function ConceptWorkspacePage({
   readonly settingsReady: boolean;
   readonly onLargeToolIcons: (value: boolean) => void;
   readonly onTheme: (value: string) => void;
+  readonly onBackgroundModelText: (value: string) => void;
+  readonly onBackgroundPaperText: (value: string) => void;
   readonly onNavbarVisible: (value: boolean) => void;
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
@@ -63,7 +76,25 @@ export function ConceptWorkspacePage({
   const navbarAvailable = settingsReady && draft.navbarVisible !== null;
   const viewCube2dAvailable = settingsReady && draft.viewCubeIn2d !== null;
   const viewCube3dAvailable = settingsReady && draft.viewCubeIn3d !== null;
+  const backgroundModelAvailable = settingsReady && draft.backgroundModelText !== null;
+  const backgroundPaperAvailable = settingsReady && draft.backgroundPaperText !== null;
+  const backgroundModelColour = backgroundModelAvailable && draft.backgroundModelText !== null
+    ? canonicalBackgroundColour(draft.backgroundModelText)
+    : null;
+  const backgroundPaperColour = backgroundPaperAvailable && draft.backgroundPaperText !== null
+    ? canonicalBackgroundColour(draft.backgroundPaperText)
+    : null;
+  const backgroundModelInvalid = backgroundModelAvailable && backgroundModelColour === null;
+  const backgroundPaperInvalid = backgroundPaperAvailable && backgroundPaperColour === null;
   const themeTitle = themeAvailable ? t('options.help.theme') : unavailable(t);
+  const backgroundModelError = t('concept.preferences.error.invalid_background_model');
+  const backgroundPaperError = t('concept.preferences.error.invalid_background_paper');
+  const backgroundModelTitle = !backgroundModelAvailable
+    ? unavailable(t)
+    : backgroundModelInvalid ? backgroundModelError : t('options.help.backgroundModel');
+  const backgroundPaperTitle = !backgroundPaperAvailable
+    ? unavailable(t)
+    : backgroundPaperInvalid ? backgroundPaperError : t('options.help.backgroundPaper');
   const navbarTitle = navbarAvailable
     ? t('concept.preferences.workspace.show_navbar')
     : unavailable(t);
@@ -104,6 +135,92 @@ export function ConceptWorkspacePage({
         </div>
         {themeAvailable && (
           <p className="concept-preferences__hint">{t('options.help.theme')}</p>
+        )}
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-background-model"
+            className={`concept-preferences__label${backgroundModelAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={backgroundModelTitle}
+          >
+            {t('options.field.backgroundModel')}
+          </label>
+          <span className="concept-preferences__inline">
+            <input
+              id="concept-preferences-background-model-color"
+              type="color"
+              className="concept-preferences__color"
+              aria-label={t('options.field.backgroundModel')}
+              value={backgroundModelColour ?? '#000000'}
+              disabled={!backgroundModelAvailable || busy || backgroundModelInvalid}
+              title={backgroundModelTitle}
+              onChange={event => onBackgroundModelText(event.target.value)}
+            />
+            <input
+              id="concept-preferences-background-model"
+              type="text"
+              className="concept-preferences__input concept-preferences__input--hex"
+              aria-label={t('options.field.backgroundModel')}
+              aria-invalid={backgroundModelInvalid || undefined}
+              value={draft.backgroundModelText ?? ''}
+              placeholder="#RRGGBB"
+              spellCheck={false}
+              autoComplete="off"
+              disabled={!backgroundModelAvailable || busy}
+              title={backgroundModelTitle}
+              onChange={event => onBackgroundModelText(event.target.value)}
+            />
+          </span>
+        </div>
+        {backgroundModelAvailable && (
+          <p
+            className={`concept-preferences__hint${backgroundModelInvalid ? ' concept-preferences__hint--error' : ''}`}
+            role={backgroundModelInvalid ? 'alert' : undefined}
+          >
+            {backgroundModelInvalid ? backgroundModelError : t('options.help.backgroundModel')}
+          </p>
+        )}
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-background-paper"
+            className={`concept-preferences__label${backgroundPaperAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={backgroundPaperTitle}
+          >
+            {t('options.field.backgroundPaper')}
+          </label>
+          <span className="concept-preferences__inline">
+            <input
+              id="concept-preferences-background-paper-color"
+              type="color"
+              className="concept-preferences__color"
+              aria-label={t('options.field.backgroundPaper')}
+              value={backgroundPaperColour ?? '#000000'}
+              disabled={!backgroundPaperAvailable || busy || backgroundPaperInvalid}
+              title={backgroundPaperTitle}
+              onChange={event => onBackgroundPaperText(event.target.value)}
+            />
+            <input
+              id="concept-preferences-background-paper"
+              type="text"
+              className="concept-preferences__input concept-preferences__input--hex"
+              aria-label={t('options.field.backgroundPaper')}
+              aria-invalid={backgroundPaperInvalid || undefined}
+              value={draft.backgroundPaperText ?? ''}
+              placeholder="#RRGGBB"
+              spellCheck={false}
+              autoComplete="off"
+              disabled={!backgroundPaperAvailable || busy}
+              title={backgroundPaperTitle}
+              onChange={event => onBackgroundPaperText(event.target.value)}
+            />
+          </span>
+        </div>
+        {backgroundPaperAvailable && (
+          <p
+            className={`concept-preferences__hint${backgroundPaperInvalid ? ' concept-preferences__hint--error' : ''}`}
+            role={backgroundPaperInvalid ? 'alert' : undefined}
+          >
+            {backgroundPaperInvalid ? backgroundPaperError : t('options.help.backgroundPaper')}
+          </p>
         )}
       </section>
       <section className="concept-preferences__group">

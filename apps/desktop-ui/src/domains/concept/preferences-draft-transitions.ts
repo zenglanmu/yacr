@@ -55,6 +55,7 @@ import type {
   ConceptPreferencesPlan,
   ConceptPreferencesSettings,
 } from './preferences-draft-defaults.ts';
+import { backgroundPreferenceWrites } from './preferences-draft-background.ts';
 
 /**
  * The changed real settings writes in commit order.
@@ -348,5 +349,13 @@ export function conceptPreferencesWrites(
       value: draft.pinchSwitchChannel,
     });
   }
+  // The background colours are written last, after the theme write above. The
+  // host resets both backgrounds to the theme's colours when the theme changes,
+  // so a later explicit background write wins and the read-back sees the
+  // chosen colours; a theme-only change writes no background key and the
+  // settled snapshot carries the host's reset values.
+  const background = backgroundPreferenceWrites(draft, baseline);
+  if (background.error !== null) return { writes: [], error: background.error };
+  writes.push(...background.writes);
   return { writes, error: null };
 }

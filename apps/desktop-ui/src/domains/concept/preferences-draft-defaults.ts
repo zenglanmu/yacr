@@ -35,6 +35,8 @@ export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
 export const WGPU_BACKEND_SETTING = 'wgpu_backend';
 export const MSAA_MODE_SETTING = 'msaaMode';
 export const THEME_SETTING = 'theme';
+export const BACKGROUND_MODEL_SETTING = 'backgroundModel';
+export const BACKGROUND_PAPER_SETTING = 'backgroundPaper';
 export const FONTS_DIR_SETTING = 'fontsDir';
 export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';
 
@@ -178,6 +180,10 @@ export interface ConceptPreferencesSettings {
   readonly msaaMode: ConceptMsaaMode | null;
   /** Root `theme` token, or `null` when missing or unrecognised. */
   readonly theme: ConceptTheme | null;
+  /** Root `backgroundModel` `#rrggbb` colour, or `null` when missing or invalid. */
+  readonly backgroundModel: string | null;
+  /** Root `backgroundPaper` `#rrggbb` colour, or `null` when missing or invalid. */
+  readonly backgroundPaper: string | null;
   /** Effective fonts directory reported under `fontsDir`, or `null`. */
   readonly fontsDir: string | null;
   /** Saved fonts override reported under `fontsDirOverride`, or `null`. */
@@ -324,6 +330,16 @@ export type ConceptPreferenceWrite =
     readonly value: ConceptTheme;
   }
   | {
+    readonly field: typeof BACKGROUND_MODEL_SETTING;
+    readonly key: typeof BACKGROUND_MODEL_SETTING;
+    readonly value: string;
+  }
+  | {
+    readonly field: typeof BACKGROUND_PAPER_SETTING;
+    readonly key: typeof BACKGROUND_PAPER_SETTING;
+    readonly value: string;
+  }
+  | {
     readonly field: typeof FONTS_DIR_SETTING;
     readonly key: typeof FONTS_DIR_SETTING;
     readonly value: string;
@@ -383,6 +399,10 @@ export interface ConceptPreferencesDraft {
   readonly msaaMode: ConceptMsaaMode | null;
   /** Staged interface-theme token, or `null` when not reported. */
   readonly theme: ConceptTheme | null;
+  /** Staged model-background hex text, or `null` when not reported. */
+  readonly backgroundModelText: string | null;
+  /** Staged paper-background hex text, or `null` when not reported. */
+  readonly backgroundPaperText: string | null;
   /** Staged saved fonts override (`''` clears), or `null` when unavailable. */
   readonly fontsDirOverride: string | null;
   /** Effective fonts directory for display, from the last real snapshot. */
@@ -405,6 +425,8 @@ export interface ConceptPreferencesPlan {
     | 'invalid_orbit_sensitivity'
     | 'invalid_pinch_pan_deadzone'
     | 'invalid_pinch_zoom_deadzone'
+    | 'invalid_background_model'
+    | 'invalid_background_paper'
     | null;
 }
 
@@ -443,6 +465,8 @@ export interface ConceptPreferencesStagedSettings {
   readonly wgpuBackend: ConceptWgpuBackend | null;
   readonly msaaMode: ConceptMsaaMode | null;
   readonly theme: ConceptTheme | null;
+  readonly backgroundModelText: string | null;
+  readonly backgroundPaperText: string | null;
   readonly fontsDirOverride: string | null;
   readonly fontsDirEffective: string | null;
   readonly fontsDirMissing: boolean;

@@ -44,6 +44,8 @@ import {
   withConceptPreferencesApertureSizeText,
   withConceptPreferencesAxes,
   withConceptPreferencesAutoSave,
+  withConceptPreferencesBackgroundModelText,
+  withConceptPreferencesBackgroundPaperText,
   withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
@@ -138,6 +140,8 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   wgpuBackend: null,
   msaaMode: null,
   theme: null,
+  backgroundModel: null,
+  backgroundPaper: null,
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
@@ -354,6 +358,8 @@ interface PreferencesPageControls {
   readonly onWgpuBackend: (value: string) => void;
   readonly onMsaaMode: (value: string) => void;
   readonly onTheme: (value: string) => void;
+  readonly onBackgroundModelText: (value: string) => void;
+  readonly onBackgroundPaperText: (value: string) => void;
   readonly onReset: () => void;
 }
 
@@ -448,6 +454,8 @@ function renderPage(
           settingsReady={controls.settingsReady}
           onLargeToolIcons={controls.onLargeToolIcons}
           onTheme={controls.onTheme}
+          onBackgroundModelText={controls.onBackgroundModelText}
+          onBackgroundPaperText={controls.onBackgroundPaperText}
           onNavbarVisible={controls.onNavbarVisible}
           onViewCubeIn2d={controls.onViewCubeIn2d}
           onViewCubeIn3d={controls.onViewCubeIn3d}
@@ -570,6 +578,8 @@ function PreferencesWindow() {
         invalid_orbit_sensitivity: 'concept.preferences.error.invalid_orbit_sensitivity',
         invalid_pinch_pan_deadzone: 'concept.preferences.error.invalid_pinch_pan_deadzone',
         invalid_pinch_zoom_deadzone: 'concept.preferences.error.invalid_pinch_zoom_deadzone',
+        invalid_background_model: 'concept.preferences.error.invalid_background_model',
+        invalid_background_paper: 'concept.preferences.error.invalid_background_paper',
       } as const;
       setError(t(errorKey[planned.error]));
       return;
@@ -620,6 +630,10 @@ function PreferencesWindow() {
     settingsReady: loadPhase === 'ready' && baseline !== null,
     onLargeToolIcons: value => setDraft(current => withConceptPreferencesLargeToolIcons(current, value)),
     onTheme: value => setDraft(current => withConceptPreferencesTheme(current, value)),
+    onBackgroundModelText: value =>
+      setDraft(current => withConceptPreferencesBackgroundModelText(current, value)),
+    onBackgroundPaperText: value =>
+      setDraft(current => withConceptPreferencesBackgroundPaperText(current, value)),
     onRecoverySecondsText: value => setDraft(current => withConceptPreferencesRecoverySecondsText(current, value)),
     onAutoSave: enabled => setDraft(current => withConceptPreferencesAutoSave(current, enabled)),
     onFormatNotice: enabled => setDraft(current => withConceptPreferencesFormatNotice(current, enabled)),

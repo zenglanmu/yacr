@@ -202,6 +202,25 @@
   flex: 0 0 auto;
   width: 52px;
 }
+.concept-preferences__input--hex {
+  flex: 0 0 auto;
+  width: 78px;
+}
+.concept-preferences__color {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 21px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  border: 1px solid #cfcfcf;
+  border-radius: 0;
+  background: #ffffff;
+  cursor: pointer;
+}
+.concept-preferences__color:disabled {
+  background: #f5f5f5;
+  cursor: default;
+}
 .concept-preferences__select {
   flex: 0 0 auto;
   width: 116px;
@@ -428,6 +447,9 @@
 }
 .concept-preferences__hint--flush {
   margin-left: 0;
+}
+.concept-preferences__hint--error {
+  color: #8a1f1f;
 }
 .concept-preferences__notice {
   margin: 6px 0 0;
