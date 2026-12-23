@@ -785,3 +785,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `shell.canCommand('AUDIT')` 准入后先关闭 Model Info 窗口再走唯一 funnel 运行裸
   `AUDIT`（detect-only，不修复、不发送 Fix 参数）；原“修正问题”保持禁用；Purge/统计
   行/其它页不变。
+
+### 6.34 第三十五轮（2026-12-23）
+
+- **Outliner 选中行 Delete**：行名称/行聚焦且为面板选中可选择行时 Delete 调用既有真实
+  `ERASE`（唯一 funnel，无确认，同现有 Erase 按钮/右键）；输入/嵌套按钮/重命名/菜单/
+  IME/修饰键/命令不可用时忽略；Backspace 不变；aria-keyshortcuts 按可用性组合 F2/Delete；
+  不新增命令/IPC/状态。
