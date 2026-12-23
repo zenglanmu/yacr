@@ -991,3 +991,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `ConceptToolbarsDialog.tsx` 737→524 行，列表/编辑器抽到
   `ToolbarsDialogList.tsx`（177 行）、`ToolbarsDialogEditor.tsx`（212 行）；共享状态/
   命令/菜单/焦点/保存取消/键盘与导出保持。
+
+### 6.60 第六十一轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`EntityInfoPanel.tsx` 667→459 行，字段/Toggles/属性控件抽到
+  `EntityInfoFields.tsx`（172 行）、`EntityInfoControls.tsx`（161 行）；
+  `ManageTraysDialog.tsx` 641→461 行，标题/动作/列表/停靠/面板抽到
+  `ManageTraysChrome.tsx`（92 行）、`ManageTraysList.tsx`（158 行）、
+  `ManageTraysDock.tsx`（101 行）、`ManageTraysPanels.tsx`（44 行）；共享状态/动作/
+  键盘/焦点/DOM/导出保持。
