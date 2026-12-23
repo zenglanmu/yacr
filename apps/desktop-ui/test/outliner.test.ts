@@ -16,6 +16,7 @@ import {
   groupRenameCommand,
   outlinerEraseSelectionCommand,
   outlinerMenuItems,
+  outlinerRowDeletable,
   outlinerRowRenamable,
   selectedOutlinerIds,
   ungroupCommands,
@@ -172,6 +173,39 @@ test('erase needs a real selection and the admitted ERASE line', () => {
     }),
     { kind: 'admitted', command: 'ERASE', reasonKey: null },
   );
+});
+
+test('Delete is limited to a selected selectable row outside rename and menu', () => {
+  const rows = parseOutlinerAnswer({ rows: ROWS }).rows;
+  const groupKey = outlinerRowKey(rows[0]);
+  const insertKey = outlinerRowKey(rows[3]);
+  assert.equal(outlinerRowDeletable(rows[0], new Set([groupKey]), false, false), true);
+  assert.equal(outlinerRowDeletable(rows[3], new Set([insertKey]), false, false), true);
+  assert.equal(
+    outlinerRowDeletable(rows[0], new Set([insertKey]), false, false),
+    false,
+    'another selected row does not authorize this row',
+  );
+  assert.equal(outlinerRowDeletable(rows[0], new Set(), false, false), false);
+  const member = rows[4];
+  assert.equal(member.selectable, false);
+  assert.equal(
+    outlinerRowDeletable(member, new Set([outlinerRowKey(member)]), false, false),
+    false,
+    'a component member row cannot erase',
+  );
+  assert.equal(
+    outlinerRowDeletable(rows[0], new Set([groupKey]), true, false),
+    false,
+    'an open inline rename editor blocks Delete',
+  );
+  assert.equal(
+    outlinerRowDeletable(rows[0], new Set([groupKey]), false, true),
+    false,
+    'an open row menu blocks Delete',
+  );
+  assert.equal(outlinerRowDeletable(null, new Set([groupKey]), false, false), false);
+  assert.equal(outlinerRowDeletable(undefined, new Set([groupKey]), false, false), false);
 });
 
 test('the row context menu offers only the panel’s real actions', () => {

@@ -347,6 +347,7 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     'concept.outliner.menu_unavailable',
     'concept.outliner.rename_unavailable',
     'concept.outliner.rename_f2_hint',
+    'concept.outliner.delete_hint',
     'concept.outliner.expand_all',
     'concept.outliner.collapse_all',
     'concept.outliner.expand_all_unavailable',
@@ -539,9 +540,13 @@ test('F2 and name double-click open the existing rename editor only for real ren
   assert.ok(source.includes('onClick={() => toggle(row)}'));
   assert.ok(source.includes('onContextMenu={event => openRowMenu(row, event)}'));
   assert.ok(source.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
-  // A renamable name advertises the shortcut and the panel explains it.
-  assert.ok(source.includes("aria-keyshortcuts={canRenameRow(row) ? 'F2' : undefined}"));
+  // A renamable name keeps advertising F2; a selected erasable row also
+  // advertises Delete, and a row with neither shortcut keeps no attribute.
+  assert.ok(source.includes("canRenameRow(row) ? 'F2' : null"));
+  assert.ok(source.includes("rowDeletable ? 'Delete' : null"));
+  assert.ok(source.includes("aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}"));
   assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.rename_f2_hint')}</p>"));
+  assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.delete_hint')}</p>"));
   // Enter saves, Escape cancels and focus moves to the prefilled field with its
   // text selected; the existing rename button and handlers are unchanged.
   assert.ok(source.includes("if (event.key === 'Enter') commitRename(row);"));
@@ -559,6 +564,74 @@ test('F2 and name double-click open the existing rename editor only for real ren
   // The overlay owns only its placement and active-row index state.
   assert.equal(menuStateCalls, 2, 'only the row menu overlay state');
   assert.equal(bodyStateCalls + menuStateCalls, 15, 'no rename shortcut state');
+});
+
+test('Delete on a focused selected row reuses the existing host ERASE handler', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // The row keeps its single key handler; F2 and Delete share it.
+  assert.match(source, /onKeyDown=\{event => rowRenameKeyDown\(row, event\)\}/);
+  const deleteBody = source.slice(
+    source.indexOf('const rowDeleteKeyDown ='),
+    source.indexOf('const rowRenameKeyDown ='),
+  );
+  assert.ok(deleteBody.includes("event.key !== 'Delete'"));
+  assert.ok(deleteBody.includes('event.nativeEvent.isComposing'));
+  assert.ok(deleteBody.includes('event.keyCode === 229'));
+  for (const modifier of ['event.ctrlKey', 'event.metaKey', 'event.altKey', 'event.shiftKey']) {
+    assert.ok(deleteBody.includes(modifier), modifier);
+  }
+  // Only the row itself/its name, the current selected row, and an admitted
+  // host erase command can consume the key.
+  assert.ok(deleteBody.includes('renameKeyTargetAllowed(event.target)'));
+  assert.ok(deleteBody.includes('outlinerRowDeletable(row, selected, renaming !== null, rowMenu !== null)'));
+  assert.ok(deleteBody.includes('eraseCommand === null'));
+  // Every refusal runs before preventDefault/stopPropagation, and the handler
+  // calls the existing eraseSelection once.
+  const prevent = deleteBody.indexOf('event.preventDefault();');
+  const stop = deleteBody.indexOf('event.stopPropagation();');
+  const erase = deleteBody.indexOf('eraseSelection();');
+  assert.ok(prevent > deleteBody.indexOf('renameKeyTargetAllowed(event.target)'));
+  assert.ok(prevent > deleteBody.indexOf('outlinerRowDeletable(row, selected, renaming !== null, rowMenu !== null)'));
+  assert.ok(prevent > deleteBody.indexOf('eraseCommand === null'));
+  assert.ok(prevent < stop && stop < erase);
+  assert.equal(deleteBody.split('eraseSelection();').length - 1, 1);
+  assert.ok(!deleteBody.includes('Backspace'));
+  // No new command, IPC, confirmation, optimistic state or local error path.
+  for (const forbidden of [
+    'invoke(', 'runCommand', 'submitCommand', 'cad_command', "'ERASE'",
+    'window.confirm', 'globalThis.confirm', 'shell.', 'setNonce(', 'setSelected(',
+    'setState(', 'setEraseError(',
+  ]) {
+    assert.ok(!deleteBody.includes(forbidden), forbidden);
+  }
+  // F2 still has its original guards and behavior through the same handler.
+  const renameBody = source.slice(
+    source.indexOf('const rowRenameKeyDown ='),
+    source.indexOf('const rowRenameDoubleClick ='),
+  );
+  assert.ok(renameBody.includes("if (event.key === 'Delete')"));
+  assert.ok(renameBody.includes('rowDeleteKeyDown(row, event);'));
+  assert.ok(renameBody.includes("event.key !== 'F2'"));
+  assert.ok(renameBody.includes('event.nativeEvent.isComposing'));
+  assert.ok(renameBody.includes('event.keyCode === 229'));
+  assert.ok(renameBody.includes('if (!canRenameRow(row) || !renameKeyTargetAllowed(event.target)) return;'));
+  assert.ok(renameBody.includes('beginRename(row);'));
+  // The reusable target guard still excludes text fields and nested controls.
+  const guardBody = source.slice(
+    source.indexOf('const renameKeyTargetAllowed ='),
+    source.indexOf('const rowDeleteKeyDown ='),
+  );
+  assert.ok(guardBody.includes("if (target.closest('input, textarea, select') !== null) return false;"));
+  assert.ok(guardBody.includes("const button = target.closest('button');"));
+  assert.ok(guardBody.includes("button === null || button.classList.contains('concept-outlinerpanel__name')"));
+  // The row is marked Delete only while selected and erasable, and the panel
+  // explains the key next to the existing F2 hint.
+  assert.ok(source.includes('const rowDeletable = outlinerRowDeletable('));
+  assert.ok(source.includes('renaming !== null,'));
+  assert.ok(source.includes('rowMenu !== null,'));
+  assert.ok(source.includes(') && eraseCommand !== null;'));
+  assert.ok(source.includes("rowDeletable ? 'Delete' : null"));
+  assert.ok(source.includes("t('concept.outliner.delete_hint')"));
 });
 
 test('the Outliner body keeps its public entry while the row menu overlay is its own module', async () => {

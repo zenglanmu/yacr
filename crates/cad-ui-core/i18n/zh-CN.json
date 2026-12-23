@@ -5216,6 +5216,7 @@
   "concept.outliner.menu_unavailable": "此操作当前不可用。",
   "concept.outliner.rename_unavailable": "只有分组可以重命名。",
   "concept.outliner.rename_f2_hint": "双击分组名称或按 F2 可重命名。",
+  "concept.outliner.delete_hint": "选中行后按 Delete 可擦除所选对象。",
   "draw.kind.rectangrotated": "旋转矩形（RECTANGROTATED）",
   "draw.kind.rectangrotated.hint": "三次点击画一个任意平面上的闭合矩形：角点、第一条边的另一端、再点一下定宽。",
   "draw.kind.pie": "扇形（PIE）",

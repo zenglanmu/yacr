@@ -44,6 +44,7 @@ import {
   outlinerCollapsibleKeys,
   outlinerEraseSelectionCommand,
   outlinerPanelRows,
+  outlinerRowDeletable,
   outlinerRowIcon,
   outlinerRowKey,
   outlinerRowRenamable,
@@ -338,7 +339,26 @@ export function OutlinerBody() {
     const button = target.closest('button');
     return button === null || button.classList.contains('concept-outlinerpanel__name');
   };
+  // Delete on a focused selected row calls the same erase handler as the
+  // button and row menu. An unselected or unavailable row falls through
+  // untouched, and a text field, nested control, rename editor or open menu
+  // keeps its own Delete behaviour.
+  const rowDeleteKeyDown = (row: OutlinerRow, event: React.KeyboardEvent<HTMLLIElement>) => {
+    if (event.key !== 'Delete') return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (!renameKeyTargetAllowed(event.target)) return;
+    if (!outlinerRowDeletable(row, selected, renaming !== null, rowMenu !== null)) return;
+    if (eraseCommand === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    eraseSelection();
+  };
   const rowRenameKeyDown = (row: OutlinerRow, event: React.KeyboardEvent<HTMLLIElement>) => {
+    if (event.key === 'Delete') {
+      rowDeleteKeyDown(row, event);
+      return;
+    }
     if (event.key !== 'F2' || event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (!canRenameRow(row) || !renameKeyTargetAllowed(event.target)) return;
     event.preventDefault();
@@ -501,6 +521,7 @@ export function OutlinerBody() {
       ) : null}
       <p className="concept-panel__hint">{t('concept.outliner.hint')}</p>
       <p className="concept-panel__hint">{t('concept.outliner.rename_f2_hint')}</p>
+      <p className="concept-panel__hint">{t('concept.outliner.delete_hint')}</p>
       {filtering ? (
         <p className="concept-panel__hint">{t('concept.outliner.filter_paused')}</p>
       ) : (
@@ -555,6 +576,16 @@ export function OutlinerBody() {
             const key = outlinerRowKey(row);
             const isCollapsed = collapsed.has(key);
             const isSelected = selected.has(key);
+            const rowDeletable = outlinerRowDeletable(
+              row,
+              selected,
+              renaming !== null,
+              rowMenu !== null,
+            ) && eraseCommand !== null;
+            const rowShortcuts = [
+              canRenameRow(row) ? 'F2' : null,
+              rowDeletable ? 'Delete' : null,
+            ].filter((shortcut): shortcut is string => shortcut !== null).join(' ');
             const isMatch = view.filter.matchedKeys.has(key);
             const rowClass = [
               'concept-outlinerpanel__row',
@@ -654,7 +685,7 @@ export function OutlinerBody() {
                     className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"
                     title={t('concept.outliner.select', { name: row.label })}
                     aria-pressed={isSelected}
-                    aria-keyshortcuts={canRenameRow(row) ? 'F2' : undefined}
+                    aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}
                     onClick={event => {
                       // The second click of a rename double-click is already
                       // covered by the first click's selection; skipping it

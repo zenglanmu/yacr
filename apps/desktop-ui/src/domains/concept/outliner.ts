@@ -427,6 +427,28 @@ export function outlinerEraseSelectionCommand(
   return OUTLINER_ERASE_COMMAND;
 }
 
+/**
+ * Whether a Delete press on one focused row may run the existing `ERASE`
+ * handler.
+ *
+ * Only a selectable row that is the panel's current selected row is eligible:
+ * an unselected row, a component-member row, an open inline rename editor and
+ * an open row menu stay out, so Delete never erases a different host
+ * selection. The caller still checks the host selection count and `ERASE`
+ * admission through `outlinerEraseSelectionCommand`, exactly like the Erase
+ * button and row menu.
+ */
+export function outlinerRowDeletable(
+  row: Pick<OutlinerRow, 'selectable' | 'kind' | 'id'> | null | undefined,
+  selectedKeys: ReadonlySet<string>,
+  renaming: boolean,
+  menuOpen: boolean,
+): boolean {
+  if (row === null || row === undefined || !row.selectable) return false;
+  if (renaming || menuOpen) return false;
+  return selectedKeys.has(outlinerRowKey(row));
+}
+
 /** The row context menu's item ids, in rendering order (stable). */
 export const OUTLINER_MENU_ITEMS = Object.freeze({
   zoom: 'outliner.menu.zoom',
