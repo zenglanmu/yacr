@@ -265,6 +265,7 @@ test('Reset Workspace resets the toolbar but keeps the staged theme; read-back a
 test('the Workspace page renders a real theme select wired through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
@@ -321,21 +322,22 @@ test('the Workspace page renders a real theme select wired through the window dr
     assert.match(page, new RegExp(`id="${id}"`), `${id} stays rendered`);
   }
 
-  assert.match(dialog, /import \{ applyConfirmedTheme \} from '\.\.\/\.\.\/theme\/theme\.ts';/);
+  assert.match(hook, /import \{ applyConfirmedTheme \} from '\.\.\/\.\.\/theme\/theme\.ts';/);
   assert.match(pageContent, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
   assert.match(pageContent, /onTheme=\{controls\.onTheme\}/);
   assert.match(pageContent, /readonly onTheme: \(value: string\) => void;/);
-  assert.match(dialog, /onTheme: value => setDraft\(current => withConceptPreferencesTheme\(current, value\)\)/);
-  assert.match(dialog, /EMPTY_SETTINGS[\s\S]*?theme: null,/);
-  assert.match(dialog, /readSettings\(invoke\)/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.match(dialog, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
+  assert.match(hook, /onTheme: value => setDraft\(current => withConceptPreferencesTheme\(current, value\)\)/);
+  assert.match(hook, /EMPTY_SETTINGS[\s\S]*?theme: null,/);
+  assert.match(hook, /readSettings\(invoke\)/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 
   // The confirmed theme is applied only after the read-back returns `ok` and
   // only when this plan actually wrote the theme key.
-  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  const confirm = hook.slice(hook.indexOf('async function confirm'), hook.indexOf('function resetWorkspace'));
   const settledOk = confirm.indexOf("if (settled.kind !== 'ok')");
   const applyTheme = confirm.indexOf('applyConfirmedTheme(settled.settings.theme)');
   assert.ok(settledOk >= 0, 'the window rejects an unconfirmed read-back');
@@ -362,7 +364,7 @@ test('the Workspace page renders a real theme select wired through the window dr
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel discards the staged theme');
   assert.match(chrome, /onClick=\{onClose\}/);
   assert.match(chrome, /onClick=\{onCancel\}/);
-  assert.match(dialog, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/, 'the backdrop discards');
 
   assert.match(draftSource, /export const THEME_SETTING = 'theme';/);
@@ -429,6 +431,7 @@ test('the interface theme copy is bilingual, reused from the Options catalog and
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/useConceptPreferencesDialog.ts',
     'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',

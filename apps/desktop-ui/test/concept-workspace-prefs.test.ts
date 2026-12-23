@@ -312,6 +312,7 @@ test('the Workspace page binds both switches to the shared store through useSync
 
 test('the Preferences window mounts the extracted Workspace page with live wiring', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   assert.match(pageContent, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
   assert.match(
@@ -319,13 +320,14 @@ test('the Preferences window mounts the extracted Workspace page with live wirin
     /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+busy=\{controls\.busy\}\s+settingsReady=\{controls\.settingsReady\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onTheme=\{controls\.onTheme\}\s+onBackgroundModelText=\{controls\.onBackgroundModelText\}\s+onBackgroundPaperText=\{controls\.onBackgroundPaperText\}\s+onNavbarVisible=\{controls\.onNavbarVisible\}\s+onViewCubeIn2d=\{controls\.onViewCubeIn2d\}\s+onViewCubeIn3d=\{controls\.onViewCubeIn3d\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
   );
   assert.doesNotMatch(dialog, /function WorkspacePage\(/);
-  assert.match(dialog, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
-  assert.match(dialog, /withConceptPreferencesLargeToolIcons\(current, value\)/);
-  assert.match(dialog, /withConceptPreferencesTheme\(current, value\)/);
-  assert.match(dialog, /withConceptPreferencesNavbarVisible\(current, value\)/);
-  assert.match(dialog, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
-  assert.match(dialog, /withConceptPreferencesViewCubeIn3d\(current, value\)/);
-  assert.match(dialog, /applyConceptPreferencesToolbarDraft\(draft\)/);
+  assert.doesNotMatch(hook, /function WorkspacePage\(/);
+  assert.match(hook, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
+  assert.match(hook, /withConceptPreferencesLargeToolIcons\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesTheme\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesNavbarVisible\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesViewCubeIn3d\(current, value\)/);
+  assert.match(hook, /applyConceptPreferencesToolbarDraft\(draft\)/);
 });
 
 test('the Toolbars window and the Workspace switches share the same store surface', async () => {

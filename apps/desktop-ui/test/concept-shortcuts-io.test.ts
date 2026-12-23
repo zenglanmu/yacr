@@ -379,7 +379,9 @@ test('the import/export helpers stay pure and the dialog footer placeholders are
     assert.ok(!ioCode.includes(forbidden), `shortcuts-io must not use ${forbidden}`);
   }
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/);
+  assert.doesNotMatch(hook, /concept\.preferences\.shortcuts\.(import|export)/);
 });
 
 test('the shortcuts catalogs pair the new import/export messages in both languages', async () => {

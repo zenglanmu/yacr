@@ -870,6 +870,7 @@ test('settle reports stale when the read-back never matches and failed keeps the
 
 test('Preferences reads settings on open and writes each changed key through cad_set_setting', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
@@ -878,27 +879,28 @@ test('Preferences reads settings on open and writes each changed key through cad
     await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
 
-  assert.match(source, /import \{ readSettings, writeSetting \} from '\.\.\/\.\.\/options\/options\.ts';/);
-  assert.match(source, /import \{ invoke \} from '\.\.\/\.\.\/host\/invoke\.ts';/);
-  assert.match(source, /import \{ settleConceptPreferencesSettings \} from '\.\/preferences-settings\.ts';/);
-  assert.match(source, /readSettings\(invoke\)/, 'opening reads the real settings snapshot');
-  assert.match(source, /read\.kind === 'waiting'/, 'the host waiting state is retried rather than treated as a value');
-  assert.match(source, /setLoadError\(read\.error\)/, 'a failed read keeps the host text');
-  assert.match(source, /concept\.preferences\.error\.load_failed/);
-  assert.match(source, /conceptPreferencesWrites\(draft, baseline\)/);
-  assert.match(source, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(source, /if \(result\.kind !== 'accepted'\)/);
-  assert.match(source, /reason: result\.code/, 'a refused write shows the host code');
-  assert.match(source, /concept\.preferences\.error\.write_failed/);
-  assert.match(source, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.doesNotMatch(source, /settleSettings\(/, 'the path list needs its own whole-list confirmation');
-  assert.match(source, /settled\.kind === 'failed'/);
-  assert.match(source, /concept\.preferences\.error\.confirm_failed/);
-  assert.match(source, /concept\.preferences\.error\.invalid_interval/);
-  assert.match(source, /setDraft\(current => withConceptPreferencesSettings\(current, settings\)\)/);
+  assert.match(hook, /import \{ readSettings, writeSetting \} from '\.\.\/\.\.\/options\/options\.ts';/);
+  assert.match(hook, /import \{ invoke \} from '\.\.\/\.\.\/host\/invoke\.ts';/);
+  assert.match(hook, /import \{ settleConceptPreferencesSettings \} from '\.\/preferences-settings\.ts';/);
+  assert.match(hook, /readSettings\(invoke\)/, 'opening reads the real settings snapshot');
+  assert.match(hook, /read\.kind === 'waiting'/, 'the host waiting state is retried rather than treated as a value');
+  assert.match(hook, /setLoadError\(read\.error\)/, 'a failed read keeps the host text');
+  assert.match(hook, /concept\.preferences\.error\.load_failed/);
+  assert.match(hook, /conceptPreferencesWrites\(draft, baseline\)/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /if \(result\.kind !== 'accepted'\)/);
+  assert.match(hook, /reason: result\.code/, 'a refused write shows the host code');
+  assert.match(hook, /concept\.preferences\.error\.write_failed/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.doesNotMatch(hook, /settleSettings\(/, 'the path list needs its own whole-list confirmation');
+  assert.match(hook, /settled\.kind === 'failed'/);
+  assert.match(hook, /concept\.preferences\.error\.confirm_failed/);
+  assert.match(hook, /concept\.preferences\.error\.invalid_interval/);
+  assert.match(hook, /setDraft\(current => withConceptPreferencesSettings\(current, settings\)\)/);
   assert.match(source, /onConfirm=\{\(\) => \{ void confirm\(\); \}\}/);
   assert.match(chrome, /onClick=\{onConfirm\}/);
   assert.doesNotMatch(source, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 
   assert.match(draftSource, /export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';/);
   assert.match(draftSource, /export const ZOOM_WHEEL_SETTING = 'zoomWheel';/);

@@ -394,6 +394,7 @@ test('the split views import only their display boundary and have no cycle back'
 test('the views are display-only and the page and views own no state', async () => {
   const page = await readModule(PAGE);
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const viewSources = [];
   for (const view of VIEWS) viewSources.push([view, await readModule(view.file)]);
   const combined = [page, ...viewSources.map(([, source]) => source)].join('\n');
@@ -424,7 +425,8 @@ test('the views are display-only and the page and views own no state', async () 
     assert.ok(!source.includes('concept-preferences.css'), `${view.name}: no stylesheet import`);
   }
 
-  // The window stays the single state owner and the write/confirm path.
+  // The dialog state hook stays the single state owner and the write/confirm
+  // path; the window renders its result.
   for (const needle of [
     'const [draft, setDraft] = useState<ConceptPreferencesDraft>',
     'const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);',
@@ -433,7 +435,7 @@ test('the views are display-only and the page and views own no state', async () 
     'writeSetting(invoke, write.key, write.value)',
     'settleConceptPreferencesSettings(invoke, planned.writes)',
   ]) {
-    assert.ok(dialog.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
 });
 

@@ -49,7 +49,8 @@ test('the page tokens match the dialog sidebar order and the fixture', async () 
   assert.ok(CONCEPT_PREFERENCES_PAGE_IDS.includes(DEFAULT_CONCEPT_PREFERENCES_PAGE));
 
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  const pageIds = [...source.matchAll(/labelKey: 'concept\.preferences\.page\.([a-z]+)'/g)].map(match => match[1]);
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
+  const pageIds = [...hook.matchAll(/labelKey: 'concept\.preferences\.page\.([a-z]+)'/g)].map(match => match[1]);
   assert.deepEqual(pageIds, [...CONCEPT_PREFERENCES_PAGE_IDS], 'store tokens and sidebar order stay identical');
 
   const fixture = JSON.parse(await readFile(FIXTURE, 'utf8'));
@@ -163,14 +164,16 @@ test('Help > Shortcuts is a live row that opens the real Preferences window on i
 
 test('the Preferences window follows the store page instead of local page state', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
-  assert.ok(source.includes('conceptPreferencesDialogPage'));
-  assert.ok(source.includes('subscribeConceptPreferencesDialog'));
+  assert.ok(hook.includes('conceptPreferencesDialogPage'));
+  assert.ok(hook.includes('subscribeConceptPreferencesDialog'));
   assert.ok(source.includes('onSelect={selectConceptPreferencesPage}'));
   assert.ok(chrome.includes('onSelect(entry.id)'));
-  assert.ok(source.includes('pageRefs.current[page]?.focus()'));
+  assert.ok(hook.includes('pageRefs.current[page]?.focus()'));
   assert.equal(source.includes('useState<PageId>'), false);
+  assert.equal(hook.includes('useState<PageId>'), false);
 
   const shortcuts = await readModule('domains/concept/ConceptShortcutsPage.tsx');
   assert.ok(shortcuts.includes('setShortcut(selectedCommand, key)'), 'the Shortcuts page is the real editor');

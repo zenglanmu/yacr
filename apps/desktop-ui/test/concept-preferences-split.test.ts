@@ -15,6 +15,7 @@ const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not im
 
 test('the Preferences window keeps its public entry and mounts the extracted static pages', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
   const graphics = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
@@ -99,16 +100,18 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   assert.match(graphics, /id="concept-preferences-fast-feedback" labelKey="concept\.preferences\.graphics\.fast_feedback"/);
   assert.match(graphics, /id="concept-preferences-max-texture" labelKey="concept\.preferences\.graphics\.max_texture"/);
   assert.match(pageContent, /onMsaaMode=\{controls\.onMsaaMode\}/);
-  assert.match(dialog, /withConceptPreferencesMsaaMode\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesMsaaMode\(current, value\)/);
   assert.match(pages, /title=\{unavailable\(t\)\}/);
   assert.match(pages, /className="concept-preferences__group"/);
   assert.match(pages, /disabled/);
 
   assert.ok(dialog.split('\n').length < 1000, 'window stays under the code-file ceiling');
+  assert.ok(hook.split('\n').length < 1000, 'dialog state hook stays under the code-file ceiling');
   assert.ok(pageContent.split('\n').length < 1000, 'page content stays under the code-file ceiling');
   assert.ok(pages.split('\n').length < 1000, 'static pages stay under the code-file ceiling');
   for (const [name, source] of [
     ['ConceptPreferencesDialog.tsx', dialog],
+    ['useConceptPreferencesDialog.ts', hook],
     ['ConceptPreferencesPageContent.tsx', pageContent],
     ['ConceptPreferencesStaticPages.tsx', pages],
     ['ConceptPreferencesGraphicsPage.tsx', graphics],
@@ -119,6 +122,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
 
 test('the window keeps the shared Preferences state and the live page wiring', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
@@ -126,7 +130,8 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   const draftSource = await readModule('domains/concept/preferences-draft.ts');
   const draftDefaults = await readModule('domains/concept/preferences-draft-defaults.ts');
 
-  // Every shared state owner, effect and commit/reset path stays in the window.
+  // Every shared state owner, effect and commit/reset path lives in the
+  // dialog state hook; the window renders its state and actions.
   for (const needle of [
     'const [draft, setDraft] = useState<ConceptPreferencesDraft>',
     'const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);',
@@ -144,7 +149,7 @@ test('the window keeps the shared Preferences state and the live page wiring', a
     'applyConceptPreferencesToolbarDraft(draft)',
     'setDraft(current => resetConceptWorkspace(current))',
   ]) {
-    assert.ok(dialog.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
   for (const needle of ['useState', 'useEffect', 'useRef', 'useSyncExternalStore', 'pageRefs', 'baseline', 'EMPTY_SETTINGS']) {
     assert.ok(!pages.includes(needle), `static pages must not own ${needle}`);
@@ -162,7 +167,7 @@ test('the window keeps the shared Preferences state and the live page wiring', a
     assert.ok(pageContent.includes(`import { ${name} } from '${path}';`), `${name} import stays with the page content`);
     assert.ok(!dialog.includes(`import { ${name} } from '${path}';`), `${name} is no longer imported by the window`);
   }
-  assert.match(dialog, /const PAGES: readonly PageEntry\[\] = Object.freeze\(\[/);
+  assert.match(hook, /const PAGES: readonly PageEntry\[\] = Object.freeze\(\[/);
   assert.match(dialog, /onSelect=\{selectConceptPreferencesPage\}/);
   assert.match(chrome, /onSelect\(entry\.id\)/);
   assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/);
@@ -175,14 +180,15 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   assert.ok(!pages.includes('concept-preferences.css'), 'static pages rely on the window stylesheet');
 
   // The Files page stages the fonts override through a callback into the
-  // window draft; the window owns the native picker gate and the write plan.
-  assert.match(dialog, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
-  assert.match(dialog, /const canPick = canPickDirectory\(shell\);/);
+  // window draft; the dialog state hook owns the native picker gate and the
+  // write plan.
+  assert.match(hook, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
+  assert.match(hook, /const canPick = canPickDirectory\(shell\);/);
   assert.match(
     pageContent,
     /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/,
   );
-  assert.match(dialog, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
+  assert.match(hook, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
   assert.match(filesPage, /export function ConceptPreferencesFilesPage\(/);
   assert.match(filesPage, /const picked = await pickDirectory\(invoke\);/);
   assert.match(filesPage, /onFontsDirOverride\(picked\);/);

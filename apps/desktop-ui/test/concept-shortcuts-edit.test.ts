@@ -453,6 +453,7 @@ test('the Shortcuts page has real capture, error, clear and reset controls', asy
   const side = await readModule('domains/concept/ShortcutsSidePanel.tsx');
   const list = await readModule('domains/concept/ShortcutsCommandList.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   assert.match(page, /CONCEPT_SHORTCUT_FUNCTIONS\.filter/);
   assert.match(page, /useSyncExternalStore\(\s*subscribeConceptShortcuts/);
@@ -472,10 +473,13 @@ test('the Shortcuts page has real capture, error, clear and reset controls', asy
   assert.doesNotMatch(page, /closeConceptPreferencesDialog|applyConceptPreferencesToolbarDraft/);
   assert.match(pageContent, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
   assert.match(pageContent, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
-  assert.match(dialog, /dataset\.shortcutCapture === 'true'/);
+  assert.match(hook, /dataset\.shortcutCapture === 'true'/);
   assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/,
     'the shortcut file actions live on the Shortcuts page, not the footer');
   assert.doesNotMatch(dialog, /resetAllShortcuts/, 'OK/Cancel do not revert immediate shortcut edits');
+  assert.doesNotMatch(hook, /concept\.preferences\.shortcuts\.(import|export)/,
+    'the shortcut file actions live on the Shortcuts page, not the dialog state hook');
+  assert.doesNotMatch(hook, /resetAllShortcuts/, 'OK/Cancel do not revert immediate shortcut edits');
 });
 
 test('the Shortcuts CSS keeps the measured fixture and styles the new states', async () => {
@@ -524,6 +528,7 @@ test('the edited shortcut files avoid product branding and development wording',
     'domains/concept/ShortcutsCommandList.tsx',
     'domains/concept/ShortcutsSidePanel.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/useConceptPreferencesDialog.ts',
     'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',

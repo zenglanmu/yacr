@@ -499,6 +499,7 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   const selection = await readModule('domains/concept/DrawingPreferencesSelection.tsx');
   const pointerView = await readModule('domains/concept/DrawingPreferencesPointer.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
@@ -526,9 +527,9 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     assert.match(pointerView, new RegExp(`options\\.field\\.${key}`));
     assert.match(pointerView, new RegExp(`options\\.help\\.${key}`));
     assert.match(pageContent, new RegExp(`${handler}=\\{controls\\.${handler}\\}`));
-    assert.match(dialog, new RegExp(`${handler}: value => setDraft\\(current => withConceptPreferences${helper}\\(current, value\\)\\)`));
-    assert.match(dialog, new RegExp(`withConceptPreferences${helper},`));
-    assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
+    assert.match(hook, new RegExp(`${handler}: value => setDraft\\(current => withConceptPreferences${helper}\\(current, value\\)\\)`));
+    assert.match(hook, new RegExp(`withConceptPreferences${helper},`));
+    assert.match(hook, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
     assert.match(defaults, new RegExp(`export const ${constant} = '${key}';`));
     assert.match(draft, new RegExp(`export \\{[\\s\\S]*?withConceptPreferences${helper},`));
     assert.match(pointerSource, new RegExp(`export function withConceptPreferences${helper}\\(`));
@@ -603,15 +604,15 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     assert.match(pointerView, new RegExp(`options\\.help\\.${row.help.split('.').pop()}`));
     assert.match(pointerView, new RegExp(row.unit.replace(/\./g, '\\.')));
     assert.match(pageContent, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
-    assert.match(dialog, new RegExp(`${row.handler}: value => setDraft\\(current => withConceptPreferences${row.helper}\\(current, value\\)\\)`));
-    assert.match(dialog, new RegExp(`withConceptPreferences${row.helper},`));
-    assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${row.key}: null,`));
+    assert.match(hook, new RegExp(`${row.handler}: value => setDraft\\(current => withConceptPreferences${row.helper}\\(current, value\\)\\)`));
+    assert.match(hook, new RegExp(`withConceptPreferences${row.helper},`));
+    assert.match(hook, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${row.key}: null,`));
     assert.match(defaults, new RegExp(`export const [A-Z_]+ = '${row.key}';`));
     assert.match(defaults, new RegExp(`export function parse${row.helper.replace(/Text$/, '')}\\(`));
     assert.match(pointerSource, new RegExp(`export function withConceptPreferences${row.helper}\\(`));
     assert.match(transitions, new RegExp(`parse${row.helper.replace(/Text$/, '')}\\(draft\\.${row.field}\\)`));
     assert.match(settingsSource, new RegExp(`case [A-Z_]+:\\s*\\n\\s*return mapped\\.${row.key} === write\\.value;`));
-    assert.match(dialog, new RegExp(`${row.error}: 'concept\\.preferences\\.error\\.${row.error}'`));
+    assert.match(hook, new RegExp(`${row.error}: 'concept\\.preferences\\.error\\.${row.error}'`));
   }
 
   // The pointer group sits after the selection/grip group and before disabled rows.
@@ -677,20 +678,22 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     assert.match(pageContent, new RegExp(`case '${pageId}'`), `${pageId} page stays wired`);
   }
 
-  // The dialog keeps the single write path, read-back settle and real cancel paths.
+  // The dialog state hook keeps the single write path and read-back settle;
+  // the window keeps the real cancel paths.
   assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
   assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/);
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
   assert.match(chrome, /onClick=\{onClose\}/);
   assert.match(chrome, /onClick=\{onCancel\}/);
-  assert.match(dialog, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
   assert.match(chrome, /disabled=\{busy\}/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting|command)['"]|localStorage|sessionStorage/);
-  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting|command)['"]|localStorage|sessionStorage/);
+  const confirm = hook.slice(hook.indexOf('async function confirm'), hook.indexOf('function resetWorkspace'));
   assert.match(confirm, /if \(result\.kind !== 'accepted'\)[\s\S]*?return;/);
   assert.match(confirm, /if \(settled\.kind !== 'ok'\)[\s\S]*?return;/);
   assert.match(confirm, /if \(planned\.error !== null\)[\s\S]*?return;/);
@@ -785,6 +788,7 @@ test('pointer copy and CSS are bilingual, placeholder-matched and unbranded', as
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-settings.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/useConceptPreferencesDialog.ts',
     'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',

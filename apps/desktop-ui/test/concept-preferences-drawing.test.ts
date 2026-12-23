@@ -575,8 +575,9 @@ test('a refused or unsettled drawing write keeps the draft and never fakes succe
   assert.deepEqual(settled.settings, partial);
 
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
-  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  const confirm = hook.slice(hook.indexOf('async function confirm'), hook.indexOf('function resetWorkspace'));
   assert.match(
     confirm,
     /if \(result\.kind !== 'accepted'\) \{\s*setError\(t\('concept\.preferences\.error\.write_failed', \{ reason: result\.code \}\)\);\s*return;/,
@@ -601,6 +602,7 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
   const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
 
   assert.match(page, /export function ConceptPreferencesDrawingPage\(/);
@@ -666,14 +668,15 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
   assert.match(pageContent, /onGrid=\{controls\.onGrid\}/);
   assert.match(pageContent, /onCrosshairSizeText=\{controls\.onCrosshairSizeText\}/);
   assert.match(pageContent, /onPickboxSizeText=\{controls\.onPickboxSizeText\}/);
-  assert.match(dialog, /onGrid: value => setDraft\(current => withConceptPreferencesGrid\(current, value\)\)/);
-  assert.match(dialog, /onCrosshairSizeText: value => setDraft\(current => withConceptPreferencesCrosshairSizeText\(current, value\)\)/);
-  assert.match(dialog, /onPickboxSizeText: value => setDraft\(current => withConceptPreferencesPickboxSizeText\(current, value\)\)/);
-  assert.match(dialog, /concept\.preferences\.error\.invalid_crosshair_size/);
-  assert.match(dialog, /concept\.preferences\.error\.invalid_pickbox_size/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /onGrid: value => setDraft\(current => withConceptPreferencesGrid\(current, value\)\)/);
+  assert.match(hook, /onCrosshairSizeText: value => setDraft\(current => withConceptPreferencesCrosshairSizeText\(current, value\)\)/);
+  assert.match(hook, /onPickboxSizeText: value => setDraft\(current => withConceptPreferencesPickboxSizeText\(current, value\)\)/);
+  assert.match(hook, /concept\.preferences\.error\.invalid_crosshair_size/);
+  assert.match(hook, /concept\.preferences\.error\.invalid_pickbox_size/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
@@ -693,6 +696,7 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
   const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
   const helpersView = await readModule('domains/concept/DrawingPreferencesHelpers.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
@@ -783,11 +787,11 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
     assert.ok(id.length > 0);
     assert.match(pageContent, new RegExp(`on${name}=\\{controls\\.on${name}\\}`));
     assert.match(
-      dialog,
+      hook,
       new RegExp(`on${name}: value => setDraft\\(current => ${withName}\\(current, value\\)\\)`),
     );
-    assert.match(dialog, new RegExp(`${withName},`));
-    assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
+    assert.match(hook, new RegExp(`${withName},`));
+    assert.match(hook, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
   }
   assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
   assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
@@ -796,16 +800,17 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
   assert.match(pageContent, /onSnapHints=\{controls\.onSnapHints\}/);
   assert.match(pageContent, /onSnapEnabled=\{controls\.onSnapEnabled\}/);
   assert.match(pageContent, /onHoverPreview=\{controls\.onHoverPreview\}/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
   assert.match(chrome, /onClick=\{onCancel\}/);
-  assert.match(dialog, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
-  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  const confirm = hook.slice(hook.indexOf('async function confirm'), hook.indexOf('function resetWorkspace'));
   assert.match(confirm, /if \(result\.kind !== 'accepted'\) \{[\s\S]*?return;/);
   assert.match(confirm, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?return;/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 
   const fieldRows = [
     ['axes', 'AXES_SETTING', 'Axes'],

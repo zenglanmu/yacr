@@ -218,6 +218,7 @@ test('read-back confirmation compares the path list order-sensitively and reject
 test('the Files page exposes the real list editor and keeps the disabled location rows', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const css = await readModule('domains/concept/concept-preferences.css');
 
@@ -251,7 +252,7 @@ test('the Files page exposes the real list editor and keeps the disabled locatio
 
   assert.match(pageContent, /import \{ ConceptPreferencesFilesPage \} from '\.\/ConceptPreferencesFilesPage\.tsx';/);
   assert.match(pageContent, /<ConceptPreferencesFilesPage[\s\S]*?onSupportPaths=\{controls\.onSupportPaths\}[\s\S]*?\/>/);
-  assert.match(dialog, /onSupportPaths: paths => setDraft\(current => withConceptPreferencesSupportPaths\(current, paths\)\)/);
+  assert.match(hook, /onSupportPaths: paths => setDraft\(current => withConceptPreferencesSupportPaths\(current, paths\)\)/);
   assert.doesNotMatch(dialog, /function FilesPage\(/);
 
   assert.match(css, /\.concept-preferences__paths \{[^}]*?max-height:\s*96px[^}]*?overflow-y:\s*auto/);
@@ -272,6 +273,7 @@ test('new Preferences Files source files stay unbranded and use no side-channel 
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptPreferencesPageContent.tsx',
+    'domains/concept/useConceptPreferencesDialog.ts',
   ]) {
     const source = await readModule(file);
     assert.doesNotMatch(source, BANNED, `${file} contains wording that must stay out of the UI`);
@@ -517,6 +519,7 @@ test('directory picker is gated by native-below and keeps cancel distinct from a
 test('the Files page renders the real fonts directory row with picker and clear', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
@@ -556,13 +559,14 @@ test('the Files page renders the real fonts directory row with picker and clear'
   assert.doesNotMatch(source, /invoke\(\s*['"]cad_|writeSetting\(|cad_settings|cad_set_setting|localStorage|sessionStorage/);
   assert.doesNotMatch(source, /cad_pick_directory|['"]\/(opt|usr|home)\//);
 
-  assert.match(dialog, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
-  assert.match(dialog, /const canPick = canPickDirectory\(shell\);/);
+  assert.match(hook, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
+  assert.match(hook, /const canPick = canPickDirectory\(shell\);/);
   assert.match(pageContent, /canPick=\{controls\.canPick\}/);
   assert.match(pageContent, /onFontsDirOverride=\{controls\.onFontsDirOverride\}/);
-  assert.match(dialog, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
-  assert.match(dialog, /withConceptPreferencesFontsDirOverride,/);
+  assert.match(hook, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
+  assert.match(hook, /withConceptPreferencesFontsDirOverride,/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_|cad_pick_directory|writeSetting\(invoke, ['"]fontsDirOverride['"]/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_|cad_pick_directory|writeSetting\(invoke, ['"]fontsDirOverride['"]/);
 
   assert.match(draftSource, /export const FONTS_DIR_SETTING = 'fontsDir';/);
   assert.match(draftSource, /export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';/);

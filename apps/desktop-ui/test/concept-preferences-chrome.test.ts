@@ -40,7 +40,7 @@ test('the Preferences chrome exports the title bar, sidebar and footer, and the 
   assert.match(dialog, /<ConceptPreferencesTitleBar t=\{t\} busy=\{busy\} onClose=\{closeConceptPreferencesDialog\} \/>/);
   assert.match(
     dialog,
-    /<ConceptPreferencesSidebar[\s\S]*?pages=\{PAGES\}[\s\S]*?page=\{page\}[\s\S]*?onPageRef=\{\(id, node\) => \{ pageRefs\.current\[id\] = node; \}\}[\s\S]*?onSelect=\{selectConceptPreferencesPage\}[\s\S]*?onKeyDown=\{onPageKeyDown\}[\s\S]*?\/>/,
+    /<ConceptPreferencesSidebar[\s\S]*?pages=\{pages\}[\s\S]*?page=\{page\}[\s\S]*?onPageRef=\{\(id, node\) => \{ pageRefs\.current\[id\] = node; \}\}[\s\S]*?onSelect=\{selectConceptPreferencesPage\}[\s\S]*?onKeyDown=\{onPageKeyDown\}[\s\S]*?\/>/,
   );
   assert.match(
     dialog,
@@ -83,6 +83,7 @@ test('the Preferences chrome exports the title bar, sidebar and footer, and the 
 
 test('the Preferences chrome and General page only import presentational dependencies', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const general = await readModule('domains/concept/ConceptPreferencesGeneralPage.tsx');
 
@@ -147,7 +148,8 @@ test('the Preferences chrome and General page only import presentational depende
   assert.ok(!chrome.includes('ConceptPreferencesGeneralPage'), 'chrome and General stay independent');
   assert.ok(!general.includes('ConceptPreferencesChrome'), 'General and chrome stay independent');
 
-  // The window keeps every shared state owner and commit/cancel path.
+  // The dialog state hook keeps every shared state owner and commit/cancel
+  // path; the window keeps the render-only backdrop close.
   for (const needle of [
     'const [draft, setDraft] = useState<ConceptPreferencesDraft>',
     'const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);',
@@ -165,28 +167,36 @@ test('the Preferences chrome and General page only import presentational depende
     'applyConceptPreferencesToolbarDraft(draft)',
     'applyConfirmedTheme(settled.settings.theme)',
     "if (event.key !== 'Escape'",
-    'if (event.target === event.currentTarget && !busy) closeConceptPreferencesDialog();',
     'pageRefs.current[page]?.focus()',
   ]) {
-    assert.ok(dialog.includes(needle), `the window keeps ${needle}`);
+    assert.ok(hook.includes(needle), `the dialog state hook keeps ${needle}`);
   }
+  assert.ok(
+    dialog.includes('if (event.target === event.currentTarget && !busy) closeConceptPreferencesDialog();'),
+    'the window keeps the backdrop close',
+  );
 });
 
 test('the split Preferences modules stay under their line budgets and reuse existing copy', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const general = await readModule('domains/concept/ConceptPreferencesGeneralPage.tsx');
 
   const dialogLines = dialog.split('\n').length;
-  assert.ok(dialogLines < 520, `the window drops below 520 lines (got ${dialogLines})`);
-  assert.ok(dialogLines >= 400, `the window keeps the shared state and page callbacks (got ${dialogLines})`);
+  assert.ok(dialogLines < 220, `the window drops below 220 lines (got ${dialogLines})`);
+  assert.ok(dialogLines >= 100, `the window keeps the rendered markup and notices (got ${dialogLines})`);
+  const hookLines = hook.split('\n').length;
+  assert.ok(hookLines < 1000, `the dialog state hook stays under the code-file ceiling (got ${hookLines})`);
+  assert.ok(hookLines >= 300, `the dialog state hook keeps the shared state and page callbacks (got ${hookLines})`);
   assert.ok(pageContent.split('\n').length < 1000, 'the page content stays under the code-file ceiling');
   assert.ok(chrome.split('\n').length < 1000, 'the chrome stays under the code-file ceiling');
   assert.ok(general.split('\n').length < 1000, 'General stays under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptPreferencesDialog.tsx', dialog],
+    ['useConceptPreferencesDialog.ts', hook],
     ['ConceptPreferencesPageContent.tsx', pageContent],
     ['ConceptPreferencesChrome.tsx', chrome],
     ['ConceptPreferencesGeneralPage.tsx', general],
@@ -198,6 +208,7 @@ test('the split Preferences modules stay under their line budgets and reuse exis
   const keys = new Set([
     ...[...chrome.matchAll(keyPattern)].map(match => match[0]),
     ...[...general.matchAll(keyPattern)].map(match => match[0]),
+    ...[...hook.matchAll(keyPattern)].map(match => match[0]),
   ]);
   assert.ok(keys.size > 0, 'the new modules keep using the Preferences catalog');
   for (const locale of ['zh-CN', 'en']) {

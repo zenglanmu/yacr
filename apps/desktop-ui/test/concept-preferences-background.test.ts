@@ -403,6 +403,7 @@ test('Cancel discards staged colours while Reset Workspace keeps them with the t
 test('the Workspace page renders native colour and hex controls with neutral disabled states', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const css = await readModule('domains/concept/concept-preferences.css');
@@ -444,16 +445,18 @@ test('the Workspace page renders native colour and hex controls with neutral dis
   assert.match(pageContent, /import \{\s*ConceptWorkspacePage\s*\} from '\.\/ConceptWorkspacePage\.tsx';/);
   assert.match(pageContent, /onBackgroundModelText=\{controls\.onBackgroundModelText\}/);
   assert.match(pageContent, /onBackgroundPaperText=\{controls\.onBackgroundPaperText\}/);
-  assert.match(dialog, /onBackgroundModelText: value =>[\s\S]*?withConceptPreferencesBackgroundModelText\(current, value\)/);
-  assert.match(dialog, /onBackgroundPaperText: value =>[\s\S]*?withConceptPreferencesBackgroundPaperText\(current, value\)/);
-  assert.match(dialog, /invalid_background_model: 'concept\.preferences\.error\.invalid_background_model'/);
-  assert.match(dialog, /invalid_background_paper: 'concept\.preferences\.error\.invalid_background_paper'/);
-  assert.match(dialog, /backgroundModel: null,\s*\n\s*backgroundPaper: null,/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.match(dialog, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?setError\([\s\S]*?return;/);
+  assert.match(hook, /onBackgroundModelText: value =>[\s\S]*?withConceptPreferencesBackgroundModelText\(current, value\)/);
+  assert.match(hook, /onBackgroundPaperText: value =>[\s\S]*?withConceptPreferencesBackgroundPaperText\(current, value\)/);
+  assert.match(hook, /invalid_background_model: 'concept\.preferences\.error\.invalid_background_model'/);
+  assert.match(hook, /invalid_background_paper: 'concept\.preferences\.error\.invalid_background_paper'/);
+  assert.match(hook, /backgroundModel: null,\s*\n\s*backgroundPaper: null,/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?setError\([\s\S]*?return;/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
   assert.doesNotMatch(dialog, /document\.documentElement|setProperty/, 'a confirmed theme still goes through the shared theme module');
+  assert.doesNotMatch(hook, /document\.documentElement|setProperty/, 'a confirmed theme still goes through the shared theme module');
 
   assert.match(settingsSource, /case BACKGROUND_MODEL_SETTING:/);
   assert.match(settingsSource, /case BACKGROUND_PAPER_SETTING:/);
@@ -469,6 +472,7 @@ test('the Workspace page renders native colour and hex controls with neutral dis
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/useConceptPreferencesDialog.ts',
     'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-draft-settings.ts',

@@ -449,6 +449,7 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   const selection = await readModule('domains/concept/DrawingPreferencesSelection.tsx');
   const pointer = await readModule('domains/concept/DrawingPreferencesPointer.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
@@ -540,11 +541,11 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
     assert.match(selection, new RegExp(`${row.unit.replace(/\./g, '\\.')}`));
     assert.match(pageContent, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
     assert.match(
-      dialog,
+      hook,
       new RegExp(`${row.handler}: value => setDraft\\(current => withConceptPreferences${row.helper}Text\\(current, value\\)\\)`),
     );
-    assert.match(dialog, new RegExp(`withConceptPreferences${row.helper}Text,`));
-    assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${row.field}: null,`));
+    assert.match(hook, new RegExp(`withConceptPreferences${row.helper}Text,`));
+    assert.match(hook, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${row.field}: null,`));
     assert.match(defaults, new RegExp(`export const ${row.constant} = '${row.key}';`));
     assert.match(draftSettings, new RegExp(`snapshot\\?\\.\\[${row.constant}\\]`));
     assert.match(defaults, new RegExp(`export function parse${row.helper}\\(`));
@@ -598,14 +599,15 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
 
   assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
   assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
   assert.match(chrome, /onClick=\{onCancel\}/);
-  assert.match(dialog, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
-  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  const confirm = hook.slice(hook.indexOf('async function confirm'), hook.indexOf('function resetWorkspace'));
   assert.match(confirm, /if \(result\.kind !== 'accepted'\)[\s\S]*?return;/);
   assert.match(confirm, /if \(settled\.kind !== 'ok'\)[\s\S]*?return;/);
   for (const key of [

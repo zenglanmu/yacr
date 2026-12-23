@@ -261,6 +261,7 @@ test('Reset Workspace resets toolbar/tray state but keeps staged navigation sett
 test('the Workspace page renders the three navigation checkboxes with real staged wiring', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
@@ -325,25 +326,26 @@ test('the Workspace page renders the three navigation checkboxes with real stage
   assert.match(pageContent, /onNavbarVisible=\{controls\.onNavbarVisible\}/);
   assert.match(pageContent, /onViewCubeIn2d=\{controls\.onViewCubeIn2d\}/);
   assert.match(pageContent, /onViewCubeIn3d=\{controls\.onViewCubeIn3d\}/);
-  assert.match(dialog, /withConceptPreferencesNavbarVisible\(current, value\)/);
-  assert.match(dialog, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
-  assert.match(dialog, /withConceptPreferencesViewCubeIn3d\(current, value\)/);
-  assert.match(dialog, /readSettings\(invoke\)/);
-  assert.match(dialog, /conceptPreferencesSettingsFrom\(read\.settings\)/);
-  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
-  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.match(dialog, /if \(result\.kind !== 'accepted'\) \{[\s\S]*?setError\([\s\S]*?return;/, 'a refused write keeps the dialog and draft open');
-  assert.match(dialog, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?setError\([\s\S]*?return;/, 'an unconfirmed read-back keeps the dialog and draft open');
-  assert.match(dialog, /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/);
+  assert.match(hook, /withConceptPreferencesNavbarVisible\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
+  assert.match(hook, /withConceptPreferencesViewCubeIn3d\(current, value\)/);
+  assert.match(hook, /readSettings\(invoke\)/);
+  assert.match(hook, /conceptPreferencesSettingsFrom\(read\.settings\)/);
+  assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(hook, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(hook, /if \(result\.kind !== 'accepted'\) \{[\s\S]*?setError\([\s\S]*?return;/, 'a refused write keeps the dialog and draft open');
+  assert.match(hook, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?setError\([\s\S]*?return;/, 'an unconfirmed read-back keeps the dialog and draft open');
+  assert.match(hook, /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/);
   assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/, 'the title-bar X closes without writing');
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel closes without writing');
   assert.match(chrome, /onClick=\{onClose\}/);
   assert.match(chrome, /onClick=\{onCancel\}/);
-  assert.match(dialog, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
-  assert.match(dialog, /settingsReady: loadPhase === 'ready' && baseline !== null/);
-  assert.match(dialog, /setLoadPhase\('failed'\)/);
+  assert.match(hook, /settingsReady: loadPhase === 'ready' && baseline !== null/);
+  assert.match(hook, /setLoadPhase\('failed'\)/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 });
 
 test('navigation labels are bilingual, placeholder-matched and unbranded', async () => {
@@ -393,6 +395,7 @@ test('navigation rows reuse the measured checkbox/label styles and stay a11y-lab
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/useConceptPreferencesDialog.ts',
     'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-draft-settings.ts',

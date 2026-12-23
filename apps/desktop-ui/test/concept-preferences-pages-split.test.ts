@@ -26,11 +26,12 @@ const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not im
 test('the page content module exposes the named component and the window renders it', async () => {
   const content = await readModule(CONTENT);
   const dialog = await readModule(DIALOG);
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
 
   assert.match(content, /export function ConceptPreferencesPageContent\(/);
   assert.match(content, /export interface PreferencesPageControls \{/);
   assert.match(dialog, /import \{ ConceptPreferencesPageContent \} from '\.\/ConceptPreferencesPageContent\.tsx';/);
-  assert.match(dialog, /import type \{ PreferencesPageControls \} from '\.\/ConceptPreferencesPageContent\.tsx';/);
+  assert.match(hook, /import type \{ PreferencesPageControls \} from '\.\/ConceptPreferencesPageContent\.tsx';/);
   assert.match(
     dialog,
     /<ConceptPreferencesPageContent page=\{page\} t=\{t\} draft=\{draft\} controls=\{controls\} \/>/,
@@ -147,6 +148,7 @@ test('the page switch keeps every branch in the documented order with its origin
 test('the controls interface matches the window builder and forwards every field', async () => {
   const content = await readModule(CONTENT);
   const dialog = await readModule(DIALOG);
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
 
   const interfaceStart = content.indexOf('export interface PreferencesPageControls {');
   const interfaceEnd = content.indexOf('}\n\nexport function ConceptPreferencesPageContent');
@@ -158,17 +160,18 @@ test('the controls interface matches the window builder and forwards every field
     assert.ok(fields.includes(required), `controls interface keeps ${required}`);
   }
 
-  const builderStart = dialog.indexOf('const controls: PreferencesPageControls = {');
-  const builderEnd = dialog.indexOf('\n  };', builderStart);
-  assert.ok(builderStart > 0 && builderEnd > builderStart, 'the window keeps the controls builder');
-  const builder = dialog.slice(builderStart, builderEnd);
+  const builderStart = hook.indexOf('const controls: PreferencesPageControls = {');
+  const builderEnd = hook.indexOf('\n  };', builderStart);
+  assert.ok(builderStart > 0 && builderEnd > builderStart, 'the dialog state hook keeps the controls builder');
+  const builder = hook.slice(builderStart, builderEnd);
   for (const field of fields) {
     assert.ok(content.includes(`controls.${field}`), `the page content forwards ${field}`);
-    assert.match(builder, new RegExp(`\\b${field}(?::|,)`), `the window builds ${field}`);
+    assert.match(builder, new RegExp(`\\b${field}(?::|,)`), `the dialog state hook builds ${field}`);
   }
-  assert.match(dialog, /const controls: PreferencesPageControls = \{/);
+  assert.match(hook, /const controls: PreferencesPageControls = \{/);
 
-  // The window still owns every shared state owner, effect and commit path.
+  // The dialog state hook owns every shared state owner, effect and commit
+  // path; the window renders its result.
   for (const needle of [
     'const [draft, setDraft] = useState<ConceptPreferencesDraft>',
     'const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);',
@@ -193,11 +196,18 @@ test('the controls interface matches the window builder and forwards every field
     'pageRefs.current[page]?.focus()',
     'const active = PAGES.find(entry => entry.id === page) ?? PAGES[0];',
   ]) {
-    assert.ok(dialog.includes(needle), `the window keeps ${needle}`);
+    assert.ok(hook.includes(needle), `the dialog state hook keeps ${needle}`);
   }
 
-  assert.ok(dialog.split('\n').length >= 400, 'the window keeps the shared state and callbacks');
-  assert.ok(dialog.split('\n').length <= 520, 'the window drops the page switch');
+  assert.ok(dialog.split('\n').length >= 100, 'the window keeps the rendered markup and notices');
+  assert.ok(dialog.split('\n').length <= 220, 'the window drops the shared state and callbacks');
+  assert.ok(hook.split('\n').length >= 300, 'the dialog state hook keeps the shared state and callbacks');
+  assert.ok(hook.split('\n').length <= 1000, 'the dialog state hook stays under the code-file ceiling');
+  assert.ok(
+    dialog.includes('useConceptPreferencesDialog()'),
+    'the window binds the extracted dialog state hook',
+  );
+  assert.match(dialog, /import \{ useConceptPreferencesDialog \} from '\.\/useConceptPreferencesDialog\.ts';/);
 });
 
 test('the page content imports only presentation modules with explicit extensions', async () => {
@@ -288,14 +298,17 @@ test('the page content stays display-only and the modules cannot import each oth
 test('the split files stay concise and carry no brand, year or hardcoded copy', async () => {
   const content = await readModule(CONTENT);
   const dialog = await readModule(DIALOG);
+  const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const contentLines = content.split('\n').length;
   assert.ok(contentLines > 0 && contentLines <= 1000, `${CONTENT} is ${contentLines} lines`);
   assert.ok(contentLines >= 150, `${CONTENT} keeps the whole page switch (${contentLines})`);
   assert.ok(dialog.split('\n').length <= 1000, 'the window stays under the code-file ceiling');
+  assert.ok(hook.split('\n').length <= 1000, 'the dialog state hook stays under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptPreferencesPageContent.tsx', content],
     ['ConceptPreferencesDialog.tsx', dialog],
+    ['useConceptPreferencesDialog.ts', hook],
   ]) {
     assert.doesNotMatch(source, BANNED, `${name} contains wording that must stay out of the UI`);
     assert.ok(!/[\u3400-\u4dbf\u4e00-\u9fff]/.test(source), `${name} has no hardcoded CJK`);
