@@ -16,6 +16,10 @@ import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts
 import { HOST_NAMES } from './helpers.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import { CONCEPT_TOOLBAR } from '../src/domains/concept/toolbar.ts';
+import {
+  SECTION_PLANE_ITEM,
+  SECTION_PLANE_VARIANTS,
+} from '../src/domains/concept/section-menu.ts';
 import { CONCEPT_SHORTCUTS, conceptShortcut } from '../src/domains/concept/shortcuts.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
@@ -166,6 +170,57 @@ test('View > Interface > Toolbars is the shell action that opens the dialog', ()
   assert.equal(row?.action, SHELL_ACTIONS.conceptToolbars);
   assert.equal(row?.command, undefined, 'the menubar entry must not fire the toggle command');
   assert.equal(row?.pendingKey, undefined);
+});
+
+test('the Section Plane toolbar row reuses the View submenu commands and Set dialog action', () => {
+  const camera = CONCEPT_TOOLBAR.find(group => group.id === 'concept.camera');
+  const item = camera?.items.find(entry => entry.id === 'SECTIONPLANES');
+  assert.ok(item, 'the Large Tool Set exposes Section Plane');
+  assert.equal(item, SECTION_PLANE_ITEM);
+  assert.equal(item.command, 'SECTIONPLANE');
+  assert.equal(item.labelKey, 'concept.tool.section_plane');
+  assert.equal(item.action, undefined);
+  assert.equal(item.pendingKey, undefined);
+  assert.equal(item.standardView, undefined);
+  assert.equal(item.variants, SECTION_PLANE_VARIANTS);
+
+  const view = CONCEPT_MENUS.find(tab => tab.id === 'view');
+  const display = view?.panels.find(panel => panel.id === 'concept.view.display');
+  const menuRow = display?.items.find(entry => entry.id === 'SECTIONPLANES');
+  assert.equal(menuRow, item, 'the menu and tool column share one definition');
+
+  assert.deepEqual(
+    item.variants.map(variant => variant.command ?? variant.action ?? null),
+    [
+      'SECTIONPLANE ON',
+      'SECTIONPLANE OFF',
+      'SECTIONPLANE TOGGLE',
+      'SECTIONPLANE LIST',
+      'SECTIONPLANE CLEAR',
+      SHELL_ACTIONS.conceptSectionPlane,
+    ],
+  );
+  assert.deepEqual(
+    admitCommandText('SECTIONPLANE', { status: LOADED }),
+    { kind: 'admitted', command: 'SECTIONPLANE', reasonKey: null },
+    'the parent button still dispatches the bare toggle',
+  );
+  const menuCommands = commandSet(menuItems());
+  for (const variant of item.variants) {
+    assert.equal(variant.pendingKey, undefined, `${variant.id} must not be pending`);
+    if (typeof variant.command === 'string') {
+      assert.deepEqual(
+        admitCommandText(variant.command, { status: LOADED }),
+        { kind: 'admitted', command: variant.command, reasonKey: null },
+        variant.command,
+      );
+      assert.ok(menuCommands.has(variant.command), `${variant.command} has a View menu row`);
+    }
+  }
+  const set = item.variants.find(variant => variant.id === 'SECTIONPLANE SET');
+  assert.equal(set?.action, SHELL_ACTIONS.conceptSectionPlane);
+  assert.equal(set?.command, undefined, 'Set opens the dialog instead of carrying made-up coordinates');
+  assert.equal(typeof PANEL_ACTIONS.conceptSectionPlane, 'function');
 });
 
 test('every standard-view row names a shared view key', () => {

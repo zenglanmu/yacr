@@ -163,6 +163,40 @@ test('help entries are exactly the real concept command rows and add no invented
   assert.equal(conceptHelpEntryForCommand(''), null);
   assert.equal(conceptHelpEntryForCommand(null), null);
 
+  // The Large Tool Set row and the View submenu share one definition: the
+  // catalog lists the parent toggle and its five typed commands once, under the
+  // view topic, and the Set dialog action adds no fake command row.
+  const sectionHelp = CONCEPT_HELP_ENTRIES
+    .filter(entry => entry.command.startsWith('SECTIONPLANE'));
+  assert.deepEqual(sectionHelp.map(entry => entry.command), [
+    'SECTIONPLANE',
+    'SECTIONPLANE ON',
+    'SECTIONPLANE OFF',
+    'SECTIONPLANE TOGGLE',
+    'SECTIONPLANE LIST',
+    'SECTIONPLANE CLEAR',
+  ]);
+  assert.equal(
+    new Set(sectionHelp.map(entry => entry.command)).size,
+    sectionHelp.length,
+    'toolbar + menu visits never duplicate a Help row',
+  );
+  assert.equal(sectionHelp[0].labelKey, 'concept.tool.section_plane');
+  assert.equal(sectionHelp[0].icon, 'view');
+  assert.deepEqual(sectionHelp.slice(1).map(entry => entry.labelKey), [
+    'concept.tool.section_plane_on',
+    'concept.tool.section_plane_off',
+    'concept.tool.section_plane_toggle',
+    'concept.tool.section_plane_list',
+    'concept.tool.section_plane_clear',
+  ]);
+  for (const entry of sectionHelp) assert.equal(entry.category, 'view');
+  assert.equal(
+    conceptHelpEntryForCommand('SECTIONPLANE SET'),
+    null,
+    'the Set dialog is an action, not a help command row',
+  );
+
   const line = conceptHelpEntryForCommand('line');
   assert.ok(line, 'the lookup canonicalizes the token');
   assert.equal(line.labelKey, 'draw.kind.line');

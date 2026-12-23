@@ -11,6 +11,16 @@ import test from 'node:test';
 import { isSectionPlaneArgument } from '../src/commands/argument-section-grammar.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
+import {
+  CONCEPT_TOOLBAR,
+  CONCEPT_TOP_TOOLBAR,
+  conceptItemActive,
+  conceptToolKeyForCommand,
+} from '../src/domains/concept/toolbar.ts';
+import {
+  SECTION_PLANE_ITEM,
+  SECTION_PLANE_VARIANTS,
+} from '../src/domains/concept/section-menu.ts';
 import { ribbonMenuEntriesFor } from '../src/ribbon/ribbon-menu.ts';
 import {
   EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
@@ -75,6 +85,18 @@ function displayPanel() {
 function sectionRow() {
   const row = displayPanel().items.find(entry => entry.id === 'SECTIONPLANES');
   assert.ok(row, 'the View > Display > Section Planes row exists');
+  return row;
+}
+
+function cameraGroup() {
+  const group = CONCEPT_TOOLBAR.find(entry => entry.id === 'concept.camera');
+  assert.ok(group, 'the Camera toolbar group exists');
+  return group;
+}
+
+function toolbarRow() {
+  const row = cameraGroup().items.find(entry => entry.id === 'SECTIONPLANES');
+  assert.ok(row, 'the Large Tool Set exposes Section Plane');
   return row;
 }
 
@@ -147,6 +169,8 @@ test('View > Display keeps the inline section and turns Section Planes into a re
   assert.equal(row.item.command, 'SECTIONPLANE');
   assert.equal(row.item.labelKey, 'concept.tool.section_plane');
   assert.equal(row.item.pendingKey, undefined);
+  assert.equal(row.item, SECTION_PLANE_ITEM, 'the View submenu uses the shared item');
+  assert.equal(row.item.variants, SECTION_PLANE_VARIANTS);
   assert.deepEqual(row.children.map(child => child.id), [...OPTION_COMMANDS, SET_ROW_ID]);
   assert.deepEqual(
     row.children.slice(0, OPTION_COMMANDS.length).map(child => child.item.command),
@@ -156,6 +180,61 @@ test('View > Display keeps the inline section and turns Section Planes into a re
   assert.equal(setChild.item.action, SHELL_ACTIONS.conceptSectionPlane);
   assert.equal(setChild.item.command, undefined, 'SET opens the dialog, not a fabricated command');
   assert.ok(row.children.every(child => child.children.length === 0));
+});
+
+test('Large Tool Set places the shared Section Plane item at the end of Camera', () => {
+  const group = cameraGroup();
+  const row = toolbarRow();
+  assert.equal(row, SECTION_PLANE_ITEM);
+  assert.equal(group.items.at(-1), row, 'Section Plane closes the official camera/view run');
+  assert.equal(group.items.filter(entry => entry.id === 'SECTIONPLANES').length, 1);
+  assert.equal(row, sectionRow(), 'the tool column reuses the View submenu item');
+  assert.equal(row.labelKey, 'concept.tool.section_plane');
+  assert.equal(row.icon, 'view');
+  assert.equal(row.command, 'SECTIONPLANE');
+  assert.equal(row.action, undefined);
+  assert.equal(row.pendingKey, undefined);
+  assert.equal(row.variants, SECTION_PLANE_VARIANTS);
+  assert.deepEqual(
+    row.variants.map(variant => variant.id),
+    [...OPTION_COMMANDS, SET_ROW_ID],
+  );
+  const set = row.variants[row.variants.length - 1];
+  assert.equal(set.action, SHELL_ACTIONS.conceptSectionPlane);
+  assert.equal(set.command, undefined, 'the toolbar Set row opens the dialog, not a fabricated command');
+  assert.equal(set.pendingKey, undefined, 'the toolbar Set row is a live action');
+
+  assert.deepEqual(CONCEPT_TOOLBAR.map(entry => entry.id), [
+    'concept.getting_started',
+    'concept.drawing',
+    'concept.edit',
+    'concept.construction',
+    'concept.camera',
+    'concept.views',
+    'concept.solid',
+    'concept.standard',
+  ]);
+  assert.equal(
+    CONCEPT_TOP_TOOLBAR
+      .flatMap(entry => [...entry.items])
+      .some(item => item.id === 'SECTIONPLANES'),
+    false,
+    'the Getting Started top bar stays unchanged',
+  );
+});
+
+test('Section Plane stays an instant toggle with no fake active tool', () => {
+  const row = toolbarRow();
+  for (const command of ['SECTIONPLANE', ...OPTION_COMMANDS]) {
+    assert.equal(conceptToolKeyForCommand(command), null, `${command} starts no capture`);
+  }
+  assert.equal(conceptItemActive(row, { key: 'draw.line' }), false);
+  assert.equal(conceptItemActive(row, { key: 'draw.sectionplane' }), false);
+  assert.equal(conceptItemActive(row, null), false);
+  assert.equal(conceptItemActive(row, undefined), false);
+  // The parent button dispatches the bare toggle, not a variant command.
+  assert.equal(row.command, 'SECTIONPLANE');
+  assert.equal(row.variants.some(variant => variant.command === 'SECTIONPLANE'), false);
 });
 
 test('every option row is a live command on the shared funnel, with no SET or fake row', () => {
@@ -266,6 +345,13 @@ test('Help Center and the shortcut vocabulary collect the parent and every optio
       .map(entry => entry.command),
     expected,
   );
+  assert.deepEqual(
+    CONCEPT_SHORTCUT_COMMANDS
+      .filter(entry => entry.command.startsWith('SECTIONPLANE'))
+      .map(entry => entry.command),
+    expected,
+    'the shortcut catalog lists the toolbar+menu rows once each',
+  );
   const helpCommands = CONCEPT_HELP_ENTRIES.map(entry => entry.command);
   assert.equal(new Set(helpCommands).size, helpCommands.length, 'no duplicate help rows');
   for (const command of expected) {
@@ -297,13 +383,29 @@ test('option labels resolve in both catalogs without brand or development wordin
   assert.equal(en[SET_LABEL_KEY], 'Set Section Plane...');
 });
 
-test('the menu model dispatches through the shared renderer, never a direct invoke', async () => {
-  const source = await readModule('domains/concept/menus.ts');
-  assert.equal(source.includes('invoke('), false, 'the menu model must not call the host directly');
-  assert.equal(source.includes('@tauri-apps/api'), false);
-  // The parent row remains one item with variants, so the shared menu, band,
-  // Help Center and shortcut editor all keep reading the same definition.
-  assert.match(source, /id: 'SECTIONPLANES'/);
-  assert.match(source, /command: 'SECTIONPLANE'/);
-  assert.equal((source.match(/command: 'SECTIONPLANE'/g) ?? []).length, 1);
+test('the shared section item stays one definition for menu and toolbar, never a direct invoke', async () => {
+  const shared = await readModule('domains/concept/section-menu.ts');
+  assert.equal(shared.includes('invoke('), false, 'the shared item must not call the host directly');
+  assert.equal(shared.includes('@tauri-apps/api'), false);
+  assert.match(shared, /id: 'SECTIONPLANES'/);
+  assert.match(shared, /command: 'SECTIONPLANE'/);
+  assert.equal((shared.match(/id: 'SECTIONPLANES'/g) ?? []).length, 1);
+  assert.equal((shared.match(/command: 'SECTIONPLANE'/g) ?? []).length, 1);
+  assert.match(shared, /variants: SECTION_PLANE_VARIANTS/);
+
+  const menuSource = await readModule('domains/concept/menus.ts');
+  assert.equal(menuSource.includes('invoke('), false, 'the menu model must not call the host directly');
+  assert.equal(menuSource.includes('@tauri-apps/api'), false);
+  assert.match(menuSource, /import \{ SECTION_PLANE_ITEM \} from '\.\/section-menu\.ts';/);
+  assert.match(menuSource, /SECTION_PLANE_ITEM,/);
+  assert.equal(menuSource.includes("id: 'SECTIONPLANES'"), false, 'the View menu imports the shared item, never restates it');
+  assert.equal(menuSource.includes("command: 'SECTIONPLANE'"), false, 'the View menu imports the shared item, never restates it');
+
+  const toolbarSource = await readModule('domains/concept/toolbar.ts');
+  assert.equal(toolbarSource.includes('invoke('), false, 'the toolbar model must not call the host directly');
+  assert.equal(toolbarSource.includes('@tauri-apps/api'), false);
+  assert.match(toolbarSource, /import \{ SECTION_PLANE_ITEM \} from '\.\/section-menu\.ts';/);
+  assert.match(toolbarSource, /SECTION_PLANE_ITEM,/);
+  assert.equal(toolbarSource.includes("id: 'SECTIONPLANES'"), false, 'the tool column imports the shared item, never restates it');
+  assert.equal(toolbarSource.includes("command: 'SECTIONPLANE'"), false, 'the tool column imports the shared item, never restates it');
 });

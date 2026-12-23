@@ -15,6 +15,10 @@ import {
   CONCEPT_TOOLBAR,
   CONCEPT_TOP_TOOLBAR,
 } from '../src/domains/concept/toolbar.ts';
+import {
+  SECTION_PLANE_ITEM,
+  SECTION_PLANE_VARIANTS,
+} from '../src/domains/concept/section-menu.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -43,6 +47,12 @@ function topItem(id) {
   return item;
 }
 
+function toolItem(id) {
+  const item = TOOL_ITEMS.find(entry => entry.id === id);
+  assert.ok(item, `missing toolbar item ${id}`);
+  return item;
+}
+
 function variantsOf(id) {
   const item = topItem(id);
   assert.ok(Array.isArray(item.variants) && item.variants.length > 0, `${id} must have a real variant list`);
@@ -57,7 +67,7 @@ function rule(css, selector) {
   return css.slice(at + selector.length, end);
 }
 
-test('only the official Getting Started splits carry variants, and every row is a real command', () => {
+test('only the official Getting Started top-bar splits carry variants, and every row is a real command', () => {
   assert.deepEqual(
     variantsOf('LINE').map(row => [row.id, row.command]),
     [['LINE', 'LINE'], ['FREEHAND', 'SKETCH']],
@@ -85,19 +95,30 @@ test('only the official Getting Started splits carry variants, and every row is 
   for (const id of ['LINE', 'ARC', 'RECTANG']) {
     assert.ok(TOOL_ITEMS.includes(topItem(id)), `${id} must be the registered toolbar item`);
   }
+  // In the left column the one extra split is Section Plane, which reuses the
+  // View submenu variants instead of inventing a Getting Started dropdown.
+  const columnSplits = [...new Set(
+    TOOL_ITEMS
+      .filter(item => item.variants?.length && !TOP_ITEMS.includes(item))
+      .map(item => item.id),
+  )];
+  assert.deepEqual(columnSplits, ['SECTIONPLANES']);
 });
 
-test('every variant row carries exactly one admitted token and repeats its main button first', () => {
+test('every variant row carries exactly one admitted token; Getting Started splits repeat the main button first', () => {
   const knownCommands = new Set(['SKETCH', 'ARC2POINT', 'RECTANGROTATED', 'PIE']);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set(Object.values(SHELL_ACTIONS));
+  const splitParents = ['LINE', 'ARC', 'RECTANG'];
   const allWithVariants = [
     ...TOP_ITEMS.filter(item => item.variants?.length),
     ...TOOL_ITEMS.filter(item => item.variants?.length),
   ];
   for (const parent of allWithVariants) {
-    const first = parent.variants[0];
-    assert.equal(first.command, parent.command, `${parent.id}: first row must repeat the main action`);
+    if (splitParents.includes(parent.id)) {
+      const first = parent.variants[0];
+      assert.equal(first.command, parent.command, `${parent.id}: first row must repeat the main action`);
+    }
     for (const variant of parent.variants) {
       assert.equal(variant.pendingKey, undefined, `${parent.id}/${variant.id} must not be pending`);
       const tokens = [
@@ -116,7 +137,8 @@ test('every variant row carries exactly one admitted token and repeats its main 
               || variant.command === 'RECTANG' || variant.command === 'CIRCLE'
               || variant.command === 'CIRCLE 2P' || variant.command === 'CIRCLE 3P'
               || variant.command === 'CIRCLE D' || variant.command === 'POLYGON'
-              || variant.command === 'POLYGON CIRCUMSCRIBED',
+              || variant.command === 'POLYGON CIRCUMSCRIBED'
+              || SECTION_PLANE_VARIANTS.some(row => row.command === variant.command),
             `${parent.id}/${variant.id}: unexpected command ${variant.command}`,
           );
         }
@@ -126,6 +148,29 @@ test('every variant row carries exactly one admitted token and repeats its main 
       }
     }
   }
+  // Section Plane is the one non-Getting-Started split in the column: the
+  // parent keeps the bare toggle and the rows are the shared View submenu
+  // variants, including the Set dialog action.
+  const section = toolItem('SECTIONPLANES');
+  assert.equal(section, SECTION_PLANE_ITEM);
+  assert.equal(section.command, 'SECTIONPLANE');
+  assert.equal(section.variants, SECTION_PLANE_VARIANTS);
+  assert.notEqual(
+    section.variants[0].command,
+    section.command,
+    'the parent toggle stays its own real command instead of being repeated as a variant',
+  );
+  assert.deepEqual(
+    section.variants.map(variant => variant.command ?? variant.action),
+    [
+      'SECTIONPLANE ON',
+      'SECTIONPLANE OFF',
+      'SECTIONPLANE TOGGLE',
+      'SECTIONPLANE LIST',
+      'SECTIONPLANE CLEAR',
+      SHELL_ACTIONS.conceptSectionPlane,
+    ],
+  );
   // Circle and Polygon stay single-command tools here: their shared AutoCAD
   // 2P/3P/D split buttons are not SketchUp toolbar variants.
   assert.equal(TOOL_ITEMS.find(item => item.id === 'CIRCLE')?.variants, undefined);

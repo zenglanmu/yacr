@@ -126,6 +126,21 @@ test('Select is the idle state and pending, variant and unknown rows never light
     assert.equal(conceptItemActive(item, { key: 'draw.line' }), false, `${id} is not draw.line`);
   }
 
+  // Section Plane is an instant toggle: the parent and its typed rows start no
+  // host capture, so they never light up as an active tool.
+  const section = itemById('SECTIONPLANES');
+  assert.equal(section.command, 'SECTIONPLANE');
+  assert.equal(conceptToolKeyForCommand('SECTIONPLANE'), null);
+  for (const command of [
+    'SECTIONPLANE ON', 'SECTIONPLANE OFF', 'SECTIONPLANE TOGGLE',
+    'SECTIONPLANE LIST', 'SECTIONPLANE CLEAR',
+  ]) {
+    assert.equal(conceptToolKeyForCommand(command), null, command);
+  }
+  assert.equal(conceptItemActive(section, { key: 'draw.line' }), false);
+  assert.equal(conceptItemActive(section, { key: 'draw.sectionplane' }), false);
+  assert.equal(conceptItemActive(section, null), false);
+
   const pending = {
     id: 'PENDING',
     labelKey: 'concept.pending.kernel',

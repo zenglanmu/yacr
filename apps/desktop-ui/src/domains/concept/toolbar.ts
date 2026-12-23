@@ -10,6 +10,7 @@ import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import type { CadTool } from '../../cad/cad-status.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
+import { SECTION_PLANE_ITEM } from './section-menu.ts';
 
 /** The id of the Select tool, shared by the top bar and the left tool column. */
 export const CONCEPT_SELECT_ID = 'concept.select';
@@ -206,6 +207,9 @@ const CAMERA = group('concept.camera', 'concept.toolbar.camera', [
   { id: 'CAMERA', labelKey: 'concept.tool.position_camera', icon: 'view', command: 'CAMERA', hintKey: 'concept.tool.position_camera.hint' },
   { id: 'WALK', labelKey: 'concept.tool.walk', icon: 'pan', command: 'WALK', hintKey: 'concept.tool.walk.hint' },
   { id: 'LOOKAROUND', labelKey: 'concept.tool.look_around', icon: 'eye', command: 'LOOKAROUND', hintKey: 'concept.tool.look_around.hint' },
+  // The official Large Tool Set ends its camera/view run with Section Plane; the
+  // row is the same shared View > Display item (parent toggle plus variants).
+  SECTION_PLANE_ITEM,
 ]);
 
 const VIEWS = group('concept.views', 'concept.toolbar.views', STANDARD_VIEWS.map(entry => ({ ...entry })));

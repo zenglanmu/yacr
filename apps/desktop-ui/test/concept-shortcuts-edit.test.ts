@@ -335,6 +335,43 @@ test('the bindable vocabulary is the real concept command surface', () => {
   assert.equal(addShortcut, setShortcut);
 });
 
+test('the Section Plane toolbar item keeps every real command bindable without duplicates', () => {
+  const expected = [
+    'SECTIONPLANE',
+    'SECTIONPLANE ON',
+    'SECTIONPLANE OFF',
+    'SECTIONPLANE TOGGLE',
+    'SECTIONPLANE LIST',
+    'SECTIONPLANE CLEAR',
+  ];
+  const sectionCommands = CONCEPT_SHORTCUT_COMMANDS
+    .filter(entry => entry.command.startsWith('SECTIONPLANE'));
+  assert.deepEqual(
+    sectionCommands.map(entry => entry.command),
+    expected,
+    'the shared toolbar + View menu item lists each command once',
+  );
+  assert.equal(sectionCommands[0].labelKey, 'concept.tool.section_plane');
+  for (const command of expected) {
+    assert.equal(isBindableConceptCommand(command), true, command);
+    assert.equal(commandAllowedInDomain(command, 'concept'), true, command);
+  }
+  assert.equal(
+    CONCEPT_SHORTCUT_COMMANDS.some(entry => entry.command === 'SECTIONPLANE SET'),
+    false,
+    'the Set dialog action is not a bindable command',
+  );
+  assert.equal(isBindableConceptCommand('SECTIONPLANE SET'), false);
+
+  const sectionFunctions = CONCEPT_SHORTCUT_FUNCTIONS
+    .filter(row => row.command !== null && row.command.startsWith('SECTIONPLANE'));
+  assert.deepEqual(sectionFunctions.map(row => row.command), expected);
+  for (const row of sectionFunctions) {
+    assert.equal(row.labelKey.startsWith('concept.tool.section_plane'), true, row.command);
+    assert.equal(row.defaultKey, null, row.command);
+  }
+});
+
 test('the View UCS icon toggle can be bound and cleared as a real shortcut', () => {
   freshStore();
   assert.equal(defaultKeyForCommand('UCSICON'), null, 'the toggle ships without a default key');

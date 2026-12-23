@@ -16,6 +16,7 @@ import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { CONCEPT_TRAY } from './tray.ts';
 import { conceptTrayMenuItemId, conceptTrayPanelAction } from './tray-menu.ts';
+import { SECTION_PLANE_ITEM } from './section-menu.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
@@ -75,59 +76,8 @@ const VIEW_INTERFACE = panel('concept.view.interface', 'concept.section.interfac
 
 const VIEW_STANDARD = panel('concept.view.standard', 'concept.section.standard_views', standardViewItems());
 
-// View > Display > Section Planes: the Section Plane selector and its typed
-// option rows. The parent keeps the bare `SECTIONPLANE` toggle for the command
-// catalog, shortcuts and Help; the five typed rows below are the same option
-// forms the command line already admits. `SET` needs an origin and a normal, so
-// its row opens the numeric dialog (a real shell action) instead of carrying a
-// made-up command payload.
-const SECTION_PLANE_VARIANTS: readonly RibbonItem[] = Object.freeze([
-  {
-    id: 'SECTIONPLANE ON',
-    labelKey: 'concept.tool.section_plane_on',
-    icon: 'eye',
-    command: 'SECTIONPLANE ON',
-  },
-  {
-    id: 'SECTIONPLANE OFF',
-    labelKey: 'concept.tool.section_plane_off',
-    icon: 'eyeOff',
-    command: 'SECTIONPLANE OFF',
-  },
-  {
-    id: 'SECTIONPLANE TOGGLE',
-    labelKey: 'concept.tool.section_plane_toggle',
-    icon: 'view',
-    command: 'SECTIONPLANE TOGGLE',
-  },
-  {
-    id: 'SECTIONPLANE LIST',
-    labelKey: 'concept.tool.section_plane_list',
-    icon: 'list',
-    command: 'SECTIONPLANE LIST',
-  },
-  {
-    id: 'SECTIONPLANE CLEAR',
-    labelKey: 'concept.tool.section_plane_clear',
-    icon: 'trash',
-    command: 'SECTIONPLANE CLEAR',
-  },
-  {
-    id: 'SECTIONPLANE SET',
-    labelKey: 'concept.tool.section_plane_set',
-    icon: 'settings',
-    action: SHELL_ACTIONS.conceptSectionPlane,
-  },
-]);
-
-const SECTION_PLANE_ITEM: RibbonItem = Object.freeze({
-  id: 'SECTIONPLANES',
-  labelKey: 'concept.tool.section_plane',
-  icon: 'view',
-  command: 'SECTIONPLANE',
-  variants: SECTION_PLANE_VARIANTS,
-});
-
+// View > Display > Section Planes: the shared item from `section-menu.ts` keeps
+// this submenu and the Large Tool Set column on one real definition.
 const VIEW_DISPLAY = panel('concept.view.display', 'concept.section.display', [
   SECTION_PLANE_ITEM,
   pending('HIDDENGEOMETRY', 'concept.tool.hidden_geometry', 'eyeOff'),

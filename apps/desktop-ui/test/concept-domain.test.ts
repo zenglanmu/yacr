@@ -11,7 +11,15 @@ import { readFile } from 'node:fs/promises';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 import '../src/domains/concept/register.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
-import { CONCEPT_TOOLBAR, CONCEPT_SELECT_ACTION } from '../src/domains/concept/toolbar.ts';
+import {
+  CONCEPT_TOOLBAR,
+  CONCEPT_TOP_TOOLBAR,
+  CONCEPT_SELECT_ACTION,
+} from '../src/domains/concept/toolbar.ts';
+import {
+  SECTION_PLANE_ITEM,
+  SECTION_PLANE_VARIANTS,
+} from '../src/domains/concept/section-menu.ts';
 import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
 import { CONCEPT_SHORTCUTS, conceptShortcut } from '../src/domains/concept/shortcuts.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -106,6 +114,44 @@ test('the tool column and tray carry the documented groups/panels', async () => 
   assert.deepEqual(CONCEPT_TOOLBAR.map(group => group.id), expected.toolbar);
   assert.deepEqual(CONCEPT_TRAY.map(panel => panel.id), expected.tray);
   for (const group of CONCEPT_TOOLBAR) assert.ok(group.items.length > 0, `${group.id} must not be empty`);
+});
+
+test('the Large Tool Set carries the shared Section Plane item at the end of Camera', () => {
+  const camera = CONCEPT_TOOLBAR.find(group => group.id === 'concept.camera');
+  assert.ok(camera, 'the Camera toolbar group exists');
+  assert.equal(camera.items.at(-1), SECTION_PLANE_ITEM);
+  assert.equal(camera.items.filter(item => item.id === 'SECTIONPLANES').length, 1);
+  assert.equal(SECTION_PLANE_ITEM.labelKey, 'concept.tool.section_plane');
+  assert.equal(SECTION_PLANE_ITEM.icon, 'view');
+  assert.equal(SECTION_PLANE_ITEM.command, 'SECTIONPLANE');
+  assert.equal(SECTION_PLANE_ITEM.action, undefined);
+  assert.equal(SECTION_PLANE_ITEM.pendingKey, undefined);
+  assert.equal(SECTION_PLANE_ITEM.variants, SECTION_PLANE_VARIANTS);
+
+  // The View > Display submenu and the tool column are one definition, so the
+  // parent toggle, the typed rows and the Set action cannot drift apart.
+  const view = CONCEPT_MENUS.find(tab => tab.id === 'view');
+  const display = view?.panels.find(panel => panel.id === 'concept.view.display');
+  const menuRow = display?.items.find(item => item.id === 'SECTIONPLANES');
+  assert.equal(menuRow, SECTION_PLANE_ITEM);
+
+  // The Getting Started top bar and the group order stay untouched.
+  assert.equal(
+    CONCEPT_TOP_TOOLBAR
+      .flatMap(group => [...group.items])
+      .some(item => item.id === 'SECTIONPLANES'),
+    false,
+  );
+  assert.deepEqual(CONCEPT_TOOLBAR.map(group => group.id), [
+    'concept.getting_started',
+    'concept.drawing',
+    'concept.edit',
+    'concept.construction',
+    'concept.camera',
+    'concept.views',
+    'concept.solid',
+    'concept.standard',
+  ]);
 });
 
 test('every item is either exactly one dispatch token or an explicit pending sentence', async () => {
