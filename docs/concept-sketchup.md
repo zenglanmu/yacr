@@ -870,3 +870,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **outliner.ts 拆分**：行模型/命令构建/行名称键盘 helper 分别抽到 `outliner-rows.ts`、
   `outliner-commands.ts`、`outliner-navigation.ts`，`outliner.ts` 813→525 行；43 个
   具名导出经 re-export 保持兼容，命令/行为/顺序零变更。
+
+### 6.45 第四十六轮（2026-12-23）
+
+- **Preferences > Graphics MSAA**：Graphics 页“多重采样抗锯齿”改为真实选择（`off`/
+  `2x`/`4x`），读取 `snapshot.msaaMode`、仅变化写 `msaaMode` 并回读确认；缺失/非法值
+  禁用不猜默认；hint 复用 Options 说明，不承诺重启/即时 GPU；其余 Graphics 控件保持
+  禁用占位；不新增 host/Rust/IPC/i18n/存储 key。
