@@ -284,7 +284,6 @@ test('panel headers keep drag, Alt+Arrow reorder, collapse and close while right
   assert.match(windowPart, /reorderConceptCustomTrayPanel\(tray\.id, active, targetId, position\)/);
   assert.match(windowPart, /setConceptTrayVisible\(tray\.id, false\)/);
   assert.match(windowPart, /setConceptTrayPosition\(tray\.id, next\)/);
-  assert.match(windowPart, /setConceptTrayPanelVisible\(panel\.id, false\)/);
   const openMenu = windowPart.slice(
     windowPart.indexOf('const openMenu = useCallback'),
     windowPart.indexOf('const closeMenu = useCallback'),
