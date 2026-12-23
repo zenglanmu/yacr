@@ -608,3 +608,15 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   清除，经已有 SECTIONPLANE 语法和宿主；SET 仍走命令行输入。
 - **Instructor 了解更多**：当前工具可映射到真实帮助条目时启用，打开 Help Center 并
   预选该工具；无映射工具禁用并给出中性提示，无外链/假帮助。
+
+### 6.15 第十六轮（2026-12-23）
+
+- **自定义托盘/面板标题右键菜单**：标题或托盘内面板标题右键弹出 14 面板勾选清单，
+  可把面板移入该托盘或移回默认托盘；支持键盘/焦点/点击外关闭，并与拖拽/折叠/关闭/
+  Manage Trays 共存。
+- **ScenesBody 拆分**：Scenes 面板体从 `tray-display-bodies.tsx` 迁到
+  `ConceptScenesPanel.tsx`，原文件降至 514 行；行为、导出与 tray dispatcher 保持不变。
+- **设置剖切平面对话框**：View > 剖切平面 > 设置剖切平面… 打开六数字输入（Origin/Normal），
+  本地校验后生成真实 `SECTIONPLANE SET ...`，经唯一命令 funnel 提交并等待宿主日志确认。
+- **Model Info > 组件清理**：Components 页新增真实“清除未使用项”，在命令准入时先关闭
+  Model Info 再打开既有 Purge 对话框，不显示假清理结果。
