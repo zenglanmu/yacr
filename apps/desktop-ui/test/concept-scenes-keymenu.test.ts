@@ -231,7 +231,7 @@ test('the existing row menu actions and keyboard/focus behaviour stay unchanged'
   });
   assert.deepEqual(
     sceneTabMenuItems(model).map(item => item.id),
-    ['restore', 'update', 'rename', 'delete'],
+    ['scene_tab.menu.restore', 'scene_tab.menu.update', 'scene_tab.menu.rename', 'scene_tab.menu.delete'],
   );
   const runBody = source.slice(
     source.indexOf('const runRowMenu ='),
