@@ -235,7 +235,9 @@ test('the concept menubar subscribes to the live stores and passes the checked r
   assert.ok(source.includes('domainStoreSnapshot'));
   assert.ok(source.includes('subscribeConceptTrayLayout'));
   assert.ok(source.includes('conceptTrayLayoutSnapshot'));
-  assert.ok(source.includes('menuChecked={domain === \'concept\' ? conceptTrayMenuChecked : undefined}'));
+  assert.ok(source.includes('menuChecked={conceptChecked}'));
+  assert.ok(source.includes('conceptMenuChecked(item, shell.status)'));
+  assert.ok(source.includes("domain === 'concept'"));
   assert.ok(source.includes('<RibbonMenuBar'));
   assert.doesNotMatch(source, /canCommand\(/, 'the wrapper must not re-derive admission');
   assert.doesNotMatch(source, /useState|useReducer/, 'checked state is never a local mirror');

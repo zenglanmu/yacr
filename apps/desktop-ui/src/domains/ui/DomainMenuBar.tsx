@@ -12,7 +12,8 @@ import {
   conceptTrayLayoutSnapshot,
   subscribeConceptTrayLayout,
 } from '../concept/tray-layout.ts';
-import { conceptTrayMenuChecked, conceptTrayMenuLabel } from '../concept/tray-menu.ts';
+import { conceptTrayMenuLabel } from '../concept/tray-menu.ts';
+import { conceptMenuChecked } from '../concept/view-menu-state.ts';
 import {
   EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
   itemShortcutLabel,
@@ -56,6 +57,14 @@ export function DomainMenuBar() {
     domain === 'concept' ? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT,
     domain === 'concept' ? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT,
   );
+  // The View menu's GRID and UCSICON rows read the live host status (the
+  // display-grid switch and the UCS-icon flag); the Default Tray rows keep
+  // their chrome-local stores. The shell context re-renders this bar on every
+  // status update, so the resolver closes over the render's current status and
+  // the open menu's aria-checked rows follow it without a local mirror.
+  const conceptChecked = domain === 'concept'
+    ? (item: RibbonItem) => conceptMenuChecked(item, shell.status)
+    : undefined;
   if (!layout.menu || layout.menu.length === 0) return null;
   return (
     <div className="domain-menubar" data-domain-menu={domain}>
@@ -63,7 +72,7 @@ export function DomainMenuBar() {
         tabs={layout.menu}
         showExpand={false}
         labelKey="domain.menu_label"
-        menuChecked={domain === 'concept' ? conceptTrayMenuChecked : undefined}
+        menuChecked={conceptChecked}
         menuShortcut={domain === 'concept' ? conceptMenuShortcut(overrides) : undefined}
         menuLabel={domain === 'concept' ? conceptTrayMenuLabel(t) : undefined}
       />

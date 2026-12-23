@@ -175,7 +175,9 @@ test('only the concept menubar passes the dynamic label resolver and keeps the l
   assert.ok(source.includes('subscribeDomainStore'));
   assert.ok(source.includes('domainStoreSnapshot'));
   assert.ok(source.includes("menuLabel={domain === 'concept' ? conceptTrayMenuLabel(t) : undefined}"));
-  assert.ok(source.includes("menuChecked={domain === 'concept' ? conceptTrayMenuChecked : undefined}"));
+  assert.ok(source.includes('menuChecked={conceptChecked}'));
+  assert.ok(source.includes('conceptMenuChecked(item, shell.status)'));
+  assert.ok(source.includes("domain === 'concept'"));
   assert.doesNotMatch(source, /canCommand\(/, 'the wrapper must not re-derive admission');
   assert.doesNotMatch(source, /useState|useReducer/, 'the label reads the live store, never a local mirror');
 
