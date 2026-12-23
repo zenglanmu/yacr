@@ -1063,3 +1063,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   dismissal/键盘/focus/动作抽到 `useCustomTrayMenu.ts`（225 行）；
   `ConceptScenesPanel.tsx` 538→479 行，名称/重命名编辑器抽到 `useScenePanelRename.ts`
   （134 行）；共享读取/命令/播放/菜单/拖拽/DOM/导出保持。
+
+### 6.70 第七十一轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptScenesPanel.tsx` 479→390 行，读取 state/ref 与唯一
+  readScenes effect 抽到 `useScenesPanelData.ts`（171 行，两个 hook）；命令漏斗/结算/
+  播放/菜单/重命名/选择/键盘与 tray 导出保持。
+- **真实宿主探针**：合成 DOM 事件验证 Scenes F2 重命名、Shift+F10 菜单打开/Escape 关闭、
+  恢复后播放按钮 `data-playing=true`。
