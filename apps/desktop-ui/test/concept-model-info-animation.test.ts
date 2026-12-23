@@ -122,13 +122,16 @@ test('Animation renders a real editable Scene Delay while Scene Transitions stay
 
 test('the Scene Delay field and Scenes Play interval share one subscribed local store', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const pages = await readModule('domains/concept/ConceptModelInfoStaticPages.tsx');
   const helper = await readModule('domains/concept/scene-play-delay.ts');
 
   // Both surfaces call the same hook; the hook subscribes to the shared store.
   assert.equal(pages.split('useScenePlayInterval()').length - 1, 1);
-  assert.ok(panel.includes('useScenePlayInterval()'));
+  assert.ok(playback.includes('useScenePlayInterval()'));
+  assert.ok(panel.includes("import { useScenesPlayback } from './useScenesPlayback.ts';"));
+  assert.ok(!panel.includes('useScenePlayInterval()'));
   assert.ok(component.includes('useSyncExternalStore('));
   assert.ok(component.includes('subscribeScenePlayDelay,'));
   assert.ok(component.includes('getScenePlayDelayMs,'));

@@ -1,11 +1,11 @@
 // Concept Scenes panel split structure (round 147).
 //
-// The Scenes body keeps every piece of shared state (read state, pending
-// request, playback timer/queue, delete confirmation, inline rename, row menu
-// anchor, row dispatch and the shared active store) while the row context-menu
-// overlay lives in its own module. This suite pins that module boundary, the
-// exports and the import chain so neither file grows back across the ceiling
-// or imports the other cyclically.
+// The Scenes body keeps every piece of shared panel state (read state, pending
+// request, delete confirmation, inline rename, row menu anchor, row dispatch
+// and the shared active store) while the playback loop lives in its hook and
+// the row context-menu overlay lives in its own module. This suite pins that
+// module boundary, the exports and the import chain so neither file grows back
+// across the ceiling or imports the other cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -86,6 +86,7 @@ test('the Scenes panel keeps its public entry and mounts the extracted row menu'
 test('the body keeps the shared Scenes state and the overlay only owns placement', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const menu = await readModule('domains/concept/ScenePanelContextMenu.tsx');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
 
   // The overlay owns only its placement and active-row index state.
   const menuStateCalls = (menu.match(/useState[(<]/g) ?? []).length;
@@ -97,13 +98,25 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
     assert.ok(menu.includes(needle), needle);
   }
 
-  // Every shared state owner and every timer/ref stays in the body.
+  // Every shared panel state owner stays in the body, and the playback state
+  // and timer/ref ownership sits in its hook.
   for (const needle of [
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
     'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
     'const [renaming, setRenaming] = useState<string | null>(null);',
     'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const readSequenceRef = useRef(0);',
+    'useSyncExternalStore(',
+    "import { useScenesPlayback } from './useScenesPlayback.ts';",
+    '} = useScenesPlayback({',
+    'const dismissRowMenu = (restoreFocus: boolean) => {',
+    'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
+    'const runRowMenu = (item: SceneTabMenuItem) => {',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
     'const [playing, setPlaying] = useState(false);',
     'const playingRef = useRef(false);',
     'const playTimerRef = useRef<number | null>(null);',
@@ -114,17 +127,16 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
     'const playSubmitRef = useRef<() => void>(() => {});',
     'const playDocumentRef = useRef<string | null>(null);',
     'const sceneNamesRef = useRef<readonly string[]>([]);',
-    'const readSequenceRef = useRef(0);',
-    'useSyncExternalStore(',
+    'const clearPlayTimer = () => {',
     'const stopPlayback = () => {',
     'const scheduleNextPlayStep = () => {',
+    'const submitPlayStep = () => {',
+    'const startPlayback = () => {',
     "document.addEventListener('pointerdown', onPointerDown, true);",
     'window.clearTimeout(playTimerRef.current);',
-    'const dismissRowMenu = (restoreFocus: boolean) => {',
-    'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
-    'const runRowMenu = (item: SceneTabMenuItem) => {',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(playback.includes(needle), needle);
   }
   assert.ok(!panel.includes('useLayoutEffect'), 'overlay placement effect stays out of the body');
   assert.ok(!panel.includes('useMemo'), 'overlay item derivation stays out of the body');
@@ -152,15 +164,23 @@ test('the play interval control keeps its own state and the body binds it next t
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const delay = await readModule('domains/concept/scene-play-delay.ts');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
 
-  // The body keeps the public entry and the interval owner hook; the actions
-  // view mounts the display component in the same Play/Update slot.
+  // The body keeps the public entry and binds the playback hook; the hook owns
+  // the interval owner hook and the actions view mounts the display component
+  // in the same Play/Update slot.
   assert.match(panel, /export function ScenesBody\(\)/);
-  assert.ok(panel.includes("import { useScenePlayInterval } from './ScenePlayInterval.tsx';"));
+  assert.ok(panel.includes("import { useScenesPlayback } from './useScenesPlayback.ts';"));
+  assert.ok(playback.includes("import { useScenePlayInterval } from './ScenePlayInterval.tsx';"));
+  assert.ok(playback.includes('} = useScenePlayInterval();'));
   assert.ok(actions.includes("import { ScenePlayInterval } from './ScenePlayInterval.tsx';"));
   for (const needle of [
     'ref: playDelayRef,',
     'scenePlayDelayTimeoutMs(playDelayRef.current)',
+  ]) {
+    assert.ok(playback.includes(needle), needle);
+  }
+  for (const needle of [
     'playing={playing}',
     'playDelayDraft={playDelayDraft}',
     'playDelayError={playDelayError}',
@@ -238,14 +258,19 @@ test('the play interval control keeps its own state and the body binds it next t
   assert.ok(!component.includes('window.setTimeout'));
   assert.ok(!component.includes('playTimerRef'));
   assert.ok(!component.includes('playQueueRef'));
+  assert.ok(!panel.includes("from './ScenePlayInterval.tsx';"), 'body does not bind the interval hook directly');
+  assert.ok(!panel.includes("from './scene-play-delay.ts';"), 'body does not import the delay helper');
 
   // The delay helper stays below the component; no cycle through the split.
   assert.ok(!delay.includes('ScenePlayInterval'));
   assert.ok(!delay.includes('ConceptScenesPanel'));
+  assert.ok(!playback.includes('ConceptScenesPanel'));
+  assert.ok(!playback.includes('ScenePanelContextMenu'));
 
   // Both files stay under the code-file ceiling; the body keeps the agreed
   // round-150 headroom and the new module stays small.
   assert.ok(panel.split('\n').length < 1000, 'body stays under the code-file ceiling');
-  assert.ok(panel.split('\n').length < 730, 'body keeps the round-176 headroom');
+  assert.ok(panel.split('\n').length <= 650, 'body keeps the round-187 playback-split headroom');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
+  assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
 });

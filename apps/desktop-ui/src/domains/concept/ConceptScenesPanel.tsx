@@ -1,7 +1,8 @@
 // The Scenes tray body, split out of `tray-display-bodies.tsx`. Shared state,
-// handlers, the menu model/dispatch and playback stay here; the header, list,
-// row, controls and overlay are display-only modules, and writes go through
-// the one command funnel so the commands own every refusal.
+// handlers and the menu model/dispatch stay here; the header, list, row,
+// controls and overlay are display-only modules, playback lives in its own
+// hook, and writes go through the one command funnel so the commands own every
+// refusal.
 import React, {
   useEffect,
   useRef,
@@ -36,7 +37,6 @@ import {
   scenePanelFailureReason,
   scenePanelFailureText,
   scenePlayAvailable,
-  scenePlayOrder,
   sceneRenamePanelCommand,
   sceneRenameProblemText,
   sceneRenameValidationError,
@@ -64,8 +64,7 @@ import { ScenesPanelHeader } from './ScenesPanelHeader.tsx';
 import { ScenesPanelList } from './ScenesPanelList.tsx';
 import { ScenesPanelActions } from './ScenesPanelActions.tsx';
 import { sceneRowFocusByKey } from './scene-row-focus.ts';
-import { useScenePlayInterval } from './ScenePlayInterval.tsx';
-import { scenePlayDelayTimeoutMs } from './scene-play-delay.ts';
+import { useScenesPlayback } from './useScenesPlayback.ts';
 import './concept-scenes-panel.css';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
 
@@ -122,102 +121,59 @@ export function ScenesBody() {
   const [renameDraft, setRenameDraft] = useState('');
   const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
   const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);
-  const [playing, setPlaying] = useState(false);
-  // The interval component owns its local state; the ref carries the latest valid value.
-  const {
-    draft: playDelayDraft,
-    error: playDelayError,
-    ref: playDelayRef,
-    onChange: changePlayDelay,
-    onBlur: normalizePlayDelayDraft,
-    onKeyDown: playDelayKeyDown,
-    onReset: resetPlayDelay,
-  } = useScenePlayInterval();
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
-  const playingRef = useRef(false);
-  const playTimerRef = useRef<number | null>(null);
-  const playQueueRef = useRef<readonly string[]>([]);
-  const playIndexRef = useRef(0);
-  const playAwaitingRef = useRef<string | null>(null);
-  const playConfirmedRef = useRef<string | null>(null);
-  const playSubmitRef = useRef<() => void>(() => {});
-  const playDocumentRef = useRef<string | null>(null);
-  const sceneNamesRef = useRef<readonly string[]>([]);
   const readSequenceRef = useRef(0);
+  const submitActionRef = useRef<
+    (kind: ScenePanelAction, rawName: string, rawTarget?: string) => boolean
+  >(() => false);
   const activeSnapshot = useSyncExternalStore(
     subscribeActiveScene,
     activeSceneSnapshot,
     activeSceneSnapshot,
   );
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
-  const documentRef = useRef<string | null>(documentLabel);
-  documentRef.current = documentLabel;
-  const clearPlayTimer = () => {
-    if (playTimerRef.current !== null) {
-      window.clearTimeout(playTimerRef.current);
-      playTimerRef.current = null;
-    }
-  };
-
-  // Session-local playback; a restore already accepted settles normally.
-  const stopPlayback = () => {
-    clearPlayTimer();
-    playingRef.current = false;
-    playQueueRef.current = [];
-    playIndexRef.current = 0;
-    playAwaitingRef.current = null;
-    playConfirmedRef.current = null;
-    setPlaying(false);
-  };
-  const scheduleNextPlayStep = () => {
-    if (!playingRef.current) return;
-    if (playIndexRef.current >= playQueueRef.current.length) {
-      stopPlayback();
-      return;
-    }
-    clearPlayTimer();
-    playTimerRef.current = window.setTimeout(() => {
-      playTimerRef.current = null;
-      if (!playingRef.current) return;
-      if (documentRef.current !== playDocumentRef.current) {
-        stopPlayback();
-        return;
-      }
-      playSubmitRef.current();
-    }, scenePlayDelayTimeoutMs(playDelayRef.current));
-  };
-  // A click outside Play/Stop ends playback before it reaches a row or the tabs.
-  useEffect(() => {
-    if (!playing) return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest('.concept-scenespanel__play') !== null) return;
-      stopPlayback();
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [playing]);
-
-  // Unmounting (closing the tray) drops the timer; StrictMode is unharmed.
-  useEffect(() => () => {
-    if (playTimerRef.current !== null) {
-      window.clearTimeout(playTimerRef.current);
-      playTimerRef.current = null;
-    }
-    playingRef.current = false;
-    playQueueRef.current = [];
-  }, []);
-
-  // Another surface (tabs, a reset, a fresh list) changed active: stop.
-  useEffect(() => {
-    if (!playingRef.current) return;
-    if (active !== null && active === playAwaitingRef.current) return;
-    if (playConfirmedRef.current !== null && active === playConfirmedRef.current) return;
-    if (active === null && playConfirmedRef.current === null
-      && activeSnapshot.document === documentRef.current) return;
-    stopPlayback();
-  }, [active, activeSnapshot]);
+  const scenes = state.answer?.scenes ?? [];
+  const hasAnswer = state.answer !== null;
+  const canScene = shell.canCommand('SCENE');
+  const actionBusy = pending !== null || shell.pending;
+  const ready = state.phase === 'ready' && hasAnswer;
+  const editing = renaming !== null || confirmDelete !== null || menu !== null;
+  const playAvailable = scenePlayAvailable({
+    canScene,
+    ready,
+    sceneCount: scenes.length,
+    busy: actionBusy,
+    editing,
+  });
+  const {
+    playing,
+    playingRef,
+    playAwaitingRef,
+    playConfirmedRef,
+    startPlayback,
+    stopPlayback,
+    scheduleNextPlayStep,
+    playDelayDraft,
+    playDelayError,
+    changePlayDelay,
+    normalizePlayDelayDraft,
+    playDelayKeyDown,
+    resetPlayDelay,
+  } = useScenesPlayback({
+    documentLabel,
+    scenes,
+    active,
+    activeSnapshot,
+    playAvailable,
+    submitActionRef,
+    onStart: () => {
+      setMenu(null);
+      setConfirmDelete(null);
+      setRenaming(null); setRenameDraft(''); setRenameProblem(null);
+      setProblem(null);
+    },
+  });
 
   // A new drawing starts with no local selection, draft or in-flight request.
   useEffect(() => {
@@ -363,14 +319,8 @@ export function ScenesBody() {
   if (documentLabel === null) {
     return <p className="concept-panel__hint">{t('concept.scenes.no_document')}</p>;
   }
-  const scenes = state.answer?.scenes ?? [];
-  const sceneNames = scenes.map(scene => scene.name);
-  sceneNamesRef.current = sceneNames;
-  const hasAnswer = state.answer !== null;
   const loading = state.phase === 'loading' || (state.phase === 'ready' && !hasAnswer);
   const errorReason = state.phase === 'error' ? state.reason : null;
-  const canScene = shell.canCommand('SCENE');
-  const actionBusy = pending !== null || shell.pending;
   const busy = actionBusy || playing;
   const addDisabled = !canScene || busy || state.phase !== 'ready' || !hasAnswer;
   const restoreDisabled = !canScene || busy;
@@ -390,15 +340,6 @@ export function ScenesBody() {
   const renameTitle = !canScene ? unavailableTitle
     : active === null || !activeInList ? t('concept.scenes.rename_unavailable')
       : updateDisabled ? unavailableTitle : t('concept.scenes.rename');
-  const ready = state.phase === 'ready' && hasAnswer;
-  const editing = renaming !== null || confirmDelete !== null || menu !== null;
-  const playAvailable = scenePlayAvailable({
-    canScene,
-    ready,
-    sceneCount: scenes.length,
-    busy: actionBusy,
-    editing,
-  });
   const playDisabled = !playing && !playAvailable;
   const playDisabledTitle = !canScene || !ready || actionBusy || editing
     ? unavailableTitle
@@ -483,6 +424,7 @@ export function ScenesBody() {
     });
     return true;
   };
+  submitActionRef.current = submitAction;
   const addScene = () => {
     const existing = scenes.map(scene => scene.name);
     submitAction('save', nextSceneName(existing, t('concept.scenes.default_name')));
@@ -633,40 +575,6 @@ export function ScenesBody() {
         setMenu(null);
         break;
     }
-  };
-  const submitPlayStep = () => {
-    if (!playingRef.current) return;
-    const order = playQueueRef.current;
-    const index = playIndexRef.current;
-    if (index >= order.length) {
-      stopPlayback();
-      return;
-    }
-    const target = order[index];
-    if (!sceneNamesRef.current.includes(target)) {
-      stopPlayback();
-      return;
-    }
-    playIndexRef.current = index + 1;
-    playAwaitingRef.current = target;
-    if (!submitAction('restore', target)) stopPlayback();
-  };
-  playSubmitRef.current = submitPlayStep;
-  const startPlayback = () => {
-    if (playingRef.current || !playAvailable) return;
-    clearPlayTimer();
-    setMenu(null);
-    setConfirmDelete(null);
-    setRenaming(null); setRenameDraft(''); setRenameProblem(null);
-    setProblem(null);
-    playQueueRef.current = scenePlayOrder(scenes, active);
-    playIndexRef.current = 0;
-    playAwaitingRef.current = null;
-    playConfirmedRef.current = null;
-    playDocumentRef.current = documentLabel;
-    playingRef.current = true;
-    setPlaying(true);
-    submitPlayStep();
   };
   const problemText = problem === null
     ? null

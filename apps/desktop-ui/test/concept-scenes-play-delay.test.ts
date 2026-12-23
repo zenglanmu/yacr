@@ -315,17 +315,23 @@ test('the shared local delay store notifies every subscriber and never writes ba
 
 test('the Scenes panel exposes a real editable interval next to Play and arms timers with the current value', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const helper = await readModule('domains/concept/scene-play-delay.ts');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
-  assert.ok(panel.includes("from './scene-play-delay.ts';"), 'panel imports the delay helper');
+  assert.ok(playback.includes("from './scene-play-delay.ts';"), 'the playback hook imports the delay helper');
   assert.ok(component.includes("from './scene-play-delay.ts';"), 'interval component imports the delay helper');
   for (const needle of [
     'useScenePlayInterval()',
     'ref: playDelayRef,',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
+  ]) {
+    assert.ok(playback.includes(needle), needle);
+  }
+  for (const needle of [
     'playing={playing}',
     'playDelayDraft={playDelayDraft}',
     'playDelayError={playDelayError}',
@@ -333,7 +339,6 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     'normalizePlayDelayDraft={normalizePlayDelayDraft}',
     'playDelayKeyDown={playDelayKeyDown}',
     'resetPlayDelay={resetPlayDelay}',
-    'scenePlayDelayTimeoutMs(playDelayRef.current)',
   ]) {
     assert.ok(body.includes(needle), needle);
   }
@@ -434,9 +439,9 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(keyDown.includes('normalizePlayDelayDraft();'));
 
   // The timer reads the latest valid ref every time it arms a frame.
-  const schedule = body.slice(
-    body.indexOf('const scheduleNextPlayStep = () => {'),
-    body.indexOf('// A click outside'),
+  const schedule = playback.slice(
+    playback.indexOf('const scheduleNextPlayStep = () => {'),
+    playback.indexOf('// A click outside'),
   );
   assert.ok(schedule.includes('}, scenePlayDelayTimeoutMs(playDelayRef.current));'));
   assert.ok(!schedule.includes('SCENE_PLAY_DELAY_MS'));
@@ -487,7 +492,8 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   ]) {
     assert.ok(!panel.includes(forbidden), forbidden);
   }
-  assert.ok(panel.split('\n').length < 730, 'panel keeps the round-176 headroom');
+  assert.ok(panel.split('\n').length <= 650, 'panel keeps the round-187 playback-split headroom');
+  assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
   assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'));
   assert.ok(!panel.includes('parseScenePlayDelayInput'));

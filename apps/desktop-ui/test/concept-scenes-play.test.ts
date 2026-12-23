@@ -110,7 +110,9 @@ test('the play controls are bilingual, user-facing and free of development wordi
 test('ScenesBody plays through the one restore funnel and waits for each accepted step', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
+  assert.ok(panel.includes("import { useScenesPlayback } from './useScenesPlayback.ts';"));
 
   for (const needle of [
     'const [playing, setPlaying] = useState(false);',
@@ -125,25 +127,30 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
     'playSubmitRef.current();',
     'const submitPlayStep = () => {',
     'playQueueRef.current = scenePlayOrder(scenes, active);',
-    "if (!submitAction('restore', target)) stopPlayback();",
+    "if (!submitActionRef.current('restore', target)) stopPlayback();",
+    'if (playTimerRef.current !== null) {',
+    "document.addEventListener('pointerdown', onPointerDown, true);",
+    "return () => document.removeEventListener('pointerdown', onPointerDown, true);",
+    'if (active !== null && active === playAwaitingRef.current) return;',
+  ]) {
+    assert.ok(playback.includes(needle), needle);
+  }
+  for (const needle of [
     'const playAvailable = scenePlayAvailable({',
     'const busy = actionBusy || playing;',
     'const playDisabled = !playing && !playAvailable;',
     "t('concept.scenes.play_hint')",
     "t('concept.scenes.play_disabled')",
     "t('concept.scenes.play_failed', { reason: scenePanelFailureReason(t, problem.failure) })",
-    'if (playTimerRef.current !== null) {',
-    "document.addEventListener('pointerdown', onPointerDown, true);",
-    "return () => document.removeEventListener('pointerdown', onPointerDown, true);",
-    'if (active !== null && active === playAwaitingRef.current) return;',
+    '} = useScenesPlayback({',
   ]) {
     assert.ok(body.includes(needle), needle);
   }
 
   // The last step stops playback: the queue index reaches the end.
-  const schedule = body.slice(
-    body.indexOf('const scheduleNextPlayStep = () => {'),
-    body.indexOf('// A click outside'),
+  const schedule = playback.slice(
+    playback.indexOf('const scheduleNextPlayStep = () => {'),
+    playback.indexOf('// A click outside'),
   );
   assert.ok(schedule.includes('if (playIndexRef.current >= playQueueRef.current.length) {'));
   assert.ok(schedule.indexOf('stopPlayback();') < schedule.indexOf('window.setTimeout('));
@@ -188,10 +195,10 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
   assert.ok(!body.includes('SCENE PLAY'));
   assert.ok(!body.includes('SCENE ANIMATION'));
   assert.ok(!body.includes('SCENE UPDATE'));
-  assert.equal(body.split("submitAction('restore', target)").length - 1, 1);
-  const submitPlay = body.slice(
-    body.indexOf('const submitPlayStep = () => {'),
-    body.indexOf('playSubmitRef.current = submitPlayStep;'),
+  assert.equal(playback.split("submitActionRef.current('restore', target)").length - 1, 1);
+  const submitPlay = playback.slice(
+    playback.indexOf('const submitPlayStep = () => {'),
+    playback.indexOf('playSubmitRef.current = submitPlayStep;'),
   );
   assert.ok(!submitPlay.includes('setActiveScene'));
   assert.ok(!submitPlay.includes('renameActiveScene'));
@@ -253,14 +260,16 @@ test('the play timer keeps the shared local interval and is still disabled while
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
-  // The Scenes body binds the shared-store hook; the interval component owns
+  // The playback hook binds the shared-store hook; the interval component owns
   // the subscription and the timer still reads the latest valid ref.
-  assert.ok(body.includes('useScenePlayInterval()'));
+  assert.ok(playback.includes('useScenePlayInterval()'));
+  assert.ok(!panel.includes('useScenePlayInterval()'));
   assert.ok(body.includes('playing={playing}'));
   assert.ok(actions.includes('disabled={playing}'));
-  assert.ok(body.includes('scenePlayDelayTimeoutMs(playDelayRef.current)'));
+  assert.ok(playback.includes('scenePlayDelayTimeoutMs(playDelayRef.current)'));
   assert.ok(component.includes('useSyncExternalStore('));
   assert.ok(component.includes('subscribeScenePlayDelay,'));
   assert.ok(component.includes('disabled={disabled}'));
@@ -272,6 +281,7 @@ test('the play timer keeps the shared local interval and is still disabled while
 
 test('playback cleanup covers buttons, tabs, closing the tray and document switches', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
   // The document-switch effect stops playback before resetting local state.
@@ -287,26 +297,26 @@ test('playback cleanup covers buttons, tabs, closing the tray and document switc
   );
   assert.ok(readCatch.includes('if (playingRef.current) stopPlayback();'));
   // The unmount cleanup clears the pending timer without touching the document.
-  const unmount = body.slice(
-    body.indexOf('// Unmounting (closing the tray)'),
-    body.indexOf('// Another surface'),
+  const unmount = playback.slice(
+    playback.indexOf('// Unmounting (closing the tray)'),
+    playback.indexOf('// Another surface'),
   );
   assert.ok(unmount.includes('window.clearTimeout(playTimerRef.current);'));
   assert.ok(unmount.includes('playingRef.current = false;'));
   assert.ok(!unmount.includes('submitCommand'));
   // Outside clicks end playback before the row/tab/other panel can act.
-  const outside = body.slice(
-    body.indexOf('// A click outside Play/Stop'),
-    body.indexOf('// Unmounting (closing the tray)'),
+  const outside = playback.slice(
+    playback.indexOf('// A click outside Play/Stop'),
+    playback.indexOf('// Unmounting (closing the tray)'),
   );
   assert.ok(outside.includes("document.addEventListener('pointerdown', onPointerDown, true);"));
   assert.ok(outside.includes("target.closest('.concept-scenespanel__play')"));
   assert.ok(outside.includes('stopPlayback();'));
   // A reset or another surface changing active stops; the initial unknown
   // active row on the bound document is not mistaken for an external change.
-  const activeEffect = body.slice(
-    body.indexOf('// Another surface'),
-    body.indexOf('// A new drawing starts'),
+  const activeEffect = playback.slice(
+    playback.indexOf('// Another surface'),
+    playback.indexOf('const submitPlayStep = () => {'),
   );
   assert.ok(activeEffect.includes('if (!playingRef.current) return;'));
   assert.ok(activeEffect.includes('active === playAwaitingRef.current'));

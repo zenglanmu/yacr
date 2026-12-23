@@ -1,10 +1,11 @@
 // Concept Scenes panel row split structure (round 161).
 //
-// The Scenes body keeps every piece of shared state, every handler, the
-// playback timer and the command funnel while the list and each scene row's
-// markup live in their own display-only module. This suite pins that module
-// boundary, the named exports, the import/render chain, the import set and the
-// line headroom so the row markup cannot drift back into the body.
+// The Scenes body keeps every piece of shared panel state, every handler and
+// the command funnel while the playback loop lives in its own hook and the
+// list and each scene row's markup live in their own display-only module.
+// This suite pins that module boundary, the named exports, the import/render
+// chain, the import set and the line headroom so the row markup cannot drift
+// back into the body.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -121,6 +122,7 @@ test('the Scenes row list is a named component imported and rendered by the body
 test('the row module is display-only, has an exact import set and no cycle back', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
 
   // The row module imports only React types, the i18n hook, the icon set and
   // the pure presentation helpers; it cannot reach the shell, the active store
@@ -186,10 +188,9 @@ test('the row module is display-only, has an exact import set and no cycle back'
     'const [renameDraft, setRenameDraft] = useState(\'\');',
     'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
     'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
-    'const [playing, setPlaying] = useState(false);',
-    'const playingRef = useRef(false);',
-    'const playTimerRef = useRef<number | null>(null);',
     'useSyncExternalStore(',
+    "import { useScenesPlayback } from './useScenesPlayback.ts';",
+    '} = useScenesPlayback({',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'const addScene = () => {',
     'const saveNamed = () => {',
@@ -203,6 +204,13 @@ test('the row module is display-only, has an exact import set and no cycle back'
     'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
     'const dismissRowMenu = (restoreFocus: boolean) => {',
     'const runRowMenu = (item: SceneTabMenuItem) => {',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [playing, setPlaying] = useState(false);',
+    'const playingRef = useRef(false);',
+    'const playTimerRef = useRef<number | null>(null);',
     'const submitPlayStep = () => {',
     'const startPlayback = () => {',
     'const stopPlayback = () => {',
@@ -210,11 +218,12 @@ test('the row module is display-only, has an exact import set and no cycle back'
     "document.addEventListener('pointerdown', onPointerDown, true);",
     'window.clearTimeout(playTimerRef.current);',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(playback.includes(needle), needle);
   }
 
   // Both files stay under the ceiling; the body keeps real headroom after the
   // row markup moved out, and the row module stays small.
-  assert.ok(panel.split('\n').length < 730, 'body keeps the round-176 headroom');
+  assert.ok(panel.split('\n').length <= 650, 'body keeps the round-187 playback-split headroom');
   assert.ok(row.split('\n').length < 1000, 'row module stays under the code-file ceiling');
+  assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
 });

@@ -1,11 +1,12 @@
 // Concept Scenes panel header/list/actions split structure (round 176).
 //
-// The Scenes body keeps every piece of shared state, every handler, the menu
-// model and its dispatch, playback and the one command funnel. The error/problem
-// alerts and add toolbar, the empty/loading state with the row list and truncated
-// note, and the custom-name/play/update/rename actions live in display-only
-// modules that only receive props and callbacks. This suite pins the exports,
-// the import/render chain, the exact import sets, the state ownership, the DOM
+// The Scenes body keeps every piece of shared panel state, every handler, the
+// menu model and its dispatch, and the one command funnel; playback state and
+// the interval binding live in its own hook. The error/problem alerts and add
+// toolbar, the empty/loading state with the row list and truncated note, and
+// the custom-name/play/update/rename actions live in display-only modules that
+// only receive props and callbacks. This suite pins the exports, the
+// import/render chain, the exact import sets, the state ownership, the DOM
 // contract and the line headroom so the markup cannot drift back into the body.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -337,6 +338,7 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
   const header = await readModule(HEADER);
   const list = await readModule(LIST);
   const actions = await readModule(ACTIONS);
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
 
   for (const needle of [
     "const [name, setName] = useState('');",
@@ -349,23 +351,11 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
     "const [renameDraft, setRenameDraft] = useState('');",
     'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
     'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
-    'const [playing, setPlaying] = useState(false);',
     'const pendingRef = useRef<PendingSceneAction | null>(null);',
-    'const playingRef = useRef(false);',
-    'const playTimerRef = useRef<number | null>(null);',
-    'const playQueueRef = useRef<readonly string[]>([]);',
-    'const playIndexRef = useRef(0);',
-    'const playAwaitingRef = useRef<string | null>(null);',
-    'const playConfirmedRef = useRef<string | null>(null);',
-    'const playSubmitRef = useRef<() => void>(() => {});',
-    'const playDocumentRef = useRef<string | null>(null);',
-    'const sceneNamesRef = useRef<readonly string[]>([]);',
     'const readSequenceRef = useRef(0);',
-    'const documentRef = useRef<string | null>(documentLabel);',
     'useSyncExternalStore(',
-    'const clearPlayTimer = () => {',
-    'const stopPlayback = () => {',
-    'const scheduleNextPlayStep = () => {',
+    "import { useScenesPlayback } from './useScenesPlayback.ts';",
+    '} = useScenesPlayback({',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'const addScene = () => {',
     'const saveNamed = () => {',
@@ -380,16 +370,37 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
     'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
     'const dismissRowMenu = (restoreFocus: boolean) => {',
     'const runRowMenu = (item: SceneTabMenuItem) => {',
-    'const submitPlayStep = () => {',
-    'const startPlayback = () => {',
     'const menuRow = menu === null',
     'const menuModel = menu !== null && menuRow !== null',
     'const menuMessage = menu !== null && menuRow !== null',
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 11, 'body keeps all panel state');
-  assert.equal((panel.match(/\buseRef[<(]/g) ?? []).length, 12, 'body keeps all panel refs');
+  for (const needle of [
+    'const [playing, setPlaying] = useState(false);',
+    'const playingRef = useRef(false);',
+    'const playTimerRef = useRef<number | null>(null);',
+    'const playQueueRef = useRef<readonly string[]>([]);',
+    'const playIndexRef = useRef(0);',
+    'const playAwaitingRef = useRef<string | null>(null);',
+    'const playConfirmedRef = useRef<string | null>(null);',
+    'const playSubmitRef = useRef<() => void>(() => {});',
+    'const playDocumentRef = useRef<string | null>(null);',
+    'const sceneNamesRef = useRef<readonly string[]>([]);',
+    'const documentRef = useRef<string | null>(documentLabel);',
+    'const clearPlayTimer = () => {',
+    'const stopPlayback = () => {',
+    'const scheduleNextPlayStep = () => {',
+    'const submitPlayStep = () => {',
+    'const startPlayback = () => {',
+  ]) {
+    assert.ok(playback.includes(needle), needle);
+  }
+  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 10, 'body keeps all panel state');
+  assert.equal((panel.match(/\buseRef[<(]/g) ?? []).length, 3, 'body keeps all panel refs');
+  assert.equal((playback.match(/\buseState[<(]/g) ?? []).length, 1, 'playback hook owns playing state');
+  assert.equal((playback.match(/\buseRef[<(]/g) ?? []).length, 10, 'playback hook owns playback refs');
+  assert.equal((playback.match(/\buseEffect\(/g) ?? []).length, 3, 'playback hook owns its effects');
   assert.equal(panel.split('readScenes(invoke)').length - 1, 1, 'one read site');
   assert.equal(panel.split('shell.submitCommand(').length - 1, 1, 'one funnel site');
   assert.ok(!panel.includes("invoke('"));
@@ -411,7 +422,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const actions = await readModule(ACTIONS);
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 600 && panelLines <= 720, `panel body ${panelLines} lines within 600-720`);
+  assert.ok(panelLines >= 580 && panelLines <= 650, `panel body ${panelLines} lines within 580-650`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
   for (const [name, source] of [['ScenesPanelHeader.tsx', header], ['ScenesPanelList.tsx', list], ['ScenesPanelActions.tsx', actions]]) {
     const lines = physicalLines(source);

@@ -171,6 +171,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const focus = await readModule('domains/concept/scene-row-focus.ts');
+  const playback = await readModule('domains/concept/useScenesPlayback.ts');
 
   assert.ok(source.includes("import { sceneRowFocusByKey } from './scene-row-focus.ts';"));
 
@@ -281,10 +282,14 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
     'onDeleteRequest={name => setConfirmDelete(name)}',
     "onConfirmDelete={name => { submitAction('delete', name); }}",
     'onCancelDelete={() => setConfirmDelete(null)}',
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
     'const startPlayback = () => {',
     'const stopPlayback = () => {',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(playback.includes(needle), needle);
   }
   assert.ok(
     actions.includes("{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}"),
@@ -314,9 +319,9 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
   assert.ok(!source.includes('runCommand'));
-  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 11);
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 12);
-  assert.ok(source.split('\n').length < 730, 'panel stays under its round-176 headroom');
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 10);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 3);
+  assert.ok(source.split('\n').length <= 650, 'panel stays under its round-187 playback-split headroom');
 });
 
 test('the navigation hint is bilingual and names no product or development term', async () => {
