@@ -1,0 +1,147 @@
+/* Docked named-tray columns: real flex columns beside the drawing area.
+   The rail owns the width and scroll, and each tray keeps the default tray's
+   panel section styles scoped through `.concept-tray--default`. */
+.workspace > .concept-docked-trays {
+  flex: 0 0 250px;
+  width: 250px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--sw-tray-bg, #f1f1f6);
+  color: var(--text);
+  font-size: 13px;
+}
+.concept-docked-trays--left {
+  border-right: 1px solid var(--sw-tray-border, #acacb0);
+}
+.concept-docked-trays--right {
+  border-left: 1px solid var(--sw-tray-border, #acacb0);
+}
+.concept-tray--default.concept-docked-tray {
+  flex: 0 0 auto;
+  width: 100%;
+  padding-right: 0;
+  overflow: visible;
+  background: var(--sw-tray-bg, #f1f1f6);
+  border-left: 0;
+  border-right: 0;
+}
+.concept-tray--default.concept-docked-tray + .concept-tray--default.concept-docked-tray {
+  border-top: 1px solid var(--sw-tray-border, #acacb0);
+}
+.concept-docked-tray__titlebar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--sw-tray-title-h, 29px);
+  min-height: var(--sw-tray-title-h, 29px);
+  padding: 0 5px 0 10px;
+  background: var(--sw-tray-bg, #f1f1f6);
+  border-bottom: 1px solid var(--sw-tray-border, #acacb0);
+  cursor: default;
+  user-select: none;
+}
+.concept-docked-tray__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--sw-tray-title-color, #464b52);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.concept-docked-tray__undock,
+.concept-docked-tray__close {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid var(--sw-tray-close-border, #aeb0b4);
+  border-radius: 2px;
+  background: linear-gradient(#fdfdfd, var(--sw-tray-close-bg, #fcfcfc));
+  color: var(--sw-tray-close-glyph, #42464a);
+  cursor: pointer;
+}
+.concept-docked-tray__undock:hover,
+.concept-docked-tray__close:hover {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+.concept-docked-tray__undock:focus-visible,
+.concept-docked-tray__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.concept-tray--default.concept-docked-tray .concept-docked-tray__body {
+  padding: 12px 12px 14px;
+  background: var(--sw-tray-body-bg, #f4f7fc);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.concept-docked-tray .concept-custom-tray__panel {
+  border-bottom: 1px solid var(--line-soft);
+}
+.concept-docked-tray .concept-tray__panel-head[draggable='true'] {
+  cursor: grab;
+}
+.concept-docked-tray .concept-tray__panel-head[draggable='true']:active {
+  cursor: grabbing;
+}
+.concept-docked-tray .concept-traymanager__drag-source {
+  opacity: 0.55;
+}
+.concept-docked-tray .concept-traymanager__drop-before {
+  box-shadow: inset 0 2px 0 0 #007ec0;
+}
+.concept-docked-tray .concept-traymanager__drop-after {
+  box-shadow: inset 0 -2px 0 0 #007ec0;
+}
+.concept-custom-tray__dock-item.is-current {
+  background: var(--sw-tray-menu-hover, #dbe8f5);
+  font-weight: 600;
+}
+.concept-manage-trays__dock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 10px;
+}
+.concept-manage-trays__dock-options {
+  display: flex;
+  gap: 4px;
+}
+.concept-manage-trays__dock-option {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #aeb0b4;
+  border-radius: 2px;
+  background: #fcfcfc;
+  color: #252a2e;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.concept-manage-trays__dock-option[aria-checked='true'] {
+  background: #dbe8f5;
+  border-color: #7fa6cf;
+  font-weight: 600;
+}
+.concept-manage-trays__dock-option:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}

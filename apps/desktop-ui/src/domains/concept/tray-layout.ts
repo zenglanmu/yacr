@@ -57,6 +57,9 @@ export interface ConceptTrayFloatingPosition {
   readonly y: number;
 }
 
+/** Where a named tray is docked: the left/right workspace edge, or floating. */
+export type ConceptTrayDock = 'left' | 'right' | null;
+
 /** One named, user-created tray. Its window position is optional until moved. */
 export interface ConceptTray {
   readonly id: string;
@@ -65,6 +68,8 @@ export interface ConceptTray {
   readonly position: ConceptTrayFloatingPosition | null;
   /** Whether the tray's window is shown (closing its window keeps the tray). */
   readonly visible: boolean;
+  /** Docked side in the workspace, or `null` for a floating window. */
+  readonly dock: ConceptTrayDock;
 }
 
 /** Which side of the target panel a dragged header will land on. */
@@ -158,6 +163,7 @@ function freezeTray(tray: ConceptTray): ConceptTray {
     panelIds: Object.freeze([...tray.panelIds]) as readonly string[],
     position,
     visible: tray.visible,
+    dock: tray.dock === 'left' || tray.dock === 'right' ? tray.dock : null,
   });
 }
 
@@ -685,6 +691,7 @@ export function createConceptTray(name?: string): string | null {
     panelIds: [],
     position: null,
     visible: true,
+    dock: null,
   };
   publish({
     trays: [...snapshot.trays, tray],
@@ -836,6 +843,7 @@ export function makeConceptTrayFromPanel(panelId: string, name?: string): string
     panelIds: [panelId],
     position,
     visible: true,
+    dock: null,
   };
   const positions = { ...snapshot.positions };
   delete positions[panelId];
@@ -874,6 +882,28 @@ export function setConceptTrayPosition(
     trays: snapshot.trays.map(entry => entry.id === id ? { ...entry, position: sanitized } : entry),
   }, { deferPersist: true });
   return true;
+}
+
+/**
+ * Dock one named tray to the left/right workspace edge, or undock it back to a
+ * floating window. Default Tray, unknown ids, invalid sides and a repeated
+ * value keep the snapshot identity and return `false`. The remembered floating
+ * position is kept so undocking returns the window where it was.
+ */
+export function setConceptTrayDock(id: string, dock: ConceptTrayDock): boolean {
+  const tray = customTray(id);
+  if (tray === undefined) return false;
+  if (dock !== 'left' && dock !== 'right' && dock !== null) return false;
+  if (tray.dock === dock) return false;
+  publish({
+    trays: snapshot.trays.map(entry => entry.id === id ? { ...entry, dock } : entry),
+  });
+  return true;
+}
+
+/** The visible named trays docked to one side, in creation order. */
+export function dockedConceptTrays(side: 'left' | 'right'): readonly ConceptTray[] {
+  return Object.freeze(snapshot.trays.filter(tray => tray.dock === side && tray.visible));
 }
 
 /** Bring one named tray window to the top of the named-tray stack. */

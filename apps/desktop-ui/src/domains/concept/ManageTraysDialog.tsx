@@ -40,12 +40,14 @@ import {
   conceptTrayNameTaken,
   createConceptTray,
   renameConceptTray,
+  setConceptTrayDock,
   setConceptTrayPanel,
   setConceptTrayVisible,
   subscribeConceptTrayLayout,
 } from './tray-layout.ts';
 import { suggestConceptTrayName } from './tray-names.ts';
 import './concept-manage-trays.css';
+import './concept-docked-trays.css';
 
 function ManageTraysWindow() {
   const { t } = useI18n();
@@ -437,17 +439,46 @@ function ManageTraysWindow() {
               {t('concept.trays.dialogs')}
             </div>
             {selectedCustom !== undefined ? (
-              <label className="concept-manage-trays__row concept-manage-trays__window-row">
-                <input
-                  type="checkbox"
-                  className="concept-manage-trays__check"
-                  checked={selectedCustom.visible}
-                  onChange={event => setConceptTrayVisible(selectedCustom.id, event.target.checked)}
-                />
-                <span className="concept-manage-trays__row-label">
-                  {t('concept.trays.show_tray')}
-                </span>
-              </label>
+              <>
+                <label className="concept-manage-trays__row concept-manage-trays__window-row">
+                  <input
+                    type="checkbox"
+                    className="concept-manage-trays__check"
+                    checked={selectedCustom.visible}
+                    onChange={event => setConceptTrayVisible(selectedCustom.id, event.target.checked)}
+                  />
+                  <span className="concept-manage-trays__row-label">
+                    {t('concept.trays.show_tray')}
+                  </span>
+                </label>
+                <div
+                  className="concept-manage-trays__dock"
+                  role="radiogroup"
+                  aria-label={t('concept.trays.dock_label')}
+                >
+                  <span className="concept-manage-trays__label">
+                    {t('concept.trays.dock_label')}
+                  </span>
+                  <div className="concept-manage-trays__dock-options">
+                    {([
+                      { dock: 'left', labelKey: 'concept.trays.dock_left' },
+                      { dock: 'right', labelKey: 'concept.trays.dock_right' },
+                      { dock: null, labelKey: 'concept.trays.dock_float' },
+                    ] as const).map(entry => (
+                      <button
+                        key={entry.dock ?? 'float'}
+                        type="button"
+                        role="radio"
+                        aria-checked={selectedCustom.dock === entry.dock}
+                        className="concept-manage-trays__dock-option"
+                        onClick={() => setConceptTrayDock(selectedCustom.id, entry.dock)}
+                      >
+                        {t(entry.labelKey)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             ) : null}
             <div
               className="concept-manage-trays__list"

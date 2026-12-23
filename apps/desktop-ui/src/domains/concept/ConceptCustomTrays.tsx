@@ -6,8 +6,9 @@
 // Manage Trays checkboxes or by dragging a panel title onto another tray's
 // drop zone. Right-clicking the title bar or a panel header opens this tray's
 // own panel list: checking a panel moves it into the named tray, unchecking
-// returns it to the Default Tray visible. The windows and their persistence
-// live in `tray-layout.ts`;
+// returns it to the Default Tray visible. A tray docked to a workspace edge is
+// rendered by `ConceptDockedTrays` instead, so this host only renders floating
+// trays. The windows and their persistence live in `tray-layout.ts`;
 // `ConceptDialogs` mounts this host independently of Default Tray visibility.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
@@ -24,13 +25,14 @@ import {
   moveConceptCustomTrayPanel,
   raiseConceptTray,
   reorderConceptCustomTrayPanel,
+  setConceptTrayDock,
   setConceptTrayPanelVisible,
   setConceptTrayPosition,
   setConceptTrayVisible,
   subscribeConceptTrayLayout,
   moveConceptPanelBetweenTrays,
 } from './tray-layout.ts';
-import type { ConceptTray, ConceptTrayDropPosition } from './tray-layout.ts';
+import type { ConceptTray, ConceptTrayDock, ConceptTrayDropPosition } from './tray-layout.ts';
 import {
   activeConceptTrayPanelDrag,
   activeConceptTrayPanelDragSource,
@@ -52,6 +54,12 @@ interface PointerDrag {
   readonly offsetY: number;
 }
 
+const DOCK_ROWS: readonly { readonly dock: ConceptTrayDock; readonly labelKey: string }[] = [
+  { dock: 'left', labelKey: 'concept.tray.dock_left' },
+  { dock: 'right', labelKey: 'concept.tray.dock_right' },
+  { dock: null, labelKey: 'concept.tray.dock_float' },
+];
+
 interface CustomTrayPanelProps {
   readonly panel: TrayPanel;
   readonly open: boolean;
@@ -66,7 +74,7 @@ interface CustomTrayPanelProps {
   readonly onMoveKey: (event: React.KeyboardEvent<HTMLElement>, id: string) => void;
 }
 
-function CustomTrayPanel({
+export function CustomTrayPanel({
   panel,
   open,
   dragging,
@@ -520,6 +528,24 @@ function CustomTrayWindow({
             </button>
           ))}
           <div className="ribbon-menu__separator" role="separator" />
+          {DOCK_ROWS.map(entry => (
+            <button
+              key={entry.dock ?? 'float'}
+              type="button"
+              role="menuitem"
+              data-dock={entry.dock ?? 'float'}
+              aria-current={tray.dock === entry.dock ? 'true' : undefined}
+              className={['concept-tray__menu-item', 'concept-custom-tray__dock-item', tray.dock === entry.dock ? 'is-current' : ''].filter(Boolean).join(' ')}
+              onClick={() => {
+                setConceptTrayDock(tray.id, entry.dock);
+                closeMenu();
+              }}
+            >
+              <span className="concept-tray__menu-check" aria-hidden="true">{tray.dock === entry.dock ? '✓' : ''}</span>
+              <span className="concept-tray__menu-label">{t(entry.labelKey)}</span>
+            </button>
+          ))}
+          <div className="ribbon-menu__separator" role="separator" />
           <button
             type="button"
             role="menuitem"
@@ -552,10 +578,10 @@ export function ConceptCustomTrays() {
   const ordered: ConceptTray[] = [];
   for (const id of layout.trayStack) {
     const tray = layout.trays.find(entry => entry.id === id);
-    if (tray !== undefined && tray.visible) ordered.push(tray);
+    if (tray !== undefined && tray.visible && tray.dock === null) ordered.push(tray);
   }
   for (const tray of layout.trays) {
-    if (tray.visible && !layout.trayStack.includes(tray.id)) ordered.push(tray);
+    if (tray.visible && tray.dock === null && !layout.trayStack.includes(tray.id)) ordered.push(tray);
   }
   if (ordered.length === 0) return null;
   return (

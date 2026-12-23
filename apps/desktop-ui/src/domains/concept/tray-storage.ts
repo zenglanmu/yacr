@@ -10,6 +10,7 @@
 // data. A blocked or throwing storage is a silent no-op.
 import type {
   ConceptTray,
+  ConceptTrayDock,
   ConceptTrayFloatingPosition,
   ConceptTrayLayoutSnapshot,
 } from './tray-layout.ts';
@@ -90,6 +91,11 @@ function parsePosition(value: unknown): ConceptTrayFloatingPosition | null {
   return { x: Math.max(0, x), y: Math.max(0, y) };
 }
 
+/** A stored dock side; a missing or unknown value falls back to floating. */
+function parseDock(value: unknown): ConceptTrayDock {
+  return value === 'left' || value === 'right' ? value : null;
+}
+
 function normalizedName(name: string): string {
   return name.trim().toLowerCase();
 }
@@ -128,6 +134,7 @@ function parseTray(
     panelIds: members,
     position: parsePosition(position),
     visible: typeof visible === 'boolean' ? visible : true,
+    dock: parseDock(candidate.dock),
   };
 }
 
@@ -147,6 +154,7 @@ function freezeSnapshot(state: {
       ? null
       : Object.freeze({ x: tray.position.x, y: tray.position.y }),
     visible: tray.visible,
+    dock: parseDock(tray.dock),
   }));
   const positions: Record<string, ConceptTrayFloatingPosition> = {};
   for (const [id, position] of Object.entries(state.positions)) {
@@ -187,6 +195,7 @@ export function serializeConceptTrayStorage(snapshot: ConceptTrayLayoutSnapshot)
         ? null
         : { x: tray.position.x, y: tray.position.y },
       visible: tray.visible,
+      dock: parseDock(tray.dock),
     })),
     trayStack: [...snapshot.trayStack],
   });

@@ -96,6 +96,7 @@ test('createTray assigns unique ids and fallback names, and rejects duplicates',
   assert.deepEqual([...trayById(first)?.panelIds], []);
   assert.equal(trayById(first)?.position, null);
   assert.equal(trayById(first)?.visible, true);
+  assert.equal(trayById(first)?.dock, null, 'a new named tray starts floating');
   assert.deepEqual([...conceptTrayStack()], [first]);
 
   const fallbackOne = createConceptTray();
@@ -283,6 +284,7 @@ test('Make Tray turns a floating panel into a named tray at its position', () =>
   assert.deepEqual([...trayById(id)?.panelIds], ['concept.scenes']);
   assert.deepEqual(trayById(id)?.position, { x: 40, y: 50 });
   assert.equal(trayById(id)?.visible, true);
+  assert.equal(trayById(id)?.dock, null, 'Make Tray keeps the new tray floating');
   assert.equal(conceptTrayForPanel('concept.scenes'), id);
   assert.equal(makeConceptTrayFromPanel('concept.scenes', 'Again'), null);
 

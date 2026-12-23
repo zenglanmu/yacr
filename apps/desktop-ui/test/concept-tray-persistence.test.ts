@@ -75,6 +75,7 @@ function sampleLayout() {
       panelIds: [IDS[2]],
       position: { x: 3, y: 4 },
       visible: false,
+      dock: null,
     }],
     trayStack: ['tray-1'],
   };

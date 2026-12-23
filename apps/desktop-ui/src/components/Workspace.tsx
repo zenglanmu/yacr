@@ -67,6 +67,7 @@ import { UcsIcon } from './UcsIcon.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
+import { ConceptDockedTrays } from '../domains/concept/ConceptDockedTrays.tsx';
 import { PluginSidebar } from './PluginSidebar.tsx';
 import { useActiveSidebarId } from '../plugins/ui-plugins.ts';
 
@@ -178,6 +179,11 @@ export function Workspace() {
         {showStart ? <StartPanel /> : null}
       </div>
       {slotsDesktop && !viewer && !showStart ? <DomainToolbar /> : null}
+      {/* Docked concept named trays are real flex columns: the left rail sits
+          between the tool column and the canvas, so the canvas keeps its own
+          width instead of being overlapped. An empty side renders nothing. */}
+      {slotsDesktop && !viewer && !showStart && renderedDomainId === 'concept'
+        ? <ConceptDockedTrays side="left" /> : null}
       {/* The profile owns which edge the tray takes: `bim` renders it before the
           canvas (Revit's left dock), `concept` after it (SketchUp's right default
           tray). One component either way — only the flex order and the border
@@ -293,6 +299,8 @@ export function Workspace() {
         </div>
         {showQuickProperties ? <QuickPropertiesWindow /> : null}
       </div>
+      {slotsDesktop && !viewer && !showStart && renderedDomainId === 'concept'
+        ? <ConceptDockedTrays side="right" /> : null}
       {slotsDesktop && !viewer && !showStart && traySide === 'right' ? <DomainTray side="right" /> : null}
       {!viewer && activeSidebar !== null ? <PluginSidebar /> : null}
       {/* The compact BIM sheet: the same panel as a bottom sheet, because the
