@@ -24,7 +24,7 @@ import { CONCEPT_TRAY } from '../src/domains/concept/tray.ts';
 import { CONCEPT_SHORTCUTS, conceptShortcut } from '../src/domains/concept/shortcuts.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { splitCommandText } from '../src/commands/command-text.ts';
-import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
+import { ARGUMENT_COMMANDS, LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
 import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
@@ -183,7 +183,8 @@ test('every item is either exactly one dispatch token or an explicit pending sen
       const known = knownCommands.has(split.text)
         || local.has(split.text)
         || knownCommands.has(split.name)
-        || local.has(split.name);
+        || local.has(split.name)
+        || (split.argument !== null && ARGUMENT_COMMANDS[split.name] !== undefined);
       assert.ok(known, `${item.id}: unknown command ${item.command}`);
     }
     if (typeof item.standardView === 'string') {
