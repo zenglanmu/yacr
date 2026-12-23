@@ -801,3 +801,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **顶栏仓库图标**：Getting Started 在 FIT 后、Extension Manager 前加入共享 pending
   的 3D Warehouse/Extension Warehouse 图标（禁用中性“此版本中不可用。”），与 Window
   菜单共享同一 pending 对象；不入左栏/命令目录/快捷键/Help，无假动作。
+
+### 6.36 第三十七轮（2026-12-23）
+
+- **Materials/Styles 画廊键盘导航**：材质与样式 tile 网格支持方向键/Home/End 本地焦点
+  移动（按列 clamp 不绕回、跳过禁用/不存在项），Enter/Space 保持原生 click 执行一次
+  选择/切换；仅绑定 tile 网格、不影响表单/其它控件；无新命令/IPC/状态。
