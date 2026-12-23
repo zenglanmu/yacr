@@ -192,64 +192,69 @@ test('the editable gate and Apply disable without a document, units or changes',
 });
 
 test('the Units page edits through the shared shell submit funnel, never a fake write', async () => {
-  const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const page = await readModule('domains/concept/ConceptModelInfoUnitsPage.tsx');
   const helper = await readModule('domains/concept/model-info-units.ts');
   assert.ok(helper.includes('unitsDialogPlan('), 'the real UNITS plan is reused');
   assert.ok(helper.includes('unitsDraft('), 'the real UNITS draft is reused');
-  assert.ok(source.includes("import { unitsDraft } from '../../cad/units-dialog.ts';"));
-  assert.ok(source.includes('modelInfoUnitsPlan(units, activeDraft)'));
-  assert.ok(source.includes('modelInfoUnitsDraft(units)'));
-  assert.ok(source.includes('for (const line of plan.commands) await shell.submitCommand(line);'));
-  assert.ok(source.includes("t('units_dialog.error.failed'"));
-  assert.ok(source.includes('if (!plan || plan.errorKey !== null || !plan.changed || busy) return;'));
-  assert.ok(source.includes('setDraft(null)'));
-  assert.ok(source.includes('role="alert"'));
-  const unitsStart = source.indexOf('function UnitsPage');
-  const unitsEnd = source.indexOf('function renderPage');
+  assert.ok(dialog.includes("import { unitsDraft } from '../../cad/units-dialog.ts';"));
+  assert.ok(dialog.includes('modelInfoUnitsPlan(units, activeDraft)'));
+  assert.ok(dialog.includes('modelInfoUnitsDraft(units)'));
+  assert.ok(dialog.includes('for (const line of plan.commands) await shell.submitCommand(line);'));
+  assert.ok(dialog.includes("t('units_dialog.error.failed'"));
+  assert.ok(dialog.includes('if (!plan || plan.errorKey !== null || !plan.changed || busy) return;'));
+  assert.ok(dialog.includes('setDraft(null)'));
+  assert.ok(page.includes('role="alert"'));
+  assert.ok(page.includes('onClick={() => { void onApply(); }}'));
+  assert.equal(page.includes('submitCommand'), false, 'the display page only calls the callback');
+  const unitsStart = dialog.indexOf('function UnitsPage');
+  const unitsEnd = dialog.indexOf('function renderPage');
   assert.ok(unitsStart >= 0 && unitsEnd > unitsStart);
   assert.equal(
-    source.slice(unitsStart, unitsEnd).includes('runCommand('),
+    dialog.slice(unitsStart, unitsEnd).includes('runCommand('),
     false,
     'the Units page uses the awaiting submit funnel',
   );
-  assert.equal(source.includes('modelInfoUnits(status)'), false, 'the read-only rows are gone');
-  assert.equal(source.includes('units.formatRows'), false);
-  assert.equal(source.includes('createPortal'), false);
-  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
+  assert.equal(dialog.includes('modelInfoUnits(status)'), false, 'the read-only rows are gone');
+  assert.equal(dialog.includes('units.formatRows'), false);
+  assert.equal(dialog.includes('createPortal'), false);
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(page), false, 'no hardcoded CJK');
 });
 
 test('the Units page stays disabled without a document or real units block', async () => {
-  const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  assert.ok(source.includes("const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;"));
-  assert.ok(source.includes('const disabled = busy || !editable || activeDraft === null;'));
-  assert.ok(source.includes('const applyDisabled = modelInfoUnitsApplyDisabled(editable, plan, busy);'));
-  assert.ok(source.includes('modelInfoUnitsEditable(hasDocument, units)'));
-  assert.ok(source.includes("t('units_dialog.no_document')"));
-  assert.ok(source.includes("t('concept.model_info.units.unavailable')"));
-  assert.ok(source.includes('disabled={applyDisabled}'));
-  assert.ok(source.includes('disabled={disabled}'));
-  assert.ok(source.includes("t('concept.model_info.units.apply_no_changes')"));
-  assert.ok(source.includes('aria-busy={busy || undefined}'));
-  assert.equal(source.includes('options={lengthFormatOptions}'), true);
+  const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const page = await readModule('domains/concept/ConceptModelInfoUnitsPage.tsx');
+  assert.ok(dialog.includes("const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;"));
+  assert.ok(dialog.includes('const disabled = busy || !editable || activeDraft === null;'));
+  assert.ok(dialog.includes('const applyDisabled = modelInfoUnitsApplyDisabled(editable, plan, busy);'));
+  assert.ok(dialog.includes('modelInfoUnitsEditable(hasDocument, units)'));
+  assert.ok(dialog.includes("t('units_dialog.no_document')"));
+  assert.ok(dialog.includes("t('concept.model_info.units.unavailable')"));
+  assert.ok(page.includes('disabled={applyDisabled}'));
+  assert.ok(page.includes('disabled={disabled}'));
+  assert.ok(dialog.includes("t('concept.model_info.units.apply_no_changes')"));
+  assert.ok(page.includes('aria-busy={busy || undefined}'));
+  assert.equal(page.includes('options={lengthFormatOptions}'), true);
 
-  const areaStart = source.indexOf('labelKey="concept.model_info.units.area"');
-  const areaEnd = source.indexOf('/>', areaStart);
-  const area = source.slice(areaStart, areaEnd);
+  const areaStart = page.indexOf('labelKey="concept.model_info.units.area"');
+  const areaEnd = page.indexOf('/>', areaStart);
+  const area = page.slice(areaStart, areaEnd);
   assert.ok(areaStart >= 0 && areaEnd > areaStart);
   assert.ok(area.includes('value=""'), 'Area shows no invented value');
-  assert.ok(area.includes('options={UNAVAILABLE_OPTIONS}'));
+  assert.ok(area.includes('options={unavailableOptions}'));
   assert.ok(area.includes('disabled'));
   assert.ok(area.includes('title={unavailableTitle}'));
-  const volumeStart = source.indexOf('labelKey="concept.model_info.units.volume"');
-  const volumeEnd = source.indexOf('/>', volumeStart);
-  const volume = source.slice(volumeStart, volumeEnd);
+  const volumeStart = page.indexOf('labelKey="concept.model_info.units.volume"');
+  const volumeEnd = page.indexOf('/>', volumeStart);
+  const volume = page.slice(volumeStart, volumeEnd);
   assert.ok(volume.includes('value=""'), 'Volume shows no invented value');
   assert.ok(volume.includes('disabled'));
-  assert.ok(source.includes('concept.model_info.units.enable_length_snapping'));
-  assert.ok(source.includes('concept.model_info.units.enable_angle_snapping'));
-  assert.ok(source.includes('concept.model_info.units.display_units_format'));
-  assert.ok(source.includes('concept.model_info.units.force_display_zero'));
-  assert.ok(source.includes("'concept.model_info.units.length_unit_unset'"));
+  assert.ok(page.includes('concept.model_info.units.enable_length_snapping'));
+  assert.ok(page.includes('concept.model_info.units.enable_angle_snapping'));
+  assert.ok(page.includes('concept.model_info.units.display_units_format'));
+  assert.ok(page.includes('concept.model_info.units.force_display_zero'));
+  assert.ok(dialog.includes("'concept.model_info.units.length_unit_unset'"));
 });
 
 test('every Units catalog key exists in both locales without development copy', async () => {

@@ -599,6 +599,7 @@ test('the File helper and dialog stay free of product branding and development w
     'domains/concept/ConceptModelInfoCreditsPage.tsx',
     'domains/concept/ConceptModelInfoRenderingPage.tsx',
     'domains/concept/ConceptModelInfoStatisticsPage.tsx',
+    'domains/concept/ConceptModelInfoUnitsPage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);

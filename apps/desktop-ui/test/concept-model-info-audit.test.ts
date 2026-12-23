@@ -218,6 +218,6 @@ test('the dialog stays under the code-file ceiling', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const lines = source.split('\n').length;
   assert.ok(lines < 1000, `ConceptModelInfoDialog.tsx has ${lines} lines`);
-  assert.ok(lines >= 500, `ConceptModelInfoDialog.tsx has ${lines} lines, expected >= 500`);
-  assert.ok(lines <= 620, `ConceptModelInfoDialog.tsx has ${lines} lines, expected <= 620`);
+  assert.ok(lines >= 400, `ConceptModelInfoDialog.tsx has ${lines} lines, expected >= 400`);
+  assert.ok(lines <= 520, `ConceptModelInfoDialog.tsx has ${lines} lines, expected <= 520`);
 });

@@ -487,6 +487,7 @@ test('the new Credits and Rendering files stay free of branding and development 
     'domains/concept/ConceptModelInfoCreditsPage.tsx',
     'domains/concept/ConceptModelInfoRenderingPage.tsx',
     'domains/concept/ConceptModelInfoStatisticsPage.tsx',
+    'domains/concept/ConceptModelInfoUnitsPage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);

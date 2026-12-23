@@ -299,8 +299,8 @@ test('the page files stay free of branding, development wording and hardcoded CJ
 
 test('the dialog enters the target band and every page stays under the ceiling', async () => {
   const dialogLines = (await readDialog()).split('\n').length;
-  assert.ok(dialogLines >= 500, `dialog has ${dialogLines} lines, expected >= 500`);
-  assert.ok(dialogLines <= 620, `dialog has ${dialogLines} lines, expected <= 620`);
+  assert.ok(dialogLines >= 400, `dialog has ${dialogLines} lines, expected >= 400`);
+  assert.ok(dialogLines <= 520, `dialog has ${dialogLines} lines, expected <= 520`);
   for (const page of PAGES) {
     const lines = (await readModule(`domains/concept/${page.file}`)).split('\n').length;
     assert.ok(lines < 1000, `${page.file} has ${lines} lines`);

@@ -229,6 +229,7 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   const creditsPage = await readModule('domains/concept/ConceptModelInfoCreditsPage.tsx');
   const renderingPage = await readModule('domains/concept/ConceptModelInfoRenderingPage.tsx');
   const statisticsPage = await readModule('domains/concept/ConceptModelInfoStatisticsPage.tsx');
+  const unitsPage = await readModule('domains/concept/ConceptModelInfoUnitsPage.tsx');
   assert.match(source, /export function ConceptModelInfoDialog\(\)/);
   assert.match(source, /useSyncExternalStore\(/);
   assert.match(source, /subscribeConceptModelInfoDialog/);
@@ -256,7 +257,7 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.ok(!source.includes('function DimensionsPage'), 'the dimensions page is its own module');
   assert.ok(!source.includes('function TextPage'), 'the text page is its own module');
   const rendered =
-    `${source}\n${sidebar}\n${staticPages}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}\n${creditsPage}\n${renderingPage}\n${statisticsPage}`;
+    `${source}\n${sidebar}\n${staticPages}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}\n${creditsPage}\n${renderingPage}\n${statisticsPage}\n${unitsPage}`;
   for (const groupKey of [
     'concept.model_info.animation.scene_transitions',
     'concept.model_info.animation.scene_delay',
@@ -326,6 +327,7 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/ConceptModelInfoCreditsPage.tsx',
     'domains/concept/ConceptModelInfoRenderingPage.tsx',
     'domains/concept/ConceptModelInfoStatisticsPage.tsx',
+    'domains/concept/ConceptModelInfoUnitsPage.tsx',
     'domains/concept/model-info-components.ts',
     'domains/concept/model-info-credits.ts',
     'domains/concept/model-info-rendering.ts',

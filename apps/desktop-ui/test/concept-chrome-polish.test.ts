@@ -59,6 +59,7 @@ const MODIFIED_FILES = [
   'domains/concept/ConceptCustomTrays.tsx',
   'domains/concept/CustomTrayPanel.tsx',
   'domains/concept/CustomTrayMenu.tsx',
+  'domains/concept/ConceptModelInfoUnitsPage.tsx',
 ];
 const BRAND = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bADR\b|\bcontract\b|\bstub\b/i;
 

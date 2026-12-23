@@ -1,4 +1,5 @@
-// Concept Model Info dialog split structure (round 148, page split round 178).
+// Concept Model Info dialog split structure (round 148, page split round 178,
+// page-display split round 183).
 //
 // The window keeps every piece of shared state (open flag and active category
 // from the shared store, tab refs, focus movement, Escape handling, and the
@@ -16,6 +17,7 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   const controls = await readModule('domains/concept/ConceptModelInfoControls.tsx');
   const sidebar = await readModule('domains/concept/ConceptModelInfoSidebar.tsx');
   const staticPages = await readModule('domains/concept/ConceptModelInfoStaticPages.tsx');
+  const unitsPage = await readModule('domains/concept/ConceptModelInfoUnitsPage.tsx');
 
   // The host entry keeps its single named export.
   assert.match(dialog, /export function ConceptModelInfoDialog\(\)/);
@@ -54,11 +56,19 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   assert.doesNotMatch(dialog, /function ConceptModelInfoSidebar\b/);
 
   // The dialog imports and renders the extracted modules with explicit props.
+  // The Units page display is its own module and imports the shared controls.
+  assert.match(unitsPage, /export function ConceptModelInfoUnitsPage\(/);
   assert.ok(
-    dialog.includes(
+    unitsPage.includes(
       "import { DisabledCheck, Group } from './ConceptModelInfoControls.tsx';",
     ),
   );
+  assert.ok(
+    dialog.includes(
+      "import { ConceptModelInfoUnitsPage } from './ConceptModelInfoUnitsPage.tsx';",
+    ),
+  );
+  assert.ok(dialog.includes('<ConceptModelInfoUnitsPage'));
   assert.ok(
     dialog.includes(
       "import {\n  AnimationPage,\n  ClassificationsPage,\n  GeoPage,\n} from './ConceptModelInfoStaticPages.tsx';",
@@ -80,6 +90,8 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   assert.ok(dialog.includes('return <ClassificationsPage t={t} />;'));
   assert.ok(dialog.includes("case 'geo-location':"));
   assert.ok(dialog.includes('return <GeoPage t={t} />;'));
+  assert.ok(dialog.includes("case 'units':"));
+  assert.ok(dialog.includes('return <UnitsPage t={t} status={status} />;'));
 
   // The extracted modules import only the shared types and pure helpers they
   // render from; none of them reaches back into the dialog.
@@ -94,10 +106,16 @@ test('the dialog keeps its public entry and mounts the extracted display modules
     './scene-play-delay.ts',
   ]);
   assert.deepEqual(importsOf(sidebar), ['../../i18n.ts', './model-info.ts', 'react']);
+  assert.deepEqual(importsOf(unitsPage), [
+    '../../cad/units-dialog.ts',
+    '../../i18n.ts',
+    './ConceptModelInfoControls.tsx',
+  ]);
   for (const [name, source] of [
     ['ConceptModelInfoControls.tsx', controls],
     ['ConceptModelInfoStaticPages.tsx', staticPages],
     ['ConceptModelInfoSidebar.tsx', sidebar],
+    ['ConceptModelInfoUnitsPage.tsx', unitsPage],
   ]) {
     assert.doesNotMatch(
       source,
@@ -112,6 +130,7 @@ test('the dialog keeps its public entry and mounts the extracted display modules
       'ConceptModelInfoControls',
       'ConceptModelInfoStaticPages',
       'ConceptModelInfoSidebar',
+      'ConceptModelInfoUnitsPage',
     ]) {
       assert.ok(!helper.includes(component), `${name}: no cycle to ${component}`);
     }
@@ -125,6 +144,7 @@ test('the dialog keeps its public entry and mounts the extracted display modules
     ['ConceptModelInfoControls.tsx', controls],
     ['ConceptModelInfoStaticPages.tsx', staticPages],
     ['ConceptModelInfoSidebar.tsx', sidebar],
+    ['ConceptModelInfoUnitsPage.tsx', unitsPage],
   ]) {
     for (const forbidden of [
       'useState',
@@ -172,6 +192,8 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   assert.ok(staticPages.includes('DisabledSpinbox'));
   assert.ok(staticPages.includes('DisabledCheck'));
   assert.ok(staticPages.includes('DisabledButton'));
+  assert.ok(unitsPage.includes('UnitsSelect'));
+  assert.ok(unitsPage.includes('DisabledCheck'));
   assert.ok(controls.includes("concept.model_info.unavailable"));
   assert.ok(controls.includes('readOnly'));
   assert.ok(controls.includes('disabled'));
@@ -223,12 +245,13 @@ test('the dialog keeps the shared window state and the editable Units page', asy
   // The split keeps every file under the code-file ceiling and the dialog in
   // the intended target band after the page split.
   const dialogLines = dialog.split('\n').length;
-  assert.ok(dialogLines >= 500, `dialog has ${dialogLines} lines, expected >= 500`);
-  assert.ok(dialogLines <= 620, `dialog has ${dialogLines} lines, expected <= 620`);
+  assert.ok(dialogLines >= 400, `dialog has ${dialogLines} lines, expected >= 400`);
+  assert.ok(dialogLines <= 520, `dialog has ${dialogLines} lines, expected <= 520`);
   for (const name of [
     'ConceptModelInfoControls.tsx',
     'ConceptModelInfoStaticPages.tsx',
     'ConceptModelInfoSidebar.tsx',
+    'ConceptModelInfoUnitsPage.tsx',
     'ConceptModelInfoCreditsPage.tsx',
     'ConceptModelInfoRenderingPage.tsx',
     'ConceptModelInfoStatisticsPage.tsx',
