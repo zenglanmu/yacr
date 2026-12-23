@@ -132,6 +132,159 @@ export function conceptTagsDraftError(
   return { ...form, draftError: key };
 }
 
+/** The two colour spellings the Tags editor accepts from the host's layer grammar. */
+export type ConceptTagColorField = 'aci' | 'hex';
+
+/**
+ * The open inline colour editor for one tag row.
+ *
+ * A layer colour carries two independent facts, the ACI index and the sRGB
+ * triple, and the host never derives one from the other. The draft keeps the
+ * host's initial facts and both text fields, plus which control the user edited
+ * last. While `source` is `null` nothing has been chosen: opening the editor
+ * and pressing Apply writes nothing. Editing the hex field or picking a true
+ * colour is an explicit RGB choice (the host stores `aci = None`); editing the
+ * ACI field is an explicit index choice (the host stores both facts).
+ */
+export interface ConceptTagColorDraft {
+  /** The host-reported name of the row being edited. */
+  readonly layer: string;
+  /** The host-reported index, `null` for a true colour (or when none was reported). */
+  readonly initialAci: number | null;
+  /** The host-reported `#rrggbb`, lowercased, or `''` when none was usable. */
+  readonly initialRgb: string;
+  /** The index field text (prefilled `aci:N` when the row has an index). */
+  readonly aciText: string;
+  /** The true-colour field text (prefilled from the row's hex). */
+  readonly hexText: string;
+  /** Which field the user changed last; `null` means untouched (no write). */
+  readonly source: ConceptTagColorField | null;
+  /** A local refusal catalog key, or `null`. */
+  readonly errorKey: string | null;
+}
+
+const CONCEPT_TAG_HEX = /^#[0-9a-f]{6}$/i;
+const CONCEPT_TAG_ACI = /^(?:aci:)?(\d+)$/i;
+
+/** The canonical `#RRGGBB` a true-colour field spells, or `null` when it is not one. */
+export function conceptTagColorParseHex(text: string): string | null {
+  const value = text.trim();
+  if (!CONCEPT_TAG_HEX.test(value)) return null;
+  return `#${value.slice(1).toUpperCase()}`;
+}
+
+/**
+ * The ACI index (`1..=255`) an index field spells, or `null`.
+ *
+ * Both `aci:7` and a bare `7` are accepted as spellings of the same host value;
+ * `0` (ByBlock) and `256` (ByLayer) are symbolic and refused, as are the words
+ * `ByLayer` / `ByBlock` themselves — a layer has nothing to inherit from.
+ */
+export function conceptTagColorParseAci(text: string): number | null {
+  const match = CONCEPT_TAG_ACI.exec(text.trim());
+  if (match === null) return null;
+  const index = Number(match[1]);
+  if (!Number.isSafeInteger(index) || index < 1 || index > 255) return null;
+  return index;
+}
+
+/** Open the colour editor on one host row, with the row's own facts prefilled. */
+export function conceptTagsBeginColorEdit(
+  row: Pick<LayerRow, 'name' | 'color'>,
+): ConceptTagColorDraft {
+  const rawAci = row.color.aci;
+  const aci = typeof rawAci === 'number'
+    && Number.isSafeInteger(rawAci)
+    && rawAci >= 1
+    && rawAci <= 255
+    ? rawAci
+    : null;
+  const hex = conceptTagColorParseHex(typeof row.color.rgb === 'string' ? row.color.rgb : '');
+  const rgb = hex === null ? '' : hex.toLowerCase();
+  return {
+    layer: row.name,
+    initialAci: aci,
+    initialRgb: rgb,
+    aciText: aci === null ? '' : `aci:${aci}`,
+    hexText: rgb,
+    source: null,
+    errorKey: null,
+  };
+}
+
+/** One text field changed: it becomes the user's explicit colour choice. */
+export function conceptTagsColorText(
+  draft: ConceptTagColorDraft,
+  field: ConceptTagColorField,
+  text: string,
+): ConceptTagColorDraft {
+  return field === 'aci'
+    ? { ...draft, aciText: text, source: 'aci', errorKey: null }
+    : { ...draft, hexText: text, source: 'hex', errorKey: null };
+}
+
+/**
+ * The native colour input picked a true colour: canonicalise it into the hex
+ * field and mark the choice as RGB. A string the grammar cannot take is ignored
+ * (the native control reports `#rrggbb`, so this is a guard, not a path).
+ */
+export function conceptTagsColorPickHex(
+  draft: ConceptTagColorDraft,
+  raw: string,
+): ConceptTagColorDraft {
+  const hex = conceptTagColorParseHex(raw);
+  if (hex === null) return draft;
+  return { ...draft, hexText: hex, source: 'hex', errorKey: null };
+}
+
+/** Record (or clear) a local refusal key on the open colour draft. */
+export function conceptTagsColorDraftError(
+  draft: ConceptTagColorDraft,
+  key: string | null,
+): ConceptTagColorDraft {
+  return { ...draft, errorKey: key };
+}
+
+/** What the native colour control shows: a valid hex field, else the row's own hex. */
+export function conceptTagsColorPickerValue(draft: ConceptTagColorDraft): string {
+  const hex = conceptTagColorParseHex(draft.hexText);
+  if (hex !== null) return hex.toLowerCase();
+  return draft.initialRgb !== '' ? draft.initialRgb : '#000000';
+}
+
+/** What Apply would do: write one legal wire value, do nothing, or refuse locally. */
+export type ConceptTagColorPlan =
+  | { readonly kind: 'write'; readonly layer: string; readonly value: string }
+  | { readonly kind: 'noop'; readonly why: 'untouched' | 'unchanged' }
+  | { readonly kind: 'invalid'; readonly errorKey: string };
+
+/**
+ * Decide the one colour write (if any) for the open draft.
+ *
+ * `aci:{n}` and `#RRGGBB` are the host's own two colour spellings; no ACI is
+ * inferred from a hex and no hex is invented for an index. A true-colour choice
+ * on a row that currently carries an index is still a write even when the hex
+ * paints the same colour, because the host then stores `aci = None` — that is
+ * the user's explicit RGB choice, not a silent conversion.
+ */
+export function conceptTagsColorPlan(draft: ConceptTagColorDraft): ConceptTagColorPlan {
+  if (draft.source === 'aci') {
+    const index = conceptTagColorParseAci(draft.aciText);
+    if (index === null) return { kind: 'invalid', errorKey: 'concept.tags.color_invalid_aci' };
+    if (index === draft.initialAci) return { kind: 'noop', why: 'unchanged' };
+    return { kind: 'write', layer: draft.layer, value: `aci:${index}` };
+  }
+  if (draft.source === 'hex') {
+    const hex = conceptTagColorParseHex(draft.hexText);
+    if (hex === null) return { kind: 'invalid', errorKey: 'concept.tags.color_invalid_hex' };
+    if (draft.initialAci === null && hex.toLowerCase() === draft.initialRgb) {
+      return { kind: 'noop', why: 'unchanged' };
+    }
+    return { kind: 'write', layer: draft.layer, value: hex };
+  }
+  return { kind: 'noop', why: 'untouched' };
+}
+
 /** What the list area should show when there is no row to paint. */
 export type ConceptTagsEmpty = 'loading' | 'waiting' | 'empty' | 'read_failed' | 'ready';
 
