@@ -736,3 +736,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Model Info 对话框拆分**：通用 controls、静态禁用页（Animation/Classifications/Geo）
   与侧栏 tablist 抽到独立 display-only 模块；`ConceptModelInfoDialog.tsx` 812→670 行；
   Units/Credits/Rendering/Statistics 等状态与行为保留，行为零变更。
+
+### 6.28 第二十九轮（2026-12-23）
+
+- **Outliner 全部展开/折叠**：搜索工具栏新增本地 plus/minus 按钮，折叠仅包含真实
+  `hasChildren` 行的 key（含嵌套/容器），展开清空 collapsed；无变化不重渲染；无 IPC/
+  存储/命令；无真实可折叠行时禁用中性 title。
+- **Scenes 本地播放间隔**：播放按钮下新增 0.5–5 秒（0.5 步进）数字输入、重置 1.5 秒、
+  中性 hint/错误；版本 1 localStorage 持久化、坏值回退 1.5s、非法不写；播放中禁用输入，
+  定时器使用当前间隔；这是本应用本地设置，非文档/官方动画字段。
