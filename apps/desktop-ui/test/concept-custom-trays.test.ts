@@ -391,6 +391,7 @@ test('Manage Trays selection, panel checklist and New Tray menu action follow th
 
 test('Manage Trays lists every tray and wires real New/Rename/Delete/visibility controls', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const state = await readModule('domains/concept/useManageTraysState.ts');
   const chrome = await readModule('domains/concept/ManageTraysChrome.tsx');
   const list = await readModule('domains/concept/ManageTraysList.tsx');
   const dock = await readModule('domains/concept/ManageTraysDock.tsx');
@@ -404,16 +405,16 @@ test('Manage Trays lists every tray and wires real New/Rename/Delete/visibility 
   assert.match(source, /setConceptTrayPanel\(effectiveSelectedId, panelId, visible\)/);
   assert.match(panels, /onChange=\{event => onTogglePanel\(row\.id, event\.target\.checked\)\}/);
   assert.match(source, /openManageTraysNewInput\(\)/);
-  assert.match(source, /createConceptTray\(name\)/);
-  assert.match(source, /renameConceptTray\(renameTray\.id, name\)/);
+  assert.match(state, /createConceptTray\(name\)/);
+  assert.match(state, /renameConceptTray\(renameTray\.id, name\)/);
   assert.match(source, /requestManageTraysDelete\(selectedCustom\.id\)/);
   assert.match(source, /confirmManageTraysDelete\(\)/);
   assert.doesNotMatch(source, /deleteConceptTray\(/, 'Delete asks inside the window before removing the tray');
-  assert.match(source, /suggestConceptTrayName\(t\)/);
+  assert.match(state, /suggestConceptTrayName\(t\)/);
   assert.match(list, /data-concept-tray-edit="true"/);
   assert.match(list, /role="alert"/);
-  assert.match(source, /concept\.trays\.name_required/);
-  assert.match(source, /concept\.trays\.name_taken/);
+  assert.match(state, /concept\.trays\.name_required/);
+  assert.match(state, /concept\.trays\.name_taken/);
   assert.match(chrome, /concept\.trays\.default_fixed/);
 
   const css = await readModule('domains/concept/concept-manage-trays.css');
@@ -682,6 +683,7 @@ test('New Tray is no longer pending and the tray copy is bilingual and user-faci
     'domains/concept/CustomTrayMenu.tsx',
     'domains/concept/concept-custom-trays.css',
     'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/useManageTraysState.ts',
     'domains/concept/ManageTraysChrome.tsx',
     'domains/concept/ManageTraysList.tsx',
     'domains/concept/ManageTraysDock.tsx',

@@ -228,6 +228,7 @@ test('Default Tray, unknown ids and non-selected trays cannot enter delete confi
 
 test('the Manage Trays source is a self-gated fixed overlay without its own portal', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const state = await readModule('domains/concept/useManageTraysState.ts');
   const chrome = await readModule('domains/concept/ManageTraysChrome.tsx');
   const list = await readModule('domains/concept/ManageTraysList.tsx');
   const dock = await readModule('domains/concept/ManageTraysDock.tsx');
@@ -243,12 +244,12 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
   assert.match(source, /role="dialog"/);
   assert.match(source, /aria-modal="true"/);
   assert.match(source, /aria-labelledby="concept-manage-trays-title"/);
-  assert.match(source, /event\.key !== 'Escape'/);
+  assert.match(state, /event\.key !== 'Escape'/);
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /closeManageTraysDialog\(\)/);
   assert.match(source, /event\.target === event\.currentTarget/);
-  assert.match(source, /firstCheckRef\.current\?\.focus\(\)/);
-  assert.match(source, /previous\.isConnected\) previous\.focus\(\)/);
+  assert.match(state, /firstCheckRef\.current\?\.focus\(\)/);
+  assert.match(state, /previous\.isConnected\) previous\.focus\(\)/);
   assert.match(chrome, /t\('concept\.trays\.title'\)/);
   assert.match(list, /t\('concept\.trays\.trays'\)/);
   assert.match(source, /t\('concept\.trays\.dialogs'\)/);
@@ -258,20 +259,24 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
   assert.match(source, /from '\.\/tray-layout\.ts';/);
   for (const symbol of [
     'conceptTrayLayoutSnapshot',
-    'setConceptTrayPanel',
     'subscribeConceptTrayLayout',
     'createConceptTray',
     'renameConceptTray',
+    'manageTraysDeleteConfirmTrayId',
+    'subscribeManageTraysDeleteConfirm',
+  ]) {
+    assert.ok(state.includes(symbol), `Manage Trays state must import ${symbol}`);
+  }
+  for (const symbol of [
+    'setConceptTrayPanel',
     'setConceptTrayVisible',
     'requestManageTraysDelete',
     'confirmManageTraysDelete',
     'cancelManageTraysDelete',
-    'manageTraysDeleteConfirmTrayId',
-    'subscribeManageTraysDeleteConfirm',
   ]) {
-    assert.ok(source.includes(symbol), `Manage Trays must import ${symbol}`);
+    assert.ok(source.includes(symbol), `Manage Trays window must import ${symbol}`);
   }
-  assert.match(source, /manageTraysPanelRows\(effectiveSelectedId\)/);
+  assert.match(state, /manageTraysPanelRows\(effectiveSelectedId\)/);
   assert.match(panels, /checked=\{row\.visible\}/);
   assert.match(source, /setConceptTrayPanel\(effectiveSelectedId, panelId, visible\)/);
   assert.match(panels, /onChange=\{event => onTogglePanel\(row\.id, event\.target\.checked\)\}/);
@@ -282,7 +287,7 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
   assert.match(list, /role="listitem"/);
   assert.match(list, /aria-current=\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? 'true' : undefined\}/);
   assert.match(list, /trays\.map\(tray =>/);
-  for (const view of [source, chrome, list, dock, panels]) {
+  for (const view of [source, state, chrome, list, dock, panels]) {
     assert.doesNotMatch(view, /concept\.trays\.pro/);
   }
 
@@ -411,6 +416,7 @@ test('the Default Tray dock chosen in Manage Trays is persisted', () => {
 
 test('New is live, Rename/Delete are disabled for Default Tray with a neutral hint', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const state = await readModule('domains/concept/useManageTraysState.ts');
   const chrome = await readModule('domains/concept/ManageTraysChrome.tsx');
   const list = await readModule('domains/concept/ManageTraysList.tsx');
   const dock = await readModule('domains/concept/ManageTraysDock.tsx');
@@ -442,16 +448,16 @@ test('New is live, Rename/Delete are disabled for Default Tray with a neutral hi
   assert.match(chrome, /onClick=\{onDelete\}/);
   assert.match(source, /onRename=\{beginRename\}/);
   assert.match(source, /onDelete=\{beginDelete\}/);
-  assert.match(source, /createConceptTray\(name\)/);
-  assert.match(source, /renameConceptTray\(renameTray\.id, name\)/);
+  assert.match(state, /createConceptTray\(name\)/);
+  assert.match(state, /renameConceptTray\(renameTray\.id, name\)/);
   assert.match(source, /requestManageTraysDelete\(selectedCustom\.id\)/);
   assert.match(source, /function setSelectedTrayVisible\(visible: boolean\): void \{[\s\S]*?setConceptTrayVisible\(selectedCustom\.id, visible\);/);
   assert.match(source, /onSetVisible=\{setSelectedTrayVisible\}/);
   assert.match(dock, /onChange=\{event => onSetVisible\(event\.target\.checked\)\}/);
   assert.match(list, /data-concept-tray-edit="true"/);
   assert.match(list, /role="alert"/);
-  assert.match(source, /concept\.trays\.name_required/);
-  assert.match(source, /concept\.trays\.name_taken/);
+  assert.match(state, /concept\.trays\.name_required/);
+  assert.match(state, /concept\.trays\.name_taken/);
 
   // The Close control is live and closes the window.
   const close = chrome.match(/concept-manage-trays__button--close[\s\S]*?onClick=\{onClose\}/);
@@ -470,6 +476,7 @@ test('New is live, Rename/Delete are disabled for Default Tray with a neutral hi
 
 test('the delete confirmation is a nested modal step with real Cancel/Confirm wiring', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const state = await readModule('domains/concept/useManageTraysState.ts');
   const store = await readModule('domains/concept/manage-trays-dialog.ts');
 
   assert.match(source, /className="concept-manage-trays__confirm-layer"/);
@@ -484,17 +491,18 @@ test('the delete confirmation is a nested modal step with real Cancel/Confirm wi
   assert.match(source, /onClick=\{confirmDelete\}/);
   assert.match(source, /onClick=\{cancelManageTraysDelete\}/);
   assert.match(source, /ref=\{confirmCancelRef\}/);
-  assert.match(source, /confirmCancelRef\.current\?\.focus\(\)/);
+  assert.match(state, /confirmCancelRef\.current\?\.focus\(\)/);
   assert.match(source, /confirmManageTraysDelete\(\)/);
   assert.match(source, /t\('concept\.trays\.delete_failed'\)/);
   assert.match(source, /pendingDeleteTray === undefined/);
-  assert.match(source, /event\.key === 'Tab' && deleteConfirmOpen/);
-  assert.match(source, /dialog\.querySelectorAll<HTMLButtonElement>\('button:not\(\[disabled\]\)'\)/);
+  assert.match(state, /event\.key === 'Tab' && deleteConfirmOpen/);
+  assert.match(state, /dialog\.querySelectorAll<HTMLButtonElement>\('button:not\(\[disabled\]\)'\)/);
   assert.doesNotMatch(source, /createPortal/, 'the confirmation nests inside the window');
+  assert.doesNotMatch(state, /createPortal/, 'the state hook renders no portal');
 
   // Escape prefers the confirmation over closing the whole window.
   assert.ok(
-    source.match(/if \(deleteConfirmOpen\) \{\s*cancelManageTraysDelete\(\);\s*return;\s*\}\s*closeManageTraysDialog\(\);/),
+    state.match(/if \(deleteConfirmOpen\) \{\s*cancelManageTraysDelete\(\);\s*return;\s*\}\s*closeManageTraysDialog\(\);/),
     'Escape cancels the confirmation before closing Manage Trays',
   );
   // The space around the confirmation itself cancels it without closing the window.
@@ -504,12 +512,13 @@ test('the delete confirmation is a nested modal step with real Cancel/Confirm wi
   );
   // If the tray goes away while the step is open, the pending step is dropped.
   assert.match(
-    source,
+    state,
     /if \(pendingDeleteId !== null && pendingDeleteTray === undefined\) \{\s*cancelManageTraysDelete\(\);/,
   );
   // Cancel/backdrop/selection changes never call the real delete; only the
   // confirmed helper does, and it calls the existing tray store function.
   assert.doesNotMatch(source, /deleteConceptTray\(/);
+  assert.doesNotMatch(state, /deleteConceptTray\(/);
   assert.match(store, /export function confirmManageTraysDelete\(\): boolean/);
   assert.match(store, /if \(!deleteConceptTray\(id\)\)/);
   assert.match(store, /selectManageTraysTray\(CONCEPT_DEFAULT_TRAY_ID\)/);
@@ -651,6 +660,7 @@ test('the Manage Trays copy is bilingual, key-consistent and free of branding', 
   for (const file of [
     'domains/concept/manage-trays-dialog.ts',
     'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/useManageTraysState.ts',
     'domains/concept/ManageTraysChrome.tsx',
     'domains/concept/ManageTraysList.tsx',
     'domains/concept/ManageTraysDock.tsx',

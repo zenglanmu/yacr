@@ -336,6 +336,7 @@ test('the new concept files avoid product branding and development wording', asy
     'domains/concept/ConceptCustomToolbars.tsx',
     'domains/concept/toolbars-dialog.css',
     'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/useManageTraysState.ts',
     'domains/concept/ManageTraysChrome.tsx',
     'domains/concept/ManageTraysList.tsx',
     'domains/concept/ManageTraysDock.tsx',

@@ -389,6 +389,7 @@ test('dock copy is bilingual, key-consistent and free of branding and developmen
     'domains/concept/useDockedTrayMenu.ts',
     'domains/concept/concept-docked-trays.css',
     'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/useManageTraysState.ts',
     'domains/concept/ManageTraysChrome.tsx',
     'domains/concept/ManageTraysList.tsx',
     'domains/concept/ManageTraysDock.tsx',

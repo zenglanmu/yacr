@@ -1,8 +1,9 @@
-// Concept Manage Trays dialog split structure (round 181).
+// Concept Manage Trays dialog split structure (round 181, state hook round 194).
 //
-// The Manage Trays window keeps every shared state owner, the four store
-// subscriptions, the draft names, the focus refs, the keyboard handling, the
-// validation, the delete confirmation and every tray-layout write. The tray
+// `useManageTraysState` keeps every shared state owner, the four store
+// subscriptions, the draft names, the focus refs, the keyboard handling and
+// the new/rename validation; the window keeps the rendered regions, the
+// delete confirmation, the selection/dock handlers and the export. The tray
 // list, dock controls, panel checklist and chrome live in display-only
 // siblings; this suite pins that boundary, the named exports, the rendered
 // DOM contract, the exact import sets, the no-cycle rule, the state ownership
@@ -13,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const DIALOG = 'domains/concept/ManageTraysDialog.tsx';
+const HOOK = 'domains/concept/useManageTraysState.ts';
 const CHROME = 'domains/concept/ManageTraysChrome.tsx';
 const LIST = 'domains/concept/ManageTraysList.tsx';
 const DOCK = 'domains/concept/ManageTraysDock.tsx';
@@ -30,6 +32,7 @@ function importSet(source: string): string[] {
 
 test('the Manage Trays window keeps its entry and mounts the extracted views', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const chrome = await readModule(CHROME);
   const list = await readModule(LIST);
   const dock = await readModule(DOCK);
@@ -38,6 +41,11 @@ test('the Manage Trays window keeps its entry and mounts the extracted views', a
   // The public entry and the dialog host import path stay the same.
   assert.match(dialog, /export function ManageTraysDialog\(\)/);
   assert.match(dialog, /if \(!open\) return null;/);
+  assert.ok(dialog.includes("import { useManageTraysState } from './useManageTraysState.ts';"));
+  assert.equal(dialog.split('useManageTraysState(').length - 1, 1, 'one hook call site');
+  assert.match(hook, /export function useManageTraysState\(/);
+  assert.doesNotMatch(hook, /export function ManageTraysDialog\(/);
+  assert.doesNotMatch(hook, /from ['"]\.\/ManageTraysDialog\.tsx['"]/);
   const host = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
   assert.match(host, /import \{ ManageTraysDialog \} from '\.\/ManageTraysDialog\.tsx';/);
   assert.match(host, /<ManageTraysDialog \/>/);
@@ -94,6 +102,7 @@ test('the Manage Trays window keeps its entry and mounts the extracted views', a
     assert.doesNotMatch(source, /createPortal/, `${name}: the window host owns the portal`);
   }
   assert.doesNotMatch(dialog, /createPortal/, 'the window host owns the portal');
+  assert.doesNotMatch(hook, /createPortal/, 'the hook renders no portal');
 
   // The old inline shapes are gone from the window body.
   for (const removed of [
@@ -113,6 +122,7 @@ test('the Manage Trays window keeps its entry and mounts the extracted views', a
 
 test('the tray list keeps the real Default/named rows, inline forms and error line', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const list = await readModule(LIST);
 
   for (const needle of [
@@ -187,11 +197,11 @@ test('the tray list keeps the real Default/named rows, inline forms and error li
   ]) {
     assert.ok(dialog.includes(needle), needle);
   }
-  assert.match(dialog, /const trays = layout\.trays;/);
-  assert.match(dialog, /const renameTray = renameId === null/);
-  assert.match(dialog, /const \[newName, setNewName\] = useState\(''\);/);
-  assert.match(dialog, /const \[renameName, setRenameName\] = useState\(''\);/);
-  assert.match(dialog, /const \[error, setError\] = useState<string \| null>\(null\);/);
+  assert.match(hook, /const trays = layout\.trays;/);
+  assert.match(hook, /const renameTray = renameId === null/);
+  assert.match(hook, /const \[newName, setNewName\] = useState\(''\);/);
+  assert.match(hook, /const \[renameName, setRenameName\] = useState\(''\);/);
+  assert.match(hook, /const \[error, setError\] = useState<string \| null>\(null\);/);
 });
 
 test('the dock view keeps the show checkbox and both dock radiogroups', async () => {
@@ -254,6 +264,7 @@ test('the dock view keeps the show checkbox and both dock radiogroups', async ()
 
 test('the panel checklist keeps the real grouped checkbox rows and first-check focus', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const panels = await readModule(PANELS);
 
   for (const needle of [
@@ -279,16 +290,20 @@ test('the panel checklist keeps the real grouped checkbox rows and first-check f
     'onTogglePanel={toggleTrayPanel}',
     'function toggleTrayPanel(panelId: string, visible: boolean): void {',
     'setConceptTrayPanel(effectiveSelectedId, panelId, visible);',
-    'const rows = useMemo(',
-    '() => manageTraysPanelRows(effectiveSelectedId),',
-    '[layout, effectiveSelectedId],',
     "id=\"concept-manage-trays-dialogs-label\"",
     "{t('concept.trays.dialogs')}",
   ]) {
     assert.ok(dialog.includes(needle), needle);
   }
-  assert.match(dialog, /firstCheckRef\.current\?\.focus\(\);/);
-  assert.match(dialog, /if \(previous instanceof HTMLElement && previous\.isConnected\) previous\.focus\(\);/);
+  for (const needle of [
+    'const rows = useMemo(',
+    '() => manageTraysPanelRows(effectiveSelectedId),',
+    '[layout, effectiveSelectedId],',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
+  assert.match(hook, /firstCheckRef\.current\?\.focus\(\);/);
+  assert.match(hook, /if \(previous instanceof HTMLElement && previous\.isConnected\) previous\.focus\(\);/);
 });
 
 test('the chrome view keeps the title bar and the action column contract', async () => {
@@ -405,6 +420,7 @@ test('the views import only their display boundary and have no cycle back', asyn
     ['panels', panels],
   ] as const) {
     assert.ok(!source.includes("from './ManageTraysDialog.tsx'"), `${name}: no window import`);
+    assert.ok(!source.includes('useManageTraysState'), `${name}: no state hook import`);
     for (const other of VIEW_NAMES) {
       assert.ok(!source.includes(`./${other}`), `${name}: no sibling import of ${other}`);
     }
@@ -421,9 +437,11 @@ test('the views import only their display boundary and have no cycle back', asyn
     for (const view of VIEW_NAMES) {
       assert.ok(!source.includes(view), `${file}: no cycle to ${view}`);
     }
+    assert.ok(!source.includes('useManageTraysState'), `${file}: no cycle to the state hook`);
   }
 
   // The window imports every view by name.
+  assert.match(dialog, /import \{ useManageTraysState \} from '\.\/useManageTraysState\.ts';/);
   assert.match(dialog, /import \{ ManageTraysActions, ManageTraysTitlebar \} from '\.\/ManageTraysChrome\.tsx';/);
   assert.match(dialog, /import \{ ManageTraysDock \} from '\.\/ManageTraysDock\.tsx';/);
   assert.match(dialog, /import \{ ManageTraysList \} from '\.\/ManageTraysList\.tsx';/);
@@ -431,8 +449,9 @@ test('the views import only their display boundary and have no cycle back', asyn
   assert.match(dialog, /import type \{ ConceptDefaultTrayDock, ConceptTrayDock \} from '\.\/tray-layout\.ts';/);
 });
 
-test('the views are display-only and the window keeps every state owner and handler', async () => {
+test('the views are display-only and the state hook keeps every shared owner and handler', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const chrome = await readModule(CHROME);
   const list = await readModule(LIST);
   const dock = await readModule(DOCK);
@@ -460,7 +479,7 @@ test('the views are display-only and the window keeps every state owner and hand
     }
   }
 
-  // Every shared state owner, effect, ref and store read stays in the window.
+  // The state hook owns every shared state owner, effect, ref and store read.
   for (const needle of [
     "const [newName, setNewName] = useState('');",
     'const [renameId, setRenameId] = useState<string | null>(null);',
@@ -477,37 +496,14 @@ test('the views are display-only and the window keeps every state owner and hand
     'const selectedId = useSyncExternalStore(',
     'const newInputOpen = useSyncExternalStore(',
     'const pendingDeleteId = useSyncExternalStore(',
-    'const open = useSyncExternalStore(',
     'const effectiveSelectedId = selectedId === CONCEPT_DEFAULT_TRAY_ID || requestedCustom !== undefined',
     'const selectedCustom = effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID',
     'const pendingDeleteTray = pendingDeleteId === null',
     'const deleteConfirmOpen = pendingDeleteTray !== undefined;',
-    'function selectTray(id: string): void {',
-    'function beginNew(): void {',
-    'function beginRename(): void {',
     'function submitNew(): void {',
     'function submitRename(): void {',
-    'function beginDelete(): void {',
-    'function confirmDelete(): void {',
-    'function cancelNew(): void {',
-    'function cancelRename(): void {',
-    'function setSelectedTrayVisible(visible: boolean): void {',
-    'function setSelectedTrayDock(dock: ConceptTrayDock): void {',
-    'function setDefaultTrayDock(dock: ConceptDefaultTrayDock): void {',
-    'function toggleTrayPanel(panelId: string, visible: boolean): void {',
-    'selectManageTraysTray(id);',
-    'openManageTraysNewInput();',
     'createConceptTray(name)',
     'renameConceptTray(renameTray.id, name)',
-    'requestManageTraysDelete(selectedCustom.id);',
-    'confirmManageTraysDelete()',
-    'setConceptTrayVisible(selectedCustom.id, visible);',
-    'setConceptTrayDock(selectedCustom.id, dock);',
-    'setConceptDefaultTrayDock(dock);',
-    'setConceptTrayPanel(effectiveSelectedId, panelId, visible);',
-    'closeManageTraysDialog();',
-    'cancelManageTraysDelete();',
-    'closeManageTraysNewInput();',
     'suggestConceptTrayName(t)',
     "conceptTrayNameTaken(name)",
     'window.addEventListener(\'keydown\', onKeyDown, true);',
@@ -529,10 +525,39 @@ test('the views are display-only and the window keeps every state owner and hand
     'if (name === \'\') {',
     "t('concept.trays.name_required')",
     "t('concept.trays.name_taken')",
-    "t('concept.trays.delete_failed')",
     'if (name === renameTray.name) {',
     'if (conceptTrayNameTaken(name) || !renameConceptTray(renameTray.id, name)) {',
-    "if (pendingDeleteTray === undefined) return;",
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
+
+  // The window keeps the rendered wiring and the selection/dock/delete handlers.
+  for (const needle of [
+    'const open = useSyncExternalStore(',
+    'function selectTray(id: string): void {',
+    'function beginNew(): void {',
+    'function beginRename(): void {',
+    'function beginDelete(): void {',
+    'function confirmDelete(): void {',
+    'function cancelNew(): void {',
+    'function cancelRename(): void {',
+    'function setSelectedTrayVisible(visible: boolean): void {',
+    'function setSelectedTrayDock(dock: ConceptTrayDock): void {',
+    'function setDefaultTrayDock(dock: ConceptDefaultTrayDock): void {',
+    'function toggleTrayPanel(panelId: string, visible: boolean): void {',
+    'selectManageTraysTray(id);',
+    'openManageTraysNewInput();',
+    'requestManageTraysDelete(selectedCustom.id);',
+    'confirmManageTraysDelete()',
+    'setConceptTrayVisible(selectedCustom.id, visible);',
+    'setConceptTrayDock(selectedCustom.id, dock);',
+    'setConceptDefaultTrayDock(dock);',
+    'setConceptTrayPanel(effectiveSelectedId, panelId, visible);',
+    'closeManageTraysDialog();',
+    'cancelManageTraysDelete();',
+    'closeManageTraysNewInput();',
+    "t('concept.trays.delete_failed')",
+    'if (pendingDeleteTray === undefined) return;',
     'if (!confirmManageTraysDelete()) {',
   ]) {
     assert.ok(dialog.includes(needle), needle);
@@ -553,15 +578,21 @@ test('the views are display-only and the window keeps every state owner and hand
     assert.ok(dialog.includes(needle), needle);
   }
   assert.doesNotMatch(dialog, /deleteConceptTray\(/);
+  assert.doesNotMatch(hook, /deleteConceptTray\(/);
 
-  assert.equal((dialog.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four dialog state owners');
-  assert.equal((dialog.match(/\buseRef(?:<|\()/g) ?? []).length, 7, 'seven focus/input refs');
-  assert.equal((dialog.match(/\buseEffect\(/g) ?? []).length, 8, 'eight dialog effects');
-  assert.equal((dialog.match(/\buseSyncExternalStore\(/g) ?? []).length, 5, 'four store reads and the open flag');
-  assert.equal((dialog.match(/\buseMemo\(/g) ?? []).length, 1, 'the row memo');
+  assert.equal((dialog.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'the window owns no state');
+  assert.equal((dialog.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'the window owns no ref');
+  assert.equal((dialog.match(/\buseEffect\(/g) ?? []).length, 0, 'the window owns no effect');
+  assert.equal((dialog.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the open flag stays in the window');
+  assert.equal((dialog.match(/\buseMemo\(/g) ?? []).length, 0, 'the window owns no memo');
+  assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four state owners in the hook');
+  assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 7, 'seven focus/input refs in the hook');
+  assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 8, 'eight effects in the hook');
+  assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 4, 'four store reads in the hook');
+  assert.equal((hook.match(/\buseMemo\(/g) ?? []).length, 1, 'the row memo in the hook');
 
   const total = (regex: RegExp): number =>
-    [dialog, chrome, list, dock, panels].reduce((sum, source) => sum + (source.match(regex) ?? []).length, 0);
+    [dialog, hook, chrome, list, dock, panels].reduce((sum, source) => sum + (source.match(regex) ?? []).length, 0);
   assert.equal(total(/\buseState(?:<|\()/g), 4, 'the split keeps exactly the four existing dialog state components');
   assert.equal(total(/\buseRef(?:<|\()/g), 7, 'the split keeps exactly the seven existing refs');
   assert.equal(total(/\buseEffect\(/g), 8, 'the split keeps exactly the eight existing effects');
@@ -571,14 +602,16 @@ test('the views are display-only and the window keeps every state owner and hand
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const chrome = await readModule(CHROME);
   const list = await readModule(LIST);
   const dock = await readModule(DOCK);
   const panels = await readModule(PANELS);
 
   const dialogLines = physicalLines(dialog);
-  assert.ok(dialogLines >= 400 && dialogLines <= 500, `ManageTraysDialog.tsx is ${dialogLines} lines`);
+  assert.ok(dialogLines >= 280 && dialogLines <= 360, `ManageTraysDialog.tsx is ${dialogLines} lines`);
   for (const [name, source] of [
+    ['useManageTraysState.ts', hook],
     ['ManageTraysChrome.tsx', chrome],
     ['ManageTraysList.tsx', list],
     ['ManageTraysDock.tsx', dock],
@@ -591,6 +624,7 @@ test('the split files stay within the line budget and carry no brand or developm
 
   const sources = [
     ['ManageTraysDialog.tsx', dialog],
+    ['useManageTraysState.ts', hook],
     ['ManageTraysChrome.tsx', chrome],
     ['ManageTraysList.tsx', list],
     ['ManageTraysDock.tsx', dock],
@@ -602,7 +636,7 @@ test('the split files stay within the line budget and carry no brand or developm
     assert.doesNotMatch(source, BANNED, `${name}: no brand or development wording`);
   }
 
-  // Every literal copy key the five modules render exists in both catalogs.
+  // Every literal copy key the six modules render exists in both catalogs.
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
