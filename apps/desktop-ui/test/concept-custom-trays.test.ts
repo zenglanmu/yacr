@@ -676,6 +676,7 @@ test('New Tray is no longer pending and the tray copy is bilingual and user-faci
     'domains/concept/tray-drag.ts',
     'domains/concept/tray-names.ts',
     'domains/concept/ConceptCustomTrays.tsx',
+    'domains/concept/useCustomTrayMenu.ts',
     'domains/concept/CustomTrayPanel.tsx',
     'domains/concept/CustomTrayMenu.tsx',
     'domains/concept/concept-custom-trays.css',

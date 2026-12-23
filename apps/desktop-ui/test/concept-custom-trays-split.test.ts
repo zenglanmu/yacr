@@ -1,18 +1,20 @@
 // Concept named custom tray split structure (round 182).
 //
-// `ConceptCustomTrays.tsx` keeps every state owner (the seven window states),
-// the refs, the effects, menu placement, keyboard handling, drag coordination
-// and every tray-layout write. The panel section and the checked panel menu
-// render in display-only siblings; this suite pins that boundary, the named
-// exports and the host's compatibility wrapper, the rendered DOM contract, the
-// exact import sets, the no-cycle rule, display-only views, state ownership and
-// the line headroom so no view grows back into the window or writes the shared
+// `ConceptCustomTrays.tsx` keeps the window states, refs, effects, drag
+// coordination and the tray-layout writes other than the menu actions; the
+// menu state, placement, dismissal, keyboard handling and menu actions live in
+// `useCustomTrayMenu.ts`. The panel section and the checked panel menu render
+// in display-only siblings; this suite pins that boundary, the named exports
+// and the host's compatibility wrapper, the rendered DOM contract, the exact
+// import sets, the no-cycle rule, display-only views, state ownership and the
+// line headroom so no view grows back into the window or writes the shared
 // stores directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const HOST = 'domains/concept/ConceptCustomTrays.tsx';
+const HOOK = 'domains/concept/useCustomTrayMenu.ts';
 const PANEL = 'domains/concept/CustomTrayPanel.tsx';
 const MENU = 'domains/concept/CustomTrayMenu.tsx';
 const DOCKED = 'domains/concept/ConceptDockedTrays.tsx';
@@ -33,6 +35,7 @@ function count(source: string, pattern: RegExp): number {
 
 test('the host keeps its entry and mounts the extracted views', async () => {
   const host = await readModule(HOST);
+  const hook = await readModule(HOOK);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
 
@@ -57,6 +60,10 @@ test('the host keeps its entry and mounts the extracted views', async () => {
   assert.doesNotMatch(host, /export function CustomTrayMenu\(/);
   assert.doesNotMatch(host, /function CustomTrayPanelView\(/);
   assert.doesNotMatch(host, /function CustomTrayMenu\(/);
+  assert.ok(host.includes("import { customTrayPanelMenuTrigger, useCustomTrayMenu } from './useCustomTrayMenu.ts';"));
+  assert.equal(host.split('useCustomTrayMenu(').length - 1, 1, 'one menu hook call');
+  assert.doesNotMatch(host, /export function useCustomTrayMenu\(/);
+  assert.match(hook, /export function useCustomTrayMenu\(/);
   assert.match(panel, /export interface CustomTrayPanelViewProps \{/);
   assert.match(panel, /export function CustomTrayPanelView\(/);
   assert.match(menu, /export interface CustomTrayMenuProps \{/);
@@ -164,6 +171,7 @@ test('the panel view keeps the panel header, toggle, close and body contract', a
 
 test('the menu view keeps the checked rows, dock choices and Manage Trays entry', async () => {
   const host = await readModule(HOST);
+  const hook = await readModule(HOOK);
   const menu = await readModule(MENU);
 
   for (const needle of [
@@ -202,7 +210,7 @@ test('the menu view keeps the checked rows, dock choices and Manage Trays entry'
   assert.equal(count(menu, /\{ dock: 'right', labelKey: 'concept\.tray\.dock_right' \}/g), 1);
   assert.equal(count(menu, /\{ dock: null, labelKey: 'concept\.tray\.dock_float' \}/g), 1);
 
-  // The host keeps the menu state, rows and callback handlers.
+  // The host wires the menu state, rows and callback handlers into the view.
   for (const needle of [
     'menuRef={menuRef}',
     'tray={tray}',
@@ -212,6 +220,11 @@ test('the menu view keeps the checked rows, dock choices and Manage Trays entry'
     'onTogglePanel={toggleMenuRow}',
     'onSelectDock={dockMenu}',
     'onManage={openManageMenu}',
+  ]) {
+    assert.ok(host.includes(needle), needle);
+  }
+  // The menu hook defines the actions that write the shared tray store.
+  for (const needle of [
     'function toggleMenuRow(rowId: string): void {',
     'toggleConceptCustomTrayPanel(tray.id, rowId);',
     'function dockMenu(dock: ConceptTrayDock): void {',
@@ -220,16 +233,19 @@ test('the menu view keeps the checked rows, dock choices and Manage Trays entry'
     'selectManageTraysTray(tray.id);',
     'openManageTraysDialog();',
   ]) {
-    assert.ok(host.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
+  assert.ok(!host.includes('function toggleMenuRow('), 'the host does not define the toggle action');
+  assert.ok(!host.includes('function dockMenu('), 'the host does not define the dock action');
+  assert.ok(!host.includes('function openManageMenu('), 'the host does not define the manage action');
 
   // The menu actions keep their original order: mutate, then close, and the
   // manage entry closes the menu before selecting the tray and opening it.
-  const toggle = host.slice(host.indexOf('function toggleMenuRow('), host.indexOf('function dockMenu('));
+  const toggle = hook.slice(hook.indexOf('function toggleMenuRow('), hook.indexOf('function dockMenu('));
   assert.ok(toggle.indexOf('toggleConceptCustomTrayPanel(tray.id, rowId);') < toggle.indexOf('closeMenu();'));
-  const dock = host.slice(host.indexOf('function dockMenu('), host.indexOf('function openManageMenu('));
+  const dock = hook.slice(hook.indexOf('function dockMenu('), hook.indexOf('function openManageMenu('));
   assert.ok(dock.indexOf('setConceptTrayDock(tray.id, dock);') < dock.indexOf('closeMenu();'));
-  const manage = host.slice(host.indexOf('function openManageMenu('), host.indexOf('function openManageMenu(') + 240);
+  const manage = hook.slice(hook.indexOf('function openManageMenu('), hook.indexOf('function openManageMenu(') + 240);
   assert.ok(manage.indexOf('closeMenu();') < manage.indexOf('selectManageTraysTray(tray.id);'));
   assert.ok(manage.indexOf('selectManageTraysTray(tray.id);') < manage.indexOf('openManageTraysDialog();'));
 
@@ -238,6 +254,7 @@ test('the menu view keeps the checked rows, dock choices and Manage Trays entry'
 
 test('the views import only their display boundary and have no cycle back', async () => {
   const host = await readModule(HOST);
+  const hook = await readModule(HOOK);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
 
@@ -282,9 +299,10 @@ test('the views import only their display boundary and have no cycle back', asyn
     assert.ok(!code.includes('ConceptCustomTrays.tsx'), `${name}: no host import`);
     assert.ok(!code.includes('./CustomTrayPanel.tsx'), `${name}: no panel cycle`);
     assert.ok(!code.includes('./CustomTrayMenu.tsx'), `${name}: no menu cycle`);
+    assert.ok(!code.includes('./useCustomTrayMenu.ts'), `${name}: no menu hook cycle`);
   }
 
-  // No helper, store or sibling module imports a view back.
+  // No helper, store or sibling module imports a view or the menu hook back.
   for (const file of [
     'domains/concept/tray-layout.ts',
     'domains/concept/tray-menu.ts',
@@ -298,16 +316,23 @@ test('the views import only their display boundary and have no cycle back', asyn
     for (const view of VIEW_NAMES) {
       assert.ok(!source.includes(`./${view}.tsx`), `${file}: no cycle to ${view}`);
     }
+    assert.ok(!source.includes('./useCustomTrayMenu.ts'), `${file}: no cycle to the menu hook`);
   }
 
-  // The host imports both views by name.
+  // The host imports both views by name and the menu hook that owns the menu.
   assert.match(host, /import \{ CustomTrayMenu \} from '\.\/CustomTrayMenu\.tsx';/);
   assert.match(host, /import \{ CustomTrayPanelView \} from '\.\/CustomTrayPanel\.tsx';/);
   assert.match(host, /import type \{ CustomTrayPanelViewProps \} from '\.\/CustomTrayPanel\.tsx';/);
+  assert.ok(host.includes("import { customTrayPanelMenuTrigger, useCustomTrayMenu } from './useCustomTrayMenu.ts';"));
+  const hookCode = hook.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!hookCode.includes('ConceptCustomTrays.tsx'), 'menu hook: no host import');
+  assert.ok(!hookCode.includes('./CustomTrayPanel.tsx'), 'menu hook: no panel import');
+  assert.ok(!hookCode.includes('./CustomTrayMenu.tsx'), 'menu hook: no menu view import');
 });
 
-test('the views are display-only and the host keeps every state owner and handler', async () => {
+test('the views are display-only and the host and menu hook keep every state owner and handler', async () => {
   const host = await readModule(HOST);
+  const hook = await readModule(HOOK);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
 
@@ -342,41 +367,27 @@ test('the views are display-only and the host keeps every state owner and handle
     assert.doesNotMatch(code, /(?<![A-Za-z])window\./, `${name} must not contain window.`);
   }
 
-  // Every shared state owner, ref, effect, memo and handler stays in the host.
+  // The window keeps its own state, refs and handlers outside the menu.
   for (const needle of [
     'const titleId = useId();',
     'const trayRef = useRef<HTMLElement | null>(null);',
     'const pointer = useRef<PointerDrag | null>(null);',
-    'const menuRef = useRef<HTMLDivElement | null>(null);',
-    'const menuTriggerRef = useRef<HTMLElement | null>(null);',
     'const [openIds, setOpenIds] = useState<readonly string[]>([]);',
     'const [dragId, setDragId] = useState<string | null>(null);',
     'const [dropTarget, setDropTarget] = useState<{',
-    'const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);',
-    'const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);',
     'const [viewport, setViewport] = useState(() => ({',
     'const [size, setSize] = useState({ width: CONCEPT_FLOATING_TRAY_WIDTH, height: 0 });',
-    'const menuRows = useMemo(',
-    '() => conceptCustomTrayMenuRows(tray.id),',
-    'const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {',
-    'const closeMenu = useCallback(() => {',
-    'function openMenuByKey(event: React.KeyboardEvent<HTMLElement>, trigger: HTMLElement): void {',
-    'function onTitleKeyDown(event: React.KeyboardEvent<HTMLElement>): void {',
     'function togglePanel(id: string): void {',
     'function beginPanelDrag(event: React.DragEvent<HTMLElement>, id: string): void {',
     'function overPanel(event: React.DragEvent<HTMLElement>, targetId: string): void {',
     'function dropOnPanel(event: React.DragEvent<HTMLElement>, targetId: string): void {',
     'function endPanelDrag(): void {',
     'function movePanelByKey(event: React.KeyboardEvent<HTMLElement>, id: string): void {',
-    'function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {',
     'function onPointerDown(event: React.PointerEvent<HTMLElement>): void {',
     'function onPointerMove(event: React.PointerEvent<HTMLElement>): void {',
     'function endPointer(event: React.PointerEvent<HTMLElement>): void {',
     'function onKeyDown(event: React.KeyboardEvent<HTMLElement>): void {',
-    'function toggleMenuRow(rowId: string): void {',
-    'function dockMenu(dock: ConceptTrayDock): void {',
-    'function openManageMenu(): void {',
-    'placeContextMenu({',
+    '} = useCustomTrayMenu({ tray });',
     'const layout = useSyncExternalStore(',
     'setConceptTrayPosition(tray.id, next);',
     'raiseConceptTray(tray.id)',
@@ -388,9 +399,52 @@ test('the views are display-only and the host keeps every state owner and handle
     assert.ok(host.includes(needle), needle);
   }
 
-  // The split preserves the exact hook inventory of the single-file component.
+  // The menu hook keeps the menu state, refs, memo, callbacks, effects and
+  // every menu action.
+  for (const needle of [
+    'const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);',
+    'const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);',
+    'const menuRef = useRef<HTMLDivElement | null>(null);',
+    'const menuTriggerRef = useRef<HTMLElement | null>(null);',
+    'const menuRows = useMemo(',
+    '() => conceptCustomTrayMenuRows(tray.id),',
+    'const openMenu = useCallback((event: ReactMouseEvent<HTMLElement>) => {',
+    'const closeMenu = useCallback(() => {',
+    'function openMenuByKey(event: ReactKeyboardEvent<HTMLElement>, trigger: HTMLElement): void {',
+    'function onTitleKeyDown(event: ReactKeyboardEvent<HTMLElement>): void {',
+    'function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {',
+    'function toggleMenuRow(rowId: string): void {',
+    'function dockMenu(dock: ConceptTrayDock): void {',
+    'function openManageMenu(): void {',
+    'placeContextMenu({',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
+
+  // The window keeps no menu state, ref, memo, effect or action of its own.
+  for (const needle of [
+    'const [menu, setMenu]',
+    'const [menuPlaced, setMenuPlaced]',
+    'const menuRef = useRef',
+    'const menuTriggerRef = useRef',
+    'const menuRows = useMemo',
+    'const openMenu = useCallback',
+    'const closeMenu = useCallback',
+    'function openMenuByKey(',
+    'function onTitleKeyDown(',
+    'function onMenuKeyDown(',
+    'function toggleMenuRow(',
+    'function dockMenu(',
+    'function openManageMenu(',
+    'placeContextMenu(',
+  ]) {
+    assert.ok(!host.includes(needle), `host must not keep ${needle}`);
+  }
+
+  // The split preserves the exact hook inventory of the single-file component
+  // across the window, the menu hook and both display views.
   const total = (regex: RegExp): number =>
-    [host, panel, menu].reduce((sum, source) => sum + count(source, regex), 0);
+    [host, hook, panel, menu].reduce((sum, source) => sum + count(source, regex), 0);
   assert.equal(total(/\buseState(?:<|\()/g), 7, 'the seven window states');
   assert.equal(total(/\buseRef(?:<|\()/g), 5, 'four window refs and the panel pointer-button guard');
   assert.equal(total(/\buseEffect\(/g), 3, 'the three window effects');
@@ -399,30 +453,50 @@ test('the views are display-only and the host keeps every state owner and handle
   assert.equal(total(/\buseMemo\(/g), 1, 'the menu row memo');
   assert.equal(total(/\buseId\(/g), 2, 'title and body ids');
   assert.equal(total(/\buseSyncExternalStore\(/g), 1, 'the tray layout store read');
-  assert.equal(count(host, /\buseState(?:<|\()/g), 7, 'the host owns every state');
+  assert.equal(count(host, /\buseState(?:<|\()/g), 5, 'the window owns five states');
+  assert.equal(count(hook, /\buseState(?:<|\()/g), 2, 'the menu hook owns two states');
+  assert.equal(count(host, /\buseRef(?:<|\()/g), 2, 'the window owns two refs');
+  assert.equal(count(hook, /\buseRef(?:<|\()/g), 2, 'the menu hook owns two refs');
+  assert.equal(count(host, /\buseEffect\(/g), 2, 'the window owns two effects');
+  assert.equal(count(hook, /\buseEffect\(/g), 1, 'the menu hook owns one effect');
+  assert.equal(count(host, /\buseLayoutEffect\(/g), 1, 'the window owns the size effect');
+  assert.equal(count(hook, /\buseLayoutEffect\(/g), 1, 'the menu hook owns the placement effect');
+  assert.equal(count(host, /\buseCallback\(/g), 0, 'the window owns no menu callback');
+  assert.equal(count(hook, /\buseCallback\(/g), 2, 'the menu hook owns the mouse and close callbacks');
+  assert.equal(count(host, /\buseMemo\(/g), 0, 'the window owns no memo');
+  assert.equal(count(hook, /\buseMemo\(/g), 1, 'the menu hook owns the row memo');
+  assert.equal(count(host, /\buseId\(/g), 1, 'the window owns the title id');
+  assert.equal(count(hook, /\buseId\(/g), 0, 'the menu hook owns no id');
   assert.equal(count(host, /\buseSyncExternalStore\(/g), 1, 'the host owns the store read');
+  assert.equal(count(hook, /\buseSyncExternalStore\(/g), 0, 'the menu hook owns no store read');
 });
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const host = await readModule(HOST);
+  const hook = await readModule(HOOK);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
 
   const hostLines = physicalLines(host);
-  assert.ok(hostLines >= 450 && hostLines <= 550, `ConceptCustomTrays.tsx is ${hostLines} lines`);
-  for (const [name, source] of [['CustomTrayPanel.tsx', panel], ['CustomTrayMenu.tsx', menu]] as const) {
+  assert.ok(hostLines >= 380 && hostLines <= 460, `ConceptCustomTrays.tsx is ${hostLines} lines`);
+  for (const [name, source] of [['useCustomTrayMenu.ts', hook], ['CustomTrayPanel.tsx', panel], ['CustomTrayMenu.tsx', menu]] as const) {
     const lines = physicalLines(source);
     assert.ok(lines > 0 && lines <= 1000, `${name} is ${lines} lines`);
   }
 
-  const sources = [['ConceptCustomTrays.tsx', host], ['CustomTrayPanel.tsx', panel], ['CustomTrayMenu.tsx', menu]] as const;
+  const sources = [
+    ['ConceptCustomTrays.tsx', host],
+    ['useCustomTrayMenu.ts', hook],
+    ['CustomTrayPanel.tsx', panel],
+    ['CustomTrayMenu.tsx', menu],
+  ] as const;
   for (const [name, source] of sources) {
     assert.ok(!/[\u4e00-\u9fff]/.test(source), `${name}: no hardcoded CJK copy`);
     assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/, `${name}: no brand or year`);
     assert.doesNotMatch(source, BANNED, `${name}: no brand or development wording`);
   }
 
-  // Every literal copy key the three modules render exists in both catalogs.
+  // Every literal copy key the four modules render exists in both catalogs.
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
