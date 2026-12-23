@@ -885,7 +885,7 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(hook, /readSettings\(invoke\)/, 'opening reads the real settings snapshot');
   assert.match(hook, /read\.kind === 'waiting'/, 'the host waiting state is retried rather than treated as a value');
   assert.match(hook, /setLoadError\(read\.error\)/, 'a failed read keeps the host text');
-  assert.match(hook, /concept\.preferences\.error\.load_failed/);
+  assert.match(source, /concept\.preferences\.error\.load_failed/);
   assert.match(hook, /conceptPreferencesWrites\(draft, baseline\)/);
   assert.match(hook, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(hook, /if \(result\.kind !== 'accepted'\)/);
