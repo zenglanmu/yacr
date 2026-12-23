@@ -400,11 +400,16 @@ test('the menu run path reuses real handlers and only deletes after confirmation
   // local scene persistence.
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
-  assert.ok(!source.includes("invoke('"));
-  assert.ok(!source.includes('cad_command'));
-  assert.ok(!source.includes('window.confirm'));
-  assert.ok(!source.includes('globalThis.confirm'));
-  assert.ok(!source.includes('localStorage'));
+  // The file header names the predecessor `cad_command` site; scan the shipped
+  // code (comments stripped) so only real calls count.
+  const code = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  assert.ok(!code.includes("invoke('"));
+  assert.ok(!code.includes('cad_command'));
+  assert.ok(!code.includes('window.confirm'));
+  assert.ok(!code.includes('globalThis.confirm'));
+  assert.ok(!code.includes('localStorage'));
 
   // Delete is confirmed only by the fresh list no longer showing the row; an
   // unconfirmed delete keeps the row and never touches the active name.
