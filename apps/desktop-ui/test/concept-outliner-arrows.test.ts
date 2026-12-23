@@ -151,6 +151,7 @@ test('IME, modifier chords and an open rename editor or row menu keep navigation
 test('the panel wires navigation to the enabled selectable row name buttons only', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
+  const toolbarSource = await readModule('domains/ui/outliner-toolbar.tsx');
 
   assert.ok(source.includes('outlinerRowNameNavigation,'));
 
@@ -255,8 +256,6 @@ test('the panel wires navigation to the enabled selectable row name buttons only
     'collapseAllOutlinerRows(rows, previous)',
     'collapseAllOutlinerRows',
     'outlinerCollapsibleKeys(rows)',
-    "if (event.key === 'Escape' && query !== '')",
-    'setQuery(event.currentTarget.value)',
     'select(row, false)',
     'groupCreateCommand(groupName)',
     'groupEditCommand(',
@@ -270,6 +269,11 @@ test('the panel wires navigation to the enabled selectable row name buttons only
   ]) {
     assert.ok(source.includes(needle), needle);
   }
+  // The search field keeps its Escape clear and writes the query through the
+  // body's setter; the toolbar holds the field, the body owns the state.
+  assert.ok(toolbarSource.includes("if (event.key === 'Escape' && query !== '')"));
+  assert.ok(toolbarSource.includes('onQueryChange(event.currentTarget.value)'));
+  assert.ok(source.includes('onQueryChange={setQuery}'));
 });
 
 test('the navigation hint is bilingual and names no product or development term', async () => {

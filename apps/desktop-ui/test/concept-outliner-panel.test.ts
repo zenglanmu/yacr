@@ -129,16 +129,22 @@ test('each row kind maps to an existing tree glyph', () => {
 test('the panel renders a search field, tree icons and eye visibility buttons', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
+  const toolbarSource = await readModule('domains/ui/outliner-toolbar.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
+  const listSource = await readModule('domains/ui/outliner-list.tsx');
   assert.match(source, /import '\.\.\/concept\/concept-outliner-panel\.css';/);
-  assert.match(source, /type="search"/);
-  assert.match(source, /aria-label=\{t\('concept\.outliner\.search_label'\)\}/);
-  assert.match(source, /placeholder=\{t\('concept\.outliner\.search_placeholder'\)\}/);
-  assert.match(source, /value=\{query\}/);
-  assert.match(source, /onChange=\{event => setQuery\(event\.currentTarget\.value\)\}/);
-  assert.match(source, /event\.key === 'Escape'/);
-  assert.match(source, /t\('concept\.outliner\.no_match', \{ query: view\.filter\.query \}\)/);
-  assert.match(source, /t\('concept\.outliner\.filter_summary', \{ count: view\.filter\.matchedKeys\.size \}\)/);
-  assert.match(source, /t\('concept\.outliner\.filter_paused'\)/);
+  assert.match(toolbarSource, /type="search"/);
+  assert.match(toolbarSource, /aria-label=\{t\('concept\.outliner\.search_label'\)\}/);
+  assert.match(toolbarSource, /placeholder=\{t\('concept\.outliner\.search_placeholder'\)\}/);
+  assert.match(toolbarSource, /value=\{query\}/);
+  assert.match(toolbarSource, /onChange=\{event => onQueryChange\(event\.currentTarget\.value\)\}/);
+  assert.match(source, /onQueryChange=\{setQuery\}/);
+  assert.match(toolbarSource, /event\.key === 'Escape'/);
+  assert.match(listSource, /t\('concept\.outliner\.no_match', \{ query: filterQuery \}\)/);
+  assert.match(source, /filterQuery=\{view\.filter\.query\}/);
+  assert.match(headerSource, /t\('concept\.outliner\.filter_summary', \{ count: filterCount \}\)/);
+  assert.match(source, /filterCount=\{view\.filter\.matchedKeys\.size\}/);
+  assert.match(headerSource, /t\('concept\.outliner\.filter_paused'\)/);
   // Kind icons come from the shared icon set, never copied artwork.
   assert.match(rowSource, /name=\{outlinerRowIcon\(row\.kind\)\}/);
   assert.match(rowSource, /className="concept-outliner__toggle concept-outlinerpanel__toggle"/);
@@ -150,33 +156,36 @@ test('the panel renders a search field, tree icons and eye visibility buttons', 
   assert.match(rowSource, /concept\.outliner\.hide_named/);
   assert.match(rowSource, /aria-pressed=\{row\.hidden\}/);
   // Selection highlight and match highlight are rendered from real state.
-  assert.match(source, /concept-outlinerpanel__row--selected/);
-  assert.match(source, /concept-outlinerpanel__row--match/);
+  assert.match(listSource, /concept-outlinerpanel__row--selected/);
+  assert.match(listSource, /concept-outlinerpanel__row--match/);
   assert.match(rowSource, /style=\{\{ paddingInlineStart: `\$\{row\.depth \* 14\}px` \}\}/);
 });
 
 test('order-sensitive gestures pause while filtering, safe commands stay wired', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
+  const listSource = await readModule('domains/ui/outliner-list.tsx');
   // Drag regroup and reorder are refused while a query is active.
   assert.match(rowSource, /draggable=\{!filtering && row\.kind !== 'group' && row\.selectable\}/);
   assert.match(rowSource, /onDragOver=\{!filtering && row\.kind === 'group'/);
   assert.match(rowSource, /onDrop=\{!filtering && row\.kind === 'group'/);
   assert.match(source, /if \(filtering\) return;/);
-  // The body folds the query and capability gates into one disable flag per
-  // move control; the row only renders the resulting disabled state.
+  // The list folds the query and capability gates into one disable flag per
+  // move control; the body binds the DRAWORDER gate through the shell, and the
+  // row only renders the resulting disabled state.
   assert.match(
-    source,
-    /canMoveUp=\{!filtering\s*&& reorderPlan\(rows, key, 'up'\) !== null\s*&& shell\.canCommand\('DRAWORDER'\)\}/,
+    listSource,
+    /canMoveUp=\{!filtering\s*&& reorderPlan\(rows, key, 'up'\) !== null\s*&& gates\.canReorder\}/,
   );
   assert.match(
-    source,
-    /canMoveDown=\{!filtering\s*&& reorderPlan\(rows, key, 'down'\) !== null\s*&& shell\.canCommand\('DRAWORDER'\)\}/,
+    listSource,
+    /canMoveDown=\{!filtering\s*&& reorderPlan\(rows, key, 'down'\) !== null\s*&& gates\.canReorder\}/,
   );
+  assert.match(source, /canReorder: shell\.canCommand\('DRAWORDER'\),/);
   assert.match(rowSource, /disabled=\{!canMoveUp\}/);
   assert.match(rowSource, /disabled=\{!canMoveDown\}/);
   assert.match(rowSource, /disabled=\{filtering\}/);
-  assert.match(source, /aria-disabled=\{filtering \? 'true' : undefined\}/);
+  assert.match(listSource, /aria-disabled=\{filtering \? 'true' : undefined\}/);
   // Safe operations still use the existing host command paths.
   assert.match(source, /shell\.runCommand\('HIDEOBJECTS'\)/);
   assert.match(source, /shell\.runCommand\('SHOWOBJECTS'\)/);
@@ -186,6 +195,7 @@ test('order-sensitive gestures pause while filtering, safe commands stay wired',
   assert.match(source, /groupCreateCommand\(groupName\)/);
   assert.match(source, /groupEditCommand\(/);
   assert.match(source, /groupRenameCommand\(row\.label, renameValue\)/);
+  assert.match(listSource, /groupRenameCommand\(row\.label, renameValue\)/);
   assert.match(source, /ungroupCommands\(rows, dragKeys\)/);
   assert.match(source, /selectedOutlinerIds\(rows, selected\)/);
   assert.match(source, /selectBimEntities\(invoke, ids\)/);
@@ -206,6 +216,7 @@ test('zoom to selection uses the host selection and the shared ZOOM OBJECT funne
   assert.equal(outlinerZoomSelectionCommand(2, false), null);
 
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
   // Availability is read from the host's real selection count, never from the
   // panel's highlighted row set.
   assert.match(source, /const hostSelection = selectionCount\(shell\.status\?\.selection\);/);
@@ -216,15 +227,18 @@ test('zoom to selection uses the host selection and the shared ZOOM OBJECT funne
   assert.match(source, /const zoomTitle = hostSelection === 0/);
   // The exact line is dispatched through the one shell command funnel.
   assert.match(source, /void shell\.submitCommand\(zoomCommand\)\.catch/);
-  assert.match(source, /disabled=\{zoomCommand === null\}/);
-  assert.match(source, /title=\{zoomTitle\}/);
-  assert.match(source, /onClick=\{zoomToSelection\}/);
+  assert.match(source, /zoomDisabled=\{zoomCommand === null\}/);
+  assert.match(source, /zoomTitle=\{zoomTitle\}/);
+  assert.match(source, /zoomToSelection=\{zoomToSelection\}/);
+  assert.match(headerSource, /disabled=\{zoomDisabled\}/);
+  assert.match(headerSource, /title=\{zoomTitle\}/);
+  assert.match(headerSource, /onClick=\{zoomToSelection\}/);
   // Neutral disabled copy plus the host's own failure sentence, never fake success.
   assert.match(source, /concept\.outliner\.zoom_no_selection/);
   assert.match(source, /concept\.outliner\.zoom_unavailable/);
   assert.match(source, /concept\.outliner\.zoom_selection/);
-  assert.match(source, /concept\.outliner\.zoom_failed/);
-  assert.match(source, /role="alert"/);
+  assert.match(headerSource, /t\('concept\.outliner\.zoom_failed', \{ reason: zoomError \}\)/);
+  assert.match(headerSource, /role="alert"/);
   // No direct invoke bypass is added by the zoom action.
   assert.doesNotMatch(source, /invoke\(\s*['"]/);
   assert.equal(source.includes("invoke('cad_command'"), false);
@@ -239,6 +253,7 @@ test('erase uses the host selection and the shared ERASE funnel', async () => {
   assert.equal(outlinerEraseSelectionCommand('2', true), null);
 
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
   // Availability is read from the host's real selection count, never from the
   // panel's highlighted row set.
   assert.match(source, /const hostSelection = selectionCount\(shell\.status\?\.selection\);/);
@@ -257,18 +272,21 @@ test('erase uses the host selection and the shared ERASE funnel', async () => {
   // local confirmation dialog and no optimistic/fake success.
   assert.match(source, /void shell\.submitCommand\(eraseCommand\)\.catch/);
   assert.match(source, /setEraseError\(reason instanceof Error \? reason\.message : String\(reason\)\)/);
-  assert.match(source, /disabled=\{eraseCommand === null\}/);
-  assert.match(source, /title=\{eraseTitle\}/);
-  assert.match(source, /onClick=\{eraseSelection\}/);
-  assert.match(source, /t\('concept\.outliner\.erase_failed', \{ reason: eraseError \}\)/);
-  assert.match(source, /role="alert"/);
+  assert.match(source, /eraseDisabled=\{eraseCommand === null\}/);
+  assert.match(source, /eraseTitle=\{eraseTitle\}/);
+  assert.match(source, /eraseSelection=\{eraseSelection\}/);
+  assert.match(headerSource, /disabled=\{eraseDisabled\}/);
+  assert.match(headerSource, /title=\{eraseTitle\}/);
+  assert.match(headerSource, /onClick=\{eraseSelection\}/);
+  assert.match(headerSource, /t\('concept\.outliner\.erase_failed', \{ reason: eraseError \}\)/);
+  assert.match(headerSource, /role="alert"/);
   assert.doesNotMatch(source, /window\.confirm|globalThis\.confirm|confirmErase/);
   assert.doesNotMatch(source, /erase_success|erased_success/);
   // The Erase button sits in the same action row as Zoom Selection, and the
   // host refresh still keys on the document, entity count, command log and
   // explicit nonce (no erase-local refresh path).
   assert.match(
-    source,
+    headerSource,
     /className="concept-outlinerpanel__actions"[\s\S]*?concept\.outliner\.zoom_selection[\s\S]*?concept\.outliner\.erase_selection/,
   );
   assert.match(source, /\}, \[documentLabel, entityCount, commandCount, nonce\]\);/);
@@ -279,13 +297,18 @@ test('erase uses the host selection and the shared ERASE funnel', async () => {
 
 test('read, error, loading and truncated semantics survive the visual rework', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
+  const listSource = await readModule('domains/ui/outliner-list.tsx');
   assert.match(source, /phase: 'ready' \| 'loading' \| 'error'/);
-  assert.match(source, /role="alert"/);
-  assert.match(source, /t\('concept\.outliner\.error', \{ reason: state\.reason \}\)/);
-  assert.match(source, /t\('concept\.outliner\.selection_failed', \{ reason: selectionError \}\)/);
-  assert.match(source, /state\.phase === 'loading' \? t\('concept\.outliner\.loading'\) : t\('concept\.outliner\.empty'\)/);
+  assert.match(headerSource, /role="alert"/);
+  assert.match(source, /reason=\{state\.reason\}/);
+  assert.match(headerSource, /t\('concept\.outliner\.error', \{ reason \}\)/);
+  assert.match(source, /selectionError=\{selectionError\}/);
+  assert.match(headerSource, /t\('concept\.outliner\.selection_failed', \{ reason: selectionError \}\)/);
+  assert.match(source, /loading=\{state\.phase === 'loading'\}/);
+  assert.match(listSource, /loading \? t\('concept\.outliner\.loading'\) : t\('concept\.outliner\.empty'\)/);
   assert.match(source, /state\.answer\.truncated/);
-  assert.match(source, /t\('concept\.outliner\.truncated'/);
+  assert.match(listSource, /t\('concept\.outliner\.truncated'/);
   assert.match(source, /t\('concept\.outliner\.no_document'\)/);
   // Failure paths return early instead of reporting a fake success.
   assert.match(source, /if \(result\.kind === 'error'\) \{[\s\S]*?setSelectionError\(result\.reason\);[\s\S]*?return;/);
@@ -495,6 +518,8 @@ test('F2 and name double-click open the existing rename editor only for real ren
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
   const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
+  const listSource = await readModule('domains/ui/outliner-list.tsx');
   // The row gate is the concept outliner model's pure check, using the same
   // GROUPEDIT admission and addressable-name rule as the rename button.
   assert.match(source, /outlinerRowRenamable,/);
@@ -553,7 +578,7 @@ test('F2 and name double-click open the existing rename editor only for real ren
   assert.ok(!clickBody.includes('runCommand'));
   // The second click of a rename double-click no longer selects, so selection
   // happens at most once; keyboard activation (detail 0) still selects.
-  assert.ok(source.includes('canRename={canRenameRow(row)}'));
+  assert.ok(listSource.includes('canRename={canRenameRow(row)}'));
   assert.ok(rowSource.includes('if (canRename && event.detail >= 2) return;'));
   assert.ok(rowSource.includes('onSelect(row, event.ctrlKey || event.metaKey || event.shiftKey)'));
   assert.ok(rowSource.includes('onClick={() => onToggle(row)}'));
@@ -561,11 +586,11 @@ test('F2 and name double-click open the existing rename editor only for real ren
   assert.ok(rowSource.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
   // A renamable name keeps advertising F2; a selected erasable row also
   // advertises Delete, and a row with neither shortcut keeps no attribute.
-  assert.ok(source.includes("canRenameRow(row) ? 'F2' : null"));
-  assert.ok(source.includes("rowDeletable ? 'Delete' : null"));
+  assert.ok(listSource.includes("canRenameRow(row) ? 'F2' : null"));
+  assert.ok(listSource.includes("rowDeletable ? 'Delete' : null"));
   assert.ok(rowSource.includes("aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}"));
-  assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.rename_f2_hint')}</p>"));
-  assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.delete_hint')}</p>"));
+  assert.ok(headerSource.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.rename_f2_hint')}</p>"));
+  assert.ok(headerSource.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.delete_hint')}</p>"));
   // Enter saves, Escape cancels and focus moves to the prefilled field with its
   // text selected; the existing rename button and handlers are unchanged.
   assert.ok(rowSource.includes("if (event.key === 'Enter') onCommitRename(row);"));
@@ -594,6 +619,8 @@ test('F2 and name double-click open the existing rename editor only for real ren
 test('Delete on a focused selected row reuses the existing host ERASE handler', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
+  const listSource = await readModule('domains/ui/outliner-list.tsx');
   // The row keeps its single key handler; F2 and Delete share it.
   assert.match(source, /onRowKeyDown=\{rowRenameKeyDown\}/);
   assert.match(rowSource, /onKeyDown=\{event => onRowKeyDown\(row, event\)\}/);
@@ -653,12 +680,14 @@ test('Delete on a focused selected row reuses the existing host ERASE handler', 
   assert.ok(guardBody.includes("button === null || button.classList.contains('concept-outlinerpanel__name')"));
   // The row is marked Delete only while selected and erasable, and the panel
   // explains the key next to the existing F2 hint.
-  assert.ok(source.includes('const rowDeletable = outlinerRowDeletable('));
-  assert.ok(source.includes('renaming !== null,'));
-  assert.ok(source.includes('rowMenu !== null,'));
-  assert.ok(source.includes(') && eraseCommand !== null;'));
-  assert.ok(source.includes("rowDeletable ? 'Delete' : null"));
-  assert.ok(source.includes("t('concept.outliner.delete_hint')"));
+  assert.ok(listSource.includes('const rowDeletable = outlinerRowDeletable('));
+  assert.ok(listSource.includes('renaming !== null,'));
+  assert.ok(listSource.includes('rowMenuOpen,'));
+  assert.ok(listSource.includes(') && eraseAvailable;'));
+  assert.ok(source.includes('rowMenuOpen={rowMenu !== null}'));
+  assert.ok(source.includes('eraseAvailable={eraseCommand !== null}'));
+  assert.ok(listSource.includes("rowDeletable ? 'Delete' : null"));
+  assert.ok(headerSource.includes("t('concept.outliner.delete_hint')"));
 });
 
 test('the Outliner body keeps its public entry while the row menu overlay is its own module', async () => {
@@ -682,12 +711,14 @@ test('the Outliner body keeps its public entry while the row menu overlay is its
 test('the Outliner row renderer is its own presentational module with state owned by the body', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
-  // The row renderer is a named export and the body imports and renders it.
+  const listSource = await readModule('domains/ui/outliner-list.tsx');
+  // The row renderer is a named export and the list imports and renders it.
   assert.match(rowSource, /export interface OutlinerRowProps \{/);
   assert.match(rowSource, /export function OutlinerRow\(/);
-  assert.match(source, /import \{ OutlinerRow as OutlinerRowView \} from '\.\/outliner-row\.tsx';/);
-  assert.match(source, /<OutlinerRowView\b/);
+  assert.match(listSource, /import \{ OutlinerRow as OutlinerRowView \} from '\.\/outliner-row\.tsx';/);
+  assert.match(listSource, /<OutlinerRowView\b/);
   assert.doesNotMatch(source, /function OutlinerRow\b/);
+  assert.doesNotMatch(source, /import \{ OutlinerRow as OutlinerRowView \}/);
   // No import cycle: the child never imports the body, the menu overlay or the
   // shared menu/system modules, and the body only pulls the row renderer in.
   assert.doesNotMatch(rowSource, /from ['"]\.\/outliner-body\.tsx['"]/);
@@ -718,8 +749,10 @@ test('the Outliner row renderer is its own presentational module with state owne
   // target band after handing the row JSX to the child.
   const bodyLines = source.split('\n').length;
   const rowLines = rowSource.split('\n').length;
-  assert.ok(bodyLines >= 650 && bodyLines <= 820, `outliner-body.tsx is ${bodyLines} lines`);
+  const listLines = listSource.split('\n').length;
+  assert.ok(bodyLines >= 500 && bodyLines <= 650, `outliner-body.tsx is ${bodyLines} lines`);
   assert.ok(rowLines <= 1000, `outliner-row.tsx is ${rowLines} lines`);
+  assert.ok(listLines <= 1000, `outliner-list.tsx is ${listLines} lines`);
 });
 
 test('collapse all derives real collapsible keys including nested groups but never leaves', () => {
@@ -789,6 +822,8 @@ test('collapsed all hides real subtrees and survives search filtering', () => {
 test('the Outliner toolbar exposes real local expand-all and collapse-all controls', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   const rowSource = await readModule('domains/ui/outliner-row.tsx');
+  const toolbarSource = await readModule('domains/ui/outliner-toolbar.tsx');
+  const headerSource = await readModule('domains/ui/outliner-body-header.tsx');
   // Keys come from the host's real rows, never a fixed list or invented rows.
   assert.match(source, /const collapsibleKeys = outlinerCollapsibleKeys\(rows\);/);
   assert.match(source, /const canExpandOrCollapse = collapsibleKeys\.size > 0;/);
@@ -799,13 +834,14 @@ test('the Outliner toolbar exposes real local expand-all and collapse-all contro
 
   // Both buttons sit in the search toolbar row and carry a bilingual accessible
   // name plus a neutral disabled title.
+  const toolbarOrder = `${toolbarSource}\n${headerSource}`;
   assert.match(
-    source,
+    toolbarOrder,
     /className="concept-outlinerpanel__toolbar"[\s\S]*?className="concept-outlinerpanel__search"[\s\S]*?concept\.outliner\.expand_all[\s\S]*?concept\.outliner\.collapse_all[\s\S]*?className="concept-outlinerpanel__actions"/,
   );
-  assert.match(source, /className="concept-outlinerpanel__viewbtn"[\s\S]*?aria-label=\{t\('concept\.outliner\.expand_all'\)\}[\s\S]*?title=\{expandAllTitle\}[\s\S]*?disabled=\{!canExpandOrCollapse\}[\s\S]*?onClick=\{expandAll\}[\s\S]*?<Icon name="plus" size=\{12\} \/>/);
-  assert.match(source, /className="concept-outlinerpanel__viewbtn"[\s\S]*?aria-label=\{t\('concept\.outliner\.collapse_all'\)\}[\s\S]*?title=\{collapseAllTitle\}[\s\S]*?disabled=\{!canExpandOrCollapse\}[\s\S]*?onClick=\{collapseAll\}[\s\S]*?<Icon name="minus" size=\{12\} \/>/);
-  assert.equal((source.match(/disabled=\{!canExpandOrCollapse\}/g) ?? []).length, 2);
+  assert.match(toolbarSource, /className="concept-outlinerpanel__viewbtn"[\s\S]*?aria-label=\{t\('concept\.outliner\.expand_all'\)\}[\s\S]*?title=\{expandAllTitle\}[\s\S]*?disabled=\{!canExpandOrCollapse\}[\s\S]*?onClick=\{expandAll\}[\s\S]*?<Icon name="plus" size=\{12\} \/>/);
+  assert.match(toolbarSource, /className="concept-outlinerpanel__viewbtn"[\s\S]*?aria-label=\{t\('concept\.outliner\.collapse_all'\)\}[\s\S]*?title=\{collapseAllTitle\}[\s\S]*?disabled=\{!canExpandOrCollapse\}[\s\S]*?onClick=\{collapseAll\}[\s\S]*?<Icon name="minus" size=\{12\} \/>/);
+  assert.equal((toolbarSource.match(/disabled=\{!canExpandOrCollapse\}/g) ?? []).length, 2);
 
   // The handlers change only the local `collapsed` set through the pure helpers
   // and functional updates; no selection, host write, storage or IPC path.

@@ -1,7 +1,10 @@
 // The Outliner tray body, split out of `tray-panels.tsx` so that file stays under
-// the code-file ceiling. The row presentation lives in `outliner-row.tsx` and
-// the row's context menu overlay lives in `outliner-row-menu.tsx`; this module
-// keeps the row state, handlers, menu model, anchor and dispatch table.
+// the code-file ceiling. Presentation lives in `outliner-row.tsx`, the row menu
+// overlay in `outliner-row-menu.tsx`, the search/bulk toolbar in
+// `outliner-toolbar.tsx`, the actions/hints/alerts/group row in
+// `outliner-body-header.tsx` and the row list/states/drop zone in
+// `outliner-list.tsx`; this module keeps the row state, handlers, menu model,
+// anchor and dispatch table.
 //
 // The host's tree is a flat pre-order list (`cad_outliner`); the panel only
 // applies the user's collapse state and renders the indentation. Clicking a
@@ -32,7 +35,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectBimEntities } from '../../bim/selection.ts';
-import { Icon } from '../../icons.tsx';
 import { selectionCount } from '../../cad/selection-wire.ts';
 import {
   buildOutlinerRowMenu,
@@ -62,8 +64,10 @@ import type {
   OutlinerRow,
   OutlinerRowMenuKeyModifiers,
 } from '../concept/outliner.ts';
-import { OutlinerRow as OutlinerRowView } from './outliner-row.tsx';
+import { OutlinerBodyHeader } from './outliner-body-header.tsx';
+import { OutlinerList } from './outliner-list.tsx';
 import { OutlinerRowMenu } from './outliner-row-menu.tsx';
+import { OutlinerToolbar } from './outliner-toolbar.tsx';
 import '../concept/concept-outliner-panel.css';
 
 /**
@@ -536,242 +540,96 @@ export function OutlinerBody() {
     }
     trigger?.focus?.({ preventScroll: true });
   };
+  const ungroupDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!filtering && ungroupCommands(rows, dragKeys).length > 0) event.preventDefault();
+  };
+  const ungroupDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (!filtering) dropToUngroup();
+  };
+  const showAllHidden = () => {
+    shell.runCommand('UNISOLATEOBJECTS');
+    setNonce(value => value + 1);
+  };
   return (
     <div className="concept-outlinerpanel">
-      <div className="concept-outlinerpanel__toolbar">
-        <div className="concept-outlinerpanel__search">
-          <Icon name="search" size={14} className="concept-outlinerpanel__search-icon" />
-          <input
-            type="search"
-            className="concept-outlinerpanel__search-input"
-            value={query}
-            placeholder={t('concept.outliner.search_placeholder')}
-            aria-label={t('concept.outliner.search_label')}
-            onChange={event => setQuery(event.currentTarget.value)}
-            onKeyDown={event => {
-              if (event.key === 'Escape' && query !== '') {
-                event.preventDefault();
-                setQuery('');
-              }
-            }}
-          />
-        </div>
-        <button
-          type="button"
-          className="concept-outlinerpanel__viewbtn"
-          aria-label={t('concept.outliner.expand_all')}
-          title={expandAllTitle}
-          disabled={!canExpandOrCollapse}
-          onClick={expandAll}
-        >
-          <Icon name="plus" size={12} />
-        </button>
-        <button
-          type="button"
-          className="concept-outlinerpanel__viewbtn"
-          aria-label={t('concept.outliner.collapse_all')}
-          title={collapseAllTitle}
-          disabled={!canExpandOrCollapse}
-          onClick={collapseAll}
-        >
-          <Icon name="minus" size={12} />
-        </button>
-      </div>
-      <div className="concept-outlinerpanel__actions">
-        <button
-          type="button"
-          className="concept-panel__action"
-          title={zoomTitle}
-          disabled={zoomCommand === null}
-          onClick={zoomToSelection}
-        >
-          {t('concept.outliner.zoom_selection')}
-        </button>
-        <button
-          type="button"
-          className="concept-panel__action"
-          title={eraseTitle}
-          disabled={eraseCommand === null}
-          onClick={eraseSelection}
-        >
-          {t('concept.outliner.erase_selection')}
-        </button>
-      </div>
-      <p className="concept-panel__hint">{t('concept.outliner.zoom_hint')}</p>
-      <p className="concept-panel__hint">{t('concept.outliner.erase_hint')}</p>
-      {zoomError !== '' ? (
-        <p className="concept-panel__hint" role="alert">
-          {t('concept.outliner.zoom_failed', { reason: zoomError })}
-        </p>
-      ) : null}
-      {eraseError !== '' ? (
-        <p className="concept-panel__hint" role="alert">
-          {t('concept.outliner.erase_failed', { reason: eraseError })}
-        </p>
-      ) : null}
-      <p className="concept-panel__hint">{t('concept.outliner.hint')}</p>
-      <p className="concept-panel__hint">{t('concept.outliner.rename_f2_hint')}</p>
-      <p className="concept-panel__hint">{t('concept.outliner.delete_hint')}</p>
-      {filtering ? (
-        <p className="concept-panel__hint">{t('concept.outliner.filter_paused')}</p>
-      ) : (
-        <p className="concept-panel__hint">{t('concept.outliner.regroup_hint')}</p>
-      )}
-      {filtering && rows.length > 0 ? (
-        <p className="concept-outlinerpanel__summary" role="status">
-          {t('concept.outliner.filter_summary', { count: view.filter.matchedKeys.size })}
-        </p>
-      ) : null}
-      <div className="concept-scenes__save">
-        <input
-          type="text"
-          className="concept-scenes__name"
-          value={groupName}
-          placeholder={t('concept.outliner.group_name')}
-          aria-label={t('concept.outliner.group_name')}
-          onChange={event => setGroupName(event.currentTarget.value)}
-        />
-        <button
-          type="button"
-          className="concept-panel__action"
-          disabled={selectedOutlinerIds(rows, selected).length === 0
-            || groupCreateCommand(groupName) === null
-            || !shell.canCommand('GROUP')}
-          onClick={groupSelected}
-        >
-          {t('concept.outliner.group_selected')}
-        </button>
-      </div>
-      {state.phase === 'error' ? (
-        <p className="concept-panel__hint" role="alert">
-          {t('concept.outliner.error', { reason: state.reason })}
-        </p>
-      ) : null}
-      {selectionError !== '' ? (
-        <p className="concept-panel__hint" role="alert">
-          {t('concept.outliner.selection_failed', { reason: selectionError })}
-        </p>
-      ) : null}
-      {rows.length === 0 ? (
-        <p className="concept-panel__hint">
-          {state.phase === 'loading' ? t('concept.outliner.loading') : t('concept.outliner.empty')}
-        </p>
-      ) : visible.length === 0 ? (
-        <p className="concept-panel__hint" role="status">
-          {t('concept.outliner.no_match', { query: view.filter.query })}
-        </p>
-      ) : (
-        <ul className="concept-outliner">
-          {visible.map(row => {
-            const key = outlinerRowKey(row);
-            const isCollapsed = collapsed.has(key);
-            const isSelected = selected.has(key);
-            const rowDeletable = outlinerRowDeletable(
-              row,
-              selected,
-              renaming !== null,
-              rowMenu !== null,
-            ) && eraseCommand !== null;
-            const rowShortcuts = [
-              canRenameRow(row) ? 'F2' : null,
-              rowDeletable ? 'Delete' : null,
-            ].filter((shortcut): shortcut is string => shortcut !== null).join(' ');
-            const isMatch = view.filter.matchedKeys.has(key);
-            const rowClass = [
-              'concept-outlinerpanel__row',
-              isMatch ? 'concept-outlinerpanel__row--match' : '',
-              row.hidden ? 'concept-outlinerpanel__row--hidden' : '',
-              isSelected ? 'concept-outlinerpanel__row--selected' : '',
-            ].filter(part => part !== '').join(' ');
-            return (
-              <OutlinerRowView
-                key={key}
-                row={row}
-                rowKey={key}
-                filtering={filtering}
-                collapsed={isCollapsed}
-                selected={isSelected}
-                renaming={renaming === key}
-                rowClass={rowClass}
-                rowShortcuts={rowShortcuts}
-                canRename={canRenameRow(row)}
-                canSaveRename={groupRenameCommand(row.label, renameValue) !== null
-                  && shell.canCommand('GROUPEDIT')}
-                canGroupEdit={shell.canCommand('GROUPEDIT')}
-                showRenameButton={renaming !== key && row.kind === 'group'
-                  && groupRenameCommand(row.label, row.label) !== null}
-                canRemoveFromGroup={groupEditCommand(
-                  row.parentGroup,
-                  'REMOVE',
-                  row.selectIds,
-                ) !== null && shell.canCommand('GROUPEDIT')}
-                canMoveUp={!filtering
-                  && reorderPlan(rows, key, 'up') !== null
-                  && shell.canCommand('DRAWORDER')}
-                canMoveDown={!filtering
-                  && reorderPlan(rows, key, 'down') !== null
-                  && shell.canCommand('DRAWORDER')}
-                canShow={shell.canCommand('SHOWOBJECTS')}
-                canHide={shell.canCommand('HIDEOBJECTS')}
-                renameValue={renameValue}
-                renameInputRef={renameInputRef}
-                onToggle={toggle}
-                onSelect={select}
-                onDragStart={beginDrag}
-                onDragOver={rowDragOver}
-                onDrop={rowDrop}
-                onReorder={reorder}
-                onHide={hide}
-                onShow={show}
-                onRemoveFromGroup={removeFromGroup}
-                onBeginRename={beginRename}
-                onCommitRename={commitRename}
-                onCancelRename={() => setRenaming(null)}
-                onChangeRenameValue={setRenameValue}
-                onOpenMenu={openRowMenu}
-                onRowKeyDown={rowRenameKeyDown}
-                onNameKeyDown={outlinerRowNameKeyDown}
-                onNameDoubleClick={rowRenameDoubleClick}
-              />
-            );
-          })}
-        </ul>
-      )}
-      <div
-        className="concept-outliner__ungroup concept-outlinerpanel__ungroup"
-        aria-disabled={filtering ? 'true' : undefined}
-        title={filtering ? t('concept.outliner.filter_paused') : undefined}
-        onDragOver={event => {
-          if (!filtering && ungroupCommands(rows, dragKeys).length > 0) event.preventDefault();
+      <OutlinerToolbar
+        query={query}
+        onQueryChange={setQuery}
+        canExpandOrCollapse={canExpandOrCollapse}
+        expandAllTitle={expandAllTitle}
+        collapseAllTitle={collapseAllTitle}
+        expandAll={expandAll}
+        collapseAll={collapseAll}
+      />
+      <OutlinerBodyHeader
+        zoomTitle={zoomTitle}
+        zoomDisabled={zoomCommand === null}
+        zoomToSelection={zoomToSelection}
+        eraseTitle={eraseTitle}
+        eraseDisabled={eraseCommand === null}
+        eraseSelection={eraseSelection}
+        zoomError={zoomError}
+        eraseError={eraseError}
+        filtering={filtering}
+        showFilterSummary={filtering && rows.length > 0}
+        filterCount={view.filter.matchedKeys.size}
+        groupName={groupName}
+        onGroupNameChange={setGroupName}
+        groupDisabled={selectedOutlinerIds(rows, selected).length === 0
+          || groupCreateCommand(groupName) === null
+          || !shell.canCommand('GROUP')}
+        groupSelected={groupSelected}
+        phase={state.phase}
+        reason={state.reason}
+        selectionError={selectionError}
+      />
+      <OutlinerList
+        rows={rows}
+        visible={visible}
+        loading={state.phase === 'loading'}
+        filterQuery={view.filter.query}
+        matchedKeys={view.filter.matchedKeys}
+        filtering={filtering}
+        collapsed={collapsed}
+        selected={selected}
+        renaming={renaming}
+        renameValue={renameValue}
+        renameInputRef={renameInputRef}
+        rowMenuOpen={rowMenu !== null}
+        eraseAvailable={eraseCommand !== null}
+        gates={{
+          canGroupEdit: shell.canCommand('GROUPEDIT'),
+          canReorder: shell.canCommand('DRAWORDER'),
+          canShow: shell.canCommand('SHOWOBJECTS'),
+          canHide: shell.canCommand('HIDEOBJECTS'),
         }}
-        onDrop={event => {
-          event.preventDefault();
-          if (!filtering) dropToUngroup();
-        }}
-      >
-        {t('concept.outliner.drop_to_ungroup')}
-      </div>
-      {state.answer !== null && state.answer.truncated ? (
-        <p className="concept-panel__hint">
-          {t('concept.outliner.truncated', {
-            shown: rows.length,
-            total: state.answer.total,
-          })}
-        </p>
-      ) : null}
-      {rows.some(row => row.hidden) ? (
-        <button
-          type="button"
-          className="concept-panel__action"
-          disabled={!shell.canCommand('UNISOLATEOBJECTS')}
-          onClick={() => {
-            shell.runCommand('UNISOLATEOBJECTS');
-            setNonce(value => value + 1);
-          }}
-        >
-          {t('concept.outliner.show_all')}
-        </button>
-      ) : null}
+        canRenameRow={canRenameRow}
+        onToggle={toggle}
+        onSelect={select}
+        onDragStart={beginDrag}
+        onDragOver={rowDragOver}
+        onDrop={rowDrop}
+        onReorder={reorder}
+        onHide={hide}
+        onShow={show}
+        onRemoveFromGroup={removeFromGroup}
+        onBeginRename={beginRename}
+        onCommitRename={commitRename}
+        onCancelRename={() => setRenaming(null)}
+        onChangeRenameValue={setRenameValue}
+        onOpenMenu={openRowMenu}
+        onRowKeyDown={rowRenameKeyDown}
+        onNameKeyDown={outlinerRowNameKeyDown}
+        onNameDoubleClick={rowRenameDoubleClick}
+        onUngroupDragOver={ungroupDragOver}
+        onUngroupDrop={ungroupDrop}
+        truncated={state.answer !== null && state.answer.truncated}
+        total={state.answer?.total ?? 0}
+        hasHidden={rows.some(row => row.hidden)}
+        showAllDisabled={!shell.canCommand('UNISOLATEOBJECTS')}
+        onShowAll={showAllHidden}
+      />
       {rowMenu !== null && menuRow !== null && menuModel !== null ? (
         <OutlinerRowMenu
           menu={menuModel}
