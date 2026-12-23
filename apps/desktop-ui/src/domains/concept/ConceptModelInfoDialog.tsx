@@ -183,6 +183,27 @@ function StatisticsPage({
     shell.runCommand('PURGE');
   }
 
+  // Bare AUDIT is the real detect-only drawing audit: the host checks the
+  // drawing's stored data and reports what it finds without changing the
+  // model, so this button never claims to repair anything. Admission already
+  // needs an open, idle drawing; the shared command funnel owns the report.
+  const auditAdmitted = shell.canCommand('AUDIT');
+  const auditTitle = auditAdmitted
+    ? t('concept.model_info.statistics.audit_hint')
+    : t(
+      shell.status?.documentLabel
+        ? 'concept.model_info.unavailable'
+        : 'units_dialog.no_document',
+    );
+
+  function runAudit(): void {
+    if (!shell.canCommand('AUDIT')) return;
+    // The audit report is presented by the shared chrome. Closing this window
+    // first keeps that feedback visible instead of stacking two overlays.
+    closeConceptModelInfoDialog();
+    shell.runCommand('AUDIT');
+  }
+
   return (
     <Group titleKey="concept.model_info.statistics.entire_model" t={t}>
       <DisabledCheck labelKey="concept.model_info.statistics.show_nested" t={t} />
@@ -218,6 +239,16 @@ function StatisticsPage({
           onClick={runPurge}
         >
           {t('concept.model_info.statistics.purge')}
+        </button>
+        <button
+          type="button"
+          className="concept-model-info__button"
+          disabled={!auditAdmitted}
+          title={auditTitle}
+          aria-label={t('concept.model_info.statistics.audit')}
+          onClick={runAudit}
+        >
+          {t('concept.model_info.statistics.audit')}
         </button>
         {/* No repair command exists: the drawing audit is detect-only, so a
             button that claims to fix problems stays disabled with a neutral

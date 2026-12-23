@@ -182,7 +182,15 @@ test('Statistics Purge Unused is admission-gated and runs the real PURGE selecto
   // Fix Problems stays disabled with a neutral title: the drawing audit is
   // detect-only, so wiring it to a repair-labelled button would be false.
   assert.ok(statistics.includes('<DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />'));
-  assert.equal(statistics.includes("runCommand('AUDIT')"), false);
+  // The real detect-only AUDIT command now has its own Check Drawing action;
+  // it is never wired to the disabled Fix Problems entry.
+  assert.ok(statistics.includes("shell.runCommand('AUDIT')"));
+  const auditRunAt = statistics.indexOf("shell.runCommand('AUDIT')");
+  const fixAt = statistics.indexOf("labelKey=\"concept.model_info.statistics.fix\"");
+  assert.ok(
+    auditRunAt >= 0 && fixAt > auditRunAt,
+    'the audit run belongs to the audit action, ahead of the disabled fix button',
+  );
 
   // No direct IPC and no local success/result state that could fake a purge:
   // the shared command funnel and status banner own the real outcome.
@@ -216,7 +224,7 @@ test('PURGE admission requires an open idle document in the concept domain', () 
     'unavailable',
     'before the host status arrives the action is disabled',
   );
-  // AUDIT is real but detect-only; it stays unwired from the Fix Problems button.
+  // AUDIT is real but detect-only; it is wired to Check Drawing, never to Fix Problems.
   assert.equal(admitCommandText('AUDIT', { status: open, domain: 'concept' }).kind, 'admitted');
   setCommandCatalog([]);
 });
@@ -290,6 +298,8 @@ test('the new Model Info entry and purge hint keys exist in both locales without
     'concept.model_info.statistics.purge_hint',
     'concept.model_info.statistics.purge',
     'concept.model_info.statistics.fix',
+    'concept.model_info.statistics.audit',
+    'concept.model_info.statistics.audit_hint',
   ]) {
     for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
       assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);

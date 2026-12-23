@@ -4648,6 +4648,8 @@
   "concept.model_info.statistics.count": "数量",
   "concept.model_info.statistics.purge": "清除未使用项",
   "concept.model_info.statistics.purge_hint": "打开清除对话框，查看并清除未使用的项目。",
+  "concept.model_info.statistics.audit": "核查图形…",
+  "concept.model_info.statistics.audit_hint": "检查图形中存储的数据并报告发现的问题；不会改动模型。",
   "concept.model_info.statistics.fix": "修正问题",
   "concept.model_info.statistics.empty": "没有可显示的统计数据。",
   "concept.model_info.stat.entities": "实体",

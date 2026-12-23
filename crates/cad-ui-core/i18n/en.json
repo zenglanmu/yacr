@@ -4648,6 +4648,8 @@
   "concept.model_info.statistics.count": "Count",
   "concept.model_info.statistics.purge": "Purge Unused",
   "concept.model_info.statistics.purge_hint": "Open the Purge dialog to review and clear unused items.",
+  "concept.model_info.statistics.audit": "Check Drawing…",
+  "concept.model_info.statistics.audit_hint": "Check the drawing's stored data and report any problems found; the model is not changed.",
   "concept.model_info.statistics.fix": "Fix Problems",
   "concept.model_info.statistics.empty": "No statistics to show.",
   "concept.model_info.stat.entities": "Entities",
