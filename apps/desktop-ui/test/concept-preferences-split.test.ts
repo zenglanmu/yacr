@@ -15,6 +15,7 @@ const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not im
 
 test('the Preferences window keeps its public entry and mounts the extracted static pages', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
   const graphics = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
   const host = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
@@ -27,8 +28,8 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
 
   // The static pages are imported with explicit props and no longer defined
   // inside the window module.
-  const staticImport = dialog.match(/import \{([^}]+)\} from '\.\/ConceptPreferencesStaticPages\.tsx';/);
-  assert.ok(staticImport, 'the window imports the static pages module');
+  const staticImport = pageContent.match(/import \{([^}]+)\} from '\.\/ConceptPreferencesStaticPages\.tsx';/);
+  assert.ok(staticImport, 'the page content imports the static pages module');
   const imported = staticImport[1].split(',').map(entry => entry.trim()).filter(Boolean).sort();
   assert.deepEqual(imported, [
     'AccessibilityPage',
@@ -40,14 +41,15 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   for (const name of ['AccessibilityPage', 'ApplicationsPage', 'DisabledCheck', 'TemplatePage', 'unavailable']) {
     assert.match(pages, new RegExp(`export function ${name}\\(`), `${name} is a named export of the static pages`);
     assert.doesNotMatch(dialog, new RegExp(`function ${name}\\(`), `${name} is no longer defined in the window`);
+    assert.doesNotMatch(pageContent, new RegExp(`function ${name}\\(`), `${name} is not redefined by page content`);
   }
   assert.match(graphics, /export function ConceptPreferencesGraphicsPage\(/);
-  assert.match(dialog, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
+  assert.match(pageContent, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
   assert.doesNotMatch(pages, /function GraphicsPage\(/, 'Graphics is the live page module, not a static page');
-  assert.match(dialog, /case 'accessibility': return <AccessibilityPage t=\{t\} \/>;/);
-  assert.match(dialog, /case 'applications': return <ApplicationsPage t=\{t\} \/>;/);
-  assert.match(dialog, /case 'graphics':\s*\n\s*return \(\s*\n\s*<ConceptPreferencesGraphicsPage/);
-  assert.match(dialog, /case 'template': return <TemplatePage t=\{t\} \/>;/);
+  assert.match(pageContent, /case 'accessibility': return <AccessibilityPage t=\{t\} \/>;/);
+  assert.match(pageContent, /case 'applications': return <ApplicationsPage t=\{t\} \/>;/);
+  assert.match(pageContent, /case 'graphics':\s*\n\s*return \(\s*\n\s*<ConceptPreferencesGraphicsPage/);
+  assert.match(pageContent, /case 'template': return <TemplatePage t=\{t\} \/>;/);
   assert.doesNotMatch(pages, /function renderPage\(/);
 
   // The static module only imports the translator type and React: it cannot
@@ -96,16 +98,18 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   assert.match(graphics, /MSAA_MODE_CHOICES\.map\(choice =>/, 'the anti-aliasing choices come from the Options token list');
   assert.match(graphics, /id="concept-preferences-fast-feedback" labelKey="concept\.preferences\.graphics\.fast_feedback"/);
   assert.match(graphics, /id="concept-preferences-max-texture" labelKey="concept\.preferences\.graphics\.max_texture"/);
-  assert.match(dialog, /onMsaaMode=\{controls\.onMsaaMode\}/);
+  assert.match(pageContent, /onMsaaMode=\{controls\.onMsaaMode\}/);
   assert.match(dialog, /withConceptPreferencesMsaaMode\(current, value\)/);
   assert.match(pages, /title=\{unavailable\(t\)\}/);
   assert.match(pages, /className="concept-preferences__group"/);
   assert.match(pages, /disabled/);
 
   assert.ok(dialog.split('\n').length < 1000, 'window stays under the code-file ceiling');
+  assert.ok(pageContent.split('\n').length < 1000, 'page content stays under the code-file ceiling');
   assert.ok(pages.split('\n').length < 1000, 'static pages stay under the code-file ceiling');
   for (const [name, source] of [
     ['ConceptPreferencesDialog.tsx', dialog],
+    ['ConceptPreferencesPageContent.tsx', pageContent],
     ['ConceptPreferencesStaticPages.tsx', pages],
     ['ConceptPreferencesGraphicsPage.tsx', graphics],
   ]) {
@@ -115,6 +119,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
 
 test('the window keeps the shared Preferences state and the live page wiring', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
   const filesPage = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
@@ -154,7 +159,8 @@ test('the window keeps the shared Preferences state and the live page wiring', a
     ['ConceptShortcutsPage', './ConceptShortcutsPage.tsx'],
     ['ConceptWorkspacePage', './ConceptWorkspacePage.tsx'],
   ]) {
-    assert.ok(dialog.includes(`import { ${name} } from '${path}';`), `${name} import stays in the window`);
+    assert.ok(pageContent.includes(`import { ${name} } from '${path}';`), `${name} import stays with the page content`);
+    assert.ok(!dialog.includes(`import { ${name} } from '${path}';`), `${name} is no longer imported by the window`);
   }
   assert.match(dialog, /const PAGES: readonly PageEntry\[\] = Object.freeze\(\[/);
   assert.match(dialog, /onSelect=\{selectConceptPreferencesPage\}/);
@@ -173,7 +179,7 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   assert.match(dialog, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
   assert.match(dialog, /const canPick = canPickDirectory\(shell\);/);
   assert.match(
-    dialog,
+    pageContent,
     /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/,
   );
   assert.match(dialog, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);

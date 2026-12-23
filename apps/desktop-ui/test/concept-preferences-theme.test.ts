@@ -265,6 +265,7 @@ test('Reset Workspace resets the toolbar but keeps the staged theme; read-back a
 test('the Workspace page renders a real theme select wired through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
@@ -321,9 +322,9 @@ test('the Workspace page renders a real theme select wired through the window dr
   }
 
   assert.match(dialog, /import \{ applyConfirmedTheme \} from '\.\.\/\.\.\/theme\/theme\.ts';/);
-  assert.match(dialog, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
-  assert.match(dialog, /onTheme=\{controls\.onTheme\}/);
-  assert.match(dialog, /readonly onTheme: \(value: string\) => void;/);
+  assert.match(pageContent, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
+  assert.match(pageContent, /onTheme=\{controls\.onTheme\}/);
+  assert.match(pageContent, /readonly onTheme: \(value: string\) => void;/);
   assert.match(dialog, /onTheme: value => setDraft\(current => withConceptPreferencesTheme\(current, value\)\)/);
   assert.match(dialog, /EMPTY_SETTINGS[\s\S]*?theme: null,/);
   assert.match(dialog, /readSettings\(invoke\)/);
@@ -428,6 +429,7 @@ test('the interface theme copy is bilingual, reused from the Options catalog and
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/preferences-draft.ts',

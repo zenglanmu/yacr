@@ -499,6 +499,7 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   const selection = await readModule('domains/concept/DrawingPreferencesSelection.tsx');
   const pointerView = await readModule('domains/concept/DrawingPreferencesPointer.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
@@ -524,7 +525,7 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     assert.match(pointerView, new RegExp(`onChange=\\{event => ${handler}\\(event\\.target\\.checked\\)\\}`));
     assert.match(pointerView, new RegExp(`options\\.field\\.${key}`));
     assert.match(pointerView, new RegExp(`options\\.help\\.${key}`));
-    assert.match(dialog, new RegExp(`${handler}=\\{controls\\.${handler}\\}`));
+    assert.match(pageContent, new RegExp(`${handler}=\\{controls\\.${handler}\\}`));
     assert.match(dialog, new RegExp(`${handler}: value => setDraft\\(current => withConceptPreferences${helper}\\(current, value\\)\\)`));
     assert.match(dialog, new RegExp(`withConceptPreferences${helper},`));
     assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
@@ -601,7 +602,7 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     assert.match(pointerView, new RegExp(`options\\.field\\.${row.label.split('.').pop()}`));
     assert.match(pointerView, new RegExp(`options\\.help\\.${row.help.split('.').pop()}`));
     assert.match(pointerView, new RegExp(row.unit.replace(/\./g, '\\.')));
-    assert.match(dialog, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
+    assert.match(pageContent, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
     assert.match(dialog, new RegExp(`${row.handler}: value => setDraft\\(current => withConceptPreferences${row.helper}\\(current, value\\)\\)`));
     assert.match(dialog, new RegExp(`withConceptPreferences${row.helper},`));
     assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${row.key}: null,`));
@@ -670,15 +671,15 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     'ConceptShortcutsPage',
     'ConceptWorkspacePage',
   ]) {
-    assert.ok(dialog.includes(`<${component}`), `${component} stays rendered`);
+    assert.ok(pageContent.includes(`<${component}`), `${component} stays rendered`);
   }
   for (const pageId of ['compatibility', 'files', 'general', 'graphics', 'shortcuts', 'workspace']) {
-    assert.match(dialog, new RegExp(`case '${pageId}'`), `${pageId} page stays wired`);
+    assert.match(pageContent, new RegExp(`case '${pageId}'`), `${pageId} page stays wired`);
   }
 
   // The dialog keeps the single write path, read-back settle and real cancel paths.
-  assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
-  assert.match(dialog, /<ConceptPreferencesDrawingPage/);
+  assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
   assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/);
@@ -784,6 +785,7 @@ test('pointer copy and CSS are bilingual, placeholder-matched and unbranded', as
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-settings.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
   ]) {

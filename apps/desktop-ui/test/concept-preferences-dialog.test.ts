@@ -387,6 +387,7 @@ test('ConceptDialogs portals the Toolbars, Preferences and Model Info windows', 
 test('the Preferences window keeps its official page order and live Workspace wiring', async () => {
   const fx = await fixture();
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   assert.match(source, /export function ConceptPreferencesDialog\(\)/);
   assert.match(source, /if \(!open\) return null;/);
@@ -405,15 +406,15 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /applyConceptPreferencesToolbarDraft\(draft\)/);
   assert.match(source, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(source, /withConceptPreferencesLargeToolIcons\(current, value\)/);
-  assert.match(source, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
-  assert.match(source, /<ConceptPreferencesGraphicsPage/);
-  assert.match(source, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
-  assert.match(source, /onMsaaMode=\{controls\.onMsaaMode\}/);
+  assert.match(pageContent, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesGraphicsPage/);
+  assert.match(pageContent, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
+  assert.match(pageContent, /onMsaaMode=\{controls\.onMsaaMode\}/);
   assert.match(source, /withConceptPreferencesWgpuBackend\(current, value\)/);
   assert.match(source, /withConceptPreferencesMsaaMode\(current, value\)/);
   assert.match(source, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
   assert.match(source, /const canPick = canPickDirectory\(shell\);/);
-  assert.match(source, /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/);
+  assert.match(pageContent, /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/);
   assert.match(source, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
   assert.match(source, /fontsDir: null,\s*\n\s*fontsDirOverride: null,\s*\n\s*fontsDirMissing: false,/);
   const confirm = source.slice(source.indexOf('async function confirm'), source.indexOf('function resetWorkspace'));
@@ -435,8 +436,8 @@ test('the Preferences window keeps its official page order and live Workspace wi
   }
 
   // The Shortcuts page is its own component with real add/clear/reset wiring.
-  assert.match(source, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
-  assert.match(source, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
+  assert.match(pageContent, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
+  assert.match(pageContent, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
   assert.match(source, /dataset\.shortcutCapture === 'true'/);
   const shortcuts = await readModule('domains/concept/ConceptShortcutsPage.tsx');
   assert.match(shortcuts, /placeholder=\{t\('concept\.preferences\.shortcuts\.add_shortcut'\)\}/);
@@ -516,6 +517,7 @@ test('the new Preferences files avoid product branding and development wording',
     'domains/concept/preferences-settings.ts',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptPreferencesStaticPages.tsx',

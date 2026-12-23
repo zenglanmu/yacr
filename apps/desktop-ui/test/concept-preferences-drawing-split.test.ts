@@ -156,13 +156,15 @@ function mountBlock(source, tag) {
 test('the Drawing page keeps its public entry, props contract and mounts the extracted groups', async () => {
   const page = await readModule(PAGE);
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const sources = {};
   for (const view of VIEWS) sources[view.file] = await readModule(view.file);
 
   // The dialog still reaches the page through its named export and props.
   assert.match(page, /export function ConceptPreferencesDrawingPage\(/);
-  assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
-  assert.match(dialog, /<ConceptPreferencesDrawingPage/);
+  assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
+  assert.ok(dialog.includes("<ConceptPreferencesPageContent"), 'the window mounts the page content switch');
 
   // Each group is imported by name, rendered exactly once and no longer
   // defined inside the page.

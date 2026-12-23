@@ -403,6 +403,7 @@ test('Cancel discards staged colours while Reset Workspace keeps them with the t
 test('the Workspace page renders native colour and hex controls with neutral disabled states', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const css = await readModule('domains/concept/concept-preferences.css');
 
@@ -440,9 +441,9 @@ test('the Workspace page renders native colour and hex controls with neutral dis
     'the page stages the draft only and never fakes a theme or host write',
   );
 
-  assert.match(dialog, /import \{\s*ConceptWorkspacePage\s*\} from '\.\/ConceptWorkspacePage\.tsx';/);
-  assert.match(dialog, /onBackgroundModelText=\{controls\.onBackgroundModelText\}/);
-  assert.match(dialog, /onBackgroundPaperText=\{controls\.onBackgroundPaperText\}/);
+  assert.match(pageContent, /import \{\s*ConceptWorkspacePage\s*\} from '\.\/ConceptWorkspacePage\.tsx';/);
+  assert.match(pageContent, /onBackgroundModelText=\{controls\.onBackgroundModelText\}/);
+  assert.match(pageContent, /onBackgroundPaperText=\{controls\.onBackgroundPaperText\}/);
   assert.match(dialog, /onBackgroundModelText: value =>[\s\S]*?withConceptPreferencesBackgroundModelText\(current, value\)/);
   assert.match(dialog, /onBackgroundPaperText: value =>[\s\S]*?withConceptPreferencesBackgroundPaperText\(current, value\)/);
   assert.match(dialog, /invalid_background_model: 'concept\.preferences\.error\.invalid_background_model'/);
@@ -468,6 +469,7 @@ test('the Workspace page renders native colour and hex controls with neutral dis
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-draft-settings.ts',
     'domains/concept/preferences-draft-defaults.ts',

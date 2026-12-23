@@ -60,6 +60,8 @@ const MODIFIED_FILES = [
   'domains/concept/CustomTrayPanel.tsx',
   'domains/concept/CustomTrayMenu.tsx',
   'domains/concept/ConceptModelInfoUnitsPage.tsx',
+  'domains/concept/ConceptPreferencesDialog.tsx',
+  'domains/concept/ConceptPreferencesPageContent.tsx',
   'domains/concept/ConceptPreferencesDrawingPage.tsx',
   'domains/concept/DrawingPreferencesGrid.tsx',
   'domains/concept/DrawingPreferencesHelpers.tsx',

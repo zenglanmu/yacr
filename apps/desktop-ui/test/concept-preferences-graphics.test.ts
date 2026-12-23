@@ -222,6 +222,7 @@ test('Reset Workspace keeps the staged backend and read-back adoption follows it
 test('the Graphics page renders a real backend select wired through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-settings.ts'),
@@ -251,9 +252,9 @@ test('the Graphics page renders a real backend select wired through the window d
   assert.ok(!page.includes('writeSetting'), 'writes go through the window');
   assert.ok(!page.includes('localStorage') && !page.includes('sessionStorage'));
 
-  assert.match(dialog, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
-  assert.match(dialog, /<ConceptPreferencesGraphicsPage/);
-  assert.match(dialog, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
+  assert.match(pageContent, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesGraphicsPage/);
+  assert.match(pageContent, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
   assert.match(dialog, /onWgpuBackend: value => setDraft\(current => withConceptPreferencesWgpuBackend\(current, value\)\)/);
   assert.match(dialog, /EMPTY_SETTINGS[\s\S]*?wgpuBackend: null,/);
   assert.match(dialog, /readSettings\(invoke\)/);
@@ -526,6 +527,7 @@ test('Reset Workspace keeps the staged anti-aliasing and read-back adoption foll
 test('the Graphics page renders a real msaa select wired through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-settings.ts'),
@@ -565,7 +567,7 @@ test('the Graphics page renders a real msaa select wired through the window draf
   assert.ok(!page.includes('onEngine') && !page.includes('onGpu'));
 
   assert.match(dialog, /withConceptPreferencesMsaaMode/);
-  assert.match(dialog, /onMsaaMode=\{controls\.onMsaaMode\}/);
+  assert.match(pageContent, /onMsaaMode=\{controls\.onMsaaMode\}/);
   assert.match(dialog, /onMsaaMode: value => setDraft\(current => withConceptPreferencesMsaaMode\(current, value\)\)/);
   assert.match(dialog, /EMPTY_SETTINGS[\s\S]*?msaaMode: null,/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);

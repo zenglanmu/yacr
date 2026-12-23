@@ -261,6 +261,7 @@ test('Reset Workspace resets toolbar/tray state but keeps staged navigation sett
 test('the Workspace page renders the three navigation checkboxes with real staged wiring', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
@@ -318,12 +319,12 @@ test('the Workspace page renders the three navigation checkboxes with real stage
   assert.match(settingsSource, /case VIEW_CUBE_IN_3D_SETTING:/);
   assert.doesNotMatch(settingsSource, /navvcubeDisplay/);
 
-  assert.match(dialog, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
-  assert.match(dialog, /busy=\{controls\.busy\}/);
-  assert.match(dialog, /settingsReady=\{controls\.settingsReady\}/);
-  assert.match(dialog, /onNavbarVisible=\{controls\.onNavbarVisible\}/);
-  assert.match(dialog, /onViewCubeIn2d=\{controls\.onViewCubeIn2d\}/);
-  assert.match(dialog, /onViewCubeIn3d=\{controls\.onViewCubeIn3d\}/);
+  assert.match(pageContent, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
+  assert.match(pageContent, /busy=\{controls\.busy\}/);
+  assert.match(pageContent, /settingsReady=\{controls\.settingsReady\}/);
+  assert.match(pageContent, /onNavbarVisible=\{controls\.onNavbarVisible\}/);
+  assert.match(pageContent, /onViewCubeIn2d=\{controls\.onViewCubeIn2d\}/);
+  assert.match(pageContent, /onViewCubeIn3d=\{controls\.onViewCubeIn3d\}/);
   assert.match(dialog, /withConceptPreferencesNavbarVisible\(current, value\)/);
   assert.match(dialog, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
   assert.match(dialog, /withConceptPreferencesViewCubeIn3d\(current, value\)/);
@@ -392,6 +393,7 @@ test('navigation rows reuse the measured checkbox/label styles and stay a11y-lab
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-draft-settings.ts',
     'domains/concept/preferences-draft-transitions.ts',

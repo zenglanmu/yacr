@@ -17,9 +17,16 @@
 // page edits the chrome-local shortcut store immediately (custom bindings,
 // clear, reset all); OK/Cancel therefore do not revert those edits either.
 // Pages without a real backend keep disabled controls with a neutral title.
+// The page switch and the Compatibility page live in the presentational
+// ConceptPreferencesPageContent module. The window keeps the shared state,
+// the settings read and write plan, the read-back settle, the confirmed theme
+// apply, the Reset Workspace action, the Escape and backdrop close, the focus
+// refs, the shortcut-capture guard, the page order and the keyboard page
+// navigation, and passes only the draft, the flags and the staging callbacks
+// to the page content. The page modules never own dialog state, a command, a
+// host call or storage.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
-import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
 import { readSettings, writeSetting } from '../../options/options.ts';
 import { canPickDirectory } from '../../options/fonts-dir.ts';
@@ -80,19 +87,8 @@ import {
   ConceptPreferencesSidebar,
   ConceptPreferencesTitleBar,
 } from './ConceptPreferencesChrome.tsx';
-import { ConceptPreferencesDrawingPage } from './ConceptPreferencesDrawingPage.tsx';
-import { ConceptPreferencesFilesPage } from './ConceptPreferencesFilesPage.tsx';
-import { ConceptPreferencesGeneralPage } from './ConceptPreferencesGeneralPage.tsx';
-import { ConceptPreferencesGraphicsPage } from './ConceptPreferencesGraphicsPage.tsx';
-import {
-  AccessibilityPage,
-  ApplicationsPage,
-  DisabledCheck,
-  TemplatePage,
-  unavailable,
-} from './ConceptPreferencesStaticPages.tsx';
-import { ConceptShortcutsPage } from './ConceptShortcutsPage.tsx';
-import { ConceptWorkspacePage } from './ConceptWorkspacePage.tsx';
+import { ConceptPreferencesPageContent } from './ConceptPreferencesPageContent.tsx';
+import type { PreferencesPageControls } from './ConceptPreferencesPageContent.tsx';
 import './concept-preferences.css';
 
 type PageId = ConceptPreferencesPageId;
@@ -151,198 +147,6 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   fontsDirMissing: false,
 });
 
-function CompatibilityPage({
-  t,
-  draft,
-  busy,
-  settingsReady,
-  onZoomWheel,
-}: {
-  readonly t: Translator;
-  readonly draft: ConceptPreferencesDraft;
-  readonly busy: boolean;
-  readonly settingsReady: boolean;
-  readonly onZoomWheel: (value: boolean) => void;
-}) {
-  const available = settingsReady && draft.zoomWheel !== null;
-  const title = available
-    ? t('concept.preferences.compatibility.invert_wheel_hint')
-    : unavailable(t);
-  return (
-    <div>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.compatibility.highlighting')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-bounding-box" labelKey="concept.preferences.compatibility.bounding_box" />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.compatibility.mouse_wheel')}</h3>
-        <div className="concept-preferences__row">
-          <input
-            id="concept-preferences-invert-wheel"
-            type="checkbox"
-            className="concept-preferences__check"
-            checked={draft.zoomWheel === true}
-            disabled={!available || busy}
-            title={title}
-            onChange={event => onZoomWheel(event.target.checked)}
-          />
-          <label
-            htmlFor="concept-preferences-invert-wheel"
-            className={`concept-preferences__label${available ? '' : ' concept-preferences__label--disabled'}`}
-            title={title}
-          >
-            {t('concept.preferences.compatibility.invert_wheel')}
-          </label>
-        </div>
-        {available && (
-          <p className="concept-preferences__hint">{t('concept.preferences.compatibility.invert_wheel_hint')}</p>
-        )}
-      </section>
-    </div>
-  );
-}
-
-interface PreferencesPageControls {
-  readonly busy: boolean;
-  readonly settingsReady: boolean;
-  readonly onLargeToolIcons: (value: boolean) => void;
-  readonly onRecoverySecondsText: (value: string) => void;
-  readonly onAutoSave: (enabled: boolean) => void;
-  readonly onFormatNotice: (enabled: boolean) => void;
-  readonly onZoomWheel: (value: boolean) => void;
-  readonly onGrid: (value: boolean) => void;
-  readonly onAxes: (value: boolean) => void;
-  readonly onSelectionHighlight: (value: boolean) => void;
-  readonly onSnapHints: (value: boolean) => void;
-  readonly onSnapEnabled: (value: boolean) => void;
-  readonly onHoverPreview: (value: boolean) => void;
-  readonly onCrosshairSizeText: (value: string) => void;
-  readonly onPickboxSizeText: (value: string) => void;
-  readonly onApertureSizeText: (value: string) => void;
-  readonly onGripSizeText: (value: string) => void;
-  readonly onGripObjLimitText: (value: string) => void;
-  readonly onSnapSpacingText: (value: string) => void;
-  readonly onLeftDragPans: (value: boolean) => void;
-  readonly onOrbitSensitivityText: (value: string) => void;
-  readonly onPinchPanDeadzoneText: (value: string) => void;
-  readonly onPinchZoomDeadzoneText: (value: string) => void;
-  readonly onPinchSwitchChannel: (value: boolean) => void;
-  readonly onSupportPaths: (paths: readonly string[]) => void;
-  readonly canPick: boolean;
-  readonly onFontsDirOverride: (value: string) => void;
-  readonly onNavbarVisible: (value: boolean) => void;
-  readonly onViewCubeIn2d: (value: boolean) => void;
-  readonly onViewCubeIn3d: (value: boolean) => void;
-  readonly onWgpuBackend: (value: string) => void;
-  readonly onMsaaMode: (value: string) => void;
-  readonly onTheme: (value: string) => void;
-  readonly onBackgroundModelText: (value: string) => void;
-  readonly onBackgroundPaperText: (value: string) => void;
-  readonly onReset: () => void;
-}
-
-function renderPage(
-  page: PageId,
-  t: Translator,
-  draft: ConceptPreferencesDraft,
-  controls: PreferencesPageControls,
-) {
-  switch (page) {
-    case 'accessibility': return <AccessibilityPage t={t} />;
-    case 'applications': return <ApplicationsPage t={t} />;
-    case 'compatibility':
-      return (
-        <CompatibilityPage
-          t={t}
-          draft={draft}
-          busy={controls.busy}
-          settingsReady={controls.settingsReady}
-          onZoomWheel={controls.onZoomWheel}
-        />
-      );
-    case 'drawing':
-      return (
-        <ConceptPreferencesDrawingPage
-          t={t}
-          draft={draft}
-          busy={controls.busy}
-          settingsReady={controls.settingsReady}
-          onGrid={controls.onGrid}
-          onCrosshairSizeText={controls.onCrosshairSizeText}
-          onPickboxSizeText={controls.onPickboxSizeText}
-          onAxes={controls.onAxes}
-          onSelectionHighlight={controls.onSelectionHighlight}
-          onSnapHints={controls.onSnapHints}
-          onSnapEnabled={controls.onSnapEnabled}
-          onHoverPreview={controls.onHoverPreview}
-          onApertureSizeText={controls.onApertureSizeText}
-          onGripSizeText={controls.onGripSizeText}
-          onGripObjLimitText={controls.onGripObjLimitText}
-          onSnapSpacingText={controls.onSnapSpacingText}
-          onLeftDragPans={controls.onLeftDragPans}
-          onOrbitSensitivityText={controls.onOrbitSensitivityText}
-          onPinchPanDeadzoneText={controls.onPinchPanDeadzoneText}
-          onPinchZoomDeadzoneText={controls.onPinchZoomDeadzoneText}
-          onPinchSwitchChannel={controls.onPinchSwitchChannel}
-        />
-      );
-    case 'files':
-      return (
-        <ConceptPreferencesFilesPage
-          t={t}
-          draft={draft}
-          busy={controls.busy}
-          settingsReady={controls.settingsReady}
-          canPick={controls.canPick}
-          onSupportPaths={controls.onSupportPaths}
-          onFontsDirOverride={controls.onFontsDirOverride}
-        />
-      );
-    case 'general':
-      return (
-        <ConceptPreferencesGeneralPage
-          t={t}
-          draft={draft}
-          busy={controls.busy}
-          settingsReady={controls.settingsReady}
-          onRecoverySecondsText={controls.onRecoverySecondsText}
-          onAutoSave={controls.onAutoSave}
-          onFormatNotice={controls.onFormatNotice}
-        />
-      );
-    case 'graphics':
-      return (
-        <ConceptPreferencesGraphicsPage
-          t={t}
-          draft={draft}
-          busy={controls.busy}
-          settingsReady={controls.settingsReady}
-          onWgpuBackend={controls.onWgpuBackend}
-          onMsaaMode={controls.onMsaaMode}
-        />
-      );
-    case 'shortcuts': return <ConceptShortcutsPage t={t} />;
-    case 'template': return <TemplatePage t={t} />;
-    case 'workspace':
-      return (
-        <ConceptWorkspacePage
-          t={t}
-          draft={draft}
-          busy={controls.busy}
-          settingsReady={controls.settingsReady}
-          onLargeToolIcons={controls.onLargeToolIcons}
-          onTheme={controls.onTheme}
-          onBackgroundModelText={controls.onBackgroundModelText}
-          onBackgroundPaperText={controls.onBackgroundPaperText}
-          onNavbarVisible={controls.onNavbarVisible}
-          onViewCubeIn2d={controls.onViewCubeIn2d}
-          onViewCubeIn3d={controls.onViewCubeIn3d}
-          onReset={controls.onReset}
-        />
-      );
-  }
-}
-
 function PreferencesWindow() {
   const { t } = useI18n();
   const shell = useShell();
@@ -352,6 +156,8 @@ function PreferencesWindow() {
     conceptPreferencesDialogPage,
     conceptPreferencesDialogPage,
   );
+  // Shared dialog state and refs. Every read, write, settle, theme apply and
+  // page navigation stays in this window; the page content only renders.
   const [draft, setDraft] = useState<ConceptPreferencesDraft>(() => conceptPreferencesDraftFrom(EMPTY_SETTINGS));
   const [baseline, setBaseline] = useState<ConceptPreferencesSettings | null>(null);
   const [loadPhase, setLoadPhase] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -503,6 +309,7 @@ function PreferencesWindow() {
     setError(null);
   }
 
+  // Page content receives the draft, the flags and the staging callbacks only.
   const controls: PreferencesPageControls = {
     busy,
     settingsReady: loadPhase === 'ready' && baseline !== null,
@@ -585,7 +392,7 @@ function PreferencesWindow() {
                 {error}
               </p>
             )}
-            {renderPage(page, t, draft, controls)}
+            <ConceptPreferencesPageContent page={page} t={t} draft={draft} controls={controls} />
           </div>
         </div>
 

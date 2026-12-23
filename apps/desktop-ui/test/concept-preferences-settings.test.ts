@@ -935,7 +935,7 @@ test('Preferences reads settings on open and writes each changed key through cad
 });
 
 test('General auto-save, format notice and Compatibility wheel are real controls; unrelated rows stay disabled', async () => {
-  const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const source = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const generalSource = await readModule('domains/concept/ConceptPreferencesGeneralPage.tsx');
   const general = generalSource.slice(generalSource.indexOf('export function ConceptPreferencesGeneralPage'));
   const compatibility = source.slice(source.indexOf('function CompatibilityPage'), source.indexOf('interface PreferencesPageControls'));

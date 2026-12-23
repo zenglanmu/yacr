@@ -163,6 +163,7 @@ test('Help > Shortcuts is a live row that opens the real Preferences window on i
 
 test('the Preferences window follows the store page instead of local page state', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   assert.ok(source.includes('conceptPreferencesDialogPage'));
   assert.ok(source.includes('subscribeConceptPreferencesDialog'));
@@ -173,7 +174,7 @@ test('the Preferences window follows the store page instead of local page state'
 
   const shortcuts = await readModule('domains/concept/ConceptShortcutsPage.tsx');
   assert.ok(shortcuts.includes('setShortcut(selectedCommand, key)'), 'the Shortcuts page is the real editor');
-  assert.ok(source.includes("case 'shortcuts': return <ConceptShortcutsPage t={t} />;"));
+  assert.ok(pageContent.includes("case 'shortcuts': return <ConceptShortcutsPage t={t} />;"));
 });
 
 test('Extensions > Extension Manager opens the shared Plugins page and is no longer pending', async () => {

@@ -451,6 +451,7 @@ test('ConceptShortcuts reads the live store and still uses the shell funnel', as
 test('the Shortcuts page has real capture, error, clear and reset controls', async () => {
   const page = await readModule('domains/concept/ConceptShortcutsPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   assert.match(page, /CONCEPT_SHORTCUT_FUNCTIONS\.filter/);
   assert.match(page, /useSyncExternalStore\(\s*subscribeConceptShortcuts/);
   assert.match(page, /shortcutKeyFromEvent\(event\.nativeEvent\)/);
@@ -465,8 +466,8 @@ test('the Shortcuts page has real capture, error, clear and reset controls', asy
   assert.doesNotMatch(page, /invoke\(|cad_command|cad_set_/);
   // Shortcut edits are immediate: the page never stages them behind OK/Cancel.
   assert.doesNotMatch(page, /closeConceptPreferencesDialog|applyConceptPreferencesToolbarDraft/);
-  assert.match(dialog, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
-  assert.match(dialog, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
+  assert.match(pageContent, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
+  assert.match(pageContent, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
   assert.match(dialog, /dataset\.shortcutCapture === 'true'/);
   assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/,
     'the shortcut file actions live on the Shortcuts page, not the footer');
@@ -517,6 +518,7 @@ test('the edited shortcut files avoid product branding and development wording',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptShortcutsPage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptShortcuts.tsx',

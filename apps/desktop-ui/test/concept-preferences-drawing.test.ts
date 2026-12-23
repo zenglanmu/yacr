@@ -601,6 +601,7 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
   const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
 
   assert.match(page, /export function ConceptPreferencesDrawingPage\(/);
   assert.match(grid, /export function DrawingPreferencesGrid\(/);
@@ -660,11 +661,11 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
     assert.doesNotMatch(source, /useState|useEffect|useRef/);
   }
 
-  assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
-  assert.match(dialog, /<ConceptPreferencesDrawingPage/);
-  assert.match(dialog, /onGrid=\{controls\.onGrid\}/);
-  assert.match(dialog, /onCrosshairSizeText=\{controls\.onCrosshairSizeText\}/);
-  assert.match(dialog, /onPickboxSizeText=\{controls\.onPickboxSizeText\}/);
+  assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
+  assert.match(pageContent, /onGrid=\{controls\.onGrid\}/);
+  assert.match(pageContent, /onCrosshairSizeText=\{controls\.onCrosshairSizeText\}/);
+  assert.match(pageContent, /onPickboxSizeText=\{controls\.onPickboxSizeText\}/);
   assert.match(dialog, /onGrid: value => setDraft\(current => withConceptPreferencesGrid\(current, value\)\)/);
   assert.match(dialog, /onCrosshairSizeText: value => setDraft\(current => withConceptPreferencesCrosshairSizeText\(current, value\)\)/);
   assert.match(dialog, /onPickboxSizeText: value => setDraft\(current => withConceptPreferencesPickboxSizeText\(current, value\)\)/);
@@ -692,6 +693,7 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
   const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
   const helpersView = await readModule('domains/concept/DrawingPreferencesHelpers.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
@@ -779,7 +781,7 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
   for (const [id, field, , , , name] of helpers) {
     const withName = `withConceptPreferences${name}`;
     assert.ok(id.length > 0);
-    assert.match(dialog, new RegExp(`on${name}=\\{controls\\.on${name}\\}`));
+    assert.match(pageContent, new RegExp(`on${name}=\\{controls\\.on${name}\\}`));
     assert.match(
       dialog,
       new RegExp(`on${name}: value => setDraft\\(current => ${withName}\\(current, value\\)\\)`),
@@ -787,13 +789,13 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
     assert.match(dialog, new RegExp(`${withName},`));
     assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
   }
-  assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
-  assert.match(dialog, /<ConceptPreferencesDrawingPage/);
-  assert.match(dialog, /onAxes=\{controls\.onAxes\}/);
-  assert.match(dialog, /onSelectionHighlight=\{controls\.onSelectionHighlight\}/);
-  assert.match(dialog, /onSnapHints=\{controls\.onSnapHints\}/);
-  assert.match(dialog, /onSnapEnabled=\{controls\.onSnapEnabled\}/);
-  assert.match(dialog, /onHoverPreview=\{controls\.onHoverPreview\}/);
+  assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
+  assert.match(pageContent, /onAxes=\{controls\.onAxes\}/);
+  assert.match(pageContent, /onSelectionHighlight=\{controls\.onSelectionHighlight\}/);
+  assert.match(pageContent, /onSnapHints=\{controls\.onSnapHints\}/);
+  assert.match(pageContent, /onSnapEnabled=\{controls\.onSnapEnabled\}/);
+  assert.match(pageContent, /onHoverPreview=\{controls\.onHoverPreview\}/);
   assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);

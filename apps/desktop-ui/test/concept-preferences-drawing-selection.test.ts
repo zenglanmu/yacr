@@ -449,6 +449,7 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   const selection = await readModule('domains/concept/DrawingPreferencesSelection.tsx');
   const pointer = await readModule('domains/concept/DrawingPreferencesPointer.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
@@ -537,7 +538,7 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
     assert.match(selection, new RegExp(`${row.label.replace(/\./g, '\\.')}`));
     assert.match(selection, new RegExp(`${row.help.replace(/\./g, '\\.')}`));
     assert.match(selection, new RegExp(`${row.unit.replace(/\./g, '\\.')}`));
-    assert.match(dialog, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
+    assert.match(pageContent, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
     assert.match(
       dialog,
       new RegExp(`${row.handler}: value => setDraft\\(current => withConceptPreferences${row.helper}Text\\(current, value\\)\\)`),
@@ -595,8 +596,8 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   }
   assert.match(page, /title=\{unavailable\(t\)\}/);
 
-  assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
-  assert.match(dialog, /<ConceptPreferencesDrawingPage/);
+  assert.match(pageContent, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
+  assert.match(pageContent, /<ConceptPreferencesDrawingPage/);
   assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
   assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);

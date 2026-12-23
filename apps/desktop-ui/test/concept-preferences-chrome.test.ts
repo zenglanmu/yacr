@@ -14,6 +14,7 @@ const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not im
 
 test('the Preferences chrome exports the title bar, sidebar and footer, and the window renders them', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const general = await readModule('domains/concept/ConceptPreferencesGeneralPage.tsx');
   const host = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
@@ -70,11 +71,11 @@ test('the Preferences chrome exports the title bar, sidebar and footer, and the 
   // General is its own presentational module rendered by the page switch.
   assert.match(general, /export function ConceptPreferencesGeneralPage\(/);
   assert.match(
-    dialog,
+    pageContent,
     /import \{ ConceptPreferencesGeneralPage \} from '\.\/ConceptPreferencesGeneralPage\.tsx';/,
   );
   assert.match(
-    dialog,
+    pageContent,
     /case 'general':\s*\n\s*return \(\s*\n\s*<ConceptPreferencesGeneralPage[\s\S]*?onRecoverySecondsText=\{controls\.onRecoverySecondsText\}[\s\S]*?onAutoSave=\{controls\.onAutoSave\}[\s\S]*?onFormatNotice=\{controls\.onFormatNotice\}[\s\S]*?\/>/,
   );
   assert.doesNotMatch(dialog, /function GeneralPage\(/, 'General is no longer defined inside the window');
@@ -173,17 +174,20 @@ test('the Preferences chrome and General page only import presentational depende
 
 test('the split Preferences modules stay under their line budgets and reuse existing copy', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const general = await readModule('domains/concept/ConceptPreferencesGeneralPage.tsx');
 
   const dialogLines = dialog.split('\n').length;
-  assert.ok(dialogLines < 700, `the window drops below 700 lines (got ${dialogLines})`);
-  assert.ok(dialogLines >= 560, `the window keeps the shared state and live page wiring (got ${dialogLines})`);
+  assert.ok(dialogLines < 520, `the window drops below 520 lines (got ${dialogLines})`);
+  assert.ok(dialogLines >= 400, `the window keeps the shared state and page callbacks (got ${dialogLines})`);
+  assert.ok(pageContent.split('\n').length < 1000, 'the page content stays under the code-file ceiling');
   assert.ok(chrome.split('\n').length < 1000, 'the chrome stays under the code-file ceiling');
   assert.ok(general.split('\n').length < 1000, 'General stays under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptPreferencesDialog.tsx', dialog],
+    ['ConceptPreferencesPageContent.tsx', pageContent],
     ['ConceptPreferencesChrome.tsx', chrome],
     ['ConceptPreferencesGeneralPage.tsx', general],
   ]) {
