@@ -771,3 +771,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   （useSyncExternalStore），Scenes 播放间隔与 Model Info 动画页共用同一本机设置；动画页
   的 Scene Delay 为真实可编辑 0.5–5 秒数字输入 + 重置 + 本地 hint/错误；Scene Transitions
   仍保持禁用占位（无过渡后端）；不写文档/不新增 host 设置/IPC/Rust。
+
+### 6.32 第三十三轮（2026-12-23）
+
+- **Preferences > Graphics 图形后端**：新增真实“图形后端”选择（`wgpu_backend`：
+  auto/vulkan/dx12），经既有设置草稿/仅变化写入/回读确认；缺失/未知值禁用不猜；
+  hint 说明下次启动生效；其余 Graphics 官方参考控件保持禁用占位；不新增 host 字段/
+  IPC/Rust。
