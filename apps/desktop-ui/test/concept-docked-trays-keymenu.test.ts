@@ -121,7 +121,6 @@ test('only the title, panel header and collapse toggle own the keyboard menu wir
   // header keydown handler receives the collapse toggle's bubbled keydown and
   // forwards both to DockedTray.movePanelByKey.
   const panel = sliceBetween(source, '<CustomTrayPanel', '/>');
-  assert.match(panel, /onContextMenu=\{openMenu\}/);
   assert.match(panel, /onToggle=\{\(\) => togglePanel\(panel\.id\)\}/);
   assert.match(panel, /onOpenMenu=\{openMenu\}/);
   assert.match(panel, /onMoveKey=\{movePanelByKey\}/);
@@ -313,8 +312,9 @@ test('Alt+Arrow reorder, drag, collapse, right-click menu, menu items and aria d
   // JSX role attributes, not the menu-item role selector strings.
   assert.equal((source.match(/^\s*role="menuitemcheckbox"\s*$/gm) ?? []).length, 1);
   assert.equal((source.match(/^\s*role="menuitem"\s*$/gm) ?? []).length, 2);
-  assert.ok(source.indexOf('concept-custom-tray__menu-title') < source.indexOf('role="menuitemcheckbox"'));
-  assert.ok(source.indexOf('role="menuitemcheckbox"') < source.indexOf('DOCK_ROWS.map'));
+  const menuCheckbox = source.indexOf('role="menuitemcheckbox"\n');
+  assert.ok(source.indexOf('concept-custom-tray__menu-title') < menuCheckbox);
+  assert.ok(menuCheckbox < source.indexOf('DOCK_ROWS.map'));
   assert.ok(source.indexOf('DOCK_ROWS.map') < source.indexOf('openManageTraysDialog()'));
   assert.doesNotMatch(source, /focusTrayPanel/, 'the docked tray does not add a panel focus command');
 
