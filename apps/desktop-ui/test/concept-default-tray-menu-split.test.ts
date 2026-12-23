@@ -115,6 +115,7 @@ test('the menu hook imports only the existing menu helpers and nothing cycles', 
     PANEL,
     LIST,
     'domains/concept/ConceptFloatingTrays.tsx',
+    'domains/concept/useFloatingTrayMenu.ts',
     'domains/ui/DomainTray.tsx',
   ]) {
     const source = await readModule(name);

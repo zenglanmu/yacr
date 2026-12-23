@@ -340,6 +340,7 @@ test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', 
 
 test('ConceptFloatingTrays renders shared bodies in a real fixed window with dock/close/Escape', async () => {
   const source = await readModule('domains/concept/ConceptFloatingTrays.tsx');
+  const hook = await readModule('domains/concept/useFloatingTrayMenu.ts');
   assert.match(source, /export function ConceptFloatingTrays\(\)/);
   assert.match(source, /import \{ Body \} from '\.\.\/ui\/tray-body\.tsx';/);
   assert.match(source, /<Body panel=\{panel\} \/>/);
@@ -372,17 +373,18 @@ test('ConceptFloatingTrays renders shared bodies in a real fixed window with doc
   assert.match(source, /currentDomain\(status\)/);
   assert.match(source, /domain !== 'concept'/);
   // The floating temporary tray owns a real Make Tray context-menu row.
-  assert.match(source, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
-  assert.match(source, /makeConceptTrayFromPanel/);
-  assert.match(source, /suggestConceptTrayName\(t\)/);
+  assert.match(hook, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
+  assert.match(hook, /makeConceptTrayFromPanel/);
+  assert.match(hook, /suggestConceptTrayName\(t\)/);
   assert.match(source, /onContextMenu=\{openMenu\}/);
-  assert.match(source, /conceptFloatingTrayMenuModel\(panel\.id\)/);
+  assert.match(hook, /conceptFloatingTrayMenuModel\(panelId\)/);
   assert.match(source, /role="menuitem"/);
   assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/);
   for (const file of [
     'domains/concept/tray-layout.ts',
     'domains/concept/floating-panels.ts',
     'domains/concept/ConceptFloatingTrays.tsx',
+    'domains/concept/useFloatingTrayMenu.ts',
     'domains/concept/concept-tray-drag.css',
   ]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);

@@ -83,6 +83,7 @@ const MODIFIED_FILES = [
   'domains/concept/useScenesPanelData.ts',
   'domains/concept/useSceneTabMenu.ts',
   'domains/concept/ConceptScenesPanel.tsx',
+  'domains/concept/useFloatingTrayMenu.ts',
 ];
 const BRAND = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bADR\b|\bcontract\b|\bstub\b/i;
 

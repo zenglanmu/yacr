@@ -20,6 +20,7 @@ import {
 } from '../src/domains/concept/tray-panel-menu.ts';
 
 const FLOATING = 'domains/concept/ConceptFloatingTrays.tsx';
+const HOOK = 'domains/concept/useFloatingTrayMenu.ts';
 const HELPER = 'domains/concept/tray-panel-menu.ts';
 const CSS = 'domains/concept/concept-tray-drag.css';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
@@ -41,16 +42,16 @@ function headerSlice(source) {
 }
 
 function keyHandlerSlice(source) {
-  const start = source.indexOf('function onHeaderKeyDown');
+  const start = source.indexOf('function openMenuByKey');
   const end = source.indexOf('function onMenuKeyDown');
-  assert.ok(start >= 0 && end > start, 'onHeaderKeyDown sits before onMenuKeyDown');
+  assert.ok(start >= 0 && end > start, 'openMenuByKey sits before onMenuKeyDown');
   return source.slice(start, end);
 }
 
 function triggerSlice(source) {
   const start = source.indexOf('function floatingTrayMenuTrigger');
-  const end = source.indexOf('function FloatingTray');
-  assert.ok(start >= 0 && end > start, 'floatingTrayMenuTrigger sits before FloatingTray');
+  const end = source.indexOf('export interface FloatingTrayMenuOptions');
+  assert.ok(start >= 0 && end > start, 'floatingTrayMenuTrigger sits before the hook options');
   return source.slice(start, end);
 }
 
@@ -99,8 +100,9 @@ test('the keyboard anchor is the real title-bar box, never a fake zero point', (
 
 test('only the floating title bar and its title text own the keyboard menu wiring', async () => {
   const source = await readModule(FLOATING);
+  const hook = await readModule(HOOK);
   assert.match(
-    source,
+    hook,
     /import \{ trayPanelMenuAllowed, trayPanelMenuAnchor, trayPanelMenuKey \} from '\.\/tray-panel-menu\.ts';/,
   );
 
@@ -108,18 +110,18 @@ test('only the floating title bar and its title text own the keyboard menu wirin
   assert.match(header, /className="concept-floating-tray__titlebar"/);
   assert.match(header, /tabIndex=\{0\}/);
   assert.match(header, /onContextMenu=\{openMenu\}/);
-  assert.match(header, /onKeyDown=\{onHeaderKeyDown\}/);
+  assert.match(header, /onKeyDown=\{openMenuByKey\}/);
   assert.match(header, /<h2 id=\{titleId\} className="concept-floating-tray__title">\{title\}<\/h2>/);
   assert.match(header, /onDoubleClick=/);
   // Exactly the header carries the keyboard handler; the dock and close
   // buttons are nested button targets and never qualify.
   assert.equal((header.match(/onKeyDown=/g) ?? []).length, 1);
-  assert.equal((source.match(/onKeyDown=\{onHeaderKeyDown\}/g) ?? []).length, 1);
+  assert.equal((source.match(/onKeyDown=\{openMenuByKey\}/g) ?? []).length, 1);
   assert.equal((source.match(/onKeyDown=\{onKeyDown\}/g) ?? []).length, 1);
 
   // Target qualification: the header itself or its title text only. Buttons,
   // the panel body and body controls never become the trigger.
-  const trigger = triggerSlice(source);
+  const trigger = triggerSlice(hook);
   assert.ok(trigger.includes('if (target === currentTarget) return currentTarget;'));
   assert.ok(trigger.includes('if (!(target instanceof Element)) return null;'));
   assert.ok(trigger.includes("target.closest<HTMLElement>('.concept-floating-tray__title')"));
@@ -134,8 +136,8 @@ test('only the floating title bar and its title text own the keyboard menu wirin
 });
 
 test('keyboard open reuses the pure helpers and existing menu state with a real rect', async () => {
-  const source = await readModule(FLOATING);
-  const handler = keyHandlerSlice(source);
+  const hook = await readModule(HOOK);
+  const handler = keyHandlerSlice(hook);
 
   assert.ok(handler.includes('floatingTrayMenuTrigger(event.currentTarget, event.target)'));
   assert.ok(handler.includes('trayPanelMenuKey('));
@@ -161,16 +163,17 @@ test('keyboard open reuses the pure helpers and existing menu state with a real 
 
 test('keyboard-opened menus keep the mouse path, trigger focus return, dismissal and navigation', async () => {
   const source = await readModule(FLOATING);
-  const openMenu = source.slice(
-    source.indexOf('const openMenu = useCallback'),
-    source.indexOf('const closeMenu = useCallback'),
+  const hook = await readModule(HOOK);
+  const openMenu = hook.slice(
+    hook.indexOf('const openMenu = useCallback'),
+    hook.indexOf('const closeMenu = useCallback'),
   );
   assert.ok(openMenu.includes('menuTriggerRef.current = null;'), 'the mouse path records no keyboard trigger');
   assert.ok(openMenu.includes('setMenu({ x: event.clientX, y: event.clientY })'));
 
-  const closeMenu = source.slice(
-    source.indexOf('const closeMenu = useCallback'),
-    source.indexOf('// Focus the window'),
+  const closeMenu = hook.slice(
+    hook.indexOf('const closeMenu = useCallback'),
+    hook.indexOf('useLayoutEffect(() => {'),
   );
   assert.ok(closeMenu.includes('const trigger = menuTriggerRef.current;'));
   assert.ok(closeMenu.includes('menuTriggerRef.current = null;'));
@@ -178,7 +181,7 @@ test('keyboard-opened menus keep the mouse path, trigger focus return, dismissal
   assert.ok(closeMenu.includes('trigger.focus({ preventScroll: true });'));
   assert.ok(closeMenu.includes('if (restoreFocus) trayRef.current?.focus({ preventScroll: true });'));
 
-  assert.match(source, /const menuTriggerRef = useRef<HTMLElement \| null>\(null\);/);
+  assert.match(hook, /const menuTriggerRef = useRef<HTMLElement \| null>\(null\);/);
   for (const needle of [
     "document.addEventListener('pointerdown', onPointerDown, true)",
     "window.addEventListener('keydown', onKeyDown, true)",
@@ -196,30 +199,45 @@ test('keyboard-opened menus keep the mouse path, trigger focus return, dismissal
     "event.key === 'Home'",
     "event.key === 'End'",
     "event.key === 'Tab'",
+    'placeContextMenu(',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
+  for (const needle of [
     'role="menu"',
     'role="menuitem"',
     'aria-label={t(menuModel.labelKey)}',
-    'placeContextMenu(',
     'onKeyDown={onMenuKeyDown}',
     'onClick={() => runMenuAction(row.action)}',
   ]) {
     assert.ok(source.includes(needle), needle);
   }
-  assert.match(source, /querySelector<HTMLButtonElement>\('\[role="menuitem"\]:not\(:disabled\)'\)/);
-  assert.ok(source.includes('(first ?? root)?.focus({ preventScroll: true })'));
+  assert.match(hook, /querySelector<HTMLButtonElement>\('\[role="menuitem"\]:not\(:disabled\)'\)/);
+  assert.ok(hook.includes('(first ?? root)?.focus({ preventScroll: true });'));
 });
 
 test('the keyboard entry adds no state, command, IPC or storage path', async () => {
   const source = await readModule(FLOATING);
-  assert.doesNotMatch(
-    source,
-    /\binvoke\s*\(|\brunCommand\s*\(|\blocalStorage\b|\bsessionStorage\b|cad_command|@tauri-apps|createPortal/,
+  const hook = await readModule(HOOK);
+  for (const file of [source, hook]) {
+    assert.doesNotMatch(
+      file,
+      /\binvoke\s*\(|\brunCommand\s*\(|\blocalStorage\b|\bsessionStorage\b|cad_command|@tauri-apps|createPortal/,
+    );
+    assert.doesNotMatch(file, /useReducer|createContext|new Map\(\)/, 'no new state container is introduced');
+  }
+  assert.equal((hook.match(/const \[menu, setMenu\] = useState/g) ?? []).length, 1);
+  assert.equal((source.match(/const \[menu, setMenu\] = useState/g) ?? []).length, 0, 'the menu state lives in the hook');
+  assert.equal((source.match(/useState[<(]/g) ?? []).length, 2, 'the window keeps its viewport and size state');
+  assert.equal((hook.match(/useState[<(]/g) ?? []).length, 3, 'the hook owns menu, placement and error state');
+  assert.equal(
+    (source.match(/useState[<(]/g) ?? []).length + (hook.match(/useState[<(]/g) ?? []).length,
+    5,
+    'the existing five state slots are unchanged',
   );
-  assert.equal((source.match(/const \[menu, setMenu\] = useState/g) ?? []).length, 1);
-  assert.equal((source.match(/useState[<(]/g) ?? []).length, 5, 'the existing five state slots are unchanged');
   // The keyboard trigger is a ref, not a second menu state or a stored value.
-  assert.equal((source.match(/const menuTriggerRef = useRef/g) ?? []).length, 1);
-  assert.doesNotMatch(source, /useReducer|createContext|new Map\(\)/, 'no new state container is introduced');
+  assert.equal((hook.match(/const menuTriggerRef = useRef/g) ?? []).length, 1);
+  assert.equal((source.match(/const menuTriggerRef = useRef/g) ?? []).length, 0);
 
   const helper = await readModule(HELPER);
   assert.doesNotMatch(helper, /\binvoke\s*\(|\brunCommand\s*\(|\blocalStorage\b|\bsessionStorage\b/);
@@ -228,9 +246,8 @@ test('the keyboard entry adds no state, command, IPC or storage path', async () 
 
 test('menu actions, drag, dock, close, right-click, aria and the window Escape do not regress', async () => {
   const source = await readModule(FLOATING);
+  const hook = await readModule(HOOK);
   for (const needle of [
-    'makeConceptTrayFromPanel(panel.id, name)',
-    "setMenuError(t('concept.floating.make_tray_failed'))",
     'closeConceptTrayFloatingPanel(panel.id)',
     'dockConceptTrayPanel(panel.id)',
     'setTrayHidden(false)',
@@ -258,6 +275,15 @@ test('menu actions, drag, dock, close, right-click, aria and the window Escape d
     "onContextMenu={event => event.preventDefault()}",
   ]) {
     assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    'makeConceptTrayFromPanel(panelId, name)',
+    "setMenuError(t('concept.floating.make_tray_failed'))",
+    "conceptFloatingTrayMenuModel(panelId)",
+    'closeConceptTrayFloatingPanel(panelId)',
+    'suggestConceptTrayName(t)',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
   }
   // The menu stays a sibling of the body and outside the title header; the
   // header's double-click dock still ignores its own buttons.
@@ -295,7 +321,7 @@ test('the floating tray copy and styles stay bilingual and free of branding or d
     const enPlaceholders = [...en[key].matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
     assert.deepEqual(zhPlaceholders, enPlaceholders, key);
   }
-  for (const file of [FLOATING, CSS]) {
+  for (const file of [FLOATING, HOOK, CSS]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);
   }
 });

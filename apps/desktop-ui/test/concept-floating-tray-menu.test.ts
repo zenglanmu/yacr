@@ -156,12 +156,13 @@ test('the Close menu action hides the floating panel for real and is a no-op whe
 
 test('the temporary tray title bar opens the shared menu without dragging, docking or closing', async () => {
   const source = await readModule('domains/concept/ConceptFloatingTrays.tsx');
-  assert.match(source, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
-  assert.match(source, /conceptFloatingTrayMenuModel\(panel\.id\)/);
+  const hook = await readModule('domains/concept/useFloatingTrayMenu.ts');
+  assert.match(hook, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
+  assert.match(hook, /conceptFloatingTrayMenuModel\(panelId\)/);
   assert.match(source, /<header[\s\S]*?onContextMenu=\{openMenu\}/);
-  const openMenu = source.slice(
-    source.indexOf('const openMenu = useCallback'),
-    source.indexOf('const closeMenu = useCallback'),
+  const openMenu = hook.slice(
+    hook.indexOf('const openMenu = useCallback'),
+    hook.indexOf('const closeMenu = useCallback'),
   );
   assert.match(openMenu, /event\.preventDefault\(\)/);
   assert.match(openMenu, /event\.stopPropagation\(\)/);
@@ -199,64 +200,69 @@ test('the temporary tray title bar opens the shared menu without dragging, docki
 
 test('menu actions call the real store and keep a refused Make Tray open and explicit', async () => {
   const source = await readModule('domains/concept/ConceptFloatingTrays.tsx');
-  const action = source.slice(
-    source.indexOf('function runMenuAction'),
-    source.indexOf('return (\n    <section'),
+  const hook = await readModule('domains/concept/useFloatingTrayMenu.ts');
+  const action = hook.slice(
+    hook.indexOf('function runMenuAction'),
+    hook.indexOf('return {\n    menu,'),
   );
   assert.match(action, /const name = suggestConceptTrayName\(t\);/);
-  assert.match(action, /const created = makeConceptTrayFromPanel\(panel\.id, name\);/);
+  assert.match(action, /const created = makeConceptTrayFromPanel\(panelId, name\);/);
   assert.match(action, /if \(created === null\) \{/);
   assert.match(action, /setMenuError\(t\('concept\.floating\.make_tray_failed'\)\);/);
   assert.match(action, /return;\s*\}\s*closeMenu\(false\);/);
-  assert.match(action, /closeConceptTrayFloatingPanel\(panel\.id\);\s*closeMenu\(false\);/);
+  assert.match(action, /closeConceptTrayFloatingPanel\(panelId\);\s*closeMenu\(false\);/);
   assert.match(source, /role="alert"/);
   assert.match(source, /menuError !== null/);
-  assert.doesNotMatch(source, /\binvoke\(/);
-  assert.doesNotMatch(source, /@tauri-apps/);
-  assert.doesNotMatch(source, /cad_command/);
-  assert.doesNotMatch(source, /createPortal/);
+  for (const file of [source, hook]) {
+    assert.doesNotMatch(file, /\binvoke\(/);
+    assert.doesNotMatch(file, /@tauri-apps/);
+    assert.doesNotMatch(file, /cad_command/);
+    assert.doesNotMatch(file, /createPortal/);
+  }
 });
 
 test('the menu focuses and navigates its rows, dismisses outside, and closes before the window', async () => {
   const source = await readModule('domains/concept/ConceptFloatingTrays.tsx');
-  assert.match(source, /placeContextMenu\(\{/);
+  const hook = await readModule('domains/concept/useFloatingTrayMenu.ts');
+  assert.match(hook, /placeContextMenu\(\{/);
   assert.match(source, /menuPlaced === null \? 'is-unplaced' : ''/);
   assert.match(source, /menuRef/);
-  assert.match(source, /querySelector<HTMLButtonElement>\('\[role="menuitem"\]:not\(:disabled\)'\)/);
-  assert.match(source, /\(first \?\? root\)\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(hook, /menuRef/);
+  assert.match(hook, /querySelector<HTMLButtonElement>\('\[role="menuitem"\]:not\(:disabled\)'\)/);
+  assert.match(hook, /\(first \?\? root\)\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(source, /onKeyDown=\{onMenuKeyDown\}/);
-  assert.match(source, /event\.key === 'ArrowDown'/);
-  assert.match(source, /event\.key === 'ArrowUp'/);
-  assert.match(source, /event\.key === 'Home'/);
-  assert.match(source, /event\.key === 'End'/);
-  assert.match(source, /event\.key === 'Tab'/);
-  assert.match(source, /event\.key === 'Escape'/);
-  assert.match(source, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
-  assert.match(source, /window\.addEventListener\('keydown', onKeyDown, true\)/);
-  assert.match(source, /window\.addEventListener\('blur', dismiss\)/);
-  assert.match(source, /window\.addEventListener\('resize', dismiss\)/);
-  assert.match(source, /window\.addEventListener\('scroll', onScroll, true\)/);
-  assert.match(source, /document\.removeEventListener\('pointerdown', onPointerDown, true\)/);
-  assert.match(source, /window\.removeEventListener\('keydown', onKeyDown, true\)/);
-  assert.match(source, /window\.removeEventListener\('blur', dismiss\)/);
-  assert.match(source, /window\.removeEventListener\('resize', dismiss\)/);
-  assert.match(source, /window\.removeEventListener\('scroll', onScroll, true\)/);
+  assert.match(hook, /event\.key === 'ArrowDown'/);
+  assert.match(hook, /event\.key === 'ArrowUp'/);
+  assert.match(hook, /event\.key === 'Home'/);
+  assert.match(hook, /event\.key === 'End'/);
+  assert.match(hook, /event\.key === 'Tab'/);
+  assert.match(hook, /event\.key === 'Escape'/);
+  assert.match(hook, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
+  assert.match(hook, /window\.addEventListener\('keydown', onKeyDown, true\)/);
+  assert.match(hook, /window\.addEventListener\('blur', dismiss\)/);
+  assert.match(hook, /window\.addEventListener\('resize', dismiss\)/);
+  assert.match(hook, /window\.addEventListener\('scroll', onScroll, true\)/);
+  assert.match(hook, /document\.removeEventListener\('pointerdown', onPointerDown, true\)/);
+  assert.match(hook, /window\.removeEventListener\('keydown', onKeyDown, true\)/);
+  assert.match(hook, /window\.removeEventListener\('blur', dismiss\)/);
+  assert.match(hook, /window\.removeEventListener\('resize', dismiss\)/);
+  assert.match(hook, /window\.removeEventListener\('scroll', onScroll, true\)/);
 
   // Escape first closes the menu (capture listener plus the menu handler) and
   // the window's own Escape handler is guarded while the menu is open.
-  const menuKey = source.slice(
-    source.indexOf('function onMenuKeyDown'),
-    source.indexOf('function runMenuAction'),
+  const menuKey = hook.slice(
+    hook.indexOf('function onMenuKeyDown'),
+    hook.indexOf('function runMenuAction'),
   );
   assert.match(menuKey, /event\.stopPropagation\(\);\s*closeMenu\(\);/);
   const windowKey = source.slice(
     source.indexOf('function onKeyDown(event: React.KeyboardEvent<HTMLElement>'),
-    source.indexOf('function onMenuKeyDown'),
+    source.indexOf('  return (', source.indexOf('function onKeyDown(event: React.KeyboardEvent<HTMLElement>')),
   );
   assert.match(windowKey, /if \(menu !== null\) return;/);
-  const closeMenu = source.slice(
-    source.indexOf('const closeMenu = useCallback'),
-    source.indexOf('// Focus the window'),
+  const closeMenu = hook.slice(
+    hook.indexOf('const closeMenu = useCallback'),
+    hook.indexOf('useLayoutEffect(() => {'),
   );
   assert.match(closeMenu, /setMenuError\(null\)/);
   assert.match(closeMenu, /if \(restoreFocus\) trayRef\.current\?\.focus\(\{ preventScroll: true \}\);/);
@@ -323,6 +329,7 @@ test('the temporary tray menu copy and styles are bilingual and user-facing', as
   for (const file of [
     'domains/concept/floating-panels.ts',
     'domains/concept/ConceptFloatingTrays.tsx',
+    'domains/concept/useFloatingTrayMenu.ts',
     'domains/concept/concept-tray-drag.css',
   ]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);

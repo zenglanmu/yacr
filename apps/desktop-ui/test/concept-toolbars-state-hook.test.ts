@@ -111,6 +111,7 @@ test('the hook imports only React and the existing dialog helpers without cycles
     'domains/concept/ConceptPreferencesDialog.tsx',
     'domains/concept/ManageTraysDialog.tsx',
     'domains/concept/ConceptFloatingTrays.tsx',
+    'domains/concept/useFloatingTrayMenu.ts',
     'domains/concept/ConceptCustomTrays.tsx',
     'domains/concept/ConceptHelpDialog.tsx',
     'domains/concept/ConceptSectionPlaneDialog.tsx',

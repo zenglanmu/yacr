@@ -421,6 +421,7 @@ test('new Default Tray copy is bilingual and free of branding or development wor
     'domains/concept/DefaultTrayShell.tsx',
     'domains/concept/DefaultTrayPanelList.tsx',
     'domains/concept/ConceptFloatingTrays.tsx',
+    'domains/concept/useFloatingTrayMenu.ts',
     'domains/concept/concept-default-tray.css',
   ]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);

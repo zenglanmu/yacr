@@ -597,9 +597,10 @@ test('custom tray windows wire in-tray drag reorder and Alt+Arrow movement', asy
 
 test('floating windows offer the Make Tray context-menu row and old tray drag stays wired', async () => {
   const floating = await readModule('domains/concept/ConceptFloatingTrays.tsx');
-  assert.match(floating, /makeConceptTrayFromPanel/);
-  assert.match(floating, /suggestConceptTrayName\(t\)/);
-  assert.match(floating, /conceptFloatingTrayMenuModel\(panel\.id\)/);
+  const floatingMenu = await readModule('domains/concept/useFloatingTrayMenu.ts');
+  assert.match(floatingMenu, /makeConceptTrayFromPanel/);
+  assert.match(floatingMenu, /suggestConceptTrayName\(t\)/);
+  assert.match(floatingMenu, /conceptFloatingTrayMenuModel\(panelId\)/);
   assert.match(floating, /onContextMenu=\{openMenu\}/);
   assert.match(floating, /role="menuitem"/);
 
@@ -686,6 +687,7 @@ test('New Tray is no longer pending and the tray copy is bilingual and user-faci
     'domains/concept/ManageTraysDock.tsx',
     'domains/concept/ManageTraysPanels.tsx',
     'domains/concept/ConceptFloatingTrays.tsx',
+    'domains/concept/useFloatingTrayMenu.ts',
     'domains/concept/concept-manage-trays.css',
   ]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);
