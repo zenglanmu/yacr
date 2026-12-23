@@ -935,3 +935,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   ContextMenu 键打开现有行右键菜单（真实按钮 rect 作 anchor、复用现有菜单模型/焦点/
   动作与 trigger 返回）；普通 F10/修饰键/IME/重命名/确认/菜单已开/播放/不可用守卫；
   鼠标右键行为与菜单项不变，无新 state/命令/IPC/存储。
+
+### 6.53 第五十四轮（2026-12-23）
+
+- **Scene Tabs / 托盘面板头键盘上下文菜单**：Scene Tab 按钮与托盘面板头/折叠 toggle
+  支持 Shift+F10 或 ContextMenu 键打开现有 tab 菜单/面板可见性菜单（真实按钮 rect 作
+  anchor、复用现有菜单模型/动作与 trigger 焦点返回）；普通 F10/修饰键/IME/菜单已开/
+  重命名/忙碌/禁用守卫；Alt+Arrow 面板移动、拖拽、折叠、右键与鼠标菜单行为不变；无新
+  state/命令/IPC/存储。
