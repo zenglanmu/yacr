@@ -698,3 +698,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   （零过渡+延迟，不循环）。
 - **Outliner 拆分**：行右键菜单浮层拆到 `outliner-row-menu.tsx`，`outliner-body.tsx`
   降到 767 行；行为/命令/文案/aria/CSS 保持不变，导出与挂载链兼容。
+
+### 6.24 第二十五轮（2026-12-23）
+
+- **Getting Started 搜索按钮**：顶栏最左新增真实搜索 magnifier（top-only action），
+  点击聚焦/选中标题栏 InfoCenter 搜索框；不进入左栏/命令目录/快捷键表，无新搜索状态/
+  IPC；复用既有 InfoCenter helper。
+- **Section Plane 工具栏**：共享 `SECTION_PLANE_ITEM` 加入 Large Tool Set 的 Camera
+  组末尾：父项裸切换 + ON/OFF/TOGGLE/LIST/CLEAR 真实变体 + “设置剖切平面…” action；
+  View > Display 子菜单复用同一定义，Help/快捷键去重集合保持真实。
