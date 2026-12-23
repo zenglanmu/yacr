@@ -253,7 +253,9 @@ test('floating tray host renders only floating trays and the docked rail only do
   assert.doesNotMatch(floatingMenu, /createPortal/);
 
   const rail = await readModule('domains/concept/ConceptDockedTrays.tsx');
+  const railMenu = await readModule('domains/concept/useDockedTrayMenu.ts');
   assert.match(rail, /import \{ CustomTrayPanel \} from '\.\/ConceptCustomTrays\.tsx';/);
+  assert.match(rail, /import \{ panelMenuTrigger, useDockedTrayMenu \} from '\.\/useDockedTrayMenu\.ts';/);
   assert.match(rail, /export function ConceptDockedTrays\(\{ side \}: ConceptDockedTraysProps\)/);
   assert.match(rail, /dockedConceptTrays\(side\)/);
   assert.match(rail, /if \(trays\.length === 0\) return null;/);
@@ -261,8 +263,11 @@ test('floating tray host renders only floating trays and the docked rail only do
   assert.match(rail, /side === 'left' \? 'concept\.trays\.dock_rail_left' : 'concept\.trays\.dock_rail_right'/);
   assert.match(rail, /setConceptTrayDock\(tray\.id, null\)/);
   assert.match(rail, /setConceptTrayVisible\(tray\.id, false\)/);
-  assert.match(rail, /conceptCustomTrayMenuRows\(tray\.id\)/);
-  assert.match(rail, /toggleConceptCustomTrayPanel\(tray\.id, row\.id\)/);
+  assert.match(rail, /useDockedTrayMenu\(\{ tray \}\)/);
+  assert.match(rail, /onClick=\{\(\) => toggleMenuRow\(row\.id\)\}/);
+  assert.match(railMenu, /conceptCustomTrayMenuRows\(tray\.id\)/);
+  assert.match(railMenu, /toggleConceptCustomTrayPanel\(tray\.id, rowId\)/);
+  assert.match(railMenu, /export function useDockedTrayMenu\(/);
   assert.match(rail, /reorderConceptCustomTrayPanel\(tray\.id, active, targetId, position\)/);
   assert.match(rail, /moveConceptCustomTrayPanel\(tray\.id, id, event\.key === 'ArrowUp' \? -1 : 1\)/);
   assert.match(rail, /beginConceptTrayPanelDrag\(id, tray\.id\)/);
@@ -381,6 +386,7 @@ test('dock copy is bilingual, key-consistent and free of branding and developmen
     'domains/concept/CustomTrayPanel.tsx',
     'domains/concept/CustomTrayMenu.tsx',
     'domains/concept/ConceptDockedTrays.tsx',
+    'domains/concept/useDockedTrayMenu.ts',
     'domains/concept/concept-docked-trays.css',
     'domains/concept/ManageTraysDialog.tsx',
     'domains/concept/ManageTraysChrome.tsx',
