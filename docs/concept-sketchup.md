@@ -597,3 +597,14 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   aria 完整。
 - **Model Info Credits / Rendering**：Credits 显示真实 author（空态中性），Rendering
   显示真实 visualStyle/边线/边线颜色/参考线样式；无后端按钮仍禁用，缺失字段显示不可用。
+
+### 6.14 第十五轮（2026-12-23）
+
+- **Scenes 纯大小写重命名**：Scenes 面板与 Scene Tabs 共用 `sceneRenameStoredName` 确认
+  逻辑，纯大小写改名不再因旧名仍存在而误报未确认；失败保留编辑器与宿主原话。
+- **Scene Tabs 右键菜单**：真实 tab 右键提供恢复、更新（仅激活场景）、重命名、删除
+  （同浮层二次确认）；右键不改 active，菜单含键盘/焦点/点击外关闭与禁用中性提示。
+- **Section Plane 菜单**：View > 显示 的剖切平面项成为真实子菜单：显示/隐藏/切换/列出/
+  清除，经已有 SECTIONPLANE 语法和宿主；SET 仍走命令行输入。
+- **Instructor 了解更多**：当前工具可映射到真实帮助条目时启用，打开 Help Center 并
+  预选该工具；无映射工具禁用并给出中性提示，无外链/假帮助。
