@@ -11,8 +11,10 @@
 // (never document state), shared by the Select grid and the Edit preview.
 // The Select grid moves focus with the arrow keys, Home and End in its real
 // column count; Enter and Space stay the tile button's native activation.
+// The preview box lives in `MaterialsPreview.tsx` and the Select toolbar/grid
+// live in `MaterialsGallery.tsx`; this module keeps every shared state owner,
+// handler, tile ref, the mode menu and the Edit form with the command dispatch.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { openMaterialsBrowser } from '../../chrome/surfaces.ts';
@@ -25,7 +27,6 @@ import {
 } from './materials.ts';
 import type { DocumentMaterial, MaterialDraft, MaterialsAnswer } from './materials.ts';
 import {
-  MATERIAL_PALETTE_SOURCES,
   MATERIAL_THUMBNAIL_MODES,
   isMaterialGridKey,
   materialCubeFaces,
@@ -35,7 +36,6 @@ import {
   materialPanelCopyCommand,
   materialPanelEntries,
   materialPanelNewCommand,
-  materialSourceLabelKey,
   materialTextureKeyValid,
   materialThumbnailModeLabelKey,
   materialThumbnailModeSnapshot,
@@ -46,10 +46,12 @@ import {
   subscribeMaterialThumbnailMode,
 } from './materials-panel.ts';
 import type {
-  MaterialCubeFaces,
   MaterialPaletteSource,
+  MaterialPanelEntry,
   MaterialUnavailableField,
 } from './materials-panel.ts';
+import { MaterialsGallery } from './MaterialsGallery.tsx';
+import { MaterialsPreview } from './MaterialsPreview.tsx';
 import './concept-materials.css';
 
 /** One materials read's state; the last good answer survives a failed refresh. */
@@ -72,29 +74,6 @@ function clampedMenuPosition(anchor: MenuAnchor): { readonly left: number; reado
     left: Math.max(4, Math.min(anchor.x, width - 140)),
     top: Math.max(4, Math.min(anchor.y, height - 116)),
   };
-}
-
-function renderCube(faces: MaterialCubeFaces, modifier: string) {
-  return (
-    <span
-      className={`concept-materialsPanel__cube ${modifier}`}
-      style={{ opacity: faces.opacity }}
-      aria-hidden="true"
-    >
-      <span
-        className="concept-materialsPanel__face concept-materialsPanel__face--top"
-        style={{ backgroundColor: faces.top }}
-      />
-      <span
-        className="concept-materialsPanel__face concept-materialsPanel__face--left"
-        style={{ backgroundColor: faces.left }}
-      />
-      <span
-        className="concept-materialsPanel__face concept-materialsPanel__face--right"
-        style={{ backgroundColor: faces.right }}
-      />
-    </span>
-  );
 }
 
 interface OpacityFieldProps {
@@ -343,6 +322,23 @@ export function MaterialsBody() {
     setEditor(null);
     shell.runCommand(paintCommand(selectedEntry.name));
   };
+  const paintEntry = (entry: MaterialPanelEntry) => {
+    setSelectedName(entry.name);
+    setEditor(null);
+    shell.runCommand(paintCommand(entry.name));
+  };
+  const toggleModeMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (modeMenu !== null) {
+      setModeMenu(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setModeMenu({ x: rect.left, y: rect.bottom + 2 });
+  };
+  const onGridContextMenu = (event: React.MouseEvent<HTMLUListElement>) => {
+    event.preventDefault();
+    setModeMenu({ x: event.clientX, y: event.clientY });
+  };
   const onGridKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
     const key = event.key;
     if (!isMaterialGridKey(key)) return;
@@ -379,9 +375,7 @@ export function MaterialsBody() {
     <p className="concept-materialsPanel__notice">{t('concept.materials.loading')}</p>
   ) : null;
 
-  const empty = documentLabel !== null && state.phase === 'ready' && entries.length === 0 ? (
-    <p className="concept-materialsPanel__empty">{t('concept.materials.empty')}</p>
-  ) : null;
+  const showEmpty = documentLabel !== null && state.phase === 'ready' && entries.length === 0;
   const documentEmpty = documentLabel !== null && state.phase === 'ready'
     && documentMaterials.length === 0 ? (
       <p className="concept-materialsPanel__empty">{t('concept.materials.empty')}</p>
@@ -391,31 +385,7 @@ export function MaterialsBody() {
 
   return (
     <div className="concept-materialsPanel">
-      <div
-        className="concept-materialsPanel__preview"
-        role="img"
-        aria-label={t('concept.materials.panel.preview_label')}
-      >
-        {previewEntry !== null && selectedFaces !== null && previewShape !== null
-          ? (previewShape === 'cube'
-              ? renderCube(selectedFaces, 'concept-materialsPanel__cube--preview')
-              : (
-                  <span
-                    className="concept-materialsPanel__flat concept-materialsPanel__flat--preview"
-                    style={{ backgroundColor: previewEntry.color, opacity: selectedFaces.opacity }}
-                    aria-hidden="true"
-                  />
-                ))
-          : null}
-        {previewEntry !== null && previewEntry.texture !== null ? (
-          <span
-            className="concept-materialsPanel__textureBadge"
-            title={t('concept.materials.panel.textured')}
-          >
-            <Icon name="image" size={12} />
-          </span>
-        ) : null}
-      </div>
+      <MaterialsPreview entry={previewEntry} faces={selectedFaces} shape={previewShape} />
 
       <label className="concept-materialsPanel__nameRow">
         <span className="concept-materialsPanel__nameLabel">{t('concept.materials.edit_name')}</span>
@@ -457,149 +427,27 @@ export function MaterialsBody() {
       {notice}
 
       {tab === 'select' ? (
-        <div
-          className="concept-materialsPanel__select"
-          role="tabpanel"
-          aria-label={t('concept.materials.select')}
-        >
-          <div
-            className="concept-materialsPanel__toolbar"
-            role="toolbar"
-            aria-label={t('concept.materials.panel.toolbar')}
-          >
-            <button
-              type="button"
-              className="concept-materialsPanel__iconButton"
-              disabled={!canEditMaterial || newCommand === null}
-              title={t('concept.materials.panel.new')}
-              aria-label={t('concept.materials.panel.new')}
-              onClick={createMaterial}
-            >
-              <Icon name="plus" size={14} />
-            </button>
-            <button
-              type="button"
-              className="concept-materialsPanel__iconButton"
-              disabled={!canEditMaterial || copyCommand === null}
-              title={t('concept.materials.panel.copy')}
-              aria-label={t('concept.materials.panel.copy')}
-              onClick={copySelectedMaterial}
-            >
-              <Icon name="copy" size={14} />
-            </button>
-            <button
-              type="button"
-              className={[
-                'concept-materialsPanel__iconButton',
-                modeMenu !== null ? 'is-active' : '',
-              ].filter(Boolean).join(' ')}
-              title={`${t('concept.materials.panel.preview_mode')}: ${
-                t(materialThumbnailModeLabelKey(thumbnailMode))
-              }`}
-              aria-label={t('concept.materials.panel.preview_mode')}
-              aria-haspopup="menu"
-              aria-expanded={modeMenu !== null}
-              onClick={event => {
-                if (modeMenu !== null) {
-                  setModeMenu(null);
-                  return;
-                }
-                const rect = event.currentTarget.getBoundingClientRect();
-                setModeMenu({ x: rect.left, y: rect.bottom + 2 });
-              }}
-            >
-              <Icon name="settings" size={14} />
-            </button>
-            <button
-              type="button"
-              className="concept-materialsPanel__iconButton"
-              title={t('concept.materials.panel.source.document')}
-              aria-label={t('concept.materials.panel.source.document')}
-              onClick={() => setPaletteSource('document')}
-            >
-              <Icon name="home" size={14} />
-            </button>
-            <select
-              className="concept-materialsPanel__source"
-              aria-label={t('concept.materials.panel.source_label')}
-              value={paletteSource}
-              onChange={event => setPaletteSource(event.currentTarget.value as MaterialPaletteSource)}
-            >
-              {MATERIAL_PALETTE_SOURCES.map(option => (
-                <option key={option} value={option}>{t(materialSourceLabelKey(option))}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="concept-materialsPanel__iconButton"
-              disabled={!available || selectedEntry === null}
-              title={selectedEntry === null
-                ? t('concept.materials.no_document')
-                : t('concept.materials.paint', { name: selectedEntry.name })}
-              aria-label={selectedEntry === null
-                ? t('concept.materials.no_document')
-                : t('concept.materials.paint', { name: selectedEntry.name })}
-              onClick={paintSelected}
-            >
-              <Icon name="matchprop" size={14} />
-            </button>
-          </div>
-
-          {empty}
-
-          {entries.length > 0 ? (
-            <ul
-              className="concept-materialsPanel__grid"
-              aria-label={t('concept.materials.panel.grid_label')}
-              onKeyDown={onGridKeyDown}
-              onContextMenu={event => {
-                event.preventDefault();
-                setModeMenu({ x: event.clientX, y: event.clientY });
-              }}
-            >
-              {entries.map((entry, index) => {
-                const shape = materialThumbnailShape(thumbnailMode, entry);
-                const faces = materialCubeFaces(entry);
-                const isSelected = selectedEntry !== null && selectedEntry.name === entry.name;
-                return (
-                  <li key={`${entry.origin}:${entry.name}`}>
-                    <button
-                      ref={element => { tileRefs.current[index] = element; }}
-                      type="button"
-                      className={[
-                        'concept-materialsPanel__tile',
-                        isSelected ? 'is-selected' : '',
-                      ].filter(Boolean).join(' ')}
-                      data-origin={entry.origin}
-                      data-preview={shape}
-                      title={entry.name}
-                      aria-label={available
-                        ? t('concept.materials.paint', { name: entry.name })
-                        : t('concept.materials.no_document')}
-                      aria-pressed={isSelected}
-                      disabled={!available}
-                      onClick={() => {
-                        setSelectedName(entry.name);
-                        setEditor(null);
-                        shell.runCommand(paintCommand(entry.name));
-                      }}
-                    >
-                      {shape === 'cube'
-                        ? renderCube(faces, 'concept-materialsPanel__cube--tile')
-                        : (
-                          <span
-                            className="concept-materialsPanel__flat"
-                            style={{ backgroundColor: entry.color, opacity: faces.opacity }}
-                            aria-hidden="true"
-                          />
-                        )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-        </div>
+        <MaterialsGallery
+          entries={entries}
+          selectedEntry={selectedEntry}
+          paletteSource={paletteSource}
+          available={available}
+          canEditMaterial={canEditMaterial}
+          canCreate={newCommand !== null}
+          canCopy={copyCommand !== null}
+          thumbnailMode={thumbnailMode}
+          modeMenuOpen={modeMenu !== null}
+          showEmpty={showEmpty}
+          tileRefs={tileRefs}
+          onGridKeyDown={onGridKeyDown}
+          onGridContextMenu={onGridContextMenu}
+          onCreate={createMaterial}
+          onCopy={copySelectedMaterial}
+          onToggleModeMenu={toggleModeMenu}
+          onPaletteSource={setPaletteSource}
+          onPaintSelected={paintSelected}
+          onPaintEntry={paintEntry}
+        />
       ) : (
         <div
           className="concept-materialsPanel__edit"

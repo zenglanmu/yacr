@@ -269,14 +269,21 @@ test('reset returns to Cube, forgets the stored key and only notifies on change'
 
 test('a real mode change affects both the Select tiles and the shared preview', async () => {
   const panel = await readModule('domains/concept/MaterialsPanel.tsx');
+  const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
+  const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   assert.match(panel, /const previewShape = previewEntry === null/);
   assert.match(panel, /materialThumbnailShape\(thumbnailMode, previewEntry\)/);
-  assert.match(panel, /concept-materialsPanel__flat--preview/);
-  assert.match(panel, /materialThumbnailShape\(thumbnailMode, entry\)/);
+  assert.match(preview, /concept-materialsPanel__flat--preview/);
+  assert.match(gallery, /materialThumbnailShape\(thumbnailMode, entry\)/);
   assert.match(panel, /setMaterialThumbnailMode\(option\)/);
   assert.match(panel, /subscribeMaterialThumbnailMode/);
   assert.doesNotMatch(panel, /localStorage|sessionStorage/, 'the panel never touches storage directly');
-  assert.doesNotMatch(panel, /SketchUp|Trimble|2026|2027/);
+  assert.doesNotMatch(
+    gallery + preview,
+    /localStorage|sessionStorage/,
+    'the display components never touch storage directly',
+  );
+  assert.doesNotMatch(panel + gallery + preview, /SketchUp|Trimble|2026|2027/);
 
   const helper = await readModule('domains/concept/materials-panel.ts');
   assert.doesNotMatch(helper, /session-only/i);

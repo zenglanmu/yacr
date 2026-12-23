@@ -253,11 +253,13 @@ test('the official Edit fields without a document value stay disabled and labell
   }
 
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
+  const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   // Real fields, grouped after the preview/name/tabs, in the reference order.
-  const previewAt = source.indexOf('concept-materialsPanel__preview');
+  const previewAt = source.indexOf('<MaterialsPreview');
   const nameAt = source.indexOf('concept-materialsPanel__nameRow');
   const tabsAt = source.indexOf('concept-materialsPanel__tabs');
   const formAt = source.indexOf('concept-materialsPanel__form');
+  assert.ok(preview.includes('concept-materialsPanel__preview'), 'preview box is drawn');
   assert.ok(previewAt > 0, 'preview is drawn');
   assert.ok(nameAt > previewAt, 'the name row follows the preview');
   assert.ok(tabsAt > nameAt, 'the Select/Edit tabs follow the name row');
@@ -426,7 +428,9 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
   }
   const helper = await readModule('domains/concept/materials-panel.ts');
   const panel = await readModule('domains/concept/MaterialsPanel.tsx');
-  const combined = helper + panel;
+  const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
+  const preview = await readModule('domains/concept/MaterialsPreview.tsx');
+  const combined = helper + panel + gallery + preview;
   for (const suffix of [
     'preview_label', 'toolbar', 'new', 'copy', 'preview_mode', 'mode_menu',
     'source_label', 'source.document', 'grid_label', 'textured',

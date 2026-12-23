@@ -87,17 +87,28 @@ test('materialGridColumnCount reads computed track lists and repeat() syntax', (
 
 test('the tile grid handles Arrow/Home/End on real tile buttons only', async () => {
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
+  const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   assert.match(source, /import React, \{ useEffect, useMemo, useRef, useState, useSyncExternalStore \} from 'react';/);
   assert.match(source, /materialGridColumnCount,/);
   assert.match(source, /materialGridFocus,/);
   assert.match(source, /isMaterialGridKey,/);
-  assert.equal((source.match(/onKeyDown=/g) ?? []).length, 1, 'only the tile grid owns a key handler');
+  assert.equal(
+    (source.match(/onKeyDown=/g) ?? []).length,
+    0,
+    'the body only forwards the grid key handler',
+  );
+  assert.match(source, /<MaterialsGallery\b[\s\S]*?onGridKeyDown=\{onGridKeyDown\}/);
+  assert.equal(
+    (gallery.match(/onKeyDown=/g) ?? []).length,
+    1,
+    'only the tile grid owns a key handler',
+  );
 
-  const gridStart = source.indexOf('concept-materialsPanel__grid');
+  const gridStart = gallery.indexOf('concept-materialsPanel__grid');
   assert.ok(gridStart > 0, 'the grid is rendered');
-  const gridEnd = source.indexOf('</ul>', gridStart);
+  const gridEnd = gallery.indexOf('</ul>', gridStart);
   assert.ok(gridEnd > gridStart, 'the grid closes');
-  const grid = source.slice(gridStart, gridEnd);
+  const grid = gallery.slice(gridStart, gridEnd);
   assert.match(grid, /onKeyDown=\{onGridKeyDown\}/);
   assert.match(grid, /onContextMenu=/);
   assert.match(grid, /entries\.map\(\(entry, index\) =>/);
@@ -133,6 +144,8 @@ test('the tile grid handles Arrow/Home/End on real tile buttons only', async () 
 
 test('tile click, paint, preview, texture, colour and aria paths stay intact', async () => {
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
+  const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
+  const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   const helper = await readModule('domains/concept/materials-panel.ts');
   assert.match(source, /readMaterials\(invoke\)/);
   assert.match(source, /shell\.runCommand\(paintCommand\(entry\.name\)\)/);
@@ -145,8 +158,8 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   assert.match(source, /materialDeleteCommand\(material\.name\)/);
   assert.match(source, /setMaterialThumbnailMode\(option\)/);
   assert.match(source, /getComputedStyle/);
-  const gridStart = source.indexOf('concept-materialsPanel__grid');
-  const grid = source.slice(gridStart, source.indexOf('</ul>', gridStart));
+  const gridStart = gallery.indexOf('concept-materialsPanel__grid');
+  const grid = gallery.slice(gridStart, gallery.indexOf('</ul>', gridStart));
   assert.match(grid, /key=\{`\$\{entry\.origin\}:\$\{entry\.name\}`\}/);
   assert.match(grid, /materialThumbnailShape\(thumbnailMode, entry\)/);
   assert.match(grid, /materialCubeFaces\(entry\)/);
@@ -156,8 +169,9 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   assert.match(grid, /aria-pressed=\{isSelected\}/);
   assert.match(grid, /disabled=\{!available\}/);
   assert.match(grid, /renderCube\(faces, 'concept-materialsPanel__cube--tile'\)/);
-  assert.match(grid, /onClick=\{\(\) => \{/);
-  assert.match(grid, /shell\.runCommand\(paintCommand\(entry\.name\)\)/);
+  assert.match(grid, /onClick=\{\(\) => onPaintEntry\(entry\)\}/);
+  assert.match(source, /const paintEntry = \(entry: MaterialPanelEntry\) => \{/);
+  assert.match(source, /shell\.runCommand\(paintCommand\(entry\.name\)\)/);
 
   // No new state, IPC or command path: only the tile ref array is added.
   assert.equal((source.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'existing state components only');
@@ -172,7 +186,10 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   assert.match(helper, /export function materialGridFocus/);
   assert.match(helper, /export function materialGridColumnCount/);
   assert.match(helper, /export function isMaterialGridKey/);
-  assert.doesNotMatch(source + helper, /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bstub\b|\bADR\b/);
+  assert.doesNotMatch(
+    source + helper + gallery + preview,
+    /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bstub\b|\bADR\b/,
+  );
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/, 'no hardcoded CJK copy');
 });
 
