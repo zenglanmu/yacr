@@ -329,11 +329,13 @@ test('the Preferences window mounts the extracted Workspace page with live wirin
 
 test('the Toolbars window and the Workspace switches share the same store surface', async () => {
   const toolbars = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  const toolbarsList = await readModule('domains/concept/ToolbarsDialogList.tsx');
   const workspace = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const storeRead = /useSyncExternalStore\(\s*subscribeConceptToolbarPrefs,\s*conceptToolbarPrefsSnapshot,\s*conceptToolbarPrefsSnapshot,?\s*\)/;
   assert.match(toolbars, storeRead);
   assert.match(workspace, storeRead);
-  assert.match(toolbars, /setConceptToolbarVisible\(choice\.id, event\.target\.checked\)/);
+  assert.match(toolbars, /setConceptToolbarVisible\(id, checked\)/);
+  assert.match(toolbarsList, /onToggleBuiltin\(row\.id, event\.target\.checked\)/);
   assert.match(workspace, /setConceptToolbarVisible\(/);
 });
 
