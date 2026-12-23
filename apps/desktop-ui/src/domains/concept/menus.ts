@@ -74,9 +74,10 @@ const VIEW_STANDARD = panel('concept.view.standard', 'concept.section.standard_v
 
 // View > Display > Section Planes: the Section Plane selector and its typed
 // option rows. The parent keeps the bare `SECTIONPLANE` toggle for the command
-// catalog, shortcuts and Help; the five rows below are the same option forms
-// the command line already admits. `SET` needs an origin and a normal, so it
-// stays a typed command-line form and never gets a made-up menu payload.
+// catalog, shortcuts and Help; the five typed rows below are the same option
+// forms the command line already admits. `SET` needs an origin and a normal, so
+// its row opens the numeric dialog (a real shell action) instead of carrying a
+// made-up command payload.
 const SECTION_PLANE_VARIANTS: readonly RibbonItem[] = Object.freeze([
   {
     id: 'SECTIONPLANE ON',
@@ -107,6 +108,12 @@ const SECTION_PLANE_VARIANTS: readonly RibbonItem[] = Object.freeze([
     labelKey: 'concept.tool.section_plane_clear',
     icon: 'trash',
     command: 'SECTIONPLANE CLEAR',
+  },
+  {
+    id: 'SECTIONPLANE SET',
+    labelKey: 'concept.tool.section_plane_set',
+    icon: 'settings',
+    action: SHELL_ACTIONS.conceptSectionPlane,
   },
 ]);
 

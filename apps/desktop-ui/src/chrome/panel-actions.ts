@@ -16,6 +16,7 @@ import {
 import { openConceptPreferencesDialog } from '../domains/concept/preferences-dialog.ts';
 import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';
 import { openConceptHelpDialog } from '../domains/concept/help-dialog.ts';
+import { openConceptSectionPlaneDialog } from '../domains/concept/section-plane-dialog.ts';
 import { CONCEPT_TRAY } from '../domains/concept/tray.ts';
 import { conceptTrayPanelAction } from '../domains/concept/tray-menu.ts';
 import { toggleConceptTrayPanel } from '../domains/concept/tray-layout.ts';
@@ -62,6 +63,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   conceptModelInfo: openConceptModelInfoDialog,
   // The concept Help > Help Center row: open the chrome-local Help Center window.
   conceptHelp: openConceptHelpDialog,
+  // The concept View > Section Planes > Set Section Plane... row: open the
+  // chrome-local dialog that assembles one typed `SECTIONPLANE SET` line.
+  conceptSectionPlane: openConceptSectionPlaneDialog,
   // The BIM Analyze > Schedules row: show the tray and open the live component
   // schedule panel (the same `cad_bim_query` answer the browse panel reads).
   schedule: () => focusTrayPanel('bim.schedule_view'),

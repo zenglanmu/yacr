@@ -99,6 +99,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptHelp: 'conceptHelp',
   /**
+   * Opens the concept Set Section Plane window. Chrome-local like Help Center:
+   * the dialog owns the six numeric inputs and sends the assembled
+   * `SECTIONPLANE SET` line through the shared command funnel.
+   */
+  conceptSectionPlane: 'conceptSectionPlane',
+  /**
    * Opens the concept Model Info window. Chrome-local like Preferences: the
    * dialog reads the live document status and has no payload-free command.
    */

@@ -46,6 +46,7 @@ import {
 import { ConceptPreferencesDialog } from './ConceptPreferencesDialog.tsx';
 import { ConceptModelInfoDialog } from './ConceptModelInfoDialog.tsx';
 import { ConceptHelpDialog } from './ConceptHelpDialog.tsx';
+import { ConceptSectionPlaneDialog } from './ConceptSectionPlaneDialog.tsx';
 import { ManageTraysDialog } from './ManageTraysDialog.tsx';
 import { ConceptFloatingTrays } from './ConceptFloatingTrays.tsx';
 import { ConceptCustomTrays } from './ConceptCustomTrays.tsx';
@@ -726,6 +727,7 @@ export function ConceptDialogs() {
       <ConceptPreferencesDialog />
       <ConceptModelInfoDialog />
       <ConceptHelpDialog />
+      <ConceptSectionPlaneDialog />
       <ManageTraysDialog />
       <ConceptFloatingTrays />
       <ConceptCustomTrays />

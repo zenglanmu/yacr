@@ -1,9 +1,10 @@
 // The View > Section Planes submenu and the SECTIONPLANE command boundary.
 //
 // The parent row keeps the bare `SECTIONPLANE` toggle for the command catalog,
-// shortcuts and Help Center; its five option rows are the same typed forms the
-// command line admits. The `SET` form needs an origin and a normal, so it stays
-// a command-line form and never appears as a menu row with fabricated values.
+// shortcuts and Help Center; its five command rows are the same typed forms the
+// command line admits. The `SET` form needs an origin and a normal, so its row
+// opens the numeric dialog (a real shell action) instead of carrying fabricated
+// coordinates.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -17,6 +18,7 @@ import {
 } from '../src/domains/concept/shortcut-overrides.ts';
 import { CONCEPT_HELP_ENTRIES, conceptHelpEntryForCommand } from '../src/domains/concept/help.ts';
 import { CONCEPT_SHORTCUT_COMMANDS } from '../src/domains/concept/shortcut-commands.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import {
   conceptTrayMenuChecked,
   conceptTrayMenuLabel,
@@ -53,6 +55,9 @@ const OPTION_KEYS = Object.freeze([
   'concept.tool.section_plane_clear',
 ]);
 
+const SET_ROW_ID = 'SECTIONPLANE SET';
+const SET_LABEL_KEY = 'concept.tool.section_plane_set';
+
 const BRAND_OR_DEV_COPY = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bstub\b|\bpending\b/i;
 
 function viewTab() {
@@ -74,9 +79,15 @@ function sectionRow() {
 }
 
 function optionRows() {
-  const rows = sectionRow().variants ?? [];
+  const rows = (sectionRow().variants ?? []).filter(row => row.id !== SET_ROW_ID);
   assert.equal(rows.length, OPTION_COMMANDS.length);
   return rows;
+}
+
+function setRow() {
+  const row = (sectionRow().variants ?? []).find(entry => entry.id === SET_ROW_ID);
+  assert.ok(row, 'the View > Display > Section Planes > Set Section Plane... row exists');
+  return row;
 }
 
 test('the section-plane grammar admits the shipped options and the typed SET form', () => {
@@ -136,8 +147,14 @@ test('View > Display keeps the inline section and turns Section Planes into a re
   assert.equal(row.item.command, 'SECTIONPLANE');
   assert.equal(row.item.labelKey, 'concept.tool.section_plane');
   assert.equal(row.item.pendingKey, undefined);
-  assert.deepEqual(row.children.map(child => child.id), OPTION_COMMANDS);
-  assert.deepEqual(row.children.map(child => child.item.command), OPTION_COMMANDS);
+  assert.deepEqual(row.children.map(child => child.id), [...OPTION_COMMANDS, SET_ROW_ID]);
+  assert.deepEqual(
+    row.children.slice(0, OPTION_COMMANDS.length).map(child => child.item.command),
+    OPTION_COMMANDS,
+  );
+  const setChild = row.children[row.children.length - 1];
+  assert.equal(setChild.item.action, SHELL_ACTIONS.conceptSectionPlane);
+  assert.equal(setChild.item.command, undefined, 'SET opens the dialog, not a fabricated command');
   assert.ok(row.children.every(child => child.children.length === 0));
 });
 
@@ -172,8 +189,19 @@ test('every option row is a live command on the shared funnel, with no SET or fa
   }
   assert.ok(iconNames.size >= 3, 'the option rows distinguish show, hide, list and clear');
 
+  const set = setRow();
+  assert.equal(set.id, SET_ROW_ID);
+  assert.equal(set.labelKey, SET_LABEL_KEY);
+  assert.equal(set.action, SHELL_ACTIONS.conceptSectionPlane);
+  assert.equal(set.command, undefined);
+  assert.equal(set.pendingKey, undefined);
+  assert.equal(set.standardView, undefined);
+  assert.equal(set.viewPreset, undefined);
+  assert.equal(set.activeKey, undefined);
+  assert.ok(typeof set.icon === 'string' && set.icon.length > 0);
+
   // No menu row anywhere in View fabricates a SET with made-up coordinates;
-  // the typed form remains available on the command line (asserted above).
+  // the dialog row is an action and the typed form remains on the command line.
   const view = viewTab();
   const commandTokens = [];
   const collect = item => {
@@ -196,12 +224,14 @@ test('every option row is a live command on the shared funnel, with no SET or fa
 test('shortcut hints and menu resolvers stay on the shared path without duplication', () => {
   const row = sectionRow();
   const rows = optionRows();
+  const set = setRow();
 
   // No default binding: no row invents a key hint.
   assert.equal(itemShortcutLabel(EMPTY_CONCEPT_SHORTCUT_OVERRIDES, row), undefined);
   for (const option of rows) {
     assert.equal(itemShortcutLabel(EMPTY_CONCEPT_SHORTCUT_OVERRIDES, option), undefined);
   }
+  assert.equal(itemShortcutLabel(EMPTY_CONCEPT_SHORTCUT_OVERRIDES, set), undefined);
 
   // A binding on the parent toggle shows on the parent row only; the option
   // rows never inherit it, so one key is never advertised twice.
@@ -209,6 +239,7 @@ test('shortcut hints and menu resolvers stay on the shared path without duplicat
   for (const option of rows) {
     assert.equal(itemShortcutLabel({ SECTIONPLANE: 'p' }, option), undefined, option.id);
   }
+  assert.equal(itemShortcutLabel({ SECTIONPLANE: 'p' }, set), undefined);
   assert.equal(itemShortcutLabel({ 'SECTIONPLANE TOGGLE': 't' }, row), undefined);
   const toggle = rows.find(option => option.command === 'SECTIONPLANE TOGGLE');
   assert.ok(toggle);
@@ -223,6 +254,8 @@ test('shortcut hints and menu resolvers stay on the shared path without duplicat
     assert.equal(conceptTrayMenuChecked(option), undefined, option.id);
     assert.equal(label(option), undefined, option.id);
   }
+  assert.equal(conceptTrayMenuChecked(set), undefined);
+  assert.equal(label(set), undefined);
 });
 
 test('Help Center and the shortcut vocabulary collect the parent and every option', () => {
@@ -252,7 +285,7 @@ test('option labels resolve in both catalogs without brand or development wordin
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
-    for (const key of ['concept.tool.section_plane', ...OPTION_KEYS]) {
+    for (const key of ['concept.tool.section_plane', SET_LABEL_KEY, ...OPTION_KEYS]) {
       assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
       assert.ok(catalog[key].length > 0, `${locale} ${key} is empty`);
       assert.doesNotMatch(catalog[key], BRAND_OR_DEV_COPY, `${locale} ${key}: ${catalog[key]}`);
@@ -260,6 +293,8 @@ test('option labels resolve in both catalogs without brand or development wordin
   }
   assert.equal(zh['concept.tool.section_plane_on'], '显示剖切平面');
   assert.equal(en['concept.tool.section_plane_on'], 'Show Section Plane');
+  assert.equal(zh[SET_LABEL_KEY], '设置剖切平面…');
+  assert.equal(en[SET_LABEL_KEY], 'Set Section Plane...');
 });
 
 test('the menu model dispatches through the shared renderer, never a direct invoke', async () => {
