@@ -228,9 +228,15 @@ test('Default Tray, unknown ids and non-selected trays cannot enter delete confi
 
 test('the Manage Trays source is a self-gated fixed overlay without its own portal', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const chrome = await readModule('domains/concept/ManageTraysChrome.tsx');
+  const list = await readModule('domains/concept/ManageTraysList.tsx');
+  const dock = await readModule('domains/concept/ManageTraysDock.tsx');
+  const panels = await readModule('domains/concept/ManageTraysPanels.tsx');
   assert.match(source, /export function ManageTraysDialog\(\)/);
   assert.match(source, /if \(!open\) return null;/);
-  assert.doesNotMatch(source, /createPortal/, 'the window host owns the portal');
+  for (const view of [source, chrome, list, dock, panels]) {
+    assert.doesNotMatch(view, /createPortal/, 'the window host owns the portal');
+  }
   assert.match(source, /subscribeManageTraysDialog/);
   assert.match(source, /manageTraysDialogOpen/);
   assert.match(source, /className="concept-manage-trays-layer"/);
@@ -243,10 +249,10 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
   assert.match(source, /event\.target === event\.currentTarget/);
   assert.match(source, /firstCheckRef\.current\?\.focus\(\)/);
   assert.match(source, /previous\.isConnected\) previous\.focus\(\)/);
-  assert.match(source, /t\('concept\.trays\.title'\)/);
-  assert.match(source, /t\('concept\.trays\.trays'\)/);
+  assert.match(chrome, /t\('concept\.trays\.title'\)/);
+  assert.match(list, /t\('concept\.trays\.trays'\)/);
   assert.match(source, /t\('concept\.trays\.dialogs'\)/);
-  assert.match(source, /t\('concept\.trays\.default_tray'\)/);
+  assert.match(list, /t\('concept\.trays\.default_tray'\)/);
 
   // The checkboxes are wired to the real tray visibility store, not a local copy.
   assert.match(source, /from '\.\/tray-layout\.ts';/);
@@ -266,15 +272,19 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
     assert.ok(source.includes(symbol), `Manage Trays must import ${symbol}`);
   }
   assert.match(source, /manageTraysPanelRows\(effectiveSelectedId\)/);
-  assert.match(source, /checked=\{row\.visible\}/);
-  assert.match(source, /setConceptTrayPanel\(effectiveSelectedId, row\.id, event\.target\.checked\)/);
+  assert.match(panels, /checked=\{row\.visible\}/);
+  assert.match(source, /setConceptTrayPanel\(effectiveSelectedId, panelId, visible\)/);
+  assert.match(panels, /onChange=\{event => onTogglePanel\(row\.id, event\.target\.checked\)\}/);
+  assert.match(source, /onTogglePanel=\{toggleTrayPanel\}/);
 
   // Default Tray is the initial selected row; named trays join the same list.
-  assert.match(source, /concept-manage-trays__tray\$\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? ' is-selected' : ''\}/);
-  assert.match(source, /role="listitem"/);
-  assert.match(source, /aria-current=\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? 'true' : undefined\}/);
-  assert.match(source, /trays\.map\(tray =>/);
-  assert.doesNotMatch(source, /concept\.trays\.pro/);
+  assert.match(list, /concept-manage-trays__tray\$\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? ' is-selected' : ''\}/);
+  assert.match(list, /role="listitem"/);
+  assert.match(list, /aria-current=\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? 'true' : undefined\}/);
+  assert.match(list, /trays\.map\(tray =>/);
+  for (const view of [source, chrome, list, dock, panels]) {
+    assert.doesNotMatch(view, /concept\.trays\.pro/);
+  }
 
   const css = await readModule('domains/concept/concept-manage-trays.css');
   assert.match(css, /\.concept-manage-trays-layer \{\s*position: fixed;\s*inset: 0;/);
@@ -282,26 +292,34 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
 
 test('Manage Trays shows the Default Tray dock choice from the real store', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const dock = await readModule('domains/concept/ManageTraysDock.tsx');
   assert.match(source, /conceptDefaultTrayDock,/);
   assert.match(source, /setConceptDefaultTrayDock,/);
 
   // The Default selection renders the same radiogroup as a named tray, using
   // its own dock scope and the real Default Tray getter/setter.
-  assert.match(source, /className="concept-manage-trays__dock concept-manage-trays__dock--default"/);
-  assert.match(source, /data-manage-trays-dock="default"/);
-  assert.match(source, /role="radiogroup"/);
-  assert.match(source, /aria-label=\{t\('concept\.trays\.dock_label'\)\}/);
-  assert.match(source, /aria-checked=\{conceptDefaultTrayDock\(\) === entry\.dock\}/);
-  assert.match(source, /onClick=\{\(\) => setConceptDefaultTrayDock\(entry\.dock\)\}/);
-  assert.match(source, /labelKey: 'concept\.trays\.dock_left'/);
-  assert.match(source, /labelKey: 'concept\.trays\.dock_right'/);
-  assert.match(source, /labelKey: 'concept\.trays\.dock_float'/);
+  assert.match(dock, /className="concept-manage-trays__dock concept-manage-trays__dock--default"/);
+  assert.match(dock, /data-manage-trays-dock="default"/);
+  assert.match(dock, /role="radiogroup"/);
+  assert.match(dock, /aria-label=\{t\('concept\.trays\.dock_label'\)\}/);
+  assert.match(source, /defaultDock=\{conceptDefaultTrayDock\(\)\}/);
+  assert.match(dock, /aria-checked=\{defaultDock === entry\.dock\}/);
+  assert.match(source, /function setDefaultTrayDock\(dock: ConceptDefaultTrayDock\): void \{[\s\S]*?setConceptDefaultTrayDock\(dock\);/);
+  assert.match(dock, /onClick=\{\(\) => onSetDefaultDock\(entry\.dock\)\}/);
+  assert.match(source, /onSetDefaultDock=\{setDefaultTrayDock\}/);
+  assert.match(dock, /labelKey: 'concept\.trays\.dock_left'/);
+  assert.match(dock, /labelKey: 'concept\.trays\.dock_right'/);
+  assert.match(dock, /labelKey: 'concept\.trays\.dock_float'/);
 
   // The selected named tray keeps its own radiogroup wired to its own dock value.
-  assert.match(source, /aria-checked=\{selectedCustom\.dock === entry\.dock\}/);
-  assert.match(source, /onClick=\{\(\) => setConceptTrayDock\(selectedCustom\.id, entry\.dock\)\}/);
+  assert.match(dock, /aria-checked=\{selectedCustom\.dock === entry\.dock\}/);
+  assert.match(source, /function setSelectedTrayDock\(dock: ConceptTrayDock\): void \{[\s\S]*?setConceptTrayDock\(selectedCustom\.id, dock\);/);
+  assert.match(dock, /onClick=\{\(\) => onSetDock\(entry\.dock\)\}/);
+  assert.match(source, /onSetDock=\{setSelectedTrayDock\}/);
   assert.doesNotMatch(source, /useState[^\n]*[Dd]ock/, 'no local dock copy');
+  assert.doesNotMatch(dock, /useState/);
   assert.doesNotMatch(source, /@tauri-apps|\binvoke\(|cad_command/);
+  assert.doesNotMatch(dock, /@tauri-apps|\binvoke\(|cad_command/);
 
   const css = await readModule('domains/concept/concept-manage-trays.css');
   assert.match(css, /\.concept-manage-trays__dock--default \{\s*margin-top: 0;/);
@@ -393,35 +411,53 @@ test('the Default Tray dock chosen in Manage Trays is persisted', () => {
 
 test('New is live, Rename/Delete are disabled for Default Tray with a neutral hint', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
-  assert.match(source, /const defaultFixed = t\('concept\.trays\.default_fixed'\);/);
+  const chrome = await readModule('domains/concept/ManageTraysChrome.tsx');
+  const list = await readModule('domains/concept/ManageTraysList.tsx');
+  const dock = await readModule('domains/concept/ManageTraysDock.tsx');
+  assert.match(chrome, /const defaultFixed = t\('concept\.trays\.default_fixed'\);/);
 
-  const newButton = source.match(/className="concept-manage-trays__button"[\s\S]*?>\s*\{t\('concept\.trays\.new'\)\}/);
+  const newButton = chrome.match(/className="concept-manage-trays__button"[\s\S]*?>\s*\{t\('concept\.trays\.new'\)\}/);
   assert.ok(newButton, 'New keeps the action-button shape');
   assert.doesNotMatch(newButton[0], /\bdisabled\b/, 'New is live');
-  assert.match(newButton[0], /openManageTraysNewInput\(\)/);
+  assert.match(newButton[0], /onClick=\{onNew\}/);
+  assert.match(source, /onNew=\{beginNew\}/);
+  const beginNew = source.slice(source.indexOf('function beginNew'), source.indexOf('function beginRename'));
+  assert.match(beginNew, /cancelManageTraysDelete\(\);/);
+  assert.match(beginNew, /setRenameId\(null\);/);
+  assert.match(beginNew, /setError\(null\);/);
+  assert.match(beginNew, /openManageTraysNewInput\(\);/);
+  assert.ok(
+    beginNew.indexOf('cancelManageTraysDelete()') < beginNew.indexOf('openManageTraysNewInput()'),
+    'New clears the armed delete before opening the form',
+  );
 
   for (const key of ['rename', 'delete']) {
-    const button = source.match(
-      new RegExp(`title=\\{selectedCustom === undefined \\? defaultFixed : undefined\\}[\\s\\S]*?\\{\\s*t\\('concept\\.trays\\.${key}'\\)\\}`),
+    const button = chrome.match(
+      new RegExp(`title=\\{canManageCustom \\? undefined : defaultFixed\\}[\\s\\S]*?\\{\\s*t\\('concept\\.trays\\.${key}'\\)\\}`),
     );
     assert.ok(button, `${key} keeps the disabled shape`);
-    assert.match(button[0], /\bdisabled\b/, `${key} is disabled for Default Tray`);
+    assert.match(button[0], /disabled=\{!canManageCustom\}/, `${key} is disabled for Default Tray`);
   }
-  assert.match(source, /onClick=\{beginRename\}/);
-  assert.match(source, /onClick=\{beginDelete\}/);
+  assert.match(chrome, /onClick=\{onRename\}/);
+  assert.match(chrome, /onClick=\{onDelete\}/);
+  assert.match(source, /onRename=\{beginRename\}/);
+  assert.match(source, /onDelete=\{beginDelete\}/);
   assert.match(source, /createConceptTray\(name\)/);
   assert.match(source, /renameConceptTray\(renameTray\.id, name\)/);
   assert.match(source, /requestManageTraysDelete\(selectedCustom\.id\)/);
-  assert.match(source, /setConceptTrayVisible\(selectedCustom\.id, event\.target\.checked\)/);
-  assert.match(source, /data-concept-tray-edit="true"/);
-  assert.match(source, /role="alert"/);
+  assert.match(source, /function setSelectedTrayVisible\(visible: boolean\): void \{[\s\S]*?setConceptTrayVisible\(selectedCustom\.id, visible\);/);
+  assert.match(source, /onSetVisible=\{setSelectedTrayVisible\}/);
+  assert.match(dock, /onChange=\{event => onSetVisible\(event\.target\.checked\)\}/);
+  assert.match(list, /data-concept-tray-edit="true"/);
+  assert.match(list, /role="alert"/);
   assert.match(source, /concept\.trays\.name_required/);
   assert.match(source, /concept\.trays\.name_taken/);
 
   // The Close control is live and closes the window.
-  const close = source.match(/concept-manage-trays__button--close[\s\S]*?onClick=\{closeManageTraysDialog\}/);
+  const close = chrome.match(/concept-manage-trays__button--close[\s\S]*?onClick=\{onClose\}/);
   assert.ok(close, 'Close is a live button');
   assert.doesNotMatch(close[0], /\bdisabled\b/);
+  assert.match(source, /onClose=\{closeManageTraysDialog\}/);
 
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);
@@ -615,6 +651,10 @@ test('the Manage Trays copy is bilingual, key-consistent and free of branding', 
   for (const file of [
     'domains/concept/manage-trays-dialog.ts',
     'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/ManageTraysChrome.tsx',
+    'domains/concept/ManageTraysList.tsx',
+    'domains/concept/ManageTraysDock.tsx',
+    'domains/concept/ManageTraysPanels.tsx',
     'domains/concept/concept-manage-trays.css',
   ]) {
     const source = await readModule(file);

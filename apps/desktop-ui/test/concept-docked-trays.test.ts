@@ -297,17 +297,23 @@ test('Workspace puts the concept rails beside the canvas and other domains are u
 
 test('Manage Trays offers a real dock side choice for the selected named tray', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
+  const dock = await readModule('domains/concept/ManageTraysDock.tsx');
   assert.match(source, /setConceptTrayDock/);
-  assert.match(source, /role="radiogroup"/);
-  assert.match(source, /role="radio"/);
-  assert.match(source, /aria-checked=\{selectedCustom\.dock === entry\.dock\}/);
-  assert.match(source, /onClick=\{\(\) => setConceptTrayDock\(selectedCustom\.id, entry\.dock\)\}/);
-  assert.match(source, /concept\.trays\.dock_label/);
-  assert.match(source, /concept\.trays\.dock_left/);
-  assert.match(source, /concept\.trays\.dock_right/);
-  assert.match(source, /concept\.trays\.dock_float/);
-  assert.match(source, /setConceptTrayVisible\(selectedCustom\.id, event\.target\.checked\)/);
+  assert.match(dock, /role="radiogroup"/);
+  assert.match(dock, /role="radio"/);
+  assert.match(dock, /aria-checked=\{selectedCustom\.dock === entry\.dock\}/);
+  assert.match(source, /setConceptTrayDock\(selectedCustom\.id, dock\)/);
+  assert.match(dock, /onClick=\{\(\) => onSetDock\(entry\.dock\)\}/);
+  assert.match(source, /onSetDock=\{setSelectedTrayDock\}/);
+  assert.match(dock, /concept\.trays\.dock_label/);
+  assert.match(dock, /concept\.trays\.dock_left/);
+  assert.match(dock, /concept\.trays\.dock_right/);
+  assert.match(dock, /concept\.trays\.dock_float/);
+  assert.match(source, /setConceptTrayVisible\(selectedCustom\.id, visible\)/);
+  assert.match(dock, /onChange=\{event => onSetVisible\(event\.target\.checked\)\}/);
+  assert.match(source, /onSetVisible=\{setSelectedTrayVisible\}/);
   assert.doesNotMatch(source, /createPortal/);
+  assert.doesNotMatch(dock, /createPortal/);
 
   const css = await readModule('domains/concept/concept-docked-trays.css');
   assert.match(css, /\.workspace > \.concept-docked-trays \{/);
@@ -369,6 +375,10 @@ test('dock copy is bilingual, key-consistent and free of branding and developmen
     'domains/concept/ConceptDockedTrays.tsx',
     'domains/concept/concept-docked-trays.css',
     'domains/concept/ManageTraysDialog.tsx',
+    'domains/concept/ManageTraysChrome.tsx',
+    'domains/concept/ManageTraysList.tsx',
+    'domains/concept/ManageTraysDock.tsx',
+    'domains/concept/ManageTraysPanels.tsx',
   ]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);
   }
