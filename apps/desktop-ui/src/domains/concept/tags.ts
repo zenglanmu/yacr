@@ -20,6 +20,53 @@ export function toggledVisibility(row: Pick<LayerRow, 'visible'>): boolean {
 }
 
 /**
+ * The local search over the host's tag rows: a case-insensitive substring of
+ * the tag name. A search never rewrites the host table and never changes the
+ * current or visible tags; it only selects which reported rows the panel
+ * paints. An empty or blank query returns the same rows in the host's order.
+ */
+export function conceptTagsFilterRows<T extends { readonly name: string }>(
+  rows: readonly T[],
+  query: string,
+): readonly T[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return rows;
+  return rows.filter(row => row.name.toLowerCase().includes(needle));
+}
+
+/** Which open row editors a search hides (and the panel must close unwritten). */
+export interface ConceptTagHiddenEditors {
+  readonly rename: boolean;
+  readonly color: boolean;
+  readonly remove: boolean;
+}
+
+/**
+ * Whether a query hides the row an editor or confirmation is open for.
+ *
+ * A hidden row is no longer on screen, so its inline rename, colour editor and
+ * delete confirmation are closed without submitting anything. A row that is
+ * absent from the host rows (never visible under any query) counts as hidden
+ * too, so a stale draft cannot linger invisibly.
+ */
+export function conceptTagsHiddenEditors(
+  layers: readonly Pick<LayerRow, 'name'>[],
+  query: string,
+  open: {
+    readonly rename: string | null;
+    readonly color: string | null;
+    readonly remove: string | null;
+  },
+): ConceptTagHiddenEditors {
+  const visible = new Set(conceptTagsFilterRows(layers, query).map(layer => layer.name));
+  return {
+    rename: open.rename !== null && !visible.has(open.rename),
+    color: open.color !== null && !visible.has(open.color),
+    remove: open.remove !== null && !visible.has(open.remove),
+  };
+}
+
+/**
  * The one refusal line for this panel. A refusal this panel made itself (a
  * blank or illegal tag name) is shown first because it belongs to the attempt
  * still on screen; a read or write refusal follows with the host's own reason
@@ -283,6 +330,112 @@ export function conceptTagsColorPlan(draft: ConceptTagColorDraft): ConceptTagCol
     return { kind: 'write', layer: draft.layer, value: hex };
   }
   return { kind: 'noop', why: 'untouched' };
+}
+
+/** The two symbolic linetype names a layer cannot store (it has no parent). */
+const LAYER_LINETYPE_SYMBOLS = new Set(['bylayer', 'byblock']);
+
+/** Whether a name is a concrete linetype table name, not blank or a symbol. */
+export function conceptTagLinetypeWritable(name: string): boolean {
+  const value = name.trim();
+  return value !== '' && !LAYER_LINETYPE_SYMBOLS.has(value.toLowerCase());
+}
+
+/**
+ * The writable linetype names offered for one tag row.
+ *
+ * `hostOptions` is the drawing's own status list
+ * (`cad_status.currentProperties.linetypeOptions`): the session symbols
+ * (`ByLayer`, `ByBlock`) ahead of the drawing's linetype table names. The
+ * symbols are dropped exactly as the host's layer grammar refuses them, blanks
+ * and duplicates are ignored and the host's spelling is kept. When the host
+ * supplied at least one table name but the row's current linetype is a real
+ * table name missing from that list, the current value is appended so the row
+ * stays representable. No list (or only symbols) answers no option at all: the
+ * panel then offers no write rather than inventing a linetype.
+ */
+export function conceptTagLinetypeOptions(
+  hostOptions: readonly string[] | null | undefined,
+  current: string,
+): string[] {
+  const names: string[] = [];
+  if (Array.isArray(hostOptions)) {
+    const seen = new Set<string>();
+    for (const option of hostOptions) {
+      if (typeof option !== 'string') continue;
+      if (!conceptTagLinetypeWritable(option)) continue;
+      if (seen.has(option)) continue;
+      seen.add(option);
+      names.push(option);
+    }
+  }
+  if (names.length > 0
+    && typeof current === 'string'
+    && conceptTagLinetypeWritable(current)
+    && !names.includes(current)) {
+    names.push(current);
+  }
+  return names;
+}
+
+/** What one row's Dashes cell paints: the real options and the selected value. */
+export interface ConceptTagLinetypeField {
+  /** The writable table names offered (host spelling, symbols dropped). */
+  readonly options: readonly string[];
+  /** The row's current linetype as the control's value (`''` for none reported). */
+  readonly selected: string;
+  /** The row's host-reported linetype verbatim (may be `''`). */
+  readonly current: string;
+  /** The current value is non-empty but not a writable option; shown read-only. */
+  readonly displayOnly: boolean;
+  /** At least one writable option exists; otherwise the control stays disabled. */
+  readonly editable: boolean;
+}
+
+/**
+ * The Dashes cell planning for one row. The current value is selectable only
+ * when the status list supplied at least one table option and the current
+ * value is a concrete name; an empty or symbolic current value is shown
+ * read-only and never written.
+ */
+export function conceptTagLinetypeField(
+  hostOptions: readonly string[] | null | undefined,
+  current: string,
+): ConceptTagLinetypeField {
+  const value = typeof current === 'string' ? current : '';
+  const options = conceptTagLinetypeOptions(hostOptions, value);
+  return {
+    options,
+    selected: value,
+    current: value,
+    displayOnly: value !== '' && !options.includes(value),
+    editable: options.length > 0,
+  };
+}
+
+/** What one Dashes choice would do: write one legal table name, or write nothing. */
+export type ConceptTagLinetypePlan =
+  | { readonly kind: 'write'; readonly layer: string; readonly value: string }
+  | { readonly kind: 'noop'; readonly why: 'unchanged' | 'not-offered' };
+
+/**
+ * Decide the one linetype write for a row. Only a value the row's own options
+ * list offers can be written: the current value is a no-op, and anything not
+ * offered (blank, a symbol or an invented name) writes nothing. There is no
+ * fallback option here, so the panel cannot select a value the host would
+ * refuse on the user's behalf.
+ */
+export function conceptTagLinetypePlan(
+  layer: string,
+  field: ConceptTagLinetypeField,
+  value: string,
+): ConceptTagLinetypePlan {
+  if (value === field.current) return { kind: 'noop', why: 'unchanged' };
+  if (!field.editable || !field.options.includes(value)) {
+    return { kind: 'noop', why: 'not-offered' };
+  }
+  if (!conceptTagLinetypeWritable(value)) return { kind: 'noop', why: 'not-offered' };
+  return { kind: 'write', layer, value };
 }
 
 /** What the list area should show when there is no row to paint. */

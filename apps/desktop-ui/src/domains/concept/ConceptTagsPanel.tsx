@@ -14,14 +14,20 @@
 // The chrome follows the reference Tags panel: a toolbar with the add-tag
 // control, a new-name field, then a Name / Dashes table whose rows carry the
 // visibility eye, the host's colour swatch, the double-click inline rename and
-// the row actions (make current, rename, delete). Folder and search controls
-// are deliberately absent: the host has no folder or search source to back
-// them, and a button that cannot write must not be shown.
+// the row actions (make current, rename, delete). The top toolbar also carries
+// a real local search box: it filters only the rows this panel paints (a
+// case-insensitive name match) and never changes the host table, the current
+// tag or visibility. Folder controls stay absent because the host has no
+// folder source, and a button that cannot write must not be shown. The Dashes
+// cell edits the row's real linetype through the same store property write
+// (`linetype`), offering only the drawing's own linetype table names reported
+// by `cad_status.currentProperties.linetypeOptions`.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './concept-tags.css';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
+import type { CadCurrentProperties } from '../../cad/cad-status-types.ts';
 import { createLayersStore } from '../../layers/layers.ts';
 import type { LayersStore } from '../../layers/layers.ts';
 import type { LayerRow } from '../../layers/layers.ts';
@@ -29,6 +35,8 @@ import {
   EMPTY_CONCEPT_TAGS_FORM,
   conceptTagNameErrorKey,
   conceptTagNameProblem,
+  conceptTagLinetypeField,
+  conceptTagLinetypePlan,
   conceptTagsBeginColorEdit,
   conceptTagsBeginRename,
   conceptTagsCancelRemove,
@@ -42,13 +50,19 @@ import {
   conceptTagsDraftError,
   conceptTagsEmptyState,
   conceptTagsEndRename,
+  conceptTagsFilterRows,
+  conceptTagsHiddenEditors,
   conceptTagsMessage,
   conceptTagsRenameText,
   conceptTagsRequestRemove,
   currentConceptTag,
   toggledVisibility,
 } from './tags.ts';
-import type { ConceptTagColorDraft, ConceptTagsFormState } from './tags.ts';
+import type {
+  ConceptTagColorDraft,
+  ConceptTagsFormState,
+  ConceptTagLinetypeField,
+} from './tags.ts';
 
 let conceptTags: LayersStore | null = null;
 
@@ -70,11 +84,13 @@ export function ConceptTagsPanel() {
   const store = conceptTagsStore();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [form, setForm] = useState<ConceptTagsFormState>(EMPTY_CONCEPT_TAGS_FORM);
+  const [query, setQuery] = useState('');
   const [colorDraft, setColorDraft] = useState<ConceptTagColorDraft | null>(null);
   const renameField = useRef<HTMLInputElement | null>(null);
   const colorField = useRef<HTMLInputElement | null>(null);
   const swatchRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const applyingColor = useRef(false);
+  const applyingLinetype = useRef(false);
   const lastColorLayer = useRef<string | null>(null);
 
   // Read on first mount and whenever the open drawing changes. The store's
@@ -88,6 +104,7 @@ export function ConceptTagsPanel() {
   useEffect(() => {
     setForm(EMPTY_CONCEPT_TAGS_FORM);
     setColorDraft(null);
+    setQuery('');
   }, [documentLabel]);
 
   const colorLayer = colorDraft === null ? null : colorDraft.layer;
@@ -122,10 +139,42 @@ export function ConceptTagsPanel() {
   const current = currentConceptTag(state);
   const empty = conceptTagsEmptyState(state);
   const message = conceptTagsMessage(t, state.error, form.draftError);
-  const rows = state.layers;
+  const rows = conceptTagsFilterRows(state.layers, query);
+  const trimmedQuery = query.trim();
+  const noMatches = state.layers.length > 0 && rows.length === 0 && trimmedQuery !== '';
   const removing = form.remove;
   const colorPlan = colorDraft === null ? null : conceptTagsColorPlan(colorDraft);
   const colorPicker = colorDraft === null ? '#000000' : conceptTagsColorPickerValue(colorDraft);
+  const currentProperties = (shell.status?.currentProperties ?? null) as CadCurrentProperties | null;
+  const linetypeOptions = currentProperties?.linetypeOptions;
+
+  /** A local search change: filter the painted rows, closing any editor it hides. */
+  const changeSearch = (text: string) => {
+    setQuery(text);
+    const hidden = conceptTagsHiddenEditors(state.layers, text, {
+      rename: form.rename?.layer ?? null,
+      color: colorDraft?.layer ?? null,
+      remove: form.remove,
+    });
+    if (hidden.rename) setForm(previous => conceptTagsEndRename(previous));
+    if (hidden.remove) setForm(previous => conceptTagsCancelRemove(previous));
+    // An unsent colour draft closes without writing; a write already in flight
+    // still settles through the store and its refusal stays on the panel alert.
+    if (hidden.color) setColorDraft(null);
+  };
+
+  /** Write one real linetype choice through the store; unchanged values send nothing. */
+  const submitLinetype = async (layer: LayerRow, field: ConceptTagLinetypeField, value: string) => {
+    if (state.busy || applyingLinetype.current) return;
+    const plan = conceptTagLinetypePlan(layer.name, field, value);
+    if (plan.kind !== 'write') return;
+    applyingLinetype.current = true;
+    try {
+      await store.setProperty(plan.layer, 'linetype', plan.value);
+    } finally {
+      applyingLinetype.current = false;
+    }
+  };
 
   /** Add one tag: local name check first, then the store's real create + read-back. */
   const submitCreate = async () => {
@@ -265,6 +314,38 @@ export function ConceptTagsPanel() {
             }
           }}
         />
+        <span className="concept-tags__search">
+          <Icon name="search" size={13} />
+          <input
+            type="search"
+            className="concept-tags__search-input"
+            value={query}
+            placeholder={t('concept.tags.search')}
+            aria-label={t('concept.tags.search')}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={event => changeSearch(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (composing(event)) return;
+              if (event.key === 'Escape' && query !== '') {
+                event.preventDefault();
+                event.stopPropagation();
+                changeSearch('');
+              }
+            }}
+          />
+          {query !== '' ? (
+            <button
+              type="button"
+              className="concept-tags__search-clear"
+              title={t('concept.tags.search_clear')}
+              aria-label={t('concept.tags.search_clear')}
+              onClick={() => changeSearch('')}
+            >
+              <Icon name="close" size={11} />
+            </button>
+          ) : null}
+        </span>
       </div>
       {message !== null ? (
         <p className="concept-tags__message" role="alert" title={state.error?.reason ?? undefined}>
@@ -283,6 +364,7 @@ export function ConceptTagsPanel() {
             const renameDraft = form.rename !== null && form.rename.layer === layer.name
               ? form.rename
               : null;
+            const linetype = conceptTagLinetypeField(linetypeOptions, layer.linetype);
             return (
               <div
                 key={layer.name}
@@ -368,8 +450,33 @@ export function ConceptTagsPanel() {
                     onClick={() => openColorEditor(layer)}
                   />
                 </div>
-                <div role="cell" className="concept-tags__cell concept-tags__cell--dashes" title={layer.linetype}>
-                  {layer.linetype}
+                <div role="cell" className="concept-tags__cell concept-tags__cell--dashes">
+                  <select
+                    className="concept-tags__linetype"
+                    aria-label={t('concept.tags.linetype_label', { name: layer.name })}
+                    title={linetype.editable
+                      ? t('concept.tags.linetype_edit', { name: layer.name })
+                      : t('concept.tags.linetype_unavailable')}
+                    data-unavailable={linetype.editable ? undefined : 'true'}
+                    value={linetype.selected}
+                    disabled={state.busy || !linetype.editable}
+                    onChange={event => {
+                      const value = event.currentTarget.value;
+                      void submitLinetype(layer, linetype, value);
+                    }}
+                  >
+                    {linetype.selected === '' ? (
+                      <option value="" disabled>
+                        {t('concept.tags.linetype_none')}
+                      </option>
+                    ) : null}
+                    {linetype.displayOnly ? (
+                      <option value={linetype.current} disabled>{linetype.current}</option>
+                    ) : null}
+                    {linetype.options.map(option => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </select>
                 </div>
                 <div role="cell" className="concept-tags__cell concept-tags__cell--actions">
                   <button
@@ -423,6 +530,11 @@ export function ConceptTagsPanel() {
         ) : null}
         {empty === 'empty' ? (
           <p className="concept-tags__state">{t('concept.tags.empty')}</p>
+        ) : null}
+        {noMatches ? (
+          <p className="concept-tags__state" role="status">
+            {t('concept.tags.search_empty', { query: trimmedQuery })}
+          </p>
         ) : null}
       </div>
       {colorDraft !== null ? (

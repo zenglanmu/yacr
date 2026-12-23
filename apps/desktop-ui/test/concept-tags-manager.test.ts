@@ -227,8 +227,9 @@ test('the panel wires every real write and sends delete only after confirmation'
   assert.ok(source.indexOf('store.deleteLayer') > source.indexOf('const confirmRemove'));
   assert.ok(source.includes('void confirmRemove(removing)'));
   assert.ok(source.includes("t('concept.tags.delete_confirm', { name: removing })"));
-  // No fake folder/search controls without a backend.
-  assert.ok(!/concept\.tags\.(search|folder)/.test(source));
+  // The folder control stays absent (the host has no folder source); search is
+  // a real local filter over the host rows, not a fabricated folder tree.
+  assert.ok(!source.includes('concept.tags.folder'));
   assert.ok(!source.includes("name=\"folder\""));
   assert.ok(!source.includes('window.confirm'), 'delete uses the panel confirmation, not a browser dialog');
   // The panel keeps its own store and never reuses the palette/BIM bodies.

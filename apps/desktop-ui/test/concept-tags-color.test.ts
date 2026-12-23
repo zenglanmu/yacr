@@ -360,8 +360,10 @@ test('the panel sends colour through the store path only and keeps every existin
     "title={colorPlan !== null && colorPlan.kind === 'noop'",
   ]) assert.ok(source.includes(needle), needle);
 
-  assert.equal(source.split('store.setProperty').length - 1, 1,
-    'one colour write, through the store');
+  assert.equal(source.split('store.setProperty').length - 1, 2,
+    'the colour and linetype writes, both through the store');
+  assert.ok(source.includes("store.setProperty(plan.layer, 'color', plan.value)"));
+  assert.ok(source.includes("store.setProperty(plan.layer, 'linetype', plan.value)"));
   assert.ok(!source.includes('setLayerProperty'), 'no module-level helper bypasses the store');
   assert.ok(!source.includes('SET_LAYER_PROPERTY_COMMAND'));
   assert.ok(!source.includes('cad_set_layer_property'), 'no new IPC command literal');
@@ -369,7 +371,7 @@ test('the panel sends colour through the store path only and keeps every existin
   assert.ok(!source.includes('COLOR_GRID'), 'no colour swatch grid is fabricated');
   assert.ok(!source.includes('ACI_COLORS'), 'no colour library is fabricated');
   assert.ok(!source.includes('aci-palette'), 'no palette import is added');
-  assert.ok(!/concept\.tags\.(search|folder)/.test(source));
+  assert.ok(!source.includes('concept.tags.folder'));
   assert.ok(!source.includes('window.confirm'));
 
   // Cancel and Escape close without reaching the write path.
