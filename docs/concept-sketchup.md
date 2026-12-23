@@ -943,3 +943,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   anchor、复用现有菜单模型/动作与 trigger 焦点返回）；普通 F10/修饰键/IME/菜单已开/
   重命名/忙碌/禁用守卫；Alt+Arrow 面板移动、拖拽、折叠、右键与鼠标菜单行为不变；无新
   state/命令/IPC/存储。
+
+### 6.54 第五十五轮（2026-12-23）
+
+- **结构拆分（行为不变）**：`ConceptSceneTabs.tsx` 922→744 行，菜单 overlay 抽到
+  `SceneTabContextMenu.tsx`（187 行）；`ConceptPreferencesDialog.tsx` 770→612 行，
+  无状态标题栏/侧边栏/footer 抽到 `ConceptPreferencesChrome.tsx`（111 行）、General 页
+  抽到 `ConceptPreferencesGeneralPage.tsx`（136 行）；具名导出/状态所有权/DOM/交互行为
+  与测试断言保持。
