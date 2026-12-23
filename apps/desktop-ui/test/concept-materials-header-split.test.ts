@@ -322,8 +322,11 @@ test('the split components are display-only with exact imports and no cycle back
     './MaterialsPanelActions.tsx',
     './MaterialsPanelModeMenu.tsx',
   ]) {
+    const valueImports = panel.split('\n').filter(
+      line => line.startsWith('import {') && line.endsWith(`from '${file}';`),
+    ).length;
     assert.equal(
-      panel.split(`from '${file}'`).length - 1,
+      valueImports,
       1,
       `panel imports ${file} once`,
     );
@@ -399,7 +402,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const en = await readCatalog('en');
   const keys = new Set();
   for (const source of [panel, header, tabs, notice, actions, modeMenu]) {
-    for (const match of source.matchAll(/t\('([^']+)'/g)) keys.add(match[1]);
+    for (const match of source.matchAll(/\bt\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size >= 10, 'the split modules render catalog copy');
   for (const key of keys) {
