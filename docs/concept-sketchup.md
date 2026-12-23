@@ -643,3 +643,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Default Tray 浮动/停靠**：Default Tray 支持停靠左/右或浮动（标题右键菜单、pin/双击
   停靠、X/Escape 隐藏），浮动时脱离右侧 flex 列并在页面内浮动（可拖标题/位置 clamp）；
   状态持久化；移动端不渲染浮动 Default Tray（偏好保留）。
+
+### 6.18 第十九轮（2026-12-23）
+
+- **Component Attributes 菜单**：`Window > Components > 组件属性` 改为真实 `BATTMAN`
+  命令入口，经唯一 funnel/local selector 打开已实现的 Block Attribute Manager；
+  无文档按文档范围准入禁用；`Component Options` 仍为 pending。
+- **Preferences Drawing 真实设置**：新增“光标与网格”分组：显示网格（`grid`）、
+  十字光标大小（`crosshairSize` 1..100%）、拾取框大小（`pickboxSize` 1..50px），经
+  既有设置读写/草稿/回读确认；读取 `crosshairPercent`、写入 `crosshairSize`；
+  官方禁用控件保持不动。
