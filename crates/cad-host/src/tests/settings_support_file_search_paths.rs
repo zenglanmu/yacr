@@ -36,7 +36,7 @@ fn support_file_search_paths_is_one_closed_root_key_with_an_empty_default() {
     let key = CadSettingKey::SupportFileSearchPaths;
     assert_eq!(
         CadSettingKey::ALL.len(),
-        60,
+        61,
         "one writable key per contract"
     );
     assert_eq!(

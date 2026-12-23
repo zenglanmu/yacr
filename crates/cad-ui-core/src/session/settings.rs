@@ -16,6 +16,12 @@ pub use cad_host::{
     SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
 
+/// Default xref path-type token for an older host snapshot that omits the
+/// additive `refPathType` field.
+fn default_ref_path_type() -> String {
+    "relative".to_string()
+}
+
 /// The effective settings an Options dialog reads and writes.
 ///
 /// A flat camelCase wire object (like the status/session types). `fontsDir` is
@@ -33,7 +39,8 @@ pub use cad_host::{
 /// one of `auto`/`vulkan`/`dx12`, the theme as `dark`/`light`, the
 /// navigation/ViewCube switches as their host-owned values, the drawing/display
 /// units as their schema tokens, and the unit precision / recovery interval as
-/// integers.
+/// integers. `refPathType` is the xref path-type default (`full`/`relative`/
+/// `none`, default `relative`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadSettings {
@@ -178,6 +185,12 @@ pub struct CadSettings {
     /// came from a reverse-engineered format; `false` silences it. Written with
     /// the same key through `cad_set_setting`.
     pub format_notice_enabled: bool,
+    /// Xref path-type default for a new external-reference attachment (root
+    /// `refPathType` leaf, default `relative`): `full`, `relative` or `none`.
+    /// Written with the same key through `cad_set_setting`. An older host that
+    /// omits the additive field decodes to the documented `relative` default.
+    #[serde(default = "default_ref_path_type")]
+    pub ref_path_type: String,
     /// `ZOOMWHEEL` mouse-wheel zoom direction (root leaf `zoomWheel`, default
     /// `false` = `0`): `false` zooms in when the wheel rolls forward and zooms
     /// out when it rolls backward; `true` reverses the direction. The same
@@ -296,6 +309,7 @@ impl From<HostSettings> for CadSettings {
             view_cube_in_2d: value.view_cube_in_2d,
             view_cube_in_3d: value.view_cube_in_3d,
             format_notice_enabled: value.format_notice_enabled,
+            ref_path_type: value.ref_path_type,
             zoom_wheel: value.zoom_wheel,
             tool_palettes_view: value.tool_palettes_view,
             drawing_unit: value.drawing_unit,

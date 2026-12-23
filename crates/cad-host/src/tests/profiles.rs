@@ -83,7 +83,7 @@ fn entry<'a>(value: &'a serde_json::Value, name: &str) -> &'a serde_json::Value 
 }
 
 #[test]
-fn profiles_default_to_one_unnamed_profile_and_the_closed_key_table_has_sixty_keys() {
+fn profiles_default_to_one_unnamed_profile_and_the_closed_key_table_has_sixty_one_keys() {
     let core = core();
     let settings = core.settings();
     assert_eq!(DEFAULT_PROFILE_NAME, "<<Unnamed Profile>>");
@@ -103,7 +103,7 @@ fn profiles_default_to_one_unnamed_profile_and_the_closed_key_table_has_sixty_ke
     // `CadSettingKey::Profiles` is one closed key with wire key `profiles`.
     assert_eq!(
         CadSettingKey::ALL.len(),
-        60,
+        61,
         "one writable key per contract"
     );
     let key = CadSettingKey::Profiles;
@@ -153,6 +153,7 @@ fn the_profile_whitelist_and_exclusion_table_partition_the_closed_key_table() {
         CadSettingKey::ImportMaxMeshEdges,
         CadSettingKey::SupportFileSearchPaths,
         CadSettingKey::Profiles,
+        CadSettingKey::RefPathType,
     ] {
         assert!(PROFILE_EXCLUDED_SETTING_KEYS.contains(&excluded));
         assert!(!PROFILE_SETTING_KEYS.contains(&excluded));

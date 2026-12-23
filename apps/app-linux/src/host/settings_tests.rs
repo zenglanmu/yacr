@@ -50,6 +50,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         view_cube_in_2d: false,
         view_cube_in_3d: true,
         format_notice_enabled: false,
+        ref_path_type: "none".to_string(),
         zoom_wheel: true,
         tool_palettes_view: cad_ui_core::session::ToolPalettesViewSettings {
             style: "iconOnly".to_string(),
@@ -68,7 +69,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         profiles: Default::default(),
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
-    // Two literals merged: one `json!` over all fifty-five keys exceeds the
+    // Two literals merged: one `json!` over all fifty-six keys exceeds the
     // macro's default recursion budget in this crate, and splitting it changes
     // nothing about the comparison (object equality ignores insertion order).
     let mut expected = serde_json::json!({
@@ -122,6 +123,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
                 "viewCubeIn2d": false,
                 "viewCubeIn3d": true,
                 "formatNoticeEnabled": false,
+                "refPathType": "none",
                 "zoomWheel": true,
                 "toolPalettesView": {
                     "style": "iconOnly",
@@ -143,8 +145,8 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
             .clone(),
         );
     assert_eq!(wire, expected);
-    // Exactly the fifty-five documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 55);
+    // Exactly the fifty-six documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 56);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

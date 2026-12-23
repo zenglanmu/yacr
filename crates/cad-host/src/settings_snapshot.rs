@@ -149,6 +149,10 @@ pub struct HostSettings {
     /// `true`): `true` shows the post-open hint for reverse-engineered formats,
     /// `false` silences it. The React shell is the only consumer.
     pub format_notice_enabled: bool,
+    /// Xref path-type default for a new external-reference attachment (root
+    /// `refPathType` leaf, default `relative`): `"full"`, `"relative"` or
+    /// `"none"`. A user preference, never drawing data.
+    pub ref_path_type: String,
     /// `ZOOMWHEEL` mouse-wheel zoom direction (root `zoomWheel` leaf, default
     /// `false` = `0`): `false` zooms in when the wheel rolls forward and zooms
     /// out when it rolls backward; `true` reverses the direction. The host's
@@ -398,6 +402,12 @@ impl HostCore {
             view_cube_in_2d: self.root_preferences.borrow().view_cube_in_2d(),
             view_cube_in_3d: self.root_preferences.borrow().view_cube_in_3d(),
             format_notice_enabled: self.root_preferences.borrow().format_notice_enabled(),
+            ref_path_type: self
+                .root_preferences
+                .borrow()
+                .ref_path_type()
+                .as_str()
+                .to_string(),
             zoom_wheel: self.root_preferences.borrow().zoom_wheel(),
             tool_palettes_view: self.root_preferences.borrow().tool_palettes_view(),
             drawing_unit,

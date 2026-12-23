@@ -63,7 +63,7 @@ fn quick_properties_customization_defaults_to_every_supported_type_and_key() {
     // The key is in the closed table exactly once and parses from its wire key.
     assert_eq!(
         CadSettingKey::ALL.len(),
-        60,
+        61,
         "one writable key per contract"
     );
     let key = CadSettingKey::QuickPropertiesCustomization;

@@ -211,10 +211,15 @@ pub enum CadSettingKey {
     /// implemented and are refused. A snapshot covers only the user-preference
     /// whitelist (never the drawing-scoped, machine or path keys).
     Profiles,
+    /// `REFPATHTYPE` xref path-type default (root `refPathType` leaf): the
+    /// closed token set `full`/`relative`/`none` (default `relative`). Read by
+    /// the next external-reference attach that does not name its own path type;
+    /// the drawing is never touched by the write.
+    RefPathType,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 61] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -275,6 +280,7 @@ impl CadSettingKey {
         Self::ToolPalettesView,
         Self::SupportFileSearchPaths,
         Self::Profiles,
+        Self::RefPathType,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
@@ -354,6 +360,7 @@ impl CadSettingKey {
             Self::ToolPalettesView => "toolPalettesView",
             Self::SupportFileSearchPaths => SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY,
             Self::Profiles => "profiles",
+            Self::RefPathType => "refPathType",
         }
     }
 
@@ -396,6 +403,19 @@ impl CadSettingKey {
             // token is refused, never normalized to the default.
             Self::Theme => match value {
                 CadSettingValue::Text(token) if THEME_VALUES.contains(&token.as_str()) => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The xref path-type default is the database's closed token set
+            // (`full`/`relative`/`none`), parsed through `XrefPathType::parse`
+            // (case-insensitive, surrounding whitespace ignored). Any other
+            // token or a non-string shape is refused, never normalized to the
+            // default.
+            Self::RefPathType => match value {
+                CadSettingValue::Text(token)
+                    if cad_db::XrefPathType::parse(token).is_some() =>
+                {
+                    Ok(())
+                }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
             // The ViewCube display bitmask is exactly `0..=3` (bit 1 = 3D class,

@@ -4,6 +4,7 @@ use super::test_support::*;
 
 mod plain_session;
 mod profiles;
+mod ref_path_type;
 mod session_settings_omit_the_font_directory_fields;
 mod support_file_search_paths;
 mod tool_palettes_view;
@@ -17,6 +18,10 @@ pub(crate) use plain_session::{
     session_rejects_bad_values_with_stable_codes, session_settings_report_the_effective_defaults,
     session_startup_preference_seeds_status_and_interaction,
     session_startup_preference_seeds_the_drafting_values,
+};
+pub(crate) use ref_path_type::{
+    session_ref_path_type_refuses_bad_values_and_reads_startup_preference,
+    session_ref_path_type_reports_the_default_and_round_trips,
 };
 pub(crate) use session_settings_omit_the_font_directory_fields::{
     session_backend_setting_reports_and_accepts_only_the_wire_tokens,

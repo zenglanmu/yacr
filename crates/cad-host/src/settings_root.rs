@@ -648,6 +648,33 @@ impl HostCore {
         self.root_preferences.borrow().ref_path_type()
     }
 
+    /// Apply the `REFPATHTYPE` default (root `refPathType` leaf): validate the
+    /// closed token with the database's own parser, persist the leaf and keep
+    /// the in-memory value in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and returns the real persistence error, so neither `cad_settings`
+    /// nor the next attach reports a value the next start would lose. The
+    /// drawing is never touched.
+    pub(crate) fn apply_ref_path_type(&self, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Text(token) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        let Some(path_type) = cad_db::XrefPathType::parse(token) else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .ref_path_type
+            .replace(path_type);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().ref_path_type = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        Ok(())
+    }
+
     /// Apply `HPASSOC 0|1`: persist the root `hatchAssoc` leaf and keep the
     /// session mirror the HATCH creation path reads in step.
     ///

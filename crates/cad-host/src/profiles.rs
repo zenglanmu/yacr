@@ -64,11 +64,12 @@ pub const PROFILES_APPLY_FAILED: &str = "profiles.apply_failed";
 /// `SnapSpacing`), document header units/precision (`DrawingUnit`, `DisplayUnit`,
 /// `UnitPrecision`), machine/GPU/runtime choices (`WgpuBackend`,
 /// `GpuBudgetPercent`, `GpuStorageDisabled`, `MsaaMode`, `ImportMaxMeshEdges`),
-/// local paths/timing (`FontsDir`, `RecoveryInterval`, `SupportFileSearchPaths`)
-/// and the profiles leaf itself. The remaining keys are exactly
+/// local paths/timing (`FontsDir`, `RecoveryInterval`, `SupportFileSearchPaths`),
+/// the xref path-type default (`RefPathType`) and the profiles leaf itself. The
+/// remaining keys are exactly
 /// [`PROFILE_SETTING_KEYS`]; a test pins that the union of the two lists is
 /// [`CadSettingKey::ALL`] with no overlap.
-pub const PROFILE_EXCLUDED_SETTING_KEYS: [CadSettingKey; 16] = [
+pub const PROFILE_EXCLUDED_SETTING_KEYS: [CadSettingKey; 17] = [
     CadSettingKey::Grid,
     CadSettingKey::GridSnapEnabled,
     CadSettingKey::OrthoEnabled,
@@ -85,6 +86,7 @@ pub const PROFILE_EXCLUDED_SETTING_KEYS: [CadSettingKey; 16] = [
     CadSettingKey::ImportMaxMeshEdges,
     CadSettingKey::SupportFileSearchPaths,
     CadSettingKey::Profiles,
+    CadSettingKey::RefPathType,
 ];
 
 /// The user-preference keys a profile snapshot may carry.
