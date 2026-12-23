@@ -1,9 +1,10 @@
 // Model Info > Dimensions / Text: the read-only style lists built from the real
 // `cad_status.dimStyles` and `cad_status.textStyles` projections. Helper tests
 // cover real mapping, formatting, missing fields, state precedence and the
-// refusal to invent a current text style or a default value; source tests cover
-// the read-only pages, disabled neutral controls, stylesheet scope and the
-// bilingual copy.
+// refusal to invent a current text style (the current marker comes only from
+// `cad_status.currentProperties.textStyle`) or a default value; source tests
+// cover the read-only pages, disabled neutral controls, stylesheet scope and
+// the bilingual copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -171,16 +172,15 @@ test('the Dimensions list has no display cap and reports the real total', () => 
   assert.deepEqual(view.rows.filter(row => row.current).map(row => row.id), ['dim-7']);
 });
 
-test('the Text list maps real text-style fields and never invents a current marker', () => {
+test('the Text list maps real text-style fields and marks none without a currentStyle', () => {
   const view = modelInfoTextStyles({ documentLabel: 'fixture.dwg', textStyles: TEXT_STYLES });
   assert.equal(view.state, 'rows');
   assert.equal(view.total, 3);
   assert.deepEqual(view.rows.map(row => row.id), ['text-0', 'text-1', 'text-2']);
-  assert.deepEqual(Object.keys(view.rows[0]).sort(), ['fields', 'id', 'inUse', 'name']);
-  assert.equal('current' in view.rows[0], false, 'text styles carry no current marker');
-  for (const row of view.rows) {
-    assert.equal(Object.keys(row).includes('current'), false);
-  }
+  assert.deepEqual(Object.keys(view.rows[0]).sort(), ['current', 'fields', 'id', 'inUse', 'name']);
+  assert.deepEqual(view.rows.map(row => row.current), [false, false, false]);
+  assert.equal(view.currentStyle, null);
+  assert.equal(view.currentStyleListed, false);
 
   assert.equal(view.rows[0].name, 'Standard');
   assert.equal(view.rows[0].inUse, true);
@@ -224,15 +224,110 @@ test('the Text list maps real text-style fields and never invents a current mark
   });
 });
 
+test('the Text list marks only the row named by the real currentStyle token', () => {
+  const exact = modelInfoTextStyles({
+    documentLabel: 'fixture.dwg',
+    textStyles: TEXT_STYLES,
+    currentStyle: 'Notes',
+  });
+  assert.deepEqual(exact.rows.map(row => row.current), [false, true, false]);
+  assert.equal(exact.currentStyle, 'Notes');
+  assert.equal(exact.currentStyleListed, true);
+
+  // Same trimmed, case-insensitive matching as the Text Style dialog; the
+  // stored row name keeps its own real spelling.
+  for (const currentStyle of [' notes ', 'NOTES', '  nOtEs']) {
+    const view = modelInfoTextStyles({
+      documentLabel: 'fixture.dwg',
+      textStyles: TEXT_STYLES,
+      currentStyle,
+    });
+    assert.deepEqual(view.rows.map(row => row.current), [false, true, false]);
+    assert.equal(view.currentStyle, currentStyle.trim());
+    assert.equal(view.currentStyleListed, true);
+  }
+
+  const standard = modelInfoTextStyles({
+    documentLabel: 'fixture.dwg',
+    textStyles: TEXT_STYLES,
+    currentStyle: 'Standard',
+  });
+  assert.deepEqual(standard.rows.map(row => row.current), [true, false, false]);
+  assert.equal(standard.currentStyleListed, true);
+});
+
+test('a currentStyle outside the list is reported without fabricating a row', () => {
+  const view = modelInfoTextStyles({
+    documentLabel: 'fixture.dwg',
+    textStyles: TEXT_STYLES,
+    currentStyle: '  Missing Style  ',
+  });
+  assert.equal(view.state, 'rows');
+  assert.equal(view.total, 3);
+  assert.deepEqual(view.rows.map(row => row.current), [false, false, false]);
+  assert.equal(view.currentStyle, 'Missing Style');
+  assert.equal(view.currentStyleListed, false);
+  // No extra row is appended for the unlisted token.
+  assert.deepEqual(view.rows.map(row => row.id), ['text-0', 'text-1', 'text-2']);
+});
+
+test('a missing, blank or unusable currentStyle marks no Text row', () => {
+  for (const currentStyle of [undefined, null, '', '   ', 42, true, {}]) {
+    const view = modelInfoTextStyles({
+      documentLabel: 'fixture.dwg',
+      textStyles: TEXT_STYLES,
+      currentStyle,
+    });
+    assert.equal(view.state, 'rows');
+    assert.deepEqual(view.rows.map(row => row.current), [false, false, false]);
+    assert.equal(view.currentStyle, null);
+    assert.equal(view.currentStyleListed, false);
+  }
+});
+
+test('non-row Text states keep their existing state and carry no current style', () => {
+  const empty = modelInfoTextStyles({
+    documentLabel: 'fixture.dwg',
+    textStyles: [],
+    currentStyle: 'Standard',
+  });
+  assert.equal(empty.state, 'empty');
+  assert.deepEqual(empty.rows, []);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.currentStyle, null);
+  assert.equal(empty.currentStyleListed, false);
+
+  for (const source of [
+    null,
+    undefined,
+    { documentLabel: 'fixture.dwg', loading: true, currentStyle: 'Standard' },
+    { documentLabel: null, textStyles: TEXT_STYLES, currentStyle: 'Standard' },
+    { documentLabel: 'fixture.dwg', currentStyle: 'Standard' },
+  ]) {
+    const view = modelInfoTextStyles(source);
+    assert.notEqual(view.state, 'rows');
+    assert.deepEqual(view.rows, []);
+    assert.equal(view.total, 0);
+    assert.equal(view.currentStyle, null);
+    assert.equal(view.currentStyleListed, false);
+  }
+});
+
 test('loading, no document, an unreadable projection and an empty list are distinct states', () => {
   for (const [read, field] of [
     [modelInfoDimStyles, 'dimStyles'],
     [modelInfoTextStyles, 'textStyles'],
   ]) {
-    assert.deepEqual(
-      read({ documentLabel: 'fixture.dwg', loading: true, [field]: DIM_STYLES }),
-      { state: 'loading', rows: [], total: 0 },
-    );
+    const loading = read({ documentLabel: 'fixture.dwg', loading: true, [field]: DIM_STYLES });
+    assert.equal(loading.state, 'loading');
+    assert.deepEqual(loading.rows, []);
+    assert.equal(loading.total, 0);
+    if (read === modelInfoTextStyles) {
+      assert.equal(loading.currentStyle, null);
+      assert.equal(loading.currentStyleListed, false);
+    } else {
+      assert.deepEqual(loading, { state: 'loading', rows: [], total: 0 });
+    }
     for (const input of [
       { documentLabel: null, [field]: DIM_STYLES },
       { documentLabel: '   ', [field]: DIM_STYLES },
@@ -269,9 +364,11 @@ test('the pages read real style projections and keep all style content read-only
   assert.ok(dimensions.includes('modelInfoDimStyles({'));
   assert.ok(text.includes('useShell()'));
   assert.ok(text.includes('textStyles: status?.textStyles'));
+  assert.ok(text.includes('currentStyle: status?.currentProperties?.textStyle'));
   assert.ok(text.includes('modelInfoTextStyles({'));
   assert.ok(helper.includes('CadDimStyleStatus'));
   assert.ok(helper.includes('CadTextStyleStatus'));
+  assert.ok(helper.includes('textStyleIsCurrent'));
 
   for (const [name, source] of [['dimensions', dimensions], ['text', text], ['helper', helper]]) {
     assert.doesNotMatch(
@@ -282,10 +379,18 @@ test('the pages read real style projections and keep all style content read-only
     assert.doesNotMatch(source, /\bcreatePortal\b|\bfetch\(/);
   }
 
-  // Current marking exists only on the page whose host projection reports it.
+  // Both pages mark current only from real host data: Dimensions from its
+  // row flag, Text from the session currentProperties.textStyle token.
   assert.ok(dimensions.includes('row.current'));
   assert.ok(text.includes('row.inUse'));
-  assert.equal(text.includes('row.current'), false);
+  assert.ok(text.includes('row.current'));
+  assert.ok(text.includes('concept.model_info.text.current'));
+  assert.ok(text.includes('view.currentStyleListed'));
+  assert.ok(text.includes('concept.model_info.text.current_style'));
+  // Neither the page nor the helper invents a current row by position.
+  assert.equal(text.includes('rows[0]'), false);
+  assert.equal(helper.includes('current: true'), false);
+  assert.equal(helper.includes('rows[0]'), false);
   assert.equal(text.includes('dimensions.current'), false);
 
   // The existing disabled controls stay disabled with a neutral title.
@@ -340,6 +445,7 @@ test('the style list markup and stylesheet stay accessible, scoped and read-only
   assert.ok(css.includes('.concept-model-info__styles-fields {'));
   assert.ok(css.includes('grid-template-columns: repeat(2, minmax(0, 1fr));'));
   assert.ok(css.includes('.concept-model-info__styles-badge'));
+  assert.ok(css.includes('.concept-model-info__styles-badge.is-current {'));
   const start = css.indexOf('/* Model Info > Dimensions / Text styles');
   assert.ok(start > 0, 'the style rules form one scoped block');
   const block = css.slice(start);
@@ -387,6 +493,8 @@ test('the new style catalog keys exist in both locales with matching placeholder
     'concept.model_info.text.list_label',
     'concept.model_info.text.total',
     'concept.model_info.text.unnamed',
+    'concept.model_info.text.current',
+    'concept.model_info.text.current_style',
     'concept.model_info.text.in_use',
     'concept.model_info.text.unused',
     'concept.model_info.text.font',
@@ -411,4 +519,6 @@ test('the new style catalog keys exist in both locales with matching placeholder
   assert.ok(en['concept.model_info.dimensions.total'].includes('{count}'));
   assert.ok(zh['concept.model_info.text.total'].includes('{count}'));
   assert.ok(en['concept.model_info.text.total'].includes('{count}'));
+  assert.ok(zh['concept.model_info.text.current_style'].includes('{name}'));
+  assert.ok(en['concept.model_info.text.current_style'].includes('{name}'));
 });

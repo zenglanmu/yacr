@@ -625,6 +625,11 @@
   background: #efefef;
   color: #5c5c5c;
 }
+.concept-model-info__styles-badge.is-current {
+  background: #e2f0dc;
+  color: #2f5a24;
+  font-weight: 600;
+}
 .concept-model-info__styles-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

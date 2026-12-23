@@ -1,7 +1,8 @@
 // The Model Info > Text page: the drawing's real text-style rows listed
-// read-only (the host reports no current text style, so none is shown),
-// followed by the screen/leader font and color controls that have no backing
-// store (disabled with a neutral title).
+// read-only, with a current badge only when the host's real session token
+// (`currentProperties.textStyle`) names a row. A current token outside the
+// list is shown as text, never as a fabricated row. The screen/leader font and
+// color controls have no backing store (disabled with a neutral title).
 import type { ReactNode } from 'react';
 import { useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
@@ -50,6 +51,7 @@ export function ConceptModelInfoTextPage({ t }: { readonly t: Translator }) {
     documentLabel: status?.documentLabel ?? null,
     loading: status?.loading === true,
     textStyles: status?.textStyles,
+    currentStyle: status?.currentProperties?.textStyle,
   });
   const unavailable = t('concept.model_info.unavailable');
   const message =
@@ -87,6 +89,11 @@ export function ConceptModelInfoTextPage({ t }: { readonly t: Translator }) {
                       {row.name ?? t('concept.model_info.text.unnamed')}
                     </span>
                     <span className="concept-model-info__styles-badges">
+                      {row.current ? (
+                        <span className="concept-model-info__styles-badge is-current">
+                          {t('concept.model_info.text.current')}
+                        </span>
+                      ) : null}
                       {row.inUse === null ? null : (
                         <span
                           className={`concept-model-info__styles-badge${row.inUse ? '' : ' is-muted'}`}
@@ -120,6 +127,11 @@ export function ConceptModelInfoTextPage({ t }: { readonly t: Translator }) {
                 </li>
               ))}
             </ul>
+            {view.currentStyle !== null && !view.currentStyleListed ? (
+              <p className="concept-model-info__styles-note">
+                {t('concept.model_info.text.current_style', { name: view.currentStyle })}
+              </p>
+            ) : null}
             <p className="concept-model-info__styles-note">
               {t('concept.model_info.text.read_only')}
             </p>

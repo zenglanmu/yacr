@@ -4656,6 +4656,8 @@
   "concept.model_info.text.list_label": "Text style list",
   "concept.model_info.text.total": "{count} styles",
   "concept.model_info.text.unnamed": "Unnamed style",
+  "concept.model_info.text.current": "Current",
+  "concept.model_info.text.current_style": "Current text style: {name} (not in the style list)",
   "concept.model_info.text.in_use": "In use",
   "concept.model_info.text.unused": "Not in use",
   "concept.model_info.text.font": "Font",

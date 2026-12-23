@@ -3,13 +3,15 @@
 // Every row comes from the drawing's real `cad_status.dimStyles` /
 // `cad_status.textStyles` projections. Only fields the host stored are copied
 // into the view: a missing number, name or flag stays unavailable instead of
-// becoming a guessed default, and the dimension `current` marker is true only
-// when the host says so. Text styles carry no current marker at all, so none is
-// synthesized for them. Order is preserved and there is no display cap.
+// becoming a guessed default. The dimension `current` marker is true only when
+// the host says so; a text-style row is current only when the host's real
+// session token (`cad_status.currentProperties.textStyle`) names it, never
+// because of its list position. Order is preserved and there is no display cap.
 import type {
   CadDimStyleStatus,
   CadTextStyleStatus,
 } from '../../cad/cad-status-drawing.ts';
+import { textStyleIsCurrent } from '../../properties/text-style.ts';
 
 export type ModelInfoStylesState =
   | 'loading'
@@ -44,6 +46,8 @@ export interface ModelInfoDimStyleRow {
 export interface ModelInfoTextStyleRow {
   readonly id: string;
   readonly name: string | null;
+  /** True only when the host's current text-style token names this row. */
+  readonly current: boolean;
   readonly inUse: boolean | null;
   readonly fields: readonly ModelInfoStyleField[];
 }
@@ -58,6 +62,10 @@ export interface ModelInfoTextStylesView {
   readonly state: ModelInfoStylesState;
   readonly rows: readonly ModelInfoTextStyleRow[];
   readonly total: number;
+  /** The real session text-style token, trimmed; `null` when not reported. */
+  readonly currentStyle: string | null;
+  /** True when the reported current style names one of the listed rows. */
+  readonly currentStyleListed: boolean;
 }
 
 export interface ModelInfoDimStylesSource {
@@ -72,6 +80,11 @@ export interface ModelInfoTextStylesSource {
   readonly loading?: boolean;
   /** The additive `cad_status.textStyles` projection; absent when not reported. */
   readonly textStyles?: readonly CadTextStyleStatus[] | null;
+  /**
+   * The real session `TEXTSTYLE` token
+   * (`cad_status.currentProperties.textStyle`); absent on an older host.
+   */
+  readonly currentStyle?: string | null;
 }
 
 function storedText(value: unknown): string | null {
@@ -143,11 +156,17 @@ function dimStyleRow(entry: unknown, index: number): ModelInfoDimStyleRow {
   };
 }
 
-function textStyleRow(entry: unknown, index: number): ModelInfoTextStyleRow {
+function textStyleRow(
+  entry: unknown,
+  index: number,
+  currentStyle: string | null,
+): ModelInfoTextStyleRow {
   const record = (entry ?? null) as Partial<CadTextStyleStatus> | null;
+  const name = storedText(record?.name);
   return {
     id: `text-${index}`,
-    name: storedText(record?.name),
+    name,
+    current: name !== null && textStyleIsCurrent(name, currentStyle),
     inUse: typeof record?.inUse === 'boolean' ? record.inUse : null,
     fields: [
       textField('fontName', 'concept.model_info.text.font', record?.fontName),
@@ -194,16 +213,33 @@ export function modelInfoDimStyles(
 /**
  * Resolve the Text page style list from the real status.
  *
- * The host text-style projection has no current marker, so the view has none
- * either; only the real usage flag when reported, and the stored style fields.
+ * The host text-style rows have no current flag of their own: the real session
+ * `TEXTSTYLE` token (`currentStyle`) is the only source of the row `current`
+ * marker, using the same trimmed, case-insensitive name match as the Text Style
+ * dialog. A missing or blank token marks no row; a token that names no listed
+ * row leaves every row unmarked and is reported separately so the page can
+ * show the real current name without inventing a row.
  */
 export function modelInfoTextStyles(
   source: ModelInfoTextStylesSource | null | undefined,
 ): ModelInfoTextStylesView {
   const { state, entries } = resolveStyles(source, source?.textStyles);
   if (state !== 'rows') {
-    return { state, rows: EMPTY_TEXT_ROWS, total: 0 };
+    return {
+      state,
+      rows: EMPTY_TEXT_ROWS,
+      total: 0,
+      currentStyle: null,
+      currentStyleListed: false,
+    };
   }
-  const rows = entries.map((entry, index) => textStyleRow(entry, index));
-  return { state, rows: Object.freeze(rows), total: rows.length };
+  const currentStyle = storedText(source?.currentStyle);
+  const rows = entries.map((entry, index) => textStyleRow(entry, index, currentStyle));
+  return {
+    state,
+    rows: Object.freeze(rows),
+    total: rows.length,
+    currentStyle,
+    currentStyleListed: rows.some(row => row.current),
+  };
 }

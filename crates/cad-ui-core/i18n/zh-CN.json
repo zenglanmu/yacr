@@ -4656,6 +4656,8 @@
   "concept.model_info.text.list_label": "文字样式列表",
   "concept.model_info.text.total": "共 {count} 个样式",
   "concept.model_info.text.unnamed": "未命名样式",
+  "concept.model_info.text.current": "当前",
+  "concept.model_info.text.current_style": "当前文字样式：{name}（不在样式列表中）",
   "concept.model_info.text.in_use": "使用中",
   "concept.model_info.text.unused": "未使用",
   "concept.model_info.text.font": "字体",
