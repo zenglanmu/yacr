@@ -146,6 +146,7 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
+  const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
   const helper = await readModule('domains/concept/materials-panel.ts');
   assert.match(source, /readMaterials\(invoke\)/);
   assert.match(source, /shell\.runCommand\(paintCommand\(entry\.name\)\)/);
@@ -174,7 +175,14 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   assert.match(source, /shell\.runCommand\(paintCommand\(entry\.name\)\)/);
 
   // No new state, IPC or command path: only the tile ref array is added.
-  assert.equal((source.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'existing state components only');
+  assert.equal((source.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'shared state components stay in the body');
+  assert.equal(
+    (source.match(/\buseState(?:<|\()/g) ?? []).length
+      + (edit.match(/\buseState(?:<|\()/g) ?? []).length,
+    7,
+    'the body plus the moved opacity text buffer still own only seven state components',
+  );
+  assert.equal((edit.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'only the opacity text buffer moved');
   assert.equal((source.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'only the tile ref array is new');
   assert.equal(
     (source.match(/\binvoke\b/g) ?? []).length,
@@ -187,7 +195,7 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   assert.match(helper, /export function materialGridColumnCount/);
   assert.match(helper, /export function isMaterialGridKey/);
   assert.doesNotMatch(
-    source + helper + gallery + preview,
+    source + helper + gallery + preview + edit,
     /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bstub\b|\bADR\b/,
   );
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/, 'no hardcoded CJK copy');

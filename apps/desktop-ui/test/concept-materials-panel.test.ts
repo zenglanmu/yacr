@@ -254,16 +254,20 @@ test('the official Edit fields without a document value stay disabled and labell
 
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
+  const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
   // Real fields, grouped after the preview/name/tabs, in the reference order.
   const previewAt = source.indexOf('<MaterialsPreview');
   const nameAt = source.indexOf('concept-materialsPanel__nameRow');
   const tabsAt = source.indexOf('concept-materialsPanel__tabs');
-  const formAt = source.indexOf('concept-materialsPanel__form');
+  const editAt = source.indexOf('<MaterialsPanelEdit');
+  const editPanelAt = edit.indexOf('concept-materialsPanel__edit');
+  const formAt = edit.indexOf('concept-materialsPanel__form');
   assert.ok(preview.includes('concept-materialsPanel__preview'), 'preview box is drawn');
   assert.ok(previewAt > 0, 'preview is drawn');
   assert.ok(nameAt > previewAt, 'the name row follows the preview');
   assert.ok(tabsAt > nameAt, 'the Select/Edit tabs follow the name row');
-  assert.ok(formAt > tabsAt, 'the Edit form follows the tabs');
+  assert.ok(editAt > tabsAt, 'the Edit view follows the tabs');
+  assert.ok(editPanelAt >= 0 && editPanelAt < formAt, 'the Edit form sits inside the Edit tab panel');
 
   assert.match(source, /materialOpacityPercent\(editDraft\.transparency\)/);
   assert.match(source, /materialTransparencyFromOpacity\(percent\)/);
@@ -271,24 +275,32 @@ test('the official Edit fields without a document value stay disabled and labell
   assert.match(source, /const nameDraft = tab === 'edit'/);
   assert.match(source, /readOnly=\{nameDraft === null \|\| !canEditMaterial\}/);
   assert.match(source, /const previewEntry = tab === 'edit'/);
-  assert.match(source, /type="range"/);
-  assert.equal((source.match(/type="range"/g) ?? []).length, 1, 'only the real opacity slider');
-  assert.equal((source.match(/type="number"/g) ?? []).length, 1, 'only the real opacity percent field');
-  assert.match(source, /disabled=\{!canSave\}/);
+  assert.match(edit, /type="range"/);
+  assert.equal((edit.match(/type="range"/g) ?? []).length, 1, 'only the real opacity slider');
+  assert.equal((edit.match(/type="number"/g) ?? []).length, 1, 'only the real opacity percent field');
+  assert.equal(
+    (source.match(/type="range"|type="number"/g) ?? []).length,
+    0,
+    'the Edit inputs moved out of the body',
+  );
+  assert.match(edit, /disabled=\{!canSave\}/);
   assert.match(source, /saveCommands === null/);
   assert.match(source, /role="alert"/);
+  assert.match(edit, /role="alert"/);
   assert.match(source, /state\.reason/);
-  assert.match(source, /disabled=\{!canEditMaterial \|\| deleteCommand === null\}/);
+  assert.match(source, /const canDelete = canEditMaterial && deleteCommand !== null;/);
+  assert.match(edit, /disabled=\{!canDelete\}/);
 
   for (const field of fields) {
-    assert.ok(source.includes(`'${field}'`), `the unavailable field ${field} is rendered`);
+    assert.ok(edit.includes(`'${field}'`), `the unavailable field ${field} is rendered`);
   }
-  assert.match(source, /renderUnavailableCheck = \(field: MaterialUnavailableField\)/);
-  assert.match(source, /<input type="checkbox" checked=\{false\} readOnly disabled \/>/);
+  assert.ok(!source.includes('renderUnavailableCheck'), 'the unavailable rows live in the Edit view');
+  assert.match(edit, /renderUnavailableCheck = \(field: MaterialUnavailableField\)/);
+  assert.match(edit, /<input type="checkbox" checked=\{false\} readOnly disabled \/>/);
 
-  const actionsAt = source.indexOf('concept-materialsPanel__editActions');
+  const actionsAt = edit.indexOf('concept-materialsPanel__editActions');
   assert.ok(actionsAt > formAt, 'the save/cancel/delete actions close the form');
-  const beforeActions = source.slice(formAt, actionsAt);
+  const beforeActions = edit.slice(formAt, actionsAt);
   assert.doesNotMatch(
     beforeActions,
     /runCommand|dispatch|MATERIAL\s+"/,
@@ -430,7 +442,8 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
   const panel = await readModule('domains/concept/MaterialsPanel.tsx');
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
-  const combined = helper + panel + gallery + preview;
+  const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
+  const combined = helper + panel + gallery + preview + edit;
   for (const suffix of [
     'preview_label', 'toolbar', 'new', 'copy', 'preview_mode', 'mode_menu',
     'source_label', 'source.document', 'grid_label', 'textured',

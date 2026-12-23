@@ -271,6 +271,7 @@ test('a real mode change affects both the Select tiles and the shared preview', 
   const panel = await readModule('domains/concept/MaterialsPanel.tsx');
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
+  const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
   assert.match(panel, /const previewShape = previewEntry === null/);
   assert.match(panel, /materialThumbnailShape\(thumbnailMode, previewEntry\)/);
   assert.match(preview, /concept-materialsPanel__flat--preview/);
@@ -279,11 +280,11 @@ test('a real mode change affects both the Select tiles and the shared preview', 
   assert.match(panel, /subscribeMaterialThumbnailMode/);
   assert.doesNotMatch(panel, /localStorage|sessionStorage/, 'the panel never touches storage directly');
   assert.doesNotMatch(
-    gallery + preview,
+    gallery + preview + edit,
     /localStorage|sessionStorage/,
     'the display components never touch storage directly',
   );
-  assert.doesNotMatch(panel + gallery + preview, /SketchUp|Trimble|2026|2027/);
+  assert.doesNotMatch(panel + gallery + preview + edit, /SketchUp|Trimble|2026|2027/);
 
   const helper = await readModule('domains/concept/materials-panel.ts');
   assert.doesNotMatch(helper, /session-only/i);
