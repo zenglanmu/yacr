@@ -162,9 +162,10 @@ jobs:
     runs-on: ubuntu-latest
     # A cold run compiles the release host and then the contract-test binaries;
     # two repeat runs hit the old 45-minute limit mid-compile before they could
-    # seed their own cache. 90 minutes covers the cold path; warm runs stay far
-    # below it.
-    timeout-minutes: 90
+    # seed their own cache. The cold path has grown past 90 minutes, so 150
+    # minutes covers a cold release host + contract-test compile; warm runs
+    # stay far below it.
+    timeout-minutes: 150
     env:
       # The `solidcore` kernel release unit (-C linker-plugin-lto,
       # codegen-units=1) peaks at >6 GiB RSS per rustc; unbounded parallel jobs
