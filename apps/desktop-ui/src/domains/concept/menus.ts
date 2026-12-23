@@ -258,7 +258,16 @@ const WINDOW_SERVICES = panel('concept.window.services', 'concept.section.servic
 
 const WINDOW_COMPONENTS = panel('concept.window.components', 'concept.section.components', [
   pending('COMPONENTOPTIONS', 'concept.tool.component_options', 'settings'),
-  pending('COMPONENTATTRIBUTES', 'concept.tool.component_attributes', 'properties'),
+  // The bare `BATTMAN` selector opens the real Block Attribute Manager
+  // (block definitions, tags, order and Apply through the one command funnel).
+  // Component Options has no such backing surface and stays pending.
+  {
+    id: 'COMPONENTATTRIBUTES',
+    labelKey: 'concept.tool.component_attributes',
+    icon: 'properties',
+    command: 'BATTMAN',
+    hintKey: 'concept.tool.component_attributes.hint',
+  },
 ]);
 
 const WINDOW_PANELS = panel('concept.window.panels', 'concept.section.panels', [

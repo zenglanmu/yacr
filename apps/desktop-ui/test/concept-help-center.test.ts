@@ -145,10 +145,12 @@ test('help entries are exactly the real concept command rows and add no invented
   }
   for (const pendingId of [
     'HIDDENGEOMETRY', 'EXTENSIONWAREHOUSE', 'WAREHOUSE3D',
-    'COLLABORATIONBAR', 'COMPONENTOPTIONS', 'COMPONENTATTRIBUTES',
+    'COLLABORATIONBAR', 'COMPONENTOPTIONS',
   ]) {
     assert.equal(conceptHelpEntryForCommand(pendingId), null, `${pendingId} has no real command`);
   }
+  assert.equal(conceptHelpEntryForCommand('COMPONENTATTRIBUTES'), null,
+    'the menu row id is not a command token');
   assert.equal(conceptHelpEntryForCommand('NOT_A_REAL_COMMAND'), null);
   assert.equal(conceptHelpEntryForCommand(''), null);
   assert.equal(conceptHelpEntryForCommand(null), null);
@@ -173,6 +175,13 @@ test('help entries are exactly the real concept command rows and add no invented
   assert.ok(ucsTool, 'the Construction UCS work-plane tool keeps its Help row');
   assert.equal(ucsTool.labelKey, 'concept.tool.axes');
   assert.equal(ucsTool.category, 'draw');
+
+  const attributes = conceptHelpEntryForCommand('BATTMAN');
+  assert.ok(attributes, 'Component Attributes has a Help row through its real BATTMAN command');
+  assert.equal(attributes.labelKey, 'concept.tool.component_attributes');
+  assert.equal(attributes.hintKey, 'concept.tool.component_attributes.hint');
+  assert.equal(attributes.icon, 'properties');
+  assert.equal(attributes.category, 'edit');
 
   for (const command of Object.values(CONCEPT_DEFAULT_SHORTCUTS)) {
     assert.ok(
@@ -368,7 +377,6 @@ test('Help > Help Center opens the real chrome-local store and is no longer pend
   const fixture = JSON.parse(await readFile(CONCEPT_FIXTURE, 'utf8'));
   assert.deepEqual([...fixture.pendingTools].sort(), [
     'COLLABORATIONBAR',
-    'COMPONENTATTRIBUTES',
     'COMPONENTOPTIONS',
     'EXTENSIONWAREHOUSE',
     'HIDDENGEOMETRY',

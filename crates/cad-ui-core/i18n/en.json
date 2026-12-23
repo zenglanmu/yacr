@@ -4303,6 +4303,7 @@
   "concept.tool.collaboration_bar": "Collaboration Bar",
   "concept.tool.component_options": "Component Options",
   "concept.tool.component_attributes": "Component Attributes",
+  "concept.tool.component_attributes.hint": "Open the Block Attribute Manager to review block definition attributes, edit tags, prompts and defaults, reorder them, and apply changes to references.",
   "concept.tool.extension_manager": "Extension Manager",
   "concept.tool.help_center": "Help Center",
   "concept.tool.orbit": "Orbit",

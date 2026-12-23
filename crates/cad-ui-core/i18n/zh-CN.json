@@ -4303,6 +4303,7 @@
   "concept.tool.collaboration_bar": "协作栏",
   "concept.tool.component_options": "组件选项",
   "concept.tool.component_attributes": "组件属性",
+  "concept.tool.component_attributes.hint": "打开块属性管理器：查看块定义属性，编辑标签、提示与默认值，调整顺序，并将更改应用到参照。",
   "concept.tool.extension_manager": "扩展管理器",
   "concept.tool.help_center": "帮助中心",
   "concept.tool.orbit": "环绕观察",

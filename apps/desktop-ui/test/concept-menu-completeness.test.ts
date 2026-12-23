@@ -7,8 +7,10 @@
 // admission funnel and every action must resolve in the shell/panel tables.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HOST_NAMES, readCatalog } from './helpers.ts';
-import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
+import { admitCommandText, NO_DOCUMENT_KEY, setCommandCatalog } from '../src/commands/commands.ts';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
+import { commandAllowedInDomain } from '../src/commands/command-domains.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
@@ -124,7 +126,7 @@ test('Window keeps the official tray, preference, service and component order an
   assert.equal(item('window', 'OUTLINER').action, SHELL_ACTIONS.outliner);
 
   for (const id of [
-    'WAREHOUSE3D', 'COLLABORATIONBAR', 'COMPONENTOPTIONS', 'COMPONENTATTRIBUTES',
+    'WAREHOUSE3D', 'COLLABORATIONBAR', 'COMPONENTOPTIONS',
   ]) {
     const row = item('window', id);
     assert.equal(row.pendingKey, PENDING, `${id} must carry the neutral pending sentence`);
@@ -132,6 +134,47 @@ test('Window keeps the official tray, preference, service and component order an
     assert.equal(row.action, undefined, `${id} must not pretend to dispatch an action`);
     assert.equal(row.standardView, undefined, `${id} must not pretend to dispatch a view`);
   }
+
+  const attributes = item('window', 'COMPONENTATTRIBUTES');
+  assert.equal(attributes.pendingKey, undefined, 'Component Attributes is a live row');
+  assert.equal(attributes.command, 'BATTMAN');
+  assert.equal(attributes.labelKey, 'concept.tool.component_attributes');
+  assert.equal(attributes.hintKey, 'concept.tool.component_attributes.hint');
+  assert.equal(attributes.action, undefined, 'the row rides the one command funnel');
+  assert.equal(attributes.standardView, undefined);
+});
+
+test('Component Attributes opens the real Block Attribute Manager through BATTMAN', async () => {
+  const row = item('window', 'COMPONENTATTRIBUTES');
+  assert.equal(row.command, 'BATTMAN');
+  assert.equal(row.action, undefined);
+  assert.equal(commandAllowedInDomain('BATTMAN', 'concept'), true);
+  assert.deepEqual(
+    admitCommandText('BATTMAN', { status: LOADED, domain: 'concept' }),
+    { kind: 'admitted', command: 'BATTMAN', reasonKey: null },
+  );
+  // The bare selector is document-scoped: on the start page the row stays
+  // disabled with the catalog's own no-drawing sentence, never a silent open.
+  assert.deepEqual(
+    admitCommandText('BATTMAN', {
+      status: { ...LOADED, documentLabel: null },
+      domain: 'concept',
+    }),
+    { kind: 'unavailable', command: 'BATTMAN', reasonKey: NO_DOCUMENT_KEY },
+  );
+  assert.deepEqual(localSelectorFor('BATTMAN', 'desktop'), { kind: 'blockAttributeManager' });
+  assert.deepEqual(localSelectorFor('BATTMAN', 'mobile'), { kind: 'blockAttributeManager' });
+  assert.equal(localSelectorFor('BATTMAN EDIT door DOOR1 TAG X', 'desktop'), null,
+    'typed BATTMAN writes stay router lines');
+
+  const menus = await readModule('domains/concept/menus.ts');
+  assert.equal(menus.includes('openBlockAttributeManager'), false,
+    'the menu row must not call the dialog opener directly');
+  assert.equal(menus.includes('invoke('), false, 'the menu row owns no host call');
+  const selectors = await readModule('commands/local-selectors.ts');
+  assert.ok(selectors.includes("case 'blockAttributeManager': openBlockAttributeManager(); break;"));
+  const surfaces = await readModule('chrome/surfaces.ts');
+  assert.ok(surfaces.includes('export function openBlockAttributeManager()'));
 });
 
 test('Edit adds Purge Unused, Hide/Unhide and Make Component through real commands', () => {

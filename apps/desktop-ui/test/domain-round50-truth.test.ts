@@ -85,7 +85,6 @@ test('the domain fixtures keep the honest pending sets after Symbols and Replace
     [...concept.pendingTools].sort(),
     [
       'COLLABORATIONBAR',
-      'COMPONENTATTRIBUTES',
       'COMPONENTOPTIONS',
       'EXTENSIONWAREHOUSE',
       'HIDDENGEOMETRY',

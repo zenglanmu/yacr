@@ -315,6 +315,7 @@ test('the bindable vocabulary is the real concept command surface', () => {
   assert.equal(isBindableConceptCommand('LINE'), true);
   assert.equal(isBindableConceptCommand('ZOOMOUT'), true);
   assert.equal(isBindableConceptCommand('UCSICON'), true, 'the View > Interface icon toggle is a real command');
+  assert.equal(isBindableConceptCommand('BATTMAN'), true, 'Component Attributes is a real BATTMAN command');
   assert.equal(isBindableConceptCommand('NOPE'), false);
   assert.equal(isBindableConceptCommand('SELECT'), false);
   for (const entry of CONCEPT_SHORTCUT_COMMANDS) {
@@ -326,6 +327,8 @@ test('the bindable vocabulary is the real concept command surface', () => {
   assert.equal(ucsIcon.labelKey, 'draw.kind.ucsicon');
   const ucsTool = CONCEPT_SHORTCUT_COMMANDS.find(entry => entry.command === 'UCS');
   assert.equal(ucsTool?.labelKey, 'concept.tool.axes', 'the UCS work-plane tool keeps its own label');
+  const attributes = CONCEPT_SHORTCUT_COMMANDS.find(entry => entry.command === 'BATTMAN');
+  assert.equal(attributes?.labelKey, 'concept.tool.component_attributes');
   const ucsIconFunction = CONCEPT_SHORTCUT_FUNCTIONS.find(row => row.command === 'UCSICON');
   assert.ok(ucsIconFunction, 'the Shortcuts page lists the UCS icon toggle');
   assert.equal(ucsIconFunction.labelKey, 'draw.kind.ucsicon');
