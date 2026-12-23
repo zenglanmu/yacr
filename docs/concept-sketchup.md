@@ -717,3 +717,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **顶栏扩展管理器**：Getting Started 最右（FIT 后）新增真实 Extension Manager 图标，
   复用既有 `conceptExtensionManager` action 打开 Plugins 页；为 top-only action，不进入
   左栏/命令目录/快捷键表，不添加仓库/布局假按钮。
+
+### 6.26 第二十七轮（2026-12-23）
+
+- **顶栏 Zoom Window**：Getting Started navigate 组在 Zoom Out 与 Zoom Extents 间新增
+  真实 `ZOOM WINDOW` 按钮（复用 View > Navigate 同 identity item）；top-only，命令经
+  唯一 funnel；2D 两角 capture/3D 拒绝由 host，无文档准入与裸 ZOOM 一致。
+- **Scenes 面板拆分**：场景行右键菜单浮层拆到 `ScenePanelContextMenu.tsx`（187 行），
+  `ConceptScenesPanel.tsx` 998→819 行；状态/播放 timer/pointerdown/清理仍由 ScenesBody
+  持有，行为/命令/文案/aria/CSS 零变更。
