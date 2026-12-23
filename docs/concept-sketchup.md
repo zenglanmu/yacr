@@ -1000,3 +1000,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `ManageTraysChrome.tsx`（92 行）、`ManageTraysList.tsx`（158 行）、
   `ManageTraysDock.tsx`（101 行）、`ManageTraysPanels.tsx`（44 行）；共享状态/动作/
   键盘/焦点/DOM/导出保持。
+
+### 6.61 第六十二轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptSceneTabs.tsx` 744→613 行，标签列表/消息行抽到
+  `SceneTabStrip.tsx`（239 行）；`ConceptCustomTrays.tsx` 662→532 行，面板/菜单抽到
+  `CustomTrayPanel.tsx`（125 行）、`CustomTrayMenu.tsx`（92 行），host 保留兼容包装与
+  状态所有权。
