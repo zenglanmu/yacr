@@ -47,6 +47,7 @@ import {
   outlinerRowDeletable,
   outlinerRowIcon,
   outlinerRowKey,
+  outlinerRowNameNavigation,
   outlinerRowRenamable,
   outlinerZoomSelectionCommand,
   OUTLINER_MENU_ITEMS,
@@ -338,6 +339,45 @@ export function OutlinerBody() {
     if (target.closest('input, textarea, select') !== null) return false;
     const button = target.closest('button');
     return button === null || button.classList.contains('concept-outlinerpanel__name');
+  };
+  // Arrow Up/Down/Home/End move focus between the painted selectable row name
+  // buttons. The list is read from the DOM at key time, so search filtering,
+  // collapsed children, a rename field replacing its row's name and disabled
+  // buttons are already reflected. Focus clamps at the ends and never wraps or
+  // activates a row; Enter/Space, F2/Delete, IME composition, modifier chords
+  // and an open rename editor or row menu are left alone. The handler sits on
+  // the selectable name button alone, so toggles, eyes, move/remove/rename
+  // controls, the rename field and member spans keep their own keys.
+  const outlinerRowNameKeyDown = (key: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.defaultPrevented || event.target !== event.currentTarget) return;
+    const scope = event.currentTarget.closest('.concept-outliner');
+    const buttons = scope === null
+      ? []
+      : Array.from(scope.querySelectorAll<HTMLButtonElement>(
+        'button.concept-outlinerpanel__name:not(:disabled)',
+      ));
+    const keys = buttons.map(button => button.dataset.outlinerKey ?? '');
+    const navigation = outlinerRowNameNavigation(
+      keys,
+      key,
+      event.key,
+      event.nativeEvent.isComposing || event.keyCode === 229,
+      {
+        ctrl: event.ctrlKey,
+        alt: event.altKey,
+        meta: event.metaKey,
+        shift: event.shiftKey,
+      },
+      { renaming: renaming !== null, rowMenu: rowMenu !== null },
+    );
+    if (!navigation.handled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (navigation.target === null) return;
+    const next = buttons.find(
+      button => (button.dataset.outlinerKey ?? '') === navigation.target,
+    );
+    if (next !== undefined && !next.disabled) next.focus();
   };
   // Delete on a focused selected row calls the same erase handler as the
   // button and row menu. An unselected or unavailable row falls through
@@ -683,9 +723,11 @@ export function OutlinerBody() {
                   <button
                     type="button"
                     className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"
-                    title={t('concept.outliner.select', { name: row.label })}
+                    data-outliner-key={key}
+                    title={`${t('concept.outliner.select', { name: row.label })} · ${t('concept.outliner.name_nav_hint')}`}
                     aria-pressed={isSelected}
                     aria-keyshortcuts={rowShortcuts === '' ? undefined : rowShortcuts}
+                    onKeyDown={event => outlinerRowNameKeyDown(key, event)}
                     onClick={event => {
                       // The second click of a rename double-click is already
                       // covered by the first click's selection; skipping it
