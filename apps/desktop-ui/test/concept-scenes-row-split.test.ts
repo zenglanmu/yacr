@@ -11,6 +11,9 @@ import { readModule } from './helpers.ts';
 
 test('the Scenes row list is a named component imported and rendered by the body', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const header = await readModule('domains/concept/ScenesPanelHeader.tsx');
+  const list = await readModule('domains/concept/ScenesPanelList.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const displayBodies = await readModule('domains/ui/tray-display-bodies.tsx');
   const dispatcher = await readModule('domains/ui/tray-body.tsx');
@@ -19,10 +22,14 @@ test('the Scenes row list is a named component imported and rendered by the body
   assert.match(row, /export function ScenePanelRow\(/);
   assert.ok(row.includes('interface ScenePanelRowsProps {'));
   assert.ok(row.includes('interface ScenePanelRowProps {'));
-  assert.ok(panel.includes("import { ScenePanelRows } from './ScenePanelRow.tsx';"));
-  assert.match(panel, /<ScenePanelRows\b/);
+  assert.ok(list.includes("import { ScenePanelRows } from './ScenePanelRow.tsx';"));
+  assert.match(list, /<ScenePanelRows\b/);
+  assert.ok(panel.includes("import { ScenesPanelList } from './ScenesPanelList.tsx';"));
+  assert.match(panel, /<ScenesPanelList\b/);
   assert.ok(!panel.includes('export function ScenePanelRow('));
   assert.ok(!panel.includes('export function ScenePanelRows('));
+  assert.ok(!list.includes('export function ScenePanelRow('));
+  assert.ok(!list.includes('export function ScenePanelRows('));
   assert.ok(!panel.includes('interface ScenePanelRowsProps'));
   assert.ok(!panel.includes('interface ScenePanelRowProps'));
 
@@ -98,9 +105,12 @@ test('the Scenes row list is a named component imported and rendered by the body
   ]) {
     assert.ok(row.includes(needle), needle);
   }
-  assert.ok(panel.includes('Icon name="plus" size={14}'));
+  assert.ok(header.includes('Icon name="plus" size={14}'));
+  assert.ok(!panel.includes('Icon name="plus" size={14}'));
   assert.ok(!panel.includes('Icon name="image"'));
   assert.ok(!panel.includes('Icon name="trash"'));
+  assert.ok(!actions.includes('Icon name="image"'));
+  assert.ok(!actions.includes('Icon name="trash"'));
 
   // The tray display chain still reaches the same body export.
   assert.ok(displayBodies.includes("export { ScenesBody } from '../concept/ConceptScenesPanel.tsx';"));
@@ -205,6 +215,6 @@ test('the row module is display-only, has an exact import set and no cycle back'
 
   // Both files stay under the ceiling; the body keeps real headroom after the
   // row markup moved out, and the row module stays small.
-  assert.ok(panel.split('\n').length < 850, 'body stays below the row-split headroom');
+  assert.ok(panel.split('\n').length < 730, 'body keeps the round-176 headroom');
   assert.ok(row.split('\n').length < 1000, 'row module stays under the code-file ceiling');
 });

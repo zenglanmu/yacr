@@ -205,20 +205,29 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
 
 test('Play Animation disables conflicting edits while Stop stays usable', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
   for (const needle of [
     'const actionBusy = pending !== null || shell.pending;',
     'const busy = actionBusy || playing;',
     'const restoreDisabled = !canScene || busy;',
+    "if (playingRef.current) { stopPlayback(); return; }",
+    'const playDisabled = !playing && !playAvailable;',
+    'saveDisabled={saveDisabled}',
+    'updateDisabled={updateDisabled}',
+    'playDisabled={playDisabled}',
+    'onTogglePlay={playing ? stopPlayback : startPlayback}',
+  ]) {
+    assert.ok(body.includes(needle), needle);
+  }
+  for (const needle of [
     'disabled={updateDisabled}',
     'disabled={saveDisabled}',
     'disabled={!canScene || busy}',
-    "if (playingRef.current) { stopPlayback(); return; }",
-    'const playDisabled = !playing && !playAvailable;',
     'disabled={playDisabled}',
   ]) {
-    assert.ok(body.includes(needle), needle);
+    assert.ok(actions.includes(needle), needle);
   }
   for (const needle of [
     'disabled={restoreDisabled}',
@@ -229,25 +238,28 @@ test('Play Animation disables conflicting edits while Stop stays usable', async 
   }
   assert.ok((row.match(/disabled=\{!canScene \|\| busy\}/g) ?? []).length >= 2);
   // The Play button becomes Stop and is not disabled by its own playback.
-  const markup = body.slice(body.indexOf('className="concept-scenespanel__play"'));
+  const markup = actions.slice(actions.indexOf('className="concept-scenespanel__play"'));
   assert.ok(markup.includes("data-playing={playing ? 'true' : undefined}"));
   assert.ok(markup.includes("aria-label={playing ? t('concept.scenes.stop') : t('concept.scenes.play')}"));
   assert.ok(markup.includes('title={playTitle}'));
-  assert.ok(markup.includes('onClick={playing ? stopPlayback : startPlayback}'));
+  assert.ok(markup.includes('onClick={onTogglePlay}'));
   assert.ok(markup.includes("{playing ? t('concept.scenes.stop') : t('concept.scenes.play')}"));
+  assert.ok(body.includes('onTogglePlay={playing ? stopPlayback : startPlayback}'));
   assert.ok(body.includes('const playTitle = playing'));
   assert.ok(body.includes('? t(\'concept.scenes.stop\')'));
 });
 
 test('the play timer keeps the shared local interval and is still disabled while playing', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
   // The Scenes body binds the shared-store hook; the interval component owns
   // the subscription and the timer still reads the latest valid ref.
   assert.ok(body.includes('useScenePlayInterval()'));
-  assert.ok(body.includes('disabled={playing}'));
+  assert.ok(body.includes('playing={playing}'));
+  assert.ok(actions.includes('disabled={playing}'));
   assert.ok(body.includes('scenePlayDelayTimeoutMs(playDelayRef.current)'));
   assert.ok(component.includes('useSyncExternalStore('));
   assert.ok(component.includes('subscribeScenePlayDelay,'));

@@ -1,19 +1,7 @@
-// The Scenes tray body, split out of `tray-display-bodies.tsx` so both files
-// stay under the code-file ceiling. The row context menu overlay lives in
-// `ScenePanelContextMenu.tsx`; this module keeps every piece of shared panel
-// state, the menu model, its anchor and the dispatch table. It reads the
-// host's own projection (`cad_scenes`) and writes only through the ordinary
-// command path, so the commands own every refusal.
-// The play-interval field and its local state live in `ScenePlayInterval.tsx`;
-// this module keeps playback itself, its timer and its queue.
-// The row list, row main button, confirmation strip and inline rename editor
-// live in `ScenePanelRow.tsx`; this module keeps every shared state owner,
-// handler and the command dispatch the row props call back into.
-//
-// Right-clicking a real scene row opens a controlled menu with the panel's own
-// real capabilities: restore, update the active row, open that row's inline
-// rename editor, or delete behind a confirming second step. The menu reuses the
-// Scene Tabs menu model and never changes the active row by opening.
+// The Scenes tray body, split out of `tray-display-bodies.tsx`. Shared state,
+// handlers, the menu model/dispatch and playback stay here; the header, list,
+// row, controls and overlay are display-only modules, and writes go through
+// the one command funnel so the commands own every refusal.
 import React, {
   useEffect,
   useRef,
@@ -23,7 +11,6 @@ import React, {
 import { useI18n, useShell } from '../../context.ts';
 import type { ShellStatus } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { Icon } from '../../icons.tsx';
 import { readScenes } from './scenes.ts';
 import type { ScenesAnswer } from './scenes.ts';
 import {
@@ -73,12 +60,11 @@ import {
   syncActiveSceneScenes,
 } from './active-scene.ts';
 import { ScenePanelContextMenu } from './ScenePanelContextMenu.tsx';
-import { ScenePanelRows } from './ScenePanelRow.tsx';
+import { ScenesPanelHeader } from './ScenesPanelHeader.tsx';
+import { ScenesPanelList } from './ScenesPanelList.tsx';
+import { ScenesPanelActions } from './ScenesPanelActions.tsx';
 import { sceneRowFocusByKey } from './scene-row-focus.ts';
-import {
-  ScenePlayInterval,
-  useScenePlayInterval,
-} from './ScenePlayInterval.tsx';
+import { useScenePlayInterval } from './ScenePlayInterval.tsx';
 import { scenePlayDelayTimeoutMs } from './scene-play-delay.ts';
 import './concept-scenes-panel.css';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
@@ -117,16 +103,8 @@ interface ScenePanelMenuState {
 }
 
 /**
- * The Scenes panel (SketchUp pages).
- *
- * Rows come from the host's `cad_scenes` read of `tables/scenes.json`; a row
- * click dispatches `SCENE RESTORE <name>` and the confirmed delete button
- * `SCENE DELETE <name>`, so every write goes through the one shell funnel and
- * the panel never mutates the document itself. The `+` tool saves the first
- * unused automatic name; the name field is the secondary path for an explicit
- * name; Update Scene re-saves the shared active row. Row information is only
- * the host's real space/style/3D values, and a save or delete is reported as
- * done only after a fresh read shows the row appeared (or disappeared).
+ * The Scenes panel: rows from `cad_scenes`; actions dispatch real `SCENE`
+ * lines through the one funnel, confirmed only by a fresh read.
  */
 export function ScenesBody() {
   const { t } = useI18n();
@@ -145,8 +123,7 @@ export function ScenesBody() {
   const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
   const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);
   const [playing, setPlaying] = useState(false);
-  // The local play interval state, validation and storage live with the
-  // interval component; the ref carries the latest valid value into each timer.
+  // The interval component owns its local state; the ref carries the latest valid value.
   const {
     draft: playDelayDraft,
     error: playDelayError,
@@ -176,7 +153,6 @@ export function ScenesBody() {
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
   const documentRef = useRef<string | null>(documentLabel);
   documentRef.current = documentLabel;
-
   const clearPlayTimer = () => {
     if (playTimerRef.current !== null) {
       window.clearTimeout(playTimerRef.current);
@@ -194,7 +170,6 @@ export function ScenesBody() {
     playConfirmedRef.current = null;
     setPlaying(false);
   };
-
   const scheduleNextPlayStep = () => {
     if (!playingRef.current) return;
     if (playIndexRef.current >= playQueueRef.current.length) {
@@ -212,7 +187,6 @@ export function ScenesBody() {
       playSubmitRef.current();
     }, scenePlayDelayTimeoutMs(playDelayRef.current));
   };
-
   // A click outside Play/Stop ends playback before it reaches a row or the tabs.
   useEffect(() => {
     if (!playing) return undefined;
@@ -372,16 +346,14 @@ export function ScenesBody() {
       return;
     }
     if (current.kind === 'update') {
-      // The update keeps the same active row; the fresh read refreshes the
-      // row's facts without claiming a write when the host reported no change.
+      // The update keeps the same active row; the fresh read refreshes its facts.
       pendingRef.current = null;
       setPending(null);
       setProblem(null);
       setNonce(value => value + 1);
       return;
     }
-    // A save/delete waits for its row to appear/disappear in a fresh read; only
-    // the accepted marker is recorded here and the read effect confirms it.
+    // A save/delete waits for its row to appear/disappear in a fresh read.
     const acceptedPending: PendingSceneAction = { ...current, accepted: true };
     pendingRef.current = acceptedPending;
     setPending(acceptedPending);
@@ -396,6 +368,7 @@ export function ScenesBody() {
   sceneNamesRef.current = sceneNames;
   const hasAnswer = state.answer !== null;
   const loading = state.phase === 'loading' || (state.phase === 'ready' && !hasAnswer);
+  const errorReason = state.phase === 'error' ? state.reason : null;
   const canScene = shell.canCommand('SCENE');
   const actionBusy = pending !== null || shell.pending;
   const busy = actionBusy || playing;
@@ -567,10 +540,8 @@ export function ScenesBody() {
     event.preventDefault(); event.stopPropagation();
     return true;
   };
-  // F2/Delete on a focused scene row only open the existing inline rename
-  // editor or the existing delete confirmation; they never submit a command
-  // or restore. Nested controls (inputs, the rename editor, the confirm bar,
-  // the menu or the row's own buttons) keep their keys.
+  // F2/Delete on a focused scene row only open the existing inline rename or
+  // delete confirmation; nested controls keep their own keys.
   const rowKeyTargetAllowed = (target: EventTarget | null): boolean => {
     if (!(target instanceof Element)) return true;
     if (target.closest('input, textarea, select') !== null) return false;
@@ -711,127 +682,29 @@ export function ScenesBody() {
       className="concept-scenespanel"
       aria-busy={busy || loading ? true : undefined}
     >
-      {state.phase === 'error' ? (
-        <div className="concept-scenespanel__message" role="alert">
-          <span className="concept-scenespanel__message-text">
-            {t('concept.scenes.error', { reason: state.reason })}
-          </span>
-          <button
-            type="button"
-            className="concept-scenespanel__retry"
-            onClick={() => setNonce(value => value + 1)}
-          >
-            {t('concept.scenes.retry')}
-          </button>
-        </div>
-      ) : null}
-      {problemText !== null ? (
-        <div className="concept-scenespanel__message" role="alert">
-          <span className="concept-scenespanel__message-text">{problemText}</span>
-        </div>
-      ) : null}
-      <div className="concept-scenespanel__toolbar">
-        <button
-          type="button"
-          className="concept-scenespanel__tool"
-          aria-label={t('concept.scenes.add')}
-          title={addDisabled ? unavailableTitle : t('concept.scenes.add')}
-          disabled={addDisabled}
-          onClick={addScene}
-        >
-          <Icon name="plus" size={14} />
-        </button>
-      </div>
-      {scenes.length === 0 ? (
-        state.phase !== 'error' ? (
-          <p className="concept-scenespanel__state">
-            {loading ? t('concept.scenes.loading') : t('concept.scenes.empty')}
-          </p>
-        ) : null
-      ) : (
-        <ScenePanelRows
-          scenes={scenes} active={active} canScene={canScene} busy={busy}
-          unavailableTitle={unavailableTitle} restoreDisabled={restoreDisabled}
-          renaming={renaming} confirmDelete={confirmDelete} menuOpen={menu !== null}
-          renameDraft={renameDraft} renameProblemText={renameProblemText}
-          onContextMenu={openRowMenu}
-          onRestore={name => { submitAction('restore', name); }}
-          onDeleteRequest={name => setConfirmDelete(name)}
-          onConfirmDelete={name => { submitAction('delete', name); }}
-          onCancelDelete={() => setConfirmDelete(null)} onRowKeyDown={rowKeyDown}
-          onRenameDraftChange={raw => { setRenameDraft(raw); setRenameProblem(null); }}
-          onRenameKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }}
-          onSubmitRename={submitRename} onCancelRename={cancelRename}
-        />
-      )}
-      {state.answer !== null && state.answer.truncated ? (
-        <p className="concept-scenespanel__note">
-          {t('concept.scenes.truncated', {
-            shown: scenes.length,
-            total: state.answer.total,
-          })}
-        </p>
-      ) : null}
-      <div className="concept-scenespanel__custom">
-        <input
-          type="text"
-          className="concept-scenespanel__input"
-          value={name}
-          placeholder={t('concept.scenes.name')}
-          aria-label={t('concept.scenes.name')}
-          disabled={!canScene || busy}
-          onChange={event => setName(event.currentTarget.value)}
-        />
-        <button
-          type="button"
-          className="concept-scenespanel__save"
-          disabled={saveDisabled}
-          onClick={saveNamed}
-        >
-          {t('concept.scenes.save')}
-        </button>
-      </div>
-      <div className="concept-scenespanel__actions">
-        <button
-          type="button"
-          className="concept-scenespanel__play"
-          data-playing={playing ? 'true' : undefined}
-          aria-label={playing ? t('concept.scenes.stop') : t('concept.scenes.play')}
-          title={playTitle}
-          disabled={playDisabled}
-          onClick={playing ? stopPlayback : startPlayback}
-        >
-          {playing ? t('concept.scenes.stop') : t('concept.scenes.play')}
-        </button>
-        <ScenePlayInterval
-          draft={playDelayDraft}
-          error={playDelayError}
-          disabled={playing}
-          onChange={changePlayDelay}
-          onBlur={normalizePlayDelayDraft}
-          onKeyDown={playDelayKeyDown}
-          onReset={resetPlayDelay}
-        />
-        <button
-          type="button"
-          className="concept-scenespanel__update"
-          title={updateTitle}
-          disabled={updateDisabled}
-          onClick={updateScene}
-        >
-          {t('concept.scenes.update')}
-        </button>
-        <button
-          type="button"
-          className="concept-scenespanel__rename"
-          title={renameTitle}
-          disabled={updateDisabled}
-          onClick={() => { if (active !== null) { setRenaming(active); setRenameDraft(active); setRenameProblem(null); setConfirmDelete(null); setProblem(null); } }}
-        >
-          {t('concept.scenes.rename')}
-        </button>
-      </div>
-      <p className="concept-scenespanel__hint">{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}</p>
+      <ScenesPanelHeader errorReason={errorReason} problemText={problemText}
+        addDisabled={addDisabled} unavailableTitle={unavailableTitle}
+        onRetry={() => setNonce(value => value + 1)} onAdd={addScene} />
+      <ScenesPanelList
+        scenes={scenes} active={active} canScene={canScene} busy={busy} unavailableTitle={unavailableTitle}
+        restoreDisabled={restoreDisabled} renaming={renaming} confirmDelete={confirmDelete} menuOpen={menu !== null}
+        renameDraft={renameDraft} renameProblemText={renameProblemText} errorPhase={state.phase === 'error'} loading={loading}
+        truncated={state.answer !== null && state.answer.truncated} total={state.answer?.total ?? 0}
+        onContextMenu={openRowMenu} onRestore={name => { submitAction('restore', name); }}
+        onDeleteRequest={name => setConfirmDelete(name)} onConfirmDelete={name => { submitAction('delete', name); }}
+        onCancelDelete={() => setConfirmDelete(null)} onRowKeyDown={rowKeyDown}
+        onRenameDraftChange={raw => { setRenameDraft(raw); setRenameProblem(null); }}
+        onRenameKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }}
+        onSubmitRename={submitRename} onCancelRename={cancelRename}
+      />
+      <ScenesPanelActions
+        name={name} canScene={canScene} busy={busy} saveDisabled={saveDisabled} onNameChange={setName} onSave={saveNamed}
+        playing={playing} playTitle={playTitle} playDisabled={playDisabled} onTogglePlay={playing ? stopPlayback : startPlayback}
+        playDelayDraft={playDelayDraft} playDelayError={playDelayError} changePlayDelay={changePlayDelay}
+        normalizePlayDelayDraft={normalizePlayDelayDraft} playDelayKeyDown={playDelayKeyDown} resetPlayDelay={resetPlayDelay}
+        updateDisabled={updateDisabled} updateTitle={updateTitle} onUpdate={updateScene} renameTitle={renameTitle}
+        onRename={() => { if (active !== null) { setRenaming(active); setRenameDraft(active); setRenameProblem(null); setConfirmDelete(null); setProblem(null); } }}
+      />
       {menu !== null && menuRow !== null && menuModel !== null ? (
         <ScenePanelContextMenu
           menu={menuModel}

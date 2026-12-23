@@ -149,15 +149,28 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
 
 test('the play interval control keeps its own state and the body binds it next to Play (round 150)', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const delay = await readModule('domains/concept/scene-play-delay.ts');
 
-  // The body keeps the public entry and mounts the display component in the
-  // same bottom-action slot between Play and Update.
+  // The body keeps the public entry and the interval owner hook; the actions
+  // view mounts the display component in the same Play/Update slot.
   assert.match(panel, /export function ScenesBody\(\)/);
-  assert.ok(panel.includes(
-    "import {\n  ScenePlayInterval,\n  useScenePlayInterval,\n} from './ScenePlayInterval.tsx';",
-  ));
+  assert.ok(panel.includes("import { useScenePlayInterval } from './ScenePlayInterval.tsx';"));
+  assert.ok(actions.includes("import { ScenePlayInterval } from './ScenePlayInterval.tsx';"));
+  for (const needle of [
+    'ref: playDelayRef,',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
+    'playing={playing}',
+    'playDelayDraft={playDelayDraft}',
+    'playDelayError={playDelayError}',
+    'changePlayDelay={changePlayDelay}',
+    'normalizePlayDelayDraft={normalizePlayDelayDraft}',
+    'playDelayKeyDown={playDelayKeyDown}',
+    'resetPlayDelay={resetPlayDelay}',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
   for (const needle of [
     '<ScenePlayInterval',
     'draft={playDelayDraft}',
@@ -167,20 +180,20 @@ test('the play interval control keeps its own state and the body binds it next t
     'onBlur={normalizePlayDelayDraft}',
     'onKeyDown={playDelayKeyDown}',
     'onReset={resetPlayDelay}',
-    'ref: playDelayRef,',
-    'scenePlayDelayTimeoutMs(playDelayRef.current)',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(actions.includes(needle), needle);
   }
   assert.ok(
-    panel.indexOf('className="concept-scenespanel__play"')
-      < panel.indexOf('<ScenePlayInterval'),
+    actions.indexOf('className="concept-scenespanel__play"')
+      < actions.indexOf('<ScenePlayInterval'),
   );
   assert.ok(
-    panel.indexOf('<ScenePlayInterval')
-      < panel.indexOf('className="concept-scenespanel__update"'),
+    actions.indexOf('<ScenePlayInterval')
+      < actions.indexOf('className="concept-scenespanel__update"'),
   );
   assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'), 'field markup moved out');
+  assert.ok(!actions.includes('className="concept-scenespanel__play-interval"'),
+    'the interval field markup still lives in its own module');
   assert.ok(!panel.includes('const [playDelayMs, setPlayDelayMs]'), 'interval state moved out');
 
   // The new module has named exports for the owner hook and its display view.
@@ -233,6 +246,6 @@ test('the play interval control keeps its own state and the body binds it next t
   // Both files stay under the code-file ceiling; the body keeps the agreed
   // round-150 headroom and the new module stays small.
   assert.ok(panel.split('\n').length < 1000, 'body stays under the code-file ceiling');
-  assert.ok(panel.split('\n').length < 900, 'body keeps the round-150 headroom');
+  assert.ok(panel.split('\n').length < 730, 'body keeps the round-176 headroom');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
 });

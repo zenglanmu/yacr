@@ -168,6 +168,7 @@ test('the focus glue moves focus only to the enabled target and never clicks', (
 
 test('the panel wires navigation to the enabled row main buttons only', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const focus = await readModule('domains/concept/scene-row-focus.ts');
 
@@ -282,10 +283,13 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
     'onCancelDelete={() => setConfirmDelete(null)}',
     'const startPlayback = () => {',
     'const stopPlayback = () => {',
-    "{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}",
   ]) {
     assert.ok(source.includes(needle), needle);
   }
+  assert.ok(
+    actions.includes("{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}"),
+    'the keyboard hint renders in the actions view',
+  );
   for (const needle of [
     'confirmDelete === scene.name',
     'renaming === scene.name',
@@ -312,7 +316,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   assert.ok(!source.includes('runCommand'));
   assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 11);
   assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 12);
-  assert.ok(source.split('\n').length < 900, 'panel stays under its split headroom');
+  assert.ok(source.split('\n').length < 730, 'panel stays under its round-176 headroom');
 });
 
 test('the navigation hint is bilingual and names no product or development term', async () => {

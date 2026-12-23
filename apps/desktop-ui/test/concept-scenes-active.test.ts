@@ -249,6 +249,7 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
 
 test('Update Scene is a real gated panel control and keeps the active row', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   for (const needle of [
@@ -259,14 +260,22 @@ test('Update Scene is a real gated panel control and keeps the active row', asyn
     'sceneUpdateCommand(sceneName)',
     "const updateScene = () => {",
     "submitAction('update', active)",
-    'disabled={updateDisabled}',
-    'title={updateTitle}',
-    'onClick={updateScene}',
     "t('concept.scenes.update')",
     "t('concept.scenes.update_unavailable')",
-    "className=\"concept-scenespanel__update\"",
+    'updateDisabled={updateDisabled}',
+    'updateTitle={updateTitle}',
+    'onUpdate={updateScene}',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'disabled={updateDisabled}',
+    'title={updateTitle}',
+    'onClick={onUpdate}',
+    "t('concept.scenes.update')",
+    "className=\"concept-scenespanel__update\"",
+  ]) {
+    assert.ok(actions.includes(needle), needle);
   }
   assert.ok(row.includes('scenePanelMeta'));
   assert.ok(row.includes("from './scenes-panel.ts';"));

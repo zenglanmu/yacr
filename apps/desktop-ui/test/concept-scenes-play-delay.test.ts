@@ -315,6 +315,7 @@ test('the shared local delay store notifies every subscriber and never writes ba
 
 test('the Scenes panel exposes a real editable interval next to Play and arms timers with the current value', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const helper = await readModule('domains/concept/scene-play-delay.ts');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
@@ -323,18 +324,30 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(panel.includes("from './scene-play-delay.ts';"), 'panel imports the delay helper');
   assert.ok(component.includes("from './scene-play-delay.ts';"), 'interval component imports the delay helper');
   for (const needle of [
-    '<ScenePlayInterval',
     'useScenePlayInterval()',
     'ref: playDelayRef,',
+    'playing={playing}',
+    'playDelayDraft={playDelayDraft}',
+    'playDelayError={playDelayError}',
+    'changePlayDelay={changePlayDelay}',
+    'normalizePlayDelayDraft={normalizePlayDelayDraft}',
+    'playDelayKeyDown={playDelayKeyDown}',
+    'resetPlayDelay={resetPlayDelay}',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
+  ]) {
+    assert.ok(body.includes(needle), needle);
+  }
+  for (const needle of [
+    '<ScenePlayInterval',
     'draft={playDelayDraft}',
     'error={playDelayError}',
+    'disabled={playing}',
     'onChange={changePlayDelay}',
     'onBlur={normalizePlayDelayDraft}',
     'onKeyDown={playDelayKeyDown}',
     'onReset={resetPlayDelay}',
-    'scenePlayDelayTimeoutMs(playDelayRef.current)',
   ]) {
-    assert.ok(body.includes(needle), needle);
+    assert.ok(actions.includes(needle), needle);
   }
   // The interval state, handlers and field markup live in the display module;
   // the body only binds them to the Play button's `playing` flag and the timer.
@@ -379,12 +392,12 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
 
   // The control sits after Play in the same bottom-action group.
   assert.ok(
-    body.indexOf('className="concept-scenespanel__play"')
-      < body.indexOf('<ScenePlayInterval'),
+    actions.indexOf('className="concept-scenespanel__play"')
+      < actions.indexOf('<ScenePlayInterval'),
   );
   assert.ok(
-    body.indexOf('<ScenePlayInterval')
-      < body.indexOf('className="concept-scenespanel__update"'),
+    actions.indexOf('<ScenePlayInterval')
+      < actions.indexOf('className="concept-scenespanel__update"'),
   );
   assert.ok(
     component.indexOf('className="concept-scenespanel__play-interval"')
@@ -449,11 +462,12 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(interval.includes('disabled={disabled}\n        onChange='));
   assert.ok(interval.includes('disabled={disabled}\n        onClick={onReset}'));
   assert.ok(interval.length > 0);
-  const intervalWiring = body.slice(
-    body.indexOf('<ScenePlayInterval'),
-    body.indexOf('className="concept-scenespanel__update"'),
+  const intervalWiring = actions.slice(
+    actions.indexOf('<ScenePlayInterval'),
+    actions.indexOf('className="concept-scenespanel__update"'),
   );
   assert.ok(intervalWiring.includes('disabled={playing}'));
+  assert.ok(body.includes('playing={playing}'));
   assert.ok(!component.includes('playing'), 'the display module has no playback state of its own');
   assert.ok(!body.includes('const [playDelayMs, setPlayDelayMs]'), 'the body never duplicates interval state');
 
@@ -473,7 +487,7 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   ]) {
     assert.ok(!panel.includes(forbidden), forbidden);
   }
-  assert.ok(panel.split('\n').length < 900, 'panel keeps the round-150 headroom');
+  assert.ok(panel.split('\n').length < 730, 'panel keeps the round-176 headroom');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
   assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'));
   assert.ok(!panel.includes('parseScenePlayDelayInput'));

@@ -168,6 +168,9 @@ test('panel failures report the host words and the unconfirmed save/delete', () 
 
 test('ScenesBody renders the official panel shape over real reads and lines', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const header = await readModule('domains/concept/ScenesPanelHeader.tsx');
+  const list = await readModule('domains/concept/ScenesPanelList.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const needed = [
@@ -188,24 +191,95 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     "kind: 'host'",
     'aria-busy={busy || loading ? true : undefined}',
     'className="concept-scenespanel"',
-    'className="concept-scenespanel__toolbar"',
-    "aria-label={t('concept.scenes.add')}",
-    'disabled={addDisabled}',
-    'onClick={addScene}',
-    'className="concept-scenespanel__input"',
-    'disabled={saveDisabled}',
-    'onClick={saveNamed}',
-    'role="alert"',
-    "t('concept.scenes.retry')",
-    "t('concept.scenes.error', { reason: state.reason })",
-    "t('concept.scenes.empty')",
-    "t('concept.scenes.loading')",
-    "t('concept.scenes.truncated', {",
     "t('concept.scenes.no_document')",
-    'className="concept-scenespanel__hint"',
     'readSequenceRef',
+    "const errorReason = state.phase === 'error' ? state.reason : null;",
+    'errorReason={errorReason}',
+    'problemText={problemText}',
+    'addDisabled={addDisabled}',
+    'onRetry={() => setNonce(value => value + 1)}',
+    'onAdd={addScene}',
+    'saveDisabled={saveDisabled}',
+    'onSave={saveNamed}',
+    'onNameChange={setName}',
+    'playDelayDraft={playDelayDraft}',
+    'playDelayError={playDelayError}',
+    'changePlayDelay={changePlayDelay}',
+    'normalizePlayDelayDraft={normalizePlayDelayDraft}',
+    'playDelayKeyDown={playDelayKeyDown}',
+    'resetPlayDelay={resetPlayDelay}',
+    'playing={playing}',
+    'onTogglePlay={playing ? stopPlayback : startPlayback}',
+    'updateDisabled={updateDisabled}',
+    'updateTitle={updateTitle}',
+    'onUpdate={updateScene}',
+    'renameTitle={renameTitle}',
+    "errorPhase={state.phase === 'error'}",
+    'loading={loading}',
+    'truncated={state.answer !== null && state.answer.truncated}',
+    'total={state.answer?.total ?? 0}',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  // The alerts and add toolbar live in the header view; the body owns the
+  // error reason derivation, retry nonce and add handler it binds.
+  for (const needle of [
+    'className="concept-scenespanel__message"',
+    'role="alert"',
+    "t('concept.scenes.error', { reason: errorReason })",
+    "t('concept.scenes.retry')",
+    'onClick={onRetry}',
+    '{problemText}',
+    'className="concept-scenespanel__toolbar"',
+    "aria-label={t('concept.scenes.add')}",
+    "title={addDisabled ? unavailableTitle : t('concept.scenes.add')}",
+    'disabled={addDisabled}',
+    'onClick={onAdd}',
+    'className="concept-scenespanel__tool"',
+  ]) {
+    assert.ok(header.includes(needle), needle);
+  }
+  // The empty/loading state, row list and truncated note live in the list view.
+  for (const needle of [
+    'className="concept-scenespanel__state"',
+    "t('concept.scenes.empty')",
+    "t('concept.scenes.loading')",
+    'errorPhase',
+    '<ScenePanelRows',
+    'className="concept-scenespanel__note"',
+    "t('concept.scenes.truncated', { shown: scenes.length, total })",
+  ]) {
+    assert.ok(list.includes(needle), needle);
+  }
+  // The custom-name row, playback controls, Update, Rename and hint live in
+  // the bottom actions view; the body passes their values and callbacks.
+  for (const needle of [
+    'className="concept-scenespanel__custom"',
+    'className="concept-scenespanel__input"',
+    "placeholder={t('concept.scenes.name')}",
+    "aria-label={t('concept.scenes.name')}",
+    'disabled={!canScene || busy}',
+    'onChange={event => { onNameChange(event.currentTarget.value); }}',
+    'className="concept-scenespanel__save"',
+    'disabled={saveDisabled}',
+    'onClick={onSave}',
+    "t('concept.scenes.save')",
+    'className="concept-scenespanel__actions"',
+    'className="concept-scenespanel__play"',
+    '<ScenePlayInterval',
+    'className="concept-scenespanel__update"',
+    'title={updateTitle}',
+    'disabled={updateDisabled}',
+    'onClick={onUpdate}',
+    "t('concept.scenes.update')",
+    'className="concept-scenespanel__rename"',
+    'title={renameTitle}',
+    'onClick={onRename}',
+    "t('concept.scenes.rename')",
+    'className="concept-scenespanel__hint"',
+    "{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}",
+  ]) {
+    assert.ok(actions.includes(needle), needle);
+  }
   // The row markup and row-only display props live in the extracted module;
   // the body owns the state, handlers and the one command funnel it binds.
   const rowNeeded = [
@@ -268,9 +342,16 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     'background-image',
     'scene.thumbnail',
   ]) {
-    assert.ok(!source.includes(fake), fake);
-    assert.ok(!row.includes(fake), fake);
-    assert.ok(!helpers.includes(fake), fake);
+    for (const [name, text] of [
+      ['panel', source],
+      ['header', header],
+      ['list', list],
+      ['actions', actions],
+      ['row', row],
+      ['helpers', helpers],
+    ]) {
+      assert.ok(!text.includes(fake), `${name}: ${fake}`);
+    }
   }
   assert.doesNotMatch(source, /SCENE (SAVE|RESTORE|DELETE) \$\{/);
   // The delete builder is the only line this module adds.
@@ -500,6 +581,7 @@ test('a confirmed case-only rename rekeys the active row to the stored spelling 
 
 test('Rename is a real active-row editor over the one submit funnel', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const tabs = await readModule('domains/concept/scene-tabs.ts');
@@ -511,18 +593,27 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
     'renameActiveScene(documentLabel, current.name, stored)',
     'const stored = sceneRenameStoredName(',
     "{ action: 'rename', failure: { kind: 'unconfirmed' } }",
-    'className="concept-scenespanel__rename"',
     "t('concept.scenes.rename')",
     "t('concept.scenes.rename_unavailable')",
     "event.key === 'Enter'",
     "event.key === 'Escape'",
     'if (target === renaming) { cancelRename(); return; }',
     "if (submitAction('rename', renaming, target)) setRenameProblem(null);",
-    'disabled={updateDisabled}',
     'setRenaming(active); setRenameDraft(active);',
     "if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }",
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  // The bottom Rename button markup lives in the actions view; the body keeps
+  // the active-row gate and the inline rename action it binds.
+  for (const needle of [
+    'className="concept-scenespanel__rename"',
+    'title={renameTitle}',
+    'disabled={updateDisabled}',
+    'onClick={onRename}',
+    "t('concept.scenes.rename')",
+  ]) {
+    assert.ok(actions.includes(needle), needle);
   }
   for (const needle of [
     'className="concept-scenespanel__rename-editor"',
