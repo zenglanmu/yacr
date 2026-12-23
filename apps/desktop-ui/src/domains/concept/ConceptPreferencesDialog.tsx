@@ -629,16 +629,6 @@ function PreferencesWindow() {
         </div>
 
         <footer className="concept-preferences__footer">
-          {page === 'shortcuts' && (
-            <>
-              <button type="button" className="concept-preferences__button" title={unavailable(t)} disabled>
-                {t('concept.preferences.shortcuts.import')}
-              </button>
-              <button type="button" className="concept-preferences__button" title={unavailable(t)} disabled>
-                {t('concept.preferences.shortcuts.export')}
-              </button>
-            </>
-          )}
           <button
             type="button"
             className="concept-preferences__button concept-preferences__button--default"

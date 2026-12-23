@@ -44,6 +44,11 @@ export type ShortcutEditResult =
   | { readonly ok: true; readonly changed: boolean; readonly persisted: boolean }
   | { readonly ok: false; readonly error: ShortcutEditError };
 
+/** A fully validated override table, or the first edit error found. */
+export type ShortcutOverrideValidation =
+  | { readonly ok: true; readonly overrides: ConceptShortcutOverrides }
+  | { readonly ok: false; readonly error: ShortcutEditError };
+
 /** Structural storage slice; a real `Storage` fits and tests pass fakes. */
 export interface ConceptShortcutStorage {
   getItem(key: string): string | null;
@@ -113,6 +118,58 @@ function freezeEntries(entries: readonly (readonly [string, string | null])[]): 
   const record: Record<string, string | null> = {};
   for (const [command, key] of entries) record[command] = key;
   return Object.freeze(record);
+}
+
+/**
+ * Strictly validate and canonicalize an override table against the real
+ * command vocabulary and the default key table, without touching the store.
+ *
+ * Every key must name a bindable concept command, every value must be a valid
+ * key or `null` (only when the command has a default to clear), keys may not
+ * repeat or collide with another command's default key, and two spellings of
+ * the same command are rejected. A binding back to the command's own default
+ * key is not an override and is dropped, mirroring `setShortcut`. Unlike the
+ * lenient storage parser this reports the first problem instead of skipping
+ * entries, so callers can apply the whole table atomically or keep the old one.
+ */
+export function validateShortcutOverrides(raw: unknown): ShortcutOverrideValidation {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { ok: false, error: 'invalid_key' };
+  }
+  const record = raw as Record<string, unknown>;
+  const entries: (readonly [string, string | null])[] = [];
+  const usedKeys = new Set<string>();
+  const seenCommands = new Set<string>();
+  for (const rawCommand of Object.keys(record)) {
+    const command = normalizeShortcutCommand(rawCommand);
+    if (command === null || !isBindableConceptCommand(command)) {
+      return { ok: false, error: 'unknown_command' };
+    }
+    if (seenCommands.has(command)) return { ok: false, error: 'conflict' };
+    seenCommands.add(command);
+    const value = record[rawCommand];
+    if (value === null) {
+      if (defaultKeyForCommand(command) === null) return { ok: false, error: 'invalid_key' };
+      entries.push([command, null]);
+      continue;
+    }
+    if (typeof value !== 'string') return { ok: false, error: 'invalid_key' };
+    const key = normalizeShortcutKey(value);
+    if (key === null) return { ok: false, error: 'invalid_key' };
+    if (defaultKeyForCommand(command) === key) continue;
+    const defaultOwner = CONCEPT_DEFAULT_SHORTCUTS[key];
+    if (defaultOwner !== undefined && defaultOwner !== command) {
+      return { ok: false, error: 'conflict' };
+    }
+    if (usedKeys.has(key)) return { ok: false, error: 'conflict' };
+    usedKeys.add(key);
+    entries.push([command, key]);
+  }
+  entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return {
+    ok: true,
+    overrides: entries.length === 0 ? EMPTY_CONCEPT_SHORTCUT_OVERRIDES : freezeEntries(entries),
+  };
 }
 
 function sanitizeOverrides(raw: unknown): ConceptShortcutOverrides {
@@ -319,6 +376,21 @@ export function resetAllShortcuts(): ShortcutEditResult {
   const table = shortcutOverridesSnapshot();
   if (Object.keys(table).length === 0) return unchanged();
   return changed(EMPTY_CONCEPT_SHORTCUT_OVERRIDES);
+}
+
+/**
+ * Replace the whole live override table after strict validation. Nothing is
+ * committed unless every entry is acceptable; an invalid table returns the
+ * same errors as `setShortcut` and leaves the snapshot, storage and listeners
+ * untouched. A valid table commits once (one save, one notification), exactly
+ * like the other edits; an equal table is a no-op.
+ */
+export function replaceShortcutOverrides(input: unknown): ShortcutEditResult {
+  const checked = validateShortcutOverrides(input);
+  if (!checked.ok) return checked;
+  const table = shortcutOverridesSnapshot();
+  if (sameOverrides(table, checked.overrides)) return unchanged();
+  return changed(checked.overrides);
 }
 
 /** The key a command currently listens to (custom, default, or `null`). */

@@ -629,3 +629,12 @@
   width: 190px;
   margin-top: 12px;
 }
+.concept-preferences__shortcut-io {
+  display: flex;
+  align-self: flex-start;
+  gap: 3px;
+  margin-top: 6px;
+}
+.concept-preferences__shortcut-file {
+  display: none;
+}

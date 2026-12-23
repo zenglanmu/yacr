@@ -15,6 +15,7 @@ import {
 import type { ConceptShortcutFunction } from './preferences-shortcuts.ts';
 import {
   clearShortcut,
+  replaceShortcutOverrides,
   resetAllShortcuts,
   setShortcut,
   shortcutKeyFromEvent,
@@ -22,11 +23,28 @@ import {
   subscribeConceptShortcuts,
 } from './shortcut-overrides.ts';
 import type { ConceptShortcutOverrides, ShortcutEditError } from './shortcut-overrides.ts';
+import {
+  CONCEPT_SHORTCUTS_FILE_NAME,
+  CONCEPT_SHORTCUTS_IMPORT_MAX_LENGTH,
+  parseShortcutImport,
+  serializeShortcutExport,
+} from './shortcuts-io.ts';
+import type { ShortcutImportError } from './shortcuts-io.ts';
 
 const ERROR_KEYS: Readonly<Record<ShortcutEditError, string>> = Object.freeze({
   unknown_command: 'concept.preferences.shortcuts.error_unknown_function',
   invalid_key: 'concept.preferences.shortcuts.error_invalid_key',
   conflict: 'concept.preferences.shortcuts.error_conflict',
+});
+
+const IMPORT_ERROR_KEYS: Readonly<Record<ShortcutImportError, string>> = Object.freeze({
+  too_large: 'concept.preferences.shortcuts.import_too_large',
+  invalid_json: 'concept.preferences.shortcuts.import_invalid',
+  invalid_format: 'concept.preferences.shortcuts.import_invalid',
+  unsupported_version: 'concept.preferences.shortcuts.import_version',
+  unknown_command: 'concept.preferences.shortcuts.import_unknown_function',
+  invalid_key: 'concept.preferences.shortcuts.import_invalid_key',
+  conflict: 'concept.preferences.shortcuts.import_conflict',
 });
 
 function unavailable(t: Translator): string {
@@ -66,7 +84,10 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState<ShortcutEditError | null>(null);
+  const [ioError, setIoError] = useState<ShortcutImportError | null>(null);
+  const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const overrides = useSyncExternalStore(
     subscribeConceptShortcuts,
     shortcutOverridesSnapshot,
@@ -97,6 +118,7 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
     setSelectedId(id);
     setCapturing(false);
     setError(null);
+    setIoError(null);
   }
 
   // Arrow Up/Down/Home/End move focus between the painted command rows;
@@ -130,6 +152,7 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
   function beginCapture(): void {
     if (selectedCommand === null) return;
     setError(null);
+    setIoError(null);
     setCapturing(true);
   }
 
@@ -141,6 +164,7 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
       return;
     }
     setError(null);
+    setIoError(null);
     setCapturing(false);
   }
 
@@ -151,7 +175,65 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
       return;
     }
     setError(null);
+    setIoError(null);
     setCapturing(false);
+  }
+
+  function exportShortcuts(): void {
+    if (capturing || busy) return;
+    const text = serializeShortcutExport(overrides);
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = CONCEPT_SHORTCUTS_FILE_NAME;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => { URL.revokeObjectURL(url); }, 0);
+    setIoError(null);
+  }
+
+  function chooseImportFile(): void {
+    if (capturing || busy) return;
+    setIoError(null);
+    fileInputRef.current?.click();
+  }
+
+  async function onImportFile(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
+    const input = event.currentTarget;
+    const files = input.files;
+    const file = files === null || files.length === 0 ? null : files[0];
+    // Clear immediately so choosing the same file again fires another change.
+    input.value = '';
+    if (file === null || capturing || busy) return;
+    setIoError(null);
+    if (file.size > CONCEPT_SHORTCUTS_IMPORT_MAX_LENGTH) {
+      setIoError('too_large');
+      return;
+    }
+    setBusy(true);
+    try {
+      const text = await file.text();
+      const parsed = parseShortcutImport(text);
+      if (!parsed.ok) {
+        setIoError(parsed.error);
+        return;
+      }
+      const applied = replaceShortcutOverrides(parsed.overrides);
+      if (!applied.ok) {
+        setIoError(applied.error);
+        return;
+      }
+      setError(null);
+      setIoError(null);
+      setCapturing(false);
+    } catch {
+      setIoError('invalid_json');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function onAddKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
@@ -278,6 +360,15 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
               {t(ERROR_KEYS[error])}
             </p>
           )}
+          {ioError !== null && (
+            <p
+              className="concept-preferences__notice concept-preferences__notice--error concept-preferences__shortcut-error"
+              role="alert"
+              data-shortcut-io-error={ioError}
+            >
+              {t(IMPORT_ERROR_KEYS[ioError])}
+            </p>
+          )}
           <h3 className="concept-preferences__assigned-title">{t('concept.preferences.shortcuts.assigned')}</h3>
           <div className="concept-preferences__assigned-line">
             <div
@@ -317,6 +408,39 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
           >
             {t('concept.preferences.shortcuts.reset_all')}
           </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="concept-preferences__shortcut-file"
+            aria-label={t('concept.preferences.shortcuts.import_file')}
+            tabIndex={-1}
+            hidden
+            disabled={busy || capturing}
+            onChange={event => { void onImportFile(event); }}
+          />
+          <div className="concept-preferences__shortcut-io">
+            <button
+              type="button"
+              className="concept-preferences__button"
+              aria-label={t('concept.preferences.shortcuts.import')}
+              title={t('concept.preferences.shortcuts.import')}
+              disabled={busy || capturing}
+              onClick={chooseImportFile}
+            >
+              {t('concept.preferences.shortcuts.import')}
+            </button>
+            <button
+              type="button"
+              className="concept-preferences__button"
+              aria-label={t('concept.preferences.shortcuts.export')}
+              title={t('concept.preferences.shortcuts.export')}
+              disabled={busy || capturing}
+              onClick={exportShortcuts}
+            >
+              {t('concept.preferences.shortcuts.export')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

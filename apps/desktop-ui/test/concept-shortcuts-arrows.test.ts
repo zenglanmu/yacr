@@ -210,9 +210,11 @@ test('the page wires navigation to the enabled command list buttons only', async
   assert.ok(!source.includes('cad_set_'));
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
-  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 4, 'no new state');
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1, 'no new ref');
-  assert.ok(source.split('\n').length < 400, 'page stays concise');
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 6,
+    'search/selection/capture/edit error/import error/busy state');
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 2,
+    'capture input and hidden file input refs');
+  assert.ok(source.split('\n').length < 520, 'page stays concise');
 
   // The helper itself carries the pure navigation rules and no side effects.
   for (const needle of [

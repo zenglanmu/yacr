@@ -150,8 +150,8 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   assert.match(dialog, /const PAGES: readonly PageEntry\[\] = Object.freeze\(\[/);
   assert.match(dialog, /selectConceptPreferencesPage\(entry\.id\)/);
   assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
-  assert.match(dialog, /concept\.preferences\.shortcuts\.import/);
-  assert.match(dialog, /concept\.preferences\.shortcuts\.export/);
+  assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/,
+    'the Shortcuts page owns the real file actions');
   assert.ok(dialog.includes("import './concept-preferences.css';"), 'the window keeps the stylesheet');
   assert.ok(!pages.includes('concept-preferences.css'), 'static pages rely on the window stylesheet');
 

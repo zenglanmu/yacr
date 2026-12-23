@@ -468,11 +468,9 @@ test('the Shortcuts page has real capture, error, clear and reset controls', asy
   assert.match(dialog, /import \{ ConceptShortcutsPage \} from '\.\/ConceptShortcutsPage\.tsx';/);
   assert.match(dialog, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
   assert.match(dialog, /dataset\.shortcutCapture === 'true'/);
-  assert.match(dialog, /concept\.preferences\.shortcuts\.import/);
-  assert.match(dialog, /concept\.preferences\.shortcuts\.export/);
+  assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/,
+    'the shortcut file actions live on the Shortcuts page, not the footer');
   assert.doesNotMatch(dialog, /resetAllShortcuts/, 'OK/Cancel do not revert immediate shortcut edits');
-  // Import/Export stay disabled with the neutral unavailable title.
-  assert.match(dialog, /\{t\('concept\.preferences\.shortcuts\.import'\)\}[\s\S]*?disabled/);
 });
 
 test('the Shortcuts CSS keeps the measured fixture and styles the new states', async () => {
