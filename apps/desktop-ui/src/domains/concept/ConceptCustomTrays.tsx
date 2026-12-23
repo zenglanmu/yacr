@@ -6,7 +6,9 @@
 // Manage Trays checkboxes or by dragging a panel title onto another tray's
 // drop zone. Right-clicking the title bar or a panel header opens this tray's
 // own panel list: checking a panel moves it into the named tray, unchecking
-// returns it to the Default Tray visible. A tray docked to a workspace edge is
+// returns it to the Default Tray visible. Shift+F10 or the ContextMenu key on a
+// focused title bar, panel header or collapse toggle opens the same menu at
+// that target's real box. A tray docked to a workspace edge is
 // rendered by `ConceptDockedTrays` instead, so this host only renders floating
 // trays. The windows and their persistence live in `tray-layout.ts`;
 // `ConceptDialogs` mounts this host independently of Default Tray visibility.
@@ -20,6 +22,7 @@ import { Body } from '../ui/tray-body.tsx';
 import { CONCEPT_TRAY } from './tray.ts';
 import { openManageTraysDialog, selectManageTraysTray } from './manage-trays-dialog.ts';
 import { conceptCustomTrayMenuRows, toggleConceptCustomTrayPanel } from './tray-menu.ts';
+import { trayPanelMenuAnchor, trayPanelMenuKey } from './tray-panel-menu.ts';
 import {
   conceptTrayLayoutSnapshot,
   moveConceptCustomTrayPanel,
@@ -59,6 +62,36 @@ const DOCK_ROWS: readonly { readonly dock: ConceptTrayDock; readonly labelKey: s
   { dock: 'right', labelKey: 'concept.tray.dock_right' },
   { dock: null, labelKey: 'concept.tray.dock_float' },
 ];
+
+/**
+ * The custom-tray panel header or its collapse toggle that owns a keyboard
+ * menu gesture. The close button and panel body controls never qualify, so
+ * their own keys and focus behavior stay untouched.
+ */
+function customTrayPanelMenuTrigger(
+  currentTarget: HTMLElement,
+  target: EventTarget | null,
+): HTMLElement | null {
+  if (target === currentTarget) return currentTarget;
+  if (!(target instanceof Element)) return null;
+  const toggle = target.closest<HTMLElement>('button.concept-tray__toggle');
+  if (toggle === null) return null;
+  return currentTarget.contains(toggle) ? toggle : null;
+}
+
+/**
+ * The floating tray titlebar that owns a keyboard menu gesture. Only the
+ * titlebar itself or its heading qualifies; the close button never does.
+ */
+function customTrayTitleMenuTrigger(
+  currentTarget: HTMLElement,
+  target: EventTarget | null,
+): HTMLElement | null {
+  if (target === currentTarget) return currentTarget;
+  if (!(target instanceof Element)) return null;
+  const heading = target.closest('h2');
+  return heading !== null && currentTarget.contains(heading) ? currentTarget : null;
+}
 
 interface CustomTrayPanelProps {
   readonly panel: TrayPanel;
@@ -118,6 +151,7 @@ export function CustomTrayPanel({
     >
       <div
         className="concept-tray__panel-head"
+        tabIndex={-1}
         draggable
         title={t('concept.traywindow.panel_drag_hint')}
         onPointerDown={event => { pointerButton.current = event.button; }}
@@ -180,6 +214,7 @@ function CustomTrayWindow({
   const trayRef = useRef<HTMLElement | null>(null);
   const pointer = useRef<PointerDrag | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLElement | null>(null);
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
@@ -200,12 +235,17 @@ function CustomTrayWindow({
   const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
+    menuTriggerRef.current = null;
     setMenuPlaced(null);
     setMenu({ x: event.clientX, y: event.clientY });
   }, []);
   const closeMenu = useCallback(() => {
+    // Only the keyboard entry records a trigger; the mouse path leaves it null.
+    const trigger = menuTriggerRef.current;
+    menuTriggerRef.current = null;
     setMenu(null);
     setMenuPlaced(null);
+    if (trigger !== null && trigger.isConnected) trigger.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -340,6 +380,27 @@ function CustomTrayWindow({
     setConceptTrayVisible(tray.id, false);
   }
 
+  function openMenuByKey(event: React.KeyboardEvent<HTMLElement>, trigger: HTMLElement): void {
+    const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+    const modifiers = { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey };
+    // A recognised menu gesture is consumed before the already-open guard, so
+    // a repeated key on the header never leaks through to the shell/browser.
+    if (trayPanelMenuKey(event.key, composing, modifiers, { menuOpen: false }) === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (trayPanelMenuKey(event.key, composing, modifiers, { menuOpen: menu !== null }) === null) return;
+    const anchor = trayPanelMenuAnchor(trigger.getBoundingClientRect());
+    menuTriggerRef.current = trigger;
+    setMenuPlaced(null);
+    setMenu({ x: anchor.x, y: anchor.y });
+  }
+
+  function onTitleKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    const trigger = customTrayTitleMenuTrigger(event.currentTarget, event.target);
+    if (trigger === null) return;
+    openMenuByKey(event, trigger);
+  }
+
   function togglePanel(id: string): void {
     setOpenIds(current => current.includes(id)
       ? current.filter(entry => entry !== id)
@@ -390,11 +451,16 @@ function CustomTrayWindow({
   }
 
   function movePanelByKey(event: React.KeyboardEvent<HTMLElement>, id: string): void {
-    if (!event.altKey) return;
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    event.preventDefault();
-    event.stopPropagation();
-    moveConceptCustomTrayPanel(tray.id, id, event.key === 'ArrowUp' ? -1 : 1);
+    if (event.altKey) {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveConceptCustomTrayPanel(tray.id, id, event.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+    const trigger = customTrayPanelMenuTrigger(event.currentTarget, event.target);
+    if (trigger === null) return;
+    openMenuByKey(event, trigger);
   }
 
   function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
@@ -437,8 +503,10 @@ function CustomTrayWindow({
     >
       <header
         className="concept-floating-tray__titlebar"
+        tabIndex={-1}
         title={t('concept.traywindow.drag_hint')}
         onContextMenu={openMenu}
+        onKeyDown={onTitleKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endPointer}
