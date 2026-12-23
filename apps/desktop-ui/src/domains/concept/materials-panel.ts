@@ -96,6 +96,61 @@ export function materialPanelEntries(
   ];
 }
 
+/** The thumbnail grid's default column count (5 in `concept-materials.css`). */
+export const MATERIAL_GRID_COLUMNS = 5;
+
+/** The keys the material tile grid handles itself (Enter/Space stay native). */
+export type MaterialGridKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
+
+/** Whether `key` is one the material tile grid moves focus for. */
+export function isMaterialGridKey(key: string): key is MaterialGridKey {
+  return key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown'
+    || key === 'Home' || key === 'End';
+}
+
+/** How many columns a computed `grid-template-columns` value really draws. */
+export function materialGridColumnCount(template: string | null | undefined): number {
+  if (typeof template !== 'string') return 0;
+  const trimmed = template.trim();
+  if (trimmed === '' || trimmed === 'none') return 0;
+  const repeat = /^repeat\(\s*(\d+)\s*,/.exec(trimmed);
+  if (repeat !== null) {
+    const count = Number(repeat[1]);
+    return Number.isSafeInteger(count) && count > 0 ? count : 0;
+  }
+  const tracks = trimmed.split(/\s+/).filter(track => track.length > 0);
+  return tracks.length;
+}
+
+/**
+ * The tile index to focus for one key press, or `-1` when the grid is empty.
+ *
+ * `from` is the focused tile index; an out-of-range value starts from the
+ * first tile. Movement is geometric in the real column count: Left/Right stay
+ * inside the current row, Up/Down stay inside the grid, and a move off an edge
+ * clamps to the current tile instead of wrapping (a partial last row never
+ * targets a tile that does not exist). Home/End jump to the first/last tile.
+ * `columns` falls back to [`MATERIAL_GRID_COLUMNS`] when it is not positive.
+ */
+export function materialGridFocus(
+  from: number,
+  key: MaterialGridKey,
+  count: number,
+  columns: number = MATERIAL_GRID_COLUMNS,
+): number {
+  const total = Number.isSafeInteger(count) && count > 0 ? count : 0;
+  if (total === 0) return -1;
+  const width = Number.isSafeInteger(columns) && columns > 0 ? columns : MATERIAL_GRID_COLUMNS;
+  const start = Number.isSafeInteger(from) && from >= 0 && from < total ? from : 0;
+  if (key === 'Home') return 0;
+  if (key === 'End') return total - 1;
+  const column = start % width;
+  if (key === 'ArrowLeft') return column > 0 ? start - 1 : start;
+  if (key === 'ArrowRight') return column < width - 1 && start + 1 < total ? start + 1 : start;
+  if (key === 'ArrowUp') return start - width >= 0 ? start - width : start;
+  return start + width < total ? start + width : start;
+}
+
 /** The default colour of a material the toolbar's New action creates. */
 export const NEW_MATERIAL_COLOR = '#d9d9d9';
 export const NEW_MATERIAL_BASE_NAME = 'Material';

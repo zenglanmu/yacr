@@ -9,7 +9,9 @@
 // no document value rendered as disabled rows. No values are fabricated and the
 // thumbnail preview mode is chrome-local and remembered per browser profile
 // (never document state), shared by the Select grid and the Edit preview.
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+// The Select grid moves focus with the arrow keys, Home and End in its real
+// column count; Enter and Space stay the tile button's native activation.
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -25,7 +27,10 @@ import type { DocumentMaterial, MaterialDraft, MaterialsAnswer } from './materia
 import {
   MATERIAL_PALETTE_SOURCES,
   MATERIAL_THUMBNAIL_MODES,
+  isMaterialGridKey,
   materialCubeFaces,
+  materialGridColumnCount,
+  materialGridFocus,
   materialOpacityPercent,
   materialPanelCopyCommand,
   materialPanelEntries,
@@ -173,6 +178,7 @@ export function MaterialsBody() {
     { readonly material: string; readonly draft: MaterialDraft } | null
   >(null);
   const [modeMenu, setModeMenu] = useState<MenuAnchor | null>(null);
+  const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const thumbnailMode = useSyncExternalStore(
     subscribeMaterialThumbnailMode,
     materialThumbnailModeSnapshot,
@@ -336,6 +342,31 @@ export function MaterialsBody() {
     setSelectedName(selectedEntry.name);
     setEditor(null);
     shell.runCommand(paintCommand(selectedEntry.name));
+  };
+  const onGridKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    const key = event.key;
+    if (!isMaterialGridKey(key)) return;
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)
+      || !target.classList.contains('concept-materialsPanel__tile')
+      || target.disabled) return;
+    const index = tileRefs.current.indexOf(target);
+    if (index < 0) return;
+    const template = typeof window === 'undefined'
+      ? ''
+      : window.getComputedStyle(event.currentTarget).gridTemplateColumns;
+    const next = materialGridFocus(
+      index,
+      key,
+      entries.length,
+      materialGridColumnCount(template),
+    );
+    event.preventDefault();
+    event.stopPropagation();
+    if (next === index) return;
+    const candidate = tileRefs.current[next];
+    if (candidate === undefined || candidate === null || candidate.disabled) return;
+    candidate.focus();
   };
 
   const notice = state.phase === 'error' ? (
@@ -520,18 +551,20 @@ export function MaterialsBody() {
             <ul
               className="concept-materialsPanel__grid"
               aria-label={t('concept.materials.panel.grid_label')}
+              onKeyDown={onGridKeyDown}
               onContextMenu={event => {
                 event.preventDefault();
                 setModeMenu({ x: event.clientX, y: event.clientY });
               }}
             >
-              {entries.map(entry => {
+              {entries.map((entry, index) => {
                 const shape = materialThumbnailShape(thumbnailMode, entry);
                 const faces = materialCubeFaces(entry);
                 const isSelected = selectedEntry !== null && selectedEntry.name === entry.name;
                 return (
                   <li key={`${entry.origin}:${entry.name}`}>
                     <button
+                      ref={element => { tileRefs.current[index] = element; }}
                       type="button"
                       className={[
                         'concept-materialsPanel__tile',
