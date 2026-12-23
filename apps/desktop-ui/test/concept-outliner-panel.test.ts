@@ -372,6 +372,7 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
 
 test('each real row opens the row context menu and inline buttons keep their gestures', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
   // The row owns the press and suppresses the browser menu.
   assert.match(source, /onContextMenu=\{event => openRowMenu\(row, event\)\}/);
   assert.match(source, /event\.preventDefault\(\);/);
@@ -393,40 +394,44 @@ test('each real row opens the row context menu and inline buttons keep their ges
   assert.match(source, /rowMenu !== null && menuRow !== null && menuModel !== null/);
   // The overlay reuses the concept tray popup surface and the shared placement
   // helper instead of adding a second menu system.
-  assert.match(source, /className=\{\[\s*'concept-tray__menu',/);
-  assert.match(source, /'concept-outlinerpanel__menu',/);
-  assert.match(source, /className=\{\[\s*'concept-tray__menu-item',/);
-  assert.match(source, /placeContextMenu\(/);
-  assert.match(source, /data-yacr-outliner-menu="row"/);
+  assert.match(menuSource, /className=\{\[\s*'concept-tray__menu',/);
+  assert.match(menuSource, /'concept-outlinerpanel__menu',/);
+  assert.match(menuSource, /className=\{\[\s*'concept-tray__menu-item',/);
+  assert.match(menuSource, /placeContextMenu\(/);
+  assert.match(menuSource, /data-yacr-outliner-menu="row"/);
 });
 
 test('the row menu keeps the shared keyboard, dismissal and focus contract', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
   // Focus stays on the menu root; the active item is exposed through
   // aria-activedescendant and every item has role="menuitem".
-  assert.match(source, /rootRef\.current\?\.focus\?\.\(\{ preventScroll: true \}\)/);
-  assert.match(source, /role="menu"/);
-  assert.match(source, /role="menuitem"/);
-  assert.match(source, /aria-label=\{label\}/);
-  assert.match(source, /aria-activedescendant=\{activeId\}/);
-  assert.match(source, /aria-disabled=\{disabled \? 'true' : undefined\}/);
-  assert.match(source, /title=\{t\(item\.titleKey\)\}/);
+  assert.match(menuSource, /rootRef\.current\?\.focus\?\.\(\{ preventScroll: true \}\)/);
+  assert.match(menuSource, /role="menu"/);
+  assert.match(menuSource, /role="menuitem"/);
+  assert.match(menuSource, /aria-label=\{label\}/);
+  assert.match(menuSource, /aria-activedescendant=\{activeId\}/);
+  assert.match(menuSource, /aria-disabled=\{disabled \? 'true' : undefined\}/);
+  assert.match(menuSource, /title=\{t\(item\.titleKey\)\}/);
   // Arrow/Home/End/Enter/Escape/Tab reuse the shared enabled-item navigation.
-  assert.match(source, /nextEnabledIndex\(items, index, key === 'ArrowDown' \? 1 : -1\)/);
-  assert.match(source, /edgeEnabledIndex\(items, key === 'Home' \? 'first' : 'last'\)/);
-  assert.match(source, /if \(key === 'Escape' \|\| key === 'Tab'\)/);
-  assert.match(source, /if \(item\?\.enabled === true\) onRun\(item\)/);
+  assert.match(menuSource, /nextEnabledIndex\(items, index, key === 'ArrowDown' \? 1 : -1\)/);
+  assert.match(menuSource, /edgeEnabledIndex\(items, key === 'Home' \? 'first' : 'last'\)/);
+  assert.match(menuSource, /if \(key === 'Escape' \|\| key === 'Tab'\)/);
+  assert.match(menuSource, /if \(item\?\.enabled === true\) onRun\(item\)/);
   // Outside press, scroll, blur and resize close the menu; keyboard dismissal
   // returns focus to the row, and rename focuses the inline field.
-  assert.match(source, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
-  assert.match(source, /window\.addEventListener\('blur', dismiss\)/);
-  assert.match(source, /window\.addEventListener\('resize', dismiss\)/);
-  assert.match(source, /window\.addEventListener\('scroll', onScroll, true\)/);
+  assert.match(menuSource, /document\.addEventListener\('pointerdown', onPointerDown, true\)/);
+  assert.match(menuSource, /window\.addEventListener\('blur', dismiss\)/);
+  assert.match(menuSource, /window\.addEventListener\('resize', dismiss\)/);
+  assert.match(menuSource, /window\.addEventListener\('scroll', onScroll, true\)/);
   assert.match(source, /trigger\?\.focus\?\.\(\{ preventScroll: true \}\)/);
   assert.match(source, /if \(renaming !== null\) renameInputRef\.current\?\.focus\(\);/);
   assert.match(source, /ref=\{renameInputRef\}/);
   // No modal backdrop intercepts the press outside.
-  assert.doesNotMatch(source, /concept-outlinerpanel__menu-backdrop|role="presentation"/);
+  assert.doesNotMatch(
+    `${source}\n${menuSource}`,
+    /concept-outlinerpanel__menu-backdrop|role="presentation"/,
+  );
 });
 
 test('the row menu dispatches the existing handlers and never adds a second path', async () => {
@@ -464,6 +469,7 @@ test('the row context menu stylesheet is scoped with neutral disabled states', a
 
 test('F2 and name double-click open the existing rename editor only for real renamable rows', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
+  const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
   // The row gate is the concept outliner model's pure check, using the same
   // GROUPEDIT admission and addressable-name rule as the rename button.
   assert.match(source, /outlinerRowRenamable,/);
@@ -540,5 +546,28 @@ test('F2 and name double-click open the existing rename editor only for real ren
   // existing GROUPEDIT gate, and the body still never invokes a command itself.
   assert.doesNotMatch(source, /invoke\(\s*['"]/);
   assert.doesNotMatch(source, /cad_command/);
-  assert.equal((source.match(/useState[(<]/g) ?? []).length, 15, 'no rename shortcut state');
+  const bodyStateCalls = (source.match(/useState[(<]/g) ?? []).length;
+  const menuStateCalls = (menuSource.match(/useState[(<]/g) ?? []).length;
+  assert.equal(bodyStateCalls, 13, 'no rename shortcut state in the body');
+  // The overlay owns only its placement and active-row index state.
+  assert.equal(menuStateCalls, 2, 'only the row menu overlay state');
+  assert.equal(bodyStateCalls + menuStateCalls, 15, 'no rename shortcut state');
+});
+
+test('the Outliner body keeps its public entry while the row menu overlay is its own module', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  const menuSource = await readModule('domains/ui/outliner-row-menu.tsx');
+  const trayPanels = await readModule('domains/ui/tray-panels.tsx');
+  const trayBody = await readModule('domains/ui/tray-body.tsx');
+  // The host entry keeps its named export and the existing import chain still
+  // reaches it from the tray dispatcher.
+  assert.match(source, /export function OutlinerBody\(\)/);
+  assert.match(source, /import \{ OutlinerRowMenu \} from '\.\/outliner-row-menu\.tsx';/);
+  assert.match(source, /<OutlinerRowMenu\b/);
+  assert.doesNotMatch(source, /function OutlinerRowMenu\b/);
+  assert.match(menuSource, /export function OutlinerRowMenu\(/);
+  assert.doesNotMatch(menuSource, /from ['"]\.\/outliner-body\.tsx['"]/);
+  assert.match(trayPanels, /export \{ OutlinerBody \} from '\.\/outliner-body\.tsx';/);
+  assert.match(trayBody, /import \{[^}]*OutlinerBody[^}]*\} from '\.\/tray-panels\.tsx';/);
+  assert.match(trayBody, /case 'outliner': return <OutlinerBody \/>;/);
 });
