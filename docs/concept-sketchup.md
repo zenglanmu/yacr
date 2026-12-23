@@ -912,3 +912,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   （`pinchSwitchChannel`）；严格类型/范围/文本解析、缺失禁用不猜、仅变化写/回读精确
   确认、失败保留/取消丢弃/Reset 保留；新 `preferences-draft-pointer.ts` 承载映射，
   无新 host/Rust/IPC/存储 key。
+
+### 6.50 第五十一轮（2026-12-23）
+
+- **MSAA status 投影 + Rendering 只读抗锯齿**：`cad_status` 新增加性可选 `msaaMode`
+  （Rust `msaa_mode: Option<String>`，从当前 settings 真实投影；无 session 省略；TS
+  parser 仅接受缺省或 off/2x/4x）；Model Info > Rendering 的“使用消除锯齿纹理”改为
+  真实只读状态（可用时 checked=mode!=='off' 并显示真实 token；缺失/非法/无文档禁用
+  中性 unavailable 不猜）；不可编辑/不写 host/无新 IPC/异步；旧 Rendering rows 不变。
