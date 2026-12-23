@@ -53,7 +53,24 @@ function item(tabId, id) {
 }
 
 function allMenuItems() {
-  return CONCEPT_MENUS.flatMap(entry => entry.panels.flatMap(group => [...group.items]));
+  const rows = [];
+  const visit = entry => {
+    rows.push(entry);
+    for (const variant of entry.variants ?? []) visit(variant);
+  };
+  for (const tabEntry of CONCEPT_MENUS) {
+    for (const group of tabEntry.panels) {
+      for (const entry of group.items) visit(entry);
+    }
+  }
+  return rows;
+}
+
+function addItemKeys(keys, item) {
+  keys.add(item.labelKey);
+  if (item.hintKey) keys.add(item.hintKey);
+  if (item.pendingKey) keys.add(item.pendingKey);
+  for (const variant of item.variants ?? []) addItemKeys(keys, variant);
 }
 
 function panelIds(tabId) {
@@ -240,9 +257,7 @@ test('concept menu catalog copy resolves in both locales without brand or develo
     for (const group of entry.panels) {
       keys.add(group.titleKey);
       for (const row of group.items) {
-        keys.add(row.labelKey);
-        if (row.hintKey) keys.add(row.hintKey);
-        if (row.pendingKey) keys.add(row.pendingKey);
+        addItemKeys(keys, row);
       }
     }
   }

@@ -41,10 +41,26 @@ const LOADED = {
 
 // Every row the two layouts expose, menu tabs first then the tool column, so a
 // reader sees the same order the surfaces render.
+function withVariants(items) {
+  const rows = [];
+  const visit = item => {
+    rows.push(item);
+    for (const variant of item.variants ?? []) visit(variant);
+  };
+  for (const item of items) visit(item);
+  return rows;
+}
+
+function menuItems() {
+  return withVariants(CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items)));
+}
+
+function toolbarItems() {
+  return withVariants(CONCEPT_TOOLBAR.flatMap(group => group.items));
+}
+
 function allItems() {
-  const menu = CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items));
-  const toolbar = CONCEPT_TOOLBAR.flatMap(group => group.items);
-  return [...menu, ...toolbar];
+  return [...menuItems(), ...toolbarItems()];
 }
 
 function commandSet(items) {
@@ -66,7 +82,7 @@ const ORBIT_REFUSAL = Object.freeze({
 });
 
 test('every concept menu command passes chrome admission', () => {
-  const commands = commandSet(CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items)));
+  const commands = commandSet(menuItems());
   // A guard against a silently empty flatten: the transcribed menubar is far
   // larger than this floor, but an accidental refactor to `[]` must not turn the
   // whole loop into a vacuous pass.
@@ -88,7 +104,7 @@ test('every concept menu command passes chrome admission', () => {
 });
 
 test('every concept toolbar command passes chrome admission', () => {
-  const commands = commandSet(CONCEPT_TOOLBAR.flatMap(group => group.items));
+  const commands = commandSet(toolbarItems());
   assert.ok(commands.size >= 30, `only ${commands.size} unique toolbar commands were checked`);
 
   for (const command of commands) {
@@ -106,7 +122,7 @@ test('every concept toolbar command passes chrome admission', () => {
   // The column is a shortcut surface, never a second vocabulary: a token the
   // menubar lacks would be a tool the user cannot name or discover in a menu,
   // and the two transcriptions would have drifted apart.
-  const menuCommands = commandSet(CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items)));
+  const menuCommands = commandSet(menuItems());
   for (const command of commands) {
     if (command === 'TOOLBAR') {
       // The Standard group keeps the global quick-access-toolbar toggle, and

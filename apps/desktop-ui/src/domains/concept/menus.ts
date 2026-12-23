@@ -72,8 +72,54 @@ const VIEW_INTERFACE = panel('concept.view.interface', 'concept.section.interfac
 
 const VIEW_STANDARD = panel('concept.view.standard', 'concept.section.standard_views', standardViewItems());
 
+// View > Display > Section Planes: the Section Plane selector and its typed
+// option rows. The parent keeps the bare `SECTIONPLANE` toggle for the command
+// catalog, shortcuts and Help; the five rows below are the same option forms
+// the command line already admits. `SET` needs an origin and a normal, so it
+// stays a typed command-line form and never gets a made-up menu payload.
+const SECTION_PLANE_VARIANTS: readonly RibbonItem[] = Object.freeze([
+  {
+    id: 'SECTIONPLANE ON',
+    labelKey: 'concept.tool.section_plane_on',
+    icon: 'eye',
+    command: 'SECTIONPLANE ON',
+  },
+  {
+    id: 'SECTIONPLANE OFF',
+    labelKey: 'concept.tool.section_plane_off',
+    icon: 'eyeOff',
+    command: 'SECTIONPLANE OFF',
+  },
+  {
+    id: 'SECTIONPLANE TOGGLE',
+    labelKey: 'concept.tool.section_plane_toggle',
+    icon: 'view',
+    command: 'SECTIONPLANE TOGGLE',
+  },
+  {
+    id: 'SECTIONPLANE LIST',
+    labelKey: 'concept.tool.section_plane_list',
+    icon: 'list',
+    command: 'SECTIONPLANE LIST',
+  },
+  {
+    id: 'SECTIONPLANE CLEAR',
+    labelKey: 'concept.tool.section_plane_clear',
+    icon: 'trash',
+    command: 'SECTIONPLANE CLEAR',
+  },
+]);
+
+const SECTION_PLANE_ITEM: RibbonItem = Object.freeze({
+  id: 'SECTIONPLANES',
+  labelKey: 'concept.tool.section_plane',
+  icon: 'view',
+  command: 'SECTIONPLANE',
+  variants: SECTION_PLANE_VARIANTS,
+});
+
 const VIEW_DISPLAY = panel('concept.view.display', 'concept.section.display', [
-  { id: 'SECTIONPLANES', labelKey: 'concept.tool.section_plane', icon: 'view', command: 'SECTIONPLANE' },
+  SECTION_PLANE_ITEM,
   pending('HIDDENGEOMETRY', 'concept.tool.hidden_geometry', 'eyeOff'),
 ]);
 

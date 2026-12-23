@@ -42,7 +42,16 @@ function allPanels(tabs: readonly RibbonTab[]): RibbonPanel[] {
 }
 
 function allItems(tabs: readonly RibbonTab[], toolbar: readonly RibbonPanel[]) {
-  return [...allPanels(tabs).flatMap(panel => [...panel.items]), ...toolbar.flatMap(group => [...group.items])];
+  const rows = [];
+  const visit = item => {
+    rows.push(item);
+    for (const variant of item.variants ?? []) visit(variant);
+  };
+  for (const item of [
+    ...allPanels(tabs).flatMap(panel => [...panel.items]),
+    ...toolbar.flatMap(group => [...group.items]),
+  ]) visit(item);
+  return rows;
 }
 
 test('the concept registration module installs the real layout data', () => {
