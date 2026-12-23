@@ -823,3 +823,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   ArrowUp/Down/Home/End 本地焦点移动（按可见/启用 DOM 顺序、clamp 不绕回、跳过
   disabled/不可选择项）；Enter/Space 原生 click（恢复/选择一次）；F2/Delete/选择/
   折叠/搜索/右键/播放/拖拽/分组等语义保留；无新命令/IPC/状态。
+
+### 6.39 第四十轮（2026-12-23）
+
+- **Shortcuts 命令列表焦点**：Preferences > Shortcuts 命令列表支持 ArrowUp/Down/
+  Home/End 本地焦点移动（过滤后仅可见启用行、clamp 不绕回）；capturing 时不处理，
+  Enter/Space 原生选择；新增 focus-visible 样式；无新命令/IPC/状态。
+- **顶栏 pending Layout**：Getting Started 顶栏 services 组新增禁用 pending
+  `LAYOUT_APP`（“发送到布局”，drawing 图标、中性“此版本中不可用。”）；与真实 LAYOUT
+  图纸布局命令无关，不入左栏/目录/快捷键/Help，无假动作。
