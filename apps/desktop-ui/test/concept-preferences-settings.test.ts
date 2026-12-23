@@ -16,6 +16,8 @@ import {
   CROSSHAIR_SIZE_MIN,
   CROSSHAIR_SIZE_SETTING,
   DEFAULT_RECOVERY_SECONDS,
+  FONTS_DIR_OVERRIDE_FIELD,
+  FONTS_DIR_SETTING,
   FORMAT_NOTICE_SETTING,
   GRID_SETTING,
   PICKBOX_SIZE_MAX,
@@ -41,6 +43,7 @@ import {
   resetConceptWorkspace,
   withConceptPreferencesAutoSave,
   withConceptPreferencesCrosshairSizeText,
+  withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
@@ -75,6 +78,9 @@ function makeSettings(overrides = {}) {
     viewCubeIn2d: true,
     viewCubeIn3d: true,
     wgpuBackend: 'auto',
+    fontsDir: '/opt/fonts',
+    fontsDirOverride: '/opt/fonts',
+    fontsDirMissing: false,
     ...overrides,
   });
 }
@@ -92,6 +98,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpu_backend: 'vulkan',
+    fontsDir: ' /usr/share/fonts ',
+    fontsDirOverride: ' /opt/fonts ',
+    fontsDirMissing: true,
   }), {
     recoverySeconds: 90,
     zoomWheel: true,
@@ -104,6 +113,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
+    fontsDir: '/usr/share/fonts',
+    fontsDirOverride: '/opt/fonts',
+    fontsDirMissing: true,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: 0,
@@ -129,6 +141,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpuBackend: 'dx12',
+    fontsDir: null,
+    fontsDirOverride: null,
+    fontsDirMissing: false,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: RECOVERY_SECONDS_MAX,
@@ -145,6 +160,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDir: null,
+    fontsDirOverride: null,
+    fontsDirMissing: false,
   });
   for (const invalid of [-1, 3601, 1.5, 'abc', null, true]) {
     assert.equal(
@@ -209,6 +227,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDir: null,
+    fontsDirOverride: null,
+    fontsDirMissing: false,
   });
 });
 
@@ -260,6 +281,9 @@ test('the draft seeds from real settings and only changed keys become writes', (
     viewCubeIn2d: true,
     viewCubeIn3d: true,
     wgpuBackend: 'auto',
+    fontsDirOverride: '/opt/fonts',
+    fontsDirEffective: '/opt/fonts',
+    fontsDirMissing: false,
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -326,6 +350,9 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDir: null,
+    fontsDirOverride: null,
+    fontsDirMissing: false,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.deepEqual(draft, {
@@ -341,6 +368,9 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDirOverride: null,
+    fontsDirEffective: null,
+    fontsDirMissing: false,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
@@ -354,6 +384,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
   assert.equal(withConceptPreferencesViewCubeIn2d(draft, true), draft);
   assert.equal(withConceptPreferencesViewCubeIn3d(draft, true), draft);
   assert.equal(withConceptPreferencesWgpuBackend(draft, 'vulkan'), draft);
+  assert.equal(withConceptPreferencesFontsDirOverride(draft, '/opt/fonts'), draft);
   assert.deepEqual(addConceptPreferencesSupportPath(draft, '/opt/a'), { draft, error: null });
   assert.equal(removeConceptPreferencesSupportPath(draft, 0), draft);
   assert.equal(moveConceptPreferencesSupportPathUp(draft, 0), draft);
@@ -466,6 +497,9 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       viewCubeIn2d: true,
       viewCubeIn3d: true,
       wgpuBackend: 'dx12',
+      fontsDirOverride: '/opt/fonts',
+      fontsDirEffective: '/opt/fonts',
+      fontsDirMissing: false,
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -489,6 +523,9 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpuBackend: 'vulkan',
+    fontsDirOverride: '/opt/fonts',
+    fontsDirEffective: '/opt/fonts',
+    fontsDirMissing: false,
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -503,6 +540,9 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     viewCubeIn2d: false,
     viewCubeIn3d: true,
     wgpuBackend: 'vulkan',
+    fontsDirOverride: '/opt/fonts',
+    fontsDirEffective: '/opt/fonts',
+    fontsDirMissing: false,
   });
 });
 
@@ -557,6 +597,53 @@ test('write visibility compares each key exactly, including path order and absen
   assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'vulkan' }, backendWrite), true);
   assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'auto' }, backendWrite), false);
   assert.equal(conceptPreferenceWriteVisible({ wgpuBackend: 'vulkan' }, backendWrite), false);
+});
+
+test('the fonts directory writes through fontsDir and confirms through fontsDirOverride', () => {
+  assert.equal(FONTS_DIR_SETTING, 'fontsDir');
+  assert.equal(FONTS_DIR_OVERRIDE_FIELD, 'fontsDirOverride');
+  const baseline = makeSettings({
+    fontsDir: '/opt/fonts',
+    fontsDirOverride: null,
+    fontsDirMissing: false,
+  });
+  const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
+  assert.equal(draft.fontsDirOverride, '');
+  assert.equal(draft.fontsDirEffective, '/opt/fonts');
+  assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
+
+  const picked = withConceptPreferencesFontsDirOverride(draft, '/opt/picked');
+  const plan = conceptPreferencesWrites(picked, baseline);
+  assert.deepEqual(plan, {
+    writes: [{ field: 'fontsDir', key: 'fontsDir', value: '/opt/picked' }],
+    error: null,
+  });
+  const [write] = plan.writes;
+  assert.equal(conceptPreferenceWriteVisible({ fontsDirOverride: '/opt/picked' }, write), true);
+  assert.equal(conceptPreferenceWriteVisible({ fontsDir: '/opt/picked' }, write), false);
+
+  const cleared = withConceptPreferencesFontsDirOverride(
+    conceptPreferencesDraftFrom(makeSettings({
+      fontsDir: '/opt/fonts',
+      fontsDirOverride: '/opt/old',
+      fontsDirMissing: false,
+    }), TOOLBAR),
+    '',
+  );
+  const clearedPlan = conceptPreferencesWrites(cleared, makeSettings({
+    fontsDir: '/opt/fonts',
+    fontsDirOverride: '/opt/old',
+    fontsDirMissing: false,
+  }));
+  assert.deepEqual(clearedPlan.writes, [{ field: 'fontsDir', key: 'fontsDir', value: '' }]);
+  assert.equal(conceptPreferenceWriteVisible({}, clearedPlan.writes[0]), true);
+  assert.equal(conceptPreferenceWriteVisible({ fontsDirOverride: '/opt/old' }, clearedPlan.writes[0]), false);
+
+  const noLocal = conceptPreferencesSettingsFrom({ fontsDirMissing: true });
+  const unavailable = conceptPreferencesDraftFrom(noLocal, TOOLBAR);
+  assert.equal(unavailable.fontsDirOverride, null);
+  assert.equal(withConceptPreferencesFontsDirOverride(unavailable, '/opt/x'), unavailable);
+  assert.deepEqual(conceptPreferencesWrites(unavailable, noLocal), { writes: [], error: null });
 });
 
 test('settle retries waiting reads and confirms all changed keys', async () => {
@@ -659,6 +746,9 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(draftSource, /snapshot\?\.\[CROSSHAIR_PERCENT_FIELD\]/);
   assert.match(draftSource, /snapshot\?\.\[PICKBOX_SIZE_SETTING\]/);
   assert.match(draftSource, /snapshot\?\.\[GRID_SETTING\]/);
+  assert.match(draftSource, /export const FONTS_DIR_SETTING = 'fontsDir';/);
+  assert.match(draftSource, /export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';/);
+  assert.match(draftSource, /fontsDirOverride: keep\.fontsDirOverride \?\? null,/);
   assert.match(draftSource, /value: seconds/);
   assert.match(draftSource, /value: draft\.zoomWheel/);
   assert.match(draftSource, /value: draft\.formatNoticeEnabled/);
@@ -728,6 +818,10 @@ test('new Preferences setting copy is bilingual, placeholder-matched and unbrand
     'concept.preferences.files.move_up',
     'concept.preferences.files.move_down',
     'concept.preferences.files.duplicate_path',
+    'concept.preferences.files.fonts',
+    'concept.preferences.files.fonts_choose',
+    'concept.preferences.files.fonts_clear',
+    'concept.preferences.files.fonts_pick_failed',
     'concept.preferences.compatibility.invert_wheel_hint',
     'concept.preferences.graphics.backend',
     'concept.preferences.graphics.backend_hint',

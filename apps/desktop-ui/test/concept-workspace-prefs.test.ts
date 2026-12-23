@@ -46,6 +46,9 @@ const NO_SETTINGS = Object.freeze({
   viewCubeIn2d: null,
   viewCubeIn3d: null,
   wgpuBackend: null,
+  fontsDir: null,
+  fontsDirOverride: null,
+  fontsDirMissing: false,
 });
 
 function restoreDefaults() {
@@ -159,6 +162,9 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn2d: true,
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
+    fontsDirOverride: null,
+    fontsDirEffective: null,
+    fontsDirMissing: false,
   });
   assert.equal(draft.wgpuBackend, 'vulkan', 'Reset Workspace keeps the root graphics backend');
   off();

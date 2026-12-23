@@ -107,6 +107,8 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
 test('the window keeps the shared Preferences state and the live page wiring', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
+  const filesPage = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const draftSource = await readModule('domains/concept/preferences-draft.ts');
 
   // Every shared state owner, effect and commit/reset path stays in the window.
   for (const needle of [
@@ -150,4 +152,23 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   assert.match(dialog, /concept\.preferences\.shortcuts\.export/);
   assert.ok(dialog.includes("import './concept-preferences.css';"), 'the window keeps the stylesheet');
   assert.ok(!pages.includes('concept-preferences.css'), 'static pages rely on the window stylesheet');
+
+  // The Files page stages the fonts override through a callback into the
+  // window draft; the window owns the native picker gate and the write plan.
+  assert.match(dialog, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
+  assert.match(dialog, /const canPick = canPickDirectory\(shell\);/);
+  assert.match(
+    dialog,
+    /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/,
+  );
+  assert.match(dialog, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
+  assert.match(filesPage, /export function ConceptPreferencesFilesPage\(/);
+  assert.match(filesPage, /const picked = await pickDirectory\(invoke\);/);
+  assert.match(filesPage, /onFontsDirOverride\(picked\);/);
+  assert.match(filesPage, /onFontsDirOverride\(''\);/);
+  assert.doesNotMatch(filesPage, /writeSetting\(|withConceptPreferencesFontsDirOverride\(|setDraft\(/);
+  assert.doesNotMatch(filesPage, /invoke\(\s*['"]cad_|cad_set_setting|cad_pick_directory/);
+  assert.doesNotMatch(filesPage, /localStorage|sessionStorage/);
+  assert.ok(filesPage.split('\n').length < 1000, 'the Files page stays under the code-file ceiling');
+  assert.ok(draftSource.split('\n').length < 1000, 'the draft stays under the code-file ceiling');
 });

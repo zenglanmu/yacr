@@ -21,7 +21,10 @@ import {
   applyConceptPreferencesToolbarDraft,
   conceptPreferencesDraftDirty,
   conceptPreferencesDraftFrom,
+  conceptPreferencesSettingsFrom,
+  conceptPreferencesWrites,
   resetConceptWorkspace,
+  withConceptPreferencesFontsDirOverride,
   withConceptPreferencesLargeToolIcons,
 } from '../src/domains/concept/preferences-draft.ts';
 import {
@@ -59,6 +62,9 @@ const NO_SETTINGS = Object.freeze({
   viewCubeIn2d: null,
   viewCubeIn3d: null,
   wgpuBackend: null,
+  fontsDir: null,
+  fontsDirOverride: null,
+  fontsDirMissing: false,
 });
 
 async function fixture() {
@@ -109,6 +115,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDirOverride: null,
+    fontsDirEffective: null,
+    fontsDirMissing: false,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
@@ -124,6 +133,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDirOverride: null,
+    fontsDirEffective: null,
+    fontsDirMissing: false,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
     largeToolIcons: true,
@@ -138,6 +150,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDirOverride: null,
+    fontsDirEffective: null,
+    fontsDirMissing: false,
   });
   restoreDefaults();
 });
@@ -192,8 +207,33 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     viewCubeIn2d: null,
     viewCubeIn3d: null,
     wgpuBackend: null,
+    fontsDirOverride: null,
+    fontsDirEffective: null,
+    fontsDirMissing: false,
   });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
+  restoreDefaults();
+});
+
+test('a staged fonts directory is discarded by Cancel and only OK sends the fontsDir write', () => {
+  restoreDefaults();
+  const baseline = conceptPreferencesSettingsFrom({
+    fontsDir: '/opt/fonts',
+    fontsDirMissing: false,
+  });
+  const staged = withConceptPreferencesFontsDirOverride(
+    conceptPreferencesDraftFrom(baseline),
+    '/opt/picked',
+  );
+  assert.equal(staged.fontsDirOverride, '/opt/picked');
+  assert.deepEqual(conceptPreferencesWrites(staged, baseline).writes, [
+    { field: 'fontsDir', key: 'fontsDir', value: '/opt/picked' },
+  ]);
+
+  closeConceptPreferencesDialog();
+  const reopened = conceptPreferencesDraftFrom(baseline);
+  assert.equal(reopened.fontsDirOverride, '', 'a fresh draft reads the unchanged saved override');
+  assert.deepEqual(conceptPreferencesWrites(reopened, baseline), { writes: [], error: null });
   restoreDefaults();
 });
 
@@ -277,6 +317,17 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /<ConceptPreferencesGraphicsPage/);
   assert.match(source, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
   assert.match(source, /withConceptPreferencesWgpuBackend\(current, value\)/);
+  assert.match(source, /import \{ canPickDirectory \} from '\.\.\/\.\.\/options\/fonts-dir\.ts';/);
+  assert.match(source, /const canPick = canPickDirectory\(shell\);/);
+  assert.match(source, /<ConceptPreferencesFilesPage[\s\S]*?canPick=\{controls\.canPick\}[\s\S]*?onFontsDirOverride=\{controls\.onFontsDirOverride\}/);
+  assert.match(source, /onFontsDirOverride: value => setDraft\(current => withConceptPreferencesFontsDirOverride\(current, value\)\)/);
+  assert.match(source, /fontsDir: null,\s*\n\s*fontsDirOverride: null,\s*\n\s*fontsDirMissing: false,/);
+  const confirm = source.slice(source.indexOf('async function confirm'), source.indexOf('function resetWorkspace'));
+  assert.match(confirm, /if \(result\.kind !== 'accepted'\)[\s\S]*?setError\(t\('concept\.preferences\.error\.write_failed', \{ reason: result\.code \}\)\);[\s\S]*?return;/);
+  assert.match(confirm, /if \(settled\.kind !== 'ok'\)[\s\S]*?setError\(t\('concept\.preferences\.error\.confirm_failed', \{ reason \}\)\);[\s\S]*?return;/);
+  assert.match(confirm, /const next = conceptPreferencesSettingsFrom\(settled\.settings\);/);
+  assert.match(confirm, /setDraft\(current => withConceptPreferencesSettings\(current, next\)\);/);
+  assert.doesNotMatch(confirm, /writeSetting\(invoke, ['"]fontsDirOverride['"]/);
   assert.match(source, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel and the title-bar X discard the draft');
   assert.match(source, /concept\.preferences\.pages_label/);
 

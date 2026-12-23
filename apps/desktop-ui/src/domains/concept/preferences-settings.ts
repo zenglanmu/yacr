@@ -17,6 +17,8 @@ import {
 } from '../../options/options-files.ts';
 import {
   CROSSHAIR_SIZE_SETTING,
+  FONTS_DIR_OVERRIDE_FIELD,
+  FONTS_DIR_SETTING,
   GRID_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
@@ -78,6 +80,16 @@ export function conceptPreferenceWriteVisible(
     case WGPU_BACKEND_SETTING: {
       const value = settings?.[WGPU_BACKEND_SETTING];
       return typeof value === 'string' && value === write.value;
+    }
+    case FONTS_DIR_SETTING: {
+      const actual = settings?.[FONTS_DIR_OVERRIDE_FIELD];
+      const expected = write.value.trim();
+      if (expected.length === 0) {
+        return actual === undefined
+          || actual === null
+          || (typeof actual === 'string' && actual.trim().length === 0);
+      }
+      return typeof actual === 'string' && actual.trim() === expected;
     }
     default:
       return false;

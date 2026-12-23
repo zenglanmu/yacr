@@ -4,15 +4,19 @@
 // The list is staged in the window draft: Add, Remove and Move Up/Move Down edit
 // the local sequence; OK sends the whole ordered array once and only after the
 // host confirms the read-back. The existing file-location rows stay disabled
-// with a neutral reason.
+// with a neutral reason. The fonts directory row uses the host's directory
+// picker and stages the chosen override in the same draft; Clear stages the
+// documented empty override. Only OK writes the changed key.
 import React, { useState } from 'react';
 import type { Translator } from '../../i18n.ts';
 import { Icon } from '../../icons.tsx';
+import { invoke } from '../../host/invoke.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
 import {
   addConceptSupportPath,
   conceptSupportPathsErrorText,
 } from './preferences-files.ts';
+import { pickDirectory } from '../../options/fonts-dir.ts';
 import {
   moveSupportPathDown,
   moveSupportPathUp,
@@ -40,20 +44,54 @@ export function ConceptPreferencesFilesPage({
   draft,
   busy,
   settingsReady,
+  canPick,
   onSupportPaths,
+  onFontsDirOverride,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
   readonly busy: boolean;
   readonly settingsReady: boolean;
+  readonly canPick: boolean;
   readonly onSupportPaths: (paths: readonly string[]) => void;
+  readonly onFontsDirOverride: (value: string) => void;
 }) {
   const [input, setInput] = useState('');
   const [pathError, setPathError] = useState<string | null>(null);
+  const [fontError, setFontError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const paths = draft.supportPaths;
   const available = settingsReady && paths !== null;
   const disabled = !available || busy;
   const title = available ? undefined : unavailable(t);
+  const fontsSupported = draft.fontsDirOverride !== null;
+  const fontsAvailable = settingsReady && canPick && fontsSupported;
+  const fontsDisabled = !fontsAvailable || busy || picking;
+  const fontsTitle = fontsAvailable ? t('options.help.fontsDir') : unavailable(t);
+  const savedFonts = draft.fontsDirOverride ?? '';
+  const effectiveFonts = draft.fontsDirEffective;
+
+  async function chooseFontsDir(): Promise<void> {
+    if (fontsDisabled) return;
+    setPicking(true);
+    setFontError(null);
+    try {
+      const picked = await pickDirectory(invoke);
+      if (picked === null) return;
+      onFontsDirOverride(picked);
+    } catch (thrown) {
+      const text = String(thrown ?? '').trim();
+      setFontError(text.length > 0 ? text : t('concept.preferences.files.fonts_pick_failed'));
+    } finally {
+      setPicking(false);
+    }
+  }
+
+  function clearFontsDir(): void {
+    if (fontsDisabled || savedFonts.length === 0) return;
+    setFontError(null);
+    onFontsDirOverride('');
+  }
 
   function addPath(): void {
     if (disabled || paths === null) return;
@@ -155,6 +193,72 @@ export function ConceptPreferencesFilesPage({
         )}
         {pathError !== null && (
           <p className="concept-preferences__path-error" role="alert">{pathError}</p>
+        )}
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.files.fonts')}</h3>
+        <div className="concept-preferences__file-row">
+          <span className="concept-preferences__file-label">{t('options.field.fontsDir')}</span>
+          <input
+            id="concept-preferences-fonts-dir"
+            type="text"
+            className="concept-preferences__input concept-preferences__file-path"
+            aria-label={t('options.field.fontsDir')}
+            value={savedFonts}
+            placeholder={effectiveFonts ?? undefined}
+            title={fontsTitle}
+            readOnly
+            disabled={!fontsAvailable || busy}
+          />
+          <button
+            type="button"
+            className="concept-preferences__button"
+            onClick={() => { void chooseFontsDir(); }}
+            disabled={fontsDisabled}
+            title={fontsTitle}
+          >
+            {t('concept.preferences.files.fonts_choose')}
+          </button>
+          <button
+            type="button"
+            className="concept-preferences__button"
+            onClick={clearFontsDir}
+            disabled={!fontsAvailable || busy || picking || savedFonts.length === 0}
+            title={fontsTitle}
+          >
+            {t('concept.preferences.files.fonts_clear')}
+          </button>
+        </div>
+        <div className="concept-preferences__file-row">
+          <span className="concept-preferences__file-label">{t('options.field.fontsDirEffective')}</span>
+          <input
+            id="concept-preferences-fonts-dir-effective"
+            type="text"
+            className="concept-preferences__input concept-preferences__file-path"
+            aria-label={t('options.field.fontsDirEffective')}
+            value={effectiveFonts ?? ''}
+            title={effectiveFonts ?? unavailable(t)}
+            readOnly
+            disabled
+          />
+        </div>
+        {fontsAvailable && (
+          <p className="concept-preferences__hint concept-preferences__hint--flush">
+            {t('options.help.fontsDir')}
+          </p>
+        )}
+        {settingsReady && !fontsAvailable && (
+          <p className="concept-preferences__hint concept-preferences__hint--flush">
+            {t('options.help.fontsDirUnavailable')}
+          </p>
+        )}
+        {draft.fontsDirMissing && (
+          <p className="concept-preferences__path-error" role="alert">
+            {t('options.status.fontsDirMissing')}
+          </p>
+        )}
+        {fontError !== null && (
+          <p className="concept-preferences__path-error" role="alert">{fontError}</p>
         )}
       </section>
       <section className="concept-preferences__group">

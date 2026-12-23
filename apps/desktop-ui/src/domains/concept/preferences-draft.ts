@@ -37,6 +37,13 @@
 // stays `null` and is never folded back onto `auto`. The host applies the
 // choice when it builds the next presenter, so the page states that the change
 // takes effect on the next start.
+//
+// The Files page edits the saved fonts directory (`fontsDirOverride` in the
+// snapshot, written through the `fontsDir` key). An absent override is the
+// documented "nothing saved" value (`''`) when the host names a local fonts
+// directory; a carrier without one leaves the draft `null` so the row stays
+// disabled. The effective directory (`fontsDir`) and the host's own
+// `fontsDirMissing` verdict travel with the draft only for display.
 import {
   conceptToolbarPrefsSnapshot,
   resetConceptToolbarVisibility,
@@ -56,6 +63,7 @@ import {
   supportPathsPayload,
 } from '../../options/options-files.ts';
 import { WGPU_BACKENDS } from '../../options/options.ts';
+import { fontsDirKnown, fontsDirMissing } from '../../options/fonts-dir.ts';
 import { addConceptSupportPath, supportPathsSettingFrom } from './preferences-files.ts';
 
 export { FORMAT_NOTICE_SETTING };
@@ -71,6 +79,8 @@ export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
 export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
 export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
 export const WGPU_BACKEND_SETTING = 'wgpu_backend';
+export const FONTS_DIR_SETTING = 'fontsDir';
+export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';
 
 /** The three graphics-backend tokens the Options table and host share. */
 export type ConceptWgpuBackend = 'auto' | 'vulkan' | 'dx12';
@@ -126,6 +136,12 @@ export interface ConceptPreferencesSettings {
   readonly viewCubeIn3d: boolean | null;
   /** Root `wgpu_backend` token, or `null` when missing or unrecognised. */
   readonly wgpuBackend: ConceptWgpuBackend | null;
+  /** Effective fonts directory reported under `fontsDir`, or `null`. */
+  readonly fontsDir: string | null;
+  /** Saved fonts override reported under `fontsDirOverride`, or `null`. */
+  readonly fontsDirOverride: string | null;
+  /** Host verdict that the saved fonts choice no longer resolves. */
+  readonly fontsDirMissing: boolean;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -184,6 +200,11 @@ export type ConceptPreferenceWrite =
     readonly field: typeof WGPU_BACKEND_SETTING;
     readonly key: typeof WGPU_BACKEND_SETTING;
     readonly value: ConceptWgpuBackend;
+  }
+  | {
+    readonly field: typeof FONTS_DIR_SETTING;
+    readonly key: typeof FONTS_DIR_SETTING;
+    readonly value: string;
   };
 
 /** The staged edits of one window session. */
@@ -208,6 +229,12 @@ export interface ConceptPreferencesDraft {
   readonly viewCubeIn3d: boolean | null;
   /** Staged graphics backend token, or `null` when not reported. */
   readonly wgpuBackend: ConceptWgpuBackend | null;
+  /** Staged saved fonts override (`''` clears), or `null` when unavailable. */
+  readonly fontsDirOverride: string | null;
+  /** Effective fonts directory for display, from the last real snapshot. */
+  readonly fontsDirEffective: string | null;
+  /** Host verdict for the missing-directory warning. */
+  readonly fontsDirMissing: boolean;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
@@ -239,6 +266,9 @@ export interface ConceptPreferencesStagedSettings {
   readonly viewCubeIn2d: boolean | null;
   readonly viewCubeIn3d: boolean | null;
   readonly wgpuBackend: ConceptWgpuBackend | null;
+  readonly fontsDirOverride: string | null;
+  readonly fontsDirEffective: string | null;
+  readonly fontsDirMissing: boolean;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
@@ -322,6 +352,14 @@ export function conceptPreferencesSettingsFrom(
   const viewCubeIn2d = snapshot?.[VIEW_CUBE_IN_2D_SETTING];
   const viewCubeIn3d = snapshot?.[VIEW_CUBE_IN_3D_SETTING];
   const wgpuBackend = snapshot?.[WGPU_BACKEND_SETTING];
+  const fontsDirValue = snapshot?.fontsDir;
+  const fontsDir = fontsDirKnown(snapshot) && typeof fontsDirValue === 'string'
+    ? fontsDirValue.trim()
+    : null;
+  const fontsDirOverrideValue = snapshot?.[FONTS_DIR_OVERRIDE_FIELD];
+  const fontsDirOverride = typeof fontsDirOverrideValue === 'string'
+    ? fontsDirOverrideValue.trim()
+    : null;
   return Object.freeze({
     recoverySeconds,
     zoomWheel: typeof zoom === 'boolean' ? zoom : null,
@@ -338,7 +376,22 @@ export function conceptPreferencesSettingsFrom(
     viewCubeIn2d: typeof viewCubeIn2d === 'boolean' ? viewCubeIn2d : null,
     viewCubeIn3d: typeof viewCubeIn3d === 'boolean' ? viewCubeIn3d : null,
     wgpuBackend: isWgpuBackend(wgpuBackend) ? wgpuBackend : null,
+    fontsDir,
+    fontsDirOverride,
+    fontsDirMissing: fontsDirMissing(snapshot),
   });
+}
+
+function draftFontsDirOverride(settings: ConceptPreferencesSettings): string | null {
+  if (!fontsDirKnown({ fontsDir: settings.fontsDir })) return null;
+  const saved = settings.fontsDirOverride;
+  return typeof saved === 'string' ? saved.trim() : '';
+}
+
+function draftFontsDirEffective(settings: ConceptPreferencesSettings): string | null {
+  return fontsDirKnown({ fontsDir: settings.fontsDir }) && typeof settings.fontsDir === 'string'
+    ? settings.fontsDir.trim()
+    : null;
 }
 
 /** Read the current real preferences into a fresh draft (called on open). */
@@ -363,6 +416,9 @@ export function conceptPreferencesDraftFrom(
     viewCubeIn2d: settings.viewCubeIn2d ?? null,
     viewCubeIn3d: settings.viewCubeIn3d ?? null,
     wgpuBackend: settings.wgpuBackend ?? null,
+    fontsDirOverride: draftFontsDirOverride(settings),
+    fontsDirEffective: draftFontsDirEffective(settings),
+    fontsDirMissing: settings.fontsDirMissing === true,
   });
 }
 
@@ -382,6 +438,9 @@ export function withConceptPreferencesSettings(
     ? null
     : String(settings.pickboxSize);
   const wgpuBackend = settings.wgpuBackend ?? null;
+  const fontsDirOverride = draftFontsDirOverride(settings);
+  const fontsDirEffective = draftFontsDirEffective(settings);
+  const fontsDirMissing = settings.fontsDirMissing === true;
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
@@ -394,6 +453,9 @@ export function withConceptPreferencesSettings(
     && draft.viewCubeIn2d === settings.viewCubeIn2d
     && draft.viewCubeIn3d === settings.viewCubeIn3d
     && draft.wgpuBackend === wgpuBackend
+    && draft.fontsDirOverride === fontsDirOverride
+    && draft.fontsDirEffective === fontsDirEffective
+    && draft.fontsDirMissing === fontsDirMissing
   ) {
     return draft;
   }
@@ -410,6 +472,9 @@ export function withConceptPreferencesSettings(
     viewCubeIn2d: settings.viewCubeIn2d,
     viewCubeIn3d: settings.viewCubeIn3d,
     wgpuBackend,
+    fontsDirOverride,
+    fontsDirEffective,
+    fontsDirMissing,
   });
 }
 
@@ -540,6 +605,17 @@ export function withConceptPreferencesWgpuBackend(
   return Object.freeze({ ...draft, wgpuBackend: value });
 }
 
+/** Stage the saved fonts directory; `''` clears it, unavailable stays put. */
+export function withConceptPreferencesFontsDirOverride(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.fontsDirOverride === null) return draft;
+  const next = value.trim();
+  if (draft.fontsDirOverride === next) return draft;
+  return Object.freeze({ ...draft, fontsDirOverride: next });
+}
+
 function replaceSupportPaths(
   draft: ConceptPreferencesDraft,
   paths: readonly string[],
@@ -647,6 +723,21 @@ export function conceptPreferencesWrites(
       key: SUPPORT_FILE_SEARCH_PATHS_KEY,
       value: supportPathsPayload(draft.supportPaths),
     });
+  }
+  if (
+    baseline.fontsDir !== null
+    && baseline.fontsDir !== undefined
+    && draft.fontsDirOverride !== null
+  ) {
+    const fontsDirOverride = draft.fontsDirOverride.trim();
+    const baselineOverride = (baseline.fontsDirOverride ?? '').trim();
+    if (fontsDirOverride !== baselineOverride) {
+      writes.push({
+        field: FONTS_DIR_SETTING,
+        key: FONTS_DIR_SETTING,
+        value: fontsDirOverride,
+      });
+    }
   }
   if (
     baseline.grid !== null
@@ -769,5 +860,8 @@ export function resetConceptWorkspace(
     viewCubeIn2d: keep.viewCubeIn2d ?? null,
     viewCubeIn3d: keep.viewCubeIn3d ?? null,
     wgpuBackend: keep.wgpuBackend ?? null,
+    fontsDirOverride: keep.fontsDirOverride ?? null,
+    fontsDirEffective: keep.fontsDirEffective ?? null,
+    fontsDirMissing: keep.fontsDirMissing ?? false,
   });
 }

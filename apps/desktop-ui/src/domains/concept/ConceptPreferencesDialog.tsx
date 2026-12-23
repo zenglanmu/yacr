@@ -22,6 +22,7 @@ import { useI18n, useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
 import { readSettings, writeSetting } from '../../options/options.ts';
+import { canPickDirectory } from '../../options/fonts-dir.ts';
 import {
   closeConceptPreferencesDialog,
   conceptPreferencesDialogPage,
@@ -39,6 +40,7 @@ import {
   resetConceptWorkspace,
   withConceptPreferencesAutoSave,
   withConceptPreferencesCrosshairSizeText,
+  withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
@@ -101,6 +103,9 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   viewCubeIn2d: null,
   viewCubeIn3d: null,
   wgpuBackend: null,
+  fontsDir: null,
+  fontsDirOverride: null,
+  fontsDirMissing: false,
 });
 
 function CompatibilityPage({
@@ -292,6 +297,8 @@ interface PreferencesPageControls {
   readonly onCrosshairSizeText: (value: string) => void;
   readonly onPickboxSizeText: (value: string) => void;
   readonly onSupportPaths: (paths: readonly string[]) => void;
+  readonly canPick: boolean;
+  readonly onFontsDirOverride: (value: string) => void;
   readonly onNavbarVisible: (value: boolean) => void;
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
@@ -337,7 +344,9 @@ function renderPage(
           draft={draft}
           busy={controls.busy}
           settingsReady={controls.settingsReady}
+          canPick={controls.canPick}
           onSupportPaths={controls.onSupportPaths}
+          onFontsDirOverride={controls.onFontsDirOverride}
         />
       );
     case 'general':
@@ -384,6 +393,7 @@ function renderPage(
 function PreferencesWindow() {
   const { t } = useI18n();
   const shell = useShell();
+  const canPick = canPickDirectory(shell);
   const page = useSyncExternalStore(
     subscribeConceptPreferencesDialog,
     conceptPreferencesDialogPage,
@@ -540,6 +550,8 @@ function PreferencesWindow() {
     onCrosshairSizeText: value => setDraft(current => withConceptPreferencesCrosshairSizeText(current, value)),
     onPickboxSizeText: value => setDraft(current => withConceptPreferencesPickboxSizeText(current, value)),
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
+    canPick,
+    onFontsDirOverride: value => setDraft(current => withConceptPreferencesFontsDirOverride(current, value)),
     onNavbarVisible: value => setDraft(current => withConceptPreferencesNavbarVisible(current, value)),
     onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),
