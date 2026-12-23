@@ -807,3 +807,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Materials/Styles 画廊键盘导航**：材质与样式 tile 网格支持方向键/Home/End 本地焦点
   移动（按列 clamp 不绕回、跳过禁用/不存在项），Enter/Space 保持原生 click 执行一次
   选择/切换；仅绑定 tile 网格、不影响表单/其它控件；无新命令/IPC/状态。
+
+### 6.37 第三十八轮（2026-12-23）
+
+- **Help Center 条目键盘**：工具/快捷键条目列表支持 ArrowUp/Down/Home/End 单列本地
+  焦点移动（clamp、过滤后仅可见行），Enter/Space 原生 click；分类 tab/搜索/Run Tool/
+  Escape 等行为不变。
+- **Tags 行名称焦点导航**：可见真实标签名称按钮支持 ArrowUp/Down/Home/End 焦点移动，
+  跳过禁用/不存在项；F2/Delete 编辑/删除确认语义保留，编辑器/确认/颜色/busy 打开时
+  不导航；无 store/IPC/新状态。
