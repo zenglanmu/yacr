@@ -22,6 +22,11 @@
 // Its Display helpers group edits five real root booleans: `axes`,
 // `selectionHighlight`, `snapHints`, `snapEnabled` and `hoverPreview`. Each is
 // read strictly as a boolean and stays `null` when the host omits it.
+// The selection/grip/snap rows edit four more real root numbers under the same
+// camelCase keys: `apertureSize` (whole pixels, 1..50), `gripSize` (whole
+// pixels, 1..255), `gripObjLimit` (whole objects, 0..32767) and `snapSpacing`
+// (a finite positive drawing-unit spacing up to 1,000,000). Each missing or
+// out-of-range snapshot value stays `null` and is never guessed or written.
 //
 // The Workspace page also edits three real root navigation booleans:
 // `navbarVisible`, `viewCubeIn2d` and `viewCubeIn3d`. The `cad_settings`
@@ -58,6 +63,9 @@ import {
 import { fontsDirKnown, fontsDirMissing } from '../../options/fonts-dir.ts';
 import { addConceptSupportPath, supportPathsSettingFrom } from './preferences-files.ts';
 import {
+  APERTURE_SIZE_MAX,
+  APERTURE_SIZE_MIN,
+  APERTURE_SIZE_SETTING,
   AXES_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
@@ -67,6 +75,12 @@ import {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  GRIP_OBJ_LIMIT_MAX,
+  GRIP_OBJ_LIMIT_MIN,
+  GRIP_OBJ_LIMIT_SETTING,
+  GRIP_SIZE_MAX,
+  GRIP_SIZE_MIN,
+  GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
@@ -77,6 +91,9 @@ import {
   RECOVERY_INTERVAL_SETTING,
   RECOVERY_SECONDS_MAX,
   SELECTION_HIGHLIGHT_SETTING,
+  SNAP_SPACING_MAX,
+  SNAP_SPACING_MIN,
+  SNAP_SPACING_SETTING,
   SNAP_ENABLED_SETTING,
   SNAP_HINTS_SETTING,
   VIEW_CUBE_IN_2D_SETTING,
@@ -87,7 +104,9 @@ import {
   isMsaaMode,
   isWgpuBackend,
   optionalSupportPathsEqual,
+  optionalNumberText,
   parseRecoverySeconds,
+  settingsSnapSpacing,
   settingsBoundedInteger,
   settingsRecoverySeconds,
 } from './preferences-draft-defaults.ts';
@@ -107,6 +126,9 @@ export { SUPPORT_FILE_SEARCH_PATHS_KEY };
 export { conceptPreferencesWrites };
 
 export {
+  APERTURE_SIZE_MAX,
+  APERTURE_SIZE_MIN,
+  APERTURE_SIZE_SETTING,
   AXES_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
@@ -116,6 +138,12 @@ export {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  GRIP_OBJ_LIMIT_MAX,
+  GRIP_OBJ_LIMIT_MIN,
+  GRIP_OBJ_LIMIT_SETTING,
+  GRIP_SIZE_MAX,
+  GRIP_SIZE_MIN,
+  GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
@@ -126,6 +154,9 @@ export {
   RECOVERY_INTERVAL_SETTING,
   RECOVERY_SECONDS_MAX,
   SELECTION_HIGHLIGHT_SETTING,
+  SNAP_SPACING_MAX,
+  SNAP_SPACING_MIN,
+  SNAP_SPACING_SETTING,
   SNAP_ENABLED_SETTING,
   SNAP_HINTS_SETTING,
   THEME_SETTING,
@@ -138,9 +169,13 @@ export {
   isMsaaMode,
   isTheme,
   isWgpuBackend,
+  parseApertureSize,
   parseCrosshairSize,
+  parseGripObjLimit,
+  parseGripSize,
   parsePickboxSize,
   parseRecoverySeconds,
+  parseSnapSpacing,
   withConceptPreferencesTheme,
 } from './preferences-draft-defaults.ts';
 export type {
@@ -170,6 +205,10 @@ export function conceptPreferencesSettingsFrom(
   const hoverPreview = snapshot?.[HOVER_PREVIEW_SETTING];
   const crosshair = snapshot?.[CROSSHAIR_PERCENT_FIELD];
   const pickbox = snapshot?.[PICKBOX_SIZE_SETTING];
+  const aperture = snapshot?.[APERTURE_SIZE_SETTING];
+  const gripSize = snapshot?.[GRIP_SIZE_SETTING];
+  const gripLimit = snapshot?.[GRIP_OBJ_LIMIT_SETTING];
+  const snapSpacing = snapshot?.[SNAP_SPACING_SETTING];
   const navbar = snapshot?.[NAVBAR_VISIBLE_SETTING];
   const viewCubeIn2d = snapshot?.[VIEW_CUBE_IN_2D_SETTING];
   const viewCubeIn3d = snapshot?.[VIEW_CUBE_IN_3D_SETTING];
@@ -201,6 +240,10 @@ export function conceptPreferencesSettingsFrom(
       CROSSHAIR_SIZE_MAX,
     ),
     pickboxSize: settingsBoundedInteger(pickbox, PICKBOX_SIZE_MIN, PICKBOX_SIZE_MAX),
+    apertureSize: settingsBoundedInteger(aperture, APERTURE_SIZE_MIN, APERTURE_SIZE_MAX),
+    gripSize: settingsBoundedInteger(gripSize, GRIP_SIZE_MIN, GRIP_SIZE_MAX),
+    gripObjLimit: settingsBoundedInteger(gripLimit, GRIP_OBJ_LIMIT_MIN, GRIP_OBJ_LIMIT_MAX),
+    snapSpacing: settingsSnapSpacing(snapSpacing),
     navbarVisible: typeof navbar === 'boolean' ? navbar : null,
     viewCubeIn2d: typeof viewCubeIn2d === 'boolean' ? viewCubeIn2d : null,
     viewCubeIn3d: typeof viewCubeIn3d === 'boolean' ? viewCubeIn3d : null,
@@ -247,6 +290,10 @@ export function conceptPreferencesDraftFrom(
     pickboxSizeText: settings.pickboxSize === null || settings.pickboxSize === undefined
       ? null
       : String(settings.pickboxSize),
+    apertureSizeText: optionalNumberText(settings.apertureSize),
+    gripSizeText: optionalNumberText(settings.gripSize),
+    gripObjLimitText: optionalNumberText(settings.gripObjLimit),
+    snapSpacingText: optionalNumberText(settings.snapSpacing),
     navbarVisible: settings.navbarVisible ?? null,
     viewCubeIn2d: settings.viewCubeIn2d ?? null,
     viewCubeIn3d: settings.viewCubeIn3d ?? null,
@@ -274,6 +321,10 @@ export function withConceptPreferencesSettings(
   const pickboxSizeText = settings.pickboxSize === null || settings.pickboxSize === undefined
     ? null
     : String(settings.pickboxSize);
+  const apertureSizeText = optionalNumberText(settings.apertureSize);
+  const gripSizeText = optionalNumberText(settings.gripSize);
+  const gripObjLimitText = optionalNumberText(settings.gripObjLimit);
+  const snapSpacingText = optionalNumberText(settings.snapSpacing);
   const wgpuBackend = settings.wgpuBackend ?? null;
   const msaaMode = settings.msaaMode ?? null;
   const theme = settings.theme ?? null;
@@ -293,6 +344,10 @@ export function withConceptPreferencesSettings(
     && draft.hoverPreview === settings.hoverPreview
     && draft.crosshairSizeText === crosshairSizeText
     && draft.pickboxSizeText === pickboxSizeText
+    && draft.apertureSizeText === apertureSizeText
+    && draft.gripSizeText === gripSizeText
+    && draft.gripObjLimitText === gripObjLimitText
+    && draft.snapSpacingText === snapSpacingText
     && draft.navbarVisible === settings.navbarVisible
     && draft.viewCubeIn2d === settings.viewCubeIn2d
     && draft.viewCubeIn3d === settings.viewCubeIn3d
@@ -319,6 +374,10 @@ export function withConceptPreferencesSettings(
     hoverPreview: settings.hoverPreview,
     crosshairSizeText,
     pickboxSizeText,
+    apertureSizeText,
+    gripSizeText,
+    gripObjLimitText,
+    snapSpacingText,
     navbarVisible: settings.navbarVisible,
     viewCubeIn2d: settings.viewCubeIn2d,
     viewCubeIn3d: settings.viewCubeIn3d,
@@ -463,6 +522,42 @@ export function withConceptPreferencesPickboxSizeText(
 ): ConceptPreferencesDraft {
   if (draft.pickboxSizeText === null || draft.pickboxSizeText === value) return draft;
   return Object.freeze({ ...draft, pickboxSizeText: value });
+}
+
+/** Stage the exact aperture-size text; unavailable stays untouched. */
+export function withConceptPreferencesApertureSizeText(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.apertureSizeText === null || draft.apertureSizeText === value) return draft;
+  return Object.freeze({ ...draft, apertureSizeText: value });
+}
+
+/** Stage the exact grip-size text; unavailable stays untouched. */
+export function withConceptPreferencesGripSizeText(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.gripSizeText === null || draft.gripSizeText === value) return draft;
+  return Object.freeze({ ...draft, gripSizeText: value });
+}
+
+/** Stage the exact grip-limit text; unavailable stays untouched. */
+export function withConceptPreferencesGripObjLimitText(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.gripObjLimitText === null || draft.gripObjLimitText === value) return draft;
+  return Object.freeze({ ...draft, gripObjLimitText: value });
+}
+
+/** Stage the exact snap-spacing text; unavailable stays untouched. */
+export function withConceptPreferencesSnapSpacingText(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.snapSpacingText === null || draft.snapSpacingText === value) return draft;
+  return Object.freeze({ ...draft, snapSpacingText: value });
 }
 
 /** Stage the navigation-bar checkbox; unavailable stays untouched. */
@@ -616,6 +711,10 @@ export function resetConceptWorkspace(
     hoverPreview: keep.hoverPreview ?? null,
     crosshairSizeText: keep.crosshairSizeText ?? null,
     pickboxSizeText: keep.pickboxSizeText ?? null,
+    apertureSizeText: keep.apertureSizeText ?? null,
+    gripSizeText: keep.gripSizeText ?? null,
+    gripObjLimitText: keep.gripObjLimitText ?? null,
+    snapSpacingText: keep.snapSpacingText ?? null,
     navbarVisible: keep.navbarVisible ?? null,
     viewCubeIn2d: keep.viewCubeIn2d ?? null,
     viewCubeIn3d: keep.viewCubeIn3d ?? null,

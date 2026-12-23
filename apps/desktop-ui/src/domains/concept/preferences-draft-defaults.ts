@@ -6,7 +6,7 @@
 // public names.
 import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
 import { SUPPORT_FILE_SEARCH_PATHS_KEY, sameSupportPaths } from '../../options/options-files.ts';
-import { THEME_CHOICES, WGPU_BACKENDS } from '../../options/options.ts';
+import { THEME_CHOICES, WGPU_BACKENDS, parseRealText } from '../../options/options.ts';
 import { MSAA_MODES } from '../../options/msaa-fields.ts';
 
 /** The real settings keys this window reads and writes. */
@@ -20,6 +20,10 @@ export const SNAP_ENABLED_SETTING = 'snapEnabled';
 export const HOVER_PREVIEW_SETTING = 'hoverPreview';
 export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';
 export const PICKBOX_SIZE_SETTING = 'pickboxSize';
+export const APERTURE_SIZE_SETTING = 'apertureSize';
+export const GRIP_SIZE_SETTING = 'gripSize';
+export const GRIP_OBJ_LIMIT_SETTING = 'gripObjLimit';
+export const SNAP_SPACING_SETTING = 'snapSpacing';
 export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
 export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
 export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
@@ -82,6 +86,22 @@ export const CROSSHAIR_SIZE_MAX = 100;
 export const PICKBOX_SIZE_MIN = 1;
 export const PICKBOX_SIZE_MAX = 50;
 
+/** Selection aperture box in whole pixels (the Options field's inclusive range). */
+export const APERTURE_SIZE_MIN = 1;
+export const APERTURE_SIZE_MAX = 50;
+
+/** Grip square side in whole pixels (the Options field's inclusive range). */
+export const GRIP_SIZE_MIN = 1;
+export const GRIP_SIZE_MAX = 255;
+
+/** Grip display limit in whole objects (0 means no limit). */
+export const GRIP_OBJ_LIMIT_MIN = 0;
+export const GRIP_OBJ_LIMIT_MAX = 32767;
+
+/** Snap spacing in drawing units (finite and strictly positive, up to 1e6). */
+export const SNAP_SPACING_MIN = Number.MIN_VALUE;
+export const SNAP_SPACING_MAX = 1_000_000;
+
 /** The interval staged when auto-save is checked while it is currently off. */
 export const DEFAULT_RECOVERY_SECONDS = 300;
 
@@ -111,6 +131,14 @@ export interface ConceptPreferencesSettings {
   readonly crosshairSize: number | null;
   /** `pickboxSize` as whole pixels 1..50, or `null` when not reported. */
   readonly pickboxSize: number | null;
+  /** `apertureSize` as whole pixels 1..50, or `null` when not reported. */
+  readonly apertureSize: number | null;
+  /** `gripSize` as whole pixels 1..255, or `null` when not reported. */
+  readonly gripSize: number | null;
+  /** `gripObjLimit` as whole objects 0..32767, or `null` when not reported. */
+  readonly gripObjLimit: number | null;
+  /** `snapSpacing` as a finite positive spacing in drawing units, or `null`. */
+  readonly snapSpacing: number | null;
   /** Root `navbarVisible` boolean, or `null` when not reported. */
   readonly navbarVisible: boolean | null;
   /** Root `viewCubeIn2d` boolean, or `null` when not reported. */
@@ -194,6 +222,26 @@ export type ConceptPreferenceWrite =
     readonly value: number;
   }
   | {
+    readonly field: typeof APERTURE_SIZE_SETTING;
+    readonly key: typeof APERTURE_SIZE_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof GRIP_SIZE_SETTING;
+    readonly key: typeof GRIP_SIZE_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof GRIP_OBJ_LIMIT_SETTING;
+    readonly key: typeof GRIP_OBJ_LIMIT_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof SNAP_SPACING_SETTING;
+    readonly key: typeof SNAP_SPACING_SETTING;
+    readonly value: number;
+  }
+  | {
     readonly field: typeof NAVBAR_VISIBLE_SETTING;
     readonly key: typeof NAVBAR_VISIBLE_SETTING;
     readonly value: boolean;
@@ -253,6 +301,14 @@ export interface ConceptPreferencesDraft {
   readonly crosshairSizeText: string | null;
   /** Exact pixel text, or `null` when the host did not report the key. */
   readonly pickboxSizeText: string | null;
+  /** Exact aperture pixel text, or `null` when not reported. */
+  readonly apertureSizeText: string | null;
+  /** Exact grip pixel text, or `null` when not reported. */
+  readonly gripSizeText: string | null;
+  /** Exact grip limit text, or `null` when not reported. */
+  readonly gripObjLimitText: string | null;
+  /** Exact snap spacing text, or `null` when not reported. */
+  readonly snapSpacingText: string | null;
   /** Staged navigation-bar checkbox, or `null` when not reported. */
   readonly navbarVisible: boolean | null;
   /** Staged 2D ViewCube checkbox, or `null` when not reported. */
@@ -280,6 +336,10 @@ export interface ConceptPreferencesPlan {
     | 'invalid_recovery_seconds'
     | 'invalid_crosshair_size'
     | 'invalid_pickbox_size'
+    | 'invalid_aperture_size'
+    | 'invalid_grip_size'
+    | 'invalid_grip_obj_limit'
+    | 'invalid_snap_spacing'
     | null;
 }
 
@@ -303,6 +363,10 @@ export interface ConceptPreferencesStagedSettings {
   readonly hoverPreview: boolean | null;
   readonly crosshairSizeText: string | null;
   readonly pickboxSizeText: string | null;
+  readonly apertureSizeText: string | null;
+  readonly gripSizeText: string | null;
+  readonly gripObjLimitText: string | null;
+  readonly snapSpacingText: string | null;
   readonly navbarVisible: boolean | null;
   readonly viewCubeIn2d: boolean | null;
   readonly viewCubeIn3d: boolean | null;
@@ -354,6 +418,38 @@ export function parseCrosshairSize(text: string): number | null {
 /** Parse the pickbox size text as whole pixels in 1..50. */
 export function parsePickboxSize(text: string): number | null {
   return parseBoundedIntegerText(text, PICKBOX_SIZE_MIN, PICKBOX_SIZE_MAX);
+}
+
+/** Parse the aperture box text as whole pixels in 1..50. */
+export function parseApertureSize(text: string): number | null {
+  return parseBoundedIntegerText(text, APERTURE_SIZE_MIN, APERTURE_SIZE_MAX);
+}
+
+/** Parse the grip square text as whole pixels in 1..255. */
+export function parseGripSize(text: string): number | null {
+  return parseBoundedIntegerText(text, GRIP_SIZE_MIN, GRIP_SIZE_MAX);
+}
+
+/** Parse the grip display limit as whole objects in 0..32767. */
+export function parseGripObjLimit(text: string): number | null {
+  return parseBoundedIntegerText(text, GRIP_OBJ_LIMIT_MIN, GRIP_OBJ_LIMIT_MAX);
+}
+
+/** Parse the snap spacing text as a finite positive drawing-unit spacing. */
+export function parseSnapSpacing(text: string): number | null {
+  return parseRealText(text, { min: SNAP_SPACING_MIN, max: SNAP_SPACING_MAX });
+}
+
+/** Read a strictly finite positive snap spacing within the field bounds. */
+export function settingsSnapSpacing(value: unknown): number | null {
+  if (typeof value !== 'number') return null;
+  if (!Number.isFinite(value) || value <= 0 || value > SNAP_SPACING_MAX) return null;
+  return value;
+}
+
+/** Format an optional numeric setting as exact text without inventing a default. */
+export function optionalNumberText(value: number | null | undefined): string | null {
+  return value === null || value === undefined ? null : String(value);
 }
 
 export function settingsBoundedInteger(

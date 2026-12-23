@@ -41,12 +41,15 @@ import {
   conceptPreferencesWrites,
   resetConceptWorkspace,
   THEME_SETTING,
+  withConceptPreferencesApertureSizeText,
   withConceptPreferencesAxes,
   withConceptPreferencesAutoSave,
   withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
+  withConceptPreferencesGripObjLimitText,
+  withConceptPreferencesGripSizeText,
   withConceptPreferencesHoverPreview,
   withConceptPreferencesLargeToolIcons,
   withConceptPreferencesMsaaMode,
@@ -55,6 +58,7 @@ import {
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSelectionHighlight,
   withConceptPreferencesSettings,
+  withConceptPreferencesSnapSpacingText,
   withConceptPreferencesSnapEnabled,
   withConceptPreferencesSnapHints,
   withConceptPreferencesSupportPaths,
@@ -114,6 +118,10 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   hoverPreview: null,
   crosshairSize: null,
   pickboxSize: null,
+  apertureSize: null,
+  gripSize: null,
+  gripObjLimit: null,
+  snapSpacing: null,
   navbarVisible: null,
   viewCubeIn2d: null,
   viewCubeIn3d: null,
@@ -318,6 +326,10 @@ interface PreferencesPageControls {
   readonly onHoverPreview: (value: boolean) => void;
   readonly onCrosshairSizeText: (value: string) => void;
   readonly onPickboxSizeText: (value: string) => void;
+  readonly onApertureSizeText: (value: string) => void;
+  readonly onGripSizeText: (value: string) => void;
+  readonly onGripObjLimitText: (value: string) => void;
+  readonly onSnapSpacingText: (value: string) => void;
   readonly onSupportPaths: (paths: readonly string[]) => void;
   readonly canPick: boolean;
   readonly onFontsDirOverride: (value: string) => void;
@@ -364,6 +376,10 @@ function renderPage(
           onSnapHints={controls.onSnapHints}
           onSnapEnabled={controls.onSnapEnabled}
           onHoverPreview={controls.onHoverPreview}
+          onApertureSizeText={controls.onApertureSizeText}
+          onGripSizeText={controls.onGripSizeText}
+          onGripObjLimitText={controls.onGripObjLimitText}
+          onSnapSpacingText={controls.onSnapSpacingText}
         />
       );
     case 'files':
@@ -523,12 +539,16 @@ function PreferencesWindow() {
     }
     const planned = conceptPreferencesWrites(draft, baseline);
     if (planned.error !== null) {
-      const key = planned.error === 'invalid_recovery_seconds'
-        ? 'concept.preferences.error.invalid_interval'
-        : planned.error === 'invalid_crosshair_size'
-          ? 'concept.preferences.error.invalid_crosshair_size'
-          : 'concept.preferences.error.invalid_pickbox_size';
-      setError(t(key));
+      const errorKey = {
+        invalid_recovery_seconds: 'concept.preferences.error.invalid_interval',
+        invalid_crosshair_size: 'concept.preferences.error.invalid_crosshair_size',
+        invalid_pickbox_size: 'concept.preferences.error.invalid_pickbox_size',
+        invalid_aperture_size: 'concept.preferences.error.invalid_aperture_size',
+        invalid_grip_size: 'concept.preferences.error.invalid_grip_size',
+        invalid_grip_obj_limit: 'concept.preferences.error.invalid_grip_obj_limit',
+        invalid_snap_spacing: 'concept.preferences.error.invalid_snap_spacing',
+      } as const;
+      setError(t(errorKey[planned.error]));
       return;
     }
     if (planned.writes.length === 0) {
@@ -589,6 +609,10 @@ function PreferencesWindow() {
     onHoverPreview: value => setDraft(current => withConceptPreferencesHoverPreview(current, value)),
     onCrosshairSizeText: value => setDraft(current => withConceptPreferencesCrosshairSizeText(current, value)),
     onPickboxSizeText: value => setDraft(current => withConceptPreferencesPickboxSizeText(current, value)),
+    onApertureSizeText: value => setDraft(current => withConceptPreferencesApertureSizeText(current, value)),
+    onGripSizeText: value => setDraft(current => withConceptPreferencesGripSizeText(current, value)),
+    onGripObjLimitText: value => setDraft(current => withConceptPreferencesGripObjLimitText(current, value)),
+    onSnapSpacingText: value => setDraft(current => withConceptPreferencesSnapSpacingText(current, value)),
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
     canPick,
     onFontsDirOverride: value => setDraft(current => withConceptPreferencesFontsDirOverride(current, value)),

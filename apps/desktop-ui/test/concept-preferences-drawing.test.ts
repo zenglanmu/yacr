@@ -56,6 +56,10 @@ function snapshot(overrides = {}) {
     grid: true,
     crosshairPercent: 60,
     pickboxSize: 12,
+    apertureSize: 10,
+    gripSize: 5,
+    gripObjLimit: 100,
+    snapSpacing: 0.5,
     axes: true,
     selectionHighlight: false,
     snapHints: true,
@@ -210,6 +214,10 @@ test('read-back adopts all three drawing values into the draft', () => {
     grid: false,
     crosshairPercent: 75,
     pickboxSize: 25,
+    apertureSize: 10,
+    gripSize: 5,
+    gripObjLimit: 100,
+    snapSpacing: 0.5,
   }));
   assert.equal(adopted.grid, false);
   assert.equal(adopted.crosshairSizeText, '75');
@@ -838,8 +846,13 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
     'concept.preferences.drawing.pickbox_size',
     'concept.preferences.drawing.cursor_grid_hint',
     'concept.preferences.drawing.display_helpers',
+    'concept.preferences.drawing.selection_grips_snap',
     'concept.preferences.error.invalid_crosshair_size',
     'concept.preferences.error.invalid_pickbox_size',
+    'concept.preferences.error.invalid_aperture_size',
+    'concept.preferences.error.invalid_grip_size',
+    'concept.preferences.error.invalid_grip_obj_limit',
+    'concept.preferences.error.invalid_snap_spacing',
   ];
   for (const key of keys) {
     assert.ok(zh[key], `zh-CN ${key} exists`);
@@ -856,7 +869,19 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
   assert.equal(en['concept.preferences.drawing.show_grid'], 'Show Grid');
   assert.equal(zh['concept.preferences.drawing.display_helpers'], '显示辅助');
   assert.equal(en['concept.preferences.drawing.display_helpers'], 'Display helpers');
-  for (const field of ['axes', 'selectionHighlight', 'snapHints', 'snapEnabled', 'hoverPreview']) {
+  assert.equal(zh['concept.preferences.drawing.selection_grips_snap'], '选择、夹点与捕捉');
+  assert.equal(en['concept.preferences.drawing.selection_grips_snap'], 'Selection, Grips & Snapping');
+  for (const field of [
+    'axes',
+    'selectionHighlight',
+    'snapHints',
+    'snapEnabled',
+    'hoverPreview',
+    'apertureSize',
+    'gripSize',
+    'gripObjLimit',
+    'snapSpacing',
+  ]) {
     for (const prefix of ['options.field.', 'options.help.']) {
       const key = `${prefix}${field}`;
       assert.ok(zh[key], `zh-CN ${key} exists`);
@@ -870,6 +895,10 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
   assert.ok(en['options.unit.percent']);
   assert.ok(zh['options.unit.pixel']);
   assert.ok(en['options.unit.pixel']);
+  assert.ok(zh['options.unit.objects']);
+  assert.ok(en['options.unit.objects']);
+  assert.ok(zh['options.unit.drawing_units']);
+  assert.ok(en['options.unit.drawing_units']);
 
   const css = await readModule('domains/concept/concept-preferences.css');
   assert.match(css, /\.concept-preferences__unit\s*\{/);

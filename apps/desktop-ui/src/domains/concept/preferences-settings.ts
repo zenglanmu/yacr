@@ -16,17 +16,21 @@ import {
   sameSupportPaths,
 } from '../../options/options-files.ts';
 import {
+  APERTURE_SIZE_SETTING,
   AXES_SETTING,
   CROSSHAIR_SIZE_SETTING,
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  GRIP_OBJ_LIMIT_SETTING,
+  GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
+  SNAP_SPACING_SETTING,
   SNAP_ENABLED_SETTING,
   SNAP_HINTS_SETTING,
   THEME_SETTING,
@@ -92,6 +96,14 @@ export function conceptPreferenceWriteVisible(
       return mapped.crosshairSize === write.value;
     case PICKBOX_SIZE_SETTING:
       return mapped.pickboxSize === write.value;
+    case APERTURE_SIZE_SETTING:
+      return mapped.apertureSize === write.value;
+    case GRIP_SIZE_SETTING:
+      return mapped.gripSize === write.value;
+    case GRIP_OBJ_LIMIT_SETTING:
+      return mapped.gripObjLimit === write.value;
+    case SNAP_SPACING_SETTING:
+      return mapped.snapSpacing === write.value;
     case NAVBAR_VISIBLE_SETTING: {
       const value = settings?.[NAVBAR_VISIBLE_SETTING];
       return typeof value === 'boolean' && value === write.value;

@@ -12,25 +12,33 @@ import {
   supportPathsPayload,
 } from '../../options/options-files.ts';
 import {
+  APERTURE_SIZE_SETTING,
   AXES_SETTING,
   CROSSHAIR_SIZE_SETTING,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  GRIP_OBJ_LIMIT_SETTING,
+  GRIP_SIZE_SETTING,
   HOVER_PREVIEW_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   SELECTION_HIGHLIGHT_SETTING,
+  SNAP_SPACING_SETTING,
   SNAP_ENABLED_SETTING,
   SNAP_HINTS_SETTING,
   VIEW_CUBE_IN_2D_SETTING,
   VIEW_CUBE_IN_3D_SETTING,
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
+  parseApertureSize,
   parseCrosshairSize,
+  parseGripObjLimit,
+  parseGripSize,
   parsePickboxSize,
   parseRecoverySeconds,
+  parseSnapSpacing,
   themePreferenceWrite,
 } from './preferences-draft-defaults.ts';
 import type {
@@ -232,6 +240,50 @@ export function conceptPreferencesWrites(
       key: HOVER_PREVIEW_SETTING,
       value: draft.hoverPreview,
     });
+  }
+  if (baseline.apertureSize !== null && draft.apertureSizeText !== null) {
+    const aperture = parseApertureSize(draft.apertureSizeText);
+    if (aperture === null) return { writes: [], error: 'invalid_aperture_size' };
+    if (aperture !== baseline.apertureSize) {
+      writes.push({
+        field: APERTURE_SIZE_SETTING,
+        key: APERTURE_SIZE_SETTING,
+        value: aperture,
+      });
+    }
+  }
+  if (baseline.gripSize !== null && draft.gripSizeText !== null) {
+    const gripSize = parseGripSize(draft.gripSizeText);
+    if (gripSize === null) return { writes: [], error: 'invalid_grip_size' };
+    if (gripSize !== baseline.gripSize) {
+      writes.push({
+        field: GRIP_SIZE_SETTING,
+        key: GRIP_SIZE_SETTING,
+        value: gripSize,
+      });
+    }
+  }
+  if (baseline.gripObjLimit !== null && draft.gripObjLimitText !== null) {
+    const gripLimit = parseGripObjLimit(draft.gripObjLimitText);
+    if (gripLimit === null) return { writes: [], error: 'invalid_grip_obj_limit' };
+    if (gripLimit !== baseline.gripObjLimit) {
+      writes.push({
+        field: GRIP_OBJ_LIMIT_SETTING,
+        key: GRIP_OBJ_LIMIT_SETTING,
+        value: gripLimit,
+      });
+    }
+  }
+  if (baseline.snapSpacing !== null && draft.snapSpacingText !== null) {
+    const snapSpacing = parseSnapSpacing(draft.snapSpacingText);
+    if (snapSpacing === null) return { writes: [], error: 'invalid_snap_spacing' };
+    if (snapSpacing !== baseline.snapSpacing) {
+      writes.push({
+        field: SNAP_SPACING_SETTING,
+        key: SNAP_SPACING_SETTING,
+        value: snapSpacing,
+      });
+    }
   }
   return { writes, error: null };
 }
