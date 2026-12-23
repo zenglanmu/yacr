@@ -669,3 +669,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   Dashes 列改为真实线型下拉，选项来自 host `currentProperties.linetypeOptions`（过滤
   ByLayer/ByBlock），经 `setProperty(layer,'linetype',...)` 写入并重读；缺失选项/符号
   时禁用不造假；编辑/过滤时安全关闭行内颜色与重命名编辑器。
+
+### 6.21 第二十二轮（2026-12-23）
+
+- **Outliner 重命名快捷**：真实分组行名称双击或聚焦名称按 F2 进入现有行内重命名
+  （自动全选、Enter 提交、Escape 取消）；双击只选择一次不折叠，输入/按钮内 F2 不触发；
+  无 GROUPEDIT/非分组行保持原行为。
+- **Scenes 面板右键菜单**：真实场景行右键提供恢复、更新（仅活动场景）、重命名、删除
+  （菜单内确认阶段）；右键不改 active，菜单含键盘/焦点/点击外关闭与禁用中性提示；
+  与 Scene Tabs 菜单复用同一模型。
