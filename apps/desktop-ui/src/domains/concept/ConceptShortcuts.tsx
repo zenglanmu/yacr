@@ -16,6 +16,8 @@ import { isTextEntryTarget } from '../../defaults.ts';
 import { focusInfoCenterSearch } from '../../components/InfoCenter.tsx';
 import { currentDomain } from '../store.ts';
 import { conceptShortcut } from './shortcuts.ts';
+import { openConceptHelpDialog } from './help-dialog.ts';
+import { instructorHelpCommand } from './instructor-panel.ts';
 import { shortcutOverridesSnapshot, subscribeConceptShortcuts } from './shortcut-overrides.ts';
 
 function typingTarget(target: EventTarget | null): boolean {
@@ -61,9 +63,26 @@ export function ConceptShortcuts() {
         gripDragActive: status?.gripDrag === true,
       };
     };
+    const openHelpForActiveTool = () => {
+      // Only a live tool key that maps to a real catalog command deep-links;
+      // every other active tool opens the plain Help Center list.
+      const tool = latest.current.status?.tool ?? null;
+      const command = instructorHelpCommand(tool);
+      if (command === null) openConceptHelpDialog();
+      else openConceptHelpDialog(command);
+    };
     const onKeyDownCapture = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.shiftKey !== true) return;
+      if (event.defaultPrevented) return;
+      if (event.key !== 'F1' && event.shiftKey !== true) return;
       const result = conceptShortcut(event, contextFor(event));
+      if (result.kind === 'help') {
+        // F1 is a function key: the browser and the shared shell would claim
+        // its default, so open the local Help Center before either sees it.
+        event.preventDefault();
+        event.stopPropagation();
+        openHelpForActiveTool();
+        return;
+      }
       if (result.kind !== 'search') return;
       // The shell's command-line type-ahead listens on the bubble phase and
       // would otherwise steal a printable Shift chord; claim the search press
@@ -88,6 +107,13 @@ export function ConceptShortcuts() {
         // never enter the command funnel. A missing or hidden box is a no-op.
         event.preventDefault();
         focusInfoCenterSearch();
+        return;
+      }
+      if (result.kind === 'help') {
+        // Fallback for an F1 the capture pass did not claim: open the same
+        // local Help Center and never treat F1 as a command.
+        event.preventDefault();
+        openHelpForActiveTool();
         return;
       }
       // The shared admission is the authority: a command this build/carrier does

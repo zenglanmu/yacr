@@ -10,7 +10,8 @@
 // entry, open popup, terminal text step, grip drag or IME composition owns the
 // keyboard. The table assigns Offset to **F** and Orbit to **O**. Shift+S is
 // chrome-local (focus the title-bar search box) and never enters the bindable
-// command table.
+// command table. F1 is likewise chrome-local: it opens the local Help Center
+// and never enters the bindable command table.
 import type { AcceleratorContext } from '../../commands/accelerators.ts';
 import { shortcutCommandForKey, shortcutKeyFromEvent } from './shortcut-overrides.ts';
 
@@ -43,7 +44,22 @@ export type ConceptShortcut =
   | { readonly kind: 'command'; readonly command: string }
   | { readonly kind: 'select' }
   | { readonly kind: 'search' }
+  | { readonly kind: 'help' }
   | { readonly kind: 'none' };
+
+/**
+ * Whether this press is the concept-domain Help Center chord (F1).
+ *
+ * It requires the plain F1 key with no Ctrl/Alt/Meta modifier and declines
+ * while IME composition is involved. Shift is irrelevant on a function key.
+ * The caller still applies the shared typing/popup/text-step/grip-drag guards
+ * before acting on it.
+ */
+export function isConceptHelpShortcut(event: ConceptShortcutEvent = {}): boolean {
+  if (event.isComposing === true || event.keyCode === 229) return false;
+  if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return false;
+  return event.key === 'F1';
+}
 
 /**
  * Whether this press is the concept-domain search focus chord (Shift+S).
@@ -76,6 +92,7 @@ export function conceptShortcut(
   if (context.typing === true || context.popupOpen === true) return { kind: 'none' };
   if (context.textStep === true || context.gripDragActive === true) return { kind: 'none' };
   if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return { kind: 'none' };
+  if (isConceptHelpShortcut(event)) return { kind: 'help' };
   if (isConceptSearchShortcut(event)) return { kind: 'search' };
   const key = typeof event.key === 'string' ? event.key : '';
   if (key === ' ') return { kind: 'select' };

@@ -16,7 +16,14 @@ import {
   CONCEPT_TOOLBAR,
 } from '../src/domains/concept/toolbar.ts';
 import { CONCEPT_SHORTCUT_COMMANDS } from '../src/domains/concept/shortcut-commands.ts';
-import { CONCEPT_DEFAULT_SHORTCUTS } from '../src/domains/concept/shortcut-defaults.ts';
+import {
+  CONCEPT_DEFAULT_SHORTCUTS,
+  defaultCommandForKey,
+} from '../src/domains/concept/shortcut-defaults.ts';
+import {
+  conceptShortcut,
+  isConceptHelpShortcut,
+} from '../src/domains/concept/shortcuts.ts';
 import {
   CONCEPT_HELP_CATEGORIES,
   CONCEPT_HELP_ENTRIES,
@@ -34,6 +41,7 @@ import {
   resetConceptShortcutStoreForTests,
   setConceptShortcutStorageForTests,
   setShortcut,
+  shortcutCommandForKey,
   shortcutOverridesSnapshot,
   subscribeConceptShortcuts,
 } from '../src/domains/concept/shortcut-overrides.ts';
@@ -579,4 +587,94 @@ test('the Help Center window uses the measured desktop geometry and colors', asy
   assert.match(css, new RegExp(`background:\\s*${fx.detail.background}[\\s\\S]*?border:\\s*1px solid ${fx.detail.border}`));
   assert.match(css, new RegExp(`\\.concept-help__run \\{[\\s\\S]*?height:\\s*${fx.button.height}px[\\s\\S]*?background:\\s*${fx.button.background}`));
   assert.match(css, new RegExp(`\\.concept-help__run:disabled \\{[\\s\\S]*?background:\\s*${fx.button.disabledBackground}[\\s\\S]*?color:\\s*${fx.button.disabledText}`));
+});
+
+test('F1 resolves to the local Help Center without joining the command table', () => {
+  setConceptShortcutStorageForTests(null);
+  resetConceptShortcutStoreForTests();
+
+  assert.equal(isConceptHelpShortcut({ key: 'F1' }), true);
+  assert.equal(isConceptHelpShortcut({ key: 'F1', shiftKey: true }), true);
+  assert.deepEqual(conceptShortcut({ key: 'F1' }), { kind: 'help' });
+  assert.deepEqual(conceptShortcut({ key: 'F1', shiftKey: true }), { kind: 'help' });
+  assert.deepEqual(
+    conceptShortcut({ key: 'F1' }, { toolActive: true }),
+    { kind: 'help' },
+    'an active tool keeps F1 as a Help press, not a capture-level command',
+  );
+
+  // F1 has no bindable row, no default row and no catalog command.
+  assert.equal(defaultCommandForKey('F1'), null);
+  assert.equal(shortcutCommandForKey('F1'), null);
+  assert.equal(Object.prototype.hasOwnProperty.call(CONCEPT_DEFAULT_SHORTCUTS, 'F1'), false);
+  assert.equal(CONCEPT_SHORTCUT_COMMANDS.some(entry => entry.command === 'F1'), false);
+  assert.equal(conceptHelpEntryForCommand('F1'), null);
+
+  // Every existing plain/shifted letter semantic stays untouched.
+  assert.deepEqual(conceptShortcut({ key: 'l' }), { kind: 'command', command: 'LINE' });
+  assert.deepEqual(conceptShortcut({ key: 'S', shiftKey: true }), { kind: 'search' });
+  assert.deepEqual(conceptShortcut({ key: 'Z', shiftKey: true }), { kind: 'command', command: 'FIT' });
+  assert.deepEqual(conceptShortcut({ key: ' ' }), { kind: 'select' });
+
+  setConceptShortcutStorageForTests(undefined);
+  resetConceptShortcutStoreForTests();
+});
+
+test('F1 declines modifiers, IME and keyboard-owning contexts', () => {
+  const chord = { key: 'F1' };
+
+  assert.equal(isConceptHelpShortcut({ ...chord, ctrlKey: true }), false);
+  assert.equal(isConceptHelpShortcut({ ...chord, metaKey: true }), false);
+  assert.equal(isConceptHelpShortcut({ ...chord, altKey: true }), false);
+  assert.equal(isConceptHelpShortcut({ ...chord, isComposing: true }), false);
+  assert.equal(isConceptHelpShortcut({ ...chord, keyCode: 229 }), false);
+  assert.equal(isConceptHelpShortcut({ key: 'F2' }), false);
+  assert.equal(isConceptHelpShortcut({ key: 'f1' }), false);
+  assert.equal(isConceptHelpShortcut({}), false);
+
+  assert.deepEqual(conceptShortcut({ ...chord, ctrlKey: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ ...chord, metaKey: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ ...chord, altKey: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ ...chord, isComposing: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut({ ...chord, keyCode: 229 }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut(chord, { typing: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut(chord, { popupOpen: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut(chord, { textStep: true }), { kind: 'none' });
+  assert.deepEqual(conceptShortcut(chord, { gripDragActive: true }), { kind: 'none' });
+});
+
+test('ConceptShortcuts claims F1 in capture and opens the local Help Center', async () => {
+  const source = await readModule('domains/concept/ConceptShortcuts.tsx');
+  assert.ok(source.includes("import { openConceptHelpDialog } from './help-dialog.ts';"));
+  assert.ok(source.includes("import { instructorHelpCommand } from './instructor-panel.ts';"));
+  assert.ok(source.includes("if (event.key !== 'F1' && event.shiftKey !== true) return;"));
+
+  const capture = source.slice(
+    source.indexOf('const onKeyDownCapture'),
+    source.indexOf('const onKeyDown ='),
+  );
+  assert.ok(capture.includes("result.kind === 'help'"));
+  assert.ok(capture.includes('event.preventDefault()'), 'the browser default is suppressed');
+  assert.ok(capture.includes('event.stopPropagation()'), 'the shared shell never sees F1');
+  assert.ok(capture.includes('openHelpForActiveTool()'));
+  assert.equal(capture.includes('submitCommand'), false, 'F1 dispatches no command');
+  assert.equal(capture.includes('canCommand'), false, 'F1 never asks command admission');
+  // The Shift+S capture branch keeps its existing behavior.
+  assert.ok(capture.includes("result.kind !== 'search'"));
+  assert.ok(capture.includes('focusInfoCenterSearch()'));
+
+  // A real tool deep-link is used only through the existing mapping helper;
+  // an unmapped tool opens the plain home list with no argument.
+  assert.ok(source.includes('const command = instructorHelpCommand(tool);'));
+  assert.ok(source.includes('if (command === null) openConceptHelpDialog();'));
+  assert.ok(source.includes('else openConceptHelpDialog(command);'));
+  assert.equal(source.includes("openConceptHelpDialog('LINE')"), false);
+
+  // Both listeners are still removed on unmount and no direct host call exists.
+  assert.ok(source.includes("window.removeEventListener('keydown', onKeyDownCapture, true)"));
+  assert.ok(source.includes("window.removeEventListener('keydown', onKeyDown)"));
+  assert.equal(source.includes('invoke('), false);
+  assert.equal(source.includes("'cad_command'"), false);
+  assert.equal(source.includes('runCommand('), false);
+  assert.doesNotMatch(source, SOURCE_BANNED);
 });
