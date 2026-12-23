@@ -78,7 +78,7 @@ test('Zoom Window sits in the navigate run between Zoom Out and Zoom Extents', (
   // The bar keeps Search first and Extension Manager last; the groups stay in
   // the documented order.
   assert.deepEqual(CONCEPT_TOP_TOOLBAR.map(group => group.id), [
-    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'extensions',
+    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'services', 'extensions',
   ]);
   assert.equal(TOP_ITEMS[0].id, 'concept.search');
   assert.equal(TOP_ITEMS.at(-1).id, 'concept.extensions');

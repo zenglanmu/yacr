@@ -73,6 +73,32 @@ const TOP_EXTENSIONS: RibbonItem = {
 };
 
 /**
+ * The two service entries the reference Getting Started bar shows between the
+ * navigation run and Extension Manager. Neither has a host seam in this build,
+ * so both are the shared disabled `RibbonPendingItem`: the same rows the
+ * Window services and Extensions menus carry, with the neutral
+ * "unavailable in this version" sentence and no dispatch token. They are
+ * top-bar rows only and stay out of the left tool column, the command catalog,
+ * the shortcut table and Help Center.
+ */
+export const CONCEPT_WAREHOUSE_3D_ID = 'WAREHOUSE3D';
+export const CONCEPT_EXTENSION_WAREHOUSE_ID = 'EXTENSIONWAREHOUSE';
+
+export const CONCEPT_WAREHOUSE_3D_ITEM: RibbonPendingItem = Object.freeze({
+  id: CONCEPT_WAREHOUSE_3D_ID,
+  labelKey: 'concept.tool.warehouse_3d',
+  icon: 'open',
+  pendingKey: 'concept.pending.kernel',
+});
+
+export const CONCEPT_EXTENSION_WAREHOUSE_ITEM: RibbonPendingItem = Object.freeze({
+  id: CONCEPT_EXTENSION_WAREHOUSE_ID,
+  labelKey: 'concept.tool.extension_warehouse',
+  icon: 'open',
+  pendingKey: 'concept.pending.kernel',
+});
+
+/**
  * The id of the one shared `ZOOM WINDOW` item (`VIEW_ZOOM_WINDOW_ITEM`). The
  * View navigate panel, the View menu, the Large Tool Set camera group and the
  * Getting Started top bar all reuse that exact item (label, icon, hint and
@@ -315,9 +341,15 @@ function topGroup(id: string, items: readonly RibbonItem[]): ConceptTopToolbarGr
  * `ZOOM WINDOW` admission and still stays out of the display catalog (the
  * command is an argument form of the `ZOOM` selector).
  *
+ * The services run (3D Warehouse, Extension Warehouse) sits between the
+ * navigation run and the live Extension Manager row. Both service rows are
+ * disabled pending items with the neutral unavailable sentence: they are
+ * visible for layout parity and never run anything.
+ *
  * Search | Select | Erase, Line, Arc, Rectangle | Push/Pull, Offset, Move,
  * Rotate, Scale, Mirror | Tape Measure, Paint Bucket | Orbit, Pan, Zoom In,
- * Zoom Out, Zoom Window, Zoom Extents | Extension Manager.
+ * Zoom Out, Zoom Window, Zoom Extents | 3D Warehouse, Extension Warehouse |
+ * Extension Manager.
  */
 export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.freeze([
   topGroup('search', [TOP_SEARCH]),
@@ -350,6 +382,7 @@ export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.fre
     viewNavigateItem(CONCEPT_TOP_ZOOM_WINDOW_ID),
     toolbarItem('concept.camera', 'FIT'),
   ]),
+  topGroup('services', [CONCEPT_WAREHOUSE_3D_ITEM, CONCEPT_EXTENSION_WAREHOUSE_ITEM]),
   topGroup('extensions', [TOP_EXTENSIONS]),
 ]);
 

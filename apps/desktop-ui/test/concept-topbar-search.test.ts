@@ -46,7 +46,7 @@ test('the Getting Started top bar starts with the shared Search action row', () 
 
   // The order behind Search stays the documented tool sequence.
   assert.deepEqual(CONCEPT_TOP_TOOLBAR.map(group => group.id), [
-    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'extensions',
+    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'services', 'extensions',
   ]);
   assert.equal(TOP_ITEMS[0], search);
   assert.equal(TOP_ITEMS[1].id, 'concept.select');

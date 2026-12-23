@@ -11,11 +11,13 @@ import assert from 'node:assert/strict';
 import { HOST_NAMES, readCatalog, readCss, readModule } from './helpers.ts';
 import {
   CONCEPT_TOOLBAR,
+  CONCEPT_EXTENSION_WAREHOUSE_ID,
   CONCEPT_TOOL_ICON_PX,
   CONCEPT_TOOL_ICON_PX_LARGE,
   CONCEPT_TOP_TOOLBAR,
   CONCEPT_TOP_SEARCH_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
+  CONCEPT_WAREHOUSE_3D_ID,
   conceptToolbarGroupHidden,
 } from '../src/domains/concept/toolbar.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -52,6 +54,8 @@ const TOP_ITEMS = CONCEPT_TOP_TOOLBAR.flatMap(group => [...group.items]);
 const TOP_ONLY_IDS = new Set([
   CONCEPT_TOP_SEARCH_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
+  CONCEPT_WAREHOUSE_3D_ID,
+  CONCEPT_EXTENSION_WAREHOUSE_ID,
 ]);
 
 function rule(css, selector) {
@@ -64,7 +68,7 @@ function rule(css, selector) {
 
 test('the Getting Started top bar is the documented order over real toolbar rows', () => {
   assert.deepEqual(CONCEPT_TOP_TOOLBAR.map(group => group.id), [
-    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'extensions',
+    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'services', 'extensions',
   ]);
   assert.deepEqual(TOP_ITEMS.map(item => item.id), [
     CONCEPT_TOP_SEARCH_ID,
@@ -73,6 +77,7 @@ test('the Getting Started top bar is the documented order over real toolbar rows
     'PRESSPULL', 'OFFSET', 'MOVE', 'ROTATE', 'SCALE', 'MIRROR',
     'DIST', 'MATERIALS',
     'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT',
+    CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID,
     CONCEPT_TOP_EXTENSIONS_ID,
   ]);
   assert.equal(CONCEPT_TOP_TOOLBAR.at(-1).id, 'extensions', 'Extension Manager is the rightmost group');
@@ -96,18 +101,27 @@ test('the Getting Started top bar is the documented order over real toolbar rows
   assert.equal(CONCEPT_TOOL_ICON_PX_LARGE, 24);
 });
 
-test('every top-bar item is a real dispatch and none is pending', () => {
+test('every top-bar item is a real dispatch except the two known disabled service rows', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
   for (const id of ['CUTCLIP', 'COPYCLIP', 'PASTECLIP']) knownCommands.add(id);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set(Object.values(SHELL_ACTIONS));
+  const allowedPending = new Set([CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID]);
+  const pendingSeen = [];
   for (const item of TOP_ITEMS) {
-    assert.equal(item.pendingKey, undefined, `${item.id} must not be a pending row`);
     const tokens = [
       typeof item.command === 'string' ? item.command : null,
       typeof item.standardView === 'string' ? item.standardView : null,
       typeof item.action === 'string' ? item.action : null,
     ].filter(value => value !== null);
+    if (item.pendingKey !== undefined) {
+      assert.ok(allowedPending.has(item.id), `${item.id} is not one of the two known disabled service rows`);
+      assert.equal(item.pendingKey, 'concept.pending.kernel', `${item.id} carries the shared neutral sentence`);
+      assert.equal(tokens.length, 0, `${item.id} must not pretend to dispatch`);
+      assert.equal(item.variants, undefined, `${item.id} carries no dropdown`);
+      pendingSeen.push(item.id);
+      continue;
+    }
     assert.equal(tokens.length, 1, `${item.id} must carry exactly one dispatch token`);
     if (typeof item.command === 'string') {
       // A typed argument form (`ZOOM WINDOW`) carries no catalog row of its
@@ -135,6 +149,11 @@ test('every top-bar item is a real dispatch and none is pending', () => {
       assert.ok(actions.has(item.action), `${item.id}: unknown shell action ${item.action}`);
     }
   }
+  assert.deepEqual(
+    [...new Set(pendingSeen)].sort(),
+    [CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_WAREHOUSE_3D_ID].sort(),
+    'only the two known service rows are disabled in the top bar',
+  );
 });
 
 test('toolbar preference hide rules map each column group and gettingStarted', () => {

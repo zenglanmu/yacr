@@ -17,6 +17,7 @@ import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { CONCEPT_TRAY } from './tray.ts';
 import { conceptTrayMenuItemId, conceptTrayPanelAction } from './tray-menu.ts';
 import { SECTION_PLANE_ITEM } from './section-menu.ts';
+import { CONCEPT_EXTENSION_WAREHOUSE_ITEM, CONCEPT_WAREHOUSE_3D_ITEM } from './toolbar.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
@@ -203,7 +204,7 @@ const WINDOW_SERVICES = panel('concept.window.services', 'concept.section.servic
   // The 2026 Help documents two service entries between Preferences and the
   // component dialogs. Neither service has a host seam in this build, so both
   // rows are disabled with the shared neutral sentence.
-  pending('WAREHOUSE3D', 'concept.tool.warehouse_3d', 'open'),
+  CONCEPT_WAREHOUSE_3D_ITEM,
   pending('COLLABORATIONBAR', 'concept.tool.collaboration_bar', 'palette'),
 ]);
 
@@ -231,7 +232,7 @@ const EXTENSIONS = panel('concept.extensions.manage', 'concept.section.extension
   // this build. Its concept-specific action token opens that page without
   // duplicating the shared File > Plugins action in another menu.
   { id: 'EXTENSIONMANAGER', labelKey: 'concept.tool.extension_manager', icon: 'plugins', action: SHELL_ACTIONS.conceptExtensionManager },
-  pending('EXTENSIONWAREHOUSE', 'concept.tool.extension_warehouse', 'open'),
+  CONCEPT_EXTENSION_WAREHOUSE_ITEM,
 ]);
 
 const HELP = panel('concept.help.about', 'concept.section.about', [

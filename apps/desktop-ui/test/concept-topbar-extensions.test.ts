@@ -10,9 +10,13 @@ import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 import {
   CONCEPT_TOOLBAR,
+  CONCEPT_EXTENSION_WAREHOUSE_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
   CONCEPT_TOP_TOOLBAR,
+  CONCEPT_WAREHOUSE_3D_ID,
 } from '../src/domains/concept/toolbar.ts';
+import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
+import { conceptHelpEntryForCommand } from '../src/domains/concept/help.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { CONCEPT_SHORTCUTS } from '../src/domains/concept/shortcut-defaults.ts';
@@ -47,11 +51,13 @@ test('the Getting Started top bar ends with the shared Extension Manager action 
 
   // The bar keeps the documented Search | tools | Extension Manager order.
   assert.deepEqual(CONCEPT_TOP_TOOLBAR.map(group => group.id), [
-    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'extensions',
+    'search', 'select', 'draw', 'edit', 'measure', 'navigate', 'services', 'extensions',
   ]);
   assert.equal(TOP_ITEMS[0].id, 'concept.search');
   assert.equal(TOP_ITEMS.at(-1), extensions);
-  assert.equal(TOP_ITEMS.at(-2).id, 'FIT', 'Extension Manager follows the navigation row');
+  assert.equal(TOP_ITEMS.at(-2).id, CONCEPT_EXTENSION_WAREHOUSE_ID, 'Extension Manager follows the services run');
+  assert.equal(TOP_ITEMS.at(-3).id, CONCEPT_WAREHOUSE_3D_ID);
+  assert.equal(TOP_ITEMS.at(-4).id, 'FIT', 'the services run follows Zoom Extents');
 });
 
 test('Extension Manager stays out of the left tool column, command catalog and shortcut table', () => {
@@ -68,18 +74,70 @@ test('Extension Manager stays out of the left tool column, command catalog and s
   const shortcutCommands = new Set(Object.values(CONCEPT_SHORTCUTS));
   assert.equal(shortcutCommands.has(CONCEPT_TOP_EXTENSIONS_ID), false);
   assert.equal(shortcutCommands.has('conceptExtensionManager'), false);
+  // The two disabled service rows are likewise invisible to the left column,
+  // the catalog, the shortcut table and Help Center.
+  for (const id of [CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID]) {
+    assert.equal(TOOL_ITEMS.some(item => item.id === id), false, `${id} must stay out of CONCEPT_TOOLBAR`);
+    assert.equal(catalogIds.has(id), false, `${id} has no command`);
+    assert.equal(shortcutCommands.has(id), false, `${id} is not bindable`);
+    assert.equal(conceptHelpEntryForCommand(id), null, `${id} has no Help Center entry`);
+  }
 });
 
-test('the top bar carries only the two real top-only actions and no warehouse or layout fake button', () => {
+test('the top bar carries only the two real top-only actions and the two known disabled service rows', () => {
   const topActions = TOP_ITEMS.filter(item => typeof item.action === 'string').map(item => item.action).sort();
   // `select` is the existing active-tool action; the two `concept*` rows are
   // the only top-only actions added for Search / Extension Manager.
   assert.deepEqual(topActions, ['conceptExtensionManager', 'conceptSearch', 'select']);
   const ids = new Set(TOP_ITEMS.map(item => item.id));
-  for (const id of ['EXTENSIONWAREHOUSE', '3DWAREHOUSE', 'WAREHOUSE', 'LAYOUT', 'EXTENSIONMANAGER']) {
+  for (const id of ['3DWAREHOUSE', 'WAREHOUSE', 'LAYOUT', 'EXTENSIONMANAGER']) {
     assert.equal(ids.has(id), false, `${id} must not become a top-bar row`);
   }
-  assert.equal(TOP_ITEMS.some(item => item.pendingKey !== undefined), false, 'no pending row in the top bar');
+  const pending = TOP_ITEMS.filter(item => item.pendingKey !== undefined);
+  assert.deepEqual(
+    pending.map(item => item.id),
+    [CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID],
+    'only the two known service rows are disabled anywhere in the top bar',
+  );
+  assert.deepEqual([...new Set(pending.map(item => item.id))].sort(), [
+    CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_WAREHOUSE_3D_ID,
+  ].sort());
+  for (const item of pending) {
+    assert.equal(item.pendingKey, 'concept.pending.kernel', `${item.id} carries the shared neutral sentence`);
+    for (const key of ['command', 'action', 'standardView', 'viewPreset', 'variants', 'hintKey']) {
+      assert.equal(item[key], undefined, `${item.id} must not carry ${key}`);
+    }
+  }
+  // Every other top-bar row keeps exactly one real dispatch token.
+  for (const item of TOP_ITEMS) {
+    if (item.pendingKey !== undefined) continue;
+    const tokens = [
+      typeof item.command === 'string' ? item.command : null,
+      typeof item.standardView === 'string' ? item.standardView : null,
+      typeof item.action === 'string' ? item.action : null,
+    ].filter(value => value !== null);
+    assert.equal(tokens.length, 1, `${item.id} must carry exactly one dispatch token`);
+  }
+});
+
+test('the two disabled service rows reuse the exact menu definitions', () => {
+  const top3d = TOP_ITEMS.find(item => item.id === CONCEPT_WAREHOUSE_3D_ID);
+  const topExtension = TOP_ITEMS.find(item => item.id === CONCEPT_EXTENSION_WAREHOUSE_ID);
+  assert.ok(top3d);
+  assert.ok(topExtension);
+  assert.equal(top3d.labelKey, 'concept.tool.warehouse_3d');
+  assert.equal(top3d.icon, 'open');
+  assert.equal(topExtension.labelKey, 'concept.tool.extension_warehouse');
+  assert.equal(topExtension.icon, 'open');
+
+  const services = CONCEPT_MENUS
+    .find(tab => tab.id === 'window')
+    ?.panels.find(panel => panel.id === 'concept.window.services');
+  const extensions = CONCEPT_MENUS
+    .find(tab => tab.id === 'extensions')
+    ?.panels.find(panel => panel.id === 'concept.extensions.manage');
+  assert.equal(services?.items.find(item => item.id === 'WAREHOUSE3D'), top3d);
+  assert.equal(extensions?.items.find(item => item.id === 'EXTENSIONWAREHOUSE'), topExtension);
 });
 
 test('the Extension Manager row dispatches the existing conceptExtensionManager shell action to the real Plugins page', async () => {
@@ -89,6 +147,14 @@ test('the Extension Manager row dispatches the existing conceptExtensionManager 
   assert.ok(top.includes('itemEnabled(shell, item)'));
   assert.equal(top.includes('invoke('), false, 'no direct host call');
   assert.ok(top.includes('CONCEPT_TOP_TOOLBAR.map'));
+  // A disabled row renders the shared disabled state without a click handler.
+  assert.ok(top.includes("enabled ? '' : 'is-disabled'"));
+  assert.ok(top.includes("aria-disabled={enabled ? undefined : 'true'}"));
+  assert.ok(top.includes('title={tooltips ? title : undefined}'));
+  assert.ok(top.includes('conceptToolTooltip(enabled ? label : unavailable(t, item, shell), shortcut)'));
+  assert.equal(top.includes('documentOpen'), false, 'disabled rows render with or without a document');
+  assert.equal(top.includes('WAREHOUSE'), false, 'no bespoke warehouse handler');
+  assert.equal(top.includes('warehouse'), false, 'no bespoke warehouse handler');
 
   const ribbon = await readModule('components/Ribbon.tsx');
   const actionBranch = ribbon.indexOf('if (item.action) return shell.runAction(item.action);');
@@ -97,6 +163,10 @@ test('the Extension Manager row dispatches the existing conceptExtensionManager 
   assert.ok(commandBranch > 0);
   assert.ok(actionBranch < commandBranch, 'the action token is checked before any command');
   assert.ok(ribbon.includes('return item.action ? true'));
+  assert.ok(
+    ribbon.includes('if (item.pendingKey !== undefined) return item.pendingText ?? t(item.pendingKey);'),
+    'a pending row has no dispatch token, so the shared gate disables it and shows its neutral title',
+  );
 
   const shell = await readModule('shell/shell-value.ts');
   assert.ok(shell.includes("import { openOptionsDialog } from '../options/open-options.ts';"));
@@ -126,11 +196,18 @@ test('the Extension Manager button labels are the existing neutral Extensions co
   const en = await readCatalog('en');
   assert.equal(zh['concept.tool.extension_manager'], '扩展管理器');
   assert.equal(en['concept.tool.extension_manager'], 'Extension Manager');
+  assert.equal(zh['concept.pending.kernel'], '此版本中不可用。');
+  assert.equal(en['concept.pending.kernel'], 'Not available in this version.');
   for (const catalog of [zh, en]) {
     for (const item of TOP_ITEMS) {
       const label = catalog[item.labelKey];
       assert.ok(label, `missing ${item.labelKey}`);
       assert.doesNotMatch(label, BANNED_COPY, `${item.labelKey} carries brand or developer wording`);
+      if (item.pendingKey !== undefined) {
+        const unavailable = catalog[item.pendingKey];
+        assert.ok(unavailable, `missing ${item.pendingKey}`);
+        assert.doesNotMatch(unavailable, BANNED_COPY, `${item.pendingKey} carries brand or developer wording`);
+      }
     }
   }
   const sourceTop = await readModule('domains/concept/ConceptTopToolbar.tsx');
