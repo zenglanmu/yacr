@@ -864,3 +864,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
     替换** overrides（空 shortcuts 清空；非法整档拒绝并显示局部错误，不改现有覆盖）；
   - 复用现有存储 key/version 1 与 setShortcut 冲突规则；无新命令/IPC/Rust；真实文件
     选择/保存未做人工验收，仅 anchor download 能力探针与 Node 测试。
+
+### 6.44 第四十五轮（2026-12-23）
+
+- **outliner.ts 拆分**：行模型/命令构建/行名称键盘 helper 分别抽到 `outliner-rows.ts`、
+  `outliner-commands.ts`、`outliner-navigation.ts`，`outliner.ts` 813→525 行；43 个
+  具名导出经 re-export 保持兼容，命令/行为/顺序零变更。
