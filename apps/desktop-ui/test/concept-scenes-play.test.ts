@@ -232,6 +232,25 @@ test('Play Animation disables conflicting edits while Stop stays usable', async 
   assert.ok(body.includes('? t(\'concept.scenes.stop\')'));
 });
 
+test('the play timer keeps the shared local interval and is still disabled while playing', async () => {
+  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const component = await readModule('domains/concept/ScenePlayInterval.tsx');
+  const body = panel.slice(panel.indexOf('export function ScenesBody()'));
+
+  // The Scenes body binds the shared-store hook; the interval component owns
+  // the subscription and the timer still reads the latest valid ref.
+  assert.ok(body.includes('useScenePlayInterval()'));
+  assert.ok(body.includes('disabled={playing}'));
+  assert.ok(body.includes('scenePlayDelayTimeoutMs(playDelayRef.current)'));
+  assert.ok(component.includes('useSyncExternalStore('));
+  assert.ok(component.includes('subscribeScenePlayDelay,'));
+  assert.ok(component.includes('disabled={disabled}'));
+  assert.ok(!panel.includes('localStorage'));
+  // Saving one local interval never issues a document or host command.
+  assert.ok(!component.includes('submitCommand'));
+  assert.ok(!component.includes('invoke('));
+});
+
 test('playback cleanup covers buttons, tabs, closing the tray and document switches', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));

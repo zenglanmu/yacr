@@ -90,6 +90,8 @@ test('the dialog keeps its public entry and mounts the extracted display modules
     '../../i18n.ts',
     '../../icons.tsx',
     './ConceptModelInfoControls.tsx',
+    './ScenePlayInterval.tsx',
+    './scene-play-delay.ts',
   ]);
   assert.deepEqual(importsOf(sidebar), ['../../i18n.ts', './model-info.ts', 'react']);
   for (const [name, source] of [
@@ -116,7 +118,9 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   }
 
   // The display modules own no state and never reach the shell, a command
-  // funnel, IPC or persistence.
+  // funnel, IPC or persistence. Animation's Scene Delay is the one real local
+  // control here: it subscribes through the shared Scenes interval hook while
+  // Classifications and Geo-location stay display-only.
   for (const [name, source] of [
     ['ConceptModelInfoControls.tsx', controls],
     ['ConceptModelInfoStaticPages.tsx', staticPages],
@@ -136,6 +140,22 @@ test('the dialog keeps its public entry and mounts the extracted display modules
     ]) {
       assert.ok(!source.includes(forbidden), `${name} must stay display-only: ${forbidden}`);
     }
+  }
+  assert.ok(staticPages.includes('useScenePlayInterval()'));
+  const afterAnimation = staticPages.slice(
+    staticPages.indexOf('export function ClassificationsPage'),
+  );
+  for (const forbidden of [
+    'useScenePlayInterval',
+    'useState',
+    'useEffect',
+    'useSyncExternalStore',
+    'useRef',
+  ]) {
+    assert.ok(
+      !afterAnimation.includes(forbidden),
+      `ClassificationsPage and GeoPage must stay display-only: ${forbidden}`,
+    );
   }
 
   // The sidebar receives the selection/focus wiring instead of reading the

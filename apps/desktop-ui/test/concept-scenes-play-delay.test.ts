@@ -20,16 +20,20 @@ import {
   SCENE_PLAY_DELAY_STORAGE_VERSION,
   clampScenePlayDelayMs,
   formatScenePlayDelaySeconds,
+  getScenePlayDelayMs,
   isValidScenePlayDelayMs,
   parseScenePlayDelayInput,
   parseStoredScenePlayDelayMs,
   readStoredScenePlayDelayMs,
+  resetScenePlayDelayStoreForTests,
   resetScenePlayDelayStorageForTests,
   scenePlayDelayMsFromSeconds,
   scenePlayDelaySeconds,
   scenePlayDelayTimeoutMs,
   serializeScenePlayDelayMs,
+  setScenePlayDelayMs,
   setScenePlayDelayStorageForTests,
+  subscribeScenePlayDelay,
   writeStoredScenePlayDelayMs,
 } from '../src/domains/concept/scene-play-delay.ts';
 
@@ -219,6 +223,96 @@ test('storage reads and writes are safe and never rewrite a bad stored value', (
   }
 });
 
+test('the shared local delay store notifies every subscriber and never writes bad input', () => {
+  resetScenePlayDelayStorageForTests();
+  resetScenePlayDelayStoreForTests();
+  const storage = makeStorage();
+  setScenePlayDelayStorageForTests(storage);
+  resetScenePlayDelayStoreForTests();
+  try {
+    // The first read seeds the shared value from the versioned storage entry.
+    assert.equal(getScenePlayDelayMs(), 1500);
+    const seen = [];
+    const unsubscribe = subscribeScenePlayDelay(() => {
+      seen.push(getScenePlayDelayMs());
+    });
+
+    assert.equal(setScenePlayDelayMs(2000), true);
+    assert.equal(getScenePlayDelayMs(), 2000);
+    assert.deepEqual(seen, [2000]);
+    assert.equal(
+      storage.map.get(SCENE_PLAY_DELAY_STORAGE_KEY),
+      '{"version":1,"delayMs":2000}',
+    );
+
+    // The same value is persisted again without waking subscribers.
+    assert.equal(setScenePlayDelayMs(2000), true);
+    assert.deepEqual(seen, [2000]);
+
+    // Invalid input changes nothing, notifies nobody and writes nothing.
+    for (const invalid of [0, 499, 750, 5001, Number.NaN, '2000', null, undefined]) {
+      assert.equal(setScenePlayDelayMs(invalid), false, String(invalid));
+      assert.equal(getScenePlayDelayMs(), 2000);
+    }
+    assert.deepEqual(seen, [2000]);
+    assert.equal(
+      storage.map.get(SCENE_PLAY_DELAY_STORAGE_KEY),
+      '{"version":1,"delayMs":2000}',
+    );
+
+    // Two subscribers see the same value; unsubscribing one leaves the other.
+    const other = [];
+    const offOther = subscribeScenePlayDelay(() => {
+      other.push(getScenePlayDelayMs());
+    });
+    assert.equal(setScenePlayDelayMs(3500), true);
+    assert.deepEqual(seen, [2000, 3500]);
+    assert.deepEqual(other, [3500]);
+    unsubscribe();
+    offOther();
+    assert.equal(setScenePlayDelayMs(1000), true);
+    assert.deepEqual(seen, [2000, 3500]);
+    assert.deepEqual(other, [3500]);
+
+    // A bad stored payload falls back to 1.5 seconds on a fresh store and is
+    // never rewritten by the read.
+    storage.map.set(SCENE_PLAY_DELAY_STORAGE_KEY, '{"version":1,"delayMs":750}');
+    resetScenePlayDelayStoreForTests();
+    assert.equal(getScenePlayDelayMs(), 1500);
+    assert.equal(
+      storage.map.get(SCENE_PLAY_DELAY_STORAGE_KEY),
+      '{"version":1,"delayMs":750}',
+    );
+
+    // A stored valid value seeds a fresh store.
+    storage.map.set(SCENE_PLAY_DELAY_STORAGE_KEY, serializeScenePlayDelayMs(3000));
+    resetScenePlayDelayStoreForTests();
+    assert.equal(getScenePlayDelayMs(), 3000);
+  } finally {
+    resetScenePlayDelayStorageForTests();
+    resetScenePlayDelayStoreForTests();
+  }
+
+  // A throwing storage keeps the in-memory value and silently refuses the
+  // persisted copy; invalid input is still rejected first.
+  const throwing = {
+    getItem() { throw new Error('blocked'); },
+    setItem() { throw new Error('blocked'); },
+  };
+  setScenePlayDelayStorageForTests(throwing);
+  resetScenePlayDelayStoreForTests();
+  try {
+    assert.equal(getScenePlayDelayMs(), 1500);
+    assert.equal(setScenePlayDelayMs(2500), true);
+    assert.equal(getScenePlayDelayMs(), 2500);
+    assert.equal(setScenePlayDelayMs(750), false);
+    assert.equal(getScenePlayDelayMs(), 2500);
+  } finally {
+    resetScenePlayDelayStorageForTests();
+    resetScenePlayDelayStoreForTests();
+  }
+});
+
 test('the Scenes panel exposes a real editable interval next to Play and arms timers with the current value', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
@@ -245,11 +339,13 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   // The interval state, handlers and field markup live in the display module;
   // the body only binds them to the Play button's `playing` flag and the timer.
   for (const needle of [
-    'readStoredScenePlayDelayMs()',
-    'const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());',
+    'const playDelayMs = useSyncExternalStore(',
+    'subscribeScenePlayDelay,',
+    'getScenePlayDelayMs,',
     'const [playDelayDraft, setPlayDelayDraft] = useState(',
     'const [playDelayError, setPlayDelayError] = useState(false);',
     'const playDelayRef = useRef(playDelayMs);',
+    'const [syncedDelayMs, setSyncedDelayMs] = useState(playDelayMs);',
     'playDelayRef.current = playDelayMs;',
     'className="concept-scenespanel__play-interval"',
     'className="concept-scenespanel__play-interval-label"',
@@ -306,9 +402,11 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(change.indexOf('if (!parsed.ok) {') < change.indexOf('setPlayDelayError(true);'));
   assert.ok(change.indexOf('setPlayDelayError(true);') < change.indexOf('return;'));
   assert.ok(change.indexOf('return;') < change.indexOf('setPlayDelayError(false);'));
-  assert.ok(change.indexOf('setPlayDelayError(false);') < change.indexOf('setPlayDelayMs(parsed.delayMs);'));
-  assert.ok(change.indexOf('playDelayRef.current = parsed.delayMs;') < change.indexOf('writeStoredScenePlayDelayMs(parsed.delayMs);'));
-  assert.equal(change.split('writeStoredScenePlayDelayMs(').length - 1, 1);
+  assert.ok(change.indexOf('setPlayDelayError(false);') < change.indexOf('setSyncedDelayMs(parsed.delayMs);'));
+  assert.ok(change.indexOf('setSyncedDelayMs(parsed.delayMs);') < change.indexOf('playDelayRef.current = parsed.delayMs;'));
+  assert.ok(change.indexOf('playDelayRef.current = parsed.delayMs;') < change.indexOf('setScenePlayDelayMs(parsed.delayMs);'));
+  assert.equal(change.split('setScenePlayDelayMs(').length - 1, 1);
+  assert.ok(!change.includes('writeStoredScenePlayDelayMs'));
 
   // Blur, Enter on a valid draft and Escape keep their exact re-normalization
   // branch in the same handler module.
@@ -336,10 +434,10 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     component.indexOf('\n  return {\n    draft: playDelayDraft,'),
   );
   assert.ok(reset.length > 0);
-  assert.ok(reset.includes('setPlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);'));
+  assert.ok(reset.includes('setSyncedDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);'));
   assert.ok(reset.includes('playDelayRef.current = DEFAULT_SCENE_PLAY_DELAY_MS;'));
   assert.ok(reset.includes('setPlayDelayDraft(formatScenePlayDelaySeconds(DEFAULT_SCENE_PLAY_DELAY_MS));'));
-  assert.ok(reset.includes('writeStoredScenePlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);'));
+  assert.ok(reset.includes('setScenePlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);'));
 
   // The input and Reset are disabled while playing, so no value can change
   // between arming an already scheduled frame and playing it.
@@ -386,8 +484,11 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
 
   // The one local key and all storage access live in the helper; it cannot
   // reach the command funnel or another storage.
-  assert.ok(component.includes('readStoredScenePlayDelayMs'));
-  assert.ok(component.includes('writeStoredScenePlayDelayMs'));
+  assert.ok(component.includes('getScenePlayDelayMs'));
+  assert.ok(component.includes('subscribeScenePlayDelay'));
+  assert.ok(component.includes('setScenePlayDelayMs'));
+  assert.ok(!component.includes('readStoredScenePlayDelayMs'));
+  assert.ok(!component.includes('writeStoredScenePlayDelayMs'));
   assert.ok(!component.includes('localStorage'));
   assert.ok(!component.includes('sessionStorage'));
   assert.ok(!component.includes("invoke('"));
@@ -399,6 +500,11 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(helper.includes('catch {'));
   assert.ok(helper.includes('storage.getItem(SCENE_PLAY_DELAY_STORAGE_KEY)'));
   assert.ok(helper.includes('storage.setItem('));
+  assert.ok(helper.includes('export function getScenePlayDelayMs(): number'));
+  assert.ok(helper.includes('export function subscribeScenePlayDelay('));
+  assert.ok(helper.includes('export function setScenePlayDelayMs(delayMs: unknown): boolean'));
+  assert.ok(helper.includes('writeStoredScenePlayDelayMs(delayMs);'));
+  assert.ok(helper.includes('export function resetScenePlayDelayStoreForTests(): void'));
   assert.ok(!helper.includes('sessionStorage'));
   assert.ok(!helper.includes("invoke('"));
   assert.ok(!helper.includes('cad_set_setting'));

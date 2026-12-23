@@ -187,11 +187,12 @@ test('the play interval control keeps its own state and the body binds it next t
   assert.match(component, /export function ScenePlayInterval\(/);
   assert.match(component, /export function useScenePlayInterval\(/);
   assert.ok(component.includes(
-    'const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());',
+    'const playDelayMs = useSyncExternalStore(\n    subscribeScenePlayDelay,\n    getScenePlayDelayMs,\n    getScenePlayDelayMs,\n  );',
   ));
   assert.ok(component.includes('const [playDelayDraft, setPlayDelayDraft] = useState('));
   assert.ok(component.includes('const [playDelayError, setPlayDelayError] = useState(false);'));
   assert.ok(component.includes('const playDelayRef = useRef(playDelayMs);'));
+  assert.ok(component.includes('const [syncedDelayMs, setSyncedDelayMs] = useState(playDelayMs);'));
   assert.ok(component.includes('playDelayRef.current = playDelayMs;'));
   for (const handler of [
     'const changePlayDelay = (raw: string) => {',

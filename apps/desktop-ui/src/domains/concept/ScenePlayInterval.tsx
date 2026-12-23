@@ -1,9 +1,9 @@
 // The Scenes panel play-interval control, split out of
 // `ConceptScenesPanel.tsx` so the tray body stays under the code-file ceiling.
 // The body keeps the playback timer and queue and only reads the interval ref
-// every time it arms a frame; this module owns the local interval state,
-// validation, storage write and the display component.
-import { useRef, useState } from 'react';
+// every time it arms a frame; this module owns the shared-store subscription,
+// validation and the display component while the delay helper owns storage.
+import { useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
 import { useI18n } from '../../context.ts';
 import {
@@ -12,9 +12,10 @@ import {
   MIN_SCENE_PLAY_DELAY_MS,
   SCENE_PLAY_DELAY_STEP_MS,
   formatScenePlayDelaySeconds,
+  getScenePlayDelayMs,
   parseScenePlayDelayInput,
-  readStoredScenePlayDelayMs,
-  writeStoredScenePlayDelayMs,
+  setScenePlayDelayMs,
+  subscribeScenePlayDelay,
 } from './scene-play-delay.ts';
 
 interface ScenePlayIntervalProps {
@@ -31,20 +32,34 @@ interface ScenePlayIntervalProps {
  * The local Play interval state and handlers.
  *
  * The interval lives in this browser profile only: a lazy read is safe under
- * StrictMode (no write), and the ref carries the latest valid value into each
- * timer without waiting for a render. Valid drafts take effect immediately
- * inside the page and on disk; invalid drafts keep the current interval and
- * write nothing. Blur, Enter on a valid draft or Escape re-normalizes the
- * visible field, and Reset returns to the default in state, ref, draft and
- * storage.
+ * StrictMode (no write), and the shared store holds the one value that both
+ * this control and Model Info > Animation read. The ref carries the latest
+ * valid value into each timer without waiting for a render. Valid drafts take
+ * effect immediately in every mounted control and on disk; invalid drafts keep
+ * the current interval and write nothing. Blur, Enter on a valid draft or
+ * Escape re-normalizes the visible field, and Reset returns to the default in
+ * the shared store, ref, draft and storage.
  */
 export function useScenePlayInterval() {
-  const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());
+  const playDelayMs = useSyncExternalStore(
+    subscribeScenePlayDelay,
+    getScenePlayDelayMs,
+    getScenePlayDelayMs,
+  );
   const [playDelayDraft, setPlayDelayDraft] = useState(
     () => formatScenePlayDelaySeconds(playDelayMs),
   );
   const [playDelayError, setPlayDelayError] = useState(false);
   const playDelayRef = useRef(playDelayMs);
+  const [syncedDelayMs, setSyncedDelayMs] = useState(playDelayMs);
+  // Another mounted control changed the shared value: show it here at once.
+  // A draft typed in this instance records the same value first, so its raw
+  // text stays until blur/Enter/Escape normalization.
+  if (syncedDelayMs !== playDelayMs) {
+    setSyncedDelayMs(playDelayMs);
+    setPlayDelayDraft(formatScenePlayDelaySeconds(playDelayMs));
+    setPlayDelayError(false);
+  }
   playDelayRef.current = playDelayMs;
 
   /** A valid draft takes effect immediately, inside this page and on disk. */
@@ -58,9 +73,9 @@ export function useScenePlayInterval() {
       return;
     }
     setPlayDelayError(false);
-    setPlayDelayMs(parsed.delayMs);
+    setSyncedDelayMs(parsed.delayMs);
     playDelayRef.current = parsed.delayMs;
-    writeStoredScenePlayDelayMs(parsed.delayMs);
+    setScenePlayDelayMs(parsed.delayMs);
   };
   /** Blur, Enter on a valid draft or Escape re-normalizes the visible field. */
   const normalizePlayDelayDraft = () => {
@@ -77,11 +92,11 @@ export function useScenePlayInterval() {
     }
   };
   const resetPlayDelay = () => {
-    setPlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);
+    setSyncedDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);
     playDelayRef.current = DEFAULT_SCENE_PLAY_DELAY_MS;
     setPlayDelayDraft(formatScenePlayDelaySeconds(DEFAULT_SCENE_PLAY_DELAY_MS));
     setPlayDelayError(false);
-    writeStoredScenePlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);
+    setScenePlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);
   };
 
   return {

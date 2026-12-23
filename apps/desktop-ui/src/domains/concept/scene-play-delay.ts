@@ -1,9 +1,12 @@
-// Local playback interval for the Scenes panel's Play Animation control.
+// Local playback interval shared by the Scenes panel's Play Animation control
+// and Model Info > Animation's Scene Delay field.
 //
 // This is an application-owned preference for this browser profile only: the
 // single `localStorage` entry `yacr.concept.scenePlayDelay` remembers how long
 // the panel waits between two scene restores. It is not part of the document,
-// not a host setting and never crosses the command boundary.
+// not a host setting and never crosses the command boundary. Both mounted
+// controls subscribe to the same in-memory value below, so an edit in one is
+// visible in the other without a reload.
 //
 // The stored payload is untrusted input. Only the current version with a valid
 // millisecond value in the allowed range and step is accepted; anything else
@@ -47,11 +50,13 @@ let injectedStorage: ScenePlayDelayStorage | null | undefined;
 /** Test hook: replace the storage with a fake (or `null` to disable it). */
 export function setScenePlayDelayStorageForTests(storage: ScenePlayDelayStorage | null): void {
   injectedStorage = storage;
+  cachedDelayMs = null;
 }
 
 /** Test hook: go back to resolving the host `localStorage`. */
 export function resetScenePlayDelayStorageForTests(): void {
   injectedStorage = undefined;
+  cachedDelayMs = null;
 }
 
 function resolveStorage(): ScenePlayDelayStorage | null {
@@ -206,4 +211,65 @@ export function writeStoredScenePlayDelayMs(
   } catch {
     return false;
   }
+}
+
+/** Listeners of the shared in-memory delay (one per mounted control). */
+type ScenePlayDelayListener = () => void;
+
+const scenePlayDelayListeners = new Set<ScenePlayDelayListener>();
+
+/**
+ * The last valid delay handed to or read for the shared store. `null` means
+ * the first read has not happened yet; it is filled lazily from storage.
+ */
+let cachedDelayMs: number | null = null;
+
+function currentScenePlayDelayMs(): number {
+  if (cachedDelayMs === null) {
+    cachedDelayMs = readStoredScenePlayDelayMs(resolveStorage());
+  }
+  return cachedDelayMs;
+}
+
+function notifyScenePlayDelay(): void {
+  for (const listener of [...scenePlayDelayListeners]) listener();
+}
+
+/** The current valid local delay shared by every mounted control. */
+export function getScenePlayDelayMs(): number {
+  return currentScenePlayDelayMs();
+}
+
+/**
+ * Subscribe to changes of the shared local delay; every mounted control uses
+ * this so an edit in one surface reaches the other immediately.
+ */
+export function subscribeScenePlayDelay(listener: ScenePlayDelayListener): () => void {
+  scenePlayDelayListeners.add(listener);
+  return () => {
+    scenePlayDelayListeners.delete(listener);
+  };
+}
+
+/**
+ * Apply one valid local delay: update the shared value, notify every
+ * subscriber and then persist it through the versioned storage helper.
+ *
+ * Invalid input changes nothing, notifies nobody and writes nothing. A storage
+ * failure leaves the in-memory value in effect and is a silent no-op for the
+ * persisted copy, matching a direct `writeStoredScenePlayDelayMs` call.
+ */
+export function setScenePlayDelayMs(delayMs: unknown): boolean {
+  if (!isValidScenePlayDelayMs(delayMs)) return false;
+  const previous = currentScenePlayDelayMs();
+  cachedDelayMs = delayMs;
+  if (previous !== delayMs) notifyScenePlayDelay();
+  writeStoredScenePlayDelayMs(delayMs);
+  return true;
+}
+
+/** Test hook: forget the cached value and every subscriber. */
+export function resetScenePlayDelayStoreForTests(): void {
+  cachedDelayMs = null;
+  scenePlayDelayListeners.clear();
 }
