@@ -45,6 +45,7 @@ const NO_SETTINGS = Object.freeze({
   navbarVisible: null,
   viewCubeIn2d: null,
   viewCubeIn3d: null,
+  wgpuBackend: null,
 });
 
 function restoreDefaults() {
@@ -137,6 +138,7 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     navbarVisible: false,
     viewCubeIn2d: true,
     viewCubeIn3d: false,
+    wgpuBackend: 'vulkan',
   };
   const draft = resetConceptWorkspace(kept);
 
@@ -156,7 +158,9 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     navbarVisible: false,
     viewCubeIn2d: true,
     viewCubeIn3d: false,
+    wgpuBackend: 'vulkan',
   });
+  assert.equal(draft.wgpuBackend, 'vulkan', 'Reset Workspace keeps the root graphics backend');
   off();
   restoreDefaults();
 });

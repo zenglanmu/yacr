@@ -24,6 +24,7 @@ import {
   RECOVERY_SECONDS_MAX,
   RECOVERY_INTERVAL_SETTING,
   SUPPORT_FILE_SEARCH_PATHS_KEY,
+  WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   addConceptPreferencesSupportPath,
   conceptPreferencesAutoSaveEnabled,
@@ -50,6 +51,7 @@ import {
   withConceptPreferencesSupportPaths,
   withConceptPreferencesViewCubeIn2d,
   withConceptPreferencesViewCubeIn3d,
+  withConceptPreferencesWgpuBackend,
   withConceptPreferencesZoomWheel,
 } from '../src/domains/concept/preferences-draft.ts';
 import {
@@ -72,6 +74,7 @@ function makeSettings(overrides = {}) {
     navbarVisible: true,
     viewCubeIn2d: true,
     viewCubeIn3d: true,
+    wgpuBackend: 'auto',
     ...overrides,
   });
 }
@@ -88,6 +91,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     navbarVisible: false,
     viewCubeIn2d: true,
     viewCubeIn3d: false,
+    wgpu_backend: 'vulkan',
   }), {
     recoverySeconds: 90,
     zoomWheel: true,
@@ -99,6 +103,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     navbarVisible: false,
     viewCubeIn2d: true,
     viewCubeIn3d: false,
+    wgpuBackend: 'vulkan',
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: 0,
@@ -111,6 +116,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     navbarVisible: true,
     viewCubeIn2d: false,
     viewCubeIn3d: true,
+    wgpu_backend: 'dx12',
   }), {
     recoverySeconds: 0,
     zoomWheel: false,
@@ -122,6 +128,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     navbarVisible: true,
     viewCubeIn2d: false,
     viewCubeIn3d: true,
+    wgpuBackend: 'dx12',
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: RECOVERY_SECONDS_MAX,
@@ -137,6 +144,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   for (const invalid of [-1, 3601, 1.5, 'abc', null, true]) {
     assert.equal(
@@ -200,6 +208,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
 });
 
@@ -250,6 +259,7 @@ test('the draft seeds from real settings and only changed keys become writes', (
     navbarVisible: true,
     viewCubeIn2d: true,
     viewCubeIn3d: true,
+    wgpuBackend: 'auto',
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -315,6 +325,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.deepEqual(draft, {
@@ -329,6 +340,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
@@ -341,6 +353,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
   assert.equal(withConceptPreferencesNavbarVisible(draft, true), draft);
   assert.equal(withConceptPreferencesViewCubeIn2d(draft, true), draft);
   assert.equal(withConceptPreferencesViewCubeIn3d(draft, true), draft);
+  assert.equal(withConceptPreferencesWgpuBackend(draft, 'vulkan'), draft);
   assert.deepEqual(addConceptPreferencesSupportPath(draft, '/opt/a'), { draft, error: null });
   assert.equal(removeConceptPreferencesSupportPath(draft, 0), draft);
   assert.equal(moveConceptPreferencesSupportPathUp(draft, 0), draft);
@@ -438,6 +451,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       zoomWheel: true,
       formatNoticeEnabled: false,
       supportPaths: ['/opt/x', '/opt/y'],
+      wgpuBackend: 'dx12',
     })),
     {
       largeToolIcons: true,
@@ -451,6 +465,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       navbarVisible: true,
       viewCubeIn2d: true,
       viewCubeIn3d: true,
+      wgpuBackend: 'dx12',
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -473,6 +488,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     navbarVisible: false,
     viewCubeIn2d: false,
     viewCubeIn3d: true,
+    wgpuBackend: 'vulkan',
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -486,6 +502,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     navbarVisible: false,
     viewCubeIn2d: false,
     viewCubeIn3d: true,
+    wgpuBackend: 'vulkan',
   });
 });
 
@@ -529,6 +546,17 @@ test('write visibility compares each key exactly, including path order and absen
     conceptPreferenceWriteVisible({ supportFileSearchPaths: ['/opt/b', '/opt/a', 2] }, paths),
     false,
   );
+
+  const backendWrite = conceptPreferencesWrites(
+    withConceptPreferencesWgpuBackend(draft, 'vulkan'),
+    baseline,
+  ).writes[0];
+  assert.equal(backendWrite.field, WGPU_BACKEND_SETTING);
+  assert.equal(backendWrite.key, 'wgpu_backend');
+  assert.equal(backendWrite.value, 'vulkan');
+  assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'vulkan' }, backendWrite), true);
+  assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'auto' }, backendWrite), false);
+  assert.equal(conceptPreferenceWriteVisible({ wgpuBackend: 'vulkan' }, backendWrite), false);
 });
 
 test('settle retries waiting reads and confirms all changed keys', async () => {
@@ -619,6 +647,8 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(draftSource, /export const GRID_SETTING = 'grid';/);
   assert.match(draftSource, /export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';/);
   assert.match(draftSource, /export const PICKBOX_SIZE_SETTING = 'pickboxSize';/);
+  assert.match(draftSource, /export const WGPU_BACKEND_SETTING = 'wgpu_backend';/);
+  assert.match(draftSource, /snapshot\?\.\[WGPU_BACKEND_SETTING\]/);
   assert.match(draftSource, /export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';/);
   assert.match(draftSource, /snapshot\?\.\[RECOVERY_INTERVAL_SETTING\]/);
   assert.match(draftSource, /snapshot\?\.\[ZOOM_WHEEL_SETTING\]/);
@@ -636,6 +666,7 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(draftSource, /value: draft\.grid/);
   assert.match(draftSource, /value: crosshair/);
   assert.match(draftSource, /value: pickbox/);
+  assert.match(draftSource, /field: WGPU_BACKEND_SETTING,\s*\n\s*key: WGPU_BACKEND_SETTING,\s*\n\s*value: draft\.wgpuBackend,/);
   assert.doesNotMatch(draftSource, /invoke\(|localStorage|sessionStorage/);
 });
 
@@ -698,6 +729,8 @@ test('new Preferences setting copy is bilingual, placeholder-matched and unbrand
     'concept.preferences.files.move_down',
     'concept.preferences.files.duplicate_path',
     'concept.preferences.compatibility.invert_wheel_hint',
+    'concept.preferences.graphics.backend',
+    'concept.preferences.graphics.backend_hint',
   ];
   for (const key of keys) {
     assert.ok(zh[key], `zh-CN ${key} exists`);

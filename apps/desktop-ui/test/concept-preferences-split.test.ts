@@ -1,12 +1,12 @@
 // Concept Preferences window split structure (round 148).
 //
-// The static presentation pages (Accessibility, Applications, Graphics,
-// Template) and the shared DisabledCheck helper live in their own module. The
-// window keeps every piece of shared state (draft, baseline, load phase and
-// error, busy/confirm, selected page, focus refs) plus the live pages, the page
-// order, the sidebar and the footer. This suite pins that boundary, the named
-// exports and the one-way import so neither file grows back across the ceiling
-// or imports the other cyclically.
+// The static presentation pages (Accessibility, Applications, Template) and the
+// shared DisabledCheck helper live in their own module; Graphics is a live page
+// beside Drawing, Files and Workspace. The window keeps every piece of shared
+// state (draft, baseline, load phase and error, busy/confirm, selected page,
+// focus refs) plus the live pages, the page order, the sidebar and the footer.
+// This suite pins that boundary, the named exports and the one-way import so
+// neither file grows back across the ceiling or imports the other cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -16,6 +16,7 @@ const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not im
 test('the Preferences window keeps its public entry and mounts the extracted static pages', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
+  const graphics = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
   const host = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
 
   // The dialog host still reaches the window through its named export.
@@ -33,17 +34,19 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
     'AccessibilityPage',
     'ApplicationsPage',
     'DisabledCheck',
-    'GraphicsPage',
     'TemplatePage',
     'unavailable',
   ]);
-  for (const name of ['AccessibilityPage', 'ApplicationsPage', 'DisabledCheck', 'GraphicsPage', 'TemplatePage', 'unavailable']) {
+  for (const name of ['AccessibilityPage', 'ApplicationsPage', 'DisabledCheck', 'TemplatePage', 'unavailable']) {
     assert.match(pages, new RegExp(`export function ${name}\\(`), `${name} is a named export of the static pages`);
     assert.doesNotMatch(dialog, new RegExp(`function ${name}\\(`), `${name} is no longer defined in the window`);
   }
+  assert.match(graphics, /export function ConceptPreferencesGraphicsPage\(/);
+  assert.match(dialog, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
+  assert.doesNotMatch(pages, /function GraphicsPage\(/, 'Graphics is the live page module, not a static page');
   assert.match(dialog, /case 'accessibility': return <AccessibilityPage t=\{t\} \/>;/);
   assert.match(dialog, /case 'applications': return <ApplicationsPage t=\{t\} \/>;/);
-  assert.match(dialog, /case 'graphics': return <GraphicsPage t=\{t\} \/>;/);
+  assert.match(dialog, /case 'graphics':\s*\n\s*return \(\s*\n\s*<ConceptPreferencesGraphicsPage/);
   assert.match(dialog, /case 'template': return <TemplatePage t=\{t\} \/>;/);
   assert.doesNotMatch(pages, /function renderPage\(/);
 
@@ -81,11 +84,11 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   for (const key of [
     'concept.preferences.accessibility.axis_colors',
     'concept.preferences.applications.image_editor',
-    'concept.preferences.graphics.gpu_selection',
     'concept.preferences.template.list',
   ]) {
     assert.ok(pages.includes(key), `static page keeps ${key}`);
   }
+  assert.ok(graphics.includes('concept.preferences.graphics.gpu_selection'), 'Graphics keeps its disabled reference rows');
   assert.match(pages, /title=\{unavailable\(t\)\}/);
   assert.match(pages, /className="concept-preferences__group"/);
   assert.match(pages, /disabled/);
@@ -95,6 +98,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   for (const [name, source] of [
     ['ConceptPreferencesDialog.tsx', dialog],
     ['ConceptPreferencesStaticPages.tsx', pages],
+    ['ConceptPreferencesGraphicsPage.tsx', graphics],
   ]) {
     assert.doesNotMatch(source, BANNED, `${name} contains wording that must stay out of the UI`);
   }
@@ -133,6 +137,7 @@ test('the window keeps the shared Preferences state and the live page wiring', a
   for (const [name, path] of [
     ['ConceptPreferencesDrawingPage', './ConceptPreferencesDrawingPage.tsx'],
     ['ConceptPreferencesFilesPage', './ConceptPreferencesFilesPage.tsx'],
+    ['ConceptPreferencesGraphicsPage', './ConceptPreferencesGraphicsPage.tsx'],
     ['ConceptShortcutsPage', './ConceptShortcutsPage.tsx'],
     ['ConceptWorkspacePage', './ConceptWorkspacePage.tsx'],
   ]) {

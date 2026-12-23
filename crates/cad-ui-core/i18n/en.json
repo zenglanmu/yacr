@@ -4253,6 +4253,8 @@
   "concept.preferences.general.library": "Online model library",
   "concept.preferences.general.close_library": "Close online model library after download",
   "concept.preferences.graphics.settings": "Graphics Settings",
+  "concept.preferences.graphics.backend": "Graphics Backend",
+  "concept.preferences.graphics.backend_hint": "Changes take effect the next time the application starts.",
   "concept.preferences.graphics.multisample": "Multisample Anti-Aliasing",
   "concept.preferences.graphics.fast_feedback": "Use Fast Feedback",
   "concept.preferences.graphics.max_texture": "Use Maximum Texture Size",

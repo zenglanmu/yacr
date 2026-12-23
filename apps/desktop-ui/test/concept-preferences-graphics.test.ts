@@ -1,0 +1,345 @@
+// Preferences > Graphics real graphics-backend choice.
+//
+// `wgpu_backend` is a real root preference shared with the Options table:
+// the snapshot field and the write key are both snake_case and the closed token
+// list is `auto`, `vulkan`, `dx12`. The pure helper contracts are exercised
+// directly (strict reads, changed-token-only writes, read-back confirmation,
+// settle retries and the Workspace reset boundary); the React wiring is
+// source-checked because these suites run plain Node without a DOM.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog, readModule } from './helpers.ts';
+import {
+  WGPU_BACKEND_CHOICES,
+  WGPU_BACKEND_SETTING,
+  conceptPreferencesDraftDirty,
+  conceptPreferencesDraftFrom,
+  conceptPreferencesSettingsFrom,
+  conceptPreferencesWrites,
+  isWgpuBackend,
+  resetConceptWorkspace,
+  withConceptPreferencesSettings,
+  withConceptPreferencesWgpuBackend,
+} from '../src/domains/concept/preferences-draft.ts';
+import {
+  conceptPreferenceWriteVisible,
+  settleConceptPreferencesSettings,
+} from '../src/domains/concept/preferences-settings.ts';
+import {
+  conceptToolbarPrefsSnapshot,
+  resetConceptToolbarVisibility,
+  setConceptToolbarLargeIcons,
+  setConceptToolbarTooltips,
+} from '../src/domains/concept/toolbar-prefs.ts';
+import { WGPU_BACKENDS } from '../src/options/options-tables.ts';
+
+const TOOLBAR = Object.freeze({ hidden: [], largeIcons: false, tooltips: true });
+const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
+
+function snapshot(overrides = {}) {
+  return Object.freeze({
+    recoveryInterval: 90,
+    zoomWheel: false,
+    formatNoticeEnabled: true,
+    supportFileSearchPaths: ['/opt/a'],
+    grid: true,
+    crosshairPercent: 60,
+    pickboxSize: 12,
+    navbarVisible: true,
+    viewCubeIn2d: true,
+    viewCubeIn3d: true,
+    wgpu_backend: 'auto',
+    ...overrides,
+  });
+}
+
+function restoreDefaults() {
+  resetConceptToolbarVisibility();
+  setConceptToolbarLargeIcons(false);
+  setConceptToolbarTooltips(true);
+}
+
+test('the graphics backend reads the real wgpu_backend root key with a strict token list', () => {
+  assert.equal(WGPU_BACKEND_SETTING, 'wgpu_backend');
+  assert.deepEqual(WGPU_BACKENDS, ['auto', 'vulkan', 'dx12']);
+  assert.deepEqual(WGPU_BACKEND_CHOICES, WGPU_BACKENDS);
+
+  for (const token of WGPU_BACKENDS) {
+    assert.equal(isWgpuBackend(token), true);
+    assert.equal(conceptPreferencesSettingsFrom({ wgpu_backend: token }).wgpuBackend, token);
+  }
+  for (const invalid of ['metal', 'DX12', 'Vulkan', ' auto', 'auto ', '', 0, 1, true, null, undefined, {}, []]) {
+    assert.equal(isWgpuBackend(invalid), false, `${String(invalid)} is not a backend token`);
+    assert.equal(
+      conceptPreferencesSettingsFrom({ wgpu_backend: invalid }).wgpuBackend,
+      null,
+      `${String(invalid)} is unavailable rather than auto`,
+    );
+  }
+  assert.equal(conceptPreferencesSettingsFrom({}).wgpuBackend, null, 'a missing key is unavailable, never auto');
+  assert.equal(
+    conceptPreferencesSettingsFrom({ wgpuBackend: 'vulkan' }).wgpuBackend,
+    null,
+    'the camelCase name is not the read field',
+  );
+  assert.equal(conceptPreferencesSettingsFrom(null).wgpuBackend, null);
+});
+
+test('the draft seeds wgpu_backend and writes only a changed token', () => {
+  const baseline = conceptPreferencesSettingsFrom(snapshot());
+  assert.equal(baseline.wgpuBackend, 'auto');
+  const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
+  assert.equal(draft.wgpuBackend, 'auto');
+  assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
+  assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
+
+  const edited = withConceptPreferencesWgpuBackend(draft, 'vulkan');
+  assert.notEqual(edited, draft);
+  assert.equal(draft.wgpuBackend, 'auto', 'staging never mutates the old draft');
+  assert.equal(edited.wgpuBackend, 'vulkan');
+  assert.deepEqual(conceptPreferencesWrites(edited, baseline), {
+    writes: [{ field: WGPU_BACKEND_SETTING, key: 'wgpu_backend', value: 'vulkan' }],
+    error: null,
+  });
+  assert.equal(conceptPreferencesDraftDirty(edited, baseline, TOOLBAR), true);
+
+  assert.equal(withConceptPreferencesWgpuBackend(draft, 'auto'), draft);
+  assert.equal(withConceptPreferencesWgpuBackend(edited, 'vulkan'), edited);
+  for (const invalid of ['metal', 'DX12', '', ' dx12']) {
+    assert.equal(withConceptPreferencesWgpuBackend(draft, invalid), draft);
+  }
+  assert.deepEqual(conceptPreferencesWrites(edited, baseline).writes.length, 1);
+
+  const missing = conceptPreferencesSettingsFrom({});
+  const unavailable = conceptPreferencesDraftFrom(missing, TOOLBAR);
+  assert.equal(unavailable.wgpuBackend, null);
+  assert.equal(withConceptPreferencesWgpuBackend(unavailable, 'vulkan'), unavailable);
+  assert.deepEqual(conceptPreferencesWrites(unavailable, missing), { writes: [], error: null });
+  assert.equal(conceptPreferencesDraftDirty(unavailable, missing, TOOLBAR), false);
+  assert.deepEqual(
+    conceptPreferencesWrites(unavailable, baseline),
+    { writes: [], error: null },
+    'a known baseline never turns an unavailable draft into a write',
+  );
+});
+
+test('read-back confirmation requires the exact wgpu_backend string', () => {
+  const baseline = conceptPreferencesSettingsFrom(snapshot({ wgpu_backend: 'auto' }));
+  const edited = withConceptPreferencesWgpuBackend(conceptPreferencesDraftFrom(baseline, TOOLBAR), 'dx12');
+  const writes = conceptPreferencesWrites(edited, baseline).writes;
+  assert.equal(writes.length, 1);
+  const [write] = writes;
+  assert.equal(write.key, 'wgpu_backend');
+  assert.equal(write.value, 'dx12');
+
+  assert.equal(conceptPreferenceWriteVisible({ wgpu_backend: 'dx12' }, write), true);
+  for (const bad of [
+    { wgpu_backend: 'auto' },
+    { wgpu_backend: 'dx12 ' },
+    { wgpu_backend: 'DX12' },
+    { wgpu_backend: 'vulkan' },
+    { wgpu_backend: 12 },
+    { wgpu_backend: null },
+    { wgpuBackend: 'dx12' },
+    {},
+  ]) {
+    assert.equal(
+      conceptPreferenceWriteVisible(bad, write),
+      false,
+      `${JSON.stringify(bad)} is not the written token`,
+    );
+  }
+});
+
+test('settle retries waiting reads, confirms wgpu_backend and reports stale or failed', async () => {
+  const baseline = conceptPreferencesSettingsFrom(snapshot({ wgpu_backend: 'auto' }));
+  const edited = withConceptPreferencesWgpuBackend(conceptPreferencesDraftFrom(baseline, TOOLBAR), 'vulkan');
+  const writes = conceptPreferencesWrites(edited, baseline).writes;
+  assert.equal(writes.length, 1);
+
+  let reads = 0;
+  const invoke = async (command) => {
+    assert.equal(command, 'cad_settings');
+    reads += 1;
+    if (reads === 1) throw 'cad_waiting';
+    return reads === 2 ? { wgpu_backend: 'auto' } : { wgpu_backend: 'vulkan' };
+  };
+  const settled = await settleConceptPreferencesSettings(invoke, writes, {
+    attempts: 4,
+    delayMs: 0,
+    sleep: async () => {},
+  });
+  assert.equal(settled.kind, 'ok');
+  assert.equal(reads, 3);
+  assert.equal(settled.settings.wgpu_backend, 'vulkan');
+
+  const stale = await settleConceptPreferencesSettings(
+    async () => ({ wgpu_backend: 'auto' }),
+    writes,
+    { attempts: 2, delayMs: 0, sleep: async () => {} },
+  );
+  assert.equal(stale.kind, 'stale');
+  assert.equal(stale.settings.wgpu_backend, 'auto');
+
+  const failed = await settleConceptPreferencesSettings(
+    async () => { throw 'settings.read_failed'; },
+    writes,
+    { attempts: 2, delayMs: 0, sleep: async () => {} },
+  );
+  assert.deepEqual(failed, { kind: 'failed', error: 'settings.read_failed' });
+});
+
+test('Reset Workspace keeps the staged backend and read-back adoption follows it', () => {
+  restoreDefaults();
+  setConceptToolbarLargeIcons(true);
+  assert.equal(conceptToolbarPrefsSnapshot().largeIcons, true);
+  const kept = resetConceptWorkspace({ wgpuBackend: 'vulkan' });
+  assert.equal(kept.largeToolIcons, false);
+  assert.equal(kept.wgpuBackend, 'vulkan', 'Reset Workspace never resets the root graphics backend');
+  assert.equal(resetConceptWorkspace().wgpuBackend, null);
+  restoreDefaults();
+
+  const baseline = conceptPreferencesSettingsFrom(snapshot({ wgpu_backend: 'auto' }));
+  const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
+  assert.equal(withConceptPreferencesSettings(draft, baseline), draft);
+  const adopted = withConceptPreferencesSettings(
+    draft,
+    conceptPreferencesSettingsFrom(snapshot({ wgpu_backend: 'dx12' })),
+  );
+  assert.notEqual(adopted, draft);
+  assert.equal(adopted.wgpuBackend, 'dx12');
+  assert.equal(withConceptPreferencesWgpuBackend(draft, 'vulkan').wgpuBackend, 'vulkan');
+});
+
+test('the Graphics page renders a real backend select wired through the window draft', async () => {
+  const page = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
+  const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const draftSource = await readModule('domains/concept/preferences-draft.ts');
+  const settingsSource = await readModule('domains/concept/preferences-settings.ts');
+
+  assert.match(page, /export function ConceptPreferencesGraphicsPage\(/);
+  assert.match(page, /id="concept-preferences-graphics-backend"/);
+  assert.match(page, /htmlFor="concept-preferences-graphics-backend"/);
+  assert.match(page, /<select/);
+  assert.match(page, /className="concept-preferences__select"/);
+  assert.match(page, /aria-label=\{t\('concept\.preferences\.graphics\.backend'\)\}/);
+  assert.match(page, /value=\{draft\.wgpuBackend \?\? ''\}/);
+  assert.match(page, /disabled=\{!backendAvailable \|\| busy\}/);
+  assert.match(page, /onChange=\{event => onWgpuBackend\(event\.target\.value\)\}/);
+  assert.match(page, /draft\.wgpuBackend === null &&/);
+  assert.match(page, /<option value="" disabled>\{t\('concept\.preferences\.unavailable'\)\}<\/option>/);
+  assert.match(page, /WGPU_BACKEND_CHOICES\.map\(choice =>/);
+  assert.match(page, /t\(`options\.wgpuBackend\.\$\{choice\}`\)/);
+  assert.match(page, /concept\.preferences\.graphics\.backend_hint/);
+  assert.match(page, /title=\{unavailable\(t\)\}/);
+  assert.ok(page.includes('concept.preferences.graphics.gpu_selection'), 'disabled reference rows stay');
+  assert.ok(page.includes('DisabledCheck'), 'the shared disabled rows stay');
+  assert.ok(!page.includes('invoke('), 'the page never calls the host directly');
+  assert.ok(!page.includes('writeSetting'), 'writes go through the window');
+  assert.ok(!page.includes('localStorage') && !page.includes('sessionStorage'));
+
+  assert.match(dialog, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
+  assert.match(dialog, /<ConceptPreferencesGraphicsPage/);
+  assert.match(dialog, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
+  assert.match(dialog, /onWgpuBackend: value => setDraft\(current => withConceptPreferencesWgpuBackend\(current, value\)\)/);
+  assert.match(dialog, /EMPTY_SETTINGS[\s\S]*?wgpuBackend: null,/);
+  assert.match(dialog, /readSettings\(invoke\)/);
+  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+  assert.doesNotMatch(dialog, /cad_(get|set)_wgpu|graphicsBackend/);
+
+  assert.match(draftSource, /export const WGPU_BACKEND_SETTING = 'wgpu_backend';/);
+  assert.match(draftSource, /const wgpuBackend = snapshot\?\.\[WGPU_BACKEND_SETTING\];/);
+  assert.match(draftSource, /wgpuBackend: isWgpuBackend\(wgpuBackend\) \? wgpuBackend : null,/);
+  assert.match(draftSource, /wgpuBackend: keep\.wgpuBackend \?\? null,/);
+  assert.match(
+    draftSource,
+    /field: WGPU_BACKEND_SETTING,\s*\n\s*key: WGPU_BACKEND_SETTING,\s*\n\s*value: draft\.wgpuBackend,/,
+  );
+  assert.doesNotMatch(draftSource, /invoke\(|localStorage|sessionStorage/);
+
+  assert.match(settingsSource, /case WGPU_BACKEND_SETTING:/);
+  assert.match(settingsSource, /typeof value === 'string' && value === write\.value/);
+  assert.doesNotMatch(settingsSource, /invoke\(/);
+});
+
+test('a failed settle keeps the staged backend, while Cancel discards it without a write', async () => {
+  const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  assert.match(
+    confirm,
+    /if \(result\.kind !== 'accepted'\) \{\s*setError\(t\('concept\.preferences\.error\.write_failed', \{ reason: result\.code \}\)\);\s*return;/,
+    'a refused write reports the host code and keeps the draft',
+  );
+  assert.match(
+    confirm,
+    /if \(settled\.kind !== 'ok'\) \{[\s\S]*?setError\(t\('concept\.preferences\.error\.confirm_failed'[\s\S]*?return;/,
+    'an unconfirmed read-back keeps the dialog draft',
+  );
+  assert.match(
+    confirm,
+    /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/,
+    'only the confirmed read-back closes the window',
+  );
+  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  assert.match(dialog, /event\.key !== 'Escape'/);
+
+  const baseline = conceptPreferencesSettingsFrom(snapshot());
+  const draft = withConceptPreferencesWgpuBackend(conceptPreferencesDraftFrom(baseline, TOOLBAR), 'dx12');
+  assert.equal(draft.wgpuBackend, 'dx12', 'a failed attempt leaves the staged value in the immutable draft');
+  assert.equal(conceptPreferencesWrites(draft, baseline).writes[0].key, 'wgpu_backend');
+});
+
+test('graphics backend copy and option choices are bilingual, placeholder-matched and unbranded', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const keys = [
+    'concept.preferences.graphics.backend',
+    'concept.preferences.graphics.backend_hint',
+    ...WGPU_BACKENDS.map(choice => `options.wgpuBackend.${choice}`),
+  ];
+  for (const key of keys) {
+    assert.ok(zh[key], `zh-CN ${key} exists`);
+    assert.ok(en[key], `en ${key} exists`);
+    assert.ok(zh[key].trim().length > 0, `zh-CN ${key} is empty`);
+    assert.ok(en[key].trim().length > 0, `en ${key} is empty`);
+    assert.doesNotMatch(zh[key], BANNED, `zh-CN ${key} has no forbidden wording`);
+    assert.doesNotMatch(en[key], BANNED, `en ${key} has no forbidden wording`);
+    const zhSlots = [...zh[key].matchAll(/\{([a-z]+)\}/g)].map(match => match[1]).sort();
+    const enSlots = [...en[key].matchAll(/\{([a-z]+)\}/g)].map(match => match[1]).sort();
+    assert.deepEqual(zhSlots, enSlots, `${key} uses the same placeholders`);
+  }
+  assert.equal(zh['concept.preferences.graphics.backend'], '图形后端');
+  assert.equal(en['concept.preferences.graphics.backend'], 'Graphics Backend');
+  assert.match(zh['concept.preferences.graphics.backend_hint'], /下次启动/);
+  assert.match(en['concept.preferences.graphics.backend_hint'], /next time/i);
+  assert.equal(zh['options.wgpuBackend.auto'], '自动');
+  assert.equal(zh['options.wgpuBackend.vulkan'], 'Vulkan');
+  assert.equal(zh['options.wgpuBackend.dx12'], 'DirectX 12');
+  assert.equal(en['options.wgpuBackend.auto'], 'Auto');
+  assert.equal(en['options.wgpuBackend.vulkan'], 'Vulkan');
+  assert.equal(en['options.wgpuBackend.dx12'], 'DirectX 12');
+
+  const zhKeys = Object.keys(zh).filter(key => key.startsWith('concept.preferences.graphics.')).sort();
+  const enKeys = Object.keys(en).filter(key => key.startsWith('concept.preferences.graphics.')).sort();
+  assert.deepEqual(zhKeys, enKeys, 'the two catalogs carry the same Graphics keys');
+});
+
+test('the real backend select reuses the measured Preferences select and hint styling', async () => {
+  const css = await readModule('domains/concept/concept-preferences.css');
+  assert.match(css, /\.concept-preferences__select \{[^}]*?width:\s*116px/);
+  assert.match(css, /\.concept-preferences__select:disabled[^{]*\{[^}]*?background:\s*#f5f5f5/);
+  assert.match(css, /\.concept-preferences__hint \{[^}]*?color:\s*#5a5a5a/);
+  assert.doesNotMatch(css, BANNED);
+
+  const page = await readModule('domains/concept/ConceptPreferencesGraphicsPage.tsx');
+  assert.match(page, /className="concept-preferences__row"/);
+  assert.match(page, /concept-preferences__label--disabled/);
+  assert.match(page, /title=\{backendTitle\}/);
+  assert.match(
+    page,
+    /const backendTitle = backendAvailable\s*\n\s*\? t\('concept\.preferences\.graphics\.backend_hint'\)\s*\n\s*: unavailable\(t\);/,
+  );
+  assert.doesNotMatch(page, /aria-hidden="true"/);
+});

@@ -1,9 +1,10 @@
-// Preferences > Accessibility, Applications, Graphics and Template: the
-// static pages whose rows stay disabled with the neutral unavailable title.
+// Preferences > Accessibility, Applications and Template: the static pages
+// whose rows stay disabled with the neutral unavailable title.
 //
 // The shared `DisabledCheck` helper also renders the disabled rows on the
-// live General and Compatibility pages; those pages keep their staged draft
-// state in the window and pass only the translator down to these controls.
+// live General, Compatibility and Graphics pages; those pages keep their
+// staged draft state in the window and pass only the translator down to these
+// controls.
 import React from 'react';
 import type { Translator } from '../../i18n.ts';
 
@@ -129,70 +130,6 @@ export function ApplicationsPage({ t }: { readonly t: Translator }) {
         </button>
       </div>
     </section>
-  );
-}
-
-export function GraphicsPage({ t }: { readonly t: Translator }) {
-  return (
-    <div>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.graphics.settings')}</h3>
-        <div className="concept-preferences__row">
-          <span className="concept-preferences__label" title={unavailable(t)}>
-            {t('concept.preferences.graphics.multisample')}
-          </span>
-          <select className="concept-preferences__select" aria-label={t('concept.preferences.graphics.multisample')} title={unavailable(t)} disabled />
-        </div>
-        <DisabledCheck t={t} id="concept-preferences-fast-feedback" labelKey="concept.preferences.graphics.fast_feedback" />
-        <DisabledCheck t={t} id="concept-preferences-max-texture" labelKey="concept.preferences.graphics.max_texture" />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.graphics.capabilities')}</h3>
-        <div className="concept-preferences__row">
-          <button type="button" className="concept-preferences__button" title={unavailable(t)} disabled>
-            {t('concept.preferences.graphics.engine_details')}
-          </button>
-          <button type="button" className="concept-preferences__button" title={unavailable(t)} disabled>
-            {t('concept.preferences.graphics.show_log')}
-          </button>
-        </div>
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.graphics.engine')}</h3>
-        <DisabledCheck t={t} type="radio" name="concept-preferences-engine" id="concept-preferences-engine-new" labelKey="concept.preferences.graphics.engine_new" />
-        <DisabledCheck t={t} type="radio" name="concept-preferences-engine" id="concept-preferences-engine-classic" labelKey="concept.preferences.graphics.engine_classic" />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.graphics.gpu_selection')}</h3>
-        <div
-          className="concept-preferences__listbox"
-          role="listbox"
-          aria-label={t('concept.preferences.graphics.gpu_selection')}
-          title={unavailable(t)}
-        />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.graphics.enhance')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-metalness" labelKey="concept.preferences.graphics.metalness" />
-        <DisabledCheck t={t} id="concept-preferences-roughness" labelKey="concept.preferences.graphics.roughness" />
-        <div className="concept-preferences__row">
-          <input
-            type="range"
-            className="concept-preferences__slider"
-            aria-label={t('concept.preferences.graphics.metalness')}
-            title={unavailable(t)}
-            disabled
-          />
-          <input
-            type="range"
-            className="concept-preferences__slider"
-            aria-label={t('concept.preferences.graphics.roughness')}
-            title={unavailable(t)}
-            disabled
-          />
-        </div>
-      </section>
-    </div>
   );
 }
 

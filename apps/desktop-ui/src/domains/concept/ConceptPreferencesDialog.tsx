@@ -49,17 +49,18 @@ import {
   withConceptPreferencesSupportPaths,
   withConceptPreferencesViewCubeIn2d,
   withConceptPreferencesViewCubeIn3d,
+  withConceptPreferencesWgpuBackend,
   withConceptPreferencesZoomWheel,
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
 import { settleConceptPreferencesSettings } from './preferences-settings.ts';
 import { ConceptPreferencesDrawingPage } from './ConceptPreferencesDrawingPage.tsx';
 import { ConceptPreferencesFilesPage } from './ConceptPreferencesFilesPage.tsx';
+import { ConceptPreferencesGraphicsPage } from './ConceptPreferencesGraphicsPage.tsx';
 import {
   AccessibilityPage,
   ApplicationsPage,
   DisabledCheck,
-  GraphicsPage,
   TemplatePage,
   unavailable,
 } from './ConceptPreferencesStaticPages.tsx';
@@ -99,6 +100,7 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   navbarVisible: null,
   viewCubeIn2d: null,
   viewCubeIn3d: null,
+  wgpuBackend: null,
 });
 
 function CompatibilityPage({
@@ -293,6 +295,7 @@ interface PreferencesPageControls {
   readonly onNavbarVisible: (value: boolean) => void;
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
+  readonly onWgpuBackend: (value: string) => void;
   readonly onReset: () => void;
 }
 
@@ -349,7 +352,16 @@ function renderPage(
           onFormatNotice={controls.onFormatNotice}
         />
       );
-    case 'graphics': return <GraphicsPage t={t} />;
+    case 'graphics':
+      return (
+        <ConceptPreferencesGraphicsPage
+          t={t}
+          draft={draft}
+          busy={controls.busy}
+          settingsReady={controls.settingsReady}
+          onWgpuBackend={controls.onWgpuBackend}
+        />
+      );
     case 'shortcuts': return <ConceptShortcutsPage t={t} />;
     case 'template': return <TemplatePage t={t} />;
     case 'workspace':
@@ -531,6 +543,7 @@ function PreferencesWindow() {
     onNavbarVisible: value => setDraft(current => withConceptPreferencesNavbarVisible(current, value)),
     onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),
+    onWgpuBackend: value => setDraft(current => withConceptPreferencesWgpuBackend(current, value)),
     onReset: resetWorkspace,
   };
 

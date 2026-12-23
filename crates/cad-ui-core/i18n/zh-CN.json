@@ -4253,6 +4253,8 @@
   "concept.preferences.general.library": "在线模型库",
   "concept.preferences.general.close_library": "下载后关闭在线模型库",
   "concept.preferences.graphics.settings": "图形设置",
+  "concept.preferences.graphics.backend": "图形后端",
+  "concept.preferences.graphics.backend_hint": "更改将在下次启动时生效。",
   "concept.preferences.graphics.multisample": "多重采样抗锯齿",
   "concept.preferences.graphics.fast_feedback": "使用快速反馈",
   "concept.preferences.graphics.max_texture": "使用最大纹理尺寸",

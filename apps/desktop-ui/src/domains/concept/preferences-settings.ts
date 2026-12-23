@@ -23,6 +23,7 @@ import {
   RECOVERY_INTERVAL_SETTING,
   VIEW_CUBE_IN_2D_SETTING,
   VIEW_CUBE_IN_3D_SETTING,
+  WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   conceptPreferencesSettingsFrom,
 } from './preferences-draft.ts';
@@ -73,6 +74,10 @@ export function conceptPreferenceWriteVisible(
     case VIEW_CUBE_IN_3D_SETTING: {
       const value = settings?.[VIEW_CUBE_IN_3D_SETTING];
       return typeof value === 'boolean' && value === write.value;
+    }
+    case WGPU_BACKEND_SETTING: {
+      const value = settings?.[WGPU_BACKEND_SETTING];
+      return typeof value === 'string' && value === write.value;
     }
     default:
       return false;

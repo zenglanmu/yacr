@@ -58,6 +58,7 @@ const NO_SETTINGS = Object.freeze({
   navbarVisible: null,
   viewCubeIn2d: null,
   viewCubeIn3d: null,
+  wgpuBackend: null,
 });
 
 async function fixture() {
@@ -107,6 +108,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
@@ -121,6 +123,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
     largeToolIcons: true,
@@ -134,6 +137,7 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   restoreDefaults();
 });
@@ -187,6 +191,7 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     navbarVisible: null,
     viewCubeIn2d: null,
     viewCubeIn3d: null,
+    wgpuBackend: null,
   });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();
@@ -268,6 +273,10 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /applyConceptPreferencesToolbarDraft\(draft\)/);
   assert.match(source, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(source, /withConceptPreferencesLargeToolIcons\(current, value\)/);
+  assert.match(source, /import \{ ConceptPreferencesGraphicsPage \} from '\.\/ConceptPreferencesGraphicsPage\.tsx';/);
+  assert.match(source, /<ConceptPreferencesGraphicsPage/);
+  assert.match(source, /onWgpuBackend=\{controls\.onWgpuBackend\}/);
+  assert.match(source, /withConceptPreferencesWgpuBackend\(current, value\)/);
   assert.match(source, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel and the title-bar X discard the draft');
   assert.match(source, /concept\.preferences\.pages_label/);
 
@@ -356,6 +365,7 @@ test('the new Preferences files avoid product branding and development wording',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
     'domains/concept/ConceptPreferencesStaticPages.tsx',
+    'domains/concept/ConceptPreferencesGraphicsPage.tsx',
     'domains/concept/ConceptPreferencesDrawingPage.tsx',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
     'domains/concept/ConceptShortcutsPage.tsx',

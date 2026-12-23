@@ -30,6 +30,13 @@
 // snapshot reports those same camelCase keys; the page never touches the
 // derived ViewCube display bitmask directly. They are staged in this draft
 // like the other settings and Reset Workspace leaves them untouched.
+//
+// The Graphics page edits one real root setting: `wgpu_backend` (both the
+// snapshot field and the write key, never camelCased). The Options table owns
+// the closed token list (`auto`, `vulkan`, `dx12`); a missing or unknown value
+// stays `null` and is never folded back onto `auto`. The host applies the
+// choice when it builds the next presenter, so the page states that the change
+// takes effect on the next start.
 import {
   conceptToolbarPrefsSnapshot,
   resetConceptToolbarVisibility,
@@ -48,6 +55,7 @@ import {
   sameSupportPaths,
   supportPathsPayload,
 } from '../../options/options-files.ts';
+import { WGPU_BACKENDS } from '../../options/options.ts';
 import { addConceptSupportPath, supportPathsSettingFrom } from './preferences-files.ts';
 
 export { FORMAT_NOTICE_SETTING };
@@ -62,6 +70,20 @@ export const PICKBOX_SIZE_SETTING = 'pickboxSize';
 export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
 export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
 export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
+export const WGPU_BACKEND_SETTING = 'wgpu_backend';
+
+/** The three graphics-backend tokens the Options table and host share. */
+export type ConceptWgpuBackend = 'auto' | 'vulkan' | 'dx12';
+
+/** Whether a value is one of the real graphics-backend wire tokens. */
+export function isWgpuBackend(value: unknown): value is ConceptWgpuBackend {
+  return typeof value === 'string' && WGPU_BACKENDS.includes(value);
+}
+
+/** The selectable backend tokens in the Options table's order. */
+export const WGPU_BACKEND_CHOICES: readonly ConceptWgpuBackend[] = Object.freeze(
+  WGPU_BACKENDS.filter(isWgpuBackend),
+);
 
 /** The read field `cad_settings` reports the crosshair size under. */
 export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
@@ -102,6 +124,8 @@ export interface ConceptPreferencesSettings {
   readonly viewCubeIn2d: boolean | null;
   /** Root `viewCubeIn3d` boolean, or `null` when not reported. */
   readonly viewCubeIn3d: boolean | null;
+  /** Root `wgpu_backend` token, or `null` when missing or unrecognised. */
+  readonly wgpuBackend: ConceptWgpuBackend | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -155,6 +179,11 @@ export type ConceptPreferenceWrite =
     readonly field: typeof VIEW_CUBE_IN_3D_SETTING;
     readonly key: typeof VIEW_CUBE_IN_3D_SETTING;
     readonly value: boolean;
+  }
+  | {
+    readonly field: typeof WGPU_BACKEND_SETTING;
+    readonly key: typeof WGPU_BACKEND_SETTING;
+    readonly value: ConceptWgpuBackend;
   };
 
 /** The staged edits of one window session. */
@@ -177,6 +206,8 @@ export interface ConceptPreferencesDraft {
   readonly viewCubeIn2d: boolean | null;
   /** Staged 3D ViewCube checkbox, or `null` when not reported. */
   readonly viewCubeIn3d: boolean | null;
+  /** Staged graphics backend token, or `null` when not reported. */
+  readonly wgpuBackend: ConceptWgpuBackend | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
@@ -207,6 +238,7 @@ export interface ConceptPreferencesStagedSettings {
   readonly navbarVisible: boolean | null;
   readonly viewCubeIn2d: boolean | null;
   readonly viewCubeIn3d: boolean | null;
+  readonly wgpuBackend: ConceptWgpuBackend | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
@@ -289,6 +321,7 @@ export function conceptPreferencesSettingsFrom(
   const navbar = snapshot?.[NAVBAR_VISIBLE_SETTING];
   const viewCubeIn2d = snapshot?.[VIEW_CUBE_IN_2D_SETTING];
   const viewCubeIn3d = snapshot?.[VIEW_CUBE_IN_3D_SETTING];
+  const wgpuBackend = snapshot?.[WGPU_BACKEND_SETTING];
   return Object.freeze({
     recoverySeconds,
     zoomWheel: typeof zoom === 'boolean' ? zoom : null,
@@ -304,6 +337,7 @@ export function conceptPreferencesSettingsFrom(
     navbarVisible: typeof navbar === 'boolean' ? navbar : null,
     viewCubeIn2d: typeof viewCubeIn2d === 'boolean' ? viewCubeIn2d : null,
     viewCubeIn3d: typeof viewCubeIn3d === 'boolean' ? viewCubeIn3d : null,
+    wgpuBackend: isWgpuBackend(wgpuBackend) ? wgpuBackend : null,
   });
 }
 
@@ -328,6 +362,7 @@ export function conceptPreferencesDraftFrom(
     navbarVisible: settings.navbarVisible ?? null,
     viewCubeIn2d: settings.viewCubeIn2d ?? null,
     viewCubeIn3d: settings.viewCubeIn3d ?? null,
+    wgpuBackend: settings.wgpuBackend ?? null,
   });
 }
 
@@ -346,6 +381,7 @@ export function withConceptPreferencesSettings(
   const pickboxSizeText = settings.pickboxSize === null || settings.pickboxSize === undefined
     ? null
     : String(settings.pickboxSize);
+  const wgpuBackend = settings.wgpuBackend ?? null;
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
@@ -357,6 +393,7 @@ export function withConceptPreferencesSettings(
     && draft.navbarVisible === settings.navbarVisible
     && draft.viewCubeIn2d === settings.viewCubeIn2d
     && draft.viewCubeIn3d === settings.viewCubeIn3d
+    && draft.wgpuBackend === wgpuBackend
   ) {
     return draft;
   }
@@ -372,6 +409,7 @@ export function withConceptPreferencesSettings(
     navbarVisible: settings.navbarVisible,
     viewCubeIn2d: settings.viewCubeIn2d,
     viewCubeIn3d: settings.viewCubeIn3d,
+    wgpuBackend,
   });
 }
 
@@ -490,6 +528,16 @@ export function withConceptPreferencesViewCubeIn3d(
 ): ConceptPreferencesDraft {
   if (draft.viewCubeIn3d === null || draft.viewCubeIn3d === value) return draft;
   return Object.freeze({ ...draft, viewCubeIn3d: value });
+}
+
+/** Stage the Graphics backend choice; unknown tokens and unavailable stay put. */
+export function withConceptPreferencesWgpuBackend(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.wgpuBackend === null || !isWgpuBackend(value)) return draft;
+  if (draft.wgpuBackend === value) return draft;
+  return Object.freeze({ ...draft, wgpuBackend: value });
 }
 
 function replaceSupportPaths(
@@ -662,6 +710,17 @@ export function conceptPreferencesWrites(
       value: draft.viewCubeIn3d,
     });
   }
+  if (
+    baseline.wgpuBackend !== null
+    && draft.wgpuBackend !== null
+    && draft.wgpuBackend !== baseline.wgpuBackend
+  ) {
+    writes.push({
+      field: WGPU_BACKEND_SETTING,
+      key: WGPU_BACKEND_SETTING,
+      value: draft.wgpuBackend,
+    });
+  }
   return { writes, error: null };
 }
 
@@ -709,5 +768,6 @@ export function resetConceptWorkspace(
     navbarVisible: keep.navbarVisible ?? null,
     viewCubeIn2d: keep.viewCubeIn2d ?? null,
     viewCubeIn3d: keep.viewCubeIn3d ?? null,
+    wgpuBackend: keep.wgpuBackend ?? null,
   });
 }
