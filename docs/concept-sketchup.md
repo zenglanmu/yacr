@@ -967,3 +967,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `outliner-list.tsx`（242 行）；`MaterialsPanel.tsx` 699→470 行，Edit 表单抽到
   `MaterialsPanelEdit.tsx`（318 行，含既有 opacity 局部 state）；共享状态/命令/键盘/
   菜单/DOM 与导出保持。
+
+### 6.57 第五十八轮（2026-12-23）
+
+- **结构拆分（行为不变）**：`ConceptModelInfoDialog.tsx` 713→583 行，Credits/Rendering/
+  Statistics 页抽到 `ConceptModelInfoCreditsPage.tsx`（50 行）、
+  `ConceptModelInfoRenderingPage.tsx`（72 行）、
+  `ConceptModelInfoStatisticsPage.tsx`（81 行）；`ConceptTagsPanel.tsx` 751→576 行，
+  行/颜色编辑器抽到 `TagsPanelRow.tsx`（184 行）、`TagsColorEditor.tsx`（120 行）；
+  共享状态/命令/键盘/菜单/DOM 与导出保持。
