@@ -68,6 +68,7 @@ import {
   syncActiveSceneScenes,
 } from './active-scene.ts';
 import { ScenePanelContextMenu } from './ScenePanelContextMenu.tsx';
+import { sceneRowFocusByKey } from './scene-row-focus.ts';
 import {
   ScenePlayInterval,
   useScenePlayInterval,
@@ -533,6 +534,21 @@ export function ScenesBody() {
     setRenameProblem(null);
     setConfirmDelete(null);
   };
+  // Arrow Up/Down/Home/End move focus between painted row main buttons;
+  // Enter/Space, IME, modifier chords and open editors/confirm/menu stay out.
+  const navigateRow = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {
+    if (event.defaultPrevented || event.target !== event.currentTarget) return false;
+    const scope = event.currentTarget.closest('.concept-scenespanel__list');
+    const buttons = scope === null ? [] : Array.from(scope.querySelectorAll<HTMLButtonElement>('button.concept-scenespanel__scene:not(:disabled)'));
+    const handled = sceneRowFocusByKey(
+      buttons, rowName, event.key, event.nativeEvent.isComposing || event.keyCode === 229,
+      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
+      { renaming: renaming !== null, confirming: confirmDelete !== null, menuOpen: menu !== null },
+    );
+    if (!handled) return false;
+    event.preventDefault(); event.stopPropagation();
+    return true;
+  };
   // F2/Delete on a focused scene row only open the existing inline rename
   // editor or the existing delete confirmation; they never submit a command
   // or restore. Nested controls (inputs, the rename editor, the confirm bar,
@@ -546,6 +562,7 @@ export function ScenesBody() {
     return button === null || button.classList.contains('concept-scenespanel__scene');
   };
   const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (navigateRow(rowName, event)) return;
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.key !== 'F2' && event.key !== 'Delete') return;
@@ -728,10 +745,11 @@ export function ScenesBody() {
                   <button
                     type="button"
                     className="concept-scenespanel__scene"
+                    data-scene-name={scene.name}
                     aria-current={isActive ? 'true' : undefined}
                     disabled={restoreDisabled}
                     title={canScene ? t('concept.scenes.restore') : unavailableTitle}
-                    aria-keyshortcuts={renameKeyReady ? 'F2 Delete' : deleteKeyReady ? 'Delete' : undefined}
+                    aria-keyshortcuts={renameKeyReady ? 'ArrowUp ArrowDown Home End F2 Delete' : deleteKeyReady ? 'Delete' : undefined}
                     onKeyDown={event => { rowKeyDown(scene.name, event); }}
                     onClick={() => { submitAction('restore', scene.name); }}
                   >
@@ -863,7 +881,7 @@ export function ScenesBody() {
           {t('concept.scenes.rename')}
         </button>
       </div>
-      <p className="concept-scenespanel__hint">{t('concept.scenes.hint')}</p>
+      <p className="concept-scenespanel__hint">{t('concept.scenes.hint')} {t('concept.scenes.row_nav_hint')}</p>
       {menu !== null && menuRow !== null && menuModel !== null ? (
         <ScenePanelContextMenu
           menu={menuModel}

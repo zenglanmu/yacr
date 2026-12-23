@@ -5043,6 +5043,7 @@
   "concept.materials.panel.grid_label": "Material list",
   "concept.materials.panel.textured": "Textured",
   "concept.scenes.hint": "Scenes store the camera, display style, visible tags and Shadows/Fog settings.",
+  "concept.scenes.row_nav_hint": "Arrow keys move focus between scenes, Home and End jump to the first and last",
   "concept.scenes.play": "Play Animation",
   "concept.scenes.stop": "Stop",
   "concept.scenes.play_hint": "Restores each scene in list order with no transition, then stops after the last scene.",

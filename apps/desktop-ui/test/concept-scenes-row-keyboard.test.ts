@@ -77,11 +77,12 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
 
   // The row main button keeps its real restore click and type=button, and only
   // this button carries the row key handler and the placeholder-free shortcut
-  // names. aria-keyshortcuts advertises both keys while rename is available
-  // and only Delete while another row's confirmation is open.
+  // names. aria-keyshortcuts advertises the arrow focus keys plus both row
+  // keys while rename is available, and only Delete while another row's
+  // confirmation is open.
   assert.equal(source.split('onKeyDown={event => { rowKeyDown(scene.name, event); }}').length - 1, 1);
   assert.equal(button.split('type="button"').length - 1, 1);
-  assert.ok(button.includes('aria-keyshortcuts={renameKeyReady ? \'F2 Delete\' : deleteKeyReady ? \'Delete\' : undefined}'));
+  assert.ok(button.includes('aria-keyshortcuts={renameKeyReady ? \'ArrowUp ArrowDown Home End F2 Delete\' : deleteKeyReady ? \'Delete\' : undefined}'));
   assert.ok(button.includes("onClick={() => { submitAction('restore', scene.name); }}"));
   assert.ok(button.includes('disabled={restoreDisabled}'));
   assert.ok(source.includes('const renameKeyReady = !restoreDisabled && renaming === null'));

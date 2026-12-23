@@ -193,3 +193,92 @@ export function scenePlayOrder(
   if (index < 0) return names;
   return [...names.slice(index + 1), ...names.slice(0, index + 1)];
 }
+
+/** The keys a focused scene row uses to move focus between the painted rows. */
+export const SCENE_ROW_NAVIGATION_KEYS = Object.freeze([
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+] as const);
+
+/** One handled scene-row focus navigation key. */
+export type SceneRowNavigationKey = (typeof SCENE_ROW_NAVIGATION_KEYS)[number];
+
+/** Whether a key moves focus between scene row main buttons (never activation). */
+export function isSceneRowNavigationKey(key: string): key is SceneRowNavigationKey {
+  return (SCENE_ROW_NAVIGATION_KEYS as readonly string[]).includes(key);
+}
+
+/** The modifier keys that turn a row keystroke into a chord, not navigation. */
+export interface SceneRowKeyModifiers {
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
+/** The open panel surfaces that keep arrow keys away from the row list. */
+export interface SceneRowKeyGuards {
+  readonly renaming: boolean;
+  readonly confirming: boolean;
+  readonly menuOpen: boolean;
+}
+
+/** Whether a row key event belongs to an IME, a modifier chord or an open editor. */
+function sceneRowKeyInert(
+  composing: boolean,
+  modifiers: SceneRowKeyModifiers,
+  guards: SceneRowKeyGuards,
+): boolean {
+  if (composing) return true;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) return true;
+  return guards.renaming || guards.confirming || guards.menuOpen;
+}
+
+/** The outcome of one scene-row focus key: handled and where focus goes. */
+export interface SceneRowNavigation {
+  /** `false` for an unhandled key or a guarded/IME/modifier event. */
+  readonly handled: boolean;
+  /** The row name to focus, or `null` when focus stays on the current row. */
+  readonly target: string | null;
+}
+
+/**
+ * Move focus between the currently painted scene row main buttons.
+ *
+ * `names` is the row names of the enabled main buttons in paint order (the
+ * caller reads them from the DOM, so disabled rows and a row whose main button
+ * is gone are already reflected). Arrow Up/Down move one row and clamp at the
+ * ends, Home/End go to the first/last row; focus never wraps. An unknown
+ * current name, an empty list, a single row or an edge already at the target
+ * stays put (`target: null`). Enter, Space, F2 and Delete are not navigation
+ * keys, so native activation and the row rename/delete keys stay untouched;
+ * IME composition, any modifier or an open rename/confirmation/menu leaves the
+ * key to the browser (`handled: false`).
+ */
+export function sceneRowNavigation(
+  names: readonly string[],
+  current: string,
+  key: string,
+  composing: boolean,
+  modifiers: SceneRowKeyModifiers,
+  guards: SceneRowKeyGuards,
+): SceneRowNavigation {
+  if (!isSceneRowNavigationKey(key)) return { handled: false, target: null };
+  if (sceneRowKeyInert(composing, modifiers, guards)) return { handled: false, target: null };
+  const count = names.length;
+  const index = names.indexOf(current);
+  if (count === 0 || index < 0) return { handled: true, target: null };
+  let next = index;
+  if (key === 'ArrowUp') {
+    if (index > 0) next = index - 1;
+  } else if (key === 'ArrowDown') {
+    if (index + 1 < count) next = index + 1;
+  } else if (key === 'Home') {
+    next = 0;
+  } else if (key === 'End') {
+    next = count - 1;
+  }
+  return { handled: true, target: next === index ? null : names[next] };
+}

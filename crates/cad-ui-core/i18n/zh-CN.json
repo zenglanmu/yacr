@@ -5043,6 +5043,7 @@
   "concept.materials.panel.grid_label": "材质列表",
   "concept.materials.panel.textured": "带贴图",
   "concept.scenes.hint": "场景保存相机、显示样式、可见标签与阴影/雾设置。",
+  "concept.scenes.row_nav_hint": "方向键在场景间移动焦点，Home/End 到首尾",
   "concept.scenes.play": "播放动画",
   "concept.scenes.stop": "停止",
   "concept.scenes.play_hint": "按列表顺序依次恢复每个场景（无过渡），播完自动停止。",
