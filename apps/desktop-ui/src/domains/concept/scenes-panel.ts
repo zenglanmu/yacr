@@ -282,3 +282,61 @@ export function sceneRowNavigation(
   }
   return { handled: true, target: next === index ? null : names[next] };
 }
+
+/** One row keyboard gesture that opens the existing row context menu. */
+export type SceneRowMenuKey = 'shift-f10' | 'context-menu';
+
+/**
+ * Map a scene-row keystroke to the row context-menu gesture, or `null`.
+ *
+ * Shift+F10 (never with Ctrl/Alt/Meta) and the dedicated ContextMenu key
+ * (with no modifier at all) open the same row menu as a right-click. IME
+ * composition, plain F10 (the application's own polar key), modified variants
+ * and every other key return `null`, so the caller leaves them alone.
+ */
+export function sceneRowContextMenuKey(
+  key: string,
+  composing: boolean,
+  modifiers: SceneRowKeyModifiers,
+): SceneRowMenuKey | null {
+  if (composing) return null;
+  if (key === 'ContextMenu') {
+    if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) return null;
+    return 'context-menu';
+  }
+  if (key !== 'F10' || !modifiers.shift) return null;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null;
+  return 'shift-f10';
+}
+
+/** The row main button's own box that anchors a keyboard-opened menu. */
+export interface SceneRowMenuAnchorRect {
+  readonly left: number;
+  readonly bottom: number;
+}
+
+/** The menu anchor point from the row main button's real painted box. */
+export function sceneRowMenuAnchor(
+  rect: SceneRowMenuAnchorRect,
+): { readonly x: number; readonly y: number } {
+  return { x: rect.left, y: rect.bottom };
+}
+
+/** The row menu gate shared by the mouse and keyboard entry points. */
+export interface SceneRowMenuGate extends SceneRowKeyGuards {
+  readonly playing: boolean;
+  readonly restoreDisabled: boolean;
+}
+
+/**
+ * Whether a row menu may open: no playback, no unavailable row and no open
+ * rename editor, confirmation bar or row menu. The caller still consumes its
+ * own key when this is false and the key belongs to the focused row button.
+ */
+export function sceneRowMenuAllowed(gate: SceneRowMenuGate): boolean {
+  return !gate.playing
+    && !gate.restoreDisabled
+    && !gate.renaming
+    && !gate.confirming
+    && !gate.menuOpen;
+}

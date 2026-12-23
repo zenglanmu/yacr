@@ -53,6 +53,9 @@ import {
   sceneRenamePanelCommand,
   sceneRenameProblemText,
   sceneRenameValidationError,
+  sceneRowContextMenuKey,
+  sceneRowMenuAllowed,
+  sceneRowMenuAnchor,
   sceneUpdateCommand,
 } from './scenes-panel.ts';
 import type {
@@ -528,6 +531,18 @@ export function ScenesBody() {
     if (target === renaming) { cancelRename(); return; }
     if (submitAction('rename', renaming, target)) setRenameProblem(null);
   };
+  // Shift+F10 / ContextMenu on the row main button opens the row menu from its box.
+  const openRowMenuByKey = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {
+    const key = sceneRowContextMenuKey(event.key, event.nativeEvent.isComposing || event.keyCode === 229, { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey });
+    if (key === null || event.target !== event.currentTarget) return false;
+    if (!event.currentTarget.classList.contains('concept-scenespanel__scene')) return false;
+    event.preventDefault(); event.stopPropagation();
+    const allowed = sceneRowMenuAllowed({ playing: playingRef.current, restoreDisabled, renaming: renaming !== null, confirming: confirmDelete !== null, menuOpen: menu !== null });
+    if (!allowed) return true;
+    const anchor = sceneRowMenuAnchor(event.currentTarget.getBoundingClientRect());
+    setMenu({ rowName, x: anchor.x, y: anchor.y, phase: 'main', trigger: event.currentTarget });
+    return true;
+  };
   const beginRename = (rowName: string) => {
     if (restoreDisabled) return;
     setMenu(null);
@@ -566,6 +581,7 @@ export function ScenesBody() {
   };
   const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (navigateRow(rowName, event)) return;
+    if (openRowMenuByKey(rowName, event)) return;
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.key !== 'F2' && event.key !== 'Delete') return;
