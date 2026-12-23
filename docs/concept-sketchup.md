@@ -959,3 +959,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `ScenesPanelActions.tsx`（123 行）；`preferences-draft.ts` 808→637 行，严格 snapshot
   映射/seed/字体目录草稿 helper 抽到 `preferences-draft-settings.ts`（190 行），原导出
   经重导出保持；行为/所有权/测试断言保持。
+
+### 6.56 第五十七轮（2026-12-23）
+
+- **结构拆分（行为不变）**：`outliner-body.tsx` 786→644 行，toolbar/header/list 抽到
+  `outliner-toolbar.tsx`（78 行）、`outliner-body-header.tsx`（136 行）、
+  `outliner-list.tsx`（242 行）；`MaterialsPanel.tsx` 699→470 行，Edit 表单抽到
+  `MaterialsPanelEdit.tsx`（318 行，含既有 opacity 局部 state）；共享状态/命令/键盘/
+  菜单/DOM 与导出保持。
