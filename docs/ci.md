@@ -108,7 +108,7 @@ Windows MSVC `clippy`/`check`/release `build`、MinGW GNU release `build`、`app
 | `windows-release` | `yacr-windows-release`（`.zip` + `.sha256`）；无凭据时 `yacr-windows-release-unsigned` | 自签 PFX 配置时签名（非公共信任）；无运行/GPU 验收 |
 | `macos-release` | `.tar.gz`（`Yacr.app`）+ `.sha256` | ad-hoc 签名（或配置的 identity）/未公证；无窗口/Metal/DPI 验收 |
 | `android-release` | `android-release`（APK + `SIGNING.txt` + `.sha256`） | **必须有自持 keystore，缺失时 job 失败**；无商店上传；未安装运行；签名 ≠ 设备/GPU 验收 |
-| `ios-release` | `yacr-ios-release-unsigned`（未签名 IPA + `.sha256`） | 未签名/未公证，安装前必须自行重签；设备/Metal/像素未验收；`ios.yml` 仍负责分支 push 的 iOS CI |
+| `ios-release` | `yacr-ios-release-unsigned`（未签名 IPA + `.sha256`） | 未签名/未公证，安装前必须自行重签；设备/Metal/像素未验收；`ios.yml` 仅手动 `workflow_dispatch` 触发，不随分支 push 运行 |
 
 `scripts/check-workflows.py` 与 `scripts/test-release-workflows.py` 固定这些性质：job 必须存在、
 必须调用真实入口脚本、必须保留 `refs/tags/v` / `workflow_dispatch` 门禁、不得出现 `if: false`、

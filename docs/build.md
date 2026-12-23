@@ -316,6 +316,6 @@ Tauri 2 WKWebView + 原生 `native-below` `CadSession` + Metal 子 `UIView`（`U
 `scripts/build-ios-ui.sh` 构建 `YACR_RUNTIME=ios` chrome（无 wasm `canvas/`）与字体包；
 `scripts/build-ios.sh` 在 macOS 上生成 `gen/apple` 并用 `tauri ios build --no-sign`（禁用签名
 `xcodebuild archive`）打包未签名 `.ipa`（`target/ios/Yacr-<version>-ios-release-unsigned.ipa`）。CI `.github/workflows/ios.yml`
-（`ios-ui` + `ios-unsigned`）每次 push/手动触发上传 artifact；不读 secret、不签名/不公证。
+（`ios-ui` + `ios-unsigned`）仅手动 `workflow_dispatch` 触发上传 artifact（不随分支 push 运行）；不读 secret、不签名/不公证。
 **真机运行、Metal、选择器/Files、像素均 NOT VERIFIED**；`cargo test -p app-ios` 与
 `aarch64-apple-ios` fake-cc 类型检查是本机证据边界。

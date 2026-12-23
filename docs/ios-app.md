@@ -123,7 +123,7 @@ bash scripts/build-ios.sh --release    # tauri ios init --ci + tauri ios build -
 # 产物：target/ios/Yacr-<version>-ios-release-unsigned.ipa（+ .sha256）
 ```
 
-CI 入口 `.github/workflows/ios.yml`（push 或手动 `workflow_dispatch`）：
+CI 入口 `.github/workflows/ios.yml`（仅手动 `workflow_dispatch`，不随 push 自动运行）：
 
 - `ios-ui`（ubuntu-latest）：`npm ci` in `apps/desktop-ui` → `scripts/build-ios-ui.sh`
   （`WITH_FONTS=1`）→ 上传 `ios-ui-dist`（`apps/app-ios/dist` + `font-assets`）。
