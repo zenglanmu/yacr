@@ -4,6 +4,8 @@
 // state, the menu model, its anchor and the dispatch table. It reads the
 // host's own projection (`cad_scenes`) and writes only through the ordinary
 // command path, so the commands own every refusal.
+// The play-interval field and its local state live in `ScenePlayInterval.tsx`;
+// this module keeps playback itself, its timer and its queue.
 //
 // Right-clicking a real scene row opens a controlled menu with the panel's own
 // real capabilities: restore, update the active row, open that row's inline
@@ -67,16 +69,10 @@ import {
 } from './active-scene.ts';
 import { ScenePanelContextMenu } from './ScenePanelContextMenu.tsx';
 import {
-  DEFAULT_SCENE_PLAY_DELAY_MS,
-  MAX_SCENE_PLAY_DELAY_MS,
-  MIN_SCENE_PLAY_DELAY_MS,
-  SCENE_PLAY_DELAY_STEP_MS,
-  formatScenePlayDelaySeconds,
-  parseScenePlayDelayInput,
-  readStoredScenePlayDelayMs,
-  scenePlayDelayTimeoutMs,
-  writeStoredScenePlayDelayMs,
-} from './scene-play-delay.ts';
+  ScenePlayInterval,
+  useScenePlayInterval,
+} from './ScenePlayInterval.tsx';
+import { scenePlayDelayTimeoutMs } from './scene-play-delay.ts';
 import './concept-scenes-panel.css';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
 
@@ -142,19 +138,20 @@ export function ScenesBody() {
   const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
   const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);
   const [playing, setPlaying] = useState(false);
-  // The local play interval lives in this browser profile only: a lazy read
-  // is safe under StrictMode (no write), and the ref carries the latest valid
-  // value into each timer without waiting for a render.
-  const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());
-  const [playDelayDraft, setPlayDelayDraft] = useState(
-    () => formatScenePlayDelaySeconds(playDelayMs),
-  );
-  const [playDelayError, setPlayDelayError] = useState(false);
+  // The local play interval state, validation and storage live with the
+  // interval component; the ref carries the latest valid value into each timer.
+  const {
+    draft: playDelayDraft,
+    error: playDelayError,
+    ref: playDelayRef,
+    onChange: changePlayDelay,
+    onBlur: normalizePlayDelayDraft,
+    onKeyDown: playDelayKeyDown,
+    onReset: resetPlayDelay,
+  } = useScenePlayInterval();
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const playingRef = useRef(false);
-  const playDelayRef = useRef(playDelayMs);
-  playDelayRef.current = playDelayMs;
   const playTimerRef = useRef<number | null>(null);
   const playQueueRef = useRef<readonly string[]>([]);
   const playIndexRef = useRef(0);
@@ -635,33 +632,6 @@ export function ScenesBody() {
     setPlaying(true);
     submitPlayStep();
   };
-  /** A valid draft takes effect immediately, inside this page and on disk. */
-  const changePlayDelay = (raw: string) => {
-    setPlayDelayDraft(raw);
-    const parsed = parseScenePlayDelayInput(raw);
-    if (!parsed.ok) {
-      // Empty, non-numeric, out-of-range and off-step drafts keep the current
-      // interval, write nothing and only show the neutral invalid hint.
-      setPlayDelayError(true);
-      return;
-    }
-    setPlayDelayError(false);
-    setPlayDelayMs(parsed.delayMs);
-    playDelayRef.current = parsed.delayMs;
-    writeStoredScenePlayDelayMs(parsed.delayMs);
-  };
-  /** Blur, Enter on a valid draft or Escape re-normalizes the visible field. */
-  const normalizePlayDelayDraft = () => {
-    setPlayDelayDraft(formatScenePlayDelaySeconds(playDelayRef.current));
-    setPlayDelayError(false);
-  };
-  const resetPlayDelay = () => {
-    setPlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);
-    playDelayRef.current = DEFAULT_SCENE_PLAY_DELAY_MS;
-    setPlayDelayDraft(formatScenePlayDelaySeconds(DEFAULT_SCENE_PLAY_DELAY_MS));
-    setPlayDelayError(false);
-    writeStoredScenePlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);
-  };
   const problemText = problem === null
     ? null
     : problem.playback === true
@@ -831,65 +801,15 @@ export function ScenesBody() {
         >
           {playing ? t('concept.scenes.stop') : t('concept.scenes.play')}
         </button>
-        <div className="concept-scenespanel__play-interval">
-          <label
-            className="concept-scenespanel__play-interval-label"
-            htmlFor="concept-scenespanel-play-interval"
-          >
-            {t('concept.scenes.play_interval')}
-          </label>
-          <input
-            id="concept-scenespanel-play-interval"
-            type="number"
-            className="concept-scenespanel__play-interval-input"
-            min={MIN_SCENE_PLAY_DELAY_MS / 1000}
-            max={MAX_SCENE_PLAY_DELAY_MS / 1000}
-            step={SCENE_PLAY_DELAY_STEP_MS / 1000}
-            value={playDelayDraft}
-            aria-label={t('concept.scenes.play_interval')}
-            aria-describedby="concept-scenespanel-play-interval-hint"
-            aria-invalid={playDelayError ? true : undefined}
-            title={t('concept.scenes.play_interval_hint')}
-            disabled={playing}
-            onChange={event => { changePlayDelay(event.currentTarget.value); }}
-            onBlur={normalizePlayDelayDraft}
-            onKeyDown={event => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                if (parseScenePlayDelayInput(playDelayDraft).ok) normalizePlayDelayDraft();
-              } else if (event.key === 'Escape') {
-                event.preventDefault();
-                normalizePlayDelayDraft();
-              }
-            }}
-          />
-          <span className="concept-scenespanel__play-interval-unit">
-            {t('concept.scenes.play_interval_unit')}
-          </span>
-          <button
-            type="button"
-            className="concept-scenespanel__play-interval-reset"
-            title={t('concept.scenes.play_interval_reset_hint')}
-            disabled={playing}
-            onClick={resetPlayDelay}
-          >
-            {t('concept.scenes.play_interval_reset')}
-          </button>
-          <span
-            id="concept-scenespanel-play-interval-hint"
-            className="concept-scenespanel__play-interval-hint"
-          >
-            {t('concept.scenes.play_interval_hint')}
-          </span>
-          {playDelayError ? (
-            <span
-              className="concept-scenespanel__play-interval-error"
-              role="alert"
-            >
-              {t('concept.scenes.play_interval_invalid')}
-            </span>
-          ) : null}
-        </div>
+        <ScenePlayInterval
+          draft={playDelayDraft}
+          error={playDelayError}
+          disabled={playing}
+          onChange={changePlayDelay}
+          onBlur={normalizePlayDelayDraft}
+          onKeyDown={playDelayKeyDown}
+          onReset={resetPlayDelay}
+        />
         <button
           type="button"
           className="concept-scenespanel__update"

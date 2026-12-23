@@ -221,11 +221,29 @@ test('storage reads and writes are safe and never rewrite a bad stored value', (
 
 test('the Scenes panel exposes a real editable interval next to Play and arms timers with the current value', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const helper = await readModule('domains/concept/scene-play-delay.ts');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
   assert.ok(panel.includes("from './scene-play-delay.ts';"), 'panel imports the delay helper');
+  assert.ok(component.includes("from './scene-play-delay.ts';"), 'interval component imports the delay helper');
+  for (const needle of [
+    '<ScenePlayInterval',
+    'useScenePlayInterval()',
+    'ref: playDelayRef,',
+    'draft={playDelayDraft}',
+    'error={playDelayError}',
+    'onChange={changePlayDelay}',
+    'onBlur={normalizePlayDelayDraft}',
+    'onKeyDown={playDelayKeyDown}',
+    'onReset={resetPlayDelay}',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
+  ]) {
+    assert.ok(body.includes(needle), needle);
+  }
+  // The interval state, handlers and field markup live in the display module;
+  // the body only binds them to the Play button's `playing` flag and the timer.
   for (const needle of [
     'readStoredScenePlayDelayMs()',
     'const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());',
@@ -233,7 +251,6 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     'const [playDelayError, setPlayDelayError] = useState(false);',
     'const playDelayRef = useRef(playDelayMs);',
     'playDelayRef.current = playDelayMs;',
-    'scenePlayDelayTimeoutMs(playDelayRef.current)',
     'className="concept-scenespanel__play-interval"',
     'className="concept-scenespanel__play-interval-label"',
     'htmlFor="concept-scenespanel-play-interval"',
@@ -243,14 +260,14 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     'min={MIN_SCENE_PLAY_DELAY_MS / 1000}',
     'max={MAX_SCENE_PLAY_DELAY_MS / 1000}',
     'step={SCENE_PLAY_DELAY_STEP_MS / 1000}',
-    'value={playDelayDraft}',
+    'value={draft}',
     "aria-label={t('concept.scenes.play_interval')}",
     'aria-describedby="concept-scenespanel-play-interval-hint"',
-    'aria-invalid={playDelayError ? true : undefined}',
+    'aria-invalid={error ? true : undefined}',
     "title={t('concept.scenes.play_interval_hint')}",
-    'onChange={event => { changePlayDelay(event.currentTarget.value); }}',
-    'onBlur={normalizePlayDelayDraft}',
-    'onClick={resetPlayDelay}',
+    'onChange={event => { onChange(event.currentTarget.value); }}',
+    'onBlur={onBlur}',
+    'onClick={onReset}',
     "t('concept.scenes.play_interval_unit')",
     "t('concept.scenes.play_interval_reset')",
     "t('concept.scenes.play_interval_reset_hint')",
@@ -258,27 +275,32 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     'role="alert"',
     'const changePlayDelay = (raw: string) => {',
     'const normalizePlayDelayDraft = () => {',
+    'const playDelayKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {',
     'const resetPlayDelay = () => {',
   ]) {
-    assert.ok(body.includes(needle), needle);
+    assert.ok(component.includes(needle), needle);
   }
 
   // The control sits after Play in the same bottom-action group.
   assert.ok(
     body.indexOf('className="concept-scenespanel__play"')
-      < body.indexOf('className="concept-scenespanel__play-interval"'),
+      < body.indexOf('<ScenePlayInterval'),
   );
   assert.ok(
-    body.indexOf('className="concept-scenespanel__play-interval"')
+    body.indexOf('<ScenePlayInterval')
       < body.indexOf('className="concept-scenespanel__update"'),
+  );
+  assert.ok(
+    component.indexOf('className="concept-scenespanel__play-interval"')
+      < component.indexOf('className="concept-scenespanel__play-interval-label"'),
   );
 
   // Empty/non-numeric/out-of-range/off-step input returns before any state
   // update or write; a valid draft updates the ref immediately and only then
   // persists it.
-  const change = body.slice(
-    body.indexOf('const changePlayDelay = (raw: string) => {'),
-    body.indexOf('const normalizePlayDelayDraft = () => {'),
+  const change = component.slice(
+    component.indexOf('const changePlayDelay = (raw: string) => {'),
+    component.indexOf('const normalizePlayDelayDraft = () => {'),
   );
   assert.ok(change.includes('const parsed = parseScenePlayDelayInput(raw);'));
   assert.ok(change.indexOf('if (!parsed.ok) {') < change.indexOf('setPlayDelayError(true);'));
@@ -287,6 +309,18 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(change.indexOf('setPlayDelayError(false);') < change.indexOf('setPlayDelayMs(parsed.delayMs);'));
   assert.ok(change.indexOf('playDelayRef.current = parsed.delayMs;') < change.indexOf('writeStoredScenePlayDelayMs(parsed.delayMs);'));
   assert.equal(change.split('writeStoredScenePlayDelayMs(').length - 1, 1);
+
+  // Blur, Enter on a valid draft and Escape keep their exact re-normalization
+  // branch in the same handler module.
+  const keyDown = component.slice(
+    component.indexOf('const playDelayKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {'),
+    component.indexOf('const resetPlayDelay = () => {'),
+  );
+  assert.ok(keyDown.includes("if (event.key === 'Enter') {"));
+  assert.ok(keyDown.includes('event.preventDefault();'));
+  assert.ok(keyDown.includes('if (parseScenePlayDelayInput(playDelayDraft).ok) normalizePlayDelayDraft();'));
+  assert.ok(keyDown.includes("} else if (event.key === 'Escape') {"));
+  assert.ok(keyDown.includes('normalizePlayDelayDraft();'));
 
   // The timer reads the latest valid ref every time it arms a frame.
   const schedule = body.slice(
@@ -297,10 +331,11 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   assert.ok(!schedule.includes('SCENE_PLAY_DELAY_MS'));
 
   // Reset returns to the 1.5 second default in state, ref, draft and storage.
-  const reset = body.slice(
-    body.indexOf('const resetPlayDelay = () => {'),
-    body.indexOf('const problemText = problem === null'),
+  const reset = component.slice(
+    component.indexOf('const resetPlayDelay = () => {'),
+    component.indexOf('\n  return {\n    draft: playDelayDraft,'),
   );
+  assert.ok(reset.length > 0);
   assert.ok(reset.includes('setPlayDelayMs(DEFAULT_SCENE_PLAY_DELAY_MS);'));
   assert.ok(reset.includes('playDelayRef.current = DEFAULT_SCENE_PLAY_DELAY_MS;'));
   assert.ok(reset.includes('setPlayDelayDraft(formatScenePlayDelaySeconds(DEFAULT_SCENE_PLAY_DELAY_MS));'));
@@ -308,13 +343,21 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
 
   // The input and Reset are disabled while playing, so no value can change
   // between arming an already scheduled frame and playing it.
-  const interval = body.slice(
-    body.indexOf('className="concept-scenespanel__play-interval"'),
+  const interval = component.slice(
+    component.indexOf('className="concept-scenespanel__play-interval"'),
+    component.indexOf('\n  );\n}'),
+  );
+  assert.ok((interval.match(/disabled=\{disabled\}/g) ?? []).length >= 2);
+  assert.ok(interval.includes('disabled={disabled}\n        onChange='));
+  assert.ok(interval.includes('disabled={disabled}\n        onClick={onReset}'));
+  assert.ok(interval.length > 0);
+  const intervalWiring = body.slice(
+    body.indexOf('<ScenePlayInterval'),
     body.indexOf('className="concept-scenespanel__update"'),
   );
-  assert.ok((interval.match(/disabled=\{playing\}/g) ?? []).length >= 2);
-  assert.ok(interval.includes('disabled={playing}\n            onChange='));
-  assert.ok(interval.includes('disabled={playing}\n            onClick={resetPlayDelay}'));
+  assert.ok(intervalWiring.includes('disabled={playing}'));
+  assert.ok(!component.includes('playing'), 'the display module has no playback state of its own');
+  assert.ok(!body.includes('const [playDelayMs, setPlayDelayMs]'), 'the body never duplicates interval state');
 
   // Local only: one read site and one funnel site remain, no host setting
   // command, no new IPC and no fake scene/animation command.
@@ -332,12 +375,24 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   ]) {
     assert.ok(!panel.includes(forbidden), forbidden);
   }
-  assert.ok(panel.split('\n').length < 1000, 'panel stays under the code-file ceiling');
+  assert.ok(panel.split('\n').length < 900, 'panel keeps the round-150 headroom');
+  assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
+  assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'));
+  assert.ok(!panel.includes('parseScenePlayDelayInput'));
+  assert.ok(!panel.includes('readStoredScenePlayDelayMs'));
+  assert.ok(!panel.includes('writeStoredScenePlayDelayMs'));
   assert.ok(helpers.includes('export const SCENE_PLAY_DELAY_MS = DEFAULT_SCENE_PLAY_DELAY_MS;'));
   assert.ok(helpers.includes("import { DEFAULT_SCENE_PLAY_DELAY_MS } from './scene-play-delay.ts';"));
 
   // The one local key and all storage access live in the helper; it cannot
   // reach the command funnel or another storage.
+  assert.ok(component.includes('readStoredScenePlayDelayMs'));
+  assert.ok(component.includes('writeStoredScenePlayDelayMs'));
+  assert.ok(!component.includes('localStorage'));
+  assert.ok(!component.includes('sessionStorage'));
+  assert.ok(!component.includes("invoke('"));
+  assert.ok(!component.includes('cad_set_setting'));
+  assert.ok(!component.includes('SCENE '));
   assert.ok(helper.includes("export const SCENE_PLAY_DELAY_STORAGE_KEY = 'yacr.concept.scenePlayDelay';"));
   assert.ok(helper.includes('localStorage'));
   assert.ok(helper.includes('try {'));

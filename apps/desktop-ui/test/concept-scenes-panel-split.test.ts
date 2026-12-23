@@ -146,3 +146,92 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
     assert.ok(!menu.includes(forbidden), `overlay must not ${forbidden}`);
   }
 });
+
+test('the play interval control keeps its own state and the body binds it next to Play (round 150)', async () => {
+  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const component = await readModule('domains/concept/ScenePlayInterval.tsx');
+  const delay = await readModule('domains/concept/scene-play-delay.ts');
+
+  // The body keeps the public entry and mounts the display component in the
+  // same bottom-action slot between Play and Update.
+  assert.match(panel, /export function ScenesBody\(\)/);
+  assert.ok(panel.includes(
+    "import {\n  ScenePlayInterval,\n  useScenePlayInterval,\n} from './ScenePlayInterval.tsx';",
+  ));
+  for (const needle of [
+    '<ScenePlayInterval',
+    'draft={playDelayDraft}',
+    'error={playDelayError}',
+    'disabled={playing}',
+    'onChange={changePlayDelay}',
+    'onBlur={normalizePlayDelayDraft}',
+    'onKeyDown={playDelayKeyDown}',
+    'onReset={resetPlayDelay}',
+    'ref: playDelayRef,',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  assert.ok(
+    panel.indexOf('className="concept-scenespanel__play"')
+      < panel.indexOf('<ScenePlayInterval'),
+  );
+  assert.ok(
+    panel.indexOf('<ScenePlayInterval')
+      < panel.indexOf('className="concept-scenespanel__update"'),
+  );
+  assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'), 'field markup moved out');
+  assert.ok(!panel.includes('const [playDelayMs, setPlayDelayMs]'), 'interval state moved out');
+
+  // The new module has named exports for the owner hook and its display view.
+  assert.match(component, /export function ScenePlayInterval\(/);
+  assert.match(component, /export function useScenePlayInterval\(/);
+  assert.ok(component.includes(
+    'const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());',
+  ));
+  assert.ok(component.includes('const [playDelayDraft, setPlayDelayDraft] = useState('));
+  assert.ok(component.includes('const [playDelayError, setPlayDelayError] = useState(false);'));
+  assert.ok(component.includes('const playDelayRef = useRef(playDelayMs);'));
+  assert.ok(component.includes('playDelayRef.current = playDelayMs;'));
+  for (const handler of [
+    'const changePlayDelay = (raw: string) => {',
+    'const normalizePlayDelayDraft = () => {',
+    'const playDelayKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {',
+    'const resetPlayDelay = () => {',
+  ]) {
+    assert.ok(component.includes(handler), handler);
+  }
+
+  // Its whole import set is the i18n hook, the local delay helper and React:
+  // it cannot reach the body, the command funnel or the active store.
+  const componentImports = [...component.matchAll(/from ['"]([^'"]+)['"]/g)]
+    .map(match => match[1]);
+  assert.deepEqual([...new Set(componentImports)].sort(), [
+    '../../context.ts',
+    './scene-play-delay.ts',
+    'react',
+  ]);
+  assert.doesNotMatch(component, /from ['"][^'"]*ConceptScenesPanel/);
+  assert.doesNotMatch(component, /from ['"][^'"]*ScenePanelContextMenu/);
+  assert.ok(!component.includes('useShell'));
+  assert.ok(!component.includes('shell.'));
+  assert.ok(!component.includes('submitAction'));
+  assert.ok(!component.includes('invoke('));
+  assert.ok(!component.includes('setActiveScene'));
+  assert.ok(!component.includes('readScenes'));
+  assert.ok(!component.includes('localStorage'));
+  assert.ok(!component.includes('sessionStorage'));
+  assert.ok(!component.includes('window.setTimeout'));
+  assert.ok(!component.includes('playTimerRef'));
+  assert.ok(!component.includes('playQueueRef'));
+
+  // The delay helper stays below the component; no cycle through the split.
+  assert.ok(!delay.includes('ScenePlayInterval'));
+  assert.ok(!delay.includes('ConceptScenesPanel'));
+
+  // Both files stay under the code-file ceiling; the body keeps the agreed
+  // round-150 headroom and the new module stays small.
+  assert.ok(panel.split('\n').length < 1000, 'body stays under the code-file ceiling');
+  assert.ok(panel.split('\n').length < 900, 'body keeps the round-150 headroom');
+  assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
+});
