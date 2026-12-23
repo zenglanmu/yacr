@@ -976,3 +976,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `ConceptModelInfoStatisticsPage.tsx`（81 行）；`ConceptTagsPanel.tsx` 751→576 行，
   行/颜色编辑器抽到 `TagsPanelRow.tsx`（184 行）、`TagsColorEditor.tsx`（120 行）；
   共享状态/命令/键盘/菜单/DOM 与导出保持。
+
+### 6.58 第五十九轮（2026-12-24）
+
+- **Custom/Docked/Floating 托盘键盘上下文菜单**：三类托盘的面板头/标题栏/折叠 toggle
+  支持 Shift+F10 或 ContextMenu 打开现有面板可见性/托盘菜单（复用 tray-panel-menu
+  helper，真实 rect anchor、focus trigger 返回、IME/修饰键/菜单已开守卫）；Alt+Arrow
+  重排、拖拽、停靠/浮动、折叠、鼠标右键、菜单动作/aria 保持；无新 state/命令/IPC/存储。
