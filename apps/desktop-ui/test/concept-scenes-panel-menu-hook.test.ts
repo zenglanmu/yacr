@@ -485,7 +485,7 @@ test('the hooks preserve open, gate, dismiss, focus-return and delete-confirm or
     'readScenes(invoke)',
     '} = useScenePanelMenu({',
     '// Settle the in-flight request',
-    'if (documentLabel === null) {',
+    'return <p className="concept-panel__hint">{t(\'concept.scenes.no_document\')}</p>;',
     'const submitAction = (',
     'submitActionRef.current = submitAction;',
     'const beginRename = (rowName: string) => {',
