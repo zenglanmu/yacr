@@ -877,3 +877,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `2x`/`4x`），读取 `snapshot.msaaMode`、仅变化写 `msaaMode` 并回读确认；缺失/非法值
   禁用不猜默认；hint 复用 Options 说明，不承诺重启/即时 GPU；其余 Graphics 控件保持
   禁用占位；不新增 host/Rust/IPC/i18n/存储 key。
+
+### 6.46 第四十七轮（2026-12-23）
+
+- **Preferences > Workspace 颜色主题**：Workspace 顶部“界面外观”分组新增真实“颜色主题”
+  选择（`theme` dark/light），复用 Options 文案/help；读取 snapshot.theme、仅变化写
+  `cad_set_setting('theme')` 并回读确认，确认后才 `applyConfirmedTheme` 应用；缺失/
+  非法禁用不猜；Reset Workspace 保留；与 StylesPanel 即时主题开关共用同一 root setting；
+  不新增 host/Rust/IPC/i18n/存储 key。
