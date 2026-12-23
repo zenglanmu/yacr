@@ -8,7 +8,10 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Translator } from '../../i18n.ts';
 import { Icon } from '../../icons.tsx';
-import { CONCEPT_SHORTCUT_FUNCTIONS } from './preferences-shortcuts.ts';
+import {
+  CONCEPT_SHORTCUT_FUNCTIONS,
+  shortcutListNavigation,
+} from './preferences-shortcuts.ts';
 import type { ConceptShortcutFunction } from './preferences-shortcuts.ts';
 import {
   clearShortcut,
@@ -94,6 +97,34 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
     setSelectedId(id);
     setCapturing(false);
     setError(null);
+  }
+
+  // Arrow Up/Down/Home/End move focus between the painted command rows;
+  // Enter/Space, IME, modifier chords and an active key capture stay out.
+  function onRowKeyDown(event: React.KeyboardEvent<HTMLButtonElement>): void {
+    if (capturing) return;
+    if (event.defaultPrevented || event.target !== event.currentTarget) return;
+    const list = event.currentTarget.closest('.concept-preferences__list');
+    const buttons = list === null
+      ? []
+      : Array.from(list.querySelectorAll<HTMLButtonElement>('button.concept-preferences__list-button:not(:disabled)'));
+    const currentId = event.currentTarget.dataset.shortcutRow ?? '';
+    const navigation = shortcutListNavigation(
+      buttons.map(button => button.dataset.shortcutRow ?? ''),
+      currentId,
+      event.key,
+      {
+        composing: event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229,
+        modifiers: { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
+        capturing,
+      },
+    );
+    if (!navigation.handled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (navigation.target === null) return;
+    const next = buttons.find(button => (button.dataset.shortcutRow ?? '') === navigation.target);
+    if (next !== undefined && !next.disabled) next.focus();
   }
 
   function beginCapture(): void {
@@ -185,6 +216,9 @@ export function ConceptShortcutsPage({ t }: { readonly t: Translator }) {
                 <button
                   type="button"
                   className={`concept-preferences__list-button${selectedId === row.id ? ' is-selected' : ''}`}
+                  data-shortcut-row={row.id}
+                  aria-keyshortcuts="ArrowUp ArrowDown Home End"
+                  onKeyDown={onRowKeyDown}
                   onClick={() => selectRow(row.id)}
                 >
                   <span className="concept-preferences__list-name">{t(row.labelKey)}</span>

@@ -119,3 +119,86 @@ export const CONCEPT_SHORTCUT_FUNCTIONS: readonly ConceptShortcutFunction[] = Ob
       defaultKey: null,
     })),
 ]);
+
+/** The keys a focused command row uses to move focus between the visible rows. */
+export const SHORTCUT_LIST_NAVIGATION_KEYS = Object.freeze([
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+] as const);
+
+/** One handled command-list focus navigation key. */
+export type ShortcutListNavigationKey = (typeof SHORTCUT_LIST_NAVIGATION_KEYS)[number];
+
+/** Whether a key moves focus between command row buttons (never activation). */
+export function isShortcutListNavigationKey(key: string): key is ShortcutListNavigationKey {
+  return (SHORTCUT_LIST_NAVIGATION_KEYS as readonly string[]).includes(key);
+}
+
+/** The modifier keys that turn a row keystroke into a chord, not navigation. */
+export interface ShortcutListKeyModifiers {
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
+/** The event flags that keep a row keystroke away from focus navigation. */
+export interface ShortcutListNavigationOptions {
+  readonly composing?: boolean;
+  readonly modifiers?: Partial<ShortcutListKeyModifiers>;
+  readonly capturing?: boolean;
+}
+
+/** The outcome of one command-row focus key: handled and where focus goes. */
+export interface ShortcutListNavigation {
+  /** `false` for an unhandled key or an IME/modifier/capture event. */
+  readonly handled: boolean;
+  /** The row id to focus, or `null` when focus stays on the current row. */
+  readonly target: string | null;
+}
+
+/**
+ * Move focus between the currently painted command row buttons.
+ *
+ * `ids` is the row ids of the visible, enabled buttons in paint order (the
+ * caller reads them from the DOM, so filtered-out and disabled rows are already
+ * reflected). Arrow Up/Down move one row and clamp at the ends, Home/End go to
+ * the first/last row; focus never wraps. An unknown current id, an empty list,
+ * a single row or an edge already at the target stays put (`target: null`).
+ * Enter, Space and other keys are not navigation keys, so native activation is
+ * untouched; IME composition, any modifier or an active key capture leaves the
+ * key to the caller (`handled: false`).
+ */
+export function shortcutListNavigation(
+  ids: readonly string[],
+  current: string,
+  key: string,
+  options: ShortcutListNavigationOptions = {},
+): ShortcutListNavigation {
+  if (!isShortcutListNavigationKey(key)) return { handled: false, target: null };
+  if (options.composing === true) return { handled: false, target: null };
+  if (options.capturing === true) return { handled: false, target: null };
+  const modifiers = options.modifiers;
+  if (
+    modifiers !== undefined
+    && (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift)
+  ) {
+    return { handled: false, target: null };
+  }
+  const count = ids.length;
+  const index = ids.indexOf(current);
+  if (count === 0 || index < 0) return { handled: true, target: null };
+  let next = index;
+  if (key === 'ArrowUp') {
+    if (index > 0) next = index - 1;
+  } else if (key === 'ArrowDown') {
+    if (index + 1 < count) next = index + 1;
+  } else if (key === 'Home') {
+    next = 0;
+  } else if (key === 'End') {
+    next = count - 1;
+  }
+  return { handled: true, target: next === index ? null : ids[next] };
+}

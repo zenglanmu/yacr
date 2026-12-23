@@ -543,6 +543,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.concept-preferences__list-button:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -2px;
+}
 .concept-preferences__list-button:hover {
   background: #eef7fd;
 }
