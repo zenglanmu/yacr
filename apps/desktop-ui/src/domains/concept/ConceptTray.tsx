@@ -15,6 +15,8 @@
 //     indicator; dropping outside the tray opens the panel in its own floating
 //     window (`ConceptFloatingTrays`);
 //   * Alt+ArrowUp / Alt+ArrowDown is the equivalent keyboard reorder path.
+//   * Shift+F10 / ContextMenu on a focused panel header or its collapse toggle
+//     opens the same panel visibility menu at that real header/toggle box.
 //
 // Panel visibility, order and floating windows are session-only chrome state in
 // `tray-layout.ts`; they never write the document and never persist.
@@ -46,6 +48,7 @@ import {
   visibleConceptTrayPanels,
 } from './tray-layout.ts';
 import type { ConceptDefaultTrayDock, ConceptTrayDropPosition } from './tray-layout.ts';
+import { trayPanelMenuAnchor, trayPanelMenuKey } from './tray-panel-menu.ts';
 import {
   CONCEPT_FLOATING_TRAY_WIDTH,
   clampConceptFloatingTrayPosition,
@@ -70,6 +73,25 @@ const DEFAULT_DOCK_ROWS: readonly {
   { dock: 'right', labelKey: 'concept.tray.dock_right' },
   { dock: 'floating', labelKey: 'concept.tray.float_default' },
 ];
+
+/**
+ * The panel header or its collapse toggle that owns a keyboard menu gesture.
+ * Nested controls (the close button, body fields and other buttons) never
+ * qualify, so their own keys and focus behavior stay untouched.
+ */
+function panelMenuTrigger(
+  currentTarget: HTMLElement,
+  target: EventTarget | null,
+): HTMLElement | null {
+  if (target === currentTarget) return currentTarget;
+  if (!(target instanceof Element)) return null;
+  const toggle = target.closest<HTMLElement>('button.concept-tray__toggle');
+  if (toggle === null) return null;
+  if (currentTarget.classList.contains('concept-tray__toggle')) {
+    return currentTarget === toggle ? currentTarget : null;
+  }
+  return currentTarget.contains(toggle) ? toggle : null;
+}
 
 interface PanelSectionProps {
   readonly panel: TrayPanel;
@@ -125,6 +147,7 @@ function PanelSection({
       aria-label={title}
     >
       <div className="concept-tray__panel-head" onContextMenu={onOpenMenu}
+        tabIndex={-1}
         draggable={draggable}
         onDragStart={event => onDragStart(event, panel.id)}
         onDragOver={event => onDragOver(event, panel.id)}
@@ -141,6 +164,7 @@ function PanelSection({
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           title={t('concept.tray.drag_hint')}
           onClick={() => onToggle(panel.id)}
+          onKeyDown={event => onMoveKey(event, panel.id)}
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
           <span className="concept-tray__panel-title">{title}</span>
@@ -204,6 +228,7 @@ export function ConceptTray({
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ readonly id: string; readonly position: ConceptTrayDropPosition } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLElement | null>(null);
   const trayRef = useRef<HTMLElement | null>(null);
   const sections = useRef(new Map<string, HTMLElement>());
   const pendingScroll = useRef<string | null>(null);
@@ -297,13 +322,18 @@ export function ConceptTray({
   const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
+    menuTriggerRef.current = null;
     setMenuPlaced(null);
     setMenu({ x: event.clientX, y: event.clientY });
   }, []);
 
   const closeMenu = useCallback(() => {
+    // Only the keyboard entry records a trigger; the mouse path leaves it null.
+    const trigger = menuTriggerRef.current;
+    menuTriggerRef.current = null;
     setMenu(null);
     setMenuPlaced(null);
+    if (trigger !== null && trigger.isConnected) trigger.focus({ preventScroll: true });
   }, []);
 
   // --- panel header drag: reorder inside the tray, or float outside ---------
@@ -383,12 +413,29 @@ export function ConceptTray({
   }, []);
 
   const moveByKey = useCallback((event: React.KeyboardEvent<HTMLElement>, id: string) => {
-    if (!event.altKey) return;
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (event.altKey) {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveConceptTrayPanel(id, event.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+    const trigger = panelMenuTrigger(event.currentTarget, event.target);
+    if (trigger === null) return;
+    const gesture = trayPanelMenuKey(
+      event.key,
+      event.nativeEvent.isComposing || event.keyCode === 229,
+      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
+      { menuOpen: menu !== null },
+    );
+    if (gesture === null) return;
     event.preventDefault();
     event.stopPropagation();
-    moveConceptTrayPanel(id, event.key === 'ArrowUp' ? -1 : 1);
-  }, []);
+    const anchor = trayPanelMenuAnchor(trigger.getBoundingClientRect());
+    menuTriggerRef.current = trigger;
+    setMenuPlaced(null);
+    setMenu({ x: anchor.x, y: anchor.y });
+  }, [menu]);
 
   const floatingWidth = size.width > 0 ? size.width : CONCEPT_FLOATING_TRAY_WIDTH;
   const floatingPosition = floating
