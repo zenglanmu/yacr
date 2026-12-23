@@ -1101,3 +1101,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   搜索为本地会话态，不持久化、不写 host/IPC/存储。真实 Linux 合成 DOM 探针与截图验证
   Scenes 搜索 `Al` 只剩 Alpha、`zzz` 显示无匹配、Escape 清空恢复 3 行；Materials 搜索
   仅 Node 契约，未做真实探针/截图。
+
+### 6.75 第七十六轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptPreferencesDialog.tsx` 419→127 行，全部共享状态/
+  读取/确认/主题/Reset/焦点/页面导航抽到 `useConceptPreferencesDialog.ts`（347 行）；
+  `ConceptShortcutsPage.tsx` 448→318 行，命令列表/侧栏抽到
+  `ShortcutsCommandList.tsx`（51 行）、`ShortcutsSidePanel.tsx`（208 行）；窗口/页面/
+  DOM/导出与行为保持。
