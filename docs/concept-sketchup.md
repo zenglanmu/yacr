@@ -1085,3 +1085,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   dismissal/键盘/focus/动作抽到 `useDockedTrayMenu.ts`（241 行）；
   `ConceptFloatingTrays.tsx` 453→303 行，对应菜单逻辑抽到 `useFloatingTrayMenu.ts`
   （218 行）；托盘布局/拖拽/停靠/关闭/DOM/导出保持。
+
+### 6.73 第七十四轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`EntityInfoPanel.tsx` 459→183 行，读取/写入/settlement/effects/
+  派生/键盘抽到 `useEntityInfoData.ts`（399 行）；`ManageTraysDialog.tsx` 461→281 行，
+  state/refs/effects/store/动作抽到 `useManageTraysState.ts`（262 行）；窗口/面板/Fields/
+  Controls/DOM/导出与行为保持。
