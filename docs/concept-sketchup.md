@@ -1071,3 +1071,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   播放/菜单/重命名/选择/键盘与 tray 导出保持。
 - **真实宿主探针**：合成 DOM 事件验证 Scenes F2 重命名、Shift+F10 菜单打开/Escape 关闭、
   恢复后播放按钮 `data-playing=true`。
+
+### 6.71 第七十二轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptToolbarsDialog.tsx` 524→320 行，状态/store/actions/
+  effects 抽到 `useToolbarsDialogState.ts`（308 行）；`ConceptSceneTabs.tsx` 504→345 行，
+  数据读取/结算/effect 抽到 `useSceneTabsData.ts`（297 行，两个 hook）；窗口/标签/命令
+  漏斗/菜单/重命名/DOM/导出与行为保持。
