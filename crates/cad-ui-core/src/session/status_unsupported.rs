@@ -25,6 +25,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No session means no document, hence no interface domain or style token.
         application_domain: None,
         visual_style: None,
+        msaa_mode: None,
         guide_style: None,
         body_edges: None,
         body_edge_color: None,

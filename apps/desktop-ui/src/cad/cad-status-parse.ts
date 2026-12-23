@@ -616,6 +616,13 @@ export function parseCadStatus(value: unknown): CadStatus {
     && !(typeof status.selectionKey === 'string' && status.selectionKey.length > 0)) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The canvas anti-aliasing token is optional for older hosts, but a present
+  // value must be one of the three real schema tokens: a guess would show a
+  // wrong anti-aliasing state in Model Info.
+  if (status.msaaMode !== undefined
+    && status.msaaMode !== 'off' && status.msaaMode !== '2x' && status.msaaMode !== '4x') {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // Idle hover preview is optional for older hosts, but a present flag must be a
   // real boolean rather than a truthy string the UI would render as "on".
   if (status.hoverPreview !== undefined && typeof status.hoverPreview !== 'boolean') {

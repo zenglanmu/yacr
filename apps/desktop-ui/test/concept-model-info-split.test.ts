@@ -172,7 +172,8 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   assert.ok(staticPages.includes('DisabledSpinbox'));
   assert.ok(staticPages.includes('DisabledCheck'));
   assert.ok(staticPages.includes('DisabledButton'));
-  assert.ok(controls.includes('title={t(\'concept.model_info.unavailable\')}'));
+  assert.ok(controls.includes("concept.model_info.unavailable"));
+  assert.ok(controls.includes('readOnly'));
   assert.ok(controls.includes('disabled'));
 });
 

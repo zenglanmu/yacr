@@ -128,6 +128,7 @@ impl CadSession {
             pinch_switch_channel: settings.pinch_switch_channel,
         };
         let theme = settings.theme;
+        let msaa_mode = settings.msaa_mode;
         let has_document = drawing.is_some();
         // No authoritative document means no trustworthy view: report `null`
         // rather than a camera basis that belongs to no drawing.
@@ -645,6 +646,9 @@ impl CadSession {
                 .name()
                 .to_string(),
         );
+        // The persisted canvas anti-aliasing mode (`view.msaa.mode`): the
+        // effective settings token verbatim, never a UI-side default.
+        status.msaa_mode = Some(msaa_mode);
         // The document's shared guide style (`GUIDE STYLE`); absent without a
         // document. Read from the guide table itself, never a UI default.
         status.guide_style = drawing.as_ref().map(|database| {

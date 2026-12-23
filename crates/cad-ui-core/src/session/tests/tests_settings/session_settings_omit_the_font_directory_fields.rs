@@ -118,6 +118,39 @@ pub(crate) fn session_msaa_mode_round_trips_only_its_tokens() {
     )));
     assert_eq!(seeded.settings().msaa_mode, "2x");
 }
+/// The status projects the effective anti-aliasing token verbatim under the
+/// camelCase `msaaMode` key; a session-less snapshot omits the key.
+#[test]
+pub(crate) fn session_status_projects_msaa_mode_verbatim_and_omits_without_session() {
+    let session = plain_session();
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.msaa_mode.as_deref(), Some("4x"));
+    let wire = serde_json::to_value(&status).expect("status serialize");
+    assert_eq!(wire["msaaMode"], serde_json::json!("4x"));
+
+    session
+        .apply_setting(
+            CadSettingKey::MsaaMode,
+            CadSettingValue::Text("2x".to_string()),
+        )
+        .expect("a schema token");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(
+        status.msaa_mode.as_deref(),
+        Some("2x"),
+        "the status reads the live settings token, never a default"
+    );
+    let wire = serde_json::to_value(&status).expect("status serialize");
+    assert_eq!(wire["msaaMode"], serde_json::json!("2x"));
+
+    let unsupported = crate::session::unsupported_status(None);
+    assert_eq!(unsupported.msaa_mode, None);
+    let wire = serde_json::to_value(&unsupported).expect("status serialize");
+    assert!(
+        wire.get("msaaMode").is_none(),
+        "without a session the key is absent, never a guessed mode"
+    );
+}
 /// The persisted `interaction.orbitPoleMode` policy is a plain token preference:
 /// `clamp` by default, camelCased on the wire, live on the next orbit, and
 /// honoured from a startup preference.

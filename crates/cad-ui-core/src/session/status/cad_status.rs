@@ -406,15 +406,10 @@ pub struct CadStatus {
     /// gate, this is the explanation).
     pub open_summary: Option<CadOpenSummary>,
     /// Provenance of the connector that opened the current document (ADR-0041
-    /// D5), or **absent**.
-    ///
-    /// Present only when the document's source connector has a
-    /// reverse-engineered spec (`dwg`, `dgn`, `skp`, `rvt`); `canWrite` reports
-    /// whether it also declares an export direction (see [`OpenedSource`]).
-    /// Absent for every other document: no document, a native `.ymodel`, a
-    /// public-spec connector (DXF/STEP/IFC/glTF/STL/OBJ/PLY/OFF), and after
-    /// New/Close. The `skip_serializing_if` keeps the wire byte-identical for
-    /// those documents, so this is a purely additive key.
+    /// D5), or **absent**. Present only for a reverse-engineered spec (`dwg`,
+    /// `dgn`, `skp`, `rvt`); `canWrite` reports an export direction, and every
+    /// other document (no document, native `.ymodel`, public-spec connector,
+    /// after New/Close) omits the key so its wire stays byte-identical.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_source: Option<OpenedSource>,
     /// The application domain the chrome renders for the current document
@@ -430,6 +425,10 @@ pub struct CadStatus {
     /// the value `VSCURRENT` stores and the Styles tray highlights.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visual_style: Option<String>,
+    /// The persisted canvas anti-aliasing token (`view.msaa.mode`): `"off"`,
+    /// `"2x"` or `"4x"`; absent on an older host or a session-less snapshot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub msaa_mode: Option<String>,
     /// The document's construction-guide style (`tables/guides.json` style
     /// row), or absent without a document. Additive: an older host omits it and
     /// the panel falls back to the documented default.

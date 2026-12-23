@@ -3,7 +3,7 @@
 // Credits maps only the stored `documentProperties.author` string (verbatim or
 // a neutral empty state) and keeps the no-backend claim button disabled.
 // Rendering maps the real `visualStyle`, `bodyEdges`, `bodyEdgeColor` and
-// `guideStyle` fields and keeps the anti-aliased switch disabled. Pure Node
+// `guideStyle` fields plus the real `msaaMode` anti-aliasing state. Pure Node
 // checks: helpers are imported directly, components and stylesheet are read as
 // source text (no DOM, no build).
 import test from 'node:test';
@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 
 import { modelInfoCredits } from '../src/domains/concept/model-info-credits.ts';
 import { modelInfoRendering } from '../src/domains/concept/model-info-rendering.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bstub\b/i;
@@ -22,6 +23,15 @@ const UNAVAILABLE_ROW_IDS = [
   'guide_color',
   'guide_dash',
 ];
+
+const baseStatus = {
+  documentLabel: 'plan.dwg', entityCount: 1, loading: false, importProgress: null,
+  error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+  snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: true, canPlot: true, canFit: true,
+  backend: null, adapter: null, camera: null, importCount: 0, frameCount: 0,
+  cursorWorld: null,
+  selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+};
 
 function section(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -110,6 +120,7 @@ test('Rendering maps the real visual style, edges, colours and guide style', () 
     bodyEdges: false,
     bodyEdgeColor: [20, 40, 60],
     guideStyle: { color: [51, 115, 217], dashed: true },
+    msaaMode: '2x',
   });
   assert.equal(view.state, 'ready');
   assert.deepEqual(view.rows, [
@@ -146,6 +157,12 @@ test('Rendering maps the real visual style, edges, colours and guide style', () 
       valueKey: 'concept.model_info.rendering.dashed',
     },
   ]);
+  assert.deepEqual(view.antiAliased, {
+    available: true,
+    mode: '2x',
+    valueKey: 'options.msaaMode.2x',
+    checked: true,
+  });
 
   const wireframe = modelInfoRendering({
     documentLabel: 'clubhouse.ymodel',
@@ -215,6 +232,44 @@ test('Rendering marks missing or malformed fields unavailable without defaults',
   assert.equal(noGuide.rows[4].available, false);
 });
 
+test('Rendering reports the real anti-aliasing token and keeps unknown unavailable', () => {
+  for (const token of ['off', '2x', '4x']) {
+    const view = modelInfoRendering({ documentLabel: 'clubhouse.ymodel', msaaMode: token });
+    assert.deepEqual(view.antiAliased, {
+      available: true,
+      mode: token,
+      valueKey: `options.msaaMode.${token}`,
+      checked: token !== 'off',
+    });
+  }
+  for (const msaaMode of [undefined, null, '', ' on ', '4x ', '8x', '4', 4, true, {}, []]) {
+    const view = modelInfoRendering({ documentLabel: 'clubhouse.ymodel', msaaMode });
+    assert.deepEqual(
+      view.antiAliased,
+      { available: false },
+      `${JSON.stringify(msaaMode)} must stay unavailable`,
+    );
+  }
+});
+
+test('the status parser tolerates an absent msaaMode and accepts only its three tokens', () => {
+  for (const input of [baseStatus, { ...baseStatus, msaaMode: undefined }]) {
+    const parsed = parseCadStatus(input);
+    assert.equal(parsed.msaaMode, undefined);
+  }
+  for (const token of ['off', '2x', '4x']) {
+    const parsed = parseCadStatus({ ...baseStatus, msaaMode: token });
+    assert.equal(parsed.msaaMode, token);
+  }
+  for (const bad of ['8x', '4', 'On', '4x ', '', null, 4, true, ['off'], { mode: '4x' }]) {
+    assert.throws(
+      () => parseCadStatus({ ...baseStatus, msaaMode: bad }),
+      /CAD_STATUS_INVALID/,
+      String(bad),
+    );
+  }
+});
+
 test('Rendering strips every field on loading and no-document states', () => {
   const source = {
     documentLabel: 'clubhouse.ymodel',
@@ -222,9 +277,11 @@ test('Rendering strips every field on loading and no-document states', () => {
     bodyEdges: true,
     bodyEdgeColor: [20, 40, 60],
     guideStyle: { color: [51, 115, 217], dashed: true },
+    msaaMode: '2x',
   };
   const loading = modelInfoRendering({ ...source, loading: true });
   assert.equal(loading.state, 'loading');
+  assert.deepEqual(loading.antiAliased, { available: false });
   assert.deepEqual(
     loading.rows.map(row => [row.id, row.available, row.value, row.valueKey, row.swatch]),
     UNAVAILABLE_ROW_IDS.map(id => [id, false, undefined, undefined, undefined]),
@@ -240,6 +297,7 @@ test('Rendering strips every field on loading and no-document states', () => {
     assert.equal(view.state, 'no-document');
     assert.equal(view.rows.length, 5);
     assert.ok(view.rows.every(row => row.available === false));
+    assert.deepEqual(view.antiAliased, { available: false });
   }
 });
 
@@ -274,6 +332,7 @@ test('the Rendering page reads the real display fields and stays read-only', asy
   assert.ok(rendering.includes('status?.bodyEdges'));
   assert.ok(rendering.includes('status?.bodyEdgeColor'));
   assert.ok(rendering.includes('status?.guideStyle'));
+  assert.ok(rendering.includes('status?.msaaMode'));
   assert.ok(rendering.includes('modelInfoRendering({'));
   assert.ok(rendering.includes('concept.model_info.rendering.current_group'));
   assert.ok(rendering.includes('concept.model_info.rendering.group'));
@@ -284,16 +343,29 @@ test('the Rendering page reads the real display fields and stays read-only', asy
   assert.ok(rendering.includes('concept.model_info.rendering.no_document'));
   assert.ok(rendering.includes('concept.model_info.read_only'));
   assert.ok(rendering.includes('concept.model_info.unavailable'));
-  // The anti-aliased switch still has no backing store: shared disabled check
-  // with a neutral title, never a writable toggle.
-  assert.ok(rendering.includes('<DisabledCheck labelKey="concept.model_info.rendering.anti_aliased" t={t} />'));
+  // The anti-aliased row is a real read-only state: checked from the mode,
+  // disabled, and showing the real token or the neutral unavailable sentence.
+  assert.ok(rendering.includes('<DisabledCheck'));
+  assert.ok(rendering.includes('checked={view.antiAliased.checked === true}'));
+  assert.ok(rendering.includes('view.antiAliased.valueKey'));
+  assert.ok(rendering.includes("'options.help.msaaMode'"));
+  assert.ok(rendering.includes('unavailable={!view.antiAliased.available}'));
   assert.equal(/onClick=|onChange=|onKeyDown=/.test(rendering), false);
   assert.doesNotMatch(rendering, /\binvoke\b|cad_command|runCommand|submitCommand|commandResult|setError|success/i);
   assert.equal(rendering.includes('<input'), false, 'the Rendering page has no writable field');
+  const controls = await readModule('domains/concept/ConceptModelInfoControls.tsx');
+  assert.ok(
+    controls.includes('<input type="checkbox" checked={checked === true} readOnly disabled />'),
+  );
+  assert.ok(controls.includes("titleKey = 'concept.model_info.unavailable'"));
+  const disabledCheck = section(controls, 'export function DisabledCheck', 'export function DisabledSpinbox');
+  assert.doesNotMatch(disabledCheck, /onClick=|onChange=|onKeyDown=|invoke|runCommand/);
   // The helper reads only status fields and never sends a command.
   const helper = await readModule('domains/concept/model-info-rendering.ts');
   assert.doesNotMatch(helper, /\binvoke\b|cad_command|runCommand|submitCommand|host\/invoke/);
   assert.ok(helper.includes("from './styles.ts'"), 'style tokens reuse the shared admitted tokens');
+  assert.ok(helper.includes('msaaMode?: unknown'));
+  assert.ok(helper.includes("value === 'off' || value === '2x' || value === '4x'"));
 });
 
 test('the dialog wires both extracted helpers', async () => {
@@ -374,6 +446,10 @@ test('the Credits and Rendering catalog keys exist in both locales', async () =>
     'concept.model_info.rendering.solid',
     'concept.model_info.rendering.loading',
     'concept.model_info.rendering.no_document',
+    'options.msaaMode.off',
+    'options.msaaMode.2x',
+    'options.msaaMode.4x',
+    'options.help.msaaMode',
   ]) {
     assert.ok(key in zh, `zh-CN is missing ${key}`);
     assert.ok(key in en, `en is missing ${key}`);

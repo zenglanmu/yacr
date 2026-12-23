@@ -104,6 +104,7 @@ function RenderingPage({ t }: { readonly t: Translator }) {
     bodyEdges: status?.bodyEdges,
     bodyEdgeColor: status?.bodyEdgeColor,
     guideStyle: status?.guideStyle,
+    msaaMode: status?.msaaMode,
   });
   const message =
     view.state === 'loading'
@@ -146,7 +147,18 @@ function RenderingPage({ t }: { readonly t: Translator }) {
         ))}
       </Group>
       <Group titleKey="concept.model_info.rendering.group" t={t}>
-        <DisabledCheck labelKey="concept.model_info.rendering.anti_aliased" t={t} />
+        <DisabledCheck
+          labelKey="concept.model_info.rendering.anti_aliased"
+          checked={view.antiAliased.checked === true}
+          valueKey={view.antiAliased.available
+            ? view.antiAliased.valueKey
+            : 'concept.model_info.unavailable'}
+          titleKey={view.antiAliased.available
+            ? 'options.help.msaaMode'
+            : 'concept.model_info.unavailable'}
+          unavailable={!view.antiAliased.available}
+          t={t}
+        />
       </Group>
     </>
   );

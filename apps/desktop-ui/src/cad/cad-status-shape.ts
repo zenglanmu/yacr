@@ -195,6 +195,8 @@ export interface CadStatus {
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */
   readonly visualStyle?: string | null;
+  /** The persisted canvas anti-aliasing token (`off`/`2x`/`4x`); absent on older hosts. */
+  readonly msaaMode?: 'off' | '2x' | '4x';
   readonly bodyEdges?: boolean | null; readonly bodyEdgeColor?: readonly [number, number, number] | null;
   /** Shared construction-guide style (`GUIDE STYLE`); absent without a document. */
   readonly guideStyle?: { readonly color: readonly [number, number, number]; readonly dashed: boolean } | null;

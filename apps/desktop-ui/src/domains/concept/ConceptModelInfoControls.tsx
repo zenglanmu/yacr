@@ -24,15 +24,30 @@ export function Group({
 export function DisabledCheck({
   labelKey,
   t,
+  checked,
+  valueKey,
+  titleKey = 'concept.model_info.unavailable',
+  unavailable,
 }: {
   readonly labelKey: string;
   readonly t: Translator;
+  readonly checked?: boolean;
+  readonly valueKey?: string;
+  readonly titleKey?: string;
+  readonly unavailable?: boolean;
 }) {
-  const title = t('concept.model_info.unavailable');
+  const title = t(titleKey);
   return (
     <label className="concept-model-info__check is-disabled" title={title}>
-      <input type="checkbox" disabled />
+      <input type="checkbox" checked={checked === true} readOnly disabled />
       <span>{t(labelKey)}</span>
+      {valueKey !== undefined ? (
+        <span
+          className={`concept-model-info__value${unavailable === true ? ' is-unavailable' : ''}`}
+        >
+          {t(valueKey)}
+        </span>
+      ) : null}
     </label>
   );
 }

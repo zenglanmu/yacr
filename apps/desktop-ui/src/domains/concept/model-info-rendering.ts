@@ -1,9 +1,9 @@
 // Pure reader for the Model Info > Rendering page.
 //
 // Every row is a real read-only display fact the host reports in `cad_status`
-// (`visualStyle`, `bodyEdges`, `bodyEdgeColor` and `guideStyle`). A field the
-// host omits or reports with an unusable shape stays unavailable; the page
-// never substitutes a default style, colour or switch value.
+// (`visualStyle`, `bodyEdges`, `bodyEdgeColor` and `guideStyle`), plus the
+// anti-aliasing token (`msaaMode`). A field the host omits or reports with an
+// unusable shape stays unavailable; the page never substitutes a default.
 import { guideStyleHex, isStyleToken, styleLabelKey } from './styles.ts';
 
 /** The host fields the Rendering page reads. */
@@ -14,9 +14,21 @@ export interface ModelInfoRenderingSource {
   readonly bodyEdges?: unknown;
   readonly bodyEdgeColor?: unknown;
   readonly guideStyle?: unknown;
+  readonly msaaMode?: unknown;
 }
 
 export type ModelInfoRenderingState = 'loading' | 'no-document' | 'ready';
+export type ModelInfoMsaaMode = 'off' | '2x' | '4x';
+
+export interface ModelInfoAntiAliasedState {
+  readonly available: boolean;
+  /** The real host token when available. */
+  readonly mode?: ModelInfoMsaaMode;
+  /** Catalog key for the real token (`options.msaaMode.*`). */
+  readonly valueKey?: string;
+  /** Whether anti-aliasing is on (`mode !== 'off'`). */
+  readonly checked?: boolean;
+}
 
 export interface ModelInfoRenderingRow {
   readonly id: string;
@@ -33,6 +45,7 @@ export interface ModelInfoRenderingRow {
 export interface ModelInfoRenderingView {
   readonly state: ModelInfoRenderingState;
   readonly rows: readonly ModelInfoRenderingRow[];
+  readonly antiAliased: ModelInfoAntiAliasedState;
 }
 
 const ROW_IDS = ['visual_style', 'edges', 'edge_color', 'guide_color', 'guide_dash'] as const;
@@ -49,6 +62,7 @@ function unavailableRow(id: RenderingRowId): ModelInfoRenderingRow {
 const UNAVAILABLE_ROWS: readonly ModelInfoRenderingRow[] = Object.freeze(
   ROW_IDS.map(unavailableRow),
 );
+const UNAVAILABLE_ANTI_ALIASED: ModelInfoAntiAliasedState = Object.freeze({ available: false });
 
 function nonEmpty(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
@@ -127,6 +141,21 @@ function guideDashRow(guideStyle: unknown): ModelInfoRenderingRow {
   };
 }
 
+function msaaModeToken(value: unknown): ModelInfoMsaaMode | null {
+  return value === 'off' || value === '2x' || value === '4x' ? value : null;
+}
+
+function antiAliasedState(value: unknown): ModelInfoAntiAliasedState {
+  const mode = msaaModeToken(value);
+  if (mode === null) return UNAVAILABLE_ANTI_ALIASED;
+  return {
+    available: true,
+    mode,
+    valueKey: `options.msaaMode.${mode}`,
+    checked: mode !== 'off',
+  };
+}
+
 /**
  * Resolve the Rendering view from the real status.
  *
@@ -139,10 +168,18 @@ export function modelInfoRendering(
   source: ModelInfoRenderingSource | null | undefined,
 ): ModelInfoRenderingView {
   if (source?.loading === true) {
-    return { state: 'loading', rows: UNAVAILABLE_ROWS };
+    return {
+      state: 'loading',
+      rows: UNAVAILABLE_ROWS,
+      antiAliased: UNAVAILABLE_ANTI_ALIASED,
+    };
   }
   if (!nonEmpty(source?.documentLabel)) {
-    return { state: 'no-document', rows: UNAVAILABLE_ROWS };
+    return {
+      state: 'no-document',
+      rows: UNAVAILABLE_ROWS,
+      antiAliased: UNAVAILABLE_ANTI_ALIASED,
+    };
   }
   return {
     state: 'ready',
@@ -153,5 +190,6 @@ export function modelInfoRendering(
       colorRow('guide_color', guideField(source?.guideStyle, 'color')),
       guideDashRow(source?.guideStyle),
     ],
+    antiAliased: antiAliasedState(source?.msaaMode),
   };
 }

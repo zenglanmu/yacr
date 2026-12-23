@@ -68,6 +68,7 @@ pub(crate) fn assemble_status(
         opened_source: None,
         application_domain: None,
         visual_style: None,
+        msaa_mode: None,
         guide_style: None,
         body_edges: None,
         body_edge_color: None,
