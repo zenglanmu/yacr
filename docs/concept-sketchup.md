@@ -707,3 +707,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Section Plane 工具栏**：共享 `SECTION_PLANE_ITEM` 加入 Large Tool Set 的 Camera
   组末尾：父项裸切换 + ON/OFF/TOGGLE/LIST/CLEAR 真实变体 + “设置剖切平面…” action；
   View > Display 子菜单复用同一定义，Help/快捷键去重集合保持真实。
+
+### 6.25 第二十六轮（2026-12-23）
+
+- **Workspace 导航/ViewCube 开关**：Preferences Workspace 新增真实“导航”分组：显示
+  导航栏（`navbarVisible`）、2D/3D 视图显示 ViewCube（`viewCubeIn2d`/`viewCubeIn3d`）；
+  经既有 `cad_settings` 读取、仅变化字段写 `cad_set_setting`、回读确认/失败保留草稿；
+  不编辑 `navvcubeDisplay` bitmask，Reset Workspace 不重置 root 设置。
+- **顶栏扩展管理器**：Getting Started 最右（FIT 后）新增真实 Extension Manager 图标，
+  复用既有 `conceptExtensionManager` action 打开 Plugins 页；为 top-only action，不进入
+  左栏/命令目录/快捷键表，不添加仓库/布局假按钮。
