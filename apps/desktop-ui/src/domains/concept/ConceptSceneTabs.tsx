@@ -16,9 +16,10 @@
 //
 // The display-only tab strip and message row live in `SceneTabStrip.tsx`; the
 // context-menu overlay in `SceneTabContextMenu.tsx`; the controlled menu
-// state, model and handlers in `useSceneTabMenu.ts`. This module keeps the read
-// state, pending action, problem, inline rename, refresh nonce, host read,
-// command funnel and keyboard handler.
+// state, model and handlers in `useSceneTabMenu.ts`; the read state, pending
+// settlement, reset/read/settle effects and active-row sync in
+// `useSceneTabsData.ts`. This module keeps the inline rename, click queue,
+// command funnel, focus/close effects and JSX.
 import {
   useEffect,
   useRef,
@@ -27,78 +28,38 @@ import {
 } from 'react';
 import './concept-scene-tabs.css';
 import { useI18n, useShell } from '../../context.ts';
-import { invoke } from '../../host/invoke.ts';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
 import { useRenderedDomain } from '../ui/use-domain.ts';
-import { readScenes } from './scenes.ts';
-import type { ScenesAnswer } from './scenes.ts';
 import {
   activeSceneNameFor,
   activeSceneSnapshot,
-  bindActiveSceneDocument,
-  renameActiveScene,
-  setActiveScene,
   subscribeActiveScene,
-  syncActiveSceneScenes,
 } from './active-scene.ts';
 import {
   sceneDeleteCommand,
   sceneRenameValidationError,
   sceneUpdateCommand,
 } from './scenes-panel.ts';
-import type { SceneRenameProblem } from './scenes-panel.ts';
 import {
-  findSceneName,
   nextSceneName,
   sceneNameForCommand,
   sceneRenameCommand,
-  sceneRenameStoredName,
   sceneRestoreCommand,
   sceneSaveCommand,
   sceneTabClickIntent,
   sceneTabsBaseline,
-  sceneTabsTransition,
   sceneTabsVisible,
   SCENE_TAB_CLICK_DELAY_MS,
-} from './scene-tabs.ts';
-import type {
-  SceneTabsActionFailure,
-  SceneTabsBaseline,
 } from './scene-tabs.ts';
 import { SceneTabContextMenu } from './SceneTabContextMenu.tsx';
 import { SceneTabStrip, SceneTabsMessage } from './SceneTabStrip.tsx';
 import { useSceneTabMenu } from './useSceneTabMenu.ts';
-
-interface SceneTabsData {
-  readonly phase: 'idle' | 'loading' | 'ready' | 'error';
-  readonly answer: ScenesAnswer | null;
-  readonly reason: string;
-}
-
-type SceneTabsActionKind = 'restore' | 'save' | 'rename' | 'update' | 'delete';
-
-interface PendingSceneAction {
-  readonly kind: SceneTabsActionKind;
-  readonly name: string;
-  readonly renameTo?: string;
-  readonly baseline: SceneTabsBaseline<unknown>;
-  /** Whether the accepted funnel result has already been observed. */
-  readonly accepted: boolean;
-}
-
-interface SceneTabsProblem {
-  readonly action: SceneTabsActionKind;
-  readonly failure: SceneTabsActionFailure;
-}
-
-interface SceneRenameEdit {
-  /** The stored name of the row this field edits. */
-  readonly from: string;
-  /** The controlled draft, prefilled with the stored name. */
-  readonly draft: string;
-  /** The latest local refusal, cleared as soon as the draft changes. */
-  readonly problem: SceneRenameProblem | null;
-}
+import { useSceneTabsData, useSceneTabsRead } from './useSceneTabsData.ts';
+import type {
+  PendingSceneAction,
+  SceneRenameEdit,
+  SceneTabsActionKind,
+} from './useSceneTabsData.ts';
 
 export function ConceptSceneTabs() {
   const { t } = useI18n();
@@ -115,14 +76,19 @@ export function ConceptSceneTabs() {
     hasDocument: documentLabel !== null,
   });
 
-  const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });
-  const [pending, setPending] = useState<PendingSceneAction | null>(null);
-  const [problem, setProblem] = useState<SceneTabsProblem | null>(null);
+  const {
+    data,
+    setData,
+    pending,
+    setPending,
+    problem,
+    setProblem,
+    refreshNonce,
+    setRefreshNonce,
+    pendingRef,
+    readSequenceRef,
+  } = useSceneTabsData();
   const [rename, setRename] = useState<SceneRenameEdit | null>(null);
-  const [refreshNonce, setRefreshNonce] = useState(0);
-  const pendingRef = useRef<PendingSceneAction | null>(null);
-  pendingRef.current = pending;
-  const readSequenceRef = useRef(0);
   const restoreTimerRef = useRef<number | null>(null);
   const restoreActionRef = useRef<
     (kind: SceneTabsActionKind, rawName: string, rawTarget?: string) => boolean
@@ -159,153 +125,28 @@ export function ConceptSceneTabs() {
   // A pending single-click restore must not fire after the strip goes away.
   useEffect(() => () => { clearRestoreTimer(); }, []);
 
-  // A new drawing starts with no active scene, editor, timer or messages.
-  useEffect(() => {
-    pendingRef.current = null;
-    setPending(null);
-    bindActiveSceneDocument(documentLabel);
-    setProblem(null);
-    setRename(null);
-    setMenu(null);
-    clearRestoreTimer();
-    setData({ phase: 'idle', answer: null, reason: '' });
-  }, [documentLabel]);
-
-  // Hiding the strip drops an in-flight action, a pending click and its
-  // sentence; the active scene is chrome-local and survives a clean-screen
-  // toggle.
-  useEffect(() => {
-    if (visible) return;
-    pendingRef.current = null;
-    setPending(null);
-    setProblem(null);
-    setRename(null);
-    setMenu(null);
-    clearRestoreTimer();
-  }, [visible]);
-
-  // The read: mount, document change, any executed host command (the command
-  // log grows once per executed command) and an explicit retry/confirmation.
-  // A stale answer from an earlier read never overwrites a newer one.
-  useEffect(() => {
-    if (!visible || documentLabel === null) return undefined;
-    const sequence = readSequenceRef.current + 1;
-    readSequenceRef.current = sequence;
-    let live = true;
-    setData(previous => ({ phase: 'loading', answer: previous.answer, reason: '' }));
-    readScenes(invoke)
-      .then(answer => {
-        if (!live || readSequenceRef.current !== sequence) return;
-        setData({ phase: 'ready', answer, reason: '' });
-        const current = pendingRef.current;
-        if (current !== null && current.kind === 'save' && current.accepted) {
-          const stored = findSceneName(answer.scenes, current.name);
-          if (stored !== null) {
-            pendingRef.current = null;
-            setPending(null);
-            setProblem(null);
-            setActiveScene(documentLabel, stored);
-          } else {
-            pendingRef.current = null;
-            setPending(null);
-            setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
-          }
-        } else if (
-          current !== null
-          && current.kind === 'rename'
-          && current.accepted
-          && current.renameTo !== undefined
-        ) {
-          const stored = sceneRenameStoredName(answer.scenes, current.name, current.renameTo);
-          pendingRef.current = null;
-          setPending(null);
-          if (stored !== null) {
-            setProblem(null);
-            renameActiveScene(documentLabel, current.name, stored);
-            setRename(previous => (
-              previous !== null && previous.from === current.name ? null : previous
-            ));
-          } else {
-            setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
-          }
-        } else if (current !== null && current.kind === 'delete' && current.accepted) {
-          const remaining = findSceneName(answer.scenes, current.name);
-          pendingRef.current = null;
-          setPending(null);
-          if (remaining === null) {
-            setProblem(null);
-          } else {
-            setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
-          }
-        }
-        syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));
-      })
-      .catch((error: unknown) => {
-        if (!live || readSequenceRef.current !== sequence) return;
-        const reason = error instanceof Error ? error.message : String(error);
-        setData(previous => ({ phase: 'error', answer: previous.answer, reason }));
-        const current = pendingRef.current;
-        if (current !== null && current.kind === 'save' && current.accepted) {
-          pendingRef.current = null;
-          setPending(null);
-          setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
-        } else if (current !== null && current.kind === 'rename' && current.accepted) {
-          pendingRef.current = null;
-          setPending(null);
-          setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
-        } else if (current !== null && current.kind === 'delete' && current.accepted) {
-          pendingRef.current = null;
-          setPending(null);
-          setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
-        } else if (current !== null && current.kind === 'update' && current.accepted) {
-          pendingRef.current = null;
-          setPending(null);
-          setProblem({ action: 'update', failure: { kind: 'unconfirmed' } });
-        }
-      });
-    return () => { live = false; };
-  }, [visible, documentLabel, commandLogLength, refreshNonce]);
-
-  // Settle one in-flight action from the next fresh command/status snapshot.
-  useEffect(() => {
-    if (!visible) return;
-    const current = pendingRef.current;
-    if (current === null) return;
-    const transition = sceneTabsTransition({
-      baseline: current.baseline,
-      accepted: current.accepted,
-      status: shell.status,
-      commandResult: (shell.commandResult ?? null) as CadCommandResult | null,
-    });
-    if (transition.kind === 'wait') return;
-    if (transition.kind === 'failed') {
-      pendingRef.current = null;
-      setPending(null);
-      setProblem({ action: current.kind, failure: transition.failure });
-      return;
-    }
-    if (current.kind === 'restore') {
-      pendingRef.current = null;
-      setPending(null);
-      setProblem(null);
-      setActiveScene(documentLabel, current.name);
-      setRefreshNonce(value => value + 1);
-      return;
-    }
-    if (current.kind === 'update') {
-      pendingRef.current = null;
-      setPending(null);
-      setProblem(null);
-      setRefreshNonce(value => value + 1);
-      return;
-    }
-    // A save or rename waits for its row in a fresh read: only the accepted
-    // marker is recorded here, and the read effect bumps itself to confirm.
-    const acceptedPending: PendingSceneAction = { ...current, accepted: true };
-    pendingRef.current = acceptedPending;
-    setPending(acceptedPending);
-    setRefreshNonce(value => value + 1);
-  }, [visible, shell.status, shell.commandResult, pending, documentLabel]);
+  // The document reset, visibility reset, read and pending settlement effects
+  // register here, at their original positions before the rename-close and
+  // menu-close effects.
+  useSceneTabsRead({
+    visible,
+    documentLabel,
+    commandLogLength,
+    refreshNonce,
+    status: shell.status,
+    commandResult: (shell.commandResult ?? null) as CadCommandResult | null,
+    pending,
+    data,
+    pendingRef,
+    readSequenceRef,
+    setData,
+    setPending,
+    setProblem,
+    setRefreshNonce,
+    setRename,
+    closeMenu: () => setMenu(null),
+    clearRestoreTimer,
+  });
 
   // A row renamed or deleted elsewhere closes its inline editor; an in-flight
   // rename keeps the editor until its fresh list confirms or refuses it.

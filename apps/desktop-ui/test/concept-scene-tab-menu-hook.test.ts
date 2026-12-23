@@ -2,10 +2,11 @@
 //
 // The controlled tab menu's state, row/model derivation, open/dismiss/run
 // handlers, trigger focus return and vanished-row close effect live in
-// `useSceneTabMenu.ts`; the strip body keeps its public entry, the read state,
-// pending action, problem, inline rename, refresh nonce, command funnel,
-// queueRestore and rename handlers, and the body's reset effects close the
-// menu through the hook's own setter. This suite pins the hook exports, the
+// `useSceneTabMenu.ts`; the strip body keeps its public entry, inline rename,
+// timer/bridge refs, command funnel, queueRestore and rename handlers, while
+// the read state, pending action, problem and refresh nonce live in
+// `useSceneTabsData.ts`; the body's reset effects close the menu through a
+// body callback to the hook's own setter. This suite pins the hook exports, the
 // exact import set, the no-cycle rule, the state ownership, the open/run/close
 // ordering and the line budget so the menu logic cannot drift back into the
 // body or grow a second command, IPC, store or copy.
@@ -15,6 +16,7 @@ import { readModule } from './helpers.ts';
 
 const TABS = 'domains/concept/ConceptSceneTabs.tsx';
 const HOOK = 'domains/concept/useSceneTabMenu.ts';
+const DATA = 'domains/concept/useSceneTabsData.ts';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bhost\b|宿主|stub/i;
 const CODE_BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
 
@@ -124,6 +126,7 @@ test('the menu hook imports only the shared menu helpers, React and the row type
     'domains/concept/active-scene.ts',
     'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
+    'domains/concept/useSceneTabsData.ts',
     'context.ts',
   ]) {
     const source = await readModule(name);
@@ -134,6 +137,7 @@ test('the menu hook imports only the shared menu helpers, React and the row type
 
 test('state ownership stays split and the hook adds no command, IPC, storage, copy or stylesheet', async () => {
   const tabs = await readModule(TABS);
+  const dataHook = await readModule(DATA);
   const hook = await readModule(HOOK);
 
   // The hook owns the menu state, its close effect, the row/model derivation
@@ -161,20 +165,14 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
     assert.ok(!tabs.includes(needle), `body must not keep ${needle}`);
   }
 
-  // The body keeps the read state, pending action, problem, inline rename,
-  // refresh nonce, host read, command funnel and rename/restore handlers.
+  // The body keeps the inline rename state, timer/bridge/input refs, command
+  // funnel and rename/restore handlers; the read state, pending action,
+  // problem, refresh nonce and their refs live in the data hook.
   for (const needle of [
-    "const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });",
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [problem, setProblem] = useState<SceneTabsProblem | null>(null);',
     'const [rename, setRename] = useState<SceneRenameEdit | null>(null);',
-    'const [refreshNonce, setRefreshNonce] = useState(0);',
-    'const pendingRef = useRef<PendingSceneAction | null>(null);',
-    'const readSequenceRef = useRef(0);',
     'const restoreTimerRef = useRef<number | null>(null);',
     'const restoreActionRef = useRef<',
     'const renameInputRef = useRef<HTMLInputElement | null>(null);',
-    'readScenes(invoke)',
     'const submitAction = (',
     'const queueRestore = (name: string, detail: number) => {',
     'const beginRename = (name: string) => {',
@@ -187,18 +185,38 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   ]) {
     assert.ok(tabs.includes(needle), needle);
   }
-  assert.equal((tabs.match(/\buseState(?:<|\()/g) ?? []).length, 5, 'five body state owners');
+  for (const needle of [
+    "const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });",
+    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
+    'const [problem, setProblem] = useState<SceneTabsProblem | null>(null);',
+    'const [refreshNonce, setRefreshNonce] = useState(0);',
+    'const pendingRef = useRef<PendingSceneAction | null>(null);',
+    'const readSequenceRef = useRef(0);',
+    'readScenes(invoke)',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
+  }
+  assert.equal((tabs.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'one body state owner (inline rename)');
+  assert.equal((dataHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four data state owners');
   assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'one menu state owner');
-  assert.equal((tabs.match(/\buseRef(?:<|\()/g) ?? []).length, 5, 'five body refs');
+  assert.equal((tabs.match(/\buseRef(?:<|\()/g) ?? []).length, 3, 'three body refs');
+  assert.equal((dataHook.match(/\buseRef(?:<|\()/g) ?? []).length, 2, 'two data refs');
   assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no hook refs');
-  assert.equal((tabs.match(/\buseEffect\(/g) ?? []).length, 7, 'seven body effects');
+  assert.equal((tabs.match(/\buseEffect\(/g) ?? []).length, 3, 'three body effects');
+  assert.equal((dataHook.match(/\buseEffect\(/g) ?? []).length, 4, 'four data effects');
   assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 1, 'one menu close effect');
   assert.equal((tabs.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'one active-store read');
   assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 0, 'no active-store read in the hook');
 
   // The body's reset effects and rename entry close the menu through the
   // hook's own state setter; the hook never duplicates the state.
-  assert.equal((tabs.match(/setMenu\(null\)/g) ?? []).length, 3, 'document, visibility and rename close calls');
+  assert.equal((tabs.match(/setMenu\(null\)/g) ?? []).length, 2, 'rename entry and the reset close callback');
+  assert.ok(tabs.includes('closeMenu: () => setMenu(null),'));
+  assert.equal(
+    (dataHook.match(/\bcloseMenu\(\);/g) ?? []).length,
+    2,
+    'document and visibility resets close the menu',
+  );
   assert.ok(tabs.includes('setMenu,\n    menuRow,'));
 
   for (const forbidden of [
@@ -328,13 +346,11 @@ test('the hook preserves open, gate, dismiss, focus-return and delete-confirm or
   // The body's effect order and hook call position stay as before: the menu
   // close effect still registers after the rename-editor close effect, and
   // the command funnel still reads the same render's callbacks.
+  const dataHook = await readModule(DATA);
   const bodyMarkers = [
     'renameInputRef.current?.focus();',
     '// A pending single-click restore must not fire after the strip goes away.',
-    '// A new drawing starts with no active scene, editor, timer or messages.',
-    '// Hiding the strip drops an in-flight action, a pending click and its',
-    '// The read: mount, document change, any executed host command (the command',
-    "// Settle one in-flight action from the next fresh command/status snapshot.",
+    'useSceneTabsRead({',
     '// A row renamed or deleted elsewhere closes its inline editor; an in-flight',
     '} = useSceneTabMenu({',
     'const submitAction = (',
@@ -346,6 +362,18 @@ test('the hook preserves open, gate, dismiss, focus-return and delete-confirm or
     const at = tabs.indexOf(marker);
     assert.ok(at > previous, `body order: ${marker}`);
     previous = at;
+  }
+  const dataMarkers = [
+    '// A new drawing starts with no active scene, editor, timer or messages.',
+    '// Hiding the strip drops an in-flight action, a pending click and its',
+    '// The read: mount, document change, any executed host command (the command',
+    "// Settle one in-flight action from the next fresh command/status snapshot.",
+  ];
+  let previousData = -1;
+  for (const marker of dataMarkers) {
+    const at = dataHook.indexOf(marker);
+    assert.ok(at > previousData, `data order: ${marker}`);
+    previousData = at;
   }
   for (const option of [
     '    data,',
@@ -394,16 +422,20 @@ test('the hook keeps the menu model on real row facts and the body keeps the con
 
 test('both split files stay within the line budget and carry no brand or development wording', async () => {
   const tabs = await readModule(TABS);
+  const dataHook = await readModule(DATA);
   const hook = await readModule(HOOK);
 
   const tabLines = physicalLines(tabs);
+  const dataLines = physicalLines(dataHook);
   const hookLines = physicalLines(hook);
-  assert.ok(tabLines >= 480 && tabLines <= 560, `ConceptSceneTabs.tsx is ${tabLines} lines`);
+  assert.ok(tabLines >= 340 && tabLines <= 430, `ConceptSceneTabs.tsx is ${tabLines} lines`);
+  assert.ok(dataLines > 150 && dataLines < 400, `useSceneTabsData.ts is ${dataLines} lines with headroom`);
   assert.ok(tabLines < 1000, 'strip body under the code-file ceiling');
   assert.ok(hookLines > 0 && hookLines < 1000, `useSceneTabMenu.ts is ${hookLines} lines`);
 
   for (const [name, source, banned] of [
     ['ConceptSceneTabs.tsx', tabs, CODE_BANNED],
+    ['useSceneTabsData.ts', dataHook, CODE_BANNED],
     ['useSceneTabMenu.ts', hook, BANNED],
   ] as const) {
     assert.ok(!/[\u4e00-\u9fff]/.test(source), `${name}: no hardcoded CJK copy`);

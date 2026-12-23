@@ -221,25 +221,29 @@ test('the transition never treats queue admission as completion', () => {
 
 test('the component reads hosts rows and dispatches only real SCENE lines', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const needed = [
     "import './concept-scene-tabs.css';",
     'useRenderedDomain(shell.status)',
     'sceneTabsVisible({',
     'hasDocument: documentLabel !== null',
-    'readScenes(invoke)',
     'sceneSaveCommand(name)',
     'sceneRestoreCommand(name)',
     'nextSceneName(existing, t(\'concept.scene_tabs.default_name\'))',
     'shell.submitCommand(command)',
-    'sceneTabsTransition({',
     'sceneTabsBaseline(',
-    'findSceneName(answer.scenes, current.name)',
-    "kind: 'unconfirmed'",
     'if (!visible) return null;',
-    'readSequenceRef',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  const dataNeeded = [
+    'readScenes(invoke)',
+    'sceneTabsTransition({',
+    'findSceneName(answer.scenes, current.name)',
+    "kind: 'unconfirmed'",
+    'readSequenceRef',
+  ];
+  for (const needle of dataNeeded) assert.ok(dataHook.includes(needle), `data hook: ${needle}`);
   const displayNeeded = [
     'role="tablist"',
     'role="tab"',
@@ -258,7 +262,7 @@ test('the component reads hosts rows and dispatches only real SCENE lines', asyn
   for (const needle of displayNeeded) assert.ok(strip.includes(needle), needle);
 
   // One funnel site and one read site: no second cad_command, no local rows.
-  const code = `${source}\n${strip}`;
+  const code = `${source}\n${dataHook}\n${strip}`;
   assert.equal(code.split('shell.submitCommand(').length - 1, 1);
   assert.equal(code.split('readScenes(invoke)').length - 1, 1);
   assert.ok(!code.includes("invoke('cad_command'"), 'never a second cad_command site');
@@ -269,11 +273,15 @@ test('the component reads hosts rows and dispatches only real SCENE lines', asyn
   // context menu's confirming second step.
   assert.ok(!code.includes('<Icon name="close"'));
   // A save only becomes active after the fresh list shows its row.
-  assert.ok(source.indexOf('findSceneName(answer.scenes, current.name)') > source.indexOf('setData({ phase: \'ready\''));
-  assert.ok(source.indexOf("setProblem({ action: 'save', failure: { kind: 'unconfirmed' } })") > 0);
+  assert.ok(
+    dataHook.indexOf('findSceneName(answer.scenes, current.name)')
+      > dataHook.indexOf("setData({ phase: 'ready'"),
+  );
+  assert.ok(dataHook.indexOf("setProblem({ action: 'save', failure: { kind: 'unconfirmed' } })") > 0);
   // Errors keep the old rows visible and offer the real retry control.
-  assert.ok(source.includes("setData(previous => ({ phase: 'error', answer: previous.answer, reason }))"));
+  assert.ok(dataHook.includes("setData(previous => ({ phase: 'error', answer: previous.answer, reason }))"));
   assert.ok(source.includes('setRefreshNonce(value => value + 1)'));
+  assert.ok(dataHook.includes('setRefreshNonce(value => value + 1)'));
 });
 
 test('ShellChrome mounts the strip between the drawing tabs and the workspace', async () => {
@@ -409,6 +417,7 @@ test('the Scene Tabs copy is bilingual and free of product or development wordin
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/useSceneTabsData.ts',
     'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',

@@ -375,6 +375,7 @@ test('the tab menu keeps the shared keyboard, focus, placement and aria contract
 
 test('the menu run path reuses real handlers and only deletes after confirmation', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
   const hook = await readModule('domains/concept/useSceneTabMenu.ts');
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const runBody = hook.slice(
@@ -422,13 +423,14 @@ test('the menu run path reuses real handlers and only deletes after confirmation
   // One funnel site and one read site; no second IPC, browser confirm or
   // local scene persistence.
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(source.split('readScenes(invoke)').length - 1, 0);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
   assert.ok(!hook.includes('shell.submitCommand('));
   assert.ok(!hook.includes('readScenes(invoke)'));
   assert.ok(!hook.includes("invoke('"));
   // The file header names the predecessor `cad_command` site; scan the shipped
   // code (comments stripped) so only real calls count.
-  const code = source
+  const code = `${source}\n${dataHook}`
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   assert.ok(!code.includes("invoke('"));
@@ -439,29 +441,29 @@ test('the menu run path reuses real handlers and only deletes after confirmation
 
   // Delete is confirmed only by the fresh list no longer showing the row; an
   // unconfirmed delete keeps the row and never touches the active name.
-  const readDelete = source.slice(
-    source.indexOf("} else if (current !== null && current.kind === 'delete' && current.accepted) {"),
-    source.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
+  const readDelete = dataHook.slice(
+    dataHook.indexOf("} else if (current !== null && current.kind === 'delete' && current.accepted) {"),
+    dataHook.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
   );
   assert.ok(readDelete.length > 0);
   assert.ok(readDelete.includes('findSceneName(answer.scenes, current.name)'));
   assert.ok(readDelete.includes('remaining === null'));
   assert.ok(readDelete.includes("{ action: 'delete', failure: { kind: 'unconfirmed' } }"));
   assert.ok(!readDelete.includes('setActiveScene'));
-  const readEnd = source.slice(
-    source.indexOf('const remaining = findSceneName(answer.scenes, current.name);'),
-    source.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
+  const readEnd = dataHook.slice(
+    dataHook.indexOf('const remaining = findSceneName(answer.scenes, current.name);'),
+    dataHook.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
   );
   assert.ok(
     readEnd.indexOf('remaining === null') < readEnd.indexOf('setProblem(null);'),
     'success clears the problem only after the row is gone',
   );
-  assert.ok(source.includes('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));'));
+  assert.ok(dataHook.includes('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));'));
 
   // An accepted update refreshes the row facts and never changes active.
-  const updateStart = source.indexOf("if (current.kind === 'update') {");
-  const updateEnd = source.indexOf('// A save or rename waits', updateStart);
-  const updateBranch = source.slice(updateStart, updateEnd);
+  const updateStart = dataHook.indexOf("if (current.kind === 'update') {");
+  const updateEnd = dataHook.indexOf('// A save or rename waits', updateStart);
+  const updateBranch = dataHook.slice(updateStart, updateEnd);
   assert.ok(updateBranch.includes('pendingRef.current = null;'));
   assert.ok(updateBranch.includes('setProblem(null);'));
   assert.ok(updateBranch.includes('setRefreshNonce(value => value + 1);'));

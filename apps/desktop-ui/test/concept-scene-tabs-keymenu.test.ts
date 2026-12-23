@@ -206,18 +206,21 @@ test('the tab button opens the existing tab menu from a real button rect', async
 
 test('the keyboard entry adds no state, command, IPC or persistence site', async () => {
   const source = await readModule(TABS);
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
   const hook = await readModule(HOOK);
   const menu = await readModule(MENU);
-  assert.equal((source.match(/\buseState\b/g) ?? []).length, 6, 'no new state hook in the strip body');
+  assert.equal((source.match(/\buseState\b/g) ?? []).length, 2, 'one body state owner plus its import');
+  assert.equal((dataHook.match(/\buseState\b/g) ?? []).length, 5, 'four data state owners plus their import');
   assert.equal((hook.match(/\buseState\b/g) ?? []).length, 2, 'menu hook keeps only its one state owner');
   assert.equal((menu.match(/\buseState\b/g) ?? []).length, 3, 'overlay keeps only placement and active-row state');
   assert.equal(
-    ((source + hook + menu).match(/useState[(<]/g) ?? []).length,
+    ((source + dataHook + hook + menu).match(/useState[(<]/g) ?? []).length,
     8,
-    'no new state hook across the strip body, menu hook and overlay',
+    'no new state hook across the strip body, data hook, menu hook and overlay',
   );
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(source.split('readScenes(invoke)').length - 1, 0);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
   assert.ok(!hook.includes('shell.submitCommand('));
   assert.ok(!hook.includes('readScenes(invoke)'));
   const code = source

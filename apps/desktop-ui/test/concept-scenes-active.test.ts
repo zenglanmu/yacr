@@ -186,12 +186,14 @@ test('Update Scene reuses the real SCENE SAVE grammar and own failure copy', () 
 
 test('Scene Tabs and the Scenes panel read and write the same active store', async () => {
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const tabsDataHook = await readModule('domains/concept/useSceneTabsData.ts');
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const panelSource = panel + '\n' + dataHook;
-  for (const [label, source] of [['tabs', tabs], ['panel', panelSource]]) {
+  const tabsSource = tabs + '\n' + tabsDataHook;
+  for (const [label, source] of [['tabs', tabsSource], ['panel', panelSource]]) {
     assert.ok(source.includes('useSyncExternalStore('), label);
     assert.ok(source.includes('subscribeActiveScene'), label);
     assert.ok(source.includes('activeSceneSnapshot'), label);
@@ -211,23 +213,23 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
   assert.ok(strip.includes('aria-selected={selected}'));
   assert.ok(strip.includes('const selected = active === scene.name;'));
   assert.ok(
-    tabs.indexOf('setActiveScene(documentLabel, stored)')
-      > tabs.indexOf('findSceneName(answer.scenes, current.name)'),
+    tabsSource.indexOf('setActiveScene(documentLabel, stored)')
+      > tabsSource.indexOf('findSceneName(answer.scenes, current.name)'),
   );
   assert.ok(
-    tabs.indexOf('setActiveScene(documentLabel, current.name)')
-      > tabs.indexOf('if (transition.kind === \'failed\')'),
+    tabsSource.indexOf('setActiveScene(documentLabel, current.name)')
+      > tabsSource.indexOf('if (transition.kind === \'failed\')'),
   );
   assert.ok(
-    tabs.indexOf('setActiveScene(documentLabel, current.name)')
-      < tabs.indexOf("if (current.kind === 'restore') {") + 400,
+    tabsSource.indexOf('setActiveScene(documentLabel, current.name)')
+      < tabsSource.indexOf("if (current.kind === 'restore') {") + 400,
   );
   // The restore success scope is after the failure return, never before submit.
   const tabSubmit = tabs.slice(tabs.indexOf('const submitAction'), tabs.indexOf('if (!visible) return null;'));
   assert.ok(!tabSubmit.includes('setActiveScene'), 'tabs never set active optimistically');
   // A confirmed tab rename reuses the shared store rekey; opening or
   // submitting the rename field never touches the active name directly.
-  assert.ok(tabs.includes('renameActiveScene(documentLabel, current.name, stored)'));
+  assert.ok(tabsSource.includes('renameActiveScene(documentLabel, current.name, stored)'));
   const tabRenameSubmit = tabs.slice(
     tabs.indexOf('const submitRename = () => {'),
     tabs.indexOf('return (', tabs.indexOf('const submitRename = () => {')),

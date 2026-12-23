@@ -60,6 +60,7 @@ const MODIFIED_FILES = [
   'domains/concept/ManageTraysDock.tsx',
   'domains/concept/ManageTraysPanels.tsx',
   'domains/concept/ConceptSceneTabs.tsx',
+  'domains/concept/useSceneTabsData.ts',
   'domains/concept/SceneTabStrip.tsx',
   'domains/concept/ConceptCustomTrays.tsx',
   'domains/concept/useCustomTrayMenu.ts',

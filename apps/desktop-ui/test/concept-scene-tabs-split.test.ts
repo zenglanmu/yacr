@@ -1,9 +1,10 @@
 // Concept Scene Tabs display split structure (round 182).
 //
-// The strip body keeps every shared state owner (read data, pending action,
-// problem, inline rename, refresh nonce), the refs, the effects, the host read,
-// the active-scene store, the command funnel and the tab/window keyboard
-// handlers; the controlled tab menu state, model and handlers live in
+// The strip body keeps the inline rename state, the command funnel, the
+// click/rename handlers, the focus and rename-close effects, the active-store
+// read and the JSX; the read state, pending action, problem, refresh nonce,
+// reset/read/settle effects and active-row sync live in `useSceneTabsData.ts`,
+// while the controlled tab menu state, model and handlers live in
 // `useSceneTabMenu.ts`. The tab list, the inline rename field,
 // the empty sentence, the add control and the message row live in a
 // display-only component driven purely by props and callbacks; this suite pins
@@ -242,6 +243,7 @@ test('the split view imports only its display boundary and has no cycle back', a
 
 test('the views are display-only and the strip body keeps every state owner and handler', async () => {
   const tabs = await readModule(TABS);
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
   const strip = await readModule(STRIP);
   const hook = await readModule(HOOK);
 
@@ -266,13 +268,7 @@ test('the views are display-only and the strip body keeps every state owner and 
   // Every shared state owner, ref, effect and handler stays in the strip body
   // or its tab menu hook; the display view owns none of them.
   for (const needle of [
-    "const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });",
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [problem, setProblem] = useState<SceneTabsProblem | null>(null);',
     'const [rename, setRename] = useState<SceneRenameEdit | null>(null);',
-    'const [refreshNonce, setRefreshNonce] = useState(0);',
-    'const pendingRef = useRef<PendingSceneAction | null>(null);',
-    'const readSequenceRef = useRef(0);',
     'const restoreTimerRef = useRef<number | null>(null);',
     'const restoreActionRef = useRef<',
     'const renameInputRef = useRef<HTMLInputElement | null>(null);',
@@ -280,10 +276,8 @@ test('the views are display-only and the strip body keeps every state owner and 
     'subscribeActiveScene',
     'activeSceneSnapshot',
     'const active = activeSceneNameFor(documentLabel, activeSnapshot);',
-    'readScenes(invoke)',
     'sceneTabsVisible({',
     'sceneTabsBaseline(',
-    'sceneTabsTransition({',
     'const submitAction = (',
     'const queueRestore = (name: string, detail: number) => {',
     'const beginRename = (name: string) => {',
@@ -302,6 +296,18 @@ test('the views are display-only and the strip body keeps every state owner and 
     'if (!visible) return null;',
   ]) {
     assert.ok(tabs.includes(needle), needle);
+  }
+  for (const needle of [
+    "const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });",
+    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
+    'const [problem, setProblem] = useState<SceneTabsProblem | null>(null);',
+    'const [refreshNonce, setRefreshNonce] = useState(0);',
+    'const pendingRef = useRef<PendingSceneAction | null>(null);',
+    'const readSequenceRef = useRef(0);',
+    'readScenes(invoke)',
+    'sceneTabsTransition({',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
 
   // The controlled tab menu state, model and handlers live in their hook.
@@ -326,38 +332,49 @@ test('the views are display-only and the strip body keeps every state owner and 
   assert.ok(!hook.includes('shell.submitCommand('));
   assert.ok(!hook.includes('readScenes(invoke)'));
 
-  assert.equal((tabs.match(/\buseState(?:<|\()/g) ?? []).length, 5, 'five body state owners');
+  assert.equal((tabs.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'one body state owner (inline rename)');
+  assert.equal((dataHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four data state owners');
   assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'one menu state owner');
-  assert.equal((tabs.match(/\buseRef(?:<|\()/g) ?? []).length, 5, 'five body refs');
-  assert.equal((tabs.match(/\buseEffect\(/g) ?? []).length, 7, 'seven body effects');
+  assert.equal((tabs.match(/\buseRef(?:<|\()/g) ?? []).length, 3, 'three body refs');
+  assert.equal((dataHook.match(/\buseRef(?:<|\()/g) ?? []).length, 2, 'two data refs');
+  assert.equal((tabs.match(/\buseEffect\(/g) ?? []).length, 3, 'three body effects');
+  assert.equal((dataHook.match(/\buseEffect\(/g) ?? []).length, 4, 'four data effects');
   assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 1, 'one menu close effect');
   assert.equal((tabs.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'one active-store read');
   assert.equal(
     (tabs.match(/\buseState(?:<|\()/g) ?? []).length
+      + (dataHook.match(/\buseState(?:<|\()/g) ?? []).length
       + (hook.match(/\buseState(?:<|\()/g) ?? []).length
       + (strip.match(/\buseState(?:<|\()/g) ?? []).length,
     6,
     'the split keeps exactly the six existing state components',
   );
   assert.equal(tabs.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(tabs.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(tabs.split('readScenes(invoke)').length - 1, 0);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(tabs.split('sceneTabsTransition(').length - 1, 0);
+  assert.equal(dataHook.split('sceneTabsTransition(').length - 1, 1);
 });
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const tabs = await readModule(TABS);
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
   const strip = await readModule(STRIP);
   const hook = await readModule(HOOK);
 
   const tabLines = physicalLines(tabs);
+  const dataLines = physicalLines(dataHook);
   const stripLines = physicalLines(strip);
   const hookLines = physicalLines(hook);
-  assert.ok(tabLines >= 480 && tabLines <= 560, `ConceptSceneTabs.tsx is ${tabLines} lines`);
+  assert.ok(tabLines >= 340 && tabLines <= 430, `ConceptSceneTabs.tsx is ${tabLines} lines`);
+  assert.ok(dataLines > 150 && dataLines < 400, `useSceneTabsData.ts is ${dataLines} lines with headroom`);
   assert.ok(stripLines > 0 && stripLines <= 1000, `SceneTabStrip.tsx is ${stripLines} lines`);
   assert.ok(hookLines > 0 && hookLines <= 1000, `useSceneTabMenu.ts is ${hookLines} lines`);
   assert.ok(tabLines < 1000, 'strip body under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptSceneTabs.tsx', tabs],
+    ['useSceneTabsData.ts', dataHook],
     ['SceneTabStrip.tsx', strip],
     ['useSceneTabMenu.ts', hook],
   ] as const) {
@@ -373,7 +390,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
-  for (const source of [tabs, strip, hook]) {
+  for (const source of [tabs, dataHook, strip, hook]) {
     for (const match of source.matchAll(/\bt\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size > 0, 'the strip renders catalog copy');

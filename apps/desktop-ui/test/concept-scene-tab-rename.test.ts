@@ -185,7 +185,9 @@ test('renaming a non-active tab never moves the shared active row', () => {
 });
 
 test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur', async () => {
-  const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
+  const source = `${tabs}\n${dataHook}`;
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const needed = [
     'sceneRenameCommand(name, targetName ?? \'\')',
@@ -322,7 +324,9 @@ test('the tab editor opens on double-click/F2, prefill, Enter, Escape and blur',
 });
 
 test('a tab rename is confirmed by the fresh list before the active name moves', async () => {
-  const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const dataHook = await readModule('domains/concept/useSceneTabsData.ts');
+  const source = `${tabs}\n${dataHook}`;
 
   // No optimistic active update anywhere in the submit path.
   const submitAction = source.slice(
@@ -442,6 +446,7 @@ test('the Scene Tabs rename copy is bilingual and free of product or development
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/useSceneTabsData.ts',
     'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
@@ -452,6 +457,7 @@ test('the Scene Tabs rename copy is bilingual and free of product or development
   }
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/useSceneTabsData.ts',
     'domains/concept/SceneTabStrip.tsx',
     'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
