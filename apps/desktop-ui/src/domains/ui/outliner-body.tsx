@@ -36,9 +36,12 @@ import { Icon } from '../../icons.tsx';
 import { selectionCount } from '../../cad/selection-wire.ts';
 import {
   buildOutlinerRowMenu,
+  collapseAllOutlinerRows,
+  expandAllOutlinerRows,
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
+  outlinerCollapsibleKeys,
   outlinerEraseSelectionCommand,
   outlinerPanelRows,
   outlinerRowIcon,
@@ -129,6 +132,16 @@ export function OutlinerBody() {
     return <p className="concept-panel__hint">{t('concept.outliner.no_document')}</p>;
   }
   const view = outlinerPanelRows(rows, collapsed, query);
+  // Bulk expand/collapse covers the whole real host tree, not only the current
+  // search matches; a query is a temporary view and never shrinks "all".
+  const collapsibleKeys = outlinerCollapsibleKeys(rows);
+  const canExpandOrCollapse = collapsibleKeys.size > 0;
+  const expandAllTitle = canExpandOrCollapse
+    ? t('concept.outliner.expand_all')
+    : t('concept.outliner.expand_all_unavailable');
+  const collapseAllTitle = canExpandOrCollapse
+    ? t('concept.outliner.collapse_all')
+    : t('concept.outliner.collapse_all_unavailable');
   const hostSelection = selectionCount(shell.status?.selection);
   const zoomCommand = outlinerZoomSelectionCommand(
     hostSelection,
@@ -173,6 +186,17 @@ export function OutlinerBody() {
       else next.add(key);
       return next;
     });
+  };
+  // Both bulk controls only change the local `collapsed` view set over the
+  // host's real rows. They never touch selection, visibility, host data or the
+  // command channel; no-op updates keep the previous set reference.
+  const expandAll = () => {
+    if (!canExpandOrCollapse) return;
+    setCollapsed(previous => expandAllOutlinerRows(previous));
+  };
+  const collapseAll = () => {
+    if (!canExpandOrCollapse) return;
+    setCollapsed(previous => collapseAllOutlinerRows(rows, previous));
   };
   const select = (row: OutlinerRow, additive: boolean) => {
     if (!row.selectable) return;
@@ -404,22 +428,44 @@ export function OutlinerBody() {
   };
   return (
     <div className="concept-outlinerpanel">
-      <div className="concept-outlinerpanel__search">
-        <Icon name="search" size={14} className="concept-outlinerpanel__search-icon" />
-        <input
-          type="search"
-          className="concept-outlinerpanel__search-input"
-          value={query}
-          placeholder={t('concept.outliner.search_placeholder')}
-          aria-label={t('concept.outliner.search_label')}
-          onChange={event => setQuery(event.currentTarget.value)}
-          onKeyDown={event => {
-            if (event.key === 'Escape' && query !== '') {
-              event.preventDefault();
-              setQuery('');
-            }
-          }}
-        />
+      <div className="concept-outlinerpanel__toolbar">
+        <div className="concept-outlinerpanel__search">
+          <Icon name="search" size={14} className="concept-outlinerpanel__search-icon" />
+          <input
+            type="search"
+            className="concept-outlinerpanel__search-input"
+            value={query}
+            placeholder={t('concept.outliner.search_placeholder')}
+            aria-label={t('concept.outliner.search_label')}
+            onChange={event => setQuery(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape' && query !== '') {
+                event.preventDefault();
+                setQuery('');
+              }
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          className="concept-outlinerpanel__viewbtn"
+          aria-label={t('concept.outliner.expand_all')}
+          title={expandAllTitle}
+          disabled={!canExpandOrCollapse}
+          onClick={expandAll}
+        >
+          <Icon name="plus" size={12} />
+        </button>
+        <button
+          type="button"
+          className="concept-outlinerpanel__viewbtn"
+          aria-label={t('concept.outliner.collapse_all')}
+          title={collapseAllTitle}
+          disabled={!canExpandOrCollapse}
+          onClick={collapseAll}
+        >
+          <Icon name="minus" size={12} />
+        </button>
       </div>
       <div className="concept-outlinerpanel__actions">
         <button

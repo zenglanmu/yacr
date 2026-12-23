@@ -11,6 +11,15 @@
   font-size: 12px;
 }
 
+.concept-tray--default .concept-outlinerpanel__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.concept-tray--default .concept-outlinerpanel__toolbar .concept-outlinerpanel__search {
+  flex: 1 1 auto;
+}
 .concept-tray--default .concept-outlinerpanel__search {
   position: relative;
   display: flex;
@@ -39,6 +48,32 @@
   color: #8a919a;
 }
 .concept-tray--default .concept-outlinerpanel__search-input:focus-visible {
+  outline: 2px solid #3b8cd6;
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__viewbtn {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #3d4652;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__viewbtn:hover:not(:disabled) {
+  background: #dbe8f5;
+  color: #1b1b1b;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__viewbtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__viewbtn:focus-visible {
   outline: 2px solid #3b8cd6;
   outline-offset: -1px;
 }

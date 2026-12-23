@@ -312,6 +312,62 @@ export function visibleOutlinerRows(
 }
 
 /**
+ * The keys of real rows that currently own a child subtree.
+ *
+ * `hasChildren` is the same flag the row caret uses, so this set contains
+ * exactly the rows the panel can collapse (groups, component instances and any
+ * other container), including nested ones. Leaves and unknown keys are never
+ * added.
+ */
+export function outlinerCollapsibleKeys(
+  rows: readonly OutlinerRow[],
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const row of rows) {
+    if (row.hasChildren) keys.add(outlinerRowKey(row));
+  }
+  return keys;
+}
+
+/**
+ * The local collapse set after "Collapse All".
+ *
+ * Every real collapsible row (nested containers included) is collapsed and
+ * nothing else enters the set; stale keys from an earlier tree are dropped.
+ * When the result is already the current set, the previous set is returned so
+ * the caller can keep the same state reference.
+ */
+export function collapseAllOutlinerRows(
+  rows: readonly OutlinerRow[],
+  previous: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const next = outlinerCollapsibleKeys(rows);
+  if (next.size === previous.size) {
+    let same = true;
+    for (const key of next) {
+      if (!previous.has(key)) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return previous;
+  }
+  return next;
+}
+
+/**
+ * The local collapse set after "Expand All".
+ *
+ * The whole local collapse set is cleared so every real subtree is visible
+ * again. An already empty set is returned unchanged.
+ */
+export function expandAllOutlinerRows(
+  previous: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return previous.size === 0 ? previous : new Set<string>();
+}
+
+/**
  * The one zoom line: `ZOOM OBJECT` reframes the current model selection.
  *
  * The words are argument forms of the `ZOOM` selector (see

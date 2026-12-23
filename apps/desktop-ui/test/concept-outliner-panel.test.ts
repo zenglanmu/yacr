@@ -7,7 +7,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import {
+  collapseAllOutlinerRows,
+  expandAllOutlinerRows,
   filterOutlinerRows,
+  outlinerCollapsibleKeys,
   outlinerEraseSelectionCommand,
   outlinerPanelRows,
   outlinerRowIcon,
@@ -344,6 +347,10 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     'concept.outliner.menu_unavailable',
     'concept.outliner.rename_unavailable',
     'concept.outliner.rename_f2_hint',
+    'concept.outliner.expand_all',
+    'concept.outliner.collapse_all',
+    'concept.outliner.expand_all_unavailable',
+    'concept.outliner.collapse_all_unavailable',
   ];
   const devCopy = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
   for (const key of added) {
@@ -570,4 +577,129 @@ test('the Outliner body keeps its public entry while the row menu overlay is its
   assert.match(trayPanels, /export \{ OutlinerBody \} from '\.\/outliner-body\.tsx';/);
   assert.match(trayBody, /import \{[^}]*OutlinerBody[^}]*\} from '\.\/tray-panels\.tsx';/);
   assert.match(trayBody, /case 'outliner': return <OutlinerBody \/>;/);
+});
+
+test('collapse all derives real collapsible keys including nested groups but never leaves', () => {
+  const keys = outlinerCollapsibleKeys(ROWS);
+  assert.deepEqual([...keys], ['group:1', 'group:2', 'insert:4']);
+  // A leaf group and every entity/member stay out of the collapse set.
+  const withLeafGroup = parseOutlinerAnswer({ rows: [
+    ...ROWS,
+    {
+      kind: 'group', id: 3, label: 'Empty Group', depth: 0, hasChildren: false,
+      selectable: true, selectIds: [20],
+    },
+  ] }).rows;
+  assert.deepEqual([...outlinerCollapsibleKeys(withLeafGroup)], ['group:1', 'group:2', 'insert:4']);
+  assert.equal(outlinerCollapsibleKeys([]).size, 0);
+
+  // Stale or unrelated keys from an earlier view are dropped, never written.
+  const collapsed = collapseAllOutlinerRows(ROWS, new Set(['entity:10', 'group:999']));
+  assert.deepEqual([...collapsed], ['group:1', 'group:2', 'insert:4']);
+  // Repeating the same action keeps the state reference (no redundant update).
+  assert.equal(collapseAllOutlinerRows(ROWS, collapsed), collapsed);
+  // Expand all clears the local set and returns the same empty set when already
+  // expanded.
+  const expanded = expandAllOutlinerRows(collapsed);
+  assert.equal(expanded.size, 0);
+  const empty = new Set();
+  assert.equal(expandAllOutlinerRows(empty), empty);
+  // No real collapsible rows leaves only a stale key nowhere to live.
+  const leaves = parseOutlinerAnswer({ rows: [
+    { kind: 'entity', id: 30, label: 'Leaf', depth: 0, hasChildren: false, selectable: true, selectIds: [30] },
+  ] }).rows;
+  const previous = new Set(['group:999']);
+  const leavesCollapsed = collapseAllOutlinerRows(leaves, previous);
+  assert.equal(leavesCollapsed.size, 0);
+  const noCollapse = new Set();
+  assert.equal(collapseAllOutlinerRows(leaves, noCollapse), noCollapse);
+});
+
+test('collapsed all hides real subtrees and survives search filtering', () => {
+  const collapsed = collapseAllOutlinerRows(ROWS, new Set());
+  assert.deepEqual(
+    outlinerPanelRows(ROWS, collapsed, '').rows.map(row => row.label),
+    ['Walls', 'Widget #4'],
+  );
+  // A query shows its real matches and ancestors regardless of local collapse.
+  const filtered = outlinerPanelRows(ROWS, collapsed, 'panel');
+  assert.equal(filtered.filter.active, true);
+  assert.deepEqual(filtered.rows.map(row => row.label), [
+    'Walls',
+    'Roof Group',
+    'Roof Panel',
+  ]);
+  // The query never changes the caller's collapse set; clearing it restores the
+  // collapsed view, and expand all restores every real row.
+  assert.deepEqual([...collapsed], ['group:1', 'group:2', 'insert:4']);
+  assert.deepEqual(
+    outlinerPanelRows(ROWS, collapsed, '').rows.map(row => row.label),
+    ['Walls', 'Widget #4'],
+  );
+  const expanded = expandAllOutlinerRows(collapsed);
+  assert.deepEqual(
+    outlinerPanelRows(ROWS, expanded, '').rows.map(row => row.label),
+    ROWS.map(row => row.label),
+  );
+});
+
+test('the Outliner toolbar exposes real local expand-all and collapse-all controls', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // Keys come from the host's real rows, never a fixed list or invented rows.
+  assert.match(source, /const collapsibleKeys = outlinerCollapsibleKeys\(rows\);/);
+  assert.match(source, /const canExpandOrCollapse = collapsibleKeys\.size > 0;/);
+  assert.match(source, /const expandAllTitle = canExpandOrCollapse/);
+  assert.match(source, /const collapseAllTitle = canExpandOrCollapse/);
+  assert.match(source, /concept\.outliner\.expand_all_unavailable/);
+  assert.match(source, /concept\.outliner\.collapse_all_unavailable/);
+
+  // Both buttons sit in the search toolbar row and carry a bilingual accessible
+  // name plus a neutral disabled title.
+  assert.match(
+    source,
+    /className="concept-outlinerpanel__toolbar"[\s\S]*?className="concept-outlinerpanel__search"[\s\S]*?concept\.outliner\.expand_all[\s\S]*?concept\.outliner\.collapse_all[\s\S]*?className="concept-outlinerpanel__actions"/,
+  );
+  assert.match(source, /className="concept-outlinerpanel__viewbtn"[\s\S]*?aria-label=\{t\('concept\.outliner\.expand_all'\)\}[\s\S]*?title=\{expandAllTitle\}[\s\S]*?disabled=\{!canExpandOrCollapse\}[\s\S]*?onClick=\{expandAll\}[\s\S]*?<Icon name="plus" size=\{12\} \/>/);
+  assert.match(source, /className="concept-outlinerpanel__viewbtn"[\s\S]*?aria-label=\{t\('concept\.outliner\.collapse_all'\)\}[\s\S]*?title=\{collapseAllTitle\}[\s\S]*?disabled=\{!canExpandOrCollapse\}[\s\S]*?onClick=\{collapseAll\}[\s\S]*?<Icon name="minus" size=\{12\} \/>/);
+  assert.equal((source.match(/disabled=\{!canExpandOrCollapse\}/g) ?? []).length, 2);
+
+  // The handlers change only the local `collapsed` set through the pure helpers
+  // and functional updates; no selection, host write, storage or IPC path.
+  const bulkBody = source.slice(
+    source.indexOf('const expandAll ='),
+    source.indexOf('const select ='),
+  );
+  assert.ok(bulkBody.includes('setCollapsed(previous => expandAllOutlinerRows(previous))'));
+  assert.ok(bulkBody.includes('setCollapsed(previous => collapseAllOutlinerRows(rows, previous))'));
+  assert.ok(bulkBody.includes('if (!canExpandOrCollapse) return;'));
+  for (const forbidden of [
+    'setSelected(', 'setNonce(', 'setState(', 'setDragKeys(', 'shell.', 'invoke(',
+    'localStorage', 'sessionStorage', 'runCommand', 'submitCommand',
+  ]) {
+    assert.ok(!bulkBody.includes(forbidden), forbidden);
+  }
+  assert.doesNotMatch(source, /invoke\(\s*['"]/);
+  assert.equal(source.includes("invoke('cad_command'"), false);
+  // Existing row affordances remain: per-row caret, rename F2/double-click,
+  // context menu and drag regroup keep their own paths.
+  assert.ok(source.includes('onClick={() => toggle(row)}'));
+  assert.ok(source.includes('onClick={() => beginRename(row)}'));
+  assert.ok(source.includes('onClick={() => removeFromGroup(row)}'));
+  assert.ok(source.includes('onContextMenu={event => openRowMenu(row, event)}'));
+  assert.ok(source.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
+  assert.equal(
+    source.split('onDoubleClick={event => rowRenameDoubleClick(row, event)}').length - 1,
+    2,
+  );
+});
+
+test('the expand/collapse toolbar CSS reuses the scoped Outliner panel styling', async () => {
+  const css = await readModule('domains/concept/concept-outliner-panel.css');
+  assert.match(css, /\.concept-tray--default \.concept-outlinerpanel__toolbar \{[^}]*display: flex;[^}]*align-items: center;/);
+  assert.match(css, /\.concept-tray--default \.concept-outlinerpanel__toolbar \.concept-outlinerpanel__search \{[^}]*flex: 1 1 auto;/);
+  assert.match(css, /\.concept-tray--default \.concept-outlinerpanel \.concept-outlinerpanel__viewbtn \{[^}]*width: 24px;[^}]*height: 24px;/);
+  assert.match(css, /concept-outlinerpanel__viewbtn:hover:not\(:disabled\)/);
+  assert.match(css, /concept-outlinerpanel__viewbtn:disabled/);
+  assert.match(css, /concept-outlinerpanel__viewbtn:focus-visible/);
+  assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble|2026|2027/i);
 });
