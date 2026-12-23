@@ -726,3 +726,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Scenes 面板拆分**：场景行右键菜单浮层拆到 `ScenePanelContextMenu.tsx`（187 行），
   `ConceptScenesPanel.tsx` 998→819 行；状态/播放 timer/pointerdown/清理仍由 ScenesBody
   持有，行为/命令/文案/aria/CSS 零变更。
+
+### 6.27 第二十八轮（2026-12-23）
+
+- **Preferences 对话框拆分**：静态禁用页（Accessibility/Applications/Graphics/Template）
+  与通用 disabled helper 抽到 `ConceptPreferencesStaticPages.tsx`；
+  `ConceptPreferencesDialog.tsx` 848→648 行；共享状态与全部 live 页/写入/回读/确认逻辑
+  保留，行为零变更。
+- **Model Info 对话框拆分**：通用 controls、静态禁用页（Animation/Classifications/Geo）
+  与侧栏 tablist 抽到独立 display-only 模块；`ConceptModelInfoDialog.tsx` 812→670 行；
+  Units/Credits/Rendering/Statistics 等状态与行为保留，行为零变更。
