@@ -10,7 +10,11 @@ import type { RibbonItem, RibbonPanel } from '../../ribbon/ribbon-model.ts';
 import type { IconName } from '../../icons.tsx';
 import { commandAllowedInDomain } from '../../commands/command-domains.ts';
 import { CONCEPT_MENUS } from './menus.ts';
-import { CONCEPT_TOOLBAR, conceptToolKeyForCommand } from './toolbar.ts';
+import {
+  CONCEPT_COMMAND_TOOL_KEYS,
+  CONCEPT_TOOLBAR,
+  conceptToolKeyForCommand,
+} from './toolbar.ts';
 import { CONCEPT_TOOL_HINTS } from './status-hints.ts';
 import {
   activeShortcutForCommandIn,
@@ -169,6 +173,23 @@ const BY_COMMAND: ReadonlyMap<string, ConceptHelpEntry> = (() => {
 export function conceptHelpEntryForCommand(command: unknown): ConceptHelpEntry | null {
   const token = normalizeCommand(command);
   return token === null ? null : BY_COMMAND.get(token) ?? null;
+}
+
+/**
+ * The real help row for an active tool key, or `null` when the tool starts no
+ * catalog command. Keys mirror `CONCEPT_COMMAND_TOOL_KEYS`; a tool key with no
+ * command row never yields a link.
+ */
+export function conceptHelpEntryForToolKey(toolKey: unknown): ConceptHelpEntry | null {
+  if (typeof toolKey !== 'string') return null;
+  const key = toolKey.trim().toLowerCase();
+  if (key.length === 0) return null;
+  for (const [command, mappedKey] of Object.entries(CONCEPT_COMMAND_TOOL_KEYS)) {
+    if (mappedKey !== key) continue;
+    const entry = conceptHelpEntryForCommand(command);
+    if (entry !== null) return entry;
+  }
+  return null;
 }
 
 /** The display label of a command's current binding (custom, default, or none). */

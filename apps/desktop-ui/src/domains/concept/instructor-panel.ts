@@ -9,6 +9,7 @@ import type { CadTool } from '../../cad/cad-status.ts';
 import { toolStepPromptKey } from '../../cad/cad.ts';
 import { toolLabelKey } from '../../commands/commands.ts';
 import type { IconName } from '../../icons.tsx';
+import { conceptHelpEntryForToolKey } from './help.ts';
 import { CONCEPT_TOOL_HINTS } from './status-hints.ts';
 
 /**
@@ -92,6 +93,16 @@ export const INSTRUCTOR_DEFAULT_ICON: IconName = 'info';
 export function instructorToolIcon(toolKey: unknown): IconName {
   const key = typeof toolKey === 'string' ? toolKey.trim().toLowerCase() : '';
   return INSTRUCTOR_TOOL_ICONS[key] ?? INSTRUCTOR_DEFAULT_ICON;
+}
+
+/**
+ * The real Help Center command for the host's active tool, or `null` when the
+ * tool key maps to no catalog command. Only a live help row may be linked.
+ */
+export function instructorHelpCommand(tool: CadTool | null | undefined): string | null {
+  if (tool === null || tool === undefined || typeof tool !== 'object') return null;
+  if (typeof tool.key !== 'string') return null;
+  return conceptHelpEntryForToolKey(tool.key)?.command ?? null;
 }
 
 /** The real content keys the panel may render for one active tool. */

@@ -10,10 +10,13 @@ import { readFile } from 'node:fs/promises';
 import {
   INSTRUCTOR_DEFAULT_ICON,
   INSTRUCTOR_TOOL_ICONS,
+  instructorHelpCommand,
   instructorToolIcon,
   instructorToolModel,
 } from '../src/domains/concept/instructor-panel.ts';
 import { toolStepPromptKey } from '../src/cad/cad.ts';
+import { CONCEPT_COMMAND_TOOL_KEYS } from '../src/domains/concept/toolbar.ts';
+import { conceptHelpEntryForCommand } from '../src/domains/concept/help.ts';
 import { createTranslator } from '../src/i18n.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
@@ -92,6 +95,39 @@ test('a tool with no catalog name, step or hint renders the honest empty state',
   assert.deepEqual(model, { kind: 'empty' });
 });
 
+test('the Instructor helper links only active tools with a real Help Center row', () => {
+  for (const tool of [
+    null,
+    undefined,
+    { key: '', points: 0, ready: false },
+    { key: '   ', points: 0, ready: false },
+    { key: 'draw.not_a_tool', points: 0, ready: false },
+    { key: 'draw.copy', points: 0, ready: false },
+    { key: 'select', points: 0, ready: false },
+  ]) {
+    assert.equal(instructorHelpCommand(tool), null);
+  }
+
+  assert.equal(instructorHelpCommand({ key: 'draw.line', points: 0, ready: false }), 'LINE');
+  assert.equal(instructorHelpCommand({ key: ' DRAW.LINE ', points: 0, ready: false }), 'LINE');
+  assert.equal(instructorHelpCommand({ key: 'draw.freehand', points: 0, ready: false }), 'SKETCH');
+  assert.equal(
+    instructorHelpCommand({ key: 'draw.positioncamera', points: 0, ready: false }),
+    'CAMERA',
+  );
+  assert.equal(instructorHelpCommand({ key: 'measure.distance', points: 0, ready: false }), 'DIST');
+
+  for (const [command, toolKey] of Object.entries(CONCEPT_COMMAND_TOOL_KEYS)) {
+    const entry = conceptHelpEntryForCommand(command);
+    assert.ok(entry, `${command} has a real Help Center row`);
+    assert.equal(
+      instructorHelpCommand({ key: toolKey, points: 0, ready: false }),
+      entry.command,
+      `${toolKey} links ${command}`,
+    );
+  }
+});
+
 test('every mapped glyph is a real name in the shared icon set', async () => {
   const iconsSource = await readModule('icons.tsx');
   const map = iconsSource.match(/const P = \{([\s\S]*?)\n\};/);
@@ -109,12 +145,17 @@ test('every mapped glyph is a real name in the shared icon set', async () => {
   assert.equal(instructorToolIcon(null), INSTRUCTOR_DEFAULT_ICON);
 });
 
-test('the Instructor panel reads the host tool and never fabricates media or actions', async () => {
+test('the Instructor panel reads the host tool and links only a real help row', async () => {
   const source = await readModule('domains/concept/InstructorPanel.tsx');
   assert.match(source, /import '\.\/concept-utility-panels\.css';/);
+  assert.ok(source.includes("import { openConceptHelpDialog } from './help-dialog.ts';"));
+  assert.ok(source.includes(
+    "import { instructorHelpCommand, instructorToolModel } from './instructor-panel.ts';",
+  ));
   assert.match(source, /shell\.status\?\.documentLabel/);
   assert.match(source, /shell\.status\?\.tool/);
   assert.match(source, /instructorToolModel\(tool, key => t\(key\) !== key\)/);
+  assert.ok(source.includes('const helpCommand = instructorHelpCommand(tool);'));
   assert.match(source, /t\('concept\.instructor\.idle'\)/);
   assert.match(source, /t\('concept\.instructor\.unknown'\)/);
   assert.match(source, /t\('concept\.panels\.no_document'\)/);
@@ -123,13 +164,26 @@ test('the Instructor panel reads the host tool and never fabricates media or act
   assert.match(source, /t\('concept\.instructor\.media_unavailable'\)/);
   assert.match(source, /t\('tool\.prompt\.confirm'\)/);
   assert.match(source, /t\('tool\.prompt\.cancel'\)/);
-  // The navigation and learn-more controls stay disabled with neutral titles.
+  // Step navigation stays disabled; learn-more is enabled only by a real row.
   assert.match(source, /title=\{t\('concept\.instructor\.nav_unavailable'\)\}/);
-  assert.match(source, /title=\{t\('concept\.instructor\.learn_more_unavailable'\)\}/);
+  assert.ok(source.includes('disabled={helpCommand === null}'));
+  assert.ok(source.includes(
+    "title={helpCommand === null ? t('concept.instructor.learn_more_unavailable') : undefined}",
+  ));
+  assert.ok(source.includes("aria-haspopup={helpCommand === null ? undefined : 'dialog'}"));
+  assert.ok(source.includes(
+    'onClick={helpCommand === null ? undefined : () => openConceptHelpDialog(helpCommand)}',
+  ));
   assert.ok((source.match(/\bdisabled\b/g) ?? []).length >= 3);
+  assert.equal((source.match(/onClick=/g) ?? []).length, 1, 'only learn-more is clickable');
+  const nav = source.slice(
+    source.indexOf('concept-utility__nav'),
+    source.indexOf('concept-utility__link'),
+  );
+  assert.doesNotMatch(nav, /onClick=/);
   // No fake media, link, command or direct host call.
   assert.doesNotMatch(source, /<video|<iframe|<img|https?:\/\//);
-  assert.doesNotMatch(source, /invoke\(|cad_command|runCommand\(|onClick=|href=/);
+  assert.doesNotMatch(source, /invoke\(|cad_command|runCommand\(|runAction\(|href=/);
 
   const bodies = await readModule('domains/ui/tray-bodies.tsx');
   assert.match(bodies, /import \{ InstructorPanel \} from '\.\.\/concept\/InstructorPanel\.tsx';/);

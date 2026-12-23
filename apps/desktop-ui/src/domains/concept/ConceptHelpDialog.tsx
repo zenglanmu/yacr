@@ -8,6 +8,7 @@ import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import {
   closeConceptHelpDialog,
+  conceptHelpDialogCommand,
   conceptHelpDialogOpen,
   subscribeConceptHelpDialog,
 } from './help-dialog.ts';
@@ -35,13 +36,22 @@ function blockTitle(block: ConceptHelpRunBlock, t: (key: string) => string): str
 function HelpWindow() {
   const { t } = useI18n();
   const shell = useShell();
+  const requestedCommand = useSyncExternalStore(
+    subscribeConceptHelpDialog,
+    conceptHelpDialogCommand,
+    conceptHelpDialogCommand,
+  );
   const [category, setCategory] = useState<ConceptHelpCategoryId>('all');
   const [query, setQuery] = useState('');
-  const [selectedCommand, setSelectedCommand] = useState<string | null>(null);
+  const [selectedCommand, setSelectedCommand] = useState<string | null>(
+    () => conceptHelpDialogCommand(),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const categoryRefs = useRef<Partial<Record<ConceptHelpCategoryId, HTMLButtonElement | null>>>({});
+  const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const requestedRef = useRef<string | null>(requestedCommand);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const overrides = useSyncExternalStore(
@@ -62,6 +72,7 @@ function HelpWindow() {
   const selectedShortcut = selected === null
     ? null
     : conceptHelpEntryShortcut(selected.command, overrides);
+  const selectedRowCommand = selected === null ? null : selected.command;
   const shellBusy = busy || shell.pending;
   const block = selected === null
     ? null
@@ -71,6 +82,17 @@ function HelpWindow() {
       shellBusy,
       shell.documentOpen,
     );
+
+  // A deep link accepted while the window is already open replaces the
+  // selection and clears any category/search restriction.
+  useEffect(() => {
+    if (requestedCommand === requestedRef.current) return;
+    requestedRef.current = requestedCommand;
+    setCategory('all');
+    setQuery('');
+    setError(null);
+    setSelectedCommand(requestedCommand);
+  }, [requestedCommand]);
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -87,6 +109,19 @@ function HelpWindow() {
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   }, []);
+
+  // Scroll the deep-linked tool into view without taking focus from the search
+  // field; user searches and category changes keep their existing selection.
+  useEffect(() => {
+    if (
+      requestedCommand === null
+      || selectedRowCommand === null
+      || selectedRowCommand !== requestedCommand
+    ) {
+      return;
+    }
+    rowRefs.current.get(selectedRowCommand)?.scrollIntoView?.({ block: 'nearest' });
+  }, [requestedCommand, selectedRowCommand]);
 
   function chooseCategory(id: ConceptHelpCategoryId): void {
     setCategory(id);
@@ -222,6 +257,10 @@ function HelpWindow() {
                     return (
                       <li key={entry.command}>
                         <button
+                          ref={node => {
+                            if (node === null) rowRefs.current.delete(entry.command);
+                            else rowRefs.current.set(entry.command, node);
+                          }}
                           type="button"
                           className={`concept-help__row${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}

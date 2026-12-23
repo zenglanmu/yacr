@@ -5,13 +5,16 @@
 //
 // The host owns the active tool; the panel only reads `cad_status.tool` and
 // maps it through existing catalog keys and the shared step resolver. There is
-// no animation, video, photo or help link to show in this build, so the media
-// slot is an honest empty frame and every navigation/link control is disabled
-// with a neutral title instead of fabricating media or actions.
+// no animation, video or photo to show in this build, so the media slot is an
+// honest empty frame and step navigation stays disabled with a neutral title.
+// The learn-more control opens the local Help Center at the current tool's
+// real reference row; a tool with no matching row keeps it disabled instead of
+// fabricating a link.
 import React from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
-import { instructorToolModel } from './instructor-panel.ts';
+import { openConceptHelpDialog } from './help-dialog.ts';
+import { instructorHelpCommand, instructorToolModel } from './instructor-panel.ts';
 import './concept-utility-panels.css';
 
 export function InstructorPanel() {
@@ -27,6 +30,7 @@ export function InstructorPanel() {
   }
   const tool = shell.status?.tool ?? null;
   const model = instructorToolModel(tool, key => t(key) !== key);
+  const helpCommand = instructorHelpCommand(tool);
   if (model.kind === 'idle') {
     return (
       <div className="concept-utility concept-instructor" data-state="idle">
@@ -105,8 +109,10 @@ export function InstructorPanel() {
       <button
         type="button"
         className="concept-utility__link"
-        disabled
-        title={t('concept.instructor.learn_more_unavailable')}
+        disabled={helpCommand === null}
+        title={helpCommand === null ? t('concept.instructor.learn_more_unavailable') : undefined}
+        aria-haspopup={helpCommand === null ? undefined : 'dialog'}
+        onClick={helpCommand === null ? undefined : () => openConceptHelpDialog(helpCommand)}
       >
         {t('concept.instructor.learn_more')}
       </button>

@@ -11,17 +11,22 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
-import { CONCEPT_TOOLBAR } from '../src/domains/concept/toolbar.ts';
+import {
+  CONCEPT_COMMAND_TOOL_KEYS,
+  CONCEPT_TOOLBAR,
+} from '../src/domains/concept/toolbar.ts';
 import { CONCEPT_SHORTCUT_COMMANDS } from '../src/domains/concept/shortcut-commands.ts';
 import { CONCEPT_DEFAULT_SHORTCUTS } from '../src/domains/concept/shortcut-defaults.ts';
 import {
   CONCEPT_HELP_CATEGORIES,
   CONCEPT_HELP_ENTRIES,
   conceptHelpEntryForCommand,
+  conceptHelpEntryForToolKey,
   conceptHelpEntryShortcut,
   conceptHelpRunBlock,
   filterConceptHelpEntries,
 } from '../src/domains/concept/help.ts';
+import { instructorHelpCommand } from '../src/domains/concept/instructor-panel.ts';
 import {
   EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
   clearShortcut,
@@ -34,6 +39,7 @@ import {
 } from '../src/domains/concept/shortcut-overrides.ts';
 import {
   closeConceptHelpDialog,
+  conceptHelpDialogCommand,
   conceptHelpDialogOpen,
   openConceptHelpDialog,
   subscribeConceptHelpDialog,
@@ -385,6 +391,121 @@ test('Help > Help Center opens the real chrome-local store and is no longer pend
   assert.ok(dialog.includes('subscribeConceptHelpDialog'));
   assert.ok(dialog.includes('conceptHelpDialogOpen'));
   assert.ok(dialog.includes('subscribeConceptHelpDialog'));
+});
+
+test('the Help Center store accepts real tool deep links and falls back safely', () => {
+  closeConceptHelpDialog();
+  assert.equal(conceptHelpDialogOpen(), false);
+  assert.equal(conceptHelpDialogCommand(), null);
+
+  let calls = 0;
+  const off = subscribeConceptHelpDialog(() => { calls += 1; });
+  try {
+    openConceptHelpDialog();
+    assert.equal(conceptHelpDialogOpen(), true);
+    assert.equal(conceptHelpDialogCommand(), null, 'a plain open keeps the home list');
+    assert.equal(calls, 1);
+    openConceptHelpDialog();
+    assert.equal(calls, 1, 'a plain open on an open window is a no-op');
+
+    openConceptHelpDialog(' line ');
+    assert.equal(conceptHelpDialogCommand(), 'LINE', 'the real command token is normalized');
+    assert.equal(calls, 2);
+    openConceptHelpDialog('LINE');
+    assert.equal(calls, 2, 'repeating the same tool does not notify or update');
+
+    openConceptHelpDialog('erase');
+    assert.equal(conceptHelpDialogCommand(), 'ERASE');
+    assert.equal(calls, 3);
+
+    openConceptHelpDialog('NOT_A_REAL_COMMAND');
+    assert.equal(conceptHelpDialogCommand(), 'ERASE', 'unknown input keeps the current selection');
+    openConceptHelpDialog(null);
+    assert.equal(conceptHelpDialogCommand(), 'ERASE');
+    openConceptHelpDialog();
+    assert.equal(conceptHelpDialogCommand(), 'ERASE');
+    assert.equal(calls, 3);
+
+    closeConceptHelpDialog();
+    assert.equal(conceptHelpDialogOpen(), false);
+    assert.equal(conceptHelpDialogCommand(), null, 'closing clears the deep link');
+    assert.equal(calls, 4);
+    closeConceptHelpDialog();
+    assert.equal(calls, 4, 'closing a closed window is a no-op');
+
+    openConceptHelpDialog('NOT_A_REAL_COMMAND');
+    assert.equal(conceptHelpDialogOpen(), true);
+    assert.equal(conceptHelpDialogCommand(), null, 'a fresh unknown link falls back to the list');
+    assert.equal(calls, 5);
+    closeConceptHelpDialog();
+    assert.equal(calls, 6);
+  } finally {
+    off();
+    closeConceptHelpDialog();
+  }
+});
+
+test('active tool keys resolve to a Help Center row only when the real command exists', () => {
+  for (const [command, toolKey] of Object.entries(CONCEPT_COMMAND_TOOL_KEYS)) {
+    const entry = conceptHelpEntryForCommand(command);
+    assert.ok(entry, `${command} has a real help row`);
+    assert.equal(conceptHelpEntryForToolKey(toolKey)?.command, entry.command);
+  }
+  assert.equal(conceptHelpEntryForToolKey(' DRAW.LINE ')?.command, 'LINE');
+  assert.equal(conceptHelpEntryForToolKey('draw.freehand')?.command, 'SKETCH');
+  assert.equal(conceptHelpEntryForToolKey('measure.distance')?.command, 'DIST');
+  for (const unknown of [null, undefined, '', '   ', 'draw.copy', 'select', 'draw.not_a_tool', 42]) {
+    assert.equal(conceptHelpEntryForToolKey(unknown), null);
+  }
+});
+
+test('the Instructor Learn more deep-links the current tool into the Help Center', () => {
+  closeConceptHelpDialog();
+  const command = instructorHelpCommand({ key: 'draw.line', points: 0, ready: false });
+  assert.equal(command, 'LINE');
+  let calls = 0;
+  const off = subscribeConceptHelpDialog(() => { calls += 1; });
+  try {
+    openConceptHelpDialog(command);
+    assert.equal(conceptHelpDialogOpen(), true);
+    assert.equal(conceptHelpDialogCommand(), 'LINE');
+    assert.equal(calls, 1);
+    openConceptHelpDialog(command);
+    assert.equal(calls, 1, 'opening the same tool again does not update');
+    closeConceptHelpDialog();
+    assert.equal(conceptHelpDialogOpen(), false);
+    assert.equal(conceptHelpDialogCommand(), null);
+  } finally {
+    off();
+    closeConceptHelpDialog();
+  }
+  assert.equal(instructorHelpCommand({ key: 'draw.not_a_tool', points: 0, ready: false }), null);
+});
+
+test('the Help Center window honors the deep-linked tool, clears filters and keeps live data', async () => {
+  const dialog = await readModule('domains/concept/ConceptHelpDialog.tsx');
+  assert.ok(dialog.includes('conceptHelpDialogCommand'));
+  assert.ok(dialog.includes('const requestedCommand = useSyncExternalStore('));
+  assert.ok(dialog.includes('() => conceptHelpDialogCommand()'));
+  assert.ok(dialog.includes("setCategory('all')"));
+  assert.ok(dialog.includes("setQuery('')"));
+  assert.ok(dialog.includes('setSelectedCommand(requestedCommand)'));
+  assert.ok(dialog.includes(
+    "rowRefs.current.get(selectedRowCommand)?.scrollIntoView?.({ block: 'nearest' })",
+  ));
+  assert.ok(dialog.includes('subscribeConceptShortcuts'), 'the live shortcut view stays');
+  assert.ok(dialog.includes('await shell.submitCommand(command)'), 'Run Tool stays on the funnel');
+  assert.ok(dialog.includes('const selected: ConceptHelpEntry | null'));
+  assert.ok(dialog.includes('rows.find(entry => entry.command === selectedCommand)'));
+  assert.ok(dialog.includes('searchRef.current?.focus()'), 'focus still enters the search field');
+  assert.ok(dialog.includes("event.key !== 'Escape'"));
+  assert.equal(dialog.includes('invoke('), false);
+  assert.equal(dialog.includes('https://'), false);
+  assert.equal(dialog.includes('http://'), false);
+
+  const css = await readModule('domains/concept/concept-help.css');
+  assert.match(css, /\.concept-help__row\.is-selected/);
+  assert.match(css, /\.concept-help__row:focus-visible/);
 });
 
 test('the Help Center copy is bilingual, catalog-backed and free of brand or development wording', async () => {
