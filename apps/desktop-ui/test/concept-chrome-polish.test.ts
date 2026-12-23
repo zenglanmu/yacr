@@ -48,6 +48,7 @@ const MODIFIED_FILES = [
   'domains/concept/ToolbarsDialogList.tsx',
   'domains/concept/ToolbarsDialogEditor.tsx',
   'domains/concept/EntityInfoPanel.tsx',
+  'domains/concept/useEntityInfoData.ts',
   'domains/concept/EntityInfoFields.tsx',
   'domains/concept/EntityInfoControls.tsx',
   'domains/concept/TagsPanelToolbar.tsx',

@@ -161,6 +161,7 @@ test('the preview shows a swatch only for an explicit colour value', () => {
 
 test('the Entity Info panel renders the official structure and honest states', async () => {
   const source = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const hook = await readModule('domains/concept/useEntityInfoData.ts');
   const fields = await readModule('domains/concept/EntityInfoFields.tsx');
   const controls = await readModule('domains/concept/EntityInfoControls.tsx');
   const tray = await readModule('domains/ui/tray-bodies.tsx');
@@ -179,21 +180,22 @@ test('the Entity Info panel renders the official structure and honest states', a
   assert.match(source, /ENTITY_INFO_TABS\.map/);
   assert.match(source, /t\(entityInfoTabLabelKey\(entry\)\)/);
   assert.match(source, /onKeyDown=\{onTabKeyDown\}/);
-  assert.match(source, /entityInfoTabForKey\(tab, event\.key\)/);
+  assert.match(hook, /entityInfoTabForKey\(tab, event\.key\)/);
   assert.match(source, /className="concept-entityinfo__preview"/);
   assert.match(source, /concept-entityinfo__swatch/);
-  assert.match(source, /entityInfoPreview\(selection\.rows\)/);
-  assert.match(source, /entityInfoFields\(selection\.rows\)/);
-  assert.match(source, /entityInfoAttributes\(t, selection\.rows\)/);
+  assert.match(hook, /const rows = selection\?\.rows \?\? \[\];/);
+  assert.match(hook, /entityInfoPreview\(rows\)/);
+  assert.match(hook, /entityInfoFields\(rows\)/);
+  assert.match(hook, /entityInfoAttributes\(t, rows\)/);
   assert.match(controls, /className="concept-entityinfo__list"/);
-  assert.match(source, /selection\.rows\.length/);
+  assert.match(hook, /const hasRows = rows\.length > 0;/);
   // The extracted display modules are mounted by the panel.
   assert.match(source, /<EntityInfoTagField\b/);
   assert.match(source, /<EntityInfoFieldValue\b/);
   assert.match(source, /<EntityInfoToggles\b/);
   assert.match(source, /<EntityInfoAttributes\b/);
   // Real document / selection / row-set states.
-  assert.match(source, /shell\.status\?\.documentLabel/);
+  assert.match(hook, /shell\.status\?\.documentLabel/);
   assert.match(source, /concept\.entity_info\.no_document/);
   assert.match(source, /!selection \|\| selection\.empty/);
   assert.match(source, /concept\.entity_info\.empty/);
@@ -202,7 +204,7 @@ test('the Entity Info panel renders the official structure and honest states', a
   // The Tag field is the real editor; the other official fields stay display-only
   // disabled inputs and the toggles stay disabled with a neutral title.
   assert.match(source, /field\.id === 'tag'/);
-  assert.match(source, /entityInfoTagField\(selection\.rows, layersState\)/);
+  assert.match(hook, /entityInfoTagField\(rows, layersState\)/);
   assert.match(fields, /readOnly[\s\S]*disabled[\s\S]*aria-disabled="true"[\s\S]*title=\{title\}/);
   assert.match(fields, /className="concept-entityinfo__toggle"[\s\S]*disabled[\s\S]*aria-disabled="true"/);
   assert.match(fields, /TOGGLE_ICONS\.map/);
@@ -210,10 +212,11 @@ test('the Entity Info panel renders the official structure and honest states', a
   // The Properties action stays available alongside the Tag edit; no new IPC is added.
   assert.match(source, /shell\.runAction\('properties'\)/);
   assert.doesNotMatch(source, /invoke\(/);
+  assert.doesNotMatch(hook, /invoke\(/);
   assert.doesNotMatch(fields, /invoke\(/);
   assert.doesNotMatch(controls, /invoke\(/);
   // No hardcoded copy or reference-brand/development wording in the component.
-  for (const [name, module] of [['panel', source], ['fields', fields], ['controls', controls]] as const) {
+  for (const [name, module] of [['panel', source], ['hook', hook], ['fields', fields], ['controls', controls]] as const) {
     assert.doesNotMatch(module, /[\u4e00-\u9fff]/, `${name}: no hardcoded copy`);
     assert.doesNotMatch(module, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i, name);
   }

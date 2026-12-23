@@ -445,20 +445,23 @@ test('attribute failures keep the host wording and use user-facing local copy', 
 
 test('the panel queues real attribute writes, waits for the host echo and disables while busy', async () => {
   const source = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const hook = await readModule('domains/concept/useEntityInfoData.ts');
   const controls = await readModule('domains/concept/EntityInfoControls.tsx');
   const fields = await readModule('domains/concept/EntityInfoFields.tsx');
   const helper = await readModule('domains/concept/entity-info-attributes.ts');
-  assert.ok(source.includes('shell.applySelectedProperty(key, commit.value)'));
-  assert.ok(source.includes('entityInfoAttributeField(attribute)'));
-  assert.ok(source.includes('entityInfoAttributeCommit(field, draft)'));
-  assert.ok(source.includes('entityInfoAttributeSettlement('));
+  assert.ok(hook.includes('shell.applySelectedProperty(key, commit.value)'));
+  assert.ok(hook.includes('entityInfoAttributeField(attribute)'));
+  assert.ok(hook.includes('entityInfoAttributeCommit(field, draft)'));
+  assert.ok(hook.includes('entityInfoAttributeSettlement('));
   assert.ok(controls.includes('entityInfoAttributeFailureText(t, failure)'));
-  assert.ok(source.includes('ENTITY_INFO_ATTR_CONFIRM_POLLS'));
-  assert.ok(source.includes('ENTITY_INFO_ATTR_CONFIRM_MS'));
+  assert.ok(hook.includes('ENTITY_INFO_ATTR_CONFIRM_POLLS'));
+  assert.ok(hook.includes('ENTITY_INFO_ATTR_CONFIRM_MS'));
   assert.ok(!source.includes('invoke('), 'no direct IPC bypass in the component');
+  assert.ok(!hook.includes('invoke('), 'no direct IPC bypass in the hook');
   assert.ok(!controls.includes('invoke('), 'the display rows add no IPC');
   assert.ok(!fields.includes('invoke('), 'the display rows add no IPC');
   assert.ok(!source.includes('cad_set_selected_property'), 'the existing channel stays in properties.ts');
+  assert.ok(!hook.includes('cad_set_selected_property'), 'the existing channel stays in properties.ts');
   assert.ok(!helper.includes('invoke('));
   assert.ok(!helper.includes('cad_set_selected_property'));
   // No optimistic host write: the picker shows the host value and the text field a draft.
@@ -476,27 +479,29 @@ test('the panel queues real attribute writes, waits for the host echo and disabl
   assert.ok(controls.includes("failure?.kind === 'unconfirmed'"));
   // Selection/document change abandons the queued write and draft.
   assert.match(
-    source,
+    hook,
     /setAttrWrite\(null\);\s*setAttrFailure\(null\);\s*setDrafts\(\{\}\);\s*\}\s*,\s*\[identityKey\]/,
   );
-  assert.ok(source.includes("settlement.kind === 'confirmed'"));
-  assert.ok(source.includes("settlement.kind === 'refused'"));
-  assert.ok(source.includes("settlement.kind === 'unconfirmed'"));
+  assert.ok(hook.includes("settlement.kind === 'confirmed'"));
+  assert.ok(hook.includes("settlement.kind === 'refused'"));
+  assert.ok(hook.includes("settlement.kind === 'unconfirmed'"));
   // Options are only the host row's: the component does not name grammar values.
   assert.ok(controls.includes("field.control === 'select' ?"));
   assert.ok(controls.includes('field.choices.map(choice =>'));
   assert.doesNotMatch(controls, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
   assert.doesNotMatch(source, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
+  assert.doesNotMatch(hook, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
   assert.doesNotMatch(fields, /\bByLayer\b|\bByBlock\b|\bDefault\b|\baci:|\b0\.35\b|#ff0000/);
   // The existing Tag editor stays intact.
   assert.ok(fields.includes('const tagDisabled = !tag.editable || tagBusy;'));
-  assert.ok(source.includes("shell.applySelectedProperty('layer', name)"));
-  assert.ok(source.includes('entityInfoTagField(selection.rows, layersState)'));
-  assert.ok(source.includes('entityInfoTagSettlement('));
+  assert.ok(hook.includes("shell.applySelectedProperty('layer', name)"));
+  assert.ok(hook.includes('entityInfoTagField(rows, layersState)'));
+  assert.ok(hook.includes('entityInfoTagSettlement('));
   assert.ok(fields.includes('entityInfoTagFailureText(t, tagFailure)'));
   // No hardcoded copy or reference-brand/development wording.
   for (const [name, module] of [
     ['panel', source],
+    ['hook', hook],
     ['controls', controls],
     ['fields', fields],
     ['helper', helper],

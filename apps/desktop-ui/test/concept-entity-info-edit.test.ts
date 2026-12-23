@@ -311,23 +311,28 @@ test('a queued tag write settles only against the host layer row, refusal or sel
 
 test('the panel reads the layer table through its own store and writes through the existing property API', async () => {
   const source = await readModule('domains/concept/EntityInfoPanel.tsx');
+  const hook = await readModule('domains/concept/useEntityInfoData.ts');
   const fields = await readModule('domains/concept/EntityInfoFields.tsx');
   assert.ok(source.includes("import { createLayersStore } from '../../layers/layers.ts';"));
   assert.ok(source.includes('createLayersStore(invoke)'));
-  assert.ok(source.includes('useSyncExternalStore(store.subscribe, store.getState)'));
-  assert.ok(source.includes('void store.load();'), 'the panel reads the real layer table');
+  assert.ok(source.includes('const store = entityInfoLayersStore();'));
+  assert.ok(hook.includes('useSyncExternalStore(store.subscribe, store.getState)'));
+  assert.ok(source.includes('void store.load();'), 'the panel retry reads the real layer table');
+  assert.ok(hook.includes('void store.load();'), 'the hook reads the real layer table');
   assert.ok(!source.includes('sharedLayersStore'), 'the panel must not share the Layers palette store');
   assert.ok(!source.includes('conceptTagsStore'), 'the panel must not reuse the Tags panel store');
-  assert.ok(source.includes('entityInfoTagField(selection.rows, layersState)'));
+  assert.ok(hook.includes('entityInfoTagField(rows, layersState)'));
   // The write is the one existing selection-property channel with the real key and bare name.
-  assert.ok(source.includes("shell.applySelectedProperty('layer', name)"));
+  assert.ok(hook.includes("shell.applySelectedProperty('layer', name)"));
   assert.ok(!source.includes('invoke('), 'no direct IPC bypass in the component');
+  assert.ok(!hook.includes('invoke('), 'no direct IPC bypass in the hook');
   assert.ok(!source.includes('cad_set_selected_property'), 'the command stays in properties.ts');
+  assert.ok(!hook.includes('cad_set_selected_property'), 'the command stays in properties.ts');
   // Busy disables the control; failures use the host reason and the local unconfirmed copy.
   assert.ok(fields.includes('const tagDisabled = !tag.editable || tagBusy;'));
   assert.ok(fields.includes('disabled={tagDisabled}'));
   assert.ok(fields.includes("aria-busy={tagBusy ? 'true' : undefined}"));
-  assert.ok(source.includes('entityInfoTagSettlement('));
+  assert.ok(hook.includes('entityInfoTagSettlement('));
   assert.ok(fields.includes('entityInfoTagFailureText(t, tagFailure)'));
   assert.ok(fields.includes('role="alert"'));
   assert.ok(source.includes('void store.load();'));
@@ -337,6 +342,8 @@ test('the panel reads the layer table through its own store and writes through t
   // No hardcoded copy or reference-brand/development wording in the component.
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
   assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i);
+  assert.doesNotMatch(hook, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(hook, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i);
   assert.doesNotMatch(fields, /[\u4e00-\u9fff]/);
   assert.doesNotMatch(fields, /SketchUp|Trimble|2026|2027|not implemented|pending|ADR|stub/i);
 });

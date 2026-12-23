@@ -1,18 +1,20 @@
-// Entity Info panel split structure (round 181).
+// Entity Info panel split structure (round 181, data hook round 194).
 //
-// The panel keeps every shared state owner (tabs, tag/attribute writes,
-// failures, drafts), the layer-table store subscription, the selection/
-// document identity reset, the confirm timers, the write/settlement funnels,
-// the tab roving keyboard handling and the Properties action. The Tag editor,
-// read-only official fields, disabled toggle group and other-attributes rows
-// live in display-only modules driven purely by props and callbacks; this
-// suite pins that boundary, the named exports, the exact import sets and the
-// no-cycle rule so neither view grows back into the panel or writes state.
+// The panel keeps the module-level layers store factory, the `useId` base id,
+// the empty-state branches, the JSX and the Properties action. The six state
+// slots, four refs, six effects, layer-store subscription, tag/attribute write
+// queues, settlement, identity reset and tab roving keyboard live in
+// `useEntityInfoData.ts`. The Tag editor, read-only official fields, disabled
+// toggle group and other-attributes rows live in display-only modules driven
+// purely by props and callbacks; this suite pins that boundary, the named
+// exports, the exact import sets and the no-cycle rule so no module grows back
+// into another or writes state.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const PANEL = 'domains/concept/EntityInfoPanel.tsx';
+const HOOK = 'domains/concept/useEntityInfoData.ts';
 const FIELDS = 'domains/concept/EntityInfoFields.tsx';
 const CONTROLS = 'domains/concept/EntityInfoControls.tsx';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
@@ -171,6 +173,7 @@ test('the official field and toggle views keep the read-only and disabled DOM', 
 
 test('the attribute view keeps the real editable and read-only rows with their callbacks', async () => {
   const panel = await readModule(PANEL);
+  const hook = await readModule(HOOK);
   const controls = await readModule(CONTROLS);
 
   for (const needle of [
@@ -231,8 +234,9 @@ test('the attribute view keeps the real editable and read-only rows with their c
 
   // The panel keeps the projection and binds every shared draft/write value
   // and handler explicitly; the empty-list branch stays in the panel.
+  assert.ok(hook.includes('const attributes = entityInfoAttributes(t, rows);'));
+  assert.ok(hook.includes('const rows = selection?.rows ?? [];'));
   for (const needle of [
-    'const attributes = entityInfoAttributes(t, selection.rows);',
     'attributes.length > 0 ? (',
     'attributes={attributes}',
     'attrWrite={attrWrite}',
@@ -251,6 +255,7 @@ test('the attribute view keeps the real editable and read-only rows with their c
 
 test('the split views import only their display boundary and have no cycle back', async () => {
   const panel = await readModule(PANEL);
+  const hook = await readModule(HOOK);
   const fields = await readModule(FIELDS);
   const controls = await readModule(CONTROLS);
 
@@ -271,6 +276,15 @@ test('the split views import only their display boundary and have no cycle back'
     '../../layers/layers.ts',
     './EntityInfoControls.tsx',
     './EntityInfoFields.tsx',
+    './entity-info.ts',
+    './useEntityInfoData.ts',
+    'react',
+  ]);
+  assert.deepEqual(importSet(hook), [
+    '../../cad/selection-wire.ts',
+    '../../context.ts',
+    '../../i18n.ts',
+    '../../layers/layers.ts',
     './entity-info-attributes.ts',
     './entity-info.ts',
     'react',
@@ -299,6 +313,7 @@ test('the split views import only their display boundary and have no cycle back'
   for (const file of [
     'domains/concept/entity-info.ts',
     'domains/concept/entity-info-attributes.ts',
+    'domains/concept/useEntityInfoData.ts',
     'context.ts',
     'icons.tsx',
   ]) {
@@ -312,6 +327,7 @@ test('the split views import only their display boundary and have no cycle back'
 
 test('the views are display-only and the panel keeps every state owner and handler', async () => {
   const panel = await readModule(PANEL);
+  const hook = await readModule(HOOK);
   const fields = await readModule(FIELDS);
   const controls = await readModule(CONTROLS);
 
@@ -334,12 +350,10 @@ test('the views are display-only and the panel keeps every state owner and handl
     }
   }
 
-  // Every shared state owner, effect, ref and store read stays in the panel.
+  // Every shared state owner, effect, ref and store read stays in the hook.
   for (const needle of [
     "const [tab, setTab] = useState<EntityInfoTab>('info');",
-    'const baseId = useId();',
     'const tabRefs = useRef<Record<EntityInfoTab, HTMLButtonElement | null>>({ info: null, controls: null });',
-    'const store = entityInfoLayersStore();',
     'const layersState = useSyncExternalStore(store.subscribe, store.getState);',
     'const [tagWrite, setTagWrite] = useState<EntityInfoTagWrite | null>(null);',
     'const [tagFailure, setTagFailure] = useState<EntityInfoTagFailure | null>(null);',
@@ -387,43 +401,66 @@ test('the views are display-only and the panel keeps every state owner and handl
     'if (attrWriteRef.current !== null) return;',
     'if (attrFailure !== null && attrFailure.key === attribute.key && attrFailure.target === draft) return;',
     'if (!field.editable || field.value === null) return;',
-    'const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {',
+    'const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {',
     'const next = entityInfoTabForKey(tab, event.key);',
     'tabRefs.current[next]?.focus();',
-    'shell.runAction(\'properties\')',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(hook.includes(needle), `hook: ${needle}`);
   }
 
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'six panel state owners');
-  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 4, 'four panel refs');
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 6, 'six panel effects');
-  assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'one layer store read');
+  // The panel keeps the module-owned store, the base id, the empty branches and
+  // the Properties action.
+  for (const needle of [
+    'const baseId = useId();',
+    'const store = entityInfoLayersStore();',
+    'if (documentLabel === null) {',
+    "if (!selection || selection.empty) {",
+    "shell.runAction('properties')",
+    'onKeyDown={onTabKeyDown}',
+  ]) {
+    assert.ok(panel.includes(needle), `panel: ${needle}`);
+  }
+
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'panel renders hook state');
+  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no panel refs');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 0, 'no panel effects');
+  assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 0, 'panel reads hook state');
   assert.equal((panel.match(/\buseId\(/g) ?? []).length, 1, 'one base id');
+  assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'six hook state owners');
+  assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 4, 'four hook refs');
+  assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 6, 'six hook effects');
+  assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'one layer store read');
+  assert.equal((hook.match(/\buseId\(/g) ?? []).length, 0, 'the base id stays in the panel');
   assert.equal(
     (panel.match(/\buseState(?:<|\()/g) ?? []).length
+      + (hook.match(/\buseState(?:<|\()/g) ?? []).length
       + (fields.match(/\buseState(?:<|\()/g) ?? []).length
       + (controls.match(/\buseState(?:<|\()/g) ?? []).length,
     6,
-    'the split keeps exactly the six existing panel state components',
+    'the split keeps exactly the six existing state components',
   );
 });
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const panel = await readModule(PANEL);
+  const hook = await readModule(HOOK);
   const fields = await readModule(FIELDS);
   const controls = await readModule(CONTROLS);
 
   const panelLines = physicalLines(panel);
+  const hookLines = physicalLines(hook);
   const fieldsLines = physicalLines(fields);
   const controlsLines = physicalLines(controls);
-  assert.ok(panelLines >= 450 && panelLines <= 550, `EntityInfoPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 160 && panelLines <= 340, `EntityInfoPanel.tsx is ${panelLines} lines`);
+  assert.ok(hookLines >= 300 && hookLines <= 500, `useEntityInfoData.ts is ${hookLines} lines`);
   assert.ok(fieldsLines > 0 && fieldsLines <= 1000, `EntityInfoFields.tsx is ${fieldsLines} lines`);
   assert.ok(controlsLines > 0 && controlsLines <= 1000, `EntityInfoControls.tsx is ${controlsLines} lines`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
+  assert.ok(hookLines < 1000, 'hook body under the code-file ceiling');
 
   for (const [name, source] of [
     ['EntityInfoPanel.tsx', panel],
+    ['useEntityInfoData.ts', hook],
     ['EntityInfoFields.tsx', fields],
     ['EntityInfoControls.tsx', controls],
   ]) {
@@ -436,7 +473,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
-  for (const source of [panel, fields, controls]) {
+  for (const source of [panel, hook, fields, controls]) {
     for (const match of source.matchAll(/t\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size > 0, 'the panel renders catalog copy');
