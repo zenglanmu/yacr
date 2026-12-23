@@ -16,9 +16,12 @@
 //   * right-clicking the title-bar opens the temporary tray's menu with a real
 //     Make Tray row that turns this floating panel into a named tray, plus a
 //     real Close row that hides the panel like the title-bar close control;
+//     Shift+F10 and the dedicated ContextMenu key on the focused title bar
+//     open the same menu at the title bar's real painted box;
 //     the menu focuses its first row, navigates with arrows/Home/End, closes
 //     on Enter/Space activation, Escape, Tab, outside click, blur, resize or
-//     scroll, and returns focus to the window when dismissed;
+//     scroll, and returns focus to the title bar trigger (keyboard) or the
+//     window (mouse) when dismissed;
 //   * Escape closes the menu first when it is open; otherwise (when focus is
 //     inside the window and not in a form field) it closes the window like the
 //     title-bar close control.
@@ -45,6 +48,7 @@ import {
   subscribeConceptTrayLayout,
 } from './tray-layout.ts';
 import { suggestConceptTrayName } from './tray-names.ts';
+import { trayPanelMenuAllowed, trayPanelMenuAnchor, trayPanelMenuKey } from './tray-panel-menu.ts';
 import {
   CONCEPT_FLOATING_TRAY_WIDTH,
   clampConceptFloatingTrayPosition,
@@ -60,6 +64,22 @@ interface PointerDrag {
   readonly offsetY: number;
 }
 
+/**
+ * The floating window's title bar or its title text is the only keyboard menu
+ * trigger. The dock/close controls and the panel body keep their own keys, and
+ * the mouse right-click path stays on `openMenu`.
+ */
+function floatingTrayMenuTrigger(
+  currentTarget: HTMLElement,
+  target: EventTarget | null,
+): HTMLElement | null {
+  if (target === currentTarget) return currentTarget;
+  if (!(target instanceof Element)) return null;
+  const title = target.closest<HTMLElement>('.concept-floating-tray__title');
+  if (title === null) return null;
+  return currentTarget.contains(title) ? currentTarget : null;
+}
+
 function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
   const { t } = useI18n();
   const layout = useSyncExternalStore(
@@ -72,6 +92,7 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
   const trayRef = useRef<HTMLElement | null>(null);
   const pointer = useRef<PointerDrag | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
   const [menuError, setMenuError] = useState<string | null>(null);
@@ -84,14 +105,22 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
   const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
+    // Only the keyboard entry records a trigger; the mouse path leaves it null.
+    menuTriggerRef.current = null;
     setMenuError(null);
     setMenuPlaced(null);
     setMenu({ x: event.clientX, y: event.clientY });
   }, []);
   const closeMenu = useCallback((restoreFocus = true) => {
+    const trigger = menuTriggerRef.current;
+    menuTriggerRef.current = null;
     setMenu(null);
     setMenuPlaced(null);
     setMenuError(null);
+    if (restoreFocus && trigger !== null && trigger.isConnected) {
+      trigger.focus({ preventScroll: true });
+      return;
+    }
     if (restoreFocus) trayRef.current?.focus({ preventScroll: true });
   }, []);
 
@@ -224,6 +253,29 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
     closeConceptTrayFloatingPanel(panel.id);
   }
 
+  function onHeaderKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    const trigger = floatingTrayMenuTrigger(event.currentTarget, event.target);
+    if (trigger === null) return;
+    const gesture = trayPanelMenuKey(
+      event.key,
+      event.nativeEvent.isComposing || event.keyCode === 229,
+      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
+      { menuOpen: false },
+    );
+    if (gesture === null) return;
+    // A recognized title-bar gesture is consumed even when the open-menu gate
+    // refuses it, so a repeated gesture never stacks a second menu and never
+    // reaches the shell's own F10 handling.
+    event.preventDefault();
+    event.stopPropagation();
+    if (!trayPanelMenuAllowed({ menuOpen: menu !== null })) return;
+    const anchor = trayPanelMenuAnchor(trigger.getBoundingClientRect());
+    menuTriggerRef.current = trigger;
+    setMenuError(null);
+    setMenuPlaced(null);
+    setMenu({ x: anchor.x, y: anchor.y });
+  }
+
   function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -285,11 +337,13 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
     >
       <header
         className="concept-floating-tray__titlebar"
+        tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
         onContextMenu={openMenu}
+        onKeyDown={onHeaderKeyDown}
         onDoubleClick={event => {
           const target = event.target;
           if (target instanceof Element && target.closest('button') !== null) return;

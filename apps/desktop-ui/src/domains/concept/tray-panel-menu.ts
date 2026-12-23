@@ -44,6 +44,15 @@ export function trayPanelMenuKey(
   return 'shift-f10';
 }
 
+/**
+ * Whether a recognized panel header gesture may open its menu. The caller
+ * consumes the gesture before this gate, so a repeated Shift+F10 or
+ * ContextMenu while the menu is already open never stacks a second menu.
+ */
+export function trayPanelMenuAllowed(guards: TrayPanelMenuKeyGuards): boolean {
+  return !guards.menuOpen;
+}
+
 /** The panel header/toggle box that anchors a keyboard-opened menu. */
 export interface TrayPanelMenuAnchorRect {
   readonly left: number;
