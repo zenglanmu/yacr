@@ -832,3 +832,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **顶栏 pending Layout**：Getting Started 顶栏 services 组新增禁用 pending
   `LAYOUT_APP`（“发送到布局”，drawing 图标、中性“此版本中不可用。”）；与真实 LAYOUT
   图纸布局命令无关，不入左栏/目录/快捷键/Help，无假动作。
+
+### 6.40 第四十一轮（2026-12-23）
+
+- **Scenes/Outliner 行渲染拆分**：Scenes 行展示抽到 `ScenePanelRow.tsx`
+  （`ScenePanelRows`/`ScenePanelRow`，`ConceptScenesPanel` 897→831 行）；Outliner 行
+  展示抽到 `outliner-row.tsx`（`OutlinerRow`，`outliner-body` 886→752 行）；状态/
+  handlers/键盘/拖拽/右键/播放/timer/active 等仍留主体，DOM/文案/aria/CSS 零变更。
