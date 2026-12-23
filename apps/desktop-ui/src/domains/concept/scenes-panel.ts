@@ -17,6 +17,7 @@ import {
 } from './scene-tabs.ts';
 import type { SceneTabsFailure } from './scene-tabs.ts';
 import type { SceneRow } from './scenes.ts';
+import { DEFAULT_SCENE_PLAY_DELAY_MS } from './scene-play-delay.ts';
 
 /** One action the panel can request from the host. */
 export type ScenePanelAction = 'save' | 'restore' | 'delete' | 'update' | 'rename';
@@ -145,8 +146,13 @@ export function scenePanelFailureText(
   return t('concept.scenes.delete_failed', { reason });
 }
 
-/** The wait between two scene restores while the panel plays its animation. */
-export const SCENE_PLAY_DELAY_MS = 1500;
+/**
+ * The default wait between two scene restores while the panel plays its
+ * animation. The editable interval and its local persistence live in
+ * `scene-play-delay.ts`; this alias stays for callers that only need the
+ * default.
+ */
+export const SCENE_PLAY_DELAY_MS = DEFAULT_SCENE_PLAY_DELAY_MS;
 
 /** What makes the Play Animation control actionable. */
 export interface ScenePlayGate {

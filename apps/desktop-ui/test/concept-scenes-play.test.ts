@@ -18,6 +18,7 @@ import {
   scenePlayAvailable,
   scenePlayOrder,
 } from '../src/domains/concept/scenes-panel.ts';
+import { DEFAULT_SCENE_PLAY_DELAY_MS } from '../src/domains/concept/scene-play-delay.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -62,6 +63,7 @@ test('Play Animation needs a ready list of at least two scenes and no editor', (
   assert.equal(scenePlayAvailable({ ...ready, busy: true }), false);
   assert.equal(scenePlayAvailable({ ...ready, editing: true }), false);
   assert.equal(SCENE_PLAY_DELAY_MS, 1500);
+  assert.equal(SCENE_PLAY_DELAY_MS, DEFAULT_SCENE_PLAY_DELAY_MS);
   assert.ok(SCENE_PLAY_DELAY_MS > 0);
 });
 
@@ -116,7 +118,7 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
     'const playTimerRef = useRef<number | null>(null);',
     'window.setTimeout(',
     'window.clearTimeout(',
-    'SCENE_PLAY_DELAY_MS',
+    'scenePlayDelayTimeoutMs(playDelayRef.current)',
     'const clearPlayTimer = () => {',
     'const stopPlayback = () => {',
     'const scheduleNextPlayStep = () => {',
@@ -175,7 +177,8 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
   assert.ok(body.includes('playback,'));
 
   // One funnel site and one read site remain; no direct IPC, no fake command,
-  // no local persistence and no optimistic active write in the play path.
+  // no direct storage access in the body (the interval helper owns the one
+  // local key) and no optimistic active write in the play path.
   assert.equal(panel.split('shell.submitCommand(').length - 1, 1);
   assert.equal(panel.split('readScenes(invoke)').length - 1, 1);
   assert.ok(!panel.includes("invoke('cad_command'"));
@@ -196,7 +199,8 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
   assert.ok(!submitPlay.includes('invoke('));
   assert.ok(helpers.includes('export function scenePlayOrder('));
   assert.ok(helpers.includes('export function scenePlayAvailable('));
-  assert.ok(helpers.includes('export const SCENE_PLAY_DELAY_MS = 1500;'));
+  assert.ok(helpers.includes('export const SCENE_PLAY_DELAY_MS = DEFAULT_SCENE_PLAY_DELAY_MS;'));
+  assert.ok(helpers.includes("import { DEFAULT_SCENE_PLAY_DELAY_MS } from './scene-play-delay.ts';"));
 });
 
 test('Play Animation disables conflicting edits while Stop stays usable', async () => {

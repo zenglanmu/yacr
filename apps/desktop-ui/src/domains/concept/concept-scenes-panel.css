@@ -369,6 +369,99 @@
 
 .concept-scenespanel__play:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 
+/* Local play interval: editable seconds field, unit, reset and neutral hint. */
+.concept-scenespanel__play-interval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.concept-scenespanel__play-interval-label {
+  flex: 0 0 auto;
+  color: #3d4652;
+  font-size: 11px;
+}
+
+.concept-scenespanel__play-interval-input {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 68px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid #9da1a6;
+  border-radius: var(--sw-scenespanel-radius);
+  background: #ffffff;
+  color: var(--sw-scenespanel-text);
+  font: inherit;
+  font-size: var(--sw-scenespanel-font-size);
+}
+
+.concept-scenespanel__play-interval-input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.concept-scenespanel__play-interval-input:disabled {
+  background: #f1f2f4;
+  color: var(--sw-scenespanel-disabled);
+}
+
+.concept-scenespanel__play-interval-unit {
+  flex: 0 0 auto;
+  color: var(--sw-scenespanel-muted);
+  font-size: 11px;
+}
+
+.concept-scenespanel__play-interval-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid #a9adb3;
+  border-radius: var(--sw-scenespanel-radius);
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #252a2e;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.concept-scenespanel__play-interval-reset:hover:not(:disabled) {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+
+.concept-scenespanel__play-interval-reset:disabled {
+  background: #f1f2f4;
+  color: var(--sw-scenespanel-disabled);
+  cursor: default;
+}
+
+.concept-scenespanel__play-interval-reset:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.concept-scenespanel__play-interval-hint,
+.concept-scenespanel__play-interval-error {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.concept-scenespanel__play-interval-hint { color: var(--sw-scenespanel-muted); }
+
+.concept-scenespanel__play-interval-error { color: #7a2b2b; }
+
 .concept-scenespanel__update {
   display: inline-flex;
   align-items: center;
