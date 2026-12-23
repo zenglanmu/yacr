@@ -620,3 +620,15 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   本地校验后生成真实 `SECTIONPLANE SET ...`，经唯一命令 funnel 提交并等待宿主日志确认。
 - **Model Info > 组件清理**：Components 页新增真实“清除未使用项”，在命令准入时先关闭
   Model Info 再打开既有 Purge 对话框，不显示假清理结果。
+
+### 6.16 第十七轮（2026-12-23）
+
+- **自定义托盘停靠**：自定义托盘可停靠左/右或浮动（右键菜单/Manage Trays），停靠后
+  作为 Workspace 的真实 flex 栏占位（左：工具栏后、画布前；右：画布后、默认托盘前），
+  空侧不占位；支持多托盘纵向堆叠、折叠/关闭/面板拖拽/右键菜单；停靠状态持久化，移动
+  端不显示停靠栏（可切回浮动），Default Tray 仍固定右侧。
+- **浮动临时托盘标题右键菜单**：窗口标题右键提供真实 Make Tray / Close，含键盘/焦点/
+  点击外关闭；Make Tray 失败保留临时窗并显示中性提示，不假成功。
+- **View > 网格/用户坐标系勾选**：Grid 与 UCS 图标行按真实 `status.gridEnabled`/
+  `ucs.iconVisible` 显示 checkmark，缺失字段保持普通菜单行；UCSICON 命令仍为 UCS 报告
+  （图标切换需 `UCSICON ON|OFF`）。
