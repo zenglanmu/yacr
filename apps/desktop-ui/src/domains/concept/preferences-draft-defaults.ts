@@ -1,12 +1,12 @@
 // The Preferences draft's settings vocabulary: the real keys, numeric bounds,
 // staged shapes, exact-text parsers and snapshot coercion helpers shared by
 // the draft. This module imports only the Options/notice key definitions and
-// the shared graphics-backend token list; it never reaches the shell, the host,
+// the shared Options token lists; it never reaches the shell, the host,
 // the UI layers or browser storage. `preferences-draft.ts` re-exports the
 // public names.
 import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
 import { SUPPORT_FILE_SEARCH_PATHS_KEY, sameSupportPaths } from '../../options/options-files.ts';
-import { WGPU_BACKENDS } from '../../options/options.ts';
+import { THEME_CHOICES, WGPU_BACKENDS } from '../../options/options.ts';
 import { MSAA_MODES } from '../../options/msaa-fields.ts';
 
 /** The real settings keys this window reads and writes. */
@@ -20,6 +20,7 @@ export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
 export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
 export const WGPU_BACKEND_SETTING = 'wgpu_backend';
 export const MSAA_MODE_SETTING = 'msaaMode';
+export const THEME_SETTING = 'theme';
 export const FONTS_DIR_SETTING = 'fontsDir';
 export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';
 
@@ -47,6 +48,19 @@ export function isMsaaMode(value: unknown): value is ConceptMsaaMode {
 /** The selectable anti-aliasing tokens in the Options table's order. */
 export const MSAA_MODE_CHOICES: readonly ConceptMsaaMode[] = Object.freeze(
   MSAA_MODES.filter(isMsaaMode),
+);
+
+/** The two interface-theme tokens the Options table and host share. */
+export type ConceptTheme = 'dark' | 'light';
+
+/** Whether a value is one of the real interface-theme wire tokens. */
+export function isTheme(value: unknown): value is ConceptTheme {
+  return typeof value === 'string' && THEME_CHOICES.includes(value);
+}
+
+/** The selectable theme tokens in the Options table's order. */
+export const THEME_SETTING_CHOICES: readonly ConceptTheme[] = Object.freeze(
+  THEME_CHOICES.filter(isTheme),
 );
 
 /** The read field `cad_settings` reports the crosshair size under. */
@@ -92,6 +106,8 @@ export interface ConceptPreferencesSettings {
   readonly wgpuBackend: ConceptWgpuBackend | null;
   /** Root `msaaMode` token, or `null` when missing or unrecognised. */
   readonly msaaMode: ConceptMsaaMode | null;
+  /** Root `theme` token, or `null` when missing or unrecognised. */
+  readonly theme: ConceptTheme | null;
   /** Effective fonts directory reported under `fontsDir`, or `null`. */
   readonly fontsDir: string | null;
   /** Saved fonts override reported under `fontsDirOverride`, or `null`. */
@@ -163,6 +179,11 @@ export type ConceptPreferenceWrite =
     readonly value: ConceptMsaaMode;
   }
   | {
+    readonly field: typeof THEME_SETTING;
+    readonly key: typeof THEME_SETTING;
+    readonly value: ConceptTheme;
+  }
+  | {
     readonly field: typeof FONTS_DIR_SETTING;
     readonly key: typeof FONTS_DIR_SETTING;
     readonly value: string;
@@ -192,6 +213,8 @@ export interface ConceptPreferencesDraft {
   readonly wgpuBackend: ConceptWgpuBackend | null;
   /** Staged anti-aliasing token, or `null` when not reported. */
   readonly msaaMode: ConceptMsaaMode | null;
+  /** Staged interface-theme token, or `null` when not reported. */
+  readonly theme: ConceptTheme | null;
   /** Staged saved fonts override (`''` clears), or `null` when unavailable. */
   readonly fontsDirOverride: string | null;
   /** Effective fonts directory for display, from the last real snapshot. */
@@ -230,6 +253,7 @@ export interface ConceptPreferencesStagedSettings {
   readonly viewCubeIn3d: boolean | null;
   readonly wgpuBackend: ConceptWgpuBackend | null;
   readonly msaaMode: ConceptMsaaMode | null;
+  readonly theme: ConceptTheme | null;
   readonly fontsDirOverride: string | null;
   readonly fontsDirEffective: string | null;
   readonly fontsDirMissing: boolean;
@@ -300,4 +324,30 @@ export function optionalSupportPathsEqual(
 ): boolean {
   if (left === null || right === null) return left === right;
   return sameSupportPaths(left, right);
+}
+
+/** Read the strict `theme` token from a `cad_settings` snapshot. */
+export function themeSettingFrom(
+  snapshot: Readonly<Record<string, unknown>> | null | undefined,
+): ConceptTheme | null {
+  const theme = snapshot?.[THEME_SETTING];
+  return isTheme(theme) ? theme : null;
+}
+
+/** Stage the interface-theme choice; unknown tokens and unavailable stay put. */
+export function withConceptPreferencesTheme(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.theme === null || !isTheme(value) || draft.theme === value) return draft;
+  return Object.freeze({ ...draft, theme: value });
+}
+
+/** The changed `theme` write, or `null` when unavailable or unchanged. */
+export function themePreferenceWrite(
+  draft: ConceptPreferencesDraft,
+  baseline: ConceptPreferencesSettings,
+): ConceptPreferenceWrite | null {
+  if (baseline.theme === null || draft.theme === null || draft.theme === baseline.theme) return null;
+  return { field: THEME_SETTING, key: THEME_SETTING, value: draft.theme };
 }

@@ -4,10 +4,11 @@
 // real `recoveryInterval` seconds and `formatNoticeEnabled` switch,
 // Compatibility edits the real boolean `zoomWheel`, Files edits the real
 // `supportFileSearchPaths` list, and Workspace edits the local toolbar
-// preferences plus the real root navigation/ViewCube switches. The settings
-// values are read from `cad_settings` on open into a local draft; OK writes each
-// changed real key through `cad_set_setting` and only closes after the host
-// confirms the read-back. Cancel, the title-bar X
+// preferences plus the real root navigation/ViewCube switches and interface
+// theme. The settings values are read from `cad_settings` on open into a local
+// draft; OK writes each changed real key through `cad_set_setting` and only
+// closes after the host confirms the read-back. A confirmed theme write is
+// applied through the shared theme module. Cancel, the title-bar X
 // and a backdrop click discard the draft. Reset Workspace is an action: it
 // resets the real toolbar/tray stores immediately and keeps the staged settings
 // fields. The Workspace Getting Started / Large Tool Set checkboxes write the
@@ -23,6 +24,7 @@ import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
 import { readSettings, writeSetting } from '../../options/options.ts';
 import { canPickDirectory } from '../../options/fonts-dir.ts';
+import { applyConfirmedTheme } from '../../theme/theme.ts';
 import {
   closeConceptPreferencesDialog,
   conceptPreferencesDialogPage,
@@ -38,6 +40,7 @@ import {
   conceptPreferencesSettingsFrom,
   conceptPreferencesWrites,
   resetConceptWorkspace,
+  THEME_SETTING,
   withConceptPreferencesAutoSave,
   withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFontsDirOverride,
@@ -50,6 +53,7 @@ import {
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
   withConceptPreferencesSupportPaths,
+  withConceptPreferencesTheme,
   withConceptPreferencesViewCubeIn2d,
   withConceptPreferencesViewCubeIn3d,
   withConceptPreferencesWgpuBackend,
@@ -105,6 +109,7 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   viewCubeIn3d: null,
   wgpuBackend: null,
   msaaMode: null,
+  theme: null,
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
@@ -306,6 +311,7 @@ interface PreferencesPageControls {
   readonly onViewCubeIn3d: (value: boolean) => void;
   readonly onWgpuBackend: (value: string) => void;
   readonly onMsaaMode: (value: string) => void;
+  readonly onTheme: (value: string) => void;
   readonly onReset: () => void;
 }
 
@@ -385,6 +391,7 @@ function renderPage(
           busy={controls.busy}
           settingsReady={controls.settingsReady}
           onLargeToolIcons={controls.onLargeToolIcons}
+          onTheme={controls.onTheme}
           onNavbarVisible={controls.onNavbarVisible}
           onViewCubeIn2d={controls.onViewCubeIn2d}
           onViewCubeIn3d={controls.onViewCubeIn3d}
@@ -528,6 +535,9 @@ function PreferencesWindow() {
         return;
       }
       const next = conceptPreferencesSettingsFrom(settled.settings);
+      if (planned.writes.some(write => write.key === THEME_SETTING)) {
+        applyConfirmedTheme(settled.settings.theme);
+      }
       setBaseline(next);
       setDraft(current => withConceptPreferencesSettings(current, next));
       applyConceptPreferencesToolbarDraft(draft);
@@ -546,6 +556,7 @@ function PreferencesWindow() {
     busy,
     settingsReady: loadPhase === 'ready' && baseline !== null,
     onLargeToolIcons: value => setDraft(current => withConceptPreferencesLargeToolIcons(current, value)),
+    onTheme: value => setDraft(current => withConceptPreferencesTheme(current, value)),
     onRecoverySecondsText: value => setDraft(current => withConceptPreferencesRecoverySecondsText(current, value)),
     onAutoSave: enabled => setDraft(current => withConceptPreferencesAutoSave(current, enabled)),
     onFormatNotice: enabled => setDraft(current => withConceptPreferencesFormatNotice(current, enabled)),

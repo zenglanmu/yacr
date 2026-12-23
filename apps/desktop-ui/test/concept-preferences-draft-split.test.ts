@@ -35,17 +35,20 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'WGPU_BACKEND_CHOICES',
     'MSAA_MODE_SETTING',
     'MSAA_MODE_CHOICES',
+    'THEME_SETTING',
+    'THEME_SETTING_CHOICES',
   ]) {
     assert.match(defaults, new RegExp(`export const ${name}\\b`), `${name} is defined in the defaults module`);
     assert.doesNotMatch(draft, new RegExp(`export const ${name}\\b`), `${name} is not redefined by the draft`);
   }
-  for (const name of ['isWgpuBackend', 'isMsaaMode', 'parseRecoverySeconds', 'parseCrosshairSize', 'parsePickboxSize']) {
+  for (const name of ['isWgpuBackend', 'isMsaaMode', 'isTheme', 'parseRecoverySeconds', 'parseCrosshairSize', 'parsePickboxSize']) {
     assert.match(defaults, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
     assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
   }
   for (const name of [
     'ConceptWgpuBackend',
     'ConceptMsaaMode',
+    'ConceptTheme',
     'ConceptPreferencesSettings',
     'ConceptPreferenceWrite',
     'ConceptPreferencesDraft',
@@ -53,7 +56,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'ConceptPreferencesPathAddResult',
     'ConceptPreferencesStagedSettings',
   ]) {
-    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptMsaaMode' || name === 'ConceptPreferenceWrite'
+    const declaration = name === 'ConceptWgpuBackend' || name === 'ConceptMsaaMode' || name === 'ConceptTheme' || name === 'ConceptPreferenceWrite'
       ? 'export type'
       : 'export interface';
     assert.match(defaults, new RegExp(`${declaration} ${name}`), `${name} is declared in the defaults module`);
@@ -78,9 +81,13 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'WGPU_BACKEND_CHOICES',
     'MSAA_MODE_SETTING',
     'MSAA_MODE_CHOICES',
+    'THEME_SETTING',
+    'THEME_SETTING_CHOICES',
     'CROSSHAIR_PERCENT_FIELD',
     'isWgpuBackend',
     'isMsaaMode',
+    'isTheme',
+    'withConceptPreferencesTheme',
     'parseRecoverySeconds',
     'parseCrosshairSize',
     'parsePickboxSize',
@@ -93,6 +100,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   for (const name of [
     'ConceptWgpuBackend',
     'ConceptMsaaMode',
+    'ConceptTheme',
     'ConceptPreferencesSettings',
     'ConceptPreferenceWrite',
     'ConceptPreferencesDraft',

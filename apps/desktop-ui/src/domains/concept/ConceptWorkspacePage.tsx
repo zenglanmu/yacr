@@ -11,9 +11,14 @@
 // the same staged draft as the other Preferences pages: they are read from
 // `cad_settings`, written through the shared OK path and disabled with the
 // neutral unavailable title when the host does not report the key.
+//
+// The interface-theme select reads the real root `theme` (`dark`/`light`) from
+// the same snapshot. It stages the choice in the draft; OK writes the changed
+// key and the host confirms it before the interface switches.
 import React, { useSyncExternalStore } from 'react';
 import type { Translator } from '../../i18n.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
+import { THEME_SETTING_CHOICES } from './preferences-draft.ts';
 import {
   conceptToolbarPrefsSnapshot,
   setConceptToolbarVisible,
@@ -30,6 +35,7 @@ export function ConceptWorkspacePage({
   busy,
   settingsReady,
   onLargeToolIcons,
+  onTheme,
   onNavbarVisible,
   onViewCubeIn2d,
   onViewCubeIn3d,
@@ -40,6 +46,7 @@ export function ConceptWorkspacePage({
   readonly busy: boolean;
   readonly settingsReady: boolean;
   readonly onLargeToolIcons: (value: boolean) => void;
+  readonly onTheme: (value: string) => void;
   readonly onNavbarVisible: (value: boolean) => void;
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
@@ -52,9 +59,11 @@ export function ConceptWorkspacePage({
   );
   const gettingStartedVisible = !prefs.hidden.includes('gettingStarted');
   const largeToolSetVisible = !prefs.hidden.includes('largeToolSet');
+  const themeAvailable = settingsReady && draft.theme !== null;
   const navbarAvailable = settingsReady && draft.navbarVisible !== null;
   const viewCube2dAvailable = settingsReady && draft.viewCubeIn2d !== null;
   const viewCube3dAvailable = settingsReady && draft.viewCubeIn3d !== null;
+  const themeTitle = themeAvailable ? t('options.help.theme') : unavailable(t);
   const navbarTitle = navbarAvailable
     ? t('concept.preferences.workspace.show_navbar')
     : unavailable(t);
@@ -66,6 +75,37 @@ export function ConceptWorkspacePage({
     : unavailable(t);
   return (
     <div>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.styles.theme')}</h3>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-theme"
+            className={`concept-preferences__label${themeAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={themeTitle}
+          >
+            {t('options.field.theme')}
+          </label>
+          <select
+            id="concept-preferences-theme"
+            className="concept-preferences__select"
+            aria-label={t('options.field.theme')}
+            value={draft.theme ?? ''}
+            disabled={!themeAvailable || busy}
+            title={themeTitle}
+            onChange={event => onTheme(event.target.value)}
+          >
+            {draft.theme === null && (
+              <option value="" disabled>{t('concept.preferences.unavailable')}</option>
+            )}
+            {THEME_SETTING_CHOICES.map(choice => (
+              <option key={choice} value={choice}>{t(`options.theme.${choice}`)}</option>
+            ))}
+          </select>
+        </div>
+        {themeAvailable && (
+          <p className="concept-preferences__hint">{t('options.help.theme')}</p>
+        )}
+      </section>
       <section className="concept-preferences__group">
         <h3 className="concept-preferences__group-title">{t('concept.preferences.workspace.options')}</h3>
         <div className="concept-preferences__row">

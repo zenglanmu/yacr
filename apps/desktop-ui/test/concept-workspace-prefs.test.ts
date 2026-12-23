@@ -47,6 +47,7 @@ const NO_SETTINGS = Object.freeze({
   viewCubeIn3d: null,
   wgpuBackend: null,
   msaaMode: null,
+  theme: null,
   fontsDir: null,
   fontsDirOverride: null,
   fontsDirMissing: false,
@@ -144,6 +145,7 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
     msaaMode: '2x',
+    theme: 'light',
   };
   const draft = resetConceptWorkspace(kept);
 
@@ -165,12 +167,14 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
     msaaMode: '2x',
+    theme: 'light',
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
   });
   assert.equal(draft.wgpuBackend, 'vulkan', 'Reset Workspace keeps the root graphics backend');
   assert.equal(draft.msaaMode, '2x', 'Reset Workspace keeps the root anti-aliasing setting');
+  assert.equal(draft.theme, 'light', 'Reset Workspace keeps the staged interface theme');
   off();
   restoreDefaults();
 });
@@ -274,11 +278,12 @@ test('the Preferences window mounts the extracted Workspace page with live wirin
   assert.match(dialog, /import \{ ConceptWorkspacePage \} from '\.\/ConceptWorkspacePage\.tsx';/);
   assert.match(
     dialog,
-    /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+busy=\{controls\.busy\}\s+settingsReady=\{controls\.settingsReady\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onNavbarVisible=\{controls\.onNavbarVisible\}\s+onViewCubeIn2d=\{controls\.onViewCubeIn2d\}\s+onViewCubeIn3d=\{controls\.onViewCubeIn3d\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
+    /case 'workspace':\s*return \(\s*<ConceptWorkspacePage\s+t=\{t\}\s+draft=\{draft\}\s+busy=\{controls\.busy\}\s+settingsReady=\{controls\.settingsReady\}\s+onLargeToolIcons=\{controls\.onLargeToolIcons\}\s+onTheme=\{controls\.onTheme\}\s+onNavbarVisible=\{controls\.onNavbarVisible\}\s+onViewCubeIn2d=\{controls\.onViewCubeIn2d\}\s+onViewCubeIn3d=\{controls\.onViewCubeIn3d\}\s+onReset=\{controls\.onReset\}\s*\/>\s*\);/,
   );
   assert.doesNotMatch(dialog, /function WorkspacePage\(/);
   assert.match(dialog, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(dialog, /withConceptPreferencesLargeToolIcons\(current, value\)/);
+  assert.match(dialog, /withConceptPreferencesTheme\(current, value\)/);
   assert.match(dialog, /withConceptPreferencesNavbarVisible\(current, value\)/);
   assert.match(dialog, /withConceptPreferencesViewCubeIn2d\(current, value\)/);
   assert.match(dialog, /withConceptPreferencesViewCubeIn3d\(current, value\)/);

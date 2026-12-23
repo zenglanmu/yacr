@@ -24,6 +24,7 @@ import {
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
+  THEME_SETTING,
   VIEW_CUBE_IN_2D_SETTING,
   VIEW_CUBE_IN_3D_SETTING,
   WGPU_BACKEND_SETTING,
@@ -84,6 +85,10 @@ export function conceptPreferenceWriteVisible(
     }
     case MSAA_MODE_SETTING: {
       const value = settings?.[MSAA_MODE_SETTING];
+      return typeof value === 'string' && value === write.value;
+    }
+    case THEME_SETTING: {
+      const value = settings?.[THEME_SETTING];
       return typeof value === 'string' && value === write.value;
     }
     case FONTS_DIR_SETTING: {

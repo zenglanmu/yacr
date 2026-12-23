@@ -27,6 +27,7 @@ import {
   RECOVERY_SECONDS_MAX,
   RECOVERY_INTERVAL_SETTING,
   SUPPORT_FILE_SEARCH_PATHS_KEY,
+  THEME_SETTING,
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   addConceptPreferencesSupportPath,
@@ -54,6 +55,7 @@ import {
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
   withConceptPreferencesSupportPaths,
+  withConceptPreferencesTheme,
   withConceptPreferencesViewCubeIn2d,
   withConceptPreferencesViewCubeIn3d,
   withConceptPreferencesWgpuBackend,
@@ -81,6 +83,7 @@ function makeSettings(overrides = {}) {
     viewCubeIn3d: true,
     wgpuBackend: 'auto',
     msaaMode: '4x',
+    theme: 'dark',
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: false,
@@ -102,6 +105,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn3d: false,
     wgpu_backend: 'vulkan',
     msaaMode: '2x',
+    theme: 'light',
     fontsDir: ' /usr/share/fonts ',
     fontsDirOverride: ' /opt/fonts ',
     fontsDirMissing: true,
@@ -118,6 +122,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
     msaaMode: '2x',
+    theme: 'light',
     fontsDir: '/usr/share/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: true,
@@ -148,6 +153,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn3d: true,
     wgpuBackend: 'dx12',
     msaaMode: 'off',
+    theme: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -168,6 +174,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn3d: null,
     wgpuBackend: null,
     msaaMode: null,
+    theme: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -234,6 +241,17 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
       `msaaMode ${String(invalid)} is unavailable`,
     );
   }
+  // The interface theme reads only the two Options tokens; anything else is absent.
+  for (const token of ['dark', 'light']) {
+    assert.equal(conceptPreferencesSettingsFrom({ theme: token }).theme, token);
+  }
+  for (const invalid of ['Dark', 'Light', 'auto', ' dark', 'dark ', '', 0, true, null]) {
+    assert.equal(
+      conceptPreferencesSettingsFrom({ theme: invalid }).theme,
+      null,
+      `theme ${String(invalid)} is unavailable`,
+    );
+  }
   assert.deepEqual(conceptPreferencesSettingsFrom(null), {
     recoverySeconds: null,
     zoomWheel: null,
@@ -247,6 +265,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     viewCubeIn3d: null,
     wgpuBackend: null,
     msaaMode: null,
+    theme: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -302,6 +321,7 @@ test('the draft seeds from real settings and only changed keys become writes', (
     viewCubeIn3d: true,
     wgpuBackend: 'auto',
     msaaMode: '4x',
+    theme: 'dark',
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
@@ -372,6 +392,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     viewCubeIn3d: null,
     wgpuBackend: null,
     msaaMode: null,
+    theme: null,
     fontsDir: null,
     fontsDirOverride: null,
     fontsDirMissing: false,
@@ -391,6 +412,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     viewCubeIn3d: null,
     wgpuBackend: null,
     msaaMode: null,
+    theme: null,
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
@@ -408,6 +430,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
   assert.equal(withConceptPreferencesViewCubeIn3d(draft, true), draft);
   assert.equal(withConceptPreferencesWgpuBackend(draft, 'vulkan'), draft);
   assert.equal(withConceptPreferencesMsaaMode(draft, '2x'), draft);
+  assert.equal(withConceptPreferencesTheme(draft, 'light'), draft);
   assert.equal(withConceptPreferencesFontsDirOverride(draft, '/opt/fonts'), draft);
   assert.deepEqual(addConceptPreferencesSupportPath(draft, '/opt/a'), { draft, error: null });
   assert.equal(removeConceptPreferencesSupportPath(draft, 0), draft);
@@ -508,6 +531,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       supportPaths: ['/opt/x', '/opt/y'],
       wgpuBackend: 'dx12',
       msaaMode: '2x',
+      theme: 'light',
     })),
     {
       largeToolIcons: true,
@@ -523,6 +547,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       viewCubeIn3d: true,
       wgpuBackend: 'dx12',
       msaaMode: '2x',
+      theme: 'light',
       fontsDirOverride: '/opt/fonts',
       fontsDirEffective: '/opt/fonts',
       fontsDirMissing: false,
@@ -550,6 +575,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     viewCubeIn3d: true,
     wgpuBackend: 'vulkan',
     msaaMode: 'off',
+    theme: 'light',
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
@@ -568,6 +594,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     viewCubeIn3d: true,
     wgpuBackend: 'vulkan',
     msaaMode: 'off',
+    theme: 'light',
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,

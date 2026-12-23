@@ -13,37 +13,28 @@
 // these transitions here (pure imports, no React) lets the Node tests pin the
 // exact OK/Cancel/Reset semantics.
 //
-// The recovery interval is shown in exact seconds because the host key is a
-// whole-second value in 0..3600. Showing whole minutes would round a stored
-// value such as 90 seconds; exact seconds keeps the displayed value and the
-// persisted value identical.
+// The recovery interval is shown in exact whole seconds (0..3600) so a stored
+// value such as 90 seconds is neither rounded nor changed.
 //
-// The Drawing page edits three real drawing-aid settings: `grid` (boolean),
-// `crosshairSize` (whole percent, 1..100) and `pickboxSize` (whole pixels,
-// 1..50). `cad_settings` reports the crosshair value under the read field
-// `crosshairPercent`, while `cad_set_setting` accepts it under the write key
-// `crosshairSize`; the draft stores the text the user sees and the plan writes
-// the write keys only.
+// The Drawing page edits `grid`, `crosshairSize` (whole percent, 1..100) and
+// `pickboxSize` (whole pixels, 1..50). `cad_settings` reports the crosshair
+// value under `crosshairPercent` while the write key is `crosshairSize`.
 //
 // The Workspace page also edits three real root navigation booleans:
 // `navbarVisible`, `viewCubeIn2d` and `viewCubeIn3d`. The `cad_settings`
 // snapshot reports those same camelCase keys; the page never touches the
-// derived ViewCube display bitmask directly. They are staged in this draft
-// like the other settings and Reset Workspace leaves them untouched.
+// derived ViewCube display bitmask. It also stages the root `theme` token
+// (`dark` or `light`) from the same snapshot; Reset Workspace keeps all four.
 //
 // The Graphics page edits one real root setting: `wgpu_backend` (both the
 // snapshot field and the write key, never camelCased). The Options table owns
-// the closed token list (`auto`, `vulkan`, `dx12`); a missing or unknown value
-// stays `null` and is never folded back onto `auto`. The host applies the
-// choice when it builds the next presenter, so the page states that the change
-// takes effect on the next start.
+// the closed token list; a missing or unknown value stays `null`, never `auto`.
 //
 // The Files page edits the saved fonts directory (`fontsDirOverride` in the
 // snapshot, written through the `fontsDir` key). An absent override is the
 // documented "nothing saved" value (`''`) when the host names a local fonts
-// directory; a carrier without one leaves the draft `null` so the row stays
-// disabled. The effective directory (`fontsDir`) and the host's own
-// `fontsDirMissing` verdict travel with the draft only for display.
+// directory; a carrier without one leaves the draft `null`. The effective
+// directory and the host's `fontsDirMissing` verdict are for display only.
 import {
   conceptToolbarPrefsSnapshot,
   resetConceptToolbarVisibility,
@@ -105,6 +96,7 @@ import type {
   ConceptPreferencesStagedSettings,
   ConceptWgpuBackend,
 } from './preferences-draft-defaults.ts';
+import { themePreferenceWrite, themeSettingFrom } from './preferences-draft-defaults.ts';
 
 export { FORMAT_NOTICE_SETTING };
 export { SUPPORT_FILE_SEARCH_PATHS_KEY };
@@ -126,16 +118,20 @@ export {
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   RECOVERY_SECONDS_MAX,
+  THEME_SETTING,
+  THEME_SETTING_CHOICES,
   VIEW_CUBE_IN_2D_SETTING,
   VIEW_CUBE_IN_3D_SETTING,
   WGPU_BACKEND_CHOICES,
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   isMsaaMode,
+  isTheme,
   isWgpuBackend,
   parseCrosshairSize,
   parsePickboxSize,
   parseRecoverySeconds,
+  withConceptPreferencesTheme,
 } from './preferences-draft-defaults.ts';
 export type {
   ConceptMsaaMode,
@@ -145,6 +141,7 @@ export type {
   ConceptPreferencesPlan,
   ConceptPreferencesSettings,
   ConceptPreferencesStagedSettings,
+  ConceptTheme,
   ConceptWgpuBackend,
 } from './preferences-draft-defaults.ts';
 
@@ -163,6 +160,7 @@ export function conceptPreferencesSettingsFrom(
   const viewCubeIn3d = snapshot?.[VIEW_CUBE_IN_3D_SETTING];
   const wgpuBackend = snapshot?.[WGPU_BACKEND_SETTING];
   const msaaMode = snapshot?.[MSAA_MODE_SETTING];
+  const theme = themeSettingFrom(snapshot);
   const fontsDirValue = snapshot?.fontsDir;
   const fontsDir = fontsDirKnown(snapshot) && typeof fontsDirValue === 'string'
     ? fontsDirValue.trim()
@@ -188,6 +186,7 @@ export function conceptPreferencesSettingsFrom(
     viewCubeIn3d: typeof viewCubeIn3d === 'boolean' ? viewCubeIn3d : null,
     wgpuBackend: isWgpuBackend(wgpuBackend) ? wgpuBackend : null,
     msaaMode: isMsaaMode(msaaMode) ? msaaMode : null,
+    theme,
     fontsDir,
     fontsDirOverride,
     fontsDirMissing: fontsDirMissing(snapshot),
@@ -196,8 +195,7 @@ export function conceptPreferencesSettingsFrom(
 
 function draftFontsDirOverride(settings: ConceptPreferencesSettings): string | null {
   if (!fontsDirKnown({ fontsDir: settings.fontsDir })) return null;
-  const saved = settings.fontsDirOverride;
-  return typeof saved === 'string' ? saved.trim() : '';
+  return typeof settings.fontsDirOverride === 'string' ? settings.fontsDirOverride.trim() : '';
 }
 
 function draftFontsDirEffective(settings: ConceptPreferencesSettings): string | null {
@@ -229,6 +227,7 @@ export function conceptPreferencesDraftFrom(
     viewCubeIn3d: settings.viewCubeIn3d ?? null,
     wgpuBackend: settings.wgpuBackend ?? null,
     msaaMode: settings.msaaMode ?? null,
+    theme: settings.theme ?? null,
     fontsDirOverride: draftFontsDirOverride(settings),
     fontsDirEffective: draftFontsDirEffective(settings),
     fontsDirMissing: settings.fontsDirMissing === true,
@@ -252,6 +251,7 @@ export function withConceptPreferencesSettings(
     : String(settings.pickboxSize);
   const wgpuBackend = settings.wgpuBackend ?? null;
   const msaaMode = settings.msaaMode ?? null;
+  const theme = settings.theme ?? null;
   const fontsDirOverride = draftFontsDirOverride(settings);
   const fontsDirEffective = draftFontsDirEffective(settings);
   const fontsDirMissing = settings.fontsDirMissing === true;
@@ -268,6 +268,7 @@ export function withConceptPreferencesSettings(
     && draft.viewCubeIn3d === settings.viewCubeIn3d
     && draft.wgpuBackend === wgpuBackend
     && draft.msaaMode === msaaMode
+    && draft.theme === theme
     && draft.fontsDirOverride === fontsDirOverride
     && draft.fontsDirEffective === fontsDirEffective
     && draft.fontsDirMissing === fontsDirMissing
@@ -288,6 +289,7 @@ export function withConceptPreferencesSettings(
     viewCubeIn3d: settings.viewCubeIn3d,
     wgpuBackend,
     msaaMode,
+    theme,
     fontsDirOverride,
     fontsDirEffective,
     fontsDirMissing,
@@ -317,8 +319,7 @@ export function conceptPreferencesAutoSaveEnabled(draft: ConceptPreferencesDraft
   const text = draft.recoverySecondsText;
   if (text === null) return false;
   const seconds = parseRecoverySeconds(text);
-  if (seconds !== null) return seconds > 0;
-  return text.trim() !== '';
+  return seconds !== null ? seconds > 0 : text.trim() !== '';
 }
 
 /**
@@ -412,13 +413,9 @@ export function withConceptPreferencesViewCubeIn3d(
 }
 
 /** Stage the Graphics backend choice; unknown tokens and unavailable stay put. */
-export function withConceptPreferencesWgpuBackend(
-  draft: ConceptPreferencesDraft,
-  value: string,
-): ConceptPreferencesDraft {
+export function withConceptPreferencesWgpuBackend(draft: ConceptPreferencesDraft, value: string): ConceptPreferencesDraft {
   if (draft.wgpuBackend === null || !isWgpuBackend(value)) return draft;
-  if (draft.wgpuBackend === value) return draft;
-  return Object.freeze({ ...draft, wgpuBackend: value });
+  return draft.wgpuBackend === value ? draft : Object.freeze({ ...draft, wgpuBackend: value });
 }
 
 /** Stage the Graphics anti-aliasing choice; unknown tokens and unavailable stay put. */
@@ -641,6 +638,8 @@ export function conceptPreferencesWrites(
       value: draft.msaaMode,
     });
   }
+  const themeWrite = themePreferenceWrite(draft, baseline);
+  if (themeWrite !== null) writes.push(themeWrite);
   return { writes, error: null };
 }
 
@@ -690,6 +689,7 @@ export function resetConceptWorkspace(
     viewCubeIn3d: keep.viewCubeIn3d ?? null,
     wgpuBackend: keep.wgpuBackend ?? null,
     msaaMode: keep.msaaMode ?? null,
+    theme: keep.theme ?? null,
     fontsDirOverride: keep.fontsDirOverride ?? null,
     fontsDirEffective: keep.fontsDirEffective ?? null,
     fontsDirMissing: keep.fontsDirMissing ?? false,
