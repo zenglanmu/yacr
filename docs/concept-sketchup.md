@@ -678,3 +678,14 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Scenes 面板右键菜单**：真实场景行右键提供恢复、更新（仅活动场景）、重命名、删除
   （菜单内确认阶段）；右键不改 active，菜单含键盘/焦点/点击外关闭与禁用中性提示；
   与 Scene Tabs 菜单复用同一模型。
+
+### 6.22 第二十三轮（2026-12-23）
+
+- **F1 帮助中心**：concept 域 F1（非输入/对话框/IME 等上下文）打开本地帮助中心；
+  有活动工具可映射时预选当前工具，否则打开首页；捕获阶段阻止浏览器/共享快捷键并
+  复用现有 Help Center，无新命令/IPC。
+- **Model Info Text 当前样式**：Text 页按真实 `currentProperties.textStyle` 标记当前
+  文字样式（trim/大小写不敏感匹配）；不在文字样式列表中时以真实说明呈现、不伪造行；
+  缺失 current 时不显示任何当前标记。
+- **iOS 独立 CI**：`.github/workflows/ios.yml` 仅保留 `workflow_dispatch`，分支 push
+  不再自动运行；发布 tag 的 `ios-release` 仍由 `build.yml` 负责。
