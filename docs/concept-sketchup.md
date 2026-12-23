@@ -839,3 +839,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   （`ScenePanelRows`/`ScenePanelRow`，`ConceptScenesPanel` 897→831 行）；Outliner 行
   展示抽到 `outliner-row.tsx`（`OutlinerRow`，`outliner-body` 886→752 行）；状态/
   handlers/键盘/拖拽/右键/播放/timer/active 等仍留主体，DOM/文案/aria/CSS 零变更。
+
+### 6.41 第四十二轮（2026-12-23）
+
+- **Components 列表焦点导航**：真实组件/块行支持 ArrowUp/Down/Home/End 本地焦点移动
+  （只遍历有 tabIndex 的可插入行、搜索过滤后仅可见、disabled 行不参与、边界 clamp）；
+  Enter/Space 维持原插入一次逻辑；不新增命令/IPC/状态。
