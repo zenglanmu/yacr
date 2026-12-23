@@ -20,6 +20,7 @@ import {
 import { placeContextMenu } from '../src/commands/context-menu.ts';
 
 const TABS = 'domains/concept/ConceptSceneTabs.tsx';
+const MENU = 'domains/concept/SceneTabContextMenu.tsx';
 const CSS = 'domains/concept/concept-scene-tabs.css';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|宿主|\bhost\b/i;
 
@@ -202,7 +203,14 @@ test('the tab button opens the existing tab menu from a real button rect', async
 
 test('the keyboard entry adds no state, command, IPC or persistence site', async () => {
   const source = await readModule(TABS);
-  assert.equal((source.match(/\buseState\b/g) ?? []).length, 9, 'no new state hook');
+  const menu = await readModule(MENU);
+  assert.equal((source.match(/\buseState\b/g) ?? []).length, 7, 'no new state hook in the strip body');
+  assert.equal((menu.match(/\buseState\b/g) ?? []).length, 3, 'overlay keeps only placement and active-row state');
+  assert.equal(
+    ((source + menu).match(/useState[(<]/g) ?? []).length,
+    8,
+    'no new state hook across the strip body and its overlay',
+  );
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
   const code = source
@@ -216,6 +224,7 @@ test('the keyboard entry adds no state, command, IPC or persistence site', async
 
 test('the existing tab menu actions, keyboard, focus and aria stay unchanged', async () => {
   const source = await readModule(TABS);
+  const menu = await readModule(MENU);
 
   // Focus returns to the stored trigger through the existing dismiss path,
   // which works for both a mouse-opened and a keyboard-opened menu.
@@ -227,7 +236,7 @@ test('the existing tab menu actions, keyboard, focus and aria stay unchanged', a
     assert.ok(source.includes(needle), needle);
   }
   assert.equal(source.split('if (restoreFocus) trigger?.focus?.({ preventScroll: true });').length - 1, 1);
-  // Menu traversal/aria/outside dismissal stays in the overlay.
+  // Menu traversal/aria/outside dismissal stays in the overlay module.
   for (const needle of [
     "if (key === 'Escape' || key === 'Tab')",
     "if (key === 'ArrowDown' || key === 'ArrowUp')",
@@ -244,7 +253,7 @@ test('the existing tab menu actions, keyboard, focus and aria stay unchanged', a
     "window.addEventListener('resize', dismiss)",
     "window.addEventListener('scroll', onScroll, true)",
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(menu.includes(needle), needle);
   }
   // The menu model still offers the same four tab actions, and the delete
   // phase still requires its own confirm item before dispatch.

@@ -404,6 +404,7 @@ test('the Scene Tabs copy is bilingual and free of product or development wordin
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
     'domains/concept/concept-scene-tabs.css',
   ]) {

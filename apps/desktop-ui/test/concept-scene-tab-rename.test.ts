@@ -434,6 +434,7 @@ test('the Scene Tabs rename copy is bilingual and free of product or development
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
     'domains/concept/concept-scene-tabs.css',
   ]) {
@@ -442,6 +443,7 @@ test('the Scene Tabs rename copy is bilingual and free of product or development
   }
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
+    'domains/concept/SceneTabContextMenu.tsx',
     'domains/concept/scene-tabs.ts',
   ]) {
     const code = withoutComments(await readModule(path));

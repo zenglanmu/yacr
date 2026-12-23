@@ -228,6 +228,7 @@ test('a confirmed delete clears only the deleted active scene from the shared st
 
 test('a real tab opens the controlled menu without restoring or changing active', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const overlay = await readModule('domains/concept/SceneTabContextMenu.tsx');
 
   // The handlers share the one scene command funnel and the panel's builders.
   assert.match(
@@ -237,14 +238,18 @@ test('a real tab opens the controlled menu without restoring or changing active'
   for (const needle of [
     'buildSceneTabMenu,',
     'sceneTabDeleteConfirmMenu,',
-    'sceneTabMenuItems,',
     'SCENE_TAB_MENU_CONFIRM_ITEMS,',
     'SCENE_TAB_MENU_ITEMS,',
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    "import { sceneTabMenuItems } from './scene-tabs.ts';",
     'edgeEnabledIndex,',
     'nextEnabledIndex,',
     'placeContextMenu,',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(overlay.includes(needle), needle);
   }
 
   // Only the real tab button carries the context-menu handler.
@@ -252,8 +257,9 @@ test('a real tab opens the controlled menu without restoring or changing active'
     source.includes('onContextMenu={event => { openTabMenu(scene.name, event); }}'),
   );
   assert.equal(source.split('openTabMenu(scene.name, event)').length - 1, 1);
-  assert.equal(source.split('onContextMenu={').length - 1, 2);
-  assert.ok(source.includes('onContextMenu={event => event.preventDefault()}'));
+  assert.equal(source.split('onContextMenu={').length - 1, 1);
+  assert.equal(overlay.split('onContextMenu={').length - 1, 1);
+  assert.ok(overlay.includes('onContextMenu={event => event.preventDefault()}'));
   // The inline rename editor replaces the tab before the button branch, so a
   // right-click inside the editor never opens the menu.
   assert.ok(
@@ -317,6 +323,9 @@ test('a real tab opens the controlled menu without restoring or changing active'
 
 test('the tab menu keeps the shared keyboard, focus, placement and aria contract', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const overlay = await readModule('domains/concept/SceneTabContextMenu.tsx');
+  // Focus restore to the stored trigger stays with the menu state owner.
+  assert.ok(source.includes('trigger?.focus?.({ preventScroll: true })'));
   const required = [
     'rootRef.current?.focus?.({ preventScroll: true })',
     'role="menu"',
@@ -341,15 +350,16 @@ test('the tab menu keeps the shared keyboard, focus, placement and aria contract
     'window.addEventListener(\'scroll\', onScroll, true)',
     'const dismiss = () => onDismiss(false);',
     'onDismiss(true);',
-    'trigger?.focus?.({ preventScroll: true })',
     'data-yacr-scene-tab-menu="row"',
   ];
-  for (const needle of required) assert.ok(source.includes(needle), needle);
-  assert.ok(!source.includes('concept-scene-tabs__menu-backdrop'));
-  assert.ok(!source.includes('role="presentation"'));
+  for (const needle of required) assert.ok(overlay.includes(needle), needle);
+  for (const [label, file] of [['tabs body', source], ['menu overlay', overlay]]) {
+    assert.ok(!file.includes('concept-scene-tabs__menu-backdrop'), label);
+    assert.ok(!file.includes('role="presentation"'), label);
+  }
   // Arrow/Enter only run enabled items; the click path checks the same gate.
-  assert.ok(source.includes('if (!disabled) onRun(item);'));
-  assert.ok(source.includes('if (!disabled) setActiveIndex(index);'));
+  assert.ok(overlay.includes('if (!disabled) onRun(item);'));
+  assert.ok(overlay.includes('if (!disabled) setActiveIndex(index);'));
 });
 
 test('the menu run path reuses real handlers and only deletes after confirmation', async () => {
