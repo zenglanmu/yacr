@@ -745,3 +745,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Scenes 本地播放间隔**：播放按钮下新增 0.5–5 秒（0.5 步进）数字输入、重置 1.5 秒、
   中性 hint/错误；版本 1 localStorage 持久化、坏值回退 1.5s、非法不写；播放中禁用输入，
   定时器使用当前间隔；这是本应用本地设置，非文档/官方动画字段。
+
+### 6.29 第三十轮（2026-12-23）
+
+- **Zoom Window 三处共享**：`VIEW_ZOOM_WINDOW_ITEM` 单一 item 同时用于 Getting Started
+  顶栏、View > Navigate 子菜单与 Large Tool Set Camera 组（`ZOOM WINDOW` argument form，
+  无独立命令 id/active 映射）；Help Center 与 Shortcuts 各保留真实一条，可绑定但无默认键；
+  command token 经既有 ZOOM argument form 准入/派发。
+- **Scenes 播放间隔拆分**：播放间隔控件/本地偏好生命周期抽到 `ScenePlayInterval.tsx`
+  （`ScenePlayInterval` + `useScenePlayInterval`）；`ConceptScenesPanel.tsx` 925→845
+  行，播放 timer/队列/停止仍留 ScenesBody；DOM/aria/行为不变。
