@@ -18,11 +18,13 @@ import type {
   MaterialPanelEntry,
   MaterialThumbnailMode,
 } from './materials-panel.ts';
+import { MaterialsSearch } from './MaterialsSearch.tsx';
 import { renderCube } from './MaterialsPreview.tsx';
 
 interface MaterialsGalleryProps {
   readonly entries: readonly MaterialPanelEntry[];
   readonly selectedEntry: MaterialPanelEntry | null;
+  readonly query: string;
   readonly paletteSource: MaterialPaletteSource;
   readonly available: boolean;
   readonly canEditMaterial: boolean;
@@ -31,11 +33,13 @@ interface MaterialsGalleryProps {
   readonly thumbnailMode: MaterialThumbnailMode;
   readonly modeMenuOpen: boolean;
   readonly showEmpty: boolean;
+  readonly noMatches: boolean;
   readonly tileRefs: { readonly current: Array<HTMLButtonElement | null> };
   readonly onGridKeyDown: (event: KeyboardEvent<HTMLUListElement>) => void;
   readonly onGridContextMenu: (event: MouseEvent<HTMLUListElement>) => void;
   readonly onCreate: () => void;
   readonly onCopy: () => void;
+  readonly onSearch: (text: string) => void;
   readonly onToggleModeMenu: (event: MouseEvent<HTMLButtonElement>) => void;
   readonly onPaletteSource: (source: MaterialPaletteSource) => void;
   readonly onPaintSelected: () => void;
@@ -53,6 +57,7 @@ interface MaterialsGalleryProps {
 export function MaterialsGallery({
   entries,
   selectedEntry,
+  query,
   paletteSource,
   available,
   canEditMaterial,
@@ -61,11 +66,13 @@ export function MaterialsGallery({
   thumbnailMode,
   modeMenuOpen,
   showEmpty,
+  noMatches,
   tileRefs,
   onGridKeyDown,
   onGridContextMenu,
   onCreate,
   onCopy,
+  onSearch,
   onToggleModeMenu,
   onPaletteSource,
   onPaintSelected,
@@ -153,6 +160,14 @@ export function MaterialsGallery({
           <Icon name="matchprop" size={14} />
         </button>
       </div>
+
+      <MaterialsSearch query={query} onSearch={onSearch} />
+
+      {noMatches ? (
+        <p className="concept-materialsPanel__empty" role="status">
+          {t('concept.materials.no_matches')}
+        </p>
+      ) : null}
 
       {showEmpty ? (
         <p className="concept-materialsPanel__empty">{t('concept.materials.empty')}</p>

@@ -264,7 +264,7 @@ test('the Edit view imports only its display boundary; the body owns every share
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'shared state stays in the body');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'shared state and the local query stay in the body');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'shared effects stay in the body');
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'only the tile ref array');
   assert.equal((panel.match(/\buseMemo\(/g) ?? []).length, 2, 'the entry and name derivations stay');
@@ -272,8 +272,8 @@ test('the Edit view imports only its display boundary; the body owns every share
   assert.equal((panel.match(/\binvoke\b/g) ?? []).length, 3, 'the import name, module path and read call');
   assert.equal(
     (panel.match(/\buseState(?:<|\()/g) ?? []).length + (edit.match(/\buseState(?:<|\()/g) ?? []).length,
-    7,
-    'the body and the moved opacity buffer keep exactly the existing seven state components',
+    8,
+    'the body and the moved opacity buffer keep the existing seven state components plus the local query',
   );
   assert.equal(
     (panel.match(/\buseEffect\(/g) ?? []).length + (edit.match(/\buseEffect\(/g) ?? []).length,

@@ -212,6 +212,68 @@
   box-shadow: 0 0 0 1px var(--focus);
 }
 
+/* Local search field above the grid: filters the painted tiles only. */
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 22px;
+  padding: 0 2px 0 5px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #5a6068;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__search:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__searchInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #252a2e;
+  caret-color: #0078d7;
+  font: inherit;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__searchInput::placeholder {
+  color: #6f757c;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__searchClear {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #5a6068;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__searchClear:hover {
+  background: #dbe8f5;
+  color: #252a2e;
+}
+.concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__searchClear:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 /* 5-column thumbnail grid: one square cell per material, 4px gutters, a
    bounded scroll area and a 2px blue border on the selected row. */
 .concept-tray--default .concept-tray__body .concept-materialsPanel .concept-materialsPanel__grid {

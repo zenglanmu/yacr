@@ -222,6 +222,7 @@ test('the moved markup is gone from the body while its owners and handlers stay'
     "const [state, setState] = useState<MaterialsState>({ phase: 'ready', answer: null, reason: '' });",
     "const [tab, setTab] = useState<'select' | 'edit'>('select');",
     "const [paletteSource, setPaletteSource] = useState<MaterialPaletteSource>('document');",
+    "const [query, setQuery] = useState('');",
     'const [selectedName, setSelectedName] = useState<string | null>(null);',
     'const [editor, setEditor] = useState<',
     'const [modeMenu, setModeMenu] = useState<MenuAnchor | null>(null);',
@@ -256,7 +257,7 @@ test('the moved markup is gone from the body while its owners and handlers stay'
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'panel keeps its six state owners');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'panel keeps its state owners plus the local query');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'panel keeps its two effects');
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'only the tile ref array');
   assert.equal((panel.match(/\buseMemo\(/g) ?? []).length, 2, 'the entry and name derivations stay');
@@ -357,7 +358,7 @@ test('the split components are display-only with exact imports and no cycle back
     assert.equal((source.match(/\buseState(?:<|\()/g) ?? []).length, 0, `${name}: no state`);
     assert.equal((source.match(/\buseEffect\(/g) ?? []).length, 0, `${name}: no effect`);
   }
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'the shared state owners stay in the panel');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'the shared state owners and the local query stay in the panel');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'the shared effects stay in the panel');
 });
 

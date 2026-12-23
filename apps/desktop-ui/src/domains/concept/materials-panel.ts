@@ -96,6 +96,35 @@ export function materialPanelEntries(
   ];
 }
 
+/**
+ * Whether one material name matches the local search query.
+ *
+ * The query is trimmed and compared case-insensitively against the real
+ * material name; a blank query matches every name. Colour, transparency and
+ * texture keys are never searched.
+ */
+export function materialNameMatches(name: string, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  return needle === '' || name.toLowerCase().includes(needle);
+}
+
+/**
+ * The tiles the Select grid paints for one query.
+ *
+ * A blank query returns the same entries in the same order. Otherwise only the
+ * rows whose real name contains the trimmed, case-insensitive query remain.
+ * The filter only changes what the tile grid draws: the selected entry, the
+ * Edit draft and every command keep reading the full entry list.
+ */
+export function filteredMaterialEntries(
+  entries: readonly MaterialPanelEntry[],
+  query: string,
+): readonly MaterialPanelEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return entries;
+  return entries.filter(entry => entry.name.toLowerCase().includes(needle));
+}
+
 /** The thumbnail grid's default column count (5 in `concept-materials.css`). */
 export const MATERIAL_GRID_COLUMNS = 5;
 

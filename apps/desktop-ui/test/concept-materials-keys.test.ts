@@ -129,6 +129,8 @@ test('the tile grid handles Arrow/Home/End on real tile buttons only', async () 
   assert.match(handler, /window\.getComputedStyle\(event\.currentTarget\)\.gridTemplateColumns/);
   assert.match(handler, /materialGridFocus\(/);
   assert.match(handler, /materialGridColumnCount\(template\)/);
+  assert.match(handler, /filteredEntries\.length/);
+  assert.doesNotMatch(handler, /\bentries\.length/, 'the grid navigates only the filtered tiles');
   assert.match(handler, /event\.preventDefault\(\);/);
   assert.match(handler, /event\.stopPropagation\(\);/);
   assert.match(handler, /if \(next === index\) return;/);
@@ -175,12 +177,12 @@ test('tile click, paint, preview, texture, colour and aria paths stay intact', a
   assert.match(source, /shell\.runCommand\(paintCommand\(entry\.name\)\)/);
 
   // No new state, IPC or command path: only the tile ref array is added.
-  assert.equal((source.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'shared state components stay in the body');
+  assert.equal((source.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'shared state components plus the local query stay in the body');
   assert.equal(
     (source.match(/\buseState(?:<|\()/g) ?? []).length
       + (edit.match(/\buseState(?:<|\()/g) ?? []).length,
-    7,
-    'the body plus the moved opacity text buffer still own only seven state components',
+    8,
+    'the body plus the moved opacity text buffer still own only seven state components and the local query',
   );
   assert.equal((edit.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'only the opacity text buffer moved');
   assert.equal((source.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'only the tile ref array is new');

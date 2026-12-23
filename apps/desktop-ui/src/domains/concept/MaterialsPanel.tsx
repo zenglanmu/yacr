@@ -29,6 +29,7 @@ import {
 } from './materials.ts';
 import type { DocumentMaterial, MaterialDraft, MaterialsAnswer } from './materials.ts';
 import {
+  filteredMaterialEntries,
   isMaterialGridKey,
   materialCubeFaces,
   materialGridColumnCount,
@@ -100,6 +101,7 @@ export function MaterialsBody() {
   const [state, setState] = useState<MaterialsState>({ phase: 'ready', answer: null, reason: '' });
   const [tab, setTab] = useState<'select' | 'edit'>('select');
   const [paletteSource, setPaletteSource] = useState<MaterialPaletteSource>('document');
+  const [query, setQuery] = useState('');
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [editor, setEditor] = useState<
     { readonly material: string; readonly draft: MaterialDraft } | null
@@ -120,6 +122,9 @@ export function MaterialsBody() {
     () => materialPanelEntries(documentMaterials, paletteSource),
     [documentMaterials, paletteSource],
   );
+  // The local search only narrows the painted tile grid; the selected entry,
+  // the Edit draft and every command keep reading the full `entries` list.
+  const filteredEntries = filteredMaterialEntries(entries, query);
   const knownNames = useMemo(
     () => [
       ...documentMaterials.map(material => material.name),
@@ -315,7 +320,7 @@ export function MaterialsBody() {
     const next = materialGridFocus(
       index,
       key,
-      entries.length,
+      filteredEntries.length,
       materialGridColumnCount(template),
     );
     event.preventDefault();
@@ -335,6 +340,7 @@ export function MaterialsBody() {
         : null;
 
   const showEmpty = documentLabel !== null && state.phase === 'ready' && entries.length === 0;
+  const noMatches = entries.length > 0 && filteredEntries.length === 0;
   const documentEmpty = documentLabel !== null && state.phase === 'ready'
     && documentMaterials.length === 0 ? (
       <p className="concept-materialsPanel__empty">{t('concept.materials.empty')}</p>
@@ -359,8 +365,9 @@ export function MaterialsBody() {
 
       {tab === 'select' ? (
         <MaterialsGallery
-          entries={entries}
+          entries={filteredEntries}
           selectedEntry={selectedEntry}
+          query={query}
           paletteSource={paletteSource}
           available={available}
           canEditMaterial={canEditMaterial}
@@ -369,11 +376,13 @@ export function MaterialsBody() {
           thumbnailMode={thumbnailMode}
           modeMenuOpen={modeMenu !== null}
           showEmpty={showEmpty}
+          noMatches={noMatches}
           tileRefs={tileRefs}
           onGridKeyDown={onGridKeyDown}
           onGridContextMenu={onGridContextMenu}
           onCreate={createMaterial}
           onCopy={copySelectedMaterial}
+          onSearch={setQuery}
           onToggleModeMenu={toggleModeMenu}
           onPaletteSource={setPaletteSource}
           onPaintSelected={paintSelected}

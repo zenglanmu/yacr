@@ -432,6 +432,9 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
     'concept.materials.panel.grid_label',
     'concept.materials.panel.textured',
     'concept.materials.empty',
+    'concept.materials.search',
+    'concept.materials.search_clear',
+    'concept.materials.no_matches',
   ];
   for (const key of staticKeys) {
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
@@ -459,6 +462,7 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
   const helper = await readModule('domains/concept/materials-panel.ts');
   const panel = await readModule('domains/concept/MaterialsPanel.tsx');
   const gallery = await readModule('domains/concept/MaterialsGallery.tsx');
+  const search = await readModule('domains/concept/MaterialsSearch.tsx');
   const preview = await readModule('domains/concept/MaterialsPreview.tsx');
   const edit = await readModule('domains/concept/MaterialsPanelEdit.tsx');
   const header = await readModule('domains/concept/MaterialsPanelHeader.tsx');
@@ -466,7 +470,7 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
   const notice = await readModule('domains/concept/MaterialsPanelNotice.tsx');
   const actions = await readModule('domains/concept/MaterialsPanelActions.tsx');
   const modeMenu = await readModule('domains/concept/MaterialsPanelModeMenu.tsx');
-  const combined = helper + panel + gallery + preview + edit
+  const combined = helper + panel + gallery + search + preview + edit
     + header + tabs + notice + actions + modeMenu;
   for (const suffix of [
     'preview_label', 'toolbar', 'new', 'copy', 'preview_mode', 'mode_menu',

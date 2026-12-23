@@ -82,8 +82,10 @@ test('the preview box and Select gallery are named components imported and rende
 
   // The body binds its existing state, handlers and display values as props.
   for (const needle of [
-    'entries={entries}',
+    'entries={filteredEntries}',
     'selectedEntry={selectedEntry}',
+    'query={query}',
+    'noMatches={noMatches}',
     'paletteSource={paletteSource}',
     'available={available}',
     'canEditMaterial={canEditMaterial}',
@@ -97,6 +99,7 @@ test('the preview box and Select gallery are named components imported and rende
     'onGridContextMenu={onGridContextMenu}',
     'onCreate={createMaterial}',
     'onCopy={copySelectedMaterial}',
+    'onSearch={setQuery}',
     'onToggleModeMenu={toggleModeMenu}',
     'onPaletteSource={setPaletteSource}',
     'onPaintSelected={paintSelected}',
@@ -315,6 +318,7 @@ test('the split components are display-only with exact imports and no cycle back
     '../../context.ts',
     '../../icons.tsx',
     './materials-panel.ts',
+    './MaterialsSearch.tsx',
     './MaterialsPreview.tsx',
     'react',
   ].sort());
@@ -457,13 +461,13 @@ test('the split components are display-only with exact imports and no cycle back
   }
   assert.equal(
     (panel.match(/\buseState(?:<|\()/g) ?? []).length,
-    6,
+    7,
     'the panel keeps every shared state component',
   );
   assert.equal(
     (panel.match(/\buseState(?:<|\()/g) ?? []).length + (edit.match(/\buseState(?:<|\()/g) ?? []).length,
-    7,
-    'the panel and Edit view keep the existing seven state components',
+    8,
+    'the panel and Edit view keep the existing seven state components plus the local query',
   );
   assert.equal(
     (panel.match(/\buseRef(?:<|\()/g) ?? []).length,
