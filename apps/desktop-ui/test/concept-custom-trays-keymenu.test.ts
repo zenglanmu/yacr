@@ -18,6 +18,8 @@ import {
 } from '../src/domains/concept/tray-panel-menu.ts';
 
 const SOURCE = 'domains/concept/ConceptCustomTrays.tsx';
+const PANEL = 'domains/concept/CustomTrayPanel.tsx';
+const MENU = 'domains/concept/CustomTrayMenu.tsx';
 const HELPER = 'domains/concept/tray-panel-menu.ts';
 const CSS = 'domains/concept/concept-custom-trays.css';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
@@ -38,10 +40,6 @@ function between(source: string, start: string, end: string, label: string): str
   return source.slice(from, to);
 }
 
-function panelSlice(source: string): string {
-  return between(source, 'function CustomTrayPanel(', 'function CustomTrayWindow(', 'CustomTrayPanel sits before CustomTrayWindow');
-}
-
 function windowSlice(source: string): string {
   return source.slice(source.indexOf('function CustomTrayWindow('));
 }
@@ -52,8 +50,8 @@ function panelTriggerSlice(source: string): string {
 }
 
 function titleTriggerSlice(source: string): string {
-  return between(source, 'function customTrayTitleMenuTrigger(', 'interface CustomTrayPanelProps',
-    'the title trigger sits before CustomTrayPanelProps');
+  return between(source, 'function customTrayTitleMenuTrigger(', 'export function CustomTrayPanel(',
+    'the title trigger sits before the exported panel wrapper');
 }
 
 function moveKeySlice(source: string): string {
@@ -134,7 +132,7 @@ test('the keyboard anchor is the real header/toggle/title box, never a fake zero
 
 test('only the titlebar, panel header and its collapse toggle own the keyboard menu wiring', async () => {
   const source = await readModule(SOURCE);
-  const panel = panelSlice(source);
+  const panel = await readModule(PANEL);
   const windowPart = windowSlice(source);
 
   assert.match(source, /import \{ trayPanelMenuAnchor, trayPanelMenuKey \} from '\.\/tray-panel-menu\.ts';/);
@@ -246,6 +244,8 @@ test('keyboard open reuses the pure helper and existing menu state with a real r
 
 test('keyboard-opened menus keep existing focus return, dismissal and navigation', async () => {
   const source = await readModule(SOURCE);
+  const menu = await readModule(MENU);
+  const panel = await readModule(PANEL);
   const windowPart = windowSlice(source);
   const openMenu = openMenuSlice(source);
   const closeMenu = closeMenuSlice(source);
@@ -268,7 +268,7 @@ test('keyboard-opened menus keep existing focus return, dismissal and navigation
   // Existing controlled menu: placement, first-item focus, keyboard navigation
   // and all dismissal listeners are unchanged.
   assert.match(source, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
-  assert.match(source, /menuPlaced === null \? 'is-unplaced' : ''/);
+  assert.match(menu, /menuPlaced === null \? 'is-unplaced' : ''/);
   assert.match(source, /menuRef/);
   assert.match(source, /onKeyDown=\{onMenuKeyDown\}/);
   assert.match(source, /querySelector<HTMLButtonElement>\('\[role="menuitemcheckbox"\], \[role="menuitem"\]'\)/);
@@ -291,17 +291,23 @@ test('keyboard-opened menus keep existing focus return, dismissal and navigation
     "window.removeEventListener('resize', dismiss)",
     "window.removeEventListener('scroll', onScroll, true)",
     "event.key !== 'Escape'",
+    "placeContextMenu(",
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
     "role=\"menu\"",
     "role=\"menuitemcheckbox\"",
     "role=\"menuitem\"",
     "aria-checked={row.checked}",
     "aria-label={t('concept.traywindow.menu_named', { name: tray.name })}",
-    "placeContextMenu(",
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(menu.includes(needle), needle);
   }
   // The menu overlay still creates no portal/backdrop and stays inside the tray.
   assert.doesNotMatch(windowPart, /createPortal|backdrop/i);
+  assert.doesNotMatch(menu, /createPortal|backdrop/i);
+  assert.doesNotMatch(panel, /createPortal|backdrop/i);
 });
 
 test('the keyboard entry adds no state, command, IPC or storage path', async () => {
@@ -324,8 +330,8 @@ test('the keyboard entry adds no state, command, IPC or storage path', async () 
 
 test('drag, collapse, right-click menu, menu actions and aria do not regress', async () => {
   const source = await readModule(SOURCE);
-  const panel = panelSlice(source);
-  const windowPart = windowSlice(source);
+  const panel = await readModule(PANEL);
+  const menu = await readModule(MENU);
 
   for (const needle of [
     'beginConceptTrayPanelDrag(id, tray.id)',
@@ -333,10 +339,6 @@ test('drag, collapse, right-click menu, menu actions and aria do not regress', a
     'reorderConceptCustomTrayPanel(tray.id, active, targetId, position)',
     'markConceptTrayPanelDropHandled()',
     'moveConceptCustomTrayPanel(tray.id, id, event.key === \'ArrowUp\' ? -1 : 1)',
-    'onDragStart={event => {',
-    'onDragOver={event => onDragOver(event, panel.id)}',
-    'onDrop={event => onDrop(event, panel.id)}',
-    'onDragEnd={event => onDragEnd(event, panel.id)}',
     'onPointerDown={onPointerDown}',
     'onPointerMove={onPointerMove}',
     'onPointerUp={endPointer}',
@@ -347,30 +349,45 @@ test('drag, collapse, right-click menu, menu actions and aria do not regress', a
     'raiseConceptTray(tray.id)',
     'setConceptTrayVisible(tray.id, false)',
     'onClick={() => setConceptTrayVisible(tray.id, false)}',
-    'onClick={onToggle}',
     'setOpenIds(current => current.includes(id)',
     'setConceptTrayPanelVisible(panel.id, false)',
-    'onContextMenu={openPanelMenu}',
     'onContextMenu={openMenu}',
-    'onContextMenu={event => event.preventDefault()}',
-    'toggleConceptCustomTrayPanel(tray.id, row.id)',
-    'setConceptTrayDock(tray.id, entry.dock)',
+    'toggleConceptCustomTrayPanel(tray.id, rowId)',
+    'setConceptTrayDock(tray.id, dock)',
     'selectManageTraysTray(tray.id)',
     'openManageTraysDialog()',
     "data-tray={tray.id}",
     'role="dialog"',
     'aria-modal="false"',
     'aria-labelledby={titleId}',
+    'role="region"',
+  ]) {
+    assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    'onDragStart={event => {',
+    'onDragOver={event => onDragOver(event, panel.id)}',
+    'onDrop={event => onDrop(event, panel.id)}',
+    'onDragEnd={event => onDragEnd(event, panel.id)}',
+    'onClick={onToggle}',
+    'onContextMenu={openPanelMenu}',
     'aria-expanded={open}',
     'aria-controls={bodyId}',
     'aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"',
     'role="region"',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'onContextMenu={event => event.preventDefault()}',
+    'onTogglePanel(row.id)',
+    'onSelectDock(entry.dock)',
     'role="menuitemcheckbox"',
     'aria-checked={row.checked}',
     'aria-current={tray.dock === entry.dock ? \'true\' : undefined}',
     "t('concept.trays.manage')",
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(menu.includes(needle), needle);
   }
   // Panel head right-click still goes through openPanelMenu before the keyboard
   // path, and the mouse handler is untouched by the keyboard additions.
@@ -382,10 +399,10 @@ test('drag, collapse, right-click menu, menu actions and aria do not regress', a
   assert.doesNotMatch(panelMenu, /onDragStart|beginConceptTrayPanelDrag|onToggle|setConceptTrayPosition|trayPanelMenuKey/);
 
   // Dock rows list the left/right/float choices in the menu, unchanged.
-  assert.match(source, /\{ dock: 'left', labelKey: 'concept\.tray\.dock_left' \}/);
-  assert.match(source, /\{ dock: 'right', labelKey: 'concept\.tray\.dock_right' \}/);
-  assert.match(source, /\{ dock: null, labelKey: 'concept\.tray\.dock_float' \}/);
-  assert.match(windowPart, /className="concept-custom-tray__menu-title"/);
+  assert.match(menu, /\{ dock: 'left', labelKey: 'concept\.tray\.dock_left' \}/);
+  assert.match(menu, /\{ dock: 'right', labelKey: 'concept\.tray\.dock_right' \}/);
+  assert.match(menu, /\{ dock: null, labelKey: 'concept\.tray\.dock_float' \}/);
+  assert.match(menu, /className="concept-custom-tray__menu-title"/);
 });
 
 test('the custom tray copy and stylesheets stay bilingual and free of branding or development tone', async () => {
@@ -403,7 +420,7 @@ test('the custom tray copy and stylesheets stay bilingual and free of branding o
     assert.doesNotMatch(String(zh[key]), BANNED, `${key} zh-CN`);
     assert.doesNotMatch(String(en[key]), BANNED, `${key} en`);
   }
-  for (const file of [SOURCE, CSS]) {
+  for (const file of [SOURCE, PANEL, MENU, CSS]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);
   }
 });

@@ -18,7 +18,7 @@ import {
 } from '../src/domains/concept/tray-panel-menu.ts';
 
 const DOCKED = 'domains/concept/ConceptDockedTrays.tsx';
-const SHARED = 'domains/concept/ConceptCustomTrays.tsx';
+const SHARED = 'domains/concept/CustomTrayPanel.tsx';
 const TRAY_MENU = 'domains/concept/tray-panel-menu.ts';
 const CSS = [
   'domains/concept/concept-docked-trays.css',
@@ -129,8 +129,7 @@ test('only the title, panel header and collapse toggle own the keyboard menu wir
   assert.match(panel, /onDrop=\{dropOnPanel\}/);
   assert.match(panel, /onDragEnd=\{endPanelDrag\}/);
 
-  const shared = await readModule(SHARED);
-  const sharedPanel = sliceBetween(shared, 'function CustomTrayPanel(', 'function CustomTrayWindow(');
+  const sharedPanel = await readModule(SHARED);
   assert.match(sharedPanel, /className="concept-tray__panel-head"/);
   assert.match(sharedPanel, /className="concept-tray__toggle"/);
   assert.match(sharedPanel, /onContextMenu=\{openPanelMenu\}/);

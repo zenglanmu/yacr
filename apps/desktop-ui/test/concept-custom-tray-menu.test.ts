@@ -206,24 +206,29 @@ test('named tray menu toggles notify subscribers and persist the layout', () => 
 
 test('custom tray title and panel headers open the same checked panel menu', async () => {
   const source = await readModule('domains/concept/ConceptCustomTrays.tsx');
+  const panel = await readModule('domains/concept/CustomTrayPanel.tsx');
+  const menu = await readModule('domains/concept/CustomTrayMenu.tsx');
   assert.match(source, /import \{ conceptCustomTrayMenuRows, toggleConceptCustomTrayPanel \} from '\.\/tray-menu\.ts';/);
   assert.match(source, /const menuRows = useMemo\(/);
   assert.match(source, /conceptCustomTrayMenuRows\(tray\.id\)/);
   assert.match(source, /<header[\s\S]*?onContextMenu=\{openMenu\}/);
-  assert.match(source, /onContextMenu=\{openPanelMenu\}/);
-  assert.match(source, /role="menu"/);
-  assert.match(source, /role="menuitemcheckbox"/);
-  assert.match(source, /aria-checked=\{row\.checked\}/);
-  assert.ok(source.includes('aria-label={t(\'concept.traywindow.menu_named\', { name: tray.name })}'));
-  assert.ok(source.includes('className="concept-custom-tray__menu-title"'));
-  assert.match(source, /toggleConceptCustomTrayPanel\(tray\.id, row\.id\)/);
-  assert.match(source, /row\.checked \? '✓' : ''/);
-  assert.match(source, /row\.title \?\? t\(row\.titleKey\)/);
-  assert.match(source, /t\('concept\.trays\.manage'\)/);
+  assert.match(panel, /onContextMenu=\{openPanelMenu\}/);
+  assert.match(menu, /role="menu"/);
+  assert.match(menu, /role="menuitemcheckbox"/);
+  assert.match(menu, /aria-checked=\{row\.checked\}/);
+  assert.ok(menu.includes('aria-label={t(\'concept.traywindow.menu_named\', { name: tray.name })}'));
+  assert.ok(menu.includes('className="concept-custom-tray__menu-title"'));
+  assert.match(source, /toggleConceptCustomTrayPanel\(tray\.id, rowId\)/);
+  assert.match(menu, /onTogglePanel\(row\.id\)/);
+  assert.match(menu, /row\.checked \? '✓' : ''/);
+  assert.match(menu, /row\.title \?\? t\(row\.titleKey\)/);
+  assert.match(menu, /t\('concept\.trays\.manage'\)/);
   assert.match(source, /selectManageTraysTray\(tray\.id\)/);
   assert.match(source, /openManageTraysDialog\(\)/);
   assert.doesNotMatch(source, /backdrop/i);
   assert.doesNotMatch(source, /createPortal/);
+  assert.doesNotMatch(menu, /backdrop/i);
+  assert.doesNotMatch(menu, /createPortal/);
   assert.doesNotMatch(source, /\binvoke\(/);
   assert.doesNotMatch(source, /@tauri-apps/);
   assert.doesNotMatch(source, /cad_command/);
@@ -231,9 +236,10 @@ test('custom tray title and panel headers open the same checked panel menu', asy
 
 test('custom tray menu positions, focuses, navigates and dismisses like the Default Tray menu', async () => {
   const source = await readModule('domains/concept/ConceptCustomTrays.tsx');
+  const menu = await readModule('domains/concept/CustomTrayMenu.tsx');
   assert.match(source, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
   assert.match(source, /placeContextMenu\(\{/);
-  assert.match(source, /menuPlaced === null \? 'is-unplaced' : ''/);
+  assert.match(menu, /menuPlaced === null \? 'is-unplaced' : ''/);
   assert.match(source, /menuRef/);
   assert.match(source, /onKeyDown=\{onMenuKeyDown\}/);
   assert.match(source, /querySelector<HTMLButtonElement>\('\[role="menuitemcheckbox"\], \[role="menuitem"\]'\)/);
@@ -251,15 +257,12 @@ test('custom tray menu positions, focuses, navigates and dismisses like the Defa
   assert.match(source, /window\.addEventListener\('scroll', onScroll, true\)/);
   assert.match(source, /document\.removeEventListener\('pointerdown', onPointerDown, true\)/);
   assert.match(source, /window\.removeEventListener\('keydown', onKeyDown, true\)/);
-  assert.match(source, /onContextMenu=\{event => event\.preventDefault\(\)\}/);
+  assert.match(menu, /onContextMenu=\{event => event\.preventDefault\(\)\}/);
 });
 
 test('panel headers keep drag, Alt+Arrow reorder, collapse and close while right-click opens the menu', async () => {
   const source = await readModule('domains/concept/ConceptCustomTrays.tsx');
-  const panel = source.slice(
-    source.indexOf('function CustomTrayPanel('),
-    source.indexOf('function CustomTrayWindow('),
-  );
+  const panel = await readModule('domains/concept/CustomTrayPanel.tsx');
   assert.match(panel, /className="concept-tray__panel-head"/);
   assert.match(panel, /draggable/);
   assert.match(panel, /onContextMenu=\{openPanelMenu\}/);
@@ -267,7 +270,8 @@ test('panel headers keep drag, Alt+Arrow reorder, collapse and close while right
   assert.match(panel, /pointerButton\.current !== null && pointerButton\.current !== 0/);
   assert.match(panel, /onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/);
   assert.match(panel, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
-  assert.match(panel, /setConceptTrayPanelVisible\(panel\.id, false\)/);
+  assert.match(panel, /onClick=\{onClose\}/);
+  assert.match(source, /setConceptTrayPanelVisible\(panel\.id, false\)/);
   const panelMenu = panel.slice(
     panel.indexOf('function openPanelMenu'),
     panel.indexOf('function clearPointerButton'),
@@ -337,6 +341,8 @@ test('the named tray menu copy and styles are user-facing in both catalogs', asy
 
   for (const file of [
     'domains/concept/ConceptCustomTrays.tsx',
+    'domains/concept/CustomTrayPanel.tsx',
+    'domains/concept/CustomTrayMenu.tsx',
     'domains/concept/concept-custom-trays.css',
   ]) {
     assert.doesNotMatch(await readModule(file), BANNED, `${file} contains wording that must stay out of the UI`);

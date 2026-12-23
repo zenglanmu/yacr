@@ -424,6 +424,8 @@ test('Manage Trays lists every tray and wires real New/Rename/Delete/visibility 
 
 test('custom tray windows render panels, drag, clamp, raise, hide and drop panels', async () => {
   const source = await readModule('domains/concept/ConceptCustomTrays.tsx');
+  const panelView = await readModule('domains/concept/CustomTrayPanel.tsx');
+  const menu = await readModule('domains/concept/CustomTrayMenu.tsx');
   assert.match(source, /export function ConceptCustomTrays\(\)/);
   assert.match(source, /import '\.\/concept-custom-trays\.css';/);
   assert.match(source, /subscribeConceptTrayLayout/);
@@ -444,11 +446,17 @@ test('custom tray windows render panels, drag, clamp, raise, hide and drop panel
   assert.match(source, /onDrop=/);
   assert.match(source, /moveConceptPanelBetweenTrays\(dragId, tray\.id\)/);
   assert.match(source, /markConceptTrayPanelDropHandled\(\)/);
-  assert.match(source, /<Body panel=\{panel\} \/>/);
+  assert.match(panelView, /<Body panel=\{panel\} \/>/);
   assert.match(source, /concept\.traywindow\.close/);
   assert.match(source, /concept\.traywindow\.drag_hint/);
-  assert.match(source, /concept\.traywindow\.panel_drag_hint/);
+  assert.match(panelView, /concept\.traywindow\.panel_drag_hint/);
+  assert.match(panelView, /className="concept-tray__panel-head"/);
+  assert.match(panelView, /onDragStart=\{event => \{/);
+  assert.match(panelView, /onDragOver=\{event => onDragOver\(event, panel\.id\)\}/);
+  assert.match(panelView, /onDrop=\{event => onDrop\(event, panel\.id\)\}/);
   assert.doesNotMatch(source, /createPortal/);
+  assert.doesNotMatch(panelView, /createPortal/);
+  assert.doesNotMatch(menu, /createPortal/);
 
   const css = await readModule('domains/concept/concept-custom-trays.css');
   assert.match(css, /\.concept-floating-trays\.concept-custom-trays \{\s*z-index:\s*61;/);
@@ -557,18 +565,19 @@ test('custom tray reorder helpers are safe for empty, single-panel and hidden pa
 
 test('custom tray windows wire in-tray drag reorder and Alt+Arrow movement', async () => {
   const source = await readModule('domains/concept/ConceptCustomTrays.tsx');
+  const panelView = await readModule('domains/concept/CustomTrayPanel.tsx');
   assert.match(source, /reorderConceptCustomTrayPanel\(tray\.id, active, targetId, position\)/);
   assert.match(source, /moveConceptCustomTrayPanel\(tray\.id, id, event\.key === 'ArrowUp' \? -1 : 1\)/);
   assert.match(source, /beginConceptTrayPanelDrag\(id, tray\.id\)/);
   assert.match(source, /activeConceptTrayPanelDragSource\(\) !== tray\.id/);
-  assert.match(source, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
+  assert.match(panelView, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
   assert.match(source, /event\.altKey/);
-  assert.match(source, /onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/);
-  assert.match(source, /data-dragging=\{dragging \? 'true' : undefined\}/);
-  assert.match(source, /data-drop=\{dropPosition \?\? undefined\}/);
-  assert.match(source, /concept-traymanager__drag-source/);
-  assert.match(source, /concept-traymanager__drop-before/);
-  assert.match(source, /concept-traymanager__drop-after/);
+  assert.match(panelView, /onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/);
+  assert.match(panelView, /data-dragging=\{dragging \? 'true' : undefined\}/);
+  assert.match(panelView, /data-drop=\{dropPosition \?\? undefined\}/);
+  assert.match(panelView, /concept-traymanager__drag-source/);
+  assert.match(panelView, /concept-traymanager__drop-before/);
+  assert.match(panelView, /concept-traymanager__drop-after/);
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /onPointerDown=\{onPointerDown\}/);
   assert.match(source, /onClick=\{\(\) => setConceptTrayVisible\(tray\.id, false\)\}/);
@@ -667,6 +676,8 @@ test('New Tray is no longer pending and the tray copy is bilingual and user-faci
     'domains/concept/tray-drag.ts',
     'domains/concept/tray-names.ts',
     'domains/concept/ConceptCustomTrays.tsx',
+    'domains/concept/CustomTrayPanel.tsx',
+    'domains/concept/CustomTrayMenu.tsx',
     'domains/concept/concept-custom-trays.css',
     'domains/concept/ManageTraysDialog.tsx',
     'domains/concept/ManageTraysChrome.tsx',

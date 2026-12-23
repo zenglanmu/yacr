@@ -239,14 +239,17 @@ test('serialize/parse roundtrips dock sides and tolerates old or invalid values'
 
 test('floating tray host renders only floating trays and the docked rail only docked visible ones', async () => {
   const floatingHost = await readModule('domains/concept/ConceptCustomTrays.tsx');
+  const floatingMenu = await readModule('domains/concept/CustomTrayMenu.tsx');
   assert.match(floatingHost, /export function CustomTrayPanel\(/);
   assert.match(floatingHost, /tray\.visible && tray\.dock === null/);
   assert.match(floatingHost, /tray\.dock === null && !layout\.trayStack\.includes\(tray\.id\)/);
-  assert.match(floatingHost, /setConceptTrayDock\(tray\.id, entry\.dock\)/);
-  assert.match(floatingHost, /data-dock=\{entry\.dock \?\? 'float'\}/);
-  assert.match(floatingHost, /aria-current=\{tray\.dock === entry\.dock \? 'true' : undefined\}/);
-  assert.match(floatingHost, /concept\.tray\.dock_float/);
+  assert.match(floatingHost, /setConceptTrayDock\(tray\.id, dock\)/);
+  assert.match(floatingMenu, /onSelectDock\(entry\.dock\)/);
+  assert.match(floatingMenu, /data-dock=\{entry\.dock \?\? 'float'\}/);
+  assert.match(floatingMenu, /aria-current=\{tray\.dock === entry\.dock \? 'true' : undefined\}/);
+  assert.match(floatingMenu, /concept\.tray\.dock_float/);
   assert.doesNotMatch(floatingHost, /createPortal/);
+  assert.doesNotMatch(floatingMenu, /createPortal/);
 
   const rail = await readModule('domains/concept/ConceptDockedTrays.tsx');
   assert.match(rail, /import \{ CustomTrayPanel \} from '\.\/ConceptCustomTrays\.tsx';/);
@@ -372,6 +375,8 @@ test('dock copy is bilingual, key-consistent and free of branding and developmen
     'domains/concept/tray-layout.ts',
     'domains/concept/tray-storage.ts',
     'domains/concept/ConceptCustomTrays.tsx',
+    'domains/concept/CustomTrayPanel.tsx',
+    'domains/concept/CustomTrayMenu.tsx',
     'domains/concept/ConceptDockedTrays.tsx',
     'domains/concept/concept-docked-trays.css',
     'domains/concept/ManageTraysDialog.tsx',
