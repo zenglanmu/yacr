@@ -52,6 +52,7 @@ test('a busy store or any open editor, confirmation or colour draft blocks the k
 
 test('the panel binds the keys to the row name button only and reuses the existing form transitions', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
 
   // The helper is imported from the tags module and called once.
   assert.ok(source.includes('conceptTagRowKeyAction,'));
@@ -87,26 +88,28 @@ test('the panel binds the keys to the row name button only and reuses the existi
   assert.ok(!handler.includes('deleteLayer'));
   assert.ok(!handler.includes('renameLayer'));
   assert.equal(source.split('rowNameKeyDown').length - 1, 2,
-    'handler definition plus one binding on the row name button');
-  assert.ok(source.includes('onKeyDown={event => rowNameKeyDown(layer, event)}'));
+    'handler definition plus one pass to the row name button');
+  assert.ok(source.includes('onNameKeyDown={event => rowNameKeyDown(layer, event)}'));
 
   // The binding lives on the name button, not on the row or its other controls.
-  const nameAt = source.indexOf('className="concept-tags__name"');
+  assert.ok(row.includes('onKeyDown={onNameKeyDown}'));
+  const nameAt = row.indexOf('className="concept-tags__name"');
   assert.ok(nameAt > 0);
-  const nameStart = source.lastIndexOf('<button', nameAt);
-  const nameEnd = source.indexOf('</button>', nameAt);
-  const nameButton = source.slice(nameStart, nameEnd);
+  const nameStart = row.lastIndexOf('<button', nameAt);
+  const nameEnd = row.indexOf('</button>', nameAt);
+  const nameButton = row.slice(nameStart, nameEnd);
   assert.ok(nameButton.includes('aria-keyshortcuts="F2 Delete"'));
-  assert.ok(nameButton.includes('onKeyDown={event => rowNameKeyDown(layer, event)}'));
+  assert.ok(nameButton.includes('onKeyDown={onNameKeyDown}'));
   assert.ok(nameButton.includes("t('concept.tags.row_keys_hint')"));
   assert.ok(nameButton.includes("t('concept.tags.rename_hint', { name: layer.name })"));
-  assert.ok(nameButton.includes('onDoubleClick'));
-  assert.ok(nameButton.includes('conceptTagsBeginRename(previous, layer.name)'));
-  assert.ok(nameButton.includes('disabled={state.busy}'));
+  assert.ok(nameButton.includes('onDoubleClick={onNameDoubleClick}'));
+  assert.ok(nameButton.includes('disabled={busy}'));
+  assert.ok(source.includes('conceptTagsBeginRename(previous, layer.name)'));
+  assert.ok(source.includes('onNameDoubleClick={() => {'));
 
-  const rowAt = source.indexOf('className="concept-tags__row"');
+  const rowAt = row.indexOf('className="concept-tags__row"');
   assert.ok(rowAt > 0);
-  const rowOpen = source.slice(source.lastIndexOf('<div', rowAt), source.indexOf('>', rowAt) + 1);
+  const rowOpen = row.slice(row.lastIndexOf('<div', rowAt), row.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'), 'the row itself carries no key handler');
   // The eye, swatch, linetype select and action buttons stay untouched.
   for (const marker of [
@@ -115,15 +118,18 @@ test('the panel binds the keys to the row name button only and reuses the existi
     'className="concept-tags__linetype"',
     'className="concept-tags__action"',
   ]) {
-    const at = source.indexOf(marker);
+    const at = row.indexOf(marker);
     assert.ok(at > 0, marker);
     assert.notEqual(at, nameAt);
   }
-  assert.ok(!source.includes('onKeyDown={rowNameKeyDown'));
+  assert.ok(!row.includes('onKeyDown={rowNameKeyDown'));
 
   // Only the rows the search leaves visible reach the name button.
-  assert.ok(source.indexOf('rows.map(layer =>') < nameAt);
+  const rowsAt = source.indexOf('rows.map(layer =>');
+  const rowComponentAt = source.indexOf('<TagsPanelRow');
+  assert.ok(rowsAt > 0 && rowComponentAt > rowsAt, 'filtered rows feed the row component');
   assert.ok(source.indexOf('const rows = conceptTagsFilterRows(state.layers, query);') > 0);
+  assert.ok(row.includes('data-tag-name={layer.name}'));
 
   // A rename or confirmation opened from the keyboard is still the one open
   // draft: the existing transitions close the other editor.
@@ -142,6 +148,7 @@ test('the panel binds the keys to the row name button only and reuses the existi
 
 test('the existing pointer, search, colour, linetype and confirmation controls stay intact', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
   for (const needle of [
     "import './concept-tags.css';",
     'store.createLayer(name)',
@@ -160,16 +167,18 @@ test('the existing pointer, search, colour, linetype and confirmation controls s
     'conceptTagsBeginRename',
     'conceptTagsEndRename',
     'type="search"',
-    'className="concept-tags__linetype"',
-    'className="concept-tags__swatch"',
-    'className="concept-tags__eye"',
-    'aria-current={layer.name === current ? \'true\' : undefined}',
     'role="table"',
     "t('concept.tags.delete_confirm', { name: removing })",
     "t('concept.tags.delete_yes')",
     "t('concept.tags.delete_no')",
-    'onDoubleClick',
   ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    'className="concept-tags__linetype"',
+    'className="concept-tags__swatch"',
+    'className="concept-tags__eye"',
+    'aria-current={layer.name === current ? \'true\' : undefined}',
+    'onDoubleClick={onNameDoubleClick}',
+  ]) assert.ok(row.includes(needle), needle);
 
   // The confirmation bar keeps its own buttons and never becomes an immediate
   // delete; the trash button still opens it.

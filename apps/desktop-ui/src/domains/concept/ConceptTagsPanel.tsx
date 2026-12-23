@@ -65,6 +65,8 @@ import type {
   ConceptTagsFormState,
   ConceptTagLinetypeField,
 } from './tags.ts';
+import { TagsColorEditor } from './TagsColorEditor.tsx';
+import { TagsPanelRow } from './TagsPanelRow.tsx';
 
 let conceptTags: LayersStore | null = null;
 
@@ -211,6 +213,18 @@ export function ConceptTagsPanel() {
     if (ack.kind === 'ok') setForm(previous => conceptTagsEndRename(previous));
   };
 
+  const renameFieldKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (composing(event)) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void submitRename();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setForm(previous => conceptTagsEndRename(previous));
+    }
+  };
+
   /** Run the confirmed delete; the host's refusal stays on the panel's alert line. */
   const confirmRemove = async (name: string) => {
     if (state.busy) return;
@@ -267,6 +281,13 @@ export function ConceptTagsPanel() {
   const closeColorEditor = () => {
     if (state.busy || applyingColor.current) return;
     setColorDraft(null);
+  };
+
+  const colorEditorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeColorEditor();
   };
 
   const colorFieldKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -444,162 +465,38 @@ export function ConceptTagsPanel() {
               : null;
             const linetype = conceptTagLinetypeField(linetypeOptions, layer.linetype);
             return (
-              <div
+              <TagsPanelRow
                 key={layer.name}
-                className="concept-tags__row"
-                role="row"
-                aria-current={layer.name === current ? 'true' : undefined}
-                data-editing={renameDraft !== null ? 'true' : undefined}
-              >
-                <div role="cell" className="concept-tags__cell concept-tags__cell--eye">
-                  <button
-                    type="button"
-                    className="concept-tags__eye"
-                    aria-pressed={layer.visible}
-                    aria-label={t('concept.tags.toggle', { name: layer.name })}
-                    title={layer.visible ? t('concept.tags.visible') : t('concept.tags.hidden')}
-                    disabled={state.busy}
-                    onClick={() => {
-                      void store.setVisible(layer.name, toggledVisibility(layer));
-                    }}
-                  >
-                    <Icon name={layer.visible ? 'eye' : 'eyeOff'} size={14} />
-                  </button>
-                </div>
-                <div role="cell" className="concept-tags__cell concept-tags__cell--name">
-                  {layer.name === current ? (
-                    <span
-                      className="concept-tags__current"
-                      title={t('concept.tags.current_mark')}
-                      aria-label={t('concept.tags.current_mark')}
-                    >
-                      <Icon name="check" size={11} />
-                    </span>
-                  ) : null}
-                  {renameDraft !== null ? (
-                    <input
-                      ref={renameField}
-                      className="concept-tags__rename"
-                      type="text"
-                      value={renameDraft.text}
-                      aria-label={t('concept.tags.rename', { name: layer.name })}
-                      readOnly={state.busy}
-                      onChange={event => {
-                        const value = event.currentTarget.value;
-                        setForm(previous => conceptTagsRenameText(previous, value));
-                      }}
-                      onKeyDown={event => {
-                        if (composing(event)) return;
-                        if (event.key === 'Enter') {
-                          event.preventDefault();
-                          void submitRename();
-                        } else if (event.key === 'Escape') {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setForm(previous => conceptTagsEndRename(previous));
-                        }
-                      }}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      className="concept-tags__name"
-                      data-tag-name={layer.name}
-                      title={`${t('concept.tags.rename_hint', { name: layer.name })} · ${t('concept.tags.row_keys_hint')} · ${t('concept.tags.name_nav_hint')}`}
-                      aria-keyshortcuts="F2 Delete"
-                      disabled={state.busy}
-                      onDoubleClick={() => {
-                        setColorDraft(null);
-                        setForm(previous => conceptTagsBeginRename(previous, layer.name));
-                      }}
-                      onKeyDown={event => rowNameKeyDown(layer, event)}
-                    >
-                      {layer.name}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    ref={node => { swatchRefs.current[layer.name] = node; }}
-                    className="concept-tags__swatch"
-                    data-empty={layer.color.rgb === '' ? 'true' : undefined}
-                    style={layer.color.rgb !== '' ? { background: layer.color.rgb } : undefined}
-                    aria-label={t('concept.tags.color_edit', { name: layer.name })}
-                    title={t('concept.tags.color_edit', { name: layer.name })}
-                    aria-expanded={colorLayer === layer.name}
-                    aria-controls={colorLayer === layer.name ? 'concept-tags-color-editor' : undefined}
-                    disabled={state.busy}
-                    onClick={() => openColorEditor(layer)}
-                  />
-                </div>
-                <div role="cell" className="concept-tags__cell concept-tags__cell--dashes">
-                  <select
-                    className="concept-tags__linetype"
-                    aria-label={t('concept.tags.linetype_label', { name: layer.name })}
-                    title={linetype.editable
-                      ? t('concept.tags.linetype_edit', { name: layer.name })
-                      : t('concept.tags.linetype_unavailable')}
-                    data-unavailable={linetype.editable ? undefined : 'true'}
-                    value={linetype.selected}
-                    disabled={state.busy || !linetype.editable}
-                    onChange={event => {
-                      const value = event.currentTarget.value;
-                      void submitLinetype(layer, linetype, value);
-                    }}
-                  >
-                    {linetype.selected === '' ? (
-                      <option value="" disabled>
-                        {t('concept.tags.linetype_none')}
-                      </option>
-                    ) : null}
-                    {linetype.displayOnly ? (
-                      <option value={linetype.current} disabled>{linetype.current}</option>
-                    ) : null}
-                    {linetype.options.map(option => (
-                      <option key={option} value={option}>{option}</option>
-                    ))}
-                  </select>
-                </div>
-                <div role="cell" className="concept-tags__cell concept-tags__cell--actions">
-                  <button
-                    type="button"
-                    className="concept-tags__action"
-                    aria-label={t('concept.tags.make_current', { name: layer.name })}
-                    title={layer.name === current
-                      ? t('concept.tags.already_current', { name: layer.name })
-                      : t('concept.tags.make_current', { name: layer.name })}
-                    disabled={state.busy || layer.name === current}
-                    onClick={() => makeCurrent(layer)}
-                  >
-                    <Icon name="dot" size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    className="concept-tags__action"
-                    aria-label={t('concept.tags.rename', { name: layer.name })}
-                    title={t('concept.tags.rename', { name: layer.name })}
-                    disabled={state.busy}
-                    onClick={() => {
-                      setColorDraft(null);
-                      setForm(previous => conceptTagsBeginRename(previous, layer.name));
-                    }}
-                  >
-                    <Icon name="pencil" size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    className="concept-tags__action"
-                    aria-label={t('concept.tags.delete', { name: layer.name })}
-                    title={t('concept.tags.delete', { name: layer.name })}
-                    disabled={state.busy}
-                    onClick={() => {
-                      setColorDraft(null);
-                      setForm(previous => conceptTagsRequestRemove(previous, layer.name));
-                    }}
-                  >
-                    <Icon name="trash" size={12} />
-                  </button>
-                </div>
-              </div>
+                layer={layer}
+                current={current}
+                busy={state.busy}
+                renameText={renameDraft === null ? null : renameDraft.text}
+                linetype={linetype}
+                colorEditing={colorLayer === layer.name}
+                renameRef={renameField}
+                swatchRef={node => { swatchRefs.current[layer.name] = node; }}
+                onToggleVisible={() => {
+                  void store.setVisible(layer.name, toggledVisibility(layer));
+                }}
+                onRenameText={text => setForm(previous => conceptTagsRenameText(previous, text))}
+                onRenameKeyDown={renameFieldKeyDown}
+                onNameDoubleClick={() => {
+                  setColorDraft(null);
+                  setForm(previous => conceptTagsBeginRename(previous, layer.name));
+                }}
+                onNameKeyDown={event => rowNameKeyDown(layer, event)}
+                onOpenColor={() => openColorEditor(layer)}
+                onLinetypeChange={value => { void submitLinetype(layer, linetype, value); }}
+                onMakeCurrent={() => makeCurrent(layer)}
+                onRename={() => {
+                  setColorDraft(null);
+                  setForm(previous => conceptTagsBeginRename(previous, layer.name));
+                }}
+                onDelete={() => {
+                  setColorDraft(null);
+                  setForm(previous => conceptTagsRequestRemove(previous, layer.name));
+                }}
+              />
             );
           })}
         </div>
@@ -619,104 +516,32 @@ export function ConceptTagsPanel() {
         ) : null}
       </div>
       {colorDraft !== null ? (
-        <div
-          id="concept-tags-color-editor"
-          className="concept-tags__color"
-          role="group"
-          aria-label={t('concept.tags.color_edit', { name: colorDraft.layer })}
-          onKeyDown={event => {
-            if (event.key !== 'Escape' || event.defaultPrevented) return;
-            event.preventDefault();
-            event.stopPropagation();
-            closeColorEditor();
+        <TagsColorEditor
+          draft={colorDraft}
+          pickerValue={colorPicker}
+          plan={colorPlan}
+          busy={state.busy}
+          fieldRef={colorField}
+          onPickHex={value => {
+            setColorDraft(previous => previous === null
+              ? null
+              : conceptTagsColorPickHex(previous, value));
           }}
-        >
-          <div className="concept-tags__color-title">
-            {t('concept.tags.color_title', { name: colorDraft.layer })}
-          </div>
-          <div className="concept-tags__color-row">
-            <span className="concept-tags__color-label">{t('concept.tags.color_hex')}</span>
-            <input
-              type="color"
-              className="concept-tags__color-native"
-              value={colorPicker}
-              disabled={state.busy}
-              aria-label={t('concept.tags.color_pick', { name: colorDraft.layer })}
-              aria-describedby="concept-tags-color-hint"
-              title={t('concept.tags.color_pick', { name: colorDraft.layer })}
-              onChange={event => {
-                const value = event.currentTarget.value;
-                setColorDraft(previous => previous === null
-                  ? null
-                  : conceptTagsColorPickHex(previous, value));
-              }}
-              onKeyDown={colorFieldKeyDown}
-            />
-            <input
-              ref={colorField}
-              type="text"
-              className="concept-tags__color-hex"
-              value={colorDraft.hexText}
-              placeholder={t('concept.tags.color_hex_placeholder')}
-              aria-label={t('concept.tags.color_hex')}
-              aria-describedby="concept-tags-color-hint"
-              readOnly={state.busy}
-              onChange={event => {
-                const value = event.currentTarget.value;
-                setColorDraft(previous => previous === null
-                  ? null
-                  : conceptTagsColorText(previous, 'hex', value));
-              }}
-              onKeyDown={colorFieldKeyDown}
-            />
-          </div>
-          <div className="concept-tags__color-row">
-            <span className="concept-tags__color-label">{t('concept.tags.color_aci')}</span>
-            <input
-              type="text"
-              className="concept-tags__color-aci"
-              value={colorDraft.aciText}
-              placeholder={t('concept.tags.color_aci_placeholder')}
-              aria-label={t('concept.tags.color_aci')}
-              aria-describedby="concept-tags-color-hint"
-              readOnly={state.busy}
-              onChange={event => {
-                const value = event.currentTarget.value;
-                setColorDraft(previous => previous === null
-                  ? null
-                  : conceptTagsColorText(previous, 'aci', value));
-              }}
-              onKeyDown={colorFieldKeyDown}
-            />
-          </div>
-          <p id="concept-tags-color-hint" className="concept-tags__color-hint">
-            {t('concept.tags.color_hint')}
-          </p>
-          {colorDraft.errorKey !== null ? (
-            <p className="concept-tags__color-error" role="alert">{t(colorDraft.errorKey)}</p>
-          ) : null}
-          <div className="concept-tags__color-buttons">
-            <button
-              type="button"
-              className="concept-tags__confirm-yes concept-tags__color-apply"
-              disabled={state.busy || (colorPlan !== null && colorPlan.kind === 'noop')}
-              title={colorPlan !== null && colorPlan.kind === 'noop'
-                ? t('concept.tags.color_no_change')
-                : undefined}
-              onClick={() => { void submitColor(); }}
-            >
-              {t('concept.tags.color_apply')}
-            </button>
-            <button
-              type="button"
-              className="concept-tags__confirm-no concept-tags__color-cancel"
-              disabled={state.busy}
-              onClick={() => setColorDraft(null)}
-            >
-              {t('concept.tags.color_cancel')}
-            </button>
-          </div>
-        </div>
+          onHexText={value => {
+            setColorDraft(previous => previous === null
+              ? null
+              : conceptTagsColorText(previous, 'hex', value));
+          }}
+          onAciText={value => {
+            setColorDraft(previous => previous === null
+              ? null
+              : conceptTagsColorText(previous, 'aci', value));
+          }}
+          onFieldKeyDown={colorFieldKeyDown}
+          onApply={() => { void submitColor(); }}
+          onCancel={() => setColorDraft(null)}
+          onGroupKeyDown={colorEditorKeyDown}
+        />
       ) : null}
       {removing !== null ? (
         <div

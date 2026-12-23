@@ -303,6 +303,7 @@ test('the store single-flight guard refuses a second linetype write and sends on
 
 test('the panel wires search and linetype editing through the real store and keeps the old actions', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
   for (const needle of [
     'const linetypeOptions = currentProperties?.linetypeOptions;',
     'const rows = conceptTagsFilterRows(state.layers, query);',
@@ -318,16 +319,6 @@ test('the panel wires search and linetype editing through the real store and kee
     "aria-label={t('concept.tags.search')}",
     "t('concept.tags.search_clear')",
     "t('concept.tags.search_empty', { query: trimmedQuery })",
-    '<select',
-    'className="concept-tags__linetype"',
-    "aria-label={t('concept.tags.linetype_label', { name: layer.name })}",
-    'title={linetype.editable',
-    "t('concept.tags.linetype_unavailable')",
-    "t('concept.tags.linetype_none')",
-    'value={linetype.selected}',
-    'disabled={state.busy || !linetype.editable}',
-    'data-unavailable={linetype.editable ? undefined',
-    'option value={linetype.current} disabled>{linetype.current}</option>',
     'disabled={state.busy}',
     'role="alert"',
     'conceptTagsMessage(t, state.error, form.draftError)',
@@ -339,9 +330,23 @@ test('the panel wires search and linetype editing through the real store and kee
     'conceptTagsBeginRename',
     'conceptTagsRequestRemove(previous, layer.name)',
     'conceptTagsCancelRemove',
-    "aria-current={layer.name === current ? 'true' : undefined}",
     'role="table"',
+    'onLinetypeChange={value => { void submitLinetype(layer, linetype, value); }}',
   ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    '<select',
+    'className="concept-tags__linetype"',
+    "aria-label={t('concept.tags.linetype_label', { name: layer.name })}",
+    'title={linetype.editable',
+    "t('concept.tags.linetype_unavailable')",
+    "t('concept.tags.linetype_none')",
+    'value={linetype.selected}',
+    'disabled={busy || !linetype.editable}',
+    'data-unavailable={linetype.editable ? undefined',
+    'option value={linetype.current} disabled>{linetype.current}</option>',
+    'onChange={event => { onLinetypeChange(event.currentTarget.value); }}',
+    "aria-current={layer.name === current ? 'true' : undefined}",
+  ]) assert.ok(row.includes(needle), needle);
 
   assert.equal(source.split('store.setProperty').length - 1, 2,
     'the colour and linetype writes, both through the store');

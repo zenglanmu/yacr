@@ -196,6 +196,7 @@ test('a refused tag write keeps the host rows and reports the host reason', asyn
 
 test('the panel wires every real write and sends delete only after confirmation', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
   const needed = [
     "import './concept-tags.css';",
     'store.createLayer(name)',
@@ -203,9 +204,6 @@ test('the panel wires every real write and sends delete only after confirmation'
     'store.deleteLayer(name)',
     'store.setActive(layer.name)',
     'store.setVisible(layer.name, toggledVisibility(layer))',
-    'aria-pressed={layer.visible}',
-    'layer.color.rgb',
-    'onDoubleClick',
     'conceptTagsBeginRename',
     'conceptTagsRequestRemove(previous, layer.name)',
     'conceptTagsCancelRemove',
@@ -213,13 +211,18 @@ test('the panel wires every real write and sends delete only after confirmation'
     "event.key === 'Escape'",
     'composing(event)',
     'disabled={state.busy',
-    "aria-current={layer.name === current ? 'true' : undefined}",
     'role="table"',
     'conceptTagsMessage(t, state.error, form.draftError)',
     'conceptTagsEmptyState(state)',
     'conceptTagNameProblem(name)',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    'aria-pressed={layer.visible}',
+    'layer.color.rgb',
+    'onDoubleClick={onNameDoubleClick}',
+    "aria-current={layer.name === current ? 'true' : undefined}",
+  ]) assert.ok(row.includes(needle), needle);
 
   // The delete write exists exactly once and lives in the confirmed handler,
   // never in the trash button's click.

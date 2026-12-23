@@ -336,6 +336,8 @@ test('the store single-flight guard refuses a second colour write and sends one 
 
 test('the panel sends colour through the store path only and keeps every existing action', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
+  const editor = await readModule('domains/concept/TagsColorEditor.tsx');
   for (const needle of [
     "store.setProperty(plan.layer, 'color', plan.value)",
     'conceptTagsColorPlan(colorDraft)',
@@ -346,19 +348,35 @@ test('the panel sends colour through the store path only and keeps every existin
     'conceptTagsColorPickHex(previous, value)',
     'conceptTagsColorDraftError',
     'conceptTagsColorPickerValue(colorDraft)',
-    'colorDraft.errorKey',
-    'type="color"',
-    "aria-label={t('concept.tags.color_edit', { name: layer.name })}",
-    'aria-expanded={colorLayer === layer.name}',
-    'role="group"',
-    'role="alert"',
     'if (state.busy) return;',
     'if (state.busy || applyingColor.current || colorDraft === null) return;',
     "event.key === 'Escape'",
     'event.stopPropagation()',
     'setColorDraft(null)',
-    "title={colorPlan !== null && colorPlan.kind === 'noop'",
+    'draft={colorDraft}',
+    'pickerValue={colorPicker}',
+    'plan={colorPlan}',
+    'colorEditing={colorLayer === layer.name}',
+    'onApply={() => { void submitColor(); }}',
+    'onCancel={() => setColorDraft(null)}',
   ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    "aria-label={t('concept.tags.color_edit', { name: layer.name })}",
+    'aria-expanded={colorEditing}',
+    "aria-controls={colorEditing ? 'concept-tags-color-editor' : undefined}",
+  ]) assert.ok(row.includes(needle), needle);
+  for (const needle of [
+    'draft.errorKey',
+    'type="color"',
+    'role="group"',
+    'role="alert"',
+    "title={plan !== null && plan.kind === 'noop'",
+    'disabled={busy || (plan !== null && plan.kind === \'noop\')}',
+    'value={draft.hexText}',
+    'value={draft.aciText}',
+    "t('concept.tags.color_apply')",
+    "t('concept.tags.color_cancel')",
+  ]) assert.ok(editor.includes(needle), needle);
 
   assert.equal(source.split('store.setProperty').length - 1, 2,
     'the colour and linetype writes, both through the store');
@@ -390,14 +408,16 @@ test('the panel sends colour through the store path only and keeps every existin
     'store.deleteLayer(name)',
     'store.setActive(layer.name)',
     'store.setVisible(layer.name, toggledVisibility(layer))',
-    'aria-pressed={layer.visible}',
-    'onDoubleClick',
     'conceptTagsBeginRename',
     'conceptTagsRequestRemove(previous, layer.name)',
     'conceptTagsCancelRemove',
     'role="table"',
-    "aria-current={layer.name === current ? 'true' : undefined}",
   ]) assert.ok(source.includes(needle), needle);
+  for (const needle of [
+    'aria-pressed={layer.visible}',
+    'onDoubleClick={onNameDoubleClick}',
+    "aria-current={layer.name === current ? 'true' : undefined}",
+  ]) assert.ok(row.includes(needle), needle);
   assert.equal(source.split('store.deleteLayer').length - 1, 1);
 });
 

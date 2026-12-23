@@ -273,6 +273,7 @@ test('the Tags copy is bilingual, honest about tags-as-layers, and names no prod
 
 test('the body renders every state from the store, never a fabricated row', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
   assert.ok(source.includes("documentLabel === null"));
   assert.ok(source.includes("t('concept.tags.no_document')"));
   assert.ok(source.includes("empty === 'loading'"));
@@ -281,9 +282,9 @@ test('the body renders every state from the store, never a fabricated row', asyn
   assert.ok(source.includes("empty === 'empty'"));
   assert.ok(source.includes("t('concept.tags.empty')"));
   assert.ok(source.includes('role="alert"'));
-  assert.ok(source.includes("aria-pressed={layer.visible}"));
-  assert.ok(source.includes("concept.tags.visible"));
-  assert.ok(source.includes("concept.tags.hidden"));
-  assert.ok(source.includes("layer.name === current ? 'true' : undefined"));
+  assert.ok(row.includes("aria-pressed={layer.visible}"));
+  assert.ok(row.includes("concept.tags.visible"));
+  assert.ok(row.includes("concept.tags.hidden"));
+  assert.ok(row.includes("layer.name === current ? 'true' : undefined"));
   assert.ok(source.includes('state.layers'), 'rows come from the store state');
 });

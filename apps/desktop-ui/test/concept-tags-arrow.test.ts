@@ -102,6 +102,8 @@ test('IME, modifier chords and open editors or confirmations keep navigation ine
 
 test('the panel wires navigation to the enabled row name buttons only', async () => {
   const source = await readModule('domains/concept/ConceptTagsPanel.tsx');
+  const row = await readModule('domains/concept/TagsPanelRow.tsx');
+  const editor = await readModule('domains/concept/TagsColorEditor.tsx');
 
   assert.ok(source.includes('conceptTagNameNavigation,'));
   assert.ok(source.includes('function composing(event: React.KeyboardEvent<Element>): boolean {'));
@@ -161,18 +163,19 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
   // The name button carries the desktop-only data attribute, title hint, the
   // existing shortcut list and the same single key binding; native activation
   // stays untouched (no onClick, no click dispatch).
-  const nameAt = source.indexOf('className="concept-tags__name"');
+  const nameAt = row.indexOf('className="concept-tags__name"');
   assert.ok(nameAt > 0);
-  const nameStart = source.lastIndexOf('<button', nameAt);
-  const nameEnd = source.indexOf('</button>', nameAt);
-  const nameButton = source.slice(nameStart, nameEnd);
+  const nameStart = row.lastIndexOf('<button', nameAt);
+  const nameEnd = row.indexOf('</button>', nameAt);
+  const nameButton = row.slice(nameStart, nameEnd);
   assert.ok(nameButton.includes('data-tag-name={layer.name}'));
   assert.ok(nameButton.includes('aria-keyshortcuts="F2 Delete"'));
-  assert.ok(nameButton.includes('onKeyDown={event => rowNameKeyDown(layer, event)}'));
+  assert.ok(nameButton.includes('onKeyDown={onNameKeyDown}'));
+  assert.ok(source.includes('onNameKeyDown={event => rowNameKeyDown(layer, event)}'));
   assert.ok(nameButton.includes("t('concept.tags.name_nav_hint')"));
   assert.ok(nameButton.includes("t('concept.tags.row_keys_hint')"));
-  assert.ok(nameButton.includes('onDoubleClick'));
-  assert.ok(nameButton.includes('disabled={state.busy}'));
+  assert.ok(nameButton.includes('onDoubleClick={onNameDoubleClick}'));
+  assert.ok(nameButton.includes('disabled={busy}'));
   assert.ok(!nameButton.includes('onClick'), 'Enter/Space keep the native button behavior');
   assert.ok(!nameButton.includes('.click('));
 
@@ -180,10 +183,13 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
   const listAt = source.indexOf('className="concept-tags__list"');
   const listOpen = source.slice(source.lastIndexOf('<div', listAt), source.indexOf('>', listAt) + 1);
   assert.ok(!listOpen.includes('onKeyDown'));
-  const rowAt = source.indexOf('className="concept-tags__row"');
-  const rowOpen = source.slice(source.lastIndexOf('<div', rowAt), source.indexOf('>', rowAt) + 1);
+  const rowAt = row.indexOf('className="concept-tags__row"');
+  assert.ok(rowAt > 0);
+  const rowOpen = row.slice(row.lastIndexOf('<div', rowAt), row.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'));
-  assert.equal(source.split('onKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 1);
+  assert.equal(source.split('onKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 0);
+  assert.equal(source.split('onNameKeyDown={event => rowNameKeyDown(layer, event)}').length - 1, 1);
+  assert.equal(row.split('onKeyDown={onNameKeyDown}').length - 1, 1);
   assert.ok(!source.includes('cad_command'), 'no new host command or IPC name');
   assert.ok(!source.includes('runCommand'), 'no command dispatch from navigation');
 
@@ -209,12 +215,13 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
     'conceptTagsCancelRemove',
     'conceptTagsBeginRename',
     'conceptTagsEndRename',
-    'aria-current={layer.name === current ? \'true\' : undefined}',
   ]) {
     assert.ok(source.includes(needle), needle);
   }
+  assert.ok(row.includes("aria-current={layer.name === current ? 'true' : undefined}"));
   assert.ok(source.includes('className="concept-tags__confirm"'));
-  assert.ok(source.includes('className="concept-tags__color"'));
+  assert.ok(source.includes('<TagsColorEditor'));
+  assert.ok(editor.includes('className="concept-tags__color"'));
   assert.ok(source.includes('role="table"'));
 });
 
