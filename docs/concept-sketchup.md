@@ -755,3 +755,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Scenes 播放间隔拆分**：播放间隔控件/本地偏好生命周期抽到 `ScenePlayInterval.tsx`
   （`ScenePlayInterval` + `useScenePlayInterval`）；`ConceptScenesPanel.tsx` 925→845
   行，播放 timer/队列/停止仍留 ScenesBody；DOM/aria/行为不变。
+
+### 6.30 第三十一轮（2026-12-23）
+
+- **Scenes 行键盘**：行主按钮聚焦时 F2 进入现有 inline 重命名（任意真实行、仅 active
+  rekey）；Delete 仅进入现有删除确认（不直接删，另一行确认时替换）；守卫输入/确认/重命名/
+  菜单/IME/修饰键/busy/playing；aria-keyshortcuts 按可用性；无新命令/IPC。
+- **Tags 行键盘**：名称按钮聚焦时 F2 进入现有行内重命名、Delete 进入现有删除确认
+  （不直接删；已有其它行确认时忽略）；纯 helper 处理键位/修饰键/IME/守卫；title 合并
+  快捷键提示；无 store 旁路/IPC/新存储。
