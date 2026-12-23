@@ -1056,3 +1056,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **结构拆分（行为不变）**：`ConceptScenesPanel.tsx` 628→538 行，行菜单/删除确认状态与
   打开/关闭/动作/focus 抽到 `useScenePanelMenu.ts`（254 行，两个 hook）；共享读取/命令
   漏斗/播放 hook/重命名/拖拽/DOM/导出保持。
+
+### 6.69 第七十轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptCustomTrays.tsx` 532→385 行，菜单状态/placement/
+  dismissal/键盘/focus/动作抽到 `useCustomTrayMenu.ts`（225 行）；
+  `ConceptScenesPanel.tsx` 538→479 行，名称/重命名编辑器抽到 `useScenePanelRename.ts`
+  （134 行）；共享读取/命令/播放/菜单/拖拽/DOM/导出保持。
