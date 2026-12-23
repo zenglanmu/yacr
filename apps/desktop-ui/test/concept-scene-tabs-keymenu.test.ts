@@ -20,6 +20,7 @@ import {
 import { placeContextMenu } from '../src/commands/context-menu.ts';
 
 const TABS = 'domains/concept/ConceptSceneTabs.tsx';
+const HOOK = 'domains/concept/useSceneTabMenu.ts';
 const MENU = 'domains/concept/SceneTabContextMenu.tsx';
 const CSS = 'domains/concept/concept-scene-tabs.css';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|宿主|\bhost\b/i;
@@ -91,15 +92,16 @@ test('the tab menu opens only with an available tab, no editor and no open menu'
 
 test('the tab button opens the existing tab menu from a real button rect', async () => {
   const source = await readModule(TABS);
+  const hook = await readModule(HOOK);
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
-  const helper = keyboardOpenSlice(source);
+  const helper = keyboardOpenSlice(hook);
 
   for (const needle of [
     'sceneTabContextMenuKey(',
     'sceneTabMenuAllowed({',
     'sceneTabMenuAnchor(',
   ]) {
-    assert.ok(source.includes(needle), `tabs import/use ${needle}`);
+    assert.ok(hook.includes(needle), `tabs import/use ${needle}`);
   }
   // The pure key mapping gets the real event facts: IME guard and all four
   // modifiers, so only the documented gestures pass.
@@ -117,7 +119,7 @@ test('the tab button opens the existing tab menu from a real button rect', async
   for (const gateField of [
     'busy,',
     'restoreDisabled,',
-    'renaming: rename !== null,',
+    'renaming,',
     'menuOpen: menu !== null,',
   ]) {
     assert.ok(helper.includes(gateField), `gate ${gateField}`);
@@ -183,14 +185,14 @@ test('the tab button opens the existing tab menu from a real button rect', async
   assert.ok(!addBranch.includes('openTabMenuByKey'));
 
   // The mouse path keeps its own coordinates and guards.
-  const openBody = source.slice(
-    source.indexOf('const openTabMenu ='),
-    source.indexOf('const dismissTabMenu ='),
+  const openBody = hook.slice(
+    hook.indexOf('const openTabMenu ='),
+    hook.indexOf('const dismissTabMenu ='),
   );
   for (const needle of [
     'event.preventDefault();',
     'event.stopPropagation();',
-    'if (restoreDisabled || rename !== null) return;',
+    'if (restoreDisabled || renaming) return;',
     'clearRestoreTimer();',
     'setMenu({',
     'x: event.clientX,',
@@ -204,16 +206,20 @@ test('the tab button opens the existing tab menu from a real button rect', async
 
 test('the keyboard entry adds no state, command, IPC or persistence site', async () => {
   const source = await readModule(TABS);
+  const hook = await readModule(HOOK);
   const menu = await readModule(MENU);
-  assert.equal((source.match(/\buseState\b/g) ?? []).length, 7, 'no new state hook in the strip body');
+  assert.equal((source.match(/\buseState\b/g) ?? []).length, 6, 'no new state hook in the strip body');
+  assert.equal((hook.match(/\buseState\b/g) ?? []).length, 2, 'menu hook keeps only its one state owner');
   assert.equal((menu.match(/\buseState\b/g) ?? []).length, 3, 'overlay keeps only placement and active-row state');
   assert.equal(
-    ((source + menu).match(/useState[(<]/g) ?? []).length,
+    ((source + hook + menu).match(/useState[(<]/g) ?? []).length,
     8,
-    'no new state hook across the strip body and its overlay',
+    'no new state hook across the strip body, menu hook and overlay',
   );
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!hook.includes('shell.submitCommand('));
+  assert.ok(!hook.includes('readScenes(invoke)'));
   const code = source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
@@ -225,6 +231,7 @@ test('the keyboard entry adds no state, command, IPC or persistence site', async
 
 test('the existing tab menu actions, keyboard, focus and aria stay unchanged', async () => {
   const source = await readModule(TABS);
+  const hook = await readModule(HOOK);
   const menu = await readModule(MENU);
 
   // Focus returns to the stored trigger through the existing dismiss path,
@@ -234,9 +241,9 @@ test('the existing tab menu actions, keyboard, focus and aria stay unchanged', a
     'setMenu(null);',
     'if (restoreFocus) trigger?.focus?.({ preventScroll: true });',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
-  assert.equal(source.split('if (restoreFocus) trigger?.focus?.({ preventScroll: true });').length - 1, 1);
+  assert.equal(hook.split('if (restoreFocus) trigger?.focus?.({ preventScroll: true });').length - 1, 1);
   // Menu traversal/aria/outside dismissal stays in the overlay module.
   for (const needle of [
     "if (key === 'Escape' || key === 'Tab')",
@@ -258,9 +265,9 @@ test('the existing tab menu actions, keyboard, focus and aria stay unchanged', a
   }
   // The menu model still offers the same four tab actions, and the delete
   // phase still requires its own confirm item before dispatch.
-  const runBody = source.slice(
-    source.indexOf('const runTabMenu ='),
-    source.indexOf('return (', source.indexOf('const runTabMenu =')),
+  const runBody = hook.slice(
+    hook.indexOf('const runTabMenu ='),
+    hook.indexOf('return {', hook.indexOf('const runTabMenu =')),
   );
   for (const needle of [
     "if (current.phase === 'confirmDelete') {",
@@ -278,8 +285,8 @@ test('the existing tab menu actions, keyboard, focus and aria stay unchanged', a
   ]) {
     assert.ok(runBody.includes(needle), needle);
   }
-  assert.ok(!keyboardOpenSlice(source).includes('submitAction('));
-  assert.ok(!keyboardOpenSlice(source).includes('setConfirmDelete('));
+  assert.ok(!keyboardOpenSlice(hook).includes('submitAction('));
+  assert.ok(!keyboardOpenSlice(hook).includes('setConfirmDelete('));
 });
 
 test('the Scene Tabs copy and stylesheet stay neutral and bilingual', async () => {

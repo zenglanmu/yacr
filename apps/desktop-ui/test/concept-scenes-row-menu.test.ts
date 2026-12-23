@@ -583,16 +583,17 @@ test('the existing delete confirmation strip and Scene Tabs menu do not regress'
   }
 
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const tabMenuHook = await readModule('domains/concept/useSceneTabMenu.ts');
   const tabStrip = await readModule('domains/concept/SceneTabStrip.tsx');
   const tabMenu = await readModule('domains/concept/SceneTabContextMenu.tsx');
   for (const needle of [
     'buildSceneTabMenu,',
     'sceneTabDeleteConfirmMenu,',
-    'if (restoreDisabled || rename !== null) return;',
+    'if (restoreDisabled || renaming) return;',
     'const runTabMenu =',
     "setMenu({ ...current, phase: 'confirmDelete' });",
   ]) {
-    assert.ok(tabs.includes(needle), needle);
+    assert.ok(tabMenuHook.includes(needle), needle);
   }
   assert.ok(
     tabStrip.includes('onContextMenu={event => { openTabMenu(scene.name, event); }}'),

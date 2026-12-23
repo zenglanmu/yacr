@@ -15,10 +15,11 @@
 // confirming step. The active tab lives in the shared chrome-local store.
 //
 // The display-only tab strip and message row live in `SceneTabStrip.tsx`; the
-// context-menu overlay in `SceneTabContextMenu.tsx`. This module owns every
-// state owner, ref, effect, host read, command funnel, focus return and
-// keyboard/menu handler.
-import React, {
+// context-menu overlay in `SceneTabContextMenu.tsx`; the controlled menu
+// state, model and handlers in `useSceneTabMenu.ts`. This module keeps the read
+// state, pending action, problem, inline rename, refresh nonce, host read,
+// command funnel and keyboard handler.
+import {
   useEffect,
   useRef,
   useState,
@@ -47,7 +48,6 @@ import {
 } from './scenes-panel.ts';
 import type { SceneRenameProblem } from './scenes-panel.ts';
 import {
-  buildSceneTabMenu,
   findSceneName,
   nextSceneName,
   sceneNameForCommand,
@@ -55,25 +55,19 @@ import {
   sceneRenameStoredName,
   sceneRestoreCommand,
   sceneSaveCommand,
-  sceneTabDeleteConfirmMenu,
   sceneTabClickIntent,
-  sceneTabContextMenuKey,
-  sceneTabMenuAllowed,
-  sceneTabMenuAnchor,
   sceneTabsBaseline,
   sceneTabsTransition,
   sceneTabsVisible,
-  SCENE_TAB_MENU_CONFIRM_ITEMS,
-  SCENE_TAB_MENU_ITEMS,
   SCENE_TAB_CLICK_DELAY_MS,
 } from './scene-tabs.ts';
 import type {
-  SceneTabMenuItem,
   SceneTabsActionFailure,
   SceneTabsBaseline,
 } from './scene-tabs.ts';
 import { SceneTabContextMenu } from './SceneTabContextMenu.tsx';
 import { SceneTabStrip, SceneTabsMessage } from './SceneTabStrip.tsx';
+import { useSceneTabMenu } from './useSceneTabMenu.ts';
 
 interface SceneTabsData {
   readonly phase: 'idle' | 'loading' | 'ready' | 'error';
@@ -106,15 +100,6 @@ interface SceneRenameEdit {
   readonly problem: SceneRenameProblem | null;
 }
 
-interface SceneTabMenuState {
-  /** The stored name of the real row this menu belongs to. */
-  readonly rowName: string;
-  readonly x: number;
-  readonly y: number;
-  readonly phase: 'main' | 'confirmDelete';
-  readonly trigger: HTMLButtonElement | null;
-}
-
 export function ConceptSceneTabs() {
   const { t } = useI18n();
   const shell = useShell();
@@ -134,7 +119,6 @@ export function ConceptSceneTabs() {
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<SceneTabsProblem | null>(null);
   const [rename, setRename] = useState<SceneRenameEdit | null>(null);
-  const [menu, setMenu] = useState<SceneTabMenuState | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
@@ -158,6 +142,12 @@ export function ConceptSceneTabs() {
   const busy = pending !== null || shell.pending;
   const renameFrom = rename?.from ?? null;
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const scenes = data.answer?.scenes ?? [];
+  const canScene = shell.canCommand('SCENE');
+  const addDisabled = !canScene || busy || data.phase !== 'ready';
+  const restoreDisabled = !canScene || busy;
+  const loading = data.phase === 'idle' || data.phase === 'loading';
+  const ready = data.phase === 'ready' && data.answer !== null;
 
   // A failed rename keeps its field open; put focus back so Enter can retry
   // and Escape can cancel without reaching for the mouse.
@@ -326,13 +316,28 @@ export function ConceptSceneTabs() {
     if (!data.answer.scenes.some(scene => scene.name === rename.from)) setRename(null);
   }, [rename, pending, data]);
 
-  // A row deleted or renamed elsewhere closes its menu; an in-flight delete
-  // keeps it out of the way because its run path closed the menu first.
-  useEffect(() => {
-    if (menu === null) return;
-    if (data.phase !== 'ready' || data.answer === null) return;
-    if (!data.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);
-  }, [menu, data]);
+  const {
+    menu,
+    setMenu,
+    menuRow,
+    menuModel,
+    openTabMenu,
+    openTabMenuByKey,
+    dismissTabMenu,
+    runTabMenu,
+  } = useSceneTabMenu({
+    data,
+    scenes,
+    active,
+    canScene,
+    busy,
+    ready,
+    restoreDisabled,
+    renaming: rename !== null,
+    clearRestoreTimer,
+    submitAction: (kind, name) => submitAction(kind, name),
+    beginRename: name => beginRename(name),
+  });
 
   /** Dispatch one real `SCENE` line and record the pre-submit snapshot. */
   const submitAction = (
@@ -388,34 +393,6 @@ export function ConceptSceneTabs() {
 
   if (!visible) return null;
 
-  const scenes = data.answer?.scenes ?? [];
-  const canScene = shell.canCommand('SCENE');
-  const addDisabled = !canScene || busy || data.phase !== 'ready';
-  const restoreDisabled = !canScene || busy;
-  const loading = data.phase === 'idle' || data.phase === 'loading';
-  const ready = data.phase === 'ready' && data.answer !== null;
-  const menuRow = menu === null
-    ? null
-    : (scenes.find(scene => scene.name === menu.rowName) ?? null);
-  const menuModel = menu !== null && menuRow !== null
-    ? menu.phase === 'confirmDelete'
-      ? sceneTabDeleteConfirmMenu({
-        name: menuRow.name,
-        activeName: active,
-        canScene,
-        busy,
-        ready,
-        renaming: rename !== null,
-      })
-      : buildSceneTabMenu({
-        name: menuRow.name,
-        activeName: active,
-        canScene,
-        busy,
-        ready,
-        renaming: rename !== null,
-      })
-    : null;
   const menuMessage = menu !== null && menuRow !== null && menu.phase === 'confirmDelete'
     ? t('concept.scene_tabs.delete_confirm', { name: menuRow.name })
     : null;
@@ -478,92 +455,6 @@ export function ConceptSceneTabs() {
     const existing = scenes.map(scene => scene.name);
     const name = nextSceneName(existing, t('concept.scene_tabs.default_name'));
     submitAction('save', name);
-  };
-  // Shift+F10 / ContextMenu on a focused tab button open the same controlled
-  // tab menu as a right-click, anchored at that button's own painted box.
-  // Only the tab button itself answers; IME composition, modified variants and
-  // every other key fall through. A recognized gesture is consumed even when
-  // the gate refuses it, so plain F10 and the browser menu never see it.
-  const openTabMenuByKey = (name: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {
-    const key = sceneTabContextMenuKey(
-      event.key,
-      event.nativeEvent.isComposing || event.keyCode === 229,
-      { ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey },
-    );
-    if (key === null || event.target !== event.currentTarget) return false;
-    if (!event.currentTarget.classList.contains('concept-scene-tabs__tab')) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    const allowed = sceneTabMenuAllowed({
-      busy,
-      restoreDisabled,
-      renaming: rename !== null,
-      menuOpen: menu !== null,
-    });
-    if (!allowed) return true;
-    const anchor = sceneTabMenuAnchor(event.currentTarget.getBoundingClientRect());
-    clearRestoreTimer();
-    setMenu({
-      rowName: name,
-      x: anchor.x,
-      y: anchor.y,
-      phase: 'main',
-      trigger: event.currentTarget,
-    });
-    return true;
-  };
-  const openTabMenu = (name: string, event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (restoreDisabled || rename !== null) return;
-    clearRestoreTimer();
-    setMenu({
-      rowName: name,
-      x: event.clientX,
-      y: event.clientY,
-      phase: 'main',
-      trigger: event.currentTarget,
-    });
-  };
-  const dismissTabMenu = (restoreFocus: boolean) => {
-    const trigger = menu?.trigger ?? null;
-    setMenu(null);
-    if (restoreFocus) trigger?.focus?.({ preventScroll: true });
-  };
-  const runTabMenu = (item: SceneTabMenuItem) => {
-    const current = menu;
-    const row = menuRow;
-    if (current === null || row === null) {
-      setMenu(null);
-      return;
-    }
-    if (current.phase === 'confirmDelete') {
-      dismissTabMenu(true);
-      if (item.id === SCENE_TAB_MENU_CONFIRM_ITEMS.confirm) {
-        submitAction('delete', row.name);
-      }
-      return;
-    }
-    switch (item.id) {
-      case SCENE_TAB_MENU_ITEMS.restore:
-        dismissTabMenu(true);
-        submitAction('restore', row.name);
-        break;
-      case SCENE_TAB_MENU_ITEMS.update:
-        dismissTabMenu(true);
-        submitAction('update', row.name);
-        break;
-      case SCENE_TAB_MENU_ITEMS.rename:
-        setMenu(null);
-        beginRename(row.name);
-        break;
-      case SCENE_TAB_MENU_ITEMS.delete:
-        setMenu({ ...current, phase: 'confirmDelete' });
-        break;
-      default:
-        setMenu(null);
-        break;
-    }
   };
 
   return (

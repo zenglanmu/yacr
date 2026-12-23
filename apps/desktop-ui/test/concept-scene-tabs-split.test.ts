@@ -1,9 +1,10 @@
 // Concept Scene Tabs display split structure (round 182).
 //
 // The strip body keeps every shared state owner (read data, pending action,
-// problem, inline rename, context menu, refresh nonce), the refs, the effects,
-// the host read, the active-scene store, the command funnel, the focus return
-// and the tab/window keyboard handlers. The tab list, the inline rename field,
+// problem, inline rename, refresh nonce), the refs, the effects, the host read,
+// the active-scene store, the command funnel and the tab/window keyboard
+// handlers; the controlled tab menu state, model and handlers live in
+// `useSceneTabMenu.ts`. The tab list, the inline rename field,
 // the empty sentence, the add control and the message row live in a
 // display-only component driven purely by props and callbacks; this suite pins
 // that boundary, the named exports, the exact import set, the no-cycle rule and
@@ -14,6 +15,7 @@ import { readCatalog, readModule } from './helpers.ts';
 
 const TABS = 'domains/concept/ConceptSceneTabs.tsx';
 const STRIP = 'domains/concept/SceneTabStrip.tsx';
+const HOOK = 'domains/concept/useSceneTabMenu.ts';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|\bpending\b|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
 const CODE_BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
 
@@ -241,6 +243,7 @@ test('the split view imports only its display boundary and has no cycle back', a
 test('the views are display-only and the strip body keeps every state owner and handler', async () => {
   const tabs = await readModule(TABS);
   const strip = await readModule(STRIP);
+  const hook = await readModule(HOOK);
 
   // No state, refs, effects, stores, shell, commands, IPC, storage, listeners
   // or global DOM access in the display view.
@@ -260,13 +263,13 @@ test('the views are display-only and the strip body keeps every state owner and 
     assert.ok(!strip.includes(forbidden), `strip view must not contain ${forbidden}`);
   }
 
-  // Every shared state owner, ref, effect and handler stays in the strip body.
+  // Every shared state owner, ref, effect and handler stays in the strip body
+  // or its tab menu hook; the display view owns none of them.
   for (const needle of [
     "const [data, setData] = useState<SceneTabsData>({ phase: 'idle', answer: null, reason: '' });",
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<SceneTabsProblem | null>(null);',
     'const [rename, setRename] = useState<SceneRenameEdit | null>(null);',
-    'const [menu, setMenu] = useState<SceneTabMenuState | null>(null);',
     'const [refreshNonce, setRefreshNonce] = useState(0);',
     'const pendingRef = useRef<PendingSceneAction | null>(null);',
     'const readSequenceRef = useRef(0);',
@@ -289,34 +292,49 @@ test('the views are display-only and the strip body keeps every state owner and 
     'const changeRenameDraft = (value: string) => {',
     'const renameBlur = () => {',
     'const addScene = () => {',
-    'const openTabMenuByKey = (name: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
-    'const openTabMenu = (name: string, event: React.MouseEvent<HTMLButtonElement>) => {',
-    'const dismissTabMenu = (restoreFocus: boolean) => {',
-    'const runTabMenu = (item: SceneTabMenuItem) => {',
-    'const menuRow = menu === null',
     'const menuMessage = menu !== null && menuRow !== null',
-    'const menuModel = menu !== null && menuRow !== null',
     'renameInputRef.current?.focus();',
     'window.setTimeout(',
     'window.clearTimeout(',
     'if (pendingRef.current === null) cancelRename();',
     'restoreActionRef.current = submitAction;',
-    'sceneTabMenuAllowed({',
-    'sceneTabMenuAnchor(event.currentTarget.getBoundingClientRect())',
-    'const trigger = menu?.trigger ?? null;',
-    'if (restoreFocus) trigger?.focus?.({ preventScroll: true });',
     'shell.submitCommand(command)',
     'if (!visible) return null;',
   ]) {
     assert.ok(tabs.includes(needle), needle);
   }
 
-  assert.equal((tabs.match(/\buseState(?:<|\()/g) ?? []).length, 6, 'six body state owners');
+  // The controlled tab menu state, model and handlers live in their hook.
+  for (const needle of [
+    'const [menu, setMenu] = useState<SceneTabMenuState | null>(null);',
+    'const openTabMenuByKey = (name: string, event: KeyboardEvent<HTMLButtonElement>): boolean => {',
+    'const openTabMenu = (name: string, event: MouseEvent<HTMLButtonElement>) => {',
+    'const dismissTabMenu = (restoreFocus: boolean) => {',
+    'const runTabMenu = (item: SceneTabMenuItem) => {',
+    'const menuRow = menu === null',
+    'const menuModel = menu !== null && menuRow !== null',
+    'sceneTabMenuAllowed({',
+    'sceneTabMenuAnchor(event.currentTarget.getBoundingClientRect())',
+    'const trigger = menu?.trigger ?? null;',
+    'if (restoreFocus) trigger?.focus?.({ preventScroll: true });',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
+  }
+  assert.ok(tabs.includes("import { useSceneTabMenu } from './useSceneTabMenu.ts';"));
+  assert.equal(tabs.split('useSceneTabMenu(').length - 1, 1, 'the body calls the hook once');
+  assert.ok(!tabs.includes('export function useSceneTabMenu('));
+  assert.ok(!hook.includes('shell.submitCommand('));
+  assert.ok(!hook.includes('readScenes(invoke)'));
+
+  assert.equal((tabs.match(/\buseState(?:<|\()/g) ?? []).length, 5, 'five body state owners');
+  assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 1, 'one menu state owner');
   assert.equal((tabs.match(/\buseRef(?:<|\()/g) ?? []).length, 5, 'five body refs');
-  assert.equal((tabs.match(/\buseEffect\(/g) ?? []).length, 8, 'eight body effects');
+  assert.equal((tabs.match(/\buseEffect\(/g) ?? []).length, 7, 'seven body effects');
+  assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 1, 'one menu close effect');
   assert.equal((tabs.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'one active-store read');
   assert.equal(
     (tabs.match(/\buseState(?:<|\()/g) ?? []).length
+      + (hook.match(/\buseState(?:<|\()/g) ?? []).length
       + (strip.match(/\buseState(?:<|\()/g) ?? []).length,
     6,
     'the split keeps exactly the six existing state components',
@@ -328,14 +346,21 @@ test('the views are display-only and the strip body keeps every state owner and 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const tabs = await readModule(TABS);
   const strip = await readModule(STRIP);
+  const hook = await readModule(HOOK);
 
   const tabLines = physicalLines(tabs);
   const stripLines = physicalLines(strip);
-  assert.ok(tabLines >= 520 && tabLines <= 620, `ConceptSceneTabs.tsx is ${tabLines} lines`);
+  const hookLines = physicalLines(hook);
+  assert.ok(tabLines >= 480 && tabLines <= 560, `ConceptSceneTabs.tsx is ${tabLines} lines`);
   assert.ok(stripLines > 0 && stripLines <= 1000, `SceneTabStrip.tsx is ${stripLines} lines`);
+  assert.ok(hookLines > 0 && hookLines <= 1000, `useSceneTabMenu.ts is ${hookLines} lines`);
   assert.ok(tabLines < 1000, 'strip body under the code-file ceiling');
 
-  for (const [name, source] of [['ConceptSceneTabs.tsx', tabs], ['SceneTabStrip.tsx', strip]] as const) {
+  for (const [name, source] of [
+    ['ConceptSceneTabs.tsx', tabs],
+    ['SceneTabStrip.tsx', strip],
+    ['useSceneTabMenu.ts', hook],
+  ] as const) {
     assert.ok(!/[\u4e00-\u9fff]/.test(source), `${name}: no hardcoded CJK copy`);
     assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/, `${name}: no brand or year`);
     assert.doesNotMatch(withoutComments(source), CODE_BANNED, `${name}: no brand or development wording`);
@@ -348,7 +373,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
-  for (const source of [tabs, strip]) {
+  for (const source of [tabs, strip, hook]) {
     for (const match of source.matchAll(/\bt\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size > 0, 'the strip renders catalog copy');

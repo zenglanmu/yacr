@@ -1,13 +1,13 @@
 // Concept Scene Tabs context-menu overlay split structure (round 175).
 //
 // The strip body keeps every piece of shared state (read state, pending action,
-// problem, inline rename, menu anchor/model, pending restore click, pending
-// window timer and the shared active-scene store) plus the menu open, dismiss
-// and run handlers. The menu overlay lives in its own module and only renders
-// the shared menu surface and its placement, keyboard traversal and dismissal
-// behaviour. This suite pins that module boundary, the exports and the import
-// chain so neither file grows back across the ceiling or imports the other
-// cyclically.
+// problem, inline rename, pending restore click, pending window timer and the
+// shared active-scene store); the controlled menu state, model and the menu
+// open, dismiss and run handlers live in `useSceneTabMenu.ts`. The menu overlay
+// lives in its own module and only renders the shared menu surface and its
+// placement, keyboard traversal and dismissal behaviour. This suite pins that
+// module boundary, the exports and the import chain so neither file grows back
+// across the ceiling or imports the other cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -15,11 +15,13 @@ import { readModule } from './helpers.ts';
 const TABS = 'domains/concept/ConceptSceneTabs.tsx';
 const STRIP = 'domains/concept/SceneTabStrip.tsx';
 const MENU = 'domains/concept/SceneTabContextMenu.tsx';
+const HOOK = 'domains/concept/useSceneTabMenu.ts';
 
 test('the Scene Tabs strip keeps its public entry and mounts the extracted tab menu', async () => {
   const tabs = await readModule(TABS);
   const strip = await readModule(STRIP);
   const menu = await readModule(MENU);
+  const hook = await readModule(HOOK);
   const shell = await readModule('shell/ShellChrome.tsx');
 
   // The host entry keeps its named export and the shell still mounts it.
@@ -96,29 +98,32 @@ test('the Scene Tabs strip keeps its public entry and mounts the extracted tab m
   assert.ok(!menu.includes('openTabMenuByKey'));
   assert.ok(!menu.includes('dismissTabMenu'));
   assert.ok(!menu.includes('runTabMenu'));
-  assert.ok(tabs.includes('const menuModel = menu !== null && menuRow !== null'));
-  assert.ok(tabs.includes('const runTabMenu = (item: SceneTabMenuItem) => {'));
+  assert.ok(hook.includes('const menuModel = menu !== null && menuRow !== null'));
+  assert.ok(hook.includes('const runTabMenu = (item: SceneTabMenuItem) => {'));
   assert.ok(strip.includes('role="tablist"'));
-  assert.ok(tabs.includes('const openTabMenu ='));
-  assert.ok(tabs.includes('const openTabMenuByKey ='));
-  assert.ok(tabs.includes('const dismissTabMenu ='));
+  assert.ok(hook.includes('const openTabMenu ='));
+  assert.ok(hook.includes('const openTabMenuByKey ='));
+  assert.ok(hook.includes('const dismissTabMenu ='));
   assert.equal(tabs.split('<SceneTabContextMenu').length - 1, 1, 'one render site');
 
-  // All three files stay under the code-file ceiling; the strip body keeps the
-  // agreed round-182 headroom and the display views stay small.
+  // All four files stay under the code-file ceiling; the strip body keeps the
+  // agreed headroom and the hook and display views stay small.
   const tabLines = tabs.split('\n').length;
   const stripLines = strip.split('\n').length;
   const menuLines = menu.split('\n').length;
-  assert.ok(tabLines >= 520 && tabLines <= 620, `strip body ${tabLines} lines within 520-620`);
+  const hookLines = hook.split('\n').length;
+  assert.ok(tabLines >= 480 && tabLines <= 560, `strip body ${tabLines} lines within 480-560`);
   assert.ok(tabLines < 1000, 'strip body under the code-file ceiling');
   assert.ok(stripLines > 0 && stripLines < 1000, `tab strip view ${stripLines} lines under the ceiling`);
   assert.ok(menuLines < 1000, `overlay ${menuLines} lines under the code-file ceiling`);
+  assert.ok(hookLines > 0 && hookLines < 1000, `menu hook ${hookLines} lines under the code-file ceiling`);
 });
 
-test('the body keeps the shared menu state and the overlay only owns placement', async () => {
+test('the hook keeps the shared menu state and the overlay only owns placement', async () => {
   const tabs = await readModule(TABS);
   const strip = await readModule(STRIP);
   const menu = await readModule(MENU);
+  const hook = await readModule(HOOK);
 
   // The overlay owns only its placement and active-row index state.
   const menuStateCalls = (menu.match(/useState[(<]/g) ?? []).length;
@@ -132,17 +137,19 @@ test('the body keeps the shared menu state and the overlay only owns placement',
   assert.ok(!menu.includes('setMenu'), 'overlay never owns the menu anchor state');
   assert.ok(!menu.includes('menuModel'), 'overlay never builds the menu model');
   const bodyStateCalls = (tabs.match(/useState[(<]/g) ?? []).length;
-  assert.equal(bodyStateCalls, 6, 'strip body keeps read, action, editor and menu state');
+  assert.equal(bodyStateCalls, 5, 'strip body keeps read, action and editor state');
+  const hookStateCalls = (hook.match(/useState[(<]/g) ?? []).length;
+  assert.equal(hookStateCalls, 1, 'menu hook keeps the menu state');
   const stripStateCalls = (strip.match(/useState[(<]/g) ?? []).length;
   assert.equal(stripStateCalls, 0, 'tab strip view renders values handed to it');
 
-  // Every shared state owner, timer and ref stays in the body.
+  // Every shared state owner, timer and ref stays in the body; the menu state
+  // and its handlers live in the hook; the strip view renders values handed in.
   for (const needle of [
     'const [data, setData] = useState<SceneTabsData>',
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<SceneTabsProblem | null>(null);',
     'const [rename, setRename] = useState<SceneRenameEdit | null>(null);',
-    'const [menu, setMenu] = useState<SceneTabMenuState | null>(null);',
     'const [refreshNonce, setRefreshNonce] = useState(0);',
     'const pendingRef = useRef<PendingSceneAction | null>(null);',
     'const readSequenceRef = useRef(0);',
@@ -150,19 +157,24 @@ test('the body keeps the shared menu state and the overlay only owns placement',
     'const restoreActionRef = useRef<',
     'const renameInputRef = useRef<HTMLInputElement | null>(null);',
     'useSyncExternalStore(',
-    'const openTabMenu = (name: string, event: React.MouseEvent<HTMLButtonElement>) => {',
-    'const openTabMenuByKey = (name: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
-    'const dismissTabMenu = (restoreFocus: boolean) => {',
-    'const runTabMenu = (item: SceneTabMenuItem) => {',
     'const queueRestore = (name: string, detail: number) => {',
     'const beginRename = (name: string) => {',
     'const cancelRename = () => {',
     'const submitRename = () => {',
     'const submitAction = (',
-    'const menuRow = menu === null',
     'const menuMessage = menu !== null && menuRow !== null',
   ]) {
     assert.ok(tabs.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [menu, setMenu] = useState<SceneTabMenuState | null>(null);',
+    'const openTabMenu = (name: string, event: MouseEvent<HTMLButtonElement>) => {',
+    'const openTabMenuByKey = (name: string, event: KeyboardEvent<HTMLButtonElement>): boolean => {',
+    'const dismissTabMenu = (restoreFocus: boolean) => {',
+    'const runTabMenu = (item: SceneTabMenuItem) => {',
+    'const menuRow = menu === null',
+  ]) {
+    assert.ok(hook.includes(needle), needle);
   }
   assert.ok(!tabs.includes('useLayoutEffect'), 'overlay placement effect stays out of the body');
   assert.ok(!tabs.includes('useMemo'), 'overlay item derivation stays out of the body');
@@ -193,6 +205,7 @@ test('the body keeps the shared menu state and the overlay only owns placement',
 test('the menu state owner keeps every open, dismiss and run path', async () => {
   const tabs = await readModule(TABS);
   const menu = await readModule(MENU);
+  const hook = await readModule(HOOK);
 
   for (const needle of [
     'setMenu({',
@@ -209,10 +222,12 @@ test('the menu state owner keeps every open, dismiss and run path', async () => 
     'sceneTabMenuAllowed({',
     'sceneTabMenuAnchor(event.currentTarget.getBoundingClientRect())',
   ]) {
-    assert.ok(tabs.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
   assert.equal(tabs.split('shell.submitCommand(').length - 1, 1);
   assert.equal(tabs.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!hook.includes('shell.submitCommand('));
+  assert.ok(!hook.includes('readScenes(invoke)'));
 
   // The overlay still owns the surface keyboard/pointer contract; the body
   // owns focus return to the trigger and every dispatched command.

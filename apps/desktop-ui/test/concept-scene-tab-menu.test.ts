@@ -228,6 +228,7 @@ test('a confirmed delete clears only the deleted active scene from the shared st
 
 test('a real tab opens the controlled menu without restoring or changing active', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const hook = await readModule('domains/concept/useSceneTabMenu.ts');
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const overlay = await readModule('domains/concept/SceneTabContextMenu.tsx');
 
@@ -246,7 +247,7 @@ test('a real tab opens the controlled menu without restoring or changing active'
     'SCENE_TAB_MENU_CONFIRM_ITEMS,',
     'SCENE_TAB_MENU_ITEMS,',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
   for (const needle of [
     "import { sceneTabMenuItems } from './scene-tabs.ts';",
@@ -279,13 +280,13 @@ test('a real tab opens the controlled menu without restoring or changing active'
   assert.ok(addBranch.length > 0);
   assert.ok(!addBranch.includes('onContextMenu'));
 
-  const openBody = source.slice(
-    source.indexOf('const openTabMenu ='),
-    source.indexOf('const dismissTabMenu ='),
+  const openBody = hook.slice(
+    hook.indexOf('const openTabMenu ='),
+    hook.indexOf('const dismissTabMenu ='),
   );
   assert.ok(openBody.includes('event.preventDefault();'));
   assert.ok(openBody.includes('event.stopPropagation();'));
-  assert.ok(openBody.includes('if (restoreDisabled || rename !== null) return;'));
+  assert.ok(openBody.includes('if (restoreDisabled || renaming) return;'));
   assert.ok(openBody.includes('clearRestoreTimer();'));
   assert.ok(openBody.includes('setMenu({'));
   assert.ok(openBody.includes('rowName: name,'));
@@ -303,16 +304,16 @@ test('a real tab opens the controlled menu without restoring or changing active'
   // The menu reads a row that still exists in the fresh answer; a row that
   // disappeared closes its menu.
   assert.match(
-    source,
+    hook,
     /const menuRow = menu === null\s*\? null\s*: \(scenes\.find\(scene => scene\.name === menu\.rowName\) \?\? null\);/,
   );
   assert.ok(
-    source.includes('if (!data.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);'),
+    hook.includes('if (!data.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);'),
   );
   assert.ok(source.includes('menu !== null && menuRow !== null && menuModel !== null'));
-  assert.ok(source.includes('buildSceneTabMenu({'));
-  assert.ok(source.includes('sceneTabDeleteConfirmMenu({'));
-  assert.ok(source.includes('activeName: active,'));
+  assert.ok(hook.includes('buildSceneTabMenu({'));
+  assert.ok(hook.includes('sceneTabDeleteConfirmMenu({'));
+  assert.ok(hook.includes('activeName: active,'));
   assert.ok(source.includes('renaming: rename !== null,'));
   assert.ok(source.includes('label={t(\'concept.scene_tabs.menu_label\')}'));
   assert.ok(source.includes('onRun={runTabMenu}'));
@@ -328,9 +329,10 @@ test('a real tab opens the controlled menu without restoring or changing active'
 
 test('the tab menu keeps the shared keyboard, focus, placement and aria contract', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const hook = await readModule('domains/concept/useSceneTabMenu.ts');
   const overlay = await readModule('domains/concept/SceneTabContextMenu.tsx');
   // Focus restore to the stored trigger stays with the menu state owner.
-  assert.ok(source.includes('trigger?.focus?.({ preventScroll: true })'));
+  assert.ok(hook.includes('trigger?.focus?.({ preventScroll: true })'));
   const required = [
     'rootRef.current?.focus?.({ preventScroll: true })',
     'role="menu"',
@@ -358,7 +360,11 @@ test('the tab menu keeps the shared keyboard, focus, placement and aria contract
     'data-yacr-scene-tab-menu="row"',
   ];
   for (const needle of required) assert.ok(overlay.includes(needle), needle);
-  for (const [label, file] of [['tabs body', source], ['menu overlay', overlay]]) {
+  for (const [label, file] of [
+    ['tabs body', source],
+    ['menu hook', hook],
+    ['menu overlay', overlay],
+  ]) {
     assert.ok(!file.includes('concept-scene-tabs__menu-backdrop'), label);
     assert.ok(!file.includes('role="presentation"'), label);
   }
@@ -369,10 +375,11 @@ test('the tab menu keeps the shared keyboard, focus, placement and aria contract
 
 test('the menu run path reuses real handlers and only deletes after confirmation', async () => {
   const source = await readModule('domains/concept/ConceptSceneTabs.tsx');
+  const hook = await readModule('domains/concept/useSceneTabMenu.ts');
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
-  const runBody = source.slice(
-    source.indexOf('const runTabMenu ='),
-    source.indexOf('return (', source.indexOf('const runTabMenu =')),
+  const runBody = hook.slice(
+    hook.indexOf('const runTabMenu ='),
+    hook.indexOf('return {', hook.indexOf('const runTabMenu =')),
   );
   assert.ok(runBody.length > 0);
   for (const needle of [
@@ -391,9 +398,9 @@ test('the menu run path reuses real handlers and only deletes after confirmation
   assert.ok(!runBody.includes('renameActiveScene'));
   assert.ok(!runBody.includes('submitCommand'));
 
-  const confirmBranch = source.slice(
-    source.indexOf("if (current.phase === 'confirmDelete') {"),
-    source.indexOf('switch (item.id)', source.indexOf("if (current.phase === 'confirmDelete') {")),
+  const confirmBranch = hook.slice(
+    hook.indexOf("if (current.phase === 'confirmDelete') {"),
+    hook.indexOf('switch (item.id)', hook.indexOf("if (current.phase === 'confirmDelete') {")),
   );
   assert.ok(confirmBranch.includes('dismissTabMenu(true);'));
   assert.ok(confirmBranch.includes('if (item.id === SCENE_TAB_MENU_CONFIRM_ITEMS.confirm) {'));
@@ -416,6 +423,9 @@ test('the menu run path reuses real handlers and only deletes after confirmation
   // local scene persistence.
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!hook.includes('shell.submitCommand('));
+  assert.ok(!hook.includes('readScenes(invoke)'));
+  assert.ok(!hook.includes("invoke('"));
   // The file header names the predecessor `cad_command` site; scan the shipped
   // code (comments stripped) so only real calls count.
   const code = source
