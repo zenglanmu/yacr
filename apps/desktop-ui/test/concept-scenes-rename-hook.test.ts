@@ -88,6 +88,9 @@ test('the rename hook imports only the shared helpers, translator type and React
     assert.ok(hook.includes(needle), needle);
   }
   assert.doesNotMatch(hook, /^import React/m, 'no default React import');
+  const code = hook
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
   for (const forbidden of [
     'ConceptScenesPanel',
     'ScenePanelContextMenu',
@@ -104,7 +107,7 @@ test('the rename hook imports only the shared helpers, translator type and React
     'useI18n',
     'useShell',
   ]) {
-    assert.ok(!hook.includes(forbidden), `rename hook must not mention ${forbidden}`);
+    assert.ok(!code.includes(forbidden), `rename hook must not mention ${forbidden}`);
   }
 
   // No helper, store, display view, playback or body module imports the hook

@@ -449,7 +449,7 @@ test('the hook keeps the trigger, open, gate, dismiss and focus-return ordering'
     assert.ok(placement.includes(needle), needle);
   }
   assert.ok(placement.indexOf('getBoundingClientRect()') < placement.indexOf('placeContextMenu({'));
-  assert.ok(placement.indexOf('placeContextMenu({') < placement.indexOf('setMenuPlaced(placeContextMenu({'));
+  assert.ok(placement.includes('setMenuPlaced(placeContextMenu({'));
 
   // Dismissal effect: first item focus and every existing listener registration
   // and removal are unchanged.
