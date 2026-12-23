@@ -41,6 +41,7 @@ import {
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
+  isOutlinerRowMenuKey,
   outlinerCollapsibleKeys,
   outlinerEraseSelectionCommand,
   outlinerPanelRows,
@@ -59,6 +60,7 @@ import type {
   OutlinerAnswer,
   OutlinerMenuItem,
   OutlinerRow,
+  OutlinerRowMenuKeyModifiers,
 } from '../concept/outliner.ts';
 import { OutlinerRow as OutlinerRowView } from './outliner-row.tsx';
 import { OutlinerRowMenu } from './outliner-row-menu.tsx';
@@ -356,6 +358,35 @@ export function OutlinerBody() {
     const button = target.closest('button');
     return button === null || button.classList.contains('concept-outlinerpanel__name');
   };
+  // ContextMenu and Shift+F10 on the focused name button open the existing row
+  // menu at the button's left/bottom edge. The menu's own dismiss/run paths
+  // already restore focus to the trigger captured here.
+  const openRowMenuForKey = (
+    key: string,
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    composing: boolean,
+    modifiers: OutlinerRowMenuKeyModifiers,
+  ): boolean => {
+    if (!isOutlinerRowMenuKey(event.key, composing, modifiers, {
+      renaming: renaming !== null,
+      rowMenu: rowMenu !== null,
+    })) return false;
+    const row = rows.find(candidate => outlinerRowKey(candidate) === key);
+    if (row === undefined) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    // The same selection contract as a right-click: an unselected selectable
+    // row is selected through the one wire before its menu opens.
+    if (row.selectable && !selected.has(outlinerRowKey(row))) select(row, false);
+    const rect = event.currentTarget.getBoundingClientRect();
+    setRowMenu({
+      key: outlinerRowKey(row),
+      x: rect.left,
+      y: rect.bottom,
+      trigger: event.currentTarget,
+    });
+    return true;
+  };
   // Arrow Up/Down/Home/End move focus between the painted selectable row name
   // buttons. The list is read from the DOM at key time, so search filtering,
   // collapsed children, a rename field replacing its row's name and disabled
@@ -366,6 +397,14 @@ export function OutlinerBody() {
   // controls, the rename field and member spans keep their own keys.
   const outlinerRowNameKeyDown = (key: string, event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.defaultPrevented || event.target !== event.currentTarget) return;
+    const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+    const modifiers = {
+      ctrl: event.ctrlKey,
+      alt: event.altKey,
+      meta: event.metaKey,
+      shift: event.shiftKey,
+    };
+    if (openRowMenuForKey(key, event, composing, modifiers)) return;
     const scope = event.currentTarget.closest('.concept-outliner');
     const buttons = scope === null
       ? []
@@ -377,13 +416,8 @@ export function OutlinerBody() {
       keys,
       key,
       event.key,
-      event.nativeEvent.isComposing || event.keyCode === 229,
-      {
-        ctrl: event.ctrlKey,
-        alt: event.altKey,
-        meta: event.metaKey,
-        shift: event.shiftKey,
-      },
+      composing,
+      modifiers,
       { renaming: renaming !== null, rowMenu: rowMenu !== null },
     );
     if (!navigation.handled) return;

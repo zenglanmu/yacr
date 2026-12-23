@@ -245,6 +245,40 @@ export type {
   OutlinerRowNameNavigationKey,
 } from './outliner-navigation.ts';
 
+/** The modifier state of a row name key event. */
+export interface OutlinerRowMenuKeyModifiers {
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
+/** What is already open in the panel when a row menu key arrives. */
+export interface OutlinerRowMenuKeyGuards {
+  readonly renaming: boolean;
+  readonly rowMenu: boolean;
+}
+
+/**
+ * Whether a focused row name's key opens that row's context menu.
+ *
+ * Shift+F10 (with no Ctrl/Alt/Meta) and the dedicated ContextMenu key (with no
+ * modifier held) open the same row menu a right-click opens. IME composition,
+ * the inline rename editor and an already open row menu keep the key inert.
+ */
+export function isOutlinerRowMenuKey(
+  key: string,
+  composing: boolean,
+  modifiers: OutlinerRowMenuKeyModifiers,
+  guards: OutlinerRowMenuKeyGuards,
+): boolean {
+  if (composing) return false;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta) return false;
+  if (guards.renaming || guards.rowMenu) return false;
+  if (key === 'ContextMenu') return !modifiers.shift;
+  return key === 'F10' && modifiers.shift;
+}
+
 /** The row context menu's item ids, in rendering order (stable). */
 export const OUTLINER_MENU_ITEMS = Object.freeze({
   zoom: 'outliner.menu.zoom',

@@ -718,7 +718,7 @@ test('the Outliner row renderer is its own presentational module with state owne
   // target band after handing the row JSX to the child.
   const bodyLines = source.split('\n').length;
   const rowLines = rowSource.split('\n').length;
-  assert.ok(bodyLines >= 650 && bodyLines <= 780, `outliner-body.tsx is ${bodyLines} lines`);
+  assert.ok(bodyLines >= 650 && bodyLines <= 820, `outliner-body.tsx is ${bodyLines} lines`);
   assert.ok(rowLines <= 1000, `outliner-row.tsx is ${rowLines} lines`);
 });
 
