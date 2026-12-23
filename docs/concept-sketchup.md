@@ -895,3 +895,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **draft transitions 拆分**：`conceptPreferencesWrites` 移到
   `preferences-draft-transitions.ts`（237 行），`preferences-draft.ts` 697→631 行，
   导出/API/写入顺序兼容（新增 5 keys 在 theme 后）。
+
+### 6.48 第四十九轮（2026-12-23）
+
+- **Preferences > Drawing 选择/夹点/捕捉**：新增真实数值组：对象捕捉框
+  （`apertureSize` 1–50 px）、夹点大小（`gripSize` 1–255 px）、夹点显示上限
+  （`gripObjLimit` 0–32767 对象）、捕捉间距（`snapSpacing` >0–1,000,000）；严格类型/
+  范围/文本草稿解析、缺失禁用不猜、仅变化写/回读确认、失败保留/取消丢弃/Reset 保留；
+  transitions 拆出后写入顺序兼容；无新 host/Rust/IPC/存储 key。
