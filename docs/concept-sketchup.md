@@ -845,3 +845,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Components 列表焦点导航**：真实组件/块行支持 ArrowUp/Down/Home/End 本地焦点移动
   （只遍历有 tabIndex 的可插入行、搜索过滤后仅可见、disabled 行不参与、边界 clamp）；
   Enter/Space 维持原插入一次逻辑；不新增命令/IPC/状态。
+
+### 6.42 第四十三轮（2026-12-23）
+
+- **MaterialsPanel 拆分**：预览与 Select 网格/工具栏抽到 `MaterialsPreview.tsx` 与
+  `MaterialsGallery.tsx`，`MaterialsPanel.tsx` 851→699 行；共享状态/Edit 表单/命令/
+  网格键盘/hooks 仍留主体，DOM/文案/aria/CSS 零变更。
+- **preferences-draft 拆分**：设置词汇/类型/解析 helper 抽到
+  `preferences-draft-defaults.ts`（277 行），`preferences-draft.ts` 867→669 行；
+  58 个导出 API 兼容，writes 顺序/wire/Reset 语义不变。
