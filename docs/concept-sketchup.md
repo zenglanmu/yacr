@@ -885,3 +885,13 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `cad_set_setting('theme')` 并回读确认，确认后才 `applyConfirmedTheme` 应用；缺失/
   非法禁用不猜；Reset Workspace 保留；与 StylesPanel 即时主题开关共用同一 root setting；
   不新增 host/Rust/IPC/i18n/存储 key。
+
+### 6.47 第四十八轮（2026-12-23）
+
+- **Preferences > Drawing 显示辅助**：在“光标与网格”后新增真实“显示辅助”组：
+  UCS 图标（`axes`）、高亮选中对象（`selectionHighlight`）、捕捉标记（`snapHints`）、
+  对象捕捉（`snapEnabled`）、悬停预览（`hoverPreview`）5 个严格 boolean 复选；缺失
+  禁用不猜、仅变化写/回读确认、失败保留/取消丢弃/Reset 保留；复用 Options 文案/help。
+- **draft transitions 拆分**：`conceptPreferencesWrites` 移到
+  `preferences-draft-transitions.ts`（237 行），`preferences-draft.ts` 697→631 行，
+  导出/API/写入顺序兼容（新增 5 keys 在 theme 后）。
