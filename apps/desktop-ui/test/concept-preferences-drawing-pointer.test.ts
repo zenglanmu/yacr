@@ -498,6 +498,7 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
+  const draftSettings = await readModule('domains/concept/preferences-draft-settings.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const pointerSource = await readModule('domains/concept/preferences-draft-pointer.ts');
@@ -690,14 +691,15 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   ]) {
     assert.match(confirm, new RegExp(`${key}: 'concept\\.preferences\\.error\\.${key}'`));
   }
-  const plans = [draft, defaults, transitions, pointerSource].join('\n');
+  const plans = [draft, draftSettings, defaults, transitions, pointerSource].join('\n');
   assert.doesNotMatch(plans, /invoke\(|localStorage|sessionStorage/);
   assert.ok(page.split('\n').length < 1000, 'the Drawing page stays under the code-file ceiling');
-  assert.ok(draft.split('\n').length < 820, 'the draft stays below its split target');
+  assert.ok(draft.split('\n').length < 700, 'the draft stays below its split target');
   assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays under the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions stay under the code-file ceiling');
   assert.ok(settingsSource.split('\n').length < 1000, 'the settings helper stays under the code-file ceiling');
   assert.ok(pointerSource.split('\n').length < 1000, 'the pointer helper stays under the code-file ceiling');
+  assert.ok(draftSettings.split('\n').length < 1000, 'the settings helper stays under the code-file ceiling');
 });
 
 test('pointer copy and CSS are bilingual, placeholder-matched and unbranded', async () => {
@@ -754,6 +756,7 @@ test('pointer copy and CSS are bilingual, placeholder-matched and unbranded', as
   assert.doesNotMatch(css, BANNED);
   for (const file of [
     'domains/concept/preferences-draft-pointer.ts',
+    'domains/concept/preferences-draft-settings.ts',
     'domains/concept/ConceptPreferencesDrawingPage.tsx',
     'domains/concept/preferences-draft-defaults.ts',
     'domains/concept/preferences-draft-transitions.ts',

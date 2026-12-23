@@ -74,6 +74,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
   for (const file of [
     await readModule('domains/concept/preferences-dialog.ts'),
     await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-settings.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
     await readModule('domains/concept/preferences-draft-transitions.ts'),
     await readModule('domains/concept/preferences-settings.ts'),

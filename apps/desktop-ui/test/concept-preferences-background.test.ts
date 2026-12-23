@@ -469,6 +469,7 @@ test('the Workspace page renders native colour and hex controls with neutral dis
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
     'domains/concept/preferences-draft.ts',
+    'domains/concept/preferences-draft-settings.ts',
     'domains/concept/preferences-draft-defaults.ts',
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-draft-background.ts',

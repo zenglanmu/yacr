@@ -136,6 +136,7 @@ test('the Preferences chrome and General page only import presentational depende
   for (const helper of [
     'preferences-dialog.ts',
     'preferences-draft.ts',
+    'preferences-draft-settings.ts',
     'preferences-settings.ts',
   ]) {
     const source = await readModule(`domains/concept/${helper}`);

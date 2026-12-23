@@ -1,12 +1,14 @@
-// Preferences draft helper split structure (rounds 163 and 168).
+// Preferences draft helper split structure (rounds 163, 168 and 176).
 //
 // The settings vocabulary (real keys, numeric bounds, staged shapes, exact-text
 // parsers and snapshot coercion helpers) lives in preferences-draft-defaults.ts;
-// the changed-settings write plan lives in preferences-draft-transitions.ts;
-// the draft transitions, dirty check, toolbar commit and reset stay in
-// preferences-draft.ts, which re-exports the vocabulary and the write plan.
-// This suite pins the named exports and the one-way imports so the files
-// cannot grow back across the ceiling or import each other cyclically.
+// the snapshot mapping and fresh-draft seeding live in
+// preferences-draft-settings.ts; the changed-settings write plan lives in
+// preferences-draft-transitions.ts; the adopt transition, per-field staging,
+// dirty check, toolbar commit and reset stay in preferences-draft.ts, which
+// re-exports the vocabulary, the settings helper and the write plan. This suite
+// pins the named exports and the one-way imports so the files cannot grow back
+// across the ceiling or import each other cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -16,6 +18,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const background = await readModule('domains/concept/preferences-draft-background.ts');
+  const settings = await readModule('domains/concept/preferences-draft-settings.ts');
 
   for (const name of [
     'RECOVERY_INTERVAL_SETTING',
@@ -180,11 +183,26 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     assert.ok(typeNames.includes(name), `${name} stays a named type export of the draft`);
   }
 
-  // The draft transitions, dirty check, toolbar commit and reset stay in the
-  // draft module; the changed-settings write plan lives in its own module.
+  // The snapshot mapping and fresh-draft seeding live in the settings helper;
+  // the adopt transition, per-field staging, dirty check, toolbar commit and
+  // reset stay in the draft module; the changed-settings write plan stays in
+  // its own module.
   for (const name of [
     'conceptPreferencesSettingsFrom',
     'conceptPreferencesDraftFrom',
+  ]) {
+    assert.match(settings, new RegExp(`export function ${name}\\(`), `${name} lives in the settings helper`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
+  const settingsReexport = draft.match(/export \{([^}]+)\} from '\.\/preferences-draft-settings\.ts';/);
+  assert.ok(settingsReexport, 'the draft re-exports the settings helper names');
+  const settingsNames = settingsReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  assert.deepEqual(
+    settingsNames.sort(),
+    ['conceptPreferencesDraftFrom', 'conceptPreferencesSettingsFrom'],
+    'the draft re-exports the settings mapping and seed helpers',
+  );
+  for (const name of [
     'withConceptPreferencesSettings',
     'withConceptPreferencesAutoSave',
     'withConceptPreferencesLargeToolIcons',
@@ -252,6 +270,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const pointer = await readModule('domains/concept/preferences-draft-pointer.ts');
   const background = await readModule('domains/concept/preferences-draft-background.ts');
+  const settings = await readModule('domains/concept/preferences-draft-settings.ts');
 
   const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.deepEqual(
@@ -269,6 +288,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(draftImports.includes('./preferences-draft-transitions.ts'));
   assert.ok(draftImports.includes('./preferences-draft-pointer.ts'));
   assert.ok(draftImports.includes('./preferences-draft-background.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-settings.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
     'the defaults helper never reaches back into the draft module',
@@ -315,6 +335,25 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     !backgroundImports.includes('./preferences-draft.ts'),
     'the background helper never reaches back into the draft module',
   );
+  const settingsImports = [...settings.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(
+    [...new Set(settingsImports)].sort(),
+    [
+      '../../cad/format-notice-setting.ts',
+      '../../options/fonts-dir.ts',
+      '../../options/options.ts',
+      './preferences-draft-background.ts',
+      './preferences-draft-defaults.ts',
+      './preferences-draft-pointer.ts',
+      './preferences-files.ts',
+      './toolbar-prefs.ts',
+    ],
+    'the settings helper imports only the vocabulary, snapshot helpers and sibling field helpers',
+  );
+  assert.ok(
+    !settingsImports.includes('./preferences-draft.ts'),
+    'the settings helper never reaches back into the draft module',
+  );
 
   for (const forbidden of [
     'react',
@@ -339,12 +378,14 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     assert.ok(!transitions.includes(forbidden), `the transitions helper must not use ${forbidden}`);
     assert.ok(!pointer.includes(forbidden), `the pointer helper must not use ${forbidden}`);
     assert.ok(!background.includes(forbidden), `the background helper must not use ${forbidden}`);
+    assert.ok(!settings.includes(forbidden), `the settings helper must not use ${forbidden}`);
   }
 
+  // Round 176 moves the snapshot mapping and fresh-draft seeding to the
+  // settings helper; the draft keeps the adopt transition and staging.
   assert.ok(draft.split('\n').length >= 550, 'the draft keeps the draft transitions');
-  // Round 172 adds the two background colour fields and their re-exports; the
-  // colour parsing/staging/write logic itself lives in its own helper module.
-  assert.ok(draft.split('\n').length < 820, 'the draft stays below its split target');
+  assert.ok(draft.split('\n').length < 700, 'the draft stays below its split target');
+  assert.ok(settings.split('\n').length < 1000, 'the settings helper stays below the code-file ceiling');
   assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays below the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions helper stays below the code-file ceiling');
   assert.ok(pointer.split('\n').length < 1000, 'the pointer helper stays below the code-file ceiling');

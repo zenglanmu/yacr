@@ -659,6 +659,7 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
 
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-settings.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
     await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
@@ -677,6 +678,7 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-settings.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
   ].join('\n');
 

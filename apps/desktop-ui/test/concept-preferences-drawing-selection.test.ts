@@ -450,7 +450,8 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
-  const draftSource = [draft, defaults].join('\n');
+  const draftSettings = await readModule('domains/concept/preferences-draft-settings.ts');
+  const draftSource = [draft, draftSettings, defaults].join('\n');
 
   const rows = [
     {
@@ -539,7 +540,7 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
     assert.match(dialog, new RegExp(`withConceptPreferences${row.helper}Text,`));
     assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${row.field}: null,`));
     assert.match(defaults, new RegExp(`export const ${row.constant} = '${row.key}';`));
-    assert.match(draft, new RegExp(`snapshot\\?\\.\\[${row.constant}\\]`));
+    assert.match(draftSettings, new RegExp(`snapshot\\?\\.\\[${row.constant}\\]`));
     assert.match(defaults, new RegExp(`export function parse${row.helper}\\(`));
     assert.match(draft, new RegExp(`export function withConceptPreferences${row.helper}Text\\(`));
     assert.match(draft, new RegExp(`${row.field}Text: keep\\.${row.field}Text \\?\\? null,`));

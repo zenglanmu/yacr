@@ -508,6 +508,7 @@ test('the new Preferences files avoid product branding and development wording',
   for (const file of [
     'domains/concept/preferences-dialog.ts',
     'domains/concept/preferences-draft.ts',
+    'domains/concept/preferences-draft-settings.ts',
     'domains/concept/preferences-draft-defaults.ts',
     'domains/concept/preferences-draft-pointer.ts',
     'domains/concept/preferences-draft-transitions.ts',

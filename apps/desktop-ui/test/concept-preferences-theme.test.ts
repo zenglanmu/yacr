@@ -268,6 +268,7 @@ test('the Workspace page renders a real theme select wired through the window dr
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-settings.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
     await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
@@ -430,6 +431,7 @@ test('the interface theme copy is bilingual, reused from the Options catalog and
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/preferences-draft.ts',
+    'domains/concept/preferences-draft-settings.ts',
     'domains/concept/preferences-draft-defaults.ts',
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-settings.ts',

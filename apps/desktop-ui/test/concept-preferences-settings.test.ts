@@ -873,6 +873,7 @@ test('Preferences reads settings on open and writes each changed key through cad
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-settings.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
     await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
