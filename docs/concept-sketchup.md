@@ -1050,3 +1050,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   focus 抽到 `useSceneTabMenu.ts`（208 行）；`ConceptTray.tsx` 548→425 行，菜单状态/
   placement/dismissal/键盘/动作抽到 `useDefaultTrayMenu.ts`（202 行）；共享命令/数据/
   拖拽/面板/导出与行为保持。
+
+### 6.68 第六十九轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptScenesPanel.tsx` 628→538 行，行菜单/删除确认状态与
+  打开/关闭/动作/focus 抽到 `useScenePanelMenu.ts`（254 行，两个 hook）；共享读取/命令
+  漏斗/播放 hook/重命名/拖拽/DOM/导出保持。
