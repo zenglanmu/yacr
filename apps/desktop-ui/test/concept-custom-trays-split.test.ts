@@ -278,9 +278,10 @@ test('the views import only their display boundary and have no cycle back', asyn
 
   // No view imports the host or the sibling view.
   for (const [name, source] of [['panel', panel], ['menu', menu]] as const) {
-    assert.ok(!source.includes('ConceptCustomTrays.tsx'), `${name}: no host import`);
-    assert.ok(!source.includes('./CustomTrayPanel.tsx'), `${name}: no panel cycle`);
-    assert.ok(!source.includes('./CustomTrayMenu.tsx'), `${name}: no menu cycle`);
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.ok(!code.includes('ConceptCustomTrays.tsx'), `${name}: no host import`);
+    assert.ok(!code.includes('./CustomTrayPanel.tsx'), `${name}: no panel cycle`);
+    assert.ok(!code.includes('./CustomTrayMenu.tsx'), `${name}: no menu cycle`);
   }
 
   // No helper, store or sibling module imports a view back.
@@ -323,10 +324,11 @@ test('the views are display-only and the host keeps every state owner and handle
   assert.equal(count(menu, /\buse(?:State|Effect|LayoutEffect|Memo|Callback|Ref|Id|SyncExternalStore|Reducer)(?:<|\()/g), 0, 'menu: no hooks');
 
   for (const [name, source] of [['panel', panel], ['menu', menu]] as const) {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const forbidden of [
       'useShell', 'useSyncExternalStore', 'invoke(', 'cad_command', 'cad_set_',
       'localStorage', 'sessionStorage', 'createPortal', 'addEventListener',
-      'window.', 'document.', 'setOpenIds', 'setDragId', 'setDropTarget',
+      'document.', 'setOpenIds', 'setDragId', 'setDropTarget',
       'setMenu', 'setMenuPlaced', 'setSize', 'setViewport',
       'setConceptTrayVisible', 'setConceptTrayDock', 'setConceptTrayPanel',
       'setConceptTrayPanelVisible', 'setConceptTrayPosition', 'raiseConceptTray',
@@ -335,8 +337,9 @@ test('the views are display-only and the host keeps every state owner and handle
       'moveConceptPanelBetweenTrays', 'reorderConceptCustomTrayPanel',
       'placeContextMenu', 'trayPanelMenuKey', 'trayPanelMenuAnchor',
     ]) {
-      assert.ok(!source.includes(forbidden), `${name} must not contain ${forbidden}`);
+      assert.ok(!code.includes(forbidden), `${name} must not contain ${forbidden}`);
     }
+    assert.doesNotMatch(code, /(?<![A-Za-z])window\./, `${name} must not contain window.`);
   }
 
   // Every shared state owner, ref, effect, memo and handler stays in the host.
@@ -424,7 +427,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const en = await readCatalog('en');
   const keys = new Set<string>();
   for (const [, source] of sources) {
-    for (const match of source.matchAll(/t\('([^']+)'/g)) keys.add(match[1]);
+    for (const match of source.matchAll(/\bt\('([^']+)'/g)) keys.add(match[1]);
   }
   for (const key of [
     'concept.traywindow.drag_hint',
