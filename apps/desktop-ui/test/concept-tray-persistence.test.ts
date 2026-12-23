@@ -60,6 +60,8 @@ function defaultLayout() {
     positions: {},
     trays: [],
     trayStack: [],
+    defaultDock: 'right',
+    defaultPosition: null,
   };
 }
 
@@ -78,6 +80,8 @@ function sampleLayout() {
       dock: null,
     }],
     trayStack: ['tray-1'],
+    defaultDock: 'floating',
+    defaultPosition: { x: 30, y: 40 },
   };
 }
 
@@ -117,14 +121,15 @@ function cleanup() {
 beforeEach(cleanup);
 afterEach(cleanup);
 
-test('serialize/parse roundtrips the six workspace fields with a version', () => {
+test('serialize/parse roundtrips the workspace fields with a version', () => {
   const layout = sampleLayout();
   const raw = serializeConceptTrayStorage(layout);
   const payload = JSON.parse(raw);
   assert.equal(payload.version, CONCEPT_TRAY_LAYOUT_STORAGE_VERSION);
   assert.equal(payload.version, 1);
   assert.deepEqual(Object.keys(payload).sort(), [
-    'floating', 'hidden', 'order', 'positions', 'trayStack', 'trays', 'version',
+    'defaultDock', 'defaultPosition', 'floating', 'hidden', 'order', 'positions',
+    'trayStack', 'trays', 'version',
   ]);
   const restored = parseConceptTrayStorage(raw, IDS, defaultLayout());
   assert.deepEqual(restored, layout);

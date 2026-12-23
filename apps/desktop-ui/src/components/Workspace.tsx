@@ -24,7 +24,7 @@
 // an empty, input-transparent `<canvas>` fills the same rect and paints under
 // `.native-input` by DOM order. It is a pixel surface only - no listeners, no
 // document state - so `.native-input` stays the single input funnel.
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { NavigationDock } from './NavigationDock.tsx';
 import { DomainSurface } from './DomainSurface.tsx';
 import { ViewCube } from './ViewCube.tsx';
@@ -68,6 +68,10 @@ import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
 import { ConceptDockedTrays } from '../domains/concept/ConceptDockedTrays.tsx';
+import {
+  conceptTrayLayoutSnapshot,
+  subscribeConceptTrayLayout,
+} from '../domains/concept/tray-layout.ts';
 import { PluginSidebar } from './PluginSidebar.tsx';
 import { useActiveSidebarId } from '../plugins/ui-plugins.ts';
 
@@ -160,6 +164,15 @@ export function Workspace() {
   // slot renders `null` either way, so the value is inert for drafting/the
   // placeholder.
   const renderedDomainId = useRenderedDomain(shell.status);
+  // The concept Default Tray can dock left/right or float. A floating tray is
+  // rendered by `ConceptFloatingTrays`, so no flex column is reserved here.
+  const conceptTrayLayout = useSyncExternalStore(
+    subscribeConceptTrayLayout,
+    conceptTrayLayoutSnapshot,
+    conceptTrayLayoutSnapshot,
+  );
+  const conceptTrayFloating = renderedDomainId === 'concept'
+    && conceptTrayLayout.defaultDock === 'floating';
   const activeSidebar = useActiveSidebarId();
   // The floating desktop agent window takes no flex space; only the compact
   // overlay keeps reserving the sidebar-open class for its tray rule.
@@ -171,7 +184,9 @@ export function Workspace() {
   // its Measurements box: that box is the profile's own numeric entry, not the
   // cramped status strip, so it is not replaced here.
   const toolOptions = !viewer && renderedDomainId !== 'concept' && toolOptionsActive(shell.status?.tool);
-  const traySide = DOMAIN_PROFILES[renderedDomainId].traySide;
+  const traySide = renderedDomainId === 'concept' && conceptTrayLayout.defaultDock === 'left'
+    ? 'left'
+    : DOMAIN_PROFILES[renderedDomainId].traySide;
   const slotsDesktop = !shell.mobile;
   return (
     <div className={['region region--workspace workspace app-region', mobileSidebarOpen ? 'workspace--plugin-sidebar-open' : ''].filter(Boolean).join(' ')}>
@@ -188,7 +203,8 @@ export function Workspace() {
           canvas (Revit's left dock), `concept` after it (SketchUp's right default
           tray). One component either way — only the flex order and the border
           edge differ. */}
-      {slotsDesktop && !viewer && !showStart && traySide === 'left' ? <DomainTray side="left" /> : null}
+      {slotsDesktop && !viewer && !showStart && traySide === 'left' && !conceptTrayFloating
+        ? <DomainTray side="left" /> : null}
       <div className="workspace__canvas">
         {/* dom-canvas only: the in-DOM pixel carrier. It fills exactly the rect
             the host reports for `.native-input`, paints underneath it (later
@@ -301,7 +317,8 @@ export function Workspace() {
       </div>
       {slotsDesktop && !viewer && !showStart && renderedDomainId === 'concept'
         ? <ConceptDockedTrays side="right" /> : null}
-      {slotsDesktop && !viewer && !showStart && traySide === 'right' ? <DomainTray side="right" /> : null}
+      {slotsDesktop && !viewer && !showStart && traySide === 'right' && !conceptTrayFloating
+        ? <DomainTray side="right" /> : null}
       {!viewer && activeSidebar !== null ? <PluginSidebar /> : null}
       {/* The compact BIM sheet: the same panel as a bottom sheet, because the
           compact layout hides `.palette-layer`. Its backdrop is a real button

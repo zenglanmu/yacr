@@ -77,6 +77,24 @@ export function defaultConceptFloatingTrayPosition(
   return clampConceptFloatingTrayPosition({ x: startX, y: startY }, viewport, trayWidth, 0);
 }
 
+/**
+ * Where a newly floated Default Tray starts: left of centre with clear room for
+ * the drawing, clamped so the window and its title row stay reachable.
+ */
+export function defaultConceptDefaultTrayPosition(
+  viewport: ConceptFloatingTrayViewport,
+  width: number = CONCEPT_FLOATING_TRAY_WIDTH,
+): ConceptTrayFloatingPosition {
+  const viewWidth = finite(viewport.width) && viewport.width > 0 ? viewport.width : 0;
+  const viewHeight = finite(viewport.height) && viewport.height > 0 ? viewport.height : 0;
+  const trayWidth = finite(width) && width > 0
+    ? Math.min(width, CONCEPT_FLOATING_TRAY_WIDTH)
+    : CONCEPT_FLOATING_TRAY_WIDTH;
+  const startX = Math.max(0, Math.round((viewWidth - trayWidth) * 0.25));
+  const startY = Math.max(0, Math.round((viewHeight - 160) * 0.25));
+  return clampConceptFloatingTrayPosition({ x: startX, y: startY }, viewport, trayWidth, 0);
+}
+
 /** The actions the temporary tray's title-bar menu can run. */
 export type ConceptFloatingTrayMenuAction = 'make-tray' | 'close';
 

@@ -25,11 +25,17 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
-import { currentDomain, setTrayHidden } from '../store.ts';
+import {
+  currentDomain,
+  domainStoreSnapshot,
+  setTrayHidden,
+  subscribeDomainStore,
+} from '../store.ts';
 import type { TrayPanel } from '../ui/slots.ts';
 import { Body } from '../ui/tray-body.tsx';
 import { placeContextMenu } from '../../commands/context-menu.ts';
 import { CONCEPT_TRAY } from './tray.ts';
+import { ConceptTray } from './ConceptTray.tsx';
 import {
   closeConceptTrayFloatingPanel,
   conceptTrayLayoutSnapshot,
@@ -356,23 +362,37 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
 
 /** The concept profile's floating tray windows; mounted by the dialog host. */
 export function ConceptFloatingTrays() {
-  const { status } = useShell();
+  const { status, mobile } = useShell();
   const layout = useSyncExternalStore(
     subscribeConceptTrayLayout,
     conceptTrayLayoutSnapshot,
     conceptTrayLayoutSnapshot,
   );
+  const defaultHidden = useSyncExternalStore(
+    subscribeDomainStore,
+    () => domainStoreSnapshot().trayHidden,
+    () => domainStoreSnapshot().trayHidden,
+  );
+  const focusedPanel = useSyncExternalStore(
+    subscribeDomainStore,
+    () => domainStoreSnapshot().focusedPanel,
+    () => domainStoreSnapshot().focusedPanel,
+  );
   const domain = currentDomain(status);
   if (domain !== 'concept') return null;
+  const floatingDefault = layout.defaultDock === 'floating' && !defaultHidden && !mobile;
   const panels: TrayPanel[] = [];
   for (const id of layout.floating) {
     if (layout.hidden.includes(id)) continue;
     const panel = CONCEPT_TRAY.find(entry => entry.id === id);
     if (panel !== undefined) panels.push(panel);
   }
-  if (panels.length === 0) return null;
+  if (panels.length === 0 && !floatingDefault) return null;
   return (
     <div className="concept-floating-trays">
+      {floatingDefault ? (
+        <ConceptTray panels={CONCEPT_TRAY} focusedPanel={focusedPanel} floating />
+      ) : null}
       {panels.map(panel => <FloatingTray key={panel.id} panel={panel} />)}
     </div>
   );

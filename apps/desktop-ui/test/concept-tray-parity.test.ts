@@ -123,11 +123,11 @@ test('visible filtering keeps order and the menu lists every panel with its chec
   assert.equal(conceptTrayMenuRows(CONCEPT_TRAY).every(row => row.visible), true);
 });
 
-test('only the concept right tray mounts the new component; the other profiles keep theirs', async () => {
+test('the concept tray mounts the default component on either edge; other profiles keep theirs', async () => {
   const source = await readModule('domains/ui/DomainTray.tsx');
   assert.match(source, /import \{ ConceptTray \} from '\.\.\/concept\/ConceptTray\.tsx'/);
-  assert.match(source, /if \(domain === 'concept' && side === 'right'\) \{/);
-  assert.match(source, /<ConceptTray panels=\{layout\.tray\} focusedPanel=\{focusedPanel\} \/>/);
+  assert.match(source, /if \(domain === 'concept'\) \{/);
+  assert.match(source, /<ConceptTray panels=\{layout\.tray\} focusedPanel=\{focusedPanel\} side=\{side\} \/>/);
   // BIM and mechanical left docks still render their own branches.
   assert.match(source, /if \(domain === 'bim' && side === 'left'\) \{/);
   assert.match(source, /if \(domain === 'mechanical' && side === 'left'\) \{/);
@@ -167,7 +167,9 @@ test('ConceptTray defaults to collapsed headers and renders only visible panels'
   assert.match(source, /t\('domain\.tray_hide'\)/);
   // No invented controls from the reference that this build cannot perform.
   assert.doesNotMatch(source, /Make Tray|Manage Trays?|New Tray/);
-  assert.doesNotMatch(source, /name="pin"|aria-label=\{t\('[^']*pin/);
+  // The pin is the real dock control of the floating window, not a docked copy.
+  assert.match(source, /<Icon name="pin" size=\{12\} \/>/);
+  assert.match(source, /dockConceptDefaultTray\('right'\)/);
 });
 
 test('a focusedPanel request shows, expands and scrolls to the panel, then consumes it', async () => {

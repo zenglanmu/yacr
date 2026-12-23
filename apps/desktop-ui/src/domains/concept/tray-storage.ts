@@ -1,14 +1,16 @@
 // Versioned, chrome-local persistence for the concept tray workspace state.
 //
 // The single `localStorage` entry `yacr.concept.trayLayout` remembers the
-// default tray's hidden panels and order, floating panels and their positions,
-// and the named custom trays. It never touches the document and never crosses
+// default tray's hidden panels, order, dock side and floating position,
+// floating panels and their positions, and the named custom trays. It never
+// touches the document and never crosses
 // the host boundary. The stored JSON is untrusted input: `parseConceptTrayStorage`
 // revalidates every field against the current `CONCEPT_TRAY` panel ids, drops
 // unknown/duplicate/out-of-range entries, repairs ownership overlaps, appends
 // panels added since the save, and falls back to the defaults for unreadable
 // data. A blocked or throwing storage is a silent no-op.
 import type {
+  ConceptDefaultTrayDock,
   ConceptTray,
   ConceptTrayDock,
   ConceptTrayFloatingPosition,
@@ -96,6 +98,11 @@ function parseDock(value: unknown): ConceptTrayDock {
   return value === 'left' || value === 'right' ? value : null;
 }
 
+/** A stored Default Tray dock side; a missing or unknown value docks right. */
+function parseDefaultDock(value: unknown): ConceptDefaultTrayDock {
+  return value === 'left' || value === 'right' || value === 'floating' ? value : 'right';
+}
+
 function normalizedName(name: string): string {
   return name.trim().toLowerCase();
 }
@@ -145,6 +152,8 @@ function freezeSnapshot(state: {
   readonly positions: Readonly<Record<string, ConceptTrayFloatingPosition>>;
   readonly trays: readonly ConceptTray[];
   readonly trayStack: readonly string[];
+  readonly defaultDock: ConceptDefaultTrayDock;
+  readonly defaultPosition: ConceptTrayFloatingPosition | null;
 }): ConceptTrayLayoutSnapshot {
   const trays = state.trays.map(tray => Object.freeze({
     id: tray.id,
@@ -167,13 +176,17 @@ function freezeSnapshot(state: {
     positions: Object.freeze(positions),
     trays: Object.freeze(trays) as readonly ConceptTray[],
     trayStack: Object.freeze([...state.trayStack]) as readonly string[],
+    defaultDock: parseDefaultDock(state.defaultDock),
+    defaultPosition: state.defaultPosition === null
+      ? null
+      : Object.freeze({ x: state.defaultPosition.x, y: state.defaultPosition.y }),
   });
 }
 
 /**
  * Serialize the live snapshot into the versioned storage payload.
  *
- * Only the six workspace fields are written; extra runtime fields can never
+ * Only the workspace fields are written; extra runtime fields can never
  * leak into the entry.
  */
 export function serializeConceptTrayStorage(snapshot: ConceptTrayLayoutSnapshot): string {
@@ -198,6 +211,10 @@ export function serializeConceptTrayStorage(snapshot: ConceptTrayLayoutSnapshot)
       dock: parseDock(tray.dock),
     })),
     trayStack: [...snapshot.trayStack],
+    defaultDock: snapshot.defaultDock,
+    defaultPosition: snapshot.defaultPosition === null
+      ? null
+      : { x: snapshot.defaultPosition.x, y: snapshot.defaultPosition.y },
   });
 }
 
@@ -284,7 +301,16 @@ export function parseConceptTrayStorage(
     if (!trayStack.includes(tray.id)) trayStack.push(tray.id);
   }
 
-  return freezeSnapshot({ hidden, order, floating, positions, trays, trayStack });
+  return freezeSnapshot({
+    hidden,
+    order,
+    floating,
+    positions,
+    trays,
+    trayStack,
+    defaultDock: parseDefaultDock(parsed.defaultDock),
+    defaultPosition: parsePosition(parsed.defaultPosition),
+  });
 }
 
 /** Read the raw stored payload; a blocked/throwing storage is `null`. */

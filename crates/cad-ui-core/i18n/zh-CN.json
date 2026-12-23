@@ -4454,6 +4454,8 @@
   "concept.tray.dock_left": "停靠到左侧",
   "concept.tray.dock_right": "停靠到右侧",
   "concept.tray.dock_float": "取消停靠（浮动）",
+  "concept.tray.dock_default": "停靠默认面板",
+  "concept.tray.float_default": "浮动默认面板",
   "concept.floating.dock": "停靠到默认面板",
   "concept.floating.dock_name": "将{name}停靠到默认面板",
   "concept.floating.make_tray_failed": "无法将面板设为托盘",

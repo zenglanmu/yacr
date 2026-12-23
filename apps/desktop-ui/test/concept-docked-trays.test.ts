@@ -69,6 +69,8 @@ function defaultLayout() {
     positions: {},
     trays: [],
     trayStack: [],
+    defaultDock: 'right',
+    defaultPosition: null,
   };
 }
 
@@ -269,7 +271,8 @@ test('floating tray host renders only floating trays and the docked rail only do
   assert.doesNotMatch(rail, /createPortal|@tauri-apps|\binvoke\(|cad_command/);
 
   const defaultTray = await readModule('domains/concept/ConceptTray.tsx');
-  assert.doesNotMatch(defaultTray, /setConceptTrayDock|concept\.tray\.dock_/);
+  assert.doesNotMatch(defaultTray, /setConceptTrayDock\(/);
+  assert.match(defaultTray, /setConceptDefaultTrayDock\(entry\.dock\)/);
 });
 
 test('Workspace puts the concept rails beside the canvas and other domains are unchanged', async () => {

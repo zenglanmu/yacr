@@ -182,11 +182,13 @@ export function DomainTray({ side }: DomainTrayProps) {
       </aside>
     );
   }
-  if (domain === 'concept' && side === 'right') {
-    // The 2026 Default Tray renders its own chrome (title row, collapsed panel
+  if (domain === 'concept') {
+    // The Default Tray renders its own chrome (title row, collapsed panel
     // headers, visibility menu) while the panel list and bodies stay the shared
-    // registered slots; the other profiles keep the generic column below.
-    return <ConceptTray panels={layout.tray} focusedPanel={focusedPanel} />;
+    // registered slots. It follows the store's dock side when the workspace
+    // mounts it on the left or right edge; a floating tray is rendered by the
+    // floating host instead, so no column reserves width here.
+    return <ConceptTray panels={layout.tray} focusedPanel={focusedPanel} side={side} />;
   }
   return (
     <aside

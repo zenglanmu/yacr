@@ -1,0 +1,24 @@
+/* The Default Tray's own left dock and floating window. */
+.concept-tray--default.concept-tray--left {
+  flex: 0 0 var(--sw-tray-w);
+  width: var(--sw-tray-w);
+  padding-right: 0;
+  border-left: 0;
+  border-right: 1px solid var(--sw-tray-border);
+}
+.concept-tray--default.concept-floating-tray--default {
+  border-left: 1px solid #97979a;
+}
+.concept-tray--default.concept-floating-tray--default .concept-tray__panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 4px 6px 6px;
+  border-left: 0;
+  background: var(--sw-tray-body-bg);
+}
+.concept-tray--default .concept-default-tray__dock-item.is-current {
+  background: var(--sw-tray-menu-hover);
+  font-weight: 600;
+}

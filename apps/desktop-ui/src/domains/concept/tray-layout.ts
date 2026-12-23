@@ -1,45 +1,23 @@
-// The concept Default Tray's panel visibility, order, floating panels and
-// named custom trays (chrome-local).
+// The concept Default Tray's chrome-local workspace state.
 //
-// The reference lets the user hide a panel from its header "x" or by unchecking
-// it in the panel-list menu opened from a tray/panel title bar, restore it from
-// the same menu, drag a panel header to reorder the tray, and drag a panel
-// header out of the tray to open it as a separate floating window. This store
-// is the one source for all four behaviours:
+// One frozen snapshot drives panel visibility (`hidden`), order, temporary
+// floating panel windows (`floating` + `positions`), the Default Tray's own dock
+// side (`defaultDock`: left, right or floating, plus its remembered floating
+// `defaultPosition`) and the named custom trays (`trays`, `trayStack`).
 //
-//   * `hidden`  — panel ids hidden from the tray, in hide order;
-//   * `order`   — the panel order (the default is `CONCEPT_TRAY`);
-//   * `floating`— panel ids currently rendered in their own floating window, in
-//                 stacking order (the last one paints on top);
-//   * `positions` — remembered viewport positions for floating windows.
+// Floating a panel is presentation, not visibility: it keeps its order slot and
+// menu check. Hiding a panel closes its floating window and removes it from any
+// named tray; showing it returns it to Default Tray. The tray-hiding flag lives
+// in `domains/store.ts` (`trayHidden`) and hides either the docked column or the
+// floating Default Tray window without changing `defaultDock`; the Window menu's
+// Show/Hide row restores it.
 //
-// Floating is a presentation state, not a visibility state: a floating panel
-// still counts as visible in the panel-list menu and Manage Trays, and sits in
-// its original `order` slot while away. Hiding a panel (from the floating
-// window's close control, the panel menu or Manage Trays) closes its floating
-// window and drops its remembered position; showing it again returns it to its
-// order slot in the default tray. Docking a floating panel removes it from
-// `floating` and leaves it visible in the default tray.
-//
-// Everything here is chrome-local state: it never touches the document and
-// never crosses the host boundary. The workspace layout is mirrored into one
-// versioned `localStorage` entry (see `tray-storage.ts`): the module restores
-// it at load, every state change persists the latest snapshot, and Reset
-// Workspace clears the entry and returns to the defaults. A blocked or
-// throwing storage degrades to an in-memory session without an error. A small
-// external store (`subscribe` + an immutable snapshot) lets `ConceptTray`,
-// `ConceptFloatingTrays` and `ManageTraysDialog` read it through
-// `useSyncExternalStore`. Every transition is a pure state transition over
-// frozen values, which is what the Node tests exercise without a DOM.
-//
-// Named trays extend the same store with one ownership invariant: every known
-// panel is either hidden, owned by Default Tray, or owned by exactly one named
-// tray. A floating panel is a temporary single-panel tray: it keeps its Default
-// Tray order slot and counts as visible, but moving it into a named tray or
-// hiding it clears the floating window. Hiding a panel removes it from any named
-// tray; showing it again returns it to Default Tray. Closing a named tray's
-// window (`visible: false`) only hides that window, like hiding Default Tray:
-// its panels stay owned and visible, and Manage Trays can show the window again.
+// Every known panel is hidden, owned by Default Tray, or owned by exactly one
+// named tray. The state is mirrored into one versioned `localStorage` entry
+// (`tray-storage.ts`), restores at load, persists on change and resets from
+// Reset Workspace. Blocked storage degrades to an in-memory session; a missing
+// field in older data falls back to its default. External `useSyncExternalStore`
+// subscribers read the immutable snapshot; transitions are pure frozen values.
 import { CONCEPT_TRAY } from './tray.ts';
 import type { TrayPanel } from '../ui/slots.ts';
 import {
@@ -59,6 +37,9 @@ export interface ConceptTrayFloatingPosition {
 
 /** Where a named tray is docked: the left/right workspace edge, or floating. */
 export type ConceptTrayDock = 'left' | 'right' | null;
+
+/** Where the Default Tray sits: docked to either edge, or its own floating window. */
+export type ConceptDefaultTrayDock = 'left' | 'right' | 'floating';
 
 /** One named, user-created tray. Its window position is optional until moved. */
 export interface ConceptTray {
@@ -89,6 +70,10 @@ export interface ConceptTrayLayoutSnapshot {
   readonly trays: readonly ConceptTray[];
   /** Named-tray ids bottom to top (window stacking order). */
   readonly trayStack: readonly string[];
+  /** The Default Tray's dock side (`right` unless the user moves it). */
+  readonly defaultDock: ConceptDefaultTrayDock;
+  /** Remembered floating-window position for the Default Tray, or `null`. */
+  readonly defaultPosition: ConceptTrayFloatingPosition | null;
 }
 
 const DEFAULT_ORDER: readonly string[] = Object.freeze(
@@ -102,6 +87,8 @@ const INITIAL: ConceptTrayLayoutSnapshot = Object.freeze({
   positions: Object.freeze({}) as Readonly<Record<string, ConceptTrayFloatingPosition>>,
   trays: Object.freeze([]) as readonly ConceptTray[],
   trayStack: Object.freeze([]) as readonly string[],
+  defaultDock: 'right',
+  defaultPosition: null,
 });
 
 // Floating-window and named-tray position drags fire on every pointer move.
@@ -154,9 +141,7 @@ function freezePositions(
 }
 
 function freezeTray(tray: ConceptTray): ConceptTray {
-  const position = tray.position === null
-    ? null
-    : Object.freeze({ x: tray.position.x, y: tray.position.y });
+  const position = freezePosition(tray.position);
   return Object.freeze({
     id: tray.id,
     name: tray.name,
@@ -165,6 +150,12 @@ function freezeTray(tray: ConceptTray): ConceptTray {
     visible: tray.visible,
     dock: tray.dock === 'left' || tray.dock === 'right' ? tray.dock : null,
   });
+}
+
+function freezePosition(
+  position: ConceptTrayFloatingPosition | null,
+): ConceptTrayFloatingPosition | null {
+  return position === null ? null : Object.freeze({ x: position.x, y: position.y });
 }
 
 function freezeTrays(trays: readonly ConceptTray[]): readonly ConceptTray[] {
@@ -182,6 +173,10 @@ function publish(
     positions: freezePositions(next.positions ?? snapshot.positions),
     trays: freezeTrays(next.trays ?? snapshot.trays),
     trayStack: Object.freeze([...(next.trayStack ?? snapshot.trayStack)]) as readonly string[],
+    defaultDock: next.defaultDock ?? snapshot.defaultDock,
+    defaultPosition: next.defaultPosition === undefined
+      ? snapshot.defaultPosition
+      : freezePosition(next.defaultPosition),
   });
   if (options.deferPersist === true) schedulePositionPersist();
   else persistLatestSnapshot();
@@ -371,6 +366,8 @@ export function resetConceptTrayPanels(): void {
     && Object.keys(snapshot.positions).length === 0
     && snapshot.trays.length === 0
     && snapshot.trayStack.length === 0
+    && snapshot.defaultDock === 'right'
+    && snapshot.defaultPosition === null
   ) {
     return;
   }
@@ -570,6 +567,65 @@ export function raiseConceptTrayFloatingPanel(id: string): boolean {
   if (typeof id !== 'string' || !snapshot.floating.includes(id)) return false;
   if (snapshot.floating[snapshot.floating.length - 1] === id) return false;
   publish({ floating: [...snapshot.floating.filter(entry => entry !== id), id] });
+  return true;
+}
+
+/** The Default Tray's current dock side. */
+export function conceptDefaultTrayDock(): ConceptDefaultTrayDock {
+  return snapshot.defaultDock;
+}
+
+/** The Default Tray's remembered floating position, or `null`. */
+export function conceptDefaultTrayPosition(): ConceptTrayFloatingPosition | null {
+  return snapshot.defaultPosition;
+}
+
+/**
+ * Move the Default Tray to the left/right workspace edge or float it. Invalid
+ * sides and a repeated value keep the snapshot identity and return `false`.
+ */
+export function setConceptDefaultTrayDock(dock: ConceptDefaultTrayDock): boolean {
+  if (dock !== 'left' && dock !== 'right' && dock !== 'floating') return false;
+  if (snapshot.defaultDock === dock) return false;
+  publish({ defaultDock: dock });
+  return true;
+}
+
+/**
+ * Float the Default Tray in its own window, optionally remembering its position.
+ * While already floating, a position write is coalesced; an omitted/invalid
+ * position or an unchanged one is a no-op.
+ */
+export function floatConceptDefaultTray(position?: ConceptTrayFloatingPosition): boolean {
+  const sanitized = sanitizePosition(position);
+  if (snapshot.defaultDock === 'floating') {
+    if (sanitized === null) return false;
+    return setConceptDefaultTrayPosition(sanitized);
+  }
+  publish(sanitized === null
+    ? { defaultDock: 'floating' }
+    : { defaultDock: 'floating', defaultPosition: sanitized });
+  return true;
+}
+
+/** Dock the floating Default Tray to the right (default) or left edge. */
+export function dockConceptDefaultTray(side: 'left' | 'right' = 'right'): boolean {
+  if (side !== 'left' && side !== 'right') return false;
+  if (snapshot.defaultDock === side) return false;
+  publish({ defaultDock: side });
+  return true;
+}
+
+/** Remember the floating Default Tray's viewport position (floating only). */
+export function setConceptDefaultTrayPosition(
+  position: ConceptTrayFloatingPosition,
+): boolean {
+  if (snapshot.defaultDock !== 'floating') return false;
+  const sanitized = sanitizePosition(position);
+  if (sanitized === null) return false;
+  const current = snapshot.defaultPosition;
+  if (current && current.x === sanitized.x && current.y === sanitized.y) return false;
+  publish({ defaultPosition: sanitized }, { deferPersist: true });
   return true;
 }
 

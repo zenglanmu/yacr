@@ -21,7 +21,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
-import { clearFocusedTrayPanel, toggleTray } from '../store.ts';
+import { clearFocusedTrayPanel, setTrayHidden, toggleTray } from '../store.ts';
 import { openManageTraysDialog } from './manage-trays-dialog.ts';
 import type { TrayPanel } from '../ui/slots.ts';
 import { Body } from '../ui/tray-body.tsx';
@@ -30,6 +30,7 @@ import {
   CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayLayoutSnapshot,
   conceptTrayMenuRows,
+  dockConceptDefaultTray,
   floatConceptTrayPanel,
   hideConceptTrayPanel,
   isConceptTrayPanelFloating,
@@ -37,12 +38,19 @@ import {
   moveConceptTrayPanel,
   raiseConceptTrayFloatingPanel,
   reorderConceptTrayPanel,
+  setConceptDefaultTrayDock,
+  setConceptDefaultTrayPosition,
   setConceptTrayPanelVisible,
   subscribeConceptTrayLayout,
   toggleConceptTrayPanel,
   visibleConceptTrayPanels,
 } from './tray-layout.ts';
-import type { ConceptTrayDropPosition } from './tray-layout.ts';
+import type { ConceptDefaultTrayDock, ConceptTrayDropPosition } from './tray-layout.ts';
+import {
+  CONCEPT_FLOATING_TRAY_WIDTH,
+  clampConceptFloatingTrayPosition,
+  defaultConceptDefaultTrayPosition,
+} from './floating-panels.ts';
 import {
   activeConceptTrayPanelDrag,
   beginConceptTrayPanelDrag,
@@ -52,6 +60,16 @@ import {
   markConceptTrayPanelDropHandled,
 } from './tray-drag.ts';
 import './concept-tray-drag.css';
+import './concept-default-tray.css';
+
+const DEFAULT_DOCK_ROWS: readonly {
+  readonly dock: ConceptDefaultTrayDock;
+  readonly labelKey: string;
+}[] = [
+  { dock: 'left', labelKey: 'concept.tray.dock_left' },
+  { dock: 'right', labelKey: 'concept.tray.dock_right' },
+  { dock: 'floating', labelKey: 'concept.tray.float_default' },
+];
 
 interface PanelSectionProps {
   readonly panel: TrayPanel;
@@ -149,6 +167,10 @@ function PanelSection({
 export interface ConceptTrayProps {
   readonly panels: readonly TrayPanel[];
   readonly focusedPanel: string | null;
+  /** Which edge the docked tray sits on; defaults to the right edge. */
+  readonly side?: 'left' | 'right';
+  /** Render as a movable floating window instead of a docked flex column. */
+  readonly floating?: boolean;
 }
 
 interface MenuAnchor {
@@ -156,7 +178,18 @@ interface MenuAnchor {
   readonly y: number;
 }
 
-export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
+interface PointerDrag {
+  readonly pointerId: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
+export function ConceptTray({
+  panels,
+  focusedPanel,
+  side = 'right',
+  floating = false,
+}: ConceptTrayProps) {
   const { t } = useI18n();
   const layout = useSyncExternalStore(
     subscribeConceptTrayLayout,
@@ -176,6 +209,13 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   const pendingScroll = useRef<string | null>(null);
   const dropHandled = useRef(false);
   const dragPoint = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const titleId = useId();
+  const pointer = useRef<PointerDrag | null>(null);
+  const [viewport, setViewport] = useState(() => ({
+    width: typeof window === 'undefined' ? 0 : window.innerWidth,
+    height: typeof window === 'undefined' ? 0 : window.innerHeight,
+  }));
+  const [size, setSize] = useState({ width: CONCEPT_FLOATING_TRAY_WIDTH, height: 0 });
 
   const visible = useMemo(
     () => visibleConceptTrayPanels(panels, layout.hidden),
@@ -224,6 +264,35 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
     pendingScroll.current = null;
     node.scrollIntoView({ block: 'nearest' });
   });
+
+  // The floating Default Tray keeps its window inside the viewport, tracks its
+  // rendered height for the clamp and takes focus when it opens.
+  useEffect(() => {
+    if (!floating) return undefined;
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [floating]);
+
+  useLayoutEffect(() => {
+    if (!floating) return undefined;
+    const node = trayRef.current;
+    if (node === null) return undefined;
+    const measure = () => {
+      setSize(current => current.width === node.offsetWidth && current.height === node.offsetHeight
+        ? current
+        : { width: node.offsetWidth, height: node.offsetHeight });
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [floating]);
+
+  useEffect(() => {
+    if (floating) trayRef.current?.focus({ preventScroll: true });
+  }, [floating]);
 
   const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -321,6 +390,79 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
     moveConceptTrayPanel(id, event.key === 'ArrowUp' ? -1 : 1);
   }, []);
 
+  const floatingWidth = size.width > 0 ? size.width : CONCEPT_FLOATING_TRAY_WIDTH;
+  const floatingPosition = floating
+    ? clampConceptFloatingTrayPosition(
+        layout.defaultPosition ?? defaultConceptDefaultTrayPosition(viewport, floatingWidth),
+        viewport,
+        floatingWidth,
+        size.height,
+      )
+    : null;
+
+  function closeFloatingDefaultTray(): void {
+    setTrayHidden(true);
+  }
+
+  function dockFloatingDefaultTray(): void {
+    setTrayHidden(false);
+    dockConceptDefaultTray('right');
+  }
+
+  function onFloatingKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    if (menu !== null) return;
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+    const target = event.target;
+    if (target instanceof HTMLElement) {
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    closeFloatingDefaultTray();
+  }
+
+  function onTitlePointerDown(event: React.PointerEvent<HTMLElement>): void {
+    if (!floating || event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('button') !== null) return;
+    const rect = trayRef.current?.getBoundingClientRect();
+    if (rect === undefined) return;
+    pointer.current = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function onTitlePointerMove(event: React.PointerEvent<HTMLElement>): void {
+    const active = pointer.current;
+    if (active === null || active.pointerId !== event.pointerId) return;
+    const next = clampConceptFloatingTrayPosition(
+      { x: event.clientX - active.offsetX, y: event.clientY - active.offsetY },
+      { width: window.innerWidth, height: window.innerHeight },
+      floatingWidth,
+      size.height,
+    );
+    setConceptDefaultTrayPosition(next);
+  }
+
+  function onTitlePointerEnd(event: React.PointerEvent<HTMLElement>): void {
+    if (pointer.current?.pointerId !== event.pointerId) return;
+    pointer.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function onTitleDoubleClick(event: React.MouseEvent<HTMLElement>): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest('button') !== null) return;
+    dockFloatingDefaultTray();
+  }
+
   useLayoutEffect(() => {
     if (menu === null) return;
     const node = menuRef.current;
@@ -383,8 +525,166 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
     items[next]?.focus();
   };
 
+  const panelList = (
+    <div
+      className="concept-tray__panels"
+      onDragOver={event => {
+        if (dragId !== null) return;
+        if (activeConceptTrayPanelDrag() === null) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      }}
+      onDrop={event => {
+        if (dragId !== null) return;
+        const crossId = conceptTrayDraggedPanel(event);
+        if (crossId === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (moveConceptPanelBetweenTrays(crossId, CONCEPT_DEFAULT_TRAY_ID)) {
+          markConceptTrayPanelDropHandled();
+        }
+        setDropTarget(null);
+      }}
+    >
+      {visible.map(panel => (
+        <PanelSection
+          key={panel.id}
+          panel={panel}
+          open={openIds.includes(panel.id)}
+          register={registerSection}
+          onToggle={togglePanel}
+          onOpenMenu={openMenu}
+          draggable={layout.order.includes(panel.id)}
+          dragging={dragId === panel.id}
+          dropPosition={dropTarget !== null && dropTarget.id === panel.id && dragId !== panel.id
+            ? dropTarget.position
+            : null}
+          onDragStart={beginDrag}
+          onDragOver={overPanel}
+          onDrop={dropOnPanel}
+          onDragEnd={endDrag}
+          onDrag={trackDrag}
+          onMoveKey={moveByKey}
+        />
+      ))}
+    </div>
+  );
+
+  const menuNode = menu !== null ? (
+    <div
+      ref={menuRef}
+      className={['concept-tray__menu', menuPlaced === null ? 'is-unplaced' : ''].filter(Boolean).join(' ')}
+      role="menu"
+      tabIndex={-1}
+      aria-label={t('concept.tray.menu')}
+      style={{ left: `${menuPlaced?.left ?? 0}px`, top: `${menuPlaced?.top ?? 0}px` }}
+      onKeyDown={onMenuKeyDown}
+      onContextMenu={event => event.preventDefault()}
+    >
+      {menuRows.map(row => (
+        <button
+          key={row.id}
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={row.visible}
+          className="concept-tray__menu-item"
+          onClick={() => {
+            toggleConceptTrayPanel(row.id);
+            closeMenu();
+          }}
+        >
+          <span className="concept-tray__menu-check" aria-hidden="true">{row.visible ? '✓' : ''}</span>
+          <span className="concept-tray__menu-label">{row.title ?? t(row.titleKey)}</span>
+        </button>
+      ))}
+      <div className="ribbon-menu__separator" role="separator" />
+      {DEFAULT_DOCK_ROWS.map(entry => (
+        <button
+          key={entry.dock}
+          type="button"
+          role="menuitem"
+          data-dock={entry.dock}
+          aria-current={layout.defaultDock === entry.dock ? 'true' : undefined}
+          className={['concept-tray__menu-item', 'concept-default-tray__dock-item', layout.defaultDock === entry.dock ? 'is-current' : ''].filter(Boolean).join(' ')}
+          onClick={() => {
+            setConceptDefaultTrayDock(entry.dock);
+            closeMenu();
+          }}
+        >
+          <span className="concept-tray__menu-check" aria-hidden="true">{layout.defaultDock === entry.dock ? '✓' : ''}</span>
+          <span className="concept-tray__menu-label">{t(entry.labelKey)}</span>
+        </button>
+      ))}
+      <div className="ribbon-menu__separator" role="separator" />
+      <button
+        type="button"
+        role="menuitem"
+        className="concept-tray__menu-item"
+        onClick={() => {
+          closeMenu();
+          openManageTraysDialog();
+        }}
+      >
+        <span className="concept-tray__menu-check" aria-hidden="true" />
+        <span className="concept-tray__menu-label">{t('concept.trays.manage')}</span>
+      </button>
+    </div>
+  ) : null;
+
+  if (floating) {
+    return (
+      <section
+        ref={trayRef}
+        className="concept-tray--default concept-floating-tray concept-floating-tray--default"
+        data-default-tray="floating"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={{ left: `${floatingPosition?.x ?? 0}px`, top: `${floatingPosition?.y ?? 0}px` }}
+        onKeyDown={onFloatingKeyDown}
+      >
+        <header
+          className="concept-floating-tray__titlebar"
+          onPointerDown={onTitlePointerDown}
+          onPointerMove={onTitlePointerMove}
+          onPointerUp={onTitlePointerEnd}
+          onPointerCancel={onTitlePointerEnd}
+          onContextMenu={openMenu}
+          onDoubleClick={onTitleDoubleClick}
+        >
+          <h2 id={titleId} className="concept-floating-tray__title">{t('concept.tray.title')}</h2>
+          <button
+            type="button"
+            className="concept-floating-tray__dock"
+            aria-label={t('concept.tray.dock_default')}
+            title={t('concept.tray.dock_default')}
+            onClick={dockFloatingDefaultTray}
+          >
+            <Icon name="pin" size={12} />
+          </button>
+          <button
+            type="button"
+            className="concept-floating-tray__close"
+            aria-label={t('concept.tray.hide_default')}
+            title={t('concept.tray.hide_default')}
+            onClick={closeFloatingDefaultTray}
+          >
+            <Icon name="close" size={11} />
+          </button>
+        </header>
+        {panelList}
+        {menuNode}
+      </section>
+    );
+  }
+
   return (
-    <aside ref={trayRef} className="concept-tray concept-tray--default" aria-label={t('concept.tray.title')}>
+    <aside
+      ref={trayRef}
+      className={['concept-tray', 'concept-tray--default', side === 'left' ? 'concept-tray--left' : ''].filter(Boolean).join(' ')}
+      aria-label={t('concept.tray.title')}
+    >
       <div className="concept-tray__head" onContextMenu={openMenu}>
         <span className="concept-tray__title">{t('concept.tray.title')}</span>
         <button
@@ -397,90 +697,8 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
           <Icon name="close" size={13} />
         </button>
       </div>
-      <div
-        className="concept-tray__panels"
-        onDragOver={event => {
-          if (dragId !== null) return;
-          if (activeConceptTrayPanelDrag() === null) return;
-          event.preventDefault();
-          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-        }}
-        onDrop={event => {
-          if (dragId !== null) return;
-          const crossId = conceptTrayDraggedPanel(event);
-          if (crossId === null) return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (moveConceptPanelBetweenTrays(crossId, CONCEPT_DEFAULT_TRAY_ID)) {
-            markConceptTrayPanelDropHandled();
-          }
-          setDropTarget(null);
-        }}
-      >
-        {visible.map(panel => (
-          <PanelSection
-            key={panel.id}
-            panel={panel}
-            open={openIds.includes(panel.id)}
-            register={registerSection}
-            onToggle={togglePanel}
-            onOpenMenu={openMenu}
-            draggable={layout.order.includes(panel.id)}
-            dragging={dragId === panel.id}
-            dropPosition={dropTarget !== null && dropTarget.id === panel.id && dragId !== panel.id
-              ? dropTarget.position
-              : null}
-            onDragStart={beginDrag}
-            onDragOver={overPanel}
-            onDrop={dropOnPanel}
-            onDragEnd={endDrag}
-            onDrag={trackDrag}
-            onMoveKey={moveByKey}
-          />
-        ))}
-      </div>
-      {menu !== null ? (
-        <div
-          ref={menuRef}
-          className={['concept-tray__menu', menuPlaced === null ? 'is-unplaced' : ''].filter(Boolean).join(' ')}
-          role="menu"
-          tabIndex={-1}
-          aria-label={t('concept.tray.menu')}
-          style={{ left: `${menuPlaced?.left ?? 0}px`, top: `${menuPlaced?.top ?? 0}px` }}
-          onKeyDown={onMenuKeyDown}
-          onContextMenu={event => event.preventDefault()}
-        >
-          {menuRows.map(row => (
-            <button
-              key={row.id}
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={row.visible}
-              className="concept-tray__menu-item"
-              onClick={() => {
-                toggleConceptTrayPanel(row.id);
-                closeMenu();
-              }}
-            >
-              <span className="concept-tray__menu-check" aria-hidden="true">{row.visible ? '✓' : ''}</span>
-              <span className="concept-tray__menu-label">{row.title ?? t(row.titleKey)}</span>
-            </button>
-          ))}
-          <div className="ribbon-menu__separator" role="separator" />
-          <button
-            type="button"
-            role="menuitem"
-            className="concept-tray__menu-item"
-            onClick={() => {
-              closeMenu();
-              openManageTraysDialog();
-            }}
-          >
-            <span className="concept-tray__menu-check" aria-hidden="true" />
-            <span className="concept-tray__menu-label">{t('concept.trays.manage')}</span>
-          </button>
-        </div>
-      ) : null}
+      {panelList}
+      {menuNode}
     </aside>
   );
 }
