@@ -300,6 +300,8 @@ test('viewport clamping keeps the floating window inside the viewport', () => {
 test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
+  const list = await readModule('domains/concept/DefaultTrayPanelList.tsx');
+  const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   assert.match(source, /import '\.\/concept-tray-drag\.css';/);
   assert.match(source, /reorderConceptTrayPanel\(dragId, id, position\)/);
   assert.match(source, /floatConceptTrayPanel\(id, \{ x, y \}\)/);
@@ -326,7 +328,9 @@ test('ConceptTray wires drag reorder, drag-out floating and keyboard movement', 
   assert.match(panel, /concept-traymanager__drag-source/);
   assert.match(panel, /concept-traymanager__drop-before/);
   assert.match(panel, /concept-traymanager__drop-after/);
-  assert.match(source, /draggable=\{layout\.order\.includes\(panel\.id\)\}/);
+  assert.match(list, /draggable=\{order\.includes\(panel\.id\)\}/);
+  assert.match(shell, /order=\{order\}/);
+  assert.ok(source.includes('order={layout.order}'), 'the tray passes the session order to the shell');
   // Reordering still flows through the shared renderer and panel bodies.
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
   assert.match(source, /conceptTrayMenuRows\(panels, layout\.hidden\)/);

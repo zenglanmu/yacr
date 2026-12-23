@@ -144,6 +144,8 @@ test('the concept tray mounts the default component on either edge; other profil
 
 test('ConceptTray defaults to collapsed headers and renders only visible panels', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const list = await readModule('domains/concept/DefaultTrayPanelList.tsx');
+  const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
   const menu = await readModule('domains/concept/ConceptTrayMenu.tsx');
   // All panels start collapsed; there is no always-open body.
@@ -156,7 +158,7 @@ test('ConceptTray defaults to collapsed headers and renders only visible panels'
   assert.match(panel, /data-kind=\{panel\.kind\}/);
   assert.match(panel, /aria-expanded=\{open\}/);
   assert.match(panel, /name=\{open \? 'chevronDown' : 'chevronRight'\}/);
-  assert.match(source, /open=\{openIds\.includes\(panel\.id\)\}/);
+  assert.match(list, /open=\{openIds\.includes\(panel\.id\)\}/);
   assert.match(panel, /\{open \? \(/);
   assert.match(panel, /<Body panel=\{panel\} \/>/);
   // Each panel header has its own real close control that hides the panel.
@@ -166,13 +168,14 @@ test('ConceptTray defaults to collapsed headers and renders only visible panels'
   assert.match(source, /hideConceptTrayPanel\(id\)/);
   assert.match(panel, /concept\.tray\.close_panel/);
   // The tray title row still carries the real hide-whole-tray control.
-  assert.match(source, /onClick=\{toggleTray\}/);
-  assert.match(source, /t\('concept\.tray\.title'\)/);
-  assert.match(source, /t\('domain\.tray_hide'\)/);
+  assert.match(shell, /onClick=\{toggleTray\}/);
+  assert.match(source, /toggleTray=\{toggleTray\}/);
+  assert.match(shell, /t\('concept\.tray\.title'\)/);
+  assert.match(shell, /t\('domain\.tray_hide'\)/);
   // No invented controls from the reference that this build cannot perform.
-  assert.doesNotMatch(`${source}\n${panel}\n${menu}`, /Make Tray|Manage Trays?|New Tray/);
+  assert.doesNotMatch(`${source}\n${list}\n${shell}\n${panel}\n${menu}`, /Make Tray|Manage Trays?|New Tray/);
   // The pin is the real dock control of the floating window, not a docked copy.
-  assert.match(source, /<Icon name="pin" size=\{12\} \/>/);
+  assert.match(shell, /<Icon name="pin" size=\{12\} \/>/);
   assert.match(source, /dockConceptDefaultTray\('right'\)/);
 });
 
@@ -192,10 +195,12 @@ test('a focusedPanel request shows, expands and scrolls to the panel, then consu
 
 test('the title row and panel headers open the keyboard-accessible panel list menu', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
   const menu = await readModule('domains/concept/ConceptTrayMenu.tsx');
   // Both the tray title row and every panel header own the right-click entry.
-  assert.match(source, /className="concept-tray__head" onContextMenu=\{openMenu\}/);
+  assert.match(shell, /className="concept-tray__head" onContextMenu=\{onOpenMenu\}/);
+  assert.match(source, /onOpenMenu=\{openMenu\}/);
   assert.match(panel, /className="concept-tray__panel-head" onContextMenu=\{onOpenMenu\}/);
   assert.match(source, /event\.preventDefault\(\);/);
   // The menu renders role=menu and checkable rows for every panel.

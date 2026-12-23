@@ -71,6 +71,8 @@ const MODIFIED_FILES = [
   'domains/concept/DrawingPreferencesHelpers.tsx',
   'domains/concept/DrawingPreferencesSelection.tsx',
   'domains/concept/DrawingPreferencesPointer.tsx',
+  'domains/concept/DefaultTrayPanelList.tsx',
+  'domains/concept/DefaultTrayShell.tsx',
 ];
 const BRAND = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bADR\b|\bcontract\b|\bstub\b/i;
 

@@ -20,6 +20,7 @@ import {
 const TRAY = 'domains/concept/ConceptTray.tsx';
 const PANEL = 'domains/concept/ConceptTrayPanel.tsx';
 const MENU = 'domains/concept/ConceptTrayMenu.tsx';
+const SHELL = 'domains/concept/DefaultTrayShell.tsx';
 const TRAY_MENU = 'domains/concept/tray-panel-menu.ts';
 const CSS = [
   'domains/concept/concept-default-tray.css',
@@ -97,6 +98,7 @@ test('the keyboard anchor is the real header/toggle box, never a fake zero point
 
 test('only the panel header and its collapse toggle own the keyboard menu wiring', async () => {
   const source = await readModule(TRAY);
+  const shell = await readModule(SHELL);
   const panel = panelSlice(await readModule(PANEL));
 
   assert.match(source, /import \{ trayPanelMenuAnchor, trayPanelMenuKey \} from '\.\/tray-panel-menu\.ts';/);
@@ -134,7 +136,8 @@ test('only the panel header and its collapse toggle own the keyboard menu wiring
   assert.doesNotMatch(trigger, /\?\?\s*currentTarget/, 'the trigger never falls back to the header');
 
   // The tray title row, floating titlebar and panel bodies do not gain the key.
-  assert.match(source, /className="concept-tray__head" onContextMenu=\{openMenu\}/);
+  assert.match(shell, /className="concept-tray__head" onContextMenu=\{onOpenMenu\}/);
+  assert.match(source, /onOpenMenu=\{openMenu\}/);
 });
 
 test('keyboard open reuses the pure helper and existing menu state with a real rect', async () => {
@@ -224,6 +227,7 @@ test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regres
   const source = await readModule(TRAY);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
+  const shell = await readModule(SHELL);
   for (const needle of [
     'moveConceptTrayPanel(id, event.key === \'ArrowUp\' ? -1 : 1)',
     'event.altKey',
@@ -233,11 +237,13 @@ test('Alt+Arrow reorder, drag, collapse, right-click menu and aria do not regres
     'setConceptTrayPanelVisible(panel.id, true)',
     'clearFocusedTrayPanel()',
     'dockConceptDefaultTray(\'right\')',
-    'onClick={toggleTray}',
-    'className="concept-tray__head" onContextMenu={openMenu}',
+    'toggleTray={toggleTray}',
+    'onOpenMenu={openMenu}',
   ]) {
     assert.ok(source.includes(needle), needle);
   }
+  assert.match(shell, /onClick=\{toggleTray\}/);
+  assert.match(shell, /className="concept-tray__head" onContextMenu=\{onOpenMenu\}/);
   for (const needle of [
     'onContextMenu={onOpenMenu}',
     'onDragStart={event => onDragStart(event, panel.id)}',

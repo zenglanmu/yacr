@@ -314,40 +314,41 @@ test('Workspace follows defaultDock and reserves no column while the Default Tra
 
 test('the floating Default Tray is a fixed dialog that drags, clamps, docks, closes and handles Escape', async () => {
   const source = await readModule('domains/concept/ConceptTray.tsx');
+  const shell = await readModule('domains/concept/DefaultTrayShell.tsx');
   const menu = await readModule('domains/concept/ConceptTrayMenu.tsx');
   const panel = await readModule('domains/concept/ConceptTrayPanel.tsx');
   assert.match(source, /readonly floating\?: boolean;/);
-  assert.match(source, /concept-tray--default concept-floating-tray concept-floating-tray--default/);
-  assert.match(source, /role="dialog"/);
-  assert.match(source, /aria-modal="false"/);
-  assert.match(source, /aria-labelledby=\{titleId\}/);
-  assert.match(source, /tabIndex=\{-1\}/);
-  assert.match(source, /style=\{\{ left: `\$\{floatingPosition\?\.x \?\? 0\}px`, top: `\$\{floatingPosition\?\.y \?\? 0\}px` \}\}/);
+  assert.match(shell, /concept-tray--default concept-floating-tray concept-floating-tray--default/);
+  assert.match(shell, /role="dialog"/);
+  assert.match(shell, /aria-modal="false"/);
+  assert.match(shell, /aria-labelledby=\{titleId\}/);
+  assert.match(shell, /tabIndex=\{-1\}/);
+  assert.match(shell, /style=\{\{ left: `\$\{floatingPosition\?\.x \?\? 0\}px`, top: `\$\{floatingPosition\?\.y \?\? 0\}px` \}\}/);
   assert.match(source, /clampConceptFloatingTrayPosition\(/);
   assert.match(source, /defaultConceptDefaultTrayPosition\(/);
   assert.match(source, /setConceptDefaultTrayPosition\(next\)/);
   assert.match(source, /setPointerCapture\(event\.pointerId\)/);
-  assert.match(source, /onPointerDown=\{onTitlePointerDown\}/);
-  assert.match(source, /onPointerMove=\{onTitlePointerMove\}/);
-  assert.match(source, /onPointerUp=\{onTitlePointerEnd\}/);
-  assert.match(source, /onPointerCancel=\{onTitlePointerEnd\}/);
-  assert.match(source, /onDoubleClick=\{onTitleDoubleClick\}/);
-  assert.match(source, /onKeyDown=\{onFloatingKeyDown\}/);
+  assert.match(shell, /onPointerDown=\{onTitlePointerDown\}/);
+  assert.match(shell, /onPointerMove=\{onTitlePointerMove\}/);
+  assert.match(shell, /onPointerUp=\{onTitlePointerEnd\}/);
+  assert.match(shell, /onPointerCancel=\{onTitlePointerEnd\}/);
+  assert.match(shell, /onDoubleClick=\{onTitleDoubleClick\}/);
+  assert.match(shell, /onKeyDown=\{onFloatingKeyDown\}/);
   assert.match(source, /event\.key !== 'Escape'/);
   assert.match(source, /tag === 'INPUT' \|\| tag === 'TEXTAREA' \|\| tag === 'SELECT' \|\| target\.isContentEditable/);
   assert.match(source, /setTrayHidden\(true\)/);
   assert.match(source, /dockConceptDefaultTray\('right'\)/);
-  assert.match(source, /t\('concept\.tray\.dock_default'\)/);
-  assert.match(source, /t\('concept\.tray\.hide_default'\)/);
-  assert.match(source, /<Icon name="pin" size=\{12\} \/>/);
-  assert.match(source, /<Icon name="close" size=\{11\} \/>/);
+  assert.match(shell, /t\('concept\.tray\.dock_default'\)/);
+  assert.match(shell, /t\('concept\.tray\.hide_default'\)/);
+  assert.match(shell, /<Icon name="pin" size=\{12\} \/>/);
+  assert.match(shell, /<Icon name="close" size=\{11\} \/>/);
 
   assert.match(source, /setConceptDefaultTrayDock\(dock\)/);
   assert.match(menu, /data-dock=\{entry\.dock\}/);
   assert.match(menu, /aria-current=\{defaultDock === entry\.dock \? 'true' : undefined\}/);
-  assert.match(source, /concept\.tray\.dock_left/);
-  assert.match(source, /concept\.tray\.dock_right/);
-  assert.match(source, /concept\.tray\.float_default/);
+  assert.match(shell, /concept\.tray\.dock_left/);
+  assert.match(shell, /concept\.tray\.dock_right/);
+  assert.match(shell, /concept\.tray\.float_default/);
   assert.match(menu, /concept-default-tray__dock-item/);
 
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
@@ -361,6 +362,7 @@ test('the floating Default Tray is a fixed dialog that drags, clamps, docks, clo
   assert.match(source, /openManageTraysDialog\(\)/);
   assert.match(panel, /<Body panel=\{panel\} \/>/);
   assert.doesNotMatch(source, /@tauri-apps|\binvoke\(|cad_command/);
+  assert.doesNotMatch(shell, /@tauri-apps|\binvoke\(|cad_command/);
 });
 
 test('the floating host mounts the Default Tray only while it floats and is shown on desktop', async () => {
@@ -413,6 +415,8 @@ test('new Default Tray copy is bilingual and free of branding or development wor
     'domains/concept/ConceptTray.tsx',
     'domains/concept/ConceptTrayMenu.tsx',
     'domains/concept/ConceptTrayPanel.tsx',
+    'domains/concept/DefaultTrayShell.tsx',
+    'domains/concept/DefaultTrayPanelList.tsx',
     'domains/concept/ConceptFloatingTrays.tsx',
     'domains/concept/concept-default-tray.css',
   ]) {

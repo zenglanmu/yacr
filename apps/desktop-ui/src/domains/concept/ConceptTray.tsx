@@ -22,14 +22,12 @@
 // `tray-layout.ts`; they never write the document and never persist.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../../context.ts';
-import { Icon } from '../../icons.tsx';
 import { clearFocusedTrayPanel, setTrayHidden, toggleTray } from '../store.ts';
 import { openManageTraysDialog } from './manage-trays-dialog.ts';
 import type { TrayPanel } from '../ui/slots.ts';
 import { placeContextMenu } from '../../commands/context-menu.ts';
-import { ConceptTrayMenu } from './ConceptTrayMenu.tsx';
-import type { ConceptTrayMenuDockRow } from './ConceptTrayMenu.tsx';
-import { ConceptTrayPanel } from './ConceptTrayPanel.tsx';
+import { DefaultTrayShell } from './DefaultTrayShell.tsx';
+import type { MenuAnchor } from './DefaultTrayShell.tsx';
 import {
   CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayLayoutSnapshot,
@@ -67,12 +65,6 @@ import {
 import './concept-tray-drag.css';
 import './concept-default-tray.css';
 
-const DEFAULT_DOCK_ROWS: readonly ConceptTrayMenuDockRow[] = [
-  { dock: 'left', labelKey: 'concept.tray.dock_left' },
-  { dock: 'right', labelKey: 'concept.tray.dock_right' },
-  { dock: 'floating', labelKey: 'concept.tray.float_default' },
-];
-
 /**
  * The panel header or its collapse toggle that owns a keyboard menu gesture.
  * Nested controls (the close button, body fields and other buttons) never
@@ -99,11 +91,6 @@ export interface ConceptTrayProps {
   readonly side?: 'left' | 'right';
   /** Render as a movable floating window instead of a docked flex column. */
   readonly floating?: boolean;
-}
-
-interface MenuAnchor {
-  readonly x: number;
-  readonly y: number;
 }
 
 interface PointerDrag {
@@ -495,134 +482,67 @@ export function ConceptTray({
     openManageTraysDialog();
   }
 
-  const panelList = (
-    <div
-      className="concept-tray__panels"
-      onDragOver={event => {
-        if (dragId !== null) return;
-        if (activeConceptTrayPanelDrag() === null) return;
-        event.preventDefault();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      }}
-      onDrop={event => {
-        if (dragId !== null) return;
-        const crossId = conceptTrayDraggedPanel(event);
-        if (crossId === null) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (moveConceptPanelBetweenTrays(crossId, CONCEPT_DEFAULT_TRAY_ID)) {
-          markConceptTrayPanelDropHandled();
-        }
-        setDropTarget(null);
-      }}
-    >
-      {visible.map(panel => (
-        <ConceptTrayPanel
-          key={panel.id}
-          panel={panel}
-          open={openIds.includes(panel.id)}
-          register={registerSection}
-          onToggle={togglePanel}
-          onOpenMenu={openMenu}
-          onClosePanel={hidePanel}
-          draggable={layout.order.includes(panel.id)}
-          dragging={dragId === panel.id}
-          dropPosition={dropTarget !== null && dropTarget.id === panel.id && dragId !== panel.id
-            ? dropTarget.position
-            : null}
-          onDragStart={beginDrag}
-          onDragOver={overPanel}
-          onDrop={dropOnPanel}
-          onDragEnd={endDrag}
-          onDrag={trackDrag}
-          onMoveKey={moveByKey}
-        />
-      ))}
-    </div>
-  );
+  // --- panel list drop target: accept a cross-tray drag on the empty list ----
+  function overPanelList(event: React.DragEvent<HTMLDivElement>): void {
+    if (dragId !== null) return;
+    if (activeConceptTrayPanelDrag() === null) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
 
-  const menuNode = menu !== null ? (
-    <ConceptTrayMenu
-      menuRef={menuRef}
-      placed={menuPlaced}
-      rows={menuRows}
-      dockRows={DEFAULT_DOCK_ROWS}
-      defaultDock={layout.defaultDock}
-      onKeyDown={onMenuKeyDown}
-      onTogglePanel={toggleMenuPanel}
-      onSelectDock={chooseMenuDock}
-      onManage={openManageFromMenu}
-    />
-  ) : null;
-
-  if (floating) {
-    return (
-      <section
-        ref={trayRef}
-        className="concept-tray--default concept-floating-tray concept-floating-tray--default"
-        data-default-tray="floating"
-        role="dialog"
-        aria-modal="false"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        style={{ left: `${floatingPosition?.x ?? 0}px`, top: `${floatingPosition?.y ?? 0}px` }}
-        onKeyDown={onFloatingKeyDown}
-      >
-        <header
-          className="concept-floating-tray__titlebar"
-          onPointerDown={onTitlePointerDown}
-          onPointerMove={onTitlePointerMove}
-          onPointerUp={onTitlePointerEnd}
-          onPointerCancel={onTitlePointerEnd}
-          onContextMenu={openMenu}
-          onDoubleClick={onTitleDoubleClick}
-        >
-          <h2 id={titleId} className="concept-floating-tray__title">{t('concept.tray.title')}</h2>
-          <button
-            type="button"
-            className="concept-floating-tray__dock"
-            aria-label={t('concept.tray.dock_default')}
-            title={t('concept.tray.dock_default')}
-            onClick={dockFloatingDefaultTray}
-          >
-            <Icon name="pin" size={12} />
-          </button>
-          <button
-            type="button"
-            className="concept-floating-tray__close"
-            aria-label={t('concept.tray.hide_default')}
-            title={t('concept.tray.hide_default')}
-            onClick={closeFloatingDefaultTray}
-          >
-            <Icon name="close" size={11} />
-          </button>
-        </header>
-        {panelList}
-        {menuNode}
-      </section>
-    );
+  function dropOnPanelList(event: React.DragEvent<HTMLDivElement>): void {
+    if (dragId !== null) return;
+    const crossId = conceptTrayDraggedPanel(event);
+    if (crossId === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (moveConceptPanelBetweenTrays(crossId, CONCEPT_DEFAULT_TRAY_ID)) {
+      markConceptTrayPanelDropHandled();
+    }
+    setDropTarget(null);
   }
 
   return (
-    <aside
-      ref={trayRef}
-      className={['concept-tray', 'concept-tray--default', side === 'left' ? 'concept-tray--left' : ''].filter(Boolean).join(' ')}
-      aria-label={t('concept.tray.title')}
-    >
-      <div className="concept-tray__head" onContextMenu={openMenu}>
-        <span className="concept-tray__title">{t('concept.tray.title')}</span>
-        <button
-          type="button"
-          className="concept-tray__hide"
-          aria-label={t('domain.tray_hide')}
-          title={t('domain.tray_hide')}
-          onClick={toggleTray}
-        >
-          <Icon name="close" size={13} />
-        </button>
-      </div>
-      {panelList}
-      {menuNode}
-    </aside>
+    <DefaultTrayShell
+      floating={floating}
+      side={side}
+      titleId={titleId}
+      trayRef={trayRef}
+      floatingPosition={floatingPosition}
+      panels={visible}
+      openIds={openIds}
+      order={layout.order}
+      dragId={dragId}
+      dropTarget={dropTarget}
+      register={registerSection}
+      onToggle={togglePanel}
+      onOpenMenu={openMenu}
+      onClosePanel={hidePanel}
+      onDragStart={beginDrag}
+      onDragOver={overPanel}
+      onDrop={dropOnPanel}
+      onDragEnd={endDrag}
+      onDrag={trackDrag}
+      onMoveKey={moveByKey}
+      onListDragOver={overPanelList}
+      onListDrop={dropOnPanelList}
+      menu={menu}
+      menuRef={menuRef}
+      menuPlaced={menuPlaced}
+      menuRows={menuRows}
+      defaultDock={layout.defaultDock}
+      onMenuKeyDown={onMenuKeyDown}
+      toggleMenuPanel={toggleMenuPanel}
+      chooseMenuDock={chooseMenuDock}
+      openManageFromMenu={openManageFromMenu}
+      onFloatingKeyDown={onFloatingKeyDown}
+      onTitlePointerDown={onTitlePointerDown}
+      onTitlePointerMove={onTitlePointerMove}
+      onTitlePointerEnd={onTitlePointerEnd}
+      onTitleDoubleClick={onTitleDoubleClick}
+      dockFloatingDefaultTray={dockFloatingDefaultTray}
+      closeFloatingDefaultTray={closeFloatingDefaultTray}
+      toggleTray={toggleTray}
+    />
   );
 }

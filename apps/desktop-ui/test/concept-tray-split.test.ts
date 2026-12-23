@@ -14,6 +14,8 @@ import { readCatalog, readModule } from './helpers.ts';
 const TRAY = 'domains/concept/ConceptTray.tsx';
 const PANEL = 'domains/concept/ConceptTrayPanel.tsx';
 const MENU = 'domains/concept/ConceptTrayMenu.tsx';
+const LIST = 'domains/concept/DefaultTrayPanelList.tsx';
+const SHELL = 'domains/concept/DefaultTrayShell.tsx';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|\bpending\b|not implemented|\bstub\b|\bADR\b|\bcontract\b|参考实现/i;
 
 function physicalLines(source: string): number {
@@ -28,20 +30,33 @@ test('the panel section and menu are named siblings imported and rendered by the
   const tray = await readModule(TRAY);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
+  const list = await readModule(LIST);
+  const shell = await readModule(SHELL);
 
   assert.match(panel, /export function ConceptTrayPanel\(/);
   assert.ok(panel.includes('interface ConceptTrayPanelProps {'));
   assert.match(menu, /export function ConceptTrayMenu\(/);
   assert.ok(menu.includes('interface ConceptTrayMenuProps {'));
   assert.ok(menu.includes('export interface ConceptTrayMenuDockRow {'));
+  assert.match(list, /export function DefaultTrayPanelList\(/);
+  assert.ok(list.includes('export interface DefaultTrayPanelListProps {'));
+  assert.match(shell, /export function DefaultTrayShell\(/);
+  assert.ok(shell.includes('export interface DefaultTrayShellProps {'));
+  assert.ok(shell.includes('export interface MenuAnchor {'));
 
-  assert.ok(tray.includes("import { ConceptTrayPanel } from './ConceptTrayPanel.tsx';"));
-  assert.ok(tray.includes("import { ConceptTrayMenu } from './ConceptTrayMenu.tsx';"));
-  assert.ok(tray.includes("import type { ConceptTrayMenuDockRow } from './ConceptTrayMenu.tsx';"));
-  assert.equal(tray.split('<ConceptTrayPanel').length - 1, 1, 'one panel render site');
-  assert.equal(tray.split('<ConceptTrayMenu').length - 1, 1, 'one menu render site');
-  assert.ok(tray.indexOf('<ConceptTrayPanel') < tray.indexOf('<ConceptTrayMenu'), 'panels render before the menu node');
-  assert.match(tray, /<ConceptTrayMenu\b[\s\S]*?menuRef=\{menuRef\}[\s\S]*?placed=\{menuPlaced\}[\s\S]*?rows=\{menuRows\}[\s\S]*?dockRows=\{DEFAULT_DOCK_ROWS\}[\s\S]*?defaultDock=\{layout\.defaultDock\}[\s\S]*?onKeyDown=\{onMenuKeyDown\}[\s\S]*?onTogglePanel=\{toggleMenuPanel\}[\s\S]*?onSelectDock=\{chooseMenuDock\}[\s\S]*?onManage=\{openManageFromMenu\}/);
+  assert.ok(tray.includes("import { DefaultTrayShell } from './DefaultTrayShell.tsx';"));
+  assert.ok(tray.includes("import type { MenuAnchor } from './DefaultTrayShell.tsx';"));
+  assert.ok(shell.includes("import { ConceptTrayMenu } from './ConceptTrayMenu.tsx';"));
+  assert.ok(shell.includes("import type { ConceptTrayMenuDockRow } from './ConceptTrayMenu.tsx';"));
+  assert.ok(shell.includes("import { DefaultTrayPanelList } from './DefaultTrayPanelList.tsx';"));
+  assert.ok(list.includes("import { ConceptTrayPanel } from './ConceptTrayPanel.tsx';"));
+  assert.equal(list.split('<ConceptTrayPanel').length - 1, 1, 'one panel render site');
+  assert.equal(shell.split('<ConceptTrayMenu').length - 1, 1, 'one menu render site');
+  assert.equal(shell.split('<DefaultTrayPanelList').length - 1, 1, 'one panel list render site');
+  assert.ok(shell.indexOf('<DefaultTrayPanelList') < shell.indexOf('<ConceptTrayMenu'), 'panels render before the menu node');
+  assert.equal((tray.match(/<ConceptTrayPanel\b|<ConceptTrayMenu\b/g) ?? []).length, 0, 'the body renders only the shell');
+  assert.match(tray, /<DefaultTrayShell\b[\s\S]*?panels=\{visible\}[\s\S]*?openIds=\{openIds\}[\s\S]*?order=\{layout\.order\}[\s\S]*?menu=\{menu\}[\s\S]*?menuRows=\{menuRows\}/);
+  assert.match(shell, /<ConceptTrayMenu\b[\s\S]*?menuRef=\{menuRef\}[\s\S]*?placed=\{menuPlaced\}[\s\S]*?rows=\{menuRows\}[\s\S]*?dockRows=\{DEFAULT_DOCK_ROWS\}[\s\S]*?defaultDock=\{defaultDock\}[\s\S]*?onKeyDown=\{onMenuKeyDown\}[\s\S]*?onTogglePanel=\{toggleMenuPanel\}[\s\S]*?onSelectDock=\{chooseMenuDock\}[\s\S]*?onManage=\{openManageFromMenu\}/);
 
   // The old inline shapes are gone from the body.
   assert.ok(!tray.includes('function PanelSection('));
@@ -51,6 +66,9 @@ test('the panel section and menu are named siblings imported and rendered by the
   assert.ok(!tray.includes('aria-checked={row.visible}'));
   assert.ok(!tray.includes('role="menu"'));
   assert.ok(!tray.includes('className="concept-tray__panel-head"'));
+  assert.ok(!tray.includes('className="concept-tray__panels"'));
+  assert.ok(!tray.includes('className="concept-tray__head"'));
+  assert.ok(!tray.includes('concept-floating-tray__titlebar'));
   assert.ok(panel.includes('function ConceptTrayPanel('));
   assert.ok(!panel.includes('function PanelSection('));
 
@@ -73,6 +91,7 @@ test('the panel section and menu are named siblings imported and rendered by the
 test('the panel section keeps the exact header, toggle, close and body DOM contract', async () => {
   const panel = await readModule(PANEL);
   const tray = await readModule(TRAY);
+  const list = await readModule(LIST);
 
   for (const needle of [
     "'concept-tray__panel'",
@@ -138,11 +157,35 @@ test('the panel section keeps the exact header, toggle, close and body DOM contr
   ]) {
     assert.ok(tray.includes(needle), needle);
   }
+  // The list sibling maps the visible panels and forwards the same callbacks.
+  for (const needle of [
+    'className="concept-tray__panels"',
+    'onDragOver={onListDragOver}',
+    'onDrop={onListDrop}',
+    '{panels.map(panel => (',
+    'open={openIds.includes(panel.id)}',
+    'register={register}',
+    'onToggle={onToggle}',
+    'onOpenMenu={onOpenMenu}',
+    'onClosePanel={onClosePanel}',
+    'draggable={order.includes(panel.id)}',
+    'dragging={dragId === panel.id}',
+    'dropPosition={dropTarget !== null && dropTarget.id === panel.id && dragId !== panel.id',
+    'onDragStart={onDragStart}',
+    'onDragOver={onDragOver}',
+    'onDrop={onDrop}',
+    'onDragEnd={onDragEnd}',
+    'onDrag={onDrag}',
+    'onMoveKey={onMoveKey}',
+  ]) {
+    assert.ok(list.includes(needle), needle);
+  }
 });
 
 test('the controlled menu keeps its exact role, aria, placement, rows and order', async () => {
   const menu = await readModule(MENU);
   const tray = await readModule(TRAY);
+  const shell = await readModule(SHELL);
 
   for (const needle of [
     'ref={menuRef}',
@@ -190,10 +233,6 @@ test('the controlled menu keeps its exact role, aria, placement, rows and order'
     'const menuTriggerRef = useRef<HTMLElement | null>(null);',
     'const menuRows = useMemo(',
     'conceptTrayMenuRows(panels, layout.hidden)',
-    'const DEFAULT_DOCK_ROWS: readonly ConceptTrayMenuDockRow[] = [',
-    '{ dock: \'left\', labelKey: \'concept.tray.dock_left\' }',
-    '{ dock: \'right\', labelKey: \'concept.tray.dock_right\' }',
-    '{ dock: \'floating\', labelKey: \'concept.tray.float_default\' }',
     'const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {',
     "event.key === 'Tab'",
     "event.key === 'ArrowDown'",
@@ -221,12 +260,24 @@ test('the controlled menu keeps its exact role, aria, placement, rows and order'
   ]) {
     assert.ok(tray.includes(needle), needle);
   }
+  // The dock-row model moved with the shell while the menu itself stays controlled.
+  for (const needle of [
+    'const DEFAULT_DOCK_ROWS: readonly ConceptTrayMenuDockRow[] = [',
+    '{ dock: \'left\', labelKey: \'concept.tray.dock_left\' }',
+    '{ dock: \'right\', labelKey: \'concept.tray.dock_right\' }',
+    '{ dock: \'floating\', labelKey: \'concept.tray.float_default\' }',
+    'dockRows={DEFAULT_DOCK_ROWS}',
+  ]) {
+    assert.ok(shell.includes(needle), needle);
+  }
 });
 
 test('the new components import only their display boundary and nothing cycles', async () => {
   const tray = await readModule(TRAY);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
+  const list = await readModule(LIST);
+  const shell = await readModule(SHELL);
 
   assert.deepEqual(importSet(panel), [
     '../../context.ts',
@@ -241,7 +292,22 @@ test('the new components import only their display boundary and nothing cycles',
     './tray-layout.ts',
     'react',
   ]);
-  for (const [name, source] of [['panel', panel], ['menu', menu]]) {
+  assert.deepEqual(importSet(list), [
+    '../ui/slots.ts',
+    './ConceptTrayPanel.tsx',
+    './tray-layout.ts',
+    'react',
+  ]);
+  assert.deepEqual(importSet(shell), [
+    '../../context.ts',
+    '../../icons.tsx',
+    '../ui/slots.ts',
+    './ConceptTrayMenu.tsx',
+    './DefaultTrayPanelList.tsx',
+    './tray-layout.ts',
+    'react',
+  ]);
+  for (const [name, source] of [['panel', panel], ['menu', menu], ['list', list], ['shell', shell]]) {
     for (const match of source.matchAll(/from ['"](\.[^'"]+)['"]/g)) {
       assert.match(match[1], /\.(ts|tsx)$/, `${name}: explicit ${match[1]}`);
     }
@@ -253,15 +319,30 @@ test('the new components import only their display boundary and nothing cycles',
   assert.match(panel, /^import type \{ ConceptTrayDropPosition \} from '\.\/tray-layout\.ts';$/m);
   assert.match(menu, /^import type \{ KeyboardEvent, RefObject \} from 'react';$/m);
   assert.match(menu, /^import type \{ ConceptDefaultTrayDock, ConceptTrayMenuRow \} from '\.\/tray-layout\.ts';$/m);
+  assert.match(list, /^import type \{ DragEvent, KeyboardEvent, MouseEvent \} from 'react';$/m);
+  assert.match(list, /^import type \{ TrayPanel \} from '\.\.\/ui\/slots\.ts';$/m);
+  assert.match(list, /^import type \{ ConceptTrayDropPosition \} from '\.\/tray-layout\.ts';$/m);
+  assert.match(shell, /^import type \{ DragEvent, KeyboardEvent, MouseEvent, PointerEvent, RefObject \} from 'react';$/m);
+  assert.match(shell, /^import type \{ TrayPanel \} from '\.\.\/ui\/slots\.ts';$/m);
+  assert.match(shell, /^import type \{ ConceptTrayMenuDockRow \} from '\.\/ConceptTrayMenu\.tsx';$/m);
+  assert.match(shell, /^import type \{ ConceptDefaultTrayDock, ConceptTrayDropPosition, ConceptTrayMenuRow \} from '\.\/tray-layout\.ts';$/m);
 
-  // Neither sibling imports the body or the other sibling, and nothing cycles back.
+  // The display siblings never import the body, and nothing cycles back.
   assert.doesNotMatch(panel, /from ['"][^'"]*ConceptTray\.tsx['"]/);
   assert.doesNotMatch(menu, /from ['"][^'"]*ConceptTray\.tsx['"]/);
+  assert.doesNotMatch(list, /from ['"][^'"]*ConceptTray\.tsx['"]/);
+  assert.doesNotMatch(shell, /from ['"][^'"]*ConceptTray\.tsx['"]/);
+  assert.doesNotMatch(list, /from ['"][^'"]*DefaultTrayShell\.tsx['"]/);
+  assert.doesNotMatch(list, /ConceptTrayMenu/);
+  assert.doesNotMatch(shell, /from ['"][^'"]*ConceptTrayPanel\.tsx['"]/);
+  assert.doesNotMatch(shell, /from ['"][^'"]*DefaultTrayShell\.tsx['"]/);
   assert.doesNotMatch(panel, /ConceptTrayMenu/);
   assert.doesNotMatch(menu, /ConceptTrayPanel/);
   for (const [name, source] of [['panel', panel], ['menu', menu]]) {
     assert.doesNotMatch(source, /from ['"]\.\/(ConceptTrayPanel|ConceptTrayMenu)\.tsx['"]/, `${name}: no sibling import`);
   }
+  assert.doesNotMatch(list, /from ['"]\.\/(ConceptTrayMenu|DefaultTrayShell)\.tsx['"]/);
+  assert.doesNotMatch(shell, /from ['"]\.\/(ConceptTrayPanel|DefaultTrayShell)\.tsx['"]/);
   for (const [name, source] of [
     ['tray', tray],
     ['host', await readModule('domains/concept/ConceptFloatingTrays.tsx')],
@@ -269,6 +350,7 @@ test('the new components import only their display boundary and nothing cycles',
   ]) {
     if (name !== 'tray') {
       assert.doesNotMatch(source, /from ['"][^'"]*ConceptTray(Panel|Menu)[^'"]*['"]/, `${name}: no import of the display siblings`);
+      assert.doesNotMatch(source, /from ['"][^'"]*DefaultTray(PanelList|Shell)[^'"]*['"]/, `${name}: no import of the default tray display`);
     }
   }
 });
@@ -276,8 +358,10 @@ test('the new components import only their display boundary and nothing cycles',
 test('the display siblings own no state, effects, refs, shell, IPC or storage', async () => {
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
+  const list = await readModule(LIST);
+  const shell = await readModule(SHELL);
 
-  for (const [name, source] of [['panel', panel], ['menu', menu]]) {
+  for (const [name, source] of [['panel', panel], ['menu', menu], ['list', list], ['shell', shell]]) {
     for (const forbidden of [
       'useState', 'useRef', 'useEffect', 'useLayoutEffect', 'useMemo', 'useCallback',
       'useReducer', 'useSyncExternalStore',
@@ -297,13 +381,19 @@ test('the display siblings own no state, effects, refs, shell, IPC or storage', 
   assert.equal((panel.match(/\buseId\(/g) ?? []).length, 1, 'only the body id hook');
   assert.equal((panel.match(/\buseI18n\(/g) ?? []).length, 1, 'only the label lookup');
   assert.equal((menu.match(/\buseI18n\(/g) ?? []).length, 1, 'only the label lookup');
+  assert.equal((list.match(/\buseI18n\(/g) ?? []).length, 0, 'the list only forwards props');
+  assert.equal((shell.match(/\buseI18n\(/g) ?? []).length, 1, 'only the shell label lookup');
   assert.equal((panel.match(/\buseId\b/g) ?? []).length, 2, 'useId import name plus one call');
+  assert.equal((list.match(/\buseId\b/g) ?? []).length, 0);
+  assert.equal((shell.match(/\buseId\b/g) ?? []).length, 0);
 });
 
 test('every shared state owner, effect, drag handler and dispatch stays in the tray body', async () => {
   const tray = await readModule(TRAY);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
+  const list = await readModule(LIST);
+  const shell = await readModule(SHELL);
 
   for (const needle of [
     'const [openIds, setOpenIds] = useState<readonly string[]>([]);',
@@ -349,10 +439,11 @@ test('every shared state owner, effect, drag handler and dispatch stays in the t
     'dockConceptDefaultTray(\'right\')',
     'setConceptDefaultTrayPosition(next)',
     'setTrayHidden(true)',
-    'onClick={toggleTray}',
   ]) {
     assert.ok(tray.includes(needle), needle);
   }
+  assert.ok(tray.includes('toggleTray={toggleTray}'), 'the body still passes the hide-tray dispatch');
+  assert.ok(shell.includes('onClick={toggleTray}'), 'the shell keeps the real hide-tray control');
   assert.equal((tray.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'all seven state components stay in the body');
   assert.equal((tray.match(/\buseRef(?:<|\()/g) ?? []).length, 8, 'all eight refs stay in the body');
   assert.equal((tray.match(/\buseEffect\(/g) ?? []).length, 5, 'all five effects stay in the body');
@@ -362,27 +453,44 @@ test('every shared state owner, effect, drag handler and dispatch stays in the t
   assert.equal((tray.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the shared layout store stays in the body');
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0);
   assert.equal((menu.match(/\buseState(?:<|\()/g) ?? []).length, 0);
+  assert.equal((list.match(/\buseState(?:<|\()/g) ?? []).length, 0);
+  assert.equal((shell.match(/\buseState(?:<|\()/g) ?? []).length, 0);
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 0);
   assert.equal((menu.match(/\buseEffect\(/g) ?? []).length, 0);
+  assert.equal((list.match(/\buseEffect\(/g) ?? []).length, 0);
+  assert.equal((shell.match(/\buseEffect\(/g) ?? []).length, 0);
+  assert.equal((list.match(/\buseRef\b/g) ?? []).length, 0);
+  assert.equal((shell.match(/\buseRef\b/g) ?? []).length, 0);
+  assert.equal((list.match(/\buseCallback\b/g) ?? []).length, 0);
+  assert.equal((shell.match(/\buseCallback\b/g) ?? []).length, 0);
 });
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const tray = await readModule(TRAY);
   const panel = await readModule(PANEL);
   const menu = await readModule(MENU);
+  const list = await readModule(LIST);
+  const shell = await readModule(SHELL);
 
   const trayLines = physicalLines(tray);
   const panelLines = physicalLines(panel);
   const menuLines = physicalLines(menu);
-  assert.ok(trayLines >= 550 && trayLines <= 650, `ConceptTray.tsx is ${trayLines} lines`);
+  const listLines = physicalLines(list);
+  const shellLines = physicalLines(shell);
+  assert.ok(trayLines >= 500 && trayLines <= 560, `ConceptTray.tsx is ${trayLines} lines`);
   assert.ok(panelLines > 0 && panelLines <= 1000, `ConceptTrayPanel.tsx is ${panelLines} lines`);
   assert.ok(menuLines > 0 && menuLines <= 1000, `ConceptTrayMenu.tsx is ${menuLines} lines`);
+  assert.ok(listLines >= 60 && listLines <= 120, `DefaultTrayPanelList.tsx is ${listLines} lines`);
+  assert.ok(shellLines >= 150 && shellLines <= 260, `DefaultTrayShell.tsx is ${shellLines} lines`);
   assert.ok(trayLines < 1000, 'tray body under the code-file ceiling');
+  assert.ok(listLines < 1000 && shellLines < 1000, 'new display files under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptTray.tsx', tray],
     ['ConceptTrayPanel.tsx', panel],
     ['ConceptTrayMenu.tsx', menu],
+    ['DefaultTrayPanelList.tsx', list],
+    ['DefaultTrayShell.tsx', shell],
   ]) {
     assert.ok(!/[\u4e00-\u9fff]/.test(source), `${name}: no hardcoded CJK copy`);
     assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/, `${name}: no brand or year`);
@@ -392,14 +500,18 @@ test('the split files stay within the line budget and carry no brand or developm
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = new Set<string>();
-  for (const source of [panel, menu]) {
+  for (const source of [panel, menu, shell]) {
     for (const match of source.matchAll(/t\('([^']+)'/g)) keys.add(match[1]);
   }
   assert.deepEqual([...keys].sort(), [
     'concept.tray.close_panel',
+    'concept.tray.dock_default',
     'concept.tray.drag_hint',
+    'concept.tray.hide_default',
     'concept.tray.menu',
+    'concept.tray.title',
     'concept.trays.manage',
+    'domain.tray_hide',
   ]);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
