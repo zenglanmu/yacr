@@ -9,6 +9,7 @@ import { textEditOpenError } from '../popup/popup-textedit.ts';
 import { openPopup } from '../popup/popup.ts';
 import { openOptionsDialog } from '../options/open-options.ts';
 import { PANEL_ACTIONS } from '../chrome/panel-actions.ts';
+import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';
 import { requestImportCancel } from '../cad/cad-status.ts';
 import { submitStandardView } from '../cad/view3d.ts';
 import { submitSetView } from '../cad/set-view.ts';
@@ -332,6 +333,9 @@ export function buildShellValue({
       // The concept Extensions menu opens the same Plugins page through its own
       // action token, so the shared File action stays in its one File home.
       else if (action === 'conceptExtensionManager') openOptionsDialog(requestOpenPopup, 'plugins');
+      // The Getting Started top bar's Search button reuses the title-bar
+      // InfoCenter field: focus and select it, or no-op when it is absent.
+      else if (action === 'conceptSearch') focusInfoCenterSearch();
     },
     // Suspend the CAD pointer lane while chrome (command line) owns the keyboard.
     // This is the **textFocus** reason only: a blur clears it and leaves a

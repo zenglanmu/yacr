@@ -39,6 +39,21 @@ const SELECT: RibbonItem = {
   action: CONCEPT_SELECT_ACTION,
 };
 
+/**
+ * The Getting Started top bar's Search button. Search is not a tool: this row
+ * lives only in `CONCEPT_TOP_TOOLBAR` and focuses the existing title-bar
+ * InfoCenter field through a chrome-local shell action, so it stays out of the
+ * left tool column, the command catalog and the shortcut editor.
+ */
+export const CONCEPT_TOP_SEARCH_ID = 'concept.search';
+
+const TOP_SEARCH: RibbonItem = {
+  id: CONCEPT_TOP_SEARCH_ID,
+  labelKey: 'infocenter.search_label',
+  icon: 'search',
+  action: SHELL_ACTIONS.conceptSearch,
+};
+
 // Official 2026 Getting Started toolbar splits (Toolbars Help, "Getting
 // Started"): Line carries Freehand, Arc carries the other arc construction
 // modes, and Rectangle carries Rotated Rectangle. Every row is one of the real
@@ -252,13 +267,16 @@ function topGroup(id: string, items: readonly RibbonItem[]): ConceptTopToolbarGr
 
 /**
  * The desktop Getting Started top bar: the official tool order and grouping,
- * resolved against the real toolbar items (never a second command table).
+ * resolved against the real toolbar items (never a second command table). The
+ * leading Search row is the one top-bar-only action: it focuses the shared
+ * InfoCenter field rather than running a tool.
  *
- * Select | Erase, Line, Arc, Rectangle | Push/Pull, Offset, Move, Rotate,
- * Scale, Mirror | Tape Measure, Paint Bucket | Orbit, Pan, Zoom In, Zoom Out,
- * Zoom Extents.
+ * Search | Select | Erase, Line, Arc, Rectangle | Push/Pull, Offset, Move,
+ * Rotate, Scale, Mirror | Tape Measure, Paint Bucket | Orbit, Pan, Zoom In,
+ * Zoom Out, Zoom Extents.
  */
 export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.freeze([
+  topGroup('search', [TOP_SEARCH]),
   topGroup('select', [
     toolbarItem('concept.getting_started', CONCEPT_SELECT_ID),
   ]),

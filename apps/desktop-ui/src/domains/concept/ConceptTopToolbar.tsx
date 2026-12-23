@@ -3,7 +3,8 @@
 // It sits under the menubar and above the document tabs, and it is built from
 // the very same `RibbonItem` rows the left Large Tool Set and the menus use:
 // admission, refusal copy and dispatch are the shared helpers, so a button can
-// never run something the rest of the chrome refuses.
+// never run something the rest of the chrome refuses. The leading Search row is
+// the one top-bar-only action: it focuses the shared InfoCenter field.
 //
 // Visibility and sizing are the toolbar preferences (owned by
 // `toolbar-prefs.ts`): hiding `gettingStarted` removes this bar, `largeIcons`

@@ -14,6 +14,7 @@ import {
   CONCEPT_TOOL_ICON_PX,
   CONCEPT_TOOL_ICON_PX_LARGE,
   CONCEPT_TOP_TOOLBAR,
+  CONCEPT_TOP_SEARCH_ID,
   conceptToolbarGroupHidden,
 } from '../src/domains/concept/toolbar.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -54,9 +55,10 @@ function rule(css, selector) {
 
 test('the Getting Started top bar is the documented order over real toolbar rows', () => {
   assert.deepEqual(CONCEPT_TOP_TOOLBAR.map(group => group.id), [
-    'select', 'draw', 'edit', 'measure', 'navigate',
+    'search', 'select', 'draw', 'edit', 'measure', 'navigate',
   ]);
   assert.deepEqual(TOP_ITEMS.map(item => item.id), [
+    CONCEPT_TOP_SEARCH_ID,
     'concept.select',
     'ERASE', 'LINE', 'ARC', 'RECTANG',
     'PRESSPULL', 'OFFSET', 'MOVE', 'ROTATE', 'SCALE', 'MIRROR',
@@ -67,7 +69,13 @@ test('the Getting Started top bar is the documented order over real toolbar rows
   for (const group of CONCEPT_TOP_TOOLBAR) {
     assert.ok(group.items.length > 0, `${group.id} must not be empty`);
     for (const item of group.items) {
-      assert.ok(TOOLBAR_ITEMS.includes(item), `${item.id} must be the registered toolbar item`);
+      if (item.id === CONCEPT_TOP_SEARCH_ID) {
+        // Search is the one top-only action row: it focuses the InfoCenter
+        // field and must never enter the left tool column.
+        assert.equal(TOOLBAR_ITEMS.includes(item), false, 'Search must stay out of the left tool column');
+      } else {
+        assert.ok(TOOLBAR_ITEMS.includes(item), `${item.id} must be the registered toolbar item`);
+      }
     }
   }
   // The icon sizes measured from the reference cells: 20px default, 24px when

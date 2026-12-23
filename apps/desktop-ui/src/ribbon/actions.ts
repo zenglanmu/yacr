@@ -110,6 +110,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptModelInfo: 'conceptModelInfo',
   /**
+   * Focuses and selects the existing title-bar InfoCenter search field (the
+   * Getting Started top bar's Search button). Chrome-local like the Shift+S
+   * chord: it reuses the one search box, sends no command and adds no IPC.
+   */
+  conceptSearch: 'conceptSearch',
+  /**
    * Opens the BIM tray's live component schedule. Chrome-local like Make 2D:
    * the panel reads the same `cad_bim_query` answer and has no router command.
    */
