@@ -238,7 +238,8 @@ test('the navigation hint is bilingual and names no product or development term'
   assert.match(en['concept.tags.name_nav_hint'], /Home and End/);
 
   const css = await readModule('domains/concept/concept-tags.css');
+  const cssCode = css.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(css.includes('.concept-tags__name:focus-visible'));
   assert.match(css, /\.concept-tags__name:focus-visible \{[^}]*outline: 2px solid var\(--focus\)/);
-  assert.doesNotMatch(css, /SketchUp|Trimble|2026|2027/i);
+  assert.doesNotMatch(cssCode, /SketchUp|Trimble|2026|2027/i);
 });

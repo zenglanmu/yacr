@@ -267,8 +267,8 @@ test('selection, Run Tool, search focus, Escape, F1 and Shift+S keep their exist
   assert.ok(source.includes("window.addEventListener('keydown', onKeyDown, true)"));
   assert.ok(source.includes('previous.focus()'));
   // The helper adds no state, refs, host call or storage.
-  assert.equal((source.match(/useState\(/g) ?? []).length, 5);
-  assert.equal((source.match(/useRef\(/g) ?? []).length, 5);
+  assert.equal((source.match(/\buseState(?:<[^>]*>)?\(/g) ?? []).length, 5);
+  assert.equal((source.match(/\buseRef(?=[<(])/g) ?? []).length, 5);
   assert.equal(source.includes('invoke('), false);
   assert.equal(source.includes('cad_command'), false);
   assert.equal(source.includes('runCommand('), false);
