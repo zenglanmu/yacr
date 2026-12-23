@@ -632,3 +632,14 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **View > 网格/用户坐标系勾选**：Grid 与 UCS 图标行按真实 `status.gridEnabled`/
   `ucs.iconVisible` 显示 checkmark，缺失字段保持普通菜单行；UCSICON 命令仍为 UCS 报告
   （图标切换需 `UCSICON ON|OFF`）。
+
+### 6.17 第十八轮（2026-12-23）
+
+- **Model Info Dimensions / Text**：Dimensions 页显示真实 `status.dimStyles`（名称/当前/
+  大小/比例/小数位/文字样式等），Text 页显示真实 `status.textStyles`（字体/字体样式/
+  大字体/高度/宽度/注释性等）；只读、缺失显示不可用、保留原禁用设置控件。
+- **UCS 图标菜单**：View > UCS 图标行改用真实裸 `UCSICON` 切换命令，勾选仍反映
+  `ucs.iconVisible`；原 UCS 工具仍在工具栏/命令行/Help，但菜单不再有 UCS 报告行。
+- **Default Tray 浮动/停靠**：Default Tray 支持停靠左/右或浮动（标题右键菜单、pin/双击
+  停靠、X/Escape 隐藏），浮动时脱离右侧 flex 列并在页面内浮动（可拖标题/位置 clamp）；
+  状态持久化；移动端不渲染浮动 Default Tray（偏好保留）。
