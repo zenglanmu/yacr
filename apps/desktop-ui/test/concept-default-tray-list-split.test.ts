@@ -291,7 +291,7 @@ test('the new display siblings own no state, effects, refs, shell, IPC or storag
   }
   assert.equal((list.match(/\buse[A-Z][A-Za-z]*\(/g) ?? []).length, 0, 'the list only forwards props');
   assert.equal((shell.match(/\buseI18n\(/g) ?? []).length, 1, 'the shell only looks up its labels');
-  assert.equal((shell.match(/\buse[A-Z][A-Za-z]*\(/g) ?? []).length, 1, 'no other hooks in the shell');
+  assert.equal((shell.match(/\buse[A-Z][A-Za-z0-9]*\(/g) ?? []).length, 1, 'no other hooks in the shell');
 
   // Every store transition and drag dispatch stays in the tray body.
   for (const needle of [
