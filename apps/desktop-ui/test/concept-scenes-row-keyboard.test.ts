@@ -96,12 +96,14 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
 
 test('the existing delete, confirm, rename and restore behavior is unchanged', async () => {
   const source = await readModule(PANEL);
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
 
   // One read site and one command funnel remain; keyboard handling adds no IPC.
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!source.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.ok(!source.includes("invoke('"));
   assert.ok(!source.includes('cad_command'));
@@ -136,7 +138,7 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
   assert.ok(!begin.includes('submitAction'));
   assert.ok(!begin.includes('submitCommand'));
   assert.ok(renameHook.includes("if (submitAction('rename', renaming, target)) setRenameProblem(null);"));
-  assert.ok(source.includes('renameActiveScene(documentLabel, current.name, stored)'));
+  assert.ok(dataHook.includes('renameActiveScene(documentLabel, current.name, stored)'));
   assert.ok(renameHook.includes('const beginActiveRename = () => {'));
   assert.ok(renameHook.includes('if (active === null) return;'));
   assert.ok(renameHook.includes('setRenaming(active); setRenameDraft(active);'));
@@ -144,7 +146,7 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
   // Active scene bookkeeping keeps going through the shared store and the
   // fresh-read confirmation, not through either keyboard key.
   assert.ok(source.includes('setActiveScene(documentLabel, current.name);'));
-  assert.ok(source.includes('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));'));
+  assert.ok(dataHook.includes('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));'));
   assert.ok(row.includes('const isActive = active === scene.name;'));
   assert.ok(row.includes('aria-current={isActive ? \'true\' : undefined}'));
   assert.ok(row.includes('data-active={isActive ? \'true\' : undefined}'));

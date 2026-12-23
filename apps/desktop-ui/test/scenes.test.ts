@@ -74,8 +74,10 @@ test('the panel restores, saves and deletes through the SCENE command', async ()
   // builds every line with the shared scene helpers and submits it through the
   // one shell funnel.
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
-  assert.match(source, /readScenes\(invoke\)/);
+  assert.match(dataHook, /readScenes\(invoke\)/);
+  assert.doesNotMatch(source, /readScenes\(invoke\)/);
   assert.match(source, /sceneRestoreCommand\(sceneName\)/);
   assert.match(source, /sceneSaveCommand\(sceneName\)/);
   assert.match(source, /sceneDeleteCommand\(sceneName\)/);

@@ -183,6 +183,7 @@ test('the menu hook imports only the shared menu helpers, React and the row type
 
 test('state ownership stays split and the hook adds no command, IPC, storage, copy or stylesheet', async () => {
   const panel = await readModule(PANEL);
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const hook = await readModule(HOOK);
   const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const stateHook = stateHookOf(hook);
@@ -234,14 +235,10 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   // The body keeps the read state, pending action, problem, rename editor,
   // refresh nonce, selection, keyboard navigation and the one command funnel.
   for (const needle of [
-    'const [nonce, setNonce] = useState(0);',
-    "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const pendingRef = useRef<PendingSceneAction | null>(null);',
-    'const readSequenceRef = useRef(0);',
+    "import { useScenesPanelData, useScenesPanelRead } from './useScenesPanelData.ts';",
+    '} = useScenesPanelData();',
+    'useScenesPanelRead({',
     'const submitActionRef = useRef<',
-    'readScenes(invoke)',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'const addScene = () => {',
     'const updateScene = () => {',
@@ -252,6 +249,19 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
     'shell.submitCommand(command)',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  // The read state, pending request, problem, refresh nonce and read effect
+  // live in the data hook; the body binds them through the two hooks.
+  for (const needle of [
+    'const [nonce, setNonce] = useState(0);',
+    "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
+    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
+    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
+    'const pendingRef = useRef<PendingSceneAction | null>(null);',
+    'const readSequenceRef = useRef(0);',
+    'readScenes(invoke)',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
   // The name draft and inline rename editor state and handlers live in the
   // rename hook; the body binds that hook once before the playback gate.
@@ -270,14 +280,17 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   ]) {
     assert.ok(renameHook.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four body state owners');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no body state owners');
+  assert.equal((dataHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'data hook owns four state owners');
   assert.equal((stateHook.match(/\buseState(?:<|\()/g) ?? []).length, 2, 'two menu/confirm state owners');
   assert.equal((menuHook.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no state in the menu handlers hook');
   assert.equal((renameHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'rename hook owns four state owners');
-  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 3, 'three body refs');
+  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'one body ref');
+  assert.equal((dataHook.match(/\buseRef(?:<|\()/g) ?? []).length, 2, 'data hook owns two refs');
   assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no refs in the hook module');
   assert.equal((renameHook.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no refs in the rename hook');
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3, 'three body effects');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'two body effects');
+  assert.equal((dataHook.match(/\buseEffect\(/g) ?? []).length, 1, 'one read effect in the data hook');
   assert.equal((stateHook.match(/\buseEffect\(/g) ?? []).length, 0, 'no effect in the state hook');
   assert.equal((menuHook.match(/\buseEffect\(/g) ?? []).length, 1, 'one vanished-row close effect');
   assert.equal((renameHook.match(/\buseEffect\(/g) ?? []).length, 0, 'no effect in the rename hook');
@@ -498,7 +511,7 @@ test('the hooks preserve open, gate, dismiss, focus-return and delete-confirm or
     'const busy = actionBusy || playing;',
     'const restoreDisabled = !canScene || busy;',
     '// A new drawing starts with no local selection',
-    'readScenes(invoke)',
+    'useScenesPanelRead({',
     '} = useScenePanelMenu({',
     '// Settle the in-flight request',
     'return <p className="concept-panel__hint">{t(\'concept.scenes.no_document\')}</p>;',
@@ -605,7 +618,7 @@ test('both split files stay within the line budget and carry no brand or develop
 
   const panelLines = physicalLines(panel);
   const hookLines = physicalLines(hook);
-  assert.ok(panelLines >= 400 && panelLines <= 480, `ConceptScenesPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `ConceptScenesPanel.tsx is ${panelLines} lines`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
   assert.ok(hookLines > 0 && hookLines < 1000, `useScenePanelMenu.ts is ${hookLines} lines`);
 

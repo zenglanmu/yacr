@@ -188,8 +188,10 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
   const strip = await readModule('domains/concept/SceneTabStrip.tsx');
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
-  for (const [label, source] of [['tabs', tabs], ['panel', panel]]) {
+  const panelSource = panel + '\n' + dataHook;
+  for (const [label, source] of [['tabs', tabs], ['panel', panelSource]]) {
     assert.ok(source.includes('useSyncExternalStore('), label);
     assert.ok(source.includes('subscribeActiveScene'), label);
     assert.ok(source.includes('activeSceneSnapshot'), label);

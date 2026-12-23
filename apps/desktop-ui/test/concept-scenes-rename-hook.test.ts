@@ -137,6 +137,7 @@ test('the rename hook imports only the shared helpers, translator type and React
 
 test('state ownership moves to the hook and the body keeps the read, funnel and editing gate', async () => {
   const panel = await readModule(PANEL);
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const hook = await readModule(RENAME);
 
   // The hook owns the name draft and the inline rename editor state.
@@ -161,13 +162,10 @@ test('state ownership moves to the hook and the body keeps the read, funnel and 
   // The body keeps the read state, pending action, problem, refs and the
   // shared active-store read, and destructures the hook values it binds.
   for (const needle of [
-    'const [nonce, setNonce] = useState(0);',
-    "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const pendingRef = useRef<PendingSceneAction | null>(null);',
-    'const readSequenceRef = useRef(0);',
     'useSyncExternalStore(',
+    "import { useScenesPanelData, useScenesPanelRead } from './useScenesPanelData.ts';",
+    '} = useScenesPanelData();',
+    'useScenesPanelRead({',
     'name, setName, renaming, renameDraft, renameProblemText,',
     'saveNamed, cancelRename, submitRename, beginRename, beginActiveRename,',
     'changeRenameDraft, renameKeyDown, resetRenameEditor, resetEditors, finishRename,',
@@ -177,6 +175,19 @@ test('state ownership moves to the hook and the body keeps the read, funnel and 
     'submitAction: (kind, rawName, rawTarget) => submitAction(kind, rawName, rawTarget),',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  // The read state, pending request, problem, refs and read effect live in the
+  // data hook; the body binds them and passes the rename helpers through.
+  for (const needle of [
+    'const [nonce, setNonce] = useState(0);',
+    "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
+    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
+    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
+    'const pendingRef = useRef<PendingSceneAction | null>(null);',
+    'const readSequenceRef = useRef(0);',
+    'readScenes(invoke)',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
   for (const forbidden of [
     "const [name, setName] = useState('');",
@@ -200,9 +211,12 @@ test('state ownership moves to the hook and the body keeps the read, funnel and 
     assert.ok(!panel.includes(forbidden), `body must not keep ${forbidden}`);
   }
 
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four body state owners');
-  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 3, 'three body refs');
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3, 'three body effects');
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no body state owners');
+  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'one body ref');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'two body effects');
+  assert.equal((dataHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'data hook owns four state owners');
+  assert.equal((dataHook.match(/\buseRef(?:<|\()/g) ?? []).length, 2, 'data hook owns two refs');
+  assert.equal((dataHook.match(/\buseEffect\(/g) ?? []).length, 1, 'data hook owns the read effect');
   assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'rename hook owns four state owners');
   assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no refs in the rename hook');
   assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 0, 'no effect in the rename hook');
@@ -212,7 +226,9 @@ test('state ownership moves to the hook and the body keeps the read, funnel and 
   // Every name/rename clear still reaches the hook's own state.
   assert.equal((panel.match(/resetRenameEditor\(\)/g) ?? []).length, 2, 'play start and the non-rename submit branch');
   assert.equal((panel.match(/resetEditors\(\)/g) ?? []).length, 1, 'document reset clears the name and editor');
-  assert.equal((panel.match(/finishRename\(current\.name\)/g) ?? []).length, 1, 'confirmed rename closes via the hook');
+  assert.equal((dataHook.match(/finishRename\(current\.name\)/g) ?? []).length, 1, 'confirmed rename closes via the hook');
+  assert.ok(!panel.includes('finishRename(current.name)'), 'the read branch lives in the data hook');
+  assert.ok(panel.includes('playingRef, stopPlayback, finishRename,'), 'the read hook receives the rename helper');
   assert.equal((hook.match(/setMenu\(null\)/g) ?? []).length, 1, 'row rename closes the menu');
   assert.equal((hook.match(/setConfirmDelete\(null\)/g) ?? []).length, 2, 'row rename and bottom Rename');
   assert.equal((hook.match(/setProblem\(null\)/g) ?? []).length, 2, 'row rename and bottom Rename');
@@ -266,6 +282,7 @@ test('the hook adds no command, IPC, storage, copy, stylesheet or browser dialog
 
 test('the hook preserves the editor, validation, submit, focus and reset ordering', async () => {
   const panel = await readModule(PANEL);
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const hook = await readModule(RENAME);
 
   const submit = hook.slice(
@@ -355,8 +372,6 @@ test('the hook preserves the editor, validation, submit, focus and reset orderin
   for (const needle of [
     'resetRenameEditor();',
     'resetEditors();',
-    'renameActiveScene(documentLabel, current.name, stored);',
-    'finishRename(current.name);',
     "if (kind !== 'rename') resetRenameEditor();",
     'onRenameDraftChange={changeRenameDraft} onRenameKeyDown={renameKeyDown}',
     'onSubmitRename={submitRename} onCancelRename={cancelRename}',
@@ -368,9 +383,15 @@ test('the hook preserves the editor, validation, submit, focus and reset orderin
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
+  for (const needle of [
+    'renameActiveScene(documentLabel, current.name, stored);',
+    'finishRename(current.name);',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
+  }
   assert.ok(
-    panel.indexOf('renameActiveScene(documentLabel, current.name, stored);')
-      < panel.indexOf('finishRename(current.name);'),
+    dataHook.indexOf('renameActiveScene(documentLabel, current.name, stored);')
+      < dataHook.indexOf('finishRename(current.name);'),
     'the active rekey runs before the editor closes',
   );
   assert.ok(
@@ -394,7 +415,7 @@ test('panel, rename hook and the other split modules stay within the line budget
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 400 && panelLines <= 480, `ConceptScenesPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `ConceptScenesPanel.tsx is ${panelLines} lines`);
   assert.ok(panelLines < 1000, 'panel under the code-file ceiling');
   for (const [name, source] of [
     ['useScenePanelRename.ts', hook],

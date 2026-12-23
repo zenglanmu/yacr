@@ -121,6 +121,7 @@ test('the Scenes row list is a named component imported and rendered by the body
 
 test('the row module is display-only, has an exact import set and no cycle back', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
@@ -184,8 +185,10 @@ test('the row module is display-only, has an exact import set and no cycle back'
 
   // Every shared state owner and handler stayed in the body.
   for (const needle of [
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'useSyncExternalStore(',
+    "import { useScenesPanelData, useScenesPanelRead } from './useScenesPanelData.ts';",
+    '} = useScenesPanelData();',
+    'useScenesPanelRead({',
     "import { useScenesPlayback } from './useScenesPlayback.ts';",
     '} = useScenesPlayback({',
     "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
@@ -202,6 +205,7 @@ test('the row module is display-only, has an exact import set and no cycle back'
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
+  assert.ok(dataHook.includes('const [pending, setPending] = useState<PendingSceneAction | null>(null);'));
   for (const needle of [
     'const [renaming, setRenaming] = useState<string | null>(null);',
     'const [renameDraft, setRenameDraft] = useState(\'\');',
@@ -251,7 +255,7 @@ test('the row module is display-only, has an exact import set and no cycle back'
   // Both files stay under the ceiling; the body keeps real headroom after the
   // row markup moved out, and the row module stays small.
   const panelLines = panel.endsWith('\n') ? panel.slice(0, -1).split('\n').length : panel.split('\n').length;
-  assert.ok(panelLines >= 400 && panelLines <= 480, `body ${panelLines} lines within 400-480`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `body ${panelLines} lines within 380-450`);
   assert.ok(row.split('\n').length < 1000, 'row module stays under the code-file ceiling');
   assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
   assert.ok(menuHook.split('\n').length < 1000, 'menu hook stays under the code-file ceiling');

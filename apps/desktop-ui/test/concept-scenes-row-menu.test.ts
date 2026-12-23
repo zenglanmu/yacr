@@ -313,6 +313,7 @@ test('a real row opens the controlled menu without restoring or changing active'
 
 test('the menu actions reuse the panel handlers and delete confirms before dispatch', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
@@ -381,7 +382,7 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
   assert.ok(!source.includes('isActive && renaming === scene.name'));
   assert.ok(!row.includes('isActive && renaming === scene.name'));
   assert.ok(renameHook.includes('if (submitAction(\'rename\', renaming, target)) setRenameProblem(null);'));
-  assert.ok(source.includes('renameActiveScene(documentLabel, current.name, stored)'));
+  assert.ok(dataHook.includes('renameActiveScene(documentLabel, current.name, stored)'));
   // The bottom Rename button keeps its active-only gate and markup.
   assert.ok(renameHook.includes('const beginActiveRename = () => {'));
   assert.ok(renameHook.includes('if (active === null) return;'));
@@ -390,7 +391,8 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
   // One funnel site and one read site; no second IPC, browser confirm or
   // local scene persistence. Comments name `cad_command`, so strip them.
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!source.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   const code = source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');

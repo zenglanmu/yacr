@@ -1,29 +1,24 @@
-// The Scenes tray body, split out of `tray-display-bodies.tsx`. The read,
-// selection and keyboard wiring and the one command funnel stay here; the
-// header, list, row, controls and overlay are display-only modules, playback
-// lives in its own hook, the row menu and delete confirmation live in
-// `useScenePanelMenu.ts`, the name draft and inline rename editor live in
-// `useScenePanelRename.ts`, and writes go through the one command funnel so
-// the commands own every refusal.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+// The Scenes tray body, split out of `tray-display-bodies.tsx`. The selection,
+// restore settlement, keyboard wiring and the one command funnel stay here; the
+// header, list, row, controls and overlay are display-only modules, the read
+// state and read effect live in `useScenesPanelData.ts`, playback lives in its
+// own hook, the row menu and delete confirmation live in `useScenePanelMenu.ts`,
+// the name draft and inline rename editor live in `useScenePanelRename.ts`, and
+// writes go through the one command funnel so the commands own every refusal.
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
-import type { ShellStatus } from '../../context.ts';
-import { invoke } from '../../host/invoke.ts';
-import { readScenes } from './scenes.ts';
-import type { ScenesAnswer } from './scenes.ts';
 import {
-  findSceneName, nextSceneName, sceneNameForCommand, sceneRenameStoredName,
-  sceneRestoreCommand, sceneSaveCommand, sceneTabsBaseline, sceneTabsTransition,
+  nextSceneName, sceneNameForCommand, sceneRestoreCommand, sceneSaveCommand,
+  sceneTabsBaseline, sceneTabsTransition,
 } from './scene-tabs.ts';
-import type { SceneTabsBaseline } from './scene-tabs.ts';
 import {
   sceneDeleteCommand, scenePanelFailureReason, scenePanelFailureText, scenePlayAvailable,
   sceneRenamePanelCommand, sceneUpdateCommand,
 } from './scenes-panel.ts';
-import type { ScenePanelAction, ScenePanelActionFailure } from './scenes-panel.ts';
+import type { ScenePanelAction } from './scenes-panel.ts';
 import {
-  activeSceneNameFor, activeSceneSnapshot, bindActiveSceneDocument, renameActiveScene,
-  setActiveScene, subscribeActiveScene, syncActiveSceneScenes,
+  activeSceneNameFor, activeSceneSnapshot, bindActiveSceneDocument, setActiveScene,
+  subscribeActiveScene,
 } from './active-scene.ts';
 import { ScenePanelContextMenu } from './ScenePanelContextMenu.tsx';
 import { ScenesPanelHeader } from './ScenesPanelHeader.tsx';
@@ -33,32 +28,10 @@ import { sceneRowFocusByKey } from './scene-row-focus.ts';
 import { useScenesPlayback } from './useScenesPlayback.ts';
 import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';
 import { useScenePanelRename } from './useScenePanelRename.ts';
+import { useScenesPanelData, useScenesPanelRead } from './useScenesPanelData.ts';
+import type { PendingSceneAction } from './useScenesPanelData.ts';
 import './concept-scenes-panel.css';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
-
-/** One scenes read's state; the last good answer survives a failed refresh. */
-type ScenesState =
-  | { readonly phase: 'ready'; readonly answer: ScenesAnswer | null; readonly reason: '' }
-  | { readonly phase: 'loading'; readonly answer: ScenesAnswer | null; readonly reason: '' }
-  | { readonly phase: 'error'; readonly answer: ScenesAnswer | null; readonly reason: string };
-
-/** One in-flight panel request, with the snapshot its outcome is read against. */
-interface PendingSceneAction {
-  readonly kind: ScenePanelAction;
-  readonly name: string;
-  readonly renameTo?: string;
-  readonly baseline: SceneTabsBaseline<ShellStatus | null>;
-  /** Whether the accepted funnel result has already been observed. */
-  readonly accepted: boolean;
-}
-
-/** The last failed panel request and the real words that explain it. */
-interface ScenePanelProblem {
-  readonly action: ScenePanelAction;
-  readonly failure: ScenePanelActionFailure;
-  /** True when the failure stopped the panel's own play animation. */
-  readonly playback?: boolean;
-}
 
 /**
  * The Scenes panel: rows from `cad_scenes`; actions dispatch real `SCENE`
@@ -70,13 +43,10 @@ export function ScenesBody() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const entityCount = shell.status?.entityCount ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
-  const [nonce, setNonce] = useState(0);
-  const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });
-  const [pending, setPending] = useState<PendingSceneAction | null>(null);
-  const [problem, setProblem] = useState<ScenePanelProblem | null>(null);
-  const pendingRef = useRef<PendingSceneAction | null>(null);
-  pendingRef.current = pending;
-  const readSequenceRef = useRef(0);
+  const {
+    nonce, setNonce, state, setState, pending, setPending, problem, setProblem,
+    pendingRef, readSequenceRef,
+  } = useScenesPanelData();
   const submitActionRef = useRef<(kind: ScenePanelAction, rawName: string, rawTarget?: string) => boolean>(() => false);
   const activeSnapshot = useSyncExternalStore(subscribeActiveScene, activeSceneSnapshot, activeSceneSnapshot);
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
@@ -150,70 +120,11 @@ export function ScenesBody() {
     setMenu(null);
   }, [documentLabel]);
 
-  useEffect(() => {
-    if (documentLabel === null) {
-      setState({ phase: 'ready', answer: null, reason: '' });
-      return undefined;
-    }
-    const sequence = readSequenceRef.current + 1;
-    readSequenceRef.current = sequence;
-    let live = true;
-    setState(previous => ({ phase: 'loading', answer: previous.answer, reason: '' }));
-    readScenes(invoke)
-      .then(answer => {
-        if (!live || readSequenceRef.current !== sequence) return;
-        setState({ phase: 'ready', answer, reason: '' });
-        const current = pendingRef.current;
-        if (current !== null && current.accepted) {
-          if (current.kind === 'save') {
-            const stored = findSceneName(answer.scenes, current.name);
-            pendingRef.current = null;
-            setPending(null);
-            if (stored !== null) {
-              setProblem(null);
-              setActiveScene(documentLabel, stored);
-            } else {
-              setProblem({ action: 'save', failure: { kind: 'unconfirmed' } });
-            }
-          } else if (current.kind === 'delete') {
-            const remaining = findSceneName(answer.scenes, current.name);
-            pendingRef.current = null;
-            setPending(null);
-            if (remaining === null) {
-              setProblem(null);
-            } else {
-              setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
-            }
-          } else if (current.kind === 'rename' && current.renameTo !== undefined) {
-            // Shared with Scene Tabs: case-only renames confirm by stored spelling.
-            const stored = sceneRenameStoredName(answer.scenes, current.name, current.renameTo);
-            pendingRef.current = null;
-            setPending(null);
-            if (stored !== null) {
-              setProblem(null);
-              renameActiveScene(documentLabel, current.name, stored);
-              finishRename(current.name);
-            } else {
-              setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
-            }
-          }
-        }
-        syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));
-      })
-      .catch((error: unknown) => {
-        if (!live || readSequenceRef.current !== sequence) return;
-        const reason = error instanceof Error ? error.message : String(error);
-        setState(previous => ({ phase: 'error', answer: previous.answer, reason }));
-        if (playingRef.current) stopPlayback();
-        const current = pendingRef.current;
-        if (current !== null && current.accepted && current.kind !== 'restore') {
-          pendingRef.current = null;
-          setPending(null);
-          setProblem({ action: current.kind, failure: { kind: 'unconfirmed' } });
-        }
-      });
-    return () => { live = false; };
-  }, [documentLabel, entityCount, commandCount, nonce]);
+  useScenesPanelRead({
+    documentLabel, entityCount, commandCount, nonce,
+    readSequenceRef, pendingRef, setState, setPending, setProblem,
+    playingRef, stopPlayback, finishRename,
+  });
 
   const {
     menuRow,

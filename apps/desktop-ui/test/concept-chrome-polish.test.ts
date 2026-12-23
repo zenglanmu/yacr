@@ -78,6 +78,7 @@ const MODIFIED_FILES = [
   'domains/concept/useScenesPlayback.ts',
   'domains/concept/useScenePanelMenu.ts',
   'domains/concept/useScenePanelRename.ts',
+  'domains/concept/useScenesPanelData.ts',
   'domains/concept/useSceneTabMenu.ts',
   'domains/concept/ConceptScenesPanel.tsx',
 ];

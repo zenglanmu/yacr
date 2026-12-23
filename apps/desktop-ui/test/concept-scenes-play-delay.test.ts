@@ -315,6 +315,7 @@ test('the shared local delay store notifies every subscriber and never writes ba
 
 test('the Scenes panel exposes a real editable interval next to Play and arms timers with the current value', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
@@ -478,7 +479,8 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
 
   // Local only: one read site and one funnel site remain, no host setting
   // command, no new IPC and no fake scene/animation command.
-  assert.equal(panel.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!panel.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   assert.equal(panel.split('shell.submitCommand(').length - 1, 1);
   for (const forbidden of [
     'cad_set_setting',
@@ -493,7 +495,7 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     assert.ok(!panel.includes(forbidden), forbidden);
   }
   const panelLines = panel.endsWith('\n') ? panel.slice(0, -1).split('\n').length : panel.split('\n').length;
-  assert.ok(panelLines >= 400 && panelLines <= 480, `panel ${panelLines} lines within 400-480`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `panel ${panelLines} lines within 380-450`);
   assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
   assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'));

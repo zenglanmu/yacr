@@ -168,6 +168,7 @@ test('the focus glue moves focus only to the enabled target and never clicks', (
 
 test('the panel wires navigation to the enabled row main buttons only', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const focus = await readModule('domains/concept/scene-row-focus.ts');
@@ -277,14 +278,18 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   const rowOpen = row.slice(row.lastIndexOf('<li', rowAt), row.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'));
   for (const needle of [
-    'renameActiveScene(documentLabel, current.name, stored)',
     'setActiveScene(documentLabel, current.name);',
-    'syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));',
     'onDeleteRequest={requestDeleteConfirm}',
     'onConfirmDelete={runDeleteConfirm}',
     'onCancelDelete={cancelDeleteConfirm}',
   ]) {
     assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    'renameActiveScene(documentLabel, current.name, stored)',
+    'syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
   assert.ok(
     renameHook.includes("if (submitAction('rename', renaming, target)) setRenameProblem(null);"),
@@ -317,19 +322,22 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
 
   // One read site and one command funnel remain; navigation adds no IPC,
   // storage, command or state/ref.
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!source.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.ok(!source.includes("invoke('"));
   assert.ok(!source.includes('cad_command'));
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
   assert.ok(!source.includes('runCommand'));
-  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 4);
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 0);
+  assert.equal((dataHook.match(/\buseState[<(]/g) ?? []).length, 4);
   assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2);
   assert.equal((renameHook.match(/\buseState[<(]/g) ?? []).length, 4);
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 3);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1);
+  assert.equal((dataHook.match(/\buseRef[<(]/g) ?? []).length, 2);
   const panelLines = source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
-  assert.ok(panelLines >= 400 && panelLines <= 480, `panel ${panelLines} lines within 400-480`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `panel ${panelLines} lines within 380-450`);
   assert.ok(menuHook.split('\n').length < 1000, 'menu hook stays under the code-file ceiling');
 });
 

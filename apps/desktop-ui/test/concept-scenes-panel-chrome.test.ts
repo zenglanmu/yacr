@@ -341,15 +341,13 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
 
   for (const needle of [
-    'const [nonce, setNonce] = useState(0);',
-    "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const pendingRef = useRef<PendingSceneAction | null>(null);',
-    'const readSequenceRef = useRef(0);',
     'useSyncExternalStore(',
+    "import { useScenesPanelData, useScenesPanelRead } from './useScenesPanelData.ts';",
+    '} = useScenesPanelData();',
+    'useScenesPanelRead({',
     "import { useScenesPlayback } from './useScenesPlayback.ts';",
     '} = useScenesPlayback({',
     "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
@@ -366,6 +364,17 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
     'const menuMessage = menu !== null && menuRow !== null',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [nonce, setNonce] = useState(0);',
+    "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
+    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
+    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
+    'const pendingRef = useRef<PendingSceneAction | null>(null);',
+    'const readSequenceRef = useRef(0);',
+    'readScenes(invoke)',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
   for (const needle of [
     "const [name, setName] = useState('');",
@@ -427,16 +436,19 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
   ]) {
     assert.ok(playback.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 4, 'body keeps its panel state');
+  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 0, 'body keeps no panel state');
+  assert.equal((dataHook.match(/\buseState[<(]/g) ?? []).length, 4, 'data hook owns the read state');
   assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2, 'menu hook owns menu and confirm state');
   assert.equal((renameHook.match(/\buseState[<(]/g) ?? []).length, 4, 'rename hook owns the name and rename editor state');
-  assert.equal((panel.match(/\buseRef[<(]/g) ?? []).length, 3, 'body keeps all panel refs');
+  assert.equal((panel.match(/\buseRef[<(]/g) ?? []).length, 1, 'body keeps only the submitAction bridge ref');
+  assert.equal((dataHook.match(/\buseRef[<(]/g) ?? []).length, 2, 'data hook owns the pending and read-sequence refs');
   assert.equal((renameHook.match(/\buseRef[<(]/g) ?? []).length, 0, 'rename hook owns no ref');
   assert.equal((renameHook.match(/\buseEffect\(/g) ?? []).length, 0, 'rename hook owns no effect');
   assert.equal((playback.match(/\buseState[<(]/g) ?? []).length, 1, 'playback hook owns playing state');
   assert.equal((playback.match(/\buseRef[<(]/g) ?? []).length, 10, 'playback hook owns playback refs');
   assert.equal((playback.match(/\buseEffect\(/g) ?? []).length, 3, 'playback hook owns its effects');
-  assert.equal(panel.split('readScenes(invoke)').length - 1, 1, 'one read site');
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1, 'one read site');
+  assert.ok(!panel.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   assert.equal(panel.split('shell.submitCommand(').length - 1, 1, 'one funnel site');
   assert.ok(!panel.includes("invoke('"));
   assert.ok(!panel.includes('cad_command'));
@@ -457,7 +469,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const actions = await readModule(ACTIONS);
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 400 && panelLines <= 480, `panel body ${panelLines} lines within 400-480`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `panel body ${panelLines} lines within 380-450`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
   for (const [name, source] of [['ScenesPanelHeader.tsx', header], ['ScenesPanelList.tsx', list], ['ScenesPanelActions.tsx', actions]]) {
     const lines = physicalLines(source);

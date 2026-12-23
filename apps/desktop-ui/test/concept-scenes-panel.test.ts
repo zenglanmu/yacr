@@ -168,6 +168,7 @@ test('panel failures report the host words and the unconfirmed save/delete', () 
 
 test('ScenesBody renders the official panel shape over real reads and lines', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const header = await readModule('domains/concept/ScenesPanelHeader.tsx');
   const list = await readModule('domains/concept/ScenesPanelList.tsx');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
@@ -175,7 +176,6 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const needed = [
     "import './concept-scenes-panel.css';",
-    'readScenes(invoke)',
     'sceneNameForCommand(rawName)',
     'sceneSaveCommand(sceneName)',
     'sceneRestoreCommand(sceneName)',
@@ -185,9 +185,6 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     'scenePanelFailureText(t, problem.action, problem.failure)',
     "nextSceneName(existing, t('concept.scenes.default_name'))",
     'shell.submitCommand(command)',
-    'findSceneName(answer.scenes, current.name)',
-    "{ action: 'save', failure: { kind: 'unconfirmed' } }",
-    "{ action: 'delete', failure: { kind: 'unconfirmed' } }",
     "kind: 'host'",
     'aria-busy={busy || loading ? true : undefined}',
     'className="concept-scenespanel"',
@@ -220,6 +217,18 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
     'total={state.answer?.total ?? 0}',
   ];
   for (const needle of needed) assert.ok(source.includes(needle), needle);
+  // The read state, read effect and unconfirmed save/delete settlement live in
+  // the data hook; the body still binds the hook and keeps the one funnel.
+  for (const needle of [
+    'readScenes(invoke)',
+    'findSceneName(answer.scenes, current.name)',
+    "{ action: 'save', failure: { kind: 'unconfirmed' } }",
+    "{ action: 'delete', failure: { kind: 'unconfirmed' } }",
+    "setState({ phase: 'ready', answer, reason: '' })",
+    "setState(previous => ({ phase: 'error', answer: previous.answer, reason }))",
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
+  }
   // The alerts and add toolbar live in the header view; the body owns the
   // error reason derivation, retry nonce and add handler it binds.
   for (const needle of [
@@ -319,18 +328,19 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
   }
 
   // One read site and one funnel site: no second IPC, no local rows.
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!source.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.ok(!source.includes("invoke('cad_command'"), 'never a second cad_command site');
   assert.ok(!source.includes('localStorage'), 'no local scene persistence');
   assert.ok(!source.includes('window.confirm'));
   // A save/delete becomes visible only after the fresh read agrees.
   assert.ok(
-    source.indexOf('findSceneName(answer.scenes, current.name)')
-      > source.indexOf("setState({ phase: 'ready', answer, reason: '' })"),
+    dataHook.indexOf('findSceneName(answer.scenes, current.name)')
+      > dataHook.indexOf("setState({ phase: 'ready', answer, reason: '' })"),
   );
   // Errors keep the old rows visible and offer the real retry control.
-  assert.ok(source.includes('setState(previous => ({ phase: \'error\', answer: previous.answer, reason }))'));
+  assert.ok(dataHook.includes('setState(previous => ({ phase: \'error\', answer: previous.answer, reason }))'));
   assert.ok(source.includes('setNonce(value => value + 1)'));
   // No fake controls for official actions this build has no command behind.
   for (const fake of [
@@ -581,6 +591,7 @@ test('a confirmed case-only rename rekeys the active row to the stored spelling 
 
 test('Rename is a real active-row editor over the one submit funnel', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const rename = await readModule('domains/concept/useScenePanelRename.ts');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
@@ -589,15 +600,19 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
   for (const needle of [
     'sceneRenamePanelCommand(sceneName, targetName ?? \'\')',
-    'renameActiveScene(documentLabel, current.name, stored)',
-    'const stored = sceneRenameStoredName(',
-    "{ action: 'rename', failure: { kind: 'unconfirmed' } }",
     "t('concept.scenes.rename')",
     "t('concept.scenes.rename_unavailable')",
-    'finishRename(current.name);',
     "if (kind !== 'rename') resetRenameEditor();",
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'renameActiveScene(documentLabel, current.name, stored)',
+    'const stored = sceneRenameStoredName(',
+    "{ action: 'rename', failure: { kind: 'unconfirmed' } }",
+    'finishRename(current.name);',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
   // The rename editor state, local validation and handlers live in the hook.
   for (const needle of [
@@ -664,9 +679,9 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   assert.match(renameClearLine, /if \(kind !== 'rename'\)/);
   assert.ok(rename.includes('const resetRenameEditor = () => {'));
   assert.ok(rename.includes("setRenaming(null); setRenameDraft(''); setRenameProblem(null);"));
-  const readBranch = scenesBody.slice(
-    scenesBody.indexOf("} else if (current.kind === 'rename'"),
-    scenesBody.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
+  const readBranch = dataHook.slice(
+    dataHook.indexOf("} else if (current.kind === 'rename'"),
+    dataHook.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
   );
   assert.ok(readBranch.includes('sceneRenameStoredName('));
   assert.ok(readBranch.includes('sceneRenameStoredName(answer.scenes, current.name, current.renameTo)'));
@@ -684,8 +699,8 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
     readBranch.indexOf('renameActiveScene(') > readBranch.indexOf('const stored = sceneRenameStoredName('),
   );
   // The panel imports and uses the same fresh-list helper as the tabs.
-  assert.ok(panel.includes('sceneRenameStoredName,'));
-  assert.equal(scenesBody.split('sceneRenameStoredName(').length - 1, 1);
+  assert.ok(dataHook.includes('sceneRenameStoredName'));
+  assert.equal(dataHook.split('sceneRenameStoredName(').length - 1, 1);
   // The rename gate matches Update Scene and never guesses an active row.
   assert.ok(scenesBody.includes('const renameTitle = !canScene ? unavailableTitle'));
   assert.ok(scenesBody.includes(': active === null || !activeInList ? t(\'concept.scenes.rename_unavailable\')'));
@@ -697,11 +712,12 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
 
 test('an unconfirmed or failed panel rename keeps the editor and never claims success', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const rename = await readModule('domains/concept/useScenePanelRename.ts');
   const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
-  const readBranch = scenesBody.slice(
-    scenesBody.indexOf("} else if (current.kind === 'rename'"),
-    scenesBody.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
+  const readBranch = dataHook.slice(
+    dataHook.indexOf("} else if (current.kind === 'rename'"),
+    dataHook.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
   );
   // The unconfirmed branch reports the neutral sentence and never rekeys the
   // active row or closes the editor early.
@@ -735,9 +751,9 @@ test('an unconfirmed or failed panel rename keeps the editor and never claims su
   assert.ok(!transitionFailed.includes('resetRenameEditor'));
   // A rejected read after an accepted rename reports unconfirmed instead of
   // clearing the editor or pretending the rename landed.
-  const catchBlock = scenesBody.slice(
-    scenesBody.indexOf('.catch((error: unknown) => {'),
-    scenesBody.indexOf('return () => { live = false; };'),
+  const catchBlock = dataHook.slice(
+    dataHook.indexOf('.catch((error: unknown) => {'),
+    dataHook.indexOf('return () => { live = false; };'),
   );
   assert.ok(catchBlock.includes("current.kind !== 'restore'"));
   assert.ok(catchBlock.includes("{ action: current.kind, failure: { kind: 'unconfirmed' } }"));

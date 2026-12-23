@@ -109,6 +109,7 @@ test('the play controls are bilingual, user-facing and free of development wordi
 
 test('ScenesBody plays through the one restore funnel and waits for each accepted step', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
@@ -187,7 +188,8 @@ test('ScenesBody plays through the one restore funnel and waits for each accepte
   // no direct storage access in the body (the interval helper owns the one
   // local key) and no optimistic active write in the play path.
   assert.equal(panel.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(panel.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!panel.includes('readScenes(invoke)'), 'the read site lives in the data hook');
   assert.ok(!panel.includes("invoke('cad_command'"));
   assert.ok(!panel.includes('runCommand('));
   assert.ok(!panel.includes('localStorage'));
@@ -283,19 +285,20 @@ test('the play timer keeps the shared local interval and is still disabled while
 
 test('playback cleanup covers buttons, tabs, closing the tray and document switches', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
   // The document-switch effect stops playback before resetting local state.
   const documentEffect = body.slice(
     body.indexOf('// A new drawing starts with no local selection'),
-    body.indexOf('useEffect(() => {\n    if (documentLabel === null)'),
+    body.indexOf('}, [documentLabel]);'),
   );
   assert.ok(documentEffect.indexOf('stopPlayback();') < documentEffect.indexOf('pendingRef.current = null;'));
   // A read error during playback also stops it.
-  const readCatch = body.slice(
-    body.indexOf('.catch((error: unknown) => {'),
-    body.indexOf('return () => { live = false; };'),
+  const readCatch = dataHook.slice(
+    dataHook.indexOf('.catch((error: unknown) => {'),
+    dataHook.indexOf('return () => { live = false; };'),
   );
   assert.ok(readCatch.includes('if (playingRef.current) stopPlayback();'));
   // The unmount cleanup clears the pending timer without touching the document.

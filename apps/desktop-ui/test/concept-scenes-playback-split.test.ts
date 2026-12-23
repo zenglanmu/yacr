@@ -98,6 +98,7 @@ test('the playback hook imports only the interval hook, delay helper, scene orde
 
 test('state ownership stays with the body and the hook adds no command, IPC, storage, copy or stylesheet', async () => {
   const panel = await readModule(PANEL);
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const playback = await readModule(PLAYBACK);
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
@@ -148,9 +149,9 @@ test('state ownership stays with the body and the hook adds no command, IPC, sto
     assert.ok(!panel.includes(needle), `panel must not keep ${needle}`);
   }
   for (const needle of [
-    'const [state, setState] = useState<ScenesState>',
-    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
+    "import { useScenesPanelData, useScenesPanelRead } from './useScenesPanelData.ts';",
+    '} = useScenesPanelData();',
+    'useScenesPanelRead({',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'submitActionRef.current = submitAction;',
     "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
@@ -160,6 +161,14 @@ test('state ownership stays with the body and the hook adds no command, IPC, sto
     '} = useScenePanelRename({',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [state, setState] = useState<ScenesState>',
+    'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
+    'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
+    'readScenes(invoke)',
+  ]) {
+    assert.ok(dataHook.includes(needle), needle);
   }
   for (const needle of [
     "const [name, setName] = useState('');",
@@ -276,7 +285,7 @@ test('both split files stay within the line budget and the hook returns the inte
   const playback = await readModule(PLAYBACK);
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 400 && panelLines <= 480, `panel ${panelLines} lines within 400-480`);
+  assert.ok(panelLines >= 380 && panelLines <= 450, `panel ${panelLines} lines within 380-450`);
   assert.ok(panelLines < 1000, 'panel under the code-file ceiling');
   const playbackLines = physicalLines(playback);
   assert.ok(playbackLines > 0 && playbackLines < 1000, `playback ${playbackLines} lines under the code-file ceiling`);

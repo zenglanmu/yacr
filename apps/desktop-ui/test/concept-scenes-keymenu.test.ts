@@ -94,6 +94,7 @@ test('the row menu opens only with no playback, unavailable row or open surface'
 
 test('the row main button opens the existing row menu from a real button rect', async () => {
   const source = await readModule(PANEL);
+  const dataHook = await readModule('domains/concept/useScenesPanelData.ts');
   const menuHook = await readModule(MENU_HOOK);
   const row = await readModule(ROW);
   const menu = await readModule(MENU);
@@ -179,7 +180,8 @@ test('the row main button opens the existing row menu from a real button rect', 
   assert.ok(handler.includes('beginRename(rowName);'));
   assert.ok(handler.includes('requestDeleteConfirm(rowName);'));
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
-  assert.equal(source.split('readScenes(invoke)').length - 1, 1);
+  assert.equal(dataHook.split('readScenes(invoke)').length - 1, 1);
+  assert.ok(!source.includes('readScenes(invoke)'), 'the read site lives in the data hook');
 
   // Only the row main button carries the row keyboard handler; the delete
   // button, confirm strip, rename editor and row menu keep their own keys.
