@@ -638,7 +638,7 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   // the shared active store before the list sync can clear an old name.
   assert.equal(scenesBody.split('shell.submitCommand(').length - 1, 1);
   const submit = scenesBody.slice(
-    scenesBody.indexOf('const submitAction'),
+    scenesBody.indexOf('const submitAction = ('),
     scenesBody.indexOf('const addScene'),
   );
   assert.ok(!submit.includes('renameActiveScene'));

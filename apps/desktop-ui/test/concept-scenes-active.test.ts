@@ -244,7 +244,7 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
   assert.ok(panel.includes('const activeInList = active !== null && scenes.some(scene => scene.name === active);'));
   // A stale/absent active disables Update; no list-based guess.
   assert.ok(panel.includes('const updateDisabled = !canScene || busy || active === null || !activeInList'));
-  const panelSubmit = panel.slice(panel.indexOf('const submitAction'), panel.indexOf('const addScene'));
+  const panelSubmit = panel.slice(panel.indexOf('const submitAction = ('), panel.indexOf('const addScene'));
   assert.ok(!panelSubmit.includes('setActiveScene'), 'panel never sets active optimistically');
 });
 
