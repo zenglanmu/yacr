@@ -983,3 +983,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   支持 Shift+F10 或 ContextMenu 打开现有面板可见性/托盘菜单（复用 tray-panel-menu
   helper，真实 rect anchor、focus trigger 返回、IME/修饰键/菜单已开守卫）；Alt+Arrow
   重排、拖拽、停靠/浮动、折叠、鼠标右键、菜单动作/aria 保持；无新 state/命令/IPC/存储。
+
+### 6.59 第六十轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptTray.tsx` 751→628 行，面板行/菜单抽到
+  `ConceptTrayPanel.tsx`（111 行）、`ConceptTrayMenu.tsx`（93 行）；
+  `ConceptToolbarsDialog.tsx` 737→524 行，列表/编辑器抽到
+  `ToolbarsDialogList.tsx`（177 行）、`ToolbarsDialogEditor.tsx`（212 行）；共享状态/
+  命令/菜单/焦点/保存取消/键盘与导出保持。
