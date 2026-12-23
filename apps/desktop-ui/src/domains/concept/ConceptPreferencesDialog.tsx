@@ -41,17 +41,22 @@ import {
   conceptPreferencesWrites,
   resetConceptWorkspace,
   THEME_SETTING,
+  withConceptPreferencesAxes,
   withConceptPreferencesAutoSave,
   withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGrid,
+  withConceptPreferencesHoverPreview,
   withConceptPreferencesLargeToolIcons,
   withConceptPreferencesMsaaMode,
   withConceptPreferencesNavbarVisible,
   withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
+  withConceptPreferencesSelectionHighlight,
   withConceptPreferencesSettings,
+  withConceptPreferencesSnapEnabled,
+  withConceptPreferencesSnapHints,
   withConceptPreferencesSupportPaths,
   withConceptPreferencesTheme,
   withConceptPreferencesViewCubeIn2d,
@@ -102,6 +107,11 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   formatNoticeEnabled: null,
   supportPaths: null,
   grid: null,
+  axes: null,
+  selectionHighlight: null,
+  snapHints: null,
+  snapEnabled: null,
+  hoverPreview: null,
   crosshairSize: null,
   pickboxSize: null,
   navbarVisible: null,
@@ -301,6 +311,11 @@ interface PreferencesPageControls {
   readonly onFormatNotice: (enabled: boolean) => void;
   readonly onZoomWheel: (value: boolean) => void;
   readonly onGrid: (value: boolean) => void;
+  readonly onAxes: (value: boolean) => void;
+  readonly onSelectionHighlight: (value: boolean) => void;
+  readonly onSnapHints: (value: boolean) => void;
+  readonly onSnapEnabled: (value: boolean) => void;
+  readonly onHoverPreview: (value: boolean) => void;
   readonly onCrosshairSizeText: (value: string) => void;
   readonly onPickboxSizeText: (value: string) => void;
   readonly onSupportPaths: (paths: readonly string[]) => void;
@@ -344,6 +359,11 @@ function renderPage(
           onGrid={controls.onGrid}
           onCrosshairSizeText={controls.onCrosshairSizeText}
           onPickboxSizeText={controls.onPickboxSizeText}
+          onAxes={controls.onAxes}
+          onSelectionHighlight={controls.onSelectionHighlight}
+          onSnapHints={controls.onSnapHints}
+          onSnapEnabled={controls.onSnapEnabled}
+          onHoverPreview={controls.onHoverPreview}
         />
       );
     case 'files':
@@ -562,6 +582,11 @@ function PreferencesWindow() {
     onFormatNotice: enabled => setDraft(current => withConceptPreferencesFormatNotice(current, enabled)),
     onZoomWheel: value => setDraft(current => withConceptPreferencesZoomWheel(current, value)),
     onGrid: value => setDraft(current => withConceptPreferencesGrid(current, value)),
+    onAxes: value => setDraft(current => withConceptPreferencesAxes(current, value)),
+    onSelectionHighlight: value => setDraft(current => withConceptPreferencesSelectionHighlight(current, value)),
+    onSnapHints: value => setDraft(current => withConceptPreferencesSnapHints(current, value)),
+    onSnapEnabled: value => setDraft(current => withConceptPreferencesSnapEnabled(current, value)),
+    onHoverPreview: value => setDraft(current => withConceptPreferencesHoverPreview(current, value)),
     onCrosshairSizeText: value => setDraft(current => withConceptPreferencesCrosshairSizeText(current, value)),
     onPickboxSizeText: value => setDraft(current => withConceptPreferencesPickboxSizeText(current, value)),
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),

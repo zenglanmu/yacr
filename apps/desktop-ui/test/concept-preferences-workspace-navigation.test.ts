@@ -264,6 +264,7 @@ test('the Workspace page renders the three navigation checkboxes with real stage
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
+    await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 
@@ -387,6 +388,7 @@ test('navigation rows reuse the measured checkbox/label styles and stay a11y-lab
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
     'domains/concept/preferences-draft.ts',
+    'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-settings.ts',
     'domains/concept/concept-preferences.css',
   ]) {

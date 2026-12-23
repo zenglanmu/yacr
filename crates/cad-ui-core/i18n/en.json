@@ -4208,6 +4208,7 @@
   "concept.preferences.drawing.crosshair_size": "Crosshair Size",
   "concept.preferences.drawing.pickbox_size": "Pickbox Size",
   "concept.preferences.drawing.cursor_grid_hint": "These drawing aids control the grid, the crosshair span (1–100%) and the selection pickbox (1–50 pixels).",
+  "concept.preferences.drawing.display_helpers": "Display helpers",
   "concept.preferences.files.locations": "File locations",
   "concept.preferences.files.models": "Models",
   "concept.preferences.files.components": "Components",

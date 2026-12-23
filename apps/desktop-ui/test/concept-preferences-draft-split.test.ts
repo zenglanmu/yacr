@@ -1,9 +1,11 @@
-// Preferences draft helper split structure (round 163).
+// Preferences draft helper split structure (rounds 163 and 168).
 //
 // The settings vocabulary (real keys, numeric bounds, staged shapes, exact-text
 // parsers and snapshot coercion helpers) lives in preferences-draft-defaults.ts;
-// the draft transitions, write plan and reset stay in preferences-draft.ts.
-// This suite pins the named exports and the one-way import so the two files
+// the changed-settings write plan lives in preferences-draft-transitions.ts;
+// the draft transitions, dirty check, toolbar commit and reset stay in
+// preferences-draft.ts, which re-exports the vocabulary and the write plan.
+// This suite pins the named exports and the one-way imports so the files
 // cannot grow back across the ceiling or import each other cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,11 +14,17 @@ import { readModule } from './helpers.ts';
 test('the draft defaults module owns the settings vocabulary and the draft re-exports it', async () => {
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
+  const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
 
   for (const name of [
     'RECOVERY_INTERVAL_SETTING',
     'ZOOM_WHEEL_SETTING',
     'GRID_SETTING',
+    'AXES_SETTING',
+    'SELECTION_HIGHLIGHT_SETTING',
+    'SNAP_HINTS_SETTING',
+    'SNAP_ENABLED_SETTING',
+    'HOVER_PREVIEW_SETTING',
     'CROSSHAIR_SIZE_SETTING',
     'PICKBOX_SIZE_SETTING',
     'NAVBAR_VISIBLE_SETTING',
@@ -70,6 +78,11 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'RECOVERY_INTERVAL_SETTING',
     'ZOOM_WHEEL_SETTING',
     'GRID_SETTING',
+    'AXES_SETTING',
+    'SELECTION_HIGHLIGHT_SETTING',
+    'SNAP_HINTS_SETTING',
+    'SNAP_ENABLED_SETTING',
+    'HOVER_PREVIEW_SETTING',
     'CROSSHAIR_SIZE_SETTING',
     'PICKBOX_SIZE_SETTING',
     'NAVBAR_VISIBLE_SETTING',
@@ -111,7 +124,8 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     assert.ok(typeNames.includes(name), `${name} stays a named type export of the draft`);
   }
 
-  // The transitions, write plan and reset stay in the draft module.
+  // The draft transitions, dirty check, toolbar commit and reset stay in the
+  // draft module; the changed-settings write plan lives in its own module.
   for (const name of [
     'conceptPreferencesSettingsFrom',
     'conceptPreferencesDraftFrom',
@@ -120,19 +134,27 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'withConceptPreferencesLargeToolIcons',
     'withConceptPreferencesMsaaMode',
     'withConceptPreferencesSupportPaths',
-    'conceptPreferencesWrites',
     'conceptPreferencesDraftDirty',
     'applyConceptPreferencesToolbarDraft',
     'resetConceptWorkspace',
   ]) {
     assert.match(draft, new RegExp(`export function ${name}\\(`), `${name} stays in the draft`);
   }
+  assert.match(
+    transitions,
+    /export function conceptPreferencesWrites\(/,
+    'the changed-settings write plan lives in the transitions module',
+  );
+  assert.doesNotMatch(draft, /export function conceptPreferencesWrites\(/);
+  assert.match(draft, /export \{ conceptPreferencesWrites \};/, 'the draft re-exports the write plan');
   assert.match(draft, /import \{[\s\S]*?\} from '\.\/preferences-draft-defaults\.ts';/);
+  assert.match(draft, /import \{ conceptPreferencesWrites \} from '\.\/preferences-draft-transitions\.ts';/);
 });
 
 test('the draft defaults helper is pure, one-way and under the file ceiling', async () => {
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
+  const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
 
   const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.deepEqual(
@@ -147,9 +169,24 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   );
   const draftImports = [...draft.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
   assert.ok(draftImports.includes('./preferences-draft-defaults.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-transitions.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
     'the defaults helper never reaches back into the draft module',
+  );
+  const transitionImports = [...transitions.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(
+    [...new Set(transitionImports)].sort(),
+    [
+      '../../cad/format-notice-setting.ts',
+      '../../options/options-files.ts',
+      './preferences-draft-defaults.ts',
+    ],
+    'the transitions helper imports only the vocabulary and the Options key helpers',
+  );
+  assert.ok(
+    !transitionImports.includes('./preferences-draft.ts'),
+    'the transitions helper never reaches back into the draft module',
   );
 
   for (const forbidden of [
@@ -172,9 +209,11 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     'ConceptPreferencesDialog',
   ]) {
     assert.ok(!defaults.includes(forbidden), `the defaults helper must not use ${forbidden}`);
+    assert.ok(!transitions.includes(forbidden), `the transitions helper must not use ${forbidden}`);
   }
 
   assert.ok(draft.split('\n').length >= 550, 'the draft keeps the draft transitions');
   assert.ok(draft.split('\n').length < 700, 'the draft stays below its split target');
   assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays below the code-file ceiling');
+  assert.ok(transitions.split('\n').length < 1000, 'the transitions helper stays below the code-file ceiling');
 });

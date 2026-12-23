@@ -265,6 +265,7 @@ test('new Preferences Files source files stay unbranded and use no side-channel 
     'domains/concept/preferences-files.ts',
     'domains/concept/preferences-settings.ts',
     'domains/concept/preferences-draft.ts',
+    'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
   ]) {
     const source = await readModule(file);
@@ -514,6 +515,7 @@ test('the Files page renders the real fonts directory row with picker and clear'
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
+    await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 

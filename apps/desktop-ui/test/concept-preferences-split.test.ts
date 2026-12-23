@@ -75,6 +75,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
     await readModule('domains/concept/preferences-dialog.ts'),
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
+    await readModule('domains/concept/preferences-draft-transitions.ts'),
     await readModule('domains/concept/preferences-settings.ts'),
   ]) {
     assert.ok(!file.includes('ConceptPreferencesStaticPages'), 'no cycle back from the store/helpers');

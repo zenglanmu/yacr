@@ -9,24 +9,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import {
+  AXES_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
   CROSSHAIR_SIZE_MIN,
   CROSSHAIR_SIZE_SETTING,
   GRID_SETTING,
+  HOVER_PREVIEW_SETTING,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
   PICKBOX_SIZE_SETTING,
+  SELECTION_HIGHLIGHT_SETTING,
+  SNAP_ENABLED_SETTING,
+  SNAP_HINTS_SETTING,
   conceptPreferencesDraftDirty,
   conceptPreferencesDraftFrom,
   conceptPreferencesSettingsFrom,
   conceptPreferencesWrites,
   parseCrosshairSize,
   parsePickboxSize,
+  resetConceptWorkspace,
+  withConceptPreferencesAxes,
   withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesGrid,
+  withConceptPreferencesHoverPreview,
   withConceptPreferencesPickboxSizeText,
+  withConceptPreferencesSelectionHighlight,
   withConceptPreferencesSettings,
+  withConceptPreferencesSnapEnabled,
+  withConceptPreferencesSnapHints,
 } from '../src/domains/concept/preferences-draft.ts';
 import {
   conceptPreferenceWriteVisible,
@@ -45,6 +56,11 @@ function snapshot(overrides = {}) {
     grid: true,
     crosshairPercent: 60,
     pickboxSize: 12,
+    axes: true,
+    selectionHighlight: false,
+    snapHints: true,
+    snapEnabled: true,
+    hoverPreview: false,
     ...overrides,
   });
 }
@@ -199,6 +215,263 @@ test('read-back adopts all three drawing values into the draft', () => {
   assert.equal(adopted.crosshairSizeText, '75');
   assert.equal(adopted.pickboxSizeText, '25');
   assert.equal(withConceptPreferencesSettings(draft, baselineOf()), draft);
+});
+
+test('display helpers read the five root booleans strictly and keep missing keys unavailable', () => {
+  assert.equal(AXES_SETTING, 'axes');
+  assert.equal(SELECTION_HIGHLIGHT_SETTING, 'selectionHighlight');
+  assert.equal(SNAP_HINTS_SETTING, 'snapHints');
+  assert.equal(SNAP_ENABLED_SETTING, 'snapEnabled');
+  assert.equal(HOVER_PREVIEW_SETTING, 'hoverPreview');
+  const baseline = baselineOf();
+  assert.equal(baseline.axes, true);
+  assert.equal(baseline.selectionHighlight, false);
+  assert.equal(baseline.snapHints, true);
+  assert.equal(baseline.snapEnabled, true);
+  assert.equal(baseline.hoverPreview, false);
+  const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
+  assert.equal(draft.axes, true);
+  assert.equal(draft.selectionHighlight, false);
+  assert.equal(draft.snapHints, true);
+  assert.equal(draft.snapEnabled, true);
+  assert.equal(draft.hoverPreview, false);
+  assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
+  assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
+
+  const inverted = baselineOf({
+    axes: false,
+    selectionHighlight: true,
+    snapHints: false,
+    snapEnabled: false,
+    hoverPreview: true,
+  });
+  assert.equal(inverted.axes, false);
+  assert.equal(inverted.selectionHighlight, true);
+  assert.equal(inverted.snapHints, false);
+  assert.equal(inverted.snapEnabled, false);
+  assert.equal(inverted.hoverPreview, true);
+
+  const missing = baselineOf({
+    axes: undefined,
+    selectionHighlight: undefined,
+    snapHints: undefined,
+    snapEnabled: undefined,
+    hoverPreview: undefined,
+  });
+  for (const field of ['axes', 'selectionHighlight', 'snapHints', 'snapEnabled', 'hoverPreview']) {
+    assert.equal(missing[field], null, `${field} is unavailable when the host omits it`);
+  }
+  for (const key of [AXES_SETTING, SELECTION_HIGHLIGHT_SETTING, SNAP_HINTS_SETTING, SNAP_ENABLED_SETTING, HOVER_PREVIEW_SETTING]) {
+    for (const invalid of [0, 1, 'true', 'false', null, {}, []]) {
+      assert.equal(
+        conceptPreferencesSettingsFrom({ [key]: invalid })[key],
+        null,
+        `${key} ${JSON.stringify(invalid)} is not the boolean wire shape`,
+      );
+    }
+  }
+});
+
+test('display helpers stage only changed booleans and write them after the drawing aids', () => {
+  const baseline = baselineOf();
+  const draft = draftOf();
+  const edited = withConceptPreferencesHoverPreview(
+    withConceptPreferencesSnapEnabled(
+      withConceptPreferencesSnapHints(
+        withConceptPreferencesSelectionHighlight(
+          withConceptPreferencesAxes(withConceptPreferencesGrid(draft, false), false),
+          true,
+        ),
+        false,
+      ),
+      false,
+    ),
+    true,
+  );
+  assert.notEqual(edited, draft);
+  assert.equal(draft.axes, true, 'staging returns a new draft and keeps the old one');
+  assert.equal(draft.selectionHighlight, false);
+  assert.equal(draft.snapHints, true);
+  assert.equal(draft.snapEnabled, true);
+  assert.equal(draft.hoverPreview, false);
+  assert.equal(edited.axes, false);
+  assert.equal(edited.selectionHighlight, true);
+  assert.equal(edited.snapHints, false);
+  assert.equal(edited.snapEnabled, false);
+  assert.equal(edited.hoverPreview, true);
+  assert.deepEqual(conceptPreferencesWrites(edited, baseline), {
+    writes: [
+      { field: GRID_SETTING, key: 'grid', value: false },
+      { field: AXES_SETTING, key: 'axes', value: false },
+      { field: SELECTION_HIGHLIGHT_SETTING, key: 'selectionHighlight', value: true },
+      { field: SNAP_HINTS_SETTING, key: 'snapHints', value: false },
+      { field: SNAP_ENABLED_SETTING, key: 'snapEnabled', value: false },
+      { field: HOVER_PREVIEW_SETTING, key: 'hoverPreview', value: true },
+    ],
+    error: null,
+  });
+  assert.equal(conceptPreferencesDraftDirty(edited, baseline, TOOLBAR), true);
+
+  // Each helper is the only changed key in its own plan.
+  const singleChanges = [
+    [withConceptPreferencesAxes, false, AXES_SETTING],
+    [withConceptPreferencesSelectionHighlight, true, SELECTION_HIGHLIGHT_SETTING],
+    [withConceptPreferencesSnapHints, false, SNAP_HINTS_SETTING],
+    [withConceptPreferencesSnapEnabled, false, SNAP_ENABLED_SETTING],
+    [withConceptPreferencesHoverPreview, true, HOVER_PREVIEW_SETTING],
+  ];
+  for (const [apply, value, key] of singleChanges) {
+    assert.deepEqual(conceptPreferencesWrites(apply(draft, value), baseline).writes, [
+      { field: key, key, value },
+    ]);
+  }
+
+  // Re-applying the baseline value is a no-op on the draft and writes nothing.
+  assert.equal(withConceptPreferencesAxes(draft, true), draft);
+  assert.equal(withConceptPreferencesSelectionHighlight(draft, false), draft);
+  assert.equal(withConceptPreferencesSnapHints(draft, true), draft);
+  assert.equal(withConceptPreferencesSnapEnabled(draft, true), draft);
+  assert.equal(withConceptPreferencesHoverPreview(draft, false), draft);
+  assert.equal(conceptPreferencesWrites(withConceptPreferencesAxes(draft, true), baseline).writes.length, 0);
+  assert.equal(conceptPreferencesWrites(withConceptPreferencesSelectionHighlight(draft, false), baseline).writes.length, 0);
+  assert.equal(conceptPreferencesWrites(withConceptPreferencesSnapHints(draft, true), baseline).writes.length, 0);
+  assert.equal(conceptPreferencesWrites(withConceptPreferencesSnapEnabled(draft, true), baseline).writes.length, 0);
+  assert.equal(conceptPreferencesWrites(withConceptPreferencesHoverPreview(draft, false), baseline).writes.length, 0);
+});
+
+test('unreported display helpers stay unavailable and are never edited or written', () => {
+  const baseline = conceptPreferencesSettingsFrom({});
+  const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
+  for (const field of ['axes', 'selectionHighlight', 'snapHints', 'snapEnabled', 'hoverPreview']) {
+    assert.equal(baseline[field], null);
+    assert.equal(draft[field], null);
+  }
+  assert.equal(withConceptPreferencesAxes(draft, true), draft);
+  assert.equal(withConceptPreferencesSelectionHighlight(draft, true), draft);
+  assert.equal(withConceptPreferencesSnapHints(draft, true), draft);
+  assert.equal(withConceptPreferencesSnapEnabled(draft, true), draft);
+  assert.equal(withConceptPreferencesHoverPreview(draft, true), draft);
+  assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
+  assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
+});
+
+test('read-back adopts the five display-helper booleans and Reset Workspace keeps them', () => {
+  const draft = draftOf();
+  const adopted = withConceptPreferencesSettings(draft, baselineOf({
+    axes: false,
+    selectionHighlight: true,
+    snapHints: false,
+    snapEnabled: false,
+    hoverPreview: true,
+  }));
+  assert.equal(adopted.axes, false);
+  assert.equal(adopted.selectionHighlight, true);
+  assert.equal(adopted.snapHints, false);
+  assert.equal(adopted.snapEnabled, false);
+  assert.equal(adopted.hoverPreview, true);
+  assert.equal(withConceptPreferencesSettings(draft, baselineOf()), draft);
+
+  const kept = resetConceptWorkspace({
+    axes: false,
+    selectionHighlight: true,
+    snapHints: false,
+    snapEnabled: false,
+    hoverPreview: true,
+  });
+  assert.equal(kept.axes, false);
+  assert.equal(kept.selectionHighlight, true);
+  assert.equal(kept.snapHints, false);
+  assert.equal(kept.snapEnabled, false);
+  assert.equal(kept.hoverPreview, true);
+  const cleared = resetConceptWorkspace();
+  for (const field of ['axes', 'selectionHighlight', 'snapHints', 'snapEnabled', 'hoverPreview']) {
+    assert.equal(cleared[field], null);
+  }
+});
+
+test('display-helper read-back requires the exact boolean under the same key', () => {
+  const baseline = baselineOf();
+  const edited = withConceptPreferencesHoverPreview(
+    withConceptPreferencesSnapEnabled(
+      withConceptPreferencesSnapHints(
+        withConceptPreferencesSelectionHighlight(
+          withConceptPreferencesAxes(draftOf(), false),
+          true,
+        ),
+        false,
+      ),
+      false,
+    ),
+    true,
+  );
+  const writes = conceptPreferencesWrites(edited, baseline).writes;
+  assert.deepEqual(writes.map(write => write.key), [
+    'axes',
+    'selectionHighlight',
+    'snapHints',
+    'snapEnabled',
+    'hoverPreview',
+  ]);
+  for (const write of writes) {
+    assert.equal(write.field, write.key);
+    assert.equal(typeof write.value, 'boolean');
+    assert.equal(conceptPreferenceWriteVisible({ [write.key]: write.value }, write), true);
+    assert.equal(conceptPreferenceWriteVisible({ [write.key]: !write.value }, write), false);
+    assert.equal(conceptPreferenceWriteVisible({}, write), false);
+    assert.equal(conceptPreferenceWriteVisible({ [write.key]: 1 }, write), false);
+    assert.equal(conceptPreferenceWriteVisible({ [write.key]: String(write.value) }, write), false);
+    assert.equal(conceptPreferenceWriteVisible({ [write.key]: null }, write), false);
+  }
+});
+
+test('settle confirms the five display-helper writes through cad_settings', async () => {
+  const baseline = baselineOf();
+  const edited = withConceptPreferencesHoverPreview(
+    withConceptPreferencesSnapEnabled(
+      withConceptPreferencesSnapHints(
+        withConceptPreferencesSelectionHighlight(
+          withConceptPreferencesAxes(draftOf(), false),
+          true,
+        ),
+        false,
+      ),
+      false,
+    ),
+    true,
+  );
+  const writes = conceptPreferencesWrites(edited, baseline).writes;
+  const partial = { axes: false, selectionHighlight: true, snapHints: false, snapEnabled: false, hoverPreview: false };
+  const full = { axes: false, selectionHighlight: true, snapHints: false, snapEnabled: false, hoverPreview: true };
+  const targets = [partial, full];
+  let reads = 0;
+  const invoke = async command => {
+    assert.equal(command, 'cad_settings');
+    reads += 1;
+    return targets[Math.min(reads - 1, targets.length - 1)];
+  };
+  const settled = await settleConceptPreferencesSettings(invoke, writes, {
+    attempts: 4,
+    delayMs: 0,
+    sleep: async () => {},
+  });
+  assert.equal(settled.kind, 'ok');
+  assert.equal(reads, 2);
+
+  // Missing the last helper key never settles as success.
+  const stale = await settleConceptPreferencesSettings(
+    async () => partial,
+    writes,
+    { attempts: 2, delayMs: 0, sleep: async () => {} },
+  );
+  assert.equal(stale.kind, 'stale');
+  assert.deepEqual(stale.settings, partial);
+
+  const failed = await settleConceptPreferencesSettings(
+    async () => { throw 'settings.read_failed'; },
+    writes,
+    { attempts: 2, delayMs: 0, sleep: async () => {} },
+  );
+  assert.deepEqual(failed, { kind: 'failed', error: 'settings.read_failed' });
 });
 
 test('read-back visibility reads crosshairPercent and rejects the write key as the wire field', () => {
@@ -377,12 +650,182 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
+    await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
   assert.match(draftSource, /snapshot\?\.\[CROSSHAIR_PERCENT_FIELD\]/);
   assert.match(draftSource, /field: CROSSHAIR_SIZE_SETTING,\s*\n\s*key: CROSSHAIR_SIZE_SETTING,/);
   assert.match(draftSource, /field: PICKBOX_SIZE_SETTING,\s*\n\s*key: PICKBOX_SIZE_SETTING,/);
   assert.match(draftSource, /field: GRID_SETTING, key: GRID_SETTING, value: draft\.grid/);
   assert.doesNotMatch(draftSource, /invoke\(|localStorage|sessionStorage/);
+});
+
+test('Preferences > Drawing wires the five Display helpers through the window draft', async () => {
+  const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
+  const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
+  const settingsSource = await readModule('domains/concept/preferences-settings.ts');
+  const draftSource = [
+    await readModule('domains/concept/preferences-draft.ts'),
+    await readModule('domains/concept/preferences-draft-defaults.ts'),
+  ].join('\n');
+
+  assert.match(page, /concept\.preferences\.drawing\.display_helpers/);
+  const helpers = [
+    ['concept-preferences-axes', 'axes', 'axesAvailable', 'axesTitle', 'onAxes', 'Axes'],
+    [
+      'concept-preferences-selection-highlight',
+      'selectionHighlight',
+      'selectionHighlightAvailable',
+      'selectionHighlightTitle',
+      'onSelectionHighlight',
+      'SelectionHighlight',
+    ],
+    [
+      'concept-preferences-snap-hints',
+      'snapHints',
+      'snapHintsAvailable',
+      'snapHintsTitle',
+      'onSnapHints',
+      'SnapHints',
+    ],
+    [
+      'concept-preferences-snap-enabled',
+      'snapEnabled',
+      'snapEnabledAvailable',
+      'snapEnabledTitle',
+      'onSnapEnabled',
+      'SnapEnabled',
+    ],
+    [
+      'concept-preferences-hover-preview',
+      'hoverPreview',
+      'hoverPreviewAvailable',
+      'hoverPreviewTitle',
+      'onHoverPreview',
+      'HoverPreview',
+    ],
+  ];
+  for (const [id, field, available, title, handler] of helpers) {
+    assert.match(page, new RegExp(`id="${id}"`));
+    assert.match(page, new RegExp(`htmlFor="${id}"`));
+    assert.match(page, new RegExp(`const ${available} = settingsReady && draft\\.${field} !== null;`));
+    assert.match(page, new RegExp(`checked=\\{draft\\.${field} === true\\}`));
+    assert.match(page, new RegExp(`disabled=\\{!${available} \\|\\| busy\\}`));
+    assert.match(page, new RegExp(`title=\\{${title}\\}`));
+    assert.match(page, new RegExp(`onChange=\\{event => ${handler}\\(event\\.target\\.checked\\)\\}`));
+    assert.match(page, new RegExp(`options\\.field\\.${field}`));
+    assert.match(page, new RegExp(`options\\.help\\.${field}`));
+    assert.match(page, new RegExp(`concept-preferences__label\\$\\{${available} \\? '' : ' concept-preferences__label--disabled'\\}`));
+  }
+
+  // The helper group sits after Cursor & Grid and before the disabled rows.
+  const helperStart = page.indexOf('concept.preferences.drawing.display_helpers');
+  const helperEnd = page.indexOf('concept.preferences.drawing.click_style');
+  assert.ok(helperStart > page.indexOf('concept.preferences.drawing.cursor_grid'));
+  assert.ok(helperEnd > helperStart);
+  const helperGroup = page.slice(helperStart, helperEnd);
+  assert.doesNotMatch(helperGroup, /readOnly/, 'the display helpers are editable when available');
+  assert.match(helperGroup, /concept-preferences__row/);
+  assert.match(helperGroup, /concept-preferences__check/);
+  assert.match(helperGroup, /concept-preferences__label/);
+  assert.doesNotMatch(page, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
+  assert.doesNotMatch(page, /cad_command|cad_status|submitCommand/);
+
+  // The existing drawing aids and disabled reference rows stay rendered.
+  assert.match(page, /id="concept-preferences-show-grid"/);
+  assert.match(page, /id="concept-preferences-crosshair-size"/);
+  assert.match(page, /id="concept-preferences-pickbox-size"/);
+  assert.match(page, /id="concept-preferences-click-drag"/);
+  assert.match(page, /id="concept-preferences-lasso-cw"/);
+  assert.match(page, /id="concept-preferences-crosshairs"/);
+  assert.match(page, /title=\{unavailable\(t\)\}/);
+
+  for (const [id, field, , , , name] of helpers) {
+    const withName = `withConceptPreferences${name}`;
+    assert.ok(id.length > 0);
+    assert.match(dialog, new RegExp(`on${name}=\\{controls\\.on${name}\\}`));
+    assert.match(
+      dialog,
+      new RegExp(`on${name}: value => setDraft\\(current => ${withName}\\(current, value\\)\\)`),
+    );
+    assert.match(dialog, new RegExp(`${withName},`));
+    assert.match(dialog, new RegExp(`EMPTY_SETTINGS[\\s\\S]*?${field}: null,`));
+  }
+  assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
+  assert.match(dialog, /<ConceptPreferencesDrawingPage/);
+  assert.match(dialog, /onAxes=\{controls\.onAxes\}/);
+  assert.match(dialog, /onSelectionHighlight=\{controls\.onSelectionHighlight\}/);
+  assert.match(dialog, /onSnapHints=\{controls\.onSnapHints\}/);
+  assert.match(dialog, /onSnapEnabled=\{controls\.onSnapEnabled\}/);
+  assert.match(dialog, /onHoverPreview=\{controls\.onHoverPreview\}/);
+  assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
+  assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
+  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /event\.key !== 'Escape'/);
+  assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
+  const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
+  assert.match(confirm, /if \(result\.kind !== 'accepted'\) \{[\s\S]*?return;/);
+  assert.match(confirm, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?return;/);
+  assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
+
+  const fieldRows = [
+    ['axes', 'AXES_SETTING', 'Axes'],
+    ['selectionHighlight', 'SELECTION_HIGHLIGHT_SETTING', 'SelectionHighlight'],
+    ['snapHints', 'SNAP_HINTS_SETTING', 'SnapHints'],
+    ['snapEnabled', 'SNAP_ENABLED_SETTING', 'SnapEnabled'],
+    ['hoverPreview', 'HOVER_PREVIEW_SETTING', 'HoverPreview'],
+  ];
+  for (const [field, constant, name] of fieldRows) {
+    assert.match(draftSource, new RegExp(`export const ${constant} = '${field}';`));
+    assert.match(draftSource, new RegExp(`snapshot\\?\\.\\[${constant}\\]`));
+    assert.match(draftSource, new RegExp(`typeof ${field} === 'boolean' \\? ${field} : null`));
+    assert.match(draftSource, new RegExp(`export function withConceptPreferences${name}\\(`));
+    assert.match(draftSource, new RegExp(`${field}: keep\\.${field} \\?\\? null,`));
+    assert.match(transitions, new RegExp(`field: ${constant}`));
+    assert.match(transitions, new RegExp(`key: ${constant}`));
+    assert.match(transitions, new RegExp(`value: draft\\.${field}`));
+    assert.match(settingsSource, new RegExp(`case ${constant}:`));
+    assert.match(settingsSource, new RegExp(`settings\\?\\.\\[${constant}\\]`));
+  }
+  assert.match(draftSource, /export \{ conceptPreferencesWrites \};/);
+  assert.match(draftSource, /import \{ conceptPreferencesWrites \} from '\.\/preferences-draft-transitions\.ts';/);
+  assert.match(transitions, /export function conceptPreferencesWrites\(/);
+  assert.doesNotMatch(draftSource, /invoke\(|localStorage|sessionStorage/);
+  assert.doesNotMatch(transitions, /invoke\(|writeSetting|readSettings|localStorage|sessionStorage|useState|useEffect|useRef/);
+  assert.doesNotMatch(settingsSource, /localStorage|sessionStorage/);
+});
+
+test('display-helper write failures keep the draft and Cancel discards it', async () => {
+  const baseline = baselineOf();
+  const draft = withConceptPreferencesHoverPreview(
+    withConceptPreferencesSnapEnabled(
+      withConceptPreferencesSnapHints(
+        withConceptPreferencesSelectionHighlight(
+          withConceptPreferencesAxes(draftOf(), false),
+          true,
+        ),
+        false,
+      ),
+      false,
+    ),
+    true,
+  );
+  const writes = conceptPreferencesWrites(draft, baseline).writes;
+  const partial = { axes: false, selectionHighlight: true, snapHints: false, snapEnabled: false, hoverPreview: false };
+  const settled = await settleConceptPreferencesSettings(
+    async () => partial,
+    writes,
+    { attempts: 2, delayMs: 0, sleep: async () => {} },
+  );
+  assert.equal(settled.kind, 'stale', 'a partially applied helper write is not success');
+  assert.deepEqual(settled.settings, partial);
+  assert.equal(draft.axes, false, 'the staged draft stays an immutable value on failure');
+  assert.equal(draft.selectionHighlight, true);
+  assert.equal(draft.snapHints, false);
+  assert.equal(draft.snapEnabled, false);
+  assert.equal(draft.hoverPreview, true);
+  assert.equal(baseline.axes, true, 'the baseline is untouched by staging');
+  assert.equal(conceptPreferencesDraftFrom(baseline, TOOLBAR).axes, true, 'a fresh draft reads the committed value');
 });
 
 test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded', async () => {
@@ -394,6 +837,7 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
     'concept.preferences.drawing.crosshair_size',
     'concept.preferences.drawing.pickbox_size',
     'concept.preferences.drawing.cursor_grid_hint',
+    'concept.preferences.drawing.display_helpers',
     'concept.preferences.error.invalid_crosshair_size',
     'concept.preferences.error.invalid_pickbox_size',
   ];
@@ -410,6 +854,17 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
   assert.equal(en['concept.preferences.drawing.cursor_grid'], 'Cursor & Grid');
   assert.equal(zh['concept.preferences.drawing.show_grid'], '显示网格');
   assert.equal(en['concept.preferences.drawing.show_grid'], 'Show Grid');
+  assert.equal(zh['concept.preferences.drawing.display_helpers'], '显示辅助');
+  assert.equal(en['concept.preferences.drawing.display_helpers'], 'Display helpers');
+  for (const field of ['axes', 'selectionHighlight', 'snapHints', 'snapEnabled', 'hoverPreview']) {
+    for (const prefix of ['options.field.', 'options.help.']) {
+      const key = `${prefix}${field}`;
+      assert.ok(zh[key], `zh-CN ${key} exists`);
+      assert.ok(en[key], `en ${key} exists`);
+      assert.doesNotMatch(zh[key], BANNED, `zh-CN ${key} has no forbidden wording`);
+      assert.doesNotMatch(en[key], BANNED, `en ${key} has no forbidden wording`);
+    }
+  }
   // The unit labels come from the existing Options catalog keys.
   assert.ok(zh['options.unit.percent']);
   assert.ok(en['options.unit.percent']);

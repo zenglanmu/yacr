@@ -4208,6 +4208,7 @@
   "concept.preferences.drawing.crosshair_size": "十字光标大小",
   "concept.preferences.drawing.pickbox_size": "拾取框大小",
   "concept.preferences.drawing.cursor_grid_hint": "这些绘图辅助设置控制网格显示、十字光标跨度（1–100%）与选择拾取框（1–50 像素）。",
+  "concept.preferences.drawing.display_helpers": "显示辅助",
   "concept.preferences.files.locations": "文件位置",
   "concept.preferences.files.models": "模型",
   "concept.preferences.files.components": "组件",

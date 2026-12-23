@@ -1,11 +1,15 @@
 // Preferences > Drawing: the real drawing-aid settings (grid, crosshair size
-// and pickbox size) plus the disabled reference rows.
+// and pickbox size), the Display helpers switches (axes, selection highlight,
+// snap hints, object snap and hover preview) plus the disabled reference rows.
 //
 // The three drawing aids are real `cad_settings` keys: the grid checkbox binds
 // `grid`, the crosshair size binds the read field `crosshairPercent` (written
 // as `crosshairSize`) and the pickbox size binds `pickboxSize`. Values stay in
 // the window draft until OK writes the changed keys and the host confirms the
-// read-back; an unavailable setting is disabled with the neutral reason.
+// read-back; an unavailable setting is disabled with the neutral reason. The
+// five Display helpers switches bind the same-named root booleans (`axes`,
+// `selectionHighlight`, `snapHints`, `snapEnabled` and `hoverPreview`) with the
+// same draft/confirm rules; their copy reuses the Options field and help keys.
 import React from 'react';
 import type { Translator } from '../../i18n.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
@@ -64,6 +68,11 @@ export function ConceptPreferencesDrawingPage({
   onGrid,
   onCrosshairSizeText,
   onPickboxSizeText,
+  onAxes,
+  onSelectionHighlight,
+  onSnapHints,
+  onSnapEnabled,
+  onHoverPreview,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -72,10 +81,20 @@ export function ConceptPreferencesDrawingPage({
   readonly onGrid: (value: boolean) => void;
   readonly onCrosshairSizeText: (value: string) => void;
   readonly onPickboxSizeText: (value: string) => void;
+  readonly onAxes: (value: boolean) => void;
+  readonly onSelectionHighlight: (value: boolean) => void;
+  readonly onSnapHints: (value: boolean) => void;
+  readonly onSnapEnabled: (value: boolean) => void;
+  readonly onHoverPreview: (value: boolean) => void;
 }) {
   const gridAvailable = settingsReady && draft.grid !== null;
   const crosshairAvailable = settingsReady && draft.crosshairSizeText !== null;
   const pickboxAvailable = settingsReady && draft.pickboxSizeText !== null;
+  const axesAvailable = settingsReady && draft.axes !== null;
+  const selectionHighlightAvailable = settingsReady && draft.selectionHighlight !== null;
+  const snapHintsAvailable = settingsReady && draft.snapHints !== null;
+  const snapEnabledAvailable = settingsReady && draft.snapEnabled !== null;
+  const hoverPreviewAvailable = settingsReady && draft.hoverPreview !== null;
   const gridTitle = gridAvailable
     ? t('concept.preferences.drawing.show_grid')
     : unavailable(t);
@@ -85,6 +104,13 @@ export function ConceptPreferencesDrawingPage({
   const pickboxTitle = pickboxAvailable
     ? t('concept.preferences.drawing.pickbox_size')
     : unavailable(t);
+  const axesTitle = axesAvailable ? t('options.help.axes') : unavailable(t);
+  const selectionHighlightTitle = selectionHighlightAvailable
+    ? t('options.help.selectionHighlight')
+    : unavailable(t);
+  const snapHintsTitle = snapHintsAvailable ? t('options.help.snapHints') : unavailable(t);
+  const snapEnabledTitle = snapEnabledAvailable ? t('options.help.snapEnabled') : unavailable(t);
+  const hoverPreviewTitle = hoverPreviewAvailable ? t('options.help.hoverPreview') : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -160,6 +186,99 @@ export function ConceptPreferencesDrawingPage({
         {(gridAvailable || crosshairAvailable || pickboxAvailable) && (
           <p className="concept-preferences__hint">{t('concept.preferences.drawing.cursor_grid_hint')}</p>
         )}
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.drawing.display_helpers')}</h3>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-axes"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.axes === true}
+            disabled={!axesAvailable || busy}
+            title={axesTitle}
+            onChange={event => onAxes(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-axes"
+            className={`concept-preferences__label${axesAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={axesTitle}
+          >
+            {t('options.field.axes')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-selection-highlight"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.selectionHighlight === true}
+            disabled={!selectionHighlightAvailable || busy}
+            title={selectionHighlightTitle}
+            onChange={event => onSelectionHighlight(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-selection-highlight"
+            className={`concept-preferences__label${selectionHighlightAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={selectionHighlightTitle}
+          >
+            {t('options.field.selectionHighlight')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-snap-hints"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.snapHints === true}
+            disabled={!snapHintsAvailable || busy}
+            title={snapHintsTitle}
+            onChange={event => onSnapHints(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-snap-hints"
+            className={`concept-preferences__label${snapHintsAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={snapHintsTitle}
+          >
+            {t('options.field.snapHints')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-snap-enabled"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.snapEnabled === true}
+            disabled={!snapEnabledAvailable || busy}
+            title={snapEnabledTitle}
+            onChange={event => onSnapEnabled(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-snap-enabled"
+            className={`concept-preferences__label${snapEnabledAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={snapEnabledTitle}
+          >
+            {t('options.field.snapEnabled')}
+          </label>
+        </div>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-hover-preview"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.hoverPreview === true}
+            disabled={!hoverPreviewAvailable || busy}
+            title={hoverPreviewTitle}
+            onChange={event => onHoverPreview(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-hover-preview"
+            className={`concept-preferences__label${hoverPreviewAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={hoverPreviewTitle}
+          >
+            {t('options.field.hoverPreview')}
+          </label>
+        </div>
       </section>
       <section className="concept-preferences__group">
         <h3 className="concept-preferences__group-title">{t('concept.preferences.drawing.click_style')}</h3>

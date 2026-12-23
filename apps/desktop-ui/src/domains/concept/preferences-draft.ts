@@ -19,6 +19,9 @@
 // The Drawing page edits `grid`, `crosshairSize` (whole percent, 1..100) and
 // `pickboxSize` (whole pixels, 1..50). `cad_settings` reports the crosshair
 // value under `crosshairPercent` while the write key is `crosshairSize`.
+// Its Display helpers group edits five real root booleans: `axes`,
+// `selectionHighlight`, `snapHints`, `snapEnabled` and `hoverPreview`. Each is
+// read strictly as a boolean and stays `null` when the host omits it.
 //
 // The Workspace page also edits three real root navigation booleans:
 // `navbarVisible`, `viewCubeIn2d` and `viewCubeIn3d`. The `cad_settings`
@@ -51,11 +54,11 @@ import {
   moveSupportPathUp,
   removeSupportPath,
   sameSupportPaths,
-  supportPathsPayload,
 } from '../../options/options-files.ts';
 import { fontsDirKnown, fontsDirMissing } from '../../options/fonts-dir.ts';
 import { addConceptSupportPath, supportPathsSettingFrom } from './preferences-files.ts';
 import {
+  AXES_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
   CROSSHAIR_SIZE_MIN,
@@ -64,6 +67,7 @@ import {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  HOVER_PREVIEW_SETTING,
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
@@ -72,6 +76,9 @@ import {
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   RECOVERY_SECONDS_MAX,
+  SELECTION_HIGHLIGHT_SETTING,
+  SNAP_ENABLED_SETTING,
+  SNAP_HINTS_SETTING,
   VIEW_CUBE_IN_2D_SETTING,
   VIEW_CUBE_IN_3D_SETTING,
   WGPU_BACKEND_SETTING,
@@ -80,28 +87,27 @@ import {
   isMsaaMode,
   isWgpuBackend,
   optionalSupportPathsEqual,
-  parseCrosshairSize,
-  parsePickboxSize,
   parseRecoverySeconds,
   settingsBoundedInteger,
   settingsRecoverySeconds,
 } from './preferences-draft-defaults.ts';
 import type {
   ConceptMsaaMode,
-  ConceptPreferenceWrite,
   ConceptPreferencesDraft,
   ConceptPreferencesPathAddResult,
-  ConceptPreferencesPlan,
   ConceptPreferencesSettings,
   ConceptPreferencesStagedSettings,
   ConceptWgpuBackend,
 } from './preferences-draft-defaults.ts';
-import { themePreferenceWrite, themeSettingFrom } from './preferences-draft-defaults.ts';
+import { themeSettingFrom } from './preferences-draft-defaults.ts';
+import { conceptPreferencesWrites } from './preferences-draft-transitions.ts';
 
 export { FORMAT_NOTICE_SETTING };
 export { SUPPORT_FILE_SEARCH_PATHS_KEY };
+export { conceptPreferencesWrites };
 
 export {
+  AXES_SETTING,
   CROSSHAIR_PERCENT_FIELD,
   CROSSHAIR_SIZE_MAX,
   CROSSHAIR_SIZE_MIN,
@@ -110,6 +116,7 @@ export {
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  HOVER_PREVIEW_SETTING,
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
@@ -118,6 +125,9 @@ export {
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   RECOVERY_SECONDS_MAX,
+  SELECTION_HIGHLIGHT_SETTING,
+  SNAP_ENABLED_SETTING,
+  SNAP_HINTS_SETTING,
   THEME_SETTING,
   THEME_SETTING_CHOICES,
   VIEW_CUBE_IN_2D_SETTING,
@@ -153,6 +163,11 @@ export function conceptPreferencesSettingsFrom(
   const zoom = snapshot?.[ZOOM_WHEEL_SETTING];
   const notice = snapshot?.[FORMAT_NOTICE_SETTING];
   const grid = snapshot?.[GRID_SETTING];
+  const axes = snapshot?.[AXES_SETTING];
+  const selectionHighlight = snapshot?.[SELECTION_HIGHLIGHT_SETTING];
+  const snapHints = snapshot?.[SNAP_HINTS_SETTING];
+  const snapEnabled = snapshot?.[SNAP_ENABLED_SETTING];
+  const hoverPreview = snapshot?.[HOVER_PREVIEW_SETTING];
   const crosshair = snapshot?.[CROSSHAIR_PERCENT_FIELD];
   const pickbox = snapshot?.[PICKBOX_SIZE_SETTING];
   const navbar = snapshot?.[NAVBAR_VISIBLE_SETTING];
@@ -175,6 +190,11 @@ export function conceptPreferencesSettingsFrom(
     formatNoticeEnabled: typeof notice === 'boolean' ? notice : null,
     supportPaths: frozenSupportPaths(supportPathsSettingFrom(snapshot)),
     grid: typeof grid === 'boolean' ? grid : null,
+    axes: typeof axes === 'boolean' ? axes : null,
+    selectionHighlight: typeof selectionHighlight === 'boolean' ? selectionHighlight : null,
+    snapHints: typeof snapHints === 'boolean' ? snapHints : null,
+    snapEnabled: typeof snapEnabled === 'boolean' ? snapEnabled : null,
+    hoverPreview: typeof hoverPreview === 'boolean' ? hoverPreview : null,
     crosshairSize: settingsBoundedInteger(
       crosshair,
       CROSSHAIR_SIZE_MIN,
@@ -216,6 +236,11 @@ export function conceptPreferencesDraftFrom(
     formatNoticeEnabled: settings.formatNoticeEnabled,
     supportPaths: frozenSupportPaths(settings.supportPaths),
     grid: settings.grid ?? null,
+    axes: settings.axes ?? null,
+    selectionHighlight: settings.selectionHighlight ?? null,
+    snapHints: settings.snapHints ?? null,
+    snapEnabled: settings.snapEnabled ?? null,
+    hoverPreview: settings.hoverPreview ?? null,
     crosshairSizeText: settings.crosshairSize === null || settings.crosshairSize === undefined
       ? null
       : String(settings.crosshairSize),
@@ -261,6 +286,11 @@ export function withConceptPreferencesSettings(
     && draft.formatNoticeEnabled === settings.formatNoticeEnabled
     && optionalSupportPathsEqual(draft.supportPaths, settings.supportPaths)
     && draft.grid === grid
+    && draft.axes === settings.axes
+    && draft.selectionHighlight === settings.selectionHighlight
+    && draft.snapHints === settings.snapHints
+    && draft.snapEnabled === settings.snapEnabled
+    && draft.hoverPreview === settings.hoverPreview
     && draft.crosshairSizeText === crosshairSizeText
     && draft.pickboxSizeText === pickboxSizeText
     && draft.navbarVisible === settings.navbarVisible
@@ -282,6 +312,11 @@ export function withConceptPreferencesSettings(
     formatNoticeEnabled: settings.formatNoticeEnabled,
     supportPaths: frozenSupportPaths(settings.supportPaths),
     grid,
+    axes: settings.axes,
+    selectionHighlight: settings.selectionHighlight,
+    snapHints: settings.snapHints,
+    snapEnabled: settings.snapEnabled,
+    hoverPreview: settings.hoverPreview,
     crosshairSizeText,
     pickboxSizeText,
     navbarVisible: settings.navbarVisible,
@@ -365,6 +400,51 @@ export function withConceptPreferencesGrid(
 ): ConceptPreferencesDraft {
   if (draft.grid === null || draft.grid === value) return draft;
   return Object.freeze({ ...draft, grid: value });
+}
+
+/** Stage the axes checkbox; unavailable stays untouched. */
+export function withConceptPreferencesAxes(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.axes === null || draft.axes === value) return draft;
+  return Object.freeze({ ...draft, axes: value });
+}
+
+/** Stage the selection-highlight checkbox; unavailable stays untouched. */
+export function withConceptPreferencesSelectionHighlight(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.selectionHighlight === null || draft.selectionHighlight === value) return draft;
+  return Object.freeze({ ...draft, selectionHighlight: value });
+}
+
+/** Stage the snap-hints checkbox; unavailable stays untouched. */
+export function withConceptPreferencesSnapHints(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.snapHints === null || draft.snapHints === value) return draft;
+  return Object.freeze({ ...draft, snapHints: value });
+}
+
+/** Stage the snap-enabled checkbox; unavailable stays untouched. */
+export function withConceptPreferencesSnapEnabled(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.snapEnabled === null || draft.snapEnabled === value) return draft;
+  return Object.freeze({ ...draft, snapEnabled: value });
+}
+
+/** Stage the hover-preview checkbox; unavailable stays untouched. */
+export function withConceptPreferencesHoverPreview(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.hoverPreview === null || draft.hoverPreview === value) return draft;
+  return Object.freeze({ ...draft, hoverPreview: value });
 }
 
 /** Stage the exact crosshair-size text; unavailable stays untouched. */
@@ -490,159 +570,6 @@ export function moveConceptPreferencesSupportPathDown(
   return replaceSupportPaths(draft, moveSupportPathDown(draft.supportPaths, index));
 }
 
-/**
- * The changed real settings writes in commit order.
- *
- * A value equal to the baseline is skipped; an unavailable key is never
- * written; an unreadable recovery text reports a local error so the caller can
- * keep the dialog open without sending any write. The path list is one write
- * of the whole ordered array.
- */
-export function conceptPreferencesWrites(
-  draft: ConceptPreferencesDraft,
-  baseline: ConceptPreferencesSettings,
-): ConceptPreferencesPlan {
-  const writes: ConceptPreferenceWrite[] = [];
-  if (baseline.recoverySeconds !== null && draft.recoverySecondsText !== null) {
-    const seconds = parseRecoverySeconds(draft.recoverySecondsText);
-    if (seconds === null) return { writes: [], error: 'invalid_recovery_seconds' };
-    if (seconds !== baseline.recoverySeconds) {
-      writes.push({
-        field: RECOVERY_INTERVAL_SETTING,
-        key: RECOVERY_INTERVAL_SETTING,
-        value: seconds,
-      });
-    }
-  }
-  if (
-    baseline.zoomWheel !== null
-    && draft.zoomWheel !== null
-    && draft.zoomWheel !== baseline.zoomWheel
-  ) {
-    writes.push({ field: ZOOM_WHEEL_SETTING, key: ZOOM_WHEEL_SETTING, value: draft.zoomWheel });
-  }
-  if (
-    baseline.formatNoticeEnabled !== null
-    && draft.formatNoticeEnabled !== null
-    && draft.formatNoticeEnabled !== baseline.formatNoticeEnabled
-  ) {
-    writes.push({
-      field: FORMAT_NOTICE_SETTING,
-      key: FORMAT_NOTICE_SETTING,
-      value: draft.formatNoticeEnabled,
-    });
-  }
-  if (
-    baseline.supportPaths !== null
-    && draft.supportPaths !== null
-    && !sameSupportPaths(draft.supportPaths, baseline.supportPaths)
-  ) {
-    writes.push({
-      field: SUPPORT_FILE_SEARCH_PATHS_KEY,
-      key: SUPPORT_FILE_SEARCH_PATHS_KEY,
-      value: supportPathsPayload(draft.supportPaths),
-    });
-  }
-  if (
-    baseline.fontsDir !== null
-    && baseline.fontsDir !== undefined
-    && draft.fontsDirOverride !== null
-  ) {
-    const fontsDirOverride = draft.fontsDirOverride.trim();
-    const baselineOverride = (baseline.fontsDirOverride ?? '').trim();
-    if (fontsDirOverride !== baselineOverride) {
-      writes.push({
-        field: FONTS_DIR_SETTING,
-        key: FONTS_DIR_SETTING,
-        value: fontsDirOverride,
-      });
-    }
-  }
-  if (
-    baseline.grid !== null
-    && draft.grid !== null
-    && draft.grid !== baseline.grid
-  ) {
-    writes.push({ field: GRID_SETTING, key: GRID_SETTING, value: draft.grid });
-  }
-  if (baseline.crosshairSize !== null && draft.crosshairSizeText !== null) {
-    const crosshair = parseCrosshairSize(draft.crosshairSizeText);
-    if (crosshair === null) return { writes: [], error: 'invalid_crosshair_size' };
-    if (crosshair !== baseline.crosshairSize) {
-      writes.push({
-        field: CROSSHAIR_SIZE_SETTING,
-        key: CROSSHAIR_SIZE_SETTING,
-        value: crosshair,
-      });
-    }
-  }
-  if (baseline.pickboxSize !== null && draft.pickboxSizeText !== null) {
-    const pickbox = parsePickboxSize(draft.pickboxSizeText);
-    if (pickbox === null) return { writes: [], error: 'invalid_pickbox_size' };
-    if (pickbox !== baseline.pickboxSize) {
-      writes.push({
-        field: PICKBOX_SIZE_SETTING,
-        key: PICKBOX_SIZE_SETTING,
-        value: pickbox,
-      });
-    }
-  }
-  if (
-    baseline.navbarVisible !== null
-    && draft.navbarVisible !== null
-    && draft.navbarVisible !== baseline.navbarVisible
-  ) {
-    writes.push({
-      field: NAVBAR_VISIBLE_SETTING,
-      key: NAVBAR_VISIBLE_SETTING,
-      value: draft.navbarVisible,
-    });
-  }
-  if (
-    baseline.viewCubeIn2d !== null
-    && draft.viewCubeIn2d !== null
-    && draft.viewCubeIn2d !== baseline.viewCubeIn2d
-  ) {
-    writes.push({
-      field: VIEW_CUBE_IN_2D_SETTING,
-      key: VIEW_CUBE_IN_2D_SETTING,
-      value: draft.viewCubeIn2d,
-    });
-  }
-  if (
-    baseline.viewCubeIn3d !== null
-    && draft.viewCubeIn3d !== null
-    && draft.viewCubeIn3d !== baseline.viewCubeIn3d
-  ) {
-    writes.push({
-      field: VIEW_CUBE_IN_3D_SETTING,
-      key: VIEW_CUBE_IN_3D_SETTING,
-      value: draft.viewCubeIn3d,
-    });
-  }
-  if (
-    baseline.wgpuBackend !== null
-    && draft.wgpuBackend !== null
-    && draft.wgpuBackend !== baseline.wgpuBackend
-  ) {
-    writes.push({
-      field: WGPU_BACKEND_SETTING,
-      key: WGPU_BACKEND_SETTING,
-      value: draft.wgpuBackend,
-    });
-  }
-  if (baseline.msaaMode !== null && draft.msaaMode !== null && draft.msaaMode !== baseline.msaaMode) {
-    writes.push({
-      field: MSAA_MODE_SETTING,
-      key: MSAA_MODE_SETTING,
-      value: draft.msaaMode,
-    });
-  }
-  const themeWrite = themePreferenceWrite(draft, baseline);
-  if (themeWrite !== null) writes.push(themeWrite);
-  return { writes, error: null };
-}
-
 /** Whether OK would change anything (`false` lets the caller skip a write). */
 export function conceptPreferencesDraftDirty(
   draft: ConceptPreferencesDraft,
@@ -682,6 +609,11 @@ export function resetConceptWorkspace(
     formatNoticeEnabled: keep.formatNoticeEnabled ?? null,
     supportPaths: frozenSupportPaths(keep.supportPaths),
     grid: keep.grid ?? null,
+    axes: keep.axes ?? null,
+    selectionHighlight: keep.selectionHighlight ?? null,
+    snapHints: keep.snapHints ?? null,
+    snapEnabled: keep.snapEnabled ?? null,
+    hoverPreview: keep.hoverPreview ?? null,
     crosshairSizeText: keep.crosshairSizeText ?? null,
     pickboxSizeText: keep.pickboxSizeText ?? null,
     navbarVisible: keep.navbarVisible ?? null,

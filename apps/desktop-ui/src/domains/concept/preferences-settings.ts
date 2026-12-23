@@ -16,14 +16,19 @@ import {
   sameSupportPaths,
 } from '../../options/options-files.ts';
 import {
+  AXES_SETTING,
   CROSSHAIR_SIZE_SETTING,
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GRID_SETTING,
+  HOVER_PREVIEW_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
   PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
+  SELECTION_HIGHLIGHT_SETTING,
+  SNAP_ENABLED_SETTING,
+  SNAP_HINTS_SETTING,
   THEME_SETTING,
   VIEW_CUBE_IN_2D_SETTING,
   VIEW_CUBE_IN_3D_SETTING,
@@ -61,6 +66,26 @@ export function conceptPreferenceWriteVisible(
     }
     case GRID_SETTING: {
       const value = settings?.[GRID_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case AXES_SETTING: {
+      const value = settings?.[AXES_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case SELECTION_HIGHLIGHT_SETTING: {
+      const value = settings?.[SELECTION_HIGHLIGHT_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case SNAP_HINTS_SETTING: {
+      const value = settings?.[SNAP_HINTS_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case SNAP_ENABLED_SETTING: {
+      const value = settings?.[SNAP_ENABLED_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case HOVER_PREVIEW_SETTING: {
+      const value = settings?.[HOVER_PREVIEW_SETTING];
       return typeof value === 'boolean' && value === write.value;
     }
     case CROSSHAIR_SIZE_SETTING:

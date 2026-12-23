@@ -225,6 +225,7 @@ test('the Graphics page renders a real backend select wired through the window d
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
+    await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 
@@ -525,6 +526,7 @@ test('the Graphics page renders a real msaa select wired through the window draf
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
+    await readModule('domains/concept/preferences-draft-transitions.ts'),
   ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 

@@ -13,6 +13,11 @@ import { MSAA_MODES } from '../../options/msaa-fields.ts';
 export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';
 export const ZOOM_WHEEL_SETTING = 'zoomWheel';
 export const GRID_SETTING = 'grid';
+export const AXES_SETTING = 'axes';
+export const SELECTION_HIGHLIGHT_SETTING = 'selectionHighlight';
+export const SNAP_HINTS_SETTING = 'snapHints';
+export const SNAP_ENABLED_SETTING = 'snapEnabled';
+export const HOVER_PREVIEW_SETTING = 'hoverPreview';
 export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';
 export const PICKBOX_SIZE_SETTING = 'pickboxSize';
 export const NAVBAR_VISIBLE_SETTING = 'navbarVisible';
@@ -92,6 +97,16 @@ export interface ConceptPreferencesSettings {
   readonly supportPaths: readonly string[] | null;
   /** `grid` as a boolean, or `null` when not reported. */
   readonly grid: boolean | null;
+  /** `axes` as a boolean, or `null` when not reported. */
+  readonly axes: boolean | null;
+  /** `selectionHighlight` as a boolean, or `null` when not reported. */
+  readonly selectionHighlight: boolean | null;
+  /** `snapHints` as a boolean, or `null` when not reported. */
+  readonly snapHints: boolean | null;
+  /** `snapEnabled` as a boolean, or `null` when not reported. */
+  readonly snapEnabled: boolean | null;
+  /** `hoverPreview` as a boolean, or `null` when not reported. */
+  readonly hoverPreview: boolean | null;
   /** `crosshairPercent` as whole percent 1..100, or `null` when not reported. */
   readonly crosshairSize: number | null;
   /** `pickboxSize` as whole pixels 1..50, or `null` when not reported. */
@@ -141,6 +156,31 @@ export type ConceptPreferenceWrite =
   | {
     readonly field: typeof GRID_SETTING;
     readonly key: typeof GRID_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof AXES_SETTING;
+    readonly key: typeof AXES_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof SELECTION_HIGHLIGHT_SETTING;
+    readonly key: typeof SELECTION_HIGHLIGHT_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof SNAP_HINTS_SETTING;
+    readonly key: typeof SNAP_HINTS_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof SNAP_ENABLED_SETTING;
+    readonly key: typeof SNAP_ENABLED_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof HOVER_PREVIEW_SETTING;
+    readonly key: typeof HOVER_PREVIEW_SETTING;
     readonly value: boolean;
   }
   | {
@@ -199,6 +239,16 @@ export interface ConceptPreferencesDraft {
   readonly supportPaths: readonly string[] | null;
   /** Staged grid checkbox, or `null` when the host did not report the key. */
   readonly grid: boolean | null;
+  /** Staged axes checkbox, or `null` when the host did not report the key. */
+  readonly axes: boolean | null;
+  /** Staged selection-highlight checkbox, or `null` when not reported. */
+  readonly selectionHighlight: boolean | null;
+  /** Staged snap-hints checkbox, or `null` when not reported. */
+  readonly snapHints: boolean | null;
+  /** Staged snap-enabled checkbox, or `null` when not reported. */
+  readonly snapEnabled: boolean | null;
+  /** Staged hover-preview checkbox, or `null` when not reported. */
+  readonly hoverPreview: boolean | null;
   /** Exact percent text, or `null` when the host did not report the key. */
   readonly crosshairSizeText: string | null;
   /** Exact pixel text, or `null` when the host did not report the key. */
@@ -246,6 +296,11 @@ export interface ConceptPreferencesStagedSettings {
   readonly formatNoticeEnabled: boolean | null;
   readonly supportPaths: readonly string[] | null;
   readonly grid: boolean | null;
+  readonly axes: boolean | null;
+  readonly selectionHighlight: boolean | null;
+  readonly snapHints: boolean | null;
+  readonly snapEnabled: boolean | null;
+  readonly hoverPreview: boolean | null;
   readonly crosshairSizeText: string | null;
   readonly pickboxSizeText: string | null;
   readonly navbarVisible: boolean | null;
