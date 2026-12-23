@@ -1037,3 +1037,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `TagsPanelList.tsx`（185 行）；`ConceptTray.tsx` 628→548 行，面板列表/默认托盘壳抽到
   `DefaultTrayPanelList.tsx`（82 行）、`DefaultTrayShell.tsx`（218 行）；共享状态/命令/
   拖拽/键盘/焦点/DOM 与导出保持。
+
+### 6.66 第六十七轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptScenesPanel.tsx` 720→628 行，动画播放 timer/queue/
+  state/effect 抽到 `useScenesPlayback.ts`（183 行）；主体保留读取/命令漏斗/菜单/选择/
+  重命名/删除确认/键盘与 interval 控件绑定；行为、时序、导出保持。
