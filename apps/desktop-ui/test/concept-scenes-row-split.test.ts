@@ -51,9 +51,9 @@ test('the Scenes row list is a named component imported and rendered by the body
     'onContextMenu={openRowMenu}',
     'onRowKeyDown={rowKeyDown}',
     "onRestore={name => { submitAction('restore', name); }}",
-    'onDeleteRequest={name => setConfirmDelete(name)}',
-    "onConfirmDelete={name => { submitAction('delete', name); }}",
-    'onCancelDelete={() => setConfirmDelete(null)}',
+    'onDeleteRequest={requestDeleteConfirm}',
+    'onConfirmDelete={runDeleteConfirm}',
+    'onCancelDelete={cancelDeleteConfirm}',
     'onRenameDraftChange={raw => { setRenameDraft(raw); setRenameProblem(null); }}',
     'onSubmitRename={submitRename}',
     'onCancelRename={cancelRename}',
@@ -123,6 +123,7 @@ test('the row module is display-only, has an exact import set and no cycle back'
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
 
   // The row module imports only React types, the i18n hook, the icon set and
   // the pure presentation helpers; it cannot reach the shell, the active store
@@ -183,14 +184,15 @@ test('the row module is display-only, has an exact import set and no cycle back'
   // Every shared state owner and handler stayed in the body.
   for (const needle of [
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
-    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
     'const [renaming, setRenaming] = useState<string | null>(null);',
     'const [renameDraft, setRenameDraft] = useState(\'\');',
     'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
-    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
     'useSyncExternalStore(',
     "import { useScenesPlayback } from './useScenesPlayback.ts';",
     '} = useScenesPlayback({',
+    "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
+    '} = useScenePanelMenuState();',
+    '} = useScenePanelMenu({',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'const addScene = () => {',
     'const saveNamed = () => {',
@@ -201,11 +203,29 @@ test('the row module is display-only, has an exact import set and no cycle back'
     'const navigateRow = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
     'const rowKeyTargetAllowed = (target: EventTarget | null): boolean => {',
     'const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const requestDeleteConfirm = (rowName: string) => {',
+    'const cancelDeleteConfirm = () => {',
+    'const openRowMenu = (rowName: string, event: MouseEvent<HTMLLIElement>) => {',
+    'const dismissRowMenu = (restoreFocus: boolean) => {',
+    'const runRowMenu = (item: SceneTabMenuItem) => {',
+    'const runDeleteConfirm = (rowName: string) => {',
+  ]) {
+    assert.ok(menuHook.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
     'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
     'const dismissRowMenu = (restoreFocus: boolean) => {',
     'const runRowMenu = (item: SceneTabMenuItem) => {',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(!panel.includes(needle), `body must not keep ${needle}`);
   }
   for (const needle of [
     'const [playing, setPlaying] = useState(false);',
@@ -223,7 +243,9 @@ test('the row module is display-only, has an exact import set and no cycle back'
 
   // Both files stay under the ceiling; the body keeps real headroom after the
   // row markup moved out, and the row module stays small.
-  assert.ok(panel.split('\n').length <= 650, 'body keeps the round-187 playback-split headroom');
+  const panelLines = panel.endsWith('\n') ? panel.slice(0, -1).split('\n').length : panel.split('\n').length;
+  assert.ok(panelLines >= 480 && panelLines <= 540, `body ${panelLines} lines within 480-540`);
   assert.ok(row.split('\n').length < 1000, 'row module stays under the code-file ceiling');
   assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
+  assert.ok(menuHook.split('\n').length < 1000, 'menu hook stays under the code-file ceiling');
 });

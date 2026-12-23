@@ -20,6 +20,7 @@ import { sceneTabMenuItems, buildSceneTabMenu } from '../src/domains/concept/sce
 import { placeContextMenu } from '../src/commands/context-menu.ts';
 
 const PANEL = 'domains/concept/ConceptScenesPanel.tsx';
+const MENU_HOOK = 'domains/concept/useScenePanelMenu.ts';
 const ROW = 'domains/concept/ScenePanelRow.tsx';
 const MENU = 'domains/concept/ScenePanelContextMenu.tsx';
 const CSS = 'domains/concept/concept-scenes-panel.css';
@@ -44,8 +45,8 @@ function gate(overrides = {}) {
 
 function keyboardOpenSlice(source: string): string {
   const start = source.indexOf('const openRowMenuByKey =');
-  const end = source.indexOf('const beginRename =');
-  assert.ok(start >= 0 && end > start, 'keyboard entry sits before beginRename');
+  const end = source.indexOf('const openRowMenu =');
+  assert.ok(start >= 0 && end > start, 'keyboard entry sits before the pointer entry');
   return source.slice(start, end);
 }
 
@@ -93,16 +94,17 @@ test('the row menu opens only with no playback, unavailable row or open surface'
 
 test('the row main button opens the existing row menu from a real button rect', async () => {
   const source = await readModule(PANEL);
+  const menuHook = await readModule(MENU_HOOK);
   const row = await readModule(ROW);
   const menu = await readModule(MENU);
-  const helper = keyboardOpenSlice(source);
+  const helper = keyboardOpenSlice(menuHook);
 
   for (const needle of [
     'sceneRowContextMenuKey(',
     'sceneRowMenuAllowed({',
     'sceneRowMenuAnchor(',
   ]) {
-    assert.ok(source.includes(needle), `panel imports/uses ${needle}`);
+    assert.ok(menuHook.includes(needle), `menu hook imports/uses ${needle}`);
   }
   // The pure key mapping gets the real event facts: IME guard and all four
   // modifiers, so only the documented gestures pass.
@@ -120,7 +122,7 @@ test('the row main button opens the existing row menu from a real button rect', 
   for (const gateField of [
     'playing: playingRef.current,',
     'restoreDisabled,',
-    'renaming: renaming !== null,',
+    'renaming,',
     'confirming: confirmDelete !== null,',
     'menuOpen: menu !== null',
   ]) {
@@ -163,7 +165,7 @@ test('the row main button opens the existing row menu from a real button rect', 
   // the existing F2/Delete rules; Enter/Space and click restore stay untouched.
   const handler = source.slice(
     source.indexOf('const rowKeyTargetAllowed ='),
-    source.indexOf('const openRowMenu ='),
+    source.indexOf('const problemText ='),
   );
   const navAt = handler.indexOf('if (navigateRow(rowName, event)) return;');
   const menuAt = handler.indexOf('if (openRowMenuByKey(rowName, event)) return;');
@@ -175,7 +177,7 @@ test('the row main button opens the existing row menu from a real button rect', 
   assert.equal(handler.split('event.preventDefault();').length - 1, 2);
   assert.equal(handler.split('event.stopPropagation();').length - 1, 2);
   assert.ok(handler.includes('beginRename(rowName);'));
-  assert.ok(handler.includes('setConfirmDelete(rowName);'));
+  assert.ok(handler.includes('requestDeleteConfirm(rowName);'));
   assert.equal(source.split('shell.submitCommand(').length - 1, 1);
   assert.equal(source.split('readScenes(invoke)').length - 1, 1);
 
@@ -191,6 +193,7 @@ test('the row main button opens the existing row menu from a real button rect', 
 
 test('the existing row menu actions and keyboard/focus behaviour stay unchanged', async () => {
   const source = await readModule(PANEL);
+  const menuHook = await readModule(MENU_HOOK);
   const menu = await readModule(MENU);
 
   // Focus returns to the stored trigger through the existing dismiss path,
@@ -203,7 +206,7 @@ test('the existing row menu actions and keyboard/focus behaviour stay unchanged'
     "'.concept-scenespanel__scene',",
     'trigger,',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(menuHook.includes(needle), needle);
   }
   // Menu traversal/aria/outside dismissal stays in the overlay module.
   for (const needle of [
@@ -233,9 +236,9 @@ test('the existing row menu actions and keyboard/focus behaviour stay unchanged'
     sceneTabMenuItems(model).map(item => item.id),
     ['scene_tab.menu.restore', 'scene_tab.menu.update', 'scene_tab.menu.rename', 'scene_tab.menu.delete'],
   );
-  const runBody = source.slice(
-    source.indexOf('const runRowMenu ='),
-    source.indexOf('const problemText ='),
+  const runBody = menuHook.slice(
+    menuHook.indexOf('const runRowMenu ='),
+    menuHook.indexOf('const runDeleteConfirm ='),
   );
   for (const needle of [
     "if (current.phase === 'confirmDelete') {",
@@ -254,8 +257,8 @@ test('the existing row menu actions and keyboard/focus behaviour stay unchanged'
     assert.ok(runBody.includes(needle), needle);
   }
   // Opening a keyboard menu never runs a restore, rename or delete by itself.
-  assert.ok(!keyboardOpenSlice(source).includes('beginRename('));
-  assert.ok(!keyboardOpenSlice(source).includes('setConfirmDelete('));
+  assert.ok(!keyboardOpenSlice(menuHook).includes('beginRename('));
+  assert.ok(!keyboardOpenSlice(menuHook).includes('setConfirmDelete('));
 });
 
 test('the Scenes panel copy and stylesheet stay neutral and bilingual', async () => {

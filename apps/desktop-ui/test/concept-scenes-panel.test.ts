@@ -311,9 +311,9 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
   for (const needle of rowNeeded) assert.ok(row.includes(needle), needle);
   for (const needle of [
     'onRestore={name => { submitAction(\'restore\', name); }}',
-    'onDeleteRequest={name => setConfirmDelete(name)}',
-    'onConfirmDelete={name => { submitAction(\'delete\', name); }}',
-    'onCancelDelete={() => setConfirmDelete(null)}',
+    'onDeleteRequest={requestDeleteConfirm}',
+    'onConfirmDelete={runDeleteConfirm}',
+    'onCancelDelete={cancelDeleteConfirm}',
   ]) {
     assert.ok(source.includes(needle), needle);
   }

@@ -14,8 +14,8 @@ const PANEL = 'domains/concept/ConceptScenesPanel.tsx';
 
 function handlerSlice(source: string): string {
   const start = source.indexOf('const rowKeyTargetAllowed =');
-  const end = source.indexOf('const openRowMenu =');
-  assert.ok(start >= 0 && end > start, 'row keyboard helpers stay between beginRename and openRowMenu');
+  const end = source.indexOf('const problemText =');
+  assert.ok(start >= 0 && end > start, 'row keyboard helpers stay between rowKeyTargetAllowed and problemText');
   return source.slice(start, end);
 }
 
@@ -34,7 +34,7 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
 
   // The handler calls the existing local state setters and never a command.
   assert.ok(handler.includes('beginRename(rowName);'));
-  assert.ok(handler.includes('setConfirmDelete(rowName);'));
+  assert.ok(handler.includes('requestDeleteConfirm(rowName);'));
   assert.ok(!handler.includes('submitAction'));
   assert.ok(!handler.includes('submitCommand'));
   assert.ok(!handler.includes('shell.'));
@@ -51,7 +51,7 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
   assert.equal(handler.split('event.preventDefault();').length - 1, 2);
   assert.equal(handler.split('event.stopPropagation();').length - 1, 2);
   assert.ok(handler.indexOf('event.preventDefault();') < handler.indexOf('beginRename(rowName);'));
-  assert.ok(handler.lastIndexOf('event.preventDefault();') < handler.indexOf('setConfirmDelete(rowName);'));
+  assert.ok(handler.lastIndexOf('event.preventDefault();') < handler.indexOf('requestDeleteConfirm(rowName);'));
 
   // Only the F2 and Delete keys are handled; everything else passes through.
   assert.ok(handler.includes("if (event.key !== 'F2' && event.key !== 'Delete') return;"));
@@ -96,6 +96,7 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
 
 test('the existing delete, confirm, rename and restore behavior is unchanged', async () => {
   const source = await readModule(PANEL);
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
 
   // One read site and one command funnel remain; keyboard handling adds no IPC.
@@ -107,9 +108,9 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
 
   // Row delete button only opens the existing confirmation; the confirm bar
   // still owns the only delete dispatch, and the row menu wiring is intact.
-  assert.ok(source.includes('onDeleteRequest={name => setConfirmDelete(name)}'));
+  assert.ok(source.includes('onDeleteRequest={requestDeleteConfirm}'));
   assert.ok(row.includes('onClick={onDeleteRequest}'));
-  assert.ok(source.includes("onConfirmDelete={name => { submitAction('delete', name); }}"));
+  assert.ok(source.includes('onConfirmDelete={runDeleteConfirm}'));
   assert.ok(row.includes('onClick={onConfirmDelete}'));
   assert.ok(row.includes('confirming={confirmDelete === scene.name}'));
   assert.ok(row.includes('{confirming ? ('));
@@ -118,12 +119,12 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
   assert.ok(source.includes("onRestore={name => { submitAction('restore', name); }}"));
   assert.ok(row.includes('onClick={onRestore}'));
   // The row menu's confirmDelete branch and its switch actions stay untouched.
-  assert.ok(source.includes("if (current.phase === 'confirmDelete') {"));
-  assert.ok(source.includes("setMenu({ ...current, phase: 'confirmDelete' });"));
+  assert.ok(menuHook.includes("if (current.phase === 'confirmDelete') {"));
+  assert.ok(menuHook.includes("setMenu({ ...current, phase: 'confirmDelete' });"));
 
   // The shared rename editor still validates and submits through the funnel;
   // F2 reuses beginRename, which resets the draft and closes sibling UI.
-  const begin = source.slice(source.indexOf('const beginRename ='), source.indexOf('// F2/Delete on a focused scene row'));
+  const begin = source.slice(source.indexOf('const beginRename ='), source.indexOf('// Arrow Up/Down/Home/End'));
   assert.ok(begin.includes('if (restoreDisabled) return;'));
   assert.ok(begin.includes('setRenaming(rowName);'));
   assert.ok(begin.includes('setRenameDraft(rowName);'));

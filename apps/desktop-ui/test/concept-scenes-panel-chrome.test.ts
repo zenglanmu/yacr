@@ -103,9 +103,9 @@ test('the Scenes body keeps its public entry and mounts the three extracted view
     'total={state.answer?.total ?? 0}',
     'onContextMenu={openRowMenu}',
     "onRestore={name => { submitAction('restore', name); }}",
-    'onDeleteRequest={name => setConfirmDelete(name)}',
-    "onConfirmDelete={name => { submitAction('delete', name); }}",
-    'onCancelDelete={() => setConfirmDelete(null)}',
+    'onDeleteRequest={requestDeleteConfirm}',
+    'onConfirmDelete={runDeleteConfirm}',
+    'onCancelDelete={cancelDeleteConfirm}',
     'onRowKeyDown={rowKeyDown}',
     'onRenameDraftChange={raw => { setRenameDraft(raw); setRenameProblem(null); }}',
     'onSubmitRename={submitRename}',
@@ -339,6 +339,7 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
   const list = await readModule(LIST);
   const actions = await readModule(ACTIONS);
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
 
   for (const needle of [
     "const [name, setName] = useState('');",
@@ -346,35 +347,57 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
     "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
     'const [renaming, setRenaming] = useState<string | null>(null);',
     "const [renameDraft, setRenameDraft] = useState('');",
     'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
-    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
     'const pendingRef = useRef<PendingSceneAction | null>(null);',
     'const readSequenceRef = useRef(0);',
     'useSyncExternalStore(',
     "import { useScenesPlayback } from './useScenesPlayback.ts';",
     '} = useScenesPlayback({',
+    "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
+    '} = useScenePanelMenuState();',
+    '} = useScenePanelMenu({',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'const addScene = () => {',
     'const saveNamed = () => {',
     'const updateScene = () => {',
     'const cancelRename = () => {',
     'const submitRename = () => {',
-    'const openRowMenuByKey = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
     'const beginRename = (rowName: string) => {',
     'const navigateRow = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
     'const rowKeyTargetAllowed = (target: EventTarget | null): boolean => {',
     'const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {',
-    'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
-    'const dismissRowMenu = (restoreFocus: boolean) => {',
-    'const runRowMenu = (item: SceneTabMenuItem) => {',
-    'const menuRow = menu === null',
-    'const menuModel = menu !== null && menuRow !== null',
     'const menuMessage = menu !== null && menuRow !== null',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const requestDeleteConfirm = (rowName: string) => {',
+    'const cancelDeleteConfirm = () => {',
+    'const openRowMenuByKey = (rowName: string, event: KeyboardEvent<HTMLButtonElement>): boolean => {',
+    'const openRowMenu = (rowName: string, event: MouseEvent<HTMLLIElement>) => {',
+    'const dismissRowMenu = (restoreFocus: boolean) => {',
+    'const runRowMenu = (item: SceneTabMenuItem) => {',
+    'const runDeleteConfirm = (rowName: string) => {',
+    'const menuRow = menu === null',
+    'const menuModel = menu !== null && menuRow !== null',
+  ]) {
+    assert.ok(menuHook.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const openRowMenuByKey =',
+    'const openRowMenu =',
+    'const dismissRowMenu =',
+    'const runRowMenu =',
+    'const menuRow = menu === null',
+    'const menuModel =',
+  ]) {
+    assert.ok(!panel.includes(needle), `body must not keep ${needle}`);
   }
   for (const needle of [
     'const [playing, setPlaying] = useState(false);',
@@ -396,7 +419,8 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
   ]) {
     assert.ok(playback.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 10, 'body keeps all panel state');
+  assert.equal((panel.match(/\buseState[<(]/g) ?? []).length, 8, 'body keeps its panel state');
+  assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2, 'menu hook owns menu and confirm state');
   assert.equal((panel.match(/\buseRef[<(]/g) ?? []).length, 3, 'body keeps all panel refs');
   assert.equal((playback.match(/\buseState[<(]/g) ?? []).length, 1, 'playback hook owns playing state');
   assert.equal((playback.match(/\buseRef[<(]/g) ?? []).length, 10, 'playback hook owns playback refs');
@@ -422,7 +446,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const actions = await readModule(ACTIONS);
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 580 && panelLines <= 650, `panel body ${panelLines} lines within 580-650`);
+  assert.ok(panelLines >= 480 && panelLines <= 540, `panel body ${panelLines} lines within 480-540`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
   for (const [name, source] of [['ScenesPanelHeader.tsx', header], ['ScenesPanelList.tsx', list], ['ScenesPanelActions.tsx', actions]]) {
     const lines = physicalLines(source);

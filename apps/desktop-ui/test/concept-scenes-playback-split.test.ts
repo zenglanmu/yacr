@@ -84,6 +84,7 @@ test('the playback hook imports only the interval hook, delay helper, scene orde
     'domains/concept/ScenesPanelActions.tsx',
     'domains/concept/ScenePanelRow.tsx',
     'domains/concept/ScenePanelContextMenu.tsx',
+    'domains/concept/useScenePanelMenu.ts',
   ]) {
     const source = await readModule(name);
     if (name === PANEL) {
@@ -97,6 +98,7 @@ test('the playback hook imports only the interval hook, delay helper, scene orde
 test('state ownership stays with the body and the hook adds no command, IPC, storage, copy or stylesheet', async () => {
   const panel = await readModule(PANEL);
   const playback = await readModule(PLAYBACK);
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
 
   for (const needle of [
     'const [playing, setPlaying] = useState(false);',
@@ -148,16 +150,32 @@ test('state ownership stays with the body and the hook adds no command, IPC, sto
     'const [state, setState] = useState<ScenesState>',
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
     'const [renaming, setRenaming] = useState<string | null>(null);',
-    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'submitActionRef.current = submitAction;',
-    'const openRowMenuByKey = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
+    "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
+    '} = useScenePanelMenuState();',
+    '} = useScenePanelMenu({',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const openRowMenuByKey = (rowName: string, event: KeyboardEvent<HTMLButtonElement>): boolean => {',
     'const dismissRowMenu = (restoreFocus: boolean) => {',
     'const runRowMenu = (item: SceneTabMenuItem) => {',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(menuHook.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const openRowMenuByKey =',
+    'const dismissRowMenu =',
+    'const runRowMenu =',
+  ]) {
+    assert.ok(!panel.includes(needle), `body must not keep ${needle}`);
   }
   for (const forbidden of [
     'setMenu',
@@ -250,7 +268,7 @@ test('both split files stay within the line budget and the hook returns the inte
   const playback = await readModule(PLAYBACK);
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 580 && panelLines <= 650, `panel ${panelLines} lines within 580-650`);
+  assert.ok(panelLines >= 480 && panelLines <= 540, `panel ${panelLines} lines within 480-540`);
   assert.ok(panelLines < 1000, 'panel under the code-file ceiling');
   const playbackLines = physicalLines(playback);
   assert.ok(playbackLines > 0 && playbackLines < 1000, `playback ${playbackLines} lines under the code-file ceiling`);

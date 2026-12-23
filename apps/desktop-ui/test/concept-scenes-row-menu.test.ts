@@ -176,33 +176,40 @@ test('delete asks for confirmation and only the confirm item carries the command
 
 test('the panel builds the shared menu from the shared active store and row facts', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   const required = [
-    'buildSceneTabMenu,',
-    'sceneTabDeleteConfirmMenu,',
-    'SCENE_TAB_MENU_CONFIRM_ITEMS,',
-    'SCENE_TAB_MENU_ITEMS,',
+    "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
     'const ready = state.phase === \'ready\' && hasAnswer;',
-    'const menuRow = menu === null',
-    'scenes.find(scene => scene.name === menu.rowName)',
-    'activeName: active,',
     'renaming: renaming !== null,',
-    'name: menuRow.name,',
-    'canScene,',
-    'busy,',
-    'ready,',
     'menu !== null && menuRow !== null && menuModel !== null',
     "label={t('concept.scenes.menu_label')}",
     'message={menuMessage}',
     'onRun={runRowMenu}',
     'onDismiss={dismissRowMenu}',
     "t('concept.scenes.delete_confirm', { name: menuRow.name })",
-    'if (!state.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);',
     'setMenu(null);',
   ];
   for (const needle of required) assert.ok(source.includes(needle), needle);
+  const hookRequired = [
+    'buildSceneTabMenu,',
+    'sceneTabDeleteConfirmMenu,',
+    'SCENE_TAB_MENU_CONFIRM_ITEMS,',
+    'SCENE_TAB_MENU_ITEMS,',
+    'const menuRow = menu === null',
+    'scenes.find(scene => scene.name === menu.rowName)',
+    'activeName: active,',
+    'renaming,',
+    'name: menuRow.name,',
+    'canScene,',
+    'busy,',
+    'ready,',
+    'if (!readState.answer.scenes.some(scene => scene.name === menu.rowName)) setMenu(null);',
+    'setMenu(null);',
+  ];
+  for (const needle of hookRequired) assert.ok(menuHook.includes(needle), needle);
   // The overlay's own pure helper imports live with the overlay module; the
-  // body still builds the shared menu model and hands it over as props.
+  // menu hook builds the shared menu model and the body hands it over as props.
   for (const needle of [
     "import { sceneTabMenuItems } from './scene-tabs.ts';",
     'edgeEnabledIndex,',
@@ -214,9 +221,9 @@ test('the panel builds the shared menu from the shared active store and row fact
 
   // The menu reads a row that still exists in the fresh answer; a row that
   // disappeared closes its menu. A document switch also clears the menu.
-  const menuRowBlock = source.slice(
-    source.indexOf('const menuRow = menu === null'),
-    source.indexOf('const menuModel ='),
+  const menuRowBlock = menuHook.slice(
+    menuHook.indexOf('const menuRow = menu === null'),
+    menuHook.indexOf('const menuModel ='),
   );
   assert.ok(menuRowBlock.includes('?? null'));
   const documentResetStart = source.indexOf('// A new drawing starts with no local selection');
@@ -229,15 +236,16 @@ test('the panel builds the shared menu from the shared active store and row fact
 
   // Opening the menu settles any open delete confirmation bar first, so the
   // row's existing confirmation strip and the menu confirmation never overlap.
-  const openBody = source.slice(
-    source.indexOf('const openRowMenu ='),
-    source.indexOf('const dismissRowMenu ='),
+  const openBody = menuHook.slice(
+    menuHook.indexOf('const openRowMenu ='),
+    menuHook.indexOf('const dismissRowMenu ='),
   );
   assert.ok(openBody.includes('setConfirmDelete(null);'));
 });
 
 test('a real row opens the controlled menu without restoring or changing active', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   // Only the real row and the overlay itself carry a context-menu handler.
@@ -253,15 +261,15 @@ test('a real row opens the controlled menu without restoring or changing active'
     /<li[\s\S]*?className="concept-scenespanel__row"[\s\S]*?onContextMenu=\{onContextMenu\}/,
   );
 
-  const openBody = source.slice(
-    source.indexOf('const openRowMenu ='),
-    source.indexOf('const dismissRowMenu ='),
+  const openBody = menuHook.slice(
+    menuHook.indexOf('const openRowMenu ='),
+    menuHook.indexOf('const dismissRowMenu ='),
   );
   assert.ok(openBody.length > 0);
   for (const needle of [
     'event.preventDefault();',
     'event.stopPropagation();',
-    'if (restoreDisabled || renaming !== null) return;',
+    'if (restoreDisabled || renaming) return;',
     "const button = target.closest('button');",
     "if (button !== null && !button.classList.contains('concept-scenespanel__scene')) return;",
     "if (target.closest('input, textarea, select') !== null) return;",
@@ -293,22 +301,23 @@ test('a real row opens the controlled menu without restoring or changing active'
   // inline confirm strip and rename editor are the row's other controls.
   assert.ok(source.includes("onRestore={name => { submitAction('restore', name); }}"));
   assert.ok(row.includes('onClick={onRestore}'));
-  assert.ok(source.includes('onDeleteRequest={name => setConfirmDelete(name)}'));
+  assert.ok(source.includes('onDeleteRequest={requestDeleteConfirm}'));
   assert.ok(row.includes('onClick={onDeleteRequest}'));
   assert.ok(row.includes('confirming={confirmDelete === scene.name}'));
   assert.ok(row.includes('{confirming ? ('));
-  assert.ok(source.includes("onConfirmDelete={name => { submitAction('delete', name); }}"));
+  assert.ok(source.includes('onConfirmDelete={runDeleteConfirm}'));
   assert.ok(row.includes('onClick={onConfirmDelete}'));
-  assert.ok(source.includes('onCancelDelete={() => setConfirmDelete(null)}'));
+  assert.ok(source.includes('onCancelDelete={cancelDeleteConfirm}'));
   assert.ok(row.includes('onClick={onCancelDelete}'));
 });
 
 test('the menu actions reuse the panel handlers and delete confirms before dispatch', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
-  const runBody = source.slice(
-    source.indexOf('const runRowMenu ='),
-    source.indexOf('const problemText ='),
+  const runBody = menuHook.slice(
+    menuHook.indexOf('const runRowMenu ='),
+    menuHook.indexOf('const runDeleteConfirm ='),
   );
   assert.ok(runBody.length > 0);
   for (const needle of [
@@ -333,9 +342,9 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
   }
 
   // Only the confirm item dispatches delete; Cancel and Escape only dismiss.
-  const confirmBranch = source.slice(
-    source.indexOf("if (current.phase === 'confirmDelete') {"),
-    source.indexOf('switch (item.id)', source.indexOf("if (current.phase === 'confirmDelete') {")),
+  const confirmBranch = menuHook.slice(
+    menuHook.indexOf("if (current.phase === 'confirmDelete') {"),
+    menuHook.indexOf('switch (item.id)', menuHook.indexOf("if (current.phase === 'confirmDelete') {")),
   );
   assert.ok(confirmBranch.includes('dismissRowMenu(true);'));
   assert.equal(confirmBranch.split('submitAction(').length - 1, 1);
@@ -348,7 +357,7 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
   // never submits a command itself.
   const beginBody = source.slice(
     source.indexOf('const beginRename ='),
-    source.indexOf('const openRowMenu ='),
+    source.indexOf('// Arrow Up/Down/Home/End'),
   );
   for (const needle of [
     'if (restoreDisabled) return;',
@@ -441,14 +450,15 @@ test('non-active row renames and deletes leave the shared active scene alone', (
 
 test('the row menu overlay keeps the shared keyboard, focus, placement and aria contract', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const menuSource = await readModule('domains/concept/ScenePanelContextMenu.tsx');
-  // The body still stores the trigger and restores focus from its dismiss
+  // The menu hook still stores the trigger and restores focus from its dismiss
   // handler; the overlay module owns keyboard traversal, placement and aria.
   for (const needle of [
     'const trigger = menu?.trigger ?? null;',
     'if (restoreFocus) trigger?.focus?.({ preventScroll: true });',
   ]) {
-    assert.ok(source.includes(needle), needle);
+    assert.ok(menuHook.includes(needle), needle);
   }
   const required = [
     'rootRef.current?.focus?.({ preventScroll: true })',
@@ -563,9 +573,9 @@ test('the existing delete confirmation strip and Scene Tabs menu do not regress'
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   for (const needle of [
-    'onDeleteRequest={name => setConfirmDelete(name)}',
-    "onConfirmDelete={name => { submitAction('delete', name); }}",
-    'onCancelDelete={() => setConfirmDelete(null)}',
+    'onDeleteRequest={requestDeleteConfirm}',
+    'onConfirmDelete={runDeleteConfirm}',
+    'onCancelDelete={cancelDeleteConfirm}',
   ]) {
     assert.ok(panel.includes(needle), needle);
   }

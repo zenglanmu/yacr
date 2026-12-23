@@ -1,18 +1,27 @@
-// Concept Scenes panel split structure (round 147).
+// Concept Scenes panel split structure (round 147; menu hook round 189).
 //
-// The Scenes body keeps every piece of shared panel state (read state, pending
-// request, delete confirmation, inline rename, row menu anchor, row dispatch
-// and the shared active store) while the playback loop lives in its hook and
-// the row context-menu overlay lives in its own module. This suite pins that
-// module boundary, the exports and the import chain so neither file grows back
-// across the ceiling or imports the other cyclically.
+// The Scenes body keeps the read state, pending request, inline rename, the
+// shared active store and the one command funnel while the playback loop lives
+// in its hook, the row menu and delete confirmation state/handlers/close effect
+// live in `useScenePanelMenu.ts` and the row context-menu overlay lives in its
+// own module. This suite pins that module boundary, the exports and the import
+// chain so neither file grows back across the ceiling or imports the other
+// cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
 
+const PANEL = 'domains/concept/ConceptScenesPanel.tsx';
+const MENU_HOOK = 'domains/concept/useScenePanelMenu.ts';
+
+function physicalLines(source: string): number {
+  return source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
+}
+
 test('the Scenes panel keeps its public entry and mounts the extracted row menu', async () => {
-  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const panel = await readModule(PANEL);
   const menu = await readModule('domains/concept/ScenePanelContextMenu.tsx');
+  const menuHook = await readModule(MENU_HOOK);
   const displayBodies = await readModule('domains/ui/tray-display-bodies.tsx');
   const dispatcher = await readModule('domains/ui/tray-body.tsx');
 
@@ -73,20 +82,24 @@ test('the Scenes panel keeps its public entry and mounts the extracted row menu'
   ]) {
     assert.ok(!source.includes('ScenePanelContextMenu'), `${name}: no cycle to the overlay`);
   }
-  // Only the overlay chrome moved: the body keeps the row markup, the menu
-  // model and the dispatch table.
+  // Only the overlay chrome stays display-only: the menu module owns the
+  // model and dispatch table, the body still owns the row markup.
   assert.ok(!menu.includes('concept-scenespanel__row'));
   assert.ok(!menu.includes('concept-scenespanel__scene'));
-  assert.ok(panel.includes('const menuModel = menu !== null && menuRow !== null'));
-  assert.ok(panel.includes('const runRowMenu = (item: SceneTabMenuItem) => {'));
+  assert.ok(menuHook.includes('const menuModel = menu !== null && menuRow !== null'));
+  assert.ok(menuHook.includes('const runRowMenu = (item: SceneTabMenuItem) => {'));
+  assert.ok(!panel.includes('const runRowMenu ='));
+  assert.ok(panel.includes('menu={menuModel}'));
   assert.ok(panel.split('\n').length < 1000, 'body stays under the code-file ceiling');
   assert.ok(menu.split('\n').length < 1000, 'overlay stays under the code-file ceiling');
+  assert.ok(menuHook.split('\n').length < 1000, 'menu hook stays under the code-file ceiling');
 });
 
 test('the body keeps the shared Scenes state and the overlay only owns placement', async () => {
-  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const panel = await readModule(PANEL);
   const menu = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
+  const menuHook = await readModule(MENU_HOOK);
 
   // The overlay owns only its placement and active-row index state.
   const menuStateCalls = (menu.match(/useState[(<]/g) ?? []).length;
@@ -98,23 +111,44 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
     assert.ok(menu.includes(needle), needle);
   }
 
-  // Every shared panel state owner stays in the body, and the playback state
-  // and timer/ref ownership sits in its hook.
+  // The panel state owners stay in the body, the menu and delete confirmation
+  // state and handlers live in the menu hook, and playback state and
+  // timer/ref ownership sits in its hook.
   for (const needle of [
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
     'const [renaming, setRenaming] = useState<string | null>(null);',
-    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
     'const readSequenceRef = useRef(0);',
     'useSyncExternalStore(',
     "import { useScenesPlayback } from './useScenesPlayback.ts';",
     '} = useScenesPlayback({',
+    "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
+    '} = useScenePanelMenuState();',
+    '} = useScenePanelMenu({',
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const requestDeleteConfirm = (rowName: string) => {',
+    'const cancelDeleteConfirm = () => {',
+    'const dismissRowMenu = (restoreFocus: boolean) => {',
+    'const openRowMenu = (rowName: string, event: MouseEvent<HTMLLIElement>) => {',
+    'const openRowMenuByKey = (rowName: string, event: KeyboardEvent<HTMLButtonElement>): boolean => {',
+    'const runRowMenu = (item: SceneTabMenuItem) => {',
+    'const runDeleteConfirm = (rowName: string) => {',
+  ]) {
+    assert.ok(menuHook.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
+    'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
     'const dismissRowMenu = (restoreFocus: boolean) => {',
     'const openRowMenu = (rowName: string, event: React.MouseEvent<HTMLLIElement>) => {',
     'const runRowMenu = (item: SceneTabMenuItem) => {',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(!panel.includes(needle), `body must not keep ${needle}`);
   }
   for (const needle of [
     'const [playing, setPlaying] = useState(false);',
@@ -161,6 +195,7 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
 
 test('the play interval control keeps its own state and the body binds it next to Play (round 150)', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const menuHook = await readModule(MENU_HOOK);
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const delay = await readModule('domains/concept/scene-play-delay.ts');
@@ -267,10 +302,12 @@ test('the play interval control keeps its own state and the body binds it next t
   assert.ok(!playback.includes('ConceptScenesPanel'));
   assert.ok(!playback.includes('ScenePanelContextMenu'));
 
-  // Both files stay under the code-file ceiling; the body keeps the agreed
-  // round-150 headroom and the new module stays small.
-  assert.ok(panel.split('\n').length < 1000, 'body stays under the code-file ceiling');
-  assert.ok(panel.split('\n').length <= 650, 'body keeps the round-187 playback-split headroom');
+  // Every file stays under the code-file ceiling; the body keeps the round-189
+  // menu-hook headroom and the new module stays small.
+  const panelLines = physicalLines(panel);
+  assert.ok(panelLines >= 480 && panelLines <= 540, `panel body ${panelLines} lines within 480-540`);
+  assert.ok(panelLines < 1000, 'body under the code-file ceiling');
+  assert.ok(physicalLines(menuHook) > 0 && physicalLines(menuHook) < 1000, 'menu hook under the code-file ceiling');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
   assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
 });

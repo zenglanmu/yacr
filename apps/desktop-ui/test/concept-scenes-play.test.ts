@@ -214,12 +214,12 @@ test('Play Animation disables conflicting edits while Stop stays usable', async 
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
   for (const needle of [
     'const actionBusy = pending !== null || shell.pending;',
     'const busy = actionBusy || playing;',
     'const restoreDisabled = !canScene || busy;',
-    "if (playingRef.current) { stopPlayback(); return; }",
     'const playDisabled = !playing && !playAvailable;',
     'saveDisabled={saveDisabled}',
     'updateDisabled={updateDisabled}',
@@ -228,6 +228,8 @@ test('Play Animation disables conflicting edits while Stop stays usable', async 
   ]) {
     assert.ok(body.includes(needle), needle);
   }
+  // Opening a row menu ends playback before the menu takes over.
+  assert.ok(menuHook.includes('if (playingRef.current) { stopPlayback(); return; }'));
   for (const needle of [
     'disabled={updateDisabled}',
     'disabled={saveDisabled}',

@@ -172,6 +172,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const focus = await readModule('domains/concept/scene-row-focus.ts');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
+  const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
 
   assert.ok(source.includes("import { sceneRowFocusByKey } from './scene-row-focus.ts';"));
 
@@ -232,7 +233,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
 
   // The existing row handler runs navigation first and keeps F2/Delete.
   const rowStart = source.indexOf('const rowKeyDown =');
-  const rowEnd = source.indexOf('const openRowMenu =', rowStart);
+  const rowEnd = source.indexOf('const problemText =', rowStart);
   const rowHandler = source.slice(rowStart, rowEnd);
   assert.ok(rowHandler.includes('if (navigateRow(rowName, event)) return;'));
   assert.ok(rowHandler.includes("if (event.key !== 'F2' && event.key !== 'Delete') return;"));
@@ -240,7 +241,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
     < rowHandler.indexOf("if (event.key !== 'F2' && event.key !== 'Delete') return;"));
   assert.ok(rowHandler.includes("if (event.key === 'F2') {"));
   assert.ok(rowHandler.includes('beginRename(rowName);'));
-  assert.ok(rowHandler.includes('setConfirmDelete(rowName);'));
+  assert.ok(rowHandler.includes('requestDeleteConfirm(rowName);'));
   assert.equal(rowHandler.split('event.preventDefault();').length - 1, 2);
   assert.equal(rowHandler.split('event.stopPropagation();').length - 1, 2);
   assert.equal(source.split('navigateRow').length - 1, 2,
@@ -279,9 +280,9 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
     'renameActiveScene(documentLabel, current.name, stored)',
     'setActiveScene(documentLabel, current.name);',
     'syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));',
-    'onDeleteRequest={name => setConfirmDelete(name)}',
-    "onConfirmDelete={name => { submitAction('delete', name); }}",
-    'onCancelDelete={() => setConfirmDelete(null)}',
+    'onDeleteRequest={requestDeleteConfirm}',
+    'onConfirmDelete={runDeleteConfirm}',
+    'onCancelDelete={cancelDeleteConfirm}',
   ]) {
     assert.ok(source.includes(needle), needle);
   }
@@ -319,9 +320,12 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
   assert.ok(!source.includes('runCommand'));
-  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 10);
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 8);
+  assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2);
   assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 3);
-  assert.ok(source.split('\n').length <= 650, 'panel stays under its round-187 playback-split headroom');
+  const panelLines = source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
+  assert.ok(panelLines >= 480 && panelLines <= 540, `panel ${panelLines} lines within 480-540`);
+  assert.ok(menuHook.split('\n').length < 1000, 'menu hook stays under the code-file ceiling');
 });
 
 test('the navigation hint is bilingual and names no product or development term', async () => {
