@@ -1015,3 +1015,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `DrawingPreferencesSelection.tsx`（156 行）、`DrawingPreferencesPointer.tsx`（178 行）；
   `ConceptModelInfoDialog.tsx` 583→428 行，Units 页抽到
   `ConceptModelInfoUnitsPage.tsx`（229 行），状态/提交漏斗/导出/键盘保持。
+
+### 6.63 第六十四轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptPreferencesDialog.tsx` 612→419 行，10 分支页面路由与
+  CompatibilityPage 抽到 `ConceptPreferencesPageContent.tsx`（222 行）；共享 state/读写/
+  settle/主题/Reset/Esc/焦点/deep-link/页导航留窗口，导出与 DOM 保持。
