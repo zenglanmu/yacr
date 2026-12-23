@@ -4,15 +4,21 @@
 // density as a floating panel) with a draggable title bar, viewport clamping,
 // stacking order and panel sections. Panels are moved between trays by the
 // Manage Trays checkboxes or by dragging a panel title onto another tray's
-// drop zone. The windows are session-only chrome state in `tray-layout.ts`;
+// drop zone. Right-clicking the title bar or a panel header opens this tray's
+// own panel list: checking a panel moves it into the named tray, unchecking
+// returns it to the Default Tray visible. The windows and their persistence
+// live in `tray-layout.ts`;
 // `ConceptDialogs` mounts this host independently of Default Tray visibility.
-import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
+import { placeContextMenu } from '../../commands/context-menu.ts';
 import { currentDomain } from '../store.ts';
 import type { TrayPanel } from '../ui/slots.ts';
 import { Body } from '../ui/tray-body.tsx';
 import { CONCEPT_TRAY } from './tray.ts';
+import { openManageTraysDialog, selectManageTraysTray } from './manage-trays-dialog.ts';
+import { conceptCustomTrayMenuRows, toggleConceptCustomTrayPanel } from './tray-menu.ts';
 import {
   conceptTrayLayoutSnapshot,
   moveConceptCustomTrayPanel,
@@ -52,6 +58,7 @@ interface CustomTrayPanelProps {
   readonly dragging: boolean;
   readonly dropPosition: ConceptTrayDropPosition | null;
   readonly onToggle: () => void;
+  readonly onOpenMenu: (event: React.MouseEvent<HTMLElement>) => void;
   readonly onDragStart: (event: React.DragEvent<HTMLElement>, id: string) => void;
   readonly onDragOver: (event: React.DragEvent<HTMLElement>, id: string) => void;
   readonly onDrop: (event: React.DragEvent<HTMLElement>, id: string) => void;
@@ -65,6 +72,7 @@ function CustomTrayPanel({
   dragging,
   dropPosition,
   onToggle,
+  onOpenMenu,
   onDragStart,
   onDragOver,
   onDrop,
@@ -73,6 +81,7 @@ function CustomTrayPanel({
 }: CustomTrayPanelProps) {
   const { t } = useI18n();
   const bodyId = useId();
+  const pointerButton = useRef<number | null>(null);
   const title = panel.title ?? t(panel.titleKey);
   const className = [
     'concept-tray__panel',
@@ -82,6 +91,14 @@ function CustomTrayPanel({
     dropPosition === 'before' ? 'concept-traymanager__drop-before' : '',
     dropPosition === 'after' ? 'concept-traymanager__drop-after' : '',
   ].filter(Boolean).join(' ');
+  function openPanelMenu(event: React.MouseEvent<HTMLElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    onOpenMenu(event);
+  }
+  function clearPointerButton(): void {
+    pointerButton.current = null;
+  }
   return (
     <section
       className={className}
@@ -95,7 +112,18 @@ function CustomTrayPanel({
         className="concept-tray__panel-head"
         draggable
         title={t('concept.traywindow.panel_drag_hint')}
-        onDragStart={event => onDragStart(event, panel.id)}
+        onPointerDown={event => { pointerButton.current = event.button; }}
+        onPointerUp={clearPointerButton}
+        onPointerCancel={clearPointerButton}
+        onContextMenu={openPanelMenu}
+        onDragStart={event => {
+          if (pointerButton.current !== null && pointerButton.current !== 0) {
+            event.preventDefault();
+            pointerButton.current = null;
+            return;
+          }
+          onDragStart(event, panel.id);
+        }}
         onDragOver={event => onDragOver(event, panel.id)}
         onDrop={event => onDrop(event, panel.id)}
         onDragEnd={event => onDragEnd(event, panel.id)}
@@ -143,17 +171,34 @@ function CustomTrayWindow({
   const titleId = useId();
   const trayRef = useRef<HTMLElement | null>(null);
   const pointer = useRef<PointerDrag | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     readonly id: string;
     readonly position: ConceptTrayDropPosition;
   } | null>(null);
+  const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
   const [viewport, setViewport] = useState(() => ({
     width: typeof window === 'undefined' ? 0 : window.innerWidth,
     height: typeof window === 'undefined' ? 0 : window.innerHeight,
   }));
   const [size, setSize] = useState({ width: CONCEPT_FLOATING_TRAY_WIDTH, height: 0 });
+  const menuRows = useMemo(
+    () => conceptCustomTrayMenuRows(tray.id),
+    [tray.id, tray.panelIds],
+  );
+  const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuPlaced(null);
+    setMenu({ x: event.clientX, y: event.clientY });
+  }, []);
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    setMenuPlaced(null);
+  }, []);
 
   useEffect(() => {
     trayRef.current?.focus({ preventScroll: true });
@@ -179,6 +224,49 @@ function CustomTrayWindow({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    if (menu === null) return;
+    const node = menuRef.current;
+    if (node === null) return;
+    const rect = node.getBoundingClientRect();
+    setMenuPlaced(placeContextMenu({
+      anchor: { x: menu.x, y: menu.y },
+      size: { width: rect.width, height: rect.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    }));
+  }, [menu, menuRows, t]);
+
+  useEffect(() => {
+    if (menu === null) return undefined;
+    const root = menuRef.current;
+    const first = root?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]');
+    (first ?? root)?.focus({ preventScroll: true });
+    const dismiss = () => closeMenu();
+    const contains = (target: EventTarget | null): boolean =>
+      root !== null && target instanceof Node && root.contains(target);
+    const onPointerDown = (event: PointerEvent) => { if (!contains(event.target)) dismiss(); };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    };
+    const onScroll = (event: Event) => { if (!contains(event.target)) dismiss(); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    // Capture phase so Escape closes this menu before the tray's own handler.
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [menu, closeMenu]);
 
   const width = size.width > 0 ? size.width : CONCEPT_FLOATING_TRAY_WIDTH;
   const fallbackBase = defaultConceptFloatingTrayPosition(viewport, width);
@@ -232,6 +320,7 @@ function CustomTrayWindow({
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    if (menu !== null) return;
     if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
@@ -300,6 +389,31 @@ function CustomTrayWindow({
     moveConceptCustomTrayPanel(tray.id, id, event.key === 'ArrowUp' ? -1 : 1);
   }
 
+  function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"], [role="menuitem"]'));
+    if (items.length === 0) return;
+    const active = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = active;
+    if (event.key === 'ArrowDown') next = active < 0 ? 0 : (active + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = active < 0 ? items.length - 1 : (active - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    items[next]?.focus();
+  }
+
   return (
     <section
       ref={trayRef}
@@ -316,6 +430,7 @@ function CustomTrayWindow({
       <header
         className="concept-floating-tray__titlebar"
         title={t('concept.traywindow.drag_hint')}
+        onContextMenu={openMenu}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endPointer}
@@ -365,6 +480,7 @@ function CustomTrayWindow({
                   ? dropTarget.position
                   : null}
                 onToggle={() => togglePanel(panel.id)}
+                onOpenMenu={openMenu}
                 onDragStart={beginPanelDrag}
                 onDragOver={overPanel}
                 onDrop={dropOnPanel}
@@ -375,6 +491,50 @@ function CustomTrayWindow({
           </div>
         )}
       </div>
+      {menu !== null ? (
+        <div
+          ref={menuRef}
+          className={['concept-tray__menu', 'concept-custom-tray__menu', menuPlaced === null ? 'is-unplaced' : ''].filter(Boolean).join(' ')}
+          role="menu"
+          tabIndex={-1}
+          aria-label={t('concept.traywindow.menu_named', { name: tray.name })}
+          style={{ left: `${menuPlaced?.left ?? 0}px`, top: `${menuPlaced?.top ?? 0}px` }}
+          onKeyDown={onMenuKeyDown}
+          onContextMenu={event => event.preventDefault()}
+        >
+          <div className="concept-custom-tray__menu-title" role="presentation">{tray.name}</div>
+          {menuRows.map(row => (
+            <button
+              key={row.id}
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={row.checked}
+              className="concept-tray__menu-item"
+              onClick={() => {
+                toggleConceptCustomTrayPanel(tray.id, row.id);
+                closeMenu();
+              }}
+            >
+              <span className="concept-tray__menu-check" aria-hidden="true">{row.checked ? '✓' : ''}</span>
+              <span className="concept-tray__menu-label">{row.title ?? t(row.titleKey)}</span>
+            </button>
+          ))}
+          <div className="ribbon-menu__separator" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="concept-tray__menu-item"
+            onClick={() => {
+              closeMenu();
+              selectManageTraysTray(tray.id);
+              openManageTraysDialog();
+            }}
+          >
+            <span className="concept-tray__menu-check" aria-hidden="true" />
+            <span className="concept-tray__menu-label">{t('concept.trays.manage')}</span>
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -38,3 +38,17 @@
   line-height: 1.45;
   text-align: center;
 }
+/* The named-tray panel menu reuses the default tray's menu surface; the title
+   row names the tray the panel list belongs to. */
+.concept-tray--default.concept-custom-tray .concept-custom-tray__menu-title {
+  padding: 3px 10px 4px 8px;
+  border-bottom: 1px solid var(--sw-tray-menu-border);
+  color: #3d4652;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
