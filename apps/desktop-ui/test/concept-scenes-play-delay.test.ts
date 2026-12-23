@@ -225,8 +225,8 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const body = panel.slice(panel.indexOf('export function ScenesBody()'));
 
+  assert.ok(panel.includes("from './scene-play-delay.ts';"), 'panel imports the delay helper');
   for (const needle of [
-    "from './scene-play-delay.ts';",
     'readStoredScenePlayDelayMs()',
     'const [playDelayMs, setPlayDelayMs] = useState(() => readStoredScenePlayDelayMs());',
     'const [playDelayDraft, setPlayDelayDraft] = useState(',
