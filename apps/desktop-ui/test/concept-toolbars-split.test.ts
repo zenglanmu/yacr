@@ -1,16 +1,18 @@
 // Concept Toolbars dialog split structure (round 180).
 //
-// The Toolbars window keeps every shared state owner, the two store
-// subscriptions, the editor draft, the keyboard/focus handling, the save and
-// cancel funnel and the custom-toolbar writes. The toolbar list and the
-// editor modal live in their own display-only modules; this suite pins that
-// boundary, the named exports, the exact import sets and the no-cycle rule so
-// neither view grows back into the window or writes shared state directly.
+// The Toolbars window binds the shared state hook (round 192 moved the state
+// owners, both store subscriptions, the editor draft, keyboard/focus effects
+// and custom-toolbar writes into `useToolbarsDialogState.ts`), keeps the save
+// and cancel funnel wiring, and renders the toolbar list and editor modal from
+// their display-only modules. This suite pins that boundary, the named
+// exports, the exact import sets and the no-cycle rule so neither view grows
+// back into the window or writes shared state directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const DIALOG = 'domains/concept/ConceptToolbarsDialog.tsx';
+const HOOK = 'domains/concept/useToolbarsDialogState.ts';
 const LIST = 'domains/concept/ToolbarsDialogList.tsx';
 const EDITOR = 'domains/concept/ToolbarsDialogEditor.tsx';
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
@@ -59,6 +61,7 @@ test('the Toolbars window keeps its public entry and mounts the extracted list a
 
 test('the list view keeps the real toolbar rows, visibility toggles and actions', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const list = await readModule(LIST);
 
   for (const needle of [
@@ -129,10 +132,10 @@ test('the list view keeps the real toolbar rows, visibility toggles and actions'
   ]) {
     assert.ok(dialog.includes(needle), needle);
   }
-  assert.match(dialog, /const builtinRows = CONCEPT_TOOLBAR_CHOICES\.map\(choice => \(\{/);
-  assert.match(dialog, /visible: conceptToolbarVisible\(choice\.id\)/);
-  assert.match(dialog, /const customRows = custom\.toolbars\.map\(toolbar => \(\{/);
-  assert.match(dialog, /visible: isCustomToolbarVisible\(toolbar\.id\)/);
+  assert.match(hook, /const builtinRows = CONCEPT_TOOLBAR_CHOICES\.map\(choice => \(\{/);
+  assert.match(hook, /visible: conceptToolbarVisible\(choice\.id\)/);
+  assert.match(hook, /const customRows = custom\.toolbars\.map\(toolbar => \(\{/);
+  assert.match(hook, /visible: isCustomToolbarVisible\(toolbar\.id\)/);
 
   // The list itself never reads either store.
   for (const forbidden of [
@@ -242,6 +245,7 @@ test('the editor view keeps the real custom-toolbar editor DOM and callbacks', a
 
 test('the split views import only their display boundary and have no cycle back', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const list = await readModule(LIST);
   const editor = await readModule(EDITOR);
 
@@ -289,12 +293,13 @@ test('the split views import only their display boundary and have no cycle back'
   }
   assert.match(dialog, /import \{ ToolbarsDialogList \} from '\.\/ToolbarsDialogList\.tsx';/);
   assert.match(dialog, /import \{ ToolbarsDialogEditor \} from '\.\/ToolbarsDialogEditor\.tsx';/);
-  assert.match(dialog, /import type \{ ToolbarsDialogSelection \} from '\.\/ToolbarsDialogList\.tsx';/);
-  assert.match(dialog, /import type \{ ToolbarsDialogEditorState \} from '\.\/ToolbarsDialogEditor\.tsx';/);
+  assert.match(hook, /import type \{ ToolbarsDialogSelection \} from '\.\/ToolbarsDialogList\.tsx';/);
+  assert.match(hook, /import type \{ ToolbarsDialogEditorState \} from '\.\/ToolbarsDialogEditor\.tsx';/);
 });
 
 test('the views are display-only and the window keeps every state owner and handler', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const list = await readModule(LIST);
   const editor = await readModule(EDITOR);
 
@@ -321,24 +326,24 @@ test('the views are display-only and the window keeps every state owner and hand
     }
   }
 
-  // Every shared state owner, effect, ref and store read stays in the window.
+  // Every shared state owner, effect, ref, store read and store write is
+  // owned by the state hook; the window keeps the binding and the markup.
   for (const needle of [
-    "const [tab, setTab] = useState<TabId>('toolbars');",
+    "const [tab, setTab] = useState<ToolbarsDialogTabId>('toolbars');",
     'const [selected, setSelected] = useState<Selection | null>(null);',
     'const [editor, setEditor] = useState<EditorState | null>(null);',
     'const [editorError, setEditorError] = useState<CustomToolbarError | null>(null);',
-    'const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ toolbars: null, options: null });',
+    'const tabRefs = useRef<Record<ToolbarsDialogTabId, HTMLButtonElement | null>>({ toolbars: null, options: null });',
     'const dialogRef = useRef<HTMLElement | null>(null);',
     'const editorRef = useRef<HTMLElement | null>(null);',
     'const editorInputRef = useRef<HTMLInputElement | null>(null);',
     'const editorReturnFocusRef = useRef<HTMLElement | null>(null);',
     'const prefs = useSyncExternalStore(',
     'const custom = useSyncExternalStore(',
-    'const open = useSyncExternalStore(',
     'const editorMode = editor?.mode ?? null;',
     'function closeEditor(): void {',
-    'function onEditorNameKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {',
-    'function onEditorLayerPointerDown(event: React.PointerEvent<HTMLDivElement>): void {',
+    'function onEditorNameKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {',
+    'function onEditorLayerPointerDown(event: ReactPointerEvent<HTMLDivElement>): void {',
     'function selectBuiltinToolbar(id: ConceptToolbarId): void {',
     'function toggleBuiltinToolbar(id: ConceptToolbarId, checked: boolean): void {',
     'function selectCustomToolbar(id: string): void {',
@@ -354,7 +359,6 @@ test('the views are display-only and the window keeps every state owner and hand
     'function toggleEditorTool(id: string): void {',
     'function shiftEditorTool(id: string, direction: CustomToolbarToolMove): void {',
     'function submitEditor(): void {',
-    'function customToolbarErrorText(t: Translator, error: CustomToolbarError): string {',
     'setConceptToolbarVisible(id, checked);',
     'setCustomToolbarVisible(id, checked);',
     'setConceptToolbarVisible(selected.id, true);',
@@ -368,9 +372,6 @@ test('the views are display-only and the window keeps every state owner and hand
     'moveEditorTool(current.tools, id, direction)',
     'orderedEditorTools(editor.tools)',
     'setConceptToolbarVisible(selected.id, true)',
-    'setConceptToolbarLargeIcons(false)',
-    'setConceptToolbarLargeIcons(true)',
-    'setConceptToolbarTooltips(event.target.checked)',
     "window.addEventListener('keydown', onKeyDown, true);",
     "if (event.key !== 'Escape' || event.isComposing) return;",
     'if (editor !== null) closeEditor();',
@@ -383,19 +384,39 @@ test('the views are display-only and the window keeps every state owner and hand
     'event.preventDefault();',
     'submitEditor();',
     'if (event.target === event.currentTarget) closeEditor();',
-    'const orderedTools = editor !== null && (editor.mode === \'new\' || editor.mode === \'tools\')',
     'visible: conceptToolbarVisible(choice.id),',
     'visible: isCustomToolbarVisible(toolbar.id),',
   ]) {
-    assert.ok(dialog.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
 
-  assert.equal((dialog.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four dialog state owners');
-  assert.equal((dialog.match(/\buseRef(?:<|\()/g) ?? []).length, 5, 'five focus/editor refs');
-  assert.equal((dialog.match(/\buseEffect\(/g) ?? []).length, 4, 'three dialog effects plus the host flush');
-  assert.equal((dialog.match(/\buseSyncExternalStore\(/g) ?? []).length, 3, 'both store reads and the open flag');
+  // The window keeps the error mapping, the ordered-tool render slice, the
+  // options-page setters and the host's open flag plus flush effect.
+  for (const needle of [
+    'function customToolbarErrorText(t: Translator, error: CustomToolbarError): string {',
+    'const orderedTools = editor !== null && (editor.mode === \'new\' || editor.mode === \'tools\')',
+    'setConceptToolbarLargeIcons(false)',
+    'setConceptToolbarLargeIcons(true)',
+    'setConceptToolbarTooltips(event.target.checked)',
+    'const open = useSyncExternalStore(',
+  ]) {
+    assert.ok(dialog.includes(needle), needle);
+  }
+  assert.ok(dialog.includes('} = useToolbarsDialogState();'), 'the window binds the state hook');
+  assert.equal(dialog.split('useToolbarsDialogState(').length - 1, 1, 'one state hook call site');
+  assert.ok(!dialog.includes('export function useToolbarsDialogState('), 'the hook is not redefined');
+
+  assert.equal((dialog.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'the window keeps no state hooks');
+  assert.equal((dialog.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'the window keeps no refs');
+  assert.equal((dialog.match(/\buseEffect\(/g) ?? []).length, 1, 'the window keeps only the host flush');
+  assert.equal((dialog.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the window keeps only the open flag');
+  assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four dialog state owners in the hook');
+  assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 5, 'five focus/editor refs in the hook');
+  assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 3, 'Escape and both focus effects in the hook');
+  assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 2, 'both store reads in the hook');
   assert.equal(
     (dialog.match(/\buseState(?:<|\()/g) ?? []).length
+      + (hook.match(/\buseState(?:<|\()/g) ?? []).length
       + (list.match(/\buseState(?:<|\()/g) ?? []).length
       + (editor.match(/\buseState(?:<|\()/g) ?? []).length,
     4,
@@ -405,19 +426,23 @@ test('the views are display-only and the window keeps every state owner and hand
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
   const dialog = await readModule(DIALOG);
+  const hook = await readModule(HOOK);
   const list = await readModule(LIST);
   const editor = await readModule(EDITOR);
 
   const dialogLines = physicalLines(dialog);
+  const hookLines = physicalLines(hook);
   const listLines = physicalLines(list);
   const editorLines = physicalLines(editor);
-  assert.ok(dialogLines >= 500 && dialogLines <= 600, `ConceptToolbarsDialog.tsx is ${dialogLines} lines`);
+  assert.ok(dialogLines >= 320 && dialogLines <= 420, `ConceptToolbarsDialog.tsx is ${dialogLines} lines`);
+  assert.ok(hookLines > 0 && hookLines <= 1000, `useToolbarsDialogState.ts is ${hookLines} lines`);
   assert.ok(listLines > 0 && listLines <= 1000, `ToolbarsDialogList.tsx is ${listLines} lines`);
   assert.ok(editorLines > 0 && editorLines <= 1000, `ToolbarsDialogEditor.tsx is ${editorLines} lines`);
   assert.ok(dialogLines < 1000, 'window body under the code-file ceiling');
 
   for (const [name, source] of [
     ['ConceptToolbarsDialog.tsx', dialog],
+    ['useToolbarsDialogState.ts', hook],
     ['ToolbarsDialogList.tsx', list],
     ['ToolbarsDialogEditor.tsx', editor],
   ]) {

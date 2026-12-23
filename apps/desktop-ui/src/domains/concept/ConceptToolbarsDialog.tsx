@@ -4,46 +4,32 @@
 // write the same stores immediately, so closing the window never discards a
 // choice. New, Edit Tools, Rename and Delete edit the session-local custom
 // toolbars; Reset and Reset All restore visibility without deleting a custom
-// toolbar.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+// toolbar. The shared state, store reads, effects and actions live in
+// `useToolbarsDialogState.ts`; this module renders the tab page and editor
+// from that single state owner and hosts the concept dialog portal.
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
 import {
-  CONCEPT_TOOLBAR_CHOICES,
-  conceptToolbarPrefsSnapshot,
-  conceptToolbarVisible,
-  resetConceptToolbarVisibility,
   setConceptToolbarLargeIcons,
   setConceptToolbarTooltips,
-  setConceptToolbarVisible,
-  subscribeConceptToolbarPrefs,
 } from './toolbar-prefs.ts';
-import type { ConceptToolbarId } from './toolbar-prefs.ts';
-import {
-  createCustomToolbar,
-  customToolbarsSnapshot,
-  deleteCustomToolbar,
-  isCustomToolbarVisible,
-  moveEditorTool,
-  orderedEditorTools,
-  renameCustomToolbar,
-  resetCustomToolbarVisibility,
-  setCustomToolbarTools,
-  setCustomToolbarVisible,
-  subscribeCustomToolbars,
-} from './custom-toolbars.ts';
-import type { CustomToolbarError, CustomToolbarToolMove } from './custom-toolbars.ts';
+import { orderedEditorTools } from './custom-toolbars.ts';
+import type { CustomToolbarError } from './custom-toolbars.ts';
 import {
   closeConceptToolbarsDialog,
   conceptToolbarsDialogOpen,
   subscribeConceptToolbarsDialog,
 } from './dialogs.ts';
 import { ToolbarsDialogList } from './ToolbarsDialogList.tsx';
-import type { ToolbarsDialogSelection } from './ToolbarsDialogList.tsx';
 import { ToolbarsDialogEditor } from './ToolbarsDialogEditor.tsx';
-import type { ToolbarsDialogEditorState } from './ToolbarsDialogEditor.tsx';
+import {
+  TOOLBARS_DIALOG_TABS as TABS,
+  useToolbarsDialogState,
+} from './useToolbarsDialogState.ts';
+import type { ToolbarsDialogTabId } from './useToolbarsDialogState.ts';
 import { ConceptPreferencesDialog } from './ConceptPreferencesDialog.tsx';
 import { ConceptModelInfoDialog } from './ConceptModelInfoDialog.tsx';
 import { ConceptHelpDialog } from './ConceptHelpDialog.tsx';
@@ -54,16 +40,12 @@ import { ConceptCustomTrays } from './ConceptCustomTrays.tsx';
 import { installConceptTrayPersistenceFlush } from './tray-layout.ts';
 import './toolbars-dialog.css';
 
-type TabId = 'toolbars' | 'options';
+type TabId = ToolbarsDialogTabId;
 
-const TABS: readonly TabId[] = ['toolbars', 'options'];
 const TAB_LABEL_KEYS: Readonly<Record<TabId, string>> = {
   toolbars: 'concept.toolbars.tab_toolbars',
   options: 'concept.toolbars.tab_options',
 };
-
-type Selection = ToolbarsDialogSelection;
-type EditorState = ToolbarsDialogEditorState;
 
 function tabId(tab: TabId): string {
   return `concept-toolbars-tab-${tab}`;
@@ -85,110 +67,54 @@ function customToolbarErrorText(t: Translator, error: CustomToolbarError): strin
   }
 }
 
+/**
+ * The Toolbars window body. It renders the tab strip and both pages, binds the
+ * tab arrow/Home/End keyboard handling, maps the editor error to catalog copy
+ * and passes the state and callbacks returned by useToolbarsDialogState to the
+ * list and editor views. The four state owners, five refs, two store
+ * subscriptions, Escape/focus effects and every store write stay in that hook,
+ * so this component keeps no local state of its own and reads no store
+ * directly apart from the host's open flag.
+ */
 export function ConceptToolbarsDialog() {
   const { t } = useI18n();
-  const prefs = useSyncExternalStore(
-    subscribeConceptToolbarPrefs,
-    conceptToolbarPrefsSnapshot,
-    conceptToolbarPrefsSnapshot,
-  );
-  const custom = useSyncExternalStore(
-    subscribeCustomToolbars,
-    customToolbarsSnapshot,
-    customToolbarsSnapshot,
-  );
-  const [tab, setTab] = useState<TabId>('toolbars');
-  const [selected, setSelected] = useState<Selection | null>(null);
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const [editorError, setEditorError] = useState<CustomToolbarError | null>(null);
-  const tabRefs = useRef<Record<TabId, HTMLButtonElement | null>>({ toolbars: null, options: null });
-  const dialogRef = useRef<HTMLElement | null>(null);
-  const editorRef = useRef<HTMLElement | null>(null);
-  const editorInputRef = useRef<HTMLInputElement | null>(null);
-  const editorReturnFocusRef = useRef<HTMLElement | null>(null);
-  const editorMode = editor?.mode ?? null;
+  const {
+    prefs,
+    tab,
+    selected,
+    editor,
+    editorError,
+    tabRefs,
+    dialogRef,
+    editorRef,
+    editorInputRef,
+    selectedIsHidden,
+    canManageCustom,
+    builtinRows,
+    customRows,
+    selectBuiltinToolbar,
+    toggleBuiltinToolbar,
+    selectCustomToolbar,
+    toggleCustomToolbar,
+    selectTab,
+    resetSelected,
+    resetAllToolbars,
+    openNew,
+    openRename,
+    openEditTools,
+    openDelete,
+    changeEditorName,
+    toggleEditorTool,
+    shiftEditorTool,
+    submitEditor,
+    onEditorNameKeyDown,
+    onEditorLayerPointerDown,
+    closeEditor,
+  } = useToolbarsDialogState();
 
-  function closeEditor(): void {
-    setEditor(null);
-    setEditorError(null);
-    const target = editorReturnFocusRef.current;
-    editorReturnFocusRef.current = null;
-    if (target instanceof HTMLElement && target.isConnected) target.focus();
-  }
-
-  // Escape closes the editor first, then this window; capture phase keeps the
-  // shell's own Escape handler from firing a second time for the same press.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (editor !== null) closeEditor();
-      else closeConceptToolbarsDialog();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editor]);
-
-  // Move focus into the window on open; hand it back to the opener on close.
-  useEffect(() => {
-    const previous = document.activeElement;
-    tabRefs.current.toolbars?.focus();
-    return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-    };
-  }, []);
-
-  // Keep focus inside the editor while it is open.
-  useEffect(() => {
-    if (editorMode === null) return;
-    if (editorMode === 'delete' || editorMode === 'tools') editorRef.current?.focus();
-    else editorInputRef.current?.focus();
-  }, [editorMode]);
-
-  const selectedIsHidden = selected === null
-    ? false
-    : selected.kind === 'builtin'
-      ? !conceptToolbarVisible(selected.id)
-      : custom.toolbars.some(toolbar => toolbar.id === selected.id)
-        && !isCustomToolbarVisible(selected.id);
-  const selectedCustom = selected?.kind === 'custom'
-    ? (custom.toolbars.find(toolbar => toolbar.id === selected.id) ?? null)
-    : null;
-  const canManageCustom = selectedCustom !== null;
-  const builtinRows = CONCEPT_TOOLBAR_CHOICES.map(choice => ({
-    id: choice.id,
-    labelKey: choice.labelKey,
-    visible: conceptToolbarVisible(choice.id),
-  }));
-  const customRows = custom.toolbars.map(toolbar => ({
-    id: toolbar.id,
-    name: toolbar.name,
-    visible: isCustomToolbarVisible(toolbar.id),
-  }));
-
-  function selectBuiltinToolbar(id: ConceptToolbarId): void {
-    setSelected({ kind: 'builtin', id });
-  }
-
-  function toggleBuiltinToolbar(id: ConceptToolbarId, checked: boolean): void {
-    setSelected({ kind: 'builtin', id });
-    setConceptToolbarVisible(id, checked);
-  }
-
-  function selectCustomToolbar(id: string): void {
-    setSelected({ kind: 'custom', id });
-  }
-
-  function toggleCustomToolbar(id: string, checked: boolean): void {
-    setSelected({ kind: 'custom', id });
-    setCustomToolbarVisible(id, checked);
-  }
-
-  function selectTab(next: TabId, moveFocus: boolean): void {
-    setTab(next);
-    if (moveFocus) tabRefs.current[next]?.focus();
-  }
+  const orderedTools = editor !== null && (editor.mode === 'new' || editor.mode === 'tools')
+    ? orderedEditorTools(editor.tools)
+    : [];
 
   function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, current: TabId): void {
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -205,136 +131,6 @@ export function ConceptToolbarsDialog() {
       selectTab(TABS[TABS.length - 1], true);
     }
   }
-
-  function resetSelected(): void {
-    if (selected === null || !selectedIsHidden) return;
-    if (selected.kind === 'builtin') setConceptToolbarVisible(selected.id, true);
-    else setCustomToolbarVisible(selected.id, true);
-  }
-
-  function resetAllToolbars(): void {
-    resetConceptToolbarVisibility();
-    resetCustomToolbarVisibility();
-  }
-
-  function openEditor(next: EditorState): void {
-    if (document.activeElement instanceof HTMLElement) {
-      editorReturnFocusRef.current = document.activeElement;
-    }
-    setEditorError(null);
-    setEditor(next);
-  }
-
-  function openNew(): void {
-    openEditor({ mode: 'new', name: '', tools: [] });
-  }
-
-  function openRename(): void {
-    if (selectedCustom === null) return;
-    openEditor({ mode: 'rename', id: selectedCustom.id, name: selectedCustom.name });
-  }
-
-  function openEditTools(): void {
-    if (selectedCustom === null) return;
-    openEditor({
-      mode: 'tools',
-      id: selectedCustom.id,
-      name: selectedCustom.name,
-      tools: [...selectedCustom.tools],
-    });
-  }
-
-  function openDelete(): void {
-    if (selectedCustom === null) return;
-    openEditor({ mode: 'delete', id: selectedCustom.id, name: selectedCustom.name });
-  }
-
-  function changeEditorName(name: string): void {
-    setEditor(current => {
-      if (current === null) return current;
-      if (current.mode === 'new') return { ...current, name };
-      if (current.mode === 'rename') return { ...current, name };
-      return current;
-    });
-    if (editorError !== null) setEditorError(null);
-  }
-
-  function toggleEditorTool(id: string): void {
-    setEditor(current => {
-      if (current === null) return current;
-      if (current.mode !== 'new' && current.mode !== 'tools') return current;
-      const tools = current.tools.includes(id)
-        ? current.tools.filter(tool => tool !== id)
-        : [...current.tools, id];
-      return { ...current, tools };
-    });
-    if (editorError !== null) setEditorError(null);
-  }
-
-  function shiftEditorTool(id: string, direction: CustomToolbarToolMove): void {
-    setEditor(current => {
-      if (current === null) return current;
-      if (current.mode !== 'new' && current.mode !== 'tools') return current;
-      return { ...current, tools: moveEditorTool(current.tools, id, direction) };
-    });
-    if (editorError !== null) setEditorError(null);
-  }
-
-  function submitEditor(): void {
-    if (editor === null) return;
-    if (editor.mode === 'new') {
-      const tools = orderedEditorTools(editor.tools);
-      const result = createCustomToolbar(editor.name, tools);
-      if (!result.ok) {
-        setEditorError(result.error);
-        return;
-      }
-      setSelected({ kind: 'custom', id: result.id });
-      closeEditor();
-      return;
-    }
-    if (editor.mode === 'tools') {
-      const tools = orderedEditorTools(editor.tools);
-      const result = setCustomToolbarTools(editor.id, tools);
-      if (!result.ok) {
-        setEditorError(result.error);
-        return;
-      }
-      closeEditor();
-      return;
-    }
-    if (editor.mode === 'rename') {
-      const result = renameCustomToolbar(editor.id, editor.name);
-      if (!result.ok) {
-        setEditorError(result.error);
-        return;
-      }
-      closeEditor();
-      return;
-    }
-    const removed = deleteCustomToolbar(editor.id);
-    if (!removed) {
-      setEditorError('not_found');
-      return;
-    }
-    if (selected?.kind === 'custom' && selected.id === editor.id) setSelected(null);
-    closeEditor();
-  }
-
-  function onEditorNameKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      submitEditor();
-    }
-  }
-
-  function onEditorLayerPointerDown(event: React.PointerEvent<HTMLDivElement>): void {
-    if (event.target === event.currentTarget) closeEditor();
-  }
-
-  const orderedTools = editor !== null && (editor.mode === 'new' || editor.mode === 'tools')
-    ? orderedEditorTools(editor.tools)
-    : [];
 
   return (
     <div

@@ -214,6 +214,7 @@ test('the shell mounts the concept dialog host next to the other chrome surfaces
 
 test('the dialog exposes tab semantics, keyboard close and the real custom actions', async () => {
   const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  const hook = await readModule('domains/concept/useToolbarsDialogState.ts');
   const list = await readModule('domains/concept/ToolbarsDialogList.tsx');
   const editor = await readModule('domains/concept/ToolbarsDialogEditor.tsx');
   assert.match(source, /role="dialog"/);
@@ -221,26 +222,26 @@ test('the dialog exposes tab semantics, keyboard close and the real custom actio
   assert.match(source, /role="tablist"/);
   assert.match(source, /role="tab"/);
   assert.match(source, /role="tabpanel"/);
-  assert.match(source, /event\.key !== 'Escape'/);
-  assert.match(source, /event\.stopPropagation\(\)/);
+  assert.match(hook, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.stopPropagation\(\)/);
   assert.match(source, /closeConceptToolbarsDialog\(\)/);
-  assert.match(source, /tabRefs\.current\.toolbars\?\.focus\(\)/);
+  assert.match(hook, /tabRefs\.current\.toolbars\?\.focus\(\)/);
   assert.match(source, /<ConceptPreferencesDialog \/>/);
   assert.match(source, /<ConceptModelInfoDialog \/>/);
   assert.match(source, /<ManageTraysDialog \/>/);
   assert.match(source, /\{open \? <ConceptToolbarsDialog \/> : null\}/);
   assert.match(source, /document\.body,\n  \);/);
-  assert.match(source, /visible: conceptToolbarVisible\(choice\.id\)/);
-  assert.match(source, /function toggleBuiltinToolbar\(id: ConceptToolbarId, checked: boolean\): void/);
-  assert.match(source, /setConceptToolbarVisible\(id, checked\)/);
+  assert.match(hook, /visible: conceptToolbarVisible\(choice\.id\)/);
+  assert.match(hook, /function toggleBuiltinToolbar\(id: ConceptToolbarId, checked: boolean\): void/);
+  assert.match(hook, /setConceptToolbarVisible\(id, checked\)/);
   assert.match(list, /onToggleBuiltin\(row\.id, event\.target\.checked\)/);
   assert.match(source, /setConceptToolbarLargeIcons\(false\)/);
   assert.match(source, /setConceptToolbarLargeIcons\(true\)/);
   assert.match(source, /setConceptToolbarTooltips\(event\.target\.checked\)/);
   assert.match(source, /onResetAll=\{resetAllToolbars\}/);
   assert.match(list, /onClick=\{onResetAll\}/);
-  assert.match(source, /resetConceptToolbarVisibility\(\)/);
-  assert.match(source, /resetCustomToolbarVisibility\(\)/);
+  assert.match(hook, /resetConceptToolbarVisibility\(\)/);
+  assert.match(hook, /resetCustomToolbarVisibility\(\)/);
   assert.match(source, /canManageCustom=\{canManageCustom\}/);
   assert.match(list, /aria-describedby=\{canManageCustom \? undefined : 'concept-toolbars-custom-hint'\}/);
   assert.match(list, /id="concept-toolbars-custom-hint"/);
@@ -253,13 +254,13 @@ test('the dialog exposes tab semantics, keyboard close and the real custom actio
   assert.match(list, /onClick=\{onRename\}/);
   assert.match(list, /onClick=\{onDelete\}/);
   assert.match(list, /onClick=\{onEditTools\}/);
-  assert.match(source, /mode: 'tools'/);
-  assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
+  assert.match(hook, /mode: 'tools'/);
+  assert.match(hook, /setCustomToolbarTools\(editor\.id, tools\)/);
   assert.match(editor, /t\('concept\.toolbars\.edit_tools_title'\)/);
   assert.match(list, /disabled=\{!canManageCustom\}/);
-  assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
-  assert.match(source, /renameCustomToolbar\(editor\.id, editor\.name\)/);
-  assert.match(source, /deleteCustomToolbar\(editor\.id\)/);
+  assert.match(hook, /createCustomToolbar\(editor\.name, tools\)/);
+  assert.match(hook, /renameCustomToolbar\(editor\.id, editor\.name\)/);
+  assert.match(hook, /deleteCustomToolbar\(editor\.id\)/);
   for (const file of [source, list, editor]) {
     assert.equal(file.includes("title={t('concept.toolbars.unavailable')}"), false);
   }
@@ -267,6 +268,7 @@ test('the dialog exposes tab semantics, keyboard close and the real custom actio
 
 test('the tool editor offers an ordered tool list with real move buttons', async () => {
   const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  const hook = await readModule('domains/concept/useToolbarsDialogState.ts');
   const list = await readModule('domains/concept/ToolbarsDialogList.tsx');
   const editor = await readModule('domains/concept/ToolbarsDialogEditor.tsx');
   assert.match(source, /orderedEditorTools\(editor\.tools\)/);
@@ -283,7 +285,7 @@ test('the tool editor offers an ordered tool list with real move buttons', async
   assert.match(editor, /disabled=\{index === list\.length - 1\}/);
   assert.match(editor, /onClick=\{\(\) => onMoveTool\(id, 'up'\)\}/);
   assert.match(editor, /onClick=\{\(\) => onMoveTool\(id, 'down'\)\}/);
-  assert.match(source, /moveEditorTool\(current\.tools, id, direction\)/);
+  assert.match(hook, /moveEditorTool\(current\.tools, id, direction\)/);
   assert.match(editor, /orderedTools\.length === 0/);
   assert.match(editor, /t\('concept\.toolbars\.order_empty'\)/);
   assert.match(editor, /t\('concept\.toolbars\.order_hint'\)/);
@@ -295,17 +297,17 @@ test('the tool editor offers an ordered tool list with real move buttons', async
 
   // Moving only edits the draft; Cancel closes without writing and Save is the
   // one place that hands the order to the store.
-  const shiftStart = source.indexOf('function shiftEditorTool');
-  const shiftEnd = source.indexOf('function submitEditor');
+  const shiftStart = hook.indexOf('function shiftEditorTool');
+  const shiftEnd = hook.indexOf('function submitEditor');
   assert.ok(shiftStart > 0 && shiftEnd > shiftStart);
-  const shiftSource = source.slice(shiftStart, shiftEnd);
+  const shiftSource = hook.slice(shiftStart, shiftEnd);
   assert.match(shiftSource, /setEditor\(/);
   assert.equal(shiftSource.includes('setCustomToolbarTools'), false);
   assert.equal(shiftSource.includes('createCustomToolbar'), false);
   assert.match(source, /onCancel=\{closeEditor\}/);
   assert.match(editor, /onClick=\{onCancel\}/);
-  assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
-  assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
+  assert.match(hook, /createCustomToolbar\(editor\.name, tools\)/);
+  assert.match(hook, /setCustomToolbarTools\(editor\.id, tools\)/);
 
   for (const key of [
     'concept.toolbars.order_label',
@@ -327,6 +329,7 @@ test('the new concept files avoid product branding and development wording', asy
     'domains/concept/toolbar-prefs.ts',
     'domains/concept/dialogs.ts',
     'domains/concept/ConceptToolbarsDialog.tsx',
+    'domains/concept/useToolbarsDialogState.ts',
     'domains/concept/ToolbarsDialogList.tsx',
     'domains/concept/ToolbarsDialogEditor.tsx',
     'domains/concept/custom-toolbars.ts',

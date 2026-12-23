@@ -44,6 +44,7 @@ const MODIFIED_FILES = [
   'components/InfoCenter.tsx',
   'domains/concept/tray-layout.ts',
   'domains/concept/ConceptToolbarsDialog.tsx',
+  'domains/concept/useToolbarsDialogState.ts',
   'domains/concept/ToolbarsDialogList.tsx',
   'domains/concept/ToolbarsDialogEditor.tsx',
   'domains/concept/EntityInfoPanel.tsx',

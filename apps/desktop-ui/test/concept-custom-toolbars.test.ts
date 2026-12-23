@@ -321,21 +321,22 @@ test('creating and saving tools preserve the editor order exactly', () => {
 
 test('the Toolbars window wires New, Rename and Delete to the custom toolbar store', async () => {
   const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  const hook = await readModule('domains/concept/useToolbarsDialogState.ts');
   const list = await readModule('domains/concept/ToolbarsDialogList.tsx');
   const editor = await readModule('domains/concept/ToolbarsDialogEditor.tsx');
-  assert.match(source, /import \{[\s\S]*?createCustomToolbar,[\s\S]*?\} from '\.\/custom-toolbars\.ts';/);
-  assert.match(source, /const custom = useSyncExternalStore\(\s*subscribeCustomToolbars,\s*customToolbarsSnapshot,\s*customToolbarsSnapshot,\s*\);/);
-  assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
-  assert.match(source, /renameCustomToolbar\(editor\.id, editor\.name\)/);
-  assert.match(source, /deleteCustomToolbar\(editor\.id\)/);
-  assert.match(source, /visible: isCustomToolbarVisible\(toolbar\.id\)/);
-  assert.match(source, /function toggleCustomToolbar\(id: string, checked: boolean\): void/);
-  assert.match(source, /setCustomToolbarVisible\(id, checked\)/);
+  assert.match(hook, /import \{[\s\S]*?createCustomToolbar,[\s\S]*?\} from '\.\/custom-toolbars\.ts';/);
+  assert.match(hook, /const custom = useSyncExternalStore\(\s*subscribeCustomToolbars,\s*customToolbarsSnapshot,\s*customToolbarsSnapshot,\s*\);/);
+  assert.match(hook, /createCustomToolbar\(editor\.name, tools\)/);
+  assert.match(hook, /renameCustomToolbar\(editor\.id, editor\.name\)/);
+  assert.match(hook, /deleteCustomToolbar\(editor\.id\)/);
+  assert.match(hook, /visible: isCustomToolbarVisible\(toolbar\.id\)/);
+  assert.match(hook, /function toggleCustomToolbar\(id: string, checked: boolean\): void/);
+  assert.match(hook, /setCustomToolbarVisible\(id, checked\)/);
   assert.match(list, /onToggleCustom\(row\.id, event\.target\.checked\)/);
   assert.match(list, /checked=\{row\.visible\}/);
-  assert.match(source, /mode: 'new'/);
-  assert.match(source, /mode: 'rename'/);
-  assert.match(source, /mode: 'delete'/);
+  assert.match(hook, /mode: 'new'/);
+  assert.match(hook, /mode: 'rename'/);
+  assert.match(hook, /mode: 'delete'/);
   assert.match(source, /onNew=\{openNew\}/);
   assert.match(source, /onRename=\{openRename\}/);
   assert.match(source, /onDelete=\{openDelete\}/);
@@ -344,17 +345,17 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(list, /onClick=\{onRename\}/);
   assert.match(list, /onClick=\{onDelete\}/);
   assert.match(list, /onClick=\{onEditTools\}/);
-  assert.match(source, /setCustomToolbarTools,/);
+  assert.match(hook, /setCustomToolbarTools,/);
   assert.equal(source.includes('customToolbarToolItem,'), false,
     'the tool-item lookup lives in the editor view');
   assert.match(editor, /customToolbarToolItem,/);
-  assert.match(source, /moveEditorTool,/);
-  assert.match(source, /orderedEditorTools,/);
-  assert.match(source, /mode: 'tools'/);
-  assert.match(source, /tools: \[\.\.\.selectedCustom\.tools\]/);
-  assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
-  assert.match(source, /editor\.mode === 'tools'/);
-  assert.match(source, /editor\.mode === 'new' \|\| editor\.mode === 'tools'/);
+  assert.match(hook, /moveEditorTool,/);
+  assert.match(hook, /orderedEditorTools,/);
+  assert.match(hook, /mode: 'tools'/);
+  assert.match(hook, /tools: \[\.\.\.selectedCustom\.tools\]/);
+  assert.match(hook, /setCustomToolbarTools\(editor\.id, tools\)/);
+  assert.match(hook, /editor\.mode === 'tools'/);
+  assert.match(hook, /editor\.mode === 'new' \|\| editor\.mode === 'tools'/);
   assert.match(source, /canManageCustom=\{canManageCustom\}/);
   assert.match(list, /disabled=\{!canManageCustom\}/);
   assert.match(list, /title=\{canManageCustom \? undefined : t\('concept\.toolbars\.select_custom_hint'\)\}/);
@@ -364,8 +365,8 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(source, /customToolbarErrorText\(t, editorError\)/);
   assert.match(editor, /CONCEPT_CUSTOM_TOOLBAR_TOOLS\.map\(tool => \(/);
   assert.match(editor, /itemLabel\(t, tool\.item\)/);
-  assert.match(source, /function shiftEditorTool\(id: string, direction: CustomToolbarToolMove\): void/);
-  assert.match(source, /moveEditorTool\(current\.tools, id, direction\)/);
+  assert.match(hook, /function shiftEditorTool\(id: string, direction: CustomToolbarToolMove\): void/);
+  assert.match(hook, /moveEditorTool\(current\.tools, id, direction\)/);
   assert.match(editor, /orderedTools\.length === 0/);
   assert.match(editor, /t\('concept\.toolbars\.order_empty'\)/);
   assert.match(editor, /<ol\s+className="concept-toolbars__order-list"\s+aria-label=\{t\('concept\.toolbars\.order_label'\)\}/);
@@ -379,24 +380,24 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(source, /onMoveTool=\{shiftEditorTool\}/);
   assert.match(editor, /onClick=\{\(\) => onMoveTool\(id, 'up'\)\}/);
   assert.match(editor, /onClick=\{\(\) => onMoveTool\(id, 'down'\)\}/);
-  for (const file of [source, list, editor]) {
+  for (const file of [source, hook, list, editor]) {
     assert.equal(file.includes('disabled={editor.tools.length === 0}'), false,
       'an empty tool selection can still be created or saved');
   }
 
-  const toggleStart = source.indexOf('function toggleEditorTool');
-  const toggleEnd = source.indexOf('function shiftEditorTool');
+  const toggleStart = hook.indexOf('function toggleEditorTool');
+  const toggleEnd = hook.indexOf('function shiftEditorTool');
   assert.ok(toggleStart > 0 && toggleEnd > toggleStart);
-  const toggleSource = source.slice(toggleStart, toggleEnd);
+  const toggleSource = hook.slice(toggleStart, toggleEnd);
   assert.match(toggleSource, /current\.tools\.filter\(tool => tool !== id\)/,
     'unchecking removes only that tool and keeps the others in order');
   assert.match(toggleSource, /\[\.\.\.current\.tools, id\]/,
     'checking appends the tool at the end of the chosen order');
 
-  const shiftStart = source.indexOf('function shiftEditorTool');
-  const shiftEnd = source.indexOf('function submitEditor');
+  const shiftStart = hook.indexOf('function shiftEditorTool');
+  const shiftEnd = hook.indexOf('function submitEditor');
   assert.ok(shiftStart > 0 && shiftEnd > shiftStart);
-  const shiftSource = source.slice(shiftStart, shiftEnd);
+  const shiftSource = hook.slice(shiftStart, shiftEnd);
   assert.match(shiftSource, /setEditor\(/);
   assert.equal(shiftSource.includes('createCustomToolbar'), false,
     'moving a tool only edits the local draft');
@@ -405,19 +406,19 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(editor, /t\('concept\.toolbars\.delete_message', \{ name: editor\.name \}\)/);
   assert.match(source, /onResetAll=\{resetAllToolbars\}/);
   assert.match(list, /onClick=\{onResetAll\}/);
-  assert.match(source, /resetConceptToolbarVisibility\(\)/);
-  assert.match(source, /resetCustomToolbarVisibility\(\)/);
+  assert.match(hook, /resetConceptToolbarVisibility\(\)/);
+  assert.match(hook, /resetCustomToolbarVisibility\(\)/);
   assert.equal(source.includes('resetCustomToolbars('), false,
     'Reset All restores visibility without deleting custom toolbars');
-  assert.match(source, /if \(editor !== null\) closeEditor\(\)/);
-  assert.match(source, /else closeConceptToolbarsDialog\(\)/);
-  assert.match(source, /if \(target instanceof HTMLElement && target\.isConnected\) target\.focus\(\)/);
-  for (const file of [source, list, editor]) {
+  assert.match(hook, /if \(editor !== null\) closeEditor\(\)/);
+  assert.match(hook, /else closeConceptToolbarsDialog\(\)/);
+  assert.match(hook, /if \(target instanceof HTMLElement && target\.isConnected\) target\.focus\(\)/);
+  for (const file of [source, hook, list, editor]) {
     assert.equal(file.includes("title={t('concept.toolbars.unavailable')}"), false);
   }
 
-  const openToolsStart = source.indexOf('function openEditTools');
-  const openTools = source.slice(openToolsStart, source.indexOf('function openDelete'));
+  const openToolsStart = hook.indexOf('function openEditTools');
+  const openTools = hook.slice(openToolsStart, hook.indexOf('function openDelete'));
   assert.ok(openToolsStart > 0);
   assert.match(openTools, /openEditor\(\{/);
   assert.equal(openTools.includes('setCustomToolbarTools'), false,
@@ -438,7 +439,7 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(editor, /className="concept-toolbars__modal"[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"[\s\S]*?aria-labelledby="concept-toolbars-editor-title"/);
   assert.match(editor, /<h3 id="concept-toolbars-editor-title"/);
   assert.match(editor, /className="concept-toolbars__tool-option"[\s\S]*?type="checkbox"/);
-  for (const file of [source, list, editor]) {
+  for (const file of [source, hook, list, editor]) {
     assert.equal(file.includes('invoke('), false, 'the dialog edits local custom toolbar state only');
     assert.equal(file.includes('pendingKey'), false, 'the dialog renders no placeholder rows');
   }
@@ -549,6 +550,7 @@ test('custom toolbar layout and editor selectors match the stylesheet', async ()
     'domains/concept/custom-toolbars.ts',
     'domains/concept/ConceptCustomToolbars.tsx',
     'domains/concept/ConceptToolbarsDialog.tsx',
+    'domains/concept/useToolbarsDialogState.ts',
     'domains/concept/ToolbarsDialogList.tsx',
     'domains/concept/ToolbarsDialogEditor.tsx',
     'domains/concept/toolbars-dialog.css',
