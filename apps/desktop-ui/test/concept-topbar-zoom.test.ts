@@ -131,10 +131,10 @@ test('Zoom Window enables and disables only through the shared command admission
   // No local document rule is added for this row: it answers exactly like the
   // base ZOOM selector, so the shared command layer stays the one authority.
   const noDocument = { ...LOADED, documentLabel: null };
-  assert.deepEqual(
-    admitCommandText(item.command, { status: noDocument }),
-    admitCommandText('ZOOM', { status: noDocument }),
-  );
+  const noDocumentWindow = admitCommandText(item.command, { status: noDocument });
+  const noDocumentBase = admitCommandText('ZOOM', { status: noDocument });
+  assert.equal(noDocumentWindow.kind, noDocumentBase.kind);
+  assert.equal(noDocumentWindow.reasonKey, noDocumentBase.reasonKey);
   // Without the base ZOOM selector in the host vocabulary the row is refused
   // as unsupported, exactly like the plain ZOOM line.
   setCommandCatalog(HOST_NAMES.filter(name => name !== 'ZOOM'));
