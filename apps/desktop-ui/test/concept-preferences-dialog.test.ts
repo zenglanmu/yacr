@@ -440,13 +440,14 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(pageContent, /case 'shortcuts': return <ConceptShortcutsPage t=\{t\} \/>;/);
   assert.match(source, /dataset\.shortcutCapture === 'true'/);
   const shortcuts = await readModule('domains/concept/ConceptShortcutsPage.tsx');
-  assert.match(shortcuts, /placeholder=\{t\('concept\.preferences\.shortcuts\.add_shortcut'\)\}/);
-  assert.match(shortcuts, /concept\.preferences\.shortcuts\.reset_all/);
+  const side = await readModule('domains/concept/ShortcutsSidePanel.tsx');
+  assert.match(side, /placeholder=\{t\('concept\.preferences\.shortcuts\.add_shortcut'\)\}/);
+  assert.match(side, /concept\.preferences\.shortcuts\.reset_all/);
   assert.match(shortcuts, /CONCEPT_SHORTCUT_FUNCTIONS\.filter/);
   assert.match(shortcuts, /setShortcut\(selectedCommand, key\)/);
   assert.match(shortcuts, /clearShortcut\(selectedCommand, activeKey\)/);
   assert.match(shortcuts, /resetAllShortcuts\(\)/);
-  assert.match(shortcuts, /role="alert"/);
+  assert.match(side, /role="alert"/);
   assert.match(shortcuts, /event\.key === 'Escape'/);
   assert.doesNotMatch(shortcuts, /invoke\(|cad_command/);
 });
@@ -529,6 +530,8 @@ test('the new Preferences files avoid product branding and development wording',
     'domains/concept/DrawingPreferencesPointer.tsx',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
     'domains/concept/ConceptShortcutsPage.tsx',
+    'domains/concept/ShortcutsCommandList.tsx',
+    'domains/concept/ShortcutsSidePanel.tsx',
     'domains/concept/shortcut-defaults.ts',
     'domains/concept/shortcut-commands.ts',
     'domains/concept/shortcut-overrides.ts',

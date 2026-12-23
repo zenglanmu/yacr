@@ -281,6 +281,8 @@ test('a valid replace commits the whole table once and persists version 1 under 
 
 test('the page uses real file download live file input and the atomic replace helper', async () => {
   const page = await readModule('domains/concept/ConceptShortcutsPage.tsx');
+  const side = await readModule('domains/concept/ShortcutsSidePanel.tsx');
+  const list = await readModule('domains/concept/ShortcutsCommandList.tsx');
   for (const needle of [
     'CONCEPT_SHORTCUTS_FILE_NAME',
     'CONCEPT_SHORTCUTS_IMPORT_MAX_LENGTH',
@@ -295,13 +297,6 @@ test('the page uses real file download live file input and the atomic replace he
     'anchor.click()',
     'anchor.remove()',
     'URL.revokeObjectURL(url)',
-    'type="file"',
-    'accept=".json,application/json"',
-    'ref={fileInputRef}',
-    'aria-label={t(\'concept.preferences.shortcuts.import_file\')}',
-    'hidden',
-    'disabled={busy || capturing}',
-    'onChange={event => { void onImportFile(event); }}',
     'fileInputRef.current?.click()',
     'await file.text()',
     "input.value = ''",
@@ -311,19 +306,31 @@ test('the page uses real file download live file input and the atomic replace he
     'if (capturing || busy) return;',
     'setBusy(true)',
     'setBusy(false)',
+  ]) {
+    assert.ok(page.includes(needle), needle);
+  }
+  for (const needle of [
+    'type="file"',
+    'accept=".json,application/json"',
+    'ref={fileInputRef}',
+    'aria-label={t(\'concept.preferences.shortcuts.import_file\')}',
+    'hidden',
+    'disabled={busy || capturing}',
+    'onChange={event => { void onImportFile(event); }}',
     'role="alert"',
     'data-shortcut-io-error={ioError}',
     'IMPORT_ERROR_KEYS[ioError]',
     'concept.preferences.shortcuts.import_conflict',
     'concept.preferences.shortcuts.import_too_large',
   ]) {
-    assert.ok(page.includes(needle), needle);
+    assert.ok(side.includes(needle), needle);
   }
-  assert.equal(page.split('role="alert"').length - 1, 2,
+  assert.equal(side.split('role="alert"').length - 1, 2,
     'edit and import errors both surface as alerts');
-  assert.equal(page.split('type="file"').length - 1, 1, 'one hidden file input');
-  assert.equal(page.split('onChange={event => { void onImportFile(event); }}').length - 1, 1);
-  assert.equal(page.split('disabled={busy || capturing}').length - 1, 3,
+  assert.equal(page.split('role="alert"').length - 1, 0);
+  assert.equal(side.split('type="file"').length - 1, 1, 'one hidden file input');
+  assert.equal(side.split('onChange={event => { void onImportFile(event); }}').length - 1, 1);
+  assert.equal(side.split('disabled={busy || capturing}').length - 1, 3,
     'the file input and both file buttons disable while capturing or reading');
   assert.ok(page.indexOf("input.value = ''") < page.indexOf('await file.text()'),
     'the input is cleared before reading so the same file can be chosen again');
@@ -350,14 +357,14 @@ test('the page uses real file download live file input and the atomic replace he
   for (const needle of [
     'CONCEPT_SHORTCUT_FUNCTIONS.filter',
     'onRowKeyDown',
-    'aria-keyshortcuts="ArrowUp ArrowDown Home End"',
     "shortcutKeyFromEvent(event.nativeEvent)",
     'clearShortcut(selectedCommand, activeKey)',
     'resetAllShortcuts()',
-    'data-shortcut-capture={capturing ? \'true\' : undefined}',
   ]) {
     assert.ok(page.includes(needle), needle);
   }
+  assert.ok(list.includes('aria-keyshortcuts="ArrowUp ArrowDown Home End"'));
+  assert.ok(side.includes('data-shortcut-capture={capturing ? \'true\' : undefined}'));
 });
 
 test('the import/export helpers stay pure and the dialog footer placeholders are gone', async () => {
@@ -406,6 +413,8 @@ test('the shortcut files, page and CSS stay concise and unbranded', async () => 
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), BANNED);
   for (const file of [
     'domains/concept/ConceptShortcutsPage.tsx',
+    'domains/concept/ShortcutsCommandList.tsx',
+    'domains/concept/ShortcutsSidePanel.tsx',
     'domains/concept/shortcut-overrides.ts',
     'domains/concept/shortcuts-io.ts',
   ]) {

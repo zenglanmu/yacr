@@ -40,6 +40,9 @@ const KEY = CONCEPT_TRAY_LAYOUT_STORAGE_KEY;
 const IDS = CONCEPT_TRAY.map(panel => panel.id);
 const MODIFIED_FILES = [
   'domains/concept/ConceptShortcuts.tsx',
+  'domains/concept/ConceptShortcutsPage.tsx',
+  'domains/concept/ShortcutsCommandList.tsx',
+  'domains/concept/ShortcutsSidePanel.tsx',
   'domains/concept/shortcuts.ts',
   'components/InfoCenter.tsx',
   'domains/concept/tray-layout.ts',

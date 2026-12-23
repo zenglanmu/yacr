@@ -450,19 +450,23 @@ test('ConceptShortcuts reads the live store and still uses the shell funnel', as
 
 test('the Shortcuts page has real capture, error, clear and reset controls', async () => {
   const page = await readModule('domains/concept/ConceptShortcutsPage.tsx');
+  const side = await readModule('domains/concept/ShortcutsSidePanel.tsx');
+  const list = await readModule('domains/concept/ShortcutsCommandList.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   assert.match(page, /CONCEPT_SHORTCUT_FUNCTIONS\.filter/);
   assert.match(page, /useSyncExternalStore\(\s*subscribeConceptShortcuts/);
   assert.match(page, /shortcutKeyFromEvent\(event\.nativeEvent\)/);
-  assert.match(page, /data-shortcut-capture=\{capturing \? 'true' : undefined\}/);
+  assert.match(side, /data-shortcut-capture=\{capturing \? 'true' : undefined\}/);
   assert.match(page, /event\.key === 'Escape'/);
   assert.match(page, /setShortcut\(selectedCommand, key\)/);
   assert.match(page, /result\.ok/);
   assert.match(page, /setError\(result\.error\)/);
   assert.match(page, /clearShortcut\(selectedCommand, activeKey\)/);
   assert.match(page, /resetAllShortcuts\(\)/);
-  assert.match(page, /role="alert"/);
+  assert.match(side, /role="alert"/);
+  assert.match(list, /aria-keyshortcuts="ArrowUp ArrowDown Home End"/);
+  assert.match(list, /data-shortcut-row=\{row\.id\}/);
   assert.doesNotMatch(page, /invoke\(|cad_command|cad_set_/);
   // Shortcut edits are immediate: the page never stages them behind OK/Cancel.
   assert.doesNotMatch(page, /closeConceptPreferencesDialog|applyConceptPreferencesToolbarDraft/);
@@ -517,6 +521,8 @@ test('the edited shortcut files avoid product branding and development wording',
     'domains/concept/shortcut-overrides.ts',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptShortcutsPage.tsx',
+    'domains/concept/ShortcutsCommandList.tsx',
+    'domains/concept/ShortcutsSidePanel.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
     'domains/concept/ConceptPreferencesPageContent.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',

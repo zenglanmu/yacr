@@ -92,6 +92,8 @@ test('IME, modifier chords, active capture and activation keys keep navigation i
 
 test('the page wires navigation to the enabled command list buttons only', async () => {
   const source = await readModule('domains/concept/ConceptShortcutsPage.tsx');
+  const list = await readModule('domains/concept/ShortcutsCommandList.tsx');
+  const side = await readModule('domains/concept/ShortcutsSidePanel.tsx');
   const helper = await readModule('domains/concept/preferences-shortcuts.ts');
 
   assert.ok(source.includes(
@@ -142,10 +144,13 @@ test('the page wires navigation to the enabled command list buttons only', async
   // input and capture input keep their own handlers.
   assert.equal(source.split('function onRowKeyDown').length - 1, 1,
     'one row navigation handler definition');
-  assert.equal(source.split('onKeyDown={onRowKeyDown}').length - 1, 1,
+  assert.equal(list.split('onKeyDown={onRowKeyDown}').length - 1, 1,
     'one binding on the command row button');
-  assert.equal(source.split('onKeyDown={onAddKeyDown}').length - 1, 1,
+  assert.equal(source.split('onKeyDown={onAddKeyDown}').length - 1, 0,
+    'the page forwards the capture handler instead of binding it');
+  assert.equal(side.split('onKeyDown={onAddKeyDown}').length - 1, 1,
     'capture input keeps its own key handler');
+  assert.equal(source.split('onKeyDown={onRowKeyDown}').length - 1, 0);
   const searchStart = source.indexOf('className="concept-preferences__search-input"');
   const searchEnd = source.indexOf('/>', searchStart);
   assert.ok(searchStart > 0 && searchEnd > searchStart);
@@ -153,25 +158,25 @@ test('the page wires navigation to the enabled command list buttons only', async
   assert.ok(!search.includes('onKeyDown'));
   assert.ok(search.includes('onChange={event => setFilter(event.target.value)}'));
 
-  const buttonStart = source.indexOf('className={`concept-preferences__list-button');
-  const buttonEnd = source.indexOf('</button>', buttonStart);
+  const buttonStart = list.indexOf('className={`concept-preferences__list-button');
+  const buttonEnd = list.indexOf('</button>', buttonStart);
   assert.ok(buttonStart > 0 && buttonEnd > buttonStart);
-  const button = source.slice(buttonStart, buttonEnd);
+  const button = list.slice(buttonStart, buttonEnd);
   assert.ok(button.includes('data-shortcut-row={row.id}'));
   assert.ok(button.includes('aria-keyshortcuts="ArrowUp ArrowDown Home End"'));
   assert.ok(button.includes('onKeyDown={onRowKeyDown}'));
-  assert.ok(button.includes('onClick={() => selectRow(row.id)}'));
+  assert.ok(button.includes('onClick={() => onSelectRow(row.id)}'));
   assert.equal(button.split('onClick=').length - 1, 1);
   assert.equal(button.split('onKeyDown=').length - 1, 1);
   assert.ok(!button.includes('.click('));
 
   // The list container and row wrapper never intercept keys; the existing
   // search, selection, capture, clear, reset, error and aria behavior stays.
-  const listAt = source.indexOf('className="concept-preferences__list"');
-  const listOpen = source.slice(source.lastIndexOf('<ul', listAt), source.indexOf('>', listAt) + 1);
+  const listAt = list.indexOf('className="concept-preferences__list"');
+  const listOpen = list.slice(list.lastIndexOf('<ul', listAt), list.indexOf('>', listAt) + 1);
   assert.ok(!listOpen.includes('onKeyDown'));
-  const rowAt = source.indexOf('className="concept-preferences__list-row"');
-  const rowOpen = source.slice(source.lastIndexOf('<li', rowAt), source.indexOf('>', rowAt) + 1);
+  const rowAt = list.indexOf('className="concept-preferences__list-row"');
+  const rowOpen = list.slice(list.lastIndexOf('<li', rowAt), list.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'));
   for (const needle of [
     "const [filter, setFilter] = useState('');",
@@ -195,15 +200,24 @@ test('the page wires navigation to the enabled command list buttons only', async
     'clearShortcut(selectedCommand, activeKey)',
     'resetAllShortcuts()',
     'setError(result.error)',
-    'role="alert"',
-    'data-shortcut-capture={capturing ? \'true\' : undefined}',
-    'aria-label={t(\'concept.preferences.shortcuts.function\')}',
-    'no_results',
-    'capture_hint',
     'hasOverride',
-    'onBlur={() => {',
+    'function blurCapture(): void {',
   ]) {
     assert.ok(source.includes(needle), needle);
+  }
+  for (const needle of [
+    'role="alert"',
+    'data-shortcut-capture={capturing ? \'true\' : undefined}',
+    'capture_hint',
+    'onBlur={onCaptureBlur}',
+  ]) {
+    assert.ok(side.includes(needle), needle);
+  }
+  for (const needle of [
+    'aria-label={t(\'concept.preferences.shortcuts.function\')}',
+    'no_results',
+  ]) {
+    assert.ok(list.includes(needle), needle);
   }
   assert.ok(!source.includes("invoke('"));
   assert.ok(!source.includes('cad_command'));
@@ -214,7 +228,8 @@ test('the page wires navigation to the enabled command list buttons only', async
     'search/selection/capture/edit error/import error/busy state');
   assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 2,
     'capture input and hidden file input refs');
-  assert.ok(source.split('\n').length < 520, 'page stays concise');
+  const pageLines = source.split('\n').length;
+  assert.ok(pageLines >= 280 && pageLines <= 380, `page stays concise (${pageLines})`);
 
   // The helper itself carries the pure navigation rules and no side effects.
   for (const needle of [
@@ -251,6 +266,8 @@ test('the Shortcuts page keeps focusing its command rows without branding or dev
 
   for (const file of [
     'domains/concept/ConceptShortcutsPage.tsx',
+    'domains/concept/ShortcutsCommandList.tsx',
+    'domains/concept/ShortcutsSidePanel.tsx',
     'domains/concept/preferences-shortcuts.ts',
   ]) {
     const source = await readModule(file);
