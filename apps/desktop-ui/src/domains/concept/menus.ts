@@ -12,7 +12,7 @@ import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { CIRCLE_ITEM, POLYGON_ITEM } from '../../ribbon/variants.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
-import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
+import { FILE_PANEL, FILE_UTILITIES_PANEL, VIEW_ZOOM_WINDOW_ITEM } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { CONCEPT_TRAY } from './tray.ts';
 import { conceptTrayMenuItemId, conceptTrayPanelAction } from './tray-menu.ts';
@@ -88,6 +88,7 @@ const CAMERA_NAVIGATE = panel('concept.camera.navigate', 'concept.section.naviga
   { id: 'PAN', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
   { id: 'ZOOMIN', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
   { id: 'ZOOMOUT', labelKey: 'toolbar.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
+  VIEW_ZOOM_WINDOW_ITEM,
   { id: 'FIT', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },
   { id: 'VIEWBACK', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'VIEWBACK' },
 ]);

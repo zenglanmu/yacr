@@ -384,6 +384,31 @@ test('the View UCS icon toggle can be bound and cleared as a real shortcut', () 
   setConceptShortcutStorageForTests(undefined);
 });
 
+test('the shared Zoom Window row is a real bindable command with no default key', () => {
+  freshStore();
+  const rows = CONCEPT_SHORTCUT_COMMANDS.filter(entry => entry.command === 'ZOOM WINDOW');
+  assert.equal(rows.length, 1, 'toolbar + menu + top bar list the command once');
+  assert.equal(rows[0].labelKey, 'toolbar.zoom_window');
+  assert.equal(isBindableConceptCommand('ZOOM WINDOW'), true);
+  assert.equal(isBindableConceptCommand('zoom window'), true);
+  assert.equal(defaultKeyForCommand('ZOOM WINDOW'), null, 'the typed form ships unbound');
+
+  const functions = CONCEPT_SHORTCUT_FUNCTIONS.filter(row => row.command === 'ZOOM WINDOW');
+  assert.equal(functions.length, 1);
+  assert.equal(functions[0].labelKey, 'toolbar.zoom_window');
+  assert.equal(functions[0].defaultKey, null);
+
+  assert.deepEqual(setShortcut('ZOOM WINDOW', 'y'), { ok: true, changed: true, persisted: true });
+  assert.equal(activeShortcutForCommand('ZOOM WINDOW'), 'y');
+  assert.deepEqual(conceptShortcut({ key: 'y' }), { kind: 'command', command: 'ZOOM WINDOW' });
+  assert.deepEqual(clearShortcut('ZOOM WINDOW', 'y'), { ok: true, changed: true, persisted: true });
+  assert.equal(activeShortcutForCommand('ZOOM WINDOW'), null);
+  assert.deepEqual(conceptShortcut({ key: 'y' }), { kind: 'none' });
+  resetAllShortcuts();
+  resetConceptShortcutStoreForTests();
+  setConceptShortcutStorageForTests(undefined);
+});
+
 test('the Preferences function catalog stays in default order and adds real commands', async () => {
   assert.deepEqual(
     CONCEPT_SHORTCUT_FUNCTIONS.slice(0, CONCEPT_PREFERENCES_SHORTCUTS.length).map(row => row.id),

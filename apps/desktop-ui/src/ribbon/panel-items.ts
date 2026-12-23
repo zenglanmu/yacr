@@ -323,6 +323,21 @@ export const ANNOTATE_MARKUP_PANEL = panel('markup', 'ribbon.panel.markup', [
 // --- View: Navigate | Visualize | Coordinates | Viewports | Palettes |
 //     Interface (+ Standard views / View state / Display extensions) ----------
 
+/**
+ * The one real `ZOOM WINDOW` item shared by the View navigate panel, the View
+ * menu's Navigate submenu, the Large Tool Set camera group and the Getting
+ * Started top bar. `ZOOM WINDOW` is the typed argument form of the existing
+ * `ZOOM` selector: same command text, label, icon and hint everywhere, so no
+ * surface can drift into a second definition.
+ */
+export const VIEW_ZOOM_WINDOW_ITEM: RibbonItem = {
+  id: 'ZOOM WINDOW',
+  labelKey: 'toolbar.zoom_window',
+  icon: 'zoomWindow',
+  command: 'ZOOM WINDOW',
+  hintKey: 'toolbar.zoom_window.hint',
+};
+
 export const VIEW_NAVIGATE_PANEL = panel('navigate', 'ribbon.panel.navigate', [
   {
     id: 'FIT',
@@ -340,7 +355,7 @@ export const VIEW_NAVIGATE_PANEL = panel('navigate', 'ribbon.panel.navigate', [
   { id: 'ORBIT', labelKey: 'view.orbit_label', icon: 'orbit', command: 'ORBIT' },
   { id: 'ZOOMIN', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
   { id: 'ZOOMOUT', labelKey: 'toolbar.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
-  { id: 'ZOOM WINDOW', labelKey: 'toolbar.zoom_window', icon: 'zoomWindow', command: 'ZOOM WINDOW', hintKey: 'toolbar.zoom_window.hint' },
+  VIEW_ZOOM_WINDOW_ITEM,
   { id: 'ZOOM OBJECT', labelKey: 'toolbar.zoom_object', icon: 'selectAll', command: 'ZOOM OBJECT', hintKey: 'toolbar.zoom_object.hint' },
   { id: 'ZOOM PREVIOUS', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'ZOOM PREVIOUS', hintKey: 'toolbar.zoom_previous.hint' },
   { id: 'RESETVIEW', labelKey: 'view.reset', icon: 'view', command: 'RESETVIEW' },

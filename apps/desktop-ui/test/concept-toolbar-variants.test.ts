@@ -86,7 +86,7 @@ test('only the official Getting Started top-bar splits carry variants, and every
   for (const id of [
     'concept.select', 'ERASE', 'PRESSPULL', 'OFFSET', 'MOVE', 'ROTATE',
     'SCALE', 'MIRROR', 'DIST', 'MATERIALS', 'ORBIT', 'PAN', 'ZOOMIN',
-    'ZOOMOUT', 'FIT',
+    'ZOOMOUT', 'ZOOM WINDOW', 'FIT',
   ]) {
     assert.equal(topItem(id).variants, undefined, `${id} must not show a dead caret`);
   }

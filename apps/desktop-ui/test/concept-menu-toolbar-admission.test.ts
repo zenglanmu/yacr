@@ -16,6 +16,7 @@ import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts
 import { HOST_NAMES } from './helpers.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import { CONCEPT_TOOLBAR } from '../src/domains/concept/toolbar.ts';
+import { VIEW_ZOOM_WINDOW_ITEM } from '../src/ribbon/panel-items.ts';
 import {
   SECTION_PLANE_ITEM,
   SECTION_PLANE_VARIANTS,
@@ -170,6 +171,42 @@ test('View > Interface > Toolbars is the shell action that opens the dialog', ()
   assert.equal(row?.action, SHELL_ACTIONS.conceptToolbars);
   assert.equal(row?.command, undefined, 'the menubar entry must not fire the toggle command');
   assert.equal(row?.pendingKey, undefined);
+});
+
+test('the View Navigate submenu and the Large Tool Set share the real Zoom Window item', () => {
+  const cameraMenu = CONCEPT_MENUS.find(tab => tab.id === 'camera');
+  const navigate = cameraMenu?.panels.find(panel => panel.id === 'concept.camera.navigate');
+  assert.ok(navigate, 'the View/Camera Navigate submenu exists');
+  assert.deepEqual(navigate.items.map(entry => entry.id), [
+    'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT', 'VIEWBACK',
+  ]);
+
+  const camera = CONCEPT_TOOLBAR.find(group => group.id === 'concept.camera');
+  assert.ok(camera, 'the Large Tool Set camera group exists');
+  assert.deepEqual(camera.items.map(entry => entry.id), [
+    'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT', 'VIEWBACK',
+    'CAMERA', 'WALK', 'LOOKAROUND', 'SECTIONPLANES',
+  ]);
+  assert.equal(camera.items.at(-1)?.id, 'SECTIONPLANES', 'Section Plane stays the last camera row');
+
+  const menuRow = navigate.items.find(entry => entry.id === 'ZOOM WINDOW');
+  const toolRow = camera.items.find(entry => entry.id === 'ZOOM WINDOW');
+  assert.equal(menuRow, VIEW_ZOOM_WINDOW_ITEM, 'the menu reuses the shared item');
+  assert.equal(toolRow, menuRow, 'the tool column reuses the menu item itself');
+  assert.equal(menuRow?.command, 'ZOOM WINDOW');
+  assert.equal(menuRow?.labelKey, 'toolbar.zoom_window');
+  assert.equal(menuRow?.icon, 'zoomWindow');
+  assert.equal(menuRow?.hintKey, 'toolbar.zoom_window.hint');
+  assert.equal(menuRow?.variants, undefined, 'a single command, not a dropdown');
+  assert.equal(menuRow?.action, undefined);
+  assert.equal(menuRow?.pendingKey, undefined);
+  assert.equal(menuRow?.standardView, undefined);
+  assert.equal(menuRow?.viewPreset, undefined);
+  assert.deepEqual(
+    admitCommandText(menuRow?.command ?? '', { status: LOADED }),
+    { kind: 'admitted', command: 'ZOOM WINDOW', reasonKey: null },
+    'both surfaces ride the shared ZOOM selector admission',
+  );
 });
 
 test('the Section Plane toolbar row reuses the View submenu commands and Set dialog action', () => {

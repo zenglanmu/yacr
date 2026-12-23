@@ -39,6 +39,7 @@
     "SECTIONPLANE CLEAR",
     "ZOOMIN",
     "ZOOMOUT",
+    "ZOOM WINDOW",
     "VIEWBACK",
     "CUTCLIP",
     "COPYCLIP",

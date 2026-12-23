@@ -121,7 +121,7 @@ test('Select is the idle state and pending, variant and unknown rows never light
   assert.equal(conceptItemActive(freehand, { key: 'draw.freehand' }), true);
 
   // Instantaneous rows never become active tools.
-  for (const id of ['ERASE', 'MATERIALS', 'ORBIT', 'PAN', 'FIT', 'NEW', 'UNDO', 'UNION', 'TEXT3D', 'UCS']) {
+  for (const id of ['ERASE', 'MATERIALS', 'ORBIT', 'PAN', 'ZOOM WINDOW', 'FIT', 'NEW', 'UNDO', 'UNION', 'TEXT3D', 'UCS']) {
     const item = itemById(id);
     assert.equal(conceptItemActive(item, { key: 'draw.line' }), false, `${id} is not draw.line`);
   }

@@ -1,12 +1,13 @@
-// Round 147: the Getting Started top bar's real Zoom Window button.
+// Round 147/150: the shared real Zoom Window item.
 //
 // `ZOOM WINDOW` is the existing typed argument form of the real `ZOOM`
-// selector, already offered by the View tab's navigate panel. The top bar
-// reuses that exact RibbonItem instead of defining a second row: the same
+// selector, offered by the View tab's navigate panel. The Getting Started top
+// bar, the View menu's Navigate submenu and the Large Tool Set camera group all
+// reuse that exact RibbonItem instead of defining a second row: the same
 // label/icon/hint, the same shared admission (`shell.canCommand('ZOOM WINDOW')`)
-// and the same `runCommand('ZOOM WINDOW')` dispatch. It is a top-bar-only
-// command row: it never enters the left tool column, the display catalog or the
-// bindable shortcut table, and it adds no command, shell action or IPC.
+// and the same `runCommand('ZOOM WINDOW')` dispatch. It stays out of the
+// display catalog (there is no `ZOOM WINDOW` command id) and never lights as
+// the active tool, and it adds no command, shell action or IPC.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
@@ -18,6 +19,7 @@ import {
   conceptToolKeyForCommand,
 } from '../src/domains/concept/toolbar.ts';
 import { VIEW_NAVIGATE_PANEL } from '../src/ribbon/panel-items.ts';
+import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -91,10 +93,36 @@ test('Zoom Window sits in the navigate run between Zoom Out and Zoom Extents', (
   );
 });
 
-test('Zoom Window stays out of the left tool column, display catalog and shortcut table', () => {
+test('Zoom Window is one shared item across the top bar, View menu and Large Tool Set', () => {
   const item = topZoomItem();
-  assert.equal(TOOL_ITEMS.includes(item), false, 'the top-bar command row is not a left-column cell');
-  assert.equal(TOOL_ITEMS.some(entry => entry.id === 'ZOOM WINDOW'), false);
+  assert.equal(TOOL_ITEMS.includes(item), true, 'the left column carries the same View navigate row');
+  assert.equal(TOOL_ITEMS.filter(entry => entry.id === 'ZOOM WINDOW').length, 1, 'no duplicate toolbar cell');
+
+  const camera = CONCEPT_TOOLBAR.find(group => group.id === 'concept.camera');
+  assert.ok(camera, 'the Large Tool Set keeps its camera group');
+  assert.deepEqual(camera.items.map(entry => entry.id), [
+    'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT', 'VIEWBACK',
+    'CAMERA', 'WALK', 'LOOKAROUND', 'SECTIONPLANES',
+  ]);
+  assert.equal(
+    camera.items.find(entry => entry.id === 'ZOOM WINDOW'),
+    item,
+    'the camera group reuses the top bar item itself',
+  );
+  assert.equal(camera.items.at(-1)?.id, 'SECTIONPLANES', 'Section Plane stays the last camera row');
+
+  const cameraMenu = CONCEPT_MENUS.find(tab => tab.id === 'camera');
+  const navigate = cameraMenu?.panels.find(panel => panel.id === 'concept.camera.navigate');
+  assert.ok(navigate, 'the View/Camera Navigate submenu exists');
+  assert.deepEqual(navigate.items.map(entry => entry.id), [
+    'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT', 'VIEWBACK',
+  ]);
+  assert.equal(
+    navigate.items.find(entry => entry.id === 'ZOOM WINDOW'),
+    item,
+    'the View menu reuses the top bar item itself',
+  );
+
   assert.equal(
     COMMAND_CATALOG.some(entry => entry.id === 'ZOOM WINDOW'),
     false,
@@ -102,7 +130,7 @@ test('Zoom Window stays out of the left tool column, display catalog and shortcu
   );
   assert.equal(LOCAL_CHROME_COMMANDS.includes('ZOOM WINDOW'), false);
   const shortcutCommands = new Set(Object.values(CONCEPT_SHORTCUTS));
-  assert.equal(shortcutCommands.has('ZOOM WINDOW'), false);
+  assert.equal(shortcutCommands.has('ZOOM WINDOW'), false, 'no default key binds the typed form');
   assert.equal(shortcutCommands.has(CONCEPT_TOP_ZOOM_WINDOW_ID), false);
 
   // Like the other one-shot zoom forms it starts no capture and never lights as
@@ -166,6 +194,7 @@ test('Zoom Window enables and disables only through the shared command admission
   const toolbarSource = await readModule('domains/concept/toolbar.ts');
   assert.ok(toolbarSource.includes("from '../../ribbon/panel-items.ts'"));
   assert.ok(toolbarSource.includes('VIEW_NAVIGATE_PANEL.items.find'));
+  assert.ok(toolbarSource.includes('VIEW_ZOOM_WINDOW_ITEM'));
   assert.equal(toolbarSource.includes('invoke('), false, 'no new IPC');
 });
 

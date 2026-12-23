@@ -16,7 +16,6 @@ import {
   CONCEPT_TOP_TOOLBAR,
   CONCEPT_TOP_SEARCH_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
-  CONCEPT_TOP_ZOOM_WINDOW_ID,
   conceptToolbarGroupHidden,
 } from '../src/domains/concept/toolbar.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -46,11 +45,12 @@ const ORBIT_REFUSAL = Object.freeze({
 
 const TOOLBAR_ITEMS = CONCEPT_TOOLBAR.flatMap(group => [...group.items]);
 const TOP_ITEMS = CONCEPT_TOP_TOOLBAR.flatMap(group => [...group.items]);
-// The three top-bar-only rows: Search and Extension Manager are chrome actions;
-// Zoom Window is the View navigate command row. None enters the left column.
+// The two top-bar-only rows: Search and Extension Manager are chrome actions
+// with no toolbar cell. Zoom Window is no longer top-bar-only: it is the same
+// shared View navigate item the View menu and the Large Tool Set camera group
+// now carry, so its left-column cell is checked like any other real row.
 const TOP_ONLY_IDS = new Set([
   CONCEPT_TOP_SEARCH_ID,
-  CONCEPT_TOP_ZOOM_WINDOW_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
 ]);
 
@@ -81,10 +81,9 @@ test('the Getting Started top bar is the documented order over real toolbar rows
     assert.ok(group.items.length > 0, `${group.id} must not be empty`);
     for (const item of group.items) {
       if (TOP_ONLY_IDS.has(item.id)) {
-        // Search, Zoom Window and Extension Manager are the top-only rows:
-        // Search/Extensions focus the InfoCenter field and open the real
-        // Plugins page, Zoom Window is the View navigate command row, and none
-        // may enter the left tool column.
+        // Search and Extension Manager are the top-only rows: Search focuses
+        // the InfoCenter field and Extension Manager opens the real Plugins
+        // page, and neither may enter the left tool column.
         assert.equal(TOOLBAR_ITEMS.includes(item), false, `${item.id} must stay out of the left tool column`);
       } else {
         assert.ok(TOOLBAR_ITEMS.includes(item), `${item.id} must be the registered toolbar item`);

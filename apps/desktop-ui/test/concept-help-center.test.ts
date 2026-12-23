@@ -233,6 +233,37 @@ test('help entries are exactly the real concept command rows and add no invented
   }
 });
 
+test('the shared Zoom Window item has one real Help row with its own label, hint and icon', async () => {
+  const rows = CONCEPT_HELP_ENTRIES.filter(entry => entry.command === 'ZOOM WINDOW');
+  assert.equal(rows.length, 1, 'the toolbar, menu and top bar share one command row');
+  const row = rows[0];
+  assert.equal(conceptHelpEntryForCommand('ZOOM WINDOW'), row);
+  assert.equal(conceptHelpEntryForCommand('zoom window'), row, 'lookup canonicalizes the token');
+  assert.equal(row.labelKey, 'toolbar.zoom_window');
+  assert.equal(row.hintKey, 'toolbar.zoom_window.hint');
+  assert.equal(row.icon, 'zoomWindow');
+  assert.equal(row.category, 'view');
+  assert.equal(conceptHelpEntryForToolKey('draw.line'), conceptHelpEntryForCommand('LINE'));
+  assert.equal(conceptHelpEntryForToolKey('zoom.window'), null, 'the instant zoom form starts no capture');
+
+  const { en } = await catalogs();
+  const tEn = localizer(en);
+  assert.equal(tEn(row.labelKey), 'Zoom window');
+  assert.match(tEn(row.hintKey), /2D only/i);
+  const unbound = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'shortcuts', '', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.equal(
+    unbound.some(entry => entry.command === 'ZOOM WINDOW'),
+    false,
+    'no default key, so the shortcut view does not list it before the user binds one',
+  );
+  const found = filterConceptHelpEntries(
+    CONCEPT_HELP_ENTRIES, 'all', 'zoom window', EMPTY_CONCEPT_SHORTCUT_OVERRIDES, tEn,
+  );
+  assert.ok(found.some(entry => entry.command === 'ZOOM WINDOW'));
+});
+
 test('categories and case-insensitive search filter the real entries and end in a neutral empty state', async () => {
   const { en, zh } = await catalogs();
   const tEn = localizer(en);

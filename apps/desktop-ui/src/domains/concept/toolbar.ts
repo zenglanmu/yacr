@@ -10,7 +10,7 @@ import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import type { CadTool } from '../../cad/cad-status.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
-import { VIEW_NAVIGATE_PANEL } from '../../ribbon/panel-items.ts';
+import { VIEW_NAVIGATE_PANEL, VIEW_ZOOM_WINDOW_ITEM } from '../../ribbon/panel-items.ts';
 import { SECTION_PLANE_ITEM } from './section-menu.ts';
 
 /** The id of the Select tool, shared by the top bar and the left tool column. */
@@ -73,11 +73,12 @@ const TOP_EXTENSIONS: RibbonItem = {
 };
 
 /**
- * The View navigate panel's real `ZOOM WINDOW` row. The Getting Started top
- * bar reuses that exact item (label, icon, hint and command) rather than
- * defining a second row: `ZOOM WINDOW` is the typed argument form of the
- * existing `ZOOM` selector and travels as one full command line through the
- * shared admission and dispatch funnel.
+ * The id of the one shared `ZOOM WINDOW` item (`VIEW_ZOOM_WINDOW_ITEM`). The
+ * View navigate panel, the View menu, the Large Tool Set camera group and the
+ * Getting Started top bar all reuse that exact item (label, icon, hint and
+ * command) rather than defining a second row: `ZOOM WINDOW` is the typed
+ * argument form of the existing `ZOOM` selector and travels as one full
+ * command line through the shared admission and dispatch funnel.
  */
 export const CONCEPT_TOP_ZOOM_WINDOW_ID = 'ZOOM WINDOW';
 
@@ -228,6 +229,7 @@ const CAMERA = group('concept.camera', 'concept.toolbar.camera', [
   { id: 'PAN', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
   { id: 'ZOOMIN', labelKey: 'concept.tool.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
   { id: 'ZOOMOUT', labelKey: 'concept.tool.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
+  VIEW_ZOOM_WINDOW_ITEM,
   { id: 'FIT', labelKey: 'concept.tool.zoom_extents', icon: 'fit', command: 'FIT' },
   { id: 'VIEWBACK', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'VIEWBACK' },
   { id: 'CAMERA', labelKey: 'concept.tool.position_camera', icon: 'view', command: 'CAMERA', hintKey: 'concept.tool.position_camera.hint' },
@@ -308,10 +310,10 @@ function topGroup(id: string, items: readonly RibbonItem[]): ConceptTopToolbarGr
  * actions: Search focuses the shared InfoCenter field and Extension Manager
  * opens the real Plugins page, neither runs a tool.
  *
- * Zoom Window is the one top-bar-only command row: it is the View navigate
- * panel's own item, so it rides the shared `ZOOM WINDOW` admission and stays
- * out of the left tool column, the display catalog and the bindable shortcut
- * table.
+ * Zoom Window is the shared View navigate item: the same row the View menu
+ * and the Large Tool Set camera group use, so it rides the shared
+ * `ZOOM WINDOW` admission and still stays out of the display catalog (the
+ * command is an argument form of the `ZOOM` selector).
  *
  * Search | Select | Erase, Line, Arc, Rectangle | Push/Pull, Offset, Move,
  * Rotate, Scale, Mirror | Tape Measure, Paint Bucket | Orbit, Pan, Zoom In,
