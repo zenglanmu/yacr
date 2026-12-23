@@ -1,15 +1,18 @@
 // The Model Info > Components page: a read-only list of the drawing's real
-// component definitions.
+// component definitions plus the shared Purge Unused entry.
 //
 // The page reads `cad_status.blocks` directly (the same projection the
-// Components tray lists) and never sends a command. Each row shows only the
-// stored name and the real member count; unnamed definitions keep the neutral
-// "Unnamed component" label, and a member count the host did not report reads
-// as unavailable rather than a guessed zero. The three display toggles below
-// the list have no backing store and stay disabled with a neutral title.
+// Components tray lists). Each row shows only the stored name and the real
+// member count; unnamed definitions keep the neutral "Unnamed component"
+// label, and a member count the host did not report reads as unavailable
+// rather than a guessed zero. The three display toggles below the list have
+// no backing store and stay disabled with a neutral title. Purge Unused opens
+// the real Purge dialog through the shared command funnel: admission decides
+// whether it can run, and the host owns every candidate and result.
 import type { ReactNode } from 'react';
 import { useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
+import { closeConceptModelInfoDialog } from './model-info-dialog.ts';
 import { modelInfoComponents } from './model-info-components.ts';
 
 function ComponentsGroup({
@@ -57,6 +60,28 @@ export function ConceptModelInfoComponentsPage({ t }: { readonly t: Translator }
     blocks: status?.blocks,
   });
   const unavailable = t('concept.model_info.unavailable');
+  // Bare PURGE is the shared Purge dialog selector: the chrome answers it with
+  // the real candidate read and the dialog submits typed `PURGE <KIND> ...`
+  // lines through the one command funnel. Admission decides whether it can run
+  // right now (an open, idle document); the host stays the authority for every
+  // candidate and result, so this page never reports a purge itself.
+  const purgeAdmitted = shell.canCommand('PURGE');
+  const purgeTitle = purgeAdmitted
+    ? t('concept.model_info.components.purge_hint')
+    : t(
+      status?.documentLabel
+        ? 'concept.model_info.unavailable'
+        : 'units_dialog.no_document',
+    );
+
+  function runPurge(): void {
+    if (!shell.canCommand('PURGE')) return;
+    // The Purge dialog is its own chrome surface. Closing this window first
+    // leaves the real dialog unobstructed instead of stacking two overlays.
+    closeConceptModelInfoDialog();
+    shell.runCommand('PURGE');
+  }
+
   const message =
     view.state === 'loading'
       ? t('concept.model_info.components.loading')
@@ -105,6 +130,17 @@ export function ConceptModelInfoComponentsPage({ t }: { readonly t: Translator }
           <DisabledViewCheck labelKey="concept.model_info.components.hide_rest" t={t} />
           <DisabledViewCheck labelKey="concept.model_info.components.hide_similar" t={t} />
           <DisabledViewCheck labelKey="concept.model_info.components.show_axes" t={t} />
+        </div>
+        <div className="concept-model-info__button-row">
+          <button
+            type="button"
+            className="concept-model-info__button"
+            disabled={!purgeAdmitted}
+            title={purgeTitle}
+            onClick={runPurge}
+          >
+            {t('concept.model_info.components.purge')}
+          </button>
         </div>
       </ComponentsGroup>
     </>

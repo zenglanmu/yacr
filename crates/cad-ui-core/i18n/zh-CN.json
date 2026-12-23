@@ -10406,5 +10406,7 @@
   "concept.model_info.components.no_document": "打开文档后才能查看组件定义。",
   "concept.model_info.components.loading": "正在读取组件定义…",
   "concept.model_info.components.unavailable": "组件定义当前不可用。",
-  "concept.model_info.components.read_only": "列表为只读内容，来自当前文档。"
+  "concept.model_info.components.read_only": "列表为只读内容，来自当前文档。",
+  "concept.model_info.components.purge": "清除未使用项",
+  "concept.model_info.components.purge_hint": "打开清除对话框，查看并清除未使用的项目。"
 }

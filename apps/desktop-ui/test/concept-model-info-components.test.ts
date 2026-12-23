@@ -7,6 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { modelInfoComponents } from '../src/domains/concept/model-info-components.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bstub\b/i;
@@ -108,7 +110,7 @@ test('loading, no document, an unreadable projection and an empty list are disti
   );
 });
 
-test('the page reads the real status.blocks projection and stays read-only', async () => {
+test('the page reads the real status.blocks projection and keeps the list read-only', async () => {
   const page = await readModule('domains/concept/ConceptModelInfoComponentsPage.tsx');
   assert.ok(page.includes('useShell()'));
   assert.ok(page.includes('status?.blocks'));
@@ -125,16 +127,95 @@ test('the page reads the real status.blocks projection and stays read-only', asy
   assert.ok(page.includes("t('concept.model_info.components.total'"));
   assert.ok(page.includes('className="concept-model-info__components-row"'));
   assert.ok(page.includes('title={displayName}'), 'long names stay readable in place');
-  // No command, IPC or fake action: the page only renders real fields and the
-  // three existing disabled display toggles.
-  assert.doesNotMatch(page, /\binvoke\b|cad_command|runCommand|submitCommand|INSERT/);
-  assert.doesNotMatch(page, /<button\b|onClick=/);
+  // The list stays read-only: the only real action is the shared Purge Unused
+  // button below, which goes through the shell command funnel. There is no
+  // direct IPC, no insert path and no second button.
+  assert.doesNotMatch(page, /\binvoke\b|cad_command|submitCommand|INSERT/);
+  assert.equal((page.match(/<button\b/g) ?? []).length, 1, 'only the purge button exists');
+  assert.equal(
+    (page.match(/onClick=/g) ?? []).length,
+    1,
+    'only the purge button has a click handler',
+  );
   assert.ok(page.includes('disabled'), 'the display toggles stay disabled');
   // The helper itself must not reach a command or a host channel either.
   const helper = await readModule('domains/concept/model-info-components.ts');
   assert.doesNotMatch(helper, /\binvoke\b|cad_command|runCommand|submitCommand|host\/invoke/);
   assert.doesNotMatch(helper, /\.slice\(/, 'the helper never truncates the reported list');
   assert.doesNotMatch(helper, /COMPONENT_LIST_LIMIT/);
+});
+
+test('Components Purge Unused is admission-gated and runs the real PURGE selector', async () => {
+  const page = await readModule('domains/concept/ConceptModelInfoComponentsPage.tsx');
+  assert.ok(
+    page.includes(
+      "import { closeConceptModelInfoDialog } from './model-info-dialog.ts';",
+    ),
+  );
+  assert.ok(page.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
+  assert.ok(page.includes('disabled={!purgeAdmitted}'));
+  assert.ok(page.includes('title={purgeTitle}'));
+  assert.ok(page.includes('onClick={runPurge}'));
+  assert.ok(page.includes('type="button"'));
+  assert.ok(page.includes("t('concept.model_info.components.purge')"));
+  assert.ok(page.includes("t('concept.model_info.components.purge_hint')"));
+
+  // The disabled title names the real reason: no document, or the host does
+  // not admit the command right now. The enabled title explains the dialog.
+  const titleStart = page.indexOf('const purgeTitle = purgeAdmitted');
+  assert.ok(titleStart >= 0);
+  const purgeTitle = page.slice(titleStart, page.indexOf('function runPurge', titleStart));
+  assert.ok(purgeTitle.includes("t('concept.model_info.components.purge_hint')"));
+  assert.ok(purgeTitle.includes('status?.documentLabel'));
+  assert.ok(purgeTitle.includes("'concept.model_info.unavailable'"));
+  assert.ok(purgeTitle.includes("'units_dialog.no_document'"));
+
+  // The handler guards admission, closes Model Info first and then opens the
+  // Purge dialog through the one command funnel.
+  const runStart = page.indexOf('function runPurge(): void {');
+  assert.ok(runStart >= 0);
+  const runPurge = page.slice(runStart, page.indexOf('const message', runStart));
+  assert.ok(runPurge.includes("if (!shell.canCommand('PURGE')) return;"));
+  const closeAt = runPurge.indexOf('closeConceptModelInfoDialog();');
+  const commandAt = runPurge.indexOf("shell.runCommand('PURGE');");
+  assert.ok(closeAt >= 0, 'the handler closes Model Info');
+  assert.ok(commandAt > closeAt, 'Model Info closes before the PURGE selector runs');
+
+  // The button never reports a purge itself: no IPC, no local result state,
+  // no fabricated count and no success copy. The shared command result and
+  // history own the real outcome, including host refusals.
+  assert.doesNotMatch(page, /\binvoke\b|cad_command|submitCommand/);
+  assert.doesNotMatch(page, /useState|useEffect|localStorage|sessionStorage/);
+  assert.doesNotMatch(
+    page,
+    /setError|setCommandResult|commandResult|\.then\(|await |success|成功|purged|已清除|已清理/i,
+  );
+
+  // Bare PURGE is the real Purge dialog selector, not a typed per-kind purge
+  // or a local filter; admission is the same host-gated check as Statistics.
+  assert.deepEqual(localSelectorFor('PURGE', 'desktop'), { kind: 'purge' });
+  assert.equal(localSelectorFor('PURGE LAYER', 'desktop'), null);
+
+  setCommandCatalog(['PURGE']);
+  const open = { documentLabel: 'model.ymodel', loading: false };
+  assert.equal(
+    admitCommandText('PURGE', { status: open, domain: 'concept' }).kind,
+    'admitted',
+  );
+  assert.equal(
+    admitCommandText('PURGE', {
+      status: { documentLabel: null, loading: false },
+      domain: 'concept',
+    }).kind,
+    'unavailable',
+    'no document disables the purge action',
+  );
+  assert.equal(
+    admitCommandText('PURGE', { status: open, domain: 'concept', pending: true }).kind,
+    'unavailable',
+    'a command in flight disables the purge action',
+  );
+  setCommandCatalog([]);
 });
 
 test('the dialog renders the extracted Components page', async () => {
@@ -164,6 +245,13 @@ test('the components list stays scrollable inside its own Model Info box', async
   assert.ok(row.includes('display: flex;'));
   assert.ok(row.includes('justify-content: space-between;'));
   assert.ok(!row.includes('cursor: pointer'), 'read-only rows are not clickable');
+  const actionRow = rule('.concept-model-info__button-row');
+  assert.ok(actionRow.includes('display: flex;'));
+  assert.ok(actionRow.includes('gap: 8px;'));
+  const button = rule('.concept-model-info__button');
+  assert.ok(button.includes('cursor: pointer;'));
+  assert.ok(css.includes('.concept-model-info__button:focus-visible'));
+  assert.ok(css.includes('.concept-model-info__button:disabled'));
   const name = rule('.concept-model-info__components-name');
   assert.ok(name.includes('overflow: hidden;'));
   assert.ok(name.includes('text-overflow: ellipsis;'));
@@ -191,6 +279,8 @@ test('the Components page catalog keys exist in both locales with matching place
     'loading',
     'unavailable',
     'read_only',
+    'purge',
+    'purge_hint',
   ]) {
     assert.ok(zhKeys.includes(`${prefix}${key}`), `missing ${key}`);
   }

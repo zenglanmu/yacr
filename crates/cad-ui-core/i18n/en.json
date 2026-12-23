@@ -10406,5 +10406,7 @@
   "concept.model_info.components.no_document": "Open a document to view component definitions.",
   "concept.model_info.components.loading": "Reading component definitions…",
   "concept.model_info.components.unavailable": "Component definitions are unavailable right now.",
-  "concept.model_info.components.read_only": "Read-only list from the current document."
+  "concept.model_info.components.read_only": "Read-only list from the current document.",
+  "concept.model_info.components.purge": "Purge Unused",
+  "concept.model_info.components.purge_hint": "Open the Purge dialog to review and clear unused items."
 }
