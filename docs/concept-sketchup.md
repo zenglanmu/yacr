@@ -792,3 +792,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `ERASE`（唯一 funnel，无确认，同现有 Erase 按钮/右键）；输入/嵌套按钮/重命名/菜单/
   IME/修饰键/命令不可用时忽略；Backspace 不变；aria-keyshortcuts 按可用性组合 F2/Delete；
   不新增命令/IPC/状态。
+
+### 6.35 第三十六轮（2026-12-23）
+
+- **Preferences Files 字体目录**：Files 页新增真实字体目录组：显示保存选择/实际生效
+  目录与缺失警告，native-below 下经现有目录选择器挑目录（取消不写、拒绝原话），清除
+  保存选择写空字符串；OK 仅变化写 `fontsDir` 并经回读确认；不新增 host 字段/IPC/Rust。
+- **顶栏仓库图标**：Getting Started 在 FIT 后、Extension Manager 前加入共享 pending
+  的 3D Warehouse/Extension Warehouse 图标（禁用中性“此版本中不可用。”），与 Window
+  菜单共享同一 pending 对象；不入左栏/命令目录/快捷键/Help，无假动作。
