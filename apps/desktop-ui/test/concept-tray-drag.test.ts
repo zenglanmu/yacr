@@ -369,8 +369,8 @@ test('ConceptFloatingTrays renders shared bodies in a real fixed window with doc
   assert.match(source, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
   assert.match(source, /makeConceptTrayFromPanel/);
   assert.match(source, /suggestConceptTrayName\(t\)/);
-  assert.match(source, /onContextMenu=\{event => \{/);
-  assert.match(source, /t\('concept\.tray\.make_tray'\)/);
+  assert.match(source, /onContextMenu=\{openMenu\}/);
+  assert.match(source, /conceptFloatingTrayMenuModel\(panel\.id\)/);
   assert.match(source, /role="menuitem"/);
   assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/);
   for (const file of [
@@ -428,7 +428,11 @@ test('the drag/floating copy is bilingual, key-consistent and free of branding',
   const zhKeys = Object.keys(zh).filter(key => key.startsWith('concept.floating.')).sort();
   const enKeys = Object.keys(en).filter(key => key.startsWith('concept.floating.')).sort();
   assert.deepEqual(zhKeys, enKeys, 'the two catalogs carry the same floating keys');
-  assert.deepEqual(zhKeys, ['concept.floating.dock', 'concept.floating.dock_name']);
+  assert.deepEqual(zhKeys, [
+    'concept.floating.dock',
+    'concept.floating.dock_name',
+    'concept.floating.make_tray_failed',
+  ]);
   for (const key of [...zhKeys, 'concept.tray.drag_hint']) {
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
     assert.equal(typeof en[key], 'string', `en missing ${key}`);

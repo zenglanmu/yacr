@@ -4453,6 +4453,7 @@
   "concept.tray.make_tray": "Make Tray",
   "concept.floating.dock": "Dock in Default Tray",
   "concept.floating.dock_name": "Dock {name} in Default Tray",
+  "concept.floating.make_tray_failed": "Could not make a tray from this panel",
   "concept.traywindow.menu": "Tray options",
   "concept.traywindow.menu_named": "Tray options: {name}",
   "concept.traywindow.drag_hint": "Drag the title to move this tray window",

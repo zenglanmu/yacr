@@ -4453,6 +4453,7 @@
   "concept.tray.make_tray": "设为托盘",
   "concept.floating.dock": "停靠到默认面板",
   "concept.floating.dock_name": "将{name}停靠到默认面板",
+  "concept.floating.make_tray_failed": "无法将面板设为托盘",
   "concept.traywindow.menu": "托盘选项",
   "concept.traywindow.menu_named": "托盘选项：{name}",
   "concept.traywindow.drag_hint": "拖动标题可移动托盘窗口",

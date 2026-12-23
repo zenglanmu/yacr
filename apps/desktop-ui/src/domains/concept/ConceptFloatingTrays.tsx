@@ -14,10 +14,15 @@
 //     floating window; the panel can be shown again from the panel-list menu
 //     and then returns to the default tray;
 //   * right-clicking the title-bar opens the temporary tray's menu with a real
-//     Make Tray row that turns this floating panel into a named tray;
-//   * Escape (when focus is inside the window and not in a form field) closes
-//     it like the title-bar close control.
-import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+//     Make Tray row that turns this floating panel into a named tray, plus a
+//     real Close row that hides the panel like the title-bar close control;
+//     the menu focuses its first row, navigates with arrows/Home/End, closes
+//     on Enter/Space activation, Escape, Tab, outside click, blur, resize or
+//     scroll, and returns focus to the window when dismissed;
+//   * Escape closes the menu first when it is open; otherwise (when focus is
+//     inside the window and not in a form field) it closes the window like the
+//     title-bar close control.
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { currentDomain, setTrayHidden } from '../store.ts';
@@ -37,8 +42,10 @@ import { suggestConceptTrayName } from './tray-names.ts';
 import {
   CONCEPT_FLOATING_TRAY_WIDTH,
   clampConceptFloatingTrayPosition,
+  conceptFloatingTrayMenuModel,
   defaultConceptFloatingTrayPosition,
 } from './floating-panels.ts';
+import type { ConceptFloatingTrayMenuAction } from './floating-panels.ts';
 import './concept-tray-drag.css';
 
 interface PointerDrag {
@@ -61,11 +68,26 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
+  const [menuError, setMenuError] = useState<string | null>(null);
   const [viewport, setViewport] = useState(() => ({
     width: typeof window === 'undefined' ? 0 : window.innerWidth,
     height: typeof window === 'undefined' ? 0 : window.innerHeight,
   }));
   const [size, setSize] = useState({ width: CONCEPT_FLOATING_TRAY_WIDTH, height: 0 });
+  const menuModel = conceptFloatingTrayMenuModel(panel.id);
+  const openMenu = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuError(null);
+    setMenuPlaced(null);
+    setMenu({ x: event.clientX, y: event.clientY });
+  }, []);
+  const closeMenu = useCallback((restoreFocus = true) => {
+    setMenu(null);
+    setMenuPlaced(null);
+    setMenuError(null);
+    if (restoreFocus) trayRef.current?.focus({ preventScroll: true });
+  }, []);
 
   // Focus the window when it opens so keyboard users land inside it.
   useEffect(() => {
@@ -88,38 +110,39 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
       size: { width: rect.width, height: rect.height },
       viewport: { width: window.innerWidth, height: window.innerHeight },
     }));
-  }, [menu]);
+  }, [menu, menuError, t]);
 
   useEffect(() => {
     if (menu === null) return undefined;
     const root = menuRef.current;
-    const first = root?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    const first = root?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
     (first ?? root)?.focus({ preventScroll: true });
-    const closeMenu = () => {
-      setMenu(null);
-      setMenuPlaced(null);
-    };
+    const dismiss = () => closeMenu();
+    const contains = (target: EventTarget | null): boolean =>
+      root !== null && target instanceof Node && root.contains(target);
     const onPointerDown = (event: PointerEvent) => {
-      if (root !== null && event.target instanceof Node && root.contains(event.target)) return;
-      closeMenu();
+      if (!contains(event.target)) dismiss();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      closeMenu();
+      dismiss();
     };
+    const onScroll = (event: Event) => { if (!contains(event.target)) dismiss(); };
     document.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('blur', closeMenu);
-    window.addEventListener('resize', closeMenu);
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('blur', closeMenu);
-      window.removeEventListener('resize', closeMenu);
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
     };
-  }, [menu]);
+  }, [menu, closeMenu]);
 
   // Track the real rendered size so the viewport clamp keeps the whole window
   // visible after its body grows.
@@ -183,6 +206,7 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
+    if (menu !== null) return;
     if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
@@ -192,6 +216,53 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
     event.preventDefault();
     event.stopPropagation();
     closeConceptTrayFloatingPanel(panel.id);
+  }
+
+  function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+      return;
+    }
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
+    );
+    if (items.length === 0) return;
+    const active = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = active;
+    if (event.key === 'ArrowDown') next = active < 0 ? 0 : (active + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = active < 0 ? items.length - 1 : (active - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    // Only navigation keys are intercepted; Enter and Space fall through to
+    // the focused <button>'s native activation (onClick).
+    event.preventDefault();
+    items[next]?.focus();
+  }
+
+  function runMenuAction(action: ConceptFloatingTrayMenuAction): void {
+    if (action === 'make-tray') {
+      const name = suggestConceptTrayName(t);
+      const created = makeConceptTrayFromPanel(panel.id, name);
+      if (created === null) {
+        // The store refused: keep the temporary window and menu open and say
+        // so instead of closing as though a tray had been made.
+        setMenuError(t('concept.floating.make_tray_failed'));
+        return;
+      }
+      closeMenu(false);
+      return;
+    }
+    closeConceptTrayFloatingPanel(panel.id);
+    closeMenu(false);
   }
 
   return (
@@ -212,12 +283,7 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
         onPointerMove={onPointerMove}
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
-        onContextMenu={event => {
-          event.preventDefault();
-          event.stopPropagation();
-          setMenuPlaced(null);
-          setMenu({ x: event.clientX, y: event.clientY });
-        }}
+        onContextMenu={openMenu}
         onDoubleClick={event => {
           const target = event.target;
           if (target instanceof Element && target.closest('button') !== null) return;
@@ -250,27 +316,38 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
       {menu !== null ? (
         <div
           ref={menuRef}
-          className={['concept-tray__menu', menuPlaced === null ? 'is-unplaced' : ''].filter(Boolean).join(' ')}
+          className={['concept-tray__menu', 'concept-floating-tray__menu', menuPlaced === null ? 'is-unplaced' : ''].filter(Boolean).join(' ')}
           role="menu"
           tabIndex={-1}
-          aria-label={t('concept.traywindow.menu')}
+          aria-label={t(menuModel.labelKey)}
           style={{ left: `${menuPlaced?.left ?? 0}px`, top: `${menuPlaced?.top ?? 0}px` }}
+          onKeyDown={onMenuKeyDown}
           onContextMenu={event => event.preventDefault()}
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="concept-tray__menu-item"
-            onClick={() => {
-              const name = suggestConceptTrayName(t);
-              makeConceptTrayFromPanel(panel.id, name);
-              setMenu(null);
-              setMenuPlaced(null);
-            }}
-          >
-            <span className="concept-tray__menu-check" aria-hidden="true" />
-            <span className="concept-tray__menu-label">{t('concept.tray.make_tray')}</span>
-          </button>
+          {menuModel.rows.map(row => (
+            <button
+              key={row.action}
+              type="button"
+              role="menuitem"
+              className="concept-tray__menu-item"
+              disabled={!row.enabled}
+              aria-disabled={row.enabled ? undefined : 'true'}
+              onClick={() => runMenuAction(row.action)}
+            >
+              <span className="concept-tray__menu-check" aria-hidden="true" />
+              <span className="concept-tray__menu-label">
+                {row.action === 'close' ? t(row.labelKey, { name: title }) : t(row.labelKey)}
+              </span>
+            </button>
+          ))}
+          {menuError !== null ? (
+            <div
+              className="concept-floating-tray__menu-error"
+              role="alert"
+            >
+              {menuError}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>

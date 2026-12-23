@@ -109,3 +109,17 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* The temporary tray's title-bar menu reuses the Default Tray menu surface;
+   a row the live store cannot run and a refused Make Tray stay in the popup. */
+.concept-tray--default .concept-floating-tray__menu .concept-tray__menu-item[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.concept-tray--default .concept-floating-tray__menu-error {
+  padding: 3px 10px 4px 8px;
+  border-top: 1px solid var(--sw-tray-menu-border);
+  color: #7a2d2d;
+  font-size: 11px;
+  line-height: 1.4;
+}

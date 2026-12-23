@@ -7,7 +7,10 @@
 // [edge, viewport - height - edge], keeping at least the title row visible on
 // very small viewports. The floating window itself comes from the one
 // chrome-local store in `tray-layout.ts`.
+import type { TrayPanel } from '../ui/slots.ts';
+import { CONCEPT_TRAY } from './tray.ts';
 import type { ConceptTrayFloatingPosition } from './tray-layout.ts';
+import { conceptTrayLayoutSnapshot } from './tray-layout.ts';
 
 /** Nominal floating-window width, matching the default tray's density. */
 export const CONCEPT_FLOATING_TRAY_WIDTH = 340;
@@ -72,4 +75,54 @@ export function defaultConceptFloatingTrayPosition(
   const startX = Math.max(0, viewWidth - trayWidth - 24);
   const startY = Math.min(96, Math.max(0, viewHeight - 160));
   return clampConceptFloatingTrayPosition({ x: startX, y: startY }, viewport, trayWidth, 0);
+}
+
+/** The actions the temporary tray's title-bar menu can run. */
+export type ConceptFloatingTrayMenuAction = 'make-tray' | 'close';
+
+/** One title-bar menu row; a row the live store cannot run stays disabled. */
+export interface ConceptFloatingTrayMenuRow {
+  readonly action: ConceptFloatingTrayMenuAction;
+  readonly labelKey: string;
+  /** Whether this row currently runs a real action on the panel. */
+  readonly enabled: boolean;
+}
+
+/** The title-bar menu model for one temporary floating tray window. */
+export interface ConceptFloatingTrayMenu {
+  readonly labelKey: string;
+  readonly rows: readonly ConceptFloatingTrayMenuRow[];
+}
+
+/**
+ * Build the title-bar menu for a temporary floating tray.
+ *
+ * Make Tray needs a known, visible, floating panel because it turns that
+ * temporary window into a named tray; Close needs a floating panel to close.
+ * An unknown panel, or one that is not floating, yields disabled rows instead
+ * of actions that would silently do nothing.
+ */
+export function conceptFloatingTrayMenuModel(
+  panelId: string,
+  panels: readonly Pick<TrayPanel, 'id'>[] = CONCEPT_TRAY,
+): ConceptFloatingTrayMenu {
+  const layout = conceptTrayLayoutSnapshot();
+  const known = typeof panelId === 'string' && panels.some(panel => panel.id === panelId);
+  const floating = known && layout.floating.includes(panelId);
+  const visible = floating && !layout.hidden.includes(panelId);
+  return Object.freeze({
+    labelKey: 'concept.traywindow.menu',
+    rows: Object.freeze([
+      Object.freeze({
+        action: 'make-tray' as const,
+        labelKey: 'concept.tray.make_tray',
+        enabled: visible,
+      }),
+      Object.freeze({
+        action: 'close' as const,
+        labelKey: 'concept.tray.close_panel',
+        enabled: floating,
+      }),
+    ]),
+  });
 }

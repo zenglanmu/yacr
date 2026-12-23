@@ -582,8 +582,8 @@ test('floating windows offer the Make Tray context-menu row and old tray drag st
   const floating = await readModule('domains/concept/ConceptFloatingTrays.tsx');
   assert.match(floating, /makeConceptTrayFromPanel/);
   assert.match(floating, /suggestConceptTrayName\(t\)/);
-  assert.match(floating, /t\('concept\.tray\.make_tray'\)/);
-  assert.match(floating, /onContextMenu=\{event => \{/);
+  assert.match(floating, /conceptFloatingTrayMenuModel\(panel\.id\)/);
+  assert.match(floating, /onContextMenu=\{openMenu\}/);
   assert.match(floating, /role="menuitem"/);
 
   const tray = await readModule('domains/concept/ConceptTray.tsx');
