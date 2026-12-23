@@ -764,3 +764,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Tags 行键盘**：名称按钮聚焦时 F2 进入现有行内重命名、Delete 进入现有删除确认
   （不直接删；已有其它行确认时忽略）；纯 helper 处理键位/修饰键/IME/守卫；title 合并
   快捷键提示；无 store 旁路/IPC/新存储。
+
+### 6.31 第三十二轮（2026-12-23）
+
+- **Model Info > Animation 本地 Scene Delay**：`scene-play-delay.ts` 扩为共享外部 store
+  （useSyncExternalStore），Scenes 播放间隔与 Model Info 动画页共用同一本机设置；动画页
+  的 Scene Delay 为真实可编辑 0.5–5 秒数字输入 + 重置 + 本地 hint/错误；Scene Transitions
+  仍保持禁用占位（无过渡后端）；不写文档/不新增 host 设置/IPC/Rust。
