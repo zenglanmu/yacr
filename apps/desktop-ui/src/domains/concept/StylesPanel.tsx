@@ -31,6 +31,7 @@ import {
   stylePanelTabLabelKey,
   stylePanelToken,
   stylePanelTileLabelKey,
+  styleGalleryNavigation,
 } from './styles-panel.ts';
 import type { StyleEditGroupId } from './styles-panel.ts';
 import './concept-styles.css';
@@ -87,6 +88,25 @@ export function StylesPanel() {
   const edgeColor = shell.status?.bodyEdgeColor ?? DEFAULT_EDGE_COLOR;
   const unavailable = t('concept.styles.panel.unavailable');
   const toggleLabel = (on: boolean) => t(on ? 'concept.styles.panel.on' : 'concept.styles.panel.off');
+
+  // Arrow/Home/End move focus between the real style tiles following the grid
+  // rows and columns. Enter/Space are left to the native button click so the
+  // gallery never dispatches VSCURRENT twice or intercepts other controls.
+  const tileKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    token: StyleToken,
+  ) => {
+    if (!styleAvailable) return;
+    const navigation = styleGalleryNavigation(STYLE_TOKENS, token, event.key);
+    if (!navigation.handled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (navigation.target === null) return;
+    const next = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+      `button[data-style-token="${navigation.target}"]`,
+    );
+    if (next != null && !next.disabled) next.focus();
+  };
 
   return (
     <div className="concept-stylesPanel">
@@ -165,10 +185,12 @@ export function StylesPanel() {
                     'concept-stylesPanel__tile',
                     selected ? 'is-selected' : '',
                   ].filter(Boolean).join(' ')}
+                  data-style-token={token}
                   aria-pressed={selected}
                   title={styleAvailable ? t(stylePanelTileLabelKey(token)) : unavailable}
                   disabled={!styleAvailable}
                   onClick={() => shell.runCommand(styleCommand(token))}
+                  onKeyDown={event => tileKeyDown(event, token)}
                 >
                   <span className="concept-stylesPanel__thumb" aria-hidden="true">
                     <StylePreviewArt token={token} />
@@ -180,6 +202,7 @@ export function StylesPanel() {
               );
             })}
           </div>
+          <p className="concept-stylesPanel__hint">{t('concept.styles.panel.keyboard_hint')}</p>
           <p className="concept-stylesPanel__hint">{t('concept.styles.hint')}</p>
           <p className="concept-stylesPanel__hint">{t('concept.styles.panel.session_hint')}</p>
         </div>

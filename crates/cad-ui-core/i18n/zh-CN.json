@@ -4833,6 +4833,7 @@
   "concept.styles.panel.on": "开",
   "concept.styles.panel.off": "关",
   "concept.styles.panel.session_hint": "切换样式不修改图形文件。",
+  "concept.styles.panel.keyboard_hint": "方向键在样式间移动，Home/End 跳到首尾；Enter 或空格应用样式。",
   "concept.styles.panel.theme_hint": "切换界面明暗外观，不影响图形样式。",
   "concept.styles.panel.groups_label": "样式类别",
   "concept.styles.panel.group.edges": "边线",

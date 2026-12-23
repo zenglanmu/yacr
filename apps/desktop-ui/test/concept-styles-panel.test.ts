@@ -8,9 +8,13 @@ import { readFile } from 'node:fs/promises';
 
 import {
   STYLE_EDIT_GROUPS,
+  STYLE_GALLERY_COLUMNS,
+  STYLE_GALLERY_KEYS,
   STYLE_IN_MODEL_COUNT,
   STYLE_PANEL_TABS,
   edgeColorCommand,
+  isStyleGalleryKey,
+  styleGalleryNavigation,
   stylePanelDescriptionKey,
   stylePanelTabLabelKey,
   stylePanelTileLabelKey,
@@ -90,6 +94,126 @@ test('the edge colour helper keeps the exact EDGECOLOR grammar', () => {
   assert.equal(edgeColorCommand([0, 0, 0]), 'EDGECOLOR 0 0 0');
   assert.equal(edgeColorCommand([-1, 300, Number.NaN]), 'EDGECOLOR 0 255 0');
   assert.equal(edgeColorCommand([1.4, 2.6, 255.9]), 'EDGECOLOR 1 3 255');
+});
+
+test('the tile gallery navigation follows the grid rows/columns and clamps at every edge', () => {
+  assert.equal(STYLE_GALLERY_COLUMNS, 5);
+  assert.deepEqual([...STYLE_GALLERY_KEYS], [
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End',
+  ]);
+  for (const key of STYLE_GALLERY_KEYS) assert.equal(isStyleGalleryKey(key), true, key);
+  // Activation and unrelated keys are never handled by the gallery.
+  for (const key of ['Enter', ' ', 'Spacebar', 'Escape', 'Delete', 'Tab', 'a']) {
+    assert.equal(isStyleGalleryKey(key), false, key);
+    assert.deepEqual(
+      styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', key),
+      { handled: false, target: null },
+      key,
+    );
+  }
+  // Two real tiles in a five-column grid sit on one row: left/right move,
+  // up/down stay put, and every edge clamps instead of wrapping.
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'ArrowRight'),
+    { handled: true, target: 'SHADED' },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'SHADED', 'ArrowRight'),
+    { handled: true, target: null },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'SHADED', 'ArrowLeft'),
+    { handled: true, target: 'WIREFRAME' },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'ArrowLeft'),
+    { handled: true, target: null },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'ArrowDown'),
+    { handled: true, target: null },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'SHADED', 'ArrowUp'),
+    { handled: true, target: null },
+  );
+  // Home/End reach the first/last real tile without wrapping past them.
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'SHADED', 'Home'),
+    { handled: true, target: 'WIREFRAME' },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'End'),
+    { handled: true, target: 'SHADED' },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'Home'),
+    { handled: true, target: null },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'SHADED', 'End'),
+    { handled: true, target: null },
+  );
+  // Vertical movement follows the column count (one column = one tile per row).
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'ArrowDown', 1),
+    { handled: true, target: 'SHADED' },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'SHADED', 'ArrowUp', 1),
+    { handled: true, target: 'WIREFRAME' },
+  );
+  // Empty or unknown input never targets a nonexistent/disabled tile.
+  assert.deepEqual(
+    styleGalleryNavigation([], 'WIREFRAME', 'ArrowRight'),
+    { handled: true, target: null },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'UNKNOWN' as never, 'Home'),
+    { handled: true, target: null },
+  );
+  // A zero/non-finite column count falls back to one column.
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'ArrowDown', 0),
+    { handled: true, target: 'SHADED' },
+  );
+  assert.deepEqual(
+    styleGalleryNavigation(STYLE_TOKENS, 'WIREFRAME', 'ArrowDown', Number.NaN),
+    { handled: true, target: 'SHADED' },
+  );
+});
+
+test('the Styles tiles move focus with arrows/Home/End and keep Enter/Space native', async () => {
+  const source = await readModule('domains/concept/StylesPanel.tsx');
+  // The tile button carries the only key handler in the panel; Edit controls,
+  // switches and colour inputs are left untouched.
+  assert.match(source, /data-style-token=\{token\}/);
+  assert.equal((source.match(/onKeyDown=/g) ?? []).length, 1);
+  assert.match(source, /onKeyDown=\{event => tileKeyDown\(event, token\)\}/);
+  // The handler guards availability, delegates movement and prevents default /
+  // bubbling only for recognized gallery keys before moving real focus.
+  assert.match(source, /if \(!styleAvailable\) return;/);
+  assert.match(source, /styleGalleryNavigation\(STYLE_TOKENS, token, event\.key\)/);
+  assert.match(source, /if \(!navigation\.handled\) return;/);
+  assert.match(source, /event\.preventDefault\(\);/);
+  assert.match(source, /event\.stopPropagation\(\);/);
+  assert.match(source, /querySelector<HTMLButtonElement>/);
+  assert.match(source, /if \(next != null && !next\.disabled\) next\.focus\(\);/);
+  // Enter/Space activation and every command stay outside the key handler.
+  const start = source.indexOf('const tileKeyDown');
+  const end = source.indexOf('return (', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = source.slice(start, end);
+  assert.doesNotMatch(handler, /runCommand|styleCommand|VSCURRENT/);
+  assert.doesNotMatch(handler, /'Enter'|' '|'Space'|Spacebar/);
+  assert.doesNotMatch(handler, /REALISTIC|CONCEPTUAL|XRAY/);
+  // Still no invented IPC, storage or style tokens introduced by the gallery.
+  assert.doesNotMatch(source, /invoke\(|cad_command|cad_set_|localStorage|sessionStorage/);
+  const helper = await readModule('domains/concept/styles-panel.ts');
+  const helperCode = helper
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(helperCode, /localStorage|sessionStorage|cad_command|cad_set_|invoke\(/);
 });
 
 test('every Styles panel line is admitted by the shared command grammar', () => {
@@ -186,6 +310,7 @@ test('the Styles stylesheet matches the reference metrics and stays scoped to th
   const fixture = JSON.parse(await readFile(FIXTURE, 'utf8'));
   const css = await readModule('domains/concept/concept-styles.css');
   assert.match(css, /\.concept-tray--default \.concept-tray__body \.concept-stylesPanel \{/);
+  assert.equal(STYLE_GALLERY_COLUMNS, fixture.grid.columns, 'nav columns match the stylesheet grid');
   assert.ok(css.includes(`width: ${fixture.preview.width}px;`));
   assert.ok(css.includes(`height: ${fixture.preview.height}px;`));
   assert.ok(css.includes(`border: 1px solid ${fixture.preview.border};`));
@@ -254,6 +379,7 @@ test('the Styles copy is bilingual, complete and free of development wording', a
     'panel.on',
     'panel.off',
     'panel.session_hint',
+    'panel.keyboard_hint',
     'panel.theme_hint',
     'panel.groups_label',
     'panel.group.edges',

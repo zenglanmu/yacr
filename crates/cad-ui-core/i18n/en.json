@@ -4833,6 +4833,7 @@
   "concept.styles.panel.on": "On",
   "concept.styles.panel.off": "Off",
   "concept.styles.panel.session_hint": "Changing the style doesn't modify the drawing.",
+  "concept.styles.panel.keyboard_hint": "Arrow keys move between styles, Home/End jump to the first or last; Enter or Space applies the style.",
   "concept.styles.panel.theme_hint": "Switches the interface between light and dark; the drawing style is unaffected.",
   "concept.styles.panel.groups_label": "Style categories",
   "concept.styles.panel.group.edges": "Edges",
