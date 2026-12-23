@@ -37,8 +37,11 @@ import {
   conceptPreferencesWrites,
   resetConceptWorkspace,
   withConceptPreferencesAutoSave,
+  withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFormatNotice,
+  withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
   withConceptPreferencesSupportPaths,
@@ -46,6 +49,7 @@ import {
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
 import { settleConceptPreferencesSettings } from './preferences-settings.ts';
+import { ConceptPreferencesDrawingPage } from './ConceptPreferencesDrawingPage.tsx';
 import { ConceptPreferencesFilesPage } from './ConceptPreferencesFilesPage.tsx';
 import { ConceptShortcutsPage } from './ConceptShortcutsPage.tsx';
 import { ConceptWorkspacePage } from './ConceptWorkspacePage.tsx';
@@ -77,6 +81,9 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   zoomWheel: null,
   formatNoticeEnabled: null,
   supportPaths: null,
+  grid: null,
+  crosshairSize: null,
+  pickboxSize: null,
 });
 
 function unavailable(t: Translator): string {
@@ -250,31 +257,6 @@ function CompatibilityPage({
         {available && (
           <p className="concept-preferences__hint">{t('concept.preferences.compatibility.invert_wheel_hint')}</p>
         )}
-      </section>
-    </div>
-  );
-}
-
-function DrawingPage({ t }: { readonly t: Translator }) {
-  return (
-    <div>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.drawing.click_style')}</h3>
-        <DisabledCheck t={t} type="radio" name="concept-preferences-click-style" id="concept-preferences-click-drag" labelKey="concept.preferences.drawing.click_drag_release" />
-        <DisabledCheck t={t} type="radio" name="concept-preferences-click-style" id="concept-preferences-auto-detect" labelKey="concept.preferences.drawing.auto_detect" checked />
-        <DisabledCheck t={t} type="radio" name="concept-preferences-click-style" id="concept-preferences-click-move" labelKey="concept.preferences.drawing.click_move_click" />
-        <DisabledCheck t={t} id="concept-preferences-continue-line" labelKey="concept.preferences.drawing.continue_line" checked indent />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.drawing.lasso_direction')}</h3>
-        <DisabledCheck t={t} type="radio" name="concept-preferences-lasso" id="concept-preferences-lasso-cw" labelKey="concept.preferences.drawing.lasso_clockwise" />
-        <DisabledCheck t={t} type="radio" name="concept-preferences-lasso" id="concept-preferences-lasso-ccw" labelKey="concept.preferences.drawing.lasso_counterclockwise" checked />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.drawing.miscellaneous')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-crosshairs" labelKey="concept.preferences.drawing.crosshairs" />
-        <DisabledCheck t={t} id="concept-preferences-disable-prepick" labelKey="concept.preferences.drawing.disable_prepick" />
-        <DisabledCheck t={t} id="concept-preferences-rotation-grips" labelKey="concept.preferences.drawing.rotation_grips" />
       </section>
     </div>
   );
@@ -497,6 +479,9 @@ interface PreferencesPageControls {
   readonly onAutoSave: (enabled: boolean) => void;
   readonly onFormatNotice: (enabled: boolean) => void;
   readonly onZoomWheel: (value: boolean) => void;
+  readonly onGrid: (value: boolean) => void;
+  readonly onCrosshairSizeText: (value: string) => void;
+  readonly onPickboxSizeText: (value: string) => void;
   readonly onSupportPaths: (paths: readonly string[]) => void;
   readonly onReset: () => void;
 }
@@ -520,7 +505,18 @@ function renderPage(
           onZoomWheel={controls.onZoomWheel}
         />
       );
-    case 'drawing': return <DrawingPage t={t} />;
+    case 'drawing':
+      return (
+        <ConceptPreferencesDrawingPage
+          t={t}
+          draft={draft}
+          busy={controls.busy}
+          settingsReady={controls.settingsReady}
+          onGrid={controls.onGrid}
+          onCrosshairSizeText={controls.onCrosshairSizeText}
+          onPickboxSizeText={controls.onPickboxSizeText}
+        />
+      );
     case 'files':
       return (
         <ConceptPreferencesFilesPage
@@ -659,7 +655,12 @@ function PreferencesWindow() {
     }
     const planned = conceptPreferencesWrites(draft, baseline);
     if (planned.error !== null) {
-      setError(t('concept.preferences.error.invalid_interval'));
+      const key = planned.error === 'invalid_recovery_seconds'
+        ? 'concept.preferences.error.invalid_interval'
+        : planned.error === 'invalid_crosshair_size'
+          ? 'concept.preferences.error.invalid_crosshair_size'
+          : 'concept.preferences.error.invalid_pickbox_size';
+      setError(t(key));
       return;
     }
     if (planned.writes.length === 0) {
@@ -708,6 +709,9 @@ function PreferencesWindow() {
     onAutoSave: enabled => setDraft(current => withConceptPreferencesAutoSave(current, enabled)),
     onFormatNotice: enabled => setDraft(current => withConceptPreferencesFormatNotice(current, enabled)),
     onZoomWheel: value => setDraft(current => withConceptPreferencesZoomWheel(current, value)),
+    onGrid: value => setDraft(current => withConceptPreferencesGrid(current, value)),
+    onCrosshairSizeText: value => setDraft(current => withConceptPreferencesCrosshairSizeText(current, value)),
+    onPickboxSizeText: value => setDraft(current => withConceptPreferencesPickboxSizeText(current, value)),
     onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
     onReset: resetWorkspace,
   };

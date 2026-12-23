@@ -11,8 +11,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import {
+  CROSSHAIR_PERCENT_FIELD,
+  CROSSHAIR_SIZE_MAX,
+  CROSSHAIR_SIZE_MIN,
+  CROSSHAIR_SIZE_SETTING,
   DEFAULT_RECOVERY_SECONDS,
   FORMAT_NOTICE_SETTING,
+  GRID_SETTING,
+  PICKBOX_SIZE_MAX,
+  PICKBOX_SIZE_MIN,
+  PICKBOX_SIZE_SETTING,
   RECOVERY_SECONDS_MAX,
   RECOVERY_INTERVAL_SETTING,
   SUPPORT_FILE_SEARCH_PATHS_KEY,
@@ -25,12 +33,17 @@ import {
   conceptPreferencesWrites,
   moveConceptPreferencesSupportPathDown,
   moveConceptPreferencesSupportPathUp,
+  parseCrosshairSize,
+  parsePickboxSize,
   parseRecoverySeconds,
   removeConceptPreferencesSupportPath,
   resetConceptWorkspace,
   withConceptPreferencesAutoSave,
+  withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFormatNotice,
+  withConceptPreferencesGrid,
   withConceptPreferencesLargeToolIcons,
+  withConceptPreferencesPickboxSizeText,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
   withConceptPreferencesSupportPaths,
@@ -50,6 +63,9 @@ function makeSettings(overrides = {}) {
     zoomWheel: false,
     formatNoticeEnabled: true,
     supportPaths: Object.freeze(['/opt/a']),
+    grid: true,
+    crosshairSize: 60,
+    pickboxSize: 12,
     ...overrides,
   });
 }
@@ -60,22 +76,34 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     zoomWheel: true,
     formatNoticeEnabled: false,
     supportFileSearchPaths: [' /opt/a ', '/opt/b'],
+    grid: true,
+    crosshairPercent: 60,
+    pickboxSize: 12,
   }), {
     recoverySeconds: 90,
     zoomWheel: true,
     formatNoticeEnabled: false,
     supportPaths: ['/opt/a', '/opt/b'],
+    grid: true,
+    crosshairSize: 60,
+    pickboxSize: 12,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: 0,
     zoomWheel: false,
     formatNoticeEnabled: true,
     supportFileSearchPaths: [],
+    grid: false,
+    crosshairPercent: 100,
+    pickboxSize: 50,
   }), {
     recoverySeconds: 0,
     zoomWheel: false,
     formatNoticeEnabled: true,
     supportPaths: [],
+    grid: false,
+    crosshairSize: 100,
+    pickboxSize: 50,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: RECOVERY_SECONDS_MAX,
@@ -85,6 +113,9 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     zoomWheel: false,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSize: null,
+    pickboxSize: null,
   });
   for (const invalid of [-1, 3601, 1.5, 'abc', null, true]) {
     assert.equal(
@@ -105,6 +136,29 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
       null,
       `formatNoticeEnabled ${String(invalid)} is not the boolean wire shape`,
     );
+    assert.equal(
+      conceptPreferencesSettingsFrom({ grid: invalid }).grid,
+      null,
+      `grid ${String(invalid)} is not the boolean wire shape`,
+    );
+  }
+  // The crosshair value is read from `crosshairPercent`, in whole 1..100.
+  for (const invalid of [0, 101, 1.5, -1, '60', null, true]) {
+    assert.equal(
+      conceptPreferencesSettingsFrom({ crosshairPercent: invalid }).crosshairSize,
+      null,
+      `crosshairPercent ${String(invalid)} is not reported as a valid size`,
+    );
+  }
+  assert.equal(conceptPreferencesSettingsFrom({ crosshairSize: 60 }).crosshairSize, null,
+    'the read snapshot uses crosshairPercent, not the write key');
+  // The pickbox value is read from `pickboxSize`, in whole 1..50.
+  for (const invalid of [0, 51, 2.5, -1, '12', null, true]) {
+    assert.equal(
+      conceptPreferencesSettingsFrom({ pickboxSize: invalid }).pickboxSize,
+      null,
+      `pickboxSize ${String(invalid)} is not reported as a valid size`,
+    );
   }
   // A malformed or absent path list stays unavailable, never a fabricated [].
   for (const invalid of [undefined, null, 'x', 1, true, {}, ['/ok', 2], [''], ['/bad\nline']]) {
@@ -119,7 +173,32 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSize: null,
+    pickboxSize: null,
   });
+});
+
+test('drawing-aid sizes parse as whole bounded values', () => {
+  assert.equal(CROSSHAIR_SIZE_MIN, 1);
+  assert.equal(CROSSHAIR_SIZE_MAX, 100);
+  assert.equal(PICKBOX_SIZE_MIN, 1);
+  assert.equal(PICKBOX_SIZE_MAX, 50);
+  assert.equal(CROSSHAIR_PERCENT_FIELD, 'crosshairPercent');
+  assert.equal(CROSSHAIR_SIZE_SETTING, 'crosshairSize');
+  assert.equal(PICKBOX_SIZE_SETTING, 'pickboxSize');
+  assert.equal(GRID_SETTING, 'grid');
+  assert.equal(parseCrosshairSize('1'), 1);
+  assert.equal(parseCrosshairSize(' 100 '), 100);
+  assert.equal(parseCrosshairSize('060'), 60);
+  for (const invalid of ['', ' ', '0', '-1', '101', '1.5', '1e2', 'abc', 'NaN']) {
+    assert.equal(parseCrosshairSize(invalid), null, `crosshair ${JSON.stringify(invalid)} is refused`);
+  }
+  assert.equal(parsePickboxSize('1'), 1);
+  assert.equal(parsePickboxSize('50'), 50);
+  for (const invalid of ['', ' ', '0', '-1', '51', '1.5', '1e1', 'abc', 'NaN']) {
+    assert.equal(parsePickboxSize(invalid), null, `pickbox ${JSON.stringify(invalid)} is refused`);
+  }
 });
 
 test('recovery seconds parsing enforces the 0..3600 integer range', () => {
@@ -141,6 +220,9 @@ test('the draft seeds from real settings and only changed keys become writes', (
     zoomWheel: false,
     formatNoticeEnabled: true,
     supportPaths: ['/opt/a'],
+    grid: true,
+    crosshairSizeText: '60',
+    pickboxSizeText: '12',
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -200,6 +282,9 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSize: null,
+    pickboxSize: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.deepEqual(draft, {
@@ -208,12 +293,18 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSizeText: null,
+    pickboxSizeText: null,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
   assert.equal(withConceptPreferencesZoomWheel(draft, true), draft);
   assert.equal(withConceptPreferencesFormatNotice(draft, true), draft);
   assert.equal(withConceptPreferencesSupportPaths(draft, ['/opt/a']), draft);
+  assert.equal(withConceptPreferencesGrid(draft, true), draft);
+  assert.equal(withConceptPreferencesCrosshairSizeText(draft, '60'), draft);
+  assert.equal(withConceptPreferencesPickboxSizeText(draft, '12'), draft);
   assert.deepEqual(addConceptPreferencesSupportPath(draft, '/opt/a'), { draft, error: null });
   assert.equal(removeConceptPreferencesSupportPath(draft, 0), draft);
   assert.equal(moveConceptPreferencesSupportPathUp(draft, 0), draft);
@@ -318,6 +409,9 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       zoomWheel: true,
       formatNoticeEnabled: false,
       supportPaths: ['/opt/x', '/opt/y'],
+      grid: true,
+      crosshairSizeText: '60',
+      pickboxSizeText: '12',
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -334,6 +428,9 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     zoomWheel: true,
     formatNoticeEnabled: false,
     supportPaths: ['/opt/a', '/opt/b'],
+    grid: true,
+    crosshairSizeText: '60',
+    pickboxSizeText: '12',
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -341,6 +438,9 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     zoomWheel: true,
     formatNoticeEnabled: false,
     supportPaths: ['/opt/a', '/opt/b'],
+    grid: true,
+    crosshairSizeText: '60',
+    pickboxSizeText: '12',
   });
 });
 
@@ -471,23 +571,33 @@ test('Preferences reads settings on open and writes each changed key through cad
 
   assert.match(draftSource, /export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';/);
   assert.match(draftSource, /export const ZOOM_WHEEL_SETTING = 'zoomWheel';/);
+  assert.match(draftSource, /export const GRID_SETTING = 'grid';/);
+  assert.match(draftSource, /export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';/);
+  assert.match(draftSource, /export const PICKBOX_SIZE_SETTING = 'pickboxSize';/);
+  assert.match(draftSource, /export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';/);
   assert.match(draftSource, /snapshot\?\.\[RECOVERY_INTERVAL_SETTING\]/);
   assert.match(draftSource, /snapshot\?\.\[ZOOM_WHEEL_SETTING\]/);
   assert.match(draftSource, /snapshot\?\.\[FORMAT_NOTICE_SETTING\]/);
   assert.match(draftSource, /typeof zoom === 'boolean' \? zoom : null/);
   assert.match(draftSource, /typeof notice === 'boolean' \? notice : null/);
   assert.match(draftSource, /supportPathsSettingFrom\(snapshot\)/);
+  assert.match(draftSource, /snapshot\?\.\[CROSSHAIR_PERCENT_FIELD\]/);
+  assert.match(draftSource, /snapshot\?\.\[PICKBOX_SIZE_SETTING\]/);
+  assert.match(draftSource, /snapshot\?\.\[GRID_SETTING\]/);
   assert.match(draftSource, /value: seconds/);
   assert.match(draftSource, /value: draft\.zoomWheel/);
   assert.match(draftSource, /value: draft\.formatNoticeEnabled/);
   assert.match(draftSource, /value: supportPathsPayload\(draft\.supportPaths\)/);
+  assert.match(draftSource, /value: draft\.grid/);
+  assert.match(draftSource, /value: crosshair/);
+  assert.match(draftSource, /value: pickbox/);
   assert.doesNotMatch(draftSource, /invoke\(|localStorage|sessionStorage/);
 });
 
 test('General auto-save, format notice and Compatibility wheel are real controls; unrelated rows stay disabled', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const general = source.slice(source.indexOf('function GeneralPage'), source.indexOf('function GraphicsPage'));
-  const compatibility = source.slice(source.indexOf('function CompatibilityPage'), source.indexOf('function DrawingPage'));
+  const compatibility = source.slice(source.indexOf('function CompatibilityPage'), source.indexOf('function GeneralPage'));
 
   assert.match(general, /id="concept-preferences-auto-save"/);
   assert.match(general, /checked=\{conceptPreferencesAutoSaveEnabled\(draft\)\}/);

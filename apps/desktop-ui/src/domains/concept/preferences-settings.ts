@@ -16,6 +16,9 @@ import {
   sameSupportPaths,
 } from '../../options/options-files.ts';
 import {
+  CROSSHAIR_SIZE_SETTING,
+  GRID_SETTING,
+  PICKBOX_SIZE_SETTING,
   RECOVERY_INTERVAL_SETTING,
   ZOOM_WHEEL_SETTING,
   conceptPreferencesSettingsFrom,
@@ -48,6 +51,14 @@ export function conceptPreferenceWriteVisible(
       const actual = supportPathsSettingFrom(settings);
       return actual !== null && sameSupportPaths(actual, write.value);
     }
+    case GRID_SETTING: {
+      const value = settings?.[GRID_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case CROSSHAIR_SIZE_SETTING:
+      return mapped.crosshairSize === write.value;
+    case PICKBOX_SIZE_SETTING:
+      return mapped.pickboxSize === write.value;
     default:
       return false;
   }

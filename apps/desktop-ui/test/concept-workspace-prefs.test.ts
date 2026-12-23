@@ -34,7 +34,15 @@ import {
 } from '../src/domains/concept/toolbar-prefs.ts';
 
 const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bstub\b|参考实现/i;
-const NO_SETTINGS = Object.freeze({ recoverySeconds: null, zoomWheel: null });
+const NO_SETTINGS = Object.freeze({
+  recoverySeconds: null,
+  zoomWheel: null,
+  formatNoticeEnabled: null,
+  supportPaths: null,
+  grid: null,
+  crosshairSize: null,
+  pickboxSize: null,
+});
 
 function restoreDefaults() {
   resetConceptToolbarVisibility();
@@ -136,6 +144,9 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     zoomWheel: true,
     formatNoticeEnabled: false,
     supportPaths: ['/opt/support'],
+    grid: null,
+    crosshairSizeText: null,
+    pickboxSizeText: null,
   });
   off();
   restoreDefaults();

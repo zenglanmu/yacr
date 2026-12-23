@@ -52,6 +52,9 @@ const NO_SETTINGS = Object.freeze({
   zoomWheel: null,
   formatNoticeEnabled: null,
   supportPaths: null,
+  grid: null,
+  crosshairSize: null,
+  pickboxSize: null,
 });
 
 async function fixture() {
@@ -95,6 +98,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSizeText: null,
+    pickboxSizeText: null,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
@@ -103,6 +109,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSizeText: null,
+    pickboxSizeText: null,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
     largeToolIcons: true,
@@ -110,6 +119,9 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSizeText: null,
+    pickboxSizeText: null,
   });
   restoreDefaults();
 });
@@ -157,6 +169,9 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     zoomWheel: null,
     formatNoticeEnabled: null,
     supportPaths: null,
+    grid: null,
+    crosshairSizeText: null,
+    pickboxSizeText: null,
   });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();
@@ -325,6 +340,7 @@ test('the new Preferences files avoid product branding and development wording',
     'domains/concept/preferences-settings.ts',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesDrawingPage.tsx',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
     'domains/concept/ConceptShortcutsPage.tsx',
     'domains/concept/shortcut-defaults.ts',

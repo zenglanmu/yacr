@@ -17,6 +17,13 @@
 // whole-second value in 0..3600. Showing whole minutes would round a stored
 // value such as 90 seconds; exact seconds keeps the displayed value and the
 // persisted value identical.
+//
+// The Drawing page edits three real drawing-aid settings: `grid` (boolean),
+// `crosshairSize` (whole percent, 1..100) and `pickboxSize` (whole pixels,
+// 1..50). `cad_settings` reports the crosshair value under the read field
+// `crosshairPercent`, while `cad_set_setting` accepts it under the write key
+// `crosshairSize`; the draft stores the text the user sees and the plan writes
+// the write keys only.
 import {
   conceptToolbarPrefsSnapshot,
   resetConceptToolbarVisibility,
@@ -43,9 +50,23 @@ export { SUPPORT_FILE_SEARCH_PATHS_KEY };
 /** The real settings keys this window reads and writes. */
 export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';
 export const ZOOM_WHEEL_SETTING = 'zoomWheel';
+export const GRID_SETTING = 'grid';
+export const CROSSHAIR_SIZE_SETTING = 'crosshairSize';
+export const PICKBOX_SIZE_SETTING = 'pickboxSize';
+
+/** The read field `cad_settings` reports the crosshair size under. */
+export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
 
 /** Recovery snapshot ceiling, in seconds (the host key's inclusive maximum). */
 export const RECOVERY_SECONDS_MAX = 3600;
+
+/** Crosshair span in whole percent (the Options field's inclusive range). */
+export const CROSSHAIR_SIZE_MIN = 1;
+export const CROSSHAIR_SIZE_MAX = 100;
+
+/** Pickbox size in whole pixels (the Options field's inclusive range). */
+export const PICKBOX_SIZE_MIN = 1;
+export const PICKBOX_SIZE_MAX = 50;
 
 /** The interval staged when auto-save is checked while it is currently off. */
 export const DEFAULT_RECOVERY_SECONDS = 300;
@@ -60,6 +81,12 @@ export interface ConceptPreferencesSettings {
   readonly formatNoticeEnabled: boolean | null;
   /** `supportFileSearchPaths` in order, or `null` when not reported. */
   readonly supportPaths: readonly string[] | null;
+  /** `grid` as a boolean, or `null` when not reported. */
+  readonly grid: boolean | null;
+  /** `crosshairPercent` as whole percent 1..100, or `null` when not reported. */
+  readonly crosshairSize: number | null;
+  /** `pickboxSize` as whole pixels 1..50, or `null` when not reported. */
+  readonly pickboxSize: number | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -83,6 +110,21 @@ export type ConceptPreferenceWrite =
     readonly field: typeof SUPPORT_FILE_SEARCH_PATHS_KEY;
     readonly key: typeof SUPPORT_FILE_SEARCH_PATHS_KEY;
     readonly value: string[];
+  }
+  | {
+    readonly field: typeof GRID_SETTING;
+    readonly key: typeof GRID_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof CROSSHAIR_SIZE_SETTING;
+    readonly key: typeof CROSSHAIR_SIZE_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof PICKBOX_SIZE_SETTING;
+    readonly key: typeof PICKBOX_SIZE_SETTING;
+    readonly value: number;
   };
 
 /** The staged edits of one window session. */
@@ -93,12 +135,22 @@ export interface ConceptPreferencesDraft {
   readonly zoomWheel: boolean | null;
   readonly formatNoticeEnabled: boolean | null;
   readonly supportPaths: readonly string[] | null;
+  /** Staged grid checkbox, or `null` when the host did not report the key. */
+  readonly grid: boolean | null;
+  /** Exact percent text, or `null` when the host did not report the key. */
+  readonly crosshairSizeText: string | null;
+  /** Exact pixel text, or `null` when the host did not report the key. */
+  readonly pickboxSizeText: string | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
 export interface ConceptPreferencesPlan {
   readonly writes: readonly ConceptPreferenceWrite[];
-  readonly error: 'invalid_recovery_seconds' | null;
+  readonly error:
+    | 'invalid_recovery_seconds'
+    | 'invalid_crosshair_size'
+    | 'invalid_pickbox_size'
+    | null;
 }
 
 /** The result of staging one path add. */
@@ -113,6 +165,9 @@ export interface ConceptPreferencesStagedSettings {
   readonly zoomWheel: boolean | null;
   readonly formatNoticeEnabled: boolean | null;
   readonly supportPaths: readonly string[] | null;
+  readonly grid: boolean | null;
+  readonly crosshairSizeText: string | null;
+  readonly pickboxSizeText: string | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
@@ -132,6 +187,39 @@ function settingsRecoverySeconds(value: unknown): number | null {
   }
   if (typeof value === 'string') return parseRecoverySeconds(value);
   return null;
+}
+
+function parseBoundedIntegerText(
+  text: string,
+  min: number,
+  max: number,
+): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) return null;
+  if (value < min || value > max) return null;
+  return value;
+}
+
+/** Parse the crosshair size text as a whole percent in 1..100. */
+export function parseCrosshairSize(text: string): number | null {
+  return parseBoundedIntegerText(text, CROSSHAIR_SIZE_MIN, CROSSHAIR_SIZE_MAX);
+}
+
+/** Parse the pickbox size text as whole pixels in 1..50. */
+export function parsePickboxSize(text: string): number | null {
+  return parseBoundedIntegerText(text, PICKBOX_SIZE_MIN, PICKBOX_SIZE_MAX);
+}
+
+function settingsBoundedInteger(
+  value: unknown,
+  min: number,
+  max: number,
+): number | null {
+  if (typeof value !== 'number') return null;
+  if (!Number.isInteger(value) || value < min || value > max) return null;
+  return value;
 }
 
 function frozenSupportPaths(
@@ -156,11 +244,21 @@ export function conceptPreferencesSettingsFrom(
   const recoverySeconds = settingsRecoverySeconds(snapshot?.[RECOVERY_INTERVAL_SETTING]);
   const zoom = snapshot?.[ZOOM_WHEEL_SETTING];
   const notice = snapshot?.[FORMAT_NOTICE_SETTING];
+  const grid = snapshot?.[GRID_SETTING];
+  const crosshair = snapshot?.[CROSSHAIR_PERCENT_FIELD];
+  const pickbox = snapshot?.[PICKBOX_SIZE_SETTING];
   return Object.freeze({
     recoverySeconds,
     zoomWheel: typeof zoom === 'boolean' ? zoom : null,
     formatNoticeEnabled: typeof notice === 'boolean' ? notice : null,
     supportPaths: frozenSupportPaths(supportPathsSettingFrom(snapshot)),
+    grid: typeof grid === 'boolean' ? grid : null,
+    crosshairSize: settingsBoundedInteger(
+      crosshair,
+      CROSSHAIR_SIZE_MIN,
+      CROSSHAIR_SIZE_MAX,
+    ),
+    pickboxSize: settingsBoundedInteger(pickbox, PICKBOX_SIZE_MIN, PICKBOX_SIZE_MAX),
   });
 }
 
@@ -175,6 +273,13 @@ export function conceptPreferencesDraftFrom(
     zoomWheel: settings.zoomWheel,
     formatNoticeEnabled: settings.formatNoticeEnabled,
     supportPaths: frozenSupportPaths(settings.supportPaths),
+    grid: settings.grid ?? null,
+    crosshairSizeText: settings.crosshairSize === null || settings.crosshairSize === undefined
+      ? null
+      : String(settings.crosshairSize),
+    pickboxSizeText: settings.pickboxSize === null || settings.pickboxSize === undefined
+      ? null
+      : String(settings.pickboxSize),
   });
 }
 
@@ -186,11 +291,21 @@ export function withConceptPreferencesSettings(
   const recoverySecondsText = settings.recoverySeconds === null
     ? null
     : String(settings.recoverySeconds);
+  const grid = settings.grid ?? null;
+  const crosshairSizeText = settings.crosshairSize === null || settings.crosshairSize === undefined
+    ? null
+    : String(settings.crosshairSize);
+  const pickboxSizeText = settings.pickboxSize === null || settings.pickboxSize === undefined
+    ? null
+    : String(settings.pickboxSize);
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
     && draft.formatNoticeEnabled === settings.formatNoticeEnabled
     && optionalSupportPathsEqual(draft.supportPaths, settings.supportPaths)
+    && draft.grid === grid
+    && draft.crosshairSizeText === crosshairSizeText
+    && draft.pickboxSizeText === pickboxSizeText
   ) {
     return draft;
   }
@@ -200,6 +315,9 @@ export function withConceptPreferencesSettings(
     zoomWheel: settings.zoomWheel,
     formatNoticeEnabled: settings.formatNoticeEnabled,
     supportPaths: frozenSupportPaths(settings.supportPaths),
+    grid,
+    crosshairSizeText,
+    pickboxSizeText,
   });
 }
 
@@ -264,6 +382,33 @@ export function withConceptPreferencesFormatNotice(
 ): ConceptPreferencesDraft {
   if (draft.formatNoticeEnabled === null || draft.formatNoticeEnabled === value) return draft;
   return Object.freeze({ ...draft, formatNoticeEnabled: value });
+}
+
+/** Stage the Drawing grid checkbox; unavailable stays untouched. */
+export function withConceptPreferencesGrid(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.grid === null || draft.grid === value) return draft;
+  return Object.freeze({ ...draft, grid: value });
+}
+
+/** Stage the exact crosshair-size text; unavailable stays untouched. */
+export function withConceptPreferencesCrosshairSizeText(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.crosshairSizeText === null || draft.crosshairSizeText === value) return draft;
+  return Object.freeze({ ...draft, crosshairSizeText: value });
+}
+
+/** Stage the exact pickbox-size text; unavailable stays untouched. */
+export function withConceptPreferencesPickboxSizeText(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.pickboxSizeText === null || draft.pickboxSizeText === value) return draft;
+  return Object.freeze({ ...draft, pickboxSizeText: value });
 }
 
 function replaceSupportPaths(
@@ -374,6 +519,35 @@ export function conceptPreferencesWrites(
       value: supportPathsPayload(draft.supportPaths),
     });
   }
+  if (
+    baseline.grid !== null
+    && draft.grid !== null
+    && draft.grid !== baseline.grid
+  ) {
+    writes.push({ field: GRID_SETTING, key: GRID_SETTING, value: draft.grid });
+  }
+  if (baseline.crosshairSize !== null && draft.crosshairSizeText !== null) {
+    const crosshair = parseCrosshairSize(draft.crosshairSizeText);
+    if (crosshair === null) return { writes: [], error: 'invalid_crosshair_size' };
+    if (crosshair !== baseline.crosshairSize) {
+      writes.push({
+        field: CROSSHAIR_SIZE_SETTING,
+        key: CROSSHAIR_SIZE_SETTING,
+        value: crosshair,
+      });
+    }
+  }
+  if (baseline.pickboxSize !== null && draft.pickboxSizeText !== null) {
+    const pickbox = parsePickboxSize(draft.pickboxSizeText);
+    if (pickbox === null) return { writes: [], error: 'invalid_pickbox_size' };
+    if (pickbox !== baseline.pickboxSize) {
+      writes.push({
+        field: PICKBOX_SIZE_SETTING,
+        key: PICKBOX_SIZE_SETTING,
+        value: pickbox,
+      });
+    }
+  }
   return { writes, error: null };
 }
 
@@ -415,5 +589,8 @@ export function resetConceptWorkspace(
     zoomWheel: keep.zoomWheel ?? null,
     formatNoticeEnabled: keep.formatNoticeEnabled ?? null,
     supportPaths: frozenSupportPaths(keep.supportPaths),
+    grid: keep.grid ?? null,
+    crosshairSizeText: keep.crosshairSizeText ?? null,
+    pickboxSizeText: keep.pickboxSizeText ?? null,
   });
 }
