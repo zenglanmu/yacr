@@ -494,6 +494,10 @@ test('pointer write failures keep the draft and Cancel discards it', async () =>
 
 test('Preferences > Drawing renders the pointer and navigation group with real controls', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
+  const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
+  const helpersView = await readModule('domains/concept/DrawingPreferencesHelpers.tsx');
+  const selection = await readModule('domains/concept/DrawingPreferencesSelection.tsx');
+  const pointerView = await readModule('domains/concept/DrawingPreferencesPointer.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
@@ -503,22 +507,23 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const pointerSource = await readModule('domains/concept/preferences-draft-pointer.ts');
 
-  assert.match(page, /concept\.preferences\.drawing\.pointer_navigation/);
+  assert.match(pointerView, /export function DrawingPreferencesPointer\(/);
+  assert.match(pointerView, /concept\.preferences\.drawing\.pointer_navigation/);
 
   const switches = [
     ['concept-preferences-left-drag-pans', 'leftDragPans', 'leftDragPansAvailable', 'leftDragPansTitle', 'onLeftDragPans', 'LeftDragPans', 'leftDragPans', 'LEFT_DRAG_PANS_SETTING'],
     ['concept-preferences-pinch-switch-channel', 'pinchSwitchChannel', 'pinchSwitchChannelAvailable', 'pinchSwitchChannelTitle', 'onPinchSwitchChannel', 'PinchSwitchChannel', 'pinchSwitchChannel', 'PINCH_SWITCH_CHANNEL_SETTING'],
   ];
   for (const [id, field, available, title, handler, helper, key, constant] of switches) {
-    assert.match(page, new RegExp(`id="${id}"`));
-    assert.match(page, new RegExp(`htmlFor="${id}"`));
-    assert.match(page, new RegExp(`const ${available} = settingsReady && draft\\.${field} !== null;`));
-    assert.match(page, new RegExp(`checked=\\{draft\\.${field} === true\\}`));
-    assert.match(page, new RegExp(`disabled=\\{!${available} \\|\\| busy\\}`));
-    assert.match(page, new RegExp(`title=\\{${title}\\}`));
-    assert.match(page, new RegExp(`onChange=\\{event => ${handler}\\(event\\.target\\.checked\\)\\}`));
-    assert.match(page, new RegExp(`options\\.field\\.${key}`));
-    assert.match(page, new RegExp(`options\\.help\\.${key}`));
+    assert.match(pointerView, new RegExp(`id="${id}"`));
+    assert.match(pointerView, new RegExp(`htmlFor="${id}"`));
+    assert.match(pointerView, new RegExp(`const ${available} = settingsReady && draft\\.${field} !== null;`));
+    assert.match(pointerView, new RegExp(`checked=\\{draft\\.${field} === true\\}`));
+    assert.match(pointerView, new RegExp(`disabled=\\{!${available} \\|\\| busy\\}`));
+    assert.match(pointerView, new RegExp(`title=\\{${title}\\}`));
+    assert.match(pointerView, new RegExp(`onChange=\\{event => ${handler}\\(event\\.target\\.checked\\)\\}`));
+    assert.match(pointerView, new RegExp(`options\\.field\\.${key}`));
+    assert.match(pointerView, new RegExp(`options\\.help\\.${key}`));
     assert.match(dialog, new RegExp(`${handler}=\\{controls\\.${handler}\\}`));
     assert.match(dialog, new RegExp(`${handler}: value => setDraft\\(current => withConceptPreferences${helper}\\(current, value\\)\\)`));
     assert.match(dialog, new RegExp(`withConceptPreferences${helper},`));
@@ -581,21 +586,21 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     },
   ];
   for (const row of numbers) {
-    assert.match(page, new RegExp(`id="${row.id}"`));
-    assert.match(page, new RegExp(`htmlFor="${row.id}"`));
-    assert.match(page, new RegExp(`const ${row.available} = settingsReady && draft\\.${row.field} !== null;`));
-    assert.match(page, new RegExp(`const ${row.title} = ${row.available}\\s*\\?\\s*t\\('${row.help.replace(/\./g, '\\.')}'\\)\\s*:\\s*unavailable\\(t\\);`));
-    assert.match(page, new RegExp(`aria-label=\\{t\\('${row.label.replace(/\./g, '\\.')}'\\)\\}`));
-    assert.match(page, new RegExp(`min=\\{${row.min}\\}`));
-    assert.match(page, new RegExp(`max=\\{${row.max}\\}`));
-    assert.match(page, new RegExp(row.step.replace(/[{}]/g, '\\$&')));
-    assert.match(page, new RegExp(`value=\\{draft\\.${row.field} \\?\\? ''\\}`));
-    assert.match(page, new RegExp(`disabled=\\{!${row.available} \\|\\| busy\\}`));
-    assert.match(page, new RegExp(`title=\\{${row.title}\\}`));
-    assert.match(page, new RegExp(`onChange=\\{event => ${row.handler}\\(event\\.target\\.value\\)\\}`));
-    assert.match(page, new RegExp(`options\\.field\\.${row.label.split('.').pop()}`));
-    assert.match(page, new RegExp(`options\\.help\\.${row.help.split('.').pop()}`));
-    assert.match(page, new RegExp(row.unit.replace(/\./g, '\\.')));
+    assert.match(pointerView, new RegExp(`id="${row.id}"`));
+    assert.match(pointerView, new RegExp(`htmlFor="${row.id}"`));
+    assert.match(pointerView, new RegExp(`const ${row.available} = settingsReady && draft\\.${row.field} !== null;`));
+    assert.match(pointerView, new RegExp(`const ${row.title} = ${row.available}\\s*\\?\\s*t\\('${row.help.replace(/\./g, '\\.')}'\\)\\s*:\\s*unavailable\\(t\\);`));
+    assert.match(pointerView, new RegExp(`aria-label=\\{t\\('${row.label.replace(/\./g, '\\.')}'\\)\\}`));
+    assert.match(pointerView, new RegExp(`min=\\{${row.min}\\}`));
+    assert.match(pointerView, new RegExp(`max=\\{${row.max}\\}`));
+    assert.match(pointerView, new RegExp(row.step.replace(/[{}]/g, '\\$&')));
+    assert.match(pointerView, new RegExp(`value=\\{draft\\.${row.field} \\?\\? ''\\}`));
+    assert.match(pointerView, new RegExp(`disabled=\\{!${row.available} \\|\\| busy\\}`));
+    assert.match(pointerView, new RegExp(`title=\\{${row.title}\\}`));
+    assert.match(pointerView, new RegExp(`onChange=\\{event => ${row.handler}\\(event\\.target\\.value\\)\\}`));
+    assert.match(pointerView, new RegExp(`options\\.field\\.${row.label.split('.').pop()}`));
+    assert.match(pointerView, new RegExp(`options\\.help\\.${row.help.split('.').pop()}`));
+    assert.match(pointerView, new RegExp(row.unit.replace(/\./g, '\\.')));
     assert.match(dialog, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
     assert.match(dialog, new RegExp(`${row.handler}: value => setDraft\\(current => withConceptPreferences${row.helper}\\(current, value\\)\\)`));
     assert.match(dialog, new RegExp(`withConceptPreferences${row.helper},`));
@@ -609,23 +614,28 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   }
 
   // The pointer group sits after the selection/grip group and before disabled rows.
-  const groupStart = page.indexOf('concept.preferences.drawing.pointer_navigation');
+  const mountStart = page.indexOf('<DrawingPreferencesPointer');
   const groupEnd = page.indexOf('concept.preferences.drawing.click_style');
-  assert.ok(groupStart > page.indexOf('concept.preferences.drawing.selection_grips_snap'));
-  assert.ok(groupEnd > groupStart);
-  const group = page.slice(groupStart, groupEnd);
+  assert.ok(mountStart > page.indexOf('<DrawingPreferencesSelection'));
+  assert.ok(groupEnd > mountStart);
+  const groupStart = pointerView.indexOf('concept.preferences.drawing.pointer_navigation');
+  assert.ok(groupStart > 0, 'the pointer group title lives in the display view');
+  const group = pointerView.slice(groupStart);
   assert.doesNotMatch(group, /readOnly/, 'the pointer controls are editable when available');
   assert.match(group, /concept-preferences__row/);
   assert.match(group, /concept-preferences__inline/);
   assert.match(group, /concept-preferences__input/);
   assert.match(group, /concept-preferences__unit/);
-  assert.doesNotMatch(page, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
-  assert.doesNotMatch(page, /cad_command|cad_status|submitCommand/);
+  for (const source of [page, grid, helpersView, selection, pointerView]) {
+    assert.doesNotMatch(source, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
+    assert.doesNotMatch(source, /cad_command|cad_status|submitCommand/);
+  }
   assert.doesNotMatch(pointerSource, /invoke\(|writeSetting|readSettings|localStorage|sessionStorage|useState|useEffect|useRef|react/);
   assert.doesNotMatch(transitions, /invoke\(|writeSetting|readSettings|localStorage|sessionStorage|useState|useEffect|useRef/);
   assert.doesNotMatch(settingsSource, /localStorage|sessionStorage/);
 
   // Existing Drawing controls and disabled official rows stay rendered.
+  const drawingSource = [grid, helpersView, selection, pointerView, page].join('\n');
   for (const id of [
     'concept-preferences-show-grid',
     'concept-preferences-crosshair-size',
@@ -649,7 +659,7 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
     'concept-preferences-disable-prepick',
     'concept-preferences-rotation-grips',
   ]) {
-    assert.match(page, new RegExp(`id="${id}"`));
+    assert.match(drawingSource, new RegExp(`id="${id}"`));
   }
   assert.match(page, /title=\{unavailable\(t\)\}/);
 
@@ -694,6 +704,14 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   const plans = [draft, draftSettings, defaults, transitions, pointerSource].join('\n');
   assert.doesNotMatch(plans, /invoke\(|localStorage|sessionStorage/);
   assert.ok(page.split('\n').length < 1000, 'the Drawing page stays under the code-file ceiling');
+  for (const [name, source] of [
+    ['DrawingPreferencesGrid.tsx', grid],
+    ['DrawingPreferencesHelpers.tsx', helpersView],
+    ['DrawingPreferencesSelection.tsx', selection],
+    ['DrawingPreferencesPointer.tsx', pointerView],
+  ]) {
+    assert.ok(source.split('\n').length < 1000, `${name} stays under the code-file ceiling`);
+  }
   assert.ok(draft.split('\n').length < 700, 'the draft stays below its split target');
   assert.ok(defaults.split('\n').length < 1000, 'the defaults helper stays under the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions stay under the code-file ceiling');
@@ -758,6 +776,10 @@ test('pointer copy and CSS are bilingual, placeholder-matched and unbranded', as
     'domains/concept/preferences-draft-pointer.ts',
     'domains/concept/preferences-draft-settings.ts',
     'domains/concept/ConceptPreferencesDrawingPage.tsx',
+    'domains/concept/DrawingPreferencesGrid.tsx',
+    'domains/concept/DrawingPreferencesHelpers.tsx',
+    'domains/concept/DrawingPreferencesSelection.tsx',
+    'domains/concept/DrawingPreferencesPointer.tsx',
     'domains/concept/preferences-draft-defaults.ts',
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-settings.ts',

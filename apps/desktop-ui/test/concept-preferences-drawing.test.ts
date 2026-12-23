@@ -599,34 +599,36 @@ test('a refused or unsettled drawing write keeps the draft and never fakes succe
 
 test('Preferences > Drawing renders real grid and cursor controls beside the disabled rows', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
+  const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
 
   assert.match(page, /export function ConceptPreferencesDrawingPage\(/);
-  assert.match(page, /id="concept-preferences-show-grid"/);
-  assert.match(page, /type="checkbox"/);
-  assert.match(page, /checked=\{draft\.grid === true\}/);
-  assert.match(page, /disabled=\{!gridAvailable \|\| busy\}/);
-  assert.match(page, /onChange=\{event => onGrid\(event\.target\.checked\)\}/);
-  assert.match(page, /id="concept-preferences-crosshair-size"/);
-  assert.match(page, /id="concept-preferences-pickbox-size"/);
-  assert.match(page, /type="number"/);
-  assert.match(page, /min=\{CROSSHAIR_SIZE_MIN\}[\s\S]{0,80}max=\{CROSSHAIR_SIZE_MAX\}/);
-  assert.match(page, /min=\{PICKBOX_SIZE_MIN\}[\s\S]{0,80}max=\{PICKBOX_SIZE_MAX\}/);
-  assert.match(page, /value=\{draft\.crosshairSizeText \?\? ''\}/);
-  assert.match(page, /value=\{draft\.pickboxSizeText \?\? ''\}/);
-  assert.match(page, /disabled=\{!crosshairAvailable \|\| busy\}/);
-  assert.match(page, /disabled=\{!pickboxAvailable \|\| busy\}/);
-  assert.match(page, /onChange=\{event => onCrosshairSizeText\(event\.target\.value\)\}/);
-  assert.match(page, /onChange=\{event => onPickboxSizeText\(event\.target\.value\)\}/);
-  assert.match(page, /concept\.preferences\.drawing\.cursor_grid/);
-  assert.match(page, /concept\.preferences\.drawing\.show_grid/);
-  assert.match(page, /concept\.preferences\.drawing\.crosshair_size/);
-  assert.match(page, /concept\.preferences\.drawing\.pickbox_size/);
-  assert.match(page, /concept\.preferences\.drawing\.cursor_grid_hint/);
-  assert.match(page, /options\.unit\.percent/);
-  assert.match(page, /options\.unit\.pixel/);
-  assert.match(page, /aria-label=\{t\('concept\.preferences\.drawing\.crosshair_size'\)\}/);
-  assert.match(page, /aria-label=\{t\('concept\.preferences\.drawing\.pickbox_size'\)\}/);
+  assert.match(grid, /export function DrawingPreferencesGrid\(/);
+  assert.match(grid, /id="concept-preferences-show-grid"/);
+  assert.match(grid, /type="checkbox"/);
+  assert.match(grid, /checked=\{draft\.grid === true\}/);
+  assert.match(grid, /disabled=\{!gridAvailable \|\| busy\}/);
+  assert.match(grid, /onChange=\{event => onGrid\(event\.target\.checked\)\}/);
+  assert.match(grid, /id="concept-preferences-crosshair-size"/);
+  assert.match(grid, /id="concept-preferences-pickbox-size"/);
+  assert.match(grid, /type="number"/);
+  assert.match(grid, /min=\{CROSSHAIR_SIZE_MIN\}[\s\S]{0,80}max=\{CROSSHAIR_SIZE_MAX\}/);
+  assert.match(grid, /min=\{PICKBOX_SIZE_MIN\}[\s\S]{0,80}max=\{PICKBOX_SIZE_MAX\}/);
+  assert.match(grid, /value=\{draft\.crosshairSizeText \?\? ''\}/);
+  assert.match(grid, /value=\{draft\.pickboxSizeText \?\? ''\}/);
+  assert.match(grid, /disabled=\{!crosshairAvailable \|\| busy\}/);
+  assert.match(grid, /disabled=\{!pickboxAvailable \|\| busy\}/);
+  assert.match(grid, /onChange=\{event => onCrosshairSizeText\(event\.target\.value\)\}/);
+  assert.match(grid, /onChange=\{event => onPickboxSizeText\(event\.target\.value\)\}/);
+  assert.match(grid, /concept\.preferences\.drawing\.cursor_grid/);
+  assert.match(grid, /concept\.preferences\.drawing\.show_grid/);
+  assert.match(grid, /concept\.preferences\.drawing\.crosshair_size/);
+  assert.match(grid, /concept\.preferences\.drawing\.pickbox_size/);
+  assert.match(grid, /concept\.preferences\.drawing\.cursor_grid_hint/);
+  assert.match(grid, /options\.unit\.percent/);
+  assert.match(grid, /options\.unit\.pixel/);
+  assert.match(grid, /aria-label=\{t\('concept\.preferences\.drawing\.crosshair_size'\)\}/);
+  assert.match(grid, /aria-label=\{t\('concept\.preferences\.drawing\.pickbox_size'\)\}/);
 
   // The disabled official rows are kept with the neutral unavailable title.
   assert.match(page, /id="concept-preferences-crosshairs" labelKey="concept\.preferences\.drawing\.crosshairs"/);
@@ -636,12 +638,27 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
   assert.match(page, /id="concept-preferences-lasso-cw"/);
   assert.match(page, /title=\{unavailable\(t\)\}/);
 
-  const realStart = page.indexOf('concept.preferences.drawing.cursor_grid');
+  const realStart = page.indexOf('<DrawingPreferencesGrid');
   const realEnd = page.indexOf('concept.preferences.drawing.click_style');
   assert.ok(realStart > 0 && realEnd > realStart, 'the real drawing-aid group precedes the disabled rows');
   const realGroup = page.slice(realStart, realEnd);
   assert.doesNotMatch(realGroup, /readOnly/, 'the real drawing-aid controls are editable when available');
-  assert.doesNotMatch(page, /invoke\(|writeSetting|localStorage|sessionStorage/);
+  assert.ok(grid.includes('concept.preferences.drawing.cursor_grid'), 'the real grid group lives in its display view');
+  assert.ok(
+    realStart
+      < page.indexOf('<DrawingPreferencesHelpers')
+      && page.indexOf('<DrawingPreferencesHelpers')
+      < page.indexOf('<DrawingPreferencesSelection')
+      && page.indexOf('<DrawingPreferencesSelection')
+      < page.indexOf('<DrawingPreferencesPointer')
+      && page.indexOf('<DrawingPreferencesPointer') < realEnd,
+    'the live groups mount in the existing order before the disabled rows',
+  );
+  assert.doesNotMatch(grid, /readOnly/, 'the real drawing-aid controls are editable when available');
+  for (const source of [page, grid]) {
+    assert.doesNotMatch(source, /invoke\(|writeSetting|localStorage|sessionStorage/);
+    assert.doesNotMatch(source, /useState|useEffect|useRef/);
+  }
 
   assert.match(dialog, /import \{ ConceptPreferencesDrawingPage \} from '\.\/ConceptPreferencesDrawingPage\.tsx';/);
   assert.match(dialog, /<ConceptPreferencesDrawingPage/);
@@ -672,6 +689,8 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
 
 test('Preferences > Drawing wires the five Display helpers through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
+  const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
+  const helpersView = await readModule('domains/concept/DrawingPreferencesHelpers.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
@@ -682,7 +701,7 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
     await readModule('domains/concept/preferences-draft-defaults.ts'),
   ].join('\n');
 
-  assert.match(page, /concept\.preferences\.drawing\.display_helpers/);
+  assert.match(helpersView, /concept\.preferences\.drawing\.display_helpers/);
   const helpers = [
     ['concept-preferences-axes', 'axes', 'axesAvailable', 'axesTitle', 'onAxes', 'Axes'],
     [
@@ -719,35 +738,39 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
     ],
   ];
   for (const [id, field, available, title, handler] of helpers) {
-    assert.match(page, new RegExp(`id="${id}"`));
-    assert.match(page, new RegExp(`htmlFor="${id}"`));
-    assert.match(page, new RegExp(`const ${available} = settingsReady && draft\\.${field} !== null;`));
-    assert.match(page, new RegExp(`checked=\\{draft\\.${field} === true\\}`));
-    assert.match(page, new RegExp(`disabled=\\{!${available} \\|\\| busy\\}`));
-    assert.match(page, new RegExp(`title=\\{${title}\\}`));
-    assert.match(page, new RegExp(`onChange=\\{event => ${handler}\\(event\\.target\\.checked\\)\\}`));
-    assert.match(page, new RegExp(`options\\.field\\.${field}`));
-    assert.match(page, new RegExp(`options\\.help\\.${field}`));
-    assert.match(page, new RegExp(`concept-preferences__label\\$\\{${available} \\? '' : ' concept-preferences__label--disabled'\\}`));
+    assert.match(helpersView, new RegExp(`id="${id}"`));
+    assert.match(helpersView, new RegExp(`htmlFor="${id}"`));
+    assert.match(helpersView, new RegExp(`const ${available} = settingsReady && draft\\.${field} !== null;`));
+    assert.match(helpersView, new RegExp(`checked=\\{draft\\.${field} === true\\}`));
+    assert.match(helpersView, new RegExp(`disabled=\\{!${available} \\|\\| busy\\}`));
+    assert.match(helpersView, new RegExp(`title=\\{${title}\\}`));
+    assert.match(helpersView, new RegExp(`onChange=\\{event => ${handler}\\(event\\.target\\.checked\\)\\}`));
+    assert.match(helpersView, new RegExp(`options\\.field\\.${field}`));
+    assert.match(helpersView, new RegExp(`options\\.help\\.${field}`));
+    assert.match(helpersView, new RegExp(`concept-preferences__label\\$\\{${available} \\? '' : ' concept-preferences__label--disabled'\\}`));
   }
 
   // The helper group sits after Cursor & Grid and before the disabled rows.
-  const helperStart = page.indexOf('concept.preferences.drawing.display_helpers');
+  const helperStart = page.indexOf('<DrawingPreferencesHelpers');
   const helperEnd = page.indexOf('concept.preferences.drawing.click_style');
-  assert.ok(helperStart > page.indexOf('concept.preferences.drawing.cursor_grid'));
+  assert.ok(helperStart > page.indexOf('<DrawingPreferencesGrid'));
   assert.ok(helperEnd > helperStart);
-  const helperGroup = page.slice(helperStart, helperEnd);
+  const helperKey = helpersView.indexOf('concept.preferences.drawing.display_helpers');
+  assert.ok(helperKey > 0, 'the helper group title lives in the display view');
+  const helperGroup = helpersView.slice(helperKey);
   assert.doesNotMatch(helperGroup, /readOnly/, 'the display helpers are editable when available');
   assert.match(helperGroup, /concept-preferences__row/);
   assert.match(helperGroup, /concept-preferences__check/);
   assert.match(helperGroup, /concept-preferences__label/);
-  assert.doesNotMatch(page, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
-  assert.doesNotMatch(page, /cad_command|cad_status|submitCommand/);
+  for (const source of [page, grid, helpersView]) {
+    assert.doesNotMatch(source, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
+    assert.doesNotMatch(source, /cad_command|cad_status|submitCommand/);
+  }
 
   // The existing drawing aids and disabled reference rows stay rendered.
-  assert.match(page, /id="concept-preferences-show-grid"/);
-  assert.match(page, /id="concept-preferences-crosshair-size"/);
-  assert.match(page, /id="concept-preferences-pickbox-size"/);
+  assert.match(grid, /id="concept-preferences-show-grid"/);
+  assert.match(grid, /id="concept-preferences-crosshair-size"/);
+  assert.match(grid, /id="concept-preferences-pickbox-size"/);
   assert.match(page, /id="concept-preferences-click-drag"/);
   assert.match(page, /id="concept-preferences-lasso-cw"/);
   assert.match(page, /id="concept-preferences-crosshairs"/);

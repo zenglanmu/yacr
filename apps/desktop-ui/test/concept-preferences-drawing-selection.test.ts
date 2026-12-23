@@ -444,6 +444,10 @@ test('selection write failures keep the draft and Cancel discards it', async () 
 
 test('Preferences > Drawing renders the selection, grips and snap group with real numeric controls', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
+  const grid = await readModule('domains/concept/DrawingPreferencesGrid.tsx');
+  const helpersView = await readModule('domains/concept/DrawingPreferencesHelpers.tsx');
+  const selection = await readModule('domains/concept/DrawingPreferencesSelection.tsx');
+  const pointer = await readModule('domains/concept/DrawingPreferencesPointer.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
   const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
@@ -516,22 +520,23 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
     },
   ];
 
-  assert.match(page, /concept\.preferences\.drawing\.selection_grips_snap/);
+  assert.match(selection, /export function DrawingPreferencesSelection\(/);
+  assert.match(selection, /concept\.preferences\.drawing\.selection_grips_snap/);
   for (const row of rows) {
-    assert.match(page, new RegExp(`id="${row.id}"`));
-    assert.match(page, new RegExp(`htmlFor="${row.id}"`));
-    assert.match(page, new RegExp(`const ${row.available} = settingsReady && draft\\.${row.field}Text !== null;`));
-    assert.match(page, new RegExp(`const ${row.title} = ${row.available} \\? t\\('${row.help.replace(/\./g, '\\.')}'\\) : unavailable\\(t\\);`));
-    assert.match(page, new RegExp(`aria-label=\\{t\\('${row.label.replace(/\./g, '\\.')}'\\)\\}`));
-    assert.match(page, new RegExp(`min=\\{${row.min}\\}`));
-    assert.match(page, new RegExp(`max=\\{${row.max}\\}`));
-    assert.match(page, new RegExp(`value=\\{draft\\.${row.field}Text \\?\\? ''\\}`));
-    assert.match(page, new RegExp(`disabled=\\{!${row.available} \\|\\| busy\\}`));
-    assert.match(page, new RegExp(`title=\\{${row.title}\\}`));
-    assert.match(page, new RegExp(`onChange=\\{event => ${row.handler}\\(event\\.target\\.value\\)\\}`));
-    assert.match(page, new RegExp(`${row.label.replace(/\./g, '\\.')}`));
-    assert.match(page, new RegExp(`${row.help.replace(/\./g, '\\.')}`));
-    assert.match(page, new RegExp(`${row.unit.replace(/\./g, '\\.')}`));
+    assert.match(selection, new RegExp(`id="${row.id}"`));
+    assert.match(selection, new RegExp(`htmlFor="${row.id}"`));
+    assert.match(selection, new RegExp(`const ${row.available} = settingsReady && draft\\.${row.field}Text !== null;`));
+    assert.match(selection, new RegExp(`const ${row.title} = ${row.available} \\? t\\('${row.help.replace(/\./g, '\\.')}'\\) : unavailable\\(t\\);`));
+    assert.match(selection, new RegExp(`aria-label=\\{t\\('${row.label.replace(/\./g, '\\.')}'\\)\\}`));
+    assert.match(selection, new RegExp(`min=\\{${row.min}\\}`));
+    assert.match(selection, new RegExp(`max=\\{${row.max}\\}`));
+    assert.match(selection, new RegExp(`value=\\{draft\\.${row.field}Text \\?\\? ''\\}`));
+    assert.match(selection, new RegExp(`disabled=\\{!${row.available} \\|\\| busy\\}`));
+    assert.match(selection, new RegExp(`title=\\{${row.title}\\}`));
+    assert.match(selection, new RegExp(`onChange=\\{event => ${row.handler}\\(event\\.target\\.value\\)\\}`));
+    assert.match(selection, new RegExp(`${row.label.replace(/\./g, '\\.')}`));
+    assert.match(selection, new RegExp(`${row.help.replace(/\./g, '\\.')}`));
+    assert.match(selection, new RegExp(`${row.unit.replace(/\./g, '\\.')}`));
     assert.match(dialog, new RegExp(`${row.handler}=\\{controls\\.${row.handler}\\}`));
     assert.match(
       dialog,
@@ -550,22 +555,27 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
     assert.match(settingsSource, new RegExp(`case ${row.constant}:`));
     assert.match(settingsSource, new RegExp(`mapped\\.${row.field} === write\\.value`));
   }
-  assert.match(page, /min=\{SNAP_SPACING_MIN\}[\s\S]{0,80}max=\{SNAP_SPACING_MAX\}[\s\S]{0,80}step="any"/);
+  assert.match(selection, /min=\{SNAP_SPACING_MIN\}[\s\S]{0,80}max=\{SNAP_SPACING_MAX\}[\s\S]{0,80}step="any"/);
 
   // The selection group sits after Display helpers and before the disabled rows.
-  const groupStart = page.indexOf('concept.preferences.drawing.selection_grips_snap');
+  const mountStart = page.indexOf('<DrawingPreferencesSelection');
   const groupEnd = page.indexOf('concept.preferences.drawing.click_style');
-  assert.ok(groupStart > page.indexOf('concept.preferences.drawing.display_helpers'));
-  assert.ok(groupEnd > groupStart);
-  const group = page.slice(groupStart, groupEnd);
+  assert.ok(mountStart > page.indexOf('<DrawingPreferencesHelpers'));
+  assert.ok(groupEnd > mountStart);
+  const groupStart = selection.indexOf('concept.preferences.drawing.selection_grips_snap');
+  assert.ok(groupStart > 0, 'the selection group title lives in the display view');
+  const group = selection.slice(groupStart);
   assert.doesNotMatch(group, /readOnly/, 'the selection controls are editable when available');
   assert.match(group, /concept-preferences__row/);
   assert.match(group, /concept-preferences__input/);
   assert.match(group, /concept-preferences__unit/);
-  assert.doesNotMatch(page, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
-  assert.doesNotMatch(page, /cad_command|cad_status|submitCommand/);
+  for (const source of [page, grid, helpersView, selection, pointer]) {
+    assert.doesNotMatch(source, /invoke\(|writeSetting|localStorage|sessionStorage|useState|useEffect|useRef/);
+    assert.doesNotMatch(source, /cad_command|cad_status|submitCommand/);
+  }
 
   // Existing drawing aids, display helpers and disabled official rows stay rendered.
+  const drawingSource = [grid, helpersView, selection, pointer, page].join('\n');
   for (const id of [
     'concept-preferences-show-grid',
     'concept-preferences-crosshair-size',
@@ -581,7 +591,7 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
     'concept-preferences-disable-prepick',
     'concept-preferences-rotation-grips',
   ]) {
-    assert.match(page, new RegExp(`id="${id}"`));
+    assert.match(drawingSource, new RegExp(`id="${id}"`));
   }
   assert.match(page, /title=\{unavailable\(t\)\}/);
 
@@ -609,6 +619,14 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   assert.doesNotMatch(transitions, /invoke\(|writeSetting|readSettings|localStorage|sessionStorage|useState|useEffect|useRef/);
   assert.doesNotMatch(settingsSource, /localStorage|sessionStorage/);
   assert.ok(page.split('\n').length < 1000, 'the Drawing page stays under the code-file ceiling');
+  for (const [name, source] of [
+    ['DrawingPreferencesGrid.tsx', grid],
+    ['DrawingPreferencesHelpers.tsx', helpersView],
+    ['DrawingPreferencesSelection.tsx', selection],
+    ['DrawingPreferencesPointer.tsx', pointer],
+  ]) {
+    assert.ok(source.split('\n').length < 1000, `${name} stays under the code-file ceiling`);
+  }
   assert.ok(draft.split('\n').length < 1000, 'the draft stays under the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions stay under the code-file ceiling');
 });
