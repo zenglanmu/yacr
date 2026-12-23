@@ -517,6 +517,8 @@ test('the edited shortcut files avoid product branding and development wording',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptShortcutsPage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesChrome.tsx',
+    'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptShortcuts.tsx',
   ]) {
     const source = await readModule(file);

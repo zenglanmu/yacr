@@ -163,9 +163,11 @@ test('Help > Shortcuts is a live row that opens the real Preferences window on i
 
 test('the Preferences window follows the store page instead of local page state', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   assert.ok(source.includes('conceptPreferencesDialogPage'));
   assert.ok(source.includes('subscribeConceptPreferencesDialog'));
-  assert.ok(source.includes('selectConceptPreferencesPage(entry.id)'));
+  assert.ok(source.includes('onSelect={selectConceptPreferencesPage}'));
+  assert.ok(chrome.includes('onSelect(entry.id)'));
   assert.ok(source.includes('pageRefs.current[page]?.focus()'));
   assert.equal(source.includes('useState<PageId>'), false);
 

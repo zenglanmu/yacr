@@ -495,6 +495,7 @@ test('pointer write failures keep the draft and Cancel discards it', async () =>
 test('Preferences > Drawing renders the pointer and navigation group with real controls', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
@@ -669,10 +670,13 @@ test('Preferences > Drawing renders the pointer and navigation group with real c
   assert.match(dialog, /<ConceptPreferencesDrawingPage/);
   assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
+  assert.match(chrome, /onClick=\{onClose\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.match(dialog, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
-  assert.match(dialog, /disabled=\{busy\}/);
+  assert.match(chrome, /disabled=\{busy\}/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting|command)['"]|localStorage|sessionStorage/);
   const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
   assert.match(confirm, /if \(result\.kind !== 'accepted'\)[\s\S]*?return;/);
@@ -755,6 +759,8 @@ test('pointer copy and CSS are bilingual, placeholder-matched and unbranded', as
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/preferences-settings.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesChrome.tsx',
+    'domains/concept/ConceptPreferencesGeneralPage.tsx',
   ]) {
     const source = await readModule(file);
     assert.doesNotMatch(source, BANNED, `${file} contains wording that must stay out of the UI`);

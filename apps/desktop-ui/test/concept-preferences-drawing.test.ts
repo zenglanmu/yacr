@@ -575,6 +575,7 @@ test('a refused or unsettled drawing write keeps the draft and never fakes succe
   assert.deepEqual(settled.settings, partial);
 
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
   assert.match(
     confirm,
@@ -588,7 +589,8 @@ test('a refused or unsettled drawing write keeps the draft and never fakes succe
   );
   assert.match(confirm, /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/,
     'only the confirmed read-back closes the window');
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.equal(draft.grid, true, 'the staged draft stays an immutable value on failure');
   assert.equal(draft.crosshairSizeText, '75');
   assert.equal(draft.pickboxSizeText, '25');
@@ -670,6 +672,7 @@ test('Preferences > Drawing renders real grid and cursor controls beside the dis
 test('Preferences > Drawing wires the five Display helpers through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const draftSource = [
@@ -768,7 +771,8 @@ test('Preferences > Drawing wires the five Display helpers through the window dr
   assert.match(dialog, /onHoverPreview=\{controls\.onHoverPreview\}/);
   assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.match(dialog, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
   const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));

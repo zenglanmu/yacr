@@ -445,6 +445,7 @@ test('selection write failures keep the draft and Cancel discards it', async () 
 test('Preferences > Drawing renders the selection, grips and snap group with real numeric controls', async () => {
   const page = await readModule('domains/concept/ConceptPreferencesDrawingPage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
@@ -587,7 +588,8 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   assert.match(dialog, /<ConceptPreferencesDrawingPage/);
   assert.match(dialog, /writeSetting\(invoke, write\.key, write\.value\)/);
   assert.match(dialog, /settleConceptPreferencesSettings\(invoke, planned\.writes\)/);
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.match(dialog, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
   assert.doesNotMatch(dialog, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
@@ -609,4 +611,3 @@ test('Preferences > Drawing renders the selection, grips and snap group with rea
   assert.ok(draft.split('\n').length < 1000, 'the draft stays under the code-file ceiling');
   assert.ok(transitions.split('\n').length < 1000, 'the transitions stay under the code-file ceiling');
 });
-

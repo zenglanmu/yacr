@@ -278,6 +278,7 @@ test('the Graphics page renders a real backend select wired through the window d
 
 test('a failed settle keeps the staged backend, while Cancel discards it without a write', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const confirm = dialog.slice(dialog.indexOf('async function confirm'), dialog.indexOf('function resetWorkspace'));
   assert.match(
     confirm,
@@ -294,7 +295,8 @@ test('a failed settle keeps the staged backend, while Cancel discards it without
     /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/,
     'only the confirmed read-back closes the window',
   );
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.match(dialog, /event\.key !== 'Escape'/);
 
   const baseline = conceptPreferencesSettingsFrom(snapshot());
@@ -615,7 +617,9 @@ test('graphics anti-aliasing copy is bilingual, placeholder-matched and unbrande
 
 test('a failed settle keeps the staged anti-aliasing, while Cancel discards it without a write', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft without a write');
+  assert.match(chrome, /onClick=\{onCancel\}/);
   const baseline = conceptPreferencesSettingsFrom(snapshot({ msaaMode: '4x' }));
   const draft = withConceptPreferencesMsaaMode(conceptPreferencesDraftFrom(baseline, TOOLBAR), 'off');
   assert.equal(draft.msaaMode, 'off', 'a failed attempt leaves the staged value in the immutable draft');

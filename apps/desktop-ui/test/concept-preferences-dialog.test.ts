@@ -387,6 +387,7 @@ test('ConceptDialogs portals the Toolbars, Preferences and Model Info windows', 
 test('the Preferences window keeps its official page order and live Workspace wiring', async () => {
   const fx = await fixture();
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   assert.match(source, /export function ConceptPreferencesDialog\(\)/);
   assert.match(source, /if \(!open\) return null;/);
   assert.doesNotMatch(source, /createPortal/, 'the window host owns the portal');
@@ -399,7 +400,8 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(source, /pageRefs\.current\[page\]\?\.focus\(\)/);
   assert.match(source, /previous\.isConnected\) previous\.focus\(\)/);
   assert.doesNotMatch(source, /\[page, setPage\] = useState/, 'the selected page is store-driven so deep links update an open window');
-  assert.match(source, /selectConceptPreferencesPage\(entry\.id\)/);
+  assert.match(source, /onSelect=\{selectConceptPreferencesPage\}/);
+  assert.match(chrome, /onSelect\(entry\.id\)/);
   assert.match(source, /applyConceptPreferencesToolbarDraft\(draft\)/);
   assert.match(source, /setDraft\(current => resetConceptWorkspace\(current\)\)/);
   assert.match(source, /withConceptPreferencesLargeToolIcons\(current, value\)/);
@@ -420,8 +422,11 @@ test('the Preferences window keeps its official page order and live Workspace wi
   assert.match(confirm, /const next = conceptPreferencesSettingsFrom\(settled\.settings\);/);
   assert.match(confirm, /setDraft\(current => withConceptPreferencesSettings\(current, next\)\);/);
   assert.doesNotMatch(confirm, /writeSetting\(invoke, ['"]fontsDirOverride['"]/);
-  assert.match(source, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel and the title-bar X discard the draft');
-  assert.match(source, /concept\.preferences\.pages_label/);
+  assert.match(source, /onClose=\{closeConceptPreferencesDialog\}/, 'the title-bar X discards the draft');
+  assert.match(source, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel discards the draft');
+  assert.match(chrome, /onClick=\{onClose\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
+  assert.match(chrome, /concept\.preferences\.pages_label/);
 
   const pageIds = [...source.matchAll(/labelKey: 'concept\.preferences\.page\.([a-z]+)'/g)].map(match => match[1]);
   assert.deepEqual(pageIds, fx.pages, 'the sidebar follows the documented category order');
@@ -510,6 +515,8 @@ test('the new Preferences files avoid product branding and development wording',
     'domains/concept/preferences-settings.ts',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesChrome.tsx',
+    'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptPreferencesStaticPages.tsx',
     'domains/concept/ConceptPreferencesGraphicsPage.tsx',
     'domains/concept/ConceptPreferencesDrawingPage.tsx',

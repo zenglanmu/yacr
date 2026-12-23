@@ -267,6 +267,8 @@ test('new Preferences Files source files stay unbranded and use no side-channel 
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
+    'domains/concept/ConceptPreferencesChrome.tsx',
+    'domains/concept/ConceptPreferencesGeneralPage.tsx',
   ]) {
     const source = await readModule(file);
     assert.doesNotMatch(source, BANNED, `${file} contains wording that must stay out of the UI`);

@@ -870,6 +870,7 @@ test('settle reports stale when the read-back never matches and failed keeps the
 
 test('Preferences reads settings on open and writes each changed key through cad_set_setting', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
@@ -894,7 +895,8 @@ test('Preferences reads settings on open and writes each changed key through cad
   assert.match(source, /concept\.preferences\.error\.confirm_failed/);
   assert.match(source, /concept\.preferences\.error\.invalid_interval/);
   assert.match(source, /setDraft\(current => withConceptPreferencesSettings\(current, settings\)\)/);
-  assert.match(source, /onClick=\{\(\) => \{ void confirm\(\); \}\}/);
+  assert.match(source, /onConfirm=\{\(\) => \{ void confirm\(\); \}\}/);
+  assert.match(chrome, /onClick=\{onConfirm\}/);
   assert.doesNotMatch(source, /invoke\(\s*['"]cad_(settings|set_setting)['"]|localStorage|sessionStorage/);
 
   assert.match(draftSource, /export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';/);
@@ -933,8 +935,9 @@ test('Preferences reads settings on open and writes each changed key through cad
 
 test('General auto-save, format notice and Compatibility wheel are real controls; unrelated rows stay disabled', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
-  const general = source.slice(source.indexOf('function GeneralPage'), source.indexOf('interface PreferencesPageControls'));
-  const compatibility = source.slice(source.indexOf('function CompatibilityPage'), source.indexOf('function GeneralPage'));
+  const generalSource = await readModule('domains/concept/ConceptPreferencesGeneralPage.tsx');
+  const general = generalSource.slice(generalSource.indexOf('export function ConceptPreferencesGeneralPage'));
+  const compatibility = source.slice(source.indexOf('function CompatibilityPage'), source.indexOf('interface PreferencesPageControls'));
 
   assert.match(general, /id="concept-preferences-auto-save"/);
   assert.match(general, /checked=\{conceptPreferencesAutoSaveEnabled\(draft\)\}/);

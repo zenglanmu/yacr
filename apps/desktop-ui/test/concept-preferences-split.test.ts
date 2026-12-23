@@ -114,6 +114,7 @@ test('the Preferences window keeps its public entry and mounts the extracted sta
 
 test('the window keeps the shared Preferences state and the live page wiring', async () => {
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const pages = await readModule('domains/concept/ConceptPreferencesStaticPages.tsx');
   const filesPage = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
   const draftSource = await readModule('domains/concept/preferences-draft.ts');
@@ -155,8 +156,12 @@ test('the window keeps the shared Preferences state and the live page wiring', a
     assert.ok(dialog.includes(`import { ${name} } from '${path}';`), `${name} import stays in the window`);
   }
   assert.match(dialog, /const PAGES: readonly PageEntry\[\] = Object.freeze\(\[/);
-  assert.match(dialog, /selectConceptPreferencesPage\(entry\.id\)/);
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /onSelect=\{selectConceptPreferencesPage\}/);
+  assert.match(chrome, /onSelect\(entry\.id\)/);
+  assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/);
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/);
+  assert.match(chrome, /onClick=\{onClose\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.doesNotMatch(dialog, /concept\.preferences\.shortcuts\.(import|export)/,
     'the Shortcuts page owns the real file actions');
   assert.ok(dialog.includes("import './concept-preferences.css';"), 'the window keeps the stylesheet');

@@ -18,7 +18,6 @@
 // clear, reset all); OK/Cancel therefore do not revert those edits either.
 // Pages without a real backend keep disabled controls with a neutral title.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -35,7 +34,6 @@ import {
 import type { ConceptPreferencesPageId } from './preferences-dialog.ts';
 import {
   applyConceptPreferencesToolbarDraft,
-  conceptPreferencesAutoSaveEnabled,
   conceptPreferencesDraftFrom,
   conceptPreferencesSettingsFrom,
   conceptPreferencesWrites,
@@ -77,8 +75,14 @@ import {
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
 import { settleConceptPreferencesSettings } from './preferences-settings.ts';
+import {
+  ConceptPreferencesFooter,
+  ConceptPreferencesSidebar,
+  ConceptPreferencesTitleBar,
+} from './ConceptPreferencesChrome.tsx';
 import { ConceptPreferencesDrawingPage } from './ConceptPreferencesDrawingPage.tsx';
 import { ConceptPreferencesFilesPage } from './ConceptPreferencesFilesPage.tsx';
+import { ConceptPreferencesGeneralPage } from './ConceptPreferencesGeneralPage.tsx';
 import { ConceptPreferencesGraphicsPage } from './ConceptPreferencesGraphicsPage.tsx';
 import {
   AccessibilityPage,
@@ -198,132 +202,6 @@ function CompatibilityPage({
   );
 }
 
-function GeneralPage({
-  t,
-  draft,
-  busy,
-  settingsReady,
-  onRecoverySecondsText,
-  onAutoSave,
-  onFormatNotice,
-}: {
-  readonly t: Translator;
-  readonly draft: ConceptPreferencesDraft;
-  readonly busy: boolean;
-  readonly settingsReady: boolean;
-  readonly onRecoverySecondsText: (value: string) => void;
-  readonly onAutoSave: (enabled: boolean) => void;
-  readonly onFormatNotice: (enabled: boolean) => void;
-}) {
-  const secondsText = draft.recoverySecondsText;
-  const available = settingsReady && secondsText !== null;
-  const title = available ? t('concept.preferences.general.auto_save_hint') : unavailable(t);
-  const noticeAvailable = settingsReady && draft.formatNoticeEnabled !== null;
-  const noticeTitle = noticeAvailable
-    ? t('concept.preferences.general.format_notice_hint')
-    : unavailable(t);
-  return (
-    <div>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.saving')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-create-backup" labelKey="concept.preferences.general.create_backup" checked />
-        <div className="concept-preferences__row">
-          <input
-            id="concept-preferences-auto-save"
-            type="checkbox"
-            className="concept-preferences__check"
-            checked={conceptPreferencesAutoSaveEnabled(draft)}
-            disabled={!available || busy}
-            title={title}
-            onChange={event => onAutoSave(event.target.checked)}
-          />
-          <label
-            htmlFor="concept-preferences-auto-save"
-            className={`concept-preferences__label${available ? '' : ' concept-preferences__label--disabled'}`}
-            title={title}
-          >
-            {t('concept.preferences.general.auto_save')}
-          </label>
-          <span className="concept-preferences__inline">
-            <input
-              id="concept-preferences-auto-save-seconds"
-              type="number"
-              className="concept-preferences__input concept-preferences__input--short"
-              aria-label={t('concept.preferences.general.auto_save_interval')}
-              min={0}
-              max={3600}
-              step={1}
-              value={secondsText ?? ''}
-              disabled={!available || busy}
-              title={title}
-              onChange={event => onRecoverySecondsText(event.target.value)}
-            />
-            <label htmlFor="concept-preferences-auto-save-seconds" title={title}>
-              {t('concept.preferences.general.auto_save_interval')}
-            </label>
-          </span>
-        </div>
-        {available && (
-          <p className="concept-preferences__hint">{t('concept.preferences.general.auto_save_hint')}</p>
-        )}
-        <DisabledCheck t={t} id="concept-preferences-purge" labelKey="concept.preferences.general.ask_purge" checked />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.check_problems')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-auto-fix" labelKey="concept.preferences.general.auto_fix" checked />
-        <DisabledCheck t={t} id="concept-preferences-notify-fixed" labelKey="concept.preferences.general.notify_fixed" />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.messages')}</h3>
-        <div className="concept-preferences__row">
-          <input
-            id="concept-preferences-format-notice"
-            type="checkbox"
-            className="concept-preferences__check"
-            checked={draft.formatNoticeEnabled === true}
-            disabled={!noticeAvailable || busy}
-            title={noticeTitle}
-            onChange={event => onFormatNotice(event.target.checked)}
-          />
-          <label
-            htmlFor="concept-preferences-format-notice"
-            className={`concept-preferences__label${noticeAvailable ? '' : ' concept-preferences__label--disabled'}`}
-            title={noticeTitle}
-          >
-            {t('concept.preferences.general.format_notice')}
-          </label>
-        </div>
-        {noticeAvailable && (
-          <p className="concept-preferences__hint">{t('concept.preferences.general.format_notice_hint')}</p>
-        )}
-        <div className="concept-preferences__row">
-          <button type="button" className="concept-preferences__button" title={unavailable(t)} disabled>
-            {t('concept.preferences.general.reset_warnings')}
-          </button>
-        </div>
-        <DisabledCheck t={t} id="concept-preferences-urgent-only" labelKey="concept.preferences.general.urgent_only" />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.software_updates')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-check-updates" labelKey="concept.preferences.general.check_updates" checked />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.welcome_window')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-show-welcome" labelKey="concept.preferences.general.show_welcome" checked />
-        <DisabledCheck t={t} id="concept-preferences-show-last-closed" labelKey="concept.preferences.general.show_last_model_closed" checked />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.thumbnails')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-show-preview" labelKey="concept.preferences.general.show_preview" checked />
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.general.library')}</h3>
-        <DisabledCheck t={t} id="concept-preferences-close-library" labelKey="concept.preferences.general.close_library" />
-      </section>
-    </div>
-  );
-}
-
 interface PreferencesPageControls {
   readonly busy: boolean;
   readonly settingsReady: boolean;
@@ -422,7 +300,7 @@ function renderPage(
       );
     case 'general':
       return (
-        <GeneralPage
+        <ConceptPreferencesGeneralPage
           t={t}
           draft={draft}
           busy={controls.busy}
@@ -679,41 +557,17 @@ function PreferencesWindow() {
         aria-modal="true"
         aria-labelledby="concept-preferences-title"
       >
-        <header className="concept-preferences__titlebar">
-          <span className="concept-preferences__title-icon" aria-hidden="true">
-            <Icon name="app" size={16} />
-          </span>
-          <h2 id="concept-preferences-title" className="concept-preferences__title">
-            {t('concept.preferences.title')}
-          </h2>
-          <button
-            type="button"
-            className="concept-preferences__close-x"
-            aria-label={t('concept.preferences.close')}
-            title={t('concept.preferences.close')}
-            onClick={closeConceptPreferencesDialog}
-            disabled={busy}
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </header>
+        <ConceptPreferencesTitleBar t={t} busy={busy} onClose={closeConceptPreferencesDialog} />
 
         <div className="concept-preferences__body">
-          <nav className="concept-preferences__sidebar" aria-label={t('concept.preferences.pages_label')}>
-            {PAGES.map(entry => (
-              <button
-                key={entry.id}
-                ref={node => { pageRefs.current[entry.id] = node; }}
-                type="button"
-                className={`concept-preferences__page${page === entry.id ? ' is-selected' : ''}`}
-                aria-current={page === entry.id ? 'page' : undefined}
-                onClick={() => selectConceptPreferencesPage(entry.id)}
-                onKeyDown={event => onPageKeyDown(event, entry.id)}
-              >
-                {t(entry.labelKey)}
-              </button>
-            ))}
-          </nav>
+          <ConceptPreferencesSidebar
+            t={t}
+            pages={PAGES}
+            page={page}
+            onPageRef={(id, node) => { pageRefs.current[id] = node; }}
+            onSelect={selectConceptPreferencesPage}
+            onKeyDown={onPageKeyDown}
+          />
 
           <div className="concept-preferences__content" role="region" aria-label={t(active.labelKey)}>
             {loadPhase === 'loading' && (
@@ -735,24 +589,12 @@ function PreferencesWindow() {
           </div>
         </div>
 
-        <footer className="concept-preferences__footer">
-          <button
-            type="button"
-            className="concept-preferences__button concept-preferences__button--default"
-            onClick={() => { void confirm(); }}
-            disabled={busy}
-          >
-            {t('concept.preferences.ok')}
-          </button>
-          <button
-            type="button"
-            className="concept-preferences__button concept-preferences__button--cancel"
-            onClick={closeConceptPreferencesDialog}
-            disabled={busy}
-          >
-            {t('concept.preferences.cancel')}
-          </button>
-        </footer>
+        <ConceptPreferencesFooter
+          t={t}
+          busy={busy}
+          onConfirm={() => { void confirm(); }}
+          onCancel={closeConceptPreferencesDialog}
+        />
       </section>
     </div>
   );

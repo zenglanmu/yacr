@@ -265,6 +265,7 @@ test('Reset Workspace resets the toolbar but keeps the staged theme; read-back a
 test('the Workspace page renders a real theme select wired through the window draft', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
@@ -355,7 +356,10 @@ test('the Workspace page renders a real theme select wired through the window dr
   assert.match(confirm, /const next = conceptPreferencesSettingsFrom\(settled\.settings\);/);
   assert.match(confirm, /setDraft\(current => withConceptPreferencesSettings\(current, next\)\);/);
   assert.match(confirm, /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/);
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel and X discard the staged theme');
+  assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/, 'the title-bar X discards the staged theme');
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel discards the staged theme');
+  assert.match(chrome, /onClick=\{onClose\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.match(dialog, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/, 'the backdrop discards');
 
@@ -423,6 +427,8 @@ test('the interface theme copy is bilingual, reused from the Options catalog and
   for (const file of [
     'domains/concept/ConceptWorkspacePage.tsx',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesChrome.tsx',
+    'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/preferences-draft.ts',
     'domains/concept/preferences-draft-defaults.ts',
     'domains/concept/preferences-draft-transitions.ts',

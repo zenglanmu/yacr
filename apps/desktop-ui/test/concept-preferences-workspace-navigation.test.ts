@@ -261,6 +261,7 @@ test('Reset Workspace resets toolbar/tray state but keeps staged navigation sett
 test('the Workspace page renders the three navigation checkboxes with real staged wiring', async () => {
   const page = await readModule('domains/concept/ConceptWorkspacePage.tsx');
   const dialog = await readModule('domains/concept/ConceptPreferencesDialog.tsx');
+  const chrome = await readModule('domains/concept/ConceptPreferencesChrome.tsx');
   const draftSource = [
     await readModule('domains/concept/preferences-draft.ts'),
     await readModule('domains/concept/preferences-draft-defaults.ts'),
@@ -332,7 +333,10 @@ test('the Workspace page renders the three navigation checkboxes with real stage
   assert.match(dialog, /if \(result\.kind !== 'accepted'\) \{[\s\S]*?setError\([\s\S]*?return;/, 'a refused write keeps the dialog and draft open');
   assert.match(dialog, /if \(settled\.kind !== 'ok'\) \{[\s\S]*?setError\([\s\S]*?return;/, 'an unconfirmed read-back keeps the dialog and draft open');
   assert.match(dialog, /setBaseline\(next\);[\s\S]*?applyConceptPreferencesToolbarDraft\(draft\);[\s\S]*?closeConceptPreferencesDialog\(\);/);
-  assert.match(dialog, /onClick=\{closeConceptPreferencesDialog\}/, 'Cancel closes without writing');
+  assert.match(dialog, /onClose=\{closeConceptPreferencesDialog\}/, 'the title-bar X closes without writing');
+  assert.match(dialog, /onCancel=\{closeConceptPreferencesDialog\}/, 'Cancel closes without writing');
+  assert.match(chrome, /onClick=\{onClose\}/);
+  assert.match(chrome, /onClick=\{onCancel\}/);
   assert.match(dialog, /event\.key !== 'Escape'/);
   assert.match(dialog, /if \(event\.target === event\.currentTarget && !busy\) closeConceptPreferencesDialog\(\);/);
   assert.match(dialog, /settingsReady: loadPhase === 'ready' && baseline !== null/);
