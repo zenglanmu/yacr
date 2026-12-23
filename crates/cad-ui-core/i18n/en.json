@@ -5184,6 +5184,7 @@
   "concept.outliner.menu_label": "Object menu",
   "concept.outliner.menu_unavailable": "This action is unavailable right now.",
   "concept.outliner.rename_unavailable": "Only groups can be renamed.",
+  "concept.outliner.rename_f2_hint": "Double-click a group name or press F2 to rename.",
   "draw.kind.rectangrotated": "Rotated Rectangle (RECTANGROTATED)",
   "draw.kind.rectangrotated.hint": "Three clicks draw one closed rectangle on an arbitrary plane: a corner, the far end of the first edge, then a point that sets the width.",
   "draw.kind.pie": "Pie (PIE)",

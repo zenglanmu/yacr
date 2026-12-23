@@ -47,6 +47,7 @@ import {
   outlinerPanelRows,
   outlinerRowIcon,
   outlinerRowKey,
+  outlinerRowRenamable,
   outlinerZoomSelectionCommand,
   OUTLINER_MENU_ITEMS,
   ungroupCommands,
@@ -470,6 +471,32 @@ export function OutlinerBody() {
     shell.runCommand(command);
     setRenaming(null);
   };
+  const canRenameRow = (row: OutlinerRow) =>
+    outlinerRowRenamable(row, shell.canCommand('GROUPEDIT'));
+  // F2 works while the row itself or its name has focus; a nested control
+  // (toggle, eye, move, remove, rename buttons or a text field) keeps its own
+  // keys and never opens the editor.
+  const renameKeyTargetAllowed = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return true;
+    if (target.closest('input, textarea, select') !== null) return false;
+    const button = target.closest('button');
+    return button === null || button.classList.contains('concept-outlinerpanel__name');
+  };
+  const rowRenameKeyDown = (row: OutlinerRow, event: React.KeyboardEvent<HTMLLIElement>) => {
+    if (event.key !== 'F2' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (!canRenameRow(row) || !renameKeyTargetAllowed(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    beginRename(row);
+  };
+  // A name double-click opens the same inline editor once; the surrounding row
+  // (selection, drag, context menu, collapse) keeps its own gestures.
+  const rowRenameDoubleClick = (row: OutlinerRow, event: React.MouseEvent<HTMLElement>) => {
+    if (!canRenameRow(row)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    beginRename(row);
+  };
   const removeFromGroup = (row: OutlinerRow) => {
     if (row.parentGroup === null) return;
     const command = groupEditCommand(row.parentGroup, 'REMOVE', row.selectIds);
@@ -595,6 +622,7 @@ export function OutlinerBody() {
         </p>
       ) : null}
       <p className="concept-panel__hint">{t('concept.outliner.hint')}</p>
+      <p className="concept-panel__hint">{t('concept.outliner.rename_f2_hint')}</p>
       {filtering ? (
         <p className="concept-panel__hint">{t('concept.outliner.filter_paused')}</p>
       ) : (
@@ -662,6 +690,7 @@ export function OutlinerBody() {
                 className={rowClass}
                 style={{ paddingInlineStart: `${row.depth * 14}px` }}
                 onContextMenu={event => openRowMenu(row, event)}
+                onKeyDown={event => rowRenameKeyDown(row, event)}
                 draggable={!filtering && row.kind !== 'group' && row.selectable}
                 onDragStart={() => {
                   if (filtering || row.kind === 'group' || !row.selectable) return;
@@ -717,6 +746,7 @@ export function OutlinerBody() {
                       className="concept-scenes__name"
                       value={renameValue}
                       aria-label={t('concept.outliner.rename')}
+                      onFocus={event => { event.currentTarget.select(); }}
                       onChange={event => setRenameValue(event.currentTarget.value)}
                       onKeyDown={event => {
                         if (event.key === 'Enter') commitRename(row);
@@ -746,10 +776,16 @@ export function OutlinerBody() {
                     className="concept-rows__label concept-outliner__name concept-outlinerpanel__name"
                     title={t('concept.outliner.select', { name: row.label })}
                     aria-pressed={isSelected}
-                    onClick={event => select(
-                      row,
-                      event.ctrlKey || event.metaKey || event.shiftKey,
-                    )}
+                    aria-keyshortcuts={canRenameRow(row) ? 'F2' : undefined}
+                    onClick={event => {
+                      // The second click of a rename double-click is already
+                      // covered by the first click's selection; skipping it
+                      // keeps selection at one request and lets the double
+                      // click open the editor once.
+                      if (canRenameRow(row) && event.detail >= 2) return;
+                      select(row, event.ctrlKey || event.metaKey || event.shiftKey);
+                    }}
+                    onDoubleClick={event => rowRenameDoubleClick(row, event)}
                   >
                     {row.label}
                   </button>
@@ -757,6 +793,7 @@ export function OutlinerBody() {
                   <span
                     className="concept-outliner__name concept-outliner__member concept-outlinerpanel__name"
                     title={t('concept.outliner.not_selectable')}
+                    onDoubleClick={event => rowRenameDoubleClick(row, event)}
                   >
                     {row.label}
                   </span>

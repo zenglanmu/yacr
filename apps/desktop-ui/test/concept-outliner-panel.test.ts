@@ -343,6 +343,7 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     'concept.outliner.menu_label',
     'concept.outliner.menu_unavailable',
     'concept.outliner.rename_unavailable',
+    'concept.outliner.rename_f2_hint',
   ];
   const devCopy = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
   for (const key of added) {
@@ -459,4 +460,85 @@ test('the row context menu stylesheet is scoped with neutral disabled states', a
   assert.match(css, /cursor: not-allowed;/);
   assert.match(css, /background: transparent;/);
   assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble|2026|2027/i);
+});
+
+test('F2 and name double-click open the existing rename editor only for real renamable rows', async () => {
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // The row gate is the concept outliner model's pure check, using the same
+  // GROUPEDIT admission and addressable-name rule as the rename button.
+  assert.match(source, /outlinerRowRenamable,/);
+  assert.match(
+    source,
+    /const canRenameRow = \(row: OutlinerRow\) =>\s*outlinerRowRenamable\(row, shell\.canCommand\('GROUPEDIT'\)\);/,
+  );
+  // F2 lives on the row and only fires for a focused row/name, never from a
+  // text field or another nested control.
+  assert.match(source, /onKeyDown=\{event => rowRenameKeyDown\(row, event\)\}/);
+  const keyBody = source.slice(
+    source.indexOf('const rowRenameKeyDown ='),
+    source.indexOf('const rowRenameDoubleClick ='),
+  );
+  assert.ok(keyBody.includes("event.key !== 'F2'"));
+  assert.ok(keyBody.includes('event.nativeEvent.isComposing'));
+  assert.ok(keyBody.includes('event.keyCode === 229'));
+  assert.ok(keyBody.includes('if (!canRenameRow(row) || !renameKeyTargetAllowed(event.target)) return;'));
+  assert.ok(keyBody.includes('event.preventDefault();'));
+  assert.ok(keyBody.includes('event.stopPropagation();'));
+  assert.ok(keyBody.includes('beginRename(row);'));
+  assert.ok(keyBody.indexOf('event.preventDefault();') < keyBody.indexOf('beginRename(row);'));
+  assert.ok(!keyBody.includes('setRenaming('));
+  assert.ok(!keyBody.includes('setRenameValue('));
+  assert.ok(!keyBody.includes('invoke('));
+  assert.ok(!keyBody.includes('runCommand'));
+  assert.ok(!keyBody.includes('submitCommand'));
+  // Toggle/eye/move/remove/rename buttons and text fields keep their keys; only
+  // the row itself or its own name reaches the rename handler.
+  const targetBody = source.slice(
+    source.indexOf('const renameKeyTargetAllowed ='),
+    source.indexOf('const rowRenameKeyDown ='),
+  );
+  assert.ok(targetBody.includes("if (target.closest('input, textarea, select') !== null) return false;"));
+  assert.ok(targetBody.includes("const button = target.closest('button');"));
+  assert.ok(targetBody.includes("button === null || button.classList.contains('concept-outlinerpanel__name')"));
+  // Double-click is wired only on the row name (selectable button and member
+  // span) and reuses beginRename once; the row keeps selection, drag,
+  // context menu and collapse gestures.
+  assert.equal(
+    source.split('onDoubleClick={event => rowRenameDoubleClick(row, event)}').length - 1,
+    2,
+  );
+  const clickBody = source.slice(
+    source.indexOf('const rowRenameDoubleClick ='),
+    source.indexOf('const removeFromGroup ='),
+  );
+  assert.ok(clickBody.includes('if (!canRenameRow(row)) return;'));
+  assert.ok(clickBody.includes('event.preventDefault();'));
+  assert.ok(clickBody.includes('event.stopPropagation();'));
+  assert.ok(clickBody.includes('beginRename(row);'));
+  assert.ok(clickBody.indexOf('event.preventDefault();') < clickBody.indexOf('beginRename(row);'));
+  assert.ok(!clickBody.includes('setRenaming('));
+  assert.ok(!clickBody.includes('invoke('));
+  assert.ok(!clickBody.includes('runCommand'));
+  // The second click of a rename double-click no longer selects, so selection
+  // happens at most once; keyboard activation (detail 0) still selects.
+  assert.ok(source.includes('if (canRenameRow(row) && event.detail >= 2) return;'));
+  assert.ok(source.includes('select(row, event.ctrlKey || event.metaKey || event.shiftKey)'));
+  assert.ok(source.includes('onClick={() => toggle(row)}'));
+  assert.ok(source.includes('onContextMenu={event => openRowMenu(row, event)}'));
+  assert.ok(source.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
+  // A renamable name advertises the shortcut and the panel explains it.
+  assert.ok(source.includes("aria-keyshortcuts={canRenameRow(row) ? 'F2' : undefined}"));
+  assert.ok(source.includes("<p className=\"concept-panel__hint\">{t('concept.outliner.rename_f2_hint')}</p>"));
+  // Enter saves, Escape cancels and focus moves to the prefilled field with its
+  // text selected; the existing rename button and handlers are unchanged.
+  assert.ok(source.includes("if (event.key === 'Enter') commitRename(row);"));
+  assert.ok(source.includes("if (event.key === 'Escape') setRenaming(null);"));
+  assert.ok(source.includes('if (renaming !== null) renameInputRef.current?.focus();'));
+  assert.ok(source.includes('onFocus={event => { event.currentTarget.select(); }}'));
+  assert.ok(source.includes('onClick={() => beginRename(row)}'));
+  // No new command, state or IPC path: the shortcuts reuse beginRename and the
+  // existing GROUPEDIT gate, and the body still never invokes a command itself.
+  assert.doesNotMatch(source, /invoke\(\s*['"]/);
+  assert.doesNotMatch(source, /cad_command/);
+  assert.equal((source.match(/useState[(<]/g) ?? []).length, 15, 'no rename shortcut state');
 });

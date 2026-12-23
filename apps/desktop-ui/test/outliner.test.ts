@@ -16,6 +16,7 @@ import {
   groupRenameCommand,
   outlinerEraseSelectionCommand,
   outlinerMenuItems,
+  outlinerRowRenamable,
   selectedOutlinerIds,
   ungroupCommands,
   outlinerRowKey,
@@ -381,6 +382,37 @@ test('a group name with a quote or line break cannot be addressed', () => {
     assert.equal(groupRenameCommand('walls', value), null, String(value));
     assert.equal(groupRenameCommand(value, 'walls'), null, String(value));
   }
+});
+
+test('only real addressable group rows with admitted GROUPEDIT can be renamed', () => {
+  const rows = parseOutlinerAnswer({ rows: [
+    { kind: 'group', id: 1, label: 'Walls', depth: 0, hasChildren: true, selectable: true, selectIds: [10, 11] },
+    { kind: 'entity', id: 10, label: 'AcDbLine #10', depth: 1, parentGroup: 'Walls', selectable: true, selectIds: [10] },
+    { kind: 'insert', id: 4, label: 'Widget #4', depth: 0, hasChildren: true, selectable: true, selectIds: [4] },
+    { kind: 'member', id: 5, label: 'AcDbCircle #5', depth: 1, selectable: false, selectIds: [] },
+    { kind: 'group', id: 2, label: 'bad"name', depth: 0, selectable: true, selectIds: [12] },
+    { kind: 'group', id: 3, label: 'Empty group', depth: 0, hasChildren: false, selectable: false, selectIds: [] },
+    { kind: 'pending-row', id: 6, label: 'Pending', depth: 0, selectable: true, selectIds: [13] },
+  ] }).rows;
+  assert.equal(outlinerRowRenamable(rows[0], true), true);
+  assert.equal(
+    outlinerRowRenamable(rows[5], true),
+    true,
+    'an empty group is still a real group with the existing rename command',
+  );
+  for (const row of [rows[1], rows[2], rows[3], rows[4], rows[6]]) {
+    assert.equal(
+      outlinerRowRenamable(row, true),
+      false,
+      `${row.kind} row must stay out of the rename editor`,
+    );
+  }
+  // The shared admission is the same gate the rename button and row menu use.
+  assert.equal(outlinerRowRenamable(rows[0], false), false);
+  assert.equal(outlinerRowRenamable(rows[0], undefined), false);
+  assert.equal(outlinerRowRenamable(rows[0], 'yes'), false);
+  assert.equal(outlinerRowRenamable(null, true), false);
+  assert.equal(outlinerRowRenamable(undefined, true), false);
 });
 
 test('the host hidden flag is preserved, never inferred', () => {

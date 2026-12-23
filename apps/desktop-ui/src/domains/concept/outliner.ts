@@ -82,6 +82,25 @@ export function groupRenameCommand(from: unknown, to: unknown): string | null {
   return `GROUPEDIT "${name}" RENAME "${next}"`;
 }
 
+/**
+ * Whether a row may enter the inline rename editor from the keyboard (F2) or a
+ * double-click on its name.
+ *
+ * Only a real group row can be renamed: the existing `GROUPEDIT "<name>" RENAME`
+ * grammar addresses group names, so entity, insert and read-only component
+ * member rows stay out. The current name must be addressable by that grammar
+ * and the shared admission must accept `GROUPEDIT`, exactly like the row's
+ * rename button and row menu.
+ */
+export function outlinerRowRenamable(
+  row: Pick<OutlinerRow, 'kind' | 'label'> | null | undefined,
+  commandAvailable: unknown,
+): boolean {
+  if (row === null || row === undefined || row.kind !== 'group') return false;
+  if (commandAvailable !== true) return false;
+  return groupRenameCommand(row.label, row.label) !== null;
+}
+
 /** The entity ids of the selected rows, in row order (duplicates dropped). */
 export function selectedOutlinerIds(
   rows: readonly OutlinerRow[],
