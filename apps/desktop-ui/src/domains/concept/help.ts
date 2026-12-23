@@ -236,6 +236,62 @@ export function filterConceptHelpEntries(
   });
 }
 
+/** The keys the Help Center entry list handles for focus movement, never activation. */
+export const HELP_ENTRY_NAV_KEYS = Object.freeze([
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+] as const);
+
+/** One handled Help Center entry-list key. */
+export type HelpEntryNavKey = (typeof HELP_ENTRY_NAV_KEYS)[number];
+
+/** Whether a key moves focus in the Help Center entry list. */
+export function isHelpEntryNavKey(key: string): key is HelpEntryNavKey {
+  return (HELP_ENTRY_NAV_KEYS as readonly string[]).includes(key);
+}
+
+/** The outcome of one entry-list key: whether it was handled and where focus goes. */
+export interface HelpEntryNavigation {
+  readonly handled: boolean;
+  /** The entry to focus, or `null` when focus stays on the current row. */
+  readonly target: string | null;
+}
+
+/**
+ * Move focus between the visible Help Center entries for one arrow/Home/End key.
+ *
+ * The list is one column of real entry buttons, so arrow keys move by one
+ * visible row and clamp at the top/bottom edges instead of wrapping. `ids` is
+ * the current filtered list (tools and the shortcut view share the same rows);
+ * an empty list or a current entry that is no longer visible never targets a
+ * nonexistent row. Enter/Space and other keys are not list-nav keys, so native
+ * button activation and the surrounding controls stay untouched.
+ */
+export function helpEntryNavigation(
+  ids: readonly string[],
+  current: string | null,
+  key: string,
+): HelpEntryNavigation {
+  if (!isHelpEntryNavKey(key)) return { handled: false, target: null };
+  const count = ids.length;
+  if (count === 0) return { handled: true, target: null };
+  const index = current === null ? -1 : ids.indexOf(current);
+  if (index < 0) return { handled: true, target: null };
+  let next = index;
+  if (key === 'ArrowUp') {
+    if (index > 0) next = index - 1;
+  } else if (key === 'ArrowDown') {
+    if (index + 1 < count) next = index + 1;
+  } else if (key === 'Home') {
+    next = 0;
+  } else if (key === 'End') {
+    next = count - 1;
+  }
+  return { handled: true, target: next === index ? null : ids[next] };
+}
+
 export type ConceptHelpRunBlock = 'busy' | 'no_document' | 'unavailable' | null;
 
 /**

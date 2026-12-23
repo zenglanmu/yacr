@@ -18,6 +18,7 @@ import {
   conceptHelpEntryShortcut,
   conceptHelpRunBlock,
   filterConceptHelpEntries,
+  helpEntryNavigation,
 } from './help.ts';
 import type { ConceptHelpCategoryId, ConceptHelpEntry, ConceptHelpRunBlock } from './help.ts';
 import {
@@ -66,6 +67,7 @@ function HelpWindow() {
     overrides,
     t,
   );
+  const visibleCommands = rows.map(entry => entry.command);
   const selected: ConceptHelpEntry | null = rows.find(entry => entry.command === selectedCommand)
     ?? rows[0]
     ?? null;
@@ -149,6 +151,35 @@ function HelpWindow() {
       event.preventDefault();
       focusCategory(CONCEPT_HELP_CATEGORIES.length - 1);
     }
+  }
+
+  // ArrowUp/ArrowDown/Home/End move focus between the visible help entries
+  // with edge clamping; Enter/Space stay native button clicks. Modified keys
+  // and IME composition are left to the browser and the other controls.
+  function entryKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, command: string): void {
+    if (
+      event.nativeEvent.isComposing
+      || event.keyCode === 229
+      || event.altKey
+      || event.ctrlKey
+      || event.metaKey
+      || event.shiftKey
+    ) {
+      return;
+    }
+    // Navigate only the rows that really exist and can take focus, so a
+    // disabled or detached row is skipped instead of becoming a dead target.
+    const focusableCommands = visibleCommands.filter(candidate => {
+      const node = rowRefs.current.get(candidate);
+      return node !== undefined && node.isConnected && !node.disabled;
+    });
+    const navigation = helpEntryNavigation(focusableCommands, command, event.key);
+    if (!navigation.handled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (navigation.target === null) return;
+    const next = rowRefs.current.get(navigation.target);
+    if (next !== undefined && next.isConnected && !next.disabled) next.focus();
   }
 
   function selectEntry(entry: ConceptHelpEntry): void {
@@ -262,9 +293,11 @@ function HelpWindow() {
                             else rowRefs.current.set(entry.command, node);
                           }}
                           type="button"
+                          data-help-entry={entry.command}
                           className={`concept-help__row${isSelected ? ' is-selected' : ''}`}
                           aria-pressed={isSelected}
                           onClick={() => selectEntry(entry)}
+                          onKeyDown={event => entryKeyDown(event, entry.command)}
                         >
                           <span className="concept-help__row-icon" aria-hidden="true">
                             <Icon name={entry.icon} size={15} />
