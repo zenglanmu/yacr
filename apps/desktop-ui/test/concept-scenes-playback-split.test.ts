@@ -85,6 +85,7 @@ test('the playback hook imports only the interval hook, delay helper, scene orde
     'domains/concept/ScenePanelRow.tsx',
     'domains/concept/ScenePanelContextMenu.tsx',
     'domains/concept/useScenePanelMenu.ts',
+    'domains/concept/useScenePanelRename.ts',
   ]) {
     const source = await readModule(name);
     if (name === PANEL) {
@@ -99,6 +100,7 @@ test('state ownership stays with the body and the hook adds no command, IPC, sto
   const panel = await readModule(PANEL);
   const playback = await readModule(PLAYBACK);
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
 
   for (const needle of [
     'const [playing, setPlaying] = useState(false);',
@@ -146,18 +148,24 @@ test('state ownership stays with the body and the hook adds no command, IPC, sto
     assert.ok(!panel.includes(needle), `panel must not keep ${needle}`);
   }
   for (const needle of [
-    "const [name, setName] = useState('');",
     'const [state, setState] = useState<ScenesState>',
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const [renaming, setRenaming] = useState<string | null>(null);',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'submitActionRef.current = submitAction;',
     "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
     '} = useScenePanelMenuState();',
     '} = useScenePanelMenu({',
+    "import { useScenePanelRename } from './useScenePanelRename.ts';",
+    '} = useScenePanelRename({',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    "const [name, setName] = useState('');",
+    'const [renaming, setRenaming] = useState<string | null>(null);',
+  ]) {
+    assert.ok(renameHook.includes(needle), needle);
   }
   for (const needle of [
     'const [confirmDelete, setConfirmDelete] = useState<string | null>(null);',
@@ -268,7 +276,7 @@ test('both split files stay within the line budget and the hook returns the inte
   const playback = await readModule(PLAYBACK);
 
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 480 && panelLines <= 540, `panel ${panelLines} lines within 480-540`);
+  assert.ok(panelLines >= 400 && panelLines <= 480, `panel ${panelLines} lines within 400-480`);
   assert.ok(panelLines < 1000, 'panel under the code-file ceiling');
   const playbackLines = physicalLines(playback);
   assert.ok(playbackLines > 0 && playbackLines < 1000, `playback ${playbackLines} lines under the code-file ceiling`);

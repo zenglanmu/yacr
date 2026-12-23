@@ -1,54 +1,29 @@
 // The Scenes tray body, split out of `tray-display-bodies.tsx`. The read,
-// rename editor, selection and keyboard wiring and the one command funnel stay
-// here; the header, list, row, controls and overlay are display-only modules,
-// playback lives in its own hook, the row menu and delete confirmation live in
-// `useScenePanelMenu.ts`, and writes go through the one command funnel so the
-// commands own every refusal.
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+// selection and keyboard wiring and the one command funnel stay here; the
+// header, list, row, controls and overlay are display-only modules, playback
+// lives in its own hook, the row menu and delete confirmation live in
+// `useScenePanelMenu.ts`, the name draft and inline rename editor live in
+// `useScenePanelRename.ts`, and writes go through the one command funnel so
+// the commands own every refusal.
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import type { ShellStatus } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { readScenes } from './scenes.ts';
 import type { ScenesAnswer } from './scenes.ts';
 import {
-  findSceneName,
-  nextSceneName,
-  sceneNameForCommand,
-  sceneRenameStoredName,
-  sceneRestoreCommand,
-  sceneSaveCommand,
-  sceneTabsBaseline,
-  sceneTabsTransition,
+  findSceneName, nextSceneName, sceneNameForCommand, sceneRenameStoredName,
+  sceneRestoreCommand, sceneSaveCommand, sceneTabsBaseline, sceneTabsTransition,
 } from './scene-tabs.ts';
 import type { SceneTabsBaseline } from './scene-tabs.ts';
 import {
-  sceneDeleteCommand,
-  scenePanelFailureReason,
-  scenePanelFailureText,
-  scenePlayAvailable,
-  sceneRenamePanelCommand,
-  sceneRenameProblemText,
-  sceneRenameValidationError,
-  sceneUpdateCommand,
+  sceneDeleteCommand, scenePanelFailureReason, scenePanelFailureText, scenePlayAvailable,
+  sceneRenamePanelCommand, sceneUpdateCommand,
 } from './scenes-panel.ts';
-import type {
-  ScenePanelAction,
-  ScenePanelActionFailure,
-  SceneRenameProblem,
-} from './scenes-panel.ts';
+import type { ScenePanelAction, ScenePanelActionFailure } from './scenes-panel.ts';
 import {
-  activeSceneNameFor,
-  activeSceneSnapshot,
-  bindActiveSceneDocument,
-  renameActiveScene,
-  setActiveScene,
-  subscribeActiveScene,
-  syncActiveSceneScenes,
+  activeSceneNameFor, activeSceneSnapshot, bindActiveSceneDocument, renameActiveScene,
+  setActiveScene, subscribeActiveScene, syncActiveSceneScenes,
 } from './active-scene.ts';
 import { ScenePanelContextMenu } from './ScenePanelContextMenu.tsx';
 import { ScenesPanelHeader } from './ScenesPanelHeader.tsx';
@@ -57,6 +32,7 @@ import { ScenesPanelActions } from './ScenesPanelActions.tsx';
 import { sceneRowFocusByKey } from './scene-row-focus.ts';
 import { useScenesPlayback } from './useScenesPlayback.ts';
 import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';
+import { useScenePanelRename } from './useScenePanelRename.ts';
 import './concept-scenes-panel.css';
 import type { CadCommandResult } from '../../cad/cad-command.ts';
 
@@ -94,25 +70,15 @@ export function ScenesBody() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const entityCount = shell.status?.entityCount ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
-  const [name, setName] = useState('');
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });
   const [pending, setPending] = useState<PendingSceneAction | null>(null);
   const [problem, setProblem] = useState<ScenePanelProblem | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
-  const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);
   const pendingRef = useRef<PendingSceneAction | null>(null);
   pendingRef.current = pending;
   const readSequenceRef = useRef(0);
-  const submitActionRef = useRef<
-    (kind: ScenePanelAction, rawName: string, rawTarget?: string) => boolean
-  >(() => false);
-  const activeSnapshot = useSyncExternalStore(
-    subscribeActiveScene,
-    activeSceneSnapshot,
-    activeSceneSnapshot,
-  );
+  const submitActionRef = useRef<(kind: ScenePanelAction, rawName: string, rawTarget?: string) => boolean>(() => false);
+  const activeSnapshot = useSyncExternalStore(subscribeActiveScene, activeSceneSnapshot, activeSceneSnapshot);
   const active = activeSceneNameFor(documentLabel, activeSnapshot);
   const scenes = state.answer?.scenes ?? [];
   const hasAnswer = state.answer !== null;
@@ -127,13 +93,19 @@ export function ScenesBody() {
     requestDeleteConfirm,
     cancelDeleteConfirm,
   } = useScenePanelMenuState();
+  const {
+    name, setName, renaming, renameDraft, renameProblemText,
+    saveNamed, cancelRename, submitRename, beginRename, beginActiveRename,
+    changeRenameDraft, renameKeyDown, resetRenameEditor, resetEditors, finishRename,
+  } = useScenePanelRename({
+    t, scenes, active,
+    restoreDisabled: () => restoreDisabled,
+    setMenu, setConfirmDelete, setProblem,
+    submitAction: (kind, rawName, rawTarget) => submitAction(kind, rawName, rawTarget),
+  });
   const editing = renaming !== null || confirmDelete !== null || menu !== null;
   const playAvailable = scenePlayAvailable({
-    canScene,
-    ready,
-    sceneCount: scenes.length,
-    busy: actionBusy,
-    editing,
+    canScene, ready, sceneCount: scenes.length, busy: actionBusy, editing,
   });
   const {
     playing,
@@ -159,7 +131,7 @@ export function ScenesBody() {
     onStart: () => {
       setMenu(null);
       setConfirmDelete(null);
-      setRenaming(null); setRenameDraft(''); setRenameProblem(null);
+      resetRenameEditor();
       setProblem(null);
     },
   });
@@ -174,9 +146,8 @@ export function ScenesBody() {
     setProblem(null);
     bindActiveSceneDocument(documentLabel);
     setConfirmDelete(null);
-    setRenaming(null); setRenameDraft(''); setRenameProblem(null);
+    resetEditors();
     setMenu(null);
-    setName('');
   }, [documentLabel]);
 
   useEffect(() => {
@@ -221,8 +192,7 @@ export function ScenesBody() {
             if (stored !== null) {
               setProblem(null);
               renameActiveScene(documentLabel, current.name, stored);
-              setRenaming(previous => (previous === current.name ? null : previous));
-              setRenameDraft('');
+              finishRename(current.name);
             } else {
               setProblem({ action: 'rename', failure: { kind: 'unconfirmed' } });
             }
@@ -393,7 +363,7 @@ export function ScenesBody() {
     setPending(nextPending);
     setProblem(null);
     setConfirmDelete(null);
-    if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }
+    if (kind !== 'rename') resetRenameEditor();
     void shell.submitCommand(command).catch((reason: unknown) => {
       if (pendingRef.current !== nextPending) return;
       pendingRef.current = null;
@@ -416,31 +386,9 @@ export function ScenesBody() {
     const existing = scenes.map(scene => scene.name);
     submitAction('save', nextSceneName(existing, t('concept.scenes.default_name')));
   };
-  const saveNamed = () => {
-    if (submitAction('save', name)) setName('');
-  };
   const updateScene = () => {
     if (active === null) return;
     submitAction('update', active);
-  };
-  const cancelRename = () => { setRenaming(null); setRenameDraft(''); setRenameProblem(null); };
-  const submitRename = () => {
-    if (renaming === null) return;
-    const invalid = sceneRenameValidationError(
-      renaming, renameDraft, scenes.map(scene => scene.name));
-    if (invalid !== null) { setRenameProblem(invalid); return; }
-    const target = renameDraft.trim();
-    if (target === renaming) { cancelRename(); return; }
-    if (submitAction('rename', renaming, target)) setRenameProblem(null);
-  };
-  const beginRename = (rowName: string) => {
-    if (restoreDisabled) return;
-    setMenu(null);
-    setProblem(null);
-    setRenaming(rowName);
-    setRenameDraft(rowName);
-    setRenameProblem(null);
-    setConfirmDelete(null);
   };
   // Arrow Up/Down/Home/End move focus between painted row main buttons;
   // Enter/Space, IME, modifier chords and open editors/confirm/menu stay out.
@@ -486,14 +434,9 @@ export function ScenesBody() {
     event.stopPropagation();
     requestDeleteConfirm(rowName);
   };
-  const problemText = problem === null
-    ? null
-    : problem.playback === true
-      ? t('concept.scenes.play_failed', { reason: scenePanelFailureReason(t, problem.failure) })
-      : scenePanelFailureText(t, problem.action, problem.failure);
-  const renameProblemText = renameProblem === null
-    ? null
-    : sceneRenameProblemText(t, renameProblem);
+  const problemText = problem === null ? null : problem.playback === true
+    ? t('concept.scenes.play_failed', { reason: scenePanelFailureReason(t, problem.failure) })
+    : scenePanelFailureText(t, problem.action, problem.failure);
 
   return (
     <div
@@ -511,8 +454,7 @@ export function ScenesBody() {
         onContextMenu={openRowMenu} onRestore={name => { submitAction('restore', name); }}
         onDeleteRequest={requestDeleteConfirm} onConfirmDelete={runDeleteConfirm}
         onCancelDelete={cancelDeleteConfirm} onRowKeyDown={rowKeyDown}
-        onRenameDraftChange={raw => { setRenameDraft(raw); setRenameProblem(null); }}
-        onRenameKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitRename(); } else if (event.key === 'Escape') { event.preventDefault(); cancelRename(); } }}
+        onRenameDraftChange={changeRenameDraft} onRenameKeyDown={renameKeyDown}
         onSubmitRename={submitRename} onCancelRename={cancelRename}
       />
       <ScenesPanelActions
@@ -520,8 +462,7 @@ export function ScenesBody() {
         playing={playing} playTitle={playTitle} playDisabled={playDisabled} onTogglePlay={playing ? stopPlayback : startPlayback}
         playDelayDraft={playDelayDraft} playDelayError={playDelayError} changePlayDelay={changePlayDelay}
         normalizePlayDelayDraft={normalizePlayDelayDraft} playDelayKeyDown={playDelayKeyDown} resetPlayDelay={resetPlayDelay}
-        updateDisabled={updateDisabled} updateTitle={updateTitle} onUpdate={updateScene} renameTitle={renameTitle}
-        onRename={() => { if (active !== null) { setRenaming(active); setRenameDraft(active); setRenameProblem(null); setConfirmDelete(null); setProblem(null); } }}
+        updateDisabled={updateDisabled} updateTitle={updateTitle} onUpdate={updateScene} renameTitle={renameTitle} onRename={beginActiveRename}
       />
       {menu !== null && menuRow !== null && menuModel !== null ? (
         <ScenePanelContextMenu

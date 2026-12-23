@@ -314,6 +314,7 @@ test('a real row opens the controlled menu without restoring or changing active'
 test('the menu actions reuse the panel handlers and delete confirms before dispatch', async () => {
   const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const runBody = menuHook.slice(
     menuHook.indexOf('const runRowMenu ='),
@@ -355,12 +356,12 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
 
   // Rename opens the existing inline editor for that row (active or not) and
   // never submits a command itself.
-  const beginBody = source.slice(
-    source.indexOf('const beginRename ='),
-    source.indexOf('// Arrow Up/Down/Home/End'),
+  const beginBody = renameHook.slice(
+    renameHook.indexOf('const beginRename ='),
+    renameHook.indexOf('const beginActiveRename ='),
   );
   for (const needle of [
-    'if (restoreDisabled) return;',
+    'if (restoreDisabled()) return;',
     'setMenu(null);',
     'setProblem(null);',
     'setRenaming(rowName);',
@@ -379,10 +380,12 @@ test('the menu actions reuse the panel handlers and delete confirms before dispa
   assert.ok(row.includes('renaming={renaming === scene.name}'));
   assert.ok(!source.includes('isActive && renaming === scene.name'));
   assert.ok(!row.includes('isActive && renaming === scene.name'));
-  assert.ok(source.includes('if (submitAction(\'rename\', renaming, target)) setRenameProblem(null);'));
+  assert.ok(renameHook.includes('if (submitAction(\'rename\', renaming, target)) setRenameProblem(null);'));
   assert.ok(source.includes('renameActiveScene(documentLabel, current.name, stored)'));
   // The bottom Rename button keeps its active-only gate and markup.
-  assert.ok(source.includes('if (active !== null) { setRenaming(active); setRenameDraft(active);'));
+  assert.ok(renameHook.includes('const beginActiveRename = () => {'));
+  assert.ok(renameHook.includes('if (active === null) return;'));
+  assert.ok(renameHook.includes('setRenaming(active); setRenameDraft(active);'));
 
   // One funnel site and one read site; no second IPC, browser confirm or
   // local scene persistence. Comments name `cad_command`, so strip them.

@@ -184,6 +184,7 @@ test('the menu hook imports only the shared menu helpers, React and the row type
 test('state ownership stays split and the hook adds no command, IPC, storage, copy or stylesheet', async () => {
   const panel = await readModule(PANEL);
   const hook = await readModule(HOOK);
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const stateHook = stateHookOf(hook);
   const menuHook = menuHookOf(hook);
 
@@ -233,25 +234,17 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   // The body keeps the read state, pending action, problem, rename editor,
   // refresh nonce, selection, keyboard navigation and the one command funnel.
   for (const needle of [
-    "const [name, setName] = useState('');",
     'const [nonce, setNonce] = useState(0);',
     "const [state, setState] = useState<ScenesState>({ phase: 'ready', answer: null, reason: '' });",
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const [renaming, setRenaming] = useState<string | null>(null);',
-    "const [renameDraft, setRenameDraft] = useState('');",
-    'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
     'const pendingRef = useRef<PendingSceneAction | null>(null);',
     'const readSequenceRef = useRef(0);',
     'const submitActionRef = useRef<',
     'readScenes(invoke)',
     'const submitAction = (kind: ScenePanelAction, rawName: string, rawTarget?: string): boolean => {',
     'const addScene = () => {',
-    'const saveNamed = () => {',
     'const updateScene = () => {',
-    'const cancelRename = () => {',
-    'const submitRename = () => {',
-    'const beginRename = (rowName: string) => {',
     'const navigateRow = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>): boolean => {',
     'const rowKeyTargetAllowed = (target: EventTarget | null): boolean => {',
     'const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {',
@@ -260,22 +253,44 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
   ]) {
     assert.ok(panel.includes(needle), needle);
   }
-  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 8, 'eight body state owners');
+  // The name draft and inline rename editor state and handlers live in the
+  // rename hook; the body binds that hook once before the playback gate.
+  for (const needle of [
+    "const [name, setName] = useState('');",
+    'const [renaming, setRenaming] = useState<string | null>(null);',
+    "const [renameDraft, setRenameDraft] = useState('');",
+    'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
+    'const saveNamed = () => {',
+    'const cancelRename = () => {',
+    'const submitRename = () => {',
+    'const beginRename = (rowName: string) => {',
+    'const beginActiveRename = () => {',
+    'const changeRenameDraft = (raw: string) => {',
+    'const renameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {',
+  ]) {
+    assert.ok(renameHook.includes(needle), needle);
+  }
+  assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'four body state owners');
   assert.equal((stateHook.match(/\buseState(?:<|\()/g) ?? []).length, 2, 'two menu/confirm state owners');
   assert.equal((menuHook.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'no state in the menu handlers hook');
+  assert.equal((renameHook.match(/\buseState(?:<|\()/g) ?? []).length, 4, 'rename hook owns four state owners');
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 3, 'three body refs');
   assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no refs in the hook module');
+  assert.equal((renameHook.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'no refs in the rename hook');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3, 'three body effects');
   assert.equal((stateHook.match(/\buseEffect\(/g) ?? []).length, 0, 'no effect in the state hook');
   assert.equal((menuHook.match(/\buseEffect\(/g) ?? []).length, 1, 'one vanished-row close effect');
+  assert.equal((renameHook.match(/\buseEffect\(/g) ?? []).length, 0, 'no effect in the rename hook');
   assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'one active-store read');
   assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 0, 'no active-store read in the hook');
 
   // The body's reset effects, the command funnel and the rename editor close
   // menu and confirmation through the hook's own setters; the hook never
   // duplicates the state.
-  assert.equal((panel.match(/setMenu\(null\)/g) ?? []).length, 3, 'play start, document reset and rename close');
-  assert.equal((panel.match(/setConfirmDelete\(null\)/g) ?? []).length, 5, 'play start, document reset, submit, rename and the bottom Rename button');
+  assert.equal((panel.match(/setMenu\(null\)/g) ?? []).length, 2, 'play start and document reset');
+  assert.equal((panel.match(/setConfirmDelete\(null\)/g) ?? []).length, 3, 'play start, document reset and submit');
+  assert.equal((renameHook.match(/setMenu\(null\)/g) ?? []).length, 1, 'row rename closes the menu');
+  assert.equal((renameHook.match(/setConfirmDelete\(null\)/g) ?? []).length, 2, 'row rename and the bottom Rename button');
 
   for (const forbidden of [
     'useShell',
@@ -319,6 +334,7 @@ test('state ownership stays split and the hook adds no command, IPC, storage, co
 test('the hooks preserve open, gate, dismiss, focus-return and delete-confirm ordering', async () => {
   const panel = await readModule(PANEL);
   const hook = await readModule(HOOK);
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
 
   // State hook internal order: menu, confirmation, request and cancel, return.
   const stateHook = stateHookOf(hook);
@@ -488,7 +504,6 @@ test('the hooks preserve open, gate, dismiss, focus-return and delete-confirm or
     'return <p className="concept-panel__hint">{t(\'concept.scenes.no_document\')}</p>;',
     'const submitAction = (',
     'submitActionRef.current = submitAction;',
-    'const beginRename = (rowName: string) => {',
     'const rowKeyDown = (rowName: string, event: React.KeyboardEvent<HTMLButtonElement>) => {',
     'const problemText = problem === null',
   ];
@@ -535,12 +550,12 @@ test('the hooks preserve open, gate, dismiss, focus-return and delete-confirm or
   assert.equal(rowHandler.split('event.stopPropagation();').length - 1, 2);
 
   // The rename editor still closes the menu and any confirmation itself.
-  const begin = panel.slice(
-    panel.indexOf('const beginRename ='),
-    panel.indexOf('// Arrow Up/Down/Home/End'),
+  const begin = renameHook.slice(
+    renameHook.indexOf('const beginRename ='),
+    renameHook.indexOf('const beginActiveRename ='),
   );
   for (const needle of [
-    'if (restoreDisabled) return;',
+    'if (restoreDisabled()) return;',
     'setMenu(null);',
     'setProblem(null);',
     'setRenaming(rowName);',
@@ -590,7 +605,7 @@ test('both split files stay within the line budget and carry no brand or develop
 
   const panelLines = physicalLines(panel);
   const hookLines = physicalLines(hook);
-  assert.ok(panelLines >= 480 && panelLines <= 540, `ConceptScenesPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 400 && panelLines <= 480, `ConceptScenesPanel.tsx is ${panelLines} lines`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
   assert.ok(hookLines > 0 && hookLines < 1000, `useScenePanelMenu.ts is ${hookLines} lines`);
 

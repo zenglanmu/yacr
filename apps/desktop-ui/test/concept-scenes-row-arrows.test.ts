@@ -173,6 +173,7 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   const focus = await readModule('domains/concept/scene-row-focus.ts');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
 
   assert.ok(source.includes("import { sceneRowFocusByKey } from './scene-row-focus.ts';"));
 
@@ -276,7 +277,6 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   const rowOpen = row.slice(row.lastIndexOf('<li', rowAt), row.indexOf('>', rowAt) + 1);
   assert.ok(!rowOpen.includes('onKeyDown'));
   for (const needle of [
-    "if (submitAction('rename', renaming, target)) setRenameProblem(null);",
     'renameActiveScene(documentLabel, current.name, stored)',
     'setActiveScene(documentLabel, current.name);',
     'syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name));',
@@ -286,6 +286,10 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   ]) {
     assert.ok(source.includes(needle), needle);
   }
+  assert.ok(
+    renameHook.includes("if (submitAction('rename', renaming, target)) setRenameProblem(null);"),
+    'rename submission stays in the rename hook',
+  );
   for (const needle of [
     'const startPlayback = () => {',
     'const stopPlayback = () => {',
@@ -320,11 +324,12 @@ test('the panel wires navigation to the enabled row main buttons only', async ()
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
   assert.ok(!source.includes('runCommand'));
-  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 8);
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 4);
   assert.equal((menuHook.match(/\buseState[<(]/g) ?? []).length, 2);
+  assert.equal((renameHook.match(/\buseState[<(]/g) ?? []).length, 4);
   assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 3);
   const panelLines = source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
-  assert.ok(panelLines >= 480 && panelLines <= 540, `panel ${panelLines} lines within 480-540`);
+  assert.ok(panelLines >= 400 && panelLines <= 480, `panel ${panelLines} lines within 400-480`);
   assert.ok(menuHook.split('\n').length < 1000, 'menu hook stays under the code-file ceiling');
 });
 

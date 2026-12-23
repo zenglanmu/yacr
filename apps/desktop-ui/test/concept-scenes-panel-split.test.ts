@@ -100,6 +100,7 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
   const menu = await readModule('domains/concept/ScenePanelContextMenu.tsx');
   const playback = await readModule('domains/concept/useScenesPlayback.ts');
   const menuHook = await readModule(MENU_HOOK);
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
 
   // The overlay owns only its placement and active-row index state.
   const menuStateCalls = (menu.match(/useState[(<]/g) ?? []).length;
@@ -117,7 +118,6 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
   for (const needle of [
     'const [pending, setPending] = useState<PendingSceneAction | null>(null);',
     'const [problem, setProblem] = useState<ScenePanelProblem | null>(null);',
-    'const [renaming, setRenaming] = useState<string | null>(null);',
     'const readSequenceRef = useRef(0);',
     'useSyncExternalStore(',
     "import { useScenesPlayback } from './useScenesPlayback.ts';",
@@ -125,8 +125,17 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
     "import { useScenePanelMenu, useScenePanelMenuState } from './useScenePanelMenu.ts';",
     '} = useScenePanelMenuState();',
     '} = useScenePanelMenu({',
+    "import { useScenePanelRename } from './useScenePanelRename.ts';",
+    '} = useScenePanelRename({',
   ]) {
     assert.ok(panel.includes(needle), needle);
+  }
+  for (const needle of [
+    'const [renaming, setRenaming] = useState<string | null>(null);',
+    "const [renameDraft, setRenameDraft] = useState('');",
+    'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
+  ]) {
+    assert.ok(renameHook.includes(needle), needle);
   }
   for (const needle of [
     'const [menu, setMenu] = useState<ScenePanelMenuState | null>(null);',
@@ -196,6 +205,7 @@ test('the body keeps the shared Scenes state and the overlay only owns placement
 test('the play interval control keeps its own state and the body binds it next to Play (round 150)', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const menuHook = await readModule(MENU_HOOK);
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const component = await readModule('domains/concept/ScenePlayInterval.tsx');
   const delay = await readModule('domains/concept/scene-play-delay.ts');
@@ -305,9 +315,10 @@ test('the play interval control keeps its own state and the body binds it next t
   // Every file stays under the code-file ceiling; the body keeps the round-189
   // menu-hook headroom and the new module stays small.
   const panelLines = physicalLines(panel);
-  assert.ok(panelLines >= 480 && panelLines <= 540, `panel body ${panelLines} lines within 480-540`);
+  assert.ok(panelLines >= 400 && panelLines <= 480, `panel body ${panelLines} lines within 400-480`);
   assert.ok(panelLines < 1000, 'body under the code-file ceiling');
   assert.ok(physicalLines(menuHook) > 0 && physicalLines(menuHook) < 1000, 'menu hook under the code-file ceiling');
+  assert.ok(physicalLines(renameHook) > 0 && physicalLines(renameHook) < 1000, 'rename hook under the code-file ceiling');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
   assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
 });

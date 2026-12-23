@@ -97,6 +97,7 @@ test('the row main button wires F2/Delete to the existing rename and confirm sta
 test('the existing delete, confirm, rename and restore behavior is unchanged', async () => {
   const source = await readModule(PANEL);
   const menuHook = await readModule('domains/concept/useScenePanelMenu.ts');
+  const renameHook = await readModule('domains/concept/useScenePanelRename.ts');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
 
   // One read site and one command funnel remain; keyboard handling adds no IPC.
@@ -124,16 +125,21 @@ test('the existing delete, confirm, rename and restore behavior is unchanged', a
 
   // The shared rename editor still validates and submits through the funnel;
   // F2 reuses beginRename, which resets the draft and closes sibling UI.
-  const begin = source.slice(source.indexOf('const beginRename ='), source.indexOf('// Arrow Up/Down/Home/End'));
-  assert.ok(begin.includes('if (restoreDisabled) return;'));
+  const begin = renameHook.slice(
+    renameHook.indexOf('const beginRename ='),
+    renameHook.indexOf('const beginActiveRename ='),
+  );
+  assert.ok(begin.includes('if (restoreDisabled()) return;'));
   assert.ok(begin.includes('setRenaming(rowName);'));
   assert.ok(begin.includes('setRenameDraft(rowName);'));
   assert.ok(begin.includes('setConfirmDelete(null);'));
   assert.ok(!begin.includes('submitAction'));
   assert.ok(!begin.includes('submitCommand'));
-  assert.ok(source.includes("if (submitAction('rename', renaming, target)) setRenameProblem(null);"));
+  assert.ok(renameHook.includes("if (submitAction('rename', renaming, target)) setRenameProblem(null);"));
   assert.ok(source.includes('renameActiveScene(documentLabel, current.name, stored)'));
-  assert.ok(source.includes('if (active !== null) { setRenaming(active); setRenameDraft(active);'));
+  assert.ok(renameHook.includes('const beginActiveRename = () => {'));
+  assert.ok(renameHook.includes('if (active === null) return;'));
+  assert.ok(renameHook.includes('setRenaming(active); setRenameDraft(active);'));
 
   // Active scene bookkeeping keeps going through the shared store and the
   // fresh-read confirmation, not through either keyboard key.

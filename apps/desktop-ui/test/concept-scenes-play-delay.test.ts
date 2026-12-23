@@ -493,7 +493,7 @@ test('the Scenes panel exposes a real editable interval next to Play and arms ti
     assert.ok(!panel.includes(forbidden), forbidden);
   }
   const panelLines = panel.endsWith('\n') ? panel.slice(0, -1).split('\n').length : panel.split('\n').length;
-  assert.ok(panelLines >= 480 && panelLines <= 540, `panel ${panelLines} lines within 480-540`);
+  assert.ok(panelLines >= 400 && panelLines <= 480, `panel ${panelLines} lines within 400-480`);
   assert.ok(playback.split('\n').length < 1000, 'playback hook stays under the code-file ceiling');
   assert.ok(component.split('\n').length < 1000, 'interval component stays under the code-file ceiling');
   assert.ok(!panel.includes('className="concept-scenespanel__play-interval"'));

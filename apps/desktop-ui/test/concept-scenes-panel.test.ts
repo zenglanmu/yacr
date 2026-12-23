@@ -581,6 +581,7 @@ test('a confirmed case-only rename rekeys the active row to the stored spelling 
 
 test('Rename is a real active-row editor over the one submit funnel', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const rename = await readModule('domains/concept/useScenePanelRename.ts');
   const actions = await readModule('domains/concept/ScenesPanelActions.tsx');
   const row = await readModule('domains/concept/ScenePanelRow.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
@@ -588,21 +589,32 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
   for (const needle of [
     'sceneRenamePanelCommand(sceneName, targetName ?? \'\')',
-    'sceneRenameValidationError(',
-    'sceneRenameProblemText(t, renameProblem)',
     'renameActiveScene(documentLabel, current.name, stored)',
     'const stored = sceneRenameStoredName(',
     "{ action: 'rename', failure: { kind: 'unconfirmed' } }",
     "t('concept.scenes.rename')",
     "t('concept.scenes.rename_unavailable')",
+    'finishRename(current.name);',
+    "if (kind !== 'rename') resetRenameEditor();",
+  ]) {
+    assert.ok(panel.includes(needle), needle);
+  }
+  // The rename editor state, local validation and handlers live in the hook.
+  for (const needle of [
+    'const [renaming, setRenaming] = useState<string | null>(null);',
+    "const [renameDraft, setRenameDraft] = useState('');",
+    'const [renameProblem, setRenameProblem] = useState<SceneRenameProblem | null>(null);',
+    'sceneRenameValidationError(',
+    'sceneRenameProblemText(t, renameProblem)',
     "event.key === 'Enter'",
     "event.key === 'Escape'",
     'if (target === renaming) { cancelRename(); return; }',
     "if (submitAction('rename', renaming, target)) setRenameProblem(null);",
     'setRenaming(active); setRenameDraft(active);',
-    "if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }",
+    'const [name, setName] = useState(\'\');',
+    'if (submitAction(\'save\', name)) setName(\'\');',
   ]) {
-    assert.ok(panel.includes(needle), needle);
+    assert.ok(rename.includes(needle), needle);
   }
   // The bottom Rename button markup lives in the actions view; the body keeps
   // the active-row gate and the inline rename action it binds.
@@ -645,11 +657,13 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   assert.ok(!submit.includes('setActiveScene'));
   // The only clear in submitAction is the guarded non-rename branch; a
   // rename is never cleared optimistically before the fresh read confirms it.
-  assert.ok(submit.includes("if (kind !== 'rename') { setRenaming(null); setRenameDraft(''); setRenameProblem(null); }"));
-  assert.equal(submit.split('setRenaming(null)').length - 1, 1);
-  const renameClearLine = submit.split('\n').find(line => line.includes('setRenaming(null)'));
+  assert.ok(submit.includes("if (kind !== 'rename') resetRenameEditor();"));
+  assert.equal(submit.split('resetRenameEditor()').length - 1, 1);
+  const renameClearLine = submit.split('\n').find(line => line.includes('resetRenameEditor()'));
   assert.ok(renameClearLine !== undefined);
   assert.match(renameClearLine, /if \(kind !== 'rename'\)/);
+  assert.ok(rename.includes('const resetRenameEditor = () => {'));
+  assert.ok(rename.includes("setRenaming(null); setRenameDraft(''); setRenameProblem(null);"));
   const readBranch = scenesBody.slice(
     scenesBody.indexOf("} else if (current.kind === 'rename'"),
     scenesBody.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
@@ -661,13 +675,16 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
   assert.ok(readBranch.includes('renameActiveScene(documentLabel, current.name, stored)'));
   assert.ok(
     readBranch.indexOf('renameActiveScene(')
-      < readBranch.indexOf('setRenaming(previous => (previous === current.name ? null : previous))'),
+      < readBranch.indexOf('finishRename(current.name)'),
   );
+  assert.ok(rename.includes('const finishRename = (fromName: string) => {'));
+  assert.ok(rename.includes('setRenaming(previous => (previous === fromName ? null : previous));'));
+  assert.ok(rename.includes("setRenameDraft('');"));
   assert.ok(
     readBranch.indexOf('renameActiveScene(') > readBranch.indexOf('const stored = sceneRenameStoredName('),
   );
   // The panel imports and uses the same fresh-list helper as the tabs.
-  assert.ok(panel.includes('  sceneRenameStoredName,'));
+  assert.ok(panel.includes('sceneRenameStoredName,'));
   assert.equal(scenesBody.split('sceneRenameStoredName(').length - 1, 1);
   // The rename gate matches Update Scene and never guesses an active row.
   assert.ok(scenesBody.includes('const renameTitle = !canScene ? unavailableTitle'));
@@ -680,6 +697,7 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
 
 test('an unconfirmed or failed panel rename keeps the editor and never claims success', async () => {
   const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const rename = await readModule('domains/concept/useScenePanelRename.ts');
   const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
   const readBranch = scenesBody.slice(
     scenesBody.indexOf("} else if (current.kind === 'rename'"),
@@ -692,11 +710,17 @@ test('an unconfirmed or failed panel rename keeps the editor and never claims su
   assert.ok(!unconfirmed.includes('renameActiveScene'));
   assert.ok(!unconfirmed.includes('setRenaming'));
   assert.ok(!unconfirmed.includes('setRenameDraft'));
+  assert.ok(!unconfirmed.includes('finishRename'));
+  assert.ok(!unconfirmed.includes('resetEditors'));
+  assert.ok(!unconfirmed.includes('resetRenameEditor'));
   // Success clears the editor only after the active rekey has run.
-  assert.ok(
-    readBranch.indexOf('renameActiveScene(') < readBranch.indexOf("setRenameDraft('')"),
+  assert.ok(readBranch.indexOf('renameActiveScene(') < readBranch.indexOf('finishRename(current.name)'));
+  const finishRename = rename.slice(
+    rename.indexOf('const finishRename = (fromName: string) => {'),
+    rename.indexOf('const saveNamed = () => {'),
   );
-  assert.ok(readBranch.indexOf('renameActiveScene(') < readBranch.indexOf('setRenaming('));
+  assert.ok(finishRename.includes('setRenaming(previous => (previous === fromName ? null : previous));'));
+  assert.ok(finishRename.includes("setRenameDraft('');"));
   // A refused result/host error settles through the shared transition and
   // keeps the editor open with the host's words.
   const transitionFailed = scenesBody.slice(
@@ -706,6 +730,9 @@ test('an unconfirmed or failed panel rename keeps the editor and never claims su
   assert.ok(transitionFailed.includes("setProblem({ action: current.kind, failure: transition.failure });"));
   assert.ok(!transitionFailed.includes('setRenaming'));
   assert.ok(!transitionFailed.includes('renameActiveScene'));
+  assert.ok(!transitionFailed.includes('finishRename'));
+  assert.ok(!transitionFailed.includes('resetEditors'));
+  assert.ok(!transitionFailed.includes('resetRenameEditor'));
   // A rejected read after an accepted rename reports unconfirmed instead of
   // clearing the editor or pretending the rename landed.
   const catchBlock = scenesBody.slice(
@@ -716,6 +743,9 @@ test('an unconfirmed or failed panel rename keeps the editor and never claims su
   assert.ok(catchBlock.includes("{ action: current.kind, failure: { kind: 'unconfirmed' } }"));
   assert.ok(!catchBlock.includes('setRenaming'));
   assert.ok(!catchBlock.includes('renameActiveScene'));
+  assert.ok(!catchBlock.includes('finishRename'));
+  assert.ok(!catchBlock.includes('resetEditors'));
+  assert.ok(!catchBlock.includes('resetRenameEditor'));
   // No optimistic success sentence or second confirmation path exists.
   assert.ok(!panel.includes('rename_success'));
   assert.ok(!panel.includes('rename_done'));
