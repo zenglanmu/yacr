@@ -928,3 +928,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   校验、规范 lowercase、缺失/非法禁用不猜；仅变化写/回读确认/失败保留/取消丢弃/Reset
   保留；主题单独变时不写背景（host 重置后的背景由回读采纳），主题+背景同写按
   theme→backgroundModel→backgroundPaper 顺序（背景胜出）；无新 host/Rust/IPC/存储 key。
+
+### 6.52 第五十三轮（2026-12-23）
+
+- **Outliner/Scenes 键盘上下文菜单**：可选择行名称 / 场景行主按钮支持 Shift+F10 或
+  ContextMenu 键打开现有行右键菜单（真实按钮 rect 作 anchor、复用现有菜单模型/焦点/
+  动作与 trigger 返回）；普通 F10/修饰键/IME/重命名/确认/菜单已开/播放/不可用守卫；
+  鼠标右键行为与菜单项不变，无新 state/命令/IPC/存储。
