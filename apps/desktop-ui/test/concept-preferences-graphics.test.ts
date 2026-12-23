@@ -541,10 +541,13 @@ test('the Graphics page renders a real msaa select wired through the window draf
   assert.match(page, /t\('options\.help\.msaaMode'\)/);
   assert.match(page, /const msaaTitle = msaaAvailable \? t\('options\.help\.msaaMode'\) : unavailable\(t\);/);
   assert.match(page, /concept\.preferences\.graphics\.multisample/);
-  assert.ok(!page.includes('invoke('), 'the page never calls the host directly');
-  assert.ok(!page.includes('writeSetting'), 'writes go through the window');
-  assert.ok(!page.includes('localStorage') && !page.includes('sessionStorage'));
-  assert.ok(!page.includes('cad_set_setting') && !page.includes('cad_settings'));
+  const pageCode = page
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!pageCode.includes('invoke('), 'the page never calls the host directly');
+  assert.ok(!pageCode.includes('writeSetting'), 'writes go through the window');
+  assert.ok(!pageCode.includes('localStorage') && !pageCode.includes('sessionStorage'));
+  assert.ok(!pageCode.includes('cad_set_setting') && !pageCode.includes('cad_settings'));
 
   // The other Graphics reference rows stay disabled.
   assert.match(page, /id="concept-preferences-fast-feedback" labelKey="concept\.preferences\.graphics\.fast_feedback"/);
