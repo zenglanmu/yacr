@@ -245,7 +245,7 @@ test('Rendering strips every field on loading and no-document states', () => {
 
 test('the Credits page reads the real status author and stays read-only', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
-  const credits = section(dialog, 'function CreditsPage', 'function GeoPage');
+  const credits = section(dialog, 'function CreditsPage', 'function RenderingPage');
   assert.ok(credits.includes('useShell()'));
   assert.ok(credits.includes('status?.documentProperties'));
   assert.ok(credits.includes('documentLabel: status?.documentLabel ?? null'));
@@ -298,6 +298,7 @@ test('the Rendering page reads the real display fields and stays read-only', asy
 
 test('the dialog wires both extracted helpers', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const sidebar = await readModule('domains/concept/ConceptModelInfoSidebar.tsx');
   assert.ok(dialog.includes("import { modelInfoCredits } from './model-info-credits.ts';"));
   assert.ok(dialog.includes("import { modelInfoRendering } from './model-info-rendering.ts';"));
   assert.ok(dialog.includes("case 'credits':"));
@@ -306,7 +307,8 @@ test('the dialog wires both extracted helpers', async () => {
   assert.ok(dialog.includes('return <RenderingPage t={t} />;'));
   // Navigation, focus and Escape handling stay untouched.
   assert.ok(dialog.includes("event.key !== 'Escape'"));
-  assert.ok(dialog.includes('role="tablist"'));
+  assert.ok(dialog.includes('<ConceptModelInfoSidebar'));
+  assert.ok(sidebar.includes('role="tablist"'));
 });
 
 test('the Credits and Rendering styles stay scoped and read-only', async () => {
@@ -379,7 +381,7 @@ test('the Credits and Rendering catalog keys exist in both locales', async () =>
   // Every literal key the two pages reference exists in both catalogs.
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   for (const source of [
-    section(dialog, 'function CreditsPage', 'function GeoPage'),
+    section(dialog, 'function CreditsPage', 'function RenderingPage'),
     section(dialog, 'function RenderingPage', 'function StatisticsPage'),
   ]) {
     for (const match of source.matchAll(/'(concept\.(?:model_info|styles)\.[a-z_.]+)'/g)) {
@@ -398,6 +400,9 @@ test('the new Credits and Rendering files stay free of branding and development 
     'domains/concept/model-info-credits.ts',
     'domains/concept/model-info-rendering.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
+    'domains/concept/ConceptModelInfoControls.tsx',
+    'domains/concept/ConceptModelInfoStaticPages.tsx',
+    'domains/concept/ConceptModelInfoSidebar.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);

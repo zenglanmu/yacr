@@ -137,10 +137,13 @@ test('deep links select the category, keep it across close and ignore repeated o
 
 test('the dialog reads and writes the shared category store instead of a local copy', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const sidebar = await readModule('domains/concept/ConceptModelInfoSidebar.tsx');
+  const staticPages = await readModule('domains/concept/ConceptModelInfoStaticPages.tsx');
   assert.ok(source.includes('conceptModelInfoDialogCategory'));
   assert.ok(source.includes('selectConceptModelInfoCategory'));
   assert.equal(source.includes('useState<ConceptModelInfoCategoryId>'), false);
-  assert.ok(source.includes('selectConceptModelInfoCategory(category.id)'));
+  assert.ok(sidebar.includes('onClick={() => onSelect(category.id)}'));
+  assert.ok(source.includes('onSelect={selectConceptModelInfoCategory}'));
   assert.ok(source.includes('selectConceptModelInfoCategory(next.id)'));
   assert.ok(source.includes('tabRefs.current[activeRef.current]?.focus()'));
   assert.ok(source.includes('if (!open) return null;'));
@@ -148,7 +151,11 @@ test('the dialog reads and writes the shared category store instead of a local c
 
   // The Geo-location page still reports only the real unavailable state with
   // disabled actions; no coordinates or editable fake settings are invented.
-  const geo = section(source, 'function GeoPage', 'function RenderingPage');
+  const geoStart = staticPages.indexOf('function GeoPage');
+  assert.ok(geoStart >= 0, 'function GeoPage must exist');
+  const geo = staticPages.slice(geoStart);
+  assert.ok(source.includes("case 'geo-location':"));
+  assert.ok(source.includes('return <GeoPage t={t} />;'));
   assert.ok(geo.includes("t('concept.model_info.geo.unavailable')"));
   assert.ok(geo.includes('labelKey="concept.model_info.geo.add_location"'));
   assert.ok(geo.includes('labelKey="concept.model_info.geo.set_manual"'));

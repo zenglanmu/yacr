@@ -592,6 +592,9 @@ test('the File helper and dialog stay free of product branding and development w
   for (const file of [
     'domains/concept/model-info-file.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
+    'domains/concept/ConceptModelInfoControls.tsx',
+    'domains/concept/ConceptModelInfoStaticPages.tsx',
+    'domains/concept/ConceptModelInfoSidebar.tsx',
     'domains/concept/ConceptModelInfoFilePage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {

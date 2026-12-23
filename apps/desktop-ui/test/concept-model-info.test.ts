@@ -220,6 +220,8 @@ test('every Model Info catalog key exists in both locales without development co
 
 test('the dialog gates itself on the store and wires close, focus and keyboard', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const sidebar = await readModule('domains/concept/ConceptModelInfoSidebar.tsx');
+  const staticPages = await readModule('domains/concept/ConceptModelInfoStaticPages.tsx');
   const filePage = await readModule('domains/concept/ConceptModelInfoFilePage.tsx');
   const componentsPage = await readModule('domains/concept/ConceptModelInfoComponentsPage.tsx');
   const dimensionsPage = await readModule('domains/concept/ConceptModelInfoDimensionsPage.tsx');
@@ -231,10 +233,11 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.match(source, /if \(!open\) return null;/);
   assert.match(source, /role="dialog"/);
   assert.match(source, /aria-modal="true"/);
-  assert.match(source, /role="tablist"/);
-  assert.match(source, /role="tab"/);
+  assert.ok(source.includes('<ConceptModelInfoSidebar'), 'the dialog mounts the extracted sidebar');
+  assert.match(sidebar, /role="tablist"/);
+  assert.match(sidebar, /role="tab"/);
   assert.match(source, /role="tabpanel"/);
-  assert.match(source, /CONCEPT_MODEL_INFO_CATEGORIES\.map/);
+  assert.match(sidebar, /CONCEPT_MODEL_INFO_CATEGORIES\.map/);
   assert.match(source, /event\.key !== 'Escape'/);
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /closeConceptModelInfoDialog\(\)/);
@@ -242,14 +245,15 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.match(source, /previous\.focus\(\)/);
   assert.ok(source.includes("t('concept.model_info.title')"));
   assert.ok(source.includes("t('concept.model_info.close')"));
-  assert.ok(source.includes("t('concept.model_info.categories')"));
+  assert.ok(sidebar.includes("t('concept.model_info.categories')"));
   assert.ok(!source.includes('createPortal'), 'the host dialog layer owns the portal');
   assert.ok(!source.includes('useState<ConceptModelInfoCategoryId>(\'file\')'));
   assert.ok(source.includes("import { ConceptModelInfoDimensionsPage } from './ConceptModelInfoDimensionsPage.tsx';"));
   assert.ok(source.includes("import { ConceptModelInfoTextPage } from './ConceptModelInfoTextPage.tsx';"));
   assert.ok(!source.includes('function DimensionsPage'), 'the dimensions page is its own module');
   assert.ok(!source.includes('function TextPage'), 'the text page is its own module');
-  const rendered = `${source}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}`;
+  const rendered =
+    `${source}\n${sidebar}\n${staticPages}\n${filePage}\n${componentsPage}\n${dimensionsPage}\n${textPage}`;
   for (const groupKey of [
     'concept.model_info.animation.scene_transitions',
     'concept.model_info.animation.scene_delay',
@@ -311,6 +315,9 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/model-info-file.ts',
     'domains/concept/model-info-units.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
+    'domains/concept/ConceptModelInfoControls.tsx',
+    'domains/concept/ConceptModelInfoStaticPages.tsx',
+    'domains/concept/ConceptModelInfoSidebar.tsx',
     'domains/concept/ConceptModelInfoFilePage.tsx',
     'domains/concept/ConceptModelInfoComponentsPage.tsx',
     'domains/concept/model-info-components.ts',

@@ -28,6 +28,13 @@ import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';
 import { ConceptModelInfoComponentsPage } from './ConceptModelInfoComponentsPage.tsx';
 import { ConceptModelInfoDimensionsPage } from './ConceptModelInfoDimensionsPage.tsx';
 import { ConceptModelInfoTextPage } from './ConceptModelInfoTextPage.tsx';
+import { DisabledButton, DisabledCheck, Group } from './ConceptModelInfoControls.tsx';
+import {
+  AnimationPage,
+  ClassificationsPage,
+  GeoPage,
+} from './ConceptModelInfoStaticPages.tsx';
+import { ConceptModelInfoSidebar } from './ConceptModelInfoSidebar.tsx';
 import { modelInfoCredits } from './model-info-credits.ts';
 import { modelInfoRendering } from './model-info-rendering.ts';
 import {
@@ -42,115 +49,6 @@ import {
   modelInfoUnitsPlan,
 } from './model-info-units.ts';
 import './concept-model-info.css';
-
-function Group({
-  titleKey,
-  t,
-  children,
-}: {
-  readonly titleKey: string;
-  readonly t: Translator;
-  readonly children: React.ReactNode;
-}) {
-  return (
-    <section className="concept-model-info__group" aria-label={t(titleKey)}>
-      <h3 className="concept-model-info__group-title">{t(titleKey)}</h3>
-      {children}
-    </section>
-  );
-}
-
-function DisabledCheck({ labelKey, t }: { readonly labelKey: string; readonly t: Translator }) {
-  const title = t('concept.model_info.unavailable');
-  return (
-    <label className="concept-model-info__check is-disabled" title={title}>
-      <input type="checkbox" disabled />
-      <span>{t(labelKey)}</span>
-    </label>
-  );
-}
-
-function DisabledSpinbox({ labelKey, t }: { readonly labelKey: string; readonly t: Translator }) {
-  const title = t('concept.model_info.unavailable');
-  return (
-    <span className="concept-model-info__spinbox" title={title}>
-      <input
-        type="text"
-        className="concept-model-info__spin"
-        value=""
-        readOnly
-        disabled
-        aria-label={t(labelKey)}
-      />
-      <span className="concept-model-info__spin-buttons" aria-hidden="true">
-        <span />
-        <span />
-      </span>
-    </span>
-  );
-}
-
-function DisabledButton({
-  labelKey,
-  t,
-  className,
-}: {
-  readonly labelKey: string;
-  readonly t: Translator;
-  readonly className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={className ?? 'concept-model-info__button'}
-      title={t('concept.model_info.unavailable')}
-      disabled
-    >
-      {t(labelKey)}
-    </button>
-  );
-}
-
-function AnimationPage({ t }: { readonly t: Translator }) {
-  return (
-    <>
-      <Group titleKey="concept.model_info.animation.scene_transitions" t={t}>
-        <DisabledCheck labelKey="concept.model_info.animation.enable_scene_transitions" t={t} />
-        <div className="concept-model-info__row">
-          <DisabledSpinbox labelKey="concept.model_info.animation.scene_transitions" t={t} />
-          <span className="concept-model-info__unit">{t('concept.model_info.animation.seconds')}</span>
-        </div>
-      </Group>
-      <Group titleKey="concept.model_info.animation.scene_delay" t={t}>
-        <div className="concept-model-info__row">
-          <DisabledSpinbox labelKey="concept.model_info.animation.scene_delay" t={t} />
-          <span className="concept-model-info__unit">{t('concept.model_info.animation.seconds')}</span>
-        </div>
-      </Group>
-    </>
-  );
-}
-
-function ClassificationsPage({ t }: { readonly t: Translator }) {
-  return (
-    <Group titleKey="concept.model_info.classifications.group" t={t}>
-      <div className="concept-model-info__row concept-model-info__row--stacked">
-        <ul
-          className="concept-model-info__list"
-          aria-label={t('concept.model_info.classifications.list_label')}
-          title={t('concept.model_info.unavailable')}
-        >
-          <li className="concept-model-info__list-item is-disabled">
-            {t('concept.model_info.unavailable')}
-          </li>
-        </ul>
-      </div>
-      <div className="concept-model-info__button-row">
-        <DisabledButton labelKey="concept.model_info.classifications.import" t={t} />
-      </div>
-    </Group>
-  );
-}
 
 function CreditsPage({ t }: { readonly t: Translator }) {
   const shell = useShell();
@@ -192,30 +90,6 @@ function CreditsPage({ t }: { readonly t: Translator }) {
           <p className="concept-model-info__empty">{message}</p>
         ) : null}
       </Group>
-    </>
-  );
-}
-
-function GeoPage({ t }: { readonly t: Translator }) {
-  return (
-    <>
-      <Group titleKey="concept.model_info.geo.group" t={t}>
-        <div className="concept-model-info__geo">
-          <span className="concept-model-info__geo-icon" aria-hidden="true">
-            <Icon name="pin" size={18} />
-          </span>
-          <span>{t('concept.model_info.geo.unavailable')}</span>
-        </div>
-        <div className="concept-model-info__button-row">
-          <DisabledButton labelKey="concept.model_info.geo.add_location" t={t} />
-        </div>
-      </Group>
-      <div className="concept-model-info__advanced">
-        <h3 className="concept-model-info__advanced-title">
-          {t('concept.model_info.geo.advanced')}
-        </h3>
-        <DisabledButton labelKey="concept.model_info.geo.set_manual" t={t} />
-      </div>
     </>
   );
 }
@@ -733,6 +607,10 @@ export function ConceptModelInfoDialog() {
     }
   }
 
+  function registerTab(id: ConceptModelInfoCategoryId, node: HTMLButtonElement | null): void {
+    tabRefs.current[id] = node;
+  }
+
   const status = shell.status as unknown as ModelInfoStatusSource | null;
   const fileSource: ModelInfoFileSource = {
     documentLabel: shell.documentLabel ?? status?.documentLabel ?? null,
@@ -770,33 +648,13 @@ export function ConceptModelInfoDialog() {
           </button>
         </header>
         <div className="concept-model-info__body">
-          <div
-            className="concept-model-info__categories"
-            role="tablist"
-            aria-orientation="vertical"
-            aria-label={t('concept.model_info.categories')}
-          >
-            {CONCEPT_MODEL_INFO_CATEGORIES.map((category, index) => {
-              const selected = category.id === active;
-              return (
-                <button
-                  key={category.id}
-                  ref={node => { tabRefs.current[category.id] = node; }}
-                  type="button"
-                  role="tab"
-                  id={`concept-model-info-tab-${category.id}`}
-                  className={`concept-model-info__category${selected ? ' is-active' : ''}`}
-                  aria-selected={selected}
-                  aria-controls={`concept-model-info-panel-${category.id}`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => selectConceptModelInfoCategory(category.id)}
-                  onKeyDown={event => onCategoryKeyDown(event, index)}
-                >
-                  {t(category.labelKey)}
-                </button>
-              );
-            })}
-          </div>
+          <ConceptModelInfoSidebar
+            t={t}
+            active={active}
+            registerTab={registerTab}
+            onSelect={selectConceptModelInfoCategory}
+            onKeyDown={onCategoryKeyDown}
+          />
           <div
             className="concept-model-info__content"
             role="tabpanel"
