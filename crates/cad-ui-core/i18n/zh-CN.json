@@ -4457,6 +4457,7 @@
   "concept.tool.materials": "材质",
   "concept.tool.customize": "管理扩展",
   "concept.tool.extension_warehouse": "扩展仓库",
+  "concept.tool.layout_app": "发送到布局",
   "concept.tool.hidden_geometry": "隐藏几何",
   "concept.tool.shortcuts": "键盘快捷键",
   "concept.pending.kernel": "此版本中不可用。",

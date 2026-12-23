@@ -13,8 +13,11 @@ import assert from 'node:assert/strict';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 import {
   CONCEPT_TOOLBAR,
+  CONCEPT_EXTENSION_WAREHOUSE_ID,
+  CONCEPT_LAYOUT_APP_ID,
   CONCEPT_TOP_TOOLBAR,
   CONCEPT_TOP_ZOOM_WINDOW_ID,
+  CONCEPT_WAREHOUSE_3D_ID,
   conceptItemActive,
   conceptToolKeyForCommand,
 } from '../src/domains/concept/toolbar.ts';
@@ -90,6 +93,11 @@ test('Zoom Window sits in the navigate run between Zoom Out and Zoom Extents', (
     topActions,
     ['conceptExtensionManager', 'conceptSearch', 'select'],
     'Zoom Window adds no top-bar action row',
+  );
+  assert.deepEqual(
+    CONCEPT_TOP_TOOLBAR.find(group => group.id === 'services')?.items.map(entry => entry.id),
+    [CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_LAYOUT_APP_ID],
+    'Zoom Window keeps the documented services order ahead of Extension Manager',
   );
 });
 

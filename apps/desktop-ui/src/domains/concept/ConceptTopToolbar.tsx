@@ -8,9 +8,11 @@
 // focus the shared InfoCenter field and open the real Plugins page. Zoom
 // Window is the top-bar-only command row, reused verbatim from the View
 // navigate panel and dispatched through the same shared command funnel.
-// The 3D Warehouse and Extension Warehouse rows between the navigation run and
-// Extension Manager are disabled pending items with the neutral unavailable
-// sentence: they hold the reference layout position and never dispatch.
+// The 3D Warehouse, Extension Warehouse and Layout delivery rows between the
+// navigation run and Extension Manager are disabled pending items with the
+// neutral unavailable sentence: they hold the reference layout position and
+// never dispatch. The layout row is the neutral external page handoff, not the
+// drawing-sheet `LAYOUT` command.
 //
 // Visibility and sizing are the toolbar preferences (owned by
 // `toolbar-prefs.ts`): hiding `gettingStarted` removes this bar, `largeIcons`

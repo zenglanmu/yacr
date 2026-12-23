@@ -12,6 +12,7 @@ import { HOST_NAMES, readCatalog, readCss, readModule } from './helpers.ts';
 import {
   CONCEPT_TOOLBAR,
   CONCEPT_EXTENSION_WAREHOUSE_ID,
+  CONCEPT_LAYOUT_APP_ID,
   CONCEPT_TOOL_ICON_PX,
   CONCEPT_TOOL_ICON_PX_LARGE,
   CONCEPT_TOP_TOOLBAR,
@@ -47,15 +48,17 @@ const ORBIT_REFUSAL = Object.freeze({
 
 const TOOLBAR_ITEMS = CONCEPT_TOOLBAR.flatMap(group => [...group.items]);
 const TOP_ITEMS = CONCEPT_TOP_TOOLBAR.flatMap(group => [...group.items]);
-// The two top-bar-only rows: Search and Extension Manager are chrome actions
-// with no toolbar cell. Zoom Window is no longer top-bar-only: it is the same
-// shared View navigate item the View menu and the Large Tool Set camera group
-// now carry, so its left-column cell is checked like any other real row.
+// Top-bar-only rows: Search and Extension Manager are chrome actions with no
+// toolbar cell, and the service rows hold reference positions. Zoom Window is
+// no longer top-bar-only: it is the same shared View navigate item the View
+// menu and the Large Tool Set camera group now carry, so its left-column cell
+// is checked like any other real row.
 const TOP_ONLY_IDS = new Set([
   CONCEPT_TOP_SEARCH_ID,
   CONCEPT_TOP_EXTENSIONS_ID,
   CONCEPT_WAREHOUSE_3D_ID,
   CONCEPT_EXTENSION_WAREHOUSE_ID,
+  CONCEPT_LAYOUT_APP_ID,
 ]);
 
 function rule(css, selector) {
@@ -77,7 +80,7 @@ test('the Getting Started top bar is the documented order over real toolbar rows
     'PRESSPULL', 'OFFSET', 'MOVE', 'ROTATE', 'SCALE', 'MIRROR',
     'DIST', 'MATERIALS',
     'ORBIT', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'ZOOM WINDOW', 'FIT',
-    CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID,
+    CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_LAYOUT_APP_ID,
     CONCEPT_TOP_EXTENSIONS_ID,
   ]);
   assert.equal(CONCEPT_TOP_TOOLBAR.at(-1).id, 'extensions', 'Extension Manager is the rightmost group');
@@ -101,13 +104,22 @@ test('the Getting Started top bar is the documented order over real toolbar rows
   assert.equal(CONCEPT_TOOL_ICON_PX_LARGE, 24);
 });
 
-test('every top-bar item is a real dispatch except the two known disabled service rows', () => {
+test('every top-bar item is a real dispatch except the three known disabled service rows', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
   for (const id of ['CUTCLIP', 'COPYCLIP', 'PASTECLIP']) knownCommands.add(id);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   const actions = new Set(Object.values(SHELL_ACTIONS));
-  const allowedPending = new Set([CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID]);
+  const allowedPending = new Set([
+    CONCEPT_WAREHOUSE_3D_ID,
+    CONCEPT_EXTENSION_WAREHOUSE_ID,
+    CONCEPT_LAYOUT_APP_ID,
+  ]);
   const pendingSeen = [];
+  const layout = TOP_ITEMS.find(item => item.id === CONCEPT_LAYOUT_APP_ID);
+  assert.ok(layout, 'the Getting Started top bar keeps the layout delivery row');
+  assert.equal(layout.labelKey, 'concept.tool.layout_app');
+  assert.equal(layout.icon, 'drawing');
+  assert.equal(layout.pendingKey, 'concept.pending.kernel');
   for (const item of TOP_ITEMS) {
     const tokens = [
       typeof item.command === 'string' ? item.command : null,
@@ -115,7 +127,7 @@ test('every top-bar item is a real dispatch except the two known disabled servic
       typeof item.action === 'string' ? item.action : null,
     ].filter(value => value !== null);
     if (item.pendingKey !== undefined) {
-      assert.ok(allowedPending.has(item.id), `${item.id} is not one of the two known disabled service rows`);
+      assert.ok(allowedPending.has(item.id), `${item.id} is not one of the three known disabled service rows`);
       assert.equal(item.pendingKey, 'concept.pending.kernel', `${item.id} carries the shared neutral sentence`);
       assert.equal(tokens.length, 0, `${item.id} must not pretend to dispatch`);
       assert.equal(item.variants, undefined, `${item.id} carries no dropdown`);
@@ -151,8 +163,8 @@ test('every top-bar item is a real dispatch except the two known disabled servic
   }
   assert.deepEqual(
     [...new Set(pendingSeen)].sort(),
-    [CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_WAREHOUSE_3D_ID].sort(),
-    'only the two known service rows are disabled in the top bar',
+    [CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_LAYOUT_APP_ID, CONCEPT_WAREHOUSE_3D_ID].sort(),
+    'only the three known service rows are disabled in the top bar',
   );
 });
 

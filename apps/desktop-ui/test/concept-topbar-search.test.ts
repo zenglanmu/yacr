@@ -10,8 +10,11 @@ import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 import {
   CONCEPT_TOOLBAR,
+  CONCEPT_EXTENSION_WAREHOUSE_ID,
+  CONCEPT_LAYOUT_APP_ID,
   CONCEPT_TOP_SEARCH_ID,
   CONCEPT_TOP_TOOLBAR,
+  CONCEPT_WAREHOUSE_3D_ID,
 } from '../src/domains/concept/toolbar.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -50,6 +53,11 @@ test('the Getting Started top bar starts with the shared Search action row', () 
   ]);
   assert.equal(TOP_ITEMS[0], search);
   assert.equal(TOP_ITEMS[1].id, 'concept.select');
+  assert.deepEqual(
+    CONCEPT_TOP_TOOLBAR.find(group => group.id === 'services')?.items.map(item => item.id),
+    [CONCEPT_WAREHOUSE_3D_ID, CONCEPT_EXTENSION_WAREHOUSE_ID, CONCEPT_LAYOUT_APP_ID],
+    'Search keeps the documented services order ahead of Extension Manager',
+  );
 });
 
 test('Search stays out of the left tool column, command catalog and shortcut table', () => {

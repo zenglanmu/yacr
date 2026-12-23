@@ -4457,6 +4457,7 @@
   "concept.tool.materials": "Materials",
   "concept.tool.customize": "Manage extensions",
   "concept.tool.extension_warehouse": "Extension warehouse",
+  "concept.tool.layout_app": "Send to Layout",
   "concept.tool.hidden_geometry": "Hidden geometry",
   "concept.tool.shortcuts": "Keyboard shortcuts",
   "concept.pending.kernel": "Not available in this version.",
