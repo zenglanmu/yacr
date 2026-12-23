@@ -662,3 +662,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Manage Trays 默认托盘停靠**：选中 Default Tray 时显示真实“停靠位置：左/右/浮动”
   单选，直接读写 Default Tray 停靠状态并持久化；隐藏时仍可设置偏好；与自定义托盘
   停靠控件互不串扰；无新 i18n/新 IPC。
+
+### 6.20 第二十一轮（2026-12-23）
+
+- **Tags 搜索与线型**：工具栏新增搜索过滤（仅过滤真实图层行，无 folder/假分组）；
+  Dashes 列改为真实线型下拉，选项来自 host `currentProperties.linetypeOptions`（过滤
+  ByLayer/ByBlock），经 `setProperty(layer,'linetype',...)` 写入并重读；缺失选项/符号
+  时禁用不造假；编辑/过滤时安全关闭行内颜色与重命名编辑器。
