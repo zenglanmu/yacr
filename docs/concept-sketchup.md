@@ -1021,3 +1021,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **结构拆分（行为不变）**：`ConceptPreferencesDialog.tsx` 612→419 行，10 分支页面路由与
   CompatibilityPage 抽到 `ConceptPreferencesPageContent.tsx`（222 行）；共享 state/读写/
   settle/主题/Reset/Esc/焦点/deep-link/页导航留窗口，导出与 DOM 保持。
+
+### 6.64 第六十五轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptTagsPanel.tsx` 576→496 行，工具栏/提示/表头抽到
+  `TagsPanelToolbar.tsx`（102 行）、`TagsPanelNotice.tsx`（67 行）、
+  `TagsPanelHeader.tsx`（19 行）；`MaterialsPanel.tsx` 470→419 行，头部/标签/提示/动作/
+  模式菜单抽到 `MaterialsPanelHeader.tsx`（44 行）、`MaterialsPanelTabs.tsx`（39 行）、
+  `MaterialsPanelNotice.tsx`（35 行）、`MaterialsPanelActions.tsx`（41 行）、
+  `MaterialsPanelModeMenu.tsx`（59 行）；共享状态/命令/键盘/DOM 与导出保持。
