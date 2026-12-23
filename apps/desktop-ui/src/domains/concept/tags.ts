@@ -179,6 +179,48 @@ export function conceptTagsDraftError(
   return { ...form, draftError: key };
 }
 
+/** What a focused tag row's name control asks for with one primary key. */
+export type ConceptTagRowKeyAction = 'rename' | 'remove';
+
+/** The modifier state of a row key event: any held modifier keeps the key inert. */
+export interface ConceptTagRowKeyModifiers {
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
+/** What is already open in the panel when a row key arrives. */
+export interface ConceptTagRowKeyGuards {
+  readonly busy: boolean;
+  readonly renaming: boolean;
+  readonly confirming: boolean;
+  readonly colorEditing: boolean;
+}
+
+/**
+ * Decide the one row keyboard action for a focused tag name.
+ *
+ * Only a bare F2 (open the inline rename) or Delete (ask for the delete
+ * confirmation) on the row's own name control is accepted. An IME composition,
+ * any held modifier, a busy store, or an open rename, delete confirmation or
+ * colour editor keeps the key inert, so the keyboard never submits a write or
+ * steals keys from another editor. Backspace and every other key are ignored.
+ */
+export function conceptTagRowKeyAction(
+  key: string,
+  composing: boolean,
+  modifiers: ConceptTagRowKeyModifiers,
+  guards: ConceptTagRowKeyGuards,
+): ConceptTagRowKeyAction | null {
+  if (composing) return null;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta || modifiers.shift) return null;
+  if (guards.busy || guards.renaming || guards.confirming || guards.colorEditing) return null;
+  if (key === 'F2') return 'rename';
+  if (key === 'Delete') return 'remove';
+  return null;
+}
+
 /** The two colour spellings the Tags editor accepts from the host's layer grammar. */
 export type ConceptTagColorField = 'aci' | 'hex';
 

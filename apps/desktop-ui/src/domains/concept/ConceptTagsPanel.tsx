@@ -37,6 +37,7 @@ import {
   conceptTagNameProblem,
   conceptTagLinetypeField,
   conceptTagLinetypePlan,
+  conceptTagRowKeyAction,
   conceptTagsBeginColorEdit,
   conceptTagsBeginRename,
   conceptTagsCancelRemove,
@@ -73,7 +74,7 @@ export function conceptTagsStore(): LayersStore {
 }
 
 /** An IME is composing (the key belongs to the input method, never to a commit). */
-function composing(event: React.KeyboardEvent<HTMLInputElement>): boolean {
+function composing(event: React.KeyboardEvent<Element>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
 
@@ -279,6 +280,41 @@ export function ConceptTagsPanel() {
     }
   };
 
+  // The row name is the keyboard handle for its own tag: F2 opens the same
+  // inline rename as the pencil/double-click and Delete opens the same delete
+  // confirmation as the trash button. Both stay inert while a write, rename,
+  // confirmation or colour editor is already active. The handler sits on the
+  // name button alone, so the input, select and the row's other controls keep
+  // their own keys and never bubble here.
+  const rowNameKeyDown = (layer: LayerRow, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.defaultPrevented) return;
+    const action = conceptTagRowKeyAction(
+      event.key,
+      composing(event),
+      {
+        ctrl: event.ctrlKey,
+        alt: event.altKey,
+        meta: event.metaKey,
+        shift: event.shiftKey,
+      },
+      {
+        busy: state.busy,
+        renaming: form.rename !== null,
+        confirming: form.remove !== null,
+        colorEditing: colorDraft !== null,
+      },
+    );
+    if (action === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setColorDraft(null);
+    if (action === 'rename') {
+      setForm(previous => conceptTagsBeginRename(previous, layer.name));
+    } else {
+      setForm(previous => conceptTagsRequestRemove(previous, layer.name));
+    }
+  };
+
   return (
     <div className="concept-tags" aria-busy={state.busy || undefined}>
       <div className="concept-tags__toolbar" role="toolbar" aria-label={t('concept.tags.toolbar')}>
@@ -426,12 +462,14 @@ export function ConceptTagsPanel() {
                     <button
                       type="button"
                       className="concept-tags__name"
-                      title={t('concept.tags.rename_hint', { name: layer.name })}
+                      title={`${t('concept.tags.rename_hint', { name: layer.name })} · ${t('concept.tags.row_keys_hint')}`}
+                      aria-keyshortcuts="F2 Delete"
                       disabled={state.busy}
                       onDoubleClick={() => {
                         setColorDraft(null);
                         setForm(previous => conceptTagsBeginRename(previous, layer.name));
                       }}
+                      onKeyDown={event => rowNameKeyDown(layer, event)}
                     >
                       {layer.name}
                     </button>

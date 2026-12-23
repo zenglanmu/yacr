@@ -4852,6 +4852,7 @@
   "concept.tags.col_actions": "Actions",
   "concept.tags.rename": "Rename tag {name}",
   "concept.tags.rename_hint": "Double-click to rename {name}",
+  "concept.tags.row_keys_hint": "F2 renames, Delete deletes (asks first)",
   "concept.tags.delete": "Delete tag {name}",
   "concept.tags.delete_confirm": "Delete tag “{name}”?",
   "concept.tags.delete_yes": "Delete",

@@ -4852,6 +4852,7 @@
   "concept.tags.col_actions": "操作",
   "concept.tags.rename": "重命名标记 {name}",
   "concept.tags.rename_hint": "双击重命名 {name}",
+  "concept.tags.row_keys_hint": "F2 重命名，Delete 删除（会先确认）",
   "concept.tags.delete": "删除标记 {name}",
   "concept.tags.delete_confirm": "删除标记“{name}”？",
   "concept.tags.delete_yes": "删除",
