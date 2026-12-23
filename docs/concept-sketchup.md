@@ -778,3 +778,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   auto/vulkan/dx12），经既有设置草稿/仅变化写入/回读确认；缺失/未知值禁用不猜；
   hint 说明下次启动生效；其余 Graphics 官方参考控件保持禁用占位；不新增 host 字段/
   IPC/Rust。
+
+### 6.33 第三十四轮（2026-12-23）
+
+- **Model Info Statistics 核查入口**：Statistics 页新增真实“核查图形…”按钮，经
+  `shell.canCommand('AUDIT')` 准入后先关闭 Model Info 窗口再走唯一 funnel 运行裸
+  `AUDIT`（detect-only，不修复、不发送 Fix 参数）；原“修正问题”保持禁用；Purge/统计
+  行/其它页不变。
