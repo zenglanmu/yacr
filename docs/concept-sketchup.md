@@ -689,3 +689,12 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   缺失 current 时不显示任何当前标记。
 - **iOS 独立 CI**：`.github/workflows/ios.yml` 仅保留 `workflow_dispatch`，分支 push
   不再自动运行；发布 tag 的 `ios-release` 仍由 `build.yml` 负责。
+
+### 6.23 第二十四轮（2026-12-23）
+
+- **Scenes 播放动画**：Scenes 面板新增真实播放/停止按钮，场景 >=2 时按 active 下一项
+  环绕次序逐个 `SCENE RESTORE`（每步经唯一 funnel，等待确认后延迟 1.5s），每个场景
+  一次、末尾停止；失败/手动交互/文档切换/卸载/外部 active 变化即停止；无平滑过渡
+  （零过渡+延迟，不循环）。
+- **Outliner 拆分**：行右键菜单浮层拆到 `outliner-row-menu.tsx`，`outliner-body.tsx`
+  降到 767 行；行为/命令/文案/aria/CSS 保持不变，导出与挂载链兼容。
