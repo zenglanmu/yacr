@@ -920,3 +920,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   parser 仅接受缺省或 off/2x/4x）；Model Info > Rendering 的“使用消除锯齿纹理”改为
   真实只读状态（可用时 checked=mode!=='off' 并显示真实 token；缺失/非法/无文档禁用
   中性 unavailable 不猜）；不可编辑/不写 host/无新 IPC/异步；旧 Rendering rows 不变。
+
+### 6.51 第五十二轮（2026-12-23）
+
+- **Preferences > Workspace 背景色**：“界面外观”组新增真实模型背景（`backgroundModel`）
+  与图纸背景（`backgroundPaper`）颜色选择（原生 color input + hex 文本），严格 `#RRGGBB`
+  校验、规范 lowercase、缺失/非法禁用不猜；仅变化写/回读确认/失败保留/取消丢弃/Reset
+  保留；主题单独变时不写背景（host 重置后的背景由回读采纳），主题+背景同写按
+  theme→backgroundModel→backgroundPaper 顺序（背景胜出）；无新 host/Rust/IPC/存储 key。
