@@ -186,7 +186,7 @@ test('Update Scene reuses the real SCENE SAVE grammar and own failure copy', () 
 
 test('Scene Tabs and the Scenes panel read and write the same active store', async () => {
   const tabs = await readModule('domains/concept/ConceptSceneTabs.tsx');
-  const panel = await readModule('domains/ui/tray-display-bodies.tsx');
+  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   for (const [label, source] of [['tabs', tabs], ['panel', panel]]) {
     assert.ok(source.includes('useSyncExternalStore('), label);
     assert.ok(source.includes('subscribeActiveScene'), label);
@@ -243,14 +243,14 @@ test('Scene Tabs and the Scenes panel read and write the same active store', asy
 });
 
 test('Update Scene is a real gated panel control and keeps the active row', async () => {
-  const panel = await readModule('domains/ui/tray-display-bodies.tsx');
+  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   for (const needle of [
     'sceneDeleteCommand,',
     'scenePanelFailureText,',
     'scenePanelMeta,',
     'sceneUpdateCommand,',
-    "from '../concept/scenes-panel.ts';",
+    "from './scenes-panel.ts';",
     'sceneUpdateCommand(sceneName)',
     "const updateScene = () => {",
     "submitAction('update', active)",
@@ -271,10 +271,7 @@ test('Update Scene is a real gated panel control and keeps the active row', asyn
   assert.ok(panel.includes('shell.submitCommand(command)'));
   assert.ok(!panel.includes('SCENE UPDATE'));
   assert.ok(!panel.includes("invoke('cad_command'"));
-  const scenesBody = panel.slice(
-    panel.indexOf('export function ScenesBody()'),
-    panel.indexOf('function DisabledSliderRow'),
-  );
+  const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
   assert.ok(!scenesBody.includes('runCommand('));
   assert.ok(!helpers.includes('SCENE UPDATE'));
 

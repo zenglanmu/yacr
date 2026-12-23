@@ -166,10 +166,10 @@ test('panel failures report the host words and the unconfirmed save/delete', () 
 });
 
 test('ScenesBody renders the official panel shape over real reads and lines', async () => {
-  const source = await readModule('domains/ui/tray-display-bodies.tsx');
+  const source = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const needed = [
-    "import '../concept/concept-scenes-panel.css';",
+    "import './concept-scenes-panel.css';",
     'readScenes(invoke)',
     'sceneNameForCommand(rawName)',
     'sceneSaveCommand(sceneName)',
@@ -252,6 +252,30 @@ test('ScenesBody renders the official panel shape over real reads and lines', as
   assert.doesNotMatch(source, /SCENE (SAVE|RESTORE|DELETE) \$\{/);
   // The delete builder is the only line this module adds.
   assert.match(helpers, /`SCENE DELETE \$\{valid\}`/);
+});
+
+test('ScenesBody lives in its own module and stays reachable from the tray dispatcher', async () => {
+  const scenes = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const displayBodies = await readModule('domains/ui/tray-display-bodies.tsx');
+  const dispatcher = await readModule('domains/ui/tray-body.tsx');
+
+  // The real component is defined in the concept module, not re-implemented in
+  // the display bodies module that used to host it.
+  assert.ok(scenes.includes('export function ScenesBody()'));
+  assert.ok(!displayBodies.includes('function ScenesBody('));
+  // The display bodies module keeps its public exports compatible for the
+  // tray dispatcher and still provides the Shadows/Fog and Soften bodies.
+  assert.ok(
+    displayBodies.includes("export { ScenesBody } from '../concept/ConceptScenesPanel.tsx';"),
+  );
+  assert.ok(displayBodies.includes('export function DisplayBody('));
+  assert.ok(displayBodies.includes('export function SoftenBody('));
+  // The tray dispatcher still imports ScenesBody from the display bodies module
+  // and renders it for the `scenes` panel kind.
+  assert.ok(
+    dispatcher.includes("import { DisplayBody, ScenesBody, SoftenBody } from './tray-display-bodies.tsx';"),
+  );
+  assert.ok(dispatcher.includes("case 'scenes': return <ScenesBody />;"));
 });
 
 test('the Scenes panel stylesheet carries the locked metrics and neutral placeholder', async () => {
@@ -452,13 +476,10 @@ test('a confirmed case-only rename rekeys the active row to the stored spelling 
 });
 
 test('Rename is a real active-row editor over the one submit funnel', async () => {
-  const panel = await readModule('domains/ui/tray-display-bodies.tsx');
+  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
   const helpers = await readModule('domains/concept/scenes-panel.ts');
   const tabs = await readModule('domains/concept/scene-tabs.ts');
-  const scenesBody = panel.slice(
-    panel.indexOf('export function ScenesBody()'),
-    panel.indexOf('function DisabledSliderRow'),
-  );
+  const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
   for (const needle of [
     'sceneRenamePanelCommand(sceneName, targetName ?? \'\')',
     'sceneRenameValidationError(',
@@ -539,11 +560,8 @@ test('Rename is a real active-row editor over the one submit funnel', async () =
 });
 
 test('an unconfirmed or failed panel rename keeps the editor and never claims success', async () => {
-  const panel = await readModule('domains/ui/tray-display-bodies.tsx');
-  const scenesBody = panel.slice(
-    panel.indexOf('export function ScenesBody()'),
-    panel.indexOf('function DisabledSliderRow'),
-  );
+  const panel = await readModule('domains/concept/ConceptScenesPanel.tsx');
+  const scenesBody = panel.slice(panel.indexOf('export function ScenesBody()'));
   const readBranch = scenesBody.slice(
     scenesBody.indexOf("} else if (current.kind === 'rename'"),
     scenesBody.indexOf('syncActiveSceneScenes(documentLabel, answer.scenes.map(scene => scene.name))'),
