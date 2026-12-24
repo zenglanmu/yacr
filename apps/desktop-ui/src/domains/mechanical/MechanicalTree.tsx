@@ -104,6 +104,7 @@ export function MechanicalTreeBody() {
   const [editOrder, setEditOrder] = useState('0');
   const [editValue, setEditValue] = useState('');
   const [selectError, setSelectError] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
   const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
   const editOrderRef = useRef<HTMLInputElement | null>(null);
@@ -170,6 +171,8 @@ export function MechanicalTreeBody() {
     setEditOrder(String(order));
     setEditValue(row.value === null ? '' : String(row.value));
     setEditError(t('mechanical.tree.edit_feature_loaded', { order }));
+    // Editing a feature needs the strip even when the user left it collapsed.
+    setToolsOpen(true);
     // The strip may be below the row; wait one frame so React has committed the
     // prefilled value before the field takes focus.
     window.setTimeout(() => editOrderRef.current?.focus(), 0);
@@ -244,15 +247,24 @@ export function MechanicalTreeBody() {
           {t('mechanical.tree.truncated', { shown: filteredRows.length, total: state.tree?.total ?? rows.length })}
         </span>
       </div>
-      <MechanicalTreeToolbars
-        onEditError={setEditError}
-        onChanged={() => setNonce(current => current + 1)}
-        editOrder={editOrder}
-        editValue={editValue}
-        onEditOrder={setEditOrder}
-        onEditValue={setEditValue}
-        editOrderRef={editOrderRef}
-      />
+      <details
+        className="sw-tree__tools"
+        open={toolsOpen}
+        onToggle={event => setToolsOpen(event.currentTarget.open)}
+      >
+        <summary className="sw-tree__tools-summary">{t('mechanical.tree.tools')}</summary>
+        <div className="sw-tree__tools-body">
+          <MechanicalTreeToolbars
+            onEditError={setEditError}
+            onChanged={() => setNonce(current => current + 1)}
+            editOrder={editOrder}
+            editValue={editValue}
+            onEditOrder={setEditOrder}
+            onEditValue={setEditValue}
+            editOrderRef={editOrderRef}
+          />
+        </div>
+      </details>
       {state.phase === 'error' ? (
         <p className="concept-panel__hint" role="alert">
           {t('mechanical.tree.error', { reason: state.reason })}

@@ -96,3 +96,125 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The numeric feature/weldment strips stay available but collapsed, so the
+ * design tree opens directly under the filter like a plain manager. */
+
+:root[data-domain="mechanical"] .sw-tree__tools {
+  margin: 0 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+}
+
+:root[data-domain="mechanical"] .sw-tree__tools-summary {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+}
+
+:root[data-domain="mechanical"] .sw-tree__tools-summary:hover {
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .sw-tree__tools-summary:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__tools-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The four primary managers stay on the strip; the rest live in the more
+ * menu, and an active secondary manager shows its own tab while it is open. */
+
+:root[data-domain="mechanical"] .sw-tray__more {
+  position: relative;
+  display: inline-flex;
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-toggle:hover,
+:root[data-domain="mechanical"] .sw-tray__more-toggle[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-toggle:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-item:hover {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-item.is-active {
+  background: var(--pressed);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-tray__more-item:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tab--secondary.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--accent-text);
+}

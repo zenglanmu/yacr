@@ -101,6 +101,28 @@ export function DomainTray({ side }: DomainTrayProps) {
   // collapsible sections. The selected manager is chrome-local state; the panel
   // data and its body are the same registered ones the generic tray renders.
   const [manager, setManager] = useState('mechanical.tree');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  const moreToggleRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      if (moreRef.current !== null && !moreRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMoreOpen(false);
+      moreToggleRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
   if (hidden || !layout.tray || layout.tray.length === 0) return null;
   if (domain === 'bim' && side === 'left') {
     // Revit's left dock is two stacked palettes (Properties + Project Browser)
@@ -116,17 +138,22 @@ export function DomainTray({ side }: DomainTrayProps) {
     // The drawing surface contributes several panels; they share one tab so the
     // manager strip stays readable.
     const drawingPanels = layout.tray.filter(panel => panel.id.startsWith('drawing.'));
-    const managers = [
-      { id: 'mechanical.tree', labelKey: 'mechanical.manager.feature', icon: 'view' as const },
-      { id: 'mechanical.properties', labelKey: 'mechanical.manager.property', icon: 'properties' as const },
-      { id: 'mechanical.configurations', labelKey: 'mechanical.manager.configuration', icon: 'layers' as const },
-      { id: 'mechanical.mates', labelKey: 'assembly.panel.mates', icon: 'align' as const },
-      { id: '__drawing', labelKey: 'drawing.panel.sheets', icon: 'drawing' as const },
-      { id: 'mechanical.appearance', labelKey: 'mechanical.manager.appearance', icon: 'palette' as const },
-    ].filter(entry => entry.id === '__drawing'
-      ? drawingPanels.length > 0
-      : layout.tray?.some(panel => panel.id === entry.id));
-    const activeId = managers.some(entry => entry.id === manager) ? manager : managers[0]?.id;
+    const managerEntries = [
+      { id: 'mechanical.tree', labelKey: 'mechanical.manager.feature', icon: 'view' as const, group: 'primary' as const },
+      { id: 'mechanical.properties', labelKey: 'mechanical.manager.property', icon: 'properties' as const, group: 'primary' as const },
+      { id: 'mechanical.configurations', labelKey: 'mechanical.manager.configuration', icon: 'layers' as const, group: 'primary' as const },
+      { id: 'mechanical.appearance', labelKey: 'mechanical.manager.appearance', icon: 'palette' as const, group: 'primary' as const },
+      { id: 'mechanical.mates', labelKey: 'assembly.panel.mates', icon: 'align' as const, group: 'secondary' as const },
+      { id: '__drawing', labelKey: 'drawing.panel.sheets', icon: 'drawing' as const, group: 'secondary' as const },
+    ].filter(entry => {
+      if (entry.group === 'primary') return true;
+      if (entry.id === '__drawing') return drawingPanels.length > 0;
+      return layout.tray?.some(panel => panel.id === entry.id);
+    });
+    const primaryManagers = managerEntries.filter(entry => entry.group === 'primary');
+    const secondaryManagers = managerEntries.filter(entry => entry.group === 'secondary');
+    const activeId = managerEntries.some(entry => entry.id === manager) ? manager : primaryManagers[0]?.id;
+    const activeSecondary = secondaryManagers.find(entry => entry.id === activeId);
     const drawingTab = activeId === '__drawing';
     const active = drawingTab
       ? undefined
@@ -136,7 +163,7 @@ export function DomainTray({ side }: DomainTrayProps) {
     return (
       <aside className="concept-tray concept-tray--left sw-tray" aria-label={t('mechanical.panel.tree')}>
         <div className="sw-tray__tabs" role="tablist" aria-label={t('domain.tray_label')}>
-          {managers.map(entry => (
+          {primaryManagers.map(entry => (
             <button
               key={entry.id}
               type="button"
@@ -149,6 +176,56 @@ export function DomainTray({ side }: DomainTrayProps) {
               <Icon name={entry.icon} size={14} />
             </button>
           ))}
+          {activeSecondary ? (
+            <button
+              key={`active:${activeSecondary.id}`}
+              type="button"
+              role="tab"
+              aria-selected
+              className="sw-tray__tab sw-tray__tab--secondary is-active"
+              title={t(activeSecondary.labelKey)}
+              onClick={() => setManager(activeSecondary.id)}
+            >
+              <Icon name={activeSecondary.icon} size={14} />
+            </button>
+          ) : null}
+          {secondaryManagers.length > 0 ? (
+            <div className="sw-tray__more" ref={moreRef}>
+              <button
+                ref={moreToggleRef}
+                type="button"
+                className="sw-tray__more-toggle"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                aria-label={t('mechanical.manager.more')}
+                title={t('mechanical.manager.more')}
+                onClick={() => setMoreOpen(open => !open)}
+              >
+                <Icon name="more" size={14} />
+              </button>
+              {moreOpen ? (
+                <div className="sw-tray__more-menu" role="menu" aria-label={t('mechanical.manager.more')}>
+                  {secondaryManagers.map(entry => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={entry.id === activeId}
+                      className={['sw-tray__more-item', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
+                      title={t(entry.labelKey)}
+                      onClick={() => {
+                        setManager(entry.id);
+                        setMoreOpen(false);
+                      }}
+                    >
+                      <Icon name={entry.icon} size={14} />
+                      <span>{t(entry.labelKey)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <span className="sw-tray__spacer" />
           <button
             type="button"

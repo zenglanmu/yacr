@@ -1,0 +1,206 @@
+// The mechanical manager chrome: the design-tree tools collapse by default,
+// and the manager strip shows the four primary managers plus a More menu for
+// the secondary ones. These tests read the shipped source and catalogs; they
+// do not render React or touch a host.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog, readModule } from './helpers.ts';
+
+const TREE = 'domains/mechanical/MechanicalTree.tsx';
+const TOOLBARS = 'domains/mechanical/MechanicalTreeToolbars.tsx';
+const TRAY = 'domains/ui/DomainTray.tsx';
+const CSS = 'domains/mechanical/mechanical-manager.css';
+
+const PRIMARY = [
+  'mechanical.tree',
+  'mechanical.properties',
+  'mechanical.configurations',
+  'mechanical.appearance',
+];
+const SECONDARY = ['mechanical.mates', '__drawing'];
+
+function physicalLines(text) {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function placeholders(text) {
+  return [...text.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(match => match[1]).sort();
+}
+
+function managerLine(source, id) {
+  const line = source.split('\n').find(text => text.includes(`id: '${id}'`));
+  assert.ok(line, `${id} is still registered`);
+  return line;
+}
+
+test('the numeric feature tools default to collapsed and expand when editing a feature', async () => {
+  const tree = await readModule(TREE);
+
+  assert.match(tree, /const \[toolsOpen, setToolsOpen\] = useState\(false\);/);
+  assert.match(tree, /<details\s+className="sw-tree__tools"\s+open=\{toolsOpen\}\s+onToggle=/);
+  assert.match(tree, /<summary className="sw-tree__tools-summary">\{t\('mechanical\.tree\.tools'\)\}<\/summary>/);
+  assert.doesNotMatch(
+    tree,
+    /<details[^>]*\sopen(?!\s*=)/,
+    'the tools section is never forced open on mount',
+  );
+
+  const load = tree.slice(
+    tree.indexOf('const loadFeatureIntoEdit'),
+    tree.indexOf('const runFeatureMenu'),
+  );
+  assert.ok(load.length > 0, 'the feature edit loader is still present');
+  assert.match(load, /setToolsOpen\(true\);/);
+  assert.match(load, /setEditOrder\(String\(order\)\);/);
+  assert.match(load, /setEditValue\(row\.value === null \? '' : String\(row\.value\)\);/);
+  assert.match(load, /window\.setTimeout\(\(\) => editOrderRef\.current\?\.focus\(\), 0\);/);
+
+  const detailsStart = tree.indexOf('<details');
+  const detailsEnd = tree.indexOf('</details>', detailsStart);
+  assert.ok(detailsStart > 0 && detailsEnd > detailsStart, 'the tools live inside a details element');
+  const details = tree.slice(detailsStart, detailsEnd);
+  assert.ok(details.includes('<MechanicalTreeToolbars'), 'the existing toolbar component is rendered');
+  for (const prop of [
+    'onEditError={setEditError}',
+    'onChanged={() => setNonce(current => current + 1)}',
+    'editOrder={editOrder}',
+    'editValue={editValue}',
+    'onEditOrder={setEditOrder}',
+    'onEditValue={setEditValue}',
+    'editOrderRef={editOrderRef}',
+  ]) {
+    assert.ok(details.includes(prop), `${prop} is still wired`);
+  }
+});
+
+test('all seven numeric feature and weldment strips remain complete', async () => {
+  const toolbars = await readModule(TOOLBARS);
+
+  assert.equal(
+    (toolbars.match(/className="sw-tree__edit"/g) ?? []).length,
+    7,
+    'seven edit strips are still rendered',
+  );
+  assert.equal(
+    (toolbars.match(/invoke\('cad_command'/g) ?? []).length,
+    11,
+    'every strip still dispatches through the same command funnel',
+  );
+  for (const builder of [
+    'featureEditCommand',
+    'featureSuppressCommand',
+    'featureRollbackCommand',
+    'featureRollforwardCommand',
+    'structuralMemberCommand',
+    'structuralMemberProfileCommand',
+    'endCapCommand',
+    'gussetCommand',
+    'weldBeadCommand',
+    'endTrimCommand',
+    'weldSymbolCommand',
+  ]) {
+    assert.ok(toolbars.includes(builder), `${builder} is still imported and used`);
+  }
+});
+
+test('the manager strip keeps four primary tabs and puts secondary managers in More', async () => {
+  const tray = await readModule(TRAY);
+
+  for (const id of PRIMARY) {
+    assert.match(managerLine(tray, id), /group: 'primary' as const/, `${id} is a primary manager`);
+  }
+  for (const id of SECONDARY) {
+    assert.match(managerLine(tray, id), /group: 'secondary' as const/, `${id} is a secondary manager`);
+  }
+  for (const id of [...PRIMARY, ...SECONDARY]) {
+    assert.ok(tray.includes(`id: '${id}'`), `${id} is still reachable`);
+  }
+
+  assert.match(tray, /if \(entry\.group === 'primary'\) return true;/, 'primary managers are never filtered out');
+  assert.match(tray, /if \(entry\.id === '__drawing'\) return drawingPanels\.length > 0;/);
+  assert.match(tray, /\{secondaryManagers\.length > 0 \? \(/, 'More only renders when a secondary manager exists');
+  assert.match(tray, /<Icon name="more" size=\{14\} \/>/);
+  assert.match(tray, /aria-haspopup="menu"/);
+  assert.match(tray, /aria-expanded=\{moreOpen\}/);
+  assert.match(tray, /onClick=\{\(\) => setMoreOpen\(open => !open\)\}/);
+
+  assert.match(
+    tray,
+    /role="menuitemradio"[\s\S]{0,500}setManager\(entry\.id\);\s*setMoreOpen\(false\);/,
+    'picking a secondary manager switches to it and closes the menu',
+  );
+  assert.match(tray, /if \(event\.key !== 'Escape'\) return;\s*setMoreOpen\(false\);/, 'Escape closes the menu');
+  assert.match(tray, /!moreRef\.current\.contains\(event\.target as Node\)/, 'an outside pointer closes the menu');
+  assert.match(
+    tray,
+    /aria-selected\s+className="sw-tray__tab sw-tray__tab--secondary is-active"/,
+    'an active secondary manager shows its own active tab',
+  );
+
+  assert.match(tray, /role="tablist"/);
+  assert.match(tray, /role="tab"/);
+  assert.match(tray, /role="tabpanel"/);
+  assert.match(tray, /aria-selected=\{entry\.id === activeId\}/);
+  assert.doesNotMatch(tray, /invoke\(|cad_command|@tauri-apps/, 'the manager chrome adds no host command');
+});
+
+test('both catalogs carry the new manager-chrome keys with neutral copy', async () => {
+  const [zh, en] = await Promise.all([readCatalog('zh-CN'), readCatalog('en')]);
+
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+  for (const key of ['mechanical.tree.tools', 'mechanical.manager.more']) {
+    assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en is missing ${key}`);
+    assert.ok(zh[key].length > 0 && en[key].length > 0, `${key} is empty`);
+    assert.deepEqual(placeholders(zh[key]), placeholders(en[key]), `${key} placeholders differ`);
+    for (const value of [zh[key], en[key]]) {
+      assert.doesNotMatch(value, /solidworks|sketchup|revit|autocad/i);
+      assert.doesNotMatch(value, /未实现|pending|宿主|host|not implemented/i);
+    }
+  }
+});
+
+test('the manager chrome stylesheet stays mechanical-scoped and self-contained', async () => {
+  const css = await readModule(CSS);
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = stripped
+    .split('}')
+    .map(block => block.split('{')[0].trim())
+    .filter(Boolean);
+
+  assert.ok(selectors.length > 0, 'the stylesheet has rules');
+  for (const selector of selectors) {
+    for (const part of selector.split(',')) {
+      assert.ok(
+        part.trim().startsWith(':root[data-domain="mechanical"]'),
+        `${part.trim()} is not scoped to the mechanical domain`,
+      );
+    }
+  }
+  for (const className of [
+    '.sw-tree__tools',
+    '.sw-tree__tools-summary',
+    '.sw-tree__tools-body',
+    '.sw-tray__more-toggle',
+    '.sw-tray__more-menu',
+    '.sw-tray__more-item',
+    '.sw-tray__tab--secondary',
+  ]) {
+    assert.ok(stripped.includes(className), `${className} is styled`);
+  }
+  assert.doesNotMatch(css, /solidworks|sketchup|revit|autocad|https?:\/\/|@import|url\(/i);
+  assert.doesNotMatch(css, /未实现|pending|宿主|host/i);
+});
+
+test('the touched manager files stay under the code-file ceiling', async () => {
+  const files = [
+    ['MechanicalTree.tsx', await readModule(TREE)],
+    ['MechanicalTreeToolbars.tsx', await readModule(TOOLBARS)],
+    ['DomainTray.tsx', await readModule(TRAY)],
+    ['mechanical-manager.css', await readModule(CSS)],
+  ];
+  for (const [name, text] of files) {
+    const lines = physicalLines(text);
+    assert.ok(lines > 0 && lines <= 1000, `${name} is ${lines} lines`);
+  }
+});
