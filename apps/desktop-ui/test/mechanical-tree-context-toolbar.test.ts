@@ -13,10 +13,12 @@ import {
   FEATURE_TOOLBAR_GAP,
   FEATURE_TOOLBAR_MARGIN,
   featureRowForSelection,
+  featureToolbarLabelKey,
   featureToolbarItems,
   featureToolbarVisible,
   placeFeatureToolbar,
 } from '../src/domains/mechanical/feature-toolbar.ts';
+import { featureOperationKey } from '../src/domains/mechanical/tree.ts';
 import {
   FEATURE_MENU_ITEMS,
   FEATURE_MENU_SECTION,
@@ -27,6 +29,21 @@ const TREE = 'domains/mechanical/MechanicalTree.tsx';
 const TOOLBAR = 'domains/mechanical/FeatureContextToolbar.tsx';
 const HELPER = 'domains/mechanical/feature-toolbar.ts';
 const CSS = 'domains/mechanical/mechanical-manager.css';
+
+// Every feature token the wire and `featureOperationKey` actually know.
+const FEATURE_TOKENS = [
+  'extrude',
+  'revolve',
+  'loft',
+  'sweep',
+  'boolean_union',
+  'boolean_subtract',
+  'boolean_intersect',
+  'fillet',
+  'shell',
+  'hole',
+  'pattern',
+];
 
 function row(overrides = {}) {
   return {
@@ -86,6 +103,26 @@ test('the toolbar offers the feature menu five actions in menu order with the sa
     Object.values(FEATURE_MENU_ITEMS),
   );
   assert.equal(buildFeatureMenu(applied).sections[0].id, FEATURE_MENU_SECTION);
+});
+
+test('the toolbar label names each known feature operation and invents none', () => {
+  assert.equal(FEATURE_TOKENS.length, 11);
+  const keys = [];
+  for (const token of FEATURE_TOKENS) {
+    const key = featureToolbarLabelKey(row({ token }));
+    assert.ok(key !== null, `${token} has a label key`);
+    assert.equal(key, featureOperationKey(token), `${token} reuses the tree's operation key`);
+    keys.push(key);
+  }
+  assert.equal(new Set(keys).size, FEATURE_TOKENS.length, 'each known token has its own label');
+
+  for (const unknown of ['unknown', '', 'Extrude', 'solid', 'bogus_feature']) {
+    assert.equal(
+      featureToolbarLabelKey(row({ token: unknown })),
+      null,
+      `${JSON.stringify(unknown)} is not given a guessed label`,
+    );
+  }
 });
 
 test('only a selected feature row qualifies for the toolbar', () => {
@@ -163,6 +200,28 @@ test('the toolbar component is a fixed body portal with real menu items and a cl
   assert.ok(source.includes('data-feature-menu-item={item.id}'));
   assert.ok(source.includes('if (!enabled) return;'), 'a disabled item never reaches the dispatcher');
   assert.match(source, /if \(hidden \|\| anchor === null \|\| typeof document === 'undefined'\) return null;/);
+
+  // The read-only feature name precedes the five buttons; it is plain text,
+  // never a button, handler or focus target, and its title mirrors the text.
+  assert.ok(source.includes('featureToolbarLabelKey'));
+  assert.ok(source.includes("} from './feature-toolbar.ts';"));
+  assert.ok(source.includes('const labelKey = featureToolbarLabelKey(row);'));
+  assert.ok(source.includes('const labelText = labelKey === null ? row.token : t(labelKey);'));
+  assert.ok(source.includes('className="sw-feature-toolbar__label"'));
+  assert.ok(source.includes('data-feature-toolbar-label=""'));
+  assert.ok(source.includes('title={labelText}'));
+  assert.ok(source.includes('aria-label={labelText}'));
+  assert.ok(source.includes('{labelText}'));
+  assert.ok(
+    source.indexOf('data-feature-toolbar-label=""') < source.indexOf('{items.map(item => {'),
+    'the feature name is rendered before the action buttons',
+  );
+  const spanStart = source.indexOf('<span');
+  const spanEnd = source.indexOf('</span>', spanStart);
+  assert.ok(spanStart > 0 && spanEnd > spanStart, 'the toolbar renders one label span');
+  const span = source.slice(spanStart, spanEnd);
+  assert.doesNotMatch(span, /onClick|tabIndex|autoFocus|\.focus\(|<button|role="button"|contentEditable/);
+  assert.doesNotMatch(source, /tabIndex|autoFocus|\.focus\(/);
 
   // Positioning is recomputed on scroll/resize, the listeners are removed on
   // cleanup, and an off-screen row hides the toolbar instead of painting it.
@@ -274,6 +333,13 @@ test('the toolbar and tree add no new command, IPC, storage or translation key',
     assert.equal(typeof zh[item.key], 'string', `zh-CN is missing the existing ${item.key}`);
     assert.equal(typeof en[item.key], 'string', `en is missing the existing ${item.key}`);
   }
+  // The label reuses the existing operation keys; it adds no catalog entry.
+  for (const token of FEATURE_TOKENS) {
+    const key = featureToolbarLabelKey(row({ token }));
+    assert.ok(key !== null, `${token} has a label key`);
+    assert.equal(typeof zh[key], 'string', `zh-CN is missing the existing label key ${key}`);
+    assert.equal(typeof en[key], 'string', `en is missing the existing label key ${key}`);
+  }
 });
 
 test('the toolbar stylesheet is fixed, mechanical-scoped and self-contained', async () => {
@@ -297,6 +363,15 @@ test('the toolbar stylesheet is fixed, mechanical-scoped and self-contained', as
   assert.match(stripped, /\.sw-feature-toolbar\s*\{[^}]*z-index:\s*\d+/);
   assert.match(stripped, /\.sw-feature-toolbar\.is-unplaced\s*\{[^}]*visibility:\s*hidden;/);
   assert.match(stripped, /\.sw-feature-toolbar\.is-unplaced\s*\{[^}]*pointer-events:\s*none;/);
+  assert.match(stripped, /\.sw-feature-toolbar\s*\{[^}]*pointer-events:\s*none;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*max-width:\s*\d+px;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*overflow:\s*hidden;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*text-overflow:\s*ellipsis;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*white-space:\s*nowrap;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*user-select:\s*none;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*pointer-events:\s*none;/);
+  assert.match(stripped, /\.sw-feature-toolbar__label\s*\{[^}]*border-right:/);
+  assert.match(stripped, /\.sw-feature-toolbar__button\s*\{[^}]*pointer-events:\s*auto;/);
   assert.match(stripped, /\.sw-feature-toolbar__button:disabled\s*\{/);
   assert.match(stripped, /\.sw-feature-toolbar__button:focus-visible\s*\{/);
   assert.doesNotMatch(css, /solidworks|sketchup|revit|autocad|dassault|https?:\/\/|@import|url\(/i);

@@ -6,7 +6,9 @@
 // `buildFeatureMenu`, and a click runs through the tree's existing dispatch
 // path — the PropertyManager edit for `feature.edit`, the shared command
 // funnel for the command items. It opens no menu of its own, never changes the
-// selection, and never steals focus when it appears.
+// selection, and never steals focus when it appears. A read-only label in
+// front of the buttons names the feature the strip acts on; an unknown token
+// shows the raw token instead of a guessed name.
 //
 // The toolbar is portalled to `document.body` and positioned `fixed`, so the
 // tree row layout is untouched and the toolbar's buttons are the only surface
@@ -19,6 +21,7 @@ import { useI18n } from '../../context.ts';
 import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import type { MechanicalRow } from './tree.ts';
 import {
+  featureToolbarLabelKey,
   featureToolbarItems,
   featureToolbarVisible,
   placeFeatureToolbar,
@@ -53,6 +56,8 @@ export function FeatureContextToolbar({
   const [anchor, setAnchor] = useState<ToolbarRect | null>(null);
   const [placed, setPlaced] = useState<ToolbarPoint | null>(null);
   const items = featureToolbarItems(row);
+  const labelKey = featureToolbarLabelKey(row);
+  const labelText = labelKey === null ? row.token : t(labelKey);
 
   const measureAnchor = useCallback(() => {
     if (hidden) {
@@ -124,6 +129,14 @@ export function FeatureContextToolbar({
       style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
       data-feature-context-toolbar=""
     >
+      <span
+        className="sw-feature-toolbar__label"
+        title={labelText}
+        aria-label={labelText}
+        data-feature-toolbar-label=""
+      >
+        {labelText}
+      </span>
       {items.map(item => {
         const enabled = item.enabled === true;
         const label = t(item.key);

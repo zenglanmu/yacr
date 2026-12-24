@@ -490,7 +490,8 @@
 
 /* The selected feature row's floating context toolbar. It is portalled to the
  * body and fixed beside the row, so the tree row layout never changes and the
- * compact buttons are the only surface that intercepts pointer input. */
+ * compact buttons are the only surface that intercepts pointer input. The
+ * read-only feature name is a label, never a click target. */
 
 :root[data-domain="mechanical"] .sw-feature-toolbar {
   position: fixed;
@@ -504,10 +505,26 @@
   background: var(--panel);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
   white-space: nowrap;
+  pointer-events: none;
 }
 
 :root[data-domain="mechanical"] .sw-feature-toolbar.is-unplaced {
   visibility: hidden;
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-feature-toolbar__label {
+  max-width: 110px;
+  padding: 0 5px 0 4px;
+  overflow: hidden;
+  border-right: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
   pointer-events: none;
 }
 
@@ -523,6 +540,7 @@
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 :root[data-domain="mechanical"] .sw-feature-toolbar__button:hover:not(:disabled) {

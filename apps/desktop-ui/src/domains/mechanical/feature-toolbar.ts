@@ -10,6 +10,7 @@
 // No React, DOM, IPC or storage here.
 import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import type { MechanicalRow } from './tree.ts';
+import { featureOperationKey } from './tree.ts';
 import { buildFeatureMenu } from './feature-menu.ts';
 import { mechanicalRowKey } from './tree-selection.ts';
 
@@ -51,6 +52,19 @@ export const FEATURE_TOOLBAR_MARGIN = 4;
  */
 export function featureToolbarItems(row: MechanicalRow): ContextMenuItem[] {
   return buildFeatureMenu(row).sections.flatMap(section => section.items);
+}
+
+/**
+ * The catalog key naming the selected feature row's operation, or `null` when
+ * the row's token has no established name.
+ *
+ * The toolbar shows the row's name beside its actions so the floating strip
+ * says which feature it acts on. The name reuses `featureOperationKey`, so it
+ * can never invent a label for a token the tree does not already map; `null`
+ * tells the view to fall back to the raw `row.token` instead of guessing.
+ */
+export function featureToolbarLabelKey(row: MechanicalRow): string | null {
+  return featureOperationKey(row.token);
 }
 
 /**
