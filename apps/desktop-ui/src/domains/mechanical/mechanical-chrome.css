@@ -1,0 +1,368 @@
+/* Mechanical profile chrome — the light tool shell.
+ *
+ * Every rule is scoped to `:root[data-domain="mechanical"]`. The only classes
+ * touched besides the mechanical-only `.domain-menubar` / `.sw-headsup` are
+ * inside the band root that carries `.domain-ribbon--tabs-below`, so the
+ * drafting ribbon, BIM and concept profiles keep their own chrome.
+ *
+ * Visual scope (no command, focus order or dispatch-path change):
+ *   * the top menu row and the CommandManager band share one near-white fill
+ *     with a hairline under the menu;
+ *   * panel groups are separated by inset vertical rules, large buttons are
+ *     icon-over-label, small buttons keep their label beside the glyph;
+ *   * the tab strip sits under the band: inactive tabs are grey, the active tab
+ *     is the band's fill and covers the strip's upper rule so it reads as one
+ *     page with the panel above it;
+ *   * the floating view toolbar is a compact light strip over the graphics
+ *     area with visible focus and hover states.
+ *
+ * Geometry: the shared band and strip row heights are inherited unchanged.
+ * Only internal padding, borders and type are restyled here; the panel footer
+ * caption is removed inside this scope, which reclaims the room the two-line
+ * button labels need without growing the region.
+ *
+ * Values sampled from the official reference: surface #f7f7f7, inactive tab
+ * #d4d4d4, strip rules #838383, vertical panel dividers #c6c6c6, label ink
+ * #323232.
+ */
+
+:root[data-domain="mechanical"] {
+  --mech-band: #f7f7f7;
+  --mech-strip: #d4d4d4;
+  --mech-rule: #838383;
+  --mech-divider: #c6c6c6;
+  --mech-ink: #323232;
+  --mech-icon: #36536f;
+  --mech-hover: #e8ebee;
+  --mech-hover-edge: #b9c2cc;
+  --mech-pressed: #d7dde4;
+  --mech-tab-hover: #c6c6c6;
+  --mech-disabled: #9a9a9a;
+  --mech-headsup-veil: rgba(247, 247, 247, .92);
+}
+
+/* Menu row ---------------------------------------------------------------- */
+
+:root[data-domain="mechanical"] .domain-menubar {
+  background: var(--mech-band);
+  border-bottom: 1px solid var(--mech-divider);
+}
+
+:root[data-domain="mechanical"] .domain-menubar .ribbon__menubar {
+  height: 24px;
+  padding: 0 6px;
+  background: transparent;
+  border-bottom: 0;
+}
+
+:root[data-domain="mechanical"] .domain-menubar .ribbon-menubar__item {
+  padding: 0 9px;
+  border-radius: 2px;
+  color: var(--mech-ink);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+:root[data-domain="mechanical"] .domain-menubar .ribbon-menubar__item:hover:not([aria-expanded='true']) {
+  background: var(--mech-hover);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .domain-menubar .ribbon-menubar__item[aria-expanded='true'] {
+  background: var(--mech-hover);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .domain-menubar .ribbon-menubar__item:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* CommandManager band ---------------------------------------------------- */
+
+/* The band root already owns the region's bottom rule. With the strip now last
+   in the region, the strip paints that edge itself, so the root hairline is
+   made invisible but keeps its 1px width (no geometry change). */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below {
+  background: var(--mech-band);
+  border-bottom-color: transparent;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon__band {
+  background: var(--mech-band);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon__panels {
+  padding: 0 2px;
+  box-shadow: none;
+}
+
+/* Panel columns: a flat surface with an inset vertical rule between groups.
+   The footer caption and its launcher slot are dropped for the mechanical
+   band so the tools get the full height (the reference panel has no caption
+   row and the mechanical panels carry no launcher control). */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel {
+  position: relative;
+  padding: 0 7px;
+  border-right: 0;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 0;
+  bottom: 5px;
+  width: 1px;
+  background: var(--mech-divider);
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel:last-child::after {
+  display: none;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__title {
+  display: none;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__body {
+  gap: 4px;
+}
+
+/* Large buttons: glyph over a two-line label ----------------------------- */
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-large {
+  gap: 2px;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-large .ribbon-button {
+  min-width: 64px;
+  max-width: 86px;
+  padding: 6px 4px;
+  gap: 4px;
+  border-radius: 2px;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-large .ribbon-button .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--mech-icon);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-large .ribbon-button__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  max-height: 2.5em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--mech-ink);
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+/* Small buttons: glyph beside a visible label --------------------------- */
+
+/* The reference keeps the small-row text visible next to the glyph, stacked
+   in three compact rows. The column widens to fit the text and the label
+   ellipsizes rather than pushing the panel past its own box. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-small {
+  grid-template-rows: repeat(3, 20px);
+  grid-auto-columns: max-content;
+  align-items: stretch;
+  align-content: center;
+  gap: 0 2px;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-small.is-rows-2 {
+  grid-template-rows: repeat(2, 20px);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-small .ribbon-panel__item {
+  min-height: 0;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-small .ribbon-button {
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  max-width: 136px;
+  height: 100%;
+  padding: 0 5px;
+  border-radius: 2px;
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-small .ribbon-button .icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--mech-icon);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__group.is-small .ribbon-button__label {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mech-ink);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Button states ---------------------------------------------------------- */
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:hover:not(:disabled) {
+  background: var(--mech-hover);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:active:not(:disabled) {
+  background: var(--mech-pressed);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button.is-active,
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-panel__item.is-open .ribbon-button {
+  background: var(--mech-pressed);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:disabled {
+  color: var(--mech-disabled);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:disabled .ribbon-button__label,
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:disabled .icon {
+  color: var(--mech-disabled);
+}
+
+/* Tab strip below the band ----------------------------------------------- */
+
+/* Grey strip with a hairline above and below. The row height is inherited
+   from the shared bar token so the region's outer box stays identical. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon__tabs {
+  align-items: stretch;
+  gap: 0;
+  padding: 0 2px;
+  background: var(--mech-strip);
+  border-top: 1px solid var(--mech-rule);
+  border-bottom: 1px solid var(--mech-rule);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab {
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mech-ink);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab + .ribbon-tab {
+  border-left: 1px solid var(--mech-rule);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab:hover:not(.is-active) {
+  background: var(--mech-tab-hover);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab:active:not(.is-active) {
+  background: var(--mech-pressed);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -3px;
+}
+
+/* The active tab takes the band's fill and lays a 1px strip over the tab
+   row's upper rule, so it opens upward into the panel instead of sitting on
+   the strip's top edge with a line between them. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab.is-active {
+  position: relative;
+  background: var(--mech-band);
+  box-shadow: none;
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab.is-active::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  height: 1px;
+  background: var(--mech-band);
+  pointer-events: none;
+}
+
+/* Floating view toolbar ------------------------------------------------ */
+
+/* A compact, light strip over the graphics area. The fill is near-opaque so
+   the glyphs stay legible on any drawing backdrop, while the frame, shadow
+   and padding are kept quiet like the reference's floating row. */
+:root[data-domain="mechanical"] .sw-headsup {
+  gap: 1px;
+  padding: 2px 4px;
+  border: 1px solid var(--mech-divider);
+  border-radius: 2px;
+  background: var(--mech-headsup-veil);
+  box-shadow: none;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button {
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  color: var(--mech-icon);
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button:hover:not(:disabled) {
+  background: var(--mech-hover);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button:active:not(:disabled) {
+  background: var(--mech-pressed);
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button:disabled {
+  color: var(--mech-disabled);
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button + .sw-headsup__button {
+  margin-left: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button:nth-child(4) {
+  margin-left: 7px;
+  box-shadow: -4px 0 0 -3px var(--mech-divider);
+}

@@ -8,6 +8,7 @@ import { registerDomainUi } from '../ui/registry.ts';
 import { MECHANICAL_MENU } from './menu.ts';
 import { MECHANICAL_RIBBON_TABS } from './ribbon.ts';
 import { MECHANICAL_TRAY } from './tray.ts';
+import './mechanical-chrome.css';
 
 // The mechanical profile keeps a real menu bar above the ribbon, so it registers
 // both slots. `domains/chrome.tsx` renders the menubar first and the ribbon band
