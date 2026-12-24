@@ -1210,3 +1210,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Shortcuts 过滤真实宿主验证（无源码改动）**：真实宿主快捷键页初始 93 行，输入“缩放”
   过滤为 3 行（缩放S/范围缩放Shift+Z/窗口缩放），输入 zzz 显示“没有匹配的功能”，清空
   恢复 93 行。合成 DOM 输入非真实键鼠/IME。
+
+### 6.91 第九十二轮（2026-12-24）
+
+- **Outliner 旧文档异步结果守卫**：新增 documentRef 与 7 处异步动作守卫（5 处
+  selectBimEntities + 2 处 submitCommand），切换文档后迟到 then/catch 不再写错误/nonce
+  或执行 runCommand；同文档行为不变，read effect live 保留；useRef 计数 1→2；无真实
+  host 取消/WebView 文档切换验收。
