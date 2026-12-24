@@ -1,0 +1,62 @@
+// The mechanical selection context toolbar: one compact horizontal row of real
+// actions beside the selection breadcrumbs.
+//
+// It renders only while the breadcrumbs are active (`active` is the gate the
+// breadcrumb nav already computed) and holds no state of its own: no selection
+// copy, no document copy, no "already ran" flag and no popup or dropdown. The
+// row is mounted inside the breadcrumbs' nav, so the existing D-key placement
+// moves the trail and the row together and a click never closes the trail.
+//
+// Labels come from the shared catalogs (`title` and `aria-label` use the same
+// key), glyphs from the shared icon set, and admission from the shared shell:
+// router commands go through `runCommand`, the properties action through
+// `runAction`. Nothing here names a new command, IPC or storage key.
+import { Icon } from '../../icons.tsx';
+import { useI18n, useShell } from '../../context.ts';
+import {
+  SELECTION_CONTEXT_TOOLBAR_ENTRIES,
+  selectionContextToolbarEnabled,
+} from './selection-context-toolbar.ts';
+import './selection-breadcrumbs.css';
+
+export interface SelectionContextToolbarProps {
+  /** Whether the breadcrumbs (and therefore this row) are on screen. */
+  readonly active: boolean;
+}
+
+export function SelectionContextToolbar({ active }: SelectionContextToolbarProps) {
+  const { t } = useI18n();
+  const shell = useShell();
+  if (!active) return null;
+  return (
+    <div
+      className="sw-breadcrumbs__toolbar"
+      role="toolbar"
+      aria-orientation="horizontal"
+      aria-label={t('mechanical.selection_toolbar.label')}
+      data-selection-context-toolbar=""
+    >
+      {SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => {
+        const label = t(entry.labelKey);
+        const enabled = selectionContextToolbarEnabled(entry, shell);
+        return (
+          <button
+            key={entry.id}
+            type="button"
+            className="sw-breadcrumbs__tool"
+            data-selection-toolbar-entry={entry.id}
+            title={label}
+            aria-label={label}
+            disabled={!enabled}
+            onClick={() => {
+              if (entry.command !== undefined) shell.runCommand(entry.command);
+              else if (entry.action !== undefined) shell.runAction(entry.action);
+            }}
+          >
+            <Icon name={entry.icon} size={16} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}

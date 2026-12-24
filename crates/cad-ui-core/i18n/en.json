@@ -5307,6 +5307,7 @@
   "mechanical.tray.resize": "Resize manager",
   "mechanical.headsup.label": "View toolbar",
   "mechanical.breadcrumbs.label": "Selection breadcrumbs",
+  "mechanical.selection_toolbar.label": "Selection toolbar",
   "mechanical.taskpane.collapse": "Collapse task pane",
   "mechanical.taskpane.expand": "Expand task pane",
   "mechanical.taskpane.label": "Task pane",

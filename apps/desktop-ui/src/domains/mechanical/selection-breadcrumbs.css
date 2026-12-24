@@ -1,16 +1,22 @@
-/* Selection breadcrumbs over the mechanical graphics area's top-left.
+/* Selection breadcrumbs over the mechanical graphics area's top-left, plus the
+ * compact selection context toolbar beside the trail.
  *
  * Every rule stays inside the mechanical profile scope. Colours follow the
  * reference sampling: prior crumbs #e9e9e9, the selected crumb #b7cede, light
  * borders and a compact two-pixel corner radius. The layer takes no layout
  * space and is pointer-transparent except on its own buttons, so a press on
- * the CAD surface still reaches `.native-input`.
+ * the CAD surface still reaches `.native-input`. The root is one horizontal
+ * flex row, so the context toolbar sits beside the trail and the D-key
+ * placement (which measures this root) moves both together.
  */
 :root[data-domain="mechanical"] .sw-breadcrumbs {
   position: absolute;
   top: 8px;
   left: 12px;
   z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   max-width: calc(100% - 24px);
   pointer-events: none;
   color: #323232;
@@ -20,9 +26,11 @@
 
 :root[data-domain="mechanical"] .sw-breadcrumbs__trail {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 1px;
   width: max-content;
+  min-width: 0;
   max-width: 100%;
   margin: 0;
   padding: 2px;
@@ -73,6 +81,54 @@
 :root[data-domain="mechanical"] .sw-breadcrumbs__crumb:focus-visible {
   outline: 1px solid var(--focus);
   outline-offset: -2px;
+}
+
+/* The context toolbar: a small horizontal row of icon buttons. The container
+ * stays pointer-transparent and only each button takes input, so presses
+ * outside the row still fall through to the CAD surface. */
+:root[data-domain="mechanical"] .sw-breadcrumbs__toolbar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid #c6c6c6;
+  border-radius: 2px;
+  background: #f3f3f3;
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #323232;
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__tool:hover:not(:disabled) {
+  border-color: #9fb9cc;
+  background: #dce6ee;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__tool:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__tool:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: #9a9a9a;
+  cursor: default;
 }
 
 :root[data-domain="mechanical"][data-layout="mobile"] .sw-breadcrumbs {

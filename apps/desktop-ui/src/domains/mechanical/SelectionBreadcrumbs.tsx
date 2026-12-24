@@ -42,6 +42,7 @@ import {
 } from './selection-breadcrumb.ts';
 import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
 import { usePointerPlacement } from './pointer-placement.ts';
+import { SelectionContextToolbar } from './SelectionContextToolbar.tsx';
 import './selection-breadcrumbs.css';
 
 interface LoadedTree {
@@ -153,6 +154,7 @@ export function SelectionBreadcrumbs() {
           return <li key={segment.key} className="sw-breadcrumbs__item">{content}</li>;
         })}
       </ol>
+      <SelectionContextToolbar active={active} />
     </nav>
   );
 }

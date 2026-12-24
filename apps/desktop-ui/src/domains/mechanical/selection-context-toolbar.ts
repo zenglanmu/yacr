@@ -1,0 +1,73 @@
+// The mechanical selection context toolbar's data.
+//
+// Pure data so the contract test can walk the same rows without a DOM. Every
+// row names an existing router command or an existing chrome action; there is
+// no second dispatch table here and no selection, document or execution state.
+// The component binds these rows to the shared shell (`canCommand`,
+// `runCommand`, `runAction`).
+import type { IconName } from '../../icons.tsx';
+import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
+
+/** One toolbar row: exactly one of `command` or `action` is present. */
+export interface SelectionContextToolbarEntry {
+  readonly id: string;
+  readonly icon: IconName;
+  readonly labelKey: string;
+  readonly command?: string;
+  readonly action?: string;
+}
+
+/**
+ * The toolbar rows, left to right: edit appearance, hide, zoom to the
+ * selection, and open the properties palette. The first three are the real
+ * `MATERIALS`, `HIDEOBJECTS` and `ZOOM OBJECT` commands; properties is the
+ * chrome-local `SHELL_ACTIONS.properties` action (`PROPERTIES` has no router
+ * command), so it must never be sent through `runCommand`.
+ */
+export const SELECTION_CONTEXT_TOOLBAR_ENTRIES: readonly SelectionContextToolbarEntry[] = Object.freeze([
+  {
+    id: 'mechanical.selection_toolbar.appearance',
+    icon: 'palette',
+    labelKey: 'mechanical.item.appearance',
+    command: 'MATERIALS',
+  },
+  {
+    id: 'mechanical.selection_toolbar.hide',
+    icon: 'eyeOff',
+    labelKey: 'draw.kind.hideobjects',
+    command: 'HIDEOBJECTS',
+  },
+  {
+    id: 'mechanical.selection_toolbar.zoom',
+    icon: 'fit',
+    labelKey: 'toolbar.zoom_object',
+    command: 'ZOOM OBJECT',
+  },
+  {
+    id: 'mechanical.selection_toolbar.properties',
+    icon: 'properties',
+    labelKey: 'properties.panel',
+    action: SHELL_ACTIONS.properties,
+  },
+]);
+
+/** The shared shell facts a row reads to decide whether it is enabled. */
+export interface SelectionContextToolbarShell {
+  readonly canCommand: (command: string) => boolean;
+  readonly palettesAvailable: boolean;
+}
+
+/**
+ * Whether one row may run right now. A router command uses the same admission
+ * as the ribbon and heads-up toolbar; the properties action is a palette
+ * toggle, so it follows the carrier's palette availability and never calls
+ * `canCommand`.
+ */
+export function selectionContextToolbarEnabled(
+  entry: SelectionContextToolbarEntry,
+  shell: SelectionContextToolbarShell,
+): boolean {
+  if (entry.command !== undefined) return shell.canCommand(entry.command);
+  if (entry.action !== undefined) return shell.palettesAvailable;
+  return false;
+}
