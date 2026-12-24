@@ -25,6 +25,8 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         selection_highlight: true,
         snap_hints: false,
         plot_format: "svg".to_string(),
+        dxf_version: "2018".to_string(),
+        acis_version: "21.0".to_string(),
         pdf_include_layers: false,
         snap_enabled: true,
         hover_preview: true,

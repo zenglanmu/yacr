@@ -22,6 +22,14 @@ fn default_ref_path_type() -> String {
     "relative".to_string()
 }
 
+fn default_dxf_version() -> String {
+    "2010".to_string()
+}
+
+fn default_acis_version() -> String {
+    "7.0".to_string()
+}
+
 /// The effective settings an Options dialog reads and writes.
 ///
 /// A flat camelCase wire object (like the status/session types). `fontsDir` is
@@ -50,6 +58,16 @@ pub struct CadSettings {
     pub snap_hints: bool,
     /// `"svg"` or `"pdf"` only.
     pub plot_format: String,
+    /// DXF container written by the next Save-As (`ui.export.dxfVersion`):
+    /// `"2010"`, `"2013"` or `"2018"`. An older host that omits the additive
+    /// field decodes to the documented `"2010"` default.
+    #[serde(default = "default_dxf_version")]
+    pub dxf_version: String,
+    /// ACIS payload version written by the next Save-As
+    /// (`ui.export.acisVersion`): `"7.0"` or `"21.0"`. An older host that omits
+    /// the additive field decodes to the documented `"7.0"` default.
+    #[serde(default = "default_acis_version")]
+    pub acis_version: String,
     /// Whether a PDF plot writes per-layer optional-content groups
     /// (`ui.export.pdfIncludeLayers`, default `false`).
     pub pdf_include_layers: bool,
@@ -270,6 +288,8 @@ impl From<HostSettings> for CadSettings {
             selection_highlight: value.selection_highlight,
             snap_hints: value.snap_hints,
             plot_format: value.plot_format,
+            dxf_version: value.dxf_version,
+            acis_version: value.acis_version,
             pdf_include_layers: value.pdf_include_layers,
             snap_enabled: value.snap_enabled,
             hover_preview: value.hover_preview,

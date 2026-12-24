@@ -92,3 +92,24 @@ pub(crate) fn session_ref_path_type_refuses_bad_values_and_reads_startup_prefere
     let decoded: CadSettings = serde_json::from_value(old).expect("an old host snapshot parses");
     assert_eq!(decoded.ref_path_type, "relative");
 }
+
+/// Export default versions are reported on `cad_settings` under the same
+/// camelCase keys the Options writes use, and an older host that omits the
+/// additive fields decodes to the documented defaults.
+#[test]
+pub(crate) fn session_export_version_settings_report_and_default() {
+    let session = plain_session();
+    let settings = session.settings();
+    let wire = serde_json::to_value(&settings).expect("settings serialize");
+    assert_eq!(wire["plotFormat"], serde_json::json!("svg"));
+    assert_eq!(wire["dxfVersion"], serde_json::json!("2010"));
+    assert_eq!(wire["acisVersion"], serde_json::json!("7.0"));
+
+    let mut old = wire.clone();
+    let object = old.as_object_mut().expect("object");
+    object.remove("dxfVersion");
+    object.remove("acisVersion");
+    let decoded: CadSettings = serde_json::from_value(old).expect("old host JSON decodes");
+    assert_eq!(decoded.dxf_version, "2010");
+    assert_eq!(decoded.acis_version, "7.0");
+}
