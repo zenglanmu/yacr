@@ -1,0 +1,216 @@
+// Right-click CommandManager tab visibility (the official Tabs list).
+//
+// SolidWorks 2026's CommandManager help describes right-clicking a tab and
+// choosing Tabs to check or clear which tabs are shown. The pure rules are
+// imported directly; the band's menu wiring is a source-level contract because
+// the Node test runner has no JSX loader.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog, readModule } from './helpers.ts';
+import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import {
+  RIBBON_TAB_VISIBILITY_PENDING_KEY,
+  RIBBON_TAB_VISIBILITY_PREFIX,
+  ribbonTabIdFromVisibilityItemId,
+  ribbonTabVisibilityItemId,
+  ribbonTabVisibilityItems,
+  toggleRibbonTabVisibility,
+  visibleRibbonTabs,
+} from '../src/domains/ui/ribbon-tab-visibility.ts';
+
+const ids = MECHANICAL_RIBBON_TABS.map(tab => tab.id);
+
+function between(source: string, start: string, end: string): string {
+  const from = source.indexOf(start);
+  assert.ok(from >= 0, `missing ${start}`);
+  const to = source.indexOf(end, from);
+  assert.ok(to > from, `missing ${end} after ${start}`);
+  return source.slice(from, to);
+}
+
+test('visibleRibbonTabs keeps registered order and ignores unknown hidden ids', () => {
+  assert.deepEqual(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, new Set()).map(tab => tab.id),
+    ids,
+    'no hidden ids means every real tab',
+  );
+  assert.deepEqual(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, new Set(['mechanical.unknown'])).map(tab => tab.id),
+    ids,
+    'an unknown hidden id hides nothing',
+  );
+  const hidden = new Set([ids[2], ids[0]]);
+  assert.deepEqual(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, hidden).map(tab => tab.id),
+    ids.filter(id => !hidden.has(id)),
+    'the remaining tabs keep the real registered order',
+  );
+  assert.deepEqual([...hidden], [ids[2], ids[0]], 'the hidden set is not modified');
+  assert.equal(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, null).length,
+    ids.length,
+    'absent state means every tab is visible',
+  );
+});
+
+test('toggleRibbonTabVisibility hides and shows with a fresh set', () => {
+  const empty = new Set<string>();
+  const hidden = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, empty, ids[1]);
+  assert.ok(hidden, 'hiding one of many tabs succeeds');
+  assert.notEqual(hidden, empty, 'a new set is returned');
+  assert.deepEqual([...hidden], [ids[1]]);
+  assert.deepEqual([...empty], [], 'the input set is unchanged after hiding');
+
+  const shown = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, hidden, ids[1]);
+  assert.ok(shown, 'showing a hidden tab succeeds');
+  assert.notEqual(shown, hidden, 'a new set is returned');
+  assert.deepEqual([...shown], []);
+  assert.deepEqual([...hidden], [ids[1]], 'the input set is unchanged after showing');
+
+  const unknown = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, hidden, 'mechanical.unknown');
+  assert.ok(unknown, 'an unknown id returns a copy, not null');
+  assert.notEqual(unknown, hidden, 'the copy is fresh');
+  assert.deepEqual([...unknown], [ids[1]], 'an unknown id changes nothing');
+  assert.deepEqual([...hidden], [ids[1]], 'the input set is unchanged after an unknown id');
+});
+
+test('the last visible tab cannot be hidden and can still be restored from hidden rows', () => {
+  const onlyFirstVisible = new Set(ids.slice(1));
+  const before = [...onlyFirstVisible];
+  assert.equal(
+    toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, onlyFirstVisible, ids[0]),
+    null,
+    'hiding the only visible tab is refused',
+  );
+  assert.deepEqual([...onlyFirstVisible], before, 'the refusal does not modify the input');
+  assert.equal(
+    toggleRibbonTabVisibility([{ id: 'only' }], new Set(), 'only'),
+    null,
+    'a one-tab band never becomes empty',
+  );
+
+  const restored = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, onlyFirstVisible, ids[1]);
+  assert.ok(restored, 'a hidden tab can always be shown again');
+  assert.deepEqual(
+    [...restored],
+    ids.filter(id => id !== ids[0] && id !== ids[1]),
+    'showing one hidden tab leaves the other hidden tabs hidden',
+  );
+});
+
+test('ribbonTabVisibilityItems lists every real tab with checked visibility and honest disabled state', () => {
+  const hidden = new Set([ids[1], 'mechanical.unknown']);
+  const items = ribbonTabVisibilityItems(MECHANICAL_RIBBON_TABS, hidden);
+  assert.equal(items.length, MECHANICAL_RIBBON_TABS.length, 'all real tabs are listed, hidden ones included');
+  for (const [index, tab] of MECHANICAL_RIBBON_TABS.entries()) {
+    const item = items[index];
+    assert.equal(item.id, `${RIBBON_TAB_VISIBILITY_PREFIX}${tab.id}`, 'stable menu row id');
+    assert.equal(item.id, ribbonTabVisibilityItemId(tab.id));
+    assert.equal(ribbonTabIdFromVisibilityItemId(item.id), tab.id, 'the row id maps back to the tab');
+    assert.equal(item.key, tab.labelKey, 'the row reuses the existing tab label key');
+    assert.equal(item.command, null, 'a visibility row is not a command');
+    assert.equal(item.checked, !hidden.has(tab.id), 'the check mark is visibility');
+    assert.equal(item.enabled, true, 'every row is enabled while more than one tab is visible');
+    assert.equal(item.pendingKey, undefined);
+  }
+
+  const onlyFirstVisible = new Set(ids.slice(1));
+  const rows = ribbonTabVisibilityItems(MECHANICAL_RIBBON_TABS, onlyFirstVisible);
+  assert.equal(rows[0].enabled, false, 'the last visible row cannot be cleared');
+  assert.equal(rows[0].checked, true);
+  assert.equal(rows[0].pendingKey, RIBBON_TAB_VISIBILITY_PENDING_KEY, 'the disabled row explains itself with the existing key');
+  assert.equal(rows[1].enabled, true, 'a hidden row stays enabled so the tab can return');
+  assert.equal(rows[1].checked, false);
+  assert.equal(rows[1].pendingKey, undefined);
+
+  assert.equal(ribbonTabIdFromVisibilityItemId('repeat.last'), null, 'non-visibility rows map to no tab');
+  assert.equal(ribbonTabIdFromVisibilityItemId(RIBBON_TAB_VISIBILITY_PREFIX), null, 'an empty tab id is not a row');
+});
+
+test('the band right-clicks only below and reuses the shared ContextMenu for every real tab', async () => {
+  const source = await readModule('domains/ui/DomainRibbonBand.tsx');
+  assert.ok(source.includes("import { ContextMenu } from '../../components/ContextMenu.tsx';"));
+  assert.ok(source.includes("from './ribbon-tab-visibility.ts';"));
+  for (const name of [
+    'ribbonTabIdFromVisibilityItemId',
+    'ribbonTabVisibilityItems',
+    'toggleRibbonTabVisibility',
+    'visibleRibbonTabs',
+  ]) {
+    assert.ok(source.includes(name), `the band uses ${name}`);
+  }
+  assert.equal((source.match(/<ContextMenu/g) ?? []).length, 1, 'one shared overlay, no second menu');
+  assert.equal(source.includes('role="menu"'), false, 'the band adds no second menu role');
+  assert.equal((source.match(/onContextMenu=/g) ?? []).length, 1, 'one tab handler template');
+
+  const handler = between(source, 'onContextMenu={event => {', '}}');
+  assert.ok(handler.includes('if (!below) return;'), 'above placements leave the native context menu alone');
+  assert.ok(handler.includes('event.preventDefault();'), 'the below placement owns the press');
+  assert.ok(handler.includes('setOpenMenu(null);'), 'the variant popover closes');
+  assert.ok(handler.includes('setTabMenu({ x: event.clientX, y: event.clientY });'), 'the anchor is the viewport press');
+  assert.equal(handler.includes('setActiveId'), false, 'right-click opens the menu without changing the active tab');
+
+  assert.ok(source.includes("const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set<string>());"));
+  assert.ok(source.includes("const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);"));
+  assert.ok(source.includes('ribbonTabVisibilityItems(tabs, hiddenIds)'), 'the menu walks real tabs, not only visible ones');
+  assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
+  assert.ok(source.includes('{below && tabMenu ? ('), 'the shared menu is rendered only for the below placement');
+  assert.ok(source.includes('anchor={tabMenu}'));
+});
+
+test('menu rows toggle session visibility, close, and fall back / cycle over visible tabs', async () => {
+  const source = await readModule('domains/ui/DomainRibbonBand.tsx');
+  const run = between(source, 'onRun={item => {', 'onDismiss=');
+  assert.ok(run.includes('const id = ribbonTabIdFromVisibilityItemId(item.id);'));
+  assert.ok(run.includes('const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);'));
+  assert.ok(run.includes('if (next !== null) setHiddenIds(next);'));
+  assert.ok(run.includes('setTabMenu(null);'));
+  assert.ok(source.includes('onDismiss={() => setTabMenu(null)}'));
+
+  // Only visible tabs are rendered, and the active tab falls back to the first
+  // visible tab when the current one is hidden.
+  assert.ok(source.includes('const visibleTabs = useMemo(() => {'));
+  assert.ok(source.includes('const visible = visibleRibbonTabs(tabs, hiddenIds);'));
+  assert.ok(source.includes('visible.length > 0 ? visible : tabs'));
+  assert.ok(source.includes('{visibleTabs.map(entry => ('));
+  assert.equal(source.includes('{tabs.map(entry => ('), false, 'hidden tabs are not rendered');
+  assert.ok(source.includes('const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];'));
+  assert.ok(source.includes('if (!visibleTabs.some(entry => entry.id === activeId)) {'));
+  assert.ok(source.includes("setActiveId(visibleTabs[0]?.id ?? '');"));
+
+  // Ctrl+PageUp/PageDown cycles visible tabs and yields while the menu owns
+  // the keyboard.
+  assert.ok(source.includes("const currentId = visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? '';"));
+  assert.ok(source.includes('const nextId = nextRibbonTabId(visibleTabs, currentId, direction);'));
+  assert.ok(source.includes('if (tabMenu !== null) return;'));
+  assert.ok(source.includes('}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);'));
+});
+
+test('tab visibility adds no command, IPC, storage or new i18n key', async () => {
+  const band = await readModule('domains/ui/DomainRibbonBand.tsx');
+  const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
+  for (const [label, source] of [['band', band], ['visibility', visibility]]) {
+    for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command']) {
+      assert.equal(source.includes(token), false, `${label} must not add ${token}`);
+    }
+  }
+  assert.ok(visibility.includes('command: null'), 'menu rows carry no command');
+  for (const key of ['ribbon.pending.unavailable', 'ribbon.tabs_label']) {
+    for (const locale of ['zh-CN', 'en']) {
+      const catalog = await readCatalog(locale);
+      assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
+      assert.ok(catalog[key].trim().length > 0, `${locale} ${key} is empty`);
+    }
+  }
+  const keys = new Set<string>();
+  for (const source of [band, visibility]) {
+    for (const match of source.matchAll(/'ribbon\.[a-zA-Z0-9_.]+'/g)) {
+      keys.add(match[0].slice(1, -1));
+    }
+  }
+  assert.deepEqual(
+    [...keys].sort(),
+    ['ribbon.pending.unavailable', 'ribbon.tabs_label'],
+    'only existing catalog keys are referenced',
+  );
+});

@@ -18,8 +18,9 @@
 // keep the tab strip **above** the panel band, while the mechanical
 // CommandManager puts it **below** the band (its File lives on the menu bar,
 // not in the tab strip). Both placements render the same tablist element.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
+import { ContextMenu } from '../../components/ContextMenu.tsx';
 import {
   OverflowCue,
   RibbonPanelView,
@@ -31,6 +32,12 @@ import { ribbonCueReserve } from '../../ribbon/ribbon-overflow.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
 import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';
+import {
+  ribbonTabIdFromVisibilityItemId,
+  ribbonTabVisibilityItems,
+  toggleRibbonTabVisibility,
+  visibleRibbonTabs,
+} from './ribbon-tab-visibility.ts';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
 
@@ -51,8 +58,19 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // `file`: a band whose default view is a file menu hides the work.
   const [activeId, setActiveId] = useState(() => (tabs.find(entry => !entry.accent) ?? tabs[0])?.id ?? '');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  // CommandManager tab visibility is session presentation state (the official
+  // right-click Tabs list): never a document property, command or stored value.
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const panelsRef = useRef<HTMLDivElement | null>(null);
   const below = tabsPosition === 'below';
+  // Hidden tabs leave the strip but stay in the Tabs menu. A layout/plugin
+  // change can theoretically shrink the real set to hidden tabs only; showing
+  // the real tabs then keeps the band non-empty instead of hiding everything.
+  const visibleTabs = useMemo(() => {
+    const visible = visibleRibbonTabs(tabs, hiddenIds);
+    return visible.length > 0 ? visible : tabs;
+  }, [tabs, hiddenIds]);
 
   // Re-registering the domain layout (or a plugin patch) can remove the active
   // tab; fall back to the first one instead of rendering an empty band.
@@ -67,13 +85,13 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     const next = contextual?.id ?? null;
     if (next !== null && next !== previousContextual.current) setActiveId(next);
     if (next === null && previousContextual.current !== null) {
-      setActiveId((tabs.find(entry => !entry.contextual) ?? tabs[0])?.id ?? '');
+      setActiveId((visibleTabs.find(entry => !entry.contextual) ?? visibleTabs[0])?.id ?? '');
     }
     previousContextual.current = next;
-  }, [contextual?.id, tabs]);
+  }, [contextual?.id, tabs, visibleTabs]);
   useEffect(() => {
-    if (!tabs.some(entry => entry.id === activeId)) setActiveId(tabs[0]?.id ?? '');
-  }, [tabs, activeId]);
+    if (!visibleTabs.some(entry => entry.id === activeId)) setActiveId(visibleTabs[0]?.id ?? '');
+  }, [visibleTabs, activeId]);
 
   // The mechanical CommandManager's tab strip sits below the band, and its
   // official shortcut is Ctrl+Page Up / Ctrl+Page Down. Only that below
@@ -85,12 +103,13 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     if (!below) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (tabMenu !== null) return;
       if (shell.popupOpen) return;
       if (isTextEntryTarget(event.target) || isTextEntryTarget(document.activeElement)) return;
       const direction = ribbonTabCycleKey(event);
       if (!direction) return;
-      const currentId = tabs.find(entry => entry.id === activeId)?.id ?? tabs[0]?.id ?? '';
-      const nextId = nextRibbonTabId(tabs, currentId, direction);
+      const currentId = visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? '';
+      const nextId = nextRibbonTabId(visibleTabs, currentId, direction);
       if (!nextId || nextId === currentId) return;
       event.preventDefault();
       setOpenMenu(null);
@@ -98,9 +117,9 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [below, tabs, activeId, shell.popupOpen]);
+  }, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);
 
-  const active = tabs.find(entry => entry.id === activeId) ?? tabs[0];
+  const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];
   const overflow = useRibbonOverflow(panelsRef, `${active?.id ?? ''}/${locale}`);
   const reserve = ribbonCueReserve(overflow);
 
@@ -126,7 +145,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
     <div key="tab-strip" className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
-      {tabs.map(entry => (
+      {visibleTabs.map(entry => (
         <button
           key={entry.id}
           type="button"
@@ -134,6 +153,12 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
           aria-selected={entry.id === active.id}
           className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.contextual ? 'is-contextual' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
           onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
+          onContextMenu={event => {
+            if (!below) return;
+            event.preventDefault();
+            setOpenMenu(null);
+            setTabMenu({ x: event.clientX, y: event.clientY });
+          }}
         >
           {entry.icon ? <Icon name={entry.icon as IconName} size={14} /> : null}
           <span>{tabLabel(t, entry)}</span>
@@ -162,6 +187,21 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : ''].filter(Boolean).join(' ')}>
       {below ? band : tabStrip}
       {below ? tabStrip : band}
+      {below && tabMenu ? (
+        <ContextMenu
+          menu={{ sections: [{ id: 'ribbon-tab-visibility', items: ribbonTabVisibilityItems(tabs, hiddenIds) }] }}
+          anchor={tabMenu}
+          onRun={item => {
+            const id = ribbonTabIdFromVisibilityItemId(item.id);
+            if (id !== null) {
+              const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);
+              if (next !== null) setHiddenIds(next);
+            }
+            setTabMenu(null);
+          }}
+          onDismiss={() => setTabMenu(null)}
+        />
+      ) : null}
     </div>
   );
 }

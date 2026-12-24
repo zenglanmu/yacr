@@ -80,7 +80,7 @@ test('DomainRibbonBand registers the chord listener only for the below placement
   assert.ok(source.includes('if (shell.popupOpen) return;'), 'a live dialog keeps the key');
   assert.ok(source.includes('isTextEntryTarget(event.target) || isTextEntryTarget(document.activeElement)'), 'text entry keeps the key');
   assert.ok(source.includes('const direction = ribbonTabCycleKey(event);'));
-  assert.ok(source.includes("}, [below, tabs, activeId, shell.popupOpen]);"), 'latest tabs/activeId, no stale closure');
+  assert.ok(source.includes("}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);"), 'latest visible tabs/activeId/menu state, no stale closure');
   // Hooks run before the band can bail out on an empty tab set.
   assert.ok(
     source.indexOf("window.addEventListener('keydown', onKeyDown)") < source.indexOf('if (!active) return null;'),
@@ -90,13 +90,17 @@ test('DomainRibbonBand registers the chord listener only for the below placement
 
 test('the chord only claims the key when a real tab changes', async () => {
   const source = await readModule('domains/ui/DomainRibbonBand.tsx');
-  assert.equal((source.match(/event\.preventDefault\(\)/g) ?? []).length, 1, 'one handler, one preventDefault');
+  assert.equal(
+    (source.match(/event\.preventDefault\(\)/g) ?? []).length,
+    2,
+    'the chord handler and the below-only tab context menu each claim their event',
+  );
   const changeCheck = source.indexOf('if (!nextId || nextId === currentId) return;');
   const prevent = source.indexOf('event.preventDefault();');
   assert.ok(changeCheck > 0 && prevent > changeCheck, 'preventDefault follows the actual-change check');
   assert.ok(source.indexOf('setOpenMenu(null);') > prevent);
   assert.ok(source.indexOf('setActiveId(nextId);') > prevent);
-  assert.ok(source.includes("tabs.find(entry => entry.id === activeId)?.id ?? tabs[0]?.id ?? ''"));
+  assert.ok(source.includes("visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? ''"));
 });
 
 test('the shortcut is band-local: no command, IPC or storage side effects', async () => {
