@@ -13,10 +13,12 @@
 //
 // `feature.delete` is the last item: it preserves the five established actions
 // in their existing order and places the destructive action after them, matching
-// the official menu where Delete Feature trails the edit/suppress group. It
-// dispatches `FEATUREDELETE <order>` through `featureDeleteCommand`; like the
-// Feature Ops panel there is no confirmation dialog — the host owns refusal and
-// undo, and the tree refreshes from its answer.
+// the official menu where Delete Feature trails the edit/suppress group. The
+// model still builds the exact `FEATUREDELETE <order>` line through
+// `featureDeleteCommand`; the tree opens its confirmation modal for this item
+// instead of dispatching on the click, and only the modal's confirm reaches
+// `cad_command`. The host still owns refusal and undo, and the tree refreshes
+// from its answer.
 //
 // The model follows the same rule as the CAD shortcut menu: every item is
 // always present with a stable id, and an action the row cannot address is

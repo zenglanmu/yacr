@@ -296,7 +296,7 @@ test('the More entry opens the same six-item menu without a second dispatch path
   assert.ok(tree.includes('menu={buildFeatureMenu(menu.row)}'));
   assert.ok(tree.includes('onRun={item => { void runFeatureMenu(item); }}'));
   assert.ok(tree.includes('onDismiss={() => setMenu(null)}'));
-  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null}'));
+  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null || pendingDelete !== null}'));
 
   // The more handler opens state only; dispatching still goes through the one
   // shared runFeatureMenu/runFeatureCommand path and the selection is untouched.
@@ -322,12 +322,14 @@ test('the More entry opens the same six-item menu without a second dispatch path
   assert.equal(/command:\s*['"`]/.test(cleanToolbar), false, 'the toolbar adds no literal command');
 });
 
-test('delete dispatches through the one shared command funnel with no new branch', async () => {
+test('delete opens the confirmation modal instead of dispatching FEATUREDELETE directly', async () => {
   const tree = await readModule('domains/mechanical/MechanicalTree.tsx');
   const menu = await readModule('domains/mechanical/feature-menu.ts');
+  const dialog = await readModule('domains/mechanical/FeatureDeleteConfirmDialog.tsx');
 
   // The menu exports the delete id and builds its command with the existing
-  // `FEATUREDELETE` builder; it does not open a second host path.
+  // `FEATUREDELETE` builder; the tree-side confirmation is a gate in front of
+  // the one shared dispatch, not a second command source.
   const applied = row({ status: 'applied', order: 2 });
   assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.delete, applied), 'FEATUREDELETE 2');
   assert.equal(
@@ -338,21 +340,46 @@ test('delete dispatches through the one shared command funnel with no new branch
   assert.ok(menu.includes("import { featureDeleteCommand } from './feature-ops.ts';"));
   assert.ok(menu.includes('const deleteCommand = order === null ? null : featureDeleteCommand(order);'));
 
-  // Neither the right-click menu nor the toolbar handler special-cases delete:
-  // both fall through `runFeatureCommand`, which resolves the id through
-  // `featureMenuCommand` and invokes the one shared `cad_command` funnel.
-  assert.equal(tree.includes('FEATURE_MENU_ITEMS.delete'), false, 'no delete-only branch in the tree');
+  // Both the right-click menu and the context toolbar intercept delete before
+  // `runFeatureCommand`: the click opens the confirmation and sends no command.
+  assert.ok(tree.includes('if (item.id === FEATURE_MENU_ITEMS.delete) {'));
+  assert.ok(tree.includes('requestFeatureDelete(target.row);'));
+  assert.ok(tree.includes('requestFeatureDelete(row);'));
+  const menuAt = tree.indexOf('const runFeatureMenu');
+  const menuEnd = tree.indexOf('const runFeatureCommand', menuAt);
+  const menuSource = tree.slice(menuAt, menuEnd);
+  const menuDeleteAt = menuSource.indexOf('if (item.id === FEATURE_MENU_ITEMS.delete)');
+  assert.ok(menuDeleteAt > 0, 'the right-click delete branch is present');
+  assert.ok(
+    menuSource.indexOf('requestFeatureDelete(target.row);') > menuDeleteAt,
+    'the right-click delete branch opens the confirmation',
+  );
+  assert.ok(
+    menuSource.indexOf('requestFeatureDelete(target.row);')
+      < menuSource.indexOf('await runFeatureCommand(item, target.row);'),
+    'the right-click delete branch returns before the direct dispatch',
+  );
+
+  const toolbarAt = tree.indexOf('const runFeatureToolbarItem');
+  const rollbackAt = tree.indexOf('const dispatchRollbackCommand', toolbarAt);
+  const toolbar = tree.slice(toolbarAt, rollbackAt);
+  assert.ok(toolbar.includes('if (item.id === FEATURE_MENU_ITEMS.delete) {'));
+  assert.ok(toolbar.includes('requestFeatureDelete(row);'));
+  assert.ok(
+    toolbar.indexOf('requestFeatureDelete(row);')
+      < toolbar.indexOf('await runFeatureCommand(item, row);'),
+    'the toolbar delete branch returns before the direct dispatch',
+  );
+
+  // The confirmation runs the existing builder and the one shared cad_command
+  // funnel only on confirm; the tree writes no literal FEATUREDELETE line.
   assert.equal(tree.includes('FEATUREDELETE'), false, 'no literal delete command in the tree');
-  const commandAt = tree.indexOf('const runFeatureCommand');
-  const toolbarAt = tree.indexOf('const runFeatureToolbarItem', commandAt);
-  const command = tree.slice(commandAt, toolbarAt);
-  assert.ok(command.includes('const command = featureMenuCommand(item.id, row);'));
-  assert.ok(command.includes("invoke('cad_command', { command })"));
-  const toolbarAtNow = tree.indexOf('const runFeatureToolbarItem');
-  const rollbackAt = tree.indexOf('const dispatchRollbackCommand', toolbarAtNow);
-  const toolbar = tree.slice(toolbarAtNow, rollbackAt);
-  assert.doesNotMatch(toolbar, /FEATURE_MENU_ITEMS\.delete|FEATUREDELETE/);
-  assert.ok(toolbar.includes('await runFeatureCommand(item, row);'));
+  assert.ok(tree.includes('const command = featureDeleteCommand(target.order);'));
+  assert.ok(tree.includes("const answer = await invoke('cad_command', { command });"));
+  assert.ok(tree.includes('setPendingDelete(target);'));
+  assert.ok(tree.includes('<FeatureDeleteConfirmDialog'));
+  assert.ok(dialog.includes('role="dialog"'));
+  assert.ok(dialog.includes('aria-modal="true"'));
 
   const commands = [...new Set([...tree.matchAll(/invoke\('([^']+)'/g)].map(match => match[1]))].sort();
   assert.deepEqual(commands, ['cad_command', 'cad_select_entities'], 'no new IPC command');

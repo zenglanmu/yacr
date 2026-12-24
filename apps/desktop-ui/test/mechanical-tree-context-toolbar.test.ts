@@ -325,7 +325,7 @@ test('the toolbar More action hands row and screen anchor to the shared feature 
   );
   assert.ok(tree.includes('const selectedFeatureRow = featureRowForSelection(features, selectedKey);'));
   assert.ok(tree.includes('{selectedFeatureRow !== null && selectedKey !== null ? ('));
-  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null}'));
+  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null || pendingDelete !== null}'));
   assert.ok(tree.includes('menu={buildFeatureMenu(menu.row)}'));
   assert.ok(tree.includes('onRun={item => { void runFeatureMenu(item); }}'));
   assert.ok(tree.includes('onDismiss={() => setMenu(null)}'));
@@ -346,7 +346,7 @@ test('MechanicalTree renders the toolbar only for the selected visible feature r
     'rowKey={selectedKey}',
     'listRef={treeListRef}',
     'layoutKey={query}',
-    'hidden={menu !== null || barMenu !== null}',
+    'hidden={menu !== null || barMenu !== null || pendingDelete !== null}',
     'onRun={(item, row) => { void runFeatureToolbarItem(item, row); }}',
     'onMore={openFeatureMenuFromToolbar}',
   ]) {

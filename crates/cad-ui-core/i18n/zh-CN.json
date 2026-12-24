@@ -5510,6 +5510,7 @@
   "mechanical.context_toolbar.more": "更多操作",
   "mechanical.tree.menu.edit_feature": "编辑特征",
   "mechanical.tree.edit_feature_loaded": "特征 {order} 已载入编辑字段。",
+  "mechanical.tree.delete_confirm": "将删除特征“{name}”？此操作可以通过撤销恢复。",
   "mechanical.op.extrude": "拉伸",
   "mechanical.op.revolve": "旋转",
   "mechanical.op.loft": "放样",

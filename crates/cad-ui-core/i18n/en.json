@@ -5510,6 +5510,7 @@
   "mechanical.context_toolbar.more": "More actions",
   "mechanical.tree.menu.edit_feature": "Edit feature",
   "mechanical.tree.edit_feature_loaded": "Feature {order} loaded into the edit fields.",
+  "mechanical.tree.delete_confirm": "Delete feature “{name}”? You can undo this operation.",
   "mechanical.op.extrude": "Extrude",
   "mechanical.op.revolve": "Revolve",
   "mechanical.op.loft": "Loft",

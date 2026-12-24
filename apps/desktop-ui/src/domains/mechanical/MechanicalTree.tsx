@@ -30,8 +30,12 @@ import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { FeatureContextToolbar } from './FeatureContextToolbar.tsx';
+import { FeatureDeleteConfirmDialog } from './FeatureDeleteConfirmDialog.tsx';
 import { featureRowForSelection } from './feature-toolbar.ts';
 import type { FeatureToolbarMenuAnchor } from './feature-toolbar.ts';
+import { featureDeleteTarget } from './feature-delete-confirm.ts';
+import type { FeatureDeleteTarget } from './feature-delete-confirm.ts';
+import { featureDeleteCommand } from './feature-ops.ts';
 import { filterMechanicalRows } from './tree-filter.ts';
 import {
   mechanicalRowKey,
@@ -140,10 +144,14 @@ export function MechanicalTreeBody() {
   const [localSelectedKey, setLocalSelectedKey] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
   const [barMenu, setBarMenu] = useState<{ x: number; y: number } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<FeatureDeleteTarget | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [rollbackDrag, setRollbackDrag] = useState<RollbackDrag | null>(null);
   const editOrderRef = useRef<HTMLInputElement | null>(null);
   const labelRef = useRef<string | null>(null);
   const rollbackBusyRef = useRef(false);
+  const deleteBusyRef = useRef(false);
   const rollbackDragRef = useRef<RollbackDrag | null>(null);
   const treeListRef = useRef<HTMLUListElement | null>(null);
 
@@ -178,6 +186,8 @@ export function MechanicalTreeBody() {
     // starts from the unfiltered list again.
     setQuery('');
     setLocalSelectedKey(null);
+    setPendingDelete(null);
+    setDeleteError('');
   }, [documentLabel]);
 
   const selection = shell.status?.selection;
@@ -290,6 +300,16 @@ export function MechanicalTreeBody() {
     });
   };
 
+  const requestFeatureDelete = (row: MechanicalRow) => {
+    // Only a usable feature order opens the confirmation. A body row or a
+    // malformed order never produces a modal or a command.
+    const target = featureDeleteTarget(row);
+    if (target === null) return;
+    setEditError('');
+    setDeleteError('');
+    setPendingDelete(target);
+  };
+
   const runFeatureMenu = async (item: ContextMenuItem) => {
     const target = menu;
     // The menu closes in every case before the dispatch: a refusal must not
@@ -300,6 +320,10 @@ export function MechanicalTreeBody() {
     // the user confirm there. It never dispatches a command of its own.
     if (item.id === FEATURE_MENU_ITEMS.edit) {
       loadFeatureIntoEdit(target.row);
+      return;
+    }
+    if (item.id === FEATURE_MENU_ITEMS.delete) {
+      requestFeatureDelete(target.row);
       return;
     }
     await runFeatureCommand(item, target.row);
@@ -334,7 +358,45 @@ export function MechanicalTreeBody() {
       loadFeatureIntoEdit(row);
       return;
     }
+    if (item.id === FEATURE_MENU_ITEMS.delete) {
+      requestFeatureDelete(row);
+      return;
+    }
     await runFeatureCommand(item, row);
+  };
+
+  const confirmFeatureDelete = async () => {
+    if (deleteBusyRef.current) return;
+    const target = pendingDelete;
+    if (target === null) return;
+    const command = featureDeleteCommand(target.order);
+    if (command === null) {
+      setPendingDelete(null);
+      setDeleteError('');
+      return;
+    }
+    deleteBusyRef.current = true;
+    setDeleteBusy(true);
+    setDeleteError('');
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(command);
+      }
+      setPendingDelete(null);
+      setNonce(current => current + 1);
+    } catch (reason: unknown) {
+      setDeleteError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      deleteBusyRef.current = false;
+      setDeleteBusy(false);
+    }
+  };
+
+  const cancelFeatureDelete = () => {
+    if (deleteBusyRef.current) return;
+    setPendingDelete(null);
+    setDeleteError('');
   };
 
   const dispatchRollbackCommand = async (command: string) => {
@@ -824,9 +886,18 @@ export function MechanicalTreeBody() {
           rowKey={selectedKey}
           listRef={treeListRef}
           layoutKey={query}
-          hidden={menu !== null || barMenu !== null}
+          hidden={menu !== null || barMenu !== null || pendingDelete !== null}
           onRun={(item, row) => { void runFeatureToolbarItem(item, row); }}
           onMore={openFeatureMenuFromToolbar}
+        />
+      ) : null}
+      {pendingDelete !== null ? (
+        <FeatureDeleteConfirmDialog
+          row={pendingDelete.row}
+          busy={deleteBusy}
+          error={deleteError}
+          onConfirm={() => { void confirmFeatureDelete(); }}
+          onCancel={cancelFeatureDelete}
         />
       ) : null}
     </div>

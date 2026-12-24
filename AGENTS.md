@@ -369,7 +369,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   打开；**没有拖放定位**，视图落位仍是宿主固定布局。FeatureManager 特征行右键菜单提供
   编辑特征（载入 order/当前值到编辑条，仍由 Rebuild 提交 `FEATUREEDIT`）、抑制/解除抑制/回滚/恢复
   （真实 `FEATURESUPPRESS`/`FEATUREUNSUPPRESS`/`ROLLBACK`/`ROLLFORWARD`）以及删除特征
-  （真实 `FEATUREDELETE <order>`，无确认弹窗，拒绝/undo 由宿主负责）；真实的删除/重排命令
+  （真实 `FEATUREDELETE <order>`；特征菜单/上下文工具栏先打开确认模态，确认后才分发，
+  拒绝/undo 由宿主负责）；真实的删除/重排命令
   `FEATUREDELETE`/`FEATUREREORDER` 也在 Feature History 托盘面板；双击特征行执行同一编辑载入。
   `cad2d` 是 ribbon，四个域共用应用级全局命令行。只有**未知
   token** 回退到 `cad2d` 界面（`renderedDomain()`），画面顶部提示条命名该 token，文档域值与数据
