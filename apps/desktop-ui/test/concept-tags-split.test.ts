@@ -497,7 +497,8 @@ test('the split imports stay one-way; the body owns state, writes and keys', asy
   }
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 3, 'three shared state owners');
   assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 4, 'four shared effects');
-  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 6, 'six shared refs');
+  assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 7,
+    'six shared refs plus the document identity guard');
   assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the shared layers store stays');
   assert.equal(panel.split('store.setProperty').length - 1, 2, 'colour and linetype writes only');
   assert.equal(panel.split('store.deleteLayer').length - 1, 1, 'the confirmed delete only');
@@ -524,7 +525,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const toolbarLines = physicalLines(toolbar);
   const noticeLines = physicalLines(notice);
   const headerLines = physicalLines(header);
-  assert.ok(panelLines >= 330 && panelLines <= 430, `ConceptTagsPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 330 && panelLines <= 440, `ConceptTagsPanel.tsx is ${panelLines} lines`);
   assert.ok(listLines > 0 && listLines <= 1000, `TagsPanelList.tsx is ${listLines} lines`);
   assert.ok(rowLines > 0 && rowLines <= 1000, `TagsPanelRow.tsx is ${rowLines} lines`);
   assert.ok(editorLines > 0 && editorLines <= 1000, `TagsColorEditor.tsx is ${editorLines} lines`);

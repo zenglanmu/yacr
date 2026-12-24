@@ -200,7 +200,8 @@ test('the panel wires navigation to the enabled row name buttons only', async ()
 
   // No new state or ref was added for navigation.
   assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 3);
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 6);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 7,
+    'six original refs plus the document identity guard');
 
   // Existing search, store writes, colour, linetype, current and confirmation
   // controls remain in place.

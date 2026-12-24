@@ -83,6 +83,8 @@ export function ConceptTagsPanel() {
   const { t } = useI18n();
   const shell = useShell();
   const documentLabel = shell.status?.documentLabel ?? null;
+  const documentRef = useRef<string | null>(documentLabel);
+  documentRef.current = documentLabel;
   const store = conceptTagsStore();
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [form, setForm] = useState<ConceptTagsFormState>(EMPTY_CONCEPT_TAGS_FORM);
@@ -167,12 +169,14 @@ export function ConceptTagsPanel() {
 
   /** Write one real linetype choice through the store; unchanged values send nothing. */
   const submitLinetype = async (layer: LayerRow, field: ConceptTagLinetypeField, value: string) => {
+    const documentAtStart = documentRef.current;
     if (state.busy || applyingLinetype.current) return;
     const plan = conceptTagLinetypePlan(layer.name, field, value);
     if (plan.kind !== 'write') return;
     applyingLinetype.current = true;
     try {
       await store.setProperty(plan.layer, 'linetype', plan.value);
+      if (documentRef.current !== documentAtStart) return;
     } finally {
       applyingLinetype.current = false;
     }
@@ -180,6 +184,7 @@ export function ConceptTagsPanel() {
 
   /** Add one tag: local name check first, then the store's real create + read-back. */
   const submitCreate = async () => {
+    const documentAtStart = documentRef.current;
     if (state.busy) return;
     const name = form.createText.trim();
     const problem = conceptTagNameProblem(name);
@@ -189,11 +194,13 @@ export function ConceptTagsPanel() {
     }
     setForm(previous => conceptTagsDraftError(previous, null));
     const ack = await store.createLayer(name);
+    if (documentRef.current !== documentAtStart) return;
     if (ack.kind === 'ok') setForm(previous => conceptTagsClearCreate(previous));
   };
 
   /** Save the open inline rename; a refusal keeps the old row and the form. */
   const submitRename = async () => {
+    const documentAtStart = documentRef.current;
     const rename = form.rename;
     if (rename === null || state.busy) return;
     const name = rename.text.trim();
@@ -208,6 +215,7 @@ export function ConceptTagsPanel() {
     }
     setForm(previous => conceptTagsDraftError(previous, null));
     const ack = await store.renameLayer(rename.layer, name);
+    if (documentRef.current !== documentAtStart) return;
     if (ack.kind === 'ok') setForm(previous => conceptTagsEndRename(previous));
   };
 
@@ -225,8 +233,10 @@ export function ConceptTagsPanel() {
 
   /** Run the confirmed delete; the host's refusal stays on the panel's alert line. */
   const confirmRemove = async (name: string) => {
+    const documentAtStart = documentRef.current;
     if (state.busy) return;
     const ack = await store.deleteLayer(name);
+    if (documentRef.current !== documentAtStart) return;
     if (ack.kind !== 'busy') setForm(previous => conceptTagsCancelRemove(previous));
   };
 
@@ -245,6 +255,7 @@ export function ConceptTagsPanel() {
 
   /** Apply the one legal colour choice through the store's real write path. */
   const submitColor = async () => {
+    const documentAtStart = documentRef.current;
     if (state.busy || applyingColor.current || colorDraft === null) return;
     const plan = conceptTagsColorPlan(colorDraft);
     if (plan.kind === 'invalid') {
@@ -262,6 +273,7 @@ export function ConceptTagsPanel() {
     applyingColor.current = true;
     try {
       const ack = await store.setProperty(plan.layer, 'color', plan.value);
+      if (documentRef.current !== documentAtStart) return;
       if (ack.kind === 'ok') {
         setColorDraft(previous => previous !== null && previous.layer === target ? null : previous);
       } else if (ack.kind !== 'error') {
