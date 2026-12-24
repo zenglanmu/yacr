@@ -1034,3 +1034,187 @@ appearances/scenes/view settings；Manager Pane 页签隐藏/显示）。
   帮助页 URL、标题、日期、尺寸、格式、SHA-256、bytes），共 **29 条**；原有 24 条字段未改。
 - 本轮未修改 `docs/reference/solidworks-2026/ui-spec.json`。
 - `docs/validation-mechanical-ui-r14-reference.md`：本轮采集/测量/失败页/未运行记录。
+
+## 11. 第 15 轮补充参考：FeatureManager 右键/上下文工具栏与 CommandManager Reset/Enable/Tabs 复核（2026-12-25）
+
+> **本节是第 15 轮追加。** 此前 29 张 + 本轮 **2 张** = 参考库现共 **31 张**。原有 29 条 manifest
+> 条目与图片字节未改动。本轮只读官方 2026 英文帮助、只新增参考图/文档，**未改应用源码、测试、
+> i18n 或依赖**，未运行任何测试/构建，未使用系统截图工具。下文像素来自官方帮助插图，不是本机
+> 应用运行截图。
+
+### 11.1 新增图片与帮助页（2 张）
+
+来源均为 `https://help.solidworks.com/2026/english/SolidWorks/sldworks/`；采集日期 2026-12-25
+（Asia/Shanghai）；方法同 §1（浏览器 UA curl → `__NEXT_DATA__` →
+`props.pageProps.helpContentData.helpText` → 下载 `*.image` 原始字节，未裁剪/未重编码）。
+完整 URL、尺寸、SHA-256、bytes 见 `manifest.json` 末尾 2 条。两张图在 §9 曾看过但未收录
+（见 §9.1 末尾），本轮补收；**不是**已有 manifest 图片的重复。
+
+| 本地文件 | 帮助页 | 官方图片（末尾） | 尺寸 | 画面内容（已用 `read_image` 看图） |
+|---|---|---|---|---|
+| `featuremanager-context-toolbar.png` | `c_context_toolbars.htm` | `xrz1512585589764.image` | 417×430 | FeatureManager（装配）树局部：顶部管理器页签图标、过滤框；树根 `casting (Part1<Display State-1>)`，其下 History、Sensors、Annotations、Front/Top/Right、Origin；`Top_plate<1> -> (E1<<E1>_Displ...` 行为蓝色选中高亮；选中行右侧浮出 context toolbar（顶部 `E1` 下拉框 + 两行图标，右侧带下拉箭头）。 |
+| `graphics-area-context-toolbar.png` | 同上 | `iis1512585264348.image` | 615×351 | 图形区局部：白色背景上的支架零件，顶面被选中呈青色高亮；选中处上方浮出 context toolbar（顶部 `E1` 下拉框 + 三行图标）。 |
+
+同轮已读取正文、**未新增图片**的页面：
+
+- `c_context_toolbars.htm` 有效（**非 404**），2 张图即上表两张。
+- `t_Editing_Features.htm`、`c_Suppress_and_Unsuppress_Features.htm`、
+  `c_reordering_features_dragging.htm`、`t_delete.htm`、`c_fmdt_favorites.htm`、
+  `c_featuremanager_design_tree_overview.htm`、`c_viewing_feature_relationships.htm`、
+  `t_Configure_Feature_Command.htm`、`t_purge_unused_features.htm` 均有效，见 §11.2。
+- `t_featuremanager_design_tree.htm`、`t_commandmanager.htm`、
+  `c_customizing_commandmanager.htm` 返回 HTTP 200 但 `helpContentData` 为
+  `This page cannot be found.`，未采用。
+- `c_commandmanager.htm`、`c_user_interface_customization.htm`、`c_managing_toolbars.htm`、
+  `c_toolbars.htm` 有效；`c_commandmanager.htm` 图片仍为 §10 记录的 5 张，无新增见 §11.3。
+
+### 11.2 FeatureManager 特征右键菜单与 context toolbar
+
+**官方正文（2026 英文）**：
+
+- `c_context_toolbars.htm`：
+  - "When you select items in the graphics area or FeatureManager design tree, context toolbars
+    appear and provide access to frequently performed actions for that context."
+  - "The tools in the context toolbar are a subset of items previously found on the shortcut
+    menus."
+  - "You can right-click while the context toolbar is displayed and see the additional menu items
+    that relate to the currently selected item."
+  - "Context toolbars are available for parts, assemblies, and sketches."
+  - 键盘：`Shift+F10` 或菜单键打开快捷菜单；方向键导航；`Enter` 执行；`Esc` 关闭；context toolbar
+    **单独**出现在图形区（无快捷菜单）时不支持键盘导航。
+  - `Tools > Customize`（或窗口边框右键 `Customize`）→ `Toolbars` → `Context toolbar` 选项：
+    `Show on selection`（选中 feature 时显示）、`Show quick configurations`、`Show quick mates`、
+    `Show flip alignment and lock rotation after quick mates`、`Show in shortcut menu`
+    （"Displays the context toolbar when you right-click a feature to display a shortcut menu."）。
+- `t_Editing_Features.htm`：
+  - "Right-click a feature in the FeatureManager design tree or the graphics area and select
+    **Edit Feature** from the context toolbar."
+  - "You can also right-click a sketch and select **Edit Sketch** from the context toolbar."
+  - 也可 `Edit > Definition`；"Depending on the selected feature type, the appropriate
+    PropertyManager appears."；`OK` 接受修改。
+  - 同页列出：改定义/草图/属性、查看父子关系、Instant3D、改重建顺序（Use Drag and Drop
+    Features）、回滚到某特征之前。
+- `c_Suppress_and_Unsuppress_Features.htm`：
+  - 抑制后特征从模型消失、在 FeatureManager 树中显示为灰色；子特征一并抑制。
+  - 右键树中特征 → `Suppress`（多配置时仅当前配置）；或 `Properties` → 勾选 `Suppressed`。
+  - 解除抑制：选中被抑制特征 → 右键 `Unsuppress`，或 `Properties` → 清除 `Suppressed`；
+    若选中特征为其它特征的子项，父特征也被解除抑制。
+- `c_rollback_bar.htm`（§8.3 已记录，不重复收图）：可用 FeatureManager rollback bar 或快捷菜单
+  临时回滚；命令含 `Roll forward`、`Roll to previous`、`Roll to the end of the FeatureManager
+  design tree`、回滚到被吸收特征、删除回滚后特征及其依赖项。已有
+  `rollback-bar-context-menu.png` 展示 `Roll Forward / Roll to Previous / Roll to End / Delete`。
+- `c_reordering_features_dragging.htm`：
+  - "You can change the order in which features are rebuilt by dragging them in the
+    FeatureManager design tree."
+  - 拖动时经过的项高亮，释放后落在当前高亮项的正下方；合法/非法时显示不同指针。
+  - "A reorder operation is legal as long as the parent feature precedes its child feature."
+  - 可创建文件夹并把特征拖入文件夹。
+- `t_delete.htm` + `c_fmdt_favorites.htm`：
+  - `t_delete.htm`：在图形区或 FeatureManager 树选中一个或多个项 → `Delete`（Standard 工具栏）、
+    `Edit > Delete` 或按 `Delete` 键；有依赖特征时出现 `Confirm Delete` 对话框（可删全部
+    absorbed/child 特征，或指定删/留）；遗留 dangling 特征在 FeatureManager 中以警告/错误高亮。
+  - `c_fmdt_favorites.htm` 明确右键 `Delete`：右键 Favorites 文件夹中的项 → `Delete` 会从零件/
+    装配中永久删除；右键项 → `Add to Favorites` / `Remove from Favorites`。
+  - **注意**：`t_delete.htm` 没有把“右键特征 → Delete”作为步骤写出；右键 `Delete` 的明确正文
+    证据来自 Favorites 文件夹上下文。
+- 其它已确认的树右键项：
+  - `c_featuremanager_design_tree_overview.htm`：右键特征 → `Parent/Child`；右键 `Equations` /
+    `Annotations` / `Material` / `Origin` 等文件夹/项打开相应操作；拖动项可改创建顺序。
+  - `t_Configure_Feature_Command.htm`：在 FeatureManager 树或图形区右键特征/草图/配合 →
+    `Configure Feature`（打开 Modify Configurations 对话框）。
+  - `t_purge_unused_features.htm`：在树顶或 ConfigurationManager 的页签右键文件名 →
+    `Purge Unused Features`。
+  - `c_viewing_feature_relationships.htm`：右键树中第一项（零件/装配）→ context toolbar 或
+    `View > User Interface` → `Dynamic Reference Visualization (Parent)` / `(Child)`；
+    悬停带引用特征时显示父子箭头。
+
+**截图结论**：
+
+- 本轮 2 张官方 PNG 直接展示 2026 帮助中 `Context Toolbars` 页的两种 context toolbar：
+  FeatureManager 树选中项（`featuremanager-context-toolbar.png`，装配树 + 选中组件行）与图形区
+  选中面（`graphics-area-context-toolbar.png`）。它们证明“选中即出现 context toolbar、右键可看
+  附加菜单项”的官方图示，但**画面是图标工具条，不是带 `Edit Feature` / `Suppress` / `Rollback` /
+  `Delete` / `Reorder` 文字的完整右键菜单**。
+- `t_Editing_Features.htm` 的 `jkv1482505143989`（Edit Feature）、`syj1471357593016`（Edit
+  Sketch）、`ghy1608673255360`（OK）均为 20×20 小图标，不是菜单截图，未收录。
+- `c_Suppress_and_Unsuppress_Features.htm` 3 张图（`itc1496409661075`、`blm1497553908760`、
+  `xir1450447660161`）均为功能图标，未收录。
+- `c_reordering_features_dragging.htm` 的 4 张图为 `bin1470332939716`（14×14）、
+  `vtx1450450943017`（32×32）合法/非法指针图标、`svq1450450944038`（121×137 GIF）示例与
+  `tud1470332939716`（404）；无 PNG 右键菜单/截图，未收录。
+- `c_featuremanager_design_tree_overview.htm` 的 `oml1450372963145`（20×20 Favorites 图标）、
+  `iqo1753280200330` / `vfq1753279740327`（20×20 2026 生命周期 Lock/Unlock 图标）等均为小图标，
+  未收录；没有右键菜单截图。
+
+**无图 / 未验证**：
+
+- **未找到**官方 2026 PNG 展示 Part 特征（如 `Cut-Extrude1`）的完整右键菜单条目列表；正文确认
+  了 `Edit Feature`、`Edit Sketch`、`Suppress`、`Unsuppress`、`Properties`、`Parent/Child`、
+  `Configure Feature`、`Add to Favorites` / `Remove from Favorites`、`Purge Unused Features`、
+  `Delete`（Favorites 上下文及通用 Delete 命令）和拖拽重排；`Rollback` 由 §8 的 rollback bar
+  快捷菜单图覆盖。**不能**据现有图断言特征右键菜单的完整条目、顺序或像素布局。
+- `featuremanager-context-toolbar.png` 的选中项是装配组件 `Top_plate<1>`，不是零件特征；只能
+  作为 FeatureManager context toolbar 的装配树示例，不是零件特征右键菜单证明。
+- 未验证 `t_Editing_Features.htm` 等正文中的 “Edit Feature from the context toolbar” 与 2026
+  正式版右键菜单的实际渲染逐像素一致。
+
+### 11.3 CommandManager Enable / Reset / 自定义页签（本轮复核，不重复 §10）
+
+§10.2 已记录 `c_commandmanager.htm`（`Enable CommandManager`、`Use Large Buttons with Text`、
+`Customize`、`New Tab` / `Rename Tab`、`Tabs`、`Commands` 拖放、浮动/停靠、`Ctrl+Page Up/Down`）
+与 `HIDD_CUSTOMIZE_TOOLBARS.htm`（`Reset to Defaults` 三种重置、`Enable CommandManager`、
+`Use large buttons with text`、`Lock CommandManager and toolbars`、Quick Access 位置）的官方正文；
+此处**不重复引用**。本轮复核补充：
+
+- `c_commandmanager.htm` 仍有效（2026 英文），图片仍为 5 张：`gub1753729216777.image`（§10 已收的
+  Features/Sketch 页签图）、`dmn1753730126876.image`（§10 已收的 Command Predictor 页签图）、
+  `ryc1450448376740` / `sue1450448377220` / `hbg1450448377795`（3 个 29×29 GIF docking 图标）。
+  **仍没有** `Reset to Defaults`、`Enable CommandManager`、`Tabs` 或 `Customize` 对话框的官方 PNG。
+- `c_tut_CommandManager.htm`（3DEXPERIENCE tutorials 2026）仍为 1 张已收 PNG
+  `gub1753729216777.image` + 3 个动画 `pku1713551885220`（188 帧）、`hfq1713552831872`
+  （205 帧）、`lbg1713553730369`（342 帧）；动画不是 PNG，未收。
+- 候选页 `t_commandmanager.htm`、`c_customizing_commandmanager.htm` 本轮再次确认 HTTP 200 但
+  `helpContentData.ErrorTitle = This page cannot be found.`；`t_featuremanager_design_tree.htm` 同样。
+- `c_user_interface_customization.htm` 有效、无图；目录列出 `Customize Menus`、`Shortcut Menus`、
+  `Customizing Context-Sensitive Toolbars`、键盘快捷键等，**没有**独立的 CommandManager Reset/
+  Enable/Tabs 主题。`c_managing_toolbars.htm` 有效、无图，只说明 Customize 对话框可把按钮加到
+  CommandManager，未给出 Reset/Enable/Tabs 截图。
+- 2026 What's New `WhatsNew/c_wn_ui.htm`（User Interface）目录 7 个主题：Content Tab、3DEXPERIENCE
+  Dashboard Access、DS ISO Font、Hiding and Showing Manager Pane Tabs、Viewing Dismissed Messages、
+  Usability、Selection Filters、Other User Interface Enhancements；**没有** CommandManager
+  Reset/Enable/Tabs 专题。其中 `Hiding and Showing Manager Pane Tabs` 是左侧 Manager Pane 弹窗
+  （§10 已收 `manager-pane-customize-tabs.png`），不是 CommandManager 页签菜单。
+- 结论：**本轮无新增 CommandManager Reset/Enable/Tabs 官方图片**；§10 的正文引用仍为唯一依据，
+  待后续若需可继续核对 2026 正式版界面或其它官方截图来源。
+
+### 11.4 证据分类与未验证
+
+**来自官方帮助正文（2026 英文）**：§11.2 的 context toolbar 出现/右键附加菜单项/键盘访问/
+`Context toolbar` 五个选项；`Edit Feature` / `Edit Sketch` 从 context toolbar 进入；抑制/解除
+抑制及其父子和多配置语义；拖拽重排及父子顺序约束；Delete 命令与 Confirm Delete；Favorites 右键
+`Delete`/`Add to Favorites`/`Remove from Favorites`；`Parent/Child`、`Configure Feature`、
+`Purge Unused Features`、`Dynamic Reference Visualization`；§11.3 的复核结论。
+
+**来自截图/看图**：§11.1 两张图的尺寸、选中项、context toolbar 的 `E1` 下拉框与图标行数、颜色
+（`featuremanager-context-toolbar.png` 左上角 `#838383`、底 `#f7f7f7`；
+`graphics-area-context-toolbar.png` 白底 `#ffffff`）；复现断言见
+`docs/validation-mechanical-ui-r15-reference.md`。
+
+**未验证 / NOT RUN**：
+
+- 未运行 `cargo test` / `cargo build` / `cargo check` / `npm test` / `npm run build` / 任何应用；
+  没有本机应用界面/GPU/像素验收结论。
+- 未找到 Part 特征完整右键菜单的官方 2026 PNG；菜单条目顺序、图标、像素布局未验证。
+- `Delete` 的“右键特征 → Delete”只有 Favorites 上下文明确正文；普通特征树的该菜单项未验证。
+- `Rollback` 只由 §8 的 rollback bar 快捷菜单覆盖；特征行右键是否有 `Rollback` 菜单项未在
+  2026 正文中确认。
+- 未验证 CommandManager Reset/Enable/Tabs 的真实界面；没有对应 2026 PNG。
+- 两图均为局部截图，不能推出完整窗口/面板尺寸；图中选定对象分别是装配组件行与图形区选中面，
+  不能互推为零件特征右键菜单。
+
+### 11.5 机器可读新增
+
+- `docs/reference/solidworks-2026/manifest.json`：末尾追加 2 条（本地文件、官方图片 URL、帮助页
+  URL、标题、日期、尺寸、格式、SHA-256、bytes），共 **31 条**；原有 29 条字段未改。
+- 本轮未修改 `docs/reference/solidworks-2026/ui-spec.json`。
+- `docs/validation-mechanical-ui-r15-reference.md`：本轮采集/测量/失败页/未运行记录。

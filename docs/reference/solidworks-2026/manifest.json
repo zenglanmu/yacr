@@ -352,6 +352,30 @@
       "format": "PNG",
       "sha256": "34d560d2d0177e418c152f6d72622d0f73330005f200dbae865ad0d1a2d06bdb",
       "bytes": 16656
+    },
+    {
+      "file": "featuremanager-context-toolbar.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/xrz1512585589764.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_context_toolbars.htm",
+      "helpPageTitle": "Context Toolbars (FeatureManager design tree context toolbar)",
+      "downloaded": "2026-12-25",
+      "width": 417,
+      "height": 430,
+      "format": "PNG",
+      "sha256": "4bbb69fed4037e80aed3ec78563b94b05dd94685a42532d00b860326db783ea5",
+      "bytes": 29511
+    },
+    {
+      "file": "graphics-area-context-toolbar.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/iis1512585264348.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_context_toolbars.htm",
+      "helpPageTitle": "Context Toolbars (Graphics area context toolbar)",
+      "downloaded": "2026-12-25",
+      "width": 615,
+      "height": 351,
+      "format": "PNG",
+      "sha256": "b80ab8b816799c78a6776c26f5d65f90776cb63d28e67f60c8945e86e344324f",
+      "bytes": 53026
     }
   ]
 }
