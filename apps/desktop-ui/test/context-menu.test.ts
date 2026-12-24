@@ -99,6 +99,46 @@ test('every item carries the command the shared funnel would run', () => {
   assert.equal(confirm.command, 'CONFIRM');
 });
 
+test('the shared model gains an optional icon field without changing the shortcut rows', async () => {
+  const menu = buildContextMenu(READY);
+  assert.ok(
+    menuItems(menu).every(item => item.icon === undefined),
+    'rows with no established glyph keep the plain text layout',
+  );
+  const source = await readModule('commands/context-menu.ts');
+  assert.ok(source.includes('readonly icon?: IconName;'));
+  assert.ok(source.includes("import type { IconName } from '../icons.tsx';"));
+  assert.equal(
+    /import\s+\{[^}]*Icon[^}]*\}\s+from\s+'\.\.\/icons\.tsx'/.test(source),
+    false,
+    'the pure model imports the icon name as a type only',
+  );
+  // Order, command and enabled facts are untouched by the new optional field.
+  assert.deepEqual(menuItems(menu).map(item => [item.id, item.command, item.enabled]), [
+    ['repeat.last', 'LINE', true],
+    ['clipboard.cut', 'CUTCLIP', true],
+    ['clipboard.cutbase', 'CUTBASE', true],
+    ['clipboard.copy', 'COPYCLIP', true],
+    ['clipboard.copybase', 'COPYBASE', true],
+    ['clipboard.paste', 'PASTECLIP', true],
+    ['clipboard.pasteorig', 'PASTEORIG', true],
+    ['clipboard.pasteblock', 'PASTEBLOCK', true],
+    ['selection.all', 'SELECTALL', true],
+    ['selection.similar', 'SELECTSIMILAR', true],
+    ['selection.quickselect', 'QSELECT', true],
+    ['selection.move', 'MOVE', true],
+    ['selection.copy', 'COPY', true],
+    ['selection.rotate', 'ROTATE', true],
+    ['selection.scale', 'SCALE', true],
+    ['selection.erase', 'ERASE', true],
+    ['selection.properties', 'PROPERTIES', true],
+    ['view.fit', 'FIT', true],
+    ['view.pan', 'PAN', true],
+    ['edit.undo', 'UNDO', true],
+    ['edit.redo', 'REDO', true],
+  ]);
+});
+
 test('every menu key resolves in both catalogs', () => {
   for (const item of menuItems(buildContextMenu(READY))) {
     assert.equal(typeof zh[item.key], 'string', `zh-CN missing ${item.key}`);
@@ -331,6 +371,37 @@ test('App mounts the overlay, dispatches through the shared funnel and closes on
   assert.doesNotMatch(component, /@tauri-apps\/api/);
 });
 
+test('the shared overlay renders an icon only when the item carries one', async () => {
+  const component = await readModule('components/ContextMenu.tsx');
+  assert.ok(component.includes("import { Icon } from '../icons.tsx';"));
+  assert.ok(
+    component.includes(
+      '<Icon name={item.icon} size={14} className="context-menu__icon" />',
+    ),
+    'icon rows use the shared glyph at menu size',
+  );
+  assert.ok(
+    /\{item\.icon \? <Icon name=\{item\.icon\} size=\{14\} className="context-menu__icon" \/> : null\}/.test(component),
+    'the icon is conditional, never an empty placeholder cell',
+  );
+  // The text label renders for every row, with or without an icon.
+  assert.ok(component.includes('<span className="context-menu__label">{t(item.key)}</span>'));
+  // Check cell, then optional icon, then label: existing row alignment is kept.
+  const checkAt = component.indexOf('context-menu__check');
+  const iconAt = component.indexOf('<Icon name={item.icon}');
+  const labelAt = component.indexOf('context-menu__label');
+  assert.ok(checkAt >= 0 && iconAt > checkAt && labelAt > iconAt);
+  // Disabled/hover/focus wiring is untouched.
+  assert.ok(component.includes('aria-disabled={disabled ? \'true\' : undefined}'));
+  assert.ok(component.includes('className={[') && component.includes("disabled ? 'is-disabled' : ''"));
+  assert.ok(component.includes("index === activeIndex ? 'is-active' : ''"));
+  assert.equal(
+    /[\u3400-\u9fff\uf900-\ufaff]/.test(component),
+    false,
+    'no hardcoded CJK in the shared menu',
+  );
+});
+
 test('the overlay is a fixed, quiet surface in the existing chrome tokens', async () => {
   const css = await readCss();
   const rule = css.match(/\.context-menu\s*\{[^}]*\}/);
@@ -343,6 +414,18 @@ test('the overlay is a fixed, quiet surface in the existing chrome tokens', asyn
   assert.ok(z > 20 && z < 60, `unexpected z-index ${z}`);
   // Disabled items read as disabled, never hidden.
   assert.match(css, /\.context-menu__item\[aria-disabled="true"\]/);
+  // The optional icon gets a fixed, non-shrinking cell; the label still fills
+  // the remaining width and ellipsizes, so text stays readable beside a glyph.
+  const iconRule = css.match(/\.context-menu__icon\s*\{[^}]*\}/);
+  assert.ok(iconRule, 'the .context-menu__icon rule exists');
+  assert.match(iconRule[0], /flex:\s*0 0 14px/);
+  assert.match(iconRule[0], /width:\s*14px/);
+  assert.match(iconRule[0], /height:\s*14px/);
+  const labelRule = css.match(/\.context-menu__label\s*\{[^}]*\}/);
+  assert.ok(labelRule, 'the .context-menu__label rule exists');
+  assert.match(labelRule[0], /flex:\s*1 1 auto/);
+  assert.match(labelRule[0], /min-width:\s*0/);
+  assert.match(labelRule[0], /text-overflow:\s*ellipsis/);
   // No backdrop: the overlay must not intercept presses meant for the CAD
   // partition, so nothing spans the viewport behind the menu.
   assert.doesNotMatch(css, /\.context-menu-backdrop/);

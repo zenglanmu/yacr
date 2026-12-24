@@ -3588,6 +3588,13 @@ button, input, select { font: inherit; color: inherit; }
   flex: 0 0 12px; width: 12px; text-align: center;
   color: var(--accent-text); font-size: 11px; line-height: 1;
 }
+/* Optional leading glyph (the shared `ContextMenu` renders it only when the
+   item carries an icon). Fixed cell, so icon rows never squeeze the label;
+   rows without an icon render no cell at all and keep their old alignment. */
+.context-menu__icon {
+  flex: 0 0 14px; width: 14px; height: 14px;
+  opacity: .9;
+}
 /* The command the repeat item would run: machine text, never a second label. */
 .context-menu__command {
   flex: none; color: var(--text-muted);

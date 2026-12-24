@@ -16,6 +16,7 @@
 // outside / window blur / resize / scroll dismisses.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../context.ts';
+import { Icon } from '../icons.tsx';
 import {
   edgeEnabledIndex,
   menuItems,
@@ -189,6 +190,9 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
                 {item.checked === undefined ? null : (
                   <span className="context-menu__check" aria-hidden="true">{item.checked ? '✓' : ''}</span>
                 )}
+                {/* Optional leading glyph: rows without one keep the exact text
+                    layout they had, so the shared menu gains no empty icon cell. */}
+                {item.icon ? <Icon name={item.icon} size={14} className="context-menu__icon" /> : null}
                 <span className="context-menu__label">{t(item.key)}</span>
                 {/* The repeat item names the command it would repeat: the name is
                     the machine identifier every other affordance already shows. */}

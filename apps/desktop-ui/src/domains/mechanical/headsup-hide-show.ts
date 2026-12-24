@@ -8,6 +8,7 @@
 // shared menu; a chosen row is routed by the toolbar through the shell, never a
 // second command path.
 import type { ContextMenuItem, ContextMenuModel } from '../../commands/context-menu.ts';
+import type { IconName } from '../../icons.tsx';
 
 /** Section id of the hide/show menu (one section, stable). */
 export const HEADSUP_HIDE_SHOW_SECTION_ID = 'headsup.hide_show';
@@ -33,9 +34,10 @@ const ROWS: readonly {
   readonly id: string;
   readonly key: string;
   readonly command: HeadSupHideShowCommand;
+  readonly icon: IconName;
 }[] = Object.freeze([
-  { id: HEADSUP_HIDE_OBJECTS_ID, key: 'draw.kind.hideobjects', command: 'HIDEOBJECTS' },
-  { id: HEADSUP_SHOW_OBJECTS_ID, key: 'draw.kind.showobjects', command: 'SHOWOBJECTS' },
+  { id: HEADSUP_HIDE_OBJECTS_ID, key: 'draw.kind.hideobjects', command: 'HIDEOBJECTS', icon: 'eyeOff' },
+  { id: HEADSUP_SHOW_OBJECTS_ID, key: 'draw.kind.showobjects', command: 'SHOWOBJECTS', icon: 'eye' },
 ]);
 
 /** The visibility command named by a menu item id, or `null` for any other id. */
@@ -58,6 +60,7 @@ export function headsupHideShowMenu(availability: HeadSupCommandAvailability): C
     key: row.key,
     command: row.command,
     enabled: availability(row.command) === true,
+    icon: row.icon,
   }));
   return { sections: [{ id: HEADSUP_HIDE_SHOW_SECTION_ID, items }] };
 }

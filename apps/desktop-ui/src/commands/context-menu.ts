@@ -26,6 +26,7 @@
 // the menu contract is testable with plain Node.
 import { selectionCount } from '../cad/selection-wire.ts';
 import { gripMenuRows } from '../cad/grip-session.ts';
+import type { IconName } from '../icons.tsx';
 
 // The count rule lives in `selection-wire.ts` beside the selection block it reads,
 // and the command-admission rules (`commands.ts`) ask it the same question. It is
@@ -45,6 +46,15 @@ export interface ContextMenuItem {
   readonly enabled: boolean;
   /** Present on checkable rows (status-bar customization); absent elsewhere. */
   readonly checked?: boolean;
+  /**
+   * Optional leading glyph from the shared inline icon set. Absent on rows
+   * that have no established icon: the overlay renders those rows as plain
+   * text, exactly as before, so a missing icon is never a placeholder box.
+   *
+   * Type-only import on purpose — this module stays pure data and never pulls
+   * the React icon component into the model.
+   */
+  readonly icon?: IconName;
   /**
    * Present on an item this build cannot execute: a catalog key naming the
    * refusal sentence the overlay shows as the disabled item's title. The item

@@ -10,6 +10,7 @@
 import type { ContextMenuItem, ContextMenuModel } from '../../commands/context-menu.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import type { StandardViewName } from '../../cad/view3d.ts';
+import type { IconName } from '../../icons.tsx';
 
 /** Section id of the orientation menu (one section, stable). */
 export const HEADSUP_VIEW_SECTION_ID = 'headsup.standard_views';
@@ -56,6 +57,8 @@ export function headsupStandardViewMenu(
     key: entry.labelKey,
     command: null,
     enabled: availability(entry.standardView) === true,
+    // The same glyph the ribbon, the ViewCube menu and the cube faces show.
+    icon: entry.icon as IconName,
   }));
   return { sections: [{ id: HEADSUP_VIEW_SECTION_ID, items }] };
 }

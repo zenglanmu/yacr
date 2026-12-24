@@ -40,11 +40,11 @@ test('the ViewCube menu keeps Home, the seven standard views, 2D/3D and Projecti
     projection: 'viewcube.projection',
   });
   assert.deepEqual(sectionItems(menu, 'viewcube.views'), [
-    { id: 'viewcube.home', key: 'viewcube.home', command: null, enabled: true },
+    { id: 'viewcube.home', key: 'viewcube.home', command: null, enabled: true, icon: 'home' },
   ]);
   assert.deepEqual(sectionItems(menu, 'viewcube.mode'), [
-    { id: 'viewcube.switch_2d_3d', key: 'ribbon.command.view_switch2d3d', command: 'SWITCH2D3D', enabled: true },
-    { id: 'viewcube.projection', key: 'view.projection', command: 'PROJECTION', enabled: false },
+    { id: 'viewcube.switch_2d_3d', key: 'ribbon.command.view_switch2d3d', command: 'SWITCH2D3D', enabled: true, icon: 'view' },
+    { id: 'viewcube.projection', key: 'view.projection', command: 'PROJECTION', enabled: false, icon: 'axes' },
   ]);
   const denied = viewCubeMenu(false, false, false, () => false);
   assert.ok(denied.sections.flatMap(section => section.items).every(item => item.enabled === false));
@@ -81,6 +81,17 @@ test('the seven standard views follow STANDARD_VIEWS order with stable ids, exis
   assert.equal(standardViewForMenuId('viewcube.home'), null);
   assert.equal(standardViewForMenuId('viewcube.switch_2d_3d'), null);
   assert.equal(standardViewForMenuId('viewcube.projection'), null);
+});
+
+test('the seven standard-view rows reuse STANDARD_VIEWS icons and stay disabled-compatible', () => {
+  const menu = viewCubeMenu(true, true, true, () => false);
+  const rows = sectionItems(menu, 'viewcube.standard_views');
+  assert.deepEqual(rows.map(row => row.icon), STANDARD_VIEWS.map(entry => entry.icon));
+  assert.deepEqual(rows.map(row => row.icon), [
+    'viewTop', 'viewBottom', 'viewFront', 'viewBack', 'viewLeft', 'viewRight', 'viewIsometric',
+  ]);
+  // Disabled rows keep their icon: the glyph is a label aid, not an action.
+  assert.ok(rows.every(row => row.enabled === false && typeof row.icon === 'string'));
 });
 
 test('standard-view enabled follows per-view availability and disabled rows stay visible', () => {

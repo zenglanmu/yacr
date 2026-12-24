@@ -16,6 +16,7 @@
 import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
 import { STANDARD_VIEWS } from './view3d.ts';
 import type { StandardViewName } from './view3d.ts';
+import type { IconName } from '../icons.tsx';
 
 export const VIEWCUBE_MENU_IDS = Object.freeze({
   home: 'viewcube.home',
@@ -58,8 +59,15 @@ export function standardViewForMenuId(id: string): StandardViewName | null {
   return null;
 }
 
-function item(id: string, key: string, command: string | null, enabled: boolean): ContextMenuItem {
-  return { id, key, command, enabled };
+function item(
+  id: string,
+  key: string,
+  command: string | null,
+  enabled: boolean,
+  icon?: IconName,
+): ContextMenuItem {
+  // Icons are optional so rows without an established glyph stay plain text.
+  return icon ? { id, key, command, enabled, icon } : { id, key, command, enabled };
 }
 
 export function viewCubeMenu(
@@ -73,7 +81,9 @@ export function viewCubeMenu(
       {
         id: VIEWCUBE_SECTION_IDS.views,
         items: [
-          item(VIEWCUBE_MENU_IDS.home, 'viewcube.home', null, canHome),
+          // Home runs the isometric view; the cube's own Home affordance uses
+          // the house glyph, so the menu row matches it.
+          item(VIEWCUBE_MENU_IDS.home, 'viewcube.home', null, canHome, 'home'),
         ],
       },
       {
@@ -83,13 +93,15 @@ export function viewCubeMenu(
           entry.labelKey,
           null,
           availability(entry.standardView) === true,
+          entry.icon as IconName,
         )),
       },
       {
         id: VIEWCUBE_SECTION_IDS.mode,
         items: [
-          item(VIEWCUBE_MENU_IDS.switch23, 'ribbon.command.view_switch2d3d', 'SWITCH2D3D', canSwitch),
-          item(VIEWCUBE_MENU_IDS.projection, 'view.projection', 'PROJECTION', canProjection),
+          // Same glyphs the ribbon uses for these two commands.
+          item(VIEWCUBE_MENU_IDS.switch23, 'ribbon.command.view_switch2d3d', 'SWITCH2D3D', canSwitch, 'view'),
+          item(VIEWCUBE_MENU_IDS.projection, 'view.projection', 'PROJECTION', canProjection, 'axes'),
         ],
       },
     ],

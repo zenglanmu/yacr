@@ -78,6 +78,14 @@ test('per-view availability drives enabled and disabled rows stay visible', () =
   assert.ok(items(all).every(row => row.enabled === true));
 });
 
+test('each standard-view row reuses its STANDARD_VIEWS icon, even when disabled', () => {
+  const rows = items(headsupStandardViewMenu(() => false));
+  assert.deepEqual(rows.map(row => row.icon), STANDARD_VIEWS.map(entry => entry.icon));
+  assert.deepEqual(rows.map(row => row.icon), [
+    'viewTop', 'viewBottom', 'viewFront', 'viewBack', 'viewLeft', 'viewRight', 'viewIsometric',
+  ]);
+});
+
 test('the orientation button opens the portalled shared menu instead of running the view', async () => {
   const source = await readModule(TOOLBAR);
   assert.ok(source.includes("import { createPortal } from 'react-dom'"));

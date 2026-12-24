@@ -61,6 +61,11 @@ test('per-command availability drives enabled and disabled rows stay visible', (
   assert.ok(items(none).every(row => row.enabled === false));
 });
 
+test('the hide row uses the crossed-out eye and the show row the open eye', () => {
+  assert.deepEqual(items(headsupHideShowMenu(() => false)).map(row => row.icon), ['eyeOff', 'eye']);
+  assert.deepEqual(items(headsupHideShowMenu(() => true)).map(row => row.icon), ['eyeOff', 'eye']);
+});
+
 test('the eye button is enabled when at least one visibility command is admitted', () => {
   assert.equal(headsupHideShowEnabled(() => false), false);
   assert.equal(headsupHideShowEnabled(command => command === 'HIDEOBJECTS'), true);
