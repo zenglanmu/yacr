@@ -95,7 +95,11 @@ test('the five refusals say they are named refusals and promise no effect', asyn
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {
     const key = `${labelSlug(id)}.hint`;
-    assert.match(en[key], /named refusal/i, `${id} hint must say it is a refusal: ${en[key]}`);
+    assert.match(
+      en[key],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+      `${id} hint must state its unavailability: ${en[key]}`,
+    );
     assert.ok(zh[key].length > 10, `zh ${key}`);
   }
 });

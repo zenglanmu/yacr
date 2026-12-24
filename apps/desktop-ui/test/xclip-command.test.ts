@@ -144,7 +144,7 @@ test('the XCLIP catalog row carries a real label and hint in both catalogs', asy
   assert.match(hint, /exactly one selected block reference/i);
   assert.match(hint, /block-local/i);
   assert.match(hint, /polygon boundaries are stored but not rendered/i);
-  assert.match(hint, /INVERT is not implemented/i);
+  assert.match(hint, /INVERT is not supported/i);
   assert.match(hint, /0\/90\/180\/270/);
   assert.match(hint, /DXF\/DWG/i);
   assert.match(hint, /picking\/bounds ignore/i);

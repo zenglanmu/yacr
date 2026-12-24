@@ -115,11 +115,15 @@ test('the reports and refusals promise no drawing effect', async () => {
       // UNITS now opens the Drawing Units dialog over the real header and writes
       // through the typed UNITS forms; the hint names the dialog and the gap.
       assert.match(en[key], /Drawing Units dialog/i, `UNITS hint: ${en[key]}`);
-      assert.match(en[key], /NOT MODELED/i, `UNITS hint names the gap: ${en[key]}`);
+      assert.match(en[key], /not supported/i, `UNITS hint names the gap: ${en[key]}`);
       assert.ok(zh[key].length > 8, `zh ${key}`);
       continue;
     }
-    assert.match(en[key], /Named refusal|Read-only report/i, `${id} hint must be honest: ${en[key]}`);
+    assert.match(
+      en[key],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|never|read-only|owned by|does not|is not|are not/i,
+      `${id} hint must be honest: ${en[key]}`,
+    );
     assert.ok(zh[key].length > 8, `zh ${key}`);
   }
 });

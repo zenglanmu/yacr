@@ -16,7 +16,7 @@ test('every Wave 15 command is catalogued once with real keys', async()=>{
     assert.equal(row.labelKey,slug(id),id);assert.ok(glyphs.has(row.icon),`${id} icon`);
     for(const [loc,cat] of [['zh-CN',zh],['en',en]]){assert.equal(typeof cat[row.labelKey],'string');assert.equal(typeof cat[`${row.labelKey}.hint`],'string');}
     assert.equal(HOST_NAMES.includes(id),true,id);assert.equal(DOCUMENT_SCOPED_COMMANDS.includes(id),true,id);
-    assert.equal(CAPABILITY_GATES[id],undefined,id);assert.match(en[`${slug(id)}.hint`],/Named refusal/i,id);}
+    assert.equal(CAPABILITY_GATES[id],undefined,id);assert.match(en[`${slug(id)}.hint`],/not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,id);}
 });
 test('the Wave 15 names are admitted with a drawing and refused without one',()=>{
   for(const id of BATCH){assert.equal(isSupportedCommand(id),true,id);

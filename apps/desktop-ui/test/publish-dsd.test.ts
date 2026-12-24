@@ -249,8 +249,8 @@ test('the Publish Sheets dialog renders the read-only DSD preview and its biling
     assert.match(catalog['draw.kind.publish.hint'], /PUBLISH DSD <path\.dsd> PDF <path\.pdf>/);
     assert.equal(/AutoCAD|2024/.test(catalog['draw.kind.publish.hint']), false);
   }
-  assert.match(en['draw.kind.publish.hint'], /named refusal/i);
-  assert.match(zh['draw.kind.publish.hint'], /具名拒绝/);
+  assert.match(en['draw.kind.publish.hint'], /remain unsupported/i);
+  assert.match(zh['draw.kind.publish.hint'], /仍不受支持/);
   assert.equal(en['publish_dialog.dsd_note'], undefined, 'the retired long note key is gone');
   assert.equal(zh['publish_dialog.dsd_note'], undefined, 'the retired long note key is gone');
   assert.ok(en['publish_dialog.dsd_read_only'].length <= 40, 'the read-only status is a short line');

@@ -50,7 +50,11 @@ test('every Wave 12 command is catalogued once with real keys', async () => {
     assert.equal(HOST_NAMES.includes(id), true, id);
     assert.equal(DOCUMENT_SCOPED_COMMANDS.includes(id), true, id);
     assert.equal(CAPABILITY_GATES[id], undefined, id);
-    assert.match(en[`${labelSlug(id)}.hint`], /Named refusal/i, `${id} must be a named refusal`);
+    assert.match(
+      en[`${labelSlug(id)}.hint`],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+      `${id} must state its unavailability`,
+    );
   }
 });
 

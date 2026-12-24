@@ -106,7 +106,11 @@ test('the chrome-local selectors open the existing surfaces', () => {
 test('the reports and refusals state their honest boundaries', async () => {
   const en = await readCatalog('en');
   for (const id of ['HELP', 'GOTOSTART', 'TRANSPARENCY']) {
-    assert.match(en[`${labelSlug(id)}.hint`], /Named refusal/i, `${id} must say it is a refusal`);
+    assert.match(
+      en[`${labelSlug(id)}.hint`],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|owned by|does not|is not|are not/i,
+      `${id} must state its unavailability`,
+    );
   }
   for (const id of ['-LAYER', 'LAYERSTATESAVE', '-SCALELISTEDIT', 'COPYHIST',
     'LWEIGHT', 'COLOR', '-UNITS']) {

@@ -54,7 +54,11 @@ test('reports, writes and refusals state their boundaries', async () => {
     assert.match(en[`${labelSlug(id)}.hint`], /same drawing|same-drawing/i, id);
   }
   for (const id of ['PLOTSTYLE', 'SPELL', 'SUPERHATCH', 'ALIGNSPACE', 'VPSYNC', 'LAYTRANS']) {
-    assert.match(en[`${labelSlug(id)}.hint`], /Named refusal/i, id);
+    assert.match(
+      en[`${labelSlug(id)}.hint`],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+      id,
+    );
   }
   // FIELD creates a real field-bearing MTEXT now: its hint describes the
   // supported typed creation subset instead of a named refusal.

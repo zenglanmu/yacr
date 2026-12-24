@@ -225,10 +225,10 @@ test('the Publish Sheets dialog, wiring and bilingual catalogs state the real pu
     assert.equal(devCopy.test(`${en[key]} ${zh[key]}`), false, `${key} stays user-facing`);
     assert.ok(en[key].length <= 140, `${key} is a short status`);
   }
-  // The boundary sentence is localized: English says "named refusal", Chinese
-  // says "具名拒绝"; both must stay present in their own wording.
-  assert.match(en['draw.kind.publish.hint'], /named refusal/i);
-  assert.match(zh['draw.kind.publish.hint'], /具名拒绝/);
+  // The boundary sentence is localized: English says "remain unsupported",
+  // Chinese says "仍不受支持"; both must stay present in their own wording.
+  assert.match(en['draw.kind.publish.hint'], /remain unsupported/i);
+  assert.match(zh['draw.kind.publish.hint'], /仍不受支持/);
 
   const component = await readModule('components/PublishDialog.tsx');
   assert.match(component, /data-testid="publish-dialog"/);

@@ -58,13 +58,13 @@ test('real command names survive the label cleanup', async () => {
   assert.equal(en['draw.kind.netload'], '.NET loader');
 });
 
-test('hint values are untouched by the label cleanup', async () => {
+test('hint values keep their user-facing limits after the label cleanup', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(zh['draw.kind.dimarc.hint'], '具名拒绝：标注域无弧长类型。');
-  assert.equal(en['draw.kind.dimarc.hint'], 'Named refusal: the dimension domain has no arc-length kind.');
-  assert.equal(zh['draw.kind.cal.hint'], '具名拒绝：未实现表达式求值器；不写任何数据。');
-  assert.equal(en['draw.kind.cal.hint'], 'Named refusal: no expression evaluator is implemented; nothing is written.');
+  assert.equal(zh['draw.kind.dimarc.hint'], '标注功能没有弧长标注类型。');
+  assert.equal(en['draw.kind.dimarc.hint'], 'Dimensions have no arc-length kind.');
+  assert.equal(zh['draw.kind.cal.hint'], '当前版本没有表达式求值器；不写任何数据。');
+  assert.equal(en['draw.kind.cal.hint'], 'There is no expression evaluator; nothing is written.');
   assert.equal(zh['draw.kind.newsheetset.hint'], '此功能在当前版本中不可用。');
   assert.equal(en['draw.kind.newsheetset.hint'], 'This feature is not available in this version.');
 });

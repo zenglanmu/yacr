@@ -394,8 +394,8 @@ test('the catalog and i18n advertise the dialog selectors as real, not refusals'
     assert.doesNotMatch(en[slug], /not implemented/i, slug);
     assert.doesNotMatch(zh[slug], /\u672a\u5b9e\u73b0/, slug);
   }
-  // The stale "no material/texture model" copy is gone from the remaining
-  // material refusals too; the reasons now name the real gap.
+  // The stale "no material/texture model" copy and stable-code prefixes are
+  // gone from the remaining material refusals too; the reasons name the real gap.
   for (const key of [
     'draw.kind.matbrowserclose.hint', 'draw.kind.mateditorclose.hint',
     'draw.kind.materialassign.hint', 'draw.kind.materialattach.hint',
@@ -404,7 +404,8 @@ test('the catalog and i18n advertise the dialog selectors as real, not refusals'
   ]) {
     assert.equal(typeof en[key], 'string', key);
     assert.doesNotMatch(en[key], /no material\/texture model/i, key);
-    assert.match(en[key], /\.unsupported:/, key);
+    assert.doesNotMatch(en[key], /\.unsupported:/, key);
+    assert.match(en[key], /not supported|not sent|no application session/i, key);
   }
   assert.equal(typeof zh['concept.materials.browser'], 'string');
   assert.equal(typeof en['concept.materials.browser'], 'string');

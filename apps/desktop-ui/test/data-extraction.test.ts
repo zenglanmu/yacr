@@ -159,8 +159,10 @@ test('the bilingual copy describes the export and names the pending surfaces', a
     const enPlaceholders = [...en[key].matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(m => m[1]).sort();
     assert.deepEqual(zhPlaceholders, enPlaceholders, key);
   }
-  assert.match(en['draw.kind.dataextraction.hint'], /unsupported-runtime: data-extraction/);
-  assert.match(en['draw.kind.dataextraction.hint'], /Pending:/);
+  assert.match(en['draw.kind.dataextraction.hint'], /without a filesystem/i);
+  assert.match(en['draw.kind.dataextraction.hint'], /command is refused/i);
+  assert.match(en['draw.kind.dataextraction.hint'], /DXE\/BLK\/DFX/);
+  assert.match(en['draw.kind.dataextraction.hint'], /not supported in this version/i);
   assert.match(zh['data_extraction.pending'], /DXE\/BLK\/DFX/);
   assert.notEqual(zh['data_extraction.description'], en['data_extraction.description']);
 });

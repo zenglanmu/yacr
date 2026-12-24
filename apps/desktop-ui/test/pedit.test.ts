@@ -163,6 +163,6 @@ test('PEDIT copy names the three implemented options and the unimplemented ones'
   assert.match(en['draw.kind.pedit.hint'], /Width/);
   assert.match(en['draw.kind.pedit.hint'], /Spline/);
   assert.match(en['draw.kind.pedit.hint'], /Edit vertex/);
-  assert.match(en['draw.kind.pedit.hint'], /not implemented/i);
+  assert.match(en['draw.kind.pedit.hint'], /not supported/i);
   assert.match(en['draw.kind.pedit.hint'], /\{command\}/);
 });

@@ -131,10 +131,10 @@ test('TABLEEXPORT, TABLESTYLE and MATCHCELL now describe real writes', async () 
   }
 });
 
-test('the still-missing table name stays a named refusal', async () => {
+test('the still-missing table name stays unavailable', async () => {
   const en = await readCatalog('en');
   for (const key of ['draw.kind.tinsert.hint']) {
     assert.equal(typeof en[key], 'string', key);
-    assert.equal(/refusal/i.test(en[key]), true, `${key}: ${en[key]}`);
+    assert.equal(/not available/i.test(en[key]), true, `${key}: ${en[key]}`);
   }
 });

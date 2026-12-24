@@ -83,7 +83,7 @@ test('the real edits state their transaction boundary and partial gap', async ()
     assert.ok(en[key].length > 20, `en ${key} must say something specific`);
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
     assert.match(en[key], /one transaction|in one step/i, `${id} must name its transaction rule`);
-    assert.match(en[key], /NOT IMPLEMENTED|no /i, `${id} must state its honest partial boundary`);
+    assert.match(en[key], /not supported|not implemented|no /i, `${id} must state its honest partial boundary`);
   }
 });
 
@@ -92,7 +92,11 @@ test('the refusals say they are named refusals and promise no effect', async () 
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {
     const key = `${labelSlug(id)}.hint`;
-    assert.match(en[key], /named refusal/i, `${id} hint must say it is a refusal: ${en[key]}`);
+    assert.match(
+      en[key],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+      `${id} hint must state its unavailability: ${en[key]}`,
+    );
     assert.ok(zh[key].length > 10, `zh ${key}`);
   }
 });

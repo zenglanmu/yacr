@@ -359,7 +359,7 @@ test('DWF/DWFx stay explicit refusals and are never a disguised PDF target', () 
       assert.equal(hint, UNAVAILABLE_EN, `${id}: ${hint}`);
       assert.doesNotMatch(hint, /\.unsupported:|not implemented|this build/i, `${id}: ${hint}`);
     } else {
-      assert.match(hint, /not implemented|unsupported|read-only report/i, `${id}: ${hint}`);
+      assert.match(hint, /not implemented|not supported|unsupported|read-only report/i, `${id}: ${hint}`);
     }
     assert.equal(/dwf6\s+eplot/i.test(hint), false, `${id} never claims a DWF plotter`);
   }

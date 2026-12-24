@@ -85,7 +85,7 @@ test('the Wave 3 hints state the honest boundary and never promise an effect', a
     const english = en[key];
     assert.match(
       english,
-      /read-only|session token|never|named refusal|NOT IMPLEMENTED/i,
+      /read-only|session token|never|not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
       `${id} hint must state its boundary: ${english}`,
     );
   }

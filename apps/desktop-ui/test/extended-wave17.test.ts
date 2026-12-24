@@ -1,4 +1,4 @@
-// The 2026-11-10 Wave 17-24 batch: 182 catalogued refusals/reports (NAVBAR/NAVVCUBE became real settings commands; the seven ADR-0056 action-recorder names and MATBROWSEROPEN/MATEDITOROPEN graduated). The user-facing hints for the 173 unmodelled names use the short unavailable sentence; nine keep specific stable reason strings.
+// The 2026-11-10 Wave 17-24 batch: 182 catalogued refusals/reports (NAVBAR/NAVVCUBE became real settings commands; the seven ADR-0056 action-recorder names and MATBROWSEROPEN/MATEDITOROPEN graduated). The user-facing hints for the 173 unsupported names use the short unavailable sentence; nine keep specific supported boundaries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -25,7 +25,8 @@ test('every Wave 17-24 command is catalogued once with real keys', async()=>{
     assert.equal(CAPABILITY_GATES[id],undefined,id);
     const hintKey=`${slug(id)}.hint`;
     if (SPECIFIC_HINTS.has(id)) {
-      assert.match(en[hintKey],/\.unsupported:/,id);
+      assert.doesNotMatch(en[hintKey],/\.unsupported:|not implemented|not modeled|this build/i,id);
+      assert.match(en[hintKey],/not supported|not sent|no .*model|no application session/i,id);
     } else {
       assert.equal(zh[hintKey],UNAVAILABLE_ZH,`${id} zh hint`);
       assert.equal(en[hintKey],UNAVAILABLE_EN,`${id} en hint`);

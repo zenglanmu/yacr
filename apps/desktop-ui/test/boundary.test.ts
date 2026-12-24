@@ -109,8 +109,8 @@ test('the chip names the one internal pick, then the captured state without clai
     assert.equal(typeof catalog[BOUNDARY.pick], 'string');
     assert.equal(typeof catalog[BOUNDARY.ready], 'string');
   }
-  // The hint must name the unimplemented `-BOUNDARY` options rather than imply
+  // The hint must name the unsupported `-BOUNDARY` options rather than imply
   // that a boundary set / region output / object-type choice exists.
   assert.match(en['draw.kind.boundary.hint'], /-BOUNDARY/);
-  assert.match(en['draw.kind.boundary.hint'], /not implemented/i);
+  assert.match(en['draw.kind.boundary.hint'], /not supported/i);
 });

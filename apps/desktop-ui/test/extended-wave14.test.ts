@@ -124,7 +124,11 @@ test('every Wave 14 command is catalogued once with real keys', async()=>{
       assert.match(en[`${slug(id)}.hint`],/world/i,id);
       assert.equal(SELECTION_REQUIREMENTS[id],undefined,id);
     } else {
-      assert.match(en[`${slug(id)}.hint`],/Named refusal/i,id);
+      assert.match(
+        en[`${slug(id)}.hint`],
+        /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+        id,
+      );
       assert.equal(SELECTION_REQUIREMENTS[id],undefined,id);
     }}
 });

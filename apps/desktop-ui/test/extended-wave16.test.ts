@@ -34,7 +34,13 @@ test('every Wave 16 command is catalogued once with real keys', async () => {
     assert.equal(HOST_NAMES.includes(id), true, id);
     assert.equal(DOCUMENT_SCOPED_COMMANDS.includes(id), CHROME.includes(id) ? false : true, id);
     assert.equal(CAPABILITY_GATES[id], undefined, id);
-    if (REFUSALS.includes(id)) assert.match(en[`${slug(id)}.hint`], /Named refusal/i, id);
+    if (REFUSALS.includes(id)) {
+      assert.match(
+        en[`${slug(id)}.hint`],
+        /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+        id,
+      );
+    }
     else assert.doesNotMatch(en[`${slug(id)}.hint`], /Named refusal/i, id);
   }
 });

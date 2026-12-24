@@ -1,7 +1,7 @@
 // Seventh batch of user-visible copy cleanup: the 173 `draw.kind.*.hint`
 // values that used to expose the generic named-refusal/development sentence now
-// state only that the feature is unavailable in this version. Other
-// `draw.kind.*.hint` values and every `.label` stay untouched.
+// state only that the feature is unavailable in this version. Every `.label`
+// stays untouched.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog } from './helpers.ts';
@@ -221,17 +221,17 @@ test('both catalogs declare the same key set and matching placeholders', async (
   }
 });
 
-test('out-of-scope hints and draw.kind labels stay unchanged', async () => {
+test('draw.kind labels stay unchanged and cross-lane hints use user language', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(zh["draw.kind.dimarc.hint"], "具名拒绝：标注域无弧长类型。");
-  assert.equal(en["draw.kind.dimarc.hint"], "Named refusal: the dimension domain has no arc-length kind.");
-  assert.equal(zh["draw.kind.cal.hint"], "具名拒绝：未实现表达式求值器；不写任何数据。");
-  assert.equal(en["draw.kind.cal.hint"], "Named refusal: no expression evaluator is implemented; nothing is written.");
-  assert.equal(zh["draw.kind.matbrowserclose.hint"], "MATBROWSERCLOSE 不会发送到宿主：材质浏览器是界面本地对话框，没有宿主会话；读取文档材质请用 MATERIALS。");
-  assert.equal(en["draw.kind.matbrowserclose.hint"], "matbrowserclose.unsupported: the Materials Browser is a chrome-local dialog with no host session; use MATERIALS for the document material report");
-  assert.equal(zh["draw.kind.convertoldmaterials.hint"], "本构建没有旧版材质库转换模型。");
-  assert.equal(en["draw.kind.convertoldmaterials.hint"], "convertoldmaterials.unsupported: this build has no legacy material-library conversion model");
+  assert.equal(zh["draw.kind.dimarc.hint"], "标注功能没有弧长标注类型。");
+  assert.equal(en["draw.kind.dimarc.hint"], "Dimensions have no arc-length kind.");
+  assert.equal(zh["draw.kind.cal.hint"], "当前版本没有表达式求值器；不写任何数据。");
+  assert.equal(en["draw.kind.cal.hint"], "There is no expression evaluator; nothing is written.");
+  assert.equal(zh["draw.kind.matbrowserclose.hint"], "MATBROWSERCLOSE 不会发送给应用：材质浏览器是界面本地对话框，没有应用会话；读取文档材质请用 MATERIALS。");
+  assert.equal(en["draw.kind.matbrowserclose.hint"], "MATBROWSERCLOSE is not sent to the application: the Materials Browser is a local dialog with no application session; use MATERIALS for the document material report");
+  assert.equal(zh["draw.kind.convertoldmaterials.hint"], "当前版本不支持旧版材质库转换。");
+  assert.equal(en["draw.kind.convertoldmaterials.hint"], "Legacy material-library conversion is not supported in this version");
   assert.equal(zh['draw.kind.dimarc'], '弧长标注');
   assert.equal(en['draw.kind.dimarc'], 'Arc-length dimension');
   assert.equal(zh['draw.kind.cal'], '计算器');

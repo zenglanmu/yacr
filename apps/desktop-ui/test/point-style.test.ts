@@ -182,7 +182,7 @@ test('the Point Style dialog mounts through the shared chrome surface and keys e
     }
   }
   assert.match(en['draw.kind.ptype.hint'], /Point Style dialog/i);
-  assert.match(en['draw.kind.ptype.hint'], /NOT IMPLEMENTED/i);
+  assert.match(en['draw.kind.ptype.hint'], /not supported/i);
 });
 
 test('the 4x5 point-style grid maps all 20 displays onto the unchanged PDMODE bits', () => {

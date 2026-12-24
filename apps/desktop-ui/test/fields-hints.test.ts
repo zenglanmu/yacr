@@ -1,26 +1,24 @@
-// The remaining field-family refusals keep their stable code boundary, and the
-// FIELD command describes the real supported creation subset.
+// The remaining field-family refusals keep their static-import boundary in
+// user language, and the FIELD command describes the real supported subset.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog } from './helpers.ts';
 
-const CODES: [string, string][] = [
-  ['draw.kind.updatefield.hint', 'updatefield.unsupported:'],
-  ['draw.kind.countfield.hint', 'countfield.unsupported:'],
-];
+const KEYS = [
+  'draw.kind.updatefield.hint',
+  'draw.kind.countfield.hint',
+] as const;
 
-test('field hints keep the stable refusal code and the static-import boundary', async () => {
+test('field hints keep the static-import boundary without development wording', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
-  for (const [key, code] of CODES) {
-    assert.match(en[key], /Named refusal/i, key);
-    assert.ok(en[key].includes(code), `${key} must keep ${code}: ${en[key]}`);
+  for (const key of KEYS) {
     assert.match(en[key], /static text/i, key);
-    assert.match(en[key], /not modeled|not implemented|no field model|no object-count/i, key);
-    assert.match(zh[key], /具名拒绝/, key);
-    assert.ok(zh[key].includes(code), `${key} must keep ${code}: ${zh[key]}`);
+    assert.match(en[key], /not supported|no object-count|no .*model/i, key);
+    assert.doesNotMatch(en[key], /named refusal|not implemented|not modeled|not modelled|\.unsupported:/i, key);
     assert.match(zh[key], /静态导入/, key);
-    assert.match(zh[key], /未建模|未实现|无对象计数/, key);
+    assert.match(zh[key], /暂不支持|无对象计数|没有.*模型/, key);
+    assert.doesNotMatch(zh[key], /具名拒绝|未实现|未建模|\.unsupported:/, key);
     assert.doesNotMatch(en[key], /AutoCAD|2024/, key);
     assert.doesNotMatch(zh[key], /AutoCAD|2024/, key);
   }

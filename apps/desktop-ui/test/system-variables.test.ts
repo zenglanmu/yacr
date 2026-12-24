@@ -505,7 +505,7 @@ test('the System Variables dialog mounts through the shared chrome surface and k
   }
   assert.match(en['draw.kind.sysvdlg.hint'], /System Variables dialog/i);
   assert.match(en['draw.kind.sysvdlg.hint'], /never \.svf/i);
-  assert.match(en['draw.kind.sysvdlg.hint'], /NOT IMPLEMENTED/i);
+  assert.match(en['draw.kind.sysvdlg.hint'], /not supported/i);
   assert.match(en['draw.kind.sysvarmonitor.hint'], /System Variable Monitor surface/i);
   assert.match(en['draw.kind.sysvarmonitor.hint'], /never persisted/i);
 });

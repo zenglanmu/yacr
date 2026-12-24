@@ -84,6 +84,6 @@ test('TEXTTOFRONT is catalogued, admitted by the router and selection-gated on o
     assert.equal(typeof catalog[TEXTTOFRONT.hint], 'string');
   }
   assert.match(en[TEXTTOFRONT.hint], /model-space/);
-  assert.match(en[TEXTTOFRONT.hint], /not implemented/i);
+  assert.match(en[TEXTTOFRONT.hint], /not supported/i);
   assert.equal(loaded.documentLabel, 'fixture.dwg');
 });

@@ -204,13 +204,13 @@ test('the CLIP/CLIPIT catalog rows carry real labels and hints in both catalogs'
     'RECT',
     'POLY',
     'axis-aligned world XY rectangle is refused',
-    'a block reference has no renderable polygon clip, so the word is refused by name',
+    'a block reference has no renderable polygon clip, so the word is refused',
     'ON/OFF apply to a block reference only',
-    'refused by name',
+    'refused',
     'DELETE',
     'Only a convex image polygon is drawn',
-    'non-convex or self-intersecting ring is refused by name',
-    'PDF/DGN/DWF underlay clipping is not modelled',
+    'non-convex or self-intersecting ring is refused',
+    'PDF/DGN/DWF underlay clipping is not supported',
   ]) {
     assert.ok(clip.includes(fact), `en CLIP hint must say ${JSON.stringify(fact)}: ${clip}`);
   }
@@ -221,14 +221,14 @@ test('the CLIP/CLIPIT catalog rows carry real labels and hints in both catalogs'
     'JOIN rule',
     'must close',
     'self-intersecting',
-    'refused by name',
+    'refused',
     '32 chords',
     'one transaction / one undo step',
     "must be convex in the image's pixel space",
-    'reflex boundary is refused by name',
-    'A block reference or xref target is refused by name',
+    'reflex boundary is refused',
+    'A block reference or xref target is refused',
     'use CLIP RECT on the reference instead',
-    'PDF/DGN/DWF underlay clipping is not modelled',
+    'PDF/DGN/DWF underlay clipping is not supported',
   ]) {
     assert.ok(clipit.includes(fact), `en CLIPIT hint must say ${JSON.stringify(fact)}: ${clipit}`);
   }
@@ -241,8 +241,8 @@ test('the CLIP/CLIPIT catalog rows carry real labels and hints in both catalogs'
     '没有可渲染的多边形裁剪',
     'ON/OFF',
     'DELETE',
-    '非凸或自交的环会按名拒绝',
-    '未建模',
+    '非凸或自交的环会被拒绝且不写入',
+    '暂不支持',
   ]) {
     assert.ok(zhClip.includes(fact), `zh CLIP hint must say ${fact}: ${zhClip}`);
   }
@@ -255,10 +255,10 @@ test('the CLIP/CLIPIT catalog rows carry real labels and hints in both catalogs'
     '32 段弦',
     '撤销',
     '图像像素空间中为凸',
-    '按名拒绝',
-    '块参照/外部参照目标按名拒绝',
+    '会被拒绝',
+    '块参照/外部参照目标会被拒绝',
     'CLIP RECT',
-    '未建模',
+    '暂不支持',
   ]) {
     assert.ok(zhClipit.includes(fact), `zh CLIPIT hint must say ${fact}: ${zhClipit}`);
   }

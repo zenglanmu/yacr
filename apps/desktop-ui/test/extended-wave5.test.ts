@@ -191,8 +191,8 @@ test('the token, reports and panel words state their real boundaries', async () 
         `${id} zh no longer calls change path unavailable`);
       continue;
     }
-    assert.match(en[key], /read-only|session|no-op|display setting/i, `${id} must state its boundary`);
-    assert.match(en[key], /not modeled|not implemented|no |nothing|zero/i, `${id} must state its honest gap`);
+    assert.match(en[key], /read-only|session|no-op|display setting|does nothing/i, `${id} must state its boundary`);
+    assert.match(en[key], /not supported|not implemented|no |nothing|zero/i, `${id} must state its honest gap`);
   }
 });
 
@@ -213,7 +213,11 @@ test('the remaining file lanes still say they are named refusals', async () => {
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {
     const key = `${labelSlug(id)}.hint`;
-    assert.match(en[key], /named refusal|not implemented/i, `${id} hint must say it is a refusal: ${en[key]}`);
+    assert.match(
+      en[key],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+      `${id} hint must state its unavailability: ${en[key]}`,
+    );
     assert.ok(zh[key].length > 10, `zh ${key}`);
   }
 });

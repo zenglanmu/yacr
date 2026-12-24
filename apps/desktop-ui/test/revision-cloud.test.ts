@@ -207,7 +207,7 @@ test('both catalogs carry the label and the typed-construction hint', () => {
   assert.match(en[HINT_KEY], /circles/i);
   assert.match(en[HINT_KEY], /ellipses/i);
   assert.match(en[HINT_KEY], /splines/i);
-  assert.match(en[HINT_KEY], /Calligraphy is not modelled/i);
+  assert.match(en[HINT_KEY], /Calligraphy is not supported/i);
   assert.match(zh[HINT_KEY], /REVCLOUD RECT/);
   assert.match(zh[HINT_KEY], /POLY/);
   assert.match(zh[HINT_KEY], /FREEHAND/);
@@ -219,5 +219,5 @@ test('both catalogs carry the label and the typed-construction hint', () => {
   assert.match(zh[HINT_KEY], /圆/);
   assert.match(zh[HINT_KEY], /椭圆/);
   assert.match(zh[HINT_KEY], /样条/);
-  assert.match(zh[HINT_KEY], /Calligraphy 未建模/);
+  assert.match(zh[HINT_KEY], /Calligraphy 暂不支持/);
 });

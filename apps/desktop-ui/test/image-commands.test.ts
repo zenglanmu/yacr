@@ -108,6 +108,6 @@ test('the still-missing image names stay named refusals', async () => {
     'draw.kind.imageedit.hint',
   ]) {
     assert.equal(typeof en[key], 'string', key);
-    assert.equal(/refusal/i.test(en[key]), true, `${key}: ${en[key]}`);
+    assert.equal(/no .*model/i.test(en[key]), true, `${key}: ${en[key]}`);
   }
 });

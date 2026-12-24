@@ -230,8 +230,8 @@ test('the labels and hints exist in both locales and state the v1 limits', () =>
     }
   }
   // The TXT2MTXT hint must not promise the settings dialog it does not have.
-  assert.match(en['draw.kind.txt2mtxt.hint'], /not implemented/i);
-  assert.match(zh['draw.kind.txt2mtxt.hint'], /未实现/);
+  assert.match(en['draw.kind.txt2mtxt.hint'], /not supported/i);
+  assert.match(zh['draw.kind.txt2mtxt.hint'], /暂不支持/);
   // TORIENT's hint names the two real input forms.
   assert.match(en['draw.kind.torient.hint'], /TORIENT <angle>/);
   assert.match(en['draw.kind.torient.hint'], /most readable/i);

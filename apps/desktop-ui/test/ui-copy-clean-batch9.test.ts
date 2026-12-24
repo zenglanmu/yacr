@@ -343,7 +343,7 @@ test('dialog, extraction, linetype and table-cell copy keep their real limits', 
   assert.match(en['drawing_properties.not_modelled'], /Unavailable/);
 });
 
-test('out-of-scope keys keep their existing copy', async () => {
+test('out-of-scope keys and draw.kind limits keep their user-facing copy', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.equal(zh['ribbon.panel_pending'], '此面板暂不可用');
@@ -357,10 +357,10 @@ test('out-of-scope keys keep their existing copy', async () => {
   );
   assert.equal(
     zh['draw.kind.ptype.hint'],
-    '打开点样式对话框，编辑 $PDMODE/$PDSIZE；键入式 PTYPE <代码> [大小] 仍可用。支持基础位 0..4 与外围位 32/64，其它模式/位未实现；表头写入从不支持撤销。',
+    '打开点样式对话框，编辑 $PDMODE/$PDSIZE；键入式 PTYPE <代码> [大小] 仍可用。支持基础位 0..4 与外围位 32/64，其它模式/位暂不支持；表头写入从不支持撤销。',
   );
   assert.equal(
     en['draw.kind.ptype.hint'],
-    'Opens the Point Style dialog over $PDMODE/$PDSIZE; typed PTYPE <code> [size] stays available. Base bits 0..4 with surround bits 32/64 are supported and other modes/bits are NOT IMPLEMENTED; header writes are never undoable.',
+    'Opens the Point Style dialog over $PDMODE/$PDSIZE; typed PTYPE <code> [size] stays available. Base bits 0..4 with surround bits 32/64 are supported and other modes/bits are not supported; header writes are never undoable.',
   );
 });

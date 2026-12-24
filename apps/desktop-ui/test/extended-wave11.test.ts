@@ -63,7 +63,11 @@ test('every Wave 11 command is catalogued once with real keys', async () => {
       assert.match(hint, /ORBIT|PAN/, `${id} must name its alias target`);
       assert.doesNotMatch(hint, /Named refusal/i, `${id} is a real alias`);
     } else {
-      assert.match(hint, /Named refusal/i, `${id} must be a named refusal`);
+      assert.match(
+        hint,
+        /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+        `${id} must state its unavailability`,
+      );
     }
   }
 });

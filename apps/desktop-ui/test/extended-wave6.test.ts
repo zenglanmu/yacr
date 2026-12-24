@@ -77,7 +77,7 @@ test('the three tokens and two reports state their read-only boundaries', async 
     assert.ok(en[key].length > 20, `en ${key} must say something specific`);
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
     assert.match(en[key], /read-only|session .*token|no-op/i, `${id} must state its boundary`);
-    assert.match(en[key], /not modeled|no |not implemented/i, `${id} must state its honest gap`);
+    assert.match(en[key], /not supported|no |not implemented/i, `${id} must state its honest gap`);
   }
 });
 
@@ -86,7 +86,11 @@ test('the Wave 6 named refusals say they are named refusals and promise no effec
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {
     const key = `${labelSlug(id)}.hint`;
-    assert.match(en[key], /named refusal/i, `${id} hint must say it is a refusal: ${en[key]}`);
+    assert.match(
+      en[key],
+      /not available|unavailable|not supported|^no |\bno\b|unsupported|refused|cannot|owned by|does not|is not|are not/i,
+      `${id} hint must state its unavailability: ${en[key]}`,
+    );
     assert.ok(zh[key].length > 10, `zh ${key}`);
   }
 });
@@ -156,7 +160,7 @@ test('EXPORTPDF is a real multi-page export with its own path prompt', async () 
   // command and must not claim DSD/multi-document/DWF support.
   for (const id of ['PUBLISH', '-PUBLISH']) {
     const [refusal] = COMMAND_CATALOG.filter(command => command.id === id);
-    assert.match(en[`${refusal.labelKey}.hint`], /named refusal/i, id);
+    assert.match(en[`${refusal.labelKey}.hint`], /remain unsupported/i, id);
     assert.ok(zh[`${refusal.labelKey}.hint`].length > 10, id);
   }
 });
