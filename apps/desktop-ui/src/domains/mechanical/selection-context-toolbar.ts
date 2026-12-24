@@ -19,10 +19,13 @@ export interface SelectionContextToolbarEntry {
 
 /**
  * The toolbar rows, left to right: edit appearance, hide, zoom to the
- * selection, and open the properties palette. The first three are the real
- * `MATERIALS`, `HIDEOBJECTS` and `ZOOM OBJECT` commands; properties is the
- * chrome-local `SHELL_ACTIONS.properties` action (`PROPERTIES` has no router
- * command), so it must never be sent through `runCommand`.
+ * selection, open the properties palette, and erase. The appearance, hide,
+ * zoom and delete rows are the real `MATERIALS`, `HIDEOBJECTS`, `ZOOM OBJECT`
+ * and `ERASE` commands; properties is the chrome-local
+ * `SHELL_ACTIONS.properties` action (`PROPERTIES` has no router command), so
+ * it must never be sent through `runCommand`. Delete only names the existing
+ * `ERASE` command: the host is authoritative for whether anything is removed,
+ * and nothing clears the selection locally.
  */
 export const SELECTION_CONTEXT_TOOLBAR_ENTRIES: readonly SelectionContextToolbarEntry[] = Object.freeze([
   {
@@ -48,6 +51,12 @@ export const SELECTION_CONTEXT_TOOLBAR_ENTRIES: readonly SelectionContextToolbar
     icon: 'properties',
     labelKey: 'properties.panel',
     action: SHELL_ACTIONS.properties,
+  },
+  {
+    id: 'mechanical.selection_toolbar.delete',
+    icon: 'erase',
+    labelKey: 'draw.kind.erase',
+    command: 'ERASE',
   },
 ]);
 

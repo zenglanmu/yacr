@@ -41,7 +41,7 @@ function scopedRules(css) {
   return rules;
 }
 
-test('the four rows keep the reference order and each names one real dispatch token', () => {
+test('the five rows keep the reference order and each names one real dispatch token', () => {
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.id),
     [
@@ -49,11 +49,12 @@ test('the four rows keep the reference order and each names one real dispatch to
       'mechanical.selection_toolbar.hide',
       'mechanical.selection_toolbar.zoom',
       'mechanical.selection_toolbar.properties',
+      'mechanical.selection_toolbar.delete',
     ],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.icon),
-    ['palette', 'eyeOff', 'fit', 'properties'],
+    ['palette', 'eyeOff', 'fit', 'properties', 'erase'],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.labelKey),
@@ -62,20 +63,21 @@ test('the four rows keep the reference order and each names one real dispatch to
       'draw.kind.hideobjects',
       'toolbar.zoom_object',
       'properties.panel',
+      'draw.kind.erase',
     ],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.command ?? null),
-    ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT', null],
+    ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT', null, 'ERASE'],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.action ?? null),
-    [null, null, null, SHELL_ACTIONS.properties],
+    [null, null, null, SHELL_ACTIONS.properties, null],
   );
   assert.equal(SHELL_ACTIONS.properties, 'properties');
   assert.equal(
     new Set(SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.id)).size,
-    4,
+    5,
     'the row ids are unique',
   );
   for (const [index, entry] of SELECTION_CONTEXT_TOOLBAR_ENTRIES.entries()) {
@@ -96,6 +98,7 @@ test('the command rows are existing commands, not a new vocabulary', () => {
   const catalogIds = new Set(COMMAND_CATALOG.map(command => command.id));
   assert.ok(catalogIds.has('MATERIALS'), 'MATERIALS is a catalog command');
   assert.ok(catalogIds.has('HIDEOBJECTS'), 'HIDEOBJECTS is a catalog command');
+  assert.ok(catalogIds.has('ERASE'), 'ERASE is a catalog command');
   // `ZOOM OBJECT` is the real argument form of the existing `ZOOM` selector.
   const zoom = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(entry => entry.command === 'ZOOM OBJECT');
   assert.ok(zoom, 'the row uses the real ZOOM OBJECT token');
@@ -112,6 +115,38 @@ test('the command rows are existing commands, not a new vocabulary', () => {
   assert.equal(properties.command, undefined, 'properties must not send a CAD command');
   assert.equal(properties.action, SHELL_ACTIONS.properties);
   assert.ok(Object.values(SHELL_ACTIONS).includes(properties.action));
+  // The delete row reuses the existing ERASE vocabulary, never an action.
+  const erase = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.delete',
+  );
+  assert.ok(erase, 'the delete row exists');
+  assert.equal(erase.command, 'ERASE');
+  assert.equal(erase.action, undefined, 'delete must not dispatch a chrome action');
+  const eraseCommand = COMMAND_CATALOG.find(command => command.id === 'ERASE');
+  assert.ok(eraseCommand, 'the existing ERASE catalog entry exists');
+  assert.equal(erase.icon, eraseCommand.icon, 'the delete row reuses the ERASE icon');
+  assert.equal(erase.labelKey, eraseCommand.labelKey, 'the delete row reuses the ERASE label');
+  assert.equal(eraseCommand.labelKey, 'draw.kind.erase');
+});
+
+test('the delete row runs the existing ERASE command through the shared runCommand path', async () => {
+  const entry = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    row => row.id === 'mechanical.selection_toolbar.delete',
+  );
+  assert.ok(entry, 'the delete row exists');
+  assert.equal(entry.command, 'ERASE');
+  assert.equal(entry.action, undefined, 'delete must not route through a chrome action');
+  // The component has one shared command dispatch branch. Delete is not
+  // special-cased, and nothing clears the selection before or after the click.
+  const component = await readModule(TOOLBAR);
+  assert.ok(component.includes('if (entry.command !== undefined) shell.runCommand(entry.command);'));
+  assert.ok(component.includes('else if (entry.action !== undefined) shell.runAction(entry.action);'));
+  assert.ok(!component.includes('ERASE'), 'the delete token stays in the model, not the view');
+  assert.doesNotMatch(component, /delete/i, 'the component adds no bespoke delete handler');
+  assert.doesNotMatch(
+    component,
+    /\b(setSelection|clearSelection|removeSelection|removeEntity|setDeleted|deletedIds)\b/,
+  );
 });
 
 test('enabled follows canCommand for commands and palette availability for the action', () => {
@@ -129,11 +164,12 @@ test('enabled follows canCommand for commands and palette availability for the a
       selectionContextToolbarEnabled(entry, shell),
     ]),
   );
-  assert.deepEqual(calls, ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT']);
+  assert.deepEqual(calls, ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT', 'ERASE']);
   assert.equal(enabled['mechanical.selection_toolbar.appearance'], false);
   assert.equal(enabled['mechanical.selection_toolbar.hide'], true);
   assert.equal(enabled['mechanical.selection_toolbar.zoom'], false);
   assert.equal(enabled['mechanical.selection_toolbar.properties'], true);
+  assert.equal(enabled['mechanical.selection_toolbar.delete'], false);
 
   // The action never reaches canCommand; a carrier without palettes disables it.
   const propertyCalls = [];
@@ -151,6 +187,33 @@ test('enabled follows canCommand for commands and palette availability for the a
     false,
   );
   assert.deepEqual(propertyCalls, []);
+
+  // Delete is a command row: only canCommand('ERASE') decides it.
+  const erase = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.delete',
+  );
+  assert.ok(erase, 'the delete row exists');
+  const eraseCalls = [];
+  assert.equal(
+    selectionContextToolbarEnabled(erase, {
+      canCommand(command) {
+        eraseCalls.push(command);
+        return command === 'ERASE';
+      },
+      palettesAvailable: false,
+    }),
+    true,
+    'an admitting ERASE enables delete even without palettes',
+  );
+  assert.deepEqual(eraseCalls, ['ERASE']);
+  assert.equal(
+    selectionContextToolbarEnabled(erase, {
+      canCommand: () => false,
+      palettesAvailable: true,
+    }),
+    false,
+    'a refusing ERASE disables delete even when palettes are available',
+  );
 
   // An all-refusing shell disables every command row and keeps the action off.
   for (const entry of SELECTION_CONTEXT_TOOLBAR_ENTRIES) {
@@ -201,6 +264,14 @@ test('the component renders only when active and dispatches through the shared s
   assert.ok(component.includes('if (entry.command !== undefined) shell.runCommand(entry.command);'));
   assert.ok(component.includes('else if (entry.action !== undefined) shell.runAction(entry.action);'));
   assert.ok(component.includes('onClick={() => {'));
+  // The delete row is model-driven: no ERASE/delete branch and no local
+  // selection clearing or optimistic "deleted" state after dispatch.
+  assert.ok(!component.includes('ERASE'));
+  assert.doesNotMatch(component, /delete/i);
+  assert.doesNotMatch(
+    component,
+    /\b(setSelection|clearSelection|removeSelection|removeEntity|setDeleted|deletedIds)\b/,
+  );
   // No popup, no state, no IPC, no storage, no CJK literal.
   assert.doesNotMatch(component, /\b(useState|useEffect|useRef|createPortal|ContextMenu)\b/);
   assert.doesNotMatch(component, /\binvoke\b|localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest/);
@@ -264,15 +335,17 @@ test('the toolbar adds no command, IPC, storage or execution state', async () =>
   const model = await readModule(MODEL);
   assert.deepEqual(
     [...model.matchAll(/command:\s*'([^']+)'/g)].map(match => match[1]).sort(),
-    ['HIDEOBJECTS', 'MATERIALS', 'ZOOM OBJECT'],
-    'the model names only the three existing commands',
+    ['ERASE', 'HIDEOBJECTS', 'MATERIALS', 'ZOOM OBJECT'],
+    'the model names only the four existing commands',
   );
+  assert.ok(model.includes("command: 'ERASE'"), 'delete names the existing ERASE command');
   assert.ok(model.includes('action: SHELL_ACTIONS.properties'));
   assert.ok(!model.includes("action: 'properties'"), 'the action comes from the shared table');
   // Pure data/helper: no React, DOM or global access.
   const cleanModel = model.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   assert.doesNotMatch(cleanModel, /\b(window|document|localStorage|sessionStorage|indexedDB)\b/);
   assert.doesNotMatch(cleanModel, /\b(React|useState|useEffect)\b/);
+  assert.doesNotMatch(cleanModel, /\b(setSelection|clearSelection|removeEntity|setDeleted)\b/);
 });
 
 test('the stylesheet scopes the toolbar, keeps it compact and passes presses through', async () => {
@@ -318,7 +391,7 @@ test('the stylesheet scopes the toolbar, keeps it compact and passes presses thr
   assert.doesNotMatch(clean, /https?:|@media|@font-face|@keyframes|\b(cad_|runCommand|addEventListener|onclick)\b/);
 });
 
-test('the aria label is bilingual and the only new catalog key is necessary', async () => {
+test('the aria label is bilingual and the delete row reuses the existing ERASE key', async () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   const key = 'mechanical.selection_toolbar.label';
   assert.equal(typeof zh[key], 'string');
@@ -336,6 +409,16 @@ test('the aria label is bilingual and the only new catalog key is necessary', as
       assert.equal(typeof catalog[entry.labelKey], 'string', `${entry.id} label key exists`);
       assert.ok(catalog[entry.labelKey].trim().length > 0);
     }
+  }
+  // This round introduces no key: delete reuses the established ERASE label.
+  const erase = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.delete',
+  );
+  assert.ok(erase, 'the delete row exists');
+  assert.equal(erase.labelKey, 'draw.kind.erase');
+  for (const catalog of [zh, en]) {
+    assert.equal(typeof catalog['draw.kind.erase'], 'string');
+    assert.ok(catalog['draw.kind.erase'].trim().length > 0);
   }
   // The breadcrumb key family is unchanged.
   for (const catalog of [zh, en]) {
