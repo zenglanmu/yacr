@@ -1,5 +1,5 @@
-// The mechanical PropertyManager: the active feature edit, or the existing
-// EntityInfo body when no feature is being edited.
+// The mechanical PropertyManager: the active feature edit, the active tool's
+// real parameter panel, or the existing EntityInfo body when neither is live.
 //
 // A design-tree double click or the feature menu's chrome-local "Edit feature"
 // item begins an edit in `feature-edit-store`; that store switches the manager
@@ -10,12 +10,15 @@
 // module (the same actions the graphics-area Confirmation Corner uses): only an
 // admitted `FEATUREEDIT` clears the edit, and cancel is a local reset that sends
 // nothing. With no live edit for the open document the panel falls back to the
+// active tool's real parameter panel while a tool runs, and otherwise to the
 // reused `EntityInfoBody`, so the manager keeps showing the selection properties
 // it always showed.
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { EntityInfoBody } from '../ui/tray-bodies.tsx';
+import { MechanicalToolPropertyManager } from './MechanicalToolPropertyManager.tsx';
+import { activeToolForPropertyManager } from './tool-manager-transition.ts';
 import { cancelFeatureEdit, submitFeatureEdit } from './feature-edit-actions.ts';
 import {
   discardFeatureEditForDocument,
@@ -42,7 +45,10 @@ export function MechanicalPropertyManager() {
     discardFeatureEditForDocument(documentLabel);
   }, [documentLabel]);
   const edit = featureEditForDocument(documentLabel);
-  if (snapshot.edit === null || edit === null) return <EntityInfoBody />;
+  if (snapshot.edit === null || edit === null) {
+    if (activeToolForPropertyManager(shell.status?.tool ?? null) === null) return <EntityInfoBody />;
+    return <MechanicalToolPropertyManager />;
+  }
 
   return (
     <div className="mechanical-property">

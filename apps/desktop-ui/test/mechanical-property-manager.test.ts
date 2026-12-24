@@ -244,11 +244,18 @@ test('the PropertyManager shows the real label, fields, alert and check/close ac
   assert.match(component, /updateFeatureEdit\(\{ value: event\.currentTarget\.value \}\)/);
 });
 
-test('with no edit the panel falls back to the reused EntityInfo body', async () => {
+test('with no edit the panel shows the active tool, or falls back to the reused EntityInfo body', async () => {
   const component = await readModule(COMPONENT);
 
   assert.match(component, /import \{ EntityInfoBody \} from '\.\.\/ui\/tray-bodies\.tsx';/);
+  assert.match(component, /import \{ MechanicalToolPropertyManager \} from '\.\/MechanicalToolPropertyManager\.tsx';/);
+  assert.match(component, /import \{ activeToolForPropertyManager \} from '\.\/tool-manager-transition\.ts';/);
   assert.match(component, /return <EntityInfoBody \/>;/);
+  assert.match(
+    component,
+    /if \(activeToolForPropertyManager\(shell\.status\?\.tool \?\? null\) === null\) return <EntityInfoBody \/>;/,
+  );
+  assert.match(component, /return <MechanicalToolPropertyManager \/>;/);
   assert.match(component, /const edit = featureEditForDocument\(documentLabel\);/);
   assert.match(component, /discardFeatureEditForDocument\(documentLabel\)/);
 });
@@ -373,6 +380,9 @@ test('the PropertyManager stylesheet is mechanical-scoped and self-contained', a
 test('the touched PropertyManager files stay under the code-file ceiling', async () => {
   const files = [
     ['MechanicalPropertyManager.tsx', await readModule(COMPONENT)],
+    ['MechanicalToolPropertyManager.tsx', await readModule('domains/mechanical/MechanicalToolPropertyManager.tsx')],
+    ['mechanical-tool-property.css', await readModule('domains/mechanical/mechanical-tool-property.css')],
+    ['tool-manager-transition.ts', await readModule('domains/mechanical/tool-manager-transition.ts')],
     ['mechanical-property.css', await readModule(CSS)],
     ['feature-edit-actions.ts', await readModule(ACTIONS)],
     ['manager-store.ts', await readModule(MANAGER_STORE)],

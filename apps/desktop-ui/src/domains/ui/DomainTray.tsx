@@ -46,6 +46,16 @@ import {
   setMechanicalManager,
   subscribeMechanicalManager,
 } from '../mechanical/manager-store.ts';
+import {
+  featureEditForDocument,
+  subscribeFeatureEdit,
+} from '../mechanical/feature-edit-store.ts';
+import type { ToolManagerState } from '../mechanical/tool-manager-transition.ts';
+import {
+  IDLE_TOOL_MANAGER_STATE,
+  activeToolKey,
+  nextToolManagerTransition,
+} from '../mechanical/tool-manager-transition.ts';
 
 function Section({
   panel,
@@ -121,6 +131,33 @@ export function DomainTray({ side }: DomainTrayProps) {
     () => mechanicalManagerSnapshot().active,
     () => mechanicalManagerSnapshot().active,
   );
+  // While a real host tool runs, the mechanical left manager follows it: the
+  // active tool shows the PropertyManager, and the previous manager comes back
+  // after the tool ends unless the user chose another manager or a live feature
+  // edit owns the panel. The pure transition module decides every edge; this
+  // effect only applies the one id it returns, so a status poll never repeats a
+  // selection. Other domains and the right-hand tray do not participate.
+  const documentLabel = status?.documentLabel ?? null;
+  const featureEditActive = useSyncExternalStore(
+    subscribeFeatureEdit,
+    () => featureEditForDocument(documentLabel) !== null,
+    () => featureEditForDocument(documentLabel) !== null,
+  );
+  const activeTool = activeToolKey(status?.tool);
+  const toolManagerState = useRef<ToolManagerState>(IDLE_TOOL_MANAGER_STATE);
+  useEffect(() => {
+    const transition = nextToolManagerTransition(toolManagerState.current, {
+      domain,
+      side,
+      toolKey: activeTool,
+      manager,
+      featureEditActive,
+    });
+    toolManagerState.current = transition.state;
+    if (transition.selectManager !== null) {
+      setMechanicalManager(transition.selectManager);
+    }
+  }, [domain, side, activeTool, manager, featureEditActive]);
   const [moreOpen, setMoreOpen] = useState(false);
   // The mechanical left manager is resizable on its right edge. The width is
   // chrome-local state for this mount (never stored, never sent to the host,

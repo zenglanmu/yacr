@@ -1,0 +1,132 @@
+/* The active tool's mechanical PropertyManager.
+ *
+ * Every rule stays inside the mechanical application domain so the shared
+ * status-bar controls keep their existing look elsewhere. The header names the
+ * running tool; the rows lay the shared parameter controls out in the narrow
+ * manager column without replacing them. */
+
+:root[data-domain="mechanical"] .mechanical-tool-property {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__header {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__step {
+  margin: 0;
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__count {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row {
+  display: flex;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-stepper {
+  height: 28px;
+  padding: 0 6px 0 10px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-stepper__label,
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-choices__label {
+  display: inline;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-stepper__input {
+  width: 72px;
+  min-width: 48px;
+  height: 22px;
+  font-size: 12px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-stepper__button {
+  width: 22px;
+  height: 22px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-choices {
+  height: auto;
+  min-height: 28px;
+  flex-wrap: wrap;
+  padding: 4px 6px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-choices__choice {
+  height: 22px;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-swatch {
+  height: 28px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-grid {
+  width: 100%;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-grid__trigger {
+  width: 100%;
+  height: 28px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__row .status-toggle {
+  width: 100%;
+  height: 28px;
+  justify-content: flex-start;
+  padding: 0 10px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
