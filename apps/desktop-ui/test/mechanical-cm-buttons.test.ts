@@ -18,7 +18,9 @@ import {
 import {
   RIBBON_LARGE_BUTTONS_ITEM_ID,
   RIBBON_LARGE_BUTTONS_KEY,
+  RIBBON_SHOW_ALL_TABS_ITEM_ID,
   ribbonLargeButtonsItem,
+  ribbonShowAllTabsItem,
 } from '../src/domains/ui/ribbon-tab-visibility.ts';
 
 const BAND_TSX = 'domains/ui/DomainRibbonBand.tsx';
@@ -137,6 +139,39 @@ test('the tab menu adds a second section with one checkable large-buttons toggle
   assert.notEqual(off, on, 'each menu build gets a fresh row');
 });
 
+test('the visibility section appends the show-all recovery row after the real tabs', async () => {
+  const source = await readModule(BAND_TSX);
+  assert.ok(
+    source.includes("items: [...ribbonTabVisibilityItems(tabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)]"),
+    'the tab rows stay in order and show all is appended to the same section',
+  );
+  assert.ok(
+    source.indexOf('ribbonTabVisibilityItems(tabs, hiddenIds)') < source.indexOf('ribbonShowAllTabsItem(hiddenIds)'),
+    'show all follows the tab rows',
+  );
+  assert.ok(
+    source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
+    'the visibility section (now with show all) still precedes the button-display section',
+  );
+  const menu = between(source, 'menu={{', 'anchor={tabMenu}');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 2, 'show all adds no section of its own');
+
+  const run = between(source, 'onRun={item => {', 'onDismiss=');
+  assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'));
+  const showAll = between(run, 'if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {', 'return;');
+  assert.ok(showAll.includes('setHiddenIds(new Set<string>());'), 'show all clears the shared hidden set');
+  assert.ok(showAll.includes('setTabMenu(null);'), 'show all closes the menu');
+  assert.equal(showAll.includes('toggleLargeButtons'), false, 'show all never changes the button display mode');
+
+  const row = ribbonShowAllTabsItem(new Set(['some-tab']));
+  assert.equal(row.id, RIBBON_SHOW_ALL_TABS_ITEM_ID);
+  assert.equal(row.key, 'ribbon.show_all_tabs');
+  assert.equal(row.command, null);
+  assert.equal(row.enabled, true);
+  assert.equal(row.checked, false);
+  assert.equal(ribbonShowAllTabsItem(new Set()).enabled, false, 'nothing to restore when no tab is hidden');
+});
+
 test('running the toggle flips session state, closes the menu and keeps visibility working', async () => {
   const source = await readModule(BAND_TSX);
   const run = between(source, 'onRun={item => {', 'onDismiss=');
@@ -148,6 +183,11 @@ test('running the toggle flips session state, closes the menu and keeps visibili
   assert.ok(run.includes('const id = ribbonTabIdFromVisibilityItemId(item.id);'), 'visibility rows still map by prefix');
   assert.ok(run.includes('const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);'));
   assert.ok(run.includes('if (next !== null) setHiddenIds(next);'));
+  assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'), 'the show-all action has its own branch');
+  assert.ok(
+    run.indexOf('RIBBON_SHOW_ALL_TABS_ITEM_ID') < run.indexOf('const id = ribbonTabIdFromVisibilityItemId(item.id);'),
+    'show all is handled before a tab-id parse and never falls through to the toggle',
+  );
   assert.ok(source.includes('onDismiss={() => setTabMenu(null)}'));
   assert.equal(
     run.includes('toggleLargeButtons(true)'),

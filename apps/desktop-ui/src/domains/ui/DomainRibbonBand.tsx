@@ -40,7 +40,9 @@ import {
 } from './ribbon-display-store.ts';
 import {
   RIBBON_LARGE_BUTTONS_ITEM_ID,
+  RIBBON_SHOW_ALL_TABS_ITEM_ID,
   ribbonLargeButtonsItem,
+  ribbonShowAllTabsItem,
   ribbonTabIdFromVisibilityItemId,
   ribbonTabVisibilityItems,
   toggleRibbonTabVisibility,
@@ -208,7 +210,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
         <ContextMenu
           menu={{
             sections: [
-              { id: 'ribbon-tab-visibility', items: ribbonTabVisibilityItems(tabs, hiddenIds) },
+              { id: 'ribbon-tab-visibility', items: [...ribbonTabVisibilityItems(tabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)] },
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
             ],
           }}
@@ -216,6 +218,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
           onRun={item => {
             if (item.id === RIBBON_LARGE_BUTTONS_ITEM_ID) {
               toggleLargeButtons();
+              setTabMenu(null);
+              return;
+            }
+            if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {
+              setHiddenIds(new Set<string>());
               setTabMenu(null);
               return;
             }

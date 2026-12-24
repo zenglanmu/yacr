@@ -976,6 +976,7 @@
   "ribbon.expand": "展开功能区",
   "ribbon.scroll_left": "向左滚动功能区",
   "ribbon.scroll_right": "向右滚动功能区",
+  "ribbon.show_all_tabs": "显示全部页签",
   "ribbon.tabs_label": "功能区选项卡",
   "ribbon.menubar_label": "功能区菜单栏",
   "ribbon.variants": "{name} 选项",

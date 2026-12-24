@@ -17,6 +17,7 @@ import {
 } from '../src/domains/ui/ribbon-display-store.ts';
 import {
   ribbonLargeButtonsItem,
+  ribbonShowAllTabsItem,
   ribbonTabVisibilityItemId,
   ribbonTabVisibilityItems,
   toggleRibbonTabVisibility,
@@ -128,6 +129,30 @@ test('toggleLargeButtons flips the mode and carries the hidden set over', () => 
   toggleLargeButtons();
   assert.equal(ribbonDisplaySnapshot().largeButtonsWithText, true);
   assert.equal(ribbonDisplaySnapshot().hiddenIds.has(ids[1]), true, 'the hidden tab stays hidden');
+});
+
+test('show all clears hidden tabs through the store and keeps the button display mode', () => {
+  setHiddenIds(new Set([ids[0], ids[2]]));
+  toggleLargeButtons();
+  let calls = 0;
+  const unsubscribe = subscribeRibbonDisplay(() => { calls += 1; });
+  assert.equal(ribbonDisplaySnapshot().hiddenIds.size, 2);
+  assert.equal(ribbonDisplaySnapshot().largeButtonsWithText, false);
+  assert.equal(ribbonShowAllTabsItem(ribbonDisplaySnapshot().hiddenIds).enabled, true);
+
+  // This is the exact call the band's show-all branch makes.
+  setHiddenIds(new Set<string>());
+  unsubscribe();
+  assert.equal(calls, 1, 'clearing publishes once and notifies subscribers');
+  const after = ribbonDisplaySnapshot();
+  assert.equal(after.hiddenIds.size, 0, 'every hidden id is cleared');
+  assert.equal(after.largeButtonsWithText, false, 'show all leaves the button display mode alone');
+  assert.deepEqual(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, after.hiddenIds).map(tab => tab.id),
+    ids,
+    'every real tab is visible again',
+  );
+  assert.equal(ribbonShowAllTabsItem(after.hiddenIds).enabled, false, 'the recovery row disables after clearing');
 });
 
 test('resetRibbonDisplayState restores the defaults and notifies once', () => {

@@ -44,6 +44,16 @@ export const RIBBON_LARGE_BUTTONS_ITEM_ID = 'ribbon-large-buttons';
 /** The catalog key naming the large-buttons-with-text toggle. */
 export const RIBBON_LARGE_BUTTONS_KEY = 'ribbon.use_large_buttons_text';
 
+/**
+ * Stable menu row id for the "Show All Tabs" recovery action. It must not use
+ * the `visibility:` prefix, or `ribbonTabIdFromVisibilityItemId` would read it
+ * as a tab id.
+ */
+export const RIBBON_SHOW_ALL_TABS_ITEM_ID = 'ribbon-show-all-tabs';
+
+/** The catalog key naming the "Show All Tabs" action. */
+export const RIBBON_SHOW_ALL_TABS_KEY = 'ribbon.show_all_tabs';
+
 /** The visible tabs, in registered order; unknown hidden ids have no effect. */
 export function visibleRibbonTabs<T extends RibbonTabId>(
   tabs: readonly T[],
@@ -129,5 +139,21 @@ export function ribbonLargeButtonsItem(largeButtonsWithText: boolean): RibbonTab
     command: null,
     enabled: true,
     checked: largeButtonsWithText,
+  };
+}
+
+/**
+ * The single recovery row at the end of the Tabs section: show every tab
+ * again. It is enabled only while at least one id is hidden, is never a
+ * command, and is unchecked (it is an action, not a state). Clearing the
+ * hidden set is the caller's `setHiddenIds(new Set())`.
+ */
+export function ribbonShowAllTabsItem(hiddenIds: ReadonlySet<string>): RibbonTabVisibilityItem {
+  return {
+    id: RIBBON_SHOW_ALL_TABS_ITEM_ID,
+    key: RIBBON_SHOW_ALL_TABS_KEY,
+    command: null,
+    enabled: hiddenIds.size > 0,
+    checked: false,
   };
 }

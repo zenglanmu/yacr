@@ -12,10 +12,14 @@ import {
   ribbonDisplaySnapshot,
   resetRibbonDisplayState,
   setHiddenIds,
+  toggleLargeButtons,
 } from '../src/domains/ui/ribbon-display-store.ts';
 import {
+  RIBBON_SHOW_ALL_TABS_ITEM_ID,
+  RIBBON_SHOW_ALL_TABS_KEY,
   RIBBON_TAB_VISIBILITY_PENDING_KEY,
   RIBBON_TAB_VISIBILITY_PREFIX,
+  ribbonShowAllTabsItem,
   ribbonTabIdFromVisibilityItemId,
   ribbonTabVisibilityItemId,
   ribbonTabVisibilityItems,
@@ -246,6 +250,112 @@ test('tab visibility survives a band remount through the shared session store', 
   assert.equal(ribbonDisplaySnapshot().hiddenIds.size, 0, 'showing the tab again clears the stored hidden set');
 });
 
+test('ribbonShowAllTabsItem is a command-free recovery row enabled only while tabs are hidden', () => {
+  const empty = ribbonShowAllTabsItem(new Set());
+  assert.equal(empty.id, RIBBON_SHOW_ALL_TABS_ITEM_ID);
+  assert.equal(empty.id, 'ribbon-show-all-tabs');
+  assert.equal(empty.key, RIBBON_SHOW_ALL_TABS_KEY);
+  assert.equal(empty.key, 'ribbon.show_all_tabs');
+  assert.equal(empty.command, null, 'the recovery row is not a command');
+  assert.equal(empty.enabled, false, 'nothing is hidden, so there is nothing to restore');
+  assert.equal(empty.checked, false, 'an action row is never a checkable state');
+  assert.equal(empty.pendingKey, undefined);
+
+  const hidden = ribbonShowAllTabsItem(new Set([ids[1], ids[3]]));
+  assert.equal(hidden.id, empty.id, 'stable row id across states');
+  assert.equal(hidden.key, empty.key, 'stable catalog key across states');
+  assert.equal(hidden.command, null);
+  assert.equal(hidden.enabled, true, 'a hidden tab enables the recovery action');
+  assert.equal(hidden.checked, false);
+  assert.notEqual(hidden, empty, 'each menu build gets a fresh row');
+
+  const unknownOnly = ribbonShowAllTabsItem(new Set(['mechanical.unknown']));
+  assert.equal(unknownOnly.enabled, true, 'enabled follows the stored hidden set size');
+
+  assert.equal(
+    RIBBON_SHOW_ALL_TABS_ITEM_ID.startsWith(RIBBON_TAB_VISIBILITY_PREFIX),
+    false,
+    'the action id must not share the tab-row prefix',
+  );
+  assert.equal(
+    ribbonTabIdFromVisibilityItemId(RIBBON_SHOW_ALL_TABS_ITEM_ID),
+    null,
+    'the recovery row is never parsed as a tab id',
+  );
+});
+
+test('show all clears every hidden id through setHiddenIds and keeps the display mode', () => {
+  let hidden = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, ribbonDisplaySnapshot().hiddenIds, ids[1]);
+  assert.ok(hidden);
+  setHiddenIds(hidden);
+  hidden = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, ribbonDisplaySnapshot().hiddenIds, ids[3]);
+  assert.ok(hidden);
+  setHiddenIds(hidden);
+  toggleLargeButtons();
+  assert.equal(ribbonDisplaySnapshot().hiddenIds.size, 2);
+  assert.equal(ribbonDisplaySnapshot().largeButtonsWithText, false);
+  assert.equal(ribbonShowAllTabsItem(ribbonDisplaySnapshot().hiddenIds).enabled, true);
+
+  const before = ribbonDisplaySnapshot();
+  setHiddenIds(new Set<string>());
+  const cleared = ribbonDisplaySnapshot();
+  assert.notEqual(cleared, before, 'a fresh snapshot is published');
+  assert.equal(cleared.hiddenIds.size, 0, 'show all clears the stored hidden set');
+  assert.equal(before.hiddenIds.size, 2, 'the earlier snapshot keeps its own hidden set');
+  assert.equal(cleared.largeButtonsWithText, false, 'clearing the tabs keeps the chosen display mode');
+  assert.deepEqual(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, cleared.hiddenIds).map(tab => tab.id),
+    ids,
+    'every real tab is visible again',
+  );
+  const rows = ribbonTabVisibilityItems(MECHANICAL_RIBBON_TABS, cleared.hiddenIds);
+  assert.ok(rows.every(row => row.checked && row.enabled), 'every tab row is checked and enabled again');
+  assert.equal(ribbonShowAllTabsItem(cleared.hiddenIds).enabled, false, 'the recovery row disables after clearing');
+});
+
+test('the context menu appends show all after the tab rows and clears store state on run', async () => {
+  const source = await readModule('domains/ui/DomainRibbonBand.tsx');
+  assert.ok(
+    source.includes("items: [...ribbonTabVisibilityItems(tabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)]"),
+    'the show-all row follows every real tab row in the visibility section',
+  );
+  assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
+  assert.ok(source.includes("id: 'ribbon-button-display'"));
+  assert.ok(
+    source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
+    'visibility stays the first section and button display the second',
+  );
+  const menu = between(source, 'menu={{', 'anchor={tabMenu}');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 2, 'still exactly two sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 2, 'each section still carries its own item list');
+
+  const run = between(source, 'onRun={item => {', 'onDismiss=');
+  assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'), 'the action is matched by its stable id');
+  const showAll = between(run, 'if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {', 'return;');
+  assert.ok(showAll.includes('setHiddenIds(new Set<string>());'), 'show all clears the shared store hidden set');
+  assert.ok(showAll.includes('setTabMenu(null);'), 'show all closes the menu');
+  assert.equal(showAll.includes('document.'), false, 'show all writes no DOM state');
+  assert.equal(showAll.includes('localStorage'), false, 'show all writes no storage');
+  assert.ok(
+    run.indexOf('RIBBON_SHOW_ALL_TABS_ITEM_ID') < run.indexOf('const id = ribbonTabIdFromVisibilityItemId(item.id);'),
+    'show all is handled before the tab-id parse',
+  );
+  assert.ok(run.includes('const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);'));
+  assert.ok(run.includes('if (next !== null) setHiddenIds(next);'), 'the per-tab toggle path is unchanged');
+
+  const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
+  assert.ok(
+    visibility.includes('if (visibleRibbonTabs(tabs, next).length <= 1) return null;'),
+    'the last-visible-tab guard is not relaxed',
+  );
+  assert.ok(
+    source.includes('{below && tabMenu ? ('),
+    'the menu with show all stays below-placement only',
+  );
+  assert.ok(source.includes("'domain-ribbon--compact-buttons'"), 'compact button mode is untouched');
+  assert.ok(source.includes("const nextId = nextRibbonTabId(visibleTabs, currentId, direction);"), 'tab cycling is untouched');
+});
+
 test('tab visibility adds no command, IPC or storage; the menu references only catalog keys', async () => {
   const band = await readModule('domains/ui/DomainRibbonBand.tsx');
   const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
@@ -256,13 +366,20 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
     }
   }
   assert.ok(visibility.includes('command: null'), 'menu rows carry no command');
-  for (const key of ['ribbon.pending.unavailable', 'ribbon.tabs_label', 'ribbon.use_large_buttons_text']) {
+  for (const key of [
+    'ribbon.pending.unavailable',
+    'ribbon.show_all_tabs',
+    'ribbon.tabs_label',
+    'ribbon.use_large_buttons_text',
+  ]) {
     for (const locale of ['zh-CN', 'en']) {
       const catalog = await readCatalog(locale);
       assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
       assert.ok(catalog[key].trim().length > 0, `${locale} ${key} is empty`);
     }
   }
+  assert.equal((await readCatalog('zh-CN'))['ribbon.show_all_tabs'], '显示全部页签');
+  assert.equal((await readCatalog('en'))['ribbon.show_all_tabs'], 'Show All Tabs');
   const keys = new Set<string>();
   for (const source of [band, visibility]) {
     for (const match of source.matchAll(/'ribbon\.[a-zA-Z0-9_.]+'/g)) {
@@ -271,7 +388,7 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   }
   assert.deepEqual(
     [...keys].sort(),
-    ['ribbon.pending.unavailable', 'ribbon.tabs_label', 'ribbon.use_large_buttons_text'],
+    ['ribbon.pending.unavailable', 'ribbon.show_all_tabs', 'ribbon.tabs_label', 'ribbon.use_large_buttons_text'],
     'only existing catalog keys are referenced',
   );
 });

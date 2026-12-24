@@ -976,6 +976,7 @@
   "ribbon.expand": "Expand ribbon",
   "ribbon.scroll_left": "Scroll ribbon left",
   "ribbon.scroll_right": "Scroll ribbon right",
+  "ribbon.show_all_tabs": "Show All Tabs",
   "ribbon.tabs_label": "Ribbon tabs",
   "ribbon.menubar_label": "Ribbon menu bar",
   "ribbon.variants": "{name} options",
