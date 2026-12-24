@@ -341,6 +341,9 @@ test('DWF/DWFx stay explicit refusals and are never a disguised PDF target', () 
   assert.equal(PLOT_FORMATS.includes('dwfx'), false);
 
   // The DWF commands stay catalogued as explicit refusals / read-only report.
+  // EXPORTDWF/EXPORTDWFX use the shared user-facing unavailable sentence; the
+  // other two keep their specific limits (no DWF/DWFx export; PLOT for SVG/PDF).
+  const UNAVAILABLE_EN = 'This feature is not available in this version.';
   for (const [id, labelSlug] of [
     ['EXPORTDWF', 'exportdwf'],
     ['EXPORTDWFX', 'exportdwfx'],
@@ -352,7 +355,12 @@ test('DWF/DWFx stay explicit refusals and are never a disguised PDF target', () 
     assert.equal(row.labelKey, `draw.kind.${labelSlug}`);
     const hint = en[row.labelKey + '.hint'];
     assert.equal(typeof hint, 'string', `${id} hint`);
-    assert.match(hint, /not implemented|unsupported|read-only report/i, `${id}: ${hint}`);
+    if (id === 'EXPORTDWF' || id === 'EXPORTDWFX') {
+      assert.equal(hint, UNAVAILABLE_EN, `${id}: ${hint}`);
+      assert.doesNotMatch(hint, /\.unsupported:|not implemented|this build/i, `${id}: ${hint}`);
+    } else {
+      assert.match(hint, /not implemented|unsupported|read-only report/i, `${id}: ${hint}`);
+    }
     assert.equal(/dwf6\s+eplot/i.test(hint), false, `${id} never claims a DWF plotter`);
   }
 });

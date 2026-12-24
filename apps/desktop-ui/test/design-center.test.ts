@@ -107,11 +107,12 @@ test('ADCENTER/ADCCLOSE/ADCNAVIGATE are chrome-local, never document-scoped refu
       assert.equal(typeof catalog[`${rows[0].labelKey}.hint`], 'string', `${locale} ${id}`);
     }
   }
-  // The blocked neighbours stay honest refusals: BLOCKICON keeps its stable
-  // refusal and document scope; ADCSTATE is not modelled and never faked.
+  // BLOCKICON stays a document-scoped refusal whose user-facing hint says the
+  // feature is unavailable; ADCSTATE is not modelled and never faked.
   assert.equal(DOCUMENT_SCOPED_COMMANDS.includes('BLOCKICON'), true);
   assert.equal(REFUSAL_COMMAND_CATALOG.some(row => row.id === 'BLOCKICON'), true);
-  assert.match(en['draw.kind.blockicon.hint'], /\.unsupported:/);
+  assert.equal(zh['draw.kind.blockicon.hint'], '此功能在当前版本中不可用。');
+  assert.equal(en['draw.kind.blockicon.hint'], 'This feature is not available in this version.');
   assert.equal(CHROME_COMMAND_NAMES.includes('ADCSTATE'), false);
   assert.equal(LOCAL_CHROME_COMMANDS.includes('ADCSTATE'), false);
   assert.equal(COMMAND_CATALOG.some(row => row.id === 'ADCSTATE'), false);

@@ -65,6 +65,6 @@ test('hint values are untouched by the label cleanup', async () => {
   assert.equal(en['draw.kind.dimarc.hint'], 'Named refusal: the dimension domain has no arc-length kind.');
   assert.equal(zh['draw.kind.cal.hint'], '具名拒绝：未实现表达式求值器；不写任何数据。');
   assert.equal(en['draw.kind.cal.hint'], 'Named refusal: no expression evaluator is implemented; nothing is written.');
-  assert.equal(zh['draw.kind.newsheetset.hint'], '具名拒绝：本构建无对应模型或 API（稳定原因串见覆盖清单）。');
-  assert.equal(en['draw.kind.newsheetset.hint'], 'newsheetset.unsupported: this build has no sheet-set model');
+  assert.equal(zh['draw.kind.newsheetset.hint'], '此功能在当前版本中不可用。');
+  assert.equal(en['draw.kind.newsheetset.hint'], 'This feature is not available in this version.');
 });
