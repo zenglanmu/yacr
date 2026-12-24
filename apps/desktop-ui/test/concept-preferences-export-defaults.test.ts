@@ -759,7 +759,6 @@ test('the export-default modules stay unbranded, pure, one-way and under the cei
     ['defaults', defaults],
     ['transitions', transitions],
     ['draft settings', settings],
-    ['read-back', readback],
   ]) {
     assert.doesNotMatch(
       withoutComments(source),
@@ -767,6 +766,12 @@ test('the export-default modules stay unbranded, pure, one-way and under the cei
       `no side channel in ${name}`,
     );
   }
+  assert.match(readback, /readSettings\(invoke\)/, 'the read-back helper reads through cad_settings');
+  assert.doesNotMatch(
+    withoutComments(readback),
+    /invoke\(|writeSetting|localStorage|sessionStorage|indexedDB|fetch\(/,
+    'the read-back helper has no side channel other than the host read',
+  );
 
   for (const [name, source] of [
     ['preferences-draft-defaults.ts', defaults],

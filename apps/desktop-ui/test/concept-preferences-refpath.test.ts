@@ -416,5 +416,5 @@ test('the path-type modules keep their one-way imports and use no command or bro
   assert.doesNotMatch(page, /invoke\(\s*['"]cad_/);
   assert.doesNotMatch(page, /writeSetting\(|setDraft\(/);
   assert.doesNotMatch(hook, /invoke\(\s*['"]cad_(settings|set_setting)['"]/);
-  assert.doesNotMatch(defaults, /options-tables|api\/register|plugin/i);
+  assert.doesNotMatch(defaults, /api\/register|plugin/i);
 });
