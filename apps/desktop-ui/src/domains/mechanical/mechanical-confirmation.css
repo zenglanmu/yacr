@@ -1,5 +1,5 @@
 /* The mechanical Confirmation Corner — the accept/cancel pair over the graphics
- * area's top-right while a feature edit or a host tool is live.
+ * area's top-right while a feature edit or an active tool is live.
  *
  * Every rule stays inside the mechanical profile scope. The layer takes no
  * layout space and is pointer-transparent except on its own buttons, so a press
