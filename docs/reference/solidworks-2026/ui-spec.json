@@ -313,5 +313,184 @@
     "Exact tab order for drawings or other document types beyond the part/assembly screenshots was not captured.",
     "Pixel measurements are from the official 421x512 illustration, which includes blue numbered callout overlays (#005686); the callouts are not part of the real UI.",
     "No automated UI test or build was run in this lane; all behavior statements are from the official doc text unless marked measurement."
+  ],
+  "r5Reference": {
+    "note": "Round 5 additions (2026-12-25). The sections above (round 1) are unchanged; the 6 new images are appended in manifest.json (18 total).",
+    "pages": {
+      "acceptingFeatures": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_accepting_features.htm",
+      "systemOptionsGeneral": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/HIDD_OPTIONS_SYSTEM_GENERAL.htm",
+      "rollbackBar": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_rollback_bar.htm",
+      "taskPane": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/r_task_pane.htm",
+      "taskPaneAppearance": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/t_controlling_appearance_task_pane.htm",
+      "taskPaneCustomize": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/t_customize_task_pane_tab.htm",
+      "simplifiedInterface": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "screenLayout": "https://help.solidworks.com/2026/english/SolidWorks/acadhelp/c_moving2d3d_screen_layout.htm",
+      "taskPane2DTo3D": "https://help.solidworks.com/2026/english/SolidWorks/acadhelp/r_task_pane_2D_to_3D.htm",
+      "taskPaneRightSideTutorial": "https://help.solidworks.com/2026/english/swtutorialonline/t_saving_note_to_design_library.htm",
+      "apiSystemOptionsGeneral": "https://help.solidworks.com/2026/English/api/swconst/SO_General.htm"
+    }
+  },
+  "confirmationCorner": {
+    "position": "upper-right corner of the graphics area",
+    "positionEvidence": "HIDD_OPTIONS_SYSTEM_GENERAL.htm: 'Displays the Confirmation Corner in the upper right corner of the graphics area.'; API help SO_General.htm: 'Specifies whether to display Confirmation Corner in the upper-right corner of the graphics area'.",
+    "buttons": {
+      "feature": ["OK (green check in illustration) / Cancel (red X in illustration)"],
+      "sketch": ["Exit Sketch / Cancel Sketch"]
+    },
+    "officialBehaviors": [
+      "Click the OK or Cancel icons in the Confirmation Corner of the graphics area.",
+      "In a sketch: Exit Sketch finishes, Cancel Sketch discards changes.",
+      "System Options > General > Enable Confirmation Corner shows/hides it (HIDD_OPTIONS_SYSTEM_GENERAL.htm).",
+      "PropertyManager: OK or Enter accepts; Cancel or Esc cancels.",
+      "Press D after opening a tool and modifying a feature (click in the graphics area first) to move the OK/Cancel buttons to the pointer; press D again to move them back."
+    ],
+    "illustrationPx": {
+      "confirmation-corner-feature.png": {
+        "width": 106,
+        "height": 96,
+        "windowControlCloseButton": [65, 10, 95, 26],
+        "okCheck": [18, 38, 43, 59],
+        "cancelX": [64, 68, 83, 87],
+        "note": "Top-right crop: window control buttons row at y=0..26, graphics-area corner with green check (upper-left of the two) and red X (lower-right) below it; white background, light-blue window frame at the right edge."
+      },
+      "confirmation-corner-at-pointer.png": {
+        "width": 139,
+        "height": 241,
+        "okCheck": [58, 197, 73, 209],
+        "cancelX": [88, 198, 97, 207],
+        "panelRoughBBox": [45, 183, 111, 221],
+        "note": "The blue check/red X box is near the pointer at the bottom; the upper part shows a feature manipulator. D moves the same buttons to the pointer."
+      }
+    },
+    "measuredColors": {
+      "confirmation-corner-feature.png": {
+        "okCheckDominantFill": "#d8e8d8",
+        "cancelXDominantFill": "#e3d2d3 / #f4dad3",
+        "note": "Small illustration uses pale/pastel button art."
+      },
+      "confirmation-corner-at-pointer.png": {
+        "okCheckBrightGreen": "#05df00",
+        "cancelXRed": "#fb3c04",
+        "note": "Pointer illustration shows saturated button colors."
+      },
+      "note": "Color predicates only: green = g>r+10 and g>b+10; red = r>g+20 and r>b+20. See validation doc for the script."
+    },
+    "repositoryFacts": {
+      "baseline": "In solidworks/r5-reference (fee021918): no Confirmation Corner component/CSS/i18n; the mechanical PropertyManager header has a green confirm and red cancel button inside the PropertyManager only.",
+      "parallelLane": "sw26-r5-corner worktree (uncommitted at read time): MechanicalConfirmationCorner + confirmation-corner.ts + feature-edit-actions.ts + mechanical-confirmation.css; only when the feature-edit store has an edit for the current document; System Options switch, D key, Enter/Esc not implemented."
+    }
+  },
+  "rollbackBar": {
+    "position": "a horizontal bar inside the FeatureManager design tree, between applied and rolled-back features",
+    "officialBehaviors": [
+      "Drag the bar up or down the FeatureManager design tree to step forward or backward through the regeneration sequence.",
+      "Click the rollback bar and use the Up/Down arrow keys to move it (enable with Tools > Options > System Options > FeatureManager > Arrow key navigation).",
+      "Icons in the design tree are gray and unavailable when rolled back.",
+      "You can add new features or edit existing features while rolled back; models can be saved with the bar anywhere and dragged from the saved position on reopen.",
+      "Touch devices show handles to interact with the bar.",
+      "Commands: roll back to absorbed features, Roll Forward, Roll to Previous, Roll to End, Delete rolled-back features and dependents."
+    ],
+    "illustrationPx": {
+      "rollback-bar-tree.png": {
+        "width": 345,
+        "height": 283,
+        "barLineY": [240, 242],
+        "barLineX": [0, 341],
+        "barColor": "#368dc3",
+        "barHighlightColor": "#7ccef7",
+        "gripBBox": [228, 233, 247, 248],
+        "rolledBackFeatureTextRows": [[243, 256], [272, 280]],
+        "rolledBackFeatureTextColor": "#828282",
+        "note": "Bar sits above Boss-Extrude1/Boss-Extrude2 (gray labels); the round grip is near the right end of the bar."
+      },
+      "rollback-bar-context-menu.png": {
+        "width": 425,
+        "height": 277,
+        "barLineY": [49, 52],
+        "barLineX": [1, 287],
+        "menuRect": [149, 63, 416, 272],
+        "menuBackground": "#f7f7f7",
+        "menuBorder": "#a0a0a0",
+        "menuItemsVisible": ["Roll Forward", "Roll to Previous", "Roll to End", "Delete...", "Document Properties...", "Hide/Show Tree Items...", "Collapse Items", "Customize Menu"],
+        "hoverRow": [142, 164],
+        "hoverRowBackground": "#ffffff",
+        "deleteIconRed": "#dc2800",
+        "note": "The context menu shown on the bar lists the rollback commands; the page text describes Roll Forward from a rolled-back feature's right-click menu and Roll to Previous / Roll to End from a right-click in the design tree."
+      }
+    },
+    "repositoryFacts": {
+      "baseline": "In solidworks/r5-reference (fee021918): ROLLBACK / ROLLFORWARD commands and feature context-menu items exist (tree.ts, feature-menu.ts), but there is no rollback bar element or CSS.",
+      "parallelLane": "sw26-r5-rollback worktree (uncommitted at read time): rollback-bar.ts helper + rollback bar in MechanicalTree with focus + Up/Down; drag not implemented; bar hidden when the tree is truncated or filtering hides features; no Arrow key navigation option."
+    }
+  },
+  "taskPane": {
+    "position": "right side of the SOLIDWORKS Design window (tutorial text); right edge of the window in the 2026 help illustrations",
+    "officialBehaviors": [
+      "The Task Pane appears when you open SOLIDWORKS Design; tabs can be reordered, shown, hidden and a default tab chosen (Customize).",
+      "Show/hide: View > User Interface > Task Pane, or right-click above/below the graphics area and select/clear Task Pane; some 3DEXPERIENCE users may not hide it.",
+      "Expand by clicking a tab; collapse by clicking the graphics area or FeatureManager (does not collapse when pinned).",
+      "Pin/unpin in the title bar; an unpinned pane collapses when dragging an item into the graphics area or opening a new document.",
+      "Float by dragging the title bar into the graphics area; dock a floating pane by clicking the title bar icon; resize by dragging any non-docked edge.",
+      "Customize: right-click any tab or the header > Customize; checkboxes show/hide, drag tab titles to reorder, Default buttons pick the default tab; persists on restart.",
+      "Simplified Interface Task Pane tabs: 3DEXPERIENCE, Design Library, View Palette, Appearances, Scenes, and Decals.",
+      "The r_task_pane illustration shows the tabs for 3DEXPERIENCE-connected users; non-3DEXPERIENCE users should refer to the table (which lists more tabs including SOLIDWORKS Resources, File Explorer, Custom Properties, Search etc.)."
+    ],
+    "illustrationPx": {
+      "taskpane-simplified-interface.png": {
+        "width": 253,
+        "height": 175,
+        "stripX": [0, 33],
+        "contentStartX": 34,
+        "titleBarY": [0, 24],
+        "blueHeaderY": [25, 78],
+        "blueHeaderColor": "#005685",
+        "titleRowY": [81, 119],
+        "activeTabHighlightY": [56, 83],
+        "activeTabBackground": "#f7f7f7",
+        "inactiveTabBackground": "#d4d4d4",
+        "iconBandsY": [[60, 79], [92, 109], [122, 137], [151, 169]],
+        "iconCount": 4,
+        "iconSequence": ["3DEXPERIENCE", "Design Library", "View Palette", "Appearances, Scenes, and Decals"],
+        "note": "Matches the official Simplified Interface tab list exactly; image header shows 3DEXPERIENCE / MySession (3DEXPERIENCE-connected user)."
+      },
+      "taskpane-default-interface.png": {
+        "width": 253,
+        "height": 294,
+        "stripX": [0, 33],
+        "contentStartX": 34,
+        "titleBarY": [0, 24],
+        "blueHeaderY": [25, 78],
+        "titleRowY": [81, 119],
+        "activeTabHighlightY": [56, 83],
+        "iconBandsY": [[60, 79], [92, 108], [121, 138], [151, 167], [182, 197], [211, 227], [241, 258], [272, 288]],
+        "iconCount": 8,
+        "iconSequence": ["3DEXPERIENCE", "SOLIDWORKS Resources", "Design Library", "File Explorer", "View Palette", "Appearances, Scenes, and Decals", "Custom Properties", "3DEXPERIENCE Files on This PC"],
+        "lastIconMatch": "The 8th icon matches the help page table's esp1651784167409.image ('3DEXPERIENCE Files on This PC') at side-by-side comparison.",
+        "note": "Default pair image from the same Simplified Interface page; 4 more tabs than the simplified image (Resources, File Explorer, Custom Properties, 3DEXPERIENCE Files on This PC)."
+      },
+      "ui-overview-taskpane-search.png (round 1 image, re-measured)": {
+        "width": 790,
+        "height": 387,
+        "taskPaneStripX": [517, 543],
+        "taskPanePanelX": [544, 786],
+        "headerBandY": [70, 91],
+        "headerBackground": "#ababac",
+        "headerTitle": "SOLIDWORKS Resources",
+        "annotationFrameBlue": "#005686",
+        "note": "Expanded Task Pane at the right edge with the SOLIDWORKS Resources tab; the icon strip is on the pane's left edge with the home, gear and pin icons in the header. Blue callout 4 frame at y=67..69 and x=787..789 is an official annotation, not UI."
+      }
+    },
+    "repositoryFacts": {
+      "baseline": "In solidworks/r5-reference (fee021918): no Task Pane component or right-side icon bar in the mechanical domain; only the drawing domain has a separate View Palette implementation.",
+      "parallelLane": "sw26-r5-taskpane commit 929d25070 (in branch solidworks/r5-taskpane, not in this branch): a 30px right-edge overlay bar (top: 56px; right: 0) with 4 real-entry buttons (View Palette, Appearance, Properties, File Info); no header, title, pin/collapse, default/simplified tabs or 3DEXPERIENCE tab."
+    }
+  },
+  "r5Unverified": [
+    "Official help pages for Confirmation Corner / Rollback Bar / Task Pane do not state pixel dimensions; all pixel values are measured from the official illustrations, not from a running SOLIDWORKS 2026 app.",
+    "The 'right side' statement for the Task Pane comes from the 2026 tutorial page t_saving_note_to_design_library.htm (swtutorialonline) plus the help illustrations; the r_task_pane.htm body itself does not contain the phrase 'right side'.",
+    "The Task Pane default screenshot is for a 3DEXPERIENCE-connected user (header 3DEXPERIENCE / MySession); the tab set for a non-3DEXPERIENCE default user is not captured in that pair (the r_task_pane table lists more tabs).",
+    "In the simplified-interface full window illustration xwp1752002409634 (viewed, not collected) the title/status text includes 'SOLIDWORKS Premium 2025 SP1.0'; the status bar also shows 'Simplified Interface'.",
+    "The rollback context menu screenshot lists 8 items including Document Properties / Hide/Show Tree Items / Collapse Items / Customize Menu; only Roll Forward, Roll to Previous, Roll to End and Delete are described in the page body.",
+    "Parallel lane states were read from sibling worktrees on 2026-12-25; they are uncommitted/in-progress snapshots except Task Pane commit 929d25070, and no test/build was run in this lane."
   ]
 }

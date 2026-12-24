@@ -148,6 +148,78 @@
       "format": "PNG",
       "sha256": "f311ac630e420de4f6225810eb4767111ecd8d1eaac6b78289550e2fddc19727",
       "bytes": 54322
+    },
+    {
+      "file": "confirmation-corner-feature.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/cgw1465923833831.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_accepting_features.htm",
+      "helpPageTitle": "Accepting Features (Confirmation Corner, OK / Cancel)",
+      "downloaded": "2026-12-25",
+      "width": 106,
+      "height": 96,
+      "format": "PNG",
+      "sha256": "0869ccbf00acdb6ca60cb64d2467445033dd59386c2b6d7fa0823eb0b85faa8f",
+      "bytes": 2946
+    },
+    {
+      "file": "confirmation-corner-at-pointer.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/nxq1498654495362.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_accepting_features.htm",
+      "helpPageTitle": "Accepting Features (Confirmation Corner moved to the pointer with D)",
+      "downloaded": "2026-12-25",
+      "width": 139,
+      "height": 241,
+      "format": "PNG",
+      "sha256": "673f8b74cd1d85346c53ea9ad43e18705c9ea2674a5cd75c72ded2e77e8f3262",
+      "bytes": 17799
+    },
+    {
+      "file": "rollback-bar-tree.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/ibw1467220756666.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_rollback_bar.htm",
+      "helpPageTitle": "Rollback Bar (FeatureManager design tree, rolled-back features grayed)",
+      "downloaded": "2026-12-25",
+      "width": 345,
+      "height": 283,
+      "format": "PNG",
+      "sha256": "c61fb2dad1e1f2fc8b8996687245be9313325be1997cd170dc7d860aa372c79d",
+      "bytes": 11845
+    },
+    {
+      "file": "rollback-bar-context-menu.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/tne1706910177206.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_rollback_bar.htm",
+      "helpPageTitle": "Rollback Bar (shortcut menu: Roll Forward / Roll to Previous / Roll to End / Delete)",
+      "downloaded": "2026-12-25",
+      "width": 425,
+      "height": 277,
+      "format": "PNG",
+      "sha256": "75869e3a89ae158074fafd4448f49b2f21139dc12761400fc446227632d86f27",
+      "bytes": 17901
+    },
+    {
+      "file": "taskpane-simplified-interface.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/nss1728574219225.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "helpPageTitle": "Simplified Interface (Task Pane, Simplified interface)",
+      "downloaded": "2026-12-25",
+      "width": 253,
+      "height": 175,
+      "format": "PNG",
+      "sha256": "c8eceaa0f601395e8347557426e1e9c7916a13053c7c62b7d80c0e04314c2c25",
+      "bytes": 19943
+    },
+    {
+      "file": "taskpane-default-interface.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/xkt1728576980242.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "helpPageTitle": "Simplified Interface (Task Pane, Default interface)",
+      "downloaded": "2026-12-25",
+      "width": 253,
+      "height": 294,
+      "format": "PNG",
+      "sha256": "43b7855086d0b02f174a50c269f1e9538614cd4d7c0bb39f46d9e78e312348c1",
+      "bytes": 22633
     }
   ]
 }

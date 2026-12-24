@@ -338,3 +338,200 @@ y=163 开始。两张图都对“页签在按钮下方”给了独立证据。
   `tabsPosition: "below"`、`tabOrder`、`tabOrderByContext`、`tabGeometryPx`、颜色采样、
   来源 URL 和未验证项。
 - 采集与看图证据记录见 `docs/validation-mechanical-ui-r1-reference.md`。
+
+## 8. 第 5 轮补充参考：Confirmation Corner / Rollback Bar / Task Pane（2026-12-25）
+
+> **本节是第 5 轮追加。** §1–§7 仍描述第 1 轮的 12 张图与结论（其中“12 张”指第 1 轮
+> 集合）；本轮再追加 6 张，参考库现共 **18 张**。原有 12 张文件与其 manifest 条目**未改动**。
+> 本节所有像素值都来自官方 2026 英文帮助插图（含官方标注覆盖层的已注明），**不是**本机
+> 应用运行截图。`docs/validation-mechanical-ui-r5-reference.md` 记录本轮采集与测量命令。
+
+### 8.1 新增图片与帮助页（6 张）
+
+来源均为 `https://help.solidworks.com/2026/english/SolidWorks/`；采集日期 2026-12-25
+（Asia/Shanghai）；方法同 §1（浏览器 UA curl → `__NEXT_DATA__` →
+`props.pageProps.helpContentData.helpText` → 下载 `*.image` 原始字节，未裁剪/未重编码）。
+完整 URL、尺寸、SHA-256、bytes 见 `manifest.json` 末尾 6 条。
+
+| 本地文件 | 帮助页（sldworks/） | 官方图片 URL（末尾） | 尺寸 | 画面内容（看图） |
+|---|---|---|---|---|
+| `confirmation-corner-feature.png` | `c_accepting_features.htm` | `cgw1465923833831.image` | 106×96 | 窗口右上角：窗口控制按钮行 + 图形区右上角的绿色勾/红色叉 |
+| `confirmation-corner-at-pointer.png` | `c_accepting_features.htm` | `nxq1498654495362.image` | 139×241 | 操纵器修改特征时按 `D`，确认/取消移到指针处的弹框 |
+| `rollback-bar-tree.png` | `c_rollback_bar.htm` | `ibw1467220756666.image` | 345×283 | FeatureManager 树中的蓝色回滚条；条下 Boss-Extrude1/2 为灰色 |
+| `rollback-bar-context-menu.png` | `c_rollback_bar.htm` | `tne1706910177206.image` | 425×277 | 回滚条旁的右键菜单：Roll Forward / Roll to Previous / Roll to End / Delete… |
+| `taskpane-simplified-interface.png` | `c_simplified_interface.htm` | `nss1728574219225.image` | 253×175 | Simplified Interface 的 Task Pane（4 个图标页签） |
+| `taskpane-default-interface.png` | `c_simplified_interface.htm` | `xkt1728576980242.image` | 253×294 | Default interface 的 Task Pane（8 个图标页签） |
+
+同轮读取并用于文字的官方页（正文，不是本机行为）：
+
+- `c_accepting_features.htm`（Accepting Features）
+- `HIDD_OPTIONS_SYSTEM_GENERAL.htm`（System Options - General）
+- `c_rollback_bar.htm`（Rollback Bar）
+- `r_task_pane.htm`、`t_controlling_appearance_task_pane.htm`、`t_customize_task_pane_tab.htm`
+- `c_simplified_interface.htm`（Simplified Interface）
+- `acadhelp/c_moving2d3d_screen_layout.htm`、`acadhelp/r_task_pane_2D_to_3D.htm`
+- `https://help.solidworks.com/2026/english/swtutorialonline/t_saving_note_to_design_library.htm`
+- `https://help.solidworks.com/2026/English/api/swconst/SO_General.htm`
+
+### 8.2 Confirmation Corner（确认角）
+
+**官方文字**（`c_accepting_features.htm`，2026 英文帮助）：
+
+- "Another way to accept features is to use the Confirmation Corner. You can:
+  Click the OK or Cancel icons that appear in the Confirmation Corner of the
+  SOLIDWORKS Design graphics area. Click the Exit Sketch icon in the Confirmation
+  Corner to finish the sketch or click the Cancel Sketch icon to discard changes to the sketch."
+- "To turn off the Confirmation Corner, click Options. On the General tab of the System
+  Options, clear **Enable Confirmation Corner**."
+- PropertyManager 内："Click OK or press Enter." / "Click Cancel or press Esc."
+- "Moving the Confirmation Corner Options to the Pointer"：打开工具 → 用操纵器修改特征 →
+  在图形区点击后按 `D`，"The buttons from the Confirmation Corner move to the pointer
+  position"；"To move the buttons back to the Confirmation Corner, press D again."
+- `HIDD_OPTIONS_SYSTEM_GENERAL.htm`：`Enable Confirmation Corner` —
+  "Displays the Confirmation Corner in the upper right corner of the graphics area."
+- API 帮助 `SO_General.htm`：`swEnableConfirmationCorner` —
+  "Specifies whether to display Confirmation Corner in the upper-right corner of the graphics area."
+
+**截图测量**（PIL 颜色阈值 + `read_image` 看图，坐标为原图像素、原点左上）：
+
+| 图 | 测量 |
+|---|---|
+| `confirmation-corner-feature.png` (106×96) | 窗口控制按钮行在 y=0–26，红色 Close 按钮 x=65–95 / y=10–26；窗口下方白色图形区里 OK 勾 bbox x=18–43 / y=38–59（浅绿填充 `#d8e8d8`），Cancel 叉 bbox x=64–83 / y=68–87（浅红填充 `#e3d2d3`）；两按钮斜向排列，勾在左上、叉在右下；右缘 x≈98–105 是浅蓝窗口框。图只截了窗口右上角，**不能据此量出完整图形区宽度**。 |
+| `confirmation-corner-at-pointer.png` (139×241) | OK 勾 bbox x=58–73 / y=197–209（亮绿 `#05df00`）；Cancel 叉 bbox x=88–97 / y=198–207（红 `#fb3c04`）；弹框附近（含指针/边框）蓝灰像素 bbox x=45–111 / y=183–221。画面上部是特征操纵器（红箭头），下部是随指针出现的确认角；按钮并排（勾左、叉右）。 |
+
+**看图**：两张都来自同一页面；前者是特征状态的角，后者是 `D` 键把同一组按钮移到指针。
+同页还有一张草图状态 `kgm1465923858241.image`（106×97，Exit Sketch 图标 + Cancel 叉），
+本轮**已看图未收录**（受 6 张上限）。
+
+### 8.3 Rollback Bar（回滚条）
+
+**官方文字**（`c_rollback_bar.htm`）：
+
+- "You can use the FeatureManager rollback bar or shortcut menu to temporarily roll back to an
+  earlier state. You can also: Roll back to absorbed features. Roll forward. Roll to previous.
+  Roll to the end of the FeatureManager design tree. Delete rolled-back features and their
+  dependent items."
+- "Drag the bar up or down the FeatureManager design tree to step forward or backward
+  through the regeneration sequence. You can also click the rollback bar and use the up and
+  down arrow keys on the keyboard to move the rollback bar up or down. To enable this use of
+  the arrow keys, click Tools > Options > System Options > FeatureManager, and select
+  **Arrow key navigation**."
+- "Icons in the FeatureManager design tree are gray and unavailable when they are rolled back."
+- "You can add new features or edit existing features while the model is in the rolled-back
+  state. You can save models with the rollback bar placed anywhere. When you open the document
+  again, you can use rollback commands and drag the bar from the saved position."
+- "In touch devices, handles make it easier to interact with the rollback bar."
+- 具体步骤：Rolling Back to an Earlier State（指针悬停 → 拖动到要回滚的特征之上）；
+  Rolling Back to Absorbed Features（展开父特征 → 右键吸收特征 → `Rollback` → 确认提示 →
+  把回滚条拖到该特征下方；也可用 Flat Tree Mode）；Rolling a Model Forward（右键已回滚
+  特征 → `Roll Forward`）；Roll to Previous（在设计树空白处右键）；Roll to End（在设计树
+  空白处右键）；Deleting Rolled-Back Features（回滚 → 右键条下特征 → `Delete` → Confirm
+  Delete → Yes，最后把条拖到设计树底部退出回滚状态）。
+
+**截图测量**（PIL + 看图）：
+
+| 图 | 测量 |
+|---|---|
+| `rollback-bar-tree.png` (345×283) | 蓝色回滚条是 3px 高横线 y=240–242、x=0–341，主色 `#368dc3`、高光 `#7ccef7`；条形抓取点（圆形握把）bbox x=228–247 / y=233–248，靠近条右端。条上方特征文字为深色；条下方 `Boss-Extrude1`（文字带 y=243–256）与 `Boss-Extrude2`（y=272–280）文字为灰色 `#828282`，与官方“rolled back 图标变灰不可用”一致。 |
+| `rollback-bar-context-menu.png` (425×277) | 回滚条在 y=49–52、x=1–287；右键菜单矩形 x=149–416 / y=63–272（268×210），背景 `#f7f7f7`、边框 `#a0a0a0`；8 行菜单文字带 y≈73–83、98–108、123–133、146–163、175–185、200–210、225–235、252–262，行距约 25px。菜单内容（看图）：`Roll Forward`、`Roll to Previous`、`Roll to End`、`Delete...`、`Document Properties...`、`Hide/Show Tree Items...`、`Collapse Items`、`Customize Menu`；`Delete...` 行悬停底色白色（y=142–164），左侧红色叉 `#dc2800`。 |
+
+**注意**：截图里的菜单还带 `Document Properties...` 等非回滚项；官方正文只描述了
+`Roll Forward` / `Roll to Previous` / `Roll to End` / `Rollback` / `Delete` 的入口，
+`Delete...` 在正文里是“右键条下特征”，截图里出现在回滚条菜单上——两者都记录，不合并推断。
+
+同页其他图已看图未收录：`eyr1706910672618.image`（307×88，条在树底端、带手形光标）、
+`pvo1509725212459.image`（21×16，悬停指针形状）、`uuc1495028328656.image` /
+`qle1494936998198.image`（20×20 图标）。
+
+### 8.4 Task Pane（任务窗格）
+
+**官方文字**：
+
+- `t_controlling_appearance_task_pane.htm`：显示/隐藏 = `View > User Interface > Task Pane`，
+  或在图形区上/下边框右键勾选/清除 `Task Pane`（部分 3DEXPERIENCE 用户不能隐藏）；展开 =
+  点击任一页签；折叠 = 点击图形区或 FeatureManager，**固定（pinned）时不折叠**；标题栏可
+  固定/取消固定；未固定时把文档/库特征/注解拖入图形区或打开新文档会折叠；拖动标题栏可
+  浮动，浮动时点击标题栏图标停靠；拖动未停靠的边可调整大小。
+- `t_customize_task_pane_tab.htm`：右键任一页签或标题 → `Customize`；勾选/清除显示隐藏；
+  拖动页签标题重排；`Default` 下点按钮设默认页签；点击图形区关闭对话框；设置跨重启保留。
+- `r_task_pane.htm`：Task Pane 提供 SOLIDWORKS 资源、可复用设计元素库、可拖到图纸的视图等；
+  "The Task Pane appears when you open SOLIDWORKS Design."；"This image displays the tabs shown
+  to users connected to the 3D EXPERIENCE platform. Non-3D EXPERIENCE users can refer to the
+  table below for an accurate overview of the tabs they see..."。页面表格列出的页签（含
+  `Content`、`3DEXPERIENCE`、`3DEXPERIENCE Files on This PC`、`SOLIDWORKS Resources`、
+  `Design Library`、`File Explorer`、`View Palette`、`Appearances, Scenes, and Decals`、
+  `Custom Properties`、`3DEXPERIENCE Marketplace`、`Import Model`、`SOLIDWORKS Labs`、
+  `Compare`、`SOLIDWORKS User Forum`、`Search`），并标注哪些仅 3DEXPERIENCE 可用。
+- `c_simplified_interface.htm`：Simplified Interface 是 "an abridged user interface"，
+  入口有文档时 `View > Workspace > Simplified Interface`、无文档时
+  `View > Simplified Interface`；选中时状态栏显示 `Simplified Interface`。
+  Task Pane 在简化界面的页签是：**3DEXPERIENCE、Design Library、View Palette、
+  Appearances, Scenes, and Decals**。对照图分别标 `Simplified interface` 与
+  `Default interface`。
+- 位置：`t_saving_note_to_design_library.htm`（2026 tutorials）明确写
+  "The Task Pane is on the right side of the SOLIDWORKS Design window."，并说点击
+  "in the upper-right corner to turn off Auto Show"。2026 帮助插图
+  `ui-overview-taskpane-search.png` 也把 Task Pane 画在窗口右缘。**注意**：`r_task_pane.htm`
+  正文本身没有 "right side" 字样。
+
+**截图测量**（PIL + 看图）：
+
+| 图 | 测量 |
+|---|---|
+| `taskpane-simplified-interface.png` (253×175) | 图标竖条 x=0–33（与内容的分隔线在 x=33），图标 20×20 位于 x=7–26；内容从 x=34 开始。顶部标题栏 y=0–24（灰 `#ababac` 系，文字 `3DEXPERIENCE`）；蓝色品牌头 y=25–78（`#005685`，含 MySession）；"Component Name" 行 y=81–119；白色内容区从 y=120。图标带 y=60–79、92–109、122–137、151–169，**4 个**：3DEXPERIENCE、Design Library、View Palette、Appearances, Scenes, and Decals。首个页签激活底色 `#f7f7f7`（高亮块 y=56–83），其余 `#d4d4d4`。 |
+| `taskpane-default-interface.png` (253×294) | 同样的图标条/头部几何；图标带 y=60–79、92–108、121–138、151–167、182–197、211–227、241–258、272–288，**8 个**：3DEXPERIENCE、SOLIDWORKS Resources（房屋）、Design Library（书）、File Explorer（文件夹）、View Palette（图纸+箭头）、Appearances, Scenes, and Decals（彩球）、Custom Properties（表格）、3DEXPERIENCE Files on This PC（显示器+箭头）。第 8 个图标与 `r_task_pane.htm` 表格中 `esp1651784167409.image`（3DEXPERIENCE Files on This PC）并排比对一致。 |
+| 对比 | 简化界面 4 个页签；默认界面 8 个，**多出** SOLIDWORKS Resources、File Explorer、Custom Properties、3DEXPERIENCE Files on This PC。两图头部都是 `3DEXPERIENCE` / `MySession`，即 **3DEXPERIENCE 已连接用户**的截图；简化页签列表与简化界面正文完全一致。 |
+| `ui-overview-taskpane-search.png`（第 1 轮图，重测 790×387） | 展开的 Task Pane 在窗口右侧：图标条 x=517–543（分隔线 x=517），面板 x=544–786；标题栏灰带 y=70–91（`#ababac` 系）文字 `SOLIDWORKS Resources`，右侧有齿轮与图钉图标；内容区为 SOLIDWORKS Resources 列表（Welcome to SOLIDWORKS Design、SOLIDWORKS Tools 组等）。蓝色 `#005686` 框（y=67–69、x=787–789 等）是官方编号 4 的标注框，**不是 UI**。此图是未连接 3DEXPERIENCE 的默认 Task Pane 展开态（与 §8.4 的 3DEXPERIENCE 截图互补）。 |
+
+**看图未收录**：`nac7703678367524.image`（188×386，`r_task_pane.htm` 主图，3DEXPERIENCE 页签
+栏）；`xwp1752002409634.image`（640×360，Simplified Interface 全窗口，状态栏显示
+`Simplified Interface`，Task Pane 折叠在右缘；**图中状态栏还写有 `SOLIDWORKS Premium 2025
+SP1.0`**，是官方复用的旧版截图素材，需注意）；`cbc1450448336181.image` 等
+`t_controlling_appearance_task_pane.htm` 的 20×20 固定/图钉小图标。
+
+### 8.5 当前仓库与本轮并行 lane 的差距（只写事实，未改源码）
+
+基线 = 本分支 `solidworks/r5-reference` 的 `fee021918`。并行 lane 状态读取于
+2026-12-25 02:2x（各自工作树；**本 lane 未运行它们的测试/构建，也未合并它们**）。
+
+| 主题 | 基线（本分支）事实 | 并行 lane 事实（读取时快照） | 仍缺（对照官方） |
+|---|---|---|---|
+| Confirmation Corner | 机械域无 `Confirmation` 组件/样式/i18n；`MechanicalPropertyManager.tsx` 只在 PropertyManager 标题栏放绿色确认勾与红色取消叉（`Icon name="check"` / `"close"`），不在图形区。 | `sw26-r5-corner`（未提交）：新增 `MechanicalConfirmationCorner.tsx`、`confirmation-corner.ts`、`feature-edit-actions.ts`、`mechanical-confirmation.css`；仅在 `feature-edit-store` 有当前文档活动编辑时显示；与 PM 共用提交/取消动作；位置在图形区右上（`top:8px; right: calc(--navrail-w + 150px)`，≤1200px 时 `top:44px` 避让 Heads-up）。 | 草图态 Exit Sketch / Cancel Sketch 图标；`Enable Confirmation Corner` 系统选项；`D` 键移到指针再按移回；PropertyManager 的 Enter/Esc 快捷键；真实窗口像素/交互证据一律 NOT RUN。 |
+| Rollback Bar | 有 `ROLLBACK` / `ROLLFORWARD` 命令与 `feature-menu.ts` 右键菜单项（`tree.ts` 的 `featureRollbackCommand` / `featureRollforwardCommand`）；树里**没有**回滚条元素/CSS。 | `sw26-r5-rollback`（未提交）：新增 `rollback-bar.ts` 与 `MechanicalTree.tsx` 的回滚条 `<li role="separator">`；点击/聚焦后 `ArrowUp`/`ArrowDown` 经 `cad_command` 发 `ROLLBACK <order>` / `ROLLFORWARD`；条在最后一个非 rolled_back 特征之后；过滤隐藏特征或树截断时不显示；新增 i18n `mechanical.tree.rollback_bar`。 | 拖动（drag）未实现；“Arrow key navigation”系统选项未提供；右键菜单 `Roll to Previous` / `Roll to End` / `Delete...` 未接线到条；触摸 handles；真实鼠标/键盘/视觉证据 NOT RUN。 |
+| Task Pane | 机械域无 Task Pane 组件或右侧图标栏；仅图纸域有独立的 `ViewPalette.tsx`；托盘是左侧管理器。 | `sw26-r5-taskpane`（分支 `solidworks/r5-taskpane`，提交 `929d25070`，未在本分支）：`MechanicalTaskPane.tsx` + `taskpane.ts` + CSS，图形区右侧 30px 覆盖条（`top:56px; right:0`），4 个真实入口按钮（View Palette / Appearance / Properties / File Info）；无文档/移动端/viewer/其它域不渲染。 | 不是官方 Task Pane：无标题栏/`Component Name`/品牌头，无固定/取消固定、折叠/浮动/停靠、缩放；页签集不是官方的 SOLIDWORKS Resources/Design Library/File Explorer/View Palette/Appearances/Custom Properties/Search；无简化/默认界面切换、无默认页签设置；无 3DEXPERIENCE 页签；真实布局/像素证据 NOT RUN。 |
+| 总体 | 本轮只改文档与参考图。 | 三个 lane 均声明未运行测试/构建（corner/rollback/taskpane 的 validation 文档都写 NOT RUN）。 | 参考包不构成应用验收；需要在各 lane 合并后另做构建/测试/截图验证。 |
+
+### 8.6 证据分类与未验证
+
+**来自官方帮助正文（2026 英文）**：§8.2–§8.4 的所有引用行为（确认角的 OK/Cancel、草图的
+Exit/Cancel Sketch、`Enable Confirmation Corner` 系统选项、`D` 键、PM 的 Enter/Esc；回滚条
+拖动、点击+Up/Down（需 `Arrow key navigation`）、灰显、保存位置、触摸 handles 及各回滚
+命令；Task Pane 的显示/隐藏、折叠/固定、浮动/停靠、调整大小、Customize、简化页签列表、
+右缘位置来自 tutorial 一句）。
+
+**来自截图测量（必须按图复现）**：§8.2–§8.4 表格中的所有 bbox/坐标/颜色/图标数；其中
+`ui-overview-taskpane-search.png` 是第 1 轮已收录图，这里只新增了 Task Pane 区域的测量。
+复现脚本见 `docs/validation-mechanical-ui-r5-reference.md`。
+
+**未验证 / NOT RUN**：
+
+- 未运行 `cargo test` / `cargo build` / `npm test` / `npm run build` / 任何应用；没有本机
+  应用界面/GPU/像素验收结论。本轮也未运行并行 lane 的测试。
+- 未验证 `r_task_pane.htm` 表格中每个页签图标与真实 2026 默认界面的逐一对应；`xkt` 图的
+  第 8 个图标只做了与 `esp` 图标的并排比对。
+- 未验证非 3DEXPERIENCE 用户的默认 Task Pane 完整页签集；`xkt` 图是 3DEXPERIENCE 已连接
+  用户版本的 `Default interface`。
+- 未验证 `xwp` 图中 `SOLIDWORKS Premium 2025 SP1.0` 标注与 2026 版实际界面的差异。
+- 未验证回滚条截图菜单里的 `Document Properties...` / `Hide/Show Tree Items...` /
+  `Collapse Items` / `Customize Menu` 的官方行为（正文未描述）。
+- 未验证 `D` 键在真实应用中的完整前置条件（正文只说先开工具、用操纵器改特征、在图形区
+  点击后按 `D`）。
+- 官方 2026 帮助没有给出这些控件的像素尺寸；本文数字只用于内部设计对齐，不是验收标准。
+
+### 8.7 机器可读新增
+
+- `docs/reference/solidworks-2026/manifest.json`：末尾追加 6 条（本地文件、官方图片 URL、
+  帮助页 URL、标题、日期、尺寸、格式、SHA-256、bytes），共 18 条；原有 12 条字段未改。
+- `docs/reference/solidworks-2026/ui-spec.json`：追加顶层 `r5Reference`、`confirmationCorner`、
+  `rollbackBar`、`taskPane`、`r5Unverified`；第 1 轮的 `imageWidth/imageHeight`、`layoutPx`、
+  `tabGeometryPx`、`colors`、`illustrationMeasurements`、`unverified` 等旧值未改。
