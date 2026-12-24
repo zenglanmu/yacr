@@ -1,9 +1,10 @@
 /* Mechanical profile chrome — the light tool shell.
  *
  * Every rule is scoped to `:root[data-domain="mechanical"]`. The only classes
- * touched besides the mechanical-only `.domain-menubar` / `.sw-headsup` are
- * inside the band root that carries `.domain-ribbon--tabs-below`, so the
- * drafting ribbon, BIM and concept profiles keep their own chrome.
+ * touched besides the mechanical-only `.domain-menubar` / `.domain-menubar__brand`
+ * / `.titlebar` top rows and `.sw-headsup` are inside the band root that carries
+ * `.domain-ribbon--tabs-below`, so the drafting ribbon, BIM and concept profiles
+ * keep their own chrome.
  *
  * Visual scope (no command, focus order or dispatch-path change):
  *   * the top menu row and the CommandManager band share one near-white fill
@@ -16,10 +17,12 @@
  *   * the floating view toolbar is a compact light strip over the graphics
  *     area with visible focus and hover states.
  *
- * Geometry: the shared band and strip row heights are inherited unchanged.
- * Only internal padding, borders and type are restyled here; the panel footer
- * caption is removed inside this scope, which reclaims the room the two-line
- * button labels need without growing the region.
+ * Geometry: the CommandManager band and strip row heights are inherited
+ * unchanged. The menu bar and Quick Access rows take their reference heights
+ * through local `--mech-*` tokens, while the shared `--ribbon-*` geometry stays
+ * untouched. Only internal padding, borders and type are restyled here; the
+ * panel footer caption is removed inside this scope, which reclaims the room
+ * the two-line button labels need without growing the region.
  *
  * Values sampled from the official reference: surface #f7f7f7, inactive tab
  * #d4d4d4, strip rules #838383, vertical panel dividers #c6c6c6, label ink
@@ -39,23 +42,74 @@
   --mech-tab-hover: #c6c6c6;
   --mech-disabled: #9a9a9a;
   --mech-headsup-veil: rgba(247, 247, 247, .92);
+  --mech-topbar-rule: #c0c0c0;
+  --mech-menubar-h: 35px;
+  --mech-qat-h: 31px;
+}
+
+/* Top row order and geometry ---------------------------------------------- */
+
+/* The reference stacks the menu bar above the Quick Access row. Both are direct
+   children of the shared `.shell` column; only the mechanical profile reorders
+   them, so the drafting, BIM and concept profiles keep their DOM order. */
+:root[data-domain="mechanical"] .shell > .domain-menubar {
+  order: -2;
+  display: flex;
+  align-items: center;
+  background: var(--mech-band);
+  border-bottom: 1px solid var(--mech-topbar-rule);
+}
+
+:root[data-domain="mechanical"] .shell > .titlebar {
+  order: -1;
+  height: var(--mech-qat-h);
+  background: var(--mech-band);
+  border-bottom: 1px solid var(--mech-topbar-rule);
+}
+
+/* The menu row carries the application identity for this profile, so the
+   title row's duplicate mark and wordmark are dropped. The QAT, workspace
+   selector, InfoCenter, theme/language and utilities stay. */
+:root[data-domain="mechanical"] .shell > .titlebar .app-mark {
+  display: none;
+}
+
+:root[data-domain="mechanical"] .shell > .titlebar .titlebar__brand {
+  display: none;
 }
 
 /* Menu row ---------------------------------------------------------------- */
 
-:root[data-domain="mechanical"] .domain-menubar {
-  background: var(--mech-band);
-  border-bottom: 1px solid var(--mech-divider);
+:root[data-domain="mechanical"] .shell > .domain-menubar .domain-menubar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: var(--mech-menubar-h);
+  padding: 0 14px 0 10px;
+  border-right: 1px solid var(--mech-divider);
+  color: var(--mech-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
 }
 
-:root[data-domain="mechanical"] .domain-menubar .ribbon__menubar {
-  height: 24px;
+:root[data-domain="mechanical"] .shell > .domain-menubar .domain-menubar__brand .icon {
+  color: var(--accent);
+}
+
+:root[data-domain="mechanical"] .shell > .domain-menubar .ribbon__menubar {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--mech-menubar-h);
   padding: 0 6px;
   background: transparent;
   border-bottom: 0;
 }
 
-:root[data-domain="mechanical"] .domain-menubar .ribbon-menubar__item {
+:root[data-domain="mechanical"] .shell > .domain-menubar .ribbon-menubar__item {
   padding: 0 9px;
   border-radius: 2px;
   color: var(--mech-ink);

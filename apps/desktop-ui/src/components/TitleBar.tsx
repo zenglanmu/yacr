@@ -11,6 +11,7 @@ import { useChromeSurfaceState, useWorkspaceSnapshot } from '../chrome/use-chrom
 import { workspaceName, workspacePreset } from '../chrome/workspaces.ts';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
+import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import type { Locale } from '../i18n.ts';
 import { toggleSidebar, useActiveSidebarId, useSidebarContributions } from '../plugins/ui-plugins.ts';
 
@@ -27,6 +28,7 @@ interface QatItem {
 export function TitleBar() {
   const { t, locale, setLocale, locales } = useI18n();
   const shell = useShell();
+  const mechanical = useRenderedDomain(shell.status) === 'mechanical';
   const brand = t('app.title').split(' — ')[0];
   const viewer = shell.viewerMode;
   const sidebars = useSidebarContributions();
@@ -51,10 +53,15 @@ export function TitleBar() {
   // same funnel — they are admitted router commands the command line already runs,
   // so the QAT buttons dispatch `shell.runCommand` and let admission decide; a
   // tokenless entry would be permanently disabled for no reason.
+  //
+  // The mechanical profile mirrors the reference menu-bar Quick Access row:
+  // PLOT sits in the file group between SAVE and the history group. Other
+  // profiles keep the drafting row unchanged.
   const qat: readonly QatItem[] = [
     { id: 'NEW', icon: 'new', labelKey: 'qat.new', action: () => shell.runCommand('NEW'), group: 'file' },
     { id: 'OPEN', icon: 'open', labelKey: 'file.open', action: () => shell.runCommand('OPEN'), group: 'file' },
     { id: 'SAVE', icon: 'save', labelKey: 'qat.save', action: () => shell.runCommand('SAVE'), group: 'file' },
+    ...(mechanical ? [{ id: 'PLOT', icon: 'printer', labelKey: 'file.plot', action: () => shell.runCommand('PLOT'), group: 'file' } satisfies QatItem] : []),
     { id: 'UNDO', icon: 'undo', labelKey: 'toolbar.undo', action: () => shell.runCommand('UNDO'), group: 'history' },
     { id: 'REDO', icon: 'redo', labelKey: 'toolbar.redo', action: () => shell.runCommand('REDO'), group: 'history' },
   ];

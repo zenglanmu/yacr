@@ -6,6 +6,7 @@
 // SketchUp-style menus. A profile with no `menu` slot draws nothing.
 import React, { useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
+import { Icon } from '../../icons.tsx';
 import { RibbonMenuBar } from '../../components/RibbonMenuBar.tsx';
 import { currentDomain, domainStoreSnapshot, subscribeDomainStore } from '../store.ts';
 import {
@@ -65,9 +66,20 @@ export function DomainMenuBar() {
   const conceptChecked = domain === 'concept'
     ? (item: RibbonItem) => conceptMenuChecked(item, shell.status)
     : undefined;
+  // The mechanical menu row carries the application identity instead of the
+  // title row's duplicate mark. The brand is the `app.title` prefix; the
+  // shared renderer stays untouched and other profiles render no brand here.
+  const mechanical = domain === 'mechanical';
+  const brand = mechanical ? t('app.title').split(' — ')[0] : '';
   if (!layout.menu || layout.menu.length === 0) return null;
   return (
     <div className="domain-menubar" data-domain-menu={domain}>
+      {mechanical ? (
+        <div className="domain-menubar__brand">
+          <Icon name="app" size={20} />
+          <span className="domain-menubar__brand-label">{brand}</span>
+        </div>
+      ) : null}
       <RibbonMenuBar
         tabs={layout.menu}
         showExpand={false}

@@ -15,6 +15,7 @@ const CSS = 'domains/mechanical/mechanical-chrome.css';
 const REGISTER = 'domains/mechanical/register.ts';
 const SCOPE = ':root[data-domain="mechanical"]';
 const BAND = `${SCOPE} .domain-ribbon--tabs-below`;
+const TOP = `${SCOPE} .shell >`;
 const BANNED = /SolidWorks|SOLIDWORKS|Dassault|3DS|help\.solidworks\.com|url\(|data:image|@import|未实现|尚未实现|not implemented|\bpending\b|\bADR\b|\bcontract\b|\bstub\b|\bTODO\b|\bplaceholder\b|2026|2027/i;
 
 function stripComments(css) {
@@ -90,7 +91,10 @@ test('the tab strip sits below the band and its active tab opens upward', async 
   assert.ok(stitch.includes('background: var(--mech-band);'));
 
   const clean = stripComments(css);
-  assert.ok(!/\border\s*:/.test(clean), 'tab order comes from the DOM, not CSS order');
+  for (const rule of rules(css)) {
+    if (!rule.selector.startsWith(BAND)) continue;
+    assert.ok(!/\border\s*:/.test(rule.body), 'tab order comes from the DOM, not CSS order');
+  }
   assert.ok(!clean.includes('row-reverse'), 'no visual-reordering hack');
   assert.ok(!clean.includes('direction: rtl'), 'no visual-reordering hack');
 });
@@ -116,17 +120,23 @@ test('the CommandManager band styles the tool panels and drops the footer captio
   const smallLabel = blockFor(css, `${BAND} .ribbon-panel__group.is-small .ribbon-button__label`);
   assert.ok(smallLabel.includes('display: block;'), 'small rows show their label beside the glyph');
 
-  // Only the footer caption and the final divider (decorative pseudo-element)
-  // are hidden; the band, panels and buttons stay visible.
+  // Only the footer caption, the final divider (decorative pseudo-element) and
+  // the duplicated title-row mark/wordmark are hidden; the band, panels and
+  // buttons stay visible.
   const hidden = rules(css).filter(rule => /display:\s*none/.test(rule.body)).map(rule => rule.selector);
-  assert.deepEqual(hidden, [`${BAND} .ribbon-panel:last-child::after`, `${BAND} .ribbon-panel__title`]);
+  assert.deepEqual(hidden, [
+    `${TOP} .titlebar .app-mark`,
+    `${TOP} .titlebar .titlebar__brand`,
+    `${BAND} .ribbon-panel:last-child::after`,
+    `${BAND} .ribbon-panel__title`,
+  ]);
 });
 
 test('the menu row and floating view toolbar keep their mechanical selectors', async () => {
   const css = await readModule(CSS);
-  blockFor(css, `${SCOPE} .domain-menubar`);
-  blockFor(css, `${SCOPE} .domain-menubar .ribbon__menubar`);
-  blockFor(css, `${SCOPE} .domain-menubar .ribbon-menubar__item`);
+  blockFor(css, `${TOP} .domain-menubar`);
+  blockFor(css, `${TOP} .domain-menubar .ribbon__menubar`);
+  blockFor(css, `${TOP} .domain-menubar .ribbon-menubar__item`);
   const headsup = blockFor(css, `${SCOPE} .sw-headsup`);
   assert.ok(headsup.includes('background: var(--mech-headsup-veil);'));
   blockFor(css, `${SCOPE} .sw-headsup__button`);
