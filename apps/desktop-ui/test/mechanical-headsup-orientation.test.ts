@@ -78,7 +78,7 @@ test('per-view availability drives enabled and disabled rows stay visible', () =
   assert.ok(items(all).every(row => row.enabled === true));
 });
 
-test('the isometric button opens the portalled shared menu instead of running the view', async () => {
+test('the orientation button opens the portalled shared menu instead of running the view', async () => {
   const source = await readModule(TOOLBAR);
   assert.ok(source.includes("import { createPortal } from 'react-dom'"));
   assert.ok(source.includes("import { ContextMenu } from '../../components/ContextMenu.tsx'"));
@@ -86,6 +86,11 @@ test('the isometric button opens the portalled shared menu instead of running th
   assert.ok(source.includes('getBoundingClientRect()'));
   assert.ok(source.includes('document.body'));
   assert.ok(source.includes('const isOrientation = button.id === MECHANICAL_HEADSUP_ORIENTATION_ID;'));
+  assert.ok(source.includes("aria-haspopup={isOrientation ? 'menu' : undefined}"));
+  assert.ok(source.includes('aria-expanded={isOrientation ? orientationAnchor !== null : undefined}'));
+  assert.ok(source.includes('title={t(button.labelKey)}'));
+  const data = await readModule('domains/mechanical/headsup.ts');
+  assert.ok(data.includes("labelKey: 'view.standard_label'"));
   assert.ok(source.includes('setOrientationAnchor({ x: rect.left, y: rect.bottom })'));
   assert.equal(source.includes("runStandardView('isometric')"), false, 'the button must not run isometric directly');
 

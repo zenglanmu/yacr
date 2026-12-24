@@ -14,7 +14,7 @@ import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 import { splitCommandText } from '../src/commands/command-text.ts';
 import { commandOwnerDomains } from '../src/commands/command-domains.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
-import { readModule } from './helpers.ts';
+import { readCatalog, readModule } from './helpers.ts';
 
 const CSS = 'domains/mechanical/mechanical-chrome.css';
 const TOOLBAR = 'domains/mechanical/HeadsUpToolbar.tsx';
@@ -27,6 +27,7 @@ const EXPECTED = [
   ['mechanical.headsup.section', 'section', 'command', 'SECTIONPLANE'],
   ['mechanical.headsup.isometric', 'orientation', 'standardView', 'isometric'],
   ['mechanical.headsup.style', 'orientation', 'command', 'VSCURRENT'],
+  ['mechanical.headsup.appearance', 'appearance', 'command', 'MATERIALS'],
   ['mechanical.headsup.orbit', 'navigation', 'command', 'ORBIT'],
   ['mechanical.headsup.pan', 'navigation', 'command', 'PAN'],
   ['mechanical.headsup.zoomin', 'navigation', 'command', 'ZOOMIN'],
@@ -35,7 +36,7 @@ const EXPECTED = [
 
 const EXPANDED = [
   'fit', 'previous', '|', 'section', '|', 'isometric', 'style', '|',
-  'orbit', 'pan', 'zoomin', 'zoomout',
+  'appearance', '|', 'orbit', 'pan', 'zoomin', 'zoomout',
 ];
 
 function rules(css) {
@@ -58,7 +59,7 @@ function blockFor(css, selector) {
 }
 
 test('the rows follow the official group order and keep each group contiguous', () => {
-  assert.deepEqual(MECHANICAL_HEADSUP_GROUPS, ['zoom', 'section', 'orientation', 'navigation']);
+  assert.deepEqual(MECHANICAL_HEADSUP_GROUPS, ['zoom', 'section', 'orientation', 'appearance', 'navigation']);
   assert.deepEqual(
     MECHANICAL_HEADSUP_ITEMS.map(item => [
       item.id,
@@ -76,6 +77,46 @@ test('the rows follow the official group order and keep each group contiguous', 
     seen.push(item.group);
   }
   assert.deepEqual(seen, [...MECHANICAL_HEADSUP_GROUPS]);
+});
+
+test('the appearance row is the real MATERIALS entry between orientation and navigation', () => {
+  const appearance = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.appearance');
+  assert.ok(appearance, 'the appearance row exists');
+  assert.deepEqual(
+    { labelKey: appearance.labelKey, icon: appearance.icon, group: appearance.group, command: appearance.command, standardView: appearance.standardView },
+    {
+      labelKey: 'mechanical.item.appearance',
+      icon: 'palette',
+      group: 'appearance',
+      command: 'MATERIALS',
+      standardView: undefined,
+    },
+  );
+  const ids = MECHANICAL_HEADSUP_ITEMS.map(item => item.id);
+  assert.equal(ids.indexOf('mechanical.headsup.appearance'), ids.indexOf('mechanical.headsup.style') + 1);
+  assert.equal(ids.indexOf('mechanical.headsup.orbit'), ids.indexOf('mechanical.headsup.appearance') + 1);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 10);
+});
+
+test('the orientation row is labelled as the standard-view menu, not as isometric alone', () => {
+  const orientation = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.isometric');
+  assert.ok(orientation, 'the orientation row exists');
+  assert.equal(orientation.labelKey, 'view.standard_label');
+  assert.equal(orientation.standardView, 'isometric');
+  assert.equal(orientation.command, undefined);
+});
+
+test('the appearance and standard-view labels resolve in both catalogs without new keys', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  for (const catalog of [zh, en]) {
+    for (const key of ['mechanical.item.appearance', 'view.standard_label']) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+  assert.equal(zh['view.standard_label'], '标准视图');
+  assert.equal(zh['mechanical.item.appearance'], '外观');
 });
 
 test('every row has a unique id and exactly one real token', () => {
@@ -150,10 +191,14 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.ok(source.includes('key={button.id}'));
   assert.ok(source.includes('title={t(button.labelKey)}'));
   assert.ok(source.includes('disabled={!enabled}'));
+  assert.ok(source.includes("aria-haspopup={isOrientation ? 'menu' : undefined}"));
+  assert.ok(source.includes('aria-expanded={isOrientation ? orientationAnchor !== null : undefined}'));
   assert.ok(source.includes('standardViewAvailable(shell, button.standardView)'));
   assert.ok(source.includes('shell.canCommand(button.command)'));
   assert.ok(source.includes('shell.runStandardView(button.standardView)'));
   assert.ok(source.includes('shell.runCommand(button.command)'));
+  assert.equal(source.includes("'MATERIALS'"), false, 'appearance uses the generic command branch, with no special case');
+  assert.equal(source.includes('"MATERIALS"'), false, 'appearance uses the generic command branch, with no special case');
   for (const banned of ['invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', "'cad_command'", '"cad_command"']) {
     assert.equal(source.includes(banned), false, `the toolbar must not add ${banned}`);
   }

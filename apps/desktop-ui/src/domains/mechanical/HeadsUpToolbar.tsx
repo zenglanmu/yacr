@@ -5,15 +5,17 @@
 // section tools. This build has real commands for a subset of those rows, so the
 // toolbar carries exactly that subset — every button is a `cad_command` or a
 // typed standard view, disabled through the same admission as the ribbon when
-// the carrier cannot service it. A reference-only row (hide/show bodies,
-// appearances) is simply absent rather than a fake pressed button.
+// the carrier cannot service it. Appearance is the real `MATERIALS` command; a
+// reference-only row (hide/show bodies, scene, view settings) is simply absent
+// rather than a fake pressed button.
 //
 // The view-orientation button is the one exception to "click runs a token": it
-// opens the shared `ContextMenu` with the seven standard views (ported to
-// `document.body` so the floating toolbar cannot clip it). The menu rows route
-// through `shell.runStandardView(view)` — the same typed path the ViewCube and
-// ribbon use — and the shared menu owns Escape, outside-press dismissal and
-// keyboard traversal.
+// is labelled as the standard-view menu (`view.standard_label`) and opens the
+// shared `ContextMenu` with the seven standard views (ported to `document.body`
+// so the floating toolbar cannot clip it). The menu rows route through
+// `shell.runStandardView(view)` — the same typed path the ViewCube and ribbon
+// use — and the shared menu owns Escape, outside-press dismissal and keyboard
+// traversal.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
@@ -80,6 +82,8 @@ export function MechanicalHeadsUpToolbar() {
               className="sw-headsup__button"
               title={t(button.labelKey)}
               aria-label={t(button.labelKey)}
+              aria-haspopup={isOrientation ? 'menu' : undefined}
+              aria-expanded={isOrientation ? orientationAnchor !== null : undefined}
               disabled={!enabled}
               onPointerDown={isOrientation ? () => {
                 // A pointer press that starts while the menu is open is the

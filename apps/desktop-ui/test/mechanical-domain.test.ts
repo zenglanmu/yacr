@@ -100,6 +100,14 @@ test('the seven menus and their sections follow the fixture', async () => {
 
 test('the heads-up toolbar rows carry one real view token each', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 10);
+  const appearance = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.appearance');
+  assert.ok(appearance, 'the real appearance entry exists');
+  assert.equal(appearance.command, 'MATERIALS');
+  assert.equal(appearance.group, 'appearance');
+  const orientation = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.isometric');
+  assert.ok(orientation, 'the orientation menu entry exists');
+  assert.equal(orientation.labelKey, 'view.standard_label');
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
     const tokens = [item.command ?? null, item.standardView ?? null].filter(value => value !== null);
     assert.equal(tokens.length, 1, `${item.id} must carry exactly one token`);

@@ -111,3 +111,12 @@ test('every surfaced action and standard view is a known token', () => {
     }
   }
 });
+
+test('the heads-up appearance entry dispatches MATERIALS in the mechanical domain', () => {
+  const appearance = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.appearance');
+  assert.ok(appearance, 'the heads-up appearance row exists');
+  assert.equal(appearance.command, 'MATERIALS');
+  assert.equal(appearance.standardView, undefined);
+  const owners = commandOwnerDomains(appearance.command);
+  assert.ok(owners.length === 0 || owners.includes('mechanical'), 'MATERIALS is admitted in mechanical');
+});
