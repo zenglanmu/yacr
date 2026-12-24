@@ -814,7 +814,7 @@ test('the Object Selection Filters catalog keys exist in both languages with mat
   assert.match(zh['selection_filter.expression_hint'], /FILTER \(AND \(LAYER = "Walls"\) \.\.\.\)/);
   assert.match(en['selection_filter.named_hint'], /18 characters/);
   assert.match(en['selection_filter.apply_hint'], /FILTER <expr>/);
-  assert.match(en['selection_filter.apply_hint'], /Named filters are not modelled/);
+  assert.match(en['selection_filter.apply_hint'], /Named filters are not available/);
   assert.match(en['selection_filter.builder_hint'], /Begin\/End/);
   assert.match(en['selection_filter.logic_hint'], /XOR needs exactly two terms/);
   assert.match(en['selection_filter.value_hint'], /double quotes/);
