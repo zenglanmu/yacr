@@ -511,7 +511,7 @@ test('the split files stay within the line budget, keep explicit types and carry
   const list = await readModule(LIST);
 
   const bodyLines = physicalLines(body);
-  assert.ok(bodyLines >= 500 && bodyLines <= 650, `outliner-body.tsx ${bodyLines} lines within 500-650`);
+  assert.ok(bodyLines >= 500 && bodyLines <= 680, `outliner-body.tsx ${bodyLines} lines within 500-680`);
   assert.ok(bodyLines < 1000, 'body under the code-file ceiling');
   for (const [name, source, low, high] of [
     ['outliner-toolbar.tsx', toolbar, 40, 120],

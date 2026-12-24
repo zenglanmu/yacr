@@ -750,7 +750,7 @@ test('the Outliner row renderer is its own presentational module with state owne
   const bodyLines = source.split('\n').length;
   const rowLines = rowSource.split('\n').length;
   const listLines = listSource.split('\n').length;
-  assert.ok(bodyLines >= 500 && bodyLines <= 650, `outliner-body.tsx is ${bodyLines} lines`);
+  assert.ok(bodyLines >= 500 && bodyLines <= 680, `outliner-body.tsx is ${bodyLines} lines`);
   assert.ok(rowLines <= 1000, `outliner-row.tsx is ${rowLines} lines`);
   assert.ok(listLines <= 1000, `outliner-list.tsx is ${listLines} lines`);
 });

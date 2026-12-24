@@ -109,6 +109,23 @@ export function OutlinerBody() {
     answer: OutlinerAnswer | null;
     reason: string;
   }>({ phase: 'ready', answer: null, reason: '' });
+  // A document switch starts with a clean local view: search, collapse,
+  // selection, rename/group drafts, drag keys, row menu and errors. Empty-set
+  // updates keep the previous reference so the initial mount is a no-op; the
+  // read effect below owns `state` and `nonce` so they are left untouched.
+  useEffect(() => {
+    setQuery('');
+    setCollapsed(previous => (previous.size === 0 ? previous : new Set<string>()));
+    setSelected(previous => (previous.size === 0 ? previous : new Set<string>()));
+    setRenaming(null);
+    setRenameValue('');
+    setGroupName('');
+    setDragKeys(previous => (previous.size === 0 ? previous : new Set<string>()));
+    setRowMenu(null);
+    setSelectionError('');
+    setZoomError('');
+    setEraseError('');
+  }, [documentLabel]);
   useEffect(() => {
     if (renaming !== null) renameInputRef.current?.focus();
   }, [renaming]);
