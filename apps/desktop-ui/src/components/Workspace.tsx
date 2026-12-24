@@ -264,11 +264,6 @@ export function Workspace() {
             line). It renders nothing unless the host reports a real overlap
             stack with labels. */}
         {viewer ? null : <SelectionCycleList />}
-        {/* The mechanical Task Pane: a narrow icon bar on the right edge of the
-            graphics area. It gates itself on the rendered mechanical profile, a
-            desktop visible document and a non-viewer carrier; the absolute bar
-            takes no layout space and stays below the floating palette layer. */}
-        {viewer ? null : <MechanicalTaskPane />}
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order
@@ -328,6 +323,13 @@ export function Workspace() {
         </div>
         {showQuickProperties ? <QuickPropertiesWindow /> : null}
       </div>
+      {/* The mechanical Task Pane is a real right-hand dock column (icon rail
+          then content drawer) and a flex sibling of the drawing area, so an
+          open drawer narrows `.workspace__canvas` and the ViewCube follows it.
+          It gates itself on the rendered mechanical profile, a desktop visible
+          document and a non-viewer carrier; other domains render nothing, and
+          the right trays below still come after it. */}
+      {viewer ? null : <MechanicalTaskPane />}
       {slotsDesktop && !viewer && !showStart && renderedDomainId === 'concept'
         ? <ConceptDockedTrays side="right" /> : null}
       {slotsDesktop && !viewer && !showStart && traySide === 'right' && !conceptTrayFloating

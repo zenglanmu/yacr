@@ -1,21 +1,26 @@
-// The mechanical Task Pane: a narrow icon bar over the right edge of the
-// graphics area plus its local content drawer.
+// The mechanical Task Pane: a real docked column on the right side of the
+// workspace row, ordered left to right as icon rail then content drawer.
 //
-// It is an overlay sibling of `.native-input`: absolute, out of flow, and
-// pointer-transparent outside its own buttons/drawer, so the CAD partition keeps
-// its rectangle and every press that misses the pane. Eight real entries are
-// offered (view palette, appearance, properties, parameters, file info, options,
-// action recorder, diagnostics). The first four open a real content drawer to
-// the left of the icon bar and reuse the shipped ViewPaletteBody, MaterialsBody,
-// EntityInfoBody and ParamsPanel components; clicking the same entry again
-// closes it and another content entry switches it. The four action entries keep
-// forwarding their shared shell actions and leave the drawer as it was. A
-// content entry is pressed only while its content is open; action entries are
-// never pressed.
-// A session-local toggle collapses the bar to a single expand button on the
-// right edge (closing the drawer) without persisting anything. The component
-// gates itself on the rendered mechanical profile, desktop layout, non-viewer
-// carrier and a visible document.
+// `.sw-taskpane-dock` is a flex child of `.workspace` (after the drawing area,
+// before the right-hand trays), so an open drawer takes layout width and the
+// canvas — together with the ViewCube it carries — narrows instead of being
+// covered. The dock reserves the right-edge navigation strip (the
+// `--navrail-w` card and its inset) because the navigation dock is an absolute
+// overlay on the workspace's right edge, exactly as the concept default tray
+// does; the rail and drawer therefore never sit under that floating card.
+//
+// Eight real entries are offered (view palette, appearance, properties,
+// parameters, file info, options, action recorder, diagnostics). The first four
+// open a real content drawer to the right of the icon rail and reuse the
+// shipped ViewPaletteBody, MaterialsBody, EntityInfoBody and ParamsPanel
+// components; clicking the same entry again closes it and another content entry
+// switches it. The four action entries keep forwarding their shared shell
+// actions and leave the drawer as it was. A content entry is pressed only while
+// its content is open; action entries are never pressed.
+// A session-local toggle collapses the dock to the rail's single expand button
+// (hiding the entries and closing the drawer) without persisting anything. The
+// component gates itself on the rendered mechanical profile, desktop layout,
+// non-viewer carrier and a visible document.
 import { useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -74,9 +79,9 @@ export function MechanicalTaskPane() {
     setCollapsed(open => !open);
   };
   return (
-    <>
+    <div className={['sw-taskpane-dock', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}>
       <div
-        className={['sw-taskpane', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}
+        className="sw-taskpane"
         role="toolbar"
         aria-label={t('mechanical.taskpane.label')}
         aria-orientation="vertical"
@@ -148,6 +153,6 @@ export function MechanicalTaskPane() {
           </div>
         </aside>
       ) : null}
-    </>
+    </div>
   );
 }

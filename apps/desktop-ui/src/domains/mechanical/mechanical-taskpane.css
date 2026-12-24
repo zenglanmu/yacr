@@ -1,46 +1,59 @@
-/* Mechanical Task Pane: a narrow icon bar on the graphics area's right edge,
- * plus the content drawer it opens to the left of the bar.
+/* Mechanical Task Pane: a real docked column on the right side of the
+ * workspace row, with the icon rail on the left and the content drawer on the
+ * right.
  *
- * Every rule stays inside the mechanical profile scope. Both surfaces are
- * absolute overlays, so they take no layout space and never change the drawing
- * partition's rectangle. Stacking: the bar (`7`) and drawer (`8`) sit below the
- * floating palette layer (`10`) and above the orientation cube layer (`6`); the
- * drawer is placed left of the 34px icon strip and below the heads-up row, so
- * the strip, its toggle and the heads-up row stay clear, while the drawer may
- * cover the cube and the right side of the graphics area. The bar itself is
- * pointer-transparent and only its own buttons accept input; the drawer is
- * pointer-transparent nowhere and only its own rectangle takes input. The top
- * inset clears the domain switcher chip, and the right edge keeps the bar clear
- * of the orientation cube, which sits left of the navigation rail. The 34px
- * width and 20px icons match the reference Task Pane icon strip, whose tab band
- * runs x=0..33 with 20x20 icons; the 2px gap keeps the tab pitch at about 30px,
- * matching the reference bands. The toggle row sits above the entries;
- * collapsing narrows the bar to the toggle only and hides the drawer. */
+ * The dock is a flex child of `.workspace` after the drawing area and before
+ * the right-hand trays, so it takes layout width: opening the drawer narrows
+ * `.workspace__canvas` (and the ViewCube it carries) instead of covering the
+ * drawing. Nothing here is absolute or carries a stacking level. The
+ * right-edge navigation dock is an absolute overlay on the workspace's right
+ * edge (its `--navrail-w` card inset 8px from the edge), like the concept
+ * default tray's relationship to it, so the dock reserves that whole strip as
+ * right padding and paints the same band underneath; rail and drawer content
+ * never sit under that floating card.
+ * With the navigation strip reserved there is no top inset: the old 56px
+ * offset cleared the top-right domain switcher, which now lives in that
+ * reserved strip, and both columns run the full height of the row like the
+ * reference Task Pane.
+ *
+ * The rail is about 30px wide (the reference strip is 31px including its
+ * rule, with 20px icons on a roughly 30px pitch) and the drawer is 350px, the
+ * measured content panel width. The toggle row sits above the eight entries;
+ * collapsing narrows the rail to the toggle only and hides the entries and
+ * the drawer. Every rule stays inside the mechanical profile scope. */
+:root[data-domain="mechanical"] .sw-taskpane-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding-right: calc(var(--navrail-w) + 8px);
+  border-left: 1px solid var(--mech-rule);
+  background: var(--mech-band);
+  color: var(--mech-ink);
+}
+
 :root[data-domain="mechanical"] .sw-taskpane {
-  position: absolute;
-  top: 56px;
-  right: 0;
-  z-index: 7;
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  flex: 0 0 30px;
+  width: 30px;
   gap: 2px;
-  width: 34px;
-  max-width: 100%;
-  max-height: calc(100% - 56px);
-  padding: 2px;
-  overflow: hidden;
-  border: 1px solid var(--mech-rule);
-  border-right: 0;
-  border-radius: 4px 0 0 4px;
+  min-height: 0;
+  padding: 2px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--mech-rule);
   background: var(--mech-band);
   color: var(--mech-ink);
-  pointer-events: none;
 }
 
-:root[data-domain="mechanical"] .sw-taskpane.is-collapsed {
+:root[data-domain="mechanical"] .sw-taskpane-dock.is-collapsed .sw-taskpane {
+  flex-basis: 24px;
   width: 24px;
-  padding: 2px 1px;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__entries {
@@ -62,7 +75,6 @@
   background: transparent;
   color: var(--mech-icon);
   cursor: pointer;
-  pointer-events: auto;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__button:hover {
@@ -92,28 +104,21 @@
 
 /* Content drawer ----------------------------------------------------------- */
 
-/* Near-white surface to the left of the 34px strip. The 350px content width
- * matches the measured content panel in the task pane reference figure;
- * `max-width` keeps the drawer inside a narrow drawing area. Its `max-height`
- * leaves the same 56px top/bottom insets as the bar, so it never reaches the
- * heads-up row or the bottom chrome. The body is the only scroller. */
+/* The content drawer sits to the right of the 30px rail and fills the row's
+ * height. Its 350px width matches the measured content panel in the task pane
+ * reference figure; `max-width` keeps it inside a narrow window. The body is
+ * the only scroller. */
 :root[data-domain="mechanical"] .sw-taskpane__drawer {
-  position: absolute;
-  top: 56px;
-  right: 34px;
-  z-index: 8;
   display: flex;
   flex-direction: column;
+  flex: 0 0 350px;
   width: 350px;
-  max-width: calc(100% - 60px);
-  max-height: calc(100% - 112px);
+  min-width: 0;
+  max-width: calc(100vw - 60px);
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--mech-rule);
-  border-radius: 2px;
   background: var(--mech-band);
   color: var(--mech-ink);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
-  pointer-events: auto;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__drawer-head {

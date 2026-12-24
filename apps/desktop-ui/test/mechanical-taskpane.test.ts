@@ -1,10 +1,11 @@
 // The mechanical Task Pane: eight real entries (four content entries, four
 // shell actions), local content toggling that never switches the left manager
 // or tray, the real content bodies behind the drawer (including the reused
-// Parameters Manager panel), gating, the one Workspace mount, the session-local
-// collapse toggle and close button, the scoped stylesheet (350px content drawer
-// beside the 34px strip) and the bilingual labels. The pure model is imported
-// and executed; component/stylesheet contracts read the shipped source.
+// Parameters Manager panel), gating, the one Workspace mount as a right-hand
+// flex dock, the session-local collapse toggle and close button, the scoped
+// stylesheet (350px content drawer to the right of the 30px rail, no absolute
+// overlay) and the bilingual labels. The pure model is imported and executed;
+// component/stylesheet contracts read the shipped source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -343,6 +344,19 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   );
   assert.ok(component.includes('sw-taskpane__drawer-body'));
   assert.ok(component.includes('aria-label={t(openEntry.labelKey)}'));
+  // Real dock order: the root is the flex dock box, the icon rail toolbar
+  // comes first and the content drawer follows it in DOM order.
+  const dockAt = component.indexOf("className={['sw-taskpane-dock'");
+  const railAt = component.indexOf('className="sw-taskpane"');
+  const drawerAt = component.indexOf('<aside');
+  assert.ok(dockAt > 0, 'the dock root exists');
+  assert.ok(railAt > dockAt, 'the rail is inside the dock');
+  assert.ok(drawerAt > railAt, 'the content drawer follows the rail in DOM order');
+  assert.match(
+    component,
+    /className="sw-taskpane"\s+role="toolbar"/,
+    'the icon rail is the labelled vertical toolbar',
+  );
   // Gating.
   const gate = component.slice(
     component.search(/if \(\s*renderedDomain/),
@@ -393,7 +407,7 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.doesNotMatch(component, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the component carries no raw copy');
 });
 
-test('Workspace mounts the task pane once inside the drawing area below palettes', async () => {
+test('Workspace mounts the task pane once as a right-hand dock after the drawing area', async () => {
   const workspace = await readModule(WORKSPACE);
   assert.ok(
     workspace.includes(
@@ -403,11 +417,33 @@ test('Workspace mounts the task pane once inside the drawing area below palettes
   const first = workspace.indexOf('<MechanicalTaskPane />');
   const last = workspace.lastIndexOf('<MechanicalTaskPane />');
   assert.ok(first > 0 && first === last, 'exactly one mount point');
-  assert.ok(workspace.indexOf('<div className="workspace__canvas">') < first);
-  assert.ok(first < workspace.indexOf('<div className="palette-layer">'));
+  const canvas = workspace.indexOf('<div className="workspace__canvas">');
+  const paletteLayer = workspace.indexOf('<div className="palette-layer">');
+  assert.ok(canvas > 0 && canvas < first, 'the dock follows the drawing area');
+  assert.ok(
+    canvas < paletteLayer && paletteLayer < first,
+    'the dock is outside the drawing area and its palette layer',
+  );
+  const quickProperties = workspace.indexOf('<QuickPropertiesWindow />');
+  assert.ok(
+    quickProperties > 0 && quickProperties < first,
+    'the dock mounts after the drawing-area overlays',
+  );
+  assert.ok(
+    workspace.slice(paletteLayer, first).includes('</div>'),
+    'the drawing area closes before the dock mounts',
+  );
+  assert.ok(
+    first < workspace.indexOf('<ConceptDockedTrays side="right" />'),
+    'the dock precedes the right-hand concept trays',
+  );
+  assert.ok(
+    first < workspace.indexOf('<DomainTray side="right" />'),
+    'the dock precedes the right-hand domain tray',
+  );
 });
 
-test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and layers the drawer', async () => {
+test('the stylesheet is mechanical-scoped, a real flex dock and leaves the drawing area untouched', async () => {
   const css = await readModule(CSS);
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const parsed = scopedRules(css);
@@ -421,49 +457,73 @@ test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and lay
       assert.ok(part.includes('.sw-taskpane'), `not a task pane selector: ${part.trim()}`);
     }
   }
-  const root = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane`);
-  assert.ok(root, 'the bar root rule exists');
-  assert.ok(root.body.includes('position: absolute;'));
-  assert.ok(root.body.includes('top: 56px;'));
-  assert.ok(root.body.includes('right: 0;'));
-  assert.ok(root.body.includes('z-index: 7;'));
-  assert.ok(root.body.includes('width: 34px;'), 'the bar matches the reference 34px icon strip');
-  assert.ok(!root.body.includes('width: 30px;'), 'the old 30px width is gone');
-  assert.ok(root.body.includes('gap: 2px;'), 'the tab pitch stays near the reference band');
-  assert.ok(root.body.includes('flex-direction: column;'));
-  assert.ok(root.body.includes('max-height: calc(100% - 56px);'));
-  assert.ok(root.body.includes('overflow: hidden;'));
-  assert.ok(root.body.includes('pointer-events: none;'), 'the bar itself lets input through');
+  const dock = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane-dock`);
+  assert.ok(dock, 'the dock root rule exists');
+  for (const declaration of [
+    'flex: 0 0 auto;',
+    'display: flex;',
+    'flex-direction: row;',
+    'align-items: stretch;',
+    'min-height: 0;',
+    'height: 100%;',
+    'padding-right: calc(var(--navrail-w) + 8px);',
+  ]) {
+    assert.ok(dock.body.includes(declaration), `the dock is an in-flow flex dock (${declaration})`);
+  }
+  assert.ok(!dock.body.includes('position:'), 'the dock is in flow, not positioned');
+  assert.ok(!dock.body.includes('z-index:'), 'the dock carries no stacking level');
+  assert.ok(!dock.body.includes('pointer-events: none'), 'the dock is ordinary hit-testable DOM');
+  const rail = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane`);
+  assert.ok(rail, 'the icon rail rule exists');
+  assert.ok(rail.body.includes('flex: 0 0 30px;'), 'the rail is the reference 30px strip');
+  assert.ok(rail.body.includes('width: 30px;'));
+  assert.ok(!rail.body.includes('width: 34px;'), 'the old 34px overlay strip is gone');
+  assert.ok(rail.body.includes('flex-direction: column;'));
+  assert.ok(rail.body.includes('gap: 2px;'), 'the tab pitch stays near the reference band');
+  assert.ok(rail.body.includes('overflow-y: auto;'), 'the rail scrolls its entries');
+  assert.ok(rail.body.includes('border-right: 1px solid var(--mech-rule);'));
+  assert.ok(!rail.body.includes('position: absolute;'), 'the rail is no longer an overlay');
+  assert.ok(!rail.body.includes('z-index:'), 'the rail carries no stacking level');
+  assert.ok(!rail.body.includes('pointer-events: none;'), 'the rail itself takes input');
+  const collapsed = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane-dock.is-collapsed .sw-taskpane`,
+  );
+  assert.ok(collapsed, 'the collapsed rail rule exists');
+  assert.ok(collapsed.body.includes('flex-basis: 24px;'), 'the collapsed dock leaves only the toggle');
+  assert.ok(collapsed.body.includes('width: 24px;'));
   const button = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__button`);
   assert.ok(button, 'the button rule exists');
-  assert.ok(button.body.includes('pointer-events: auto;'), 'only the buttons take input');
+  assert.ok(button.body.includes('width: 100%;'));
   assert.ok(button.body.includes('height: 28px;'));
+  assert.ok(!button.body.includes('pointer-events: none;'), 'the buttons stay clickable');
   assert.ok(clean.includes(':focus-visible'));
   assert.ok(clean.includes('outline: 1px solid var(--focus);'));
   const active = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__button.is-active`);
   assert.ok(active, 'the active state is styled');
-  const collapsed = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane.is-collapsed`);
-  assert.ok(collapsed, 'the collapsed bar rule exists');
-  assert.ok(collapsed.body.includes('width: 24px;'), 'the collapsed bar leaves only the toggle');
   const entries = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__entries`);
   assert.ok(entries, 'the entries wrapper rule exists');
   assert.ok(entries.body.includes('display: flex;'));
   assert.ok(entries.body.includes('flex-direction: column;'));
   assert.ok(entries.body.includes('gap: 2px;'));
-  // The drawer sits left of the strip, below the heads-up row, above the cube
-  // layer (6) and below the palette layer (10), and scrolls only its body.
+  // The drawer is a real flex column to the right of the rail; it takes layout
+  // width instead of overlaying the drawing area, and scrolls only its body.
   const drawer = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer`);
   assert.ok(drawer, 'the drawer rule exists');
-  assert.ok(drawer.body.includes('position: absolute;'));
-  assert.ok(drawer.body.includes('top: 56px;'));
-  assert.ok(drawer.body.includes('right: 34px;'), 'the drawer clears the 34px icon strip');
-  assert.ok(drawer.body.includes('z-index: 8;'), 'above the ViewCube layer and below the palette layer');
+  assert.ok(drawer.body.includes('flex: 0 0 350px;'), 'the drawer takes 350px of layout width');
   assert.ok(drawer.body.includes('width: 350px;'), 'the drawer matches the measured 350px content panel');
+  assert.ok(drawer.body.includes('min-width: 0;'));
+  assert.ok(drawer.body.includes('min-height: 0;'));
+  assert.ok(drawer.body.includes('display: flex;'));
+  assert.ok(drawer.body.includes('flex-direction: column;'));
   assert.ok(!drawer.body.includes('width: 260px;'), 'the old 260px width is gone');
-  assert.ok(drawer.body.includes('max-width: calc(100% - 60px);'), 'a narrow drawing area still fits the drawer');
-  assert.ok(drawer.body.includes('max-height: calc(100% - 112px);'));
-  assert.ok(drawer.body.includes('pointer-events: auto;'), 'the drawer itself takes input');
+  assert.ok(drawer.body.includes('max-width: calc(100vw - 60px);'), 'a narrow window still fits the drawer');
   assert.ok(drawer.body.includes('overflow: hidden;'));
+  assert.ok(!drawer.body.includes('position: absolute;'), 'the drawer is no longer an overlay');
+  assert.ok(!drawer.body.includes('right: 34px;'), 'the old overlay offset is gone');
+  assert.ok(!drawer.body.includes('top: 56px;'), 'the old overlay top offset is gone');
+  assert.ok(!drawer.body.includes('max-height: calc(100% - 112px);'), 'the old overlay cap is gone');
+  assert.ok(!drawer.body.includes('z-index: 8;'), 'the drawer carries no stacking level');
+  assert.ok(!drawer.body.includes('pointer-events: auto;'), 'the drawer is ordinary in-flow DOM');
   const drawerHead = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-head`);
   assert.ok(drawerHead, 'the drawer header rule exists');
   assert.ok(drawerHead.body.includes('display: flex;'));
@@ -533,9 +593,13 @@ test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and lay
   ]) {
     assert.ok(selector.includes('.sw-taskpane__drawer'), `${selector} stays drawer-scoped`);
   }
-  // Overlay-only: the partition keeps its layout and the shared geometry is untouched.
+  // In-flow dock: the native partition layout is untouched and the shared
+  // palette layer keeps its own stacking.
   assert.ok(!clean.includes('.native-input'), 'the native input layout is untouched');
   assert.ok(!clean.includes('position: fixed'), 'the drawer stays inside the drawing area');
+  assert.ok(!clean.includes('.palette-layer'), 'the shared palette layer is untouched');
+  assert.ok(!clean.includes('position: absolute'), 'nothing in the task pane overlays the drawing');
+  assert.ok(!clean.includes('z-index:'), 'the task pane no longer sets a stacking level');
   // Self-contained: no brand, external asset, working note or shared geometry.
   assert.doesNotMatch(
     clean,
@@ -546,7 +610,6 @@ test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and lay
     /https?:|@media|@font-face|@keyframes|\b(cad_|runCommand|dispatchEvent|addEventListener|onclick)\b/,
   );
   assert.ok(!clean.includes('--ribbon-h'), 'shared ribbon geometry stays with the shell');
-  assert.ok(!clean.includes('--navrail-w'), 'the overlay never takes the navigation column');
 });
 
 test('both catalogs carry the Task Pane labels, the collapse keys and the shared close key', async () => {
