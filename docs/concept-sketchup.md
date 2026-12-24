@@ -1165,3 +1165,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Materials 搜索真实宿主验证（无源码改动）**：打开 12 材质合成夹具，在材质托盘输入
   `Red` 后真实宿主返回 filtered=[Red]、before 12 项；截图确认搜索框 Red+清除按钮、tile
   网格仅 Red 一个，原托盘控件布局正常。合成 DOM 输入/截图非真实键鼠/像素验收。
+
+### 6.84 第八十五轮（2026-12-24）
+
+- **GPU 设置真实宿主写入验证（无源码改动）**：取消勾选“禁用 GPU 存储”后预算行出现，
+  输入 60 并确定 → `cad_settings` 读回 `gpuStorageDisabled=false`/
+  `gpuBudgetPercent=60`；host IPC 恢复 true/80 读回。合成 DOM 非真实键鼠，恢复非 UI 路径，
+  未测真实 GPU re-attach。
