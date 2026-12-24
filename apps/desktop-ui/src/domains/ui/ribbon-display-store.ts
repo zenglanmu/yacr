@@ -80,7 +80,7 @@ export function toggleLargeButtons(): void {
   publish({ ...snapshot, largeButtonsWithText: !snapshot.largeButtonsWithText });
 }
 
-/** Restore the session defaults (test/reset seam; not called by the UI). */
+/** Restore the session defaults; the CommandManager reset row calls this. */
 export function resetRibbonDisplayState(): void {
   snapshot = DEFAULT_SNAPSHOT;
   for (const listener of [...LISTENERS]) listener();

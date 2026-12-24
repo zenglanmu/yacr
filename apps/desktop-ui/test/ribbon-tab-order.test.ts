@@ -222,20 +222,25 @@ test('the band builds one ordered real-tab list and uses it for every tab surfac
   assert.ok(source.includes("const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];"), 'the existing active fallback is kept');
 });
 
-test('the context menu keeps visibility, order and button-display sections in that order', async () => {
+test('the context menu keeps visibility, order, button-display and reset sections in that order', async () => {
   const source = await readModule(BAND);
   const visibilityAt = source.indexOf("id: 'ribbon-tab-visibility'");
   const orderAt = source.indexOf("id: 'ribbon-tab-order'");
   const displayAt = source.indexOf("id: 'ribbon-button-display'");
-  assert.ok(visibilityAt >= 0 && orderAt >= 0 && displayAt >= 0, 'all three sections exist');
-  assert.ok(visibilityAt < orderAt && orderAt < displayAt, 'visibility → order → button display');
+  const resetAt = source.indexOf("id: 'ribbon-tab-reset'");
+  assert.ok(visibilityAt >= 0 && orderAt >= 0 && displayAt >= 0 && resetAt >= 0, 'all four sections exist');
+  assert.ok(visibilityAt < orderAt && orderAt < displayAt && displayAt < resetAt, 'visibility → order → button display → reset');
   assert.ok(
     source.includes("{ id: 'ribbon-tab-order', items: ribbonTabOrderItems(realTabs, tabOrder, tabMenu.tabId) }"),
     'the order section is built from the right-clicked tab and the ordered list',
   );
+  assert.ok(
+    source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] }"),
+    'the reset section is built from the whole display snapshot and follows button display',
+  );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'exactly three sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 3, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'exactly four sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 4, 'each section carries its own item list');
   assert.ok(source.includes('{below && tabMenu ? ('), 'the order rows are below-placement only');
   assert.ok(source.includes('setTabMenu({ x: event.clientX, y: event.clientY, tabId: entry.id });'), 'right-click remembers the tab id');
   assert.equal((source.match(/onContextMenu=/g) ?? []).length, 1, 'still one tab handler template');

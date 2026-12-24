@@ -117,7 +117,11 @@ test('the tab menu adds a button-display section with one checkable large-button
   );
   assert.ok(
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
-    'the visibility section stays first and the button-display section stays last',
+    'the visibility section stays first and the button-display section precedes reset',
+  );
+  assert.ok(
+    source.indexOf("id: 'ribbon-button-display'") < source.indexOf("id: 'ribbon-tab-reset'"),
+    'the reset section follows button display',
   );
 
   const on = ribbonLargeButtonsItem(true);
@@ -153,8 +157,12 @@ test('the visibility section appends the show-all recovery row after the real ta
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
     'the visibility section (now with show all) still precedes the button-display section',
   );
+  assert.ok(
+    source.indexOf("id: 'ribbon-button-display'") < source.indexOf("id: 'ribbon-tab-reset'"),
+    'the reset section follows button display',
+  );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'show all adds no section of its own');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'show all adds no section of its own; reset adds the fourth');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'));
@@ -194,11 +202,12 @@ test('running the toggle flips session state, closes the menu and keeps visibili
     false,
     'closing the menu never resets the chosen display mode',
   );
-  assert.equal(
-    source.includes('resetRibbonDisplayState'),
-    false,
-    'the band never resets the session display state on its own',
-  );
+  const resetBranch = between(run, 'if (item.id === RIBBON_TAB_RESET_ITEM_ID) {', 'return;');
+  assert.ok(resetBranch.includes('resetRibbonDisplayState();'), 'the reset row restores the session display state');
+  assert.ok(resetBranch.includes('setTabMenu(null);'), 'the reset row closes the menu');
+  assert.equal(resetBranch.includes('setActiveId'), false, 'reset keeps the active tab');
+  assert.equal(source.split('resetRibbonDisplayState()').length - 1, 1, 'the band calls reset exactly once, from the reset row');
+  assert.equal(between(source, 'onDismiss=', '})').includes('resetRibbonDisplayState'), false, 'closing the menu never resets');
   // The menu row and the root class read the same state, so reopening the menu
   // shows the current check state and the band keeps the current layout.
   assert.ok(source.includes('ribbonLargeButtonsItem(largeButtonsWithText)'));

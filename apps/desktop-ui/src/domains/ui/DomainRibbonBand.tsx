@@ -33,6 +33,7 @@ import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
 import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';
 import {
+  resetRibbonDisplayState,
   ribbonDisplaySnapshot,
   setHiddenIds,
   setTabOrder,
@@ -45,6 +46,7 @@ import {
   ribbonTabOrderDirection,
   ribbonTabOrderItems,
 } from './ribbon-tab-order.ts';
+import { RIBBON_TAB_RESET_ITEM_ID, ribbonResetItem } from './ribbon-tab-reset.ts';
 import {
   RIBBON_LARGE_BUTTONS_ITEM_ID,
   RIBBON_SHOW_ALL_TABS_ITEM_ID,
@@ -229,6 +231,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
               { id: 'ribbon-tab-visibility', items: [...ribbonTabVisibilityItems(realTabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)] },
               { id: 'ribbon-tab-order', items: ribbonTabOrderItems(realTabs, tabOrder, tabMenu.tabId) },
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
+              { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] },
             ],
           }}
           anchor={tabMenu}
@@ -247,6 +250,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             }
             if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {
               setHiddenIds(new Set<string>());
+              setTabMenu(null);
+              return;
+            }
+            if (item.id === RIBBON_TAB_RESET_ITEM_ID) {
+              resetRibbonDisplayState();
               setTabMenu(null);
               return;
             }

@@ -183,20 +183,28 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
   assert.ok(
     source.includes("id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)]"),
-    'the same menu carries the large-buttons-with-text toggle as its last section',
+    'the same menu carries the large-buttons-with-text toggle in its button-display section',
   );
   assert.ok(
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
-    'the visibility section stays first and the button-display section last',
+    'the visibility section stays first and precedes the button-display section',
   );
   assert.ok(
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-tab-order'")
       && source.indexOf("id: 'ribbon-tab-order'") < source.indexOf("id: 'ribbon-button-display'"),
     'the order section sits between visibility and button display',
   );
+  assert.ok(
+    source.indexOf("id: 'ribbon-button-display'") < source.indexOf("id: 'ribbon-tab-reset'"),
+    'the reset section follows button display',
+  );
+  assert.ok(
+    source.includes("id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)]"),
+    'the reset section carries the reset row built from the display snapshot',
+  );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'the menu has exactly three sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 3, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'the menu has exactly four sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 4, 'each section carries its own item list');
   assert.ok(source.includes('{below && tabMenu ? ('), 'the shared menu is rendered only for the below placement');
   assert.ok(source.includes('anchor={tabMenu}'));
 });
@@ -327,12 +335,13 @@ test('the context menu appends show all after the tab rows and clears store stat
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
   assert.ok(source.includes("id: 'ribbon-button-display'"));
   assert.ok(
-    source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
-    'visibility stays the first section and button display the last',
+    source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'")
+      && source.indexOf("id: 'ribbon-button-display'") < source.indexOf("id: 'ribbon-tab-reset'"),
+    'visibility stays first, button display follows, and reset is last',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'still exactly three sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 3, 'each section still carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'still exactly four sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 4, 'each section still carries its own item list');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'), 'the action is matched by its stable id');
@@ -366,7 +375,8 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
   const order = await readModule('domains/ui/ribbon-tab-order.ts');
   const store = await readModule('domains/ui/ribbon-display-store.ts');
-  for (const [label, source] of [['band', band], ['visibility', visibility], ['order', order], ['store', store]]) {
+  const reset = await readModule('domains/ui/ribbon-tab-reset.ts');
+  for (const [label, source] of [['band', band], ['visibility', visibility], ['order', order], ['store', store], ['reset', reset]]) {
     for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command']) {
       assert.equal(source.includes(token), false, `${label} must not add ${token}`);
     }
@@ -374,6 +384,7 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   assert.ok(visibility.includes('command: null'), 'menu rows carry no command');
   for (const key of [
     'ribbon.pending.unavailable',
+    'ribbon.reset_commandmanager',
     'ribbon.show_all_tabs',
     'ribbon.tabs_label',
     'ribbon.use_large_buttons_text',
@@ -388,12 +399,14 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   }
   assert.equal((await readCatalog('zh-CN'))['ribbon.show_all_tabs'], '显示全部页签');
   assert.equal((await readCatalog('en'))['ribbon.show_all_tabs'], 'Show All Tabs');
+  assert.equal((await readCatalog('zh-CN'))['ribbon.reset_commandmanager'], '恢复默认页签设置');
+  assert.equal((await readCatalog('en'))['ribbon.reset_commandmanager'], 'Reset Tab Layout to Default');
   assert.equal((await readCatalog('zh-CN'))['ribbon.move_tab_left'], '向左移动页签');
   assert.equal((await readCatalog('zh-CN'))['ribbon.move_tab_right'], '向右移动页签');
   assert.equal((await readCatalog('en'))['ribbon.move_tab_left'], 'Move Tab Left');
   assert.equal((await readCatalog('en'))['ribbon.move_tab_right'], 'Move Tab Right');
   const keys = new Set<string>();
-  for (const source of [band, visibility, order]) {
+  for (const source of [band, visibility, order, reset]) {
     for (const match of source.matchAll(/'ribbon\.[a-zA-Z0-9_.]+'/g)) {
       keys.add(match[0].slice(1, -1));
     }
@@ -404,6 +417,7 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
       'ribbon.move_tab_left',
       'ribbon.move_tab_right',
       'ribbon.pending.unavailable',
+      'ribbon.reset_commandmanager',
       'ribbon.show_all_tabs',
       'ribbon.tabs_label',
       'ribbon.use_large_buttons_text',

@@ -983,6 +983,7 @@
   "ribbon.menubar_label": "功能区菜单栏",
   "ribbon.variants": "{name} 选项",
   "ribbon.use_large_buttons_text": "使用大按钮带文字",
+  "ribbon.reset_commandmanager": "恢复默认页签设置",
   "doctabs.label": "打开的图纸",
   "doctabs.close": "关闭图纸",
   "doctabs.start_unavailable": "未打开图纸时显示开始页",

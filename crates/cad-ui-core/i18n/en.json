@@ -983,6 +983,7 @@
   "ribbon.menubar_label": "Ribbon menu bar",
   "ribbon.variants": "{name} options",
   "ribbon.use_large_buttons_text": "Use Large Buttons with Text",
+  "ribbon.reset_commandmanager": "Reset Tab Layout to Default",
   "doctabs.label": "Open drawings",
   "doctabs.close": "Close drawing",
   "doctabs.start_unavailable": "Start is available when no drawing is open",
