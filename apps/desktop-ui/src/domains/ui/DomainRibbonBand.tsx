@@ -48,6 +48,8 @@ import {
   ribbonTabOrderItems,
 } from './ribbon-tab-order.ts';
 import { RIBBON_TAB_RESET_ITEM_ID, ribbonResetItem } from './ribbon-tab-reset.ts';
+import { RIBBON_CUSTOMIZE_ITEM_ID, ribbonCustomizeItem } from './ribbon-tab-customize.ts';
+import { CommandManagerCustomizeDialog } from './CommandManagerCustomizeDialog.tsx';
 import {
   RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID,
   RIBBON_LARGE_BUTTONS_ITEM_ID,
@@ -105,6 +107,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // The menu remembers which tab was right-clicked so Move Tab Left/Right
   // applies to that tab, not to whichever tab happens to be active.
   const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number; readonly tabId: string } | null>(null);
+  // The Customize dialog is a session editor over the same display store. It
+  // stays open when its Enable CommandManager box hides the band, so the box
+  // can be checked again without reopening the menu.
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const panelsRef = useRef<HTMLDivElement | null>(null);
   // The real tabs in the saved session order. Every rendered/cycled/menu tab
   // list below derives from this one sequence.
@@ -194,8 +200,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     };
   }, [commandManagerEnabled, openMenu]);
 
+  const customizeDialog = below && customizeOpen ? (
+    <CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />
+  ) : null;
   if (!active) return null;
-  if (!commandManagerEnabled) return null;
+  if (!commandManagerEnabled) return customizeDialog;
   const panels = offeredPanels(active.panels, shell.palettesAvailable);
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
@@ -242,6 +251,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : '', below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : ''].filter(Boolean).join(' ')}>
       {below ? band : tabStrip}
       {below ? tabStrip : band}
+      {customizeDialog}
       {below && tabMenu ? (
         <ContextMenu
           menu={{
@@ -250,6 +260,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
               { id: 'ribbon-tab-order', items: ribbonTabOrderItems(realTabs, tabOrder, tabMenu.tabId) },
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
               { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
+              { id: 'ribbon-customize', items: [ribbonCustomizeItem()] },
               { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] },
             ],
           }}
@@ -274,6 +285,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             }
             if (item.id === RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID) {
               toggleCommandManager();
+              setTabMenu(null);
+              return;
+            }
+            if (item.id === RIBBON_CUSTOMIZE_ITEM_ID) {
+              setCustomizeOpen(true);
               setTabMenu(null);
               return;
             }

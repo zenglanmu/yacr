@@ -185,11 +185,11 @@ test('the band hides only the below CommandManager, drops its listener and keeps
     'the Ctrl+Page listener is not registered while disabled',
   );
   assert.ok(
-    source.includes('if (!commandManagerEnabled) return null;'),
-    'a disabled CommandManager renders no ribbon',
+    source.includes('if (!commandManagerEnabled) return customizeDialog;'),
+    'a disabled CommandManager renders no ribbon but keeps the Customize dialog',
   );
   assert.ok(
-    source.indexOf('if (!active) return null;') < source.indexOf('if (!commandManagerEnabled) return null;'),
+    source.indexOf('if (!active) return null;') < source.indexOf('if (!commandManagerEnabled) return customizeDialog;'),
     'both render guards sit after all hooks',
   );
   assert.ok(

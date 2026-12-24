@@ -985,6 +985,7 @@
   "ribbon.use_large_buttons_text": "使用大按钮带文字",
   "ribbon.enable_commandmanager": "启用 CommandManager",
   "ribbon.reset_commandmanager": "恢复默认页签设置",
+  "ribbon.customize_commandmanager": "自定义 CommandManager...",
   "doctabs.label": "打开的图纸",
   "doctabs.close": "关闭图纸",
   "doctabs.start_unavailable": "未打开图纸时显示开始页",

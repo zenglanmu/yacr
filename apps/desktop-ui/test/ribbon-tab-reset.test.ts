@@ -178,8 +178,8 @@ test('the band appends reset after button display and runs the store reset from 
     'the reset section is built from the whole display snapshot',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 5, 'exactly five sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 5, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 6, 'exactly six sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 6, 'each section carries its own item list');
   assert.ok(
     source.includes("{ id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] }"),
     'the enable row section reads the whole snapshot',

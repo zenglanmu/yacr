@@ -1,8 +1,9 @@
 // CommandManager display preferences: chrome-local session state.
 //
-// The mechanical CommandManager's right-click menu owns four session-only
-// choices: whether the CommandManager band is enabled, which tabs are hidden,
-// the order of the tab strip and whether large buttons show their text. All are
+// The mechanical CommandManager's right-click menu and its Customize dialog
+// own four session-only choices: whether the CommandManager band is enabled,
+// which tabs are hidden, the order of the tab strip and whether large buttons
+// show their text. All are
 // presentation state: not a document property, not a command, never persisted
 // to browser storage and never sent over IPC. The band used to keep them in
 // component state, so switching domain or remounting the band reset them
@@ -82,6 +83,19 @@ export function setTabOrder(next: readonly string[]): void {
 /** Flip the large-buttons-with-text mode; the hidden set is carried over. */
 export function toggleLargeButtons(): void {
   publish({ ...snapshot, largeButtonsWithText: !snapshot.largeButtonsWithText });
+}
+
+/**
+ * Show or hide the CommandManager band explicitly.
+ *
+ * The Customize dialog's "Enable CommandManager" checkbox sets the state from
+ * its checked value so it can hide the band and show it again without losing
+ * the dialog. Repeating the current state publishes nothing. The tab layout
+ * choices carry over unchanged, as in `toggleCommandManager`.
+ */
+export function setCommandManagerEnabled(enabled: boolean): void {
+  if (snapshot.enabled === enabled) return;
+  publish({ ...snapshot, enabled });
 }
 
 /**

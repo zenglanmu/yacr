@@ -229,7 +229,7 @@ test('the context menu keeps visibility, order, button-display, commandmanager a
   const displayAt = source.indexOf("id: 'ribbon-button-display'");
   const commandManagerAt = source.indexOf("id: 'ribbon-commandmanager'");
   const resetAt = source.indexOf("id: 'ribbon-tab-reset'");
-  assert.ok(visibilityAt >= 0 && orderAt >= 0 && displayAt >= 0 && commandManagerAt >= 0 && resetAt >= 0, 'all five sections exist');
+  assert.ok(visibilityAt >= 0 && orderAt >= 0 && displayAt >= 0 && commandManagerAt >= 0 && resetAt >= 0, 'all existing sections exist');
   assert.ok(commandManagerAt > displayAt, 'the CommandManager switch follows button display');
   assert.ok(visibilityAt < orderAt && orderAt < displayAt && displayAt < commandManagerAt && commandManagerAt < resetAt, 'visibility → order → button display → commandmanager → reset');
   assert.ok(
@@ -241,8 +241,8 @@ test('the context menu keeps visibility, order, button-display, commandmanager a
     'the reset section is built from the whole display snapshot and follows button display',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 5, 'exactly five sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 5, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 6, 'exactly six sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 6, 'each section carries its own item list');
   assert.ok(source.includes('{below && tabMenu ? ('), 'the order rows are below-placement only');
   assert.ok(source.includes('setTabMenu({ x: event.clientX, y: event.clientY, tabId: entry.id });'), 'right-click remembers the tab id');
   assert.equal((source.match(/onContextMenu=/g) ?? []).length, 1, 'still one tab handler template');
