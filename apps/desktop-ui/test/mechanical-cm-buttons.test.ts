@@ -6,10 +6,15 @@
 // not a command and not stored anywhere. The pure row helper is imported
 // directly; the TSX wiring and stylesheet are source-level contracts because
 // the Node test runner has no JSX loader.
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
+import {
+  ribbonDisplaySnapshot,
+  resetRibbonDisplayState,
+  toggleLargeButtons,
+} from '../src/domains/ui/ribbon-display-store.ts';
 import {
   RIBBON_LARGE_BUTTONS_ITEM_ID,
   RIBBON_LARGE_BUTTONS_KEY,
@@ -18,6 +23,7 @@ import {
 
 const BAND_TSX = 'domains/ui/DomainRibbonBand.tsx';
 const VISIBILITY = 'domains/ui/ribbon-tab-visibility.ts';
+const STORE = 'domains/ui/ribbon-display-store.ts';
 const CSS = 'domains/mechanical/mechanical-chrome.css';
 const SCOPE = ':root[data-domain="mechanical"]';
 const BELOW = `${SCOPE} .domain-ribbon--tabs-below`;
@@ -59,11 +65,32 @@ function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
+beforeEach(() => resetRibbonDisplayState());
+
 test('large buttons with text are the default and the compact class is below-only', async () => {
   const source = await readModule(BAND_TSX);
-  assert.ok(
-    source.includes('const [largeButtonsWithText, setLargeButtonsWithText] = useState(true);'),
+  const store = await readModule(STORE);
+  assert.equal(
+    ribbonDisplaySnapshot().largeButtonsWithText,
+    true,
     'the official mode starts checked (large buttons with text)',
+  );
+  assert.ok(
+    store.includes('largeButtonsWithText: true'),
+    'the shared session store defaults to the large button + label layout',
+  );
+  assert.ok(
+    source.includes('const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);'),
+    'the band reads the shared session store through useSyncExternalStore',
+  );
+  assert.ok(
+    source.includes('const largeButtonsWithText = ribbonDisplay.largeButtonsWithText;'),
+    'the large-button mode is derived from the store snapshot',
+  );
+  assert.equal(
+    source.includes('const [largeButtonsWithText, setLargeButtonsWithText] = useState(true);'),
+    false,
+    'the band keeps no local large-button state',
   );
   assert.ok(
     source.includes("below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : ''"),
@@ -114,7 +141,8 @@ test('running the toggle flips session state, closes the menu and keeps visibili
   const source = await readModule(BAND_TSX);
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_LARGE_BUTTONS_ITEM_ID) {'));
-  assert.ok(run.includes('setLargeButtonsWithText(current => !current);'), 'the toggle flips the boolean');
+  assert.ok(run.includes('toggleLargeButtons();'), 'the toggle writes the shared session store');
+  assert.equal(run.includes('setLargeButtonsWithText'), false, 'the toggle no longer writes component-local state');
   assert.ok(run.includes('setTabMenu(null);'), 'the menu closes after the toggle');
   assert.ok(run.includes('return;'), 'the toggle does not fall through to visibility');
   assert.ok(run.includes('const id = ribbonTabIdFromVisibilityItemId(item.id);'), 'visibility rows still map by prefix');
@@ -122,14 +150,34 @@ test('running the toggle flips session state, closes the menu and keeps visibili
   assert.ok(run.includes('if (next !== null) setHiddenIds(next);'));
   assert.ok(source.includes('onDismiss={() => setTabMenu(null)}'));
   assert.equal(
-    source.includes('setLargeButtonsWithText(true)'),
+    run.includes('toggleLargeButtons(true)'),
     false,
     'closing the menu never resets the chosen display mode',
+  );
+  assert.equal(
+    source.includes('resetRibbonDisplayState'),
+    false,
+    'the band never resets the session display state on its own',
   );
   // The menu row and the root class read the same state, so reopening the menu
   // shows the current check state and the band keeps the current layout.
   assert.ok(source.includes('ribbonLargeButtonsItem(largeButtonsWithText)'));
   assert.ok(source.includes('below && !largeButtonsWithText ?'));
+});
+
+test('the large-buttons choice survives a band remount through the shared session store', () => {
+  assert.equal(ribbonDisplaySnapshot().largeButtonsWithText, true);
+  toggleLargeButtons();
+  // A newly mounted band re-reads the store snapshot instead of initialising
+  // component-local state, so the session choice is still compact.
+  const remounted = ribbonDisplaySnapshot();
+  assert.equal(remounted.largeButtonsWithText, false);
+  assert.equal(ribbonLargeButtonsItem(remounted.largeButtonsWithText).checked, false);
+  assert.equal(ribbonLargeButtonsItem(remounted.largeButtonsWithText).command, null);
+  // A later toggle publishes a fresh snapshot and leaves the old one alone.
+  toggleLargeButtons();
+  assert.equal(remounted.largeButtonsWithText, false, 'the earlier snapshot is unchanged');
+  assert.equal(ribbonDisplaySnapshot().largeButtonsWithText, true);
 });
 
 test('the toggle is reachable only from the below-placed CommandManager', async () => {
@@ -215,7 +263,8 @@ test('compact mode stays presentation-only with no brand, asset, command or stor
 
   const band = await readModule(BAND_TSX);
   const visibility = await readModule(VISIBILITY);
-  for (const [label, source] of [['band', band], ['visibility', visibility]]) {
+  const store = await readModule(STORE);
+  for (const [label, source] of [['band', band], ['visibility', visibility], ['store', store]]) {
     for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command']) {
       assert.equal(source.includes(token), false, `${label} must not add ${token}`);
     }
@@ -247,11 +296,13 @@ test('the stylesheet, band, visibility rules and this suite stay within the file
   const css = await readModule(CSS);
   const band = await readModule(BAND_TSX);
   const visibility = await readModule(VISIBILITY);
+  const store = await readModule(STORE);
   const suite = await readFile(new URL(import.meta.url), 'utf8');
   for (const [label, text] of [
     ['mechanical-chrome.css', css],
     ['DomainRibbonBand.tsx', band],
     ['ribbon-tab-visibility.ts', visibility],
+    ['ribbon-display-store.ts', store],
     ['this suite', suite],
   ]) {
     const lines = physicalLines(text);

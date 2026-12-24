@@ -18,7 +18,7 @@
 // keep the tab strip **above** the panel band, while the mechanical
 // CommandManager puts it **below** the band (its File lives on the menu bar,
 // not in the tab strip). Both placements render the same tablist element.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import {
@@ -32,6 +32,12 @@ import { ribbonCueReserve } from '../../ribbon/ribbon-overflow.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
 import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';
+import {
+  ribbonDisplaySnapshot,
+  setHiddenIds,
+  subscribeRibbonDisplay,
+  toggleLargeButtons,
+} from './ribbon-display-store.ts';
 import {
   RIBBON_LARGE_BUTTONS_ITEM_ID,
   ribbonLargeButtonsItem,
@@ -51,25 +57,30 @@ export interface DomainRibbonBandProps {
   readonly tabsPosition?: DomainRibbonTabsPosition;
 }
 
+/** Above-placed bands ignore the mechanical CommandManager's stored hidden set. */
+const EMPTY_HIDDEN: ReadonlySet<string> = new Set<string>();
+
 export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonBandProps) {
   const { t, locale } = useI18n();
   const shell = useShell();
+  const below = tabsPosition === 'below';
   // Open on the first non-accented tab. The accented tab is the reference's
   // File/application menu (`mechanical` no longer has one: its File is on the
   // menu bar), and the drafting ribbon likewise opens on `home` rather than
   // `file`: a band whose default view is a file menu hides the work.
   const [activeId, setActiveId] = useState(() => (tabs.find(entry => !entry.accent) ?? tabs[0])?.id ?? '');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  // CommandManager tab visibility is session presentation state (the official
-  // right-click Tabs list): never a document property, command or stored value.
-  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set<string>());
-  // The official right-click "Use Large Buttons with Text" toggle is likewise
-  // session presentation state. It defaults to the large button + label layout
-  // and is independent of which tabs are hidden.
-  const [largeButtonsWithText, setLargeButtonsWithText] = useState(true);
+  // CommandManager tab visibility and the large-buttons-with-text mode are
+  // session presentation state (the official right-click Tabs list and display
+  // toggle). The shared store keeps the choice across a domain switch or a
+  // band remount for this session: never a document property, command or
+  // stored value. Only the below-placed mechanical CommandManager renders these
+  // choices; above-placed bands ignore the stored hidden set and compact mode.
+  const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
+  const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;
+  const largeButtonsWithText = ribbonDisplay.largeButtonsWithText;
   const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const panelsRef = useRef<HTMLDivElement | null>(null);
-  const below = tabsPosition === 'below';
   // Hidden tabs leave the strip but stay in the Tabs menu. A layout/plugin
   // change can theoretically shrink the real set to hidden tabs only; showing
   // the real tabs then keeps the band non-empty instead of hiding everything.
@@ -204,7 +215,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
           anchor={tabMenu}
           onRun={item => {
             if (item.id === RIBBON_LARGE_BUTTONS_ITEM_ID) {
-              setLargeButtonsWithText(current => !current);
+              toggleLargeButtons();
               setTabMenu(null);
               return;
             }

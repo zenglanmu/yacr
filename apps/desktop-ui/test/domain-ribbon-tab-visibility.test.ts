@@ -4,10 +4,15 @@
 // choosing Tabs to check or clear which tabs are shown. The pure rules are
 // imported directly; the band's menu wiring is a source-level contract because
 // the Node test runner has no JSX loader.
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import {
+  ribbonDisplaySnapshot,
+  resetRibbonDisplayState,
+  setHiddenIds,
+} from '../src/domains/ui/ribbon-display-store.ts';
 import {
   RIBBON_TAB_VISIBILITY_PENDING_KEY,
   RIBBON_TAB_VISIBILITY_PREFIX,
@@ -19,6 +24,8 @@ import {
 } from '../src/domains/ui/ribbon-tab-visibility.ts';
 
 const ids = MECHANICAL_RIBBON_TABS.map(tab => tab.id);
+
+beforeEach(() => resetRibbonDisplayState());
 
 function between(source: string, start: string, end: string): string {
   const from = source.indexOf(start);
@@ -150,7 +157,23 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
   assert.ok(handler.includes('setTabMenu({ x: event.clientX, y: event.clientY });'), 'the anchor is the viewport press');
   assert.equal(handler.includes('setActiveId'), false, 'right-click opens the menu without changing the active tab');
 
-  assert.ok(source.includes("const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set<string>());"));
+  assert.equal(
+    source.includes("const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set<string>());"),
+    false,
+    'tab visibility is no longer component-local state',
+  );
+  assert.ok(source.includes("from './ribbon-display-store.ts';"), 'the band imports the shared ribbon display store');
+  for (const name of ['ribbonDisplaySnapshot', 'setHiddenIds', 'subscribeRibbonDisplay']) {
+    assert.ok(source.includes(name), `the band uses ${name}`);
+  }
+  assert.ok(
+    source.includes('const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);'),
+    'the band subscribes to the shared store with useSyncExternalStore',
+  );
+  assert.ok(
+    source.includes('const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;'),
+    'only the below-placed CommandManager renders the stored hidden set',
+  );
   assert.ok(source.includes("const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);"));
   assert.ok(source.includes('ribbonTabVisibilityItems(tabs, hiddenIds)'), 'the menu walks real tabs, not only visible ones');
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
@@ -199,10 +222,35 @@ test('menu rows toggle session visibility, close, and fall back / cycle over vis
   assert.ok(source.includes('}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);'));
 });
 
+test('tab visibility survives a band remount through the shared session store', () => {
+  const hidden = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, ribbonDisplaySnapshot().hiddenIds, ids[2]);
+  assert.ok(hidden);
+  setHiddenIds(hidden);
+
+  // A remounted band reads the store snapshot again (no component state to
+  // lose), so the same tab stays hidden and the menu still lists every tab.
+  const remounted = ribbonDisplaySnapshot();
+  assert.deepEqual([...remounted.hiddenIds], [ids[2]]);
+  assert.deepEqual(
+    visibleRibbonTabs(MECHANICAL_RIBBON_TABS, remounted.hiddenIds).map(tab => tab.id),
+    ids.filter(id => id !== ids[2]),
+  );
+  const rows = ribbonTabVisibilityItems(MECHANICAL_RIBBON_TABS, remounted.hiddenIds);
+  assert.equal(rows.length, MECHANICAL_RIBBON_TABS.length);
+  assert.equal(rows[2].checked, false, 'the hidden tab stays unchecked in the menu');
+  assert.equal(rows[0].checked, true);
+
+  const shown = toggleRibbonTabVisibility(MECHANICAL_RIBBON_TABS, ribbonDisplaySnapshot().hiddenIds, ids[2]);
+  assert.ok(shown);
+  setHiddenIds(shown);
+  assert.equal(ribbonDisplaySnapshot().hiddenIds.size, 0, 'showing the tab again clears the stored hidden set');
+});
+
 test('tab visibility adds no command, IPC or storage; the menu references only catalog keys', async () => {
   const band = await readModule('domains/ui/DomainRibbonBand.tsx');
   const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
-  for (const [label, source] of [['band', band], ['visibility', visibility]]) {
+  const store = await readModule('domains/ui/ribbon-display-store.ts');
+  for (const [label, source] of [['band', band], ['visibility', visibility], ['store', store]]) {
     for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command']) {
       assert.equal(source.includes(token), false, `${label} must not add ${token}`);
     }

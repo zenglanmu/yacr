@@ -103,10 +103,38 @@ test('the chord only claims the key when a real tab changes', async () => {
   assert.ok(source.includes("visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? ''"));
 });
 
+test('the chord cycles over the shared visibility snapshot, not component state', async () => {
+  const source = await readModule('domains/ui/DomainRibbonBand.tsx');
+  const store = await readModule('domains/ui/ribbon-display-store.ts');
+  assert.ok(
+    source.includes('const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);'),
+    'the band reads the shared session display store',
+  );
+  assert.ok(
+    source.includes('const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;'),
+    'the keyboard cycle uses the same store-derived visible tabs',
+  );
+  assert.equal(
+    source.includes('const [hiddenIds, setHiddenIds] = useState'),
+    false,
+    'the band keeps no local hidden-tab state',
+  );
+  for (const name of [
+    'ribbonDisplaySnapshot',
+    'subscribeRibbonDisplay',
+    'setHiddenIds',
+    'toggleLargeButtons',
+    'resetRibbonDisplayState',
+  ]) {
+    assert.ok(store.includes(`export function ${name}`), `the store exports ${name}`);
+  }
+});
+
 test('the shortcut is band-local: no command, IPC or storage side effects', async () => {
   const band = await readModule('domains/ui/DomainRibbonBand.tsx');
   const cycle = await readModule('domains/ui/ribbon-tab-cycle.ts');
-  for (const [label, source] of [['band', band], ['cycle', cycle]]) {
+  const store = await readModule('domains/ui/ribbon-display-store.ts');
+  for (const [label, source] of [['band', band], ['cycle', cycle], ['store', store]]) {
     for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_']) {
       assert.equal(source.includes(token), false, `${label} must not add ${token}`);
     }
