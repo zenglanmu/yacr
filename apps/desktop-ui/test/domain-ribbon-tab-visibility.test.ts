@@ -203,8 +203,8 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
     'the reset section carries the reset row built from the display snapshot',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'the menu has exactly four sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 4, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 5, 'the menu has exactly five sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 5, 'each section carries its own item list');
   assert.ok(source.includes('{below && tabMenu ? ('), 'the shared menu is rendered only for the below placement');
   assert.ok(source.includes('anchor={tabMenu}'));
 });
@@ -236,7 +236,7 @@ test('menu rows toggle session visibility, close, and fall back / cycle over vis
   assert.ok(source.includes("const currentId = visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? '';"));
   assert.ok(source.includes('const nextId = nextRibbonTabId(visibleTabs, currentId, direction);'));
   assert.ok(source.includes('if (tabMenu !== null) return;'));
-  assert.ok(source.includes('}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);'));
+  assert.ok(source.includes('}, [below, commandManagerEnabled, visibleTabs, activeId, shell.popupOpen, tabMenu]);'));
 });
 
 test('tab visibility survives a band remount through the shared session store', () => {
@@ -340,8 +340,8 @@ test('the context menu appends show all after the tab rows and clears store stat
     'visibility stays first, button display follows, and reset is last',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'still exactly four sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 4, 'each section still carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 5, 'still exactly five sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 5, 'each section still carries its own item list');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'), 'the action is matched by its stable id');
@@ -383,6 +383,7 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   }
   assert.ok(visibility.includes('command: null'), 'menu rows carry no command');
   for (const key of [
+    'ribbon.enable_commandmanager',
     'ribbon.pending.unavailable',
     'ribbon.reset_commandmanager',
     'ribbon.show_all_tabs',
@@ -414,6 +415,7 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   assert.deepEqual(
     [...keys].sort(),
     [
+      'ribbon.enable_commandmanager',
       'ribbon.move_tab_left',
       'ribbon.move_tab_right',
       'ribbon.pending.unavailable',

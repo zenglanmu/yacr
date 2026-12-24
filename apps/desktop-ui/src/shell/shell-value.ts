@@ -9,6 +9,7 @@ import { textEditOpenError } from '../popup/popup-textedit.ts';
 import { openPopup } from '../popup/popup.ts';
 import { openOptionsDialog } from '../options/open-options.ts';
 import { PANEL_ACTIONS } from '../chrome/panel-actions.ts';
+import { toggleCommandManager } from '../domains/ui/ribbon-display-store.ts';
 import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';
 import { requestImportCancel } from '../cad/cad-status.ts';
 import { submitStandardView } from '../cad/view3d.ts';
@@ -323,6 +324,10 @@ export function buildShellValue({
       else if (action === 'properties') openProperties();
       else if (PANEL_ACTIONS[action]) PANEL_ACTIONS[action]();
       else if (action === 'language') setLocale(value => (value === 'zh-CN' ? 'en' : 'zh-CN'));
+      // The mechanical View menu shows/hides the CommandManager even after the
+      // band itself is gone; the session store owns the transition and no CAD
+      // command is sent.
+      else if (action === 'commandManager') toggleCommandManager();
       // Dialogs are in-DOM overlays (ADR 0021 D1/D2). The host still owns the
       // modal gate and admission; `existing: true` means the same dialog is
       // already open, so there is nothing to do here and it is never a failure.

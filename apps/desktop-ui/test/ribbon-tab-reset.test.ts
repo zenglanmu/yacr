@@ -16,6 +16,7 @@ import {
   setHiddenIds,
   setTabOrder,
   subscribeRibbonDisplay,
+  toggleCommandManager,
   toggleLargeButtons,
 } from '../src/domains/ui/ribbon-display-store.ts';
 import {
@@ -84,13 +85,18 @@ test('ribbonResetItem is a command-free action disabled only at session defaults
   toggleLargeButtons();
   assert.equal(ribbonResetItem(ribbonDisplaySnapshot()).enabled, true, 'compact large-button mode enables the reset row');
   resetRibbonDisplayState();
+
+  toggleCommandManager();
+  assert.equal(ribbonResetItem(ribbonDisplaySnapshot()).enabled, true, 'a disabled CommandManager enables the reset row');
+  resetRibbonDisplayState();
   assert.equal(ribbonResetItem(ribbonDisplaySnapshot()).enabled, false, 'reset disables the row again');
 });
 
-test('resetRibbonDisplayState restores all three layout choices and notifies once', () => {
+test('resetRibbonDisplayState restores all four layout choices and notifies once', () => {
   setHiddenIds(new Set([ids[0], ids[2]]));
   setTabOrder([ids[2], ids[0], ...ids.filter(id => id !== ids[2] && id !== ids[0])]);
   toggleLargeButtons();
+  toggleCommandManager();
   const before = ribbonDisplaySnapshot();
   assert.equal(ribbonResetItem(before).enabled, true);
 
@@ -101,6 +107,7 @@ test('resetRibbonDisplayState restores all three layout choices and notifies onc
 
   assert.equal(calls, 1, 'reset publishes one notification');
   const after = ribbonDisplaySnapshot();
+  assert.equal(after.enabled, true, 'the CommandManager is enabled again');
   assert.equal(after.hiddenIds.size, 0, 'hidden tabs are cleared');
   assert.deepEqual(after.order, [], 'order returns to registration order');
   assert.equal(after.largeButtonsWithText, true, 'large buttons with text is restored');
@@ -160,18 +167,23 @@ test('the band appends reset after button display and runs the store reset from 
   const visibilityAt = source.indexOf("id: 'ribbon-tab-visibility'");
   const orderAt = source.indexOf("id: 'ribbon-tab-order'");
   const displayAt = source.indexOf("id: 'ribbon-button-display'");
+  const commandManagerAt = source.indexOf("id: 'ribbon-commandmanager'");
   const resetAt = source.indexOf("id: 'ribbon-tab-reset'");
   assert.ok(
-    visibilityAt >= 0 && orderAt > visibilityAt && displayAt > orderAt && resetAt > displayAt,
-    'visibility → order → button display → reset',
+    visibilityAt >= 0 && orderAt > visibilityAt && displayAt > orderAt && commandManagerAt > displayAt && resetAt > commandManagerAt,
+    'visibility → order → button display → commandmanager → reset',
   );
   assert.ok(
     source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] }"),
     'the reset section is built from the whole display snapshot',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'exactly four sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 4, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 5, 'exactly five sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 5, 'each section carries its own item list');
+  assert.ok(
+    source.includes("{ id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] }"),
+    'the enable row section reads the whole snapshot',
+  );
   assert.ok(source.includes('{below && tabMenu ? ('), 'the reset row is below-placement only');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
@@ -203,7 +215,7 @@ test('the band appends reset after button display and runs the store reset from 
   assert.ok(run.includes('const next = toggleRibbonTabVisibility(realTabs, hiddenIds, id);'));
   assert.ok(source.includes('if (tabMenu !== null) return;'), 'the open menu still owns the shortcut');
   assert.ok(source.includes('const nextId = nextRibbonTabId(visibleTabs, currentId, direction);'), 'Ctrl+Page cycling is untouched');
-  assert.ok(source.includes('}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);'), 'shortcut effect dependencies are intact');
+  assert.ok(source.includes('}, [below, commandManagerEnabled, visibleTabs, activeId, shell.popupOpen, tabMenu]);'), 'shortcut effect dependencies are intact');
 
   const handler = between(source, 'onContextMenu={event => {', '}}');
   assert.equal(handler.includes('resetRibbonDisplayState'), false, 'right-click alone never resets');

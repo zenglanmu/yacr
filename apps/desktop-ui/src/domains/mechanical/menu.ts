@@ -50,6 +50,7 @@ const VIEW_DISPLAY = panel('mechanical.menu.view_display', 'mechanical.panel.vie
   { id: 'mechanical.menu.grid', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
   { id: 'mechanical.menu.clean', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
   { id: 'mechanical.menu.tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
+  { id: 'mechanical.menu.command_manager', labelKey: 'mechanical.menu.command_manager', icon: 'menu', action: SHELL_ACTIONS.commandManager },
 ]);
 
 const VIEW_STANDARD = panel('mechanical.menu.view_standard', 'mechanical.panel.view_standard', standardViewItems());

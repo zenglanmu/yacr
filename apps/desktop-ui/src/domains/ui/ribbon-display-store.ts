@@ -1,13 +1,14 @@
 // CommandManager display preferences: chrome-local session state.
 //
-// The mechanical CommandManager's right-click menu owns three session-only
-// choices: which tabs are hidden, the order of the tab strip and whether large
-// buttons show their text. All are presentation state: not a document
-// property, not a command, never persisted to browser storage and never sent
-// over IPC. The band used to keep them in component state, so switching domain
-// or remounting the band reset them mid-session. This module is the one shared
-// store the band reads through `useSyncExternalStore`; closing the app drops
-// the state and the defaults return.
+// The mechanical CommandManager's right-click menu owns four session-only
+// choices: whether the CommandManager band is enabled, which tabs are hidden,
+// the order of the tab strip and whether large buttons show their text. All are
+// presentation state: not a document property, not a command, never persisted
+// to browser storage and never sent over IPC. The band used to keep them in
+// component state, so switching domain or remounting the band reset them
+// mid-session. This module is the one shared store the band reads through
+// `useSyncExternalStore`; closing the app drops the state and the defaults
+// return.
 //
 // Publication is immutable: every change publishes a new frozen snapshot, and
 // `setHiddenIds`/`setTabOrder` copy their inputs so a caller cannot mutate the
@@ -15,6 +16,8 @@
 
 /** The published CommandManager display state. */
 export interface RibbonDisplaySnapshot {
+  /** Whether the mechanical CommandManager band is shown (default true). */
+  readonly enabled: boolean;
   /** Tabs hidden from the strip by the session Tabs menu. */
   readonly hiddenIds: ReadonlySet<string>;
   /**
@@ -29,6 +32,7 @@ export interface RibbonDisplaySnapshot {
 const EMPTY_ORDER: readonly string[] = Object.freeze([]);
 
 const DEFAULT_SNAPSHOT: RibbonDisplaySnapshot = Object.freeze({
+  enabled: true,
   hiddenIds: new Set<string>(),
   order: EMPTY_ORDER,
   largeButtonsWithText: true,
@@ -78,6 +82,18 @@ export function setTabOrder(next: readonly string[]): void {
 /** Flip the large-buttons-with-text mode; the hidden set is carried over. */
 export function toggleLargeButtons(): void {
   publish({ ...snapshot, largeButtonsWithText: !snapshot.largeButtonsWithText });
+}
+
+/**
+ * Flip the CommandManager band visibility.
+ *
+ * The tab layout choices carry over unchanged, so showing the band again
+ * restores the same hidden tabs, saved order and compact/large mode. This is a
+ * chrome-local transition like the other display controls: no command and no
+ * host payload.
+ */
+export function toggleCommandManager(): void {
+  publish({ ...snapshot, enabled: !snapshot.enabled });
 }
 
 /** Restore the session defaults; the CommandManager reset row calls this. */

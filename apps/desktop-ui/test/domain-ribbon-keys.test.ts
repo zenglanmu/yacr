@@ -73,14 +73,14 @@ test('DomainRibbonBand registers the chord listener only for the below placement
   assert.ok(source.includes("import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';"));
   assert.ok(source.includes("import { isTextEntryTarget } from '../../defaults.ts';"), 'reuses the shell text-entry guard');
   assert.ok(source.includes("const below = tabsPosition === 'below';"));
-  assert.ok(source.includes('if (!below) return undefined;'), 'above placements register no listener');
+  assert.ok(source.includes('if (!below || !commandManagerEnabled) return undefined;'), 'above placements and a disabled CommandManager register no listener');
   assert.ok(source.includes("window.addEventListener('keydown', onKeyDown)"));
   assert.ok(source.includes("window.removeEventListener('keydown', onKeyDown)"), 'the listener is cleaned up');
   assert.ok(source.includes('if (event.defaultPrevented) return;'), 'an already handled event is ignored');
   assert.ok(source.includes('if (shell.popupOpen) return;'), 'a live dialog keeps the key');
   assert.ok(source.includes('isTextEntryTarget(event.target) || isTextEntryTarget(document.activeElement)'), 'text entry keeps the key');
   assert.ok(source.includes('const direction = ribbonTabCycleKey(event);'));
-  assert.ok(source.includes("}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);"), 'latest visible tabs/activeId/menu state, no stale closure');
+  assert.ok(source.includes("}, [below, commandManagerEnabled, visibleTabs, activeId, shell.popupOpen, tabMenu]);"), 'latest visible tabs/activeId/enabled/menu state, no stale closure');
   // Hooks run before the band can bail out on an empty tab set.
   assert.ok(
     source.indexOf("window.addEventListener('keydown', onKeyDown)") < source.indexOf('if (!active) return null;'),

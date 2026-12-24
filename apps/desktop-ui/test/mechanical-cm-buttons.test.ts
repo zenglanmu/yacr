@@ -162,7 +162,7 @@ test('the visibility section appends the show-all recovery row after the real ta
     'the reset section follows button display',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 4, 'show all adds no section of its own; reset adds the fourth');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 5, 'show all adds no section of its own; enable and reset add sections');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'));

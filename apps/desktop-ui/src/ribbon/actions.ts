@@ -52,6 +52,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   domainTray: 'domainTray',
   /**
+   * Shows/hides the mechanical CommandManager band. Chrome-local session
+   * state like the tray toggle: the View menu row must keep working after the
+   * band disappears, so this is a shell action with no router command and no
+   * host payload.
+   */
+  commandManager: 'commandManager',
+  /**
    * Opens the concept Make2D tray panel (direction, cut coordinate, hidden-line
    * toggle) instead of firing the bare command. A bare `MAKE2D` still works from
    * a command line, but the menu must present the options surface first.

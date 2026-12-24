@@ -14,6 +14,7 @@ import {
   setHiddenIds,
   setTabOrder,
   subscribeRibbonDisplay,
+  toggleCommandManager,
   toggleLargeButtons,
 } from '../src/domains/ui/ribbon-display-store.ts';
 import {
@@ -33,6 +34,7 @@ afterEach(() => resetRibbonDisplayState());
 
 test('the default session snapshot hides no tab and keeps large buttons with text', () => {
   const snapshot = ribbonDisplaySnapshot();
+  assert.equal(snapshot.enabled, true, 'the CommandManager band is enabled on a fresh session');
   assert.ok(snapshot.hiddenIds instanceof Set);
   assert.equal(snapshot.hiddenIds.size, 0, 'no tab is hidden on a fresh session');
   assert.deepEqual(snapshot.order, [], 'the default order is empty (registration order)');
@@ -76,6 +78,39 @@ test('subscribers hear immutable publications and stay silent after unsubscribe'
   assert.equal(calls, 2, 'an unsubscribed listener is not called');
   assert.equal(ribbonDisplaySnapshot().hiddenIds.size, 0, 'state still changes after unsubscribe');
   assert.equal(ribbonDisplaySnapshot().largeButtonsWithText, true);
+});
+
+test('toggleCommandManager flips the band switch immutably and carries the layout choices', () => {
+  const before = ribbonDisplaySnapshot();
+  let calls = 0;
+  let seen = null;
+  const unsubscribe = subscribeRibbonDisplay(() => {
+    calls += 1;
+    seen = ribbonDisplaySnapshot();
+  });
+
+  toggleCommandManager();
+  assert.equal(calls, 1, 'disabling notifies subscribers once');
+  assert.equal(seen.enabled, false);
+  assert.equal(before.enabled, true, 'the previous snapshot keeps enabled');
+  assert.notEqual(ribbonDisplaySnapshot(), before, 'a fresh snapshot is published');
+  assert.equal(Object.isFrozen(ribbonDisplaySnapshot()), true);
+
+  setHiddenIds(new Set([ids[1]]));
+  setTabOrder([ids[2], ids[1], ids[0]]);
+  toggleLargeButtons();
+  const disabled = ribbonDisplaySnapshot();
+  assert.equal(disabled.enabled, false, 'layout changes while disabled keep the band hidden');
+
+  toggleCommandManager();
+  assert.equal(calls, 5, 'enabling notifies subscribers once');
+  const enabled = ribbonDisplaySnapshot();
+  assert.equal(enabled.enabled, true);
+  assert.deepEqual([...enabled.hiddenIds], [ids[1]], 'hidden tabs survive the round-trip');
+  assert.deepEqual(enabled.order, [ids[2], ids[1], ids[0]], 'the saved order survives the round-trip');
+  assert.equal(enabled.largeButtonsWithText, false, 'compact mode survives the round-trip');
+  assert.equal(disabled.enabled, false, 'the earlier disabled snapshot is not mutated');
+  unsubscribe();
 });
 
 test('setHiddenIds owns a fresh set and copies its input', () => {
@@ -162,12 +197,14 @@ test('resetRibbonDisplayState restores the defaults and notifies once', () => {
   setHiddenIds(new Set([ids[0]]));
   setTabOrder([ids[2], ids[1], ids[0]]);
   toggleLargeButtons();
+  toggleCommandManager();
   let calls = 0;
   const unsubscribe = subscribeRibbonDisplay(() => { calls += 1; });
   resetRibbonDisplayState();
   unsubscribe();
   assert.equal(calls, 1, 'reset notifies subscribers once');
   const reset = ribbonDisplaySnapshot();
+  assert.equal(reset.enabled, true, 'reset enables the CommandManager again');
   assert.equal(reset.hiddenIds.size, 0);
   assert.deepEqual(reset.order, [], 'reset returns to the registration order');
   assert.equal(reset.largeButtonsWithText, true);
@@ -197,6 +234,7 @@ test('the store is session-only: no storage, DOM, IPC or command', async () => {
     'subscribeRibbonDisplay',
     'setHiddenIds',
     'setTabOrder',
+    'toggleCommandManager',
     'toggleLargeButtons',
     'resetRibbonDisplayState',
   ]) {

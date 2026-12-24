@@ -2,10 +2,11 @@
 //
 // The mechanical CommandManager's tab context menu offers one recovery action:
 // restore the session layout choices to their defaults. The state itself stays
-// in `ribbon-display-store` (hidden tabs, tab order, large-buttons-with-text);
-// this module only owns the pure menu-row model so the band can decide whether
-// the action is meaningful. It is not a document property, not a command and
-// never stored or sent over IPC. No DOM, storage or React is referenced here.
+// in `ribbon-display-store` (CommandManager enabled, hidden tabs, tab order,
+// large-buttons-with-text); this module only owns the pure menu-row model so
+// the band can decide whether the action is meaningful. It is not a document
+// property, not a command and never stored or sent over IPC. No DOM, storage
+// or React is referenced here.
 import type { RibbonDisplaySnapshot } from './ribbon-display-store.ts';
 
 /**
@@ -28,18 +29,18 @@ export interface RibbonTabResetItem {
 }
 
 /**
- * The single reset row. It is enabled only while at least one of the three
- * session layout choices differs from its default: any hidden tab, a saved tab
- * order, or compact icon-only buttons. The row is an action, never a checkable
- * state, and carries no command. The caller resets the store itself through
- * `resetRibbonDisplayState()`.
+ * The single reset row. It is enabled only while at least one of the four
+ * session layout choices differs from its default: a disabled CommandManager,
+ * any hidden tab, a saved tab order, or compact icon-only buttons. The row is
+ * an action, never a checkable state, and carries no command. The caller resets
+ * the store itself through `resetRibbonDisplayState()`.
  */
 export function ribbonResetItem(snapshot: RibbonDisplaySnapshot): RibbonTabResetItem {
   return {
     id: RIBBON_TAB_RESET_ITEM_ID,
     key: RIBBON_RESET_KEY,
     command: null,
-    enabled: snapshot.hiddenIds.size > 0 || snapshot.order.length > 0 || !snapshot.largeButtonsWithText,
+    enabled: !snapshot.enabled || snapshot.hiddenIds.size > 0 || snapshot.order.length > 0 || !snapshot.largeButtonsWithText,
     checked: false,
   };
 }

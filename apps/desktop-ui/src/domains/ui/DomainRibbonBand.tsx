@@ -38,6 +38,7 @@ import {
   setHiddenIds,
   setTabOrder,
   subscribeRibbonDisplay,
+  toggleCommandManager,
   toggleLargeButtons,
 } from './ribbon-display-store.ts';
 import {
@@ -48,8 +49,10 @@ import {
 } from './ribbon-tab-order.ts';
 import { RIBBON_TAB_RESET_ITEM_ID, ribbonResetItem } from './ribbon-tab-reset.ts';
 import {
+  RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID,
   RIBBON_LARGE_BUTTONS_ITEM_ID,
   RIBBON_SHOW_ALL_TABS_ITEM_ID,
+  ribbonEnableCommandManagerItem,
   ribbonLargeButtonsItem,
   ribbonShowAllTabsItem,
   ribbonTabIdFromVisibilityItemId,
@@ -94,6 +97,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;
   const tabOrder = below ? ribbonDisplay.order : EMPTY_ORDER;
   const largeButtonsWithText = ribbonDisplay.largeButtonsWithText;
+  // The CommandManager band can be shown/hidden from the View menu. Only the
+  // below-placed mechanical CommandManager owns this switch; above-placed
+  // domain bands ignore it, and the menu bar/workspace stay mounted when the
+  // CommandManager is disabled.
+  const commandManagerEnabled = below ? ribbonDisplay.enabled : true;
   // The menu remembers which tab was right-clicked so Move Tab Left/Right
   // applies to that tab, not to whichever tab happens to be active.
   const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number; readonly tabId: string } | null>(null);
@@ -137,7 +145,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // real tab actually changes; a live dialog, a text field or an already
   // handled event keeps the key for its original owner.
   useEffect(() => {
-    if (!below) return undefined;
+    if (!below || !commandManagerEnabled) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (tabMenu !== null) return;
@@ -154,16 +162,25 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);
+  }, [below, commandManagerEnabled, visibleTabs, activeId, shell.popupOpen, tabMenu]);
+
+  // Disabling the CommandManager takes its tab context menu and variant popover
+  // with it; clearing their state means re-enabling starts clean and no overlay
+  // listener survives the hidden band.
+  useEffect(() => {
+    if (commandManagerEnabled) return;
+    setOpenMenu(null);
+    setTabMenu(null);
+  }, [commandManagerEnabled]);
 
   const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];
-  const overflow = useRibbonOverflow(panelsRef, `${active?.id ?? ''}/${locale}`);
+  const overflow = useRibbonOverflow(panelsRef, `${active?.id ?? ''}/${locale}/${commandManagerEnabled ? 'on' : 'off'}`);
   const reserve = ribbonCueReserve(overflow);
 
   // Dismiss an open variant popover on Escape or a click outside it, exactly
   // like the drafting band.
   useEffect(() => {
-    if (!openMenu) return undefined;
+    if (!commandManagerEnabled || !openMenu) return undefined;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpenMenu(null); };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
@@ -175,9 +192,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [openMenu]);
+  }, [commandManagerEnabled, openMenu]);
 
   if (!active) return null;
+  if (!commandManagerEnabled) return null;
   const panels = offeredPanels(active.panels, shell.palettesAvailable);
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
@@ -231,6 +249,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
               { id: 'ribbon-tab-visibility', items: [...ribbonTabVisibilityItems(realTabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)] },
               { id: 'ribbon-tab-order', items: ribbonTabOrderItems(realTabs, tabOrder, tabMenu.tabId) },
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
+              { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
               { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] },
             ],
           }}
@@ -250,6 +269,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             }
             if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {
               setHiddenIds(new Set<string>());
+              setTabMenu(null);
+              return;
+            }
+            if (item.id === RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID) {
+              toggleCommandManager();
               setTabMenu(null);
               return;
             }

@@ -54,6 +54,12 @@ export const RIBBON_SHOW_ALL_TABS_ITEM_ID = 'ribbon-show-all-tabs';
 /** The catalog key naming the "Show All Tabs" action. */
 export const RIBBON_SHOW_ALL_TABS_KEY = 'ribbon.show_all_tabs';
 
+/** Stable menu row id for the "Enable CommandManager" checkable row. */
+export const RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID = 'ribbon-enable-commandmanager';
+
+/** The catalog key naming the "Enable CommandManager" toggle. */
+export const RIBBON_ENABLE_COMMANDMANAGER_KEY = 'ribbon.enable_commandmanager';
+
 /** The visible tabs, in registered order; unknown hidden ids have no effect. */
 export function visibleRibbonTabs<T extends RibbonTabId>(
   tabs: readonly T[],
@@ -139,6 +145,22 @@ export function ribbonLargeButtonsItem(largeButtonsWithText: boolean): RibbonTab
     command: null,
     enabled: true,
     checked: largeButtonsWithText,
+  };
+}
+
+/**
+ * The single checkable row for the CommandManager's own enabled state. It
+ * mirrors the shared session store: checked means the band is shown, clearing
+ * it disables the CommandManager until the View menu re-enables it. No command
+ * and no stored value.
+ */
+export function ribbonEnableCommandManagerItem(enabled: boolean): RibbonTabVisibilityItem {
+  return {
+    id: RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID,
+    key: RIBBON_ENABLE_COMMANDMANAGER_KEY,
+    command: null,
+    enabled: true,
+    checked: enabled,
   };
 }
 
