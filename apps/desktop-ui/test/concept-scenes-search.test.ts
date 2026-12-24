@@ -204,8 +204,21 @@ test('a query that hides a row closes only that hidden row transient surface', a
   }
   // A document switch clears the local filter with the other local drafts.
   const resetStart = panel.indexOf('// A new drawing starts with no local selection');
-  const reset = panel.slice(resetStart, panel.indexOf('}, [documentLabel]);', resetStart));
-  assert.ok(reset.includes("setQuery('');"));
+  const resetEnd = panel.indexOf('}, [documentLabel]);', resetStart);
+  assert.ok(resetStart > 0 && resetEnd > resetStart, 'the document-switch effect exists');
+  const reset = panel.slice(resetStart, resetEnd);
+  for (const needle of [
+    "setQuery('');",
+    'resetEditors();',
+    'setConfirmDelete(null);',
+    'setMenu(null);',
+  ]) {
+    assert.ok(reset.includes(needle), `document switch cleans up via ${needle}`);
+  }
+  assert.ok(!reset.includes('changeQuery'), 'the reset effect does not depend on the search closure');
+  assert.ok(!reset.includes('filteredSceneRows'), 'the reset closes every transient, not only hidden ones');
+  assert.equal((panel.match(/setQuery\(''\)/g) ?? []).length, 1,
+    'only the document-label effect clears the query directly');
 });
 
 test('search is local state only: no persistence, IPC, extra command or shell call', async () => {

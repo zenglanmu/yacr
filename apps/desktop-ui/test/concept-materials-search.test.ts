@@ -96,6 +96,29 @@ test('the panel filters only the gallery tiles while selection, edit and command
   assert.doesNotMatch(panel, /setSelectedName\([^)]*query/);
 });
 
+test('switching documents resets only the local search query and keeps other panel state', async () => {
+  const panel = await readModule(PANEL);
+
+  const reset = panel.match(
+    /useEffect\(\(\) => \{ setQuery\(''\); \}, \[documentLabel\]\);/,
+  );
+  assert.ok(reset !== null, 'document-label effect clears the local query');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3,
+    'the reset joins the read and mode-menu dismissal effects');
+
+  const effect = reset[0];
+  for (const untouched of [
+    'setSelectedName', 'setEditor', 'setTab', 'setPaletteSource', 'setModeMenu',
+    'setState', 'readMaterials', 'invoke', 'runCommand',
+    'localStorage', 'sessionStorage',
+  ]) {
+    assert.ok(!effect.includes(untouched), `document switch must not ${untouched}`);
+  }
+  assert.ok(panel.includes("const [query, setQuery] = useState('');"));
+  assert.equal((panel.match(/setQuery\(''\)/g) ?? []).length, 1,
+    'only the document-label effect clears the query directly');
+});
+
 test('the tile grid keyboard navigation counts only the filtered visible tiles', async () => {
   const panel = await readModule(PANEL);
   const filtered = filteredMaterialEntries(ENTRIES, 'red');
@@ -268,7 +291,7 @@ test('the search copy and scoped styles stay bilingual, neutral and complete', a
   // Existing state ownership grows only by the one local query state.
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7);
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1);
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2);
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3);
   assert.equal((panel.match(/\buseMemo\(/g) ?? []).length, 2);
   assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1);
 });

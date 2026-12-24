@@ -231,6 +231,10 @@ export function MaterialsBody() {
     return () => { live = false; };
   }, [documentLabel, entityCount, commandCount]);
 
+  // A document switch clears only the local search filter; selection, the
+  // Edit draft, the palette source and the mode menu stay untouched.
+  useEffect(() => { setQuery(''); }, [documentLabel]);
+
   useEffect(() => {
     if (modeMenu === null) return undefined;
     const dismissOutside = (event: Event) => {

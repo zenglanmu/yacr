@@ -265,7 +265,7 @@ test('the Edit view imports only its display boundary; the body owns every share
     assert.ok(panel.includes(needle), needle);
   }
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'shared state and the local query stay in the body');
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'shared effects stay in the body');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3, 'shared effects plus the search reset stay in the body');
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'only the tile ref array');
   assert.equal((panel.match(/\buseMemo\(/g) ?? []).length, 2, 'the entry and name derivations stay');
   assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the shared mode store stays');
@@ -277,8 +277,8 @@ test('the Edit view imports only its display boundary; the body owns every share
   );
   assert.equal(
     (panel.match(/\buseEffect\(/g) ?? []).length + (edit.match(/\buseEffect\(/g) ?? []).length,
-    3,
-    'the body and the moved opacity sync keep exactly the existing three effects',
+    4,
+    'the body and the moved opacity sync keep the existing effects plus the search reset',
   );
 });
 
@@ -288,7 +288,7 @@ test('the split files stay within the line budget and carry no brand or developm
 
   const panelLines = physicalLines(panel);
   const editLines = physicalLines(edit);
-  assert.ok(panelLines >= 350 && panelLines <= 430, `MaterialsPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 350 && panelLines <= 440, `MaterialsPanel.tsx is ${panelLines} lines`);
   assert.ok(editLines > 0 && editLines <= 1000, `MaterialsPanelEdit.tsx is ${editLines} lines`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
 

@@ -476,13 +476,13 @@ test('the split components are display-only with exact imports and no cycle back
   );
   assert.equal(
     (panel.match(/\buseEffect\(/g) ?? []).length,
-    2,
-    'the material read and mode-menu dismissal effects stay',
+    3,
+    'the material read, search reset and mode-menu dismissal effects stay',
   );
   assert.equal(
     (panel.match(/\buseEffect\(/g) ?? []).length + (edit.match(/\buseEffect\(/g) ?? []).length,
-    3,
-    'the moved opacity text sync keeps the existing third effect',
+    4,
+    'the moved opacity text sync keeps the existing effects plus the search reset',
   );
   assert.equal((panel.match(/\buseMemo\(/g) ?? []).length, 2, 'the entry and name derivations stay');
   assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the shared mode store stays');
@@ -505,7 +505,7 @@ test('the split components are display-only with exact imports and no cycle back
   const noticeLines = notice.split('\n').length;
   const actionsLines = actions.split('\n').length;
   const modeMenuLines = modeMenu.split('\n').length;
-  assert.ok(panelLines >= 350 && panelLines <= 430, `MaterialsPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 350 && panelLines <= 440, `MaterialsPanel.tsx is ${panelLines} lines`);
   assert.ok(galleryLines <= 1000, `MaterialsGallery.tsx is ${galleryLines} lines`);
   assert.ok(previewLines <= 1000, `MaterialsPreview.tsx is ${previewLines} lines`);
   assert.ok(editLines > 0 && editLines <= 1000, `MaterialsPanelEdit.tsx is ${editLines} lines`);

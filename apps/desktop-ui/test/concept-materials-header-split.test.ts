@@ -258,7 +258,7 @@ test('the moved markup is gone from the body while its owners and handlers stay'
     assert.ok(panel.includes(needle), needle);
   }
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'panel keeps its state owners plus the local query');
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'panel keeps its two effects');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3, 'panel keeps its effects plus the search reset');
   assert.equal((panel.match(/\buseRef(?:<|\()/g) ?? []).length, 1, 'only the tile ref array');
   assert.equal((panel.match(/\buseMemo\(/g) ?? []).length, 2, 'the entry and name derivations stay');
   assert.equal((panel.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'the shared mode store stays');
@@ -359,7 +359,7 @@ test('the split components are display-only with exact imports and no cycle back
     assert.equal((source.match(/\buseEffect\(/g) ?? []).length, 0, `${name}: no effect`);
   }
   assert.equal((panel.match(/\buseState(?:<|\()/g) ?? []).length, 7, 'the shared state owners and the local query stay in the panel');
-  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 2, 'the shared effects stay in the panel');
+  assert.equal((panel.match(/\buseEffect\(/g) ?? []).length, 3, 'the shared effects plus the search reset stay in the panel');
 });
 
 test('the split files stay within the line budget and carry no brand or development wording', async () => {
@@ -376,7 +376,7 @@ test('the split files stay within the line budget and carry no brand or developm
   const noticeLines = physicalLines(notice);
   const actionsLines = physicalLines(actions);
   const modeMenuLines = physicalLines(modeMenu);
-  assert.ok(panelLines >= 350 && panelLines <= 430, `MaterialsPanel.tsx is ${panelLines} lines`);
+  assert.ok(panelLines >= 350 && panelLines <= 440, `MaterialsPanel.tsx is ${panelLines} lines`);
   assert.ok(panelLines < 1000, 'panel body under the code-file ceiling');
   assert.ok(headerLines > 0 && headerLines <= 200, `MaterialsPanelHeader.tsx is ${headerLines} lines`);
   assert.ok(tabsLines > 0 && tabsLines <= 200, `MaterialsPanelTabs.tsx is ${tabsLines} lines`);
