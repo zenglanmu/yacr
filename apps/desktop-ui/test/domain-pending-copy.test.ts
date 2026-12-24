@@ -5,7 +5,7 @@
 // roofs/rooms/family library, the 2D sketch constraint solver (pierce only is
 // pending), assembly components/mates (New Part only is pending), and exact
 // Body3d mass properties through the injected modeler. Region boundaries and
-// the still-unmodelled Add/Subtract and .mpr paths stay explicit, and the copy
+// the still-unavailable Add/Subtract and .mpr paths stay explicit, and the copy
 // names no reference product or release year.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -111,11 +111,11 @@ test('massprop hint keeps region boundaries while promising exact Body3d propert
   assert.match(zh['draw.kind.massprop.hint'], /精确 Body3d 实体/);
   assert.match(zh['draw.kind.massprop.hint'], /体积、表面积、形心与 3D 惯性张量/);
   assert.match(zh['draw.kind.massprop.hint'], /区域仍无体积、质量、密度与 3D 惯性矩/);
-  assert.match(zh['draw.kind.massprop.hint'], /Add\/Subtract 区域组合与 \.mpr 输出仍未建模/);
+  assert.match(zh['draw.kind.massprop.hint'], /暂不支持 Add\/Subtract 区域组合与 \.mpr 输出/);
   assert.match(en['draw.kind.massprop.hint'], /exact Body3d solid/i);
   assert.match(en['draw.kind.massprop.hint'], /volume, surface area, centroid and the 3D inertia tensor/i);
   assert.match(en['draw.kind.massprop.hint'], /regions still have no volume, mass, density or 3D inertia/i);
-  assert.match(en['draw.kind.massprop.hint'], /Add\/Subtract region composition and \.mpr output remain unmodelled/i);
+  assert.match(en['draw.kind.massprop.hint'], /Add\/Subtract region composition and \.mpr output are not available/i);
   assert.doesNotMatch(
     en['draw.kind.massprop.hint'],
     /Volume, mass, density, 3D inertia, Add\/Subtract and \.mpr files are not modelled\./i,
