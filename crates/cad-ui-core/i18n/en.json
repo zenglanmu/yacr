@@ -5292,6 +5292,7 @@
   "mechanical.manager.more": "More managers",
   "mechanical.manager.instructor": "Instructor",
   "mechanical.headsup.label": "View toolbar",
+  "mechanical.breadcrumbs.label": "Selection breadcrumbs",
   "mechanical.status.editing_part": "Editing Part",
   "mechanical.panel.body_folder": "Bodies",
   "mechanical.tree.select_failed": "Selection failed.",

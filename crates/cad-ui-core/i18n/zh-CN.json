@@ -5292,6 +5292,7 @@
   "mechanical.manager.more": "更多管理器",
   "mechanical.manager.instructor": "操作提示",
   "mechanical.headsup.label": "视图工具栏",
+  "mechanical.breadcrumbs.label": "选择面包屑",
   "mechanical.status.editing_part": "编辑零件",
   "mechanical.panel.body_folder": "实体",
   "mechanical.tree.select_failed": "选择失败。",

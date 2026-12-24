@@ -60,6 +60,7 @@ import { useRecorderPanelOpen } from '../recorder/use-recorder-panel.ts';
 import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
+import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';
 import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { SelectionCycleList } from './SelectionCycleList.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
@@ -246,6 +247,12 @@ export function Workspace() {
             component gates itself on the rendered profile and a visible
             document, so no other domain carries the row. */}
         {viewer ? null : <MechanicalHeadsUpToolbar />}
+        {/* The mechanical selection breadcrumbs: a real selection path over
+            the graphics area's top-left. The component gates itself on the
+            rendered profile, a desktop visible document and one selection; it
+            takes no layout space and is pointer-transparent outside its own
+            buttons, so the native partition keeps every other press. */}
+        {viewer ? null : <SelectionBreadcrumbs />}
         {/* Revit's View Control Bar: a lower-left overlay inside the drawing
             area. It is absolute (no layout space, so the native partition rect
             is unchanged), gates itself on the BIM profile and a desktop carrier,
