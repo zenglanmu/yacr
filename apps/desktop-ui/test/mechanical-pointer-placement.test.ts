@@ -203,9 +203,16 @@ test('the hook samples the pointer in a ref and toggles on a guarded D', async (
   );
   assert.match(source, /if \(event\.defaultPrevented === true\) return false;/);
   assert.match(source, /if \(event\.repeat === true\) return false;/);
-  for (const modifier of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey']) {
-    assert.match(source, new RegExp(`if \\(event\\.${modifier} === true`));
-  }
+  assert.match(
+    source,
+    /if \(event\.ctrlKey === true \|\| event\.altKey === true \|\| event\.metaKey === true\) return false;/,
+    'ctrl, alt and meta chords never toggle the placement',
+  );
+  assert.match(
+    source,
+    /if \(event\.shiftKey === true\) return false;/,
+    'shift chords never toggle the placement',
+  );
   assert.match(source, /event\.preventDefault\(\);\s*event\.stopPropagation\(\);/);
 
   // The anchor uses the latest sampled pointer, the measured root and the
