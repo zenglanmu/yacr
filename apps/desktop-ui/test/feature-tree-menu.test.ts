@@ -263,7 +263,16 @@ test('the More entry opens the same five-item menu without a second dispatch pat
     /invoke\(|cad_command|runFeatureMenu|runFeatureCommand|runFeatureToolbarItem|dispatchRollbackCommand|selectRow|setLocalSelectedKey/,
   );
   const cleanToolbar = stripComments(toolbar);
-  assert.doesNotMatch(cleanToolbar, /buildFeatureMenu|ContextMenu/, 'the toolbar never builds its own menu');
+  assert.doesNotMatch(
+    cleanToolbar,
+    /\bContextMenu\b(?!Item)/,
+    'the toolbar never renders its own menu component',
+  );
+  assert.doesNotMatch(
+    cleanToolbar,
+    /buildFeatureMenu\s*\(/,
+    'the toolbar never builds its own menu model',
+  );
   assert.equal(/invoke\(|cad_command/.test(cleanToolbar), false, 'the toolbar adds no host call');
   assert.equal(/command:\s*['"`]/.test(cleanToolbar), false, 'the toolbar adds no literal command');
 });

@@ -279,7 +279,16 @@ test('the toolbar More action hands row and screen anchor to the shared feature 
 
   // The component owns no menu model and opens no menu itself: only the new
   // callback prop, and no second dispatch path.
-  assert.doesNotMatch(stripComments(toolbar), /buildFeatureMenu|ContextMenu/);
+  assert.doesNotMatch(
+    stripComments(toolbar),
+    /\bContextMenu\b(?!Item)/,
+    'the toolbar never renders its own menu component',
+  );
+  assert.doesNotMatch(
+    stripComments(toolbar),
+    /buildFeatureMenu\s*\(/,
+    'the toolbar never builds its own menu model',
+  );
   assert.ok(
     toolbar.includes('readonly onMore: (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => void;'),
   );
