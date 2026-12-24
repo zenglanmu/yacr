@@ -3986,7 +3986,7 @@
   "parameters.empty": "This drawing has no user parameters yet.",
   "parameters.no_document": "No drawing is open, so there is no parameter table to edit.",
   "parameters.no_document_hint": "Open or create a drawing to manage its parameters.",
-  "parameters.solver_not_modeled": "Dimensional and geometric constraint parameters are solver-driven and are not modeled by this build; only the user-parameter table is managed here.",
+  "parameters.solver_not_modeled": "Dimensional and geometric constraint parameters are managed by the constraint solver and the corresponding dimension and constraint commands; only the user-parameter table is managed here.",
   "parameters.base_table": "Base table (no configuration)",
   "parameters.active_config": "Configuration: {name}",
   "parameters.effective_value": "Current effective value",

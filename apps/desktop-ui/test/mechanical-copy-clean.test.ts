@@ -2,7 +2,7 @@
 // development wording (internal hosts, ADR numbers, "not implemented" phrasing)
 // while still stating the real capability limits.
 //
-// These six keys are the surface delivered by this round's copy cleanup. The
+// These seven keys are the surface delivered by this round's copy cleanup. The
 // catalogs must keep their key sets identical, and no other key is touched.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,11 +15,12 @@ const KEYS = [
   'mechanical.item.section_props.hint',
   'mechanical.pending.constraint',
   'mechanical.pending.assembly',
+  'parameters.solver_not_modeled',
 ] as const;
 
 const DEV_COPY = /尚未实现|未实现|未建模|未接线|宿主|ADR-|ADR\b|\bstub\b|not implemented|not modelled|not modeled|\bhost\b/i;
 
-test('the six keys exist in both catalogs and never expose development wording', async () => {
+test('the seven keys exist in both catalogs and never expose development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   for (const key of KEYS) {
@@ -109,4 +110,15 @@ test('assembly copy keeps components, mates and the missing standalone part docu
   assert.match(en['mechanical.pending.assembly'], /standalone part document cannot be created/i);
   assert.match(en['mechanical.pending.assembly'], /block references/i);
   assert.doesNotMatch(en['mechanical.pending.assembly'], /no assembly model/i);
+});
+
+test('parameter manager copy limits itself to the user parameter table', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(zh['parameters.solver_not_modeled'], /约束求解器/);
+  assert.match(zh['parameters.solver_not_modeled'], /仅管理用户参数表/);
+  assert.doesNotMatch(zh['parameters.solver_not_modeled'], /未建模|本构建/);
+  assert.match(en['parameters.solver_not_modeled'], /constraint solver/i);
+  assert.match(en['parameters.solver_not_modeled'], /only the user-parameter table is managed here/i);
+  assert.doesNotMatch(en['parameters.solver_not_modeled'], /not modeled|not modelled|this build/i);
 });

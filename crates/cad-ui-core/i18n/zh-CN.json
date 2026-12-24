@@ -3986,7 +3986,7 @@
   "parameters.empty": "此图形还没有用户参数。",
   "parameters.no_document": "没有打开的图形，因此没有可编辑的参数表。",
   "parameters.no_document_hint": "打开或新建图形以管理其参数。",
-  "parameters.solver_not_modeled": "尺寸/几何约束参数由约束求解器驱动，本构建未建模；此处只管理用户参数表。",
+  "parameters.solver_not_modeled": "尺寸与几何约束参数由约束求解器及对应的尺寸、约束命令管理；此处仅管理用户参数表。",
   "parameters.base_table": "基表（无配置）",
   "parameters.active_config": "配置：{name}",
   "parameters.effective_value": "当前有效值",
