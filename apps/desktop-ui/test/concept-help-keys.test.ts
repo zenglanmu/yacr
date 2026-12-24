@@ -270,7 +270,7 @@ test('selection, Run Tool, search focus, Escape, F1 and Shift+S keep their exist
   assert.ok(hook.includes('previous.focus()'));
   // The helper adds no state, refs, host call or storage.
   assert.equal((hook.match(/\buseState(?:<[^>]*>)?\(/g) ?? []).length, 5);
-  assert.equal((hook.match(/\buseRef(?=[<(])/g) ?? []).length, 5);
+  assert.equal((hook.match(/\buseRef(?=[<(])/g) ?? []).length, 6);
   assert.equal((source.match(/\buseState(?:<[^>]*>)?\(/g) ?? []).length, 0);
   assert.equal((source.match(/\buseRef(?=[<(])/g) ?? []).length, 0);
   for (const moduleSource of [source, hook]) {

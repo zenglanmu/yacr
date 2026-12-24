@@ -401,7 +401,15 @@ test('Run Tool is gated by the shell and rides the one submit funnel', async () 
   assert.ok(dialog.includes("t('concept.help.run_unavailable')"));
   assert.ok(hook.includes("t('concept.help.run_failed'"));
   assert.ok(hook.includes("reason instanceof Error ? reason.message : String(reason ?? '')"));
-  assert.match(hook, /await shell\.submitCommand\(command\)[\s\S]{0,240}closeConceptHelpDialog\(\)/);
+  assert.ok(hook.includes('await shell.submitCommand(command)'));
+  assert.match(hook,
+    /await shell\.submitCommand\(command\);[\s\S]*?if \(documentRef\.current !== documentAtStart\) \{\s*setBusy\(false\);\s*return;\s*\}\s*setBusy\(false\);\s*closeConceptHelpDialog\(\);/,
+    'the same-document success path closes only after the stale guard');
+  assert.ok(
+    hook.indexOf('await shell.submitCommand(command);')
+      < hook.indexOf('closeConceptHelpDialog();'),
+    'close still follows the awaited command',
+  );
   assert.match(hook, /catch \(reason\) \{[\s\S]{0,260}setError\([\s\S]{0,200}return;/);
   for (const source of [dialog, hook]) {
     assert.equal(source.includes('invoke('), false, 'no second host call');

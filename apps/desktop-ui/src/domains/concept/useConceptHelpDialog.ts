@@ -1,13 +1,14 @@
 // Shared state, store reads, effects and actions for the concept Help Center.
 //
-// This hook owns the category/search/selection/busy/error state, the five
-// focus refs, the Help Center deep-link and live shortcut store reads, the
-// three effects (deep-link replacement, Escape plus focus restore, and the
-// deep-link scroll) and every action (category navigation, entry keyboard
-// navigation, selection and Run Tool through the shell's submit funnel). The
-// window module renders the title bar, category sidebar, searchable list and
-// detail panes from this single state owner; the catalog helpers stay pure and
-// the hook adds no command, host call, storage or copy.
+// This hook owns the category/search/selection/busy/error state, the focus
+// refs plus the document identity guard, the Help Center deep-link and live
+// shortcut store reads, the three effects (deep-link replacement, Escape plus
+// focus restore, and the deep-link scroll) and every action (category
+// navigation, entry keyboard navigation, selection and Run Tool through the
+// shell's submit funnel). The window module renders the title bar, category
+// sidebar, searchable list and detail panes from this single state owner; the
+// catalog helpers stay pure and the hook adds no command, host call, storage or
+// copy.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useI18n, useShell } from '../../context.ts';
@@ -33,6 +34,9 @@ import {
 export function useConceptHelpDialog() {
   const { t } = useI18n();
   const shell = useShell();
+  const documentLabel = shell.status?.documentLabel ?? null;
+  const documentRef = useRef<string | null>(documentLabel);
+  documentRef.current = documentLabel;
   const requestedCommand = useSyncExternalStore(
     subscribeConceptHelpDialog,
     conceptHelpDialogCommand,
@@ -184,6 +188,7 @@ export function useConceptHelpDialog() {
   }
 
   async function runSelected(): Promise<void> {
+    const documentAtStart = documentRef.current;
     if (selected === null) return;
     const command = selected.command;
     if (conceptHelpRunBlock(
@@ -197,9 +202,20 @@ export function useConceptHelpDialog() {
     try {
       await shell.submitCommand(command);
     } catch (reason) {
+      if (documentRef.current !== documentAtStart) {
+        setBusy(false);
+        return;
+      }
       setError(t('concept.help.run_failed', {
         reason: reason instanceof Error ? reason.message : String(reason ?? ''),
       }));
+      setBusy(false);
+      return;
+    }
+    // A late result from an earlier document still releases the local busy
+    // flag so the new document's Run Tool is not left locked; it writes no
+    // error and never closes the Help window that now belongs elsewhere.
+    if (documentRef.current !== documentAtStart) {
       setBusy(false);
       return;
     }

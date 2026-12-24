@@ -2,7 +2,8 @@
 //
 // The Help Center keeps the layer, title bar, category sidebar, searchable
 // list, detail pane and block-title mapping in `ConceptHelpDialog.tsx`; the
-// category/search/selection/busy/error state, five focus refs, the deep-link
+// category/search/selection/busy/error state, the focus refs plus the
+// document identity guard, the deep-link
 // and live shortcut store reads, the three effects and every action live in
 // `useConceptHelpDialog.ts`. This suite pins the hook export and call
 // placement, the exact import set, the no-cycle rule, the state/effect/action
@@ -117,6 +118,9 @@ test('the hook owns the state, refs, store reads and derivations with the origin
   for (const needle of [
     'const { t } = useI18n();',
     'const shell = useShell();',
+    'const documentLabel = shell.status?.documentLabel ?? null;',
+    'const documentRef = useRef<string | null>(documentLabel);',
+    'documentRef.current = documentLabel;',
     'const requestedCommand = useSyncExternalStore(',
     "const [category, setCategory] = useState<ConceptHelpCategoryId>('all');",
     "const [query, setQuery] = useState('');",
@@ -189,6 +193,8 @@ test('the hook owns the state, refs, store reads and derivations with the origin
     'const rowRefs = useRef',
     'const requestedRef = useRef',
     'const busyRef = useRef',
+    'const documentRef = useRef',
+    'const documentLabel = shell.status',
     "setCategory('all')",
     "setQuery('')",
     'setSelectedCommand(requestedCommand)',
@@ -204,14 +210,15 @@ test('the hook owns the state, refs, store reads and derivations with the origin
     assert.ok(!dialog.includes(forbidden), `window must not keep ${forbidden}`);
   }
 
-  // Exact ownership counts: five state owners, five refs, two subscriptions
-  // and three effects in the hook; the window keeps only the open flag.
+  // Exact ownership counts: five state owners, six refs (the five existing
+  // refs plus the document identity guard), two subscriptions and three
+  // effects in the hook; the window keeps only the open flag.
   assert.equal((dialog.match(/\buseState(?:<|\()/g) ?? []).length, 0, 'window state hooks');
   assert.equal((dialog.match(/\buseRef(?:<|\()/g) ?? []).length, 0, 'window refs');
   assert.equal((dialog.match(/\buseEffect\(/g) ?? []).length, 0, 'window effects');
   assert.equal((dialog.match(/\buseSyncExternalStore\(/g) ?? []).length, 1, 'window keeps only the open flag');
   assert.equal((hook.match(/\buseState(?:<|\()/g) ?? []).length, 5, 'hook state hooks');
-  assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 5, 'hook refs');
+  assert.equal((hook.match(/\buseRef(?:<|\()/g) ?? []).length, 6, 'hook refs');
   assert.equal((hook.match(/\buseEffect\(/g) ?? []).length, 3, 'hook effects');
   assert.equal((hook.match(/\buseSyncExternalStore\(/g) ?? []).length, 2, 'hook store reads');
 
@@ -350,7 +357,8 @@ test('the hook keeps the deep-link, Escape/focus and scroll effects in order bef
   assert.ok(run.includes('setBusy(false);\n    closeConceptHelpDialog();'));
   assert.equal(run.split('shell.submitCommand(').length - 1, 1);
   assert.equal(run.split('setBusy(true);').length - 1, 1);
-  assert.equal(run.split('setBusy(false);').length - 1, 2);
+  assert.equal(run.split('setBusy(false);').length - 1, 4,
+    'same-document and stale catch/success branches each release busy once');
   assert.equal(run.split('closeConceptHelpDialog();').length - 1, 1);
   assert.equal(run.includes('invoke('), false);
   assert.equal(run.includes('cad_command'), false);
