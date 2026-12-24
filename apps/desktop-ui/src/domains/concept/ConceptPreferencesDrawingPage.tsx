@@ -76,6 +76,7 @@ export function ConceptPreferencesDrawingPage({
   onGripObjLimitText,
   onSnapSpacingText,
   onLeftDragPans,
+  onOrbitPoleMode,
   onOrbitSensitivityText,
   onPinchPanDeadzoneText,
   onPinchZoomDeadzoneText,
@@ -98,6 +99,7 @@ export function ConceptPreferencesDrawingPage({
   readonly onGripObjLimitText: (value: string) => void;
   readonly onSnapSpacingText: (value: string) => void;
   readonly onLeftDragPans: (value: boolean) => void;
+  readonly onOrbitPoleMode: (value: string) => void;
   readonly onOrbitSensitivityText: (value: string) => void;
   readonly onPinchPanDeadzoneText: (value: string) => void;
   readonly onPinchZoomDeadzoneText: (value: string) => void;
@@ -141,6 +143,7 @@ export function ConceptPreferencesDrawingPage({
         busy={busy}
         settingsReady={settingsReady}
         onLeftDragPans={onLeftDragPans}
+        onOrbitPoleMode={onOrbitPoleMode}
         onOrbitSensitivityText={onOrbitSensitivityText}
         onPinchPanDeadzoneText={onPinchPanDeadzoneText}
         onPinchZoomDeadzoneText={onPinchZoomDeadzoneText}

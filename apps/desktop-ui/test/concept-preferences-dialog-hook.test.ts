@@ -365,7 +365,7 @@ test('confirm keeps the planned write, settle, theme and close ordering', async 
     'onZoomWheel', 'onGrid', 'onAxes', 'onSelectionHighlight', 'onSnapHints',
     'onSnapEnabled', 'onHoverPreview', 'onCrosshairSizeText', 'onPickboxSizeText',
     'onApertureSizeText', 'onGripSizeText', 'onGripObjLimitText', 'onSnapSpacingText',
-    'onLeftDragPans', 'onOrbitSensitivityText', 'onPinchPanDeadzoneText',
+    'onLeftDragPans', 'onOrbitPoleMode', 'onOrbitSensitivityText', 'onPinchPanDeadzoneText',
     'onPinchZoomDeadzoneText', 'onPinchSwitchChannel', 'onSupportPaths', 'canPick',
     'onFontsDirOverride', 'onNavbarVisible', 'onViewCubeIn2d', 'onViewCubeIn3d',
     'onWgpuBackend', 'onMsaaMode', 'onReset',

@@ -1,9 +1,10 @@
 // Preferences > Drawing: the Pointer & Navigation group.
 //
 // The group binds the real root settings `leftDragPans` and
-// `pinchSwitchChannel` booleans, the `orbitSensitivityPercent` rate and the
-// `pinchPanDeadzonePx` / `pinchZoomDeadzonePx` whole-pixel deadzones through
-// the window draft; the label, help and unit copy reuses the Options keys. This
+// `pinchSwitchChannel` booleans, the `orbitSensitivityPercent` rate, the
+// `orbitPoleMode` token and the `pinchPanDeadzonePx` / `pinchZoomDeadzonePx`
+// whole-pixel deadzones through the window draft; the label, help, choice and
+// unit copy reuses the Options keys. This
 // module only renders the staged draft and forwards edits to the window
 // callbacks; a missing setting is disabled with the neutral reason. No state,
 // host access, command or write lives here.
@@ -13,6 +14,7 @@ import type { ConceptPreferencesDraft } from './preferences-draft.ts';
 import {
   ORBIT_SENSITIVITY_MAX,
   ORBIT_SENSITIVITY_MIN,
+  ORBIT_POLE_MODE_CHOICES,
   PINCH_PAN_DEADZONE_MAX,
   PINCH_PAN_DEADZONE_MIN,
   PINCH_ZOOM_DEADZONE_MAX,
@@ -26,6 +28,7 @@ export function DrawingPreferencesPointer({
   busy,
   settingsReady,
   onLeftDragPans,
+  onOrbitPoleMode,
   onOrbitSensitivityText,
   onPinchPanDeadzoneText,
   onPinchZoomDeadzoneText,
@@ -36,6 +39,7 @@ export function DrawingPreferencesPointer({
   readonly busy: boolean;
   readonly settingsReady: boolean;
   readonly onLeftDragPans: (value: boolean) => void;
+  readonly onOrbitPoleMode: (value: string) => void;
   readonly onOrbitSensitivityText: (value: string) => void;
   readonly onPinchPanDeadzoneText: (value: string) => void;
   readonly onPinchZoomDeadzoneText: (value: string) => void;
@@ -43,12 +47,16 @@ export function DrawingPreferencesPointer({
 }) {
   const leftDragPansAvailable = settingsReady && draft.leftDragPans !== null;
   const orbitSensitivityAvailable = settingsReady && draft.orbitSensitivityText !== null;
+  const orbitPoleModeAvailable = settingsReady && draft.orbitPoleMode !== null;
   const pinchPanDeadzoneAvailable = settingsReady && draft.pinchPanDeadzoneText !== null;
   const pinchZoomDeadzoneAvailable = settingsReady && draft.pinchZoomDeadzoneText !== null;
   const pinchSwitchChannelAvailable = settingsReady && draft.pinchSwitchChannel !== null;
   const leftDragPansTitle = leftDragPansAvailable ? t('options.help.leftDragPans') : unavailable(t);
   const orbitSensitivityTitle = orbitSensitivityAvailable
     ? t('options.help.orbitSensitivity')
+    : unavailable(t);
+  const orbitPoleModeTitle = orbitPoleModeAvailable
+    ? t('options.help.orbitPoleMode')
     : unavailable(t);
   const pinchPanDeadzoneTitle = pinchPanDeadzoneAvailable
     ? t('options.help.pinchPanDeadzone')
@@ -104,6 +112,31 @@ export function DrawingPreferencesPointer({
           />
           <span className="concept-preferences__unit">{t('options.unit.percent')}</span>
         </span>
+      </div>
+      <div className="concept-preferences__row">
+        <label
+          htmlFor="concept-preferences-orbit-pole-mode"
+          className={`concept-preferences__label${orbitPoleModeAvailable ? '' : ' concept-preferences__label--disabled'}`}
+          title={orbitPoleModeTitle}
+        >
+          {t('options.field.orbitPoleMode')}
+        </label>
+        <select
+          id="concept-preferences-orbit-pole-mode"
+          className="concept-preferences__select"
+          aria-label={t('options.field.orbitPoleMode')}
+          value={draft.orbitPoleMode ?? ''}
+          disabled={!orbitPoleModeAvailable || busy}
+          title={orbitPoleModeTitle}
+          onChange={event => onOrbitPoleMode(event.target.value)}
+        >
+          {draft.orbitPoleMode === null && (
+            <option value="" disabled>{t('concept.preferences.unavailable')}</option>
+          )}
+          {ORBIT_POLE_MODE_CHOICES.map(choice => (
+            <option key={choice} value={choice}>{t(`options.orbitPoleMode.${choice}`)}</option>
+          ))}
+        </select>
       </div>
       <div className="concept-preferences__row">
         <label

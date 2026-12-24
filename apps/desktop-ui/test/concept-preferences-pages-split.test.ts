@@ -120,6 +120,7 @@ test('the page switch keeps every branch in the documented order with its origin
     'onGripObjLimitText={controls.onGripObjLimitText}',
     'onSnapSpacingText={controls.onSnapSpacingText}',
     'onLeftDragPans={controls.onLeftDragPans}',
+    'onOrbitPoleMode={controls.onOrbitPoleMode}',
     'onOrbitSensitivityText={controls.onOrbitSensitivityText}',
     'onPinchPanDeadzoneText={controls.onPinchPanDeadzoneText}',
     'onPinchZoomDeadzoneText={controls.onPinchZoomDeadzoneText}',

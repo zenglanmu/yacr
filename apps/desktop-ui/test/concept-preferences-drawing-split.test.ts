@@ -98,6 +98,7 @@ const VIEWS = [
     titleKey: 'concept.preferences.drawing.pointer_navigation',
     callbacks: [
       ['onLeftDragPans', 'boolean'],
+      ['onOrbitPoleMode', 'string'],
       ['onOrbitSensitivityText', 'string'],
       ['onPinchPanDeadzoneText', 'string'],
       ['onPinchZoomDeadzoneText', 'string'],
@@ -115,6 +116,7 @@ const VIEWS = [
     ids: [
       'concept-preferences-left-drag-pans',
       'concept-preferences-orbit-sensitivity',
+      'concept-preferences-orbit-pole-mode',
       'concept-preferences-pinch-pan-deadzone',
       'concept-preferences-pinch-zoom-deadzone',
       'concept-preferences-pinch-switch-channel',

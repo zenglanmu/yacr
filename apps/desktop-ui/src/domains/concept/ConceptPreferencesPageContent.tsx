@@ -96,6 +96,7 @@ export interface PreferencesPageControls {
   readonly onGripObjLimitText: (value: string) => void;
   readonly onSnapSpacingText: (value: string) => void;
   readonly onLeftDragPans: (value: boolean) => void;
+  readonly onOrbitPoleMode: (value: string) => void;
   readonly onOrbitSensitivityText: (value: string) => void;
   readonly onPinchPanDeadzoneText: (value: string) => void;
   readonly onPinchZoomDeadzoneText: (value: string) => void;
@@ -159,6 +160,7 @@ export function ConceptPreferencesPageContent({
           onGripObjLimitText={controls.onGripObjLimitText}
           onSnapSpacingText={controls.onSnapSpacingText}
           onLeftDragPans={controls.onLeftDragPans}
+          onOrbitPoleMode={controls.onOrbitPoleMode}
           onOrbitSensitivityText={controls.onOrbitSensitivityText}
           onPinchPanDeadzoneText={controls.onPinchPanDeadzoneText}
           onPinchZoomDeadzoneText={controls.onPinchZoomDeadzoneText}

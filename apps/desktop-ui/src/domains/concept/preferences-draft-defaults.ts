@@ -8,6 +8,7 @@ import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
 import { SUPPORT_FILE_SEARCH_PATHS_KEY, sameSupportPaths } from '../../options/options-files.ts';
 import { THEME_CHOICES, WGPU_BACKENDS, parseRealText } from '../../options/options.ts';
 import { MSAA_MODES } from '../../options/msaa-fields.ts';
+import { ORBIT_POLE_MODES } from '../../options/orbit-fields.ts';
 
 /** The real settings keys this window reads and writes. */
 export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';
@@ -26,6 +27,7 @@ export const GRIP_OBJ_LIMIT_SETTING = 'gripObjLimit';
 export const SNAP_SPACING_SETTING = 'snapSpacing';
 export const LEFT_DRAG_PANS_SETTING = 'leftDragPans';
 export const ORBIT_SENSITIVITY_SETTING = 'orbitSensitivityPercent';
+export const ORBIT_POLE_MODE_SETTING = 'orbitPoleMode';
 export const PINCH_PAN_DEADZONE_SETTING = 'pinchPanDeadzonePx';
 export const PINCH_ZOOM_DEADZONE_SETTING = 'pinchZoomDeadzonePx';
 export const PINCH_SWITCH_CHANNEL_SETTING = 'pinchSwitchChannel';
@@ -94,6 +96,19 @@ export const REF_PATH_TYPE_CHOICES: readonly ConceptRefPathType[] = Object.freez
   'relative',
   'none',
 ]);
+
+/** The three orbit pole-behaviour tokens the Options table and host share. */
+export type ConceptOrbitPoleMode = 'clamp' | 'free' | 'roll';
+
+/** Whether a value is one of the real orbit pole-behaviour wire tokens. */
+export function isOrbitPoleMode(value: unknown): value is ConceptOrbitPoleMode {
+  return typeof value === 'string' && ORBIT_POLE_MODES.includes(value);
+}
+
+/** The selectable orbit pole-behaviour tokens in the Options table's order. */
+export const ORBIT_POLE_MODE_CHOICES: readonly ConceptOrbitPoleMode[] = Object.freeze(
+  ORBIT_POLE_MODES.filter(isOrbitPoleMode),
+);
 
 /** The read field `cad_settings` reports the crosshair size under. */
 export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
@@ -178,6 +193,8 @@ export interface ConceptPreferencesSettings {
   readonly leftDragPans: boolean | null;
   /** `orbitSensitivityPercent` as a finite 25..200 rate, or `null`. */
   readonly orbitSensitivityPercent: number | null;
+  /** Root `orbitPoleMode` token, or `null` when missing or unrecognised. */
+  readonly orbitPoleMode: ConceptOrbitPoleMode | null;
   /** `pinchPanDeadzonePx` as whole pixels 2..48, or `null`. */
   readonly pinchPanDeadzonePx: number | null;
   /** `pinchZoomDeadzonePx` as whole pixels 2..48, or `null`. */
@@ -303,6 +320,11 @@ export type ConceptPreferenceWrite =
     readonly value: number;
   }
   | {
+    readonly field: typeof ORBIT_POLE_MODE_SETTING;
+    readonly key: typeof ORBIT_POLE_MODE_SETTING;
+    readonly value: ConceptOrbitPoleMode;
+  }
+  | {
     readonly field: typeof PINCH_PAN_DEADZONE_SETTING;
     readonly key: typeof PINCH_PAN_DEADZONE_SETTING;
     readonly value: number;
@@ -404,6 +426,8 @@ export interface ConceptPreferencesDraft {
   readonly leftDragPans: boolean | null;
   /** Exact orbit sensitivity percent text, or `null` when not reported. */
   readonly orbitSensitivityText: string | null;
+  /** Staged orbit pole-behaviour token, or `null` when not reported. */
+  readonly orbitPoleMode: ConceptOrbitPoleMode | null;
   /** Exact two-finger pan deadzone text, or `null` when not reported. */
   readonly pinchPanDeadzoneText: string | null;
   /** Exact two-finger zoom deadzone text, or `null` when not reported. */
@@ -481,6 +505,7 @@ export interface ConceptPreferencesStagedSettings {
   readonly snapSpacingText: string | null;
   readonly leftDragPans: boolean | null;
   readonly orbitSensitivityText: string | null;
+  readonly orbitPoleMode: ConceptOrbitPoleMode | null;
   readonly pinchPanDeadzoneText: string | null;
   readonly pinchZoomDeadzoneText: string | null;
   readonly pinchSwitchChannel: boolean | null;

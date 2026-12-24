@@ -30,6 +30,7 @@ import {
   LEFT_DRAG_PANS_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_POLE_MODE_SETTING,
   ORBIT_SENSITIVITY_SETTING,
   PINCH_PAN_DEADZONE_SETTING,
   PINCH_SWITCH_CHANNEL_SETTING,
@@ -119,6 +120,10 @@ export function conceptPreferenceWriteVisible(
     }
     case ORBIT_SENSITIVITY_SETTING:
       return mapped.orbitSensitivityPercent === write.value;
+    case ORBIT_POLE_MODE_SETTING: {
+      const value = settings?.[ORBIT_POLE_MODE_SETTING];
+      return typeof value === 'string' && value === write.value;
+    }
     case PINCH_PAN_DEADZONE_SETTING:
       return mapped.pinchPanDeadzonePx === write.value;
     case PINCH_ZOOM_DEADZONE_SETTING:

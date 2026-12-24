@@ -23,6 +23,7 @@ import {
   LEFT_DRAG_PANS_SETTING,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_POLE_MODE_SETTING,
   ORBIT_SENSITIVITY_SETTING,
   PINCH_PAN_DEADZONE_SETTING,
   PINCH_SWITCH_CHANNEL_SETTING,
@@ -327,6 +328,17 @@ export function conceptPreferencesWrites(
         value: orbit,
       });
     }
+  }
+  if (
+    baseline.orbitPoleMode !== null
+    && draft.orbitPoleMode !== null
+    && draft.orbitPoleMode !== baseline.orbitPoleMode
+  ) {
+    writes.push({
+      field: ORBIT_POLE_MODE_SETTING,
+      key: ORBIT_POLE_MODE_SETTING,
+      value: draft.orbitPoleMode,
+    });
   }
   if (baseline.pinchPanDeadzonePx !== null && draft.pinchPanDeadzoneText !== null) {
     const panDeadzone = parsePinchPanDeadzone(draft.pinchPanDeadzoneText);

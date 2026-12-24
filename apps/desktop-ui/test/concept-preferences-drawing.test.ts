@@ -925,6 +925,7 @@ test('drawing-aid copy and CSS are bilingual, placeholder-matched and unbranded'
     'snapSpacing',
     'leftDragPans',
     'orbitSensitivity',
+    'orbitPoleMode',
     'pinchPanDeadzone',
     'pinchZoomDeadzone',
     'pinchSwitchChannel',

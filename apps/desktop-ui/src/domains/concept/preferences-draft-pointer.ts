@@ -1,9 +1,10 @@
 // Pointer and navigation draft helpers for Preferences > Drawing.
 //
-// Five real root settings (`leftDragPans`, `orbitSensitivityPercent`,
-// `pinchPanDeadzonePx`, `pinchZoomDeadzonePx` and `pinchSwitchChannel`) are
-// read strictly from the `cad_settings` snapshot and staged as immutable draft
-// fields. The keys, bounds, strict readers and text parsers live in
+// Six real root settings (`leftDragPans`, `orbitSensitivityPercent`,
+// `orbitPoleMode`, `pinchPanDeadzonePx`, `pinchZoomDeadzonePx` and
+// `pinchSwitchChannel`) are read strictly from the `cad_settings` snapshot and
+// staged as immutable draft fields. The keys, bounds, strict readers and text
+// parsers live in
 // `preferences-draft-defaults.ts`; this module owns the snapshot-to-settings
 // mapping, the draft field helpers and the per-field staging transitions. It
 // imports only the settings vocabulary types/helpers and never reaches the
@@ -11,6 +12,7 @@
 import type { SettingsSnapshot } from '../../options/options.ts';
 import {
   LEFT_DRAG_PANS_SETTING,
+  ORBIT_POLE_MODE_SETTING,
   ORBIT_SENSITIVITY_SETTING,
   PINCH_PAN_DEADZONE_MAX,
   PINCH_PAN_DEADZONE_MIN,
@@ -20,10 +22,12 @@ import {
   PINCH_ZOOM_DEADZONE_MIN,
   PINCH_ZOOM_DEADZONE_SETTING,
   optionalNumberText,
+  isOrbitPoleMode,
   settingsBoundedInteger,
   settingsOrbitSensitivity,
 } from './preferences-draft-defaults.ts';
 import type {
+  ConceptOrbitPoleMode,
   ConceptPreferencesDraft,
   ConceptPreferencesSettings,
   ConceptPreferencesStagedSettings,
@@ -33,6 +37,7 @@ import type {
 export interface ConceptPreferencesPointerSettings {
   readonly leftDragPans: boolean | null;
   readonly orbitSensitivityPercent: number | null;
+  readonly orbitPoleMode: ConceptOrbitPoleMode | null;
   readonly pinchPanDeadzonePx: number | null;
   readonly pinchZoomDeadzonePx: number | null;
   readonly pinchSwitchChannel: boolean | null;
@@ -42,20 +47,23 @@ export interface ConceptPreferencesPointerSettings {
 export interface ConceptPreferencesPointerDraft {
   readonly leftDragPans: boolean | null;
   readonly orbitSensitivityText: string | null;
+  readonly orbitPoleMode: ConceptOrbitPoleMode | null;
   readonly pinchPanDeadzoneText: string | null;
   readonly pinchZoomDeadzoneText: string | null;
   readonly pinchSwitchChannel: boolean | null;
 }
 
-/** Read the five pointer/navigation fields strictly from a snapshot. */
+/** Read the six pointer/navigation fields strictly from a snapshot. */
 export function pointerSettingsFrom(
   snapshot: SettingsSnapshot | null | undefined,
 ): ConceptPreferencesPointerSettings {
   const leftDrag = snapshot?.[LEFT_DRAG_PANS_SETTING];
   const pinchSwitch = snapshot?.[PINCH_SWITCH_CHANNEL_SETTING];
+  const orbitPole = snapshot?.[ORBIT_POLE_MODE_SETTING];
   return {
     leftDragPans: typeof leftDrag === 'boolean' ? leftDrag : null,
     orbitSensitivityPercent: settingsOrbitSensitivity(snapshot?.[ORBIT_SENSITIVITY_SETTING]),
+    orbitPoleMode: isOrbitPoleMode(orbitPole) ? orbitPole : null,
     pinchPanDeadzonePx: settingsBoundedInteger(
       snapshot?.[PINCH_PAN_DEADZONE_SETTING],
       PINCH_PAN_DEADZONE_MIN,
@@ -77,6 +85,7 @@ export function pointerDraftFields(
   return {
     leftDragPans: settings.leftDragPans ?? null,
     orbitSensitivityText: optionalNumberText(settings.orbitSensitivityPercent),
+    orbitPoleMode: settings.orbitPoleMode ?? null,
     pinchPanDeadzoneText: optionalNumberText(settings.pinchPanDeadzonePx),
     pinchZoomDeadzoneText: optionalNumberText(settings.pinchZoomDeadzonePx),
     pinchSwitchChannel: settings.pinchSwitchChannel ?? null,
@@ -90,6 +99,7 @@ export function pointerKeepFields(
   return {
     leftDragPans: keep.leftDragPans ?? null,
     orbitSensitivityText: keep.orbitSensitivityText ?? null,
+    orbitPoleMode: keep.orbitPoleMode ?? null,
     pinchPanDeadzoneText: keep.pinchPanDeadzoneText ?? null,
     pinchZoomDeadzoneText: keep.pinchZoomDeadzoneText ?? null,
     pinchSwitchChannel: keep.pinchSwitchChannel ?? null,
@@ -103,6 +113,7 @@ export function samePointerDraftFields(
 ): boolean {
   return draft.leftDragPans === fields.leftDragPans
     && draft.orbitSensitivityText === fields.orbitSensitivityText
+    && draft.orbitPoleMode === fields.orbitPoleMode
     && draft.pinchPanDeadzoneText === fields.pinchPanDeadzoneText
     && draft.pinchZoomDeadzoneText === fields.pinchZoomDeadzoneText
     && draft.pinchSwitchChannel === fields.pinchSwitchChannel;
@@ -132,6 +143,17 @@ export function withConceptPreferencesOrbitSensitivityText(
 ): ConceptPreferencesDraft {
   if (draft.orbitSensitivityText === null || draft.orbitSensitivityText === value) return draft;
   return Object.freeze({ ...draft, orbitSensitivityText: value });
+}
+
+/** Stage the orbit pole-behaviour choice; unknown tokens and unavailable stay put. */
+export function withConceptPreferencesOrbitPoleMode(
+  draft: ConceptPreferencesDraft,
+  value: string,
+): ConceptPreferencesDraft {
+  if (draft.orbitPoleMode === null || !isOrbitPoleMode(value) || draft.orbitPoleMode === value) {
+    return draft;
+  }
+  return Object.freeze({ ...draft, orbitPoleMode: value });
 }
 
 /** Stage the exact two-finger pan deadzone text; unavailable stays untouched. */

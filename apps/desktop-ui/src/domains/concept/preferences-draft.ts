@@ -27,12 +27,13 @@
 // pixels, 1..255), `gripObjLimit` (whole objects, 0..32767) and `snapSpacing`
 // (a finite positive drawing-unit spacing up to 1,000,000). Each missing or
 // out-of-range snapshot value stays `null` and is never guessed or written.
-// The Pointer & Navigation group edits five more real root settings:
+// The Pointer & Navigation group edits six more real root settings:
 // `leftDragPans` and `pinchSwitchChannel` booleans, `orbitSensitivityPercent`
 // (a finite 25..200 rate, read as exact text and parsed like the Options real
-// field) and the two-finger deadzones `pinchPanDeadzonePx` and
-// `pinchZoomDeadzonePx` (whole pixels 2..48). Missing or invalid values stay
-// `null` and are never guessed or written.
+// field), the `orbitPoleMode` token (the Options table's closed
+// `clamp`/`free`/`roll` set) and the two-finger deadzones `pinchPanDeadzonePx`
+// and `pinchZoomDeadzonePx` (whole pixels 2..48). Missing or invalid values
+// stay `null` and are never guessed or written.
 //
 // The Workspace page also edits three real root navigation booleans:
 // `navbarVisible`, `viewCubeIn2d` and `viewCubeIn3d`. The `cad_settings`
@@ -136,6 +137,8 @@ export {
   MSAA_MODE_CHOICES,
   MSAA_MODE_SETTING,
   NAVBAR_VISIBLE_SETTING,
+  ORBIT_POLE_MODE_CHOICES,
+  ORBIT_POLE_MODE_SETTING,
   ORBIT_SENSITIVITY_MAX,
   ORBIT_SENSITIVITY_MIN,
   ORBIT_SENSITIVITY_SETTING,
@@ -167,6 +170,7 @@ export {
   WGPU_BACKEND_SETTING,
   ZOOM_WHEEL_SETTING,
   isMsaaMode,
+  isOrbitPoleMode,
   isRefPathType,
   isTheme,
   isWgpuBackend,
@@ -189,6 +193,7 @@ export {
 } from './preferences-draft-background.ts';
 export {
   withConceptPreferencesLeftDragPans,
+  withConceptPreferencesOrbitPoleMode,
   withConceptPreferencesOrbitSensitivityText,
   withConceptPreferencesPinchPanDeadzoneText,
   withConceptPreferencesPinchSwitchChannel,
@@ -196,6 +201,7 @@ export {
 } from './preferences-draft-pointer.ts';
 export type {
   ConceptMsaaMode,
+  ConceptOrbitPoleMode,
   ConceptPreferenceWrite,
   ConceptPreferencesDraft,
   ConceptPreferencesPathAddResult,
