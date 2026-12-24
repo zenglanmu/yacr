@@ -1461,6 +1461,7 @@
   "toolbar.zoom_window.hint": "Two corners: drag a box on the canvas to frame it. 2D only — a 3D view refuses this.",
   "toolbar.zoom_object.hint": "Frames the current selection; select one or more objects first. 2D only — a 3D view refuses this. In model space, block members and selected blocks are framed through their insert.",
   "toolbar.zoom_previous.hint": "Back to the last recorded view. Pan, wheel zoom and orbit are not recorded as steps.",
+  "toolbar.hide_show": "Hide/Show",
   "mobile.menu": "Menu",
   "mobile.drawer": "Tools",
   "mobile.close": "Close",

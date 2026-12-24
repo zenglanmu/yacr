@@ -98,20 +98,22 @@ test('the seven menus and their sections follow the fixture', async () => {
   }
 });
 
-test('the heads-up toolbar rows carry one real view token each', () => {
+test('the heads-up toolbar rows carry one real view token or the hide/show menu entry', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
   // SHOWOBJECTS is a real session command (ADR-0091) that has no display
   // catalog row yet; it is not a new command introduced by the toolbar row.
   knownCommands.add('SHOWOBJECTS');
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
-  const hide = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide');
-  assert.ok(hide, 'the real hide entry exists');
-  assert.equal(hide.command, 'HIDEOBJECTS');
-  assert.equal(hide.group, 'hideShow');
-  const show = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.show');
-  assert.ok(show, 'the real show entry exists');
-  assert.equal(show.command, 'SHOWOBJECTS');
-  assert.equal(show.group, 'hideShow');
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 11);
+  const hideShow = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide_show');
+  assert.ok(hideShow, 'the real hide/show menu entry exists');
+  assert.equal(hideShow.labelKey, 'toolbar.hide_show');
+  assert.equal(hideShow.icon, 'eye');
+  assert.equal(hideShow.group, 'hideShow');
+  assert.equal(hideShow.menu, 'hideShow');
+  assert.equal(hideShow.command, undefined);
+  assert.equal(hideShow.standardView, undefined);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide'), undefined);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.show'), undefined);
   const appearance = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.appearance');
   assert.ok(appearance, 'the real appearance entry exists');
   assert.equal(appearance.command, 'MATERIALS');
@@ -120,7 +122,8 @@ test('the heads-up toolbar rows carry one real view token each', () => {
   assert.ok(orientation, 'the orientation menu entry exists');
   assert.equal(orientation.labelKey, 'view.standard_label');
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
-    const tokens = [item.command ?? null, item.standardView ?? null].filter(value => value !== null);
+    const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null]
+      .filter(value => value !== null);
     assert.equal(tokens.length, 1, `${item.id} must carry exactly one token`);
     if (item.command) assert.ok(knownCommands.has(item.command), `${item.id}: unknown command ${item.command}`);
     if (item.standardView) assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown view`);

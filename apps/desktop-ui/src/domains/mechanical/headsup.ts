@@ -15,10 +15,15 @@ export interface ViewButton {
   readonly group: HeadsUpGroup;
   readonly command?: string;
   readonly standardView?: 'isometric';
+  /** A button that opens one of the heads-up dropdown menus instead of running. */
+  readonly menu?: 'hideShow';
 }
 
 /** The orientation button's stable id; its click opens the standard-view menu. */
 export const MECHANICAL_HEADSUP_ORIENTATION_ID = 'mechanical.headsup.isometric';
+
+/** The hide/show button's stable id; its click opens the hide/show menu. */
+export const MECHANICAL_HEADSUP_HIDE_SHOW_ID = 'mechanical.headsup.hide_show';
 
 /** The cluster order on the floating toolbar. */
 export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze([
@@ -29,12 +34,12 @@ export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze(
  * The toolbar rows, in the reference's visible left-to-right order.
  *
  * `fit`/`previous` are the zoom cluster, `section` is the section-view cluster,
- * `isometric`/`style` are view orientation and display style, `hide`/`show`
- * are the real session-visibility commands `HIDEOBJECTS`/`SHOWOBJECTS`,
- * `appearance` is the real `MATERIALS` entry, and the navigation rows are this
- * build's supplement and stay at the end. Reference-only rows (scene, view
- * settings) still have no real command here and are absent rather than fake
- * buttons.
+ * `isometric`/`style` are view orientation and display style, `hide_show` is
+ * the single eye dropdown whose shared `ContextMenu` exposes the real session
+ * visibility commands `HIDEOBJECTS`/`SHOWOBJECTS`, `appearance` is the real
+ * `MATERIALS` entry, and the navigation rows are this build's supplement and
+ * stay at the end. Reference-only rows (Scene/View Settings) still have no real
+ * command here and are absent rather than fake buttons.
  */
 export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', group: 'zoom', command: 'FIT' },
@@ -42,8 +47,7 @@ export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.section', labelKey: 'concept.tool.section_plane', icon: 'viewTop', group: 'section', command: 'SECTIONPLANE' },
   { id: MECHANICAL_HEADSUP_ORIENTATION_ID, labelKey: 'view.standard_label', icon: 'viewIsometric', group: 'orientation', standardView: 'isometric' },
   { id: 'mechanical.headsup.style', labelKey: 'draw.kind.vscurrent', icon: 'view', group: 'orientation', command: 'VSCURRENT' },
-  { id: 'mechanical.headsup.hide', labelKey: 'draw.kind.hideobjects', icon: 'eyeOff', group: 'hideShow', command: 'HIDEOBJECTS' },
-  { id: 'mechanical.headsup.show', labelKey: 'draw.kind.showobjects', icon: 'eye', group: 'hideShow', command: 'SHOWOBJECTS' },
+  { id: MECHANICAL_HEADSUP_HIDE_SHOW_ID, labelKey: 'toolbar.hide_show', icon: 'eye', group: 'hideShow', menu: 'hideShow' },
   { id: 'mechanical.headsup.appearance', labelKey: 'mechanical.item.appearance', icon: 'palette', group: 'appearance', command: 'MATERIALS' },
   { id: 'mechanical.headsup.orbit', labelKey: 'view.orbit_label', icon: 'orbit', group: 'navigation', command: 'ORBIT' },
   { id: 'mechanical.headsup.pan', labelKey: 'toolbar.pan', icon: 'pan', group: 'navigation', command: 'PAN' },

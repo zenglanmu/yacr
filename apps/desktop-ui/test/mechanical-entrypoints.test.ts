@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
+import { headsupHideShowMenu } from '../src/domains/mechanical/headsup-hide-show.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -123,21 +124,31 @@ test('the heads-up appearance entry dispatches MATERIALS in the mechanical domai
   assert.ok(owners.length === 0 || owners.includes('mechanical'), 'MATERIALS is admitted in mechanical');
 });
 
-test('the heads-up hide/show entries dispatch HIDEOBJECTS and SHOWOBJECTS in the mechanical domain', () => {
-  for (const [id, command, labelKey, icon] of [
-    ['mechanical.headsup.hide', 'HIDEOBJECTS', 'draw.kind.hideobjects', 'eyeOff'],
-    ['mechanical.headsup.show', 'SHOWOBJECTS', 'draw.kind.showobjects', 'eye'],
+test('the heads-up hide/show menu dispatches HIDEOBJECTS and SHOWOBJECTS in the mechanical domain', () => {
+  const rows = headsupHideShowMenu(() => true).sections.flatMap(section => section.items);
+  for (const [id, command, labelKey] of [
+    ['headsup.hideobjects', 'HIDEOBJECTS', 'draw.kind.hideobjects'],
+    ['headsup.showobjects', 'SHOWOBJECTS', 'draw.kind.showobjects'],
   ] as const) {
-    const item = MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === id);
-    assert.ok(item, `${id} exists`);
-    assert.equal(item.command, command);
-    assert.equal(item.standardView, undefined);
-    assert.equal(item.labelKey, labelKey);
-    assert.equal(item.icon, icon);
-    assert.equal(item.group, 'hideShow');
-    assert.equal(item.pendingKey, undefined, `${id} is a real row, not pending`);
+    const row = rows.find(entry => entry.id === id);
+    assert.ok(row, `${id} exists`);
+    assert.equal(row.command, command);
+    assert.equal(row.key, labelKey);
+    assert.equal(row.enabled, true);
+    assert.equal(row.pendingKey, undefined, `${id} is a real row, not pending`);
     const owners = commandOwnerDomains(command);
     assert.ok(owners.length === 0 || owners.includes('mechanical'), `${command} is admitted in mechanical`);
     assert.ok(knownCommandNames().has(command), `${command} is a real known command`);
   }
+  const item = MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.hide_show');
+  assert.ok(item, 'the single hide/show menu entry exists');
+  assert.equal(item.labelKey, 'toolbar.hide_show');
+  assert.equal(item.icon, 'eye');
+  assert.equal(item.group, 'hideShow');
+  assert.equal(item.menu, 'hideShow');
+  assert.equal(item.command, undefined);
+  assert.equal(item.standardView, undefined);
+  assert.equal(item.pendingKey, undefined);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.hide'), undefined);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.show'), undefined);
 });

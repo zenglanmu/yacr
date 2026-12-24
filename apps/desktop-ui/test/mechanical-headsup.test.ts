@@ -6,9 +6,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MECHANICAL_HEADSUP_GROUPS,
+  MECHANICAL_HEADSUP_HIDE_SHOW_ID,
   MECHANICAL_HEADSUP_ITEMS,
   headsupEntries,
 } from '../src/domains/mechanical/headsup.ts';
+import {
+  HEADSUP_HIDE_OBJECTS_ID,
+  HEADSUP_HIDE_SHOW_SECTION_ID,
+  HEADSUP_SHOW_OBJECTS_ID,
+  headsupHideShowCommandForMenuId,
+  headsupHideShowMenu,
+} from '../src/domains/mechanical/headsup-hide-show.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -22,6 +30,7 @@ setCommandCatalog(HOST_NAMES);
 const CSS = 'domains/mechanical/mechanical-chrome.css';
 const TOOLBAR = 'domains/mechanical/HeadsUpToolbar.tsx';
 const DATA = 'domains/mechanical/headsup.ts';
+const HIDE_SHOW = 'domains/mechanical/headsup-hide-show.ts';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const EXPECTED = [
@@ -30,8 +39,7 @@ const EXPECTED = [
   ['mechanical.headsup.section', 'section', 'command', 'SECTIONPLANE'],
   ['mechanical.headsup.isometric', 'orientation', 'standardView', 'isometric'],
   ['mechanical.headsup.style', 'orientation', 'command', 'VSCURRENT'],
-  ['mechanical.headsup.hide', 'hideShow', 'command', 'HIDEOBJECTS'],
-  ['mechanical.headsup.show', 'hideShow', 'command', 'SHOWOBJECTS'],
+  ['mechanical.headsup.hide_show', 'hideShow', 'menu', 'hideShow'],
   ['mechanical.headsup.appearance', 'appearance', 'command', 'MATERIALS'],
   ['mechanical.headsup.orbit', 'navigation', 'command', 'ORBIT'],
   ['mechanical.headsup.pan', 'navigation', 'command', 'PAN'],
@@ -41,7 +49,7 @@ const EXPECTED = [
 
 const EXPANDED = [
   'fit', 'previous', '|', 'section', '|', 'isometric', 'style', '|',
-  'hide', 'show', '|', 'appearance', '|', 'orbit', 'pan', 'zoomin', 'zoomout',
+  'hide_show', '|', 'appearance', '|', 'orbit', 'pan', 'zoomin', 'zoomout',
 ];
 
 // `SHOWOBJECTS` is a real session command (ADR-0091) in the host vocabulary
@@ -84,8 +92,8 @@ test('the rows follow the official group order and keep each group contiguous', 
     MECHANICAL_HEADSUP_ITEMS.map(item => [
       item.id,
       item.group,
-      item.command !== undefined ? 'command' : 'standardView',
-      item.command ?? item.standardView,
+      item.command !== undefined ? 'command' : item.standardView !== undefined ? 'standardView' : 'menu',
+      item.command ?? item.standardView ?? item.menu,
     ]),
     EXPECTED,
   );
@@ -99,7 +107,7 @@ test('the rows follow the official group order and keep each group contiguous', 
   assert.deepEqual(seen, [...MECHANICAL_HEADSUP_GROUPS]);
 });
 
-test('the appearance row is the real MATERIALS entry between hide/show and navigation', () => {
+test('the appearance row is the real MATERIALS entry between the eye menu and navigation', () => {
   const appearance = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.appearance');
   assert.ok(appearance, 'the appearance row exists');
   assert.deepEqual(
@@ -113,38 +121,47 @@ test('the appearance row is the real MATERIALS entry between hide/show and navig
     },
   );
   const ids = MECHANICAL_HEADSUP_ITEMS.map(item => item.id);
-  assert.equal(ids.indexOf('mechanical.headsup.hide'), ids.indexOf('mechanical.headsup.style') + 1);
-  assert.equal(ids.indexOf('mechanical.headsup.show'), ids.indexOf('mechanical.headsup.hide') + 1);
-  assert.equal(ids.indexOf('mechanical.headsup.appearance'), ids.indexOf('mechanical.headsup.show') + 1);
+  assert.equal(ids.indexOf(MECHANICAL_HEADSUP_HIDE_SHOW_ID), ids.indexOf('mechanical.headsup.style') + 1);
+  assert.equal(ids.indexOf('mechanical.headsup.appearance'), ids.indexOf(MECHANICAL_HEADSUP_HIDE_SHOW_ID) + 1);
   assert.equal(ids.indexOf('mechanical.headsup.orbit'), ids.indexOf('mechanical.headsup.appearance') + 1);
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 11);
 });
 
-test('the hide/show group exposes the real HIDEOBJECTS and SHOWOBJECTS commands', () => {
-  const hide = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide');
-  const show = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.show');
-  assert.ok(hide, 'the hide row exists');
-  assert.ok(show, 'the show row exists');
+test('the hide/show group is one eye menu entry with the real HIDEOBJECTS and SHOWOBJECTS rows', () => {
+  const hideShow = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID);
+  assert.ok(hideShow, 'the hide/show eye entry exists');
   assert.deepEqual(
-    { labelKey: hide.labelKey, icon: hide.icon, group: hide.group, command: hide.command, standardView: hide.standardView },
     {
-      labelKey: 'draw.kind.hideobjects',
-      icon: 'eyeOff',
-      group: 'hideShow',
-      command: 'HIDEOBJECTS',
-      standardView: undefined,
+      labelKey: hideShow.labelKey,
+      icon: hideShow.icon,
+      group: hideShow.group,
+      command: hideShow.command,
+      standardView: hideShow.standardView,
+      menu: hideShow.menu,
     },
-  );
-  assert.deepEqual(
-    { labelKey: show.labelKey, icon: show.icon, group: show.group, command: show.command, standardView: show.standardView },
     {
-      labelKey: 'draw.kind.showobjects',
+      labelKey: 'toolbar.hide_show',
       icon: 'eye',
       group: 'hideShow',
-      command: 'SHOWOBJECTS',
+      command: undefined,
       standardView: undefined,
+      menu: 'hideShow',
     },
   );
+
+  const menu = headsupHideShowMenu(() => true);
+  assert.deepEqual(menu.sections.map(section => section.id), [HEADSUP_HIDE_SHOW_SECTION_ID]);
+  const rows = menu.sections.flatMap(section => section.items);
+  assert.deepEqual(
+    rows.map(row => [row.id, row.key, row.command, row.enabled]),
+    [
+      [HEADSUP_HIDE_OBJECTS_ID, 'draw.kind.hideobjects', 'HIDEOBJECTS', true],
+      [HEADSUP_SHOW_OBJECTS_ID, 'draw.kind.showobjects', 'SHOWOBJECTS', true],
+    ],
+  );
+  assert.equal(headsupHideShowCommandForMenuId(HEADSUP_HIDE_OBJECTS_ID), 'HIDEOBJECTS');
+  assert.equal(headsupHideShowCommandForMenuId(HEADSUP_SHOW_OBJECTS_ID), 'SHOWOBJECTS');
+  assert.equal(headsupHideShowCommandForMenuId('headsup.unknown'), null);
   for (const command of ['HIDEOBJECTS', 'SHOWOBJECTS']) {
     const owners = commandOwnerDomains(command);
     assert.ok(owners.length === 0 || owners.includes('mechanical'), `${command} is admitted in mechanical`);
@@ -181,20 +198,22 @@ test('the appearance, visibility and standard-view labels resolve in both catalo
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   for (const catalog of [zh, en]) {
-    for (const key of ['mechanical.item.appearance', 'view.standard_label', 'draw.kind.hideobjects', 'draw.kind.showobjects']) {
+    for (const key of ['mechanical.item.appearance', 'view.standard_label', 'toolbar.hide_show', 'draw.kind.hideobjects', 'draw.kind.showobjects']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
   assert.equal(zh['view.standard_label'], '标准视图');
   assert.equal(zh['mechanical.item.appearance'], '外观');
+  assert.equal(zh['toolbar.hide_show'], '隐藏/显示');
+  assert.equal(en['toolbar.hide_show'], 'Hide/Show');
   assert.equal(zh['draw.kind.hideobjects'], '隐藏对象');
   assert.equal(zh['draw.kind.showobjects'], '显示对象');
   assert.equal(en['draw.kind.hideobjects'], 'Hide Objects');
   assert.equal(en['draw.kind.showobjects'], 'Show Objects');
 });
 
-test('every row has a unique id and exactly one real token', () => {
+test('every row has a unique id and exactly one real activation', () => {
   const ids = MECHANICAL_HEADSUP_ITEMS.map(item => item.id);
   assert.equal(new Set(ids).size, ids.length, 'ids must be unique');
 
@@ -203,10 +222,17 @@ test('every row has a unique id and exactly one real token', () => {
     assert.ok(HOST_NAMES.includes(name), `${name} is in the host vocabulary mirror`);
   }
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
-    const tokens = [item.command ?? null, item.standardView ?? null].filter(value => value !== null);
-    assert.equal(tokens.length, 1, `${item.id} must carry exactly one token`);
+    const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null]
+      .filter(value => value !== null);
+    assert.equal(tokens.length, 1, `${item.id} must carry exactly one activation`);
     assert.ok(item.labelKey, `${item.id} needs a label key`);
     assert.ok(item.group, `${item.id} needs a group`);
+    if (item.menu) {
+      assert.equal(item.id, MECHANICAL_HEADSUP_HIDE_SHOW_ID, `${item.id}: the only menu entry is hide/show`);
+      assert.equal(item.menu, 'hideShow');
+      assert.equal(item.command, undefined, `${item.id}: a menu entry runs no command directly`);
+      assert.equal(item.standardView, undefined, `${item.id}: a menu entry runs no standard view`);
+    }
     if (item.command) {
       const split = splitCommandText(item.command);
       const known = knownCommands.has(split.text)
@@ -270,12 +296,17 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.ok(source.includes('key={button.id}'));
   assert.ok(source.includes('title={t(button.labelKey)}'));
   assert.ok(source.includes('disabled={!enabled}'));
-  assert.ok(source.includes("aria-haspopup={isOrientation ? 'menu' : undefined}"));
-  assert.ok(source.includes('aria-expanded={isOrientation ? orientationAnchor !== null : undefined}'));
+  assert.ok(source.includes('aria-haspopup={isOrientation || isHideShow ? \'menu\' : undefined}'));
+  assert.ok(source.includes('aria-expanded={isOrientation || isHideShow ? menuOpen : undefined}'));
   assert.ok(source.includes('standardViewAvailable(shell, button.standardView)'));
   assert.ok(source.includes('shell.canCommand(button.command)'));
   assert.ok(source.includes('shell.runStandardView(button.standardView)'));
   assert.ok(source.includes('shell.runCommand(button.command)'));
+  assert.ok(source.includes('const isHideShow = button.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID;'));
+  assert.ok(source.includes('headsupHideShowEnabled(command => shell.canCommand(command))'));
+  assert.ok(source.includes('headsupHideShowMenu(command => shell.canCommand(command))'));
+  assert.ok(source.includes('headsupHideShowCommandForMenuId(item.id)'));
+  assert.ok(source.includes('shell.runCommand(command)'));
   assert.equal(source.includes("'HIDEOBJECTS'"), false, 'hide uses the generic command branch, with no special case');
   assert.equal(source.includes('"HIDEOBJECTS"'), false, 'hide uses the generic command branch, with no special case');
   assert.equal(source.includes("'SHOWOBJECTS'"), false, 'show uses the generic command branch, with no special case');
@@ -315,7 +346,7 @@ test('the separator is styled inside the mechanical scope with no positional hac
 });
 
 test('the data and toolbar modules add no command, IPC or storage surface', async () => {
-  for (const path of [DATA, TOOLBAR]) {
+  for (const path of [DATA, HIDE_SHOW, TOOLBAR]) {
     const source = await readModule(path);
     for (const banned of ['invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', "'cad_command'", '"cad_command"', 'fetch(']) {
       assert.equal(source.includes(banned), false, `${path} must not add ${banned}`);

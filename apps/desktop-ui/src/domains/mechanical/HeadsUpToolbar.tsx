@@ -9,13 +9,15 @@
 // reference-only row (scene, view settings) is simply absent rather than a fake
 // pressed button.
 //
-// The view-orientation button is the one exception to "click runs a token": it
-// is labelled as the standard-view menu (`view.standard_label`) and opens the
-// shared `ContextMenu` with the seven standard views (ported to `document.body`
-// so the floating toolbar cannot clip it). The menu rows route through
+// Two buttons do not run a token on click: they open the shared `ContextMenu`
+// portalled to `document.body` so the floating toolbar cannot clip it. The
+// view-orientation button is labelled as the standard-view menu
+// (`view.standard_label`) and offers the seven standard views, routed through
 // `shell.runStandardView(view)` — the same typed path the ViewCube and ribbon
-// use — and the shared menu owns Escape, outside-press dismissal and keyboard
-// traversal.
+// use. The single eye button (`toolbar.hide_show`) offers `HIDEOBJECTS` and
+// `SHOWOBJECTS`, routed through `shell.runCommand`; its rows keep the real
+// admission of each command and the button opens while either is admitted.
+// The shared menu owns Escape, outside-press dismissal and keyboard traversal.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
@@ -25,6 +27,7 @@ import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { renderedDomain } from '../store.ts';
 import {
   headsupEntries,
+  MECHANICAL_HEADSUP_HIDE_SHOW_ID,
   MECHANICAL_HEADSUP_ITEMS,
   MECHANICAL_HEADSUP_ORIENTATION_ID,
 } from './headsup.ts';
@@ -32,6 +35,11 @@ import {
   headsupStandardViewForMenuId,
   headsupStandardViewMenu,
 } from './headsup-orientation.ts';
+import {
+  headsupHideShowCommandForMenuId,
+  headsupHideShowEnabled,
+  headsupHideShowMenu,
+} from './headsup-hide-show.ts';
 import { MechanicalConfirmationCorner } from './MechanicalConfirmationCorner.tsx';
 
 export function MechanicalHeadsUpToolbar() {
@@ -42,6 +50,10 @@ export function MechanicalHeadsUpToolbar() {
   const [orientationAnchor, setOrientationAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const orientationOpenRef = useRef(false);
   const suppressOrientationClickRef = useRef(false);
+  // The hide/show eye button uses the same shared-menu state pattern.
+  const [hideShowAnchor, setHideShowAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const hideShowOpenRef = useRef(false);
+  const suppressHideShowClickRef = useRef(false);
   // Presentation only: the toolbar belongs to the rendered mechanical shell, and
   // a start page has no drawing to navigate.
   const visible = renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;
@@ -51,7 +63,13 @@ export function MechanicalHeadsUpToolbar() {
     orientationOpenRef.current = orientationAnchor !== null;
   }, [orientationAnchor]);
   useEffect(() => {
-    if (!visible) setOrientationAnchor(null);
+    hideShowOpenRef.current = hideShowAnchor !== null;
+  }, [hideShowAnchor]);
+  useEffect(() => {
+    if (!visible) {
+      setOrientationAnchor(null);
+      setHideShowAnchor(null);
+    }
   }, [visible]);
   if (!visible) return null;
   // The Confirmation Corner sits beside the view toolbar for the same rendered
@@ -71,10 +89,14 @@ export function MechanicalHeadsUpToolbar() {
             );
           }
           const button = entry.item;
-          const enabled = button.standardView
+          const isOrientation = button.id === MECHANICAL_HEADSUP_ORIENTATION_ID;
+          const isHideShow = button.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID;
+          const menuOpen = isOrientation ? orientationAnchor !== null : hideShowAnchor !== null;
+          const enabled = isHideShow
+            ? headsupHideShowEnabled(command => shell.canCommand(command))
+            : button.standardView
             ? standardViewAvailable(shell, button.standardView)
             : button.command !== undefined && shell.canCommand(button.command);
-          const isOrientation = button.id === MECHANICAL_HEADSUP_ORIENTATION_ID;
           return (
             <button
               key={button.id}
@@ -82,8 +104,8 @@ export function MechanicalHeadsUpToolbar() {
               className="sw-headsup__button"
               title={t(button.labelKey)}
               aria-label={t(button.labelKey)}
-              aria-haspopup={isOrientation ? 'menu' : undefined}
-              aria-expanded={isOrientation ? orientationAnchor !== null : undefined}
+              aria-haspopup={isOrientation || isHideShow ? 'menu' : undefined}
+              aria-expanded={isOrientation || isHideShow ? menuOpen : undefined}
               disabled={!enabled}
               onPointerDown={isOrientation ? () => {
                 // A pointer press that starts while the menu is open is the
@@ -91,6 +113,8 @@ export function MechanicalHeadsUpToolbar() {
                 // not reopen it. Keyboard activation (`detail === 0`) is
                 // unaffected by the pointer flag.
                 suppressOrientationClickRef.current = orientationOpenRef.current;
+              } : isHideShow ? () => {
+                suppressHideShowClickRef.current = hideShowOpenRef.current;
               } : undefined}
               onClick={event => {
                 if (isOrientation) {
@@ -101,6 +125,16 @@ export function MechanicalHeadsUpToolbar() {
                   suppressOrientationClickRef.current = false;
                   const rect = event.currentTarget.getBoundingClientRect();
                   setOrientationAnchor({ x: rect.left, y: rect.bottom });
+                  return;
+                }
+                if (isHideShow) {
+                  if (suppressHideShowClickRef.current && event.detail !== 0) {
+                    suppressHideShowClickRef.current = false;
+                    return;
+                  }
+                  suppressHideShowClickRef.current = false;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setHideShowAnchor({ x: rect.left, y: rect.bottom });
                   return;
                 }
                 if (button.standardView) shell.runStandardView(button.standardView);
@@ -125,6 +159,21 @@ export function MechanicalHeadsUpToolbar() {
               if (view !== null) shell.runStandardView(view);
             }}
             onDismiss={() => setOrientationAnchor(null)}
+          />,
+          document.body,
+        )}
+      {hideShowAnchor === null || typeof document === 'undefined'
+        ? null
+        : createPortal(
+          <ContextMenu
+            menu={headsupHideShowMenu(command => shell.canCommand(command))}
+            anchor={hideShowAnchor}
+            onRun={item => {
+              setHideShowAnchor(null);
+              const command = headsupHideShowCommandForMenuId(item.id);
+              if (command !== null) shell.runCommand(command);
+            }}
+            onDismiss={() => setHideShowAnchor(null)}
           />,
           document.body,
         )}
