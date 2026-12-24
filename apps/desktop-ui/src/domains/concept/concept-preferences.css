@@ -202,6 +202,10 @@
   flex: 0 0 auto;
   width: 52px;
 }
+.concept-preferences__input--wide {
+  flex: 0 0 auto;
+  width: 96px;
+}
 .concept-preferences__input--hex {
   flex: 0 0 auto;
   width: 78px;

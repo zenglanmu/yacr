@@ -487,7 +487,7 @@ export function ConceptPreferencesFilesPage({
               id="concept-preferences-import-max-mesh-edges"
               type="number"
               inputMode="numeric"
-              className="concept-preferences__input concept-preferences__input--short"
+              className="concept-preferences__input concept-preferences__input--wide"
               aria-label={t('options.field.importMaxMeshEdges')}
               min={IMPORT_MAX_MESH_EDGES_MIN}
               max={IMPORT_MAX_MESH_EDGES_MAX}
