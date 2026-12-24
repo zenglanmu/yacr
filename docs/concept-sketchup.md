@@ -1152,3 +1152,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   checkbox（复用 PDF Options 文案）；导入默认值组新增 `importMaxMeshEdges`（100000–
   100000000，单位段）输入；严格 snapshot 读、缺失/非法禁用不猜、仅变化写/回读确认；
   导入上限输入宽 96px 完整显示 16000000；真实 Linux 合成截图确认控件/help 与布局。
+
+### 6.82 第八十三轮（2026-12-24）
+
+- **真实宿主 UI 写入验证（无源码改动）**：合成 DOM 操作 Files 导出默认值（DXF 2018/
+  ACIS 21.0）、PDF 图层/导入上限（true/20000000）、refPathType（none）、orbitPoleMode
+  （free）并点击确定，读取 `cad_settings` 确认真实写入，随后经 host IPC 恢复基线并读回；
+  合成事件非真实键鼠，恢复非 UI 路径，未测重启保持。
