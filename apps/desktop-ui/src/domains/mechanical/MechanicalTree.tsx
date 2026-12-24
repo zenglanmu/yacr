@@ -31,12 +31,24 @@ import { filterMechanicalRows } from './tree-filter.ts';
 import { documentBasename } from './selection-breadcrumb.ts';
 import { beginFeatureEdit } from './feature-edit-store.ts';
 import {
+  buildRollbackBarMenu,
   rollbackBarAfter,
-  rollbackBarCommand,
+  rollbackBarMenuCommand,
+  rollbackBarMoveCommand,
+  rollbackBarTargetAfter,
   rollbackBarVisibleIndex,
 } from './rollback-bar.ts';
 import type { RollbackDirection } from './rollback-bar.ts';
 import './mechanical-manager.css';
+
+type RollbackDrag = {
+  readonly pointerId: number;
+  readonly startY: number;
+  readonly targetAfter: number | null;
+  readonly moved: boolean;
+};
+
+const ROLLBACK_DRAG_THRESHOLD = 3;
 
 type TreeState =
   | { readonly phase: 'ready'; readonly tree: MechanicalTreeAnswer | null; readonly reason: '' }
@@ -116,9 +128,13 @@ export function MechanicalTreeBody() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
   const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
+  const [barMenu, setBarMenu] = useState<{ x: number; y: number } | null>(null);
+  const [rollbackDrag, setRollbackDrag] = useState<RollbackDrag | null>(null);
   const editOrderRef = useRef<HTMLInputElement | null>(null);
   const labelRef = useRef<string | null>(null);
   const rollbackBusyRef = useRef(false);
+  const rollbackDragRef = useRef<RollbackDrag | null>(null);
+  const treeListRef = useRef<HTMLUListElement | null>(null);
 
   useEffect(() => {
     const sameDocument = labelRef.current === documentLabel;
@@ -170,6 +186,15 @@ export function MechanicalTreeBody() {
   const rollbackIndex = rollbackAfter === null
     ? null
     : rollbackBarVisibleIndex(allFeatures, features, rollbackAfter);
+
+  useEffect(() => {
+    // A filter, truncation or document switch can remove the bar mid-drag.
+    // Drop the gesture instead of leaving a stale drag/menu over a hidden bar.
+    if (rollbackIndex !== null) return;
+    rollbackDragRef.current = null;
+    setRollbackDrag(null);
+    setBarMenu(null);
+  }, [rollbackIndex]);
 
   const selectRow = async (ids: readonly number[]) => {
     if (ids.length === 0) return;
@@ -225,11 +250,8 @@ export function MechanicalTreeBody() {
     }
   };
 
-  const moveRollbackBar = async (direction: RollbackDirection) => {
+  const dispatchRollbackCommand = async (command: string) => {
     if (rollbackBusyRef.current) return;
-    if (rollbackAfter === null) return;
-    const command = rollbackBarCommand(allFeatures, rollbackAfter, direction);
-    if (command === null) return;
     rollbackBusyRef.current = true;
     setRollbackBusy(true);
     setEditError('');
@@ -247,9 +269,95 @@ export function MechanicalTreeBody() {
     }
   };
 
+  const moveRollbackBarTo = async (targetAfter: number) => {
+    if (rollbackBusyRef.current) return;
+    if (rollbackAfter === null) return;
+    const command = rollbackBarMoveCommand(allFeatures, rollbackAfter, targetAfter);
+    if (command === null) return;
+    await dispatchRollbackCommand(command);
+  };
+
+  const rollbackTargetAt = (clientY: number): number | null => {
+    if (state.tree?.truncated === true) return null;
+    if (rollbackAfter === null || rollbackIndex === null) return null;
+    if (features.length !== allFeatures.length) return null;
+    const list = treeListRef.current;
+    if (list === null) return null;
+    const bands: Array<{ readonly top: number; readonly bottom: number }> = [];
+    for (let index = 0; index < allFeatures.length; index += 1) {
+      const node = list.querySelector(`[data-feature-index="${index}"]`);
+      if (node === null) return null;
+      const rect = node.getBoundingClientRect();
+      bands.push({ top: rect.top, bottom: rect.bottom });
+    }
+    return rollbackBarTargetAfter(clientY, bands);
+  };
+
+  const beginRollbackDrag = (event: React.PointerEvent<HTMLLIElement>) => {
+    if (event.button !== 0) return;
+    if (rollbackBusyRef.current) return;
+    if (rollbackAfter === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.focus();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setBarMenu(null);
+    const next: RollbackDrag = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      targetAfter: rollbackAfter,
+      moved: false,
+    };
+    rollbackDragRef.current = next;
+    setRollbackDrag(next);
+  };
+
+  const moveRollbackDrag = (event: React.PointerEvent<HTMLLIElement>) => {
+    const drag = rollbackDragRef.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    const moved = drag.moved || Math.abs(event.clientY - drag.startY) >= ROLLBACK_DRAG_THRESHOLD;
+    if (!moved) return;
+    event.preventDefault();
+    const targetAfter = rollbackTargetAt(event.clientY);
+    if (drag.moved && drag.targetAfter === targetAfter) return;
+    const next: RollbackDrag = { ...drag, moved: true, targetAfter };
+    rollbackDragRef.current = next;
+    setRollbackDrag(next);
+  };
+
+  const endRollbackDrag = (
+    event: React.PointerEvent<HTMLLIElement>,
+    cancelled: boolean,
+  ) => {
+    const drag = rollbackDragRef.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    const targetAfter = cancelled || !drag.moved ? null : rollbackTargetAt(event.clientY);
+    rollbackDragRef.current = null;
+    setRollbackDrag(null);
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (cancelled || targetAfter === null || rollbackAfter === null) return;
+    void moveRollbackBarTo(targetAfter);
+  };
+
+  const runRollbackMenu = async (item: ContextMenuItem) => {
+    setBarMenu(null);
+    if (rollbackAfter === null) return;
+    const command = rollbackBarMenuCommand(item.id, allFeatures, rollbackAfter);
+    if (command === null) return;
+    await dispatchRollbackCommand(command);
+  };
+
+  const moveRollbackBar = async (direction: RollbackDirection) => {
+    if (rollbackAfter === null) return;
+    const targetAfter = direction === 'up' ? rollbackAfter - 1 : rollbackAfter + 1;
+    await moveRollbackBarTo(targetAfter);
+  };
+
   const rollbackBar = rollbackAfter === null || rollbackIndex === null ? null : (
     <li
-      className="sw-tree__rollback"
+      className={`sw-tree__rollback${rollbackDrag?.moved === true ? ' is-dragging' : ''}`}
       role="separator"
       aria-orientation="horizontal"
       aria-label={t('mechanical.tree.rollback_bar')}
@@ -259,11 +367,33 @@ export function MechanicalTreeBody() {
       aria-busy={rollbackBusy}
       tabIndex={0}
       title={t('mechanical.tree.rollback_bar')}
+      data-rollback-target={
+        rollbackDrag?.moved === true && rollbackDrag.targetAfter !== null
+          ? rollbackDrag.targetAfter
+          : undefined
+      }
       onMouseDown={event => event.currentTarget.focus()}
+      onPointerDown={beginRollbackDrag}
+      onPointerMove={moveRollbackDrag}
+      onPointerUp={event => endRollbackDrag(event, false)}
+      onPointerCancel={event => endRollbackDrag(event, true)}
+      onLostPointerCapture={event => {
+        const drag = rollbackDragRef.current;
+        if (drag === null || drag.pointerId !== event.pointerId) return;
+        rollbackDragRef.current = null;
+        setRollbackDrag(null);
+      }}
+      onContextMenu={event => {
+        event.preventDefault();
+        event.stopPropagation();
+        setMenu(null);
+        setBarMenu({ x: event.clientX, y: event.clientY });
+      }}
       onKeyDown={event => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
         event.preventDefault();
         event.stopPropagation();
+        if (rollbackDragRef.current !== null || barMenu !== null) return;
         void moveRollbackBar(event.key === 'ArrowUp' ? 'up' : 'down');
       }}
     />
@@ -340,7 +470,11 @@ export function MechanicalTreeBody() {
       {documentLabel === null ? (
         <p className="concept-panel__hint">{t('mechanical.tree.empty')}</p>
       ) : (
-        <ul className="sw-tree">
+        <ul
+          className={`sw-tree${rollbackDrag?.moved === true ? ' is-rollback-dragging' : ''}`}
+          ref={treeListRef}
+          onDragStart={event => event.preventDefault()}
+        >
           <li className="sw-tree__folder sw-tree__root" title={documentLabel}>
             <Icon name="app" size={13} />
             <span className="sw-tree__name">{documentBasename(documentLabel) ?? documentLabel}</span>
@@ -425,18 +559,29 @@ export function MechanicalTreeBody() {
           {features.map((row, index) => {
             const labelKey = featureOperationKey(row.token);
             const statusKey = mechanicalStatusKey(row.status);
+            const dragTarget = rollbackDrag?.moved === true ? rollbackDrag.targetAfter : null;
+            const targetClass = dragTarget === null
+              ? ''
+              : dragTarget === index
+                ? ' is-rollback-target'
+                : dragTarget === features.length && index === features.length - 1
+                  ? ' is-rollback-target-end'
+                  : '';
             return (
               <React.Fragment key={`feature:${row.id}:${row.order ?? 0}`}>
                 {index === rollbackIndex ? rollbackBar : null}
                 <li
-                  className={`sw-tree__row${row.status === 'suppressed' ? ' is-suppressed' : ''}${row.status === 'rolled_back' ? ' is-rolled-back' : ''}`}
+                  className={`sw-tree__row${row.status === 'suppressed' ? ' is-suppressed' : ''}${row.status === 'rolled_back' ? ' is-rolled-back' : ''}${targetClass}`}
                   role="button"
                   tabIndex={0}
+                  data-feature-index={index}
+                  data-feature-order={row.order ?? ''}
                   title={statusKey === null ? row.status : t(statusKey)}
                   onClick={() => void selectRow([row.id])}
                   onDoubleClick={() => loadFeatureIntoEdit(row)}
                   onContextMenu={event => {
                     event.preventDefault();
+                    setBarMenu(null);
                     setMenu({ row, x: event.clientX, y: event.clientY });
                   }}
                   onKeyDown={event => {
@@ -557,6 +702,14 @@ export function MechanicalTreeBody() {
       ) : null}
       {state.phase === 'ready' && documentLabel !== null && rows.length > 0 && filteredRows.length === 0 ? (
         <p className="sw-tree__empty">{t('mechanical.tree.filter_no_match')}</p>
+      ) : null}
+      {barMenu !== null ? (
+        <ContextMenu
+          menu={buildRollbackBarMenu(allFeatures, rollbackAfter)}
+          anchor={{ x: barMenu.x, y: barMenu.y }}
+          onRun={item => { void runRollbackMenu(item); }}
+          onDismiss={() => setBarMenu(null)}
+        />
       ) : null}
       {menu !== null ? (
         <ContextMenu

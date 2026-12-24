@@ -5472,6 +5472,7 @@
   "mechanical.weldment.structural_member": "Structural member",
   "mechanical.tree.rollback": "Rollback",
   "mechanical.tree.rollforward": "Roll fwd",
+  "mechanical.tree.rollforward_end": "Roll to end",
   "mechanical.tree.rollback_bar": "Rollback bar",
   "mechanical.status.rolled_back": "Rolled back",
   "mechanical.tree.suppress": "Suppress",

@@ -329,3 +329,31 @@
   opacity: 0.55;
   cursor: progress;
 }
+
+/* Drag feedback. Once the pointer passes the movement threshold the original
+ * bar dims, the tree stops selecting text, and the row at the proposed
+ * insertion point shows a target edge. The drop is still one real command. */
+
+:root[data-domain="mechanical"] .sw-tree.is-rollback-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback.is-dragging {
+  background: var(--mech-rollback-bar-highlight);
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback.is-dragging::before,
+:root[data-domain="mechanical"] .sw-tree__rollback.is-dragging::after {
+  background: var(--mech-rollback-bar-hover);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row.is-rollback-target {
+  box-shadow: inset 0 2px 0 0 var(--mech-rollback-bar-hover);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row.is-rollback-target-end {
+  box-shadow: inset 0 -2px 0 0 var(--mech-rollback-bar-hover);
+}
