@@ -1117,3 +1117,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   真实下拉（full/relative/none），严格 snapshot 读取、缺失禁用不猜、仅变化写入/回读
   确认/失败取消/Reset 保留；i18n +5；Rust 定向测试 6+10+2 passed，真实 Linux 合成截图
   显示“引用路径类型：相对路径”及 help。
+
+### 6.77 第七十八轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptModelInfoDialog.tsx` 428→259 行，共享状态/订阅/
+  焦点/键盘/派生/命令抽到 `useModelInfoDialog.ts`（204 行）；`ConceptHelpDialog.tsx`
+  380→212 行，状态/搜索/分类/条目键盘/运行工具抽到 `useConceptHelpDialog.ts`
+  （231 行）；Units/Help 窗口 JSX/导出/行为保持。
