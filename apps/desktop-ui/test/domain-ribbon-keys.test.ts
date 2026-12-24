@@ -1,0 +1,114 @@
+// Ctrl+Page Up / Ctrl+Page Down on the mechanical CommandManager.
+//
+// SolidWorks 2026's CommandManager help records the official shortcut. The
+// pure key/cycle rules are imported directly; the band's listener wiring is a
+// source-level contract because the Node test runner has no JSX loader.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readModule } from './helpers.ts';
+import { nextRibbonTabId, ribbonTabCycleKey } from '../src/domains/ui/ribbon-tab-cycle.ts';
+import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+
+const realIds = MECHANICAL_RIBBON_TABS.map(tab => tab.id);
+
+test('Ctrl+Page Down/Up cycle the real mechanical CommandManager tabs in order', () => {
+  assert.ok(realIds.length > 1, 'the cycle needs more than one real tab');
+  assert.equal(realIds[0], 'mechanical.features');
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, realIds[0], 'next'), realIds[1]);
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, realIds[1], 'prev'), realIds[0]);
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, realIds[2], 'next'), realIds[3]);
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, realIds[3], 'prev'), realIds[2]);
+  // Both ends wrap.
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, realIds[realIds.length - 1], 'next'), realIds[0]);
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, realIds[0], 'prev'), realIds[realIds.length - 1]);
+  // The input order is untouched (the band passes frozen tab rows).
+  assert.deepEqual(MECHANICAL_RIBBON_TABS.map(tab => tab.id), realIds);
+});
+
+test('an unknown active tab starts from the first tab before stepping', () => {
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, 'mechanical.unknown', 'next'), realIds[1]);
+  assert.equal(nextRibbonTabId(MECHANICAL_RIBBON_TABS, 'mechanical.unknown', 'prev'), realIds[realIds.length - 1]);
+});
+
+test('an empty tab list has no next id and a one-tab list stays put', () => {
+  assert.equal(nextRibbonTabId([], 'x', 'next'), '');
+  assert.equal(nextRibbonTabId([], '', 'prev'), '');
+  const one = [{ id: 'only' }];
+  assert.equal(nextRibbonTabId(one, 'only', 'next'), 'only');
+  assert.equal(nextRibbonTabId(one, 'only', 'prev'), 'only');
+  assert.equal(nextRibbonTabId(one, 'unknown', 'next'), 'only');
+});
+
+test('only bare Ctrl+PageDown and Ctrl+PageUp map to a direction', () => {
+  assert.equal(ribbonTabCycleKey({ ctrlKey: true, key: 'PageDown' }), 'next');
+  assert.equal(ribbonTabCycleKey({ ctrlKey: true, key: 'PageUp' }), 'prev');
+  const rejected = [
+    { ctrlKey: true, altKey: true, key: 'PageDown' },
+    { ctrlKey: true, altKey: true, key: 'PageUp' },
+    { ctrlKey: true, metaKey: true, key: 'PageDown' },
+    { ctrlKey: true, metaKey: true, key: 'PageUp' },
+    { ctrlKey: true, shiftKey: true, key: 'PageDown' },
+    { ctrlKey: true, shiftKey: true, key: 'PageUp' },
+    { ctrlKey: false, key: 'PageDown' },
+    { ctrlKey: false, key: 'PageUp' },
+    { key: 'PageDown' },
+    { key: 'PageUp' },
+    { ctrlKey: true, key: 'Tab' },
+    { ctrlKey: true, key: 'ArrowRight' },
+    { ctrlKey: true, key: 'ArrowLeft' },
+    { ctrlKey: true, key: 'PAGEDOWN' },
+    { ctrlKey: true, key: 'Page' },
+    { ctrlKey: true, key: '' },
+    { ctrlKey: true },
+    null,
+    undefined,
+  ];
+  for (const event of rejected) {
+    assert.equal(ribbonTabCycleKey(event), null, `rejected ${JSON.stringify(event)}`);
+  }
+});
+
+test('DomainRibbonBand registers the chord listener only for the below placement', async () => {
+  const source = await readModule('domains/ui/DomainRibbonBand.tsx');
+  assert.ok(source.includes("import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';"));
+  assert.ok(source.includes("import { isTextEntryTarget } from '../../defaults.ts';"), 'reuses the shell text-entry guard');
+  assert.ok(source.includes("const below = tabsPosition === 'below';"));
+  assert.ok(source.includes('if (!below) return undefined;'), 'above placements register no listener');
+  assert.ok(source.includes("window.addEventListener('keydown', onKeyDown)"));
+  assert.ok(source.includes("window.removeEventListener('keydown', onKeyDown)"), 'the listener is cleaned up');
+  assert.ok(source.includes('if (event.defaultPrevented) return;'), 'an already handled event is ignored');
+  assert.ok(source.includes('if (shell.popupOpen) return;'), 'a live dialog keeps the key');
+  assert.ok(source.includes('isTextEntryTarget(event.target) || isTextEntryTarget(document.activeElement)'), 'text entry keeps the key');
+  assert.ok(source.includes('const direction = ribbonTabCycleKey(event);'));
+  assert.ok(source.includes("}, [below, tabs, activeId, shell.popupOpen]);"), 'latest tabs/activeId, no stale closure');
+  // Hooks run before the band can bail out on an empty tab set.
+  assert.ok(
+    source.indexOf("window.addEventListener('keydown', onKeyDown)") < source.indexOf('if (!active) return null;'),
+    'the effect is unconditional and sits before the render early-return',
+  );
+});
+
+test('the chord only claims the key when a real tab changes', async () => {
+  const source = await readModule('domains/ui/DomainRibbonBand.tsx');
+  assert.equal((source.match(/event\.preventDefault\(\)/g) ?? []).length, 1, 'one handler, one preventDefault');
+  const changeCheck = source.indexOf('if (!nextId || nextId === currentId) return;');
+  const prevent = source.indexOf('event.preventDefault();');
+  assert.ok(changeCheck > 0 && prevent > changeCheck, 'preventDefault follows the actual-change check');
+  assert.ok(source.indexOf('setOpenMenu(null);') > prevent);
+  assert.ok(source.indexOf('setActiveId(nextId);') > prevent);
+  assert.ok(source.includes("tabs.find(entry => entry.id === activeId)?.id ?? tabs[0]?.id ?? ''"));
+});
+
+test('the shortcut is band-local: no command, IPC or storage side effects', async () => {
+  const band = await readModule('domains/ui/DomainRibbonBand.tsx');
+  const cycle = await readModule('domains/ui/ribbon-tab-cycle.ts');
+  for (const [label, source] of [['band', band], ['cycle', cycle]]) {
+    for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_']) {
+      assert.equal(source.includes(token), false, `${label} must not add ${token}`);
+    }
+  }
+  // Above-placement bands (BIM and any future domain-ribbon profile) stay out.
+  const chrome = await readModule('domains/chrome.tsx');
+  assert.ok(chrome.includes("const tabsPosition = domain === 'mechanical' ? 'below' : 'above';"));
+  assert.equal((chrome.match(/tabsPosition=/g) ?? []).length, 1, 'one band call site');
+});

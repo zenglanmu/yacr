@@ -29,6 +29,8 @@ import {
 import { offeredPanels, tabLabel } from '../../ribbon/ribbon-model.ts';
 import { ribbonCueReserve } from '../../ribbon/ribbon-overflow.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
+import { isTextEntryTarget } from '../../defaults.ts';
+import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
 
@@ -50,6 +52,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   const [activeId, setActiveId] = useState(() => (tabs.find(entry => !entry.accent) ?? tabs[0])?.id ?? '');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const panelsRef = useRef<HTMLDivElement | null>(null);
+  const below = tabsPosition === 'below';
 
   // Re-registering the domain layout (or a plugin patch) can remove the active
   // tab; fall back to the first one instead of rendering an empty band.
@@ -71,6 +74,31 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   useEffect(() => {
     if (!tabs.some(entry => entry.id === activeId)) setActiveId(tabs[0]?.id ?? '');
   }, [tabs, activeId]);
+
+  // The mechanical CommandManager's tab strip sits below the band, and its
+  // official shortcut is Ctrl+Page Up / Ctrl+Page Down. Only that below
+  // placement owns the chord: the drafting and BIM bands keep their tabs above
+  // and never register this listener. The handler claims the key only when a
+  // real tab actually changes; a live dialog, a text field or an already
+  // handled event keeps the key for its original owner.
+  useEffect(() => {
+    if (!below) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (shell.popupOpen) return;
+      if (isTextEntryTarget(event.target) || isTextEntryTarget(document.activeElement)) return;
+      const direction = ribbonTabCycleKey(event);
+      if (!direction) return;
+      const currentId = tabs.find(entry => entry.id === activeId)?.id ?? tabs[0]?.id ?? '';
+      const nextId = nextRibbonTabId(tabs, currentId, direction);
+      if (!nextId || nextId === currentId) return;
+      event.preventDefault();
+      setOpenMenu(null);
+      setActiveId(nextId);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [below, tabs, activeId, shell.popupOpen]);
 
   const active = tabs.find(entry => entry.id === activeId) ?? tabs[0];
   const overflow = useRibbonOverflow(panelsRef, `${active?.id ?? ''}/${locale}`);
@@ -95,7 +123,6 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
 
   if (!active) return null;
   const panels = offeredPanels(active.panels, shell.palettesAvailable);
-  const below = tabsPosition === 'below';
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
     <div key="tab-strip" className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
