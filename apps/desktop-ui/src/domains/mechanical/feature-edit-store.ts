@@ -82,6 +82,23 @@ export function featureEditForDocument(document: string | null): FeatureEdit | n
 }
 
 /**
+ * Whether `target` is still the live in-flight edit.
+ *
+ * A submit's answer can arrive after the user started another edit, cancelled
+ * or switched documents. The answer is only allowed to settle an edit with the
+ * same document, order and distance that is still marked busy; anything else is
+ * stale and dropped instead of clearing or failing the new edit.
+ */
+export function featureEditStillSubmitting(target: FeatureEdit): boolean {
+  const latest = snapshot.edit;
+  return latest !== null
+    && latest.document === target.document
+    && latest.order === target.order
+    && latest.value === target.value
+    && latest.busy;
+}
+
+/**
  * Start editing one feature row.
  *
  * A row without a usable order (negative or non-integer) is ignored: the menu

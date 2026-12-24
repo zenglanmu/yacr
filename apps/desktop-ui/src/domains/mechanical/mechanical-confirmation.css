@@ -1,0 +1,103 @@
+/* The mechanical Confirmation Corner — the accept/cancel pair over the graphics
+ * area's top-right while a feature edit is live.
+ *
+ * Every rule stays inside the mechanical profile scope. The layer takes no
+ * layout space and is pointer-transparent except on its own buttons, so a press
+ * on the drawing still reaches `.native-input`.
+ *
+ * Placement clears the ViewCube: the cube is 128px wide at
+ * `right: calc(var(--navrail-w) + 14px)`, so its left edge is
+ * `var(--navrail-w) + 142px`; the corner starts at +150px (an 8px gap). The
+ * centred heads-up toolbar and the left-hand manager tray are untouched. On a
+ * narrower desktop the centred toolbar reaches the corner's default slot, so
+ * the pair steps down below the toolbar (still left of the ViewCube).
+ *
+ * Colours follow the light mechanical shell: a near-white surface with a thin
+ * grey rule, green confirm (`--ok`) and red cancel (`--danger`), the same
+ * tokens the PropertyManager header uses. The compact layout hides it. */
+
+:root[data-domain="mechanical"] .sw-confirmation-corner {
+  position: absolute;
+  top: 8px;
+  right: calc(var(--navrail-w) + 150px);
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: calc(100% - var(--navrail-w) - 168px);
+  pointer-events: none;
+  color: #323232;
+  font-size: 11px;
+  line-height: 1;
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px;
+  border: 1px solid #c6c6c6;
+  border-radius: 2px;
+  background: rgba(247, 247, 247, .92);
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__confirm {
+  color: var(--ok);
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__cancel {
+  color: var(--danger);
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__confirm:hover:not(:disabled),
+:root[data-domain="mechanical"] .sw-confirmation-corner__cancel:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-confirmation-corner__error {
+  max-width: 220px;
+  margin: 0;
+  padding: 2px 5px;
+  border: 1px solid #c6c6c6;
+  border-radius: 2px;
+  background: rgba(247, 247, 247, .92);
+  color: var(--danger);
+  font-size: 10.5px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1200px) {
+  :root[data-domain="mechanical"] .sw-confirmation-corner {
+    top: 44px;
+  }
+}
+
+:root[data-domain="mechanical"][data-layout="mobile"] .sw-confirmation-corner {
+  display: none;
+}

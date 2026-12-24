@@ -13,6 +13,7 @@ import { useI18n, useShell } from '../../context.ts';
 import { standardViewAvailable } from '../../cad/view3d.ts';
 import { renderedDomain } from '../store.ts';
 import { headsupEntries, MECHANICAL_HEADSUP_ITEMS } from './headsup.ts';
+import { MechanicalConfirmationCorner } from './MechanicalConfirmationCorner.tsx';
 
 export function MechanicalHeadsUpToolbar() {
   const { t } = useI18n();
@@ -20,40 +21,45 @@ export function MechanicalHeadsUpToolbar() {
   // Presentation only: the toolbar belongs to the rendered mechanical shell, and
   // a start page has no drawing to navigate.
   if (renderedDomain(shell.status) !== 'mechanical' || !shell.documentVisible) return null;
+  // The Confirmation Corner sits beside the view toolbar for the same rendered
+  // mechanical shell; it keeps its own domain/document/edit gate.
   return (
-    <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
-      {headsupEntries(MECHANICAL_HEADSUP_ITEMS).map(entry => {
-        if (entry.kind === 'separator') {
+    <>
+      <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
+        {headsupEntries(MECHANICAL_HEADSUP_ITEMS).map(entry => {
+          if (entry.kind === 'separator') {
+            return (
+              <span
+                key={entry.key}
+                className="sw-headsup__separator"
+                role="separator"
+                aria-hidden="true"
+              />
+            );
+          }
+          const button = entry.item;
+          const enabled = button.standardView
+            ? standardViewAvailable(shell, button.standardView)
+            : button.command !== undefined && shell.canCommand(button.command);
           return (
-            <span
-              key={entry.key}
-              className="sw-headsup__separator"
-              role="separator"
-              aria-hidden="true"
-            />
+            <button
+              key={button.id}
+              type="button"
+              className="sw-headsup__button"
+              title={t(button.labelKey)}
+              aria-label={t(button.labelKey)}
+              disabled={!enabled}
+              onClick={() => {
+                if (button.standardView) shell.runStandardView(button.standardView);
+                else if (button.command) shell.runCommand(button.command);
+              }}
+            >
+              <Icon name={button.icon} size={17} />
+            </button>
           );
-        }
-        const button = entry.item;
-        const enabled = button.standardView
-          ? standardViewAvailable(shell, button.standardView)
-          : button.command !== undefined && shell.canCommand(button.command);
-        return (
-          <button
-            key={button.id}
-            type="button"
-            className="sw-headsup__button"
-            title={t(button.labelKey)}
-            aria-label={t(button.labelKey)}
-            disabled={!enabled}
-            onClick={() => {
-              if (button.standardView) shell.runStandardView(button.standardView);
-              else if (button.command) shell.runCommand(button.command);
-            }}
-          >
-            <Icon name={button.icon} size={17} />
-          </button>
-        );
-      })}
-    </div>
+        })}
+      </div>
+      <MechanicalConfirmationCorner />
+    </>
   );
 }

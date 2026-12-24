@@ -30,6 +30,7 @@ import {
 
 const COMPONENT = 'domains/mechanical/MechanicalPropertyManager.tsx';
 const CSS = 'domains/mechanical/mechanical-property.css';
+const ACTIONS = 'domains/mechanical/feature-edit-actions.ts';
 const MANAGER_STORE = 'domains/mechanical/manager-store.ts';
 const EDIT_STORE = 'domains/mechanical/feature-edit-store.ts';
 const TRAY = 'domains/mechanical/tray.ts';
@@ -252,27 +253,35 @@ test('with no edit the panel falls back to the reused EntityInfo body', async ()
   assert.match(component, /discardFeatureEditForDocument\(documentLabel\)/);
 });
 
-test('confirm sends the real FEATUREEDIT through cad_command and failure is not faked', async () => {
+test('confirm delegates to the shared action, which sends real FEATUREEDIT and never fakes failure', async () => {
   const component = await readModule(COMPONENT);
+  const action = await readModule(ACTIONS);
+  const store = await readModule(EDIT_STORE);
 
-  assert.match(component, /const command = featureEditCommand\(target\.order, target\.value\);/);
-  assert.match(component, /if \(command === null\) \{\s*failFeatureEdit\(t\('mechanical\.tree\.edit_invalid'\)\);/);
-  assert.match(component, /const answer = await invoke\('cad_command', \{ command \}\);/);
-  assert.match(component, /accepted !== true/);
-  assert.match(component, /throw new Error\(command\);/);
-  assert.match(component, /if \(stillSubmitting\(target\)\) clearFeatureEdit\(\);/);
-  assert.match(component, /if \(stillSubmitting\(target\)\) failFeatureEdit\(message\);/);
+  assert.match(component, /import \{ cancelFeatureEdit, submitFeatureEdit \} from '\.\/feature-edit-actions\.ts';/);
+  assert.match(component, /onClick=\{\(\) => \{ void submitFeatureEdit\(t\); \}\}/);
+  assert.equal((component.match(/invoke\(/g) ?? []).length, 0, 'the panel has no direct host path');
+  assert.doesNotMatch(component, /featureEditCommand|failFeatureEdit|clearFeatureEdit|setFeatureEditBusy|setFeatureEditError/);
+  assert.match(component, /onClick=\{cancelFeatureEdit\}/);
+  assert.doesNotMatch(component, /localStorage|sessionStorage|indexedDB|fetch\(/);
+
+  assert.match(action, /if \(target === null \|\| target\.busy\) return;/);
+  assert.match(action, /const command = featureEditCommand\(target\.order, target\.value\);/);
+  assert.match(action, /if \(command === null\) \{\s*failFeatureEdit\(t\('mechanical\.tree\.edit_invalid'\)\);/);
+  assert.match(action, /const answer = await invoke\('cad_command', \{ command \}\);/);
+  assert.match(action, /accepted !== true/);
+  assert.match(action, /throw new Error\(command\);/);
+  assert.match(action, /if \(featureEditStillSubmitting\(target\)\) clearFeatureEdit\(\);/);
+  assert.match(action, /if \(featureEditStillSubmitting\(target\)\) failFeatureEdit\(message\);/);
+  assert.equal((action.match(/invoke\(/g) ?? []).length, 1, 'one submit path');
+  assert.doesNotMatch(action, /localStorage|sessionStorage|indexedDB|fetch\(/);
+  assert.match(action, /export \{ cancelFeatureEdit \};/, 'cancel is the store reset, not a second writer');
+
   assert.match(
-    component,
+    store,
     /latest\.document === target\.document\s*&& latest\.order === target\.order\s*&& latest\.value === target\.value\s*&& latest\.busy;/,
     'a late answer only settles the same in-flight edit',
   );
-  // Only the confirm path dispatches; cancel is local and the button handler is
-  // the store's writer-free cancel.
-  assert.equal((component.match(/invoke\(/g) ?? []).length, 1);
-  assert.doesNotMatch(component, /localStorage|sessionStorage|indexedDB|fetch\(/);
-  assert.match(component, /onClick=\{cancelFeatureEdit\}/);
-  assert.match(component, /if \(target\.busy\) return;/);
 
   // The typed line itself is the existing builder, still tested by workspace.
   const { featureEditCommand } = await import('../src/domains/mechanical/tree.ts');
@@ -320,13 +329,13 @@ test('the mechanical tray routes properties to the PropertyManager body', async 
 
 test('the PropertyManager reuses existing catalog keys and adds no new strings', async () => {
   const component = await readModule(COMPONENT);
+  const action = await readModule(ACTIONS);
   const [zh, en] = await Promise.all([readCatalog('zh-CN'), readCatalog('en')]);
 
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   const keys = [...new Set([...component.matchAll(/t\('([^']+)'\)/g)].map(match => match[1]))].sort();
   assert.deepEqual(keys, [
     'mechanical.tree.edit_apply',
-    'mechanical.tree.edit_invalid',
     'mechanical.tree.edit_order',
     'mechanical.tree.edit_value',
     'tool.cancel',
@@ -335,6 +344,9 @@ test('the PropertyManager reuses existing catalog keys and adds no new strings',
     assert.ok(zh[key], `zh-CN is missing ${key}`);
     assert.ok(en[key], `en is missing ${key}`);
   }
+  assert.match(action, /t\('mechanical\.tree\.edit_invalid'\)/);
+  assert.ok(zh['mechanical.tree.edit_invalid'], 'zh-CN keeps the shared invalid-input sentence');
+  assert.ok(en['mechanical.tree.edit_invalid'], 'en keeps the shared invalid-input sentence');
   // The component contains no user-visible literal copy (comments are ASCII
   // English and there are no CJK characters anywhere in the file).
   assert.doesNotMatch(component, /[\u4e00-\u9fff]/);
@@ -362,6 +374,7 @@ test('the touched PropertyManager files stay under the code-file ceiling', async
   const files = [
     ['MechanicalPropertyManager.tsx', await readModule(COMPONENT)],
     ['mechanical-property.css', await readModule(CSS)],
+    ['feature-edit-actions.ts', await readModule(ACTIONS)],
     ['manager-store.ts', await readModule(MANAGER_STORE)],
     ['feature-edit-store.ts', await readModule(EDIT_STORE)],
     ['MechanicalTree.tsx', await readModule(TREE)],
