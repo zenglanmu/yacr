@@ -21,6 +21,18 @@ import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
 
 const FIXTURE = new URL('./fixtures/mechanical-2024.json', import.meta.url);
 
+/**
+ * Commands the mechanical surfaces dispatch that predate the display catalog
+ * (mirrored from `mechanical-domain.test.ts`). They are real host commands, not
+ * display-only rows; the catalog is a presentation table.
+ */
+const PRE_CATALOG_COMMANDS = [
+  'CUTCLIP', 'COPYCLIP', 'PASTECLIP',
+  'MAKEDRAWING', 'NEWSHEET', 'DRAWVIEW', 'DRAWBOM', 'BOMROLLUP', 'DRAWMODELITEMS',
+  'DRAWSMARTDIM', 'WELDSYMBOL', 'DATUMPLANE', 'DATUMAXIS', 'SECTIONPROPS',
+  'INTERFERENCECHECK', 'DRAFTCHECK', 'THICKEN', 'LOFT',
+];
+
 function bandSource() {
   return readModule('domains/ui/DomainRibbonBand.tsx');
 }
@@ -108,6 +120,7 @@ test('the mechanical fixture mirrors the new tab order and keeps the menu File s
 
 test('every mechanical CommandManager row still passes the shared admission', async () => {
   const known = new Set(COMMAND_CATALOG.map(command => command.id));
+  for (const command of PRE_CATALOG_COMMANDS) known.add(command);
   const local = new Set(LOCAL_CHROME_COMMANDS);
   for (const tab of MECHANICAL_RIBBON_TABS) {
     for (const panel of tab.panels) {
