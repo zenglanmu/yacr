@@ -193,7 +193,7 @@ test('no selection disables formatting and names the typing-state limit', () => 
   // The hint copy says selection formatting at a bare typing cursor is pending.
   assert.match(en[TEXT_FORMAT_DIALOG_KEYS.blockNoSelection], /pending|not available/i);
   assert.match(en[TEXT_FORMAT_DIALOG_KEYS.blockNoSelection], /select text/i);
-  assert.match(zh[TEXT_FORMAT_DIALOG_KEYS.blockNoSelection], /尚未接入/);
+  assert.match(zh[TEXT_FORMAT_DIALOG_KEYS.blockNoSelection], /暂不支持/);
   assert.match(zh[TEXT_FORMAT_DIALOG_KEYS.blockNoSelection], /选择文字/);
 });
 
