@@ -90,6 +90,8 @@ const NO_SETTINGS = Object.freeze({
   plotFormat: null,
   dxfVersion: null,
   acisVersion: null,
+  pdfIncludeLayers: null,
+  importMaxMeshEdges: null,
 });
 
 async function fixture() {
@@ -168,6 +170,8 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     plotFormat: null,
     dxfVersion: null,
     acisVersion: null,
+    pdfIncludeLayers: null,
+    importMaxMeshEdgesText: null,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
@@ -211,6 +215,8 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     plotFormat: null,
     dxfVersion: null,
     acisVersion: null,
+    pdfIncludeLayers: null,
+    importMaxMeshEdgesText: null,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
     largeToolIcons: true,
@@ -253,6 +259,8 @@ test('opening reads the live toolbar values into a fresh draft', () => {
     plotFormat: null,
     dxfVersion: null,
     acisVersion: null,
+    pdfIncludeLayers: null,
+    importMaxMeshEdgesText: null,
   });
   restoreDefaults();
 });
@@ -335,6 +343,8 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
     plotFormat: null,
     dxfVersion: null,
     acisVersion: null,
+    pdfIncludeLayers: null,
+    importMaxMeshEdgesText: null,
   });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();
@@ -349,6 +359,8 @@ test('a staged fonts directory is discarded by Cancel and only OK sends the font
     plotFormat: null,
     dxfVersion: null,
     acisVersion: null,
+    pdfIncludeLayers: null,
+    importMaxMeshEdges: null,
   });
   const staged = withConceptPreferencesFontsDirOverride(
     conceptPreferencesDraftFrom(baseline),

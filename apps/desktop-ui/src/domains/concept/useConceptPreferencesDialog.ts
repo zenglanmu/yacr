@@ -73,6 +73,10 @@ import {
   withConceptPreferencesZoomWheel,
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
+import {
+  withConceptPreferencesImportMaxMeshEdgesText,
+  withConceptPreferencesPdfIncludeLayers,
+} from './preferences-draft-io-defaults.ts';
 import { settleConceptPreferencesSettings } from './preferences-settings.ts';
 import type { PreferencesPageControls } from './ConceptPreferencesPageContent.tsx';
 
@@ -137,6 +141,8 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   plotFormat: null,
   dxfVersion: null,
   acisVersion: null,
+  pdfIncludeLayers: null,
+  importMaxMeshEdges: null,
 });
 
 export function useConceptPreferencesDialog() {
@@ -255,6 +261,7 @@ export function useConceptPreferencesDialog() {
         invalid_pinch_pan_deadzone: 'concept.preferences.error.invalid_pinch_pan_deadzone',
         invalid_pinch_zoom_deadzone: 'concept.preferences.error.invalid_pinch_zoom_deadzone',
         invalid_gpu_budget_percent: 'options.error.settings.invalid_value',
+        invalid_import_max_mesh_edges: 'options.error.settings.invalid_value',
         invalid_background_model: 'concept.preferences.error.invalid_background_model',
         invalid_background_paper: 'concept.preferences.error.invalid_background_paper',
       } as const;
@@ -341,6 +348,9 @@ export function useConceptPreferencesDialog() {
     onPlotFormat: value => setDraft(current => withConceptPreferencesPlotFormat(current, value)),
     onDxfVersion: value => setDraft(current => withConceptPreferencesDxfVersion(current, value)),
     onAcisVersion: value => setDraft(current => withConceptPreferencesAcisVersion(current, value)),
+    onPdfIncludeLayers: value => setDraft(current => withConceptPreferencesPdfIncludeLayers(current, value)),
+    onImportMaxMeshEdgesText: value =>
+      setDraft(current => withConceptPreferencesImportMaxMeshEdgesText(current, value)),
     onNavbarVisible: value => setDraft(current => withConceptPreferencesNavbarVisible(current, value)),
     onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),

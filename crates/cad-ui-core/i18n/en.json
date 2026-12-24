@@ -4246,6 +4246,7 @@
   "concept.preferences.files.fonts_clear": "Restore Default",
   "concept.preferences.files.fonts_pick_failed": "Could not choose a folder.",
   "concept.preferences.files.export_defaults": "Export defaults",
+  "concept.preferences.files.import_defaults": "Import defaults",
   "concept.preferences.files.reference_path_type": "Reference path type",
   "concept.preferences.files.ref_path_help": "Saved references store paths using the selected type.",
   "concept.preferences.files.ref_path_full": "Full path",

@@ -49,6 +49,8 @@ export const REF_PATH_TYPE_SETTING = 'refPathType';
 export const PLOT_FORMAT_SETTING = 'plotFormat';
 export const DXF_VERSION_SETTING = 'dxfVersion';
 export const ACIS_VERSION_SETTING = 'acisVersion';
+export const PDF_INCLUDE_LAYERS_SETTING = 'pdfIncludeLayers';
+export const IMPORT_MAX_MESH_EDGES_SETTING = 'importMaxMeshEdges';
 
 /** The three graphics-backend tokens the Options table and host share. */
 export type ConceptWgpuBackend = 'auto' | 'vulkan' | 'dx12';
@@ -293,6 +295,10 @@ export interface ConceptPreferencesSettings {
   readonly dxfVersion: ConceptDxfVersion | null;
   /** Root `acisVersion` token, or `null` when missing or unrecognised. */
   readonly acisVersion: ConceptAcisVersion | null;
+  /** Root `pdfIncludeLayers` boolean, or `null` when not reported. */
+  readonly pdfIncludeLayers: boolean | null;
+  /** Root `importMaxMeshEdges` integer in the Options range, or `null`. */
+  readonly importMaxMeshEdges: number | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -481,6 +487,16 @@ export type ConceptPreferenceWrite =
     readonly field: typeof ACIS_VERSION_SETTING;
     readonly key: typeof ACIS_VERSION_SETTING;
     readonly value: ConceptAcisVersion;
+  }
+  | {
+    readonly field: typeof PDF_INCLUDE_LAYERS_SETTING;
+    readonly key: typeof PDF_INCLUDE_LAYERS_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof IMPORT_MAX_MESH_EDGES_SETTING;
+    readonly key: typeof IMPORT_MAX_MESH_EDGES_SETTING;
+    readonly value: number;
   };
 
 /** The staged edits of one window session. */
@@ -561,6 +577,10 @@ export interface ConceptPreferencesDraft {
   readonly dxfVersion: ConceptDxfVersion | null;
   /** Staged ACIS-version token, or `null` when not reported. */
   readonly acisVersion: ConceptAcisVersion | null;
+  /** Staged PDF layer-information checkbox, or `null` when not reported. */
+  readonly pdfIncludeLayers: boolean | null;
+  /** Exact import edge-segment budget text, or `null` when not reported. */
+  readonly importMaxMeshEdgesText: string | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
@@ -578,6 +598,7 @@ export interface ConceptPreferencesPlan {
     | 'invalid_pinch_pan_deadzone'
     | 'invalid_pinch_zoom_deadzone'
     | 'invalid_gpu_budget_percent'
+    | 'invalid_import_max_mesh_edges'
     | 'invalid_background_model'
     | 'invalid_background_paper'
     | null;
@@ -630,6 +651,8 @@ export interface ConceptPreferencesStagedSettings {
   readonly plotFormat: ConceptPlotFormat | null;
   readonly dxfVersion: ConceptDxfVersion | null;
   readonly acisVersion: ConceptAcisVersion | null;
+  readonly pdfIncludeLayers: boolean | null;
+  readonly importMaxMeshEdgesText: string | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */

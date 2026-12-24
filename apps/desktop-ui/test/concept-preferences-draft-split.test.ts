@@ -378,6 +378,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(draftImports.includes('./preferences-draft-background.ts'));
   assert.ok(draftImports.includes('./preferences-draft-gpu.ts'));
   assert.ok(draftImports.includes('./preferences-draft-export-defaults.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-io-defaults.ts'));
   assert.ok(draftImports.includes('./preferences-draft-settings.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
@@ -393,6 +394,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       './preferences-draft-defaults.ts',
       './preferences-draft-export-defaults.ts',
       './preferences-draft-gpu.ts',
+      './preferences-draft-io-defaults.ts',
     ],
     'the transitions helper imports only the vocabulary and the Options key helpers',
   );
@@ -438,6 +440,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       './preferences-draft-defaults.ts',
       './preferences-draft-export-defaults.ts',
       './preferences-draft-gpu.ts',
+      './preferences-draft-io-defaults.ts',
       './preferences-draft-pointer.ts',
       './preferences-files.ts',
       './toolbar-prefs.ts',

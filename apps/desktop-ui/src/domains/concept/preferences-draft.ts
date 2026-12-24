@@ -104,6 +104,7 @@ import {
   sameGpuDraftFields,
 } from './preferences-draft-gpu.ts';
 import { exportDefaultsDraftFields, exportDefaultsKeepFields, sameExportDefaultsDraftFields } from './preferences-draft-export-defaults.ts';
+import { ioDefaultsDraftFields, ioDefaultsKeepFields, sameIoDefaultsDraftFields } from './preferences-draft-io-defaults.ts';
 import {
   draftFontsDirEffective,
   draftFontsDirOverride,
@@ -282,6 +283,7 @@ export function withConceptPreferencesSettings(
   const pointer = pointerDraftFields(settings);
   const gpu = gpuDraftFields(settings);
   const exportDefaults = exportDefaultsDraftFields(settings);
+  const ioDefaults = ioDefaultsDraftFields(settings);
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
@@ -312,7 +314,7 @@ export function withConceptPreferencesSettings(
     && sameBackgroundDraftFields(draft, backgroundDraftFields(settings))
     && samePointerDraftFields(draft, pointer)
     && sameGpuDraftFields(draft, gpu)
-    && sameExportDefaultsDraftFields(draft, exportDefaults)
+    && sameExportDefaultsDraftFields(draft, exportDefaults) && sameIoDefaultsDraftFields(draft, ioDefaults)
   ) {
     return draft;
   }
@@ -348,6 +350,7 @@ export function withConceptPreferencesSettings(
     ...pointer,
     ...gpu,
     ...exportDefaults,
+    ...ioDefaults,
   });
 }
 
@@ -690,5 +693,6 @@ export function resetConceptWorkspace(
     ...pointerKeepFields(keep),
     ...gpuKeepFields(keep),
     ...exportDefaultsKeepFields(keep),
+    ...ioDefaultsKeepFields(keep),
   });
 }

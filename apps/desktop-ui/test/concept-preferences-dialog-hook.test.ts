@@ -343,6 +343,11 @@ test('confirm keeps the planned write, settle, theme and close ordering', async 
     /invalid_gpu_budget_percent: 'options\.error\.settings\.invalid_value'/,
     'the GPU budget error reuses the neutral Options invalid-value key',
   );
+  assert.match(
+    confirm,
+    /invalid_import_max_mesh_edges: 'options\.error\.settings\.invalid_value'/,
+    'the import budget error reuses the neutral Options invalid-value key',
+  );
   assert.doesNotMatch(confirm, /writeSetting\(invoke, ['"]fontsDirOverride['"]/);
   assert.doesNotMatch(confirm, /invoke\(\s*['"]cad_/, 'no raw host command in confirm');
   assert.doesNotMatch(hook, /localStorage|sessionStorage|indexedDB/, 'no extra storage');
@@ -375,6 +380,7 @@ test('confirm keeps the planned write, settle, theme and close ordering', async 
     'onFontsDirOverride', 'onNavbarVisible', 'onViewCubeIn2d', 'onViewCubeIn3d',
     'onWgpuBackend', 'onMsaaMode', 'onGpuStorageDisabled', 'onGpuBudgetPercentText', 'onReset',
     'onPlotFormat', 'onDxfVersion', 'onAcisVersion',
+    'onPdfIncludeLayers', 'onImportMaxMeshEdgesText',
   ]) {
     assert.match(builder, new RegExp(`\\b${field}(?::|,)`), `the builder keeps ${field}`);
   }

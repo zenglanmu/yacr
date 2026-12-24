@@ -108,6 +108,8 @@ export interface PreferencesPageControls {
   readonly onPlotFormat: (value: string) => void;
   readonly onDxfVersion: (value: string) => void;
   readonly onAcisVersion: (value: string) => void;
+  readonly onPdfIncludeLayers: (value: boolean) => void;
+  readonly onImportMaxMeshEdgesText: (value: string) => void;
   readonly onNavbarVisible: (value: boolean) => void;
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
@@ -186,6 +188,8 @@ export function ConceptPreferencesPageContent({
           onPlotFormat={controls.onPlotFormat}
           onDxfVersion={controls.onDxfVersion}
           onAcisVersion={controls.onAcisVersion}
+          onPdfIncludeLayers={controls.onPdfIncludeLayers}
+          onImportMaxMeshEdgesText={controls.onImportMaxMeshEdgesText}
         />
       );
     case 'general':

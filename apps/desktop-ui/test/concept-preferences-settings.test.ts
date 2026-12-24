@@ -94,7 +94,7 @@ function makeSettings(overrides = {}) {
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
     ...overrides,
   });
 }
@@ -124,7 +124,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: ' /usr/share/fonts ',
     fontsDirOverride: ' /opt/fonts ',
     fontsDirMissing: true,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   }), {
     recoverySeconds: 90,
     zoomWheel: true,
@@ -150,7 +150,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     fontsDir: '/usr/share/fonts',
     fontsDirOverride: '/opt/fonts',
     fontsDirMissing: true,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: 0,
@@ -189,7 +189,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     theme: null,
     backgroundModel: null, backgroundPaper: null,
     fontsDir: null, fontsDirOverride: null, fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   assert.deepEqual(conceptPreferencesSettingsFrom({
     recoveryInterval: RECOVERY_SECONDS_MAX,
@@ -217,7 +217,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     theme: null,
     backgroundModel: null, backgroundPaper: null,
     fontsDir: null, fontsDirOverride: null, fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   for (const invalid of [-1, 3601, 1.5, 'abc', null, true]) {
     assert.equal(
@@ -315,7 +315,7 @@ test('the settings snapshot keeps exact recovery seconds, booleans and the order
     theme: null,
     backgroundModel: null, backgroundPaper: null,
     fontsDir: null, fontsDirOverride: null, fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
 });
 
@@ -380,7 +380,7 @@ test('the draft seeds from real settings and only changed keys become writes', (
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -457,7 +457,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     theme: null,
     backgroundModel: null, backgroundPaper: null,
     fontsDir: null, fontsDirOverride: null, fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.deepEqual(draft, {
@@ -486,7 +486,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
@@ -630,7 +630,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       fontsDirOverride: '/opt/fonts',
       fontsDirEffective: '/opt/fonts',
       fontsDirMissing: false,
-      refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+      refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -667,7 +667,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -695,7 +695,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
 });
 
@@ -771,7 +771,7 @@ test('the fonts directory writes through fontsDir and confirms through fontsDirO
     fontsDir: '/opt/fonts',
     fontsDirOverride: null,
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   assert.equal(draft.fontsDirOverride, '');
@@ -793,7 +793,7 @@ test('the fonts directory writes through fontsDir and confirms through fontsDirO
       fontsDir: '/opt/fonts',
       fontsDirOverride: '/opt/old',
       fontsDirMissing: false,
-      refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+      refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
     }), TOOLBAR),
     '',
   );
@@ -801,7 +801,7 @@ test('the fonts directory writes through fontsDir and confirms through fontsDirO
     fontsDir: '/opt/fonts',
     fontsDirOverride: '/opt/old',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
   }));
   assert.deepEqual(clearedPlan.writes, [{ field: 'fontsDir', key: 'fontsDir', value: '' }]);
   assert.equal(conceptPreferenceWriteVisible({}, clearedPlan.writes[0]), true);

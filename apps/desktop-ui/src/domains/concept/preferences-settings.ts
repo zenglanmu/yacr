@@ -57,6 +57,8 @@ import { backgroundPreferenceWriteVisible } from './preferences-draft-background
 import {
   ACIS_VERSION_SETTING,
   DXF_VERSION_SETTING,
+  IMPORT_MAX_MESH_EDGES_SETTING,
+  PDF_INCLUDE_LAYERS_SETTING,
   PLOT_FORMAT_SETTING,
 } from './preferences-draft-defaults.ts';
 
@@ -200,6 +202,14 @@ export function conceptPreferenceWriteVisible(
     case ACIS_VERSION_SETTING: {
       const value = settings?.[ACIS_VERSION_SETTING];
       return typeof value === 'string' && value === write.value;
+    }
+    case PDF_INCLUDE_LAYERS_SETTING: {
+      const value = settings?.[PDF_INCLUDE_LAYERS_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case IMPORT_MAX_MESH_EDGES_SETTING: {
+      const value = settings?.[IMPORT_MAX_MESH_EDGES_SETTING];
+      return typeof value === 'number' && Number.isInteger(value) && value === write.value;
     }
     default:
       return false;

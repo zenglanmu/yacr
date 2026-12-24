@@ -19,6 +19,10 @@ import {
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
 import {
+  IMPORT_MAX_MESH_EDGES_MAX,
+  IMPORT_MAX_MESH_EDGES_MIN,
+} from './preferences-draft-io-defaults.ts';
+import {
   addConceptSupportPath,
   conceptSupportPathsErrorText,
 } from './preferences-files.ts';
@@ -57,6 +61,8 @@ export function ConceptPreferencesFilesPage({
   onPlotFormat,
   onDxfVersion,
   onAcisVersion,
+  onPdfIncludeLayers,
+  onImportMaxMeshEdgesText,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -69,6 +75,8 @@ export function ConceptPreferencesFilesPage({
   readonly onPlotFormat: (value: string) => void;
   readonly onDxfVersion: (value: string) => void;
   readonly onAcisVersion: (value: string) => void;
+  readonly onPdfIncludeLayers: (value: boolean) => void;
+  readonly onImportMaxMeshEdgesText: (value: string) => void;
 }) {
   const [input, setInput] = useState('');
   const [pathError, setPathError] = useState<string | null>(null);
@@ -99,6 +107,14 @@ export function ConceptPreferencesFilesPage({
   const acisAvailable = settingsReady && draft.acisVersion !== null;
   const acisTitle = acisAvailable
     ? t('options.setting.acis_version.help')
+    : unavailable(t);
+  const pdfLayersAvailable = settingsReady && draft.pdfIncludeLayers !== null;
+  const pdfLayersTitle = pdfLayersAvailable
+    ? t('pdf_options.reason.layers_setting')
+    : unavailable(t);
+  const importMaxMeshEdgesAvailable = settingsReady && draft.importMaxMeshEdgesText !== null;
+  const importMaxMeshEdgesTitle = importMaxMeshEdgesAvailable
+    ? t('options.help.importMaxMeshEdges')
     : unavailable(t);
 
   async function chooseFontsDir(): Promise<void> {
@@ -432,6 +448,60 @@ export function ConceptPreferencesFilesPage({
         </div>
         {acisAvailable && (
           <p className="concept-preferences__hint">{t('options.setting.acis_version.help')}</p>
+        )}
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-pdf-include-layers"
+            type="checkbox"
+            className="concept-preferences__check"
+            aria-label={t('pdf_options.option.include_layer_information')}
+            checked={draft.pdfIncludeLayers === true}
+            disabled={!pdfLayersAvailable || busy}
+            title={pdfLayersTitle}
+            onChange={event => onPdfIncludeLayers(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-pdf-include-layers"
+            className={`concept-preferences__label${pdfLayersAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={pdfLayersTitle}
+          >
+            {t('pdf_options.option.include_layer_information')}
+          </label>
+        </div>
+        {pdfLayersAvailable && (
+          <p className="concept-preferences__hint">{t('pdf_options.reason.layers_setting')}</p>
+        )}
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.files.import_defaults')}</h3>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-import-max-mesh-edges"
+            className={`concept-preferences__label${importMaxMeshEdgesAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={importMaxMeshEdgesTitle}
+          >
+            {t('options.field.importMaxMeshEdges')}
+          </label>
+          <span className="concept-preferences__inline">
+            <input
+              id="concept-preferences-import-max-mesh-edges"
+              type="number"
+              inputMode="numeric"
+              className="concept-preferences__input concept-preferences__input--short"
+              aria-label={t('options.field.importMaxMeshEdges')}
+              min={IMPORT_MAX_MESH_EDGES_MIN}
+              max={IMPORT_MAX_MESH_EDGES_MAX}
+              step={1}
+              value={draft.importMaxMeshEdgesText ?? ''}
+              disabled={!importMaxMeshEdgesAvailable || busy}
+              title={importMaxMeshEdgesTitle}
+              onChange={event => onImportMaxMeshEdgesText(event.target.value)}
+            />
+            <span className="concept-preferences__unit">{t('options.unit.segments')}</span>
+          </span>
+        </div>
+        {importMaxMeshEdgesAvailable && (
+          <p className="concept-preferences__hint">{t('options.help.importMaxMeshEdges')}</p>
         )}
       </section>
     </div>
