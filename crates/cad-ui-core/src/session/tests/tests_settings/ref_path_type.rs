@@ -37,7 +37,7 @@ pub(crate) fn session_ref_path_type_reports_the_default_and_round_trips() {
     );
     assert_eq!(session.core.ref_path_type(), cad_db::XrefPathType::Full);
     let status_wire =
-        serde_json::to_value(&session.snapshot(None, None, 0)).expect("status serializes");
+        serde_json::to_value(session.snapshot(None, None, 0)).expect("status serializes");
     assert_eq!(
         status_wire["uiConfig"]["refPathType"],
         serde_json::json!("full")
@@ -79,7 +79,7 @@ pub(crate) fn session_ref_path_type_refuses_bad_values_and_reads_startup_prefere
     let settings = seeded.settings();
     assert_eq!(settings.ref_path_type, "none");
     let status_wire =
-        serde_json::to_value(&seeded.snapshot(None, None, 0)).expect("status serializes");
+        serde_json::to_value(seeded.snapshot(None, None, 0)).expect("status serializes");
     assert_eq!(
         status_wire["uiConfig"]["refPathType"],
         serde_json::json!("none")
