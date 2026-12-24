@@ -162,8 +162,8 @@ test('the PropertyManager priority is feature edit, then active tool, then Entit
   assert.ok(toolCheck > noEdit, 'the tool check sits inside the no-edit branch');
   assert.ok(toolPanel > toolCheck, 'the tool panel follows the guard');
   assert.ok(editPanel > toolPanel, 'a live feature edit still renders its own panel');
-  assert.match(component, /className="mechanical-property__confirm"/);
-  assert.match(component, /className="mechanical-property__cancel"/);
+  assert.match(component, /className="[^"]*\bmechanical-property__confirm\b[^"]*"/);
+  assert.match(component, /className="[^"]*\bmechanical-property__cancel\b[^"]*"/);
   assert.equal(
     (component.match(/<MechanicalToolPropertyManager\b/g) ?? []).length,
     1,
