@@ -104,9 +104,11 @@ test('Collaborate carries the Share panel whose Shared Views item is honestly pe
   assert.equal(item.viewPreset, undefined);
   assert.equal(typeof item.pendingKey, 'string');
   assert.match(en[item.pendingKey], /Shared Views/);
-  assert.match(en[item.pendingKey], /not modelled/i);
+  assert.match(en[item.pendingKey], /not available/i);
+  assert.match(en[item.pendingKey], /no command is sent/i);
   assert.match(zh[item.pendingKey], /共享视图/);
-  assert.match(zh[item.pendingKey], /未建模/);
+  assert.match(zh[item.pendingKey], /不提供/);
+  assert.match(zh[item.pendingKey], /不会发送任何命令/);
 });
 
 test('Express Tools carries the declared panels in order', () => {
