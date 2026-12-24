@@ -17,6 +17,9 @@ export interface ViewButton {
   readonly standardView?: 'isometric';
 }
 
+/** The orientation button's stable id; its click opens the standard-view menu. */
+export const MECHANICAL_HEADSUP_ORIENTATION_ID = 'mechanical.headsup.isometric';
+
 /** The cluster order on the floating toolbar. */
 export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze([
   'zoom', 'section', 'orientation', 'navigation',
@@ -35,7 +38,7 @@ export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', group: 'zoom', command: 'FIT' },
   { id: 'mechanical.headsup.previous', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', group: 'zoom', command: 'VIEWBACK' },
   { id: 'mechanical.headsup.section', labelKey: 'concept.tool.section_plane', icon: 'viewTop', group: 'section', command: 'SECTIONPLANE' },
-  { id: 'mechanical.headsup.isometric', labelKey: 'view.standard.isometric', icon: 'viewIsometric', group: 'orientation', standardView: 'isometric' },
+  { id: MECHANICAL_HEADSUP_ORIENTATION_ID, labelKey: 'view.standard.isometric', icon: 'viewIsometric', group: 'orientation', standardView: 'isometric' },
   { id: 'mechanical.headsup.style', labelKey: 'draw.kind.vscurrent', icon: 'view', group: 'orientation', command: 'VSCURRENT' },
   { id: 'mechanical.headsup.orbit', labelKey: 'view.orbit_label', icon: 'orbit', group: 'navigation', command: 'ORBIT' },
   { id: 'mechanical.headsup.pan', labelKey: 'toolbar.pan', icon: 'pan', group: 'navigation', command: 'PAN' },
