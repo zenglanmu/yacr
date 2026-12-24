@@ -39,18 +39,21 @@ corner labels were not touched. Note that the English SOLID hint still contains
 the ordinary word `quadrilateral`, which also carries the case-insensitive
 `ADR` substring; that is not development wording.
 
-No keys were added or removed (10595 keys in both catalogs); key sets and
-placeholder sets are unchanged, and neither target key takes a placeholder.
+No keys were added or removed by this lane; both catalogs keep identical key
+sets and placeholder sets, and neither target key takes a placeholder. The
+key-set assertion is dynamic (locale parity plus target-key presence), so
+legitimate keys added by other lanes do not require touching this test.
 
 ## Files
 
 - `crates/cad-ui-core/i18n/zh-CN.json` (2 values)
 - `crates/cad-ui-core/i18n/en.json` (2 values)
 - `apps/desktop-ui/test/ui-copy-clean-batch11.test.ts` (new contract test: the
-  target values are free of development wording in both locales; key-set
-  SHA-256 and counts, full placeholder parity, empty target placeholders; the
-  exact `Quadrant` key list and values; SOLID/DWG semantic keywords and
-  capability/limit boundaries; out-of-scope neighbouring DGN notice unchanged)
+  target values are free of development wording in both locales; zh/en key-set
+  parity and target-key presence (no hardcoded total), full placeholder parity,
+  empty target placeholders; the exact `Quadrant` key list and values; SOLID/DWG
+  semantic keywords and capability/limit boundaries; out-of-scope neighbouring
+  DGN notice unchanged)
 - `docs/validation-mechanical-ui-r20-copy11.md` (this file)
 
 Existing test references were grepped: `format-provenance-notice.test.ts`
@@ -66,10 +69,13 @@ commands and system screenshot tools. No runtime UI evidence is claimed.
 
 Static checks performed:
 
-- Both JSON catalogs parse; key sets are identical with 10595 keys; the sorted
-  key-set SHA-256 matches the baseline recorded in the new test.
-- All placeholder sets match between locales for all 10595 keys; the two target
-  keys have no placeholders in either locale.
+- Both JSON catalogs parse; key sets are identical. The test asserts locale
+  parity and the presence of both target keys rather than a fixed total.
+  Follow-up (merge fix): the initial draft pinned the lane worktree's 10595
+  keys; after merging into `main` (10598 keys from concurrent lanes) that
+  assertion was changed to the dynamic form.
+- All placeholder sets match between locales for all keys; the two target keys
+  have no placeholders in either locale.
 - Case-insensitive scan of both catalogs with
   `acadrust|SOLID record|SOLID 记录|ADR` leaves only the expected ordinary-word
   false positives (`Quadrant` in five English keys and `quadrilateral` in the
@@ -77,7 +83,8 @@ Static checks performed:
 - The nine `*quadrant*` keys and their values are unchanged in both catalogs.
 - `python3 scripts/check-i18n.py` → `i18n OK: 10595 keys, 2 catalogs,
   keys/placeholders consistent, Rust + React static key references resolve, no
-  hardcoded CJK in non-test Rust UI code or React TS/TSX source` (exit 0).
+  hardcoded CJK in non-test Rust UI code or React TS/TSX source` (exit 0; the
+  10595 count is the lane worktree at scan time, not pinned by the test).
 - `git diff --check` (exit 0) and `git status --porcelain` reviewed before the
   explicit-path commit; only the catalog values, the new test and this document
   are modified.
