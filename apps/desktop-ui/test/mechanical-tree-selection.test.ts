@@ -305,7 +305,11 @@ test('MechanicalTree keeps a local row key and derives the effective key from he
 test('MechanicalTree marks every interactive row with a stable key and the selected class', async () => {
   const tree = await readModule('domains/mechanical/MechanicalTree.tsx');
 
-  assert.ok((tree.match(/data-row-key=\{mechanicalRowKey\(row\)\}/g) ?? []).length >= 6);
+  const directRowKeys = (tree.match(/data-row-key=\{mechanicalRowKey\(row\)\}/g) ?? []).length;
+  const featureRowKeys = (tree.match(/data-row-key=\{rowKey\}/g) ?? []).length;
+  assert.ok(directRowKeys >= 5, 'component/mate/sketch/weldment/body rows each carry their key');
+  assert.equal(featureRowKeys, 1, 'the feature row carries its local stable key once');
+  assert.ok(directRowKeys + featureRowKeys >= 6, 'all interactive row groups carry a data-row-key');
   assert.ok(tree.includes('data-row-key={rowKey}'));
   assert.ok(tree.includes("const rowKey = mechanicalRowKey(row);"));
   assert.ok(tree.includes("const selectedClass = selectedKey === rowKey ? ' is-selected' : '';"));
