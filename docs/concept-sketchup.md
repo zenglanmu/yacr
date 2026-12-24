@@ -1217,3 +1217,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   selectBimEntities + 2 处 submitCommand），切换文档后迟到 then/catch 不再写错误/nonce
   或执行 runCommand；同文档行为不变，read effect live 保留；useRef 计数 1→2；无真实
   host 取消/WebView 文档切换验收。
+
+### 6.92 第九十三轮（2026-12-24）
+
+- **Components 旧文档异步错误守卫**：新增 documentRef，insert/explode 的 submitCommand
+  catch 与 replaceSelected 的 await/catch 加 stale 守卫；旧文档晚到失败不再写 insert/
+  replace/explode 错误；同文档行为不变；useRef 计数 0→1；无 host 取消/真实文档切换验收。
