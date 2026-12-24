@@ -1204,3 +1204,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Outliner transient 随文档切换重置**：outliner-body 新增 `[documentLabel]` effect 清空
   搜索/折叠/选择/重命名/分组/菜单/拖拽/三错误；不重置 state/nonce，首挂载 no-op（空集合
   保引用）；新增 outliner-document-reset 契约测试，行数 661；无可见布局变化。
+
+### 6.90 第九十一轮（2026-12-24）
+
+- **Shortcuts 过滤真实宿主验证（无源码改动）**：真实宿主快捷键页初始 93 行，输入“缩放”
+  过滤为 3 行（缩放S/范围缩放Shift+Z/窗口缩放），输入 zzz 显示“没有匹配的功能”，清空
+  恢复 93 行。合成 DOM 输入非真实键鼠/IME。
