@@ -11,18 +11,20 @@
  *     with a hairline under the menu;
  *   * panel groups are separated by inset vertical rules, large buttons are
  *     icon-over-label, small buttons keep their label beside the glyph;
- *   * the tab strip sits under the band: inactive tabs are grey, the active tab
- *     is the band's fill and covers the strip's upper rule so it reads as one
- *     page with the panel above it;
+ *   * the tab strip sits under the band: the tabs are plain text labels (the
+ *     shared renderer's glyph is hidden inside this scope), inactive tabs are
+ *     grey, the active tab is the band's fill and covers the strip's upper rule
+ *     so it reads as one page with the panel above it;
  *   * the floating view toolbar is a compact light strip over the graphics
  *     area with visible focus and hover states.
  *
- * Geometry: the CommandManager band and strip row heights are inherited
- * unchanged. The menu bar and Quick Access rows take their reference heights
- * through local `--mech-*` tokens, while the shared `--ribbon-*` geometry stays
- * untouched. Only internal padding, borders and type are restyled here; the
- * panel footer caption is removed inside this scope, which reclaims the room
- * the two-line button labels need without growing the region.
+ * Geometry: the CommandManager band keeps its inherited height, while the tab
+ * strip row alone is set to the reference 23px inside this scope. The menu bar
+ * and Quick Access rows take their reference heights through local `--mech-*`
+ * tokens, and the shared `--ribbon-*` geometry stays untouched. Only internal
+ * padding, borders and type are restyled here; the panel footer caption is
+ * removed inside this scope, which reclaims the room the two-line button labels
+ * need without growing the region.
  *
  * Values sampled from the official reference: surface #f7f7f7, inactive tab
  * #d4d4d4, strip rules #838383, vertical panel dividers #c6c6c6, label ink
@@ -309,9 +311,10 @@
 
 /* Tab strip below the band ----------------------------------------------- */
 
-/* Grey strip with a hairline above and below. The row height is inherited
-   from the shared bar token so the region's outer box stays identical. */
+/* Grey strip with a hairline above and below. The row is the reference 23px
+   CommandManager tab band; the shared bar token and band height are untouched. */
 :root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon__tabs {
+  height: 23px;
   align-items: stretch;
   gap: 0;
   padding: 0 2px;
@@ -320,15 +323,21 @@
   border-bottom: 1px solid var(--mech-rule);
 }
 
+/* The reference tabs are plain labels. The shared renderer still supplies the
+   tab glyph, so it is hidden here; labels, buttons and menus keep their icons. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab > .icon {
+  display: none;
+}
+
 :root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-tab {
   height: 100%;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--mech-ink);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 400;
   letter-spacing: 0;
 }

@@ -79,10 +79,10 @@ test('the tab strip sits below the band and its active tab opens upward', async 
   assert.ok(!/border-bottom\s*:/.test(root), 'the root border keeps its shared width');
 
   const strip = blockFor(css, `${BAND} .ribbon__tabs`);
+  assert.ok(strip.includes('height: 23px;'), 'the strip row takes the reference 23px height');
   assert.ok(strip.includes('background: var(--mech-strip);'));
   assert.ok(strip.includes('border-top: 1px solid var(--mech-rule);'));
   assert.ok(strip.includes('border-bottom: 1px solid var(--mech-rule);'));
-  assert.ok(!/height\s*:/.test(strip), 'the strip row keeps the shared height');
 
   const active = blockFor(css, `${BAND} .ribbon-tab.is-active`);
   assert.ok(active.includes('background: var(--mech-band);'));
@@ -129,6 +129,7 @@ test('the CommandManager band styles the tool panels and drops the footer captio
     `${TOP} .titlebar .titlebar__brand`,
     `${BAND} .ribbon-panel:last-child::after`,
     `${BAND} .ribbon-panel__title`,
+    `${BAND} .ribbon-tab > .icon`,
   ]);
 });
 
