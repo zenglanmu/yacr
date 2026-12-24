@@ -292,6 +292,19 @@ test('the Confirmation Corner is one group whose buttons call the feature action
   assert.ok(clean.indexOf('useI18n()') < early);
   assert.ok(clean.indexOf('useShell()') < early);
   assert.ok(clean.indexOf('useSyncExternalStore(') < early);
+  assert.match(clean, /import \{ usePointerPlacement \} from '\.\/pointer-placement\.ts';/);
+  assert.ok(clean.indexOf('usePointerPlacement<HTMLDivElement>(') > 0);
+  assert.ok(clean.indexOf('usePointerPlacement<HTMLDivElement>(') < early);
+  assert.match(
+    clean,
+    /const placement = usePointerPlacement<HTMLDivElement>\(\{\s*enabled: pattern !== 'none',\s*blocked: shell\.popupOpen,\s*\}\);/,
+    'the corner is movable only while its visible pattern is live and no popup owns the keyboard',
+  );
+  assert.match(
+    clean,
+    /<div\s+ref=\{placement\.ref\}\s+style=\{placement\.style\}\s+className="sw-confirmation-corner"/,
+    'the corner root measures itself for the pointer clamp and receives the fixed style',
+  );
 
   assert.match(clean, /const documentLabel = shell\.status\?\.documentLabel \?\? null;/);
   assert.match(clean, /const edit = featureEditForDocument\(documentLabel\);/);

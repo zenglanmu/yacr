@@ -12,10 +12,15 @@
 //   * the active manager is not the PropertyManager;
 //   * the selected object is not an annotation/dimension object.
 //
+// The `D` key placement is implemented: while the trail is visible, `D` moves
+// it to the pointer and a second `D` returns it to the top-left slot
+// (`usePointerPlacement`). A live popup blocks the toggle, and hiding the trail
+// resets the transient placement.
+//
 // Not covered by this implementation: the reference also hides the breadcrumbs
 // behind the "Show breadcrumbs on selection" / "Show breadcrumbs at mouse
-// pointer" options and the `D` key placement. Those have no dedicated host flag
-// in this build, so no guessed condition is applied here.
+// pointer" options. Those have no dedicated host flag in this build, so no
+// guessed condition is applied here.
 //
 // Tree reads follow the live selection/document key: a late answer from an older
 // selection or document is discarded instead of rewriting the current trail. A
@@ -36,6 +41,7 @@ import {
   isAnnotationDimensionSelection,
 } from './selection-breadcrumb.ts';
 import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
+import { usePointerPlacement } from './pointer-placement.ts';
 import './selection-breadcrumbs.css';
 
 interface LoadedTree {
@@ -89,6 +95,12 @@ export function SelectionBreadcrumbs() {
   // on read as well as by the effect's cleanup.
   const tree = loaded !== null && loaded.key === requestKey ? loaded.tree : null;
   const trail = active ? buildSelectionBreadcrumbs(selection, documentLabel, tree, t) : null;
+  // The D-key placement must run unconditionally before the early return; no
+  // trail means the hook is disabled and its transient state resets.
+  const placement = usePointerPlacement<HTMLElement>({
+    enabled: active && trail !== null,
+    blocked: shell.popupOpen,
+  });
 
   const selectCrumb = async (selectId: number) => {
     try {
@@ -104,6 +116,8 @@ export function SelectionBreadcrumbs() {
   if (!active || trail === null) return null;
   return (
     <nav
+      ref={placement.ref}
+      style={placement.style}
       className="sw-breadcrumbs"
       aria-label={t('mechanical.breadcrumbs.label')}
       data-selection-breadcrumbs=""

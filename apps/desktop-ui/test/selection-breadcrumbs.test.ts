@@ -316,6 +316,23 @@ test('the overlay hides while the PropertyManager is active and for annotation s
   const earlyReturn = component.indexOf('if (!active || trail === null) return null;');
   assert.ok(managerHook > 0 && managerHook < earlyReturn, 'the manager hook is before the early return');
   assert.ok(treeEffect > 0 && treeEffect < earlyReturn, 'the effect is before the early return');
+  assert.ok(
+    component.includes("import { usePointerPlacement } from './pointer-placement.ts';"),
+    'the trail shares the D-key pointer placement helper',
+  );
+  const placementHook = component.indexOf('usePointerPlacement<HTMLElement>(');
+  assert.ok(placementHook > 0 && placementHook < earlyReturn,
+    'the placement hook is unconditional and before the early return');
+  assert.match(
+    component,
+    /const placement = usePointerPlacement<HTMLElement>\(\{\s*enabled: active && trail !== null,\s*blocked: shell\.popupOpen,\s*\}\);/,
+    'no trail or a live popup disables the D-key placement',
+  );
+  assert.match(
+    component,
+    /<nav\s+ref=\{placement\.ref\}\s+style=\{placement\.style\}\s+className="sw-breadcrumbs"/,
+    'the nav measures itself for the pointer clamp and receives the fixed style',
+  );
   // An inactive gate leaves `requestKey` null, so no tree is requested.
   assert.ok(component.includes('const requestKey = active && identity !== null'));
 

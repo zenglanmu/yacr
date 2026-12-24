@@ -14,6 +14,10 @@
 // in the read-only viewer, with no visible document, or with neither a live
 // edit nor a usable tool.
 //
+// While the corner is on screen, `D` moves it to the pointer and a second `D`
+// returns it to its fixed top-right slot (`usePointerPlacement`). A live popup
+// blocks the toggle, and closing the corner resets the transient placement.
+//
 // The store subscription is unconditional. The gate decides only the output, so
 // hook order never depends on whether an edit is present.
 import React, { useSyncExternalStore } from 'react';
@@ -27,6 +31,7 @@ import {
   featureEditSnapshot,
   subscribeFeatureEdit,
 } from './feature-edit-store.ts';
+import { usePointerPlacement } from './pointer-placement.ts';
 import './mechanical-confirmation.css';
 
 export function MechanicalConfirmationCorner() {
@@ -49,13 +54,25 @@ export function MechanicalConfirmationCorner() {
     edit,
     tool: shell.status?.tool ?? null,
   });
+  // Shares the D-key placement with the breadcrumbs; the hook is unconditional
+  // and runs before the early return, so its order never depends on the gate.
+  const placement = usePointerPlacement<HTMLDivElement>({
+    enabled: pattern !== 'none',
+    blocked: shell.popupOpen,
+  });
   if (pattern === 'none') return null;
   // `feature` guarantees an edit for this document; `tool` keeps the feature
   // actions and their error line out of the render entirely.
   const live = pattern === 'feature' ? edit : null;
 
   return (
-    <div className="sw-confirmation-corner" role="group" aria-label={t('mechanical.tree.menu.label')}>
+    <div
+      ref={placement.ref}
+      style={placement.style}
+      className="sw-confirmation-corner"
+      role="group"
+      aria-label={t('mechanical.tree.menu.label')}
+    >
       <div className="sw-confirmation-corner__actions">
         <button
           type="button"
