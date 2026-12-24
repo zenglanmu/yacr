@@ -13,6 +13,13 @@
 // active tool's real parameter panel while a tool runs, and otherwise to the
 // reused `EntityInfoBody`, so the manager keeps showing the selection properties
 // it always showed.
+//
+// The edit root also owns the keyboard: while the two numeric fields have
+// focus, Enter runs the same `submitFeatureEdit(t)` as the green check and
+// Escape runs the same `cancelFeatureEdit()` as the red cross. The pure key
+// mapping lives in `property-keyboard.ts`; a busy submit, an IME composition
+// and an already-handled event do nothing, and a focused button keeps its own
+// Enter click instead of submitting twice.
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -20,6 +27,7 @@ import { EntityInfoBody } from '../ui/tray-bodies.tsx';
 import { MechanicalToolPropertyManager } from './MechanicalToolPropertyManager.tsx';
 import { activeToolForPropertyManager } from './tool-manager-transition.ts';
 import { cancelFeatureEdit, submitFeatureEdit } from './feature-edit-actions.ts';
+import { propertyKeyboardAction } from './property-keyboard.ts';
 import {
   discardFeatureEditForDocument,
   featureEditForDocument,
@@ -50,8 +58,26 @@ export function MechanicalPropertyManager() {
     return <MechanicalToolPropertyManager />;
   }
 
+  const onEditKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const action = propertyKeyboardAction({
+      key: event.key,
+      isComposing: event.nativeEvent.isComposing,
+      keyCode: event.keyCode,
+      defaultPrevented: event.defaultPrevented,
+      target: event.target,
+    }, edit.busy);
+    if (action === 'none') return;
+    event.preventDefault();
+    if (action === 'cancel') {
+      event.stopPropagation();
+      cancelFeatureEdit();
+      return;
+    }
+    void submitFeatureEdit(t);
+  };
+
   return (
-    <div className="mechanical-property">
+    <div className="mechanical-property" onKeyDown={onEditKeyDown}>
       <div className="mechanical-property__header">
         <span className="mechanical-property__title" title={edit.label}>{edit.label}</span>
         <div className="mechanical-property__actions">

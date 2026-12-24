@@ -5,7 +5,9 @@
 // This suite exercises the two pure stores directly (default, subscribe,
 // switching, update, cancel, document mismatch), and pins the component,
 // dispatcher, stylesheet and catalog wiring by reading the shipped source. No
-// DOM, React or host is involved.
+// DOM, React or host is involved. The keyboard contract is pure and imported
+// directly: Enter submits only from a number input, Escape cancels from the
+// whole edit root, and busy / IME / handled events do nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -27,12 +29,14 @@ import {
   subscribeFeatureEdit,
   updateFeatureEdit,
 } from '../src/domains/mechanical/feature-edit-store.ts';
+import { propertyKeyboardAction } from '../src/domains/mechanical/property-keyboard.ts';
 
 const COMPONENT = 'domains/mechanical/MechanicalPropertyManager.tsx';
 const CSS = 'domains/mechanical/mechanical-property.css';
 const ACTIONS = 'domains/mechanical/feature-edit-actions.ts';
 const MANAGER_STORE = 'domains/mechanical/manager-store.ts';
 const EDIT_STORE = 'domains/mechanical/feature-edit-store.ts';
+const KEYBOARD = 'domains/mechanical/property-keyboard.ts';
 const TRAY = 'domains/mechanical/tray.ts';
 const SLOTS = 'domains/ui/slots.ts';
 const TRAY_BODY = 'domains/ui/tray-body.tsx';
@@ -296,6 +300,130 @@ test('confirm delegates to the shared action, which sends real FEATUREEDIT and n
   assert.equal(featureEditCommand('x', '10'), null);
 });
 
+test('the keyboard contract submits only Enter in a number field and cancels on Escape', () => {
+  const input = { tagName: 'INPUT', type: 'number' };
+  const button = { tagName: 'BUTTON' };
+  const container = { tagName: 'DIV' };
+
+  assert.equal(propertyKeyboardAction({ key: 'Enter', target: input }, false), 'submit');
+  assert.equal(
+    propertyKeyboardAction({ key: 'Enter', target: { tagName: 'input', type: 'NUMBER' } }, false),
+    'submit',
+    'tag and type matching is case-insensitive',
+  );
+  assert.equal(
+    propertyKeyboardAction({ key: 'Enter', target: button }, false),
+    'none',
+    'a focused button keeps its own Enter click instead of submitting twice',
+  );
+  assert.equal(
+    propertyKeyboardAction({ key: 'Enter', target: { tagName: 'INPUT', type: 'text' } }, false),
+    'none',
+    'only a numeric input submits',
+  );
+  assert.equal(propertyKeyboardAction({ key: 'Enter', target: container }, false), 'none');
+  assert.equal(propertyKeyboardAction({ key: 'Enter', target: null }, false), 'none');
+  assert.equal(propertyKeyboardAction({ key: 'Enter' }, false), 'none', 'a missing target submits nothing');
+
+  assert.equal(propertyKeyboardAction({ key: 'Escape', target: input }, false), 'cancel');
+  assert.equal(propertyKeyboardAction({ key: 'Escape', target: button }, false), 'cancel');
+  assert.equal(propertyKeyboardAction({ key: 'Escape', target: container }, false), 'cancel');
+  assert.equal(propertyKeyboardAction({ key: 'Escape' }, false), 'cancel');
+
+  for (const key of ['Enter', 'Escape']) {
+    assert.equal(propertyKeyboardAction({ key, target: input }, true), 'none', `busy ignores ${key}`);
+    assert.equal(
+      propertyKeyboardAction({ key, target: input, isComposing: true }, false),
+      'none',
+      `an IME composition ignores ${key}`,
+    );
+    assert.equal(
+      propertyKeyboardAction({ key, target: input, keyCode: 229 }, false),
+      'none',
+      `the legacy IME marker ignores ${key}`,
+    );
+    assert.equal(
+      propertyKeyboardAction({ key, target: input, defaultPrevented: true }, false),
+      'none',
+      `an already-handled ${key} is ignored`,
+    );
+  }
+
+  assert.equal(propertyKeyboardAction({ key: 'a', target: input }, false), 'none');
+  assert.equal(propertyKeyboardAction({ key: 'Tab', target: input }, false), 'none');
+  assert.equal(propertyKeyboardAction({ key: ' ', target: input }, false), 'none');
+});
+
+test('the PropertyManager root maps Enter/Escape to the shared feature-edit actions', async () => {
+  const component = await readModule(COMPONENT);
+  const keyboard = await readModule(KEYBOARD);
+  const clean = stripComments(component).replace(/\/\/[^\n]*/g, '');
+  const cleanKeyboard = stripComments(keyboard).replace(/\/\/[^\n]*/g, '');
+
+  assert.match(clean, /import \{ propertyKeyboardAction \} from '\.\/property-keyboard\.ts';/);
+  assert.match(clean, /<div className="mechanical-property" onKeyDown=\{onEditKeyDown\}>/);
+  assert.match(clean, /const action = propertyKeyboardAction\(\{/);
+  assert.match(clean, /key: event\.key,/);
+  assert.match(clean, /isComposing: event\.nativeEvent\.isComposing,/);
+  assert.match(clean, /keyCode: event\.keyCode,/);
+  assert.match(clean, /defaultPrevented: event\.defaultPrevented,/);
+  assert.match(clean, /target: event\.target,/);
+  assert.match(clean, /\}, edit\.busy\);/);
+  assert.match(clean, /if \(action === 'none'\) return;/);
+  assert.match(clean, /event\.preventDefault\(\);/);
+  assert.match(
+    clean,
+    /if \(action === 'cancel'\) \{\s*event\.stopPropagation\(\);\s*cancelFeatureEdit\(\);\s*return;\s*\}/,
+    'Escape also stops the shell Escape from acting on other state',
+  );
+  assert.match(clean, /void submitFeatureEdit\(t\);/);
+  assert.equal((clean.match(/onKeyDown=/g) ?? []).length, 1, 'one key handler, on the edit root');
+  assert.equal(
+    (clean.match(/submitFeatureEdit\(t\)/g) ?? []).length,
+    2,
+    'the check button and Enter share the one submit call',
+  );
+  assert.equal(
+    (clean.match(/cancelFeatureEdit/g) ?? []).length,
+    3,
+    'the import, the cross button and Escape share the one cancel path',
+  );
+  assert.equal((clean.match(/invoke\(/g) ?? []).length, 0, 'no direct host call in the panel');
+  assert.doesNotMatch(clean, /featureEditCommand|failFeatureEdit|clearFeatureEdit|setFeatureEditBusy|setFeatureEditError/);
+  assert.deepEqual(
+    [...new Set([...clean.matchAll(/'cad_[a-z_]+'/g)].map(match => match[0]))],
+    [],
+    'the panel adds no command name',
+  );
+  for (const banned of [
+    '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', 'window.', 'document.',
+  ]) {
+    assert.equal(clean.includes(banned), false, `the panel must not add ${banned}`);
+  }
+
+  assert.match(
+    cleanKeyboard,
+    /export function propertyKeyboardAction\(\s*event: PropertyKeyboardInput,\s*busy: boolean,\s*\): PropertyKeyboardAction \{/,
+  );
+  assert.match(cleanKeyboard, /if \(event\.defaultPrevented === true\) return 'none';/);
+  assert.match(cleanKeyboard, /if \(event\.isComposing === true \|\| event\.keyCode === 229\) return 'none';/);
+  assert.match(cleanKeyboard, /if \(busy\) return 'none';/);
+  assert.match(cleanKeyboard, /if \(event\.key === 'Escape'\) return 'cancel';/);
+  assert.match(cleanKeyboard, /if \(event\.key === 'Enter' && isNumberInput\(event\.target\)\) return 'submit';/);
+  assert.equal((cleanKeyboard.match(/invoke\(/g) ?? []).length, 0, 'the helper has no host call');
+  assert.doesNotMatch(cleanKeyboard, /featureEditCommand|failFeatureEdit|clearFeatureEdit|setFeatureEditBusy|setFeatureEditError/);
+  assert.deepEqual(
+    [...new Set([...cleanKeyboard.matchAll(/'cad_[a-z_]+'/g)].map(match => match[0]))],
+    [],
+    'the helper adds no command name',
+  );
+  for (const banned of [
+    '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', 'window.', 'document.',
+  ]) {
+    assert.equal(cleanKeyboard.includes(banned), false, `the helper must not add ${banned}`);
+  }
+});
+
 test('the tree double-click and Edit feature item begin the store edit, not the old strip', async () => {
   const tree = await readModule(TREE);
 
@@ -385,6 +513,7 @@ test('the touched PropertyManager files stay under the code-file ceiling', async
     ['tool-manager-transition.ts', await readModule('domains/mechanical/tool-manager-transition.ts')],
     ['mechanical-property.css', await readModule(CSS)],
     ['feature-edit-actions.ts', await readModule(ACTIONS)],
+    ['property-keyboard.ts', await readModule(KEYBOARD)],
     ['manager-store.ts', await readModule(MANAGER_STORE)],
     ['feature-edit-store.ts', await readModule(EDIT_STORE)],
     ['MechanicalTree.tsx', await readModule(TREE)],
