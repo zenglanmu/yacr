@@ -234,15 +234,19 @@ test('the Units page keeps the exact control, markup order and empty states', as
 test('the Units split files stay under the ceilings, unbranded and CJK-free', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const page = await readModule('domains/concept/ConceptModelInfoUnitsPage.tsx');
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
   const dialogLines = dialog.split('\n').length;
   const pageLines = page.split('\n').length;
-  assert.ok(dialogLines >= 400, `dialog has ${dialogLines} lines, expected >= 400`);
-  assert.ok(dialogLines <= 520, `dialog has ${dialogLines} lines, expected <= 520`);
+  const hookLines = hook.split('\n').length;
+  assert.ok(dialogLines >= 180, `dialog has ${dialogLines} lines, expected >= 180`);
+  assert.ok(dialogLines <= 280, `dialog has ${dialogLines} lines, expected <= 280`);
+  assert.ok(hookLines < 1000, `useModelInfoDialog.ts has ${hookLines} lines`);
   assert.ok(pageLines < 1000, `the Units page has ${pageLines} lines`);
   assert.ok(pageLines >= 150, `the Units page has ${pageLines} lines, expected >= 150`);
   for (const [name, source] of [
     ['ConceptModelInfoDialog.tsx', dialog],
     ['ConceptModelInfoUnitsPage.tsx', page],
+    ['useModelInfoDialog.ts', hook],
   ]) {
     assert.doesNotMatch(source, BANNED, `${name} contains wording that must stay out of the UI`);
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, `${name}: no hardcoded CJK`);

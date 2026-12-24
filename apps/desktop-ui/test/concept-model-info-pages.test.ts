@@ -1,11 +1,12 @@
 // Round 178 Model Info page split structure.
 //
-// The window keeps the shared store, the tab refs and focus/Escape handling,
-// the editable Units draft and every host status read and command action. The
-// read-only Credits, Rendering and Statistics pages are display-only modules
-// that receive resolved views and callbacks through props. This suite pins the
-// named exports, the import graph, the state ownership and the line-count band
-// so the dialog stays under the code-file ceiling without a cycle.
+// The state hook keeps the shared store, the tab refs, focus/Escape handling
+// and every host status read and command action; the window keeps the editable
+// Units draft. The read-only Credits, Rendering and Statistics pages are
+// display-only modules that receive resolved views and callbacks through props.
+// This suite pins the named exports, the import graph, the state ownership and
+// the line-count band so the dialog stays under the code-file ceiling without a
+// cycle.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -158,14 +159,17 @@ test('the pages import only their shared types and display primitives', async ()
   }
 });
 
-test('the window owns the shared state while the pages stay stateless', async () => {
+test('the state hook and window own the shared state while the pages stay stateless', async () => {
   const dialog = await readDialog();
-  assert.equal(countOf(dialog, /const open = useSyncExternalStore\(/g), 1);
-  assert.equal(countOf(dialog, /const active = useSyncExternalStore\(/g), 1);
-  assert.equal(countOf(dialog, /const activeRef = useRef/g), 1);
-  assert.equal(countOf(dialog, /const tabRefs = useRef/g), 1);
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
+  assert.equal(countOf(hook, /const open = useSyncExternalStore\(/g), 1);
+  assert.equal(countOf(hook, /const active = useSyncExternalStore\(/g), 1);
+  assert.equal(countOf(hook, /const activeRef = useRef/g), 1);
+  assert.equal(countOf(hook, /const tabRefs = useRef/g), 1);
+  assert.equal(countOf(hook, /const \[[^\]]+\] = useState/g), 0);
   assert.equal(countOf(dialog, /const \[[^\]]+\] = useState/g), 3);
-  assert.equal(countOf(dialog, /useEffect\(\(\) => \{/g), 1);
+  assert.equal(countOf(hook, /useEffect\(\(\) => \{/g), 1);
+  assert.equal(countOf(dialog, /useEffect\(\(\) => \{/g), 0);
   for (const needle of [
     'const [draft, setDraft] = useState<UnitsDraft | null>(null);',
     'const [busy, setBusy] = useState(false);',
@@ -186,8 +190,8 @@ test('the window owns the shared state while the pages stay stateless', async ()
   }
 });
 
-test('the window owns every status read and command action', async () => {
-  const dialog = await readDialog();
+test('the state hook owns every status read and command action', async () => {
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
   for (const needle of [
     'modelInfoCredits({',
     'modelInfoRendering({',
@@ -202,26 +206,29 @@ test('the window owns every status read and command action', async () => {
     'function runPurge(): void {',
     'function runAudit(): void {',
   ]) {
-    assert.ok(dialog.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
   assert.equal(
-    (dialog.match(/runCommand\('PURGE'\)/g) ?? []).length,
+    (hook.match(/runCommand\('PURGE'\)/g) ?? []).length,
     1,
     'PURGE is dispatched once from the window',
   );
   assert.equal(
-    (dialog.match(/runCommand\('AUDIT'\)/g) ?? []).length,
+    (hook.match(/runCommand\('AUDIT'\)/g) ?? []).length,
     1,
     'AUDIT is dispatched once from the window',
   );
   assert.ok(
-    dialog.indexOf("closeConceptModelInfoDialog();\n    shell.runCommand('PURGE');") >= 0,
+    hook.indexOf("closeConceptModelInfoDialog();\n    shell.runCommand('PURGE');") >= 0,
     'Purge closes the window before running',
   );
   assert.ok(
-    dialog.indexOf("closeConceptModelInfoDialog();\n    shell.runCommand('AUDIT');") >= 0,
+    hook.indexOf("closeConceptModelInfoDialog();\n    shell.runCommand('AUDIT');") >= 0,
     'Audit closes the window before running',
   );
+  const dialog = await readDialog();
+  assert.equal(dialog.includes('runCommand('), false, 'the window renders actions from the hook');
+  assert.equal(dialog.includes('canCommand('), false, 'the window renders actions from the hook');
   for (const page of PAGES) {
     const source = await readModule(`domains/concept/${page.file}`);
     for (const forbidden of [
@@ -299,8 +306,10 @@ test('the page files stay free of branding, development wording and hardcoded CJ
 
 test('the dialog enters the target band and every page stays under the ceiling', async () => {
   const dialogLines = (await readDialog()).split('\n').length;
-  assert.ok(dialogLines >= 400, `dialog has ${dialogLines} lines, expected >= 400`);
-  assert.ok(dialogLines <= 520, `dialog has ${dialogLines} lines, expected <= 520`);
+  assert.ok(dialogLines >= 180, `dialog has ${dialogLines} lines, expected >= 180`);
+  assert.ok(dialogLines <= 280, `dialog has ${dialogLines} lines, expected <= 280`);
+  const hookLines = (await readModule('domains/concept/useModelInfoDialog.ts')).split('\n').length;
+  assert.ok(hookLines < 1000, `useModelInfoDialog.ts has ${hookLines} lines`);
   for (const page of PAGES) {
     const lines = (await readModule(`domains/concept/${page.file}`)).split('\n').length;
     assert.ok(lines < 1000, `${page.file} has ${lines} lines`);

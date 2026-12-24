@@ -220,14 +220,15 @@ test('Components Purge Unused is admission-gated and runs the real PURGE selecto
 
 test('the dialog renders the extracted Components page', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
   assert.ok(
     dialog.includes("import { ConceptModelInfoComponentsPage } from './ConceptModelInfoComponentsPage.tsx';"),
   );
   assert.ok(dialog.includes("case 'components':"));
   assert.ok(dialog.includes('return <ConceptModelInfoComponentsPage t={t} />;'));
   assert.equal(dialog.includes('function ComponentsPage'), false);
-  // Navigation, focus and Escape handling stay untouched in the dialog.
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
+  // Navigation, focus and Escape handling stay untouched in the state hook.
+  assert.ok(hook.includes("event.key !== 'Escape'"));
   assert.ok(dialog.includes('closeConceptModelInfoDialog()'));
 });
 

@@ -220,6 +220,7 @@ test('every Model Info catalog key exists in both locales without development co
 
 test('the dialog gates itself on the store and wires close, focus and keyboard', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
   const sidebar = await readModule('domains/concept/ConceptModelInfoSidebar.tsx');
   const staticPages = await readModule('domains/concept/ConceptModelInfoStaticPages.tsx');
   const filePage = await readModule('domains/concept/ConceptModelInfoFilePage.tsx');
@@ -231,9 +232,9 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   const statisticsPage = await readModule('domains/concept/ConceptModelInfoStatisticsPage.tsx');
   const unitsPage = await readModule('domains/concept/ConceptModelInfoUnitsPage.tsx');
   assert.match(source, /export function ConceptModelInfoDialog\(\)/);
-  assert.match(source, /useSyncExternalStore\(/);
-  assert.match(source, /subscribeConceptModelInfoDialog/);
-  assert.match(source, /conceptModelInfoDialogOpen/);
+  assert.match(hook, /useSyncExternalStore\(/);
+  assert.match(hook, /subscribeConceptModelInfoDialog/);
+  assert.match(hook, /conceptModelInfoDialogOpen/);
   assert.match(source, /if \(!open\) return null;/);
   assert.match(source, /role="dialog"/);
   assert.match(source, /aria-modal="true"/);
@@ -242,11 +243,11 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.match(sidebar, /role="tab"/);
   assert.match(source, /role="tabpanel"/);
   assert.match(sidebar, /CONCEPT_MODEL_INFO_CATEGORIES\.map/);
-  assert.match(source, /event\.key !== 'Escape'/);
-  assert.match(source, /event\.stopPropagation\(\)/);
+  assert.match(hook, /event\.key !== 'Escape'/);
+  assert.match(hook, /event\.stopPropagation\(\)/);
   assert.match(source, /closeConceptModelInfoDialog\(\)/);
-  assert.match(source, /tabRefs\.current\[activeRef\.current\]\?\.focus\(\)/);
-  assert.match(source, /previous\.focus\(\)/);
+  assert.match(hook, /tabRefs\.current\[activeRef\.current\]\?\.focus\(\)/);
+  assert.match(hook, /previous\.focus\(\)/);
   assert.ok(source.includes("t('concept.model_info.title')"));
   assert.ok(source.includes("t('concept.model_info.close')"));
   assert.ok(sidebar.includes("t('concept.model_info.categories')"));
@@ -319,6 +320,7 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/model-info-file.ts',
     'domains/concept/model-info-units.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
+    'domains/concept/useModelInfoDialog.ts',
     'domains/concept/ConceptModelInfoControls.tsx',
     'domains/concept/ConceptModelInfoStaticPages.tsx',
     'domains/concept/ConceptModelInfoSidebar.tsx',

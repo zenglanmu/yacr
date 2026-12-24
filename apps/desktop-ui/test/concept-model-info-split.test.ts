@@ -1,13 +1,14 @@
 // Concept Model Info dialog split structure (round 148, page split round 178,
-// page-display split round 183).
+// page-display split round 183, state hook split round 198).
 //
-// The window keeps every piece of shared state (open flag and active category
-// from the shared store, tab refs, focus movement, Escape handling, and the
-// editable Units draft/busy/error state) while the reusable display primitives,
-// the sidebar tablist, the static pages and the read-only Credits, Rendering
-// and Statistics pages live in their own modules. This suite pins that module
-// boundary, the named exports and the import chain so the dialog stays under
-// the code-file ceiling and no new module imports it back cyclically.
+// The state hook keeps the shared dialog state (open flag and active category
+// from the shared store, tab refs, focus movement and Escape handling) while
+// the window keeps the editable Units draft/busy/error state. The reusable
+// display primitives, the sidebar tablist, the static pages and the read-only
+// Credits, Rendering and Statistics pages live in their own modules. This suite
+// pins that module boundary, the named exports and the import chain so the
+// dialog stays under the code-file ceiling and no new module imports it back
+// cyclically.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -199,10 +200,12 @@ test('the dialog keeps its public entry and mounts the extracted display modules
   assert.ok(controls.includes('disabled'));
 });
 
-test('the dialog keeps the shared window state and the editable Units page', async () => {
+test('the state hook keeps the shared window state and the dialog keeps the editable Units page', async () => {
   const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
 
-  // Shared open/category store, focus restoration and tab refs stay in the window.
+  // Shared open/category store, focus restoration and tab refs live in the
+  // state hook; the window gates on the returned open flag.
   for (const needle of [
     'const open = useSyncExternalStore(',
     'subscribeConceptModelInfoDialog,',
@@ -213,17 +216,17 @@ test('the dialog keeps the shared window state and the editable Units page', asy
     'const tabRefs = useRef<Record<ConceptModelInfoCategoryId, HTMLButtonElement | null>>({',
     'const EMPTY_TAB_REFS: Record<ConceptModelInfoCategoryId, HTMLButtonElement | null> = {',
     'function focusCategory(index: number): void {',
-    'function onCategoryKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {',
+    'function onCategoryKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void {',
     'function registerTab(id: ConceptModelInfoCategoryId, node: HTMLButtonElement | null): void {',
     'selectConceptModelInfoCategory(next.id);',
     'tabRefs.current[next.id]?.focus();',
     'tabRefs.current[activeRef.current]?.focus();',
     "if (event.key !== 'Escape' || event.isComposing) return;",
-    'if (!open) return null;',
     'previous.focus()',
   ]) {
-    assert.ok(dialog.includes(needle), needle);
+    assert.ok(hook.includes(needle), needle);
   }
+  assert.ok(dialog.includes('if (!open) return null;'));
 
   // The editable Units page still owns its draft, busy and error state and its
   // real UNITS submit funnel inside the dialog module.
@@ -245,8 +248,10 @@ test('the dialog keeps the shared window state and the editable Units page', asy
   // The split keeps every file under the code-file ceiling and the dialog in
   // the intended target band after the page split.
   const dialogLines = dialog.split('\n').length;
-  assert.ok(dialogLines >= 400, `dialog has ${dialogLines} lines, expected >= 400`);
-  assert.ok(dialogLines <= 520, `dialog has ${dialogLines} lines, expected <= 520`);
+  assert.ok(dialogLines >= 180, `dialog has ${dialogLines} lines, expected >= 180`);
+  assert.ok(dialogLines <= 280, `dialog has ${dialogLines} lines, expected <= 280`);
+  const hookLines = hook.split('\n').length;
+  assert.ok(hookLines < 1000, `useModelInfoDialog.ts has ${hookLines} lines`);
   for (const name of [
     'ConceptModelInfoControls.tsx',
     'ConceptModelInfoStaticPages.tsx',

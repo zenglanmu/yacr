@@ -129,17 +129,20 @@ test('deep links select the category, keep it across close and ignore repeated o
 
 test('the dialog reads and writes the shared category store instead of a local copy', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
   const sidebar = await readModule('domains/concept/ConceptModelInfoSidebar.tsx');
   const staticPages = await readModule('domains/concept/ConceptModelInfoStaticPages.tsx');
-  assert.ok(source.includes('conceptModelInfoDialogCategory'));
+  assert.ok(hook.includes('conceptModelInfoDialogCategory'));
   assert.ok(source.includes('selectConceptModelInfoCategory'));
+  assert.ok(hook.includes('selectConceptModelInfoCategory'));
   assert.equal(source.includes('useState<ConceptModelInfoCategoryId>'), false);
+  assert.equal(hook.includes('useState<ConceptModelInfoCategoryId>'), false);
   assert.ok(sidebar.includes('onClick={() => onSelect(category.id)}'));
   assert.ok(source.includes('onSelect={selectConceptModelInfoCategory}'));
-  assert.ok(source.includes('selectConceptModelInfoCategory(next.id)'));
-  assert.ok(source.includes('tabRefs.current[activeRef.current]?.focus()'));
+  assert.ok(hook.includes('selectConceptModelInfoCategory(next.id)'));
+  assert.ok(hook.includes('tabRefs.current[activeRef.current]?.focus()'));
   assert.ok(source.includes('if (!open) return null;'));
-  assert.ok(source.includes("event.key !== 'Escape'"));
+  assert.ok(hook.includes("event.key !== 'Escape'"));
 
   // The Geo-location page still reports only the real unavailable state with
   // disabled actions; no coordinates or editable fake settings are invented.
@@ -155,29 +158,29 @@ test('the dialog reads and writes the shared category store instead of a local c
 });
 
 test('Statistics Purge Unused is admission-gated and runs the real PURGE selector', async () => {
-  const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const hook = await readModule('domains/concept/useModelInfoDialog.ts');
   const statistics = await readModule('domains/concept/ConceptModelInfoStatisticsPage.tsx');
 
-  assert.ok(source.includes('modelInfoStatistics(status)'));
-  assert.ok(source.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
-  assert.ok(source.includes("if (!shell.canCommand('PURGE')) return;"));
+  assert.ok(hook.includes('modelInfoStatistics(status)'));
+  assert.ok(hook.includes("const purgeAdmitted = shell.canCommand('PURGE');"));
+  assert.ok(hook.includes("if (!shell.canCommand('PURGE')) return;"));
   assert.ok(statistics.includes('disabled={!purgeAdmitted}'));
   assert.ok(statistics.includes('title={purgeTitle}'));
   assert.ok(statistics.includes('onClick={runPurge}'));
-  assert.ok(source.includes("shell.runCommand('PURGE')"));
-  assert.ok(source.includes('closeConceptModelInfoDialog()'));
+  assert.ok(hook.includes("shell.runCommand('PURGE')"));
+  assert.ok(hook.includes('closeConceptModelInfoDialog()'));
   assert.ok(statistics.includes("t('concept.model_info.statistics.purge')"));
-  assert.ok(source.includes("t('concept.model_info.statistics.purge_hint')"));
-  assert.ok(source.includes("'units_dialog.no_document'"));
-  assert.ok(source.includes("'concept.model_info.unavailable'"));
+  assert.ok(hook.includes("t('concept.model_info.statistics.purge_hint')"));
+  assert.ok(hook.includes("'units_dialog.no_document'"));
+  assert.ok(hook.includes("'concept.model_info.unavailable'"));
 
   // Fix Problems stays disabled with a neutral title: the drawing audit is
   // detect-only, so wiring it to a repair-labelled button would be false.
   assert.ok(statistics.includes('<DisabledButton labelKey="concept.model_info.statistics.fix" t={t} />'));
   // The real detect-only AUDIT command now has its own Check Drawing action;
   // it is never wired to the disabled Fix Problems entry.
-  assert.ok(source.includes("shell.runCommand('AUDIT')"));
-  const auditRunAt = source.indexOf("shell.runCommand('AUDIT')");
+  assert.ok(hook.includes("shell.runCommand('AUDIT')"));
+  const auditRunAt = hook.indexOf("shell.runCommand('AUDIT')");
   const fixAt = statistics.indexOf("labelKey=\"concept.model_info.statistics.fix\"");
   assert.ok(
     auditRunAt >= 0 && fixAt >= 0 &&
@@ -187,18 +190,18 @@ test('Statistics Purge Unused is admission-gated and runs the real PURGE selecto
 
   // No direct IPC and no local success/result state that could fake a purge:
   // the shared command funnel and status banner own the real outcome.
-  assert.equal(source.includes('invoke('), false);
-  assert.equal(source.includes('cad_command'), false);
-  const purgeRunStart = source.indexOf('function runPurge(): void {');
-  const purgeRunEnd = source.indexOf('\n  }', purgeRunStart);
-  const auditRunStart = source.indexOf('function runAudit(): void {');
-  const auditRunEnd = source.indexOf('\n  }', auditRunStart);
+  assert.equal(hook.includes('invoke('), false);
+  assert.equal(hook.includes('cad_command'), false);
+  const purgeRunStart = hook.indexOf('function runPurge(): void {');
+  const purgeRunEnd = hook.indexOf('\n  }', purgeRunStart);
+  const auditRunStart = hook.indexOf('function runAudit(): void {');
+  const auditRunEnd = hook.indexOf('\n  }', auditRunStart);
   assert.ok(purgeRunStart >= 0 && purgeRunEnd > purgeRunStart);
   assert.ok(auditRunStart >= 0 && auditRunEnd > auditRunStart);
   const statisticsBehaviour = [
     statistics,
-    source.slice(purgeRunStart, purgeRunEnd),
-    source.slice(auditRunStart, auditRunEnd),
+    hook.slice(purgeRunStart, purgeRunEnd),
+    hook.slice(auditRunStart, auditRunEnd),
   ].join('\n');
   assert.equal(statisticsBehaviour.includes('setError'), false);
   assert.equal(statisticsBehaviour.includes('setCommandResult'), false);
