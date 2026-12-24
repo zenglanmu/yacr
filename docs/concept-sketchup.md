@@ -1185,3 +1185,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   导入默认值两组抽成 `FilesExportDefaultsGroup.tsx`（163 行）、
   `FilesImportDefaultsGroup.tsx`（66 行）展示组件；原 DOM/class/aria/id/option/help/顺序
   与 handlers/状态保持。
+
+### 6.87 第八十八轮（2026-12-24）
+
+- **真实宿主回归验证（无源码改动）**：Files 页拆分后真实截图哈希与拆分前相同；Preferences
+  Files 修改 DXF 2018/PDF 图层勾选/导入上限 20000000 后点击取消，`cad_settings` 保持
+  2010/false/16000000；Materials 搜索 `zzz` 显示“没有匹配的材质”、Escape 清空恢复 12 个
+  tile。均为合成 DOM 事件，非真实键鼠/像素验收。
