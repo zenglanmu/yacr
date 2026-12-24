@@ -1,0 +1,178 @@
+/* Mechanical profile status bar — a light neutral strip with a hairline top
+ * edge, dark-grey readouts and quiet blue active states for the drafting
+ * toggles. Every rule is scoped to the mechanical profile; the shared bar
+ * height, the squeezed flex order and the shared chip geometry are inherited
+ * unchanged. */
+
+:root[data-domain="mechanical"] {
+  --mech-status-bg: #ececec;
+  --mech-status-chip: #f5f5f5;
+  --mech-status-border: #c6c6c6;
+  --mech-status-rule: #b4b4b4;
+  --mech-status-ink: #2e2e2e;
+  --mech-status-ink-dim: #4a4a4a;
+  --mech-status-icon: #3c5570;
+  --mech-status-hover: #e1e5e8;
+  --mech-status-pressed: #d5dbe1;
+  --mech-status-on-bg: #dbe7f1;
+  --mech-status-on-border: #8fb2ca;
+  --mech-status-on-ink: #23455f;
+  --mech-status-on-hover: #cfe0ee;
+  --mech-status-on-pressed: #bfd4e5;
+  --mech-status-disabled: #9a9a9a;
+}
+
+:root[data-domain="mechanical"] .statusbar {
+  gap: 8px;
+  background: var(--mech-status-bg);
+  border-top: 1px solid var(--mech-status-rule);
+  color: var(--mech-status-ink-dim);
+}
+
+:root[data-domain="mechanical"] .statusbar__state {
+  color: var(--mech-status-ink-dim);
+}
+
+/* One quiet chip surface for the readouts: coordinates, drawing space, grip,
+ * view mode, annotation scale and the two mechanical document chips. */
+:root[data-domain="mechanical"] .statusbar__coords,
+:root[data-domain="mechanical"] .statusbar__space,
+:root[data-domain="mechanical"] .statusbar__grip,
+:root[data-domain="mechanical"] .statusbar__view-mode,
+:root[data-domain="mechanical"] .statusbar__scale,
+:root[data-domain="mechanical"] .statusbar__mech-chip {
+  border: 1px solid var(--mech-status-border);
+  border-radius: 2px;
+  background: var(--mech-status-chip);
+  color: var(--mech-status-ink-dim);
+}
+
+:root[data-domain="mechanical"] .statusbar__coords .icon,
+:root[data-domain="mechanical"] .statusbar__scale .icon {
+  color: var(--mech-status-icon);
+}
+
+:root[data-domain="mechanical"] .statusbar__coords .mono,
+:root[data-domain="mechanical"] .statusbar__scale .mono,
+:root[data-domain="mechanical"] .statusbar__scale select {
+  color: var(--mech-status-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar__space[data-space='paper'] {
+  border-color: var(--mech-status-on-border);
+  background: var(--mech-status-on-bg);
+  color: var(--mech-status-on-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar__view-mode[data-mode='3d'] {
+  border-color: var(--mech-status-on-border);
+  background: var(--mech-status-on-bg);
+  color: var(--mech-status-on-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar__grip {
+  color: var(--mech-status-ink-dim);
+}
+
+:root[data-domain="mechanical"] .statusbar__grip[data-grip-mode='rotate'],
+:root[data-domain="mechanical"] .statusbar__grip[data-grip-mode='scale'],
+:root[data-domain="mechanical"] .statusbar__grip[data-grip-mode='mirror'] {
+  color: var(--mech-status-ink-dim);
+}
+
+:root[data-domain="mechanical"] .statusbar__make2d,
+:root[data-domain="mechanical"] .statusbar__recovery {
+  color: var(--mech-status-icon);
+}
+
+/* The two mechanical-only document chips. They keep the ordinary 20px chip
+ * height and never add a fixed cell of their own; an absent fact renders no
+ * element, so the bar's layout order is untouched. */
+:root[data-domain="mechanical"] .statusbar__mech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  height: 20px;
+  max-width: 24ch;
+  padding: 0 7px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mech-status-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar__mech-chip .mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .statusbar__mech-unit .mono {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+:root[data-domain="mechanical"] .statusbar__mech-selection {
+  border-left: 2px solid var(--mech-status-on-border);
+}
+
+/* Drafting and utility toggles: neutral off state, unobtrusive blue when on,
+ * with a readable disabled state. */
+:root[data-domain="mechanical"] .statusbar .status-toggle {
+  background: var(--mech-status-chip);
+  border-color: var(--mech-status-border);
+  color: var(--mech-status-ink-dim);
+}
+
+:root[data-domain="mechanical"] .statusbar .status-toggle:hover:not(:disabled) {
+  background: var(--mech-status-hover);
+  border-color: var(--mech-status-on-border);
+  color: var(--mech-status-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar .status-toggle:active:not(:disabled) {
+  background: var(--mech-status-pressed);
+  color: var(--mech-status-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar .status-toggle.is-on {
+  background: var(--mech-status-on-bg);
+  border-color: var(--mech-status-on-border);
+  color: var(--mech-status-on-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar .status-toggle.is-on:hover:not(:disabled) {
+  background: var(--mech-status-on-hover);
+  border-color: var(--mech-status-on-border);
+  color: var(--mech-status-on-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar .status-toggle.is-on:active:not(:disabled) {
+  background: var(--mech-status-on-pressed);
+  border-color: var(--mech-status-on-border);
+  color: var(--mech-status-on-ink);
+}
+
+:root[data-domain="mechanical"] .statusbar .status-toggle:disabled,
+:root[data-domain="mechanical"] .statusbar .status-toggle.is-disabled {
+  background: var(--mech-status-chip);
+  border-color: var(--mech-status-border);
+  color: var(--mech-status-disabled);
+}
+
+:root[data-domain="mechanical"] .statusbar__group--end {
+  border-left-color: var(--mech-status-border);
+}
+
+/* Compact layout: tighten the gap and the chip bounds but keep both readouts
+ * visible in the same single-row flow. */
+:root[data-domain="mechanical"][data-layout="mobile"] .statusbar {
+  gap: 6px;
+}
+
+:root[data-domain="mechanical"][data-layout="mobile"] .statusbar__mech-chip {
+  max-width: 16ch;
+  padding: 0 5px;
+}

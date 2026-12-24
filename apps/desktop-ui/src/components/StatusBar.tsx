@@ -36,6 +36,8 @@ import { viewModeReadout } from '../cad/view-mode.ts';
 import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, dispatchPolarTracking, gridSnapToggle, gridToggle, hoverPreviewToggle, objectSnapToggle, orthoToggle, polarToggle, snapKindLabelKey, toolStepPromptKey, traySettingsOn } from '../cad/cad.ts';
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
+import { namedLengthUnitLabel } from '../domains/mechanical/status-facts.ts';
+import { selectionCount } from '../cad/selection-wire.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
 import { activeScaleOf, selectionCyclingBadge, selectionCyclingToggleCommand, statusSelectionCycling } from '../cad/cad-status-shape.ts';
 import { activeScaleChoices, activeScaleIsNamed, cannoScaleCommand, selectedScaleChoice } from '../cad/scale-list.ts';
@@ -50,6 +52,7 @@ import { bannerTone, statusBannerText } from '../host/notice.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
 import { toolOptionsActive } from '../tools/tool-options.ts';
 import { reportError } from '../errors/error-report.ts';
+import '../domains/mechanical/mechanical-status.css';
 
 // The drafting aids this build has, in AutoCAD 2024's status-bar relative order:
 // GRID (display grid, F7), SNAP (grid snap, F9), ORTHO (orthographic constraint,
@@ -247,6 +250,13 @@ export function StatusBar() {
   // drafting profile's generic "Ready". The word is presentation only; the
   // document capability stays the host's own report.
   const mechanical = currentDomain(shell.status) === 'mechanical';
+  // Mechanical-only readouts: the host's stored length-unit token when it is a
+  // named unit, and the real selection count only when it is positive. Missing
+  // or untyped facts render no chip at all.
+  const mechanicalUnits = mechanical
+    ? namedLengthUnitLabel(shell.status?.units?.lengthUnit)
+    : null;
+  const mechanicalSelected = mechanical ? selectionCount(shell.status?.selection) : 0;
   const parameterControls = toolParameters.map(view => {
     if (view.kind === 'flag') return <ParameterFlag key={`${tool?.key}:${view.key}`} view={view} onToggle={shell.toggleToolParameter} />;
     if (view.choiceLayout === 'grid') return <ParameterGridChoices key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
@@ -386,6 +396,31 @@ export function StatusBar() {
           aria-label={t('status.view.aria')}
         >
           {t(viewMode.labelKey)}
+        </output>
+      ) : null}
+
+      {/* The mechanical profile's two real document readouts. They sit after
+          the space/view-mode cells and before the drafting group, in the normal
+          layout flow, and disappear when the host reports no real fact. */}
+      {mechanicalUnits !== null ? (
+        <output
+          className="statusbar__mech-chip statusbar__mech-unit"
+          title={`${t('options.field.drawingUnit')}: ${mechanicalUnits}`}
+          aria-label={`${t('options.field.drawingUnit')}: ${mechanicalUnits}`}
+        >
+          <span className="mono">{mechanicalUnits}</span>
+        </output>
+      ) : null}
+      {mechanicalSelected > 0 ? (
+        <output
+          className="statusbar__mech-chip statusbar__mech-selection"
+          title={t('properties.selected_count', { count: mechanicalSelected })}
+          aria-label={t('properties.selected_count', { count: mechanicalSelected })}
+          aria-live="polite"
+        >
+          <span className="mono">
+            {t('properties.selected_count', { count: mechanicalSelected })}
+          </span>
         </output>
       ) : null}
 
