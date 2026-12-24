@@ -40,6 +40,16 @@ export interface ToolbarPoint {
   readonly top: number;
 }
 
+/**
+ * The viewport point (CSS px) at which the toolbar asks the tree to open the
+ * row's shared feature menu. It is measured from the More button itself, so
+ * the menu opens beside that button wherever the row placed the toolbar.
+ */
+export interface FeatureToolbarMenuAnchor {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** Distance between the row and the toolbar, and from the window edge. */
 export const FEATURE_TOOLBAR_GAP = 4;
 export const FEATURE_TOOLBAR_MARGIN = 4;

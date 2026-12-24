@@ -10,6 +10,11 @@
 // front of the buttons names the feature the strip acts on; an unknown token
 // shows the raw token instead of a guessed name.
 //
+// A trailing More button hands the row and its own screen anchor to the tree
+// through `onMore`; the tree opens the same shared feature menu beside the
+// button, so the toolbar carries no second menu model and no second dispatch
+// path.
+//
 // The toolbar is portalled to `document.body` and positioned `fixed`, so the
 // tree row layout is untouched and the toolbar's buttons are the only surface
 // that intercepts pointer input. The tree hides it while a context menu is
@@ -26,7 +31,7 @@ import {
   featureToolbarVisible,
   placeFeatureToolbar,
 } from './feature-toolbar.ts';
-import type { ToolbarPoint, ToolbarRect } from './feature-toolbar.ts';
+import type { FeatureToolbarMenuAnchor, ToolbarPoint, ToolbarRect } from './feature-toolbar.ts';
 
 export interface FeatureContextToolbarProps {
   /** The selected feature row. */
@@ -41,6 +46,12 @@ export interface FeatureContextToolbarProps {
   readonly hidden: boolean;
   /** Run one menu item for this row through the tree's existing dispatch. */
   readonly onRun: (item: ContextMenuItem, row: MechanicalRow) => void;
+  /**
+   * Open the row's shared feature menu (the same five-item right-click menu)
+   * beside the More button. The tree owns the menu state and its one dispatch
+   * path; this component never builds or opens a menu of its own.
+   */
+  readonly onMore: (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => void;
 }
 
 export function FeatureContextToolbar({
@@ -50,6 +61,7 @@ export function FeatureContextToolbar({
   layoutKey,
   hidden,
   onRun,
+  onMore,
 }: FeatureContextToolbarProps) {
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -163,6 +175,22 @@ export function FeatureContextToolbar({
           </button>
         );
       })}
+      <button
+        type="button"
+        className="sw-feature-toolbar__button sw-feature-toolbar__more"
+        title={t('mechanical.context_toolbar.more')}
+        aria-label={t('mechanical.context_toolbar.more')}
+        aria-haspopup="menu"
+        data-feature-toolbar-more=""
+        onMouseDown={event => event.preventDefault()}
+        onClick={event => {
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onMore(row, { x: rect.left, y: rect.bottom });
+        }}
+      >
+        <Icon name="chevronDown" size={14} />
+      </button>
     </div>,
     document.body,
   );

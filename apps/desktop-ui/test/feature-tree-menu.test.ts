@@ -49,6 +49,12 @@ function itemById(model, id) {
   return found;
 }
 
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
 test('an applied feature offers suppress, rollback and roll-forward', () => {
   const menu = buildFeatureMenu(row({ status: 'applied', order: 2 }));
 
@@ -209,6 +215,7 @@ test('the floating feature toolbar reuses the menu five items unchanged', async 
   const applied = row({ status: 'applied', order: 2 });
   const items = featureToolbarItems(applied);
 
+  assert.equal(items.length, 5, 'More is not a sixth action');
   assert.deepEqual(items, itemsOf(buildFeatureMenu(applied)), 'same ids, keys, icons, commands and order');
   assert.deepEqual(
     items.map(item => [item.id, item.icon, item.key, item.enabled]),
@@ -225,4 +232,38 @@ test('the floating feature toolbar reuses the menu five items unchanged', async 
   assert.ok(toolbar.includes('const items = featureToolbarItems(row);'));
   assert.ok(toolbar.includes('{item.icon ? <Icon name={item.icon} size={14} /> : null}'));
   assert.equal(/command:\s*['"`]/.test(toolbar), false, 'the toolbar declares no literal command');
+  assert.ok(toolbar.includes('data-feature-toolbar-more=""'), 'the toolbar has its More actions entry');
+  assert.ok(toolbar.includes("title={t('mechanical.context_toolbar.more')}"));
+  assert.ok(toolbar.includes("aria-label={t('mechanical.context_toolbar.more')}"));
+  assert.ok(toolbar.includes('<Icon name="chevronDown" size={14} />'));
+});
+
+test('the More entry opens the same five-item menu without a second dispatch path', async () => {
+  const tree = await readModule('domains/mechanical/MechanicalTree.tsx');
+  const toolbar = await readModule('domains/mechanical/FeatureContextToolbar.tsx');
+
+  // More renders the existing feature menu (five items, one builder) through
+  // the tree's existing menu state and dispatch; it adds no item or command.
+  assert.equal(itemsOf(buildFeatureMenu(row())).length, 5);
+  assert.ok(tree.includes('const openFeatureMenuFromToolbar = (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => {'));
+  assert.ok(tree.includes('setMenu({ row, x: anchor.x, y: anchor.y });'));
+  assert.ok(tree.includes('onMore={openFeatureMenuFromToolbar}'));
+  assert.ok(tree.includes('menu={buildFeatureMenu(menu.row)}'));
+  assert.ok(tree.includes('onRun={item => { void runFeatureMenu(item); }}'));
+  assert.ok(tree.includes('onDismiss={() => setMenu(null)}'));
+  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null}'));
+
+  // The more handler opens state only; dispatching still goes through the one
+  // shared runFeatureMenu/runFeatureCommand path and the selection is untouched.
+  const handlerAt = tree.indexOf('const openFeatureMenuFromToolbar');
+  const handler = tree.slice(handlerAt, tree.indexOf('};', handlerAt));
+  assert.ok(handler.includes('setBarMenu(null);'));
+  assert.doesNotMatch(
+    handler,
+    /invoke\(|cad_command|runFeatureMenu|runFeatureCommand|runFeatureToolbarItem|dispatchRollbackCommand|selectRow|setLocalSelectedKey/,
+  );
+  const cleanToolbar = stripComments(toolbar);
+  assert.doesNotMatch(cleanToolbar, /buildFeatureMenu|ContextMenu/, 'the toolbar never builds its own menu');
+  assert.equal(/invoke\(|cad_command/.test(cleanToolbar), false, 'the toolbar adds no host call');
+  assert.equal(/command:\s*['"`]/.test(cleanToolbar), false, 'the toolbar adds no literal command');
 });

@@ -556,3 +556,9 @@
   outline: 1px solid var(--focus);
   outline-offset: -1px;
 }
+
+:root[data-domain="mechanical"] .sw-feature-toolbar__more {
+  margin-left: 2px;
+  border-left: 1px solid var(--line-soft);
+  border-radius: 0 2px 2px 0;
+}

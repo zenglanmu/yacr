@@ -75,6 +75,12 @@ function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
 test('the toolbar offers the feature menu five actions in menu order with the same facts', () => {
   const applied = row({ status: 'applied', order: 2 });
   const items = featureToolbarItems(applied);
@@ -240,6 +246,70 @@ test('the toolbar component is a fixed body portal with real menu items and a cl
   assert.doesNotMatch(source, /setLocalSelectedKey|selectRow|setMenu|setBarMenu/);
 });
 
+test('the toolbar More action hands row and screen anchor to the shared feature menu', async () => {
+  const [toolbar, tree] = await Promise.all([readModule(TOOLBAR), readModule(TREE)]);
+
+  // The More button exists after the five menu items, uses its own catalog
+  // label for title and aria, and carries the shared chevron glyph.
+  const itemsAt = toolbar.indexOf('{items.map(item => {');
+  const moreAt = toolbar.indexOf('data-feature-toolbar-more=""');
+  assert.ok(itemsAt > 0 && moreAt > itemsAt, 'More is rendered after the five action buttons');
+  assert.equal(
+    (toolbar.match(/data-feature-toolbar-more=/g) ?? []).length,
+    1,
+    'exactly one More button',
+  );
+  const moreStart = toolbar.lastIndexOf('<button', moreAt);
+  const moreEnd = toolbar.indexOf('</button>', moreAt);
+  assert.ok(moreStart > 0 && moreEnd > moreStart, 'the More hook lives on one button');
+  const more = toolbar.slice(moreStart, moreEnd + '</button>'.length);
+  assert.ok(more.includes('className="sw-feature-toolbar__button sw-feature-toolbar__more"'));
+  assert.ok(more.includes("title={t('mechanical.context_toolbar.more')}"));
+  assert.ok(more.includes("aria-label={t('mechanical.context_toolbar.more')}"));
+  assert.ok(more.includes('aria-haspopup="menu"'));
+  assert.ok(more.includes('<Icon name="chevronDown" size={14} />'));
+  assert.ok(more.includes('onMouseDown={event => event.preventDefault()}'), 'a press never grabs focus');
+  assert.ok(more.includes('getBoundingClientRect()'));
+  assert.ok(more.includes('onMore(row, { x: rect.left, y: rect.bottom })'));
+  // Clicking More never dispatches an action, selects a row or builds a menu.
+  assert.doesNotMatch(
+    more,
+    /onRun|featureToolbarItems|buildFeatureMenu|ContextMenu|invoke\(|setMenu|setBarMenu|selectRow/,
+  );
+
+  // The component owns no menu model and opens no menu itself: only the new
+  // callback prop, and no second dispatch path.
+  assert.doesNotMatch(stripComments(toolbar), /buildFeatureMenu|ContextMenu/);
+  assert.ok(
+    toolbar.includes('readonly onMore: (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => void;'),
+  );
+  assert.ok(toolbar.includes('onMore(row, { x: rect.left, y: rect.bottom });'));
+
+  // The tree places the existing shared `ContextMenu` (same builder, same
+  // `runFeatureMenu`) at that anchor and keeps the toolbar hidden while open;
+  // dismissing the menu restores it when the feature row is still selected.
+  assert.ok(tree.includes("import type { FeatureToolbarMenuAnchor } from './feature-toolbar.ts';"));
+  assert.ok(tree.includes('onMore={openFeatureMenuFromToolbar}'));
+  const handlerAt = tree.indexOf('const openFeatureMenuFromToolbar');
+  const handlerEnd = tree.indexOf('};', handlerAt);
+  assert.ok(handlerAt > 0 && handlerEnd > handlerAt, 'the More handler is present');
+  const handler = tree.slice(handlerAt, handlerEnd);
+  assert.ok(handler.includes('setBarMenu(null);'));
+  assert.ok(handler.includes('setMenu({ row, x: anchor.x, y: anchor.y });'));
+  assert.ok(handler.includes('const openFeatureMenuFromToolbar = (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => {'));
+  assert.doesNotMatch(
+    handler,
+    /invoke\(|cad_command|runFeatureCommand|runFeatureToolbarItem|dispatchRollbackCommand|selectRow|setLocalSelectedKey/,
+    'More opens the menu but adds no dispatch or selection path',
+  );
+  assert.ok(tree.includes('const selectedFeatureRow = featureRowForSelection(features, selectedKey);'));
+  assert.ok(tree.includes('{selectedFeatureRow !== null && selectedKey !== null ? ('));
+  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null}'));
+  assert.ok(tree.includes('menu={buildFeatureMenu(menu.row)}'));
+  assert.ok(tree.includes('onRun={item => { void runFeatureMenu(item); }}'));
+  assert.ok(tree.includes('onDismiss={() => setMenu(null)}'));
+});
+
 test('MechanicalTree renders the toolbar only for the selected visible feature row', async () => {
   const tree = await readModule(TREE);
 
@@ -257,6 +327,7 @@ test('MechanicalTree renders the toolbar only for the selected visible feature r
     'layoutKey={query}',
     'hidden={menu !== null || barMenu !== null}',
     'onRun={(item, row) => { void runFeatureToolbarItem(item, row); }}',
+    'onMore={openFeatureMenuFromToolbar}',
   ]) {
     assert.ok(tree.includes(prop), `the toolbar receives ${prop}`);
   }
@@ -306,7 +377,7 @@ test('MechanicalTree renders the toolbar only for the selected visible feature r
   assert.ok(menu.includes('await runFeatureCommand(item, target.row);'));
 });
 
-test('the toolbar and tree add no new command, IPC, storage or translation key', async () => {
+test('the toolbar and tree add no new command, IPC or storage; the More key exists in both catalogs', async () => {
   const [tree, toolbar, helper, zh, en] = await Promise.all([
     readModule(TREE),
     readModule(TOOLBAR),
@@ -324,7 +395,12 @@ test('the toolbar and tree add no new command, IPC, storage or translation key',
   assert.doesNotMatch(helper, /invoke\(|\bt\('/);
 
   const keys = [...toolbar.matchAll(/t\('([^']+)'\)/g)].map(match => match[1]);
-  assert.deepEqual([...new Set(keys)].sort(), ['mechanical.tree.menu.label']);
+  assert.deepEqual(
+    [...new Set(keys)].sort(),
+    ['mechanical.context_toolbar.more', 'mechanical.tree.menu.label'],
+  );
+  assert.equal(zh['mechanical.context_toolbar.more'], '更多操作');
+  assert.equal(en['mechanical.context_toolbar.more'], 'More actions');
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
@@ -374,6 +450,8 @@ test('the toolbar stylesheet is fixed, mechanical-scoped and self-contained', as
   assert.match(stripped, /\.sw-feature-toolbar__button\s*\{[^}]*pointer-events:\s*auto;/);
   assert.match(stripped, /\.sw-feature-toolbar__button:disabled\s*\{/);
   assert.match(stripped, /\.sw-feature-toolbar__button:focus-visible\s*\{/);
+  assert.match(stripped, /\.sw-feature-toolbar__more\s*\{[^}]*margin-left:\s*\d+px;/);
+  assert.match(stripped, /\.sw-feature-toolbar__more\s*\{[^}]*border-left:/);
   assert.doesNotMatch(css, /solidworks|sketchup|revit|autocad|dassault|https?:\/\/|@import|url\(/i);
   assert.doesNotMatch(css, /未实现|pending|宿主|host/i);
 });

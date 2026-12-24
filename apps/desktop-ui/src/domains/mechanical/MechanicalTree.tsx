@@ -31,6 +31,7 @@ import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feat
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { FeatureContextToolbar } from './FeatureContextToolbar.tsx';
 import { featureRowForSelection } from './feature-toolbar.ts';
+import type { FeatureToolbarMenuAnchor } from './feature-toolbar.ts';
 import { filterMechanicalRows } from './tree-filter.ts';
 import {
   mechanicalRowKey,
@@ -302,6 +303,15 @@ export function MechanicalTreeBody() {
       return;
     }
     await runFeatureCommand(item, target.row);
+  };
+
+  // The toolbar's More button opens the very same five-item right-click menu:
+  // one `buildFeatureMenu`, one `runFeatureMenu`. It only places the existing
+  // menu beside the button and closes the rollback-bar menu; it never
+  // dispatches a command itself, and the toolbar hides while the menu is open.
+  const openFeatureMenuFromToolbar = (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => {
+    setBarMenu(null);
+    setMenu({ row, x: anchor.x, y: anchor.y });
   };
 
   const runFeatureCommand = async (item: ContextMenuItem, row: MechanicalRow) => {
@@ -816,6 +826,7 @@ export function MechanicalTreeBody() {
           layoutKey={query}
           hidden={menu !== null || barMenu !== null}
           onRun={(item, row) => { void runFeatureToolbarItem(item, row); }}
+          onMore={openFeatureMenuFromToolbar}
         />
       ) : null}
     </div>
