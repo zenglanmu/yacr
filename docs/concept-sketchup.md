@@ -1192,3 +1192,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   Files 修改 DXF 2018/PDF 图层勾选/导入上限 20000000 后点击取消，`cad_settings` 保持
   2010/false/16000000；Materials 搜索 `zzz` 显示“没有匹配的材质”、Escape 清空恢复 12 个
   tile。均为合成 DOM 事件，非真实键鼠/像素验收。
+
+### 6.88 第八十九轮（2026-12-24）
+
+- **Components 草稿随文档切换重置**：ComponentsPanel 新增 `[documentLabel]` effect 清空
+  本地组件名/搜索词/插入/替换/爆炸错误草稿（不动 shell/blocks/selection/命令）；初始挂载
+  no-op；新增 components-panel 契约测试；无可见布局变化。
