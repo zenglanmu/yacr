@@ -28,6 +28,11 @@ import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { filterMechanicalRows } from './tree-filter.ts';
+import {
+  mechanicalRowKey,
+  selectedEntityIds,
+  selectedTreeRowKey,
+} from './tree-selection.ts';
 import { documentBasename } from './selection-breadcrumb.ts';
 import { beginFeatureEdit } from './feature-edit-store.ts';
 import {
@@ -127,6 +132,7 @@ export function MechanicalTreeBody() {
   const [rollbackBusy, setRollbackBusy] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
+  const [localSelectedKey, setLocalSelectedKey] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
   const [barMenu, setBarMenu] = useState<{ x: number; y: number } | null>(null);
   const [rollbackDrag, setRollbackDrag] = useState<RollbackDrag | null>(null);
@@ -166,8 +172,10 @@ export function MechanicalTreeBody() {
     // The filter is a view of the open document's tree; switching documents
     // starts from the unfiltered list again.
     setQuery('');
+    setLocalSelectedKey(null);
   }, [documentLabel]);
 
+  const selection = shell.status?.selection;
   const rows = state.tree?.rows ?? [];
   const filteredRows = filterMechanicalRows(rows, query, row => rowFilterLabel(row, t));
   const components = filteredRows.filter(row => row.kind === 'component');
@@ -186,6 +194,11 @@ export function MechanicalTreeBody() {
   const rollbackIndex = rollbackAfter === null
     ? null
     : rollbackBarVisibleIndex(allFeatures, features, rollbackAfter);
+  const hostSelectionKey = shell.status?.selectionKey;
+  const selectionSignature = typeof hostSelectionKey === 'string' && hostSelectionKey !== ''
+    ? hostSelectionKey
+    : selectedEntityIds(selection).join(',');
+  const selectedKey = selectedTreeRowKey(rows, selection, localSelectedKey);
 
   useEffect(() => {
     // A filter, truncation or document switch can remove the bar mid-drag.
@@ -195,6 +208,51 @@ export function MechanicalTreeBody() {
     setRollbackDrag(null);
     setBarMenu(null);
   }, [rollbackIndex]);
+
+  const lastSelectionRef = useRef(selectionSignature);
+
+  useEffect(() => {
+    // A selection change drops a local row choice that no longer shares a
+    // target id with the new selection. The selection identity (not a property
+    // edit) drives this, so a click's pending async selection never clears the
+    // local key before the host reports the new selection.
+    if (lastSelectionRef.current === selectionSignature) return;
+    lastSelectionRef.current = selectionSignature;
+    setLocalSelectedKey(current => (
+      current !== null && selectedTreeRowKey(rows, selection, current) === current
+        ? current
+        : null
+    ));
+  }, [rows, selection, selectionSignature]);
+
+  useEffect(() => {
+    // A removed or reloaded row cannot stay the local selection.
+    if (localSelectedKey === null) return;
+    if (rows.some(row => mechanicalRowKey(row) === localSelectedKey)) return;
+    setLocalSelectedKey(null);
+  }, [rows, localSelectedKey]);
+
+  useEffect(() => {
+    // Bring the effective selected row into view. A row hidden by the filter
+    // has no node in the list, so nothing is scrolled. This never focuses the
+    // row and only runs when the effective key changes.
+    if (selectedKey === null) return;
+    const list = treeListRef.current;
+    if (list === null) return;
+    for (const node of list.querySelectorAll<HTMLElement>('[data-row-key]')) {
+      if (node.getAttribute('data-row-key') !== selectedKey) continue;
+      if (typeof node.scrollIntoView !== 'function') break;
+      node.scrollIntoView({ block: 'nearest' });
+      break;
+    }
+  }, [selectedKey]);
+
+  const rememberRowKey = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return;
+    const holder = target.closest('[data-row-key]');
+    const key = holder?.getAttribute('data-row-key');
+    if (typeof key === 'string' && key !== '') setLocalSelectedKey(key);
+  };
 
   const selectRow = async (ids: readonly number[]) => {
     if (ids.length === 0) return;
@@ -474,6 +532,11 @@ export function MechanicalTreeBody() {
           className={`sw-tree${rollbackDrag?.moved === true ? ' is-rollback-dragging' : ''}`}
           ref={treeListRef}
           onDragStart={event => event.preventDefault()}
+          onClickCapture={event => rememberRowKey(event.target)}
+          onKeyDownCapture={event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            rememberRowKey(event.target);
+          }}
         >
           <li className="sw-tree__folder sw-tree__root" title={documentLabel}>
             <Icon name="app" size={13} />
@@ -482,7 +545,8 @@ export function MechanicalTreeBody() {
           {components.map(row => (
             <li
               key={`component:${row.id}`}
-              className="sw-tree__row"
+              className={`sw-tree__row${selectedKey === mechanicalRowKey(row) ? ' is-selected' : ''}`}
+              data-row-key={mechanicalRowKey(row)}
               role="button"
               tabIndex={0}
               onClick={() => void selectRow([row.id])}
@@ -510,7 +574,8 @@ export function MechanicalTreeBody() {
           {mates.map(row => (
             <li
               key={`mate:${row.id}`}
-              className="sw-tree__row"
+              className={`sw-tree__row${selectedKey === mechanicalRowKey(row) ? ' is-selected' : ''}`}
+              data-row-key={mechanicalRowKey(row)}
               role="button"
               tabIndex={0}
               title={t('assembly.tree.mate_meta', { count: row.inputs })}
@@ -532,7 +597,8 @@ export function MechanicalTreeBody() {
           {sketches.map(row => (
             <li
               key={`sketch:${row.id}`}
-              className="sw-tree__row"
+              className={`sw-tree__row${selectedKey === mechanicalRowKey(row) ? ' is-selected' : ''}`}
+              data-row-key={mechanicalRowKey(row)}
               role="button"
               tabIndex={0}
               title={t('mechanical.tree.sketch_meta', { entities: row.inputs, relations: row.parameters })}
@@ -552,6 +618,8 @@ export function MechanicalTreeBody() {
           {features.map((row, index) => {
             const labelKey = featureOperationKey(row.token);
             const statusKey = mechanicalStatusKey(row.status);
+            const rowKey = mechanicalRowKey(row);
+            const selectedClass = selectedKey === rowKey ? ' is-selected' : '';
             const dragTarget = rollbackDrag?.moved === true ? rollbackDrag.targetAfter : null;
             const targetClass = dragTarget === null
               ? ''
@@ -564,7 +632,8 @@ export function MechanicalTreeBody() {
               <React.Fragment key={`feature:${row.id}:${row.order ?? 0}`}>
                 {index === rollbackIndex ? rollbackBar : null}
                 <li
-                  className={`sw-tree__row${row.status === 'suppressed' ? ' is-suppressed' : ''}${row.status === 'rolled_back' ? ' is-rolled-back' : ''}${targetClass}`}
+                  className={`sw-tree__row${row.status === 'suppressed' ? ' is-suppressed' : ''}${row.status === 'rolled_back' ? ' is-rolled-back' : ''}${targetClass}${selectedClass}`}
+                  data-row-key={rowKey}
                   role="button"
                   tabIndex={0}
                   data-feature-index={index}
@@ -606,7 +675,8 @@ export function MechanicalTreeBody() {
           {weldments.map(row => (
             <li
               key={`weldment:${row.token}:${row.id}`}
-              className="sw-tree__row"
+              className={`sw-tree__row${selectedKey === mechanicalRowKey(row) ? ' is-selected' : ''}`}
+              data-row-key={mechanicalRowKey(row)}
               role="button"
               tabIndex={0}
               title={t('mechanical.weldment.structural_member')}
@@ -668,7 +738,8 @@ export function MechanicalTreeBody() {
             return (
               <li
                 key={`body:${row.id}`}
-                className="sw-tree__row"
+                className={`sw-tree__row${selectedKey === mechanicalRowKey(row) ? ' is-selected' : ''}`}
+                data-row-key={mechanicalRowKey(row)}
                 role="button"
                 tabIndex={0}
                 title={statusKey === null ? row.status : t(statusKey)}
