@@ -1223,3 +1223,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Components 旧文档异步错误守卫**：新增 documentRef，insert/explode 的 submitCommand
   catch 与 replaceSelected 的 await/catch 加 stale 守卫；旧文档晚到失败不再写 insert/
   replace/explode 错误；同文档行为不变；useRef 计数 0→1；无 host 取消/真实文档切换验收。
+
+### 6.93 第九十四轮（2026-12-24）
+
+- **Tags 旧文档异步结果守卫**：documentRef 与 5 个 async handler（linetype/create/rename/
+  remove/color）await 后 guard；旧文档迟到 ack 不写 form/colorDraft/错误/结束状态；store
+  写仍执行；finally 仍释放 applying 标志；useRef 6→7，行数 438；无 host 取消/真实文档
+  切换验收。
