@@ -1138,3 +1138,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `gpuBudgetPercent`（10–80%）输入，复用 Options 文案/范围；存储禁用时预算行隐藏且不
   写入，严格 snapshot 读、缺失禁用不猜、仅变化写/回读确认/失败取消/Reset 保留；真实
   Linux 合成截图验证勾选/取消勾选时预算行显隐与 80% 值。
+
+### 6.80 第八十一轮（2026-12-24）
+
+- **Preferences > Files 导出默认值**：新增真实 `plotFormat`/`dxfVersion`/`acisVersion`
+  选择（默认 PDF/2010/7.0，复用 Options 文案与闭集）；严格 snapshot 读、缺失禁用不猜、
+  仅变化写/回读确认/失败取消/Reset 保留；补 `CadSettings` `dxfVersion`/`acisVersion`
+  快照字段（旧 JSON 默认 2010/7.0）；真实 Linux 合成截图确认三项可用并显示 help。
