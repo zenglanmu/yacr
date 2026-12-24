@@ -103,6 +103,7 @@ import {
   gpuKeepFields,
   sameGpuDraftFields,
 } from './preferences-draft-gpu.ts';
+import { exportDefaultsDraftFields, exportDefaultsKeepFields, sameExportDefaultsDraftFields } from './preferences-draft-export-defaults.ts';
 import {
   draftFontsDirEffective,
   draftFontsDirOverride,
@@ -117,6 +118,7 @@ export {
 } from './preferences-draft-settings.ts';
 
 export {
+  ACIS_VERSION_CHOICES,
   APERTURE_SIZE_MAX,
   APERTURE_SIZE_MIN,
   APERTURE_SIZE_SETTING,
@@ -128,6 +130,7 @@ export {
   CROSSHAIR_SIZE_MIN,
   CROSSHAIR_SIZE_SETTING,
   DEFAULT_RECOVERY_SECONDS,
+  DXF_VERSION_CHOICES,
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
   GPU_BUDGET_PERCENT_MAX,
@@ -158,6 +161,7 @@ export {
   PINCH_ZOOM_DEADZONE_MAX,
   PINCH_ZOOM_DEADZONE_MIN,
   PINCH_ZOOM_DEADZONE_SETTING,
+  PLOT_FORMAT_CHOICES,
   PICKBOX_SIZE_MAX,
   PICKBOX_SIZE_MIN,
   PICKBOX_SIZE_SETTING,
@@ -207,6 +211,11 @@ export {
   withConceptPreferencesGpuStorageDisabled,
 } from './preferences-draft-gpu.ts';
 export {
+  withConceptPreferencesAcisVersion,
+  withConceptPreferencesDxfVersion,
+  withConceptPreferencesPlotFormat,
+} from './preferences-draft-export-defaults.ts';
+export {
   withConceptPreferencesLeftDragPans,
   withConceptPreferencesOrbitPoleMode,
   withConceptPreferencesOrbitSensitivityText,
@@ -235,6 +244,10 @@ export type {
   ConceptPreferencesGpuDraft,
   ConceptPreferencesGpuSettings,
 } from './preferences-draft-gpu.ts';
+export type {
+  ConceptPreferencesExportDefaultsDraft,
+  ConceptPreferencesExportDefaultsSettings,
+} from './preferences-draft-export-defaults.ts';
 export type {
   ConceptPreferencesPointerDraft,
   ConceptPreferencesPointerSettings,
@@ -268,6 +281,7 @@ export function withConceptPreferencesSettings(
   const fontsDirMissing = settings.fontsDirMissing === true;
   const pointer = pointerDraftFields(settings);
   const gpu = gpuDraftFields(settings);
+  const exportDefaults = exportDefaultsDraftFields(settings);
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
@@ -298,6 +312,7 @@ export function withConceptPreferencesSettings(
     && sameBackgroundDraftFields(draft, backgroundDraftFields(settings))
     && samePointerDraftFields(draft, pointer)
     && sameGpuDraftFields(draft, gpu)
+    && sameExportDefaultsDraftFields(draft, exportDefaults)
   ) {
     return draft;
   }
@@ -332,6 +347,7 @@ export function withConceptPreferencesSettings(
     ...backgroundDraftFields(settings),
     ...pointer,
     ...gpu,
+    ...exportDefaults,
   });
 }
 
@@ -673,5 +689,6 @@ export function resetConceptWorkspace(
     ...backgroundKeepFields(keep),
     ...pointerKeepFields(keep),
     ...gpuKeepFields(keep),
+    ...exportDefaultsKeepFields(keep),
   });
 }

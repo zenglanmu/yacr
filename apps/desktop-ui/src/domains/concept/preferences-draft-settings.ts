@@ -74,6 +74,10 @@ import {
   gpuDraftFields,
   gpuSettingsFrom,
 } from './preferences-draft-gpu.ts';
+import {
+  exportDefaultsDraftFields,
+  exportDefaultsSettingsFrom,
+} from './preferences-draft-export-defaults.ts';
 
 /** Map the `cad_settings` snapshot to the real keys this window owns. */
 export function conceptPreferencesSettingsFrom(
@@ -143,6 +147,7 @@ export function conceptPreferencesSettingsFrom(
     ...backgroundSettingsFrom(snapshot),
     ...pointerSettingsFrom(snapshot),
     ...gpuSettingsFrom(snapshot),
+    ...exportDefaultsSettingsFrom(snapshot),
   });
 }
 
@@ -197,5 +202,6 @@ export function conceptPreferencesDraftFrom(
     ...backgroundDraftFields(settings),
     ...pointerDraftFields(settings),
     ...gpuDraftFields(settings),
+    ...exportDefaultsDraftFields(settings),
   });
 }

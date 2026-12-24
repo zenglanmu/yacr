@@ -54,6 +54,11 @@ import {
 import type { ConceptPreferenceWrite } from './preferences-draft.ts';
 import { supportPathsSettingFrom } from './preferences-files.ts';
 import { backgroundPreferenceWriteVisible } from './preferences-draft-background.ts';
+import {
+  ACIS_VERSION_SETTING,
+  DXF_VERSION_SETTING,
+  PLOT_FORMAT_SETTING,
+} from './preferences-draft-defaults.ts';
 
 /** The host's settled answer: the verified snapshot, or why there is none. */
 export type ConceptPreferencesSettleResult =
@@ -182,6 +187,18 @@ export function conceptPreferenceWriteVisible(
     }
     case REF_PATH_TYPE_SETTING: {
       const value = settings?.[REF_PATH_TYPE_SETTING];
+      return typeof value === 'string' && value === write.value;
+    }
+    case PLOT_FORMAT_SETTING: {
+      const value = settings?.[PLOT_FORMAT_SETTING];
+      return typeof value === 'string' && value === write.value;
+    }
+    case DXF_VERSION_SETTING: {
+      const value = settings?.[DXF_VERSION_SETTING];
+      return typeof value === 'string' && value === write.value;
+    }
+    case ACIS_VERSION_SETTING: {
+      const value = settings?.[ACIS_VERSION_SETTING];
       return typeof value === 'string' && value === write.value;
     }
     default:

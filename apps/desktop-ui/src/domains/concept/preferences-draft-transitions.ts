@@ -59,6 +59,7 @@ import type {
 } from './preferences-draft-defaults.ts';
 import { backgroundPreferenceWrites } from './preferences-draft-background.ts';
 import { gpuPreferenceWrites } from './preferences-draft-gpu.ts';
+import { exportDefaultsPreferenceWrites } from './preferences-draft-export-defaults.ts';
 
 /**
  * The changed real settings writes in commit order.
@@ -139,6 +140,7 @@ export function conceptPreferencesWrites(
       value: draft.refPathType,
     });
   }
+  writes.push(...exportDefaultsPreferenceWrites(draft, baseline).writes);
   if (
     baseline.grid !== null
     && draft.grid !== null

@@ -37,6 +37,8 @@ import {
   withConceptPreferencesBackgroundModelText,
   withConceptPreferencesBackgroundPaperText,
   withConceptPreferencesCrosshairSizeText,
+  withConceptPreferencesAcisVersion,
+  withConceptPreferencesDxfVersion,
   withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
   withConceptPreferencesGpuBudgetPercentText,
@@ -55,6 +57,7 @@ import {
   withConceptPreferencesPinchSwitchChannel,
   withConceptPreferencesPinchZoomDeadzoneText,
   withConceptPreferencesPickboxSizeText,
+  withConceptPreferencesPlotFormat,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesRefPathType,
   withConceptPreferencesSelectionHighlight,
@@ -131,6 +134,9 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   fontsDirOverride: null,
   fontsDirMissing: false,
   refPathType: null,
+  plotFormat: null,
+  dxfVersion: null,
+  acisVersion: null,
 });
 
 export function useConceptPreferencesDialog() {
@@ -332,6 +338,9 @@ export function useConceptPreferencesDialog() {
     canPick,
     onFontsDirOverride: value => setDraft(current => withConceptPreferencesFontsDirOverride(current, value)),
     onRefPathType: value => setDraft(current => withConceptPreferencesRefPathType(current, value)),
+    onPlotFormat: value => setDraft(current => withConceptPreferencesPlotFormat(current, value)),
+    onDxfVersion: value => setDraft(current => withConceptPreferencesDxfVersion(current, value)),
+    onAcisVersion: value => setDraft(current => withConceptPreferencesAcisVersion(current, value)),
     onNavbarVisible: value => setDraft(current => withConceptPreferencesNavbarVisible(current, value)),
     onViewCubeIn2d: value => setDraft(current => withConceptPreferencesViewCubeIn2d(current, value)),
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),

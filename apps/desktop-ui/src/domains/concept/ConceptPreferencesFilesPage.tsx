@@ -11,7 +11,12 @@ import React, { useState } from 'react';
 import type { Translator } from '../../i18n.ts';
 import { Icon } from '../../icons.tsx';
 import { invoke } from '../../host/invoke.ts';
-import { REF_PATH_TYPE_CHOICES } from './preferences-draft.ts';
+import {
+  ACIS_VERSION_CHOICES,
+  DXF_VERSION_CHOICES,
+  PLOT_FORMAT_CHOICES,
+  REF_PATH_TYPE_CHOICES,
+} from './preferences-draft.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
 import {
   addConceptSupportPath,
@@ -49,6 +54,9 @@ export function ConceptPreferencesFilesPage({
   onSupportPaths,
   onFontsDirOverride,
   onRefPathType,
+  onPlotFormat,
+  onDxfVersion,
+  onAcisVersion,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -58,6 +66,9 @@ export function ConceptPreferencesFilesPage({
   readonly onSupportPaths: (paths: readonly string[]) => void;
   readonly onFontsDirOverride: (value: string) => void;
   readonly onRefPathType: (value: string) => void;
+  readonly onPlotFormat: (value: string) => void;
+  readonly onDxfVersion: (value: string) => void;
+  readonly onAcisVersion: (value: string) => void;
 }) {
   const [input, setInput] = useState('');
   const [pathError, setPathError] = useState<string | null>(null);
@@ -76,6 +87,18 @@ export function ConceptPreferencesFilesPage({
   const refPathAvailable = settingsReady && draft.refPathType !== null;
   const refPathTitle = refPathAvailable
     ? t('concept.preferences.files.ref_path_help')
+    : unavailable(t);
+  const plotFormatAvailable = settingsReady && draft.plotFormat !== null;
+  const plotFormatTitle = plotFormatAvailable
+    ? t('options.help.plotFormat')
+    : unavailable(t);
+  const dxfAvailable = settingsReady && draft.dxfVersion !== null;
+  const dxfTitle = dxfAvailable
+    ? t('options.setting.dxf_version.help')
+    : unavailable(t);
+  const acisAvailable = settingsReady && draft.acisVersion !== null;
+  const acisTitle = acisAvailable
+    ? t('options.setting.acis_version.help')
     : unavailable(t);
 
   async function chooseFontsDir(): Promise<void> {
@@ -322,6 +345,93 @@ export function ConceptPreferencesFilesPage({
         </div>
         {refPathAvailable && (
           <p className="concept-preferences__hint">{t('concept.preferences.files.ref_path_help')}</p>
+        )}
+      </section>
+      <section className="concept-preferences__group">
+        <h3 className="concept-preferences__group-title">{t('concept.preferences.files.export_defaults')}</h3>
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-plot-format"
+            className={`concept-preferences__label${plotFormatAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={plotFormatTitle}
+          >
+            {t('options.field.plotFormat')}
+          </label>
+          <select
+            id="concept-preferences-plot-format"
+            className="concept-preferences__select"
+            aria-label={t('options.field.plotFormat')}
+            value={draft.plotFormat ?? ''}
+            disabled={!plotFormatAvailable || busy}
+            title={plotFormatTitle}
+            onChange={event => onPlotFormat(event.target.value)}
+          >
+            {draft.plotFormat === null && (
+              <option value="" disabled>{t('concept.preferences.unavailable')}</option>
+            )}
+            {PLOT_FORMAT_CHOICES.map(choice => (
+              <option key={choice} value={choice}>{choice.toUpperCase()}</option>
+            ))}
+          </select>
+        </div>
+        {plotFormatAvailable && (
+          <p className="concept-preferences__hint">{t('options.help.plotFormat')}</p>
+        )}
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-dxf-version"
+            className={`concept-preferences__label${dxfAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={dxfTitle}
+          >
+            {t('options.setting.dxf_version.label')}
+          </label>
+          <select
+            id="concept-preferences-dxf-version"
+            className="concept-preferences__select"
+            aria-label={t('options.setting.dxf_version.label')}
+            value={draft.dxfVersion ?? ''}
+            disabled={!dxfAvailable || busy}
+            title={dxfTitle}
+            onChange={event => onDxfVersion(event.target.value)}
+          >
+            {draft.dxfVersion === null && (
+              <option value="" disabled>{t('concept.preferences.unavailable')}</option>
+            )}
+            {DXF_VERSION_CHOICES.map(choice => (
+              <option key={choice} value={choice}>{choice.toUpperCase()}</option>
+            ))}
+          </select>
+        </div>
+        {dxfAvailable && (
+          <p className="concept-preferences__hint">{t('options.setting.dxf_version.help')}</p>
+        )}
+        <div className="concept-preferences__row">
+          <label
+            htmlFor="concept-preferences-acis-version"
+            className={`concept-preferences__label${acisAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={acisTitle}
+          >
+            {t('options.setting.acis_version.label')}
+          </label>
+          <select
+            id="concept-preferences-acis-version"
+            className="concept-preferences__select"
+            aria-label={t('options.setting.acis_version.label')}
+            value={draft.acisVersion ?? ''}
+            disabled={!acisAvailable || busy}
+            title={acisTitle}
+            onChange={event => onAcisVersion(event.target.value)}
+          >
+            {draft.acisVersion === null && (
+              <option value="" disabled>{t('concept.preferences.unavailable')}</option>
+            )}
+            {ACIS_VERSION_CHOICES.map(choice => (
+              <option key={choice} value={choice}>{choice.toUpperCase()}</option>
+            ))}
+          </select>
+        </div>
+        {acisAvailable && (
+          <p className="concept-preferences__hint">{t('options.setting.acis_version.help')}</p>
         )}
       </section>
     </div>

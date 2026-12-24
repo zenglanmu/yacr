@@ -105,6 +105,9 @@ export interface PreferencesPageControls {
   readonly canPick: boolean;
   readonly onFontsDirOverride: (value: string) => void;
   readonly onRefPathType: (value: string) => void;
+  readonly onPlotFormat: (value: string) => void;
+  readonly onDxfVersion: (value: string) => void;
+  readonly onAcisVersion: (value: string) => void;
   readonly onNavbarVisible: (value: boolean) => void;
   readonly onViewCubeIn2d: (value: boolean) => void;
   readonly onViewCubeIn3d: (value: boolean) => void;
@@ -180,6 +183,9 @@ export function ConceptPreferencesPageContent({
           onSupportPaths={controls.onSupportPaths}
           onFontsDirOverride={controls.onFontsDirOverride}
           onRefPathType={controls.onRefPathType}
+          onPlotFormat={controls.onPlotFormat}
+          onDxfVersion={controls.onDxfVersion}
+          onAcisVersion={controls.onAcisVersion}
         />
       );
     case 'general':

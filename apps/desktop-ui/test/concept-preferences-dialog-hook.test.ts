@@ -374,6 +374,7 @@ test('confirm keeps the planned write, settle, theme and close ordering', async 
     'onPinchZoomDeadzoneText', 'onPinchSwitchChannel', 'onSupportPaths', 'canPick',
     'onFontsDirOverride', 'onNavbarVisible', 'onViewCubeIn2d', 'onViewCubeIn3d',
     'onWgpuBackend', 'onMsaaMode', 'onGpuStorageDisabled', 'onGpuBudgetPercentText', 'onReset',
+    'onPlotFormat', 'onDxfVersion', 'onAcisVersion',
   ]) {
     assert.match(builder, new RegExp(`\\b${field}(?::|,)`), `the builder keeps ${field}`);
   }

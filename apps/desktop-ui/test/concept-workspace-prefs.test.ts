@@ -71,6 +71,9 @@ const NO_SETTINGS = Object.freeze({
   fontsDirOverride: null,
   fontsDirMissing: false,
   refPathType: null,
+  plotFormat: null,
+  dxfVersion: null,
+  acisVersion: null,
 });
 
 function restoreDefaults() {
@@ -219,6 +222,9 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     fontsDirEffective: null,
     fontsDirMissing: false,
     refPathType: null,
+    plotFormat: null,
+    dxfVersion: null,
+    acisVersion: null,
   });
   assert.equal(draft.wgpuBackend, 'vulkan', 'Reset Workspace keeps the root graphics backend');
   assert.equal(draft.msaaMode, '2x', 'Reset Workspace keeps the root anti-aliasing setting');

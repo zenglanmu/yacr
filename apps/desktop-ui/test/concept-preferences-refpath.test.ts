@@ -291,7 +291,7 @@ test('the Files page renders the real select beside the existing list and fonts 
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
   const css = await readModule('domains/concept/concept-preferences.css');
 
-  assert.match(source, /import \{ REF_PATH_TYPE_CHOICES \} from '\.\/preferences-draft\.ts';/);
+  assert.match(source, /import \{[\s\S]*?\bREF_PATH_TYPE_CHOICES,[\s\S]*?\} from '\.\/preferences-draft\.ts';/);
   assert.match(source, /id="concept-preferences-ref-path-type"/);
   assert.match(source, /htmlFor="concept-preferences-ref-path-type"/);
   assert.match(source, /aria-label=\{t\('concept\.preferences\.files\.reference_path_type'\)\}/);

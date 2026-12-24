@@ -19,6 +19,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const background = await readModule('domains/concept/preferences-draft-background.ts');
   const gpu = await readModule('domains/concept/preferences-draft-gpu.ts');
+  const exportDefaults = await readModule('domains/concept/preferences-draft-export-defaults.ts');
   const settings = await readModule('domains/concept/preferences-draft-settings.ts');
 
   for (const name of [
@@ -313,6 +314,37 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     assert.match(gpu, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
     assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
   }
+  const exportDefaultsReexport = draft.match(/export \{([^}]+)\} from '\.\/preferences-draft-export-defaults\.ts';/);
+  assert.ok(exportDefaultsReexport, 'the draft re-exports the export-default staging names');
+  const exportDefaultsNames = exportDefaultsReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'withConceptPreferencesPlotFormat',
+    'withConceptPreferencesDxfVersion',
+    'withConceptPreferencesAcisVersion',
+  ]) {
+    assert.ok(exportDefaultsNames.includes(name), `${name} stays a named export of the draft`);
+    assert.match(exportDefaults, new RegExp(`export function ${name}\\(`), `${name} lives in the export-default helper`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
+  const exportDefaultsTypeReexport = draft.match(/export type \{([^}]+)\} from '\.\/preferences-draft-export-defaults\.ts';/);
+  assert.ok(exportDefaultsTypeReexport, 'the draft re-exports the export-default draft types');
+  const exportDefaultsTypeNames = exportDefaultsTypeReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'ConceptPreferencesExportDefaultsDraft',
+    'ConceptPreferencesExportDefaultsSettings',
+  ]) {
+    assert.ok(exportDefaultsTypeNames.includes(name), `${name} stays a named type export of the draft`);
+  }
+  for (const name of [
+    'exportDefaultsSettingsFrom',
+    'exportDefaultsDraftFields',
+    'exportDefaultsKeepFields',
+    'sameExportDefaultsDraftFields',
+    'exportDefaultsPreferenceWrites',
+  ]) {
+    assert.match(exportDefaults, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
 });
 
 test('the draft defaults helper is pure, one-way and under the file ceiling', async () => {
@@ -322,6 +354,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   const pointer = await readModule('domains/concept/preferences-draft-pointer.ts');
   const background = await readModule('domains/concept/preferences-draft-background.ts');
   const gpu = await readModule('domains/concept/preferences-draft-gpu.ts');
+  const exportDefaults = await readModule('domains/concept/preferences-draft-export-defaults.ts');
   const settings = await readModule('domains/concept/preferences-draft-settings.ts');
 
   const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
@@ -332,6 +365,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       '../../options/gpu-fields.ts',
       '../../options/msaa-fields.ts',
       '../../options/options-files.ts',
+      '../../options/options-tables.ts',
       '../../options/options.ts',
       '../../options/orbit-fields.ts',
     ],
@@ -343,6 +377,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(draftImports.includes('./preferences-draft-pointer.ts'));
   assert.ok(draftImports.includes('./preferences-draft-background.ts'));
   assert.ok(draftImports.includes('./preferences-draft-gpu.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-export-defaults.ts'));
   assert.ok(draftImports.includes('./preferences-draft-settings.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
@@ -356,6 +391,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       '../../options/options-files.ts',
       './preferences-draft-background.ts',
       './preferences-draft-defaults.ts',
+      './preferences-draft-export-defaults.ts',
       './preferences-draft-gpu.ts',
     ],
     'the transitions helper imports only the vocabulary and the Options key helpers',
@@ -400,6 +436,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       '../../options/options.ts',
       './preferences-draft-background.ts',
       './preferences-draft-defaults.ts',
+      './preferences-draft-export-defaults.ts',
       './preferences-draft-gpu.ts',
       './preferences-draft-pointer.ts',
       './preferences-files.ts',
@@ -436,6 +473,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     assert.ok(!pointer.includes(forbidden), `the pointer helper must not use ${forbidden}`);
     assert.ok(!background.includes(forbidden), `the background helper must not use ${forbidden}`);
     assert.ok(!gpu.includes(forbidden), `the GPU helper must not use ${forbidden}`);
+    assert.ok(!exportDefaults.includes(forbidden), `the export-default helper must not use ${forbidden}`);
     assert.ok(!settings.includes(forbidden), `the settings helper must not use ${forbidden}`);
   }
 
@@ -449,4 +487,5 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(pointer.split('\n').length < 1000, 'the pointer helper stays below the code-file ceiling');
   assert.ok(background.split('\n').length < 1000, 'the background helper stays below the code-file ceiling');
   assert.ok(gpu.split('\n').length < 1000, 'the GPU helper stays below the code-file ceiling');
+  assert.ok(exportDefaults.split('\n').length < 1000, 'the export-default helper stays below the code-file ceiling');
 });

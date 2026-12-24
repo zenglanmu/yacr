@@ -7,6 +7,7 @@
 import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
 import { SUPPORT_FILE_SEARCH_PATHS_KEY, sameSupportPaths } from '../../options/options-files.ts';
 import { THEME_CHOICES, WGPU_BACKENDS, parseIntegerText, parseRealText } from '../../options/options.ts';
+import { ACIS_VERSIONS, DXF_VERSIONS, PLOT_FORMATS } from '../../options/options-tables.ts';
 import { GPU_FIELDS } from '../../options/gpu-fields.ts';
 import { MSAA_MODES } from '../../options/msaa-fields.ts';
 import { ORBIT_POLE_MODES } from '../../options/orbit-fields.ts';
@@ -45,6 +46,9 @@ export const BACKGROUND_PAPER_SETTING = 'backgroundPaper';
 export const FONTS_DIR_SETTING = 'fontsDir';
 export const FONTS_DIR_OVERRIDE_FIELD = 'fontsDirOverride';
 export const REF_PATH_TYPE_SETTING = 'refPathType';
+export const PLOT_FORMAT_SETTING = 'plotFormat';
+export const DXF_VERSION_SETTING = 'dxfVersion';
+export const ACIS_VERSION_SETTING = 'acisVersion';
 
 /** The three graphics-backend tokens the Options table and host share. */
 export type ConceptWgpuBackend = 'auto' | 'vulkan' | 'dx12';
@@ -99,6 +103,45 @@ export const REF_PATH_TYPE_CHOICES: readonly ConceptRefPathType[] = Object.freez
   'relative',
   'none',
 ]);
+
+/** The two plot-format tokens the Options table and host share. */
+export type ConceptPlotFormat = 'svg' | 'pdf';
+
+/** Whether a value is one of the real plot-format wire tokens. */
+export function isPlotFormat(value: unknown): value is ConceptPlotFormat {
+  return typeof value === 'string' && PLOT_FORMATS.includes(value);
+}
+
+/** The selectable plot-format tokens in the Options table's order. */
+export const PLOT_FORMAT_CHOICES: readonly ConceptPlotFormat[] = Object.freeze(
+  PLOT_FORMATS.filter(isPlotFormat),
+);
+
+/** The three DXF-version tokens the Options table and host share. */
+export type ConceptDxfVersion = '2010' | '2013' | '2018';
+
+/** Whether a value is one of the real DXF-version wire tokens. */
+export function isDxfVersion(value: unknown): value is ConceptDxfVersion {
+  return typeof value === 'string' && DXF_VERSIONS.includes(value);
+}
+
+/** The selectable DXF-version tokens in the Options table's order. */
+export const DXF_VERSION_CHOICES: readonly ConceptDxfVersion[] = Object.freeze(
+  DXF_VERSIONS.filter(isDxfVersion),
+);
+
+/** The two ACIS-version tokens the Options table and host share. */
+export type ConceptAcisVersion = '7.0' | '21.0';
+
+/** Whether a value is one of the real ACIS-version wire tokens. */
+export function isAcisVersion(value: unknown): value is ConceptAcisVersion {
+  return typeof value === 'string' && ACIS_VERSIONS.includes(value);
+}
+
+/** The selectable ACIS-version tokens in the Options table's order. */
+export const ACIS_VERSION_CHOICES: readonly ConceptAcisVersion[] = Object.freeze(
+  ACIS_VERSIONS.filter(isAcisVersion),
+);
 
 /** The three orbit pole-behaviour tokens the Options table and host share. */
 export type ConceptOrbitPoleMode = 'clamp' | 'free' | 'roll';
@@ -244,6 +287,12 @@ export interface ConceptPreferencesSettings {
   readonly fontsDirMissing: boolean;
   /** Root `refPathType` token, or `null` when missing or unrecognised. */
   readonly refPathType: ConceptRefPathType | null;
+  /** Root `plotFormat` token, or `null` when missing or unrecognised. */
+  readonly plotFormat: ConceptPlotFormat | null;
+  /** Root `dxfVersion` token, or `null` when missing or unrecognised. */
+  readonly dxfVersion: ConceptDxfVersion | null;
+  /** Root `acisVersion` token, or `null` when missing or unrecognised. */
+  readonly acisVersion: ConceptAcisVersion | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
@@ -417,6 +466,21 @@ export type ConceptPreferenceWrite =
     readonly field: typeof REF_PATH_TYPE_SETTING;
     readonly key: typeof REF_PATH_TYPE_SETTING;
     readonly value: ConceptRefPathType;
+  }
+  | {
+    readonly field: typeof PLOT_FORMAT_SETTING;
+    readonly key: typeof PLOT_FORMAT_SETTING;
+    readonly value: ConceptPlotFormat;
+  }
+  | {
+    readonly field: typeof DXF_VERSION_SETTING;
+    readonly key: typeof DXF_VERSION_SETTING;
+    readonly value: ConceptDxfVersion;
+  }
+  | {
+    readonly field: typeof ACIS_VERSION_SETTING;
+    readonly key: typeof ACIS_VERSION_SETTING;
+    readonly value: ConceptAcisVersion;
   };
 
 /** The staged edits of one window session. */
@@ -491,6 +555,12 @@ export interface ConceptPreferencesDraft {
   readonly fontsDirMissing: boolean;
   /** Staged reference-path token, or `null` when not reported. */
   readonly refPathType: ConceptRefPathType | null;
+  /** Staged plot-format token, or `null` when not reported. */
+  readonly plotFormat: ConceptPlotFormat | null;
+  /** Staged DXF-version token, or `null` when not reported. */
+  readonly dxfVersion: ConceptDxfVersion | null;
+  /** Staged ACIS-version token, or `null` when not reported. */
+  readonly acisVersion: ConceptAcisVersion | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
@@ -557,6 +627,9 @@ export interface ConceptPreferencesStagedSettings {
   readonly fontsDirEffective: string | null;
   readonly fontsDirMissing: boolean;
   readonly refPathType: ConceptRefPathType | null;
+  readonly plotFormat: ConceptPlotFormat | null;
+  readonly dxfVersion: ConceptDxfVersion | null;
+  readonly acisVersion: ConceptAcisVersion | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
