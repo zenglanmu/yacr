@@ -380,7 +380,7 @@ test('the draft seeds from real settings and only changed keys become writes', (
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdgesText: null,
   });
   assert.deepEqual(conceptPreferencesWrites(draft, baseline), { writes: [], error: null });
   assert.equal(conceptPreferencesDraftDirty(draft, baseline, TOOLBAR), false);
@@ -486,7 +486,7 @@ test('an unreported key stays unavailable and is never edited or written', () =>
     fontsDirOverride: null,
     fontsDirEffective: null,
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdgesText: null,
   });
   assert.equal(withConceptPreferencesRecoverySecondsText(draft, '60'), draft);
   assert.equal(withConceptPreferencesAutoSave(draft, true), draft);
@@ -630,7 +630,7 @@ test('read-back settings adopt into the draft without disturbing the toolbar cho
       fontsDirOverride: '/opt/fonts',
       fontsDirEffective: '/opt/fonts',
       fontsDirMissing: false,
-      refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
+      refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdgesText: null,
     },
   );
   assert.equal(withConceptPreferencesSettings(draft, makeSettings()), draft);
@@ -667,7 +667,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdgesText: null,
   });
   assert.deepEqual(draft, {
     largeToolIcons: false,
@@ -695,7 +695,7 @@ test('Reset Workspace keeps the staged settings fields while resetting the toolb
     fontsDirOverride: '/opt/fonts',
     fontsDirEffective: '/opt/fonts',
     fontsDirMissing: false,
-    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdges: null,
+    refPathType: null, plotFormat: null, dxfVersion: null, acisVersion: null, pdfIncludeLayers: null, importMaxMeshEdgesText: null,
   });
 });
 

@@ -100,6 +100,7 @@ test('the dialog state hook imports only its presentation and helper dependencie
       '../../theme/theme.ts',
       './ConceptPreferencesPageContent.tsx',
       './preferences-dialog.ts',
+      './preferences-draft-io-defaults.ts',
       './preferences-draft.ts',
       './preferences-settings.ts',
       'react',
