@@ -1,6 +1,7 @@
-// The mechanical Confirmation Corner (round 5): the shared feature-edit actions,
-// the pure display gate, the overlay component, its scoped stylesheet and its
-// single mount beside the heads-up toolbar.
+// The mechanical Confirmation Corner (round 5 + round 6): the shared
+// feature-edit actions, the pure pattern gate (feature edit / active tool /
+// none), the overlay component, its scoped stylesheet and its single mount
+// beside the heads-up toolbar.
 //
 // The shared actions and the component are pinned by reading the shipped source
 // (the action imports the real `invoke` seam, so the suite checks the exact
@@ -17,7 +18,10 @@ import {
   featureEditStillSubmitting,
   setFeatureEditBusy,
 } from '../src/domains/mechanical/feature-edit-store.ts';
-import { confirmationCornerActive } from '../src/domains/mechanical/confirmation-corner.ts';
+import {
+  confirmationCornerActive,
+  confirmationCornerPattern,
+} from '../src/domains/mechanical/confirmation-corner.ts';
 
 const ACTIONS = 'domains/mechanical/feature-edit-actions.ts';
 const GATE = 'domains/mechanical/confirmation-corner.ts';
@@ -44,7 +48,10 @@ const BASE = Object.freeze({
   documentVisible: true,
   documentLabel: '/parts/blade.dwg',
   edit: EDIT,
+  tool: null,
 });
+
+const TOOL = Object.freeze({ key: 'draw.line', points: 1 });
 
 function resetStores() {
   cancelFeatureEdit();
@@ -93,6 +100,7 @@ function blockFor(css, selector) {
 }
 
 test('the Confirmation Corner gate requires the mechanical desktop view with a live document edit', () => {
+  assert.equal(confirmationCornerPattern(BASE), 'feature');
   assert.equal(confirmationCornerActive(BASE), true);
   for (const [key, value] of [
     ['domain', 'cad2d'],
@@ -106,21 +114,77 @@ test('the Confirmation Corner gate requires the mechanical desktop view with a l
     ['edit', null],
   ]) {
     assert.equal(
+      confirmationCornerPattern({ ...BASE, [key]: value }),
+      'none',
+      `${key}=${String(value)} must hide the corner`,
+    );
+    assert.equal(
       confirmationCornerActive({ ...BASE, [key]: value }),
       false,
       `${key}=${String(value)} must hide the corner`,
     );
   }
   assert.equal(
-    confirmationCornerActive({ ...BASE, edit: { ...EDIT, document: '/parts/other.dwg' } }),
-    false,
+    confirmationCornerPattern({ ...BASE, edit: { ...EDIT, document: '/parts/other.dwg' } }),
+    'none',
     'an edit from another document must hide the corner',
   );
   assert.equal(
-    confirmationCornerActive({ ...BASE, edit: { ...EDIT, busy: true } }),
-    true,
+    confirmationCornerPattern({ ...BASE, edit: { ...EDIT, busy: true } }),
+    'feature',
     'a busy edit still shows the corner so the buttons can be disabled',
   );
+});
+
+test('the pattern shows the tool corner only with a valid active tool key and lets a feature edit win', () => {
+  assert.equal(confirmationCornerPattern({ ...BASE, edit: null, tool: TOOL }), 'tool');
+  assert.equal(confirmationCornerPattern({ ...BASE, edit: null, tool: { key: 'draw.line' } }), 'tool');
+  assert.equal(confirmationCornerPattern({ ...BASE, tool: TOOL }), 'feature',
+    'a feature edit for the document beats an active tool');
+  assert.equal(confirmationCornerPattern({ ...BASE, edit: { ...EDIT, busy: true }, tool: TOOL }), 'feature');
+  assert.equal(
+    confirmationCornerPattern({ ...BASE, edit: { ...EDIT, document: '/parts/other.dwg' }, tool: TOOL }),
+    'tool',
+    'an edit for another document is not this document\'s feature edit',
+  );
+  assert.equal(confirmationCornerPattern({ ...BASE, edit: null }), 'none',
+    'neither a feature edit nor a tool renders nothing');
+  assert.equal(confirmationCornerPattern({ ...BASE, edit: null, tool: undefined }), 'none');
+  assert.equal(confirmationCornerPattern({ ...BASE, edit: null, tool: null }), 'none');
+
+  for (const tool of [
+    {},
+    { key: '' },
+    { key: '   ' },
+    { key: 7 },
+    { key: null },
+    { key: true },
+    { key: {} },
+    { key: [] },
+  ]) {
+    assert.equal(
+      confirmationCornerPattern({ ...BASE, edit: null, tool }),
+      'none',
+      `tool=${JSON.stringify(tool)} must not show the corner`,
+    );
+  }
+
+  for (const [key, value] of [
+    ['domain', 'cad2d'],
+    ['domain', 'bim'],
+    ['domain', 'concept'],
+    ['domain', 'unknown'],
+    ['mobile', true],
+    ['viewerMode', true],
+    ['documentVisible', false],
+    ['documentLabel', null],
+  ]) {
+    assert.equal(
+      confirmationCornerPattern({ ...BASE, edit: null, tool: TOOL, [key]: value }),
+      'none',
+      `an active tool with ${key}=${String(value)} must hide the corner`,
+    );
+  }
 });
 
 test('the late-answer guard only matches the same in-flight edit', () => {
@@ -206,7 +270,7 @@ test('the PropertyManager uses the shared action instead of its own submit copy'
   assert.match(clean, /disabled=\{edit\.busy\}/);
 });
 
-test('the Confirmation Corner is one group with real check/close buttons and shared actions', async () => {
+test('the Confirmation Corner is one group whose buttons call the feature actions or the real CONFIRM/CANCEL funnel', async () => {
   const component = await readModule(COMPONENT);
   const clean = stripComments(component);
 
@@ -217,7 +281,7 @@ test('the Confirmation Corner is one group with real check/close buttons and sha
   assert.match(clean, /const shell = useShell\(\);/);
   assert.match(clean, /useSyncExternalStore\(\s*subscribeFeatureEdit,\s*featureEditSnapshot,\s*featureEditSnapshot,\s*\);/);
   assert.equal((clean.match(/useSyncExternalStore\(/g) ?? []).length, 1);
-  const early = clean.indexOf('if (live === null) return null;');
+  const early = clean.indexOf("if (pattern === 'none') return null;");
   assert.ok(early > 0, 'the component renders nothing when gated off');
   assert.ok(clean.indexOf('useI18n()') < early);
   assert.ok(clean.indexOf('useShell()') < early);
@@ -225,32 +289,44 @@ test('the Confirmation Corner is one group with real check/close buttons and sha
 
   assert.match(clean, /const documentLabel = shell\.status\?\.documentLabel \?\? null;/);
   assert.match(clean, /const edit = featureEditForDocument\(documentLabel\);/);
-  assert.match(clean, /confirmationCornerActive\(\{/);
+  assert.match(clean, /const pattern = confirmationCornerPattern\(\{/);
   assert.match(clean, /domain: renderedDomain\(shell\.status\),/);
   assert.match(clean, /mobile: shell\.mobile,/);
   assert.match(clean, /viewerMode: shell\.viewerMode,/);
   assert.match(clean, /documentVisible: shell\.documentVisible,/);
   assert.match(clean, /documentLabel,/);
   assert.match(clean, /edit,/);
+  assert.match(clean, /tool: shell\.status\?\.tool \?\? null,/);
+  assert.match(clean, /const live = pattern === 'feature' \? edit : null;/,
+    'feature mode owns the edit; tool mode must not carry a feature edit into the render');
 
   assert.match(clean, /role="group"/);
   assert.match(clean, /aria-label=\{t\('mechanical\.tree\.menu\.label'\)\}/);
   assert.match(clean, /<Icon name="check" size=\{14\} \/>/);
   assert.match(clean, /<Icon name="close" size=\{14\} \/>/);
-  assert.match(clean, /title=\{t\('mechanical\.tree\.edit_apply'\)\}/);
-  assert.match(clean, /aria-label=\{t\('mechanical\.tree\.edit_apply'\)\}/);
-  assert.match(clean, /title=\{t\('tool\.cancel'\)\}/);
-  assert.match(clean, /aria-label=\{t\('tool\.cancel'\)\}/);
-  assert.match(clean, /aria-busy=\{live\.busy\}/);
-  assert.equal((clean.match(/disabled=\{live\.busy\}/g) ?? []).length, 2, 'both buttons disable while busy');
-  assert.match(clean, /onClick=\{\(\) => \{ void submitFeatureEdit\(t\); \}\}/);
-  assert.match(clean, /onClick=\{cancelFeatureEdit\}/);
+  assert.match(clean, /title=\{live !== null \? t\('mechanical\.tree\.edit_apply'\) : t\('tool\.prompt\.confirm'\)\}/);
+  assert.match(clean, /aria-label=\{live !== null \? t\('mechanical\.tree\.edit_apply'\) : t\('tool\.prompt\.confirm'\)\}/);
+  assert.match(clean, /title=\{live !== null \? t\('tool\.cancel'\) : t\('tool\.prompt\.cancel'\)\}/);
+  assert.match(clean, /aria-label=\{live !== null \? t\('tool\.cancel'\) : t\('tool\.prompt\.cancel'\)\}/);
+  assert.match(clean, /aria-busy=\{live !== null \? live\.busy : undefined\}/);
+  assert.equal(
+    (clean.match(/disabled=\{live !== null \? live\.busy : undefined\}/g) ?? []).length,
+    2,
+    'only the feature buttons disable while a feature submit is busy',
+  );
+  assert.match(clean, /live !== null\s*\? \(\) => \{ void submitFeatureEdit\(t\); \}\s*: \(\) => \{ void shell\.submitCommand\('CONFIRM'\); \}/);
+  assert.match(clean, /live !== null\s*\? cancelFeatureEdit\s*: \(\) => \{ void shell\.submitCommand\('CANCEL'\); \}/);
+  assert.equal((clean.match(/shell\.submitCommand\(/g) ?? []).length, 2, 'one CONFIRM and one CANCEL call');
+  assert.equal((clean.match(/submitFeatureEdit\(/g) ?? []).length, 1, 'the feature confirm path is unchanged');
   assert.match(clean, /role="alert"/);
-  assert.match(clean, /live\.error !== ''/);
+  assert.match(clean, /\{live !== null && live\.error !== '' \? \(/,
+    'the error line only exists in feature mode');
   assert.match(clean, /\{live\.error\}/);
   assert.equal((clean.match(/<button/g) ?? []).length, 2, 'exactly the confirm and cancel buttons');
 
   assert.equal((clean.match(/invoke\(/g) ?? []).length, 0, 'the corner has no direct host call');
+  assert.doesNotMatch(clean, /clearFeatureEdit|failFeatureEdit|setFeatureEdit|featureEditCommand/,
+    'the corner never clears or edits the feature store itself');
   for (const banned of ['@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', "'cad_command'", '"cad_command"']) {
     assert.equal(clean.includes(banned), false, `the corner must not add ${banned}`);
   }
@@ -266,6 +342,8 @@ test('the corner reuses existing catalog keys and adds no new strings', async ()
     'mechanical.tree.edit_apply',
     'mechanical.tree.menu.label',
     'tool.cancel',
+    'tool.prompt.cancel',
+    'tool.prompt.confirm',
   ]);
   for (const key of keys) {
     assert.ok(zh[key], `zh-CN is missing ${key}`);
@@ -294,6 +372,7 @@ test('the Confirmation Corner stylesheet is mechanical-scoped and clears the Vie
   assert.match(root, /right:\s*calc\(var\(--navrail-w\) \+ 150px\);/);
   assert.match(root, /z-index:\s*7;/);
   assert.match(root, /pointer-events:\s*none;/);
+  assert.match(root, /font-size:\s*11px;/, 'the label size stays 11px');
   const offsetMatch = root.match(/var\(--navrail-w\) \+ (\d+)px/);
   assert.ok(offsetMatch, 'the corner offset uses the navigation rail width');
   // The ViewCube is 128px wide at navrail+14, so its left edge is navrail+142.
@@ -309,6 +388,10 @@ test('the Confirmation Corner stylesheet is mechanical-scoped and clears the Vie
   assert.match(blockFor(css, `${SCOPE} .sw-confirmation-corner__button:focus-visible`), /outline:\s*1px solid var\(--focus\);/);
   assert.match(blockFor(css, `${SCOPE} .sw-confirmation-corner__confirm`), /color:\s*var\(--ok\);/);
   assert.match(blockFor(css, `${SCOPE} .sw-confirmation-corner__cancel`), /color:\s*var\(--danger\);/);
+  const error = blockFor(css, `${SCOPE} .sw-confirmation-corner__error`);
+  assert.match(error, /max-width:\s*220px;/);
+  assert.match(error, /font-size:\s*10\.5px;/);
+  assert.match(error, /color:\s*var\(--danger\);/);
   assert.match(blockFor(css, `${SCOPE}[data-layout="mobile"] .sw-confirmation-corner`), /display:\s*none;/);
   assert.match(
     css,
