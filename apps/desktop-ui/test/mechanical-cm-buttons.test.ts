@@ -188,6 +188,8 @@ test('compact mode hides the large label and tightens large buttons inside the m
     'buttons still render through the shared panel renderer');
 
   // Compact rules never touch the panel/tab heights or shared ribbon geometry.
+  const compact = rules(css).filter(rule => rule.selector.startsWith(`${COMPACT} `));
+  assert.ok(compact.length >= 4, `expected compact rules, got ${compact.length}`);
   for (const rule of compact) {
     assert.ok(!rule.selector.includes('.ribbon__tabs'), 'compact mode does not target the tab strip');
     assert.ok(!rule.selector.includes('.ribbon__band'), 'compact mode does not target the band box');
