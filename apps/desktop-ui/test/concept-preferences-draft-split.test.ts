@@ -289,6 +289,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       '../../options/msaa-fields.ts',
       '../../options/options-files.ts',
       '../../options/options.ts',
+      '../../options/orbit-fields.ts',
     ],
     'the defaults helper imports only key definitions and the shared token lists',
   );
