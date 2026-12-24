@@ -32,6 +32,15 @@ import type { TrayPanel } from './slots.ts';
 import { Body } from './tray-body.tsx';
 import { BimDock } from '../bim/BimDock.tsx';
 import { ConceptTray } from '../concept/ConceptTray.tsx';
+import {
+  TRAY_WIDTH_DEFAULT,
+  TRAY_WIDTH_MAX,
+  TRAY_WIDTH_MIN,
+  TRAY_WIDTH_STEP,
+  clampTrayWidth,
+  resizeTrayWidth,
+  stepTrayWidth,
+} from '../mechanical/tray-resize.ts';
 
 function Section({
   panel,
@@ -102,6 +111,11 @@ export function DomainTray({ side }: DomainTrayProps) {
   // data and its body are the same registered ones the generic tray renders.
   const [manager, setManager] = useState('mechanical.tree');
   const [moreOpen, setMoreOpen] = useState(false);
+  // The mechanical left manager is resizable on its right edge. The width is
+  // chrome-local state for this mount (never stored, never sent to the host,
+  // never written to the document); a remount returns to the default 286px.
+  const [trayWidth, setTrayWidth] = useState<number>(TRAY_WIDTH_DEFAULT);
+  const resizeDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const moreToggleRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -123,6 +137,49 @@ export function DomainTray({ side }: DomainTrayProps) {
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [moreOpen]);
+  // Pointer capture keeps the drag on the separator itself: no window-level
+  // listeners and no host coordinate conversion. The width only changes this
+  // DOM flex column; the host samples `.native-input` and re-lays out.
+  const endTrayResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = resizeDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    resizeDrag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+  const startTrayResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: trayWidth,
+    };
+  };
+  const moveTrayResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = resizeDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    setTrayWidth(resizeTrayWidth(drag.startWidth, drag.startX, event.clientX));
+  };
+  const keyTrayResize = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // The tray is docked left, so moving the separator left narrows it.
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setTrayWidth(stepTrayWidth(trayWidth, -TRAY_WIDTH_STEP));
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setTrayWidth(stepTrayWidth(trayWidth, TRAY_WIDTH_STEP));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      setTrayWidth(clampTrayWidth(TRAY_WIDTH_MIN));
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      setTrayWidth(clampTrayWidth(TRAY_WIDTH_MAX));
+    }
+  };
   if (hidden || !layout.tray || layout.tray.length === 0) return null;
   if (domain === 'bim' && side === 'left') {
     // Revit's left dock is two stacked palettes (Properties + Project Browser)
@@ -161,102 +218,124 @@ export function DomainTray({ side }: DomainTrayProps) {
         ?? layout.tray.find(panel => panel.id !== 'mechanical.instructor');
     const instructor = layout.tray.find(panel => panel.id === 'mechanical.instructor');
     return (
-      <aside className="concept-tray concept-tray--left sw-tray" aria-label={t('mechanical.panel.tree')}>
-        <div className="sw-tray__tabs" role="tablist" aria-label={t('domain.tray_label')}>
-          {primaryManagers.map(entry => (
-            <button
-              key={entry.id}
-              type="button"
-              role="tab"
-              aria-selected={entry.id === activeId}
-              className={['sw-tray__tab', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
-              title={t(entry.labelKey)}
-              onClick={() => setManager(entry.id)}
-            >
-              <Icon name={entry.icon} size={14} />
-            </button>
-          ))}
-          {activeSecondary ? (
-            <button
-              key={`active:${activeSecondary.id}`}
-              type="button"
-              role="tab"
-              aria-selected
-              className="sw-tray__tab sw-tray__tab--secondary is-active"
-              title={t(activeSecondary.labelKey)}
-              onClick={() => setManager(activeSecondary.id)}
-            >
-              <Icon name={activeSecondary.icon} size={14} />
-            </button>
-          ) : null}
-          {secondaryManagers.length > 0 ? (
-            <div className="sw-tray__more" ref={moreRef}>
+      <>
+        <aside
+          className="concept-tray concept-tray--left sw-tray"
+          aria-label={t('mechanical.panel.tree')}
+          style={{ width: trayWidth, flexBasis: trayWidth, flexGrow: 0, flexShrink: 0 }}
+        >
+          <div className="sw-tray__tabs" role="tablist" aria-label={t('domain.tray_label')}>
+            {primaryManagers.map(entry => (
               <button
-                ref={moreToggleRef}
+                key={entry.id}
                 type="button"
-                className="sw-tray__more-toggle"
-                aria-haspopup="menu"
-                aria-expanded={moreOpen}
-                aria-label={t('mechanical.manager.more')}
-                title={t('mechanical.manager.more')}
-                onClick={() => setMoreOpen(open => !open)}
+                role="tab"
+                aria-selected={entry.id === activeId}
+                className={['sw-tray__tab', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
+                title={t(entry.labelKey)}
+                onClick={() => setManager(entry.id)}
               >
-                <Icon name="more" size={14} />
+                <Icon name={entry.icon} size={14} />
               </button>
-              {moreOpen ? (
-                <div className="sw-tray__more-menu" role="menu" aria-label={t('mechanical.manager.more')}>
-                  {secondaryManagers.map(entry => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={entry.id === activeId}
-                      className={['sw-tray__more-item', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
-                      title={t(entry.labelKey)}
-                      onClick={() => {
-                        setManager(entry.id);
-                        setMoreOpen(false);
-                      }}
-                    >
-                      <Icon name={entry.icon} size={14} />
-                      <span>{t(entry.labelKey)}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+            ))}
+            {activeSecondary ? (
+              <button
+                key={`active:${activeSecondary.id}`}
+                type="button"
+                role="tab"
+                aria-selected
+                className="sw-tray__tab sw-tray__tab--secondary is-active"
+                title={t(activeSecondary.labelKey)}
+                onClick={() => setManager(activeSecondary.id)}
+              >
+                <Icon name={activeSecondary.icon} size={14} />
+              </button>
+            ) : null}
+            {secondaryManagers.length > 0 ? (
+              <div className="sw-tray__more" ref={moreRef}>
+                <button
+                  ref={moreToggleRef}
+                  type="button"
+                  className="sw-tray__more-toggle"
+                  aria-haspopup="menu"
+                  aria-expanded={moreOpen}
+                  aria-label={t('mechanical.manager.more')}
+                  title={t('mechanical.manager.more')}
+                  onClick={() => setMoreOpen(open => !open)}
+                >
+                  <Icon name="more" size={14} />
+                </button>
+                {moreOpen ? (
+                  <div className="sw-tray__more-menu" role="menu" aria-label={t('mechanical.manager.more')}>
+                    {secondaryManagers.map(entry => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={entry.id === activeId}
+                        className={['sw-tray__more-item', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
+                        title={t(entry.labelKey)}
+                        onClick={() => {
+                          setManager(entry.id);
+                          setMoreOpen(false);
+                        }}
+                      >
+                        <Icon name={entry.icon} size={14} />
+                        <span>{t(entry.labelKey)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            <span className="sw-tray__spacer" />
+            <button
+              type="button"
+              className="concept-tray__hide"
+              aria-label={t('domain.tray_hide')}
+              title={t('domain.tray_hide')}
+              onClick={toggleTray}
+            >
+              <Icon name="close" size={13} />
+            </button>
+          </div>
+          {active ? (
+            <div className="sw-tray__panel" role="tabpanel" aria-label={t(active.titleKey)}>
+              <div className="sw-tray__panel-title">{t(active.titleKey)}</div>
+              <Body panel={active} />
             </div>
           ) : null}
-          <span className="sw-tray__spacer" />
-          <button
-            type="button"
-            className="concept-tray__hide"
-            aria-label={t('domain.tray_hide')}
-            title={t('domain.tray_hide')}
-            onClick={toggleTray}
-          >
-            <Icon name="close" size={13} />
-          </button>
-        </div>
-        {active ? (
-          <div className="sw-tray__panel" role="tabpanel" aria-label={t(active.titleKey)}>
-            <div className="sw-tray__panel-title">{t(active.titleKey)}</div>
-            <Body panel={active} />
-          </div>
-        ) : null}
-        {drawingTab ? (
-          <div className="sw-tray__panel" role="tabpanel" aria-label={t('drawing.panel.sheets')}>
-            {drawingPanels.map(panel => (
-              <Section key={panel.id} panel={panel} focused={focusedPanel === panel.id} />
-            ))}
-          </div>
-        ) : null}
-        {instructor ? (
-          <section className="sw-tray__instructor" aria-label={t(instructor.titleKey)}>
-            <div className="sw-tray__panel-title">{t(instructor.titleKey)}</div>
-            <Body panel={instructor} />
-          </section>
-        ) : null}
-      </aside>
+          {drawingTab ? (
+            <div className="sw-tray__panel" role="tabpanel" aria-label={t('drawing.panel.sheets')}>
+              {drawingPanels.map(panel => (
+                <Section key={panel.id} panel={panel} focused={focusedPanel === panel.id} />
+              ))}
+            </div>
+          ) : null}
+          {instructor ? (
+            <section className="sw-tray__instructor" aria-label={t(instructor.titleKey)}>
+              <div className="sw-tray__panel-title">{t(instructor.titleKey)}</div>
+              <Body panel={instructor} />
+            </section>
+          ) : null}
+        </aside>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('mechanical.tray.resize')}
+          aria-valuemin={TRAY_WIDTH_MIN}
+          aria-valuemax={TRAY_WIDTH_MAX}
+          aria-valuenow={trayWidth}
+          tabIndex={0}
+          className="sw-tray__splitter"
+          onPointerDown={startTrayResize}
+          onPointerMove={moveTrayResize}
+          onPointerUp={endTrayResize}
+          onPointerCancel={endTrayResize}
+          onLostPointerCapture={() => { resizeDrag.current = null; }}
+          onKeyDown={keyTrayResize}
+        />
+      </>
     );
   }
   if (domain === 'concept') {

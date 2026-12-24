@@ -28,6 +28,7 @@ import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { filterMechanicalRows } from './tree-filter.ts';
+import { documentBasename } from './selection-breadcrumb.ts';
 import './mechanical-manager.css';
 
 type TreeState =
@@ -276,9 +277,9 @@ export function MechanicalTreeBody() {
         <p className="concept-panel__hint">{t('mechanical.tree.empty')}</p>
       ) : (
         <ul className="sw-tree">
-          <li className="sw-tree__folder sw-tree__root">
+          <li className="sw-tree__folder sw-tree__root" title={documentLabel}>
             <Icon name="app" size={13} />
-            <span className="sw-tree__name">{documentLabel}</span>
+            <span className="sw-tree__name">{documentBasename(documentLabel) ?? documentLabel}</span>
           </li>
           {components.map(row => (
             <li

@@ -218,3 +218,44 @@
   border-bottom-color: var(--accent);
   color: var(--accent-text);
 }
+
+/* The mechanical manager's right-edge resize separator. It is a sibling of the
+ * tray in the workspace flex row and sits on the boundary; negative side margins
+ * cancel its own width, so the default 286px manager and the drawing column do
+ * not move. Only the grab area and its hover/focus highlight are painted. */
+
+:root[data-domain="mechanical"] .sw-tray__splitter {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 6px;
+  margin-left: -3px;
+  margin-right: -3px;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-tray__splitter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+}
+
+:root[data-domain="mechanical"] .sw-tray__splitter:hover::before,
+:root[data-domain="mechanical"] .sw-tray__splitter:focus-visible::before {
+  background: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-tray__splitter:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
