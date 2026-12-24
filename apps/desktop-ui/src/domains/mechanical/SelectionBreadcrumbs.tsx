@@ -8,11 +8,12 @@
 // Display gate (the subset this build can decide from real state):
 //   * rendered domain is `mechanical`;
 //   * desktop layout, not the read-only viewer, with a visible document;
-//   * exactly one selected object (empty and multi-selection show nothing).
+//   * exactly one selected object (empty and multi-selection show nothing);
+//   * the active manager is not the PropertyManager;
+//   * the selected object is not an annotation/dimension object.
 //
 // Not covered by this implementation: the reference also hides the breadcrumbs
-// while a PropertyManager editor is open, for annotation/dimension selections,
-// and behind the "Show breadcrumbs on selection" / "Show breadcrumbs at mouse
+// behind the "Show breadcrumbs on selection" / "Show breadcrumbs at mouse
 // pointer" options and the `D` key placement. Those have no dedicated host flag
 // in this build, so no guessed condition is applied here.
 //
@@ -21,16 +22,18 @@
 // failed read leaves the tree `null`, and the trail keeps its honest no-tree
 // form. Clicking a crumb with a real `selectId` goes through the existing
 // `cad_select_entities` seam; a refusal is reported, never shown as success.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectionCount } from '../../cad/selection-wire.ts';
 import { renderedDomain } from '../store.ts';
+import { mechanicalManagerSnapshot, subscribeMechanicalManager } from './manager-store.ts';
 import { readMechanicalTree } from './tree.ts';
 import type { MechanicalTreeAnswer } from './tree.ts';
 import {
   breadcrumbSelectionIdentity,
   buildSelectionBreadcrumbs,
+  isAnnotationDimensionSelection,
 } from './selection-breadcrumb.ts';
 import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
 import './selection-breadcrumbs.css';
@@ -43,6 +46,13 @@ interface LoadedTree {
 export function SelectionBreadcrumbs() {
   const { t } = useI18n();
   const shell = useShell();
+  // The active manager is chrome state read from the shared manager store. The
+  // hook is unconditional and runs before any early return.
+  const manager = useSyncExternalStore(
+    subscribeMechanicalManager,
+    mechanicalManagerSnapshot,
+    mechanicalManagerSnapshot,
+  );
   const documentLabel = shell.documentLabel ?? shell.status?.documentLabel ?? null;
   const selection = (shell.status?.selection ?? null) as BreadcrumbSelectionSlice | null;
   const active = renderedDomain(shell.status) === 'mechanical'
@@ -50,7 +60,9 @@ export function SelectionBreadcrumbs() {
     && !shell.viewerMode
     && shell.documentVisible
     && documentLabel !== null
-    && selectionCount(selection) === 1;
+    && selectionCount(selection) === 1
+    && manager.active !== 'mechanical.properties'
+    && !isAnnotationDimensionSelection(selection);
   const identity = breadcrumbSelectionIdentity(selection);
   // The identity key keeps late tree answers tied to the selection they were
   // requested for. The document label is part of the key, so switching

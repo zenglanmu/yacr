@@ -88,6 +88,42 @@ export function breadcrumbSelectionIdentity(
 }
 
 /**
+ * Real host `type` tokens for annotation and dimension objects. Selecting one
+ * of these hides the selection breadcrumbs, matching the reference behavior.
+ *
+ * `AcDbAttributeDefinition` is deliberately not in this set: it is a block
+ * definition member, not a placed annotation or dimension object. Tokens this
+ * list does not know are not hidden either, so an unrecognised object keeps
+ * the normal trail (including its no-tree fallback).
+ */
+export const ANNOTATION_DIMENSION_TYPES: readonly string[] = Object.freeze([
+  'AcDbDimension',
+  'AcDbText',
+  'AcDbMText',
+  'AcDbLeader',
+  'AcDbMultiLeader',
+  'AcDbTable',
+  'AcDbHatch',
+]);
+
+/** Whether a real selection type token is an annotation or dimension object. */
+export function isAnnotationDimensionType(type: string | null | undefined): boolean {
+  return typeof type === 'string' && ANNOTATION_DIMENSION_TYPES.includes(type);
+}
+
+/**
+ * Whether a single selection is an annotation or dimension object. An empty,
+ * multi, missing-type or unknown-type selection is `false`; the overlay's
+ * other gates decide those cases.
+ */
+export function isAnnotationDimensionSelection(
+  selection: BreadcrumbSelectionSlice | null | undefined,
+): boolean {
+  const identity = breadcrumbSelectionIdentity(selection);
+  return identity !== null && isAnnotationDimensionType(identity.type);
+}
+
+/**
  * The basename of a real document label (`a/b/file.dwg` and `C:\a\file.dwg`
  * both yield `file.dwg`). Blank input and separator-only labels yield `null`.
  */

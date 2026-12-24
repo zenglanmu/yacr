@@ -5,11 +5,15 @@
 // component/stylesheet; the pure projection is imported and executed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createTranslator } from '../src/i18n.ts';
 import {
+  ANNOTATION_DIMENSION_TYPES,
   breadcrumbSelectionIdentity,
   buildSelectionBreadcrumbs,
   documentBasename,
+  isAnnotationDimensionSelection,
+  isAnnotationDimensionType,
 } from '../src/domains/mechanical/selection-breadcrumb.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
@@ -17,6 +21,29 @@ const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 const tZh = createTranslator({ en, 'zh-CN': zh }, 'zh-CN');
 const tEn = createTranslator({ en, 'zh-CN': zh }, 'en');
+
+const ANNOTATION_TYPES = [
+  'AcDbDimension',
+  'AcDbText',
+  'AcDbMText',
+  'AcDbLeader',
+  'AcDbMultiLeader',
+  'AcDbTable',
+  'AcDbHatch',
+];
+
+const NORMAL_TYPES = [
+  'AcDbLine',
+  'AcDbCircle',
+  'AcDbArc',
+  'AcDbPolyline',
+  'AcDbSpline',
+  'AcDbEllipse',
+  'AcDbPoint',
+  'AcDb3dSolid',
+  'AcDbSubDMesh',
+  'AcDbBlockReference',
+];
 
 function row(overrides = {}) {
   return {
@@ -130,6 +157,42 @@ test('id and type are read from the real selection rows and translation stays ho
   );
 });
 
+test('annotation and dimension selections are recognised from the real selection type', () => {
+  assert.deepEqual([...ANNOTATION_DIMENSION_TYPES], ANNOTATION_TYPES);
+  for (const type of ANNOTATION_TYPES) {
+    assert.equal(isAnnotationDimensionType(type), true, `${type} is an annotation/dimension type`);
+    assert.equal(
+      isAnnotationDimensionSelection(single(7, type)),
+      true,
+      `${type} hides the trail`,
+    );
+  }
+  for (const type of NORMAL_TYPES) {
+    assert.equal(isAnnotationDimensionType(type), false, `${type} is not an annotation/dimension type`);
+    assert.equal(isAnnotationDimensionSelection(single(7, type)), false, `${type} keeps the trail`);
+  }
+  // Missing, unknown or out-of-family type tokens are never hidden by this gate.
+  assert.equal(isAnnotationDimensionType(null), false);
+  assert.equal(isAnnotationDimensionType(undefined), false);
+  assert.equal(isAnnotationDimensionType(''), false);
+  assert.equal(isAnnotationDimensionType('AcDbWidget'), false);
+  assert.equal(isAnnotationDimensionType('AcDbAttributeDefinition'), false);
+  assert.equal(isAnnotationDimensionSelection(single(7, undefined)), false);
+  assert.equal(isAnnotationDimensionSelection(single(7, 'AcDbWidget')), false);
+  assert.equal(isAnnotationDimensionSelection(null), false);
+  assert.equal(isAnnotationDimensionSelection({ count: 0, rows: [] }), false);
+  assert.equal(isAnnotationDimensionSelection({ count: 2, rows: [] }), false);
+  // Ordinary and unknown selections keep the existing no-tree fallback.
+  assert.deepEqual(
+    labels(buildSelectionBreadcrumbs(single(123, 'AcDbLine'), 'doc.dwg', null, tZh)),
+    ['doc.dwg', '直线 #123'],
+  );
+  assert.deepEqual(
+    labels(buildSelectionBreadcrumbs(single(9, 'AcDbWidget'), 'doc.dwg', null, tEn)),
+    ['doc.dwg', 'AcDbWidget #9'],
+  );
+});
+
 test('a sketch row matched through members adds the real sketch parent', () => {
   const sketchRow = row({
     kind: 'sketch',
@@ -232,6 +295,75 @@ test('the overlay gates on mechanical desktop viewer document and single selecti
   assert.doesNotMatch(component, /[\u3400-\u4dbf\u4e00-\u9fff]/);
 });
 
+test('the overlay hides while the PropertyManager is active and for annotation selections', async () => {
+  const component = await readModule('domains/mechanical/SelectionBreadcrumbs.tsx');
+  assert.ok(
+    component.includes(
+      "import { mechanicalManagerSnapshot, subscribeMechanicalManager } from './manager-store.ts';",
+    ),
+  );
+  assert.match(
+    component,
+    /useSyncExternalStore\(\s*subscribeMechanicalManager,\s*mechanicalManagerSnapshot,\s*mechanicalManagerSnapshot,?\s*\)/,
+  );
+  assert.ok(component.includes("manager.active !== 'mechanical.properties'"));
+  assert.ok(component.includes('isAnnotationDimensionSelection'));
+  assert.ok(component.includes('!isAnnotationDimensionSelection(selection)'));
+
+  // The manager subscription and tree effect both run before the early return.
+  const managerHook = component.indexOf('useSyncExternalStore(');
+  const treeEffect = component.indexOf('useEffect(() =>');
+  const earlyReturn = component.indexOf('if (!active || trail === null) return null;');
+  assert.ok(managerHook > 0 && managerHook < earlyReturn, 'the manager hook is before the early return');
+  assert.ok(treeEffect > 0 && treeEffect < earlyReturn, 'the effect is before the early return');
+  // An inactive gate leaves `requestKey` null, so no tree is requested.
+  assert.ok(component.includes('const requestKey = active && identity !== null'));
+
+  // The overlay only reads the manager store; the PM lane owns the writes.
+  assert.ok(!component.includes('setMechanicalManager'));
+  assert.doesNotMatch(component, /localStorage|sessionStorage|indexedDB/);
+  assert.equal((component.match(/\binvoke\(/g) ?? []).length, 1);
+  assert.deepEqual(component.match(/'cad_[a-z_]+'/g), ["'cad_select_entities'"]);
+
+  // No new translation key is introduced by the two added gates.
+  const keys = [...component.matchAll(/\bt\('([^']+)'\)/g)].map(match => match[1]).sort();
+  assert.deepEqual(keys, ['mechanical.breadcrumbs.label', 'mechanical.tree.select_failed']);
+});
+
+test('the manager store subscription reports changes and falls back when unsubscribed', async (t) => {
+  const storeUrl = new URL('../src/domains/mechanical/manager-store.ts', import.meta.url);
+  try {
+    await readFile(storeUrl, 'utf8');
+  } catch (error) {
+    if (error && error.code === 'ENOENT') {
+      // The parallel PM lane owns this module and the main merge lands it
+      // first; until then only the component's source contract is asserted.
+      t.skip('manager-store.ts is delivered by the parallel PM lane; source contract covers the gate');
+      return;
+    }
+    throw error;
+  }
+  const store = await import(storeUrl.href);
+  const initial = store.mechanicalManagerSnapshot();
+  assert.equal(typeof initial.active, 'string');
+  assert.equal(typeof store.setMechanicalManager, 'function');
+  store.setMechanicalManager('mechanical.properties');
+  assert.equal(store.mechanicalManagerSnapshot().active, 'mechanical.properties');
+
+  let notified = 0;
+  const unsubscribe = store.subscribeMechanicalManager(() => { notified += 1; });
+  store.setMechanicalManager('mechanical.tree');
+  assert.equal(store.mechanicalManagerSnapshot().active, 'mechanical.tree');
+  assert.ok(notified >= 1, 'an active manager change notifies subscribers');
+  unsubscribe();
+  const afterUnsubscribe = notified;
+  store.setMechanicalManager('mechanical.properties');
+  assert.equal(notified, afterUnsubscribe, 'an unsubscribed listener is not called');
+  assert.equal(store.mechanicalManagerSnapshot().active, 'mechanical.properties');
+  // Leave the shared store where this test found it.
+  store.setMechanicalManager(initial.active);
+});
+
 test('Workspace mounts the overlay inside the drawing area below the palettes', async () => {
   const workspace = await readModule('components/Workspace.tsx');
   assert.ok(workspace.includes("import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';"));
@@ -283,6 +415,15 @@ test('both catalogs carry the aria label with matching keys and placeholders', a
   assert.equal(typeof en[key], 'string');
   assert.ok(zh[key].length > 0 && en[key].length > 0);
   assert.deepEqual(placeholders(zh[key]), placeholders(en[key]));
+});
+
+test('the breadcrumb catalog keys are unchanged', () => {
+  for (const catalog of [zh, en]) {
+    assert.deepEqual(
+      Object.keys(catalog).filter(key => key.startsWith('mechanical.breadcrumbs.')).sort(),
+      ['mechanical.breadcrumbs.label'],
+    );
+  }
 });
 
 test('the new files stay within the code-file size gate', async () => {
