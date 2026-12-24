@@ -78,18 +78,31 @@ test('mechanical pending copy keeps pending while naming the one missing tool', 
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.match(zh['mechanical.pending.constraint'], /约束求解器/);
-  assert.match(zh['mechanical.pending.constraint'], /穿透.*尚未实现/);
+  assert.match(zh['mechanical.pending.constraint'], /重合.*驱动长度/);
+  assert.match(zh['mechanical.pending.constraint'], /穿透/);
+  assert.match(zh['mechanical.pending.constraint'], /当前不可用/);
   assert.match(en['mechanical.pending.constraint'], /constraint solver/i);
-  assert.match(en['mechanical.pending.constraint'], /pierce constraint is not implemented/i);
+  assert.match(en['mechanical.pending.constraint'], /coincident.*driving length/i);
+  assert.match(en['mechanical.pending.constraint'], /pierce constraint is currently unavailable/i);
   assert.doesNotMatch(en['mechanical.pending.constraint'], /no sketch constraint solver/i);
   assert.doesNotMatch(zh['mechanical.pending.constraint'], /没有草图约束求解器/);
+  assert.doesNotMatch(zh['mechanical.pending.constraint'], /尚未实现|未实现|ADR|宿主/);
+  assert.doesNotMatch(en['mechanical.pending.constraint'], /not implemented|\bADR\b|\bhost\b/i);
 
-  assert.match(zh['mechanical.pending.assembly'], /装配与配合/);
-  assert.match(zh['mechanical.pending.assembly'], /新建零件.*尚未建模/);
-  assert.match(en['mechanical.pending.assembly'], /assembly components and mates/i);
-  assert.match(en['mechanical.pending.assembly'], /New Part is not modelled/i);
+  assert.match(zh['mechanical.pending.assembly'], /装配/);
+  assert.match(zh['mechanical.pending.assembly'], /零部件与配合/);
+  assert.match(zh['mechanical.pending.assembly'], /替换组件/);
+  assert.match(zh['mechanical.pending.assembly'], /独立零件文档/);
+  assert.match(zh['mechanical.pending.assembly'], /块引用/);
+  assert.match(zh['mechanical.pending.assembly'], /当前不能创建独立零件文档/);
+  assert.match(en['mechanical.pending.assembly'], /components and mates/i);
+  assert.match(en['mechanical.pending.assembly'], /replacing components/i);
+  assert.match(en['mechanical.pending.assembly'], /part document cannot be created/i);
+  assert.match(en['mechanical.pending.assembly'], /block references/i);
   assert.doesNotMatch(en['mechanical.pending.assembly'], /no assembly model/i);
   assert.doesNotMatch(zh['mechanical.pending.assembly'], /没有装配模型/);
+  assert.doesNotMatch(zh['mechanical.pending.assembly'], /尚未建模|未建模|宿主/);
+  assert.doesNotMatch(en['mechanical.pending.assembly'], /not modelled|not modeled|\bhost\b/i);
 });
 
 test('massprop hint keeps region boundaries while promising exact Body3d properties', async () => {

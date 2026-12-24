@@ -168,7 +168,7 @@ test('the component is a cube canvas with hidden real directions, Home and an or
   // The honest states.
   assert.ok(source.includes("t('viewcube.orientation_unavailable')"), 'a null/degenerate view is explicit');
   assert.ok(source.includes("t('viewcube.render_unavailable')"), 'a canvas failure is explicit');
-  assert.ok(source.includes("t('viewcube.standard_only')"), 'the edge/corner limit is stated');
+  assert.ok(source.includes("t('viewcube.standard_only')"), 'the standard-view limit is stated');
   assert.ok(source.includes("t('viewcube.orbit_hint')"), 'the drag is described');
   assert.ok(source.includes("'viewcube.orbit_needs_3d'"), 'the 2D refusal has the cube wording');
   assert.ok(
