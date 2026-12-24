@@ -2,7 +2,9 @@
 // actions beside the selection breadcrumbs.
 //
 // It renders only while the breadcrumbs are active (`active` is the gate the
-// breadcrumb nav already computed) and holds no state of its own: no selection
+// breadcrumb nav already computed) and the session preference
+// `showOnSelection` (context-toolbar-store) is true; hiding the row leaves the
+// breadcrumbs trail itself rendered. It holds no state of its own: no selection
 // copy, no document copy, no "already ran" flag and no popup or dropdown. The
 // row is mounted inside the breadcrumbs' nav, so the existing D-key placement
 // moves the trail and the row together and a click never closes the trail.
@@ -11,12 +13,17 @@
 // key), glyphs from the shared icon set, and admission from the shared shell:
 // router commands go through `runCommand`, the properties action through
 // `runAction`. Nothing here names a new command, IPC or storage key.
+import { useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import {
   SELECTION_CONTEXT_TOOLBAR_ENTRIES,
   selectionContextToolbarEnabled,
 } from './selection-context-toolbar.ts';
+import {
+  contextToolbarSnapshot,
+  subscribeContextToolbar,
+} from './context-toolbar-store.ts';
 import './selection-breadcrumbs.css';
 
 export interface SelectionContextToolbarProps {
@@ -27,7 +34,13 @@ export interface SelectionContextToolbarProps {
 export function SelectionContextToolbar({ active }: SelectionContextToolbarProps) {
   const { t } = useI18n();
   const shell = useShell();
+  const { showOnSelection } = useSyncExternalStore(
+    subscribeContextToolbar,
+    contextToolbarSnapshot,
+    contextToolbarSnapshot,
+  );
   if (!active) return null;
+  if (!showOnSelection) return null;
   return (
     <div
       className="sw-breadcrumbs__toolbar"

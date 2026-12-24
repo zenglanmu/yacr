@@ -1,0 +1,368 @@
+// Mechanical context toolbar preference (`Show on selection`).
+//
+// One session-only boolean store is the single source for both context
+// toolbars and the CommandManager Customize dialog's Context Toolbar section.
+// The store is imported and executed here; the TSX wiring, the dialog wiring
+// and the stylesheets are read as source text, like the existing toolbar and
+// Customize contracts (there is no JSX loader in the Node test runner).
+import test, { afterEach, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import {
+  contextToolbarSnapshot,
+  resetContextToolbar,
+  setShowOnSelection,
+  subscribeContextToolbar,
+} from '../src/domains/mechanical/context-toolbar-store.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const STORE = 'domains/mechanical/context-toolbar-store.ts';
+const SELECTION_TOOLBAR = 'domains/mechanical/SelectionContextToolbar.tsx';
+const BREADCRUMBS = 'domains/mechanical/SelectionBreadcrumbs.tsx';
+const FEATURE_TOOLBAR = 'domains/mechanical/FeatureContextToolbar.tsx';
+const TREE = 'domains/mechanical/MechanicalTree.tsx';
+const DIALOG = 'domains/ui/CommandManagerCustomizeDialog.tsx';
+const SELECTION_MODEL = 'domains/mechanical/selection-context-toolbar.ts';
+const SELECTION_CSS = 'domains/mechanical/selection-breadcrumbs.css';
+const FEATURE_CSS = 'domains/mechanical/mechanical-manager.css';
+const DIALOG_CSS = 'domains/ui/commandmanager-customize.css';
+
+beforeEach(() => resetContextToolbar());
+afterEach(() => resetContextToolbar());
+
+function physicalLines(text) {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+function selectorsOf(css) {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('}')
+    .map(block => block.split('{')[0].trim())
+    .filter(Boolean);
+}
+
+test('the store defaults to show, publishes immutable snapshots and stays silent on repeats', () => {
+  const initial = contextToolbarSnapshot();
+  assert.deepEqual(initial, { showOnSelection: true }, 'the default shows both context toolbars');
+  assert.deepEqual(Object.keys(initial), ['showOnSelection'], 'the snapshot is exactly one boolean');
+  assert.equal(Object.isFrozen(initial), true, 'the default snapshot is frozen');
+  assert.equal(contextToolbarSnapshot(), initial, 'the snapshot reference is stable');
+
+  let calls = 0;
+  const unsubscribe = subscribeContextToolbar(() => { calls += 1; });
+
+  setShowOnSelection(true);
+  assert.equal(calls, 0, 'setting the current state publishes nothing');
+  assert.equal(contextToolbarSnapshot(), initial, 'no-op keeps the same reference');
+
+  setShowOnSelection(false);
+  assert.equal(calls, 1, 'hiding publishes once');
+  const hidden = contextToolbarSnapshot();
+  assert.equal(hidden.showOnSelection, false, 'false hides both toolbars');
+  assert.equal(Object.isFrozen(hidden), true, 'a published snapshot is frozen');
+  assert.notEqual(hidden, initial, 'a change publishes a new snapshot');
+  assert.equal(initial.showOnSelection, true, 'the previous snapshot is unchanged');
+  assert.equal(contextToolbarSnapshot(), hidden, 'the hidden reference is stable');
+
+  setShowOnSelection(false);
+  assert.equal(calls, 1, 'repeating false publishes nothing');
+
+  setShowOnSelection(true);
+  assert.equal(calls, 2, 'restoring publishes once');
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'true restores both toolbars');
+  assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
+
+  unsubscribe();
+  setShowOnSelection(false);
+  assert.equal(calls, 2, 'an unsubscribed listener is never called');
+
+  let resetCalls = 0;
+  const second = subscribeContextToolbar(() => { resetCalls += 1; });
+  resetContextToolbar();
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'reset returns to the default');
+  assert.equal(resetCalls, 1, 'reset from false publishes once');
+  resetContextToolbar();
+  assert.equal(resetCalls, 1, 'reset at the default publishes nothing');
+  second();
+});
+
+test('the store is pure session data with no storage, DOM, IPC, command or React access', async () => {
+  const store = stripComments(await readModule(STORE));
+  for (const name of [
+    'contextToolbarSnapshot',
+    'subscribeContextToolbar',
+    'setShowOnSelection',
+    'resetContextToolbar',
+    'ContextToolbarSnapshot',
+  ]) {
+    assert.ok(
+      store.includes(`export function ${name}`) || store.includes(`export interface ${name}`),
+      `exports ${name}`,
+    );
+  }
+  for (const banned of [
+    '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest',
+    'invoke(', 'queueCadCommand', 'runCommand', 'cad_command', "'cad_", 'createPortal',
+    'React', 'useState', 'useEffect', 'useSyncExternalStore', 'document', 'window',
+  ]) {
+    assert.equal(store.includes(banned), false, `the store must not use ${banned}`);
+  }
+  assert.match(store, /showOnSelection:\s*boolean/);
+  assert.equal(/\b(t|invoke)\s*\(/.test(store), false, 'the store does not translate or call out');
+});
+
+test('SelectionContextToolbar hides on showOnSelection=false while the breadcrumbs trail stays', async () => {
+  const [toolbar, breadcrumbs] = await Promise.all([
+    readModule(SELECTION_TOOLBAR),
+    readModule(BREADCRUMBS),
+  ]);
+
+  assert.ok(toolbar.includes("import { useSyncExternalStore } from 'react';"));
+  assert.ok(toolbar.includes("from './context-toolbar-store.ts';"));
+  assert.ok(toolbar.includes('subscribeContextToolbar,'));
+  assert.ok(toolbar.includes('contextToolbarSnapshot,'));
+  assert.match(
+    toolbar,
+    /useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,?\s*\)/,
+    'reads the session store with a stable default snapshot',
+  );
+
+  // Both gates are unconditional hooks followed by early returns: the
+  // preference can hide the row but never the breadcrumbs gate itself.
+  const hookAt = toolbar.indexOf('useSyncExternalStore(');
+  const activeGate = toolbar.indexOf('if (!active) return null;');
+  const preferenceGate = toolbar.indexOf('if (!showOnSelection) return null;');
+  assert.ok(hookAt > 0, 'the store hook is present');
+  assert.ok(activeGate > hookAt, 'hooks run before the active gate');
+  assert.ok(preferenceGate > activeGate, 'the preference gate follows the active gate');
+  assert.ok(toolbar.indexOf('useI18n()') < hookAt, 'hooks stay unconditional');
+  assert.ok(toolbar.indexOf('useShell()') < hookAt, 'hooks stay unconditional');
+  assert.equal(
+    toolbar.split('return null;').length - 1,
+    2,
+    'only the active gate and the preference gate return null',
+  );
+  assert.ok(toolbar.includes('role="toolbar"'));
+  assert.ok(toolbar.includes('aria-label={t(\'mechanical.selection_toolbar.label\')}'));
+
+  // Breadcrumbs keep their own gate, trail and toolbar mount: hiding the
+  // toolbar never hides the trail and never adds a second preference gate.
+  assert.equal(breadcrumbs.includes('context-toolbar-store'), false, 'breadcrumbs do not read the preference');
+  assert.equal(breadcrumbs.includes('showOnSelection'), false, 'breadcrumbs have no second preference gate');
+  assert.ok(breadcrumbs.includes('data-selection-breadcrumbs=""'));
+  assert.ok(breadcrumbs.includes('<ol className="sw-breadcrumbs__trail">'));
+  assert.ok(breadcrumbs.includes('<SelectionContextToolbar active={active} />'));
+  assert.ok(breadcrumbs.includes("aria-label={t('mechanical.breadcrumbs.label')}"));
+  assert.ok(breadcrumbs.includes('if (!active || trail === null) return null;'));
+  assert.ok(
+    breadcrumbs.indexOf('<nav') < breadcrumbs.indexOf('<SelectionContextToolbar active={active} />'),
+    'the toolbar still mounts inside the breadcrumbs nav',
+  );
+});
+
+test('FeatureContextToolbar combines the menu gate with showOnSelection and cleans up', async () => {
+  const [toolbar, tree] = await Promise.all([
+    readModule(FEATURE_TOOLBAR),
+    readModule(TREE),
+  ]);
+
+  assert.ok(toolbar.includes('useSyncExternalStore'));
+  assert.ok(toolbar.includes("from './context-toolbar-store.ts';"));
+  assert.match(
+    toolbar,
+    /useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,?\s*\)/,
+    'reads the session store with a stable default snapshot',
+  );
+  assert.ok(toolbar.includes('hidden: hiddenByMenu,'), 'the menu gate is renamed, not dropped');
+  assert.ok(
+    toolbar.includes('const hidden = hiddenByMenu || !showOnSelection;'),
+    'menu/rollback state and the preference share one gate',
+  );
+  const hookAt = toolbar.indexOf('useSyncExternalStore(');
+  const firstReturn = toolbar.indexOf('return null;');
+  assert.ok(hookAt > 0 && firstReturn > hookAt, 'the store hook runs before any early return');
+
+  // The shared gate drives measurement, listeners, placement and rendering, so
+  // hiding via the preference removes the listeners and the portal just like
+  // hiding via an open menu does.
+  assert.ok(toolbar.includes('if (hidden) return undefined;'));
+  assert.ok(toolbar.includes("window.addEventListener('resize', onViewportChange);"));
+  assert.ok(toolbar.includes("window.addEventListener('scroll', onViewportChange, true);"));
+  assert.ok(toolbar.includes("window.removeEventListener('resize', onViewportChange);"));
+  assert.ok(toolbar.includes("window.removeEventListener('scroll', onViewportChange, true);"));
+  assert.match(toolbar, /return \(\) => \{\s*window\.removeEventListener\('resize'/);
+  assert.ok(toolbar.includes('if (hidden || anchor === null || typeof document === \'undefined\') return null;'));
+  assert.ok(toolbar.includes('return createPortal('));
+  assert.ok(toolbar.includes('data-feature-context-toolbar=""'));
+
+  // Tree selection, right-click menu, More menu and the six real items remain.
+  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null}'));
+  assert.ok(tree.includes('menu={buildFeatureMenu(menu.row)}'));
+  assert.ok(tree.includes('onRun={item => { void runFeatureMenu(item); }}'));
+  assert.ok(tree.includes('onMore={openFeatureMenuFromToolbar}'));
+  assert.ok(tree.includes('{selectedFeatureRow !== null && selectedKey !== null ? ('));
+  assert.ok(toolbar.includes('const items = featureToolbarItems(row);'));
+  assert.ok(toolbar.includes('onMore(row, { x: rect.left, y: rect.bottom });'));
+});
+
+test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired to the store', async () => {
+  const source = await readModule(DIALOG);
+
+  assert.ok(source.includes("from '../mechanical/context-toolbar-store.ts';"));
+  assert.ok(source.includes('contextToolbarSnapshot,'));
+  assert.ok(source.includes('subscribeContextToolbar,'));
+  assert.ok(source.includes('setShowOnSelection,'));
+  assert.match(
+    source,
+    /const contextToolbar = useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,\s*\);/,
+  );
+  assert.ok(source.includes('aria-labelledby="cm-customize-context-toolbar-title"'));
+  assert.ok(source.includes("t('mechanical.context_toolbar.section')"));
+  assert.ok(source.includes('<h3 id="cm-customize-context-toolbar-title">{t(\'mechanical.context_toolbar.section\')}</h3>'));
+  assert.ok(source.includes("t('mechanical.context_toolbar.show_on_selection')"));
+  assert.ok(source.includes('checked={contextToolbar.showOnSelection}'));
+  assert.ok(
+    source.includes('onChange={event => setShowOnSelection(event.target.checked)}'),
+    'the checkbox writes the checked value to the one store',
+  );
+  assert.equal(
+    source.split("t('mechanical.context_toolbar.show_on_selection')").length - 1,
+    1,
+    'exactly one selection-context-toolbar option',
+  );
+  assert.equal(
+    source.split('mechanical.context_toolbar.section').length - 1,
+    1,
+    'exactly one Context Toolbar section',
+  );
+
+  // Existing tabs, options, close, Escape, backdrop and focus behavior stay.
+  assert.ok(source.includes('const realTabs = useMemo(() => orderedRibbonTabs(tabs, snapshot.order), [tabs, snapshot.order]);'));
+  assert.ok(source.includes('checked={snapshot.largeButtonsWithText}'));
+  assert.ok(source.includes('checked={snapshot.enabled}'));
+  assert.ok(source.includes('onClick={() => resetRibbonDisplayState()}'));
+  assert.ok(source.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(source.includes("if (event.key !== 'Escape' || event.isComposing) return;"));
+  assert.ok(source.includes("window.addEventListener('keydown', onKeyDown, true);"));
+  assert.ok(source.includes("window.removeEventListener('keydown', onKeyDown, true);"));
+  assert.ok(source.includes('previousFocus.current = document.activeElement;'));
+  assert.ok(source.includes('onClick={onClose}'));
+  assert.ok(source.includes("return createPortal("));
+});
+
+test('both catalogs carry exactly the two new context toolbar keys with the requested values', () => {
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
+  assert.equal(zh['mechanical.context_toolbar.section'], '上下文工具栏');
+  assert.equal(en['mechanical.context_toolbar.section'], 'Context Toolbar');
+  assert.equal(zh['mechanical.context_toolbar.show_on_selection'], '在选择时显示上下文工具栏');
+  assert.equal(en['mechanical.context_toolbar.show_on_selection'], 'Show context toolbar on selection');
+
+  for (const catalog of [zh, en]) {
+    assert.deepEqual(
+      Object.keys(catalog).filter(name => name.startsWith('mechanical.context_toolbar.')).sort(),
+      [
+        'mechanical.context_toolbar.more',
+        'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_on_selection',
+      ],
+      'no quick configurations, quick mates or other fabricated options were added',
+    );
+    for (const name of ['section', 'show_on_selection']) {
+      const value = catalog[`mechanical.context_toolbar.${name}`];
+      assert.equal(typeof value, 'string');
+      assert.ok(value.trim().length > 0);
+    }
+  }
+});
+
+test('the touched modules add no command, IPC, storage or network path', async () => {
+  const store = stripComments(await readModule(STORE));
+  const selectionToolbar = stripComments(await readModule(SELECTION_TOOLBAR));
+  const featureToolbar = stripComments(await readModule(FEATURE_TOOLBAR));
+  const dialog = stripComments(await readModule(DIALOG));
+  const selectionModel = stripComments(await readModule(SELECTION_MODEL));
+
+  for (const [name, source] of [
+    ['store', store],
+    ['SelectionContextToolbar', selectionToolbar],
+    ['FeatureContextToolbar', featureToolbar],
+    ['CommandManagerCustomizeDialog', dialog],
+    ['selection-context-toolbar', selectionModel],
+  ]) {
+    for (const banned of ['@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', "'cad_"]) {
+      assert.equal(source.includes(banned), false, `${name} must not add ${banned}`);
+    }
+  }
+  assert.equal(store.includes('invoke('), false);
+  assert.equal(store.includes('runCommand'), false);
+  assert.equal(store.includes('queueCadCommand'), false);
+  for (const source of [featureToolbar, dialog]) {
+    for (const banned of ['invoke(', 'queueCadCommand', 'runCommand', 'cad_command']) {
+      assert.equal(source.includes(banned), false, `must not add ${banned}`);
+    }
+  }
+  // The selection toolbar's only dispatch is the pre-existing shared shell
+  // branch; the row model still names only the four existing commands.
+  assert.deepEqual(
+    [...selectionModel.matchAll(/command:\s*'([^']+)'/g)].map(match => match[1]).sort(),
+    ['ERASE', 'HIDEOBJECTS', 'MATERIALS', 'ZOOM OBJECT'],
+  );
+  assert.ok(selectionToolbar.includes('shell.runCommand(entry.command)'));
+  assert.ok(selectionToolbar.includes('shell.runAction(entry.action)'));
+});
+
+test('the touched stylesheets stay mechanical-scoped and the files stay under 1000 lines', async () => {
+  const selectionSelectors = selectorsOf(await readModule(SELECTION_CSS));
+  assert.ok(selectionSelectors.length > 0);
+  for (const selector of selectionSelectors) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith(':root[data-domain="mechanical"]'), `unscoped selector: ${part.trim()}`);
+      assert.ok(part.includes('.sw-breadcrumbs'), `not a breadcrumb selector: ${part.trim()}`);
+    }
+  }
+  const featureSelectors = selectorsOf(await readModule(FEATURE_CSS));
+  assert.ok(featureSelectors.length > 0);
+  for (const selector of featureSelectors) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith(':root[data-domain="mechanical"]'), `unscoped selector: ${part.trim()}`);
+    }
+  }
+  const dialogCss = stripComments(await readModule(DIALOG_CSS));
+  const dialogSelectors = [...dialogCss.matchAll(/([^{}]+)\{/g)]
+    .map(match => match[1].trim())
+    .filter(selector => selector.includes('.cm-customize'));
+  assert.ok(dialogSelectors.length > 0);
+  for (const selector of dialogSelectors) {
+    assert.ok(selector.startsWith(':root[data-domain="mechanical"]'), `unscoped selector: ${selector}`);
+  }
+  assert.ok(dialogCss.includes(':root[data-domain="mechanical"] .cm-customize__section'));
+  assert.ok(dialogCss.includes(':root[data-domain="mechanical"] .cm-customize__check'));
+
+  const files = [
+    ['context-toolbar-store.ts', await readModule(STORE)],
+    ['SelectionContextToolbar.tsx', await readModule(SELECTION_TOOLBAR)],
+    ['SelectionBreadcrumbs.tsx', await readModule(BREADCRUMBS)],
+    ['FeatureContextToolbar.tsx', await readModule(FEATURE_TOOLBAR)],
+    ['MechanicalTree.tsx', await readModule(TREE)],
+    ['CommandManagerCustomizeDialog.tsx', await readModule(DIALOG)],
+    ['selection-context-toolbar.ts', await readModule(SELECTION_MODEL)],
+    ['selection-breadcrumbs.css', await readModule(SELECTION_CSS)],
+    ['mechanical-manager.css', await readModule(FEATURE_CSS)],
+    ['commandmanager-customize.css', await readModule(DIALOG_CSS)],
+    ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
+  ];
+  for (const [name, text] of files) {
+    const lines = physicalLines(text);
+    assert.ok(lines > 0 && lines <= 1000, `${name} has ${lines} lines`);
+  }
+});

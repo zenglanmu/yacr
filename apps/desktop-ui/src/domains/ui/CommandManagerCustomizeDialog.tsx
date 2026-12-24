@@ -12,7 +12,11 @@
 //   * "Enable CommandManager" (`setCommandManagerEnabled`) — hiding the band
 //     keeps this dialog open so the box can be checked again;
 //   * "Reset Tab Layout to Default" (`resetRibbonDisplayState`), enabled only
-//     while one of the four session choices differs from its default.
+//     while one of the four session choices differs from its default;
+//   * a "Context Toolbar" section with the reference's one real option,
+//     "Show context toolbar on selection" (`context-toolbar-store`), which
+//     hides both mechanical context toolbars while keeping breadcrumbs,
+//     tree selection, right-click menu and More menu.
 //
 // Every edit takes effect immediately. Nothing here is a document property, a
 // CAD command, IPC or stored value, and the dialog lists only the real tabs it
@@ -42,6 +46,11 @@ import {
   ribbonTabVisibilityItems,
   toggleRibbonTabVisibility,
 } from './ribbon-tab-visibility.ts';
+import {
+  contextToolbarSnapshot,
+  setShowOnSelection,
+  subscribeContextToolbar,
+} from '../mechanical/context-toolbar-store.ts';
 import './commandmanager-customize.css';
 
 export interface CommandManagerCustomizeDialogProps {
@@ -54,6 +63,11 @@ export interface CommandManagerCustomizeDialogProps {
 export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerCustomizeDialogProps) {
   const { t } = useI18n();
   const snapshot = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
+  const contextToolbar = useSyncExternalStore(
+    subscribeContextToolbar,
+    contextToolbarSnapshot,
+    contextToolbarSnapshot,
+  );
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   // The dialog walks the real tabs in the session's saved order, exactly like
@@ -175,6 +189,17 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                 onChange={event => setCommandManagerEnabled(event.target.checked)}
               />
               <span>{t(RIBBON_ENABLE_COMMANDMANAGER_KEY)}</span>
+            </label>
+          </section>
+          <section className="cm-customize__section" aria-labelledby="cm-customize-context-toolbar-title">
+            <h3 id="cm-customize-context-toolbar-title">{t('mechanical.context_toolbar.section')}</h3>
+            <label className="cm-customize__check">
+              <input
+                type="checkbox"
+                checked={contextToolbar.showOnSelection}
+                onChange={event => setShowOnSelection(event.target.checked)}
+              />
+              <span>{t('mechanical.context_toolbar.show_on_selection')}</span>
             </label>
           </section>
         </div>
