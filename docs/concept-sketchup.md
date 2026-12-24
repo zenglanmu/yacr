@@ -1236,3 +1236,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Outliner 搜索真实宿主验证（无源码改动）**：真实宿主大纲托盘 before 四行 AcDbLine#1..4；
   输入 Line 仍四行；输入 zzz 显示“没有与“zzz”匹配的对象”；Escape 清空恢复四行。合成
   DOM 输入/键盘事件非真实键鼠/IME。
+
+### 6.95 第九十六轮（2026-12-24）
+
+- **Help Center 旧文档运行结果守卫**：useConceptHelpDialog 新增 documentLabel/documentRef，
+  runSelected await 后成功/失败 stale 时不写 error、不关闭 Help，仅释放本地 busy；useRef
+  5→6、setBusy(false) 2→4；新增 help-stale-guard 测试并修正 help-center close 位置断言；
+  无真实文档切换/WebView 验收。
