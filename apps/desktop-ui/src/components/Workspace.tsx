@@ -61,6 +61,7 @@ import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';
+import { MechanicalTaskPane } from '../domains/mechanical/MechanicalTaskPane.tsx';
 import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { SelectionCycleList } from './SelectionCycleList.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
@@ -263,6 +264,11 @@ export function Workspace() {
             line). It renders nothing unless the host reports a real overlap
             stack with labels. */}
         {viewer ? null : <SelectionCycleList />}
+        {/* The mechanical Task Pane: a narrow icon bar on the right edge of the
+            graphics area. It gates itself on the rendered mechanical profile, a
+            desktop visible document and a non-viewer carrier; the absolute bar
+            takes no layout space and stays below the floating palette layer. */}
+        {viewer ? null : <MechanicalTaskPane />}
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order
