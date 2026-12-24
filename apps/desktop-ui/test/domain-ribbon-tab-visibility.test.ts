@@ -175,8 +175,10 @@ test('menu rows toggle session visibility, close, and fall back / cycle over vis
   assert.ok(source.includes('{visibleTabs.map(entry => ('));
   assert.equal(source.includes('{tabs.map(entry => ('), false, 'hidden tabs are not rendered');
   assert.ok(source.includes('const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];'));
-  assert.ok(source.includes('if (!visibleTabs.some(entry => entry.id === activeId)) {'));
-  assert.ok(source.includes("setActiveId(visibleTabs[0]?.id ?? '');"));
+  assert.ok(
+    source.includes("if (!visibleTabs.some(entry => entry.id === activeId)) setActiveId(visibleTabs[0]?.id ?? '');"),
+    'the active fallback effect tests visibility and falls back to the first visible tab',
+  );
 
   // Ctrl+PageUp/PageDown cycles visible tabs and yields while the menu owns
   // the keyboard.
