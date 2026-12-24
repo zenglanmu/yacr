@@ -151,7 +151,7 @@ test('Reset Workspace keeps the staged path type and a fresh Reset clears it', (
   assert.equal(resetConceptWorkspace().refPathType, null);
 });
 
-test('the write reaches cad_set_setting once with the token and confirms on exact read-back', () => {
+test('the write reaches cad_set_setting once with the token and confirms on exact read-back', async () => {
   const baseline = conceptPreferencesSettingsFrom({ refPathType: 'relative' });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   const edited = withConceptPreferencesRefPathType(draft, 'full');
