@@ -255,7 +255,7 @@ test('with no edit the panel falls back to the reused EntityInfo body', async ()
 test('confirm sends the real FEATUREEDIT through cad_command and failure is not faked', async () => {
   const component = await readModule(COMPONENT);
 
-  assert.match(component, /const command = featureEditCommand\(edit\.order, edit\.value\);/);
+  assert.match(component, /const command = featureEditCommand\(target\.order, target\.value\);/);
   assert.match(component, /if \(command === null\) \{\s*failFeatureEdit\(t\('mechanical\.tree\.edit_invalid'\)\);/);
   assert.match(component, /const answer = await invoke\('cad_command', \{ command \}\);/);
   assert.match(component, /accepted !== true/);
