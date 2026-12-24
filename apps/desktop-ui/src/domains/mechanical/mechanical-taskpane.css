@@ -1,15 +1,21 @@
-/* Mechanical Task Pane: a narrow icon bar on the graphics area's right edge.
+/* Mechanical Task Pane: a narrow icon bar on the graphics area's right edge,
+ * plus the content drawer it opens to the left of the bar.
  *
- * Every rule stays inside the mechanical profile scope. The bar is an absolute
- * overlay, so it takes no layout space and never changes the drawing
- * partition's rectangle. It sits below the floating palette layer and above the
- * CAD carriers; the bar itself is pointer-transparent and only its own buttons
- * accept input. The top inset clears the domain switcher chip, and the right
- * edge keeps the bar clear of the orientation cube, which sits left of the
- * navigation rail. The 34px width and 20px icons match the reference Task Pane
- * icon strip, whose tab band runs x=0..33 with 20x20 icons; the 2px gap keeps
- * the tab pitch at about 30px, matching the reference bands. The toggle row
- * sits above the entries; collapsing narrows the bar to the toggle only. */
+ * Every rule stays inside the mechanical profile scope. Both surfaces are
+ * absolute overlays, so they take no layout space and never change the drawing
+ * partition's rectangle. Stacking: the bar (`7`) and drawer (`8`) sit below the
+ * floating palette layer (`10`) and above the orientation cube layer (`6`); the
+ * drawer is placed left of the 34px icon strip and below the heads-up row, so
+ * the strip, its toggle and the heads-up row stay clear, while the drawer may
+ * cover the cube and the right side of the graphics area. The bar itself is
+ * pointer-transparent and only its own buttons accept input; the drawer is
+ * pointer-transparent nowhere and only its own rectangle takes input. The top
+ * inset clears the domain switcher chip, and the right edge keeps the bar clear
+ * of the orientation cube, which sits left of the navigation rail. The 34px
+ * width and 20px icons match the reference Task Pane icon strip, whose tab band
+ * runs x=0..33 with 20x20 icons; the 2px gap keeps the tab pitch at about 30px,
+ * matching the reference bands. The toggle row sits above the entries;
+ * collapsing narrows the bar to the toggle only and hides the drawer. */
 :root[data-domain="mechanical"] .sw-taskpane {
   position: absolute;
   top: 56px;
@@ -82,4 +88,112 @@
 
 :root[data-domain="mechanical"] .sw-taskpane__button .icon {
   flex: 0 0 auto;
+}
+
+/* Content drawer ----------------------------------------------------------- */
+
+/* Near-white surface to the left of the 34px strip. Its `max-height` leaves the
+ * same 56px top/bottom insets as the bar, so it never reaches the heads-up row
+ * or the bottom chrome. The body is the only scroller. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer {
+  position: absolute;
+  top: 56px;
+  right: 34px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  max-width: calc(100% - 34px);
+  max-height: calc(100% - 112px);
+  overflow: hidden;
+  border: 1px solid var(--mech-rule);
+  border-radius: 2px;
+  background: var(--mech-band);
+  color: var(--mech-ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 4px 0 8px;
+  border-bottom: 1px solid var(--mech-divider);
+  background: var(--mech-strip);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mech-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--mech-ink);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-close:hover {
+  background: var(--mech-hover);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-close:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--mech-band);
+  color: var(--mech-ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* The shipped Materials body styles itself under `.concept-tray--default`
+ * `.concept-tray__body`; the Task Pane supplies those two ancestors and only
+ * neutralises the tray column geometry so the panel fits the drawer. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer-body .sw-taskpane__drawer-panel {
+  flex: 0 0 auto;
+  width: auto;
+  padding-right: 0;
+  overflow: visible;
+  border-left: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-body .concept-tray__body {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }

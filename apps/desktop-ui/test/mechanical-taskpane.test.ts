@@ -1,16 +1,18 @@
-// The mechanical Task Pane: eight real entries, their active state from the
-// shared manager store (action entries are never active), the real
-// store/shell actions (no command vocabulary), gating, the one Workspace mount,
-// the session-local collapse toggle, the scoped stylesheet and the bilingual
-// labels. The pure model is imported and executed; component/stylesheet
-// contracts read the shipped source.
+// The mechanical Task Pane: eight real entries (three content entries, five
+// shell actions), local content toggling that never switches the left manager
+// or tray, the real content bodies behind the drawer, gating, the one Workspace
+// mount, the session-local collapse toggle and close button, the scoped
+// stylesheet and the bilingual labels. The pure model is imported and executed;
+// component/stylesheet contracts read the shipped source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
-  activeTaskPaneEntry,
+  nextTaskPaneContent,
   runTaskPaneEntry,
+  taskPaneClick,
+  taskPaneEntry,
 } from '../src/domains/mechanical/taskpane.ts';
 import {
   mechanicalManagerSnapshot,
@@ -34,6 +36,9 @@ const CSS = 'domains/mechanical/mechanical-taskpane.css';
 const WORKSPACE = 'components/Workspace.tsx';
 const SCOPE = ':root[data-domain="mechanical"]';
 
+const CONTENT_IDS = ['view_palette', 'appearance', 'properties'];
+const ACTION_IDS = ['parameters', 'fileinfo', 'options', 'action_recorder', 'diagnostics'];
+
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
@@ -51,18 +56,18 @@ function scopedRules(css) {
   return out;
 }
 
-test('the bar lists the eight real entries with existing catalog labels', () => {
+test('the bar lists the eight real entries with their kinds and content ids', () => {
   assert.deepEqual(
-    MECHANICAL_TASKPANE_ENTRIES.map(entry => [entry.id, entry.kind, entry.labelKey]),
+    MECHANICAL_TASKPANE_ENTRIES.map(entry => [entry.id, entry.kind, entry.content, entry.labelKey]),
     [
-      ['view_palette', 'manager', 'drawing.panel.view_palette'],
-      ['appearance', 'manager', 'mechanical.manager.appearance'],
-      ['properties', 'manager', 'properties.panel'],
-      ['parameters', 'action', 'parameters.open'],
-      ['fileinfo', 'action', 'fileinfo.title'],
-      ['options', 'action', 'file.options'],
-      ['action_recorder', 'action', 'recorder.title'],
-      ['diagnostics', 'action', 'diagnostics.open'],
+      ['view_palette', 'content', 'view_palette', 'drawing.panel.view_palette'],
+      ['appearance', 'content', 'appearance', 'mechanical.manager.appearance'],
+      ['properties', 'content', 'properties', 'properties.panel'],
+      ['parameters', 'action', undefined, 'parameters.open'],
+      ['fileinfo', 'action', undefined, 'fileinfo.title'],
+      ['options', 'action', undefined, 'file.options'],
+      ['action_recorder', 'action', undefined, 'recorder.title'],
+      ['diagnostics', 'action', undefined, 'diagnostics.open'],
     ],
   );
   assert.deepEqual(
@@ -75,68 +80,58 @@ test('the bar lists the eight real entries with existing catalog labels', () => 
     assert.equal(typeof en[entry.labelKey], 'string', `en is missing ${entry.labelKey}`);
     assert.ok(zh[entry.labelKey].length > 0 && en[entry.labelKey].length > 0, `${entry.labelKey} is empty`);
   }
-});
-
-test('active state is derived only from the manager store', () => {
-  assert.equal(activeTaskPaneEntry('__drawing'), 'view_palette');
-  assert.equal(activeTaskPaneEntry('mechanical.appearance'), 'appearance');
-  assert.equal(activeTaskPaneEntry('mechanical.properties'), 'properties');
-  assert.equal(activeTaskPaneEntry('mechanical.tree'), null);
-  assert.equal(activeTaskPaneEntry('mechanical.configurations'), null);
-  assert.equal(activeTaskPaneEntry('mechanical.mates'), null);
-  assert.equal(activeTaskPaneEntry('mechanical.parameters'), null);
-  assert.equal(activeTaskPaneEntry(''), null);
-  // The action entries have no manager mapping, so they can never be active.
-  const actionEntries = MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action');
   assert.deepEqual(
-    actionEntries.map(entry => entry.id),
-    ['parameters', 'fileinfo', 'options', 'action_recorder', 'diagnostics'],
+    MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').map(entry => entry.content),
+    CONTENT_IDS,
   );
-  for (const entry of actionEntries) {
-    for (const manager of [
-      '__drawing',
-      'mechanical.appearance',
-      'mechanical.properties',
-      'mechanical.tree',
-      entry.id,
-    ]) {
-      assert.notEqual(activeTaskPaneEntry(manager), entry.id, `${manager} never lights ${entry.id}`);
-    }
+  for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
+    assert.equal(taskPaneEntry(entry.id), entry, `${entry.id} resolves to its table row`);
   }
 });
 
-test('the view palette entry selects the drawing manager and focuses the palette', () => {
+test('content entries toggle or switch the local open content and run nothing', () => {
+  assert.equal(nextTaskPaneContent(null, 'view_palette'), 'view_palette');
+  assert.equal(nextTaskPaneContent('view_palette', 'view_palette'), null, 'the same entry closes');
+  assert.equal(nextTaskPaneContent('view_palette', 'appearance'), 'appearance', 'another entry switches');
+  assert.equal(nextTaskPaneContent('appearance', 'properties'), 'properties');
+  assert.deepEqual(taskPaneClick(null, 'view_palette'), { content: 'view_palette', run: false });
+  assert.deepEqual(taskPaneClick('view_palette', 'view_palette'), { content: null, run: false });
+  assert.deepEqual(taskPaneClick('view_palette', 'appearance'), { content: 'appearance', run: false });
+  assert.deepEqual(taskPaneClick('properties', 'properties'), { content: null, run: false });
+});
+
+test('content entries leave the manager store, the tray and the shell alone', () => {
   const initial = mechanicalManagerSnapshot().active;
+  setMechanicalManager('mechanical.configurations');
   resetDomainStore();
-  let ran = false;
-  runTaskPaneEntry('view_palette', { runAction: () => { ran = true; } });
-  assert.equal(mechanicalManagerSnapshot().active, '__drawing');
-  assert.equal(trayHidden(), false, 'the tray is revealed');
-  assert.equal(focusedTrayPanel(), 'drawing.view_palette', 'the named palette is requested');
-  assert.equal(ran, false, 'the view palette uses the store, not a shell action');
+  setTrayHidden(true);
+  assert.equal(trayHidden(), true, 'precondition: the tray is hidden');
+  for (const id of CONTENT_IDS) {
+    const actions = [];
+    runTaskPaneEntry(id, { runAction: action => { actions.push(action); } });
+    assert.deepEqual(actions, [], `${id} forwards no shell action`);
+    assert.equal(
+      mechanicalManagerSnapshot().active,
+      'mechanical.configurations',
+      `${id} leaves the left manager alone`,
+    );
+    assert.equal(trayHidden(), true, `${id} leaves the tray visibility alone`);
+    assert.equal(focusedTrayPanel(), null, `${id} opens no named tray panel`);
+    assert.equal(taskPaneClick('view_palette', id).run, false, `${id} runs no action`);
+  }
   setMechanicalManager(initial);
   resetDomainStore();
 });
 
-test('appearance and properties select their manager and reveal the tray', () => {
-  const initial = mechanicalManagerSnapshot().active;
-  for (const [id, manager] of [
-    ['appearance', 'mechanical.appearance'],
-    ['properties', 'mechanical.properties'],
-  ]) {
-    setMechanicalManager('mechanical.tree');
-    resetDomainStore();
-    setTrayHidden(true);
-    assert.equal(trayHidden(), true, 'precondition: the tray is hidden');
-    let ran = false;
-    runTaskPaneEntry(id, { runAction: () => { ran = true; } });
-    assert.equal(mechanicalManagerSnapshot().active, manager, `${id} selects its manager`);
-    assert.equal(trayHidden(), false, `${id} reveals the tray`);
-    assert.equal(focusedTrayPanel(), null, `${id} opens no named panel`);
-    assert.equal(ran, false, `${id} uses the manager store, not a shell action`);
+test('action entries keep the open content and forward exactly one shared shell action', () => {
+  for (const id of ACTION_IDS) {
+    assert.deepEqual(
+      taskPaneClick('appearance', id),
+      { content: 'appearance', run: true },
+      `${id} keeps the open content`,
+    );
+    assert.deepEqual(taskPaneClick(null, id), { content: null, run: true });
   }
-  setMechanicalManager(initial);
-  resetDomainStore();
 });
 
 test('file info forwards only the shared file-info shell action', () => {
@@ -194,16 +189,23 @@ test('the action recorder and diagnostics forward only their shared shell action
   resetDomainStore();
 });
 
-test('the model uses the shared store transitions and no command or IPC surface', async () => {
+test('the model forwards shared shell actions and never touches the manager or IPC', async () => {
   const model = await readModule(MODEL);
   assert.ok(model.includes("import { SHELL_ACTIONS } from '../../ribbon/actions.ts';"));
-  assert.ok(model.includes("import { focusTrayPanel, setTrayHidden } from '../store.ts';"));
-  assert.ok(model.includes("import { setMechanicalManager } from './manager-store.ts';"));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.parameters);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.fileinfo);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.options);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.actionRecorder);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.diagnostics);'));
+  for (const dropped of [
+    'setMechanicalManager',
+    'focusTrayPanel',
+    'setTrayHidden',
+    'manager-store.ts',
+    "../store.ts'",
+  ]) {
+    assert.equal(model.includes(dropped), false, `content entries no longer use ${dropped}`);
+  }
   for (const banned of [
     "'cad_command'",
     '"cad_command"',
@@ -225,16 +227,22 @@ test('the model uses the shared store transitions and no command or IPC surface'
   assert.doesNotMatch(model, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the model carries no raw copy');
 });
 
-test('the component reads catalog labels and the manager store behind the desktop gate', async () => {
+test('the component opens real content bodies in a drawer and reads catalog labels', async () => {
   const component = await readModule(COMPONENT);
   assert.ok(component.includes("import { Icon } from '../../icons.tsx';"));
   assert.ok(component.includes("import './mechanical-taskpane.css';"));
+  assert.ok(component.includes("import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';"));
+  assert.ok(component.includes("import { MaterialsBody } from '../concept/MaterialsPanel.tsx';"));
+  assert.ok(component.includes("import { EntityInfoBody } from '../ui/tray-bodies.tsx';"));
+  assert.ok(component.includes('<ViewPaletteBody />'));
+  assert.ok(component.includes('<MaterialsBody />'));
+  assert.ok(component.includes('<EntityInfoBody />'));
   assert.ok(component.includes('subscribeMechanicalManager'));
   assert.ok(component.includes('mechanicalManagerSnapshot'));
   assert.match(
     component,
     /useSyncExternalStore\(\s*subscribeMechanicalManager,\s*mechanicalManagerSnapshot,\s*mechanicalManagerSnapshot,?\s*\)/,
-    'the active manager is read from the shared store',
+    'the shared manager store is still subscribed unconditionally',
   );
   // Labels come from existing catalog keys; no raw copy.
   assert.ok(component.includes("t('mechanical.taskpane.label')"));
@@ -242,27 +250,44 @@ test('the component reads catalog labels and the manager store behind the deskto
   assert.ok(component.includes('aria-label={t(entry.labelKey)}'));
   assert.ok(component.includes('aria-orientation="vertical"'));
   assert.ok(component.includes('role="toolbar"'));
-  // Active state follows the manager-store selection; file info never is.
-  assert.ok(component.includes('activeTaskPaneEntry(manager.active)'));
-  assert.ok(component.includes("entry.kind === 'manager' ? active === entry.id : undefined"));
+  // Active state follows the local open content; action entries never are.
+  assert.match(
+    component,
+    /entry\.kind === 'content'\s*\?\s*openContent === entry\.content\s*:\s*undefined/,
+    'content entries are pressed by the local drawer state',
+  );
   assert.ok(component.includes('is-active'));
   assert.ok(component.includes('aria-pressed={pressed}'));
-  // Session-local collapse: a real toggle button with shared catalog labels,
-  // an expanded state and a collapsed class that hides the eight entries.
+  // A click resolves the local content transition and forwards only real actions.
+  assert.ok(component.includes('const outcome = taskPaneClick(openContent, entry.id);'));
+  assert.ok(component.includes('setOpenContent(outcome.content);'));
+  assert.ok(component.includes('if (outcome.run) runTaskPaneEntry(entry.id, shell);'));
+  // Session-local collapse and drawer states: both hooks are unconditional.
   assert.ok(component.includes("import { useState, useSyncExternalStore } from 'react';"));
   assert.ok(component.includes('const [collapsed, setCollapsed] = useState(false);'));
+  assert.ok(component.includes('const [openContent, setOpenContent] = useState<TaskPaneContentId | null>(null);'));
   assert.ok(component.includes("collapsed ? 'is-collapsed' : ''"));
   assert.ok(component.includes("t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')"));
   assert.ok(component.includes('aria-expanded={!collapsed}'));
   assert.ok(component.includes("name={collapsed ? 'chevronRight' : 'chevronLeft'}"));
   assert.ok(component.includes('sw-taskpane__toggle'));
-  assert.ok(component.includes('onClick={() => setCollapsed(open => !open)}'));
+  assert.ok(component.includes('onClick={onToggleCollapsed}'));
+  assert.ok(component.includes('if (!collapsed) setOpenContent(null);'));
   assert.ok(component.includes('{!collapsed && ('));
+  assert.ok(component.includes('{!collapsed && openEntry !== null ? ('));
   assert.ok(component.includes('sw-taskpane__entries'));
+  // Drawer: title from the entry label, a real close button, and a body scroller.
+  assert.ok(component.includes('sw-taskpane__drawer'));
+  assert.ok(component.includes("t('layers.close')"));
+  assert.ok(component.includes('onClick={() => setOpenContent(null)}'));
+  assert.ok(component.includes('sw-taskpane__drawer-head'));
+  assert.ok(component.includes('sw-taskpane__drawer-title'));
+  assert.ok(component.includes('sw-taskpane__drawer-body'));
+  assert.ok(component.includes('aria-label={t(openEntry.labelKey)}'));
   // Gating.
   const gate = component.slice(
     component.search(/if \(\s*renderedDomain/),
-    component.indexOf('const active ='),
+    component.indexOf('const openEntry ='),
   );
   assert.ok(gate.length > 0, 'the early-return gate exists');
   for (const token of [
@@ -273,17 +298,21 @@ test('the component reads catalog labels and the manager store behind the deskto
   ]) {
     assert.ok(gate.includes(token), `the gate checks ${token}`);
   }
-  // The hook runs before the early return.
-  const hook = component.indexOf('useSyncExternalStore(');
+  // Every hook runs before the early return.
   const early = component.search(/if \(\s*renderedDomain/);
-  assert.ok(hook > 0 && early > hook, 'the store hook is called unconditionally first');
-  const stateHook = component.indexOf('useState(false)');
-  assert.ok(stateHook > 0 && early > stateHook, 'the collapse state hook is unconditional too');
+  for (const hook of [
+    'useSyncExternalStore(',
+    'useState(false)',
+    'useState<TaskPaneContentId | null>(null)',
+  ]) {
+    const at = component.indexOf(hook);
+    assert.ok(at > 0 && early > at, `${hook} is unconditional and before the gate`);
+  }
   // Real buttons with focus and a click path; no command/IPC/storage.
   assert.ok(component.includes('<button'));
   assert.ok(component.includes('{MECHANICAL_TASKPANE_ENTRIES.map(entry => {'));
   assert.ok(component.includes('<Icon name={entry.icon} size={20} />'));
-  assert.ok(component.includes('onClick={() => runTaskPaneEntry(entry.id, shell)}'));
+  assert.ok(component.includes('onClick={() => onEntryClick(entry)}'));
   for (const banned of [
     "'cad_command'",
     '"cad_command"',
@@ -315,11 +344,11 @@ test('Workspace mounts the task pane once inside the drawing area below palettes
   assert.ok(first < workspace.indexOf('<div className="palette-layer">'));
 });
 
-test('the stylesheet is mechanical-scoped, edge-positioned and pointer-safe', async () => {
+test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and layers the drawer', async () => {
   const css = await readModule(CSS);
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const parsed = scopedRules(css);
-  assert.ok(parsed.length >= 5, `expected the full bar coverage, got ${parsed.length} rules`);
+  assert.ok(parsed.length >= 12, `expected the full bar/drawer coverage, got ${parsed.length} rules`);
   for (const { selector } of parsed) {
     for (const part of selector.split(',')) {
       assert.ok(
@@ -358,6 +387,54 @@ test('the stylesheet is mechanical-scoped, edge-positioned and pointer-safe', as
   assert.ok(entries.body.includes('display: flex;'));
   assert.ok(entries.body.includes('flex-direction: column;'));
   assert.ok(entries.body.includes('gap: 2px;'));
+  // The drawer sits left of the strip, below the heads-up row, above the cube
+  // layer (6) and below the palette layer (10), and scrolls only its body.
+  const drawer = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer`);
+  assert.ok(drawer, 'the drawer rule exists');
+  assert.ok(drawer.body.includes('position: absolute;'));
+  assert.ok(drawer.body.includes('top: 56px;'));
+  assert.ok(drawer.body.includes('right: 34px;'), 'the drawer clears the 34px icon strip');
+  assert.ok(drawer.body.includes('z-index: 8;'), 'above the ViewCube layer and below the palette layer');
+  assert.ok(drawer.body.includes('width: 260px;'));
+  assert.ok(drawer.body.includes('max-height: calc(100% - 112px);'));
+  assert.ok(drawer.body.includes('pointer-events: auto;'), 'the drawer itself takes input');
+  assert.ok(drawer.body.includes('overflow: hidden;'));
+  const drawerHead = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-head`);
+  assert.ok(drawerHead, 'the drawer header rule exists');
+  assert.ok(drawerHead.body.includes('display: flex;'));
+  assert.ok(drawerHead.body.includes('background: var(--mech-strip);'));
+  assert.ok(drawerHead.body.includes('border-bottom: 1px solid var(--mech-divider);'));
+  const drawerTitle = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-title`);
+  assert.ok(drawerTitle, 'the drawer title rule exists');
+  assert.ok(drawerTitle.body.includes('text-overflow: ellipsis;'));
+  const drawerClose = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-close`);
+  assert.ok(drawerClose, 'the close button rule exists');
+  assert.ok(drawerClose.body.includes('width: 22px;'));
+  assert.ok(drawerClose.body.includes('height: 22px;'));
+  assert.ok(
+    parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-close:focus-visible`),
+    'the close button has a focus ring',
+  );
+  const drawerBody = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-body`);
+  assert.ok(drawerBody, 'the drawer body rule exists');
+  assert.ok(drawerBody.body.includes('overflow-y: auto;'), 'the body is the scroller');
+  assert.ok(drawerBody.body.includes('overscroll-behavior: contain;'));
+  assert.ok(drawerBody.body.includes('background: var(--mech-band);'));
+  const trayCompat = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-body .sw-taskpane__drawer-panel`,
+  );
+  assert.ok(trayCompat, 'the reused Materials tray wrapper is neutralised');
+  assert.ok(trayCompat.body.includes('width: auto;'));
+  assert.ok(trayCompat.body.includes('padding-right: 0;'));
+  assert.ok(trayCompat.body.includes('border-left: 0;'));
+  const trayBodyCompat = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer-body .concept-tray__body`,
+  );
+  assert.ok(trayBodyCompat, 'the reused tray body padding is reset');
+  assert.ok(trayBodyCompat.body.includes('padding: 0;'));
+  // Overlay-only: the partition keeps its layout and the shared geometry is untouched.
+  assert.ok(!clean.includes('.native-input'), 'the native input layout is untouched');
+  assert.ok(!clean.includes('position: fixed'), 'the drawer stays inside the drawing area');
   // Self-contained: no brand, external asset, working note or shared geometry.
   assert.doesNotMatch(
     clean,
@@ -371,7 +448,7 @@ test('the stylesheet is mechanical-scoped, edge-positioned and pointer-safe', as
   assert.ok(!clean.includes('--navrail-w'), 'the overlay never takes the navigation column');
 });
 
-test('both catalogs carry the Task Pane labels and the two new collapse keys', async () => {
+test('both catalogs carry the Task Pane labels, the collapse keys and the shared close key', async () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(zh['mechanical.taskpane.label'], '任务窗格');
   assert.equal(en['mechanical.taskpane.label'], 'Task pane');
@@ -399,6 +476,7 @@ test('both catalogs carry the Task Pane labels and the two new collapse keys', a
     'file.options',
     'recorder.title',
     'diagnostics.open',
+    'layers.close',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
@@ -411,6 +489,8 @@ test('both catalogs carry the Task Pane labels and the two new collapse keys', a
   assert.equal(en['recorder.title'], 'Action Recorder');
   assert.equal(zh['diagnostics.open'], '诊断');
   assert.equal(en['diagnostics.open'], 'Diagnostics');
+  assert.equal(zh['layers.close'], '关闭');
+  assert.equal(en['layers.close'], 'Close');
 });
 
 test('the new files stay within the code-file size gate', async () => {

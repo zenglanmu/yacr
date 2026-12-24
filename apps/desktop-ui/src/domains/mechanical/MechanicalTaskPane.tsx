@@ -1,14 +1,18 @@
 // The mechanical Task Pane: a narrow icon bar over the right edge of the
-// graphics area.
+// graphics area plus its local content drawer.
 //
 // It is an overlay sibling of `.native-input`: absolute, out of flow, and
-// pointer-transparent outside its own buttons, so the CAD partition keeps its
-// rectangle and every press that misses a button. Eight real entries are offered
-// (view palette, appearance, properties, parameters, file info, options,
-// action recorder, diagnostics); an entry is active only when the shared
-// manager store is on the panel it selects, while the five action entries
-// report no active state. A session-local toggle collapses the bar to a single
-// expand button on the right edge without persisting anything. The component
+// pointer-transparent outside its own buttons/drawer, so the CAD partition keeps
+// its rectangle and every press that misses the pane. Eight real entries are
+// offered (view palette, appearance, properties, parameters, file info, options,
+// action recorder, diagnostics). The first three open a real content drawer to
+// the left of the icon bar and reuse the shipped ViewPaletteBody, MaterialsBody
+// and EntityInfoBody components; clicking the same entry again closes it and
+// another content entry switches it. The five action entries keep forwarding
+// their shared shell actions and leave the drawer as it was. A content entry is
+// pressed only while its content is open; action entries are never pressed.
+// A session-local toggle collapses the bar to a single expand button on the
+// right edge (closing the drawer) without persisting anything. The component
 // gates itself on the rendered mechanical profile, desktop layout, non-viewer
 // carrier and a visible document.
 import { useState, useSyncExternalStore } from 'react';
@@ -19,21 +23,28 @@ import {
   mechanicalManagerSnapshot,
   subscribeMechanicalManager,
 } from './manager-store.ts';
+import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';
+import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
+import { EntityInfoBody } from '../ui/tray-bodies.tsx';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
-  activeTaskPaneEntry,
   runTaskPaneEntry,
+  taskPaneClick,
 } from './taskpane.ts';
+import type { TaskPaneContentId, TaskPaneEntry } from './taskpane.ts';
 import './mechanical-taskpane.css';
 
 export function MechanicalTaskPane() {
   const { t } = useI18n();
   const shell = useShell();
-  // Session-local presentation state: collapsing the bar is never persisted.
+  // Session-local presentation state: collapsing the bar and the open content
+  // panel are never persisted.
   const [collapsed, setCollapsed] = useState(false);
-  // The active manager is chrome state read from the shared store. The hook is
-  // unconditional and runs before any early return.
-  const manager = useSyncExternalStore(
+  const [openContent, setOpenContent] = useState<TaskPaneContentId | null>(null);
+  // The shared manager store stays subscribed unconditionally; the left manager
+  // remains its own surface while the Task Pane's drawer state is local. The
+  // hook runs before any early return.
+  useSyncExternalStore(
     subscribeMechanicalManager,
     mechanicalManagerSnapshot,
     mechanicalManagerSnapshot,
@@ -46,44 +57,93 @@ export function MechanicalTaskPane() {
   ) {
     return null;
   }
-  const active = activeTaskPaneEntry(manager.active);
+  const openEntry = openContent === null
+    ? null
+    : MECHANICAL_TASKPANE_ENTRIES.find(
+      entry => entry.kind === 'content' && entry.content === openContent,
+    ) ?? null;
+  const onEntryClick = (entry: TaskPaneEntry) => {
+    const outcome = taskPaneClick(openContent, entry.id);
+    setOpenContent(outcome.content);
+    if (outcome.run) runTaskPaneEntry(entry.id, shell);
+  };
+  const onToggleCollapsed = () => {
+    if (!collapsed) setOpenContent(null);
+    setCollapsed(open => !open);
+  };
   return (
-    <div
-      className={['sw-taskpane', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}
-      role="toolbar"
-      aria-label={t('mechanical.taskpane.label')}
-      aria-orientation="vertical"
-    >
-      <button
-        type="button"
-        className="sw-taskpane__button sw-taskpane__toggle"
-        title={t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')}
-        aria-label={t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')}
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed(open => !open)}
+    <>
+      <div
+        className={['sw-taskpane', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}
+        role="toolbar"
+        aria-label={t('mechanical.taskpane.label')}
+        aria-orientation="vertical"
       >
-        <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={20} />
-      </button>
-      {!collapsed && (
-        <div className="sw-taskpane__entries">
-          {MECHANICAL_TASKPANE_ENTRIES.map(entry => {
-            const pressed = entry.kind === 'manager' ? active === entry.id : undefined;
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
-                title={t(entry.labelKey)}
-                aria-label={t(entry.labelKey)}
-                aria-pressed={pressed}
-                onClick={() => runTaskPaneEntry(entry.id, shell)}
-              >
-                <Icon name={entry.icon} size={20} />
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+        <button
+          type="button"
+          className="sw-taskpane__button sw-taskpane__toggle"
+          title={t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')}
+          aria-label={t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')}
+          aria-expanded={!collapsed}
+          onClick={onToggleCollapsed}
+        >
+          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={20} />
+        </button>
+        {!collapsed && (
+          <div className="sw-taskpane__entries">
+            {MECHANICAL_TASKPANE_ENTRIES.map(entry => {
+              const pressed = entry.kind === 'content'
+                ? openContent === entry.content
+                : undefined;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
+                  title={t(entry.labelKey)}
+                  aria-label={t(entry.labelKey)}
+                  aria-pressed={pressed}
+                  onClick={() => onEntryClick(entry)}
+                >
+                  <Icon name={entry.icon} size={20} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {!collapsed && openEntry !== null ? (
+        <aside
+          className="sw-taskpane__drawer"
+          aria-label={t(openEntry.labelKey)}
+        >
+          <div className="sw-taskpane__drawer-head">
+            <span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>
+            <button
+              type="button"
+              className="sw-taskpane__drawer-close"
+              title={t('layers.close')}
+              aria-label={t('layers.close')}
+              onClick={() => setOpenContent(null)}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+          <div className="sw-taskpane__drawer-body">
+            {openContent === 'view_palette' ? (
+              <ViewPaletteBody />
+            ) : openContent === 'appearance' ? (
+              <div className="concept-tray--default sw-taskpane__drawer-panel">
+                <div className="concept-tray__body">
+                  <MaterialsBody />
+                </div>
+              </div>
+            ) : (
+              <EntityInfoBody />
+            )}
+          </div>
+        </aside>
+      ) : null}
+    </>
   );
 }
