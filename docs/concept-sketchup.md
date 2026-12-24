@@ -1230,3 +1230,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   remove/color）await 后 guard；旧文档迟到 ack 不写 form/colorDraft/错误/结束状态；store
   写仍执行；finally 仍释放 applying 标志；useRef 6→7，行数 438；无 host 取消/真实文档
   切换验收。
+
+### 6.94 第九十五轮（2026-12-24）
+
+- **Outliner 搜索真实宿主验证（无源码改动）**：真实宿主大纲托盘 before 四行 AcDbLine#1..4；
+  输入 Line 仍四行；输入 zzz 显示“没有与“zzz”匹配的对象”；Escape 清空恢复四行。合成
+  DOM 输入/键盘事件非真实键鼠/IME。
