@@ -1,7 +1,7 @@
 {
-  "note": "Preliminary mechanical-domain structure. Mechanical design is one domain; part, assembly and drawing are tabs on the same ribbon. This fixture pins the fixed subset this build models (tabs/panels/tray/pending set), not a whole reference product.",
+  "note": "Preliminary mechanical-domain structure. Mechanical design is one domain; part, assembly and drawing are tabs on the same ribbon. File is not a CommandManager tab (it stays on the menu bar), and the tab strip sits below the tool-panel band. This fixture pins the fixed subset this build models (tabs/panels/tray/pending set), not a whole reference product.",
+  "ribbonTabsPosition": "below",
   "ribbonOrder": [
-    "mechanical.file",
     "mechanical.features",
     "mechanical.sketch",
     "mechanical.assembly",
@@ -11,16 +11,6 @@
     "mechanical.options"
   ],
   "tabs": {
-    "mechanical.file": [
-      "file",
-      "utilities",
-      "domain"
-    ],
-    "mechanical.sketch": [
-      "mechanical.sketch.draw",
-      "mechanical.sketch.modify",
-      "mechanical.sketch.relations"
-    ],
     "mechanical.features": [
       "mechanical.feature.base",
       "mechanical.feature.primitives",
@@ -28,6 +18,11 @@
       "mechanical.feature.fillet",
       "mechanical.feature.pattern",
       "mechanical.feature.reference"
+    ],
+    "mechanical.sketch": [
+      "mechanical.sketch.draw",
+      "mechanical.sketch.modify",
+      "mechanical.sketch.relations"
     ],
     "mechanical.assembly": [
       "mechanical.assembly.components",

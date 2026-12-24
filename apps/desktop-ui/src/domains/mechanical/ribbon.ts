@@ -3,9 +3,11 @@
 // Mechanical design is **one** domain: part features, assembly and drawing are
 // tabs on this band rather than separate switchable domains. The tab set is a
 // **preliminary, fixed** subset: the part/assembly/drawing surfaces this kernel
-// can actually reach, in workflow order — File, Features, Sketch, Assembly,
-// Drawing, Evaluate, View, Options. The fixture in
-// `test/fixtures/mechanical-2024.json` is the contract for that subset.
+// can actually reach, in workflow order — Features, Sketch, Assembly, Drawing,
+// Evaluate, View, Options. File is **not** a CommandManager tab: the domain keeps
+// File on the menu bar (`menu.ts`) and the top quick-access paths, matching the
+// reference structure. The fixture in `test/fixtures/mechanical-2024.json` is
+// the contract for that subset.
 //
 // A tool is wired only when the kernel has it:
 //
@@ -26,8 +28,6 @@
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
-import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
-import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
@@ -304,9 +304,8 @@ const OPTIONS_INQUIRY = panel('mechanical.options.inquiry', 'mechanical.panel.op
   { id: 'mechanical.purge', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
 ]);
 
-/** The eight fixed tabs, in workflow order (File first, accent). */
+/** The seven fixed CommandManager tabs, in workflow order (File is on the menu bar). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
-  { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, icon: 'new', panels: [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL] },
   // A part opens on Features, not Sketch: the first working tab is the feature
   // history. The rest follows the part → assembly → drawing workflow.
   tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_PRIMITIVES, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),

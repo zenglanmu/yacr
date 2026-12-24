@@ -34,7 +34,7 @@ import { RIBBON_TABS } from '../src/ribbon/ribbon-model.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { BIM_RIBBON_TABS } from '../src/domains/bim/ribbon.ts';
 import { CONCEPT_MENUS } from '../src/domains/concept/menus.ts';
-import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 
 test('a status token is read verbatim and anything else stays drafting', () => {
   for (const id of DOMAIN_IDS) assert.equal(normalizeDomain(id), id);
@@ -245,7 +245,8 @@ test('every profile puts the domain switcher under File, one row each', () => {
     { name: 'cad2d', tabs: RIBBON_TABS },
     { name: 'bim', tabs: BIM_RIBBON_TABS },
     { name: 'concept', tabs: CONCEPT_MENUS },
-    { name: 'mechanical', tabs: MECHANICAL_RIBBON_TABS },
+    // Mechanical keeps File on its menu bar, not in the CommandManager tabs.
+    { name: 'mechanical', tabs: MECHANICAL_MENU },
   ];
   for (const { name, tabs } of profiles) {
     const file = tabs.find(tab => tab.panels.some(panel => panel.id === 'domain'));

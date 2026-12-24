@@ -13,6 +13,11 @@
 // and the mobile drawer disagree with what is on screen. Collapsing the band is
 // also not offered: the drafting collapse control swaps in the AutoLISP-style
 // menubar, which has no meaning for this profile.
+//
+// `tabsPosition` is the one layout fact a profile owns here: drafting and BIM
+// keep the tab strip **above** the panel band, while the mechanical
+// CommandManager puts it **below** the band (its File lives on the menu bar,
+// not in the tab strip). Both placements render the same tablist element.
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
@@ -27,16 +32,21 @@ import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
 
+export type DomainRibbonTabsPosition = 'above' | 'below';
+
 export interface DomainRibbonBandProps {
   readonly tabs: readonly RibbonTab[];
+  /** Which side of the panel band the tab strip sits on. Default: `'above'`. */
+  readonly tabsPosition?: DomainRibbonTabsPosition;
 }
 
-export function DomainRibbonBand({ tabs }: DomainRibbonBandProps) {
+export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonBandProps) {
   const { t, locale } = useI18n();
   const shell = useShell();
   // Open on the first non-accented tab. The accented tab is the reference's
-  // File/application menu, and the drafting ribbon likewise opens on `home`
-  // rather than `file`: a band whose default view is a file menu hides the work.
+  // File/application menu (`mechanical` no longer has one: its File is on the
+  // menu bar), and the drafting ribbon likewise opens on `home` rather than
+  // `file`: a band whose default view is a file menu hides the work.
   const [activeId, setActiveId] = useState(() => (tabs.find(entry => !entry.accent) ?? tabs[0])?.id ?? '');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const panelsRef = useRef<HTMLDivElement | null>(null);
@@ -85,36 +95,46 @@ export function DomainRibbonBand({ tabs }: DomainRibbonBandProps) {
 
   if (!active) return null;
   const panels = offeredPanels(active.panels, shell.palettesAvailable);
-  return (
-    <div className="region region--ribbon ribbon domain-ribbon app-region">
-      <div className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
-        {tabs.map(entry => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={entry.id === active.id}
-            className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.contextual ? 'is-contextual' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
-            onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
-          >
-            {entry.icon ? <Icon name={entry.icon as IconName} size={14} /> : null}
-            <span>{tabLabel(t, entry)}</span>
-          </button>
+  const below = tabsPosition === 'below';
+  // One tab strip, rendered before or after the band depending on the profile.
+  const tabStrip = (
+    <div key="tab-strip" className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
+      {tabs.map(entry => (
+        <button
+          key={entry.id}
+          type="button"
+          role="tab"
+          aria-selected={entry.id === active.id}
+          className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.contextual ? 'is-contextual' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
+          onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
+        >
+          {entry.icon ? <Icon name={entry.icon as IconName} size={14} /> : null}
+          <span>{tabLabel(t, entry)}</span>
+        </button>
+      ))}
+      <div className="ribbon__tabs-spacer" />
+    </div>
+  );
+  // One band, rendered before or after the tab strip.
+  const band = (
+    <div
+      key="band"
+      className="ribbon__band"
+      style={{ '--ribbon-cue-start': `${reserve.start}px`, '--ribbon-cue-end': `${reserve.end}px` } as React.CSSProperties}
+    >
+      <div className="ribbon__panels" role="tabpanel" aria-label={tabLabel(t, active)} ref={panelsRef}>
+        {panels.map(panel => (
+          <RibbonPanelView key={panel.id} panel={panel} openMenu={openMenu} setOpenMenu={setOpenMenu} />
         ))}
-        <div className="ribbon__tabs-spacer" />
       </div>
-      <div
-        className="ribbon__band"
-        style={{ '--ribbon-cue-start': `${reserve.start}px`, '--ribbon-cue-end': `${reserve.end}px` } as React.CSSProperties}
-      >
-        <div className="ribbon__panels" role="tabpanel" aria-label={tabLabel(t, active)} ref={panelsRef}>
-          {panels.map(panel => (
-            <RibbonPanelView key={panel.id} panel={panel} openMenu={openMenu} setOpenMenu={setOpenMenu} />
-          ))}
-        </div>
-        {overflow.start ? <OverflowCue side="start" onPage={() => pageRibbon(panelsRef.current, 'start')} /> : null}
-        {overflow.end ? <OverflowCue side="end" onPage={() => pageRibbon(panelsRef.current, 'end')} /> : null}
-      </div>
+      {overflow.start ? <OverflowCue side="start" onPage={() => pageRibbon(panelsRef.current, 'start')} /> : null}
+      {overflow.end ? <OverflowCue side="end" onPage={() => pageRibbon(panelsRef.current, 'end')} /> : null}
+    </div>
+  );
+  return (
+    <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : ''].filter(Boolean).join(' ')}>
+      {below ? band : tabStrip}
+      {below ? tabStrip : band}
     </div>
   );
 }

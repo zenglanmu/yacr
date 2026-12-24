@@ -46,11 +46,17 @@ export function DomainRibbon() {
     // **above** its ribbon. The menubar is the same shared renderer and the band
     // is unchanged, so this is one extra row, not a second chrome model.
     // The BIM band appends Revit's selection-time Modify tab; every other
-    // domain-ribbon profile renders exactly its registered tabs.
+    // domain-ribbon profile renders exactly its registered tabs. Only the
+    // mechanical CommandManager puts its tab strip below the panel band (its
+    // File lives on the menu bar, not in the tabs); the others keep the
+    // default `above` placement.
     const tabs = domain === 'bim' && layout.ribbon
       ? withBimContextualTab(layout.ribbon, shell.status?.selection)
       : layout.ribbon;
-    const band = tabs && tabs.length > 0 ? <DomainRibbonBand tabs={tabs} /> : null;
+    const tabsPosition = domain === 'mechanical' ? 'below' : 'above';
+    const band = tabs && tabs.length > 0
+      ? <DomainRibbonBand tabs={tabs} tabsPosition={tabsPosition} />
+      : null;
     const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
     if (!menu) return band;
     return <>{menu}{band}</>;

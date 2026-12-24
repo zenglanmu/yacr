@@ -67,12 +67,27 @@ function allItems(tabs: readonly RibbonTab[]): readonly RibbonItem[] {
   return allPanels(tabs).flatMap(panel => [...panel.items]);
 }
 
-test('the eight tabs and their panel order follow the fixture', async () => {
+test('the seven CommandManager tabs and their panel order follow the fixture', async () => {
   const expected = await fixture();
   assert.deepEqual(MECHANICAL_RIBBON_TABS.map(tab => tab.id), expected.ribbonOrder);
   for (const tab of MECHANICAL_RIBBON_TABS) {
     assert.deepEqual(tab.panels.map(panel => panel.id), expected.tabs[tab.id], `${tab.id} panel order drifted`);
   }
+});
+
+test('the CommandManager opens on Features and has no File or accented application-menu tab', async () => {
+  const expected = await fixture();
+  assert.equal(MECHANICAL_RIBBON_TABS.length, 7);
+  assert.equal(MECHANICAL_RIBBON_TABS[0].id, 'mechanical.features');
+  assert.equal(MECHANICAL_RIBBON_TABS.some(tab => tab.id === 'mechanical.file'), false);
+  assert.equal(MECHANICAL_RIBBON_TABS.some(tab => tab.accent), false);
+  // The band opens on the first non-accented tab; with no accented tab that is
+  // the first registered tab (Features).
+  const reopening = MECHANICAL_RIBBON_TABS.find(tab => !tab.accent) ?? MECHANICAL_RIBBON_TABS[0];
+  assert.equal(reopening.id, 'mechanical.features');
+  assert.equal(expected.ribbonOrder[0], 'mechanical.features');
+  assert.equal(expected.ribbonTabsPosition, 'below');
+  assert.equal('mechanical.file' in expected.tabs, false, 'File is not a CommandManager tab');
 });
 
 test('the seven menus and their sections follow the fixture', async () => {
@@ -93,10 +108,9 @@ test('the heads-up toolbar rows carry one real view token each', () => {
   }
 });
 
-test('the File tab leads the band and reaches every file command', () => {
-  const file = MECHANICAL_RIBBON_TABS[0];
-  assert.equal(file.id, 'mechanical.file');
-  assert.equal(file.accent, true);
+test('the File menu leads the menu bar and reaches every file command', () => {
+  const file = MECHANICAL_MENU[0];
+  assert.equal(file.id, 'mechanical.menu.file');
   const items = file.panels.flatMap(panel => [...panel.items]);
   assert.deepEqual(
     items.map(item => item.command ?? item.action ?? null),

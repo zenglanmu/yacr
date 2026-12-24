@@ -26,7 +26,6 @@ function fileTab(tabs: readonly RibbonTab[], id: string): RibbonTab {
 const FILE_SURFACES: readonly (readonly [string, RibbonTab])[] = [
   ['cad2d', fileTab(RIBBON_TABS, 'file')],
   ['bim', fileTab(BIM_RIBBON_TABS, 'bim.file')],
-  ['mechanical ribbon', fileTab(MECHANICAL_RIBBON_TABS, 'mechanical.file')],
   ['mechanical menu', fileTab(MECHANICAL_MENU, 'mechanical.menu.file')],
   ['concept', fileTab(CONCEPT_MENUS, 'file')],
 ];
@@ -66,6 +65,24 @@ test('the shared File panels reach every cross-domain action exactly once', () =
   }
 });
 
+test('the mechanical CommandManager has no File tab; the menu bar keeps the shared File surface', () => {
+  assert.equal(
+    MECHANICAL_RIBBON_TABS.some(tab => tab.id === 'mechanical.file'),
+    false,
+    'File is not a CommandManager tab (the drafting ribbon keeps its own File tab)',
+  );
+  assert.equal(
+    MECHANICAL_RIBBON_TABS.some(tab => tab.accent),
+    false,
+    'there is no accented application-menu tab in the mechanical tab strip',
+  );
+  assert.equal(MECHANICAL_MENU[0].id, 'mechanical.menu.file', 'File still leads the menu bar');
+  assert.deepEqual(
+    MECHANICAL_MENU[0].panels.map(panel => panel.id),
+    ['file', 'utilities', 'domain'],
+  );
+});
+
 test('no domain puts a common action back into its other tabs or menus', () => {
   const commonActions: readonly string[] = [
     SHELL_ACTIONS.fileinfo,
@@ -75,16 +92,17 @@ test('no domain puts a common action back into its other tabs or menus', () => {
     SHELL_ACTIONS.sqlConsole,
     SHELL_ACTIONS.domainSwitcher,
   ];
-  const surfaces: readonly (readonly [string, readonly RibbonTab[], string])[] = [
+  const surfaces: readonly (readonly [string, readonly RibbonTab[], string | null])[] = [
     ['cad2d', RIBBON_TABS, 'file'],
     ['bim', BIM_RIBBON_TABS, 'bim.file'],
-    ['mechanical ribbon', MECHANICAL_RIBBON_TABS, 'mechanical.file'],
+    // Mechanical has no File tab, so every CommandManager tab is checked.
+    ['mechanical ribbon', MECHANICAL_RIBBON_TABS, null],
     ['mechanical menu', MECHANICAL_MENU, 'mechanical.menu.file'],
     ['concept', CONCEPT_MENUS, 'file'],
   ];
   for (const [profile, tabs, fileId] of surfaces) {
     for (const tab of tabs) {
-      if (tab.id === fileId) continue;
+      if (fileId !== null && tab.id === fileId) continue;
       for (const item of tab.panels.flatMap(panel => [...panel.items])) {
         // Help > About keeps its conventional place; the listed common actions
         // do not.
