@@ -1172,3 +1172,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   输入 60 并确定 → `cad_settings` 读回 `gpuStorageDisabled=false`/
   `gpuBudgetPercent=60`；host IPC 恢复 true/80 读回。合成 DOM 非真实键鼠，恢复非 UI 路径，
   未测真实 GPU re-attach。
+
+### 6.85 第八十六轮（2026-12-24）
+
+- **搜索随文档切换重置**：MaterialsPanel 新增 `documentLabel` effect 清空本地 `query`（不动
+  selected/edit/tab/entries）；Scenes 经核实基线 effect 已清空 query 并关闭 transient，
+  仅补强契约测试。MaterialsPanel 432 行，effect 计数更新；无可见布局变化。
