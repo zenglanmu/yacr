@@ -292,6 +292,66 @@
       "format": "PNG",
       "sha256": "d0efe95fa655aab26c2616988a2d20475073603b005c887965fca6079233f09f",
       "bytes": 20873
+    },
+    {
+      "file": "shortcut-menu-sketch-long.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/bys1467313901403.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_shortcut_menus.htm",
+      "helpPageTitle": "Shortcut Menus (Sketch shortcut menu, long version with icons and Customize Menu)",
+      "downloaded": "2026-12-25",
+      "width": 252,
+      "height": 811,
+      "format": "PNG",
+      "sha256": "9d66bfb55abb89fb8c2e07dfe14cc601d86c482815f78f58cf5e6bb90c59e449",
+      "bytes": 24805
+    },
+    {
+      "file": "context-toolbar-customize-commands.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/phs1467378138279.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/t_Customizing_Context-Sensitive_Toolbars.htm",
+      "helpPageTitle": "Customizing Context-Sensitive Toolbars (Customize dialog Commands tab, Graphics Area context toolbar box)",
+      "downloaded": "2026-12-25",
+      "width": 260,
+      "height": 410,
+      "format": "PNG",
+      "sha256": "bd8754833ee11f770574c35c09ef4091fb28335539e017f056c091e6962c742d",
+      "bytes": 47200
+    },
+    {
+      "file": "heads-up-view-toolbar-default.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/jzc1728486413600.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "helpPageTitle": "Simplified Interface (Heads-up View toolbar, Default interface)",
+      "downloaded": "2026-12-25",
+      "width": 338,
+      "height": 20,
+      "format": "PNG",
+      "sha256": "d59d7c73fbdcb0e59012cc3fd31d76ac9ca544824936440e12da8e559a23ff81",
+      "bytes": 7564
+    },
+    {
+      "file": "heads-up-view-toolbar-simplified.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/oop1728486008898.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "helpPageTitle": "Simplified Interface (Heads-up View toolbar, Simplified interface)",
+      "downloaded": "2026-12-25",
+      "width": 337,
+      "height": 19,
+      "format": "PNG",
+      "sha256": "bf67c948d89f59ad5061911bfb1f5c66cd4f97c8e32863031f61e1d4ae4eba7a",
+      "bytes": 7048
+    },
+    {
+      "file": "manager-pane-customize-tabs.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/WhatsNew/jog1751302670093.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/WhatsNew/c_wn2026_ui_hide_show_manager_pane_tabs.htm",
+      "helpPageTitle": "Hiding and Showing Manager Pane Tabs (WhatsNew 2026; Customize Manager Pane Tabs popup)",
+      "downloaded": "2026-12-25",
+      "width": 640,
+      "height": 360,
+      "format": "PNG",
+      "sha256": "34d560d2d0177e418c152f6d72622d0f73330005f200dbae865ad0d1a2d06bdb",
+      "bytes": 16656
     }
   ]
 }

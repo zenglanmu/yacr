@@ -775,3 +775,262 @@ FeatureManager 选中联动滚动、`Scroll selected item into view`、选择修
 - 本轮未修改 `docs/reference/solidworks-2026/ui-spec.json`；如需机器可读的 r8 切片，后续再
   追加（避免在未要求时改动旧参考结构）。
 - `docs/validation-mechanical-ui-r8-reference.md`：本轮采集/测量/失败页/未运行记录。
+
+## 10. 第 14 轮补充参考：CommandManager 页签自定义/顺序、快捷菜单图标、Heads-up 完整组（2026-12-25）
+
+> **本节是第 14 轮追加。** 第 1 轮 12 张 + 第 5 轮 6 张 + 第 8 轮 6 张 = 24 张；本轮再追加
+> **5 张**，参考库现共 **29 张**。原有 24 条 manifest 条目与图片字节未改动。本轮只读官方
+> 2026 英文帮助页、只新增参考图/文档，**未改应用源码、测试、i18n 或依赖**，未运行任何
+> 测试/构建，未使用系统截图工具。下文像素仍来自官方帮助插图，不是本机应用运行截图。
+
+### 10.1 新增图片与帮助页（5 张）
+
+来源均为 `https://help.solidworks.com/2026/english/`；采集日期 2026-12-25（Asia/Shanghai）；
+方法同 §1（浏览器 UA curl → `__NEXT_DATA__` → `props.pageProps.helpContentData.helpText` →
+下载 `*.image` 原始字节，未裁剪/未重编码）。完整 URL、尺寸、SHA-256、bytes 见 `manifest.json`
+末尾 5 条。
+
+| 本地文件 | 帮助页 | 官方图片（末尾） | 尺寸 | 画面内容（已用 `read_image` 看图） |
+|---|---|---|---|---|
+| `shortcut-menu-sketch-long.png` | `c_shortcut_menus.htm` | `bys1467313901403.image` | 252×811 | 草图快捷菜单的**长版**：每项左侧图标 + 名称，底部 `More Dimensions`（子菜单箭头）与 `Customize Menu` |
+| `context-toolbar-customize-commands.png` | `t_Customizing_Context-Sensitive_Toolbars.htm` | `phs1467378138279.image` | 260×410 | Customize 对话框的 `Commands` 页：上方 `Buttons` 命令图标网格；下方 `Graphics Area` 框内是灰显的默认 context toolbar 按钮 |
+| `heads-up-view-toolbar-default.png` | `c_simplified_interface.htm` | `jzc1728486413600.image` | 338×20 | Default interface 的 Heads-up View toolbar：10 个图标 + 5 个下拉箭头，末尾为彩色球/铅笔、彩色球+场景底板、显示器三组 |
+| `heads-up-view-toolbar-simplified.png` | `c_simplified_interface.htm` | `oop1728486008898.image` | 337×19 | Simplified interface 的 Heads-up View toolbar：11 个图标簇 + 3 个下拉箭头；**没有** default 图的 appearance/scene/view settings 三组 |
+| `manager-pane-customize-tabs.png` | `WhatsNew/c_wn2026_ui_hide_show_manager_pane_tabs.htm` | `WhatsNew/jog1751302670093.image` | 640×360 | 2026 What's New：左侧 Manager Pane 页签右键自定义弹窗 `Customize Manager Pane Tabs`，两个并排状态（5 个页签复选框，DimXpertManager 可取消勾选） |
+
+同轮已看图但**未收录**的官方候选：
+
+- `lvm1467313836372.image`（252×261，草图快捷菜单短版）与 `bys` 成对；受 5 张上限取舍。
+- `edw1467378375044.image`（260×290，Customize 对话框 + 拖入 context toolbar 的绿色加号指针）；
+  未收录，正文已说明“默认按钮不可移除/重排、追加在默认按钮之后”。
+- `pku1713551885220.image`（500×180，188 帧）、`hfq1713552831872.image`（500×300，205 帧）、
+  `lbg1713553730369.image`（500×400，342 帧）：`swtutorialonline/c_tut_CommandManager.htm`
+  的官方**动画 GIF**，分别演示显示/隐藏 CommandManager、自定义 CommandManager、浮动/停靠。
+  它们是 GIF 不是 PNG，未纳入 manifest；本轮只读取其帧作为文字/菜单项旁证（见 §10.2）。
+- `jei1495479650491.image`（20×20，View Orientation flyout 小图标）、`pzo1467908860958.image`
+  （20×20，SmartMates 图标）等 20×20 级小图标；不是界面截图，未收。
+
+### 10.2 CommandManager：页签右键、自定义与顺序
+
+**官方文字**（2026 英文帮助）：
+
+- `c_commandmanager.htm`：
+  - "The CommandManager is a context-sensitive toolbar that dynamically updates based on the toolbar
+    you want to access. By default, it has toolbars embedded in it based on the document type."
+  - "When you click a tab below the CommandManager, it updates to show that toolbar."
+  - "To change the descriptions and size of the buttons, right-click in the CommandManager and
+    select or clear **Use Large Buttons with Text**." 同一选项也在 `Tools > Customize > Toolbars`。
+  - "Use Ctrl+Page Up and Ctrl+Page Down to scroll through the CommandManager tabs."
+  - 浮动："Drag the CommandManager by its tab. It becomes a separate floating window."；停靠图标
+    `Dock above` / `Dock left` / `Dock right`；"Double-click the floating CommandManager to revert
+    to the last docking position."
+  - 新建自定义页签："Right-click a CommandManager tab and click **Customize**." → "In the
+    CommandManager, right-click the **New Tab** that appears **to the right of the current tabs**
+    and click **Rename Tab**." → 输入名称 → `OK`。**新页签出现在现有页签右侧**，这是正文明确
+    给出的唯一页签插入顺序。
+  - 添加按钮："In the Customize dialog box, on the Commands tab, select a category that contains
+    tool buttons to add." "You can combine tool buttons from multiple categories on one custom
+    CommandManager tab." "Drag the buttons to the CommandManager tab." `OK`。
+  - 改按钮标签：右键按钮 → `Show Text`、`Text Below`、`Begin a Group`、`Delete`；清除
+    `Text Below` 时名称显示在按钮旁，勾选时显示在按钮下方。
+  - 显示/隐藏页签："Right-click a CommandManager tab and click **Tabs**. Select a tab to display
+    or clear a tab to hide the tab."
+  - `Enable CommandManager`：`Tools > Customize > Toolbars` 勾选，或右键窗口边框勾选。
+- `HIDD_CUSTOMIZE_TOOLBARS.htm`：
+  - `Reset to Defaults` 可 "Reset all options on the Toolbars tab to the factory defaults"、
+    "Reset the CommandManager to the factory defaults"、"Reset all customizations on all tabs to
+    the factory defaults"。
+  - `Enable CommandManager`、`Use large buttons with text`。
+  - `Lock CommandManager and toolbars`：已停靠时勾选后不能取消停靠，未停靠时勾选后不能停靠。
+  - `Quick Access Tools`：`Show in the Menu Bar` / `Show in the CommandManager`；后者把 Quick
+    Access Tools 放在 CommandManager 左侧；Quick Access Tools 不能关闭。
+- `t_smartmates_access.htm`：右键 CommandManager 选择 `Customize`；在 `Commands` 页选
+  `Assembly` 类别，把 SmartMates 拖到 Assembly CommandManager，`OK`。
+- `swtutorialonline/t_tut_weldments_parts.htm`：
+  "To add the Weldments tab to the CommandManager, right-click a tab in the CommandManager and
+  under **Tabs**, select Weldments from the list."
+- `swtutorialonline/c_tut_CommandManager.htm`：
+  - "The CommandManager appears at the top of the graphics window by default."
+  - 显示/隐藏：`right-click anywhere above the graphics area and select Enable CommandManager`；
+    其余正文为 "You can customize the CommandManager to meet your requirements." 与
+    "You can float and dock the CommandManager in various locations."（均配官方动画）。
+
+**教程动画帧的旁证（非 PNG，未收图）**：`hfq1713552831872.image` 的第 102 帧（500×300）可见
+CommandManager 页签右键菜单，条目为 `Enable CommandManager`（勾选）、`Use Large Buttons with
+Text`（勾选）、`Tabs ▸`、`Toolbars ▸`、`Customize...`；`Tabs` 子菜单可见 `Assembly`、
+`Layout`、`Sketch`、`Sketch Ink`、`Markup`、`Evaluate`、`Render Tools` 等带勾选项（子菜单
+可能被 500×300 画面截断，**不能视为完整列表**）。同页帧中装配文档页签可见
+`Assembly`、`Layout`、`Sketch`、`Evaluate`、`Lifecycle and Collaboration`。这些是 2026 官方
+教程动画画面，不是本轮新增图片；**未验证**动画帧与 2026 正式版 UI 的逐像素一致性。
+
+**Manager Pane 页签（左侧管理器窗格，非 CommandManager）**：
+
+- `c_management_panel.htm`：`Hiding and Showing Manager Pane Tabs` →
+  "Right-click any Manager Pane tab and click Customize. In the dialog box, specify the tabs to
+  hide or show."
+- 2026 What's New `c_wn2026_ui_hide_show_manager_pane_tabs.htm` 重复同一操作，并配新图
+  `manager-pane-customize-tabs.png`。图中弹窗标题为 `Customize Manager Pane Tabs`，复选框依次为
+  `FeatureManager Design Tree`、`PropertyManager`、`ConfigurationManager`、`DimXpertManager`、
+  `DisplayManager`；右图取消勾选 `DimXpertManager`。**这是左侧 Manager Pane，不是
+  CommandManager 页签**；只能作为“页签右键 → Customize → 复选显示/隐藏”的官方 2026 新图对照。
+
+**无 PNG 说明**：本轮没有找到 CommandManager 页签右键菜单或 Customize 对话框的官方 **PNG**
+截图；`c_commandmanager.htm` 的 5 张图仍是 §1/§9 已收的 2 张 + 3 个 29×29 docking 图标；
+`HIDD_CUSTOMIZE_TOOLBARS.htm` 只有 `kbv1484758290108`（20×20 Touch Mode 图标）与
+`lgh1470851264466`（20×20 Options flyout 图标）。因此“Enable CommandManager / Use Large
+Buttons with Text / Tabs / Toolbars / Customize...”右键菜单目前只有**教程 GIF 帧**旁证，未收 PNG。
+
+**页签顺序结论**：官方正文只明确（a）新自定义页签出现在现有页签**右侧**；（b）可用 `Tabs`
+勾选显示/隐藏；（c）`Ctrl+Page Up/Page Down` 滚动页签。**未找到**官方关于“拖动重排
+CommandManager 页签”或固定页签排序规则的文字；本节能确认的只有上述三点，不推断其它顺序。
+
+### 10.3 快捷菜单 / Context Toolbar：图标与自定义
+
+**官方文字**：
+
+- `c_shortcut_menus.htm`：右键位置为 model geometry、FeatureManager design tree、window
+  borders；快捷菜单包含 "A context toolbar of frequently used commands"、标题、用户自定义名称、
+  相关菜单项分组与自定义入口。默认显示短版；点击箭头显示含全部可用项的**长版**。可自定义：
+  "Hide and show menu items"、"Show all menu items"、"Reset menus to the system default"。
+  Sketch Entities flyout 使用紧凑网格以避免多余鼠标移动，可单击中键滚轮滚动。
+  该页 4 张图：`ydd1467313075618`（§8 已收的标注总图）、`puw1522078590940`（5×8 展开箭头）、
+  `lvm1467313836372`（短版）、`bys1467313901403`（长版，本轮收录）。
+- `c_context_toolbars.htm`：选中图形区或 FeatureManager 中的项时出现 context toolbar，工具是
+  以前快捷菜单项的子集；context toolbar 显示时右键可看附加菜单项；键盘 `Shift+F10` 或菜单键
+  打开快捷菜单，方向键导航，`Enter` 执行，`Esc` 关闭；context toolbar **单独**出现在图形区
+  （无快捷菜单）时不支持键盘导航。该页 2 张图 `iis1512585264348` / `xrz1512585589764` 已在
+  §9 看过、未收录。
+- `t_Customizing_Context-Sensitive_Toolbars.htm`：选中特征 → 右键 context toolbar →
+  `Customize`；对话框打开到 `Commands` 页；右侧 `Buttons` 区域下方出现一个框，显示默认
+  context toolbar 按钮为不可用（`the default context toolbar buttons shown as unavailable`）；
+  **不能移除或重排默认按钮**；框的标签说明它来自 FeatureManager design tree 还是 graphics
+  area；从类别把按钮拖入后，软件把按钮放在默认按钮**之后**；超过 8 个自动换到下一行；
+  拖出可移除已添加按钮；`OK`。
+- `HIDD_CUSTOMIZE_TOOLBARS.htm` 的 `Context toolbar` 选项：`Show on selection`、
+  `Show quick configurations`、`Show quick mates`、`Show flip alignment and lock rotation after
+  quick mates`、`Show in shortcut menu`。
+
+**截图测量**（PIL + `read_image`；原点左上，坐标为官方插图原图像素）：
+
+| 图 | 测量 |
+|---|---|
+| `shortcut-menu-sketch-long.png`（252×811，新） | 四边 1px 边框 `#838383`（(131,131,131)）；内部底 `#f7f7f7`（247,247,247）。图标列约 x=5–28，文字从 x≈38 开始；正文行按约 **24px** 等距排列，共 33 行文字带（y≈12–797）；长版底部可见 `More Dimensions`（带子菜单箭头）与 `Customize Menu`。看图逐项可见 `Box Selection`、`Lasso Selection`、`Select`、`Extend Entities`、`Redraw`、`Line`、`Corner Rectangle`、`Center Rectangle`、`3 Point Corner Rectangle`、`3 Point Center Rectangle`、`Parallelogram`、`Straight Slot`、`Centerpoint Straight Slot`、`3 Point Arc Slot`、`Centerpoint Arc Slot`、`Polygon`、`Circle`、`Perimeter Circle`、`Centerpoint Arc`、`Tangent Arc`、`3 Point Arc`、`Ellipse`、`Partial Ellipse`、`Parabola`、`Conic`、`Spline`、`Style Spline`、`Equation Driven Curve`、`Point`、`Centerline`、`Midpoint Line`。 |
+| `context-toolbar-customize-commands.png`（260×410，新） | 对话框局部，背景白；顶部 `Buttons` 标签下为约 7 列命令图标网格；下部 `Graphics Area` 框（约 y=300–400）内为灰显的默认 context toolbar 图标，框内图标被浅蓝（约 210,232,254）高亮/悬停；框标题 `Graphics Area` 与正文“标签说明来源是 graphics area 还是 FeatureManager”一致。 |
+
+**结论**：快捷菜单的图标列 + 文字标签、短版/长版切换、底部 `Customize Menu` 都有 2026 官方
+长版图直接展示；context toolbar 自定义的“默认按钮不可移除/重排、添加按钮追加在默认按钮后、
+超过 8 个换行”由正文明确规定，图 `phs` 展示 `Commands` 页与 `Graphics Area` 不可用默认项框。
+
+### 10.4 Heads-up View Toolbar：完整组与简化组
+
+**官方文字**：
+
+- `c_heads_up_view_toolbar.htm`（`c_heads_up_view_toolbar_display.htm` 为同正文别名）：
+  - "A transparent toolbar in each viewport provides all the common tools required for manipulating
+    the view."
+  - 自定义视图/相机视图出现在 `View Orientation` flyout；该 toolbar 取代与 reference triad
+    关联的 view pop-up menu。
+  - 自定义：`Tools > Customize` → `Toolbars` 页 → 勾选/清除 `View (Heads-Up)`；`Commands` 页
+    从类别拖按钮到 toolbar（正文建议搜索 `Flyout Toolbars` 与 `View` 类别）；**拖动按钮可重排**；
+    把按钮拖离 toolbar 可移除；也可用 `View > Toolbars > View (Heads-Up)` 显示/隐藏。
+  - 该页 2 张图：`pzf1467141930776`（373×20，§1 已收）与 `jei1495479650491`（20×20，View
+    Orientation flyout 小图标，未收）。
+- `c_simplified_interface.htm`：
+  - "For parts and assemblies, the Heads-up View toolbar contains tools to manipulate views. It
+    does not include appearances, scenes, or view settings."
+  - 表格两张图：Simplified interface = `oop1728486008898`（337×19，本轮收录）；
+    Default interface = `jzc1728486413600`（338×20，本轮收录）。
+- `t_assemblies_default_mate_types.htm`：
+  "To display temporary axes, expand **Hide/Show Items** (Heads-up View toolbar) and click
+  **View Temporary Axes**."（确认 Hide/Show Items 是 Heads-up 上的可展开按钮）
+- `t_changing_cartoon_settings.htm`：
+  "In the Heads-up View toolbar, expand **View Settings** and click RealView and Cartoon."
+- `c_cartoon_rendering_in_RealView.htm`：
+  "In the Heads-up View toolbar, expand **View Settings** and click RealView." / "…click Cartoon."
+
+**截图测量**（PIL + 看图）：
+
+| 图 | 测量 |
+|---|---|
+| `heads-up-view-toolbar-default.png`（338×20，新） | 透明底 PNG（RGBA）；按列聚类得到 **10 个图标簇 + 5 个下拉箭头**。图标簇 x≈(8–25)、(33–51)、(60–77)、(86–103)、(112–129)、(153–169)、(192–209)、(232–250)、(257–275)、(298–315)；箭头在 x≈(138–142)、(178–182)、(218–222)、(284–288)、(324–328)。末尾三个图标在图上分别呈“彩色球+铅笔”“彩色球+场景底板”“显示器”，对应正文提到的 appearances、scenes、view settings 三组；`View Settings` 的按钮名由 `t_changing_cartoon_settings.htm` 与 `c_cartoon_rendering_in_RealView.htm` 确认。看图还可见前部放大镜（适合/区域）、上一视图、剖面、视图定向、显示样式、眼睛（Hide/Show）。 |
+| `heads-up-view-toolbar-simplified.png`（337×19，新） | 透明底 PNG（RGBA）；**11 个图标簇 + 3 个下拉箭头**。图标簇 x≈(4–22)、(33–44)、(56–74)、(81–99)、(108–125)、(133–151)、(160–177)、(201–217)、(240–257)、(266–283)、(306–323)；箭头在 x≈(186–190)、(226–230)、(292–296)。图像中没有 default 图末尾的彩色球/铅笔、彩色球+场景底板、显示器三组，与正文“不包含 appearances, scenes, or view settings”一致。 |
+| `heads-up-view-toolbar.png`（373×20，§1 旧图，复述） | 按列聚类得到 11 个图标簇 + 5 个下拉箭头；比 default 34px 版多出 `View Annotation` 类图标（看图：闪电+字母 A）；与 §9 的 CommandManager 图同属官方插图但不能互推文档类型/默认按钮集。 |
+
+**结论**：2026 官方明确把 Heads-up 分成 Default 与 Simplified 两种；Simplified 对零件/装配
+不含 appearances、scenes、view settings。Default 图的末尾三组在图像上与正文三词对应；
+`Hide/Show Items` 与 `View Settings` 均可展开，且各自有独立页面正文佐证。Heads-up 的按钮
+可拖入、拖出、重排；`View (Heads-Up)` 可整体显示/隐藏。官方未给出像素规范，上表尺寸仅作
+内部设计对齐。
+
+**未验证 / 无图**：
+
+- `c_heads_up_view_toolbar.htm` 正文没有逐一列出全部按钮的官方名称；`Hide/Show Items` 与
+  `View Settings` 由其它页面确认；**appearance / scene 两个按钮的精确官方名称**（例如是否带
+  `Edit` 前缀）未在已读 2026 页面正文中确认，图上只按图标语义与 `appearances, scenes` 文字对应，
+  标为未验证。
+- 旧图 `heads-up-view-toolbar.png`（373×20）与 default 图（338×20）图标集不同（文档类型/上下文
+  不同）；不能把任一图当作“所有文档类型的唯一完整按钮列表”。
+- 未找到 `c_heads-up_view_toolbar.htm` 之外的独立 Heads-up 完整组带文字标注截图；本轮的
+  default/simplified 条带本身无文字标签。
+
+### 10.5 对后续轮次的参考要点（只写建议，本轮不改源码）
+
+以下均为参考对照后的后续行动建议，**不是本轮实现，也不是已验收结论**：
+
+1. CommandManager 页签右键菜单：官方教程动画可见 `Enable CommandManager`、
+   `Use Large Buttons with Text`、`Tabs ▸`（带复选）、`Toolbars ▸`、`Customize...`；正文流程为
+   `Customize → New Tab（出现在现有页签右侧）→ Rename Tab`、`Tabs` 显示/隐藏、`Commands`
+   拖入按钮，以及 `Reset CommandManager to factory defaults`。后续实现应把页签右键菜单与
+   模型/树右键菜单分开建模；没有实现的入口显式 pending/禁用。
+2. 快捷菜单/context toolbar：快捷菜单是“context toolbar + 标题 + 分组 + Customize Menu”；
+   短版默认、可展开长版；context toolbar 默认按钮不可移除/重排，新按钮追加在后，>8 个换行，
+   对话框明确标注来源（graphics area / FeatureManager）。这可以作为后续右键菜单与自定义
+   面板的官方参照。
+3. Heads-up：Default 与 Simplified 的按钮集不同（Simplified 无 appearance/scene/view
+   settings）；`Hide/Show Items` 与 `View Settings` 是可展开 flyout；toolbar 支持 `View
+   (Heads-Up)` 整体开关、拖入/拖出/重排按钮。若后续实现 Heads-up，应保留这些语义，不要用
+   同一套固定按钮冒充两种界面。
+4. 页签顺序：只按官方已确认的“新自定义页签位于现有页签右侧”与 `Tabs` 显隐、`Ctrl+Page
+   Up/Down` 滚动建模；**不要**把“可拖动重排页签”写成官方行为（未找到依据）。
+5. 2026 Manager Pane 图（`manager-pane-customize-tabs.png`）展示的是左侧管理器页签复选弹窗，
+   不是 CommandManager；后续若参考该弹窗，应注明其目标对象是 Manager Pane。
+
+### 10.6 证据分类与未验证
+
+**来自官方帮助正文（2026 英文）**：§10.2–§10.4 引用的所有行为（CommandManager 的右键
+`Use Large Buttons with Text` / `Customize` / `Tabs` / `New Tab` 右侧插入 / `Rename Tab` /
+`Commands` 拖放 / `Enable CommandManager` / 浮动停靠 / `Ctrl+Page Up/Down`；
+`HIDD_CUSTOMIZE_TOOLBARS` 的 Reset / Lock / Quick Access 位置；`t_smartmates_access` 的
+右键 CommandManager → Customize；`t_tut_weldments_parts` 的右键页签 → Tabs；
+`c_shortcut_menus` 的短/长版与 Customize；`c_context_toolbars` 的键盘访问；context toolbar
+自定义的默认按钮不可移除/重排、追加在后、>8 换行；Heads-up 的透明 toolbar / 自定义 / 重排 /
+`View (Heads-Up)` 开关、`Hide/Show Items` 与 `View Settings` flyout；Simplified 不含
+appearances/scenes/view settings；Manager Pane 页签隐藏/显示）。
+
+**来自截图/动画帧（必须按图复现）**：§10.1–§10.4 的所有尺寸、行距、图标簇坐标、颜色、
+页签/弹窗布局、菜单条目；`bys`/`phs`/`jzc`/`oop`/`jog` 的测量可复现断言见
+`docs/validation-mechanical-ui-r14-reference.md`。教程 GIF 帧仅作旁证，**未纳入 manifest**。
+
+**未验证 / NOT RUN**：
+
+- 未运行 `cargo test` / `cargo build` / `cargo check` / `npm test` / `npm run build` / 任何应用；
+  没有本机应用界面/GPU/像素验收结论。
+- 没有 CommandManager 页签右键菜单或 Customize 对话框的官方 2026 **PNG**；只有教程 GIF
+  帧（`hfq1713552831872.image` 等），未收图。
+- 2026 普通帮助中 `c_customizing_commandmanager.htm`、`c_context_menus.htm`、
+  `c_heads-up_view_toolbar.htm`（连字符版）、`t_using_heads-up_view_toolbar.htm`、
+  `c_view_orientation_dialog.htm`、`c_hide_show_items.htm`、`c_commandmanager_tabs.htm`、
+  `t_ordering_commandmanager_tabs.htm` 等候选页返回 `This page cannot be found`（HTTP 200 但
+  `helpContentData` 为 ErrorTitle/ErrorMessage）；未采用。
+- 未找到官方“拖动重排 CommandManager 页签”的文字或图；未验证页签排序规则。
+- 未验证 Heads-up 的 appearance/scene 按钮精确官方名称（正文只以 `appearances, scenes, or
+  view settings` 成组提及）；未验证不同文档类型/DPI 下的图标集差异。
+- `manager-pane-customize-tabs.png` 是 Manager Pane 页签弹窗，不是 CommandManager 页签菜单。
+- 未核对当前机械域实现与这些官方行为的逐项差异；§10.5 只是后续建议。
+
+### 10.7 机器可读新增
+
+- `docs/reference/solidworks-2026/manifest.json`：末尾追加 5 条（本地文件、官方图片 URL、
+  帮助页 URL、标题、日期、尺寸、格式、SHA-256、bytes），共 **29 条**；原有 24 条字段未改。
+- 本轮未修改 `docs/reference/solidworks-2026/ui-spec.json`。
+- `docs/validation-mechanical-ui-r14-reference.md`：本轮采集/测量/失败页/未运行记录。
