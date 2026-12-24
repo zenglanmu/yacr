@@ -6,7 +6,9 @@
  * CAD carriers; the bar itself is pointer-transparent and only its own buttons
  * accept input. The top inset clears the domain switcher chip, and the right
  * edge keeps the bar clear of the orientation cube, which sits left of the
- * navigation rail. */
+ * navigation rail. The 34px width and 20px icons match the reference Task Pane
+ * icon strip, whose tab band runs x=0..33 with 20x20 icons; the 2px gap keeps
+ * the tab pitch at about 30px, matching the reference bands. */
 :root[data-domain="mechanical"] .sw-taskpane {
   position: absolute;
   top: 56px;
@@ -15,8 +17,8 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 1px;
-  width: 30px;
+  gap: 2px;
+  width: 34px;
   max-width: 100%;
   max-height: calc(100% - 56px);
   padding: 2px;

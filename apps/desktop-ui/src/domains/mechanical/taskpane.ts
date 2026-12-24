@@ -1,11 +1,12 @@
 // The mechanical Task Pane's data and action model.
 //
-// A narrow icon bar on the graphics area's right edge lists four real entries
+// A narrow icon bar on the graphics area's right edge lists six real entries
 // that already exist in this build. It adds no command: the three manager
 // entries switch the shared manager store and reveal the manager tray, and the
-// file-info entry forwards to the shared shell action that owns its palette.
-// Active state is derived from the manager store only; the file-info entry has
-// no manager and therefore never reports an active state.
+// parameters, file-info and options entries forward to the shared shell actions
+// that own their palettes/dialogs. Active state is derived from the manager
+// store only; action entries have no manager and therefore never report an
+// active state.
 //
 // Pure data plus the store transitions, so the contract test can call the same
 // actions without rendering React or touching a host.
@@ -14,8 +15,14 @@ import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { focusTrayPanel, setTrayHidden } from '../store.ts';
 import { setMechanicalManager } from './manager-store.ts';
 
-/** The four real Task Pane entries, in top-to-bottom order. */
-export type TaskPaneEntryId = 'view_palette' | 'appearance' | 'properties' | 'fileinfo';
+/** The six real Task Pane entries, in top-to-bottom order. */
+export type TaskPaneEntryId =
+  | 'view_palette'
+  | 'appearance'
+  | 'properties'
+  | 'parameters'
+  | 'fileinfo'
+  | 'options';
 
 /** Whether an entry selects a manager panel or forwards a shell action. */
 export type TaskPaneEntryKind = 'manager' | 'action';
@@ -31,7 +38,9 @@ export const MECHANICAL_TASKPANE_ENTRIES: readonly TaskPaneEntry[] = Object.free
   { id: 'view_palette', kind: 'manager', labelKey: 'drawing.panel.view_palette', icon: 'drawing' },
   { id: 'appearance', kind: 'manager', labelKey: 'mechanical.manager.appearance', icon: 'palette' },
   { id: 'properties', kind: 'manager', labelKey: 'properties.panel', icon: 'properties' },
+  { id: 'parameters', kind: 'action', labelKey: 'parameters.open', icon: 'properties' },
   { id: 'fileinfo', kind: 'action', labelKey: 'fileinfo.title', icon: 'info' },
+  { id: 'options', kind: 'action', labelKey: 'file.options', icon: 'settings' },
 ]);
 
 /** The manager panel whose activity lights one entry. */
@@ -58,7 +67,8 @@ export interface TaskPaneShell {
  *
  * The view palette switches the manager strip to its drawing tab and asks the
  * tray to show and open the palette; appearance and properties only switch the
- * manager and reveal the tray. File info stays on the shared shell action.
+ * manager and reveal the tray. Parameters, file info and options stay on their
+ * shared shell actions.
  */
 export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): void {
   switch (id) {
@@ -74,8 +84,14 @@ export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): voi
       setMechanicalManager('mechanical.properties');
       setTrayHidden(false);
       return;
+    case 'parameters':
+      shell.runAction(SHELL_ACTIONS.parameters);
+      return;
     case 'fileinfo':
       shell.runAction(SHELL_ACTIONS.fileinfo);
+      return;
+    case 'options':
+      shell.runAction(SHELL_ACTIONS.options);
       return;
   }
 }
