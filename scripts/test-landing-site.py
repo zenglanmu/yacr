@@ -28,9 +28,9 @@ HEADERS = LANDING / "_headers"
 
 RELEASE = "v0.1.27"
 GITHUB_BASE = "https://github.com/zenglanmu/yacr/releases/download/v0.1.27/"
-# No R2 mirror for v0.1.27 yet: the committed manifest falls back to the GitHub
-# Release until `site.yml` rewrites cdnBase (see the handoff entry).
-CDN_BASE = None
+# v0.1.27 is mirrored to the R2 bucket custom domain by the Landing site
+# workflow; the committed manifest carries the same base as the deployed page.
+CDN_BASE = "https://dl-yacr.snakeheartgo.top/releases/v0.1.27"
 KNOWN_ASSETS = {
     "linux": ("yacr-0.1.27-linux-x86_64.flatpak", 146950712),
     "windows": ("yacr-0.1.27-windows-x86_64.zip", 133697064),

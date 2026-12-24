@@ -1,6 +1,6 @@
 {
   "release": "v0.1.27",
-  "cdnBase": null,
+  "cdnBase": "https://dl-yacr.snakeheartgo.top/releases/v0.1.27",
   "githubBase": "https://github.com/zenglanmu/yacr/releases/download/v0.1.27/",
   "assets": {
     "linux": {
