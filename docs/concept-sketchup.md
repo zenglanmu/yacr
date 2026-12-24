@@ -1124,3 +1124,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   焦点/键盘/派生/命令抽到 `useModelInfoDialog.ts`（204 行）；`ConceptHelpDialog.tsx`
   380→212 行，状态/搜索/分类/条目键盘/运行工具抽到 `useConceptHelpDialog.ts`
   （231 行）；Units/Help 窗口 JSX/导出/行为保持。
+
+### 6.78 第七十九轮（2026-12-24）
+
+- **Preferences > Drawing 环绕极点模式**：Pointer & Navigation 新增真实 `orbitPoleMode`
+  select（clamp/free/roll，复用 Options 文案）；严格 snapshot 读取、缺失禁用不猜默认、
+  仅变化写/回读确认/失败取消/Reset 保留；无新 host/IPC/存储/i18n/CSS；真实 Linux 合成
+  截图显示“三维旋转极点行为”下拉当前“1-保持视图…”。
