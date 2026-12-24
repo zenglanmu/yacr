@@ -1109,3 +1109,11 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `ConceptShortcutsPage.tsx` 448→318 行，命令列表/侧栏抽到
   `ShortcutsCommandList.tsx`（51 行）、`ShortcutsSidePanel.tsx`（208 行）；窗口/页面/
   DOM/导出与行为保持。
+
+### 6.76 第七十七轮（2026-12-24）
+
+- **Preferences > Files 引用路径类型（refPathType）**：host 新增 `RefPathType` 设置 key/
+  `cad_set_setting` 支持/持久化回滚/`HostSettings`/`CadSettings` 快照字段；Files 页新增
+  真实下拉（full/relative/none），严格 snapshot 读取、缺失禁用不猜、仅变化写入/回读
+  确认/失败取消/Reset 保留；i18n +5；Rust 定向测试 6+10+2 passed，真实 Linux 合成截图
+  显示“引用路径类型：相对路径”及 help。
