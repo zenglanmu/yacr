@@ -169,8 +169,9 @@ jobs:
     env:
       # The `solidcore` kernel release unit (-C linker-plugin-lto,
       # codegen-units=1) peaks at >6 GiB RSS per rustc; unbounded parallel jobs
-      # on a cold cache exhaust the hosted runner's memory and the step is
-      # killed with SIGTERM (exit 143). Two jobs keep the peak within budget.
+      # on a cold cache exhaust the hosted runner's memory and the runner is
+      # killed (SIGTERM, exit 143 / lost communication). The release build step
+      # lowers this to one job; contract-test steps keep two.
       CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@v4
@@ -206,7 +207,10 @@ jobs:
           npm run build
       - name: Build the release host (embedded UI)
         # `tauri::generate_context!` embeds `apps/desktop-ui/dist`, so the
-        # frontend build above must finish first.
+        # frontend build above must finish first. One cargo job keeps the
+        # release rustc peak (solidcore LTO) inside the hosted runner's memory.
+        env:
+          CARGO_BUILD_JOBS: "1"
         run: cargo build --release -p app-linux --bin yacr --features tauri/custom-protocol --locked
       - name: Host render contract tests (size authority + composition backend)
         # These run on Linux for every target's pure rules: the GTK host's

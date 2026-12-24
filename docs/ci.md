@@ -67,7 +67,7 @@
 | Job | Workflow | Runner | 门禁 |
 |---|---|---|---|
 | `core-quality` | core.yml | `ubuntu-latest` | fmt + clippy(exclude android/web) + 架构/fixture/workflow/迁移契约 + **代码文件 ≤1000 行**（`check-file-size.py`）+ **文件名禁止 `part<数字>` 拆分段**（`check-file-naming.py` + 自测 `test-check-file-naming.py`）+ **命令名/别名文档一致性**（`check-command-docs.py` + 自测 `test-check-command-docs.py`）+ 全目标 debug 编译；并安装 GTK/WebKitGTK 前置 + 构建 React 前端（`npm test`/`npm run build`） |
-| `linux-host-smoke` | core.yml | `ubuntu-latest` | 真实 GTK/Wayland `native-below` 宿主在 **Weston headless + 软件 Vulkan（lavapipe）** 下打开 fixture；`scripts/host-smoke-check.py` 拒绝 `cad present failed` / `refusing to stretch` / 纹理与 surface 尺寸不一致 / 零帧 / 非 `current_scene` 帧，并跑尺寸权威与 DirectComposition 的纯契约测试。**仅呈现/几何证据**，不是 GPU/像素/性能/真机验收 |
+| `linux-host-smoke` | core.yml | `ubuntu-latest` | 真实 GTK/Wayland `native-below` 宿主在 **Weston headless + 软件 Vulkan（lavapipe）** 下打开 fixture；`scripts/host-smoke-check.py` 拒绝 `cad present failed` / `refusing to stretch` / 纹理与 surface 尺寸不一致 / 零帧 / 非 `current_scene` 帧，并跑尺寸权威与 DirectComposition 的纯契约测试。release 宿主构建步骤用 `CARGO_BUILD_JOBS=1`（solidcore LTO 单 rustc 峰值 >6 GiB，并行会把托管 runner 打到 SIGTERM/失联）。**仅呈现/几何证据**，不是 GPU/像素/性能/真机验收 |
 | `wasm-check` | core.yml | `ubuntu-latest` | 全 workspace wasm `--lib` 检查 + 单独 `app-web` 检查 |
 | `i18n-contracts` | core.yml | `ubuntu-latest` | `python3 scripts/check-i18n.py`（双语目录 / key / 占位符 / Rust + React 静态 key / 硬编码 CJK 扫描） |
 | `shader-validation` | build.yml | `ubuntu-latest` | 离线 WGSL 解析/校验（naga，无需 GPU），失败红灯 |
