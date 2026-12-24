@@ -1,6 +1,6 @@
 // The selected FeatureManager feature row's floating context toolbar.
 //
-// The row's right-click menu already owns five real actions. This component is
+// The row's right-click menu already owns six real actions. This component is
 // a compact horizontal presentation of that same model beside the selected row
 // (SolidWorks' context toolbar): every icon, key and enabled rule comes from
 // `buildFeatureMenu`, and a click runs through the tree's existing dispatch
@@ -47,7 +47,7 @@ export interface FeatureContextToolbarProps {
   /** Run one menu item for this row through the tree's existing dispatch. */
   readonly onRun: (item: ContextMenuItem, row: MechanicalRow) => void;
   /**
-   * Open the row's shared feature menu (the same five-item right-click menu)
+   * Open the row's shared feature menu (the same six-item right-click menu)
    * beside the More button. The tree owns the menu state and its one dispatch
    * path; this component never builds or opens a menu of its own.
    */

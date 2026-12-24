@@ -1,7 +1,7 @@
 // Pure helpers for the FeatureManager selected-row context toolbar.
 //
 // The toolbar is a second presentation of the feature row's shortcut menu, so
-// its items come from `buildFeatureMenu` and nothing else: same five actions,
+// its items come from `buildFeatureMenu` and nothing else: same six actions,
 // same order, same icons, same keys and same enabled/command rules. This module
 // adds only the facts the floating presentation needs — which selected row
 // qualifies (a feature row) and where a compact horizontal toolbar fits beside

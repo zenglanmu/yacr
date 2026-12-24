@@ -1,9 +1,10 @@
 // The FeatureManager feature row shortcut menu contract.
 //
-// The menu is the four commands this build already owns (suppress, unsuppress,
-// rollback, roll-forward) plus the chrome-local `feature.edit` item. Every item
-// is always present with a stable id; a row without a usable order disables all
-// five and carries no command. This suite is pure: no DOM, no React, no host.
+// The menu is the five commands this build already owns (suppress, unsuppress,
+// rollback, roll-forward, delete) plus the chrome-local `feature.edit` item.
+// Every item is always present with a stable id; a row without a usable order
+// disables all six and carries no command. This suite is pure: no DOM, no React,
+// no host.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -13,7 +14,7 @@ import {
   featureMenuCommand,
 } from '../src/domains/mechanical/feature-menu.ts';
 import { featureToolbarItems } from '../src/domains/mechanical/feature-toolbar.ts';
-import { readModule } from './helpers.ts';
+import { readCatalog, readModule } from './helpers.ts';
 
 const ICONS = Object.freeze({
   [FEATURE_MENU_ITEMS.suppress]: 'eyeOff',
@@ -21,6 +22,7 @@ const ICONS = Object.freeze({
   [FEATURE_MENU_ITEMS.rollback]: 'undo',
   [FEATURE_MENU_ITEMS.rollforward]: 'redo',
   [FEATURE_MENU_ITEMS.edit]: 'pencil',
+  [FEATURE_MENU_ITEMS.delete]: 'trash',
 });
 
 /** Build one mechanical row, defaulting to an applied EXTRUDE at order 2. */
@@ -55,7 +57,7 @@ function stripComments(source) {
     .replace(/^\s*\/\/.*$/gm, '');
 }
 
-test('an applied feature offers suppress, rollback and roll-forward', () => {
+test('an applied feature offers suppress, rollback, roll-forward and delete', () => {
   const menu = buildFeatureMenu(row({ status: 'applied', order: 2 }));
 
   const suppress = itemById(menu, FEATURE_MENU_ITEMS.suppress);
@@ -72,6 +74,10 @@ test('an applied feature offers suppress, rollback and roll-forward', () => {
   const rollforward = itemById(menu, FEATURE_MENU_ITEMS.rollforward);
   assert.equal(rollforward.enabled, true);
   assert.equal(rollforward.command, 'ROLLFORWARD');
+
+  const remove = itemById(menu, FEATURE_MENU_ITEMS.delete);
+  assert.equal(remove.enabled, true);
+  assert.equal(remove.command, 'FEATUREDELETE 2');
 });
 
 test('a suppressed feature offers unsuppress and disables suppress', () => {
@@ -83,6 +89,10 @@ test('a suppressed feature offers unsuppress and disables suppress', () => {
   const unsuppress = itemById(menu, FEATURE_MENU_ITEMS.unsuppress);
   assert.equal(unsuppress.enabled, true);
   assert.equal(unsuppress.command, 'FEATUREUNSUPPRESS 2');
+
+  const remove = itemById(menu, FEATURE_MENU_ITEMS.delete);
+  assert.equal(remove.enabled, true);
+  assert.equal(remove.command, 'FEATUREDELETE 2');
 });
 
 test('a row without a usable order disables every item and carries no command', () => {
@@ -108,6 +118,7 @@ test('every item id is stable and the section id is feature', () => {
       'feature.rollback',
       'feature.rollforward',
       'feature.edit',
+      'feature.delete',
     ],
   );
   assert.deepEqual(FEATURE_MENU_ITEMS, {
@@ -116,6 +127,7 @@ test('every item id is stable and the section id is feature', () => {
     rollback: 'feature.rollback',
     rollforward: 'feature.rollforward',
     edit: 'feature.edit',
+    delete: 'feature.delete',
   });
 });
 
@@ -138,6 +150,25 @@ test('edit is enabled only for a usable order and never carries a command', () =
   assert.equal(itemById(buildFeatureMenu(row({ order: 2.5 })), FEATURE_MENU_ITEMS.edit).enabled, false);
 });
 
+test('delete is enabled only for a usable order and builds the exact command', () => {
+  const applied = itemById(buildFeatureMenu(row({ order: 2 })), FEATURE_MENU_ITEMS.delete);
+  assert.equal(applied.id, 'feature.delete');
+  assert.equal(applied.enabled, true);
+  assert.equal(applied.command, 'FEATUREDELETE 2');
+  assert.equal(applied.icon, 'trash');
+
+  const zero = itemById(buildFeatureMenu(row({ order: 0 })), FEATURE_MENU_ITEMS.delete);
+  assert.equal(zero.enabled, true);
+  assert.equal(zero.command, 'FEATUREDELETE 0');
+
+  for (const order of [null, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const item = itemById(buildFeatureMenu(row({ order })), FEATURE_MENU_ITEMS.delete);
+    assert.equal(item.enabled, false, `order ${String(order)} is not addressable`);
+    assert.equal(item.command, null, `order ${String(order)} never coerces a command`);
+    assert.equal(item.icon, 'trash');
+  }
+});
+
 test('featureMenuCommand returns the command only for an enabled item', () => {
   const applied = row({ status: 'applied', order: 2 });
   assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.suppress, applied), 'FEATURESUPPRESS 2');
@@ -145,12 +176,18 @@ test('featureMenuCommand returns the command only for an enabled item', () => {
   assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.rollback, applied), 'ROLLBACK 2');
   assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.rollforward, applied), 'ROLLFORWARD');
   assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.edit, applied), null);
+  assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.delete, applied), 'FEATUREDELETE 2');
+  assert.equal(
+    featureMenuCommand(FEATURE_MENU_ITEMS.delete, row({ status: 'suppressed', order: 2 })),
+    'FEATUREDELETE 2',
+    'suppressing a feature does not suppress deleting it',
+  );
 
   const body = row({ kind: 'body', order: null, status: 'ready' });
   for (const id of Object.values(FEATURE_MENU_ITEMS)) {
     assert.equal(featureMenuCommand(id, body), null);
   }
-  assert.equal(featureMenuCommand('feature.delete', applied), null);
+  assert.equal(featureMenuCommand('feature.rename', applied), null);
 });
 
 test('every row carries its fixed icon and keeps its id, key, command and enabled facts', () => {
@@ -162,6 +199,7 @@ test('every row carries its fixed icon and keeps its id, key, command and enable
     ['feature.rollback', 'undo'],
     ['feature.rollforward', 'redo'],
     ['feature.edit', 'pencil'],
+    ['feature.delete', 'trash'],
   ]);
   assert.deepEqual(itemsOf(menu).map(item => [item.id, item.key, item.command, item.enabled]), [
     ['feature.suppress', 'mechanical.tree.suppress', 'FEATURESUPPRESS 2', true],
@@ -169,6 +207,7 @@ test('every row carries its fixed icon and keeps its id, key, command and enable
     ['feature.rollback', 'mechanical.tree.rollback', 'ROLLBACK 2', true],
     ['feature.rollforward', 'mechanical.tree.rollforward', 'ROLLFORWARD', true],
     ['feature.edit', 'mechanical.tree.menu.edit_feature', null, true],
+    ['feature.delete', 'feature.ops.delete', 'FEATUREDELETE 2', true],
   ]);
 });
 
@@ -189,6 +228,7 @@ test('disabled rows keep their icon and the suppressed state still swaps suppres
 
 test('the menu adds icons only: no new keys, commands, IPC, storage or class surface', async () => {
   const source = await readModule('domains/mechanical/feature-menu.ts');
+  const [zh, en] = await Promise.all([readCatalog('zh-CN'), readCatalog('en')]);
 
   assert.deepEqual(
     itemsOf(buildFeatureMenu(row())).map(item => item.key),
@@ -198,12 +238,16 @@ test('the menu adds icons only: no new keys, commands, IPC, storage or class sur
       'mechanical.tree.rollback',
       'mechanical.tree.rollforward',
       'mechanical.tree.menu.edit_feature',
+      'feature.ops.delete',
     ],
   );
-  // The five names are the established shared icon ids, nothing else.
+  // Delete reuses the existing Feature Ops label, not a new catalog entry.
+  assert.equal(zh['feature.ops.delete'], '删除特征');
+  assert.equal(en['feature.ops.delete'], 'Delete feature');
+  // The six names are the established shared icon ids, nothing else.
   assert.deepEqual(
     itemsOf(buildFeatureMenu(row())).map(item => item.icon).sort(),
-    ['eye', 'eyeOff', 'pencil', 'redo', 'undo'],
+    ['eye', 'eyeOff', 'pencil', 'redo', 'trash', 'undo'],
   );
   // Commands still come from the tree helpers; no literal command was added.
   assert.equal(/command:\s*['"`]/.test(source), false, 'no literal command on any row');
@@ -211,11 +255,11 @@ test('the menu adds icons only: no new keys, commands, IPC, storage or class sur
   assert.equal(/invoke|@tauri-apps|localStorage|sessionStorage|fetch\(|className|classList/.test(source), false);
 });
 
-test('the floating feature toolbar reuses the menu five items unchanged', async () => {
+test('the floating feature toolbar reuses the menu six items unchanged', async () => {
   const applied = row({ status: 'applied', order: 2 });
   const items = featureToolbarItems(applied);
 
-  assert.equal(items.length, 5, 'More is not a sixth action');
+  assert.equal(items.length, 6, 'More is not a seventh action');
   assert.deepEqual(items, itemsOf(buildFeatureMenu(applied)), 'same ids, keys, icons, commands and order');
   assert.deepEqual(
     items.map(item => [item.id, item.icon, item.key, item.enabled]),
@@ -225,6 +269,7 @@ test('the floating feature toolbar reuses the menu five items unchanged', async 
       ['feature.rollback', 'undo', 'mechanical.tree.rollback', true],
       ['feature.rollforward', 'redo', 'mechanical.tree.rollforward', true],
       ['feature.edit', 'pencil', 'mechanical.tree.menu.edit_feature', true],
+      ['feature.delete', 'trash', 'feature.ops.delete', true],
     ],
   );
 
@@ -238,13 +283,13 @@ test('the floating feature toolbar reuses the menu five items unchanged', async 
   assert.ok(toolbar.includes('<Icon name="chevronDown" size={14} />'));
 });
 
-test('the More entry opens the same five-item menu without a second dispatch path', async () => {
+test('the More entry opens the same six-item menu without a second dispatch path', async () => {
   const tree = await readModule('domains/mechanical/MechanicalTree.tsx');
   const toolbar = await readModule('domains/mechanical/FeatureContextToolbar.tsx');
 
-  // More renders the existing feature menu (five items, one builder) through
+  // More renders the existing feature menu (six items, one builder) through
   // the tree's existing menu state and dispatch; it adds no item or command.
-  assert.equal(itemsOf(buildFeatureMenu(row())).length, 5);
+  assert.equal(itemsOf(buildFeatureMenu(row())).length, 6);
   assert.ok(tree.includes('const openFeatureMenuFromToolbar = (row: MechanicalRow, anchor: FeatureToolbarMenuAnchor) => {'));
   assert.ok(tree.includes('setMenu({ row, x: anchor.x, y: anchor.y });'));
   assert.ok(tree.includes('onMore={openFeatureMenuFromToolbar}'));
@@ -275,4 +320,46 @@ test('the More entry opens the same five-item menu without a second dispatch pat
   );
   assert.equal(/invoke\(|cad_command/.test(cleanToolbar), false, 'the toolbar adds no host call');
   assert.equal(/command:\s*['"`]/.test(cleanToolbar), false, 'the toolbar adds no literal command');
+});
+
+test('delete dispatches through the one shared command funnel with no new branch', async () => {
+  const tree = await readModule('domains/mechanical/MechanicalTree.tsx');
+  const menu = await readModule('domains/mechanical/feature-menu.ts');
+
+  // The menu exports the delete id and builds its command with the existing
+  // `FEATUREDELETE` builder; it does not open a second host path.
+  const applied = row({ status: 'applied', order: 2 });
+  assert.equal(featureMenuCommand(FEATURE_MENU_ITEMS.delete, applied), 'FEATUREDELETE 2');
+  assert.equal(
+    featureMenuCommand(FEATURE_MENU_ITEMS.delete, row({ status: 'applied', order: null })),
+    null,
+    'a disabled delete item cannot be coerced into a command',
+  );
+  assert.ok(menu.includes("import { featureDeleteCommand } from './feature-ops.ts';"));
+  assert.ok(menu.includes('const deleteCommand = order === null ? null : featureDeleteCommand(order);'));
+
+  // Neither the right-click menu nor the toolbar handler special-cases delete:
+  // both fall through `runFeatureCommand`, which resolves the id through
+  // `featureMenuCommand` and invokes the one shared `cad_command` funnel.
+  assert.equal(tree.includes('FEATURE_MENU_ITEMS.delete'), false, 'no delete-only branch in the tree');
+  assert.equal(tree.includes('FEATUREDELETE'), false, 'no literal delete command in the tree');
+  const commandAt = tree.indexOf('const runFeatureCommand');
+  const toolbarAt = tree.indexOf('const runFeatureToolbarItem', commandAt);
+  const command = tree.slice(commandAt, toolbarAt);
+  assert.ok(command.includes('const command = featureMenuCommand(item.id, row);'));
+  assert.ok(command.includes("invoke('cad_command', { command })"));
+  const toolbarAtNow = tree.indexOf('const runFeatureToolbarItem');
+  const rollbackAt = tree.indexOf('const dispatchRollbackCommand', toolbarAtNow);
+  const toolbar = tree.slice(toolbarAtNow, rollbackAt);
+  assert.doesNotMatch(toolbar, /FEATURE_MENU_ITEMS\.delete|FEATUREDELETE/);
+  assert.ok(toolbar.includes('await runFeatureCommand(item, row);'));
+
+  const commands = [...new Set([...tree.matchAll(/invoke\('([^']+)'/g)].map(match => match[1]))].sort();
+  assert.deepEqual(commands, ['cad_command', 'cad_select_entities'], 'no new IPC command');
+});
+
+test('the feature menu stays under the code-file ceiling', async () => {
+  const text = await readModule('domains/mechanical/feature-menu.ts');
+  const lines = text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+  assert.ok(lines > 0 && lines <= 1000, `feature-menu.ts is ${lines} lines`);
 });

@@ -1,7 +1,7 @@
 // The FeatureManager selected-row floating context toolbar.
 //
 // The toolbar is a compact presentation of the feature row's existing shortcut
-// menu: five real actions, same icons, keys, enabled rules and commands. These
+// menu: six real actions, same icons, keys, enabled rules and commands. These
 // tests pin the pure placement/selection helpers, the component's portal and
 // positioning contract, the tree wiring and the no-new-command/IPC/storage/i18n
 // boundary. They read shipped source text and import the pure helpers only; no
@@ -81,7 +81,7 @@ function stripComments(source) {
     .replace(/^\s*\/\/.*$/gm, '');
 }
 
-test('the toolbar offers the feature menu five actions in menu order with the same facts', () => {
+test('the toolbar offers the feature menu six actions in menu order with the same facts', () => {
   const applied = row({ status: 'applied', order: 2 });
   const items = featureToolbarItems(applied);
 
@@ -93,17 +93,29 @@ test('the toolbar offers the feature menu five actions in menu order with the sa
       ['feature.rollback', 'mechanical.tree.rollback', 'undo', 'ROLLBACK 2', true],
       ['feature.rollforward', 'mechanical.tree.rollforward', 'redo', 'ROLLFORWARD', true],
       ['feature.edit', 'mechanical.tree.menu.edit_feature', 'pencil', null, true],
+      ['feature.delete', 'feature.ops.delete', 'trash', 'FEATUREDELETE 2', true],
     ],
   );
   assert.deepEqual(items, buildFeatureMenu(applied).sections.flatMap(section => section.items));
   assert.equal(featureToolbarItems(row({ status: 'suppressed' }))[0].enabled, false);
   assert.equal(featureToolbarItems(row({ status: 'suppressed' }))[1].enabled, true);
+  assert.equal(
+    featureToolbarItems(row({ status: 'suppressed' }))[5].command,
+    'FEATUREDELETE 2',
+    'delete remains available on a suppressed feature',
+  );
 
   const noOrder = featureToolbarItems(row({ order: null }));
   for (const item of noOrder) {
     assert.equal(item.enabled, false, `${item.id} is disabled without an order`);
     assert.equal(item.command, null, `${item.id} carries no command without an order`);
   }
+  const malformed = featureToolbarItems(row({ order: -1 }));
+  assert.deepEqual(
+    malformed.map(item => item.enabled),
+    [false, false, false, false, false, false],
+    'a malformed order disables every action, including delete',
+  );
   assert.deepEqual(
     featureToolbarItems(row({ order: 2 })).map(item => item.id),
     Object.values(FEATURE_MENU_ITEMS),
@@ -207,7 +219,7 @@ test('the toolbar component is a fixed body portal with real menu items and a cl
   assert.ok(source.includes('if (!enabled) return;'), 'a disabled item never reaches the dispatcher');
   assert.match(source, /if \(hidden \|\| anchor === null \|\| typeof document === 'undefined'\) return null;/);
 
-  // The read-only feature name precedes the five buttons; it is plain text,
+  // The read-only feature name precedes the six buttons; it is plain text,
   // never a button, handler or focus target, and its title mirrors the text.
   assert.ok(source.includes('featureToolbarLabelKey'));
   assert.ok(source.includes("} from './feature-toolbar.ts';"));
@@ -249,11 +261,11 @@ test('the toolbar component is a fixed body portal with real menu items and a cl
 test('the toolbar More action hands row and screen anchor to the shared feature menu', async () => {
   const [toolbar, tree] = await Promise.all([readModule(TOOLBAR), readModule(TREE)]);
 
-  // The More button exists after the five menu items, uses its own catalog
+  // The More button exists after the six menu items, uses its own catalog
   // label for title and aria, and carries the shared chevron glyph.
   const itemsAt = toolbar.indexOf('{items.map(item => {');
   const moreAt = toolbar.indexOf('data-feature-toolbar-more=""');
-  assert.ok(itemsAt > 0 && moreAt > itemsAt, 'More is rendered after the five action buttons');
+  assert.ok(itemsAt > 0 && moreAt > itemsAt, 'More is rendered after the six action buttons');
   assert.equal(
     (toolbar.match(/data-feature-toolbar-more=/g) ?? []).length,
     1,
@@ -470,6 +482,7 @@ test('the touched toolbar files stay under the code-file ceiling', async () => {
     ['MechanicalTree.tsx', await readModule(TREE)],
     ['FeatureContextToolbar.tsx', await readModule(TOOLBAR)],
     ['feature-toolbar.ts', await readModule(HELPER)],
+    ['feature-menu.ts', await readModule('domains/mechanical/feature-menu.ts')],
     ['mechanical-manager.css', await readModule(CSS)],
   ];
   for (const [name, text] of files) {

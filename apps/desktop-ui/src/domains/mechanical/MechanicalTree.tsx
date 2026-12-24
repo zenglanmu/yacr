@@ -305,7 +305,7 @@ export function MechanicalTreeBody() {
     await runFeatureCommand(item, target.row);
   };
 
-  // The toolbar's More button opens the very same five-item right-click menu:
+  // The toolbar's More button opens the very same six-item right-click menu:
   // one `buildFeatureMenu`, one `runFeatureMenu`. It only places the existing
   // menu beside the button and closes the rollback-bar menu; it never
   // dispatches a command itself, and the toolbar hides while the menu is open.
