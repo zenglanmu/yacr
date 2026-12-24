@@ -367,6 +367,45 @@ test('the search box filters only the list and shows honest empty states', async
   assert.match(source, /t\('concept\.components\.unnamed'\)/);
 });
 
+test('switching documents resets only the local component drafts and errors', async () => {
+  const source = await readModule('domains/concept/ComponentsPanel.tsx');
+
+  assert.match(source, /import React, \{ useEffect, useMemo, useState \} from 'react';/);
+  const reset = source.match(
+    /useEffect\(\(\) => \{\s*setName\(''\);\s*setQuery\(''\);\s*setInsertError\(''\);\s*setReplaceError\(''\);\s*setExplodeError\(''\);\s*\}, \[documentLabel\]\);/,
+  );
+  assert.ok(reset !== null, 'document-label effect clears the five local drafts and errors');
+  assert.equal((source.match(/\buseEffect\(/g) ?? []).length, 1,
+    'the reset is the panel\'s only effect');
+
+  const effect = reset[0];
+  for (const setter of ['setName', 'setQuery', 'setInsertError', 'setReplaceError', 'setExplodeError']) {
+    assert.equal(effect.split(`${setter}('')`).length - 1, 1, `${setter} cleared once`);
+  }
+  for (const untouched of [
+    'blocks', 'selection', 'shell', 'invoke', 'runCommand', 'submitCommand',
+    'canCommand', 'store', 'localStorage', 'sessionStorage', 'useState', 'setState',
+  ]) {
+    assert.ok(!effect.includes(untouched), `document switch must not touch ${untouched}`);
+  }
+
+  // Every reset target starts empty, so the initial mount runs a no-op; the
+  // effect is unconditional (no early return) and sits before the no-document
+  // branch so hooks keep their order.
+  for (const decl of [
+    "const [name, setName] = useState('');",
+    "const [query, setQuery] = useState('');",
+    "const [insertError, setInsertError] = useState('');",
+    "const [replaceError, setReplaceError] = useState('');",
+    "const [explodeError, setExplodeError] = useState('');",
+  ]) {
+    assert.ok(source.includes(decl), decl);
+  }
+  assert.ok(source.indexOf('useEffect(() => {') < source.indexOf('if (documentLabel === null) {'),
+    'the reset runs before the no-document early return');
+  assert.doesNotMatch(effect, /if \(documentLabel/, 'the reset is not gated on a document');
+});
+
 test('the Components stylesheet matches the measured reference metrics and colours', async () => {
   const fixture = JSON.parse(await readFile(FIXTURE, 'utf8'));
   const css = await readModule('domains/concept/concept-components.css');

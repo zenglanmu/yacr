@@ -14,7 +14,7 @@
 // No thumbnail, collection or row is invented: an unnamed definition keeps a
 // neutral preview and disables its command, and the rendered list stays capped
 // at 12 rows while the counts report what the status actually holds.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { blocksOf } from '../../cad/cad-status.ts';
@@ -57,6 +57,17 @@ export function ComponentsPanel() {
   const blocks = blocksOf(shell.status);
   const selected = selectionCount(shell.status?.selection);
   const listing = useMemo(() => componentPanelRows(blocks, query), [blocks, query]);
+
+  // A document switch clears only the local draft and error text; the block
+  // table, selection, gates and the command funnel stay untouched. The first
+  // mount runs the same reset against already-empty state, which is a no-op.
+  useEffect(() => {
+    setName('');
+    setQuery('');
+    setInsertError('');
+    setReplaceError('');
+    setExplodeError('');
+  }, [documentLabel]);
 
   if (documentLabel === null) {
     return <p className="concept-panel__hint">{t('concept.components.no_document')}</p>;
