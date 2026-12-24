@@ -1198,3 +1198,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Components 草稿随文档切换重置**：ComponentsPanel 新增 `[documentLabel]` effect 清空
   本地组件名/搜索词/插入/替换/爆炸错误草稿（不动 shell/blocks/selection/命令）；初始挂载
   no-op；新增 components-panel 契约测试；无可见布局变化。
+
+### 6.89 第九十轮（2026-12-24）
+
+- **Outliner transient 随文档切换重置**：outliner-body 新增 `[documentLabel]` effect 清空
+  搜索/折叠/选择/重命名/分组/菜单/拖拽/三错误；不重置 state/nonce，首挂载 no-op（空集合
+  保引用）；新增 outliner-document-reset 契约测试，行数 661；无可见布局变化。
