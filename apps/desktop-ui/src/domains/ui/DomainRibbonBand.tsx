@@ -33,6 +33,8 @@ import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
 import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';
 import {
+  RIBBON_LARGE_BUTTONS_ITEM_ID,
+  ribbonLargeButtonsItem,
   ribbonTabIdFromVisibilityItemId,
   ribbonTabVisibilityItems,
   toggleRibbonTabVisibility,
@@ -61,6 +63,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // CommandManager tab visibility is session presentation state (the official
   // right-click Tabs list): never a document property, command or stored value.
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set<string>());
+  // The official right-click "Use Large Buttons with Text" toggle is likewise
+  // session presentation state. It defaults to the large button + label layout
+  // and is independent of which tabs are hidden.
+  const [largeButtonsWithText, setLargeButtonsWithText] = useState(true);
   const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const panelsRef = useRef<HTMLDivElement | null>(null);
   const below = tabsPosition === 'below';
@@ -184,14 +190,24 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     </div>
   );
   return (
-    <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : ''].filter(Boolean).join(' ')}>
+    <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : '', below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : ''].filter(Boolean).join(' ')}>
       {below ? band : tabStrip}
       {below ? tabStrip : band}
       {below && tabMenu ? (
         <ContextMenu
-          menu={{ sections: [{ id: 'ribbon-tab-visibility', items: ribbonTabVisibilityItems(tabs, hiddenIds) }] }}
+          menu={{
+            sections: [
+              { id: 'ribbon-tab-visibility', items: ribbonTabVisibilityItems(tabs, hiddenIds) },
+              { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
+            ],
+          }}
           anchor={tabMenu}
           onRun={item => {
+            if (item.id === RIBBON_LARGE_BUTTONS_ITEM_ID) {
+              setLargeButtonsWithText(current => !current);
+              setTabMenu(null);
+              return;
+            }
             const id = ribbonTabIdFromVisibilityItemId(item.id);
             if (id !== null) {
               const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);

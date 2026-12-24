@@ -38,6 +38,12 @@ export const RIBBON_TAB_VISIBILITY_PREFIX = 'visibility:';
 /** The existing catalog sentence used when the last visible tab cannot hide. */
 export const RIBBON_TAB_VISIBILITY_PENDING_KEY = 'ribbon.pending.unavailable';
 
+/** Stable menu row id for the large-buttons-with-text toggle. */
+export const RIBBON_LARGE_BUTTONS_ITEM_ID = 'ribbon-large-buttons';
+
+/** The catalog key naming the large-buttons-with-text toggle. */
+export const RIBBON_LARGE_BUTTONS_KEY = 'ribbon.use_large_buttons_text';
+
 /** The visible tabs, in registered order; unknown hidden ids have no effect. */
 export function visibleRibbonTabs<T extends RibbonTabId>(
   tabs: readonly T[],
@@ -107,4 +113,21 @@ export function ribbonTabVisibilityItems<T extends RibbonTabVisibilityTab>(
       ...(enabled ? {} : { pendingKey: RIBBON_TAB_VISIBILITY_PENDING_KEY }),
     };
   });
+}
+
+/**
+ * The single checkable row for the official `Use Large Buttons with Text`
+ * CommandManager command setting. It mirrors the band's session display mode:
+ * checked means large buttons show their label under the glyph; clearing it
+ * switches the buttons to the compact icon-only form. No command, no stored
+ * value.
+ */
+export function ribbonLargeButtonsItem(largeButtonsWithText: boolean): RibbonTabVisibilityItem {
+  return {
+    id: RIBBON_LARGE_BUTTONS_ITEM_ID,
+    key: RIBBON_LARGE_BUTTONS_KEY,
+    command: null,
+    enabled: true,
+    checked: largeButtonsWithText,
+  };
 }

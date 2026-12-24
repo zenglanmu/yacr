@@ -154,6 +154,17 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
   assert.ok(source.includes("const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);"));
   assert.ok(source.includes('ribbonTabVisibilityItems(tabs, hiddenIds)'), 'the menu walks real tabs, not only visible ones');
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
+  assert.ok(
+    source.includes("id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)]"),
+    'the same menu carries the large-buttons-with-text toggle as its second section',
+  );
+  assert.ok(
+    source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
+    'the visibility section stays first and the button-display section second',
+  );
+  const menu = between(source, 'menu={{', 'anchor={tabMenu}');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 2, 'the menu has exactly two sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 2, 'each section carries its own item list');
   assert.ok(source.includes('{below && tabMenu ? ('), 'the shared menu is rendered only for the below placement');
   assert.ok(source.includes('anchor={tabMenu}'));
 });
@@ -188,7 +199,7 @@ test('menu rows toggle session visibility, close, and fall back / cycle over vis
   assert.ok(source.includes('}, [below, visibleTabs, activeId, shell.popupOpen, tabMenu]);'));
 });
 
-test('tab visibility adds no command, IPC, storage or new i18n key', async () => {
+test('tab visibility adds no command, IPC or storage; the menu references only catalog keys', async () => {
   const band = await readModule('domains/ui/DomainRibbonBand.tsx');
   const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
   for (const [label, source] of [['band', band], ['visibility', visibility]]) {
@@ -197,7 +208,7 @@ test('tab visibility adds no command, IPC, storage or new i18n key', async () =>
     }
   }
   assert.ok(visibility.includes('command: null'), 'menu rows carry no command');
-  for (const key of ['ribbon.pending.unavailable', 'ribbon.tabs_label']) {
+  for (const key of ['ribbon.pending.unavailable', 'ribbon.tabs_label', 'ribbon.use_large_buttons_text']) {
     for (const locale of ['zh-CN', 'en']) {
       const catalog = await readCatalog(locale);
       assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
@@ -212,7 +223,7 @@ test('tab visibility adds no command, IPC, storage or new i18n key', async () =>
   }
   assert.deepEqual(
     [...keys].sort(),
-    ['ribbon.pending.unavailable', 'ribbon.tabs_label'],
+    ['ribbon.pending.unavailable', 'ribbon.tabs_label', 'ribbon.use_large_buttons_text'],
     'only existing catalog keys are referenced',
   );
 });

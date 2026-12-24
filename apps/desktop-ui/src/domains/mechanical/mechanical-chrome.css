@@ -277,6 +277,35 @@
   white-space: nowrap;
 }
 
+/* Compact buttons: glyph only -------------------------------------------- */
+
+/* The shortcut-menu "Use Large Buttons with Text" setting switched off keeps
+   the large button group but drops the label under each glyph and tightens the
+   button box around the icon. Only the mechanical below-band placement carries
+   the compact class, so the default large-with-text mode and every other
+   profile are untouched. Small rows keep their labels and only give up a
+   little horizontal padding. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--compact-buttons .ribbon-panel__group.is-large .ribbon-button {
+  min-width: 36px;
+  max-width: 44px;
+  padding: 3px 4px;
+  gap: 0;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--compact-buttons .ribbon-panel__group.is-large .ribbon-button .icon {
+  width: 24px;
+  height: 24px;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--compact-buttons .ribbon-panel__group.is-large .ribbon-button__label {
+  display: none;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--compact-buttons .ribbon-panel__group.is-small .ribbon-button {
+  max-width: 120px;
+  padding: 0 3px;
+}
+
 /* Button states ---------------------------------------------------------- */
 
 :root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon-button:hover:not(:disabled) {

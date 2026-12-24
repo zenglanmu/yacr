@@ -129,6 +129,7 @@ test('the CommandManager band styles the tool panels and drops the footer captio
     `${TOP} .titlebar .titlebar__brand`,
     `${BAND} .ribbon-panel:last-child::after`,
     `${BAND} .ribbon-panel__title`,
+    `${SCOPE} .domain-ribbon--tabs-below.domain-ribbon--compact-buttons .ribbon-panel__group.is-large .ribbon-button__label`,
     `${BAND} .ribbon-tab > .icon`,
   ]);
 });
