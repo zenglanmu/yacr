@@ -259,3 +259,67 @@
   outline: 1px solid var(--focus);
   outline-offset: -1px;
 }
+
+/* The design-tree rollback bar. It is a real list row placed between the
+ * applied features and the rolled-back ones; the horizontal bar and its grab
+ * dot sit at the feature-row indent. Only the grab height and its hover/focus
+ * highlight are painted. */
+
+:root[data-domain="mechanical"] .sw-tree__rollback {
+  position: relative;
+  display: block;
+  height: 9px;
+  min-height: 9px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  right: 4px;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 6px;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback:hover,
+:root[data-domain="mechanical"] .sw-tree__rollback:focus-visible {
+  background: var(--pressed);
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback:hover::before,
+:root[data-domain="mechanical"] .sw-tree__rollback:hover::after,
+:root[data-domain="mechanical"] .sw-tree__rollback:focus-visible::before,
+:root[data-domain="mechanical"] .sw-tree__rollback:focus-visible::after {
+  background: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__rollback[aria-busy="true"] {
+  opacity: 0.55;
+  cursor: progress;
+}

@@ -30,6 +30,12 @@ import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { filterMechanicalRows } from './tree-filter.ts';
 import { documentBasename } from './selection-breadcrumb.ts';
 import { beginFeatureEdit } from './feature-edit-store.ts';
+import {
+  rollbackBarAfter,
+  rollbackBarCommand,
+  rollbackBarVisibleIndex,
+} from './rollback-bar.ts';
+import type { RollbackDirection } from './rollback-bar.ts';
 import './mechanical-manager.css';
 
 type TreeState =
@@ -106,11 +112,13 @@ export function MechanicalTreeBody() {
   const [editOrder, setEditOrder] = useState('0');
   const [editValue, setEditValue] = useState('');
   const [selectError, setSelectError] = useState('');
+  const [rollbackBusy, setRollbackBusy] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
   const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
   const editOrderRef = useRef<HTMLInputElement | null>(null);
   const labelRef = useRef<string | null>(null);
+  const rollbackBusyRef = useRef(false);
 
   useEffect(() => {
     const sameDocument = labelRef.current === documentLabel;
@@ -149,10 +157,19 @@ export function MechanicalTreeBody() {
   const components = filteredRows.filter(row => row.kind === 'component');
   const mates = filteredRows.filter(row => row.kind === 'mate');
   const sketches = filteredRows.filter(row => row.kind === 'sketch');
+  const allFeatures = rows.filter(row => row.kind === 'feature');
   const features = filteredRows.filter(row => row.kind === 'feature');
   const weldments = filteredRows.filter(row => row.kind === 'weldment');
   const cutlists = filteredRows.filter(row => row.kind === 'cutlist');
   const bodies = filteredRows.filter(row => row.kind === 'body');
+  // The bar position and every move command come from the complete feature
+  // list, never from the filtered subset. A filter that hides a feature also
+  // hides the bar, since its insertion point can no longer be shown safely; a
+  // truncated page cannot prove the insertion point either.
+  const rollbackAfter = state.tree?.truncated === true ? null : rollbackBarAfter(allFeatures);
+  const rollbackIndex = rollbackAfter === null
+    ? null
+    : rollbackBarVisibleIndex(allFeatures, features, rollbackAfter);
 
   const selectRow = async (ids: readonly number[]) => {
     if (ids.length === 0) return;
@@ -207,6 +224,50 @@ export function MechanicalTreeBody() {
       setEditError(reason instanceof Error ? reason.message : String(reason));
     }
   };
+
+  const moveRollbackBar = async (direction: RollbackDirection) => {
+    if (rollbackBusyRef.current) return;
+    if (rollbackAfter === null) return;
+    const command = rollbackBarCommand(allFeatures, rollbackAfter, direction);
+    if (command === null) return;
+    rollbackBusyRef.current = true;
+    setRollbackBusy(true);
+    setEditError('');
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(command);
+      }
+      setNonce(current => current + 1);
+    } catch (reason: unknown) {
+      setEditError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      rollbackBusyRef.current = false;
+      setRollbackBusy(false);
+    }
+  };
+
+  const rollbackBar = rollbackAfter === null || rollbackIndex === null ? null : (
+    <li
+      className="sw-tree__rollback"
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label={t('mechanical.tree.rollback_bar')}
+      aria-valuemin={1}
+      aria-valuemax={allFeatures.length}
+      aria-valuenow={rollbackAfter}
+      aria-busy={rollbackBusy}
+      tabIndex={0}
+      title={t('mechanical.tree.rollback_bar')}
+      onMouseDown={event => event.currentTarget.focus()}
+      onKeyDown={event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        event.stopPropagation();
+        void moveRollbackBar(event.key === 'ArrowUp' ? 'up' : 'down');
+      }}
+    />
+  );
 
   return (
     <div className="mechanical-tree">
@@ -361,39 +422,42 @@ export function MechanicalTreeBody() {
               <span className="sw-tree__meta">{features.length}</span>
             </li>
           ) : null}
-          {features.map(row => {
+          {features.map((row, index) => {
             const labelKey = featureOperationKey(row.token);
             const statusKey = mechanicalStatusKey(row.status);
             return (
-              <li
-                key={`feature:${row.id}:${row.order ?? 0}`}
-                className={`sw-tree__row${row.status === 'suppressed' ? ' is-suppressed' : ''}${row.status === 'rolled_back' ? ' is-rolled-back' : ''}`}
-                role="button"
-                tabIndex={0}
-                title={statusKey === null ? row.status : t(statusKey)}
-                onClick={() => void selectRow([row.id])}
-                onDoubleClick={() => loadFeatureIntoEdit(row)}
-                onContextMenu={event => {
-                  event.preventDefault();
-                  setMenu({ row, x: event.clientX, y: event.clientY });
-                }}
-                onKeyDown={event => {
-                  if (event.key === 'Enter' || event.key === ' ') {
+              <React.Fragment key={`feature:${row.id}:${row.order ?? 0}`}>
+                {index === rollbackIndex ? rollbackBar : null}
+                <li
+                  className={`sw-tree__row${row.status === 'suppressed' ? ' is-suppressed' : ''}${row.status === 'rolled_back' ? ' is-rolled-back' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  title={statusKey === null ? row.status : t(statusKey)}
+                  onClick={() => void selectRow([row.id])}
+                  onDoubleClick={() => loadFeatureIntoEdit(row)}
+                  onContextMenu={event => {
                     event.preventDefault();
-                    void selectRow([row.id]);
-                  }
-                }}
-              >
-                <Icon name={featureIcon(row.token)} size={13} />
-                <span className="sw-tree__name">{labelKey === null ? row.token : t(labelKey)}</span>
-                <span className="sw-tree__meta">
-                  {valueText(row)}
-                  {row.status === 'suppressed' ? ` · ${t('mechanical.status.suppressed')}` : ''}
-                  {row.status === 'rolled_back' ? ` · ${t('mechanical.status.rolled_back')}` : ''}
-                </span>
-              </li>
+                    setMenu({ row, x: event.clientX, y: event.clientY });
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      void selectRow([row.id]);
+                    }
+                  }}
+                >
+                  <Icon name={featureIcon(row.token)} size={13} />
+                  <span className="sw-tree__name">{labelKey === null ? row.token : t(labelKey)}</span>
+                  <span className="sw-tree__meta">
+                    {valueText(row)}
+                    {row.status === 'suppressed' ? ` · ${t('mechanical.status.suppressed')}` : ''}
+                    {row.status === 'rolled_back' ? ` · ${t('mechanical.status.rolled_back')}` : ''}
+                  </span>
+                </li>
+              </React.Fragment>
             );
           })}
+          {rollbackIndex === features.length ? rollbackBar : null}
           {weldments.length > 0 ? (
             <li className="sw-tree__folder">
               <Icon name="offset" size={13} />

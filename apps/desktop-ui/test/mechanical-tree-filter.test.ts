@@ -148,7 +148,16 @@ test('MechanicalTree filters the derived groups but keeps original rows for empt
   assert.match(source, /const rows = state\.tree\?\.rows \?\? \[\];/);
   assert.match(source, /const filteredRows = filterMechanicalRows\(rows, query/);
   assert.match(source, /const components = filteredRows\.filter\(/);
-  assert.doesNotMatch(source, /\brows\.filter\(/, 'render groups must use the filtered rows');
+  assert.equal(
+    (source.match(/\brows\.filter\(/g) ?? []).length,
+    1,
+    'only the rollback bar reads the complete rows; render groups use the filtered rows',
+  );
+  assert.match(
+    source,
+    /const allFeatures = rows\.filter\(row => row\.kind === 'feature'\);/,
+    'the rollback position uses the complete host feature rows',
+  );
   assert.match(source, /shown: filteredRows\.length/);
   assert.match(source, /rows\.length === 0/);
   assert.match(source, /rows\.length > 0 && filteredRows\.length === 0/);
