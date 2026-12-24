@@ -4,9 +4,10 @@
 // Parameters Manager and File Info panels), gating, the one Workspace mount as
 // a right-hand flex dock, the chrome-local session store that keeps the
 // collapse toggle, open content and close state across remounts, the scoped
-// stylesheet (350px content drawer to the right of the 30px rail, no absolute
-// overlay) and the bilingual labels. The pure model/store are imported and
-// executed; component/stylesheet contracts read the shipped source.
+// stylesheet (350px content drawer to the right of the 26px rail, a 52px top
+// chrome inset, no absolute overlay) and the bilingual labels. The pure
+// model/store are imported and executed; component/stylesheet contracts read
+// the shipped source.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -393,7 +394,7 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes("collapsed ? 'is-collapsed' : ''"));
   assert.ok(component.includes("t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')"));
   assert.ok(component.includes('aria-expanded={!collapsed}'));
-  assert.ok(component.includes("name={collapsed ? 'chevronRight' : 'chevronLeft'}"));
+  assert.ok(component.includes("name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18}"));
   assert.ok(component.includes('sw-taskpane__toggle'));
   assert.ok(component.includes('onClick={onToggleCollapsed}'));
   assert.ok(component.includes('const onToggleCollapsed = () => toggleCollapsed();'));
@@ -454,7 +455,7 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   // Real buttons with focus and a click path; no command/IPC/storage.
   assert.ok(component.includes('<button'));
   assert.ok(component.includes('{MECHANICAL_TASKPANE_ENTRIES.map(entry => {'));
-  assert.ok(component.includes('<Icon name={entry.icon} size={20} />'));
+  assert.ok(component.includes('<Icon name={entry.icon} size={18} />'));
   assert.ok(component.includes('onClick={() => onEntryClick(entry)}'));
   for (const banned of [
     "'cad_command'",
@@ -536,17 +537,34 @@ test('the stylesheet is mechanical-scoped, a real flex dock and leaves the drawi
     'align-items: stretch;',
     'min-height: 0;',
     'height: 100%;',
-    'padding-right: calc(var(--navrail-w) + 8px);',
+    'padding-top: 52px;',
+    'background: var(--mech-band);',
   ]) {
     assert.ok(dock.body.includes(declaration), `the dock is an in-flow flex dock (${declaration})`);
   }
+  assert.ok(
+    dock.body.includes('padding-top: 52px;'),
+    'the 52px top inset clears the 50px top-right domain-switcher chip',
+  );
+  assert.equal(
+    dock.body.includes('padding-right:'),
+    false,
+    'the dock no longer reserves a right-hand navigation strip',
+  );
+  assert.equal(
+    dock.body.includes('--navrail-w'),
+    false,
+    'the dock no longer reserves the shared navigation rail width',
+  );
   assert.ok(!dock.body.includes('position:'), 'the dock is in flow, not positioned');
   assert.ok(!dock.body.includes('z-index:'), 'the dock carries no stacking level');
   assert.ok(!dock.body.includes('pointer-events: none'), 'the dock is ordinary hit-testable DOM');
   const rail = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane`);
   assert.ok(rail, 'the icon rail rule exists');
-  assert.ok(rail.body.includes('flex: 0 0 30px;'), 'the rail is the reference 30px strip');
-  assert.ok(rail.body.includes('width: 30px;'));
+  assert.ok(rail.body.includes('flex: 0 0 26px;'), 'the rail is the reference 26px strip');
+  assert.ok(rail.body.includes('width: 26px;'));
+  assert.ok(!rail.body.includes('flex: 0 0 30px;'), 'the old 30px rail width is gone');
+  assert.ok(!rail.body.includes('width: 30px;'), 'the old 30px rail width is gone');
   assert.ok(!rail.body.includes('width: 34px;'), 'the old 34px overlay strip is gone');
   assert.ok(rail.body.includes('flex-direction: column;'));
   assert.ok(rail.body.includes('gap: 2px;'), 'the tab pitch stays near the reference band');
@@ -564,7 +582,8 @@ test('the stylesheet is mechanical-scoped, a real flex dock and leaves the drawi
   const button = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__button`);
   assert.ok(button, 'the button rule exists');
   assert.ok(button.body.includes('width: 100%;'));
-  assert.ok(button.body.includes('height: 28px;'));
+  assert.ok(button.body.includes('height: 24px;'), 'the rail buttons shrink to the 24px reference pitch');
+  assert.ok(!button.body.includes('height: 28px;'), 'the old 28px button height is gone');
   assert.ok(!button.body.includes('pointer-events: none;'), 'the buttons stay clickable');
   assert.ok(clean.includes(':focus-visible'));
   assert.ok(clean.includes('outline: 1px solid var(--focus);'));

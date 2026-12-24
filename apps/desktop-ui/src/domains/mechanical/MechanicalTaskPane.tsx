@@ -4,10 +4,10 @@
 // `.sw-taskpane-dock` is a flex child of `.workspace` (after the drawing area,
 // before the right-hand trays), so an open drawer takes layout width and the
 // canvas — together with the ViewCube it carries — narrows instead of being
-// covered. The dock reserves the right-edge navigation strip (the
-// `--navrail-w` card and its inset) because the navigation dock is an absolute
-// overlay on the workspace's right edge, exactly as the concept default tray
-// does; the rail and drawer therefore never sit under that floating card.
+// covered. The dock reaches the window's right edge (no `--navrail-w` strip is
+// reserved there), so the 350px drawer sits flush. A 52px top inset in the dock
+// instead keeps the rail and drawer below the floating top-right domain
+// switcher chip (`.navdock`), which paints over the dock's top band.
 //
 // Eight real entries are offered (view palette, appearance, properties,
 // parameters, file info, options, action recorder, diagnostics). The first five
@@ -102,7 +102,7 @@ export function MechanicalTaskPane() {
           aria-expanded={!collapsed}
           onClick={onToggleCollapsed}
         >
-          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={20} />
+          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
         </button>
         {!collapsed && (
           <div className="sw-taskpane__entries">
@@ -120,7 +120,7 @@ export function MechanicalTaskPane() {
                   aria-pressed={pressed}
                   onClick={() => onEntryClick(entry)}
                 >
-                  <Icon name={entry.icon} size={20} />
+                  <Icon name={entry.icon} size={18} />
                 </button>
               );
             })}
