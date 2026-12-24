@@ -549,13 +549,6 @@ export function MechanicalTreeBody() {
               <span className="sw-tree__meta">{row.inputs}</span>
             </li>
           ))}
-          {features.length > 0 ? (
-            <li className="sw-tree__folder">
-              <Icon name="open" size={13} />
-              <span className="sw-tree__name">{t('mechanical.panel.feature_base')}</span>
-              <span className="sw-tree__meta">{features.length}</span>
-            </li>
-          ) : null}
           {features.map((row, index) => {
             const labelKey = featureOperationKey(row.token);
             const statusKey = mechanicalStatusKey(row.status);
@@ -664,8 +657,9 @@ export function MechanicalTreeBody() {
           {bodies.length > 0 ? (
             <li className="sw-tree__folder">
               <Icon name="open" size={13} />
-              <span className="sw-tree__name">{t('mechanical.panel.body_folder')}</span>
-              <span className="sw-tree__meta">{bodies.length}</span>
+              <span className="sw-tree__name">
+                {`${t('mechanical.panel.body_folder')} (${bodies.length})`}
+              </span>
             </li>
           ) : null}
           {bodies.map(row => {
