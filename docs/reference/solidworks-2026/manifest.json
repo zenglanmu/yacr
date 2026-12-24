@@ -220,6 +220,78 @@
       "format": "PNG",
       "sha256": "43b7855086d0b02f174a50c269f1e9538614cd4d7c0bb39f46d9e78e312348c1",
       "bytes": 22633
+    },
+    {
+      "file": "featuremanager-selection-before.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/kuf1467219895839.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_featuremanager_design_tree_response_selections.htm",
+      "helpPageTitle": "FeatureManager Design Tree Response to Selections (Before Selection)",
+      "downloaded": "2026-12-25",
+      "width": 267,
+      "height": 679,
+      "format": "PNG",
+      "sha256": "497a4b1dbbb94f75017182665a0796ff5fba7914a8e852479243ee1bfc933bc2",
+      "bytes": 78013
+    },
+    {
+      "file": "featuremanager-selection-after.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/ryc1467220358276.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_featuremanager_design_tree_response_selections.htm",
+      "helpPageTitle": "FeatureManager Design Tree Response to Selections (After Selection)",
+      "downloaded": "2026-12-25",
+      "width": 267,
+      "height": 679,
+      "format": "PNG",
+      "sha256": "4c2db665f2bf47d677c190ddd86c6541c204464ea2baea204a2ae6b8b496a45f",
+      "bytes": 79340
+    },
+    {
+      "file": "shortcut-menu-customize.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/ydd1467313075618.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_shortcut_menus.htm",
+      "helpPageTitle": "Shortcut Menus (Context Toolbar, Headings, Groups, Customize Menu)",
+      "downloaded": "2026-12-25",
+      "width": 260,
+      "height": 523,
+      "format": "PNG",
+      "sha256": "20d01948fe826f0ed412fcbf0f2a52d787a289093cafd6e0cfddc5d47acffa39",
+      "bytes": 19644
+    },
+    {
+      "file": "commandmanager-simplified-large-buttons.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/vwn1752001663947.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "helpPageTitle": "Simplified Interface (CommandManager, Simplified interface, Basic Modeling Tools)",
+      "downloaded": "2026-12-25",
+      "width": 309,
+      "height": 105,
+      "format": "PNG",
+      "sha256": "6383ce20161e1492b3f0b8cd4a96b7cf77bd40e3c3bb84f846f723c2941920e5",
+      "bytes": 6997
+    },
+    {
+      "file": "commandmanager-default-tabs.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/fhz1752001618022.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_simplified_interface.htm",
+      "helpPageTitle": "Simplified Interface (CommandManager, Default interface)",
+      "downloaded": "2026-12-25",
+      "width": 361,
+      "height": 105,
+      "format": "PNG",
+      "sha256": "ba6986e28bcfb3cebf9f211b8f9c88f93132a4f7963357b061cb4841ebf1d3a9",
+      "bytes": 13893
+    },
+    {
+      "file": "taskpane-view-palette-content.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/oko1494427228081.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_view_palette.htm",
+      "helpPageTitle": "View Palette (Task Pane Content Area)",
+      "downloaded": "2026-12-25",
+      "width": 537,
+      "height": 439,
+      "format": "PNG",
+      "sha256": "d0efe95fa655aab26c2616988a2d20475073603b005c887965fca6079233f09f",
+      "bytes": 20873
     }
   ]
 }

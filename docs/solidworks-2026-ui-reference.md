@@ -539,3 +539,239 @@ Exit/Cancel Sketch、`Enable Confirmation Corner` 系统选项、`D` 键、PM �
 - `docs/reference/solidworks-2026/ui-spec.json`：追加顶层 `r5Reference`、`confirmationCorner`、
   `rollbackBar`、`taskPane`、`r5Unverified`；第 1 轮的 `imageWidth/imageHeight`、`layoutPx`、
   `tabGeometryPx`、`colors`、`illustrationMeasurements`、`unverified` 等旧值未改。
+
+## 9. 第 8 轮补充参考：Task Pane 内容区 / CommandManager 大按钮与右键 / FeatureManager 选中高亮（2026-12-25）
+
+> **本节是第 8 轮追加。** §1–§7 是第 1 轮的 12 张图，§8 再追加 6 张共 18 张；本轮再追加
+> 6 张，参考库现共 **24 张**。原有 18 条 manifest 条目与图片字节未改动。本轮只读官方
+> 2026 英文帮助页、只新增参考图/文档，**未改应用源码、测试、i18n 或依赖**，未运行任何
+> 测试/构建，未使用系统截图工具。下文像素仍来自官方帮助插图，不是本机应用运行截图。
+
+### 9.1 新增图片与帮助页（6 张）
+
+来源均为 `https://help.solidworks.com/2026/english/SolidWorks/sldworks/`；采集日期 2026-12-25
+（Asia/Shanghai）；方法同 §1（浏览器 UA curl → `__NEXT_DATA__` →
+`props.pageProps.helpContentData.helpText` → 下载 `*.image` 原始字节，未裁剪/未重编码）。
+完整 URL、尺寸、SHA-256、bytes 见 `manifest.json` 末尾 6 条。
+
+| 本地文件 | 帮助页 | 官方图片（末尾） | 尺寸 | 画面内容（已用 `read_image` 看图） |
+|---|---|---|---|---|
+| `featuremanager-selection-before.png` | `c_featuremanager_design_tree_response_selections.htm` | `kuf1467219895839.image` | 267×679 | Before Selection：装配模型 + 左侧设计树（树滚动条在较上位置，树根/History 可见） |
+| `featuremanager-selection-after.png` | 同上 | `ryc1467220358276.image` | 267×679 | After Selection：图形区选中组件后，设计树滚动到该组件，`chute lock<1>` 行高亮 |
+| `shortcut-menu-customize.png` | `c_shortcut_menus.htm` | `ydd1467313075618.image` | 260×523 | 右键快捷菜单：顶部 context toolbar + 标题/分组/`Customize Menu`，右侧白区是官方编号 1–4 的引线 |
+| `commandmanager-simplified-large-buttons.png` | `c_simplified_interface.htm` | `vwn1752001663947.image` | 309×105 | Simplified Interface 的 CommandManager：`Basic Modeling Tools` 活动页签 + 6 个大图标带文字按钮 |
+| `commandmanager-default-tabs.png` | 同上 | `fhz1752001618022.image` | 361×105 | Default interface 的 CommandManager：更多页签，`Sketch` 活动；右端第 6 个页签被截断 |
+| `taskpane-view-palette-content.png` | `c_view_palette.htm` | `oko1494427228081.image` | 537×439 | 展开的 Task Pane（View Palette 内容区）：左侧任务窗格图标条 + 标题栏 + 选项/视图缩略图 |
+
+同轮读取并用于文字的官方页（正文，不是本机行为）：
+
+- `c_task_pane.htm`、`t_selecting_features.htm`：服务器返回 200 但正文是 `ErrorTitle/ErrorMessage`
+  （页面不存在），未采用。
+- `r_task_pane.htm`、`acadhelp/r_task_pane_2D_to_3D.htm`（同正文）、
+  `t_controlling_appearance_task_pane.htm`、`t_customize_task_pane_tab.htm`、
+  `c_simplified_interface.htm`、`c_view_palette.htm`、`r_solidworks_resources.htm`、
+  `r_design_library.htm`、`c_accepting_features.htm`。
+- `c_commandmanager.htm`、`c_toolbars.htm`、`c_context_toolbars.htm`、`c_shortcut_menus.htm`、
+  `t_Customizing_Context-Sensitive_Toolbars.htm`、`c_managing_toolbars.htm`、
+  `c_user_interface_customization.htm`、`c_flyout_tool_buttons.htm`、`c_shortcut_bars.htm`、
+  `c_menus.htm`。
+- `c_featuremanager_design_tree.htm`、`c_featuremanager_design_tree_overview.htm`、
+  `c_featuremanager_design_tree_response_selections.htm`、`t_selecting_from_featuremanager.htm`、
+  `r_featuremanager_design_tree_arrow_navigation.htm`、`c_selection_breadcrumbs.htm`。
+
+同轮已看图但**未收录**（受 6 张上限/主题取舍）：`xrz1512585589764.image`（417×430，FeatureManager
+中 `Top_plate<1>` 蓝色选中行 + 右键 context toolbar + 上方下拉框）、`iis1512585264348.image`
+（615×351，图形区 context toolbar）、`oil1466177608647.image` / `pdm1466178087395.image`
+（263×307 / 301×344，零件与装配的 Selection Breadcrumbs）、`aat1707098059685.image`
+（395×360，Design Library 内容区与图标条）、`huz1736278097315.image` / `ipo1728493090337.image`
+（230×209 / 230×252，简化/默认 FeatureManager 树）。
+
+### 9.2 Task Pane：内容区、图标栏、默认/简化界面
+
+**官方文字**（2026 英文帮助）：
+
+- `r_task_pane.htm`：Task Pane 提供 "SOLIDWORKS resources, libraries of reusable design elements,
+  views to drag onto drawing sheets, and other useful items and information"；页面明确说主图
+  "displays the tabs shown to users connected to the 3D EXPERIENCE platform"，非 3DEXPERIENCE
+  用户应参考页面表格。表格中的 `Content` 页签说明为 "Organize and manage your SOLIDWORKS files
+  using your preferred bookmark folder app."，并标明仅 3DEXPERIENCE 连接用户可用。
+- 同页：Task Pane "appears when you open SOLIDWORKS Design"；可从 Design Library 把文档/特征/
+  注解拖入图形区，也可从图形区或 FeatureManager 拖入 Design Library；但 "Users who install
+  SOLIDWORKS Design from the 3D EXPERIENCE platform cannot drag documents from the graphics
+  area or FeatureManager design tree into the Design Library."
+- `t_controlling_appearance_task_pane.htm`：显示/隐藏 = `View > User Interface > Task Pane`，或
+  在图形区上/下边框右键勾选 `Task Pane`；点任一页签展开；固定时点击图形区/FeatureManager 不折叠；
+  标题栏可固定/取消固定；标题栏可拖动为浮动窗，浮动时可停靠；拖动未停靠边可调整大小。
+- `t_customize_task_pane_tab.htm`：右键任一页签或标题 → `Customize`；可显示/隐藏页签、拖动页签
+  标题重排、在 `Default` 下用按钮设默认页签；点击图形区关闭对话框；设置保存到重启后。
+- `c_simplified_interface.htm`：Simplified Interface 是 "an abridged user interface"；选中时
+  状态栏显示 `Simplified Interface`。该页的 Task Pane 页签列为 **3DEXPERIENCE、Design Library、
+  View Palette、Appearances, Scenes, and Decals**；两图分别标 `Simplified interface` 与
+  `Default interface`。
+- `c_view_palette.htm`：View Palette 提供标准视图、注解视图、剖面视图、钣金展开图等缩略图，
+  可拖到图纸；这正是本页新图 `taskpane-view-palette-content.png` 的内容。
+- 位置：`t_saving_note_to_design_library.htm`（2026 tutorials）写 "The Task Pane is on the right
+  side of the SOLIDWORKS Design window."；`r_task_pane.htm` 正文本身没有 "right side" 字样。
+
+**截图测量**（PIL + `read_image`；原点左上，坐标为官方插图原图像素）：
+
+| 图 | 测量 |
+|---|---|
+| `taskpane-view-palette-content.png`（537×439，新） | 左侧绘图/图形区白色 x=0–139；竖向分隔/阴影 x=140–142；白色过渡带 x=143–153；**Task Pane 图标条 x=154–179（26px）**，可见 8 个约 18×18 的图标格，格间距约 24px，分隔线在 y=78/102/126/150/174/198/222；第 4 格（对应标题 `View Palette`）为白底活动态，其余格底 `#d4d4d4`。图标条在 y≈56–245。**内容面板 x=180–529（350px）**，右缘阴影/边线 x=530–536。标题栏 y=4–24（21px）、底色 `#ababac`（171,173,176），内有 `<<` 与标题 `View Palette`；面板主体底 `#f7f7f7`。黄色提示条 y=212–232（21px）、填充 `#ffff80`（255,255,128），文字以 `Drag views onto drawing...` 开头（右侧被裁）。下方 2×4 排列 8 个带 `*` 前缀的标准视图缩略图（读图：Front / Right / Top / Back；Left / Bottom / Isometric / Dimetric）。 |
+| `taskpane-simplified-interface.png`（253×175，§8.4 旧图，复述） | 图标竖条 x=0–33（分隔线 x=33），20×20 图标位于 x=7–26；内容从 x=34 开始；顶部灰色标题栏 y=0–24；蓝色品牌头 y=25–78（`#005685`）；内容区白色从 y=120。图标带 y=60–79/92–109/122–137/151–169，**4 个**：3DEXPERIENCE、Design Library、View Palette、Appearances, Scenes, and Decals；首格激活底 `#f7f7f7`，其余 `#d4d4d4`。 |
+| `taskpane-default-interface.png`（253×294，§8.4 旧图，复述） | 同样的图标条/头部几何；图标带 y=60–79/92–108/121–138/151–167/182–197/211–227/241–258/272–288，**8 个**。两图头部均为 `3DEXPERIENCE` / `MySession`，即 **3DEXPERIENCE 已连接用户**截图；简化页签列表与简化界面正文一致。 |
+| `ui-overview-taskpane-search.png`（790×387，第 1 轮旧图，复述） | 展开的 Task Pane 在窗口右侧：图标条 x=517–543（分隔线 x=517），面板 x=544–786；标题灰带 y=70–91、文字 `SOLIDWORKS Resources`，右侧齿轮/图钉；内容区为 Resources 列表（Welcome to SOLIDWORKS Design、SOLIDWORKS Tools 组等）。蓝色 `#005686` 框是官方标注，不是 UI。 |
+
+**结论（官方文字 + 截图）**：官方确实有 Task Pane 图标条 + 内容面板的结构，默认/简化界面的
+页签数量不同（旧图 8 vs 4）；新图把“标题栏 + 图标条 + 内容区 + 可拖入图纸的视图缩略图”放在
+同一画面，并给出 26px 图标条、350px 面板的实测宽度。**注意**：`taskpane-default-interface.png`
+与 `taskpane-view-palette-content.png` 的页签/内容并不一一对应；`taskpane-view-palette-content.png`
+只证明 View Palette 内容区，不能据此断言默认界面只有 8 个页签或全部页签的最终列表。
+
+### 9.3 CommandManager：大按钮文字、简化/默认页签、右键菜单与自定义
+
+**官方文字**：
+
+- `c_commandmanager.htm`：
+  - "To change the descriptions and size of the buttons, right-click in the CommandManager and
+    select or clear **Use Large Buttons with Text**. This option is also available in
+    Tools > Customize, on the Toolbars tab."
+  - 页签上下文相关，点击下方页签切换工具条；`Ctrl+Page Up` / `Ctrl+Page Down` 在页签间滚动。
+  - 拖动页签可浮动；拖到 `Dock above` / `Dock left` / `Dock right` 图标停靠；双击浮动
+    CommandManager 回到上次停靠位置。
+  - 添加自定义页签：右键页签 → `Customize` → 在新出现的 `New Tab` 上右键 → `Rename Tab` →
+    输入名称 → `OK`。
+  - 添加按钮：右键页签 → `Customize` → `Commands` 页签选类别 → 拖按钮到页签；可混用多个类别。
+  - 改按钮标签：右键按钮 → `Show Text` / `Text Below` / `Begin a Group` / `Delete`；
+    `Text Below` 把名称放在按钮下方，清除后放在按钮旁。
+  - 显示/隐藏页签：右键页签 → `Tabs` → 勾选/清除。
+  - Command Predictor 根据当前会话已用工具预测下一步；点 `Command Predictor` 页签后选工具，
+    或点 `Search Commands`。`SOLIDWORKS Add-Ins` 页签加载/卸载已安装附加功能。
+- `c_simplified_interface.htm`：Simplified Interface 的 CommandManager "displays different tabs
+  per document type"，页签中有 **Basic Modeling Tools、Basic Assembly Tools、Basic Drawing
+  Tools**，包含各文档类型的常用工具。
+- `c_shortcut_menus.htm`：在模型几何、FeatureManager design tree、窗口边框上右键出现 shortcut
+  menu；包含 "A context toolbar of frequently used commands"、标题、用户定义名称、相关菜单项分组、
+  以及 "Means of customizing the menu"。菜单默认显示短版，点箭头显示含全部可用项的长版；
+  可用 `Customize Menu` 隐藏/显示菜单项、显示全部、重置菜单。
+- `t_Customizing_Context-Sensitive_Toolbars.htm`：选中图形区或 FeatureManager 中的特征 → 右键
+  出现的 context toolbar → `Customize`；默认按钮不可移除/重排；可把类别中的按钮拖到 context
+  toolbar，追加在默认按钮之后；超过 8 个会自动换行；框的标签会表明该 context toolbar 来自
+  图形区还是 FeatureManager。
+
+**无图说明**：`c_commandmanager.htm` 只有 5 张图——`gub1753729216777.image`（§1 已收）、
+`ryc1450448376740.image` / `sue1450448377220.image` / `hbg1450448377795.image`（29×29 GIF 的
+三个 docking 图标）、`dmn1753730126876.image`（§1 已收的 Command Predictor 页签）；
+**没有** `Use Large Buttons with Text` 右键菜单、`Customize` 对话框或页签列表的截图。
+`c_toolbars.htm` 只有 `fzd1627577936767.image`（651×86，Menu Bar + Quick Access 工具行），也不是
+自定义对话框。因此本节对右键自定义只引用正文，不编造图片；新收的
+`shortcut-menu-customize.png` 来自 `c_shortcut_menus.htm`，证明的是**右键快捷菜单**结构
+（context toolbar / 标题 / 分组 / `Customize Menu`），不是 CommandManager 页签右键菜单。
+
+**截图测量**（PIL + 看图）：
+
+| 图 | 测量 |
+|---|---|
+| `commandmanager-simplified-large-buttons.png`（309×105） | 顶部边线 y=0 `#c0c0c0`；按钮区 y=1–81 底 `#f7f7f7`；页签带 y=83–103（21px），上边线 y=82、底边线 y=104 `#838383`。活动页签 `Basic Modeling Tools` 底 `#f7f7f7`，x≈0–128 并与按钮区连通；未选页签 `Features` x=130–188、`Sketch` x=190–244、`Evaluate` x=246–304，底 `#d4d4d4`（竖向分隔线 x=129/189/245）。按钮区可见 **6 个大图标带文字按钮**：Sketch、Line、Corner Rectangle、Circle、Polygon、Centerpoint Arc；部分按钮下方有下拉箭头。 |
+| `commandmanager-default-tabs.png`（361×105） | 同样的 y 带几何（顶部线 y=0、按钮区 1–81、页签带 83–103、底边线 y=104）。活动页签 `Sketch` x=57–111（与按钮区连通）；未选 `Features` x=0–56、`Markup` x=113–168、`Evaluate` x=170–228、`MBD Dimensions` x=230–335；第 6 个页签只露出 x=337–360，文字在 `SO…` 左右被截断，**完整名称不可见**。按钮区除 `Sketch`、`Smart Dimension` 大按钮外，还有密集的小图标组（读图），与简化图的 6 个大按钮布局不同。 |
+| `shortcut-menu-customize.png`（260×523） | 菜单主体 x=0–188（左右 1px 边框 `#838383`）；顶部 context toolbar y=1–66，底边线 y=67；下方菜单从 y=79 到 y=521，底边线 y=522，背景 `#f7f7f7`。菜单内横向分隔线（`#c6c6c6`）在 y=108/131/348/371。右侧白色 x=189–259 是官方编号 1–4 的引线与数字，不是菜单。看图可见：顶部 context toolbar；`Invert Selection`；标题 `Feature (Cut-Extrude1)`；`Comment`、`Parent/Child...`、`Configure Feature`、`Delete...`、`Add to Favorites`、`Save Selection`、`Add to New Folder`、`Feature Properties...`、`Change Transparency`；标题 `Body`；`Body Properties...`、`Go To...`、`Create New Folder`、`Hide/Show Tree Items...`、`Collapse Items`、`Customize Menu`。编号 1/2/3/4 分别对应正文里的 context toolbar、带用户定义名称的标题、相关菜单项分组、Customize（读图对照）。 |
+
+**注意**：官方正文没有给出 CommandManager/Task Pane 控件的像素规范；上表数字只用于内部设计
+对齐，不是验收标准。两图像素高度相同、页签带都在按钮区下方，和 §2 的“页签在下方”结论一致。
+
+### 9.4 FeatureManager：选中高亮、自动滚动、右键与面包屑
+
+**官方文字**：
+
+- `c_featuremanager_design_tree_response_selections.htm`：
+  "When you select an item in the graphics area, the FeatureManager design tree expands and
+  scrolls to the selected item. Clicking in the graphics area without selecting an item restores
+  the scroll state of the FeatureManager design tree."
+  该行为默认开启；关闭路径：`Tools > Options > FeatureManager`，清除
+  **Scroll selected item into view**。
+- `t_selecting_from_featuremanager.htm`：可单选、多选、非连续选择；Shift 选连续项，Ctrl 选非连续项；
+  在设计树空白区域按住拖动可框选/交叉选择；右键（Material 除外）→ `Go To` 按文本查找；
+  可用 FeatureManager filter 缩短列表；"When you select items in the FeatureManager design tree,
+  the items highlight in the graphics area."
+- `r_featuremanager_design_tree_arrow_navigation.htm`：指针在树中时，上/下方向键滚动，左/右方向键
+  在树顶折叠/展开或对条目折叠/展开；回滚条选中时上/下方向键移动回滚条。
+- `c_featuremanager_design_tree.htm`：设计树是窗口左侧的 outline view；设计树与图形区动态联动。
+- `c_selection_breadcrumbs.htm`：默认启用；在图形区选中实体或选中 FeatureManager 节点时出现于
+  图形区左上角；打开 PropertyManager、选中注解/尺寸或选中多个实体时不出现；点击图形区空白或按
+  `Esc` 移除；可在 `Tools > Options > System Options > Display` 清除
+  `Show breadcrumbs on selection` / 启用 `Show breadcrumbs at mouse pointer`；点击面包屑项显示
+  相关工具栏；右键显示 context toolbar 与快捷菜单；悬停显示 tooltip 并在图形区高亮对应特征；
+  按 `D` 把面包屑/确认角移到指针处；可用 `Tools > Customize > Keyboard` 搜索
+  `Move Selection Breadcrumbs, Confirmation Corner` 改键。
+- `c_accepting_features.htm` 的确认角文字与 `nxq1498654495362.image` 已在 §8.2；本轮不重复收图。
+
+**截图测量**（PIL + 看图）：
+
+| 图 | 测量 |
+|---|---|
+| `featuremanager-selection-before.png`（267×679） | 图形区 y=0–213（白底）；分隔线 y=214；管理器图标页签带 y=215–238（24px，`#d4d4d4`）；过滤/树头区域从 y=241；树背景 y=266–660 `#f7f7f7`；底部水平滚动条约 y=662–678。竖向滚动条滑块（浅蓝）x=246–252、y=290–425（约 7×136）。图上两处红色空心圆是官方标注（bbox 约 x=234–263/y=260–289 与 x=234–263/y=415–444），不是 UI。树顶可见根行 `motor casing and switch top plate (ma...`（右侧截断）、History、Sensors、Annotations、Plane1–3、Origin 等。 |
+| `featuremanager-selection-after.png`（267×679） | 图形区/分隔线/页签带/树区与 before 同尺寸；**滚动条滑块移到 x=246–252、y=460–597（约 7×138），比 before 下移 170px**。树已滚到下部，可见 `food bowl<1>` … `chute lock<1>`；`chute lock<1>` 行有选中高亮：填充 `#a6c8e3`（166,200,227），bbox x=31–151、y=640–659（121×20，视觉上覆盖图标/文字带）；行外红色椭圆标注 bbox 约 x=13–186/y=636–666，滚动条滑块上方另有红圈 y=443–472。图形区中对应组件呈蓝色高亮（读图）。 |
+
+**看图结论**：Before/After 两图直接展示了正文的 "expands and scrolls to the selected item"：
+选中图形区组件后，树的滚动位置改变、目标行进入视口并高亮；`Scroll selected item into view`
+就是控制该行为的官方选项。新图只截取 267px 宽的局部，不能据此量出完整设计树/窗口尺寸。
+另外同轮看过的 `xrz1512585589764.image`（417×430，未收录）显示 FeatureManager 中
+`Top_plate<1>` 蓝色选中行以及右键 context toolbar/E1 下拉框，可作为后续右键菜单参考。
+
+### 9.5 对当前机械 UI 的后续建议（只写建议，本轮不改源码）
+
+以下均为参考对照后的后续行动建议，**不是本轮实现，也不是已验收结论**：
+
+1. Task Pane：若继续完善机械域右侧面板，至少区分“图标条（约 24–26px）+ 标题栏（约 21px）+
+   内容区”三层；页签集合应按默认/简化界面区分，并保留官方的显示/隐藏、拖动重排、默认页签设置
+   语义。不要把 3DEXPERIENCE 专属页签（如 `Content`）当成所有用户的默认页签。
+2. CommandManager：右键菜单应提供官方同名入口 `Use Large Buttons with Text`、`Customize`、
+   `Tabs` 的对应行为；自定义页签流程可照官方 `Customize → New Tab → Rename Tab` 与
+   `Commands` 类别拖放建模。简化界面只展示 Basic Modeling/Assembly/Drawing Tools 等简化页签。
+   没有实现的入口保持显式 pending/禁用，不摆假按钮。
+3. 右键快捷菜单：官方菜单结构是 context toolbar + 带用户定义名称的标题 + 相关项分组 +
+   `Customize Menu`；短版/长版切换与 `Customize Menu` 的显示/隐藏、重置是正文明确行为。
+   若实现 CommandManager 页签右键，应把页签右键菜单与模型/树右键菜单分开建模。
+4. FeatureManager：图形区选中应驱动树展开/滚动到目标并高亮目标行，空白点击恢复原滚动状态；
+   同时支持 `Scroll selected item into view` 选项开关。设计树选中应在图形区高亮；右键 context
+   toolbar、`Go To`、Shift/Ctrl 多选、框选/交叉选择、方向键导航均为官方行为。
+5. 面包屑/确认角：保持“默认左上角、选中才出现、部分上下文隐藏、点击空白/Esc 移除”的规则；
+   支持点击项显示工具栏、右键 context toolbar+快捷菜单、悬停高亮、`D` 移到指针与可改键；
+   这些是 §8.2 与本节文字的共同要求，本轮未做运行验证。
+
+### 9.6 证据分类与未验证
+
+**来自官方帮助正文（2026 英文）**：§9.2–§9.4 所有引用行为（Task Pane 的出现/显示隐藏/
+固定/浮动/自定义/简化页签列表/Content 仅 3DEXPERIENCE/拖放；CommandManager 的
+`Use Large Buttons with Text`、浮动/停靠、自定义页签、按钮标签、Tabs 显示隐藏、Command
+Predictor；快捷菜单与 context toolbar 结构、Customize Menu、默认按钮不可移除、超过 8 个换行；
+FeatureManager 选中联动滚动、`Scroll selected item into view`、选择修饰键、方向键导航、
+面包屑显示条件与 `D` 键）。
+
+**来自截图测量（必须按图复现）**：§9.1–§9.4 表格中的所有尺寸、bbox、颜色、页签宽/位置、
+滚动条滑块位置、选中行填充、红色标注位置、图标数量。复现断言见
+`docs/validation-mechanical-ui-r8-reference.md`。
+
+**未验证 / NOT RUN**：
+
+- 未运行 `cargo test` / `cargo build` / `npm test` / `npm run build` / 任何应用；没有本机
+  应用界面/GPU/像素验收结论。
+- `c_commandmanager.htm` 没有 `Use Large Buttons with Text` 右键菜单、`Customize` 菜单或
+  页签列表截图；本节只引用其正文，未验证真实 2026 应用的菜单文字/布局。
+- `commandmanager-default-tabs.png` 右端第 6 个页签被裁断（只见 `SO…` 左右），完整名称未验证。
+- `taskpane-view-palette-content.png` 来自 2026 帮助页，但图中无版本水印，可能是官方复用的
+  旧版插图；不能据此断言 2026 实际界面的像素与图标集。
+- `taskpane-default-interface.png` / `taskpane-simplified-interface.png` 是 3DEXPERIENCE
+  已连接用户截图；非 3DEXPERIENCE 用户的完整默认页签集未验证。
+- `kuf`/`ryc` 两图是局部截图，无法推出完整窗口/设计树尺寸；`after` 图中图形区蓝色高亮位置的
+  精确 bbox 未逐像素测量，只作了读图确认。
+- 未核对当前机械域实现与这些官方行为的逐项差异；§9.5 只是后续建议。官方帮助未给出控件
+  像素规范，本文数字只用于内部设计对齐。
+
+### 9.7 机器可读新增
+
+- `docs/reference/solidworks-2026/manifest.json`：末尾追加 6 条（本地文件、官方图片 URL、
+  帮助页 URL、标题、日期、尺寸、格式、SHA-256、bytes），共 **24 条**；原有 18 条字段未改。
+- 本轮未修改 `docs/reference/solidworks-2026/ui-spec.json`；如需机器可读的 r8 切片，后续再
+  追加（避免在未要求时改动旧参考结构）。
+- `docs/validation-mechanical-ui-r8-reference.md`：本轮采集/测量/失败页/未运行记录。
