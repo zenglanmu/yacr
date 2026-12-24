@@ -172,11 +172,13 @@ test('both locales carry the INSERT copy, and it states the missing block list',
   assert.notEqual(en[INSERT.text], en[TEXT_STEP_PROMPT_KEY]);
   assert.notEqual(zh[INSERT.text], zh[TEXT_STEP_PROMPT_KEY]);
   // Grounded, literal wording: the missing block list is spelled out in both
-  // languages rather than implied away.
+  // languages rather than implied away, without development wording.
   assert.equal(en[INSERT.text].includes('block'), true, en[INSERT.text]);
-  assert.equal(en[INSERT.text].includes('not implemented'), true, en[INSERT.text]);
+  assert.equal(en[INSERT.text].includes('block list'), true, en[INSERT.text]);
+  assert.equal(en[INSERT.text].includes('not implemented'), false, en[INSERT.text]);
   assert.equal(zh[INSERT.text].includes('块'), true, zh[INSERT.text]);
-  assert.equal(zh[INSERT.text].includes('尚未实现'), true, zh[INSERT.text]);
+  assert.equal(zh[INSERT.text].includes('块列表'), true, zh[INSERT.text]);
+  assert.equal(zh[INSERT.text].includes('尚未实现'), false, zh[INSERT.text]);
   // The labels stay the short command names, not the prompt sentences.
   assert.notEqual(en[INSERT.labelKey], en[INSERT.text]);
   assert.notEqual(zh[INSERT.labelKey], zh[INSERT.text]);

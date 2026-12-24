@@ -215,5 +215,5 @@ test('the catalogue, prompts and parameter copy exist in both locales', () => {
   assert.match(zh[PARAM_HINT], /大于 0/);
   assert.match(zh[PARAM_HINT], /字高/);
   assert.match(zh[PARAM_HINT], /换行宽度/);
-  assert.match(zh[PARAM_HINT], /拒绝/);
+  assert.match(zh[PARAM_HINT], /不会被接受/);
 });

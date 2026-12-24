@@ -183,11 +183,14 @@ test('both locales carry the BLOCK copy, and it states the v1 boundaries', () =>
   assert.equal(en[BLOCK.text].includes('attributes'), true, en[BLOCK.text]);
   assert.equal(en[BLOCK.text].includes('dynamic-block'), true, en[BLOCK.text]);
   assert.equal(en[BLOCK.text].includes('retain/delete'), true, en[BLOCK.text]);
-  assert.equal(en[BLOCK.text].includes('not implemented'), true, en[BLOCK.text]);
+  assert.equal(en[BLOCK.text].includes('not available'), true, en[BLOCK.text]);
+  assert.equal(en[BLOCK.text].includes('not implemented'), false, en[BLOCK.text]);
   assert.equal(zh[BLOCK.text].includes('新块'), true, zh[BLOCK.text]);
   assert.equal(zh[BLOCK.text].includes('属性'), true, zh[BLOCK.text]);
   assert.equal(zh[BLOCK.text].includes('动态块'), true, zh[BLOCK.text]);
-  assert.equal(zh[BLOCK.text].includes('尚未实现'), true, zh[BLOCK.text]);
+  assert.equal(zh[BLOCK.text].includes('不提供'), true, zh[BLOCK.text]);
+  assert.equal(zh[BLOCK.text].includes('保留或删除'), true, zh[BLOCK.text]);
+  assert.equal(zh[BLOCK.text].includes('尚未实现'), false, zh[BLOCK.text]);
   // The labels stay the short command names, not the prompt sentences.
   assert.notEqual(en[BLOCK.labelKey], en[BLOCK.text]);
   assert.notEqual(zh[BLOCK.labelKey], zh[BLOCK.text]);

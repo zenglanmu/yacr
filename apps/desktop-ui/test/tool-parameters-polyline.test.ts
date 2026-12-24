@@ -76,7 +76,7 @@ test('the PLINE uniform width is a non-negative length offered only for PLINE', 
     assert.match(text, /0/);
   }
   assert.match(zh['status.tool_parameter.polyline_width.hint'], /逐段变宽/);
-  assert.match(en['status.tool_parameter.polyline_width.hint'], /taper is not implemented/);
+  assert.match(en['status.tool_parameter.polyline_width.hint'], /taper is not supported/);
 
   // The row renders only while PLINE is the active tool with a projected value.
   const row = first(polyline(1.5));

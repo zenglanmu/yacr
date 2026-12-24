@@ -276,18 +276,19 @@ test('every new key exists in both catalogs and the hints state the real limits'
   assert.match(zh[TOOL_PARAMETER_SPECS.textRotation.hintKey], /度/);
   assert.match(zh[TOOL_PARAMETER_SPECS.textRotation.hintKey], /折返/);
   // The attachment hint says MTEXT only, that TEXT stays single-line at its
-  // insertion point, the default, and that the other MTEXT features do not exist.
+  // insertion point, the default, and that the other MTEXT features are
+  // not supported.
   assert.match(en[attachment.hintKey], /MTEXT only/i);
   assert.match(en[attachment.hintKey], /TEXT/);
   assert.match(en[attachment.hintKey], /single-line/i);
-  assert.match(en[attachment.hintKey], /not implemented/i);
+  assert.match(en[attachment.hintKey], /not supported/i);
   assert.match(en[attachment.hintKey], /top left/i);
   for (const feature of [/line spacing/i, /columns/i, /background/i, /drawing direction/i]) {
     assert.match(en[attachment.hintKey], feature);
   }
   assert.match(zh[attachment.hintKey], /MTEXT/);
   assert.match(zh[attachment.hintKey], /TEXT/);
-  assert.match(zh[attachment.hintKey], /尚未实现/);
+  assert.match(zh[attachment.hintKey], /不支持/);
   assert.match(zh[attachment.hintKey], /左上/);
   for (const feature of [/行距/, /分栏/, /背景/, /方向/]) {
     assert.match(zh[attachment.hintKey], feature);
