@@ -161,7 +161,7 @@ test('both commands have complete labels and hints in both catalogs', () => {
     }
     // The hint must say what is NOT implemented instead of implying it works.
     assert.match(catalog['draw.kind.massprop.hint'], /惯性矩|moments of inertia/i);
-    assert.match(catalog['measure.kind.measuregeom_volume.hint'], /未实现|not implemented/i);
+    assert.match(catalog['measure.kind.measuregeom_volume.hint'], /没有三维实体|no 3D solid/i);
   }
   assert.equal(t('draw.kind.massprop'), 'Mass properties');
   assert.equal(t('measure.kind.measuregeom'), 'Measure geometry');

@@ -83,13 +83,13 @@ test('both catalogs carry the official Load or Reload Linetypes labels and neutr
 
   // The visible pending explanation names the real boundary: no .lin parsing,
   // real linetype viewing/selection stays in the Select Linetype list.
-  assert.match(en['linetype_load_dialog.pending'], /^Not modelled in this build/);
+  assert.match(en['linetype_load_dialog.pending'], /^\.lin libraries are not parsed/);
   assert.match(en['linetype_load_dialog.pending'], /\.lin/);
   assert.match(en['linetype_load_dialog.pending'], /Select Linetype/);
   assert.match(en['linetype_load_dialog.pending'], /disabled/);
-  assert.match(en['linetype_load_dialog.file_pending'], /^Not modelled in this build/);
-  assert.match(en['linetype_load_dialog.list_empty'], /^Not modelled in this build/);
-  assert.match(en['linetype_load_dialog.ok_pending'], /^Not modelled in this build/);
+  assert.match(en['linetype_load_dialog.file_pending'], /^The \.lin file picker and parser are not available/);
+  assert.match(en['linetype_load_dialog.list_empty'], /^\.lin libraries are not parsed/);
+  assert.match(en['linetype_load_dialog.ok_pending'], /^Linetypes cannot be loaded or reloaded/);
   assert.match(en['layers.linetype_dialog.pending_note'], /Load or Reload Linetypes/);
   assert.match(en['layers.linetype_dialog.pending_note'], /\.lin linetype libraries cannot currently be parsed/);
   assert.equal(/not modelled|this build/i.test(en['layers.linetype_dialog.pending_note']), false,

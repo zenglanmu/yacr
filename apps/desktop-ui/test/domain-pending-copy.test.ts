@@ -39,19 +39,19 @@ test('domain pending copy is non-empty, bilingual and free of reference product 
 test('bim.pending.kernel names what stays unimplemented instead of denying live BIM commands', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.match(zh['bim.pending.kernel'], /墙体、门窗、矩形宿主洞口、楼板、屋顶、房间与族库浏览已有真实命令/);
+  assert.match(zh['bim.pending.kernel'], /墙体、门窗、矩形洞口、楼板、屋顶、房间与族库浏览已有可用命令/);
   assert.match(zh['bim.pending.kernel'], /栏杆、非矩形\/独立洞口与锚定洞口/);
-  assert.match(zh['bim.pending.kernel'], /仍未实现/);
+  assert.match(zh['bim.pending.kernel'], /暂不可用/);
   assert.match(zh['bim.pending.kernel'], /矩形洞口可开在墙、楼板与屋顶上/);
   assert.match(
     en['bim.pending.kernel'],
-    /walls, doors\/windows, rectangular hosted openings, floors, roofs, rooms and family-library browse\/select have real commands/i,
+    /walls, doors\/windows, rectangular openings, floors, roofs, rooms and family-library browse\/select have working commands/i,
   );
-  assert.match(en['bim.pending.kernel'], /rectangular openings can be hosted in walls, floors and roofs/i);
+  assert.match(en['bim.pending.kernel'], /rectangular openings can be cut in walls, floors and roofs/i);
   assert.match(en['bim.pending.kernel'], /railings, non-rectangular\/freestanding and anchored openings/i);
-  assert.match(en['bim.pending.kernel'], /are not implemented/i);
-  assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> are real/i);
-  assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也是真实能力/);
+  assert.match(en['bim.pending.kernel'], /are not available yet/i);
+  assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> also work/i);
+  assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也可用/);
   assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /标记\/图例\/明细/);
   assert.doesNotMatch(
