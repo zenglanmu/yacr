@@ -1,11 +1,12 @@
 // The mechanical Task Pane's data and action model.
 //
 // A narrow icon bar on the graphics area's right edge lists eight real entries
-// that already exist in this build. It adds no command. Three entries carry a
+// that already exist in this build. It adds no command. Four entries carry a
 // content panel hosted by the Task Pane's own drawer (the real View Palette,
-// Materials and Entity Info bodies) and never switch the left manager or reveal
-// its tray; the parameters, file-info, options, action-recorder and diagnostics
-// entries forward to the shared shell actions that own their palettes/dialogs.
+// Materials, Entity Info and Parameters Manager bodies) and never switch the
+// left manager or reveal its tray; the file-info, options, action-recorder and
+// diagnostics entries forward to the shared shell actions that own their
+// palettes/dialogs.
 // Active state for a content entry is the Task Pane's local open-content id;
 // action entries have no content and never report an active state.
 //
@@ -14,12 +15,11 @@
 import type { IconName } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
-/** The three entries that open a real content panel in the Task Pane drawer. */
-export type TaskPaneContentId = 'view_palette' | 'appearance' | 'properties';
+/** The four entries that open a real content panel in the Task Pane drawer. */
+export type TaskPaneContentId = 'view_palette' | 'appearance' | 'properties' | 'parameters';
 
-/** The five entries that forward a shared shell action. */
+/** The four entries that forward a shared shell action. */
 export type TaskPaneActionId =
-  | 'parameters'
   | 'fileinfo'
   | 'options'
   | 'action_recorder'
@@ -74,7 +74,13 @@ export const MECHANICAL_TASKPANE_ENTRIES: readonly TaskPaneEntry[] = Object.free
     labelKey: 'properties.panel',
     icon: 'properties',
   },
-  { id: 'parameters', kind: 'action', labelKey: 'parameters.open', icon: 'properties' },
+  {
+    id: 'parameters',
+    kind: 'content',
+    content: 'parameters',
+    labelKey: 'parameters.open',
+    icon: 'properties',
+  },
   { id: 'fileinfo', kind: 'action', labelKey: 'fileinfo.title', icon: 'info' },
   { id: 'options', kind: 'action', labelKey: 'file.options', icon: 'settings' },
   { id: 'action_recorder', kind: 'action', labelKey: 'recorder.title', icon: 'record' },
@@ -133,17 +139,15 @@ export interface TaskPaneShell {
  *
  * Content entries are owned by the Task Pane's own drawer, so this function
  * leaves the shared manager store, the tray visibility and the focused tray
- * panel alone for them. The five action entries stay on their shared shell
- * actions: parameters, file info, options, action recorder and diagnostics.
+ * panel alone for them. The four action entries stay on their shared shell
+ * actions: file info, options, action recorder and diagnostics.
  */
 export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): void {
   switch (id) {
     case 'view_palette':
     case 'appearance':
     case 'properties':
-      return;
     case 'parameters':
-      shell.runAction(SHELL_ACTIONS.parameters);
       return;
     case 'fileinfo':
       shell.runAction(SHELL_ACTIONS.fileinfo);

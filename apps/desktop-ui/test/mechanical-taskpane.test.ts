@@ -1,9 +1,10 @@
-// The mechanical Task Pane: eight real entries (three content entries, five
+// The mechanical Task Pane: eight real entries (four content entries, four
 // shell actions), local content toggling that never switches the left manager
-// or tray, the real content bodies behind the drawer, gating, the one Workspace
-// mount, the session-local collapse toggle and close button, the scoped
-// stylesheet and the bilingual labels. The pure model is imported and executed;
-// component/stylesheet contracts read the shipped source.
+// or tray, the real content bodies behind the drawer (including the reused
+// Parameters Manager panel), gating, the one Workspace mount, the session-local
+// collapse toggle and close button, the scoped stylesheet (350px content drawer
+// beside the 34px strip) and the bilingual labels. The pure model is imported
+// and executed; component/stylesheet contracts read the shipped source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -36,8 +37,8 @@ const CSS = 'domains/mechanical/mechanical-taskpane.css';
 const WORKSPACE = 'components/Workspace.tsx';
 const SCOPE = ':root[data-domain="mechanical"]';
 
-const CONTENT_IDS = ['view_palette', 'appearance', 'properties'];
-const ACTION_IDS = ['parameters', 'fileinfo', 'options', 'action_recorder', 'diagnostics'];
+const CONTENT_IDS = ['view_palette', 'appearance', 'properties', 'parameters'];
+const ACTION_IDS = ['fileinfo', 'options', 'action_recorder', 'diagnostics'];
 
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
@@ -63,7 +64,7 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
       ['view_palette', 'content', 'view_palette', 'drawing.panel.view_palette'],
       ['appearance', 'content', 'appearance', 'mechanical.manager.appearance'],
       ['properties', 'content', 'properties', 'properties.panel'],
-      ['parameters', 'action', undefined, 'parameters.open'],
+      ['parameters', 'content', 'parameters', 'parameters.open'],
       ['fileinfo', 'action', undefined, 'fileinfo.title'],
       ['options', 'action', undefined, 'file.options'],
       ['action_recorder', 'action', undefined, 'recorder.title'],
@@ -84,6 +85,18 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').map(entry => entry.content),
     CONTENT_IDS,
   );
+  assert.equal(
+    MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length,
+    4,
+    'four content entries',
+  );
+  assert.deepEqual(
+    MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').map(entry => entry.id),
+    ACTION_IDS,
+    'four action entries keep their order',
+  );
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[3].id, 'parameters', 'parameters stays the fourth entry');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[3].kind, 'content');
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(taskPaneEntry(entry.id), entry, `${entry.id} resolves to its table row`);
   }
@@ -94,10 +107,16 @@ test('content entries toggle or switch the local open content and run nothing', 
   assert.equal(nextTaskPaneContent('view_palette', 'view_palette'), null, 'the same entry closes');
   assert.equal(nextTaskPaneContent('view_palette', 'appearance'), 'appearance', 'another entry switches');
   assert.equal(nextTaskPaneContent('appearance', 'properties'), 'properties');
+  assert.equal(nextTaskPaneContent('properties', 'parameters'), 'parameters');
+  assert.equal(nextTaskPaneContent('parameters', 'parameters'), null, 'parameters closes on a second click');
+  assert.equal(nextTaskPaneContent('parameters', 'view_palette'), 'view_palette');
   assert.deepEqual(taskPaneClick(null, 'view_palette'), { content: 'view_palette', run: false });
   assert.deepEqual(taskPaneClick('view_palette', 'view_palette'), { content: null, run: false });
   assert.deepEqual(taskPaneClick('view_palette', 'appearance'), { content: 'appearance', run: false });
   assert.deepEqual(taskPaneClick('properties', 'properties'), { content: null, run: false });
+  assert.deepEqual(taskPaneClick('view_palette', 'parameters'), { content: 'parameters', run: false });
+  assert.deepEqual(taskPaneClick('parameters', 'parameters'), { content: null, run: false });
+  assert.deepEqual(taskPaneClick('parameters', 'properties'), { content: 'properties', run: false });
 });
 
 test('content entries leave the manager store, the tray and the shell alone', () => {
@@ -143,24 +162,35 @@ test('file info forwards only the shared file-info shell action', () => {
   assert.equal(mechanicalManagerSnapshot().active, initial, 'file info leaves the manager strip alone');
 });
 
-test('parameters and options forward only their shared shell actions', () => {
+test('parameters is a content entry and never forwards the parameters shell action', () => {
+  const entry = taskPaneEntry('parameters');
+  assert.equal(entry.kind, 'content');
+  assert.equal(entry.content, 'parameters');
+  assert.equal(entry.labelKey, 'parameters.open');
+  assert.equal(entry.icon, 'properties');
+  const actions = [];
+  runTaskPaneEntry('parameters', { runAction: action => { actions.push(action); } });
+  assert.deepEqual(actions, [], 'parameters opens in the drawer instead of the shared shell action');
+  assert.deepEqual(taskPaneClick(null, 'parameters'), { content: 'parameters', run: false });
+  assert.deepEqual(taskPaneClick('parameters', 'parameters'), { content: null, run: false });
+  assert.deepEqual(
+    taskPaneClick('parameters', 'fileinfo'),
+    { content: 'parameters', run: true },
+    'an action entry keeps the parameters drawer open',
+  );
+});
+
+test('options forwards only the shared options shell action', () => {
   const initial = mechanicalManagerSnapshot().active;
   resetDomainStore();
   setTrayHidden(true);
   assert.equal(trayHidden(), true, 'precondition: the tray is hidden');
   const actions = [];
-  for (const [id, expected] of [
-    ['parameters', SHELL_ACTIONS.parameters],
-    ['options', SHELL_ACTIONS.options],
-  ]) {
-    runTaskPaneEntry(id, { runAction: action => { actions.push(action); } });
-    assert.equal(mechanicalManagerSnapshot().active, initial, `${id} leaves the manager strip alone`);
-    assert.equal(trayHidden(), true, `${id} leaves the tray visibility alone`);
-    assert.equal(focusedTrayPanel(), null, `${id} opens no named tray panel`);
-    assert.equal(actions.at(-1), expected, `${id} forwards its shared shell action`);
-  }
-  assert.deepEqual(actions, [SHELL_ACTIONS.parameters, SHELL_ACTIONS.options]);
-  assert.equal(SHELL_ACTIONS.parameters, 'parameters');
+  runTaskPaneEntry('options', { runAction: action => { actions.push(action); } });
+  assert.equal(mechanicalManagerSnapshot().active, initial, 'options leaves the manager strip alone');
+  assert.equal(trayHidden(), true, 'options leaves the tray visibility alone');
+  assert.equal(focusedTrayPanel(), null, 'options opens no named tray panel');
+  assert.deepEqual(actions, [SHELL_ACTIONS.options]);
   assert.equal(SHELL_ACTIONS.options, 'options');
   setMechanicalManager(initial);
   resetDomainStore();
@@ -192,7 +222,16 @@ test('the action recorder and diagnostics forward only their shared shell action
 test('the model forwards shared shell actions and never touches the manager or IPC', async () => {
   const model = await readModule(MODEL);
   assert.ok(model.includes("import { SHELL_ACTIONS } from '../../ribbon/actions.ts';"));
-  assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.parameters);'));
+  assert.equal(
+    model.includes('SHELL_ACTIONS.parameters'),
+    false,
+    'parameters is a content entry and forwards no shell action',
+  );
+  assert.match(
+    model,
+    /case 'properties':\s*case 'parameters':\s*return;/,
+    'the content branch includes parameters',
+  );
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.fileinfo);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.options);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.actionRecorder);'));
@@ -234,9 +273,25 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes("import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';"));
   assert.ok(component.includes("import { MaterialsBody } from '../concept/MaterialsPanel.tsx';"));
   assert.ok(component.includes("import { EntityInfoBody } from '../ui/tray-bodies.tsx';"));
+  assert.ok(component.includes("import { ParamsPanel } from '../../components/ParamsPanel.tsx';"));
   assert.ok(component.includes('<ViewPaletteBody />'));
   assert.ok(component.includes('<MaterialsBody />'));
   assert.ok(component.includes('<EntityInfoBody />'));
+  assert.ok(component.includes('<ParamsPanel />'));
+  assert.match(
+    component,
+    /openContent === 'parameters' \? \(\s*<ParamsPanel \/>\s*\)/,
+    'the parameters content opens the shipped ParamsPanel inside the drawer',
+  );
+  assert.equal(
+    component.includes('SHELL_ACTIONS.parameters'),
+    false,
+    'the parameters entry no longer forwards the shared shell action',
+  );
+  assert.equal(component.includes('runAction('), false, 'the drawer wrapper calls no shell action itself');
+  assert.equal(component.includes('createParamsStore'), false, 'the wrapper adds no second params store');
+  assert.equal(component.includes('closeParamsPanel'), false, 'the drawer owns closing, not the panel module');
+  assert.equal(component.includes('openParamsPanel'), false, 'the drawer owns opening, not the panel module');
   assert.ok(component.includes('subscribeMechanicalManager'));
   assert.ok(component.includes('mechanicalManagerSnapshot'));
   assert.match(
@@ -282,6 +337,10 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes('onClick={() => setOpenContent(null)}'));
   assert.ok(component.includes('sw-taskpane__drawer-head'));
   assert.ok(component.includes('sw-taskpane__drawer-title'));
+  assert.ok(
+    component.includes('<span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>'),
+    'the drawer title follows the open content entry label (parameters.open for parameters)',
+  );
   assert.ok(component.includes('sw-taskpane__drawer-body'));
   assert.ok(component.includes('aria-label={t(openEntry.labelKey)}'));
   // Gating.
@@ -324,6 +383,10 @@ test('the component opens real content bodies in a drawer and reads catalog labe
     'runCommand',
     'fetch(',
     'autoFocus',
+    'createParamsStore',
+    'openParamsPanel',
+    'closeParamsPanel',
+    'paramList',
   ]) {
     assert.equal(component.includes(banned), false, `the component must not add ${banned}`);
   }
@@ -395,7 +458,9 @@ test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and lay
   assert.ok(drawer.body.includes('top: 56px;'));
   assert.ok(drawer.body.includes('right: 34px;'), 'the drawer clears the 34px icon strip');
   assert.ok(drawer.body.includes('z-index: 8;'), 'above the ViewCube layer and below the palette layer');
-  assert.ok(drawer.body.includes('width: 260px;'));
+  assert.ok(drawer.body.includes('width: 350px;'), 'the drawer matches the measured 350px content panel');
+  assert.ok(!drawer.body.includes('width: 260px;'), 'the old 260px width is gone');
+  assert.ok(drawer.body.includes('max-width: calc(100% - 60px);'), 'a narrow drawing area still fits the drawer');
   assert.ok(drawer.body.includes('max-height: calc(100% - 112px);'));
   assert.ok(drawer.body.includes('pointer-events: auto;'), 'the drawer itself takes input');
   assert.ok(drawer.body.includes('overflow: hidden;'));
@@ -432,6 +497,42 @@ test('the stylesheet is mechanical-scoped, edge-positioned, pointer-safe and lay
   );
   assert.ok(trayBodyCompat, 'the reused tray body padding is reset');
   assert.ok(trayBodyCompat.body.includes('padding: 0;'));
+  // The reused Parameters Manager panel loses its own header and nested
+  // scroll/padding inside the drawer; the drawer's own title bar and close
+  // button stay, and the rules never reach a palette outside the drawer.
+  const drawerPalette = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer .palette`,
+  );
+  assert.ok(drawerPalette, 'the reused palette container is adapted inside the drawer');
+  assert.ok(drawerPalette.body.includes('width: auto;'));
+  assert.ok(drawerPalette.body.includes('border: 0;'));
+  assert.ok(drawerPalette.body.includes('background: transparent;'));
+  const drawerParams = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer .params`,
+  );
+  assert.ok(drawerParams, 'the reused params body is adapted inside the drawer');
+  assert.ok(drawerParams.body.includes('width: auto;'));
+  assert.ok(drawerParams.body.includes('border: 0;'));
+  assert.ok(drawerParams.body.includes('background: transparent;'));
+  const drawerPaletteHead = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer .palette__head`,
+  );
+  assert.ok(drawerPaletteHead, 'the reused palette header is hidden inside the drawer');
+  assert.ok(drawerPaletteHead.body.includes('display: none;'));
+  const drawerPaletteBody = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer .palette__body`,
+  );
+  assert.ok(drawerPaletteBody, 'the reused palette body defers scrolling to the drawer');
+  assert.ok(drawerPaletteBody.body.includes('padding: 0;'));
+  assert.ok(drawerPaletteBody.body.includes('overflow: visible;'));
+  for (const selector of [
+    `${SCOPE} .sw-taskpane__drawer .palette`,
+    `${SCOPE} .sw-taskpane__drawer .params`,
+    `${SCOPE} .sw-taskpane__drawer .palette__head`,
+    `${SCOPE} .sw-taskpane__drawer .palette__body`,
+  ]) {
+    assert.ok(selector.includes('.sw-taskpane__drawer'), `${selector} stays drawer-scoped`);
+  }
   // Overlay-only: the partition keeps its layout and the shared geometry is untouched.
   assert.ok(!clean.includes('.native-input'), 'the native input layout is untouched');
   assert.ok(!clean.includes('position: fixed'), 'the drawer stays inside the drawing area');
@@ -491,6 +592,20 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
   assert.equal(en['diagnostics.open'], 'Diagnostics');
   assert.equal(zh['layers.close'], '关闭');
   assert.equal(en['layers.close'], 'Close');
+  for (const key of [
+    'parameters.title',
+    'parameters.close',
+    'parameters.apply',
+    'parameters.create',
+    'parameters.empty',
+    'parameters.loading',
+    'parameters.read_failed',
+    'parameters.write_failed',
+    'parameters.no_document',
+  ]) {
+    assert.equal(typeof zh[key], 'string', `zh-CN is missing the reused ${key}`);
+    assert.equal(typeof en[key], 'string', `en is missing the reused ${key}`);
+  }
 });
 
 test('the new files stay within the code-file size gate', async () => {

@@ -5,12 +5,13 @@
 // pointer-transparent outside its own buttons/drawer, so the CAD partition keeps
 // its rectangle and every press that misses the pane. Eight real entries are
 // offered (view palette, appearance, properties, parameters, file info, options,
-// action recorder, diagnostics). The first three open a real content drawer to
-// the left of the icon bar and reuse the shipped ViewPaletteBody, MaterialsBody
-// and EntityInfoBody components; clicking the same entry again closes it and
-// another content entry switches it. The five action entries keep forwarding
-// their shared shell actions and leave the drawer as it was. A content entry is
-// pressed only while its content is open; action entries are never pressed.
+// action recorder, diagnostics). The first four open a real content drawer to
+// the left of the icon bar and reuse the shipped ViewPaletteBody, MaterialsBody,
+// EntityInfoBody and ParamsPanel components; clicking the same entry again
+// closes it and another content entry switches it. The four action entries keep
+// forwarding their shared shell actions and leave the drawer as it was. A
+// content entry is pressed only while its content is open; action entries are
+// never pressed.
 // A session-local toggle collapses the bar to a single expand button on the
 // right edge (closing the drawer) without persisting anything. The component
 // gates itself on the rendered mechanical profile, desktop layout, non-viewer
@@ -26,6 +27,7 @@ import {
 import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';
 import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { EntityInfoBody } from '../ui/tray-bodies.tsx';
+import { ParamsPanel } from '../../components/ParamsPanel.tsx';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
   runTaskPaneEntry,
@@ -138,6 +140,8 @@ export function MechanicalTaskPane() {
                   <MaterialsBody />
                 </div>
               </div>
+            ) : openContent === 'parameters' ? (
+              <ParamsPanel />
             ) : (
               <EntityInfoBody />
             )}

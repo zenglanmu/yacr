@@ -92,9 +92,11 @@
 
 /* Content drawer ----------------------------------------------------------- */
 
-/* Near-white surface to the left of the 34px strip. Its `max-height` leaves the
- * same 56px top/bottom insets as the bar, so it never reaches the heads-up row
- * or the bottom chrome. The body is the only scroller. */
+/* Near-white surface to the left of the 34px strip. The 350px content width
+ * matches the measured content panel in the task pane reference figure;
+ * `max-width` keeps the drawer inside a narrow drawing area. Its `max-height`
+ * leaves the same 56px top/bottom insets as the bar, so it never reaches the
+ * heads-up row or the bottom chrome. The body is the only scroller. */
 :root[data-domain="mechanical"] .sw-taskpane__drawer {
   position: absolute;
   top: 56px;
@@ -102,8 +104,8 @@
   z-index: 8;
   display: flex;
   flex-direction: column;
-  width: 260px;
-  max-width: calc(100% - 34px);
+  width: 350px;
+  max-width: calc(100% - 60px);
   max-height: calc(100% - 112px);
   overflow: hidden;
   border: 1px solid var(--mech-rule);
@@ -196,4 +198,41 @@
   color: inherit;
   font-size: inherit;
   line-height: inherit;
+}
+
+/* The Parameters Manager body is the shipped `.palette.params` panel. Inside
+ * the drawer it fills the existing width and lets the drawer body scroll, while
+ * its own header stays hidden because the drawer already supplies one title bar
+ * and close button. These rules are drawer-scoped and never touch the floating
+ * palette outside it. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer .palette {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer .params {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer .palette__head {
+  display: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer .palette__body {
+  padding: 0;
+  overflow: visible;
 }
