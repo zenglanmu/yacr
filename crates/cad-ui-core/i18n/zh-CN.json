@@ -1593,6 +1593,7 @@
   "draw.kind.find": "查找和替换文字",
   "draw.kind.hideobjects": "隐藏对象",
   "draw.kind.hideobjects.hint": "请先选择至少一个对象；HIDEOBJECTS 只在本次会话中隐藏它们，不写入图纸。",
+  "draw.kind.showobjects": "显示对象",
   "draw.kind.isolateobjects": "隔离对象",
   "draw.kind.isolateobjects.hint": "请先选择要保留的对象；ISOLATEOBJECTS 会在本次会话中隐藏其余所有模型空间对象。",
   "draw.kind.unisolateobjects": "取消对象隔离",

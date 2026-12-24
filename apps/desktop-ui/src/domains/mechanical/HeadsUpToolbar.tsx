@@ -6,8 +6,8 @@
 // toolbar carries exactly that subset — every button is a `cad_command` or a
 // typed standard view, disabled through the same admission as the ribbon when
 // the carrier cannot service it. Appearance is the real `MATERIALS` command; a
-// reference-only row (hide/show bodies, scene, view settings) is simply absent
-// rather than a fake pressed button.
+// reference-only row (scene, view settings) is simply absent rather than a fake
+// pressed button.
 //
 // The view-orientation button is the one exception to "click runs a token": it
 // is labelled as the standard-view menu (`view.standard_label`) and opens the

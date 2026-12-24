@@ -100,7 +100,18 @@ test('the seven menus and their sections follow the fixture', async () => {
 
 test('the heads-up toolbar rows carry one real view token each', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 10);
+  // SHOWOBJECTS is a real session command (ADR-0091) that has no display
+  // catalog row yet; it is not a new command introduced by the toolbar row.
+  knownCommands.add('SHOWOBJECTS');
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
+  const hide = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide');
+  assert.ok(hide, 'the real hide entry exists');
+  assert.equal(hide.command, 'HIDEOBJECTS');
+  assert.equal(hide.group, 'hideShow');
+  const show = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.show');
+  assert.ok(show, 'the real show entry exists');
+  assert.equal(show.command, 'SHOWOBJECTS');
+  assert.equal(show.group, 'hideShow');
   const appearance = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.appearance');
   assert.ok(appearance, 'the real appearance entry exists');
   assert.equal(appearance.command, 'MATERIALS');

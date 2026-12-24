@@ -25,15 +25,17 @@ import type { RibbonItem } from '../src/ribbon/ribbon-model.ts';
 const MINIMUM_REAL_COMMANDS = 100;
 
 /**
- * Commands the assembly/drawing/weldment surfaces dispatch that predate the
- * display catalog (mirrored in `mechanical-domain.test.ts`). They are real host
- * commands, not display-only rows; the catalog is a presentation table.
+ * Commands the assembly/drawing/weldment/heads-up surfaces dispatch that have
+ * no display catalog row (mirrored in `mechanical-domain.test.ts`). They are
+ * real host commands, not display-only rows; the catalog is a presentation
+ * table.
  */
 const PRE_CATALOG_COMMANDS = [
   'CUTCLIP', 'COPYCLIP', 'PASTECLIP',
   'MAKEDRAWING', 'NEWSHEET', 'DRAWVIEW', 'DRAWBOM', 'BOMROLLUP',
   'DRAWMODELITEMS', 'DRAWSMARTDIM', 'WELDSYMBOL', 'DATUMPLANE', 'DATUMAXIS',
   'SECTIONPROPS', 'INTERFERENCECHECK', 'DRAFTCHECK', 'THICKEN', 'LOFT',
+  'SHOWOBJECTS',
 ] as const;
 
 /** Every command name the mechanical surfaces may legally dispatch. */
@@ -119,4 +121,23 @@ test('the heads-up appearance entry dispatches MATERIALS in the mechanical domai
   assert.equal(appearance.standardView, undefined);
   const owners = commandOwnerDomains(appearance.command);
   assert.ok(owners.length === 0 || owners.includes('mechanical'), 'MATERIALS is admitted in mechanical');
+});
+
+test('the heads-up hide/show entries dispatch HIDEOBJECTS and SHOWOBJECTS in the mechanical domain', () => {
+  for (const [id, command, labelKey, icon] of [
+    ['mechanical.headsup.hide', 'HIDEOBJECTS', 'draw.kind.hideobjects', 'eyeOff'],
+    ['mechanical.headsup.show', 'SHOWOBJECTS', 'draw.kind.showobjects', 'eye'],
+  ] as const) {
+    const item = MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === id);
+    assert.ok(item, `${id} exists`);
+    assert.equal(item.command, command);
+    assert.equal(item.standardView, undefined);
+    assert.equal(item.labelKey, labelKey);
+    assert.equal(item.icon, icon);
+    assert.equal(item.group, 'hideShow');
+    assert.equal(item.pendingKey, undefined, `${id} is a real row, not pending`);
+    const owners = commandOwnerDomains(command);
+    assert.ok(owners.length === 0 || owners.includes('mechanical'), `${command} is admitted in mechanical`);
+    assert.ok(knownCommandNames().has(command), `${command} is a real known command`);
+  }
 });

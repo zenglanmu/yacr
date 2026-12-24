@@ -1593,6 +1593,7 @@
   "draw.kind.find": "Find and Replace Text",
   "draw.kind.hideobjects": "Hide Objects",
   "draw.kind.hideobjects.hint": "Select at least one object; HIDEOBJECTS hides it for this session only and writes no drawing data.",
+  "draw.kind.showobjects": "Show Objects",
   "draw.kind.isolateobjects": "Isolate Objects",
   "draw.kind.isolateobjects.hint": "Select the objects to keep; ISOLATEOBJECTS hides every other model-space object for this session.",
   "draw.kind.unisolateobjects": "Unhide All Objects",
