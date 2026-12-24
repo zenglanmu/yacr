@@ -1243,3 +1243,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   runSelected await 后成功/失败 stale 时不写 error、不关闭 Help，仅释放本地 busy；useRef
   5→6、setBusy(false) 2→4；新增 help-stale-guard 测试并修正 help-center close 位置断言；
   无真实文档切换/WebView 验收。
+
+### 6.96 第九十七轮（2026-12-24）
+
+- **Tags 搜索真实宿主验证（无源码改动）**：真实宿主标记托盘 before 一行 0Continuous；
+  输入 0 保持一行；输入 zzz 显示“没有名称包含“zzz”的标记。”；Escape 清空恢复一行。
+  合成 DOM input/keydown 非真实键鼠/IME，未测重命名/虚线/颜色/当前标记/删除确认。
