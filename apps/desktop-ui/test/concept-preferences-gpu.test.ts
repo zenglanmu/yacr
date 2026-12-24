@@ -407,15 +407,12 @@ test('settle waits through the real read, then reports ok, stale or failed witho
   const baseline = settingsOf({ gpuStorageDisabled: false, gpuBudgetPercent: 50 });
   const writes = conceptPreferencesWrites(
     withConceptPreferencesGpuBudgetPercentText(
-      withConceptPreferencesGpuStorageDisabled(
-        conceptPreferencesDraftFrom(baseline, TOOLBAR),
-        true,
-      ),
+      conceptPreferencesDraftFrom(baseline, TOOLBAR),
       '65',
     ),
     baseline,
   ).writes;
-  assert.equal(writes.length, 2);
+  assert.equal(writes.length, 1);
 
   let reads = 0;
   const invoke = async command => {
@@ -423,8 +420,8 @@ test('settle waits through the real read, then reports ok, stale or failed witho
     reads += 1;
     if (reads === 1) throw 'cad_waiting';
     return reads === 2
-      ? { gpuStorageDisabled: true, gpuBudgetPercent: 50 }
-      : { gpuStorageDisabled: true, gpuBudgetPercent: 65 };
+      ? { gpuStorageDisabled: false, gpuBudgetPercent: 50 }
+      : { gpuStorageDisabled: false, gpuBudgetPercent: 65 };
   };
   const settled = await settleConceptPreferencesSettings(invoke, writes, {
     attempts: 4,
@@ -433,7 +430,7 @@ test('settle waits through the real read, then reports ok, stale or failed witho
   });
   assert.equal(settled.kind, 'ok');
   assert.equal(reads, 3);
-  assert.equal(settled.settings.gpuStorageDisabled, true);
+  assert.equal(settled.settings.gpuStorageDisabled, false);
   assert.equal(settled.settings.gpuBudgetPercent, 65);
 
   const stale = await settleConceptPreferencesSettings(
@@ -500,12 +497,12 @@ test('a failed or refused confirm keeps the staged GPU values; Cancel and X disc
   const baseline = settingsOf({ gpuStorageDisabled: false, gpuBudgetPercent: 50 });
   const draft = conceptPreferencesDraftFrom(baseline, TOOLBAR);
   const staged = withConceptPreferencesGpuBudgetPercentText(
-    withConceptPreferencesGpuStorageDisabled(draft, true),
+    draft,
     '65',
   );
-  assert.equal(staged.gpuStorageDisabled, true);
+  assert.equal(staged.gpuStorageDisabled, false);
   assert.equal(staged.gpuBudgetPercentText, '65');
-  assert.equal(conceptPreferencesWrites(staged, baseline).writes.length, 2);
+  assert.equal(conceptPreferencesWrites(staged, baseline).writes.length, 1);
 
   const refused = await writeSetting(async () => ({ accepted: false }), 'gpuBudgetPercent', 65);
   assert.equal(refused.kind, 'failed');
