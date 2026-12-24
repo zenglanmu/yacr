@@ -1,9 +1,12 @@
 // The mechanical FeatureManager feature-row icon tones.
 //
 // Round 12 gives the real feature rows a colour hierarchy without redrawing
-// the glyphs or adding a command. These checks pin the pure token mapping, the
-// component's tone class, the mechanical-scoped stylesheet and the untouched
-// row interactions/filters/rollback bar. No DOM, React or host is needed.
+// the glyphs or adding a command. Round 13 keeps that feature mapping and
+// extends the row icons through `tree-row-tone.ts`. These checks pin the pure
+// feature token mapping, the feature-row class, the mechanical-scoped
+// stylesheet and the untouched row interactions/filters/rollback bar. The
+// non-feature row kinds have their own contract in `mechanical-tree-row-tone`.
+// No DOM, React or host is needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -135,17 +138,21 @@ test('the tone helper is pure and adds no IPC, storage or React', async () => {
   assert.doesNotMatch(source, /\benum\b|\bnamespace\b/, 'only strippable TypeScript syntax is used');
 });
 
-test('MechanicalTree puts the tone class on the feature row icon only', async () => {
+test('MechanicalTree keeps the feature tone class and leaves chrome icons plain', async () => {
   const tree = await readModule(TREE);
 
   assert.ok(
     tree.includes("import { treeFeatureToneClass } from './tree-feature-tone.ts';"),
     'the tree imports the pure tone helper',
   );
+  assert.ok(
+    tree.includes("import { treeRowToneClass } from './tree-row-tone.ts';"),
+    'the tree imports the row tone helper',
+  );
   assert.match(
     tree,
     /<Icon\s+name=\{featureIcon\(row\.token\)\}\s+size=\{13\}\s+className=\{treeFeatureToneClass\(row\.token\)\}\s*\/>/,
-    'the feature row icon keeps size 13 and adds only its tone class',
+    'the feature row icon keeps size 13 and its existing tone class',
   );
 
   const featureStart = tree.indexOf('{features.map((row, index) => {');
@@ -161,18 +168,22 @@ test('MechanicalTree puts the tone class on the feature row icon only', async ()
 
   for (const icon of [
     '<Icon name="app" size={13} />',
-    '<Icon name="copy" size={13} />',
-    '<Icon name="align" size={13} />',
-    '<Icon name="polyline" size={13} />',
+    '<Icon name="open" size={13} />',
     '<Icon name="offset" size={13} />',
     '<Icon name="grid" size={13} />',
-    '<Icon name="view" size={13} />',
+    '<Icon name="filter" size={12} />',
+    '<Icon name="close" size={11} />',
+    '<Icon name="refresh" size={13} />',
   ]) {
-    assert.ok(tree.includes(icon), `${icon} keeps its plain icon`);
+    assert.ok(tree.includes(icon), `${icon} keeps its plain folder/toolbar icon`);
   }
   assert.ok(
     !tree.includes('className="sw-tree__feature-icon'),
     'the tone class comes from the helper, not a hand-written row class',
+  );
+  assert.ok(
+    !tree.includes('className="sw-tree__row-icon'),
+    'the row tone class comes from the helper, not a hand-written row class',
   );
 });
 

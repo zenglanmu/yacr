@@ -445,3 +445,45 @@
 :root[data-domain="mechanical"] .sw-tree__feature-icon--neutral {
   color: inherit;
 }
+
+/* The real non-feature row-icon tones. Only the colour changes: the glyph,
+ * row layout and every interaction stay the same. These dark hues read on the
+ * light row, the selected fill and the dimmed suppressed row; a neutral class
+ * keeps the row's current ink for any unknown kind. */
+
+:root[data-domain="mechanical"] {
+  --mech-tree-row-component: #0d5f8a;
+  --mech-tree-row-mate: #7a2e7a;
+  --mech-tree-row-sketch: #0b4f9e;
+  --mech-tree-row-weldment: #8a4b0f;
+  --mech-tree-row-cutlist: #3f4a55;
+  --mech-tree-row-body: #6f5300;
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--component {
+  color: var(--mech-tree-row-component);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--mate {
+  color: var(--mech-tree-row-mate);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--sketch {
+  color: var(--mech-tree-row-sketch);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--weldment {
+  color: var(--mech-tree-row-weldment);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--cutlist {
+  color: var(--mech-tree-row-cutlist);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--body {
+  color: var(--mech-tree-row-body);
+}
+
+:root[data-domain="mechanical"] .sw-tree__row-icon--neutral {
+  color: inherit;
+}

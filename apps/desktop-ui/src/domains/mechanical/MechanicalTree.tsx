@@ -24,6 +24,7 @@ import {
 } from '../mechanical/tree.ts';
 import type { MechanicalRow, MechanicalTreeAnswer } from '../mechanical/tree.ts';
 import { treeFeatureToneClass } from './tree-feature-tone.ts';
+import { treeRowToneClass } from './tree-row-tone.ts';
 import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
@@ -558,7 +559,7 @@ export function MechanicalTreeBody() {
                 }
               }}
             >
-              <Icon name="copy" size={13} />
+              <Icon name="copy" size={13} className={treeRowToneClass(row)} />
               <span className="sw-tree__name">
                 {row.token === 'component' ? t('assembly.tree.component') : row.token}
               </span>
@@ -588,7 +589,7 @@ export function MechanicalTreeBody() {
                 }
               }}
             >
-              <Icon name="align" size={13} />
+              <Icon name="align" size={13} className={treeRowToneClass(row)} />
               <span className="sw-tree__name">
                 {mateKindKey(row.token) ? t(mateKindKey(row.token) as string) : row.token}
               </span>
@@ -611,7 +612,7 @@ export function MechanicalTreeBody() {
                 }
               }}
             >
-              <Icon name="polyline" size={13} />
+              <Icon name="polyline" size={13} className={treeRowToneClass(row)} />
               <span className="sw-tree__name">{t('mechanical.sketch.node')}</span>
               <span className="sw-tree__meta">{row.inputs}</span>
             </li>
@@ -693,7 +694,7 @@ export function MechanicalTreeBody() {
                 }
               }}
             >
-              <Icon name="offset" size={13} />
+              <Icon name="offset" size={13} className={treeRowToneClass(row)} />
               <span className="sw-tree__name">
                 {row.token === 'end_cap'
                   ? t('mechanical.weldment.end_cap')
@@ -719,7 +720,7 @@ export function MechanicalTreeBody() {
           ) : null}
           {cutlists.map(row => (
             <li key={`cutlist:${row.id}`} className="sw-tree__row" title={row.token}>
-              <Icon name="grid" size={13} />
+              <Icon name="grid" size={13} className={treeRowToneClass(row)} />
               <span className="sw-tree__name">{row.token}</span>
               <span className="sw-tree__meta">
                 {t('mechanical.weldment.cutlist_row', {
@@ -756,7 +757,7 @@ export function MechanicalTreeBody() {
                   }
                 }}
               >
-                <Icon name="view" size={13} />
+                <Icon name="view" size={13} className={treeRowToneClass(row)} />
                 <span className="sw-tree__name">{kindKey === null ? row.token : t(kindKey)}</span>
                 <span className="sw-tree__meta">#{row.id}</span>
               </li>
