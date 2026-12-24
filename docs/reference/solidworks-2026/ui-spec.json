@@ -1,0 +1,317 @@
+{
+  "schema": "yacr.solidworks-2026-ui-reference/1",
+  "generated": "2026-12-25",
+  "source": {
+    "host": "help.solidworks.com",
+    "version": "2026",
+    "language": "english",
+    "helpBase": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/",
+    "uiOverviewPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_user_interface_overview.htm",
+    "commandManagerPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_commandmanager.htm",
+    "menuBarPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_menu_bar.htm",
+    "featureManagerPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_featuremanager_design_tree.htm",
+    "filterPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/t_filtering_the_featuremanager_design_tree.htm",
+    "propertyManagerPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/r_pm_overview.htm",
+    "configurationManagerPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/r_ConfigurationManager_configurations.htm",
+    "breadcrumbsPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_selection_breadcrumbs.htm",
+    "headsUpToolbarPage": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_heads_up_view_toolbar.htm",
+    "screenLayoutPage": "https://help.solidworks.com/2026/english/SolidWorks/acadhelp/c_moving2d3d_screen_layout.htm"
+  },
+  "referenceImage": "docs/reference/solidworks-2026/ui-overview.png",
+  "imageWidth": 421,
+  "imageHeight": 512,
+  "coordinateSystem": "origin at top-left, x right, y down, pixels as stored in the official PNG",
+  "tabsPosition": "below",
+  "tabOrder": [
+    "Features",
+    "Sketch",
+    "Markup",
+    "Evaluate",
+    "MBD Dimensions",
+    "Lifecycle and ... (truncated at image right edge; full label not visible)"
+  ],
+  "tabOrderByContext": {
+    "part": [
+      "Features",
+      "Sketch",
+      "Markup",
+      "Evaluate",
+      "MBD Dimensions",
+      "Lifecycle and ... (truncated)"
+    ],
+    "assembly": [
+      "Assembly",
+      "Layout",
+      "Sketch",
+      "Markup",
+      "Evaluate",
+      "SOLIDWORKS Add-Ins",
+      "Command Predictor (Beta)"
+    ],
+    "note": "The assembly list is from commandmanager-assembly-predictor.png; the official CommandManager page says the tab set is context-sensitive and tabs can be shown/hidden."
+  },
+  "tabGeometryPx": {
+    "sourceImage": "ui-overview.png",
+    "stripTop": 149,
+    "stripHeight": 23,
+    "verticalDividersX": [
+      62,
+      118,
+      175,
+      235,
+      342
+    ],
+    "activeTab": {
+      "label": "Features",
+      "x": 0,
+      "width": 62,
+      "background": "#f7f7f7"
+    },
+    "inactiveTabBackground": "#d4d4d4"
+  },
+  "layoutPx": {
+    "menuBar": {
+      "x": 0,
+      "y": 0,
+      "w": 421,
+      "h": 35,
+      "note": "logo + File/Edit/View/Insert/Tools/Window menu row; official page says the menu bar also contains Quick Access Tools, Search and Help."
+    },
+    "toolbarRow": {
+      "x": 0,
+      "y": 35,
+      "w": 421,
+      "h": 32,
+      "note": "row of standard icons; UI Overview legend calls callout 2 'Toolbars'. The Menu Bar page describes the same Quick Access Tools and says they cannot be turned off and can be placed in the Menu Bar or CommandManager."
+    },
+    "commandManagerButtons": {
+      "x": 0,
+      "y": 67,
+      "w": 421,
+      "h": 82,
+      "note": "large tool buttons with text; top border at y=67."
+    },
+    "commandManagerTabs": {
+      "x": 0,
+      "y": 149,
+      "w": 421,
+      "h": 23,
+      "note": "tabs are BELOW the CommandManager button area; text row read directly from the image."
+    },
+    "managerPaneSplitBar": {
+      "x": 0,
+      "y": 172,
+      "w": 184,
+      "h": 26,
+      "note": "horizontal band above the manager tabs; a small circular grip is visible in featuremanager-design-tree.png at the same structural position. Official PropertyManager text describes a horizontal split bar."
+    },
+    "managerPaneTabs": {
+      "x": 0,
+      "y": 198,
+      "w": 184,
+      "h": 26,
+      "note": "FeatureManager / PropertyManager / ConfigurationManager icon tabs, plus overflow ellipsis and a right chevron; selected tab background is #f7f7f7, inactive #d4d4d4."
+    },
+    "featureManagerFilter": {
+      "x": 0,
+      "y": 224,
+      "w": 184,
+      "h": 26,
+      "note": "filter field row with funnel icon."
+    },
+    "featureManagerTree": {
+      "x": 0,
+      "y": 250,
+      "w": 184,
+      "h": 262,
+      "note": "tree rows; first row 'Pressure Plate (Default) <...'."
+    },
+    "leftPane": {
+      "x": 0,
+      "y": 172,
+      "w": 184,
+      "h": 340,
+      "note": "1 px separator at x=184 (#838383)."
+    },
+    "graphicsArea": {
+      "x": 185,
+      "y": 172,
+      "w": 236,
+      "h": 340
+    },
+    "selectionBreadcrumbs": {
+      "x": 200,
+      "y": 182,
+      "w": 150,
+      "h": 35,
+      "note": "blue-ish pixel bounding box of the breadcrumb control in the upper-left of the graphics area; visual shows part icon > body icon > Fillet4"
+    }
+  },
+  "colors": {
+    "menuBarBackground": {
+      "hex": "#f7f7f7",
+      "sample": [
+        100,
+        2
+      ]
+    },
+    "toolbarBackground": {
+      "hex": "#f7f7f7",
+      "sample": [
+        300,
+        45
+      ]
+    },
+    "commandManagerBackground": {
+      "hex": "#f7f7f7",
+      "sample": [
+        300,
+        90
+      ]
+    },
+    "horizontalSeparator": {
+      "hex": "#c0c0c0",
+      "sample": [
+        300,
+        35
+      ]
+    },
+    "inactiveTabStripBackground": {
+      "hex": "#d4d4d4",
+      "sample": [
+        100,
+        160
+      ]
+    },
+    "activeTabBackground": {
+      "hex": "#f7f7f7",
+      "sample": [
+        30,
+        160
+      ]
+    },
+    "tabAndPanelBorder": {
+      "hex": "#838383",
+      "sample": [
+        100,
+        149
+      ]
+    },
+    "treeBackground": {
+      "hex": "#f7f7f7",
+      "sample": [
+        20,
+        300
+      ]
+    },
+    "filterFieldBackground": {
+      "hex": "#f7f7f7",
+      "sample": [
+        100,
+        235
+      ]
+    },
+    "filterFieldBorder": {
+      "hex": "#c5c5c5",
+      "sample": [
+        100,
+        224
+      ]
+    },
+    "graphicsGradientTopLeft": {
+      "hex": "#d5d5d5",
+      "sample": [
+        190,
+        175
+      ]
+    },
+    "graphicsGradientBottomRight": {
+      "hex": "#e2e2e2",
+      "sample": [
+        415,
+        505
+      ]
+    },
+    "breadcrumbSelectedChipBackground": {
+      "hex": "#b7cede",
+      "sample": [
+        300,
+        210
+      ]
+    },
+    "breadcrumbPreviousChipBackground": {
+      "hex": "#e9e9e9",
+      "sample": [
+        240,
+        210
+      ]
+    },
+    "annotationOverlayBlue": {
+      "hex": "#005686",
+      "note": "official illustration callout/label color; not an application theme color"
+    }
+  },
+  "illustrationMeasurements": {
+    "commandmanager-features-sketch-tabs.png": {
+      "width": 499,
+      "height": 113,
+      "tabsStripTop": 90,
+      "tabsStripHeight": 23,
+      "note": "tabs occupy the bottom edge below the large buttons."
+    },
+    "commandmanager-assembly-predictor.png": {
+      "width": 678,
+      "height": 212,
+      "tabsStripTop": 115,
+      "tabsStripHeight": 23,
+      "managerTabsTop": 163,
+      "tabLabels": [
+        "Assembly",
+        "Layout",
+        "Sketch",
+        "Markup",
+        "Evaluate",
+        "SOLIDWORKS Add-Ins",
+        "Command Predictor (Beta)"
+      ]
+    },
+    "menu-bar-quick-access-tools.png": {
+      "width": 485,
+      "height": 42
+    },
+    "help-menu.png": {
+      "width": 302,
+      "height": 456
+    },
+    "featuremanager-design-tree.png": {
+      "width": 779,
+      "height": 678
+    },
+    "featuremanager-filter.png": {
+      "width": 591,
+      "height": 359
+    },
+    "propertymanager-boss-extrude.png": {
+      "width": 238,
+      "height": 427
+    },
+    "configurationmanager.png": {
+      "width": 445,
+      "height": 359
+    },
+    "heads-up-view-toolbar.png": {
+      "width": 373,
+      "height": 20
+    },
+    "selection-breadcrumbs.png": {
+      "width": 442,
+      "height": 396
+    }
+  },
+  "unverified": [
+    "The full right-truncated 'Lifecycle and ...' tab label is not present in the image; do not invent it.",
+    "Exact tab order for drawings or other document types beyond the part/assembly screenshots was not captured.",
+    "Pixel measurements are from the official 421x512 illustration, which includes blue numbered callout overlays (#005686); the callouts are not part of the real UI.",
+    "No automated UI test or build was run in this lane; all behavior statements are from the official doc text unless marked measurement."
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "generated": "2026-12-25",
+  "sourceHost": "help.solidworks.com",
+  "sourceVersion": "2026",
+  "sourceLanguage": "english",
+  "downloadMethod": "curl -L --max-time 25 -A \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\"",
+  "images": [
+    {
+      "file": "ui-overview.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/tuq1753817643191.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_user_interface_overview.htm",
+      "helpPageTitle": "User Interface Overview",
+      "downloaded": "2026-12-25",
+      "width": 421,
+      "height": 512,
+      "format": "PNG",
+      "sha256": "6c85caf293b6977311db9828687dfba54b1dbd1dd9730b5bcce606b85b7a1592",
+      "bytes": 106086
+    },
+    {
+      "file": "ui-overview-taskpane-search.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/zoy1753880461033.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_user_interface_overview.htm",
+      "helpPageTitle": "User Interface Overview (Task Pane / Search / Help)",
+      "downloaded": "2026-12-25",
+      "width": 790,
+      "height": 387,
+      "format": "PNG",
+      "sha256": "5cb7dc6e2d0ad50c65d9b84e5eb891057277d02240c43340d941e5ebcd2b6d4b",
+      "bytes": 140236
+    },
+    {
+      "file": "commandmanager-features-sketch-tabs.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/gub1753729216777.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_commandmanager.htm",
+      "helpPageTitle": "CommandManager",
+      "downloaded": "2026-12-25",
+      "width": 499,
+      "height": 113,
+      "format": "PNG",
+      "sha256": "621487b629ea53894af59c4430dafccf605933d88616691d4b61fc83d5179c66",
+      "bytes": 13769
+    },
+    {
+      "file": "commandmanager-assembly-predictor.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/dmn1753730126876.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_commandmanager.htm",
+      "helpPageTitle": "CommandManager (assembly context / Command Predictor)",
+      "downloaded": "2026-12-25",
+      "width": 678,
+      "height": 212,
+      "format": "PNG",
+      "sha256": "48cb3a3d189801d0ceca6ef8bf0d0f548fea8c378f2abd6d772af54afea5e5e4",
+      "bytes": 31207
+    },
+    {
+      "file": "menu-bar-quick-access-tools.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/irz1753901817893.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_menu_bar.htm",
+      "helpPageTitle": "Menu Bar",
+      "downloaded": "2026-12-25",
+      "width": 485,
+      "height": 42,
+      "format": "PNG",
+      "sha256": "2d38fdceeddc41b56005379066a3e2bf652d5908dc8c4d1fc18406a1ad01e06c",
+      "bytes": 6809
+    },
+    {
+      "file": "help-menu.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/rtv1753904827465.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_menu_bar.htm",
+      "helpPageTitle": "Menu Bar (Help menu)",
+      "downloaded": "2026-12-25",
+      "width": 302,
+      "height": 456,
+      "format": "PNG",
+      "sha256": "ba56d2c032af42f23994f61bde44cb423cdfdd420f16d256c47ae151a3b8383a",
+      "bytes": 18243
+    },
+    {
+      "file": "featuremanager-design-tree.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/pdp1753726938721.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_featuremanager_design_tree.htm",
+      "helpPageTitle": "FeatureManager Design Tree",
+      "downloaded": "2026-12-25",
+      "width": 779,
+      "height": 678,
+      "format": "PNG",
+      "sha256": "7cf417f1c20b23ec82ba658e87348c68cf919d01c924d72c07a4de93dcfbc4e0",
+      "bytes": 113869
+    },
+    {
+      "file": "featuremanager-filter.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/ata1753727340042.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/t_filtering_the_featuremanager_design_tree.htm",
+      "helpPageTitle": "Filtering the FeatureManager Design Tree",
+      "downloaded": "2026-12-25",
+      "width": 591,
+      "height": 359,
+      "format": "PNG",
+      "sha256": "3042085f87c45658626ce13a5332f95d3510a4efa035773458a04af474d1d3ba",
+      "bytes": 31698
+    },
+    {
+      "file": "propertymanager-boss-extrude.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/fce1466083149903.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/r_pm_overview.htm",
+      "helpPageTitle": "PropertyManager Overview",
+      "downloaded": "2026-12-25",
+      "width": 238,
+      "height": 427,
+      "format": "PNG",
+      "sha256": "431d915958d9499c8760666bfed06b5e434704cb3bcbc5aa92f45646a9be6ba0",
+      "bytes": 15153
+    },
+    {
+      "file": "configurationmanager.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/djx1761664464752.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/r_ConfigurationManager_configurations.htm",
+      "helpPageTitle": "Configuration Views",
+      "downloaded": "2026-12-25",
+      "width": 445,
+      "height": 359,
+      "format": "PNG",
+      "sha256": "18e656322f6a19d89a7e8a6d69a50bdd28af342f18b10c78316acdf714e78174",
+      "bytes": 29591
+    },
+    {
+      "file": "heads-up-view-toolbar.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/pzf1467141930776.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_heads_up_view_toolbar.htm",
+      "helpPageTitle": "Heads-up View Toolbar",
+      "downloaded": "2026-12-25",
+      "width": 373,
+      "height": 20,
+      "format": "PNG",
+      "sha256": "98e8215a2b16241ed68451335fe077ab4859f13bcd00335f83bb7d89389f6cca",
+      "bytes": 3450
+    },
+    {
+      "file": "selection-breadcrumbs.png",
+      "originalUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/dmw1465914618274.image",
+      "helpPageUrl": "https://help.solidworks.com/2026/english/SolidWorks/sldworks/c_selection_breadcrumbs.htm",
+      "helpPageTitle": "Selection Breadcrumbs",
+      "downloaded": "2026-12-25",
+      "width": 442,
+      "height": 396,
+      "format": "PNG",
+      "sha256": "f311ac630e420de4f6225810eb4767111ecd8d1eaac6b78289550e2fddc19727",
+      "bytes": 54322
+    }
+  ]
+}
