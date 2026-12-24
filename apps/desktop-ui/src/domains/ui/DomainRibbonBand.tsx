@@ -35,9 +35,16 @@ import { nextRibbonTabId, ribbonTabCycleKey } from './ribbon-tab-cycle.ts';
 import {
   ribbonDisplaySnapshot,
   setHiddenIds,
+  setTabOrder,
   subscribeRibbonDisplay,
   toggleLargeButtons,
 } from './ribbon-display-store.ts';
+import {
+  moveRibbonTabOrder,
+  orderedRibbonTabs,
+  ribbonTabOrderDirection,
+  ribbonTabOrderItems,
+} from './ribbon-tab-order.ts';
 import {
   RIBBON_LARGE_BUTTONS_ITEM_ID,
   RIBBON_SHOW_ALL_TABS_ITEM_ID,
@@ -61,6 +68,8 @@ export interface DomainRibbonBandProps {
 
 /** Above-placed bands ignore the mechanical CommandManager's stored hidden set. */
 const EMPTY_HIDDEN: ReadonlySet<string> = new Set<string>();
+/** Above-placed bands ignore the mechanical CommandManager's stored tab order. */
+const EMPTY_ORDER: readonly string[] = Object.freeze([]);
 
 export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonBandProps) {
   const { t, locale } = useI18n();
@@ -72,24 +81,31 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // `file`: a band whose default view is a file menu hides the work.
   const [activeId, setActiveId] = useState(() => (tabs.find(entry => !entry.accent) ?? tabs[0])?.id ?? '');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  // CommandManager tab visibility and the large-buttons-with-text mode are
-  // session presentation state (the official right-click Tabs list and display
-  // toggle). The shared store keeps the choice across a domain switch or a
-  // band remount for this session: never a document property, command or
+  // CommandManager tab visibility, tab order and the large-buttons-with-text
+  // mode are session presentation state (the official right-click Tabs list and
+  // display toggle). The shared store keeps the choice across a domain switch
+  // or a band remount for this session: never a document property, command or
   // stored value. Only the below-placed mechanical CommandManager renders these
-  // choices; above-placed bands ignore the stored hidden set and compact mode.
+  // choices; above-placed bands ignore the stored hidden set, order and compact
+  // mode.
   const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
   const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;
+  const tabOrder = below ? ribbonDisplay.order : EMPTY_ORDER;
   const largeButtonsWithText = ribbonDisplay.largeButtonsWithText;
-  const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  // The menu remembers which tab was right-clicked so Move Tab Left/Right
+  // applies to that tab, not to whichever tab happens to be active.
+  const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number; readonly tabId: string } | null>(null);
   const panelsRef = useRef<HTMLDivElement | null>(null);
+  // The real tabs in the saved session order. Every rendered/cycled/menu tab
+  // list below derives from this one sequence.
+  const realTabs = useMemo(() => orderedRibbonTabs(tabs, tabOrder), [tabs, tabOrder]);
   // Hidden tabs leave the strip but stay in the Tabs menu. A layout/plugin
   // change can theoretically shrink the real set to hidden tabs only; showing
   // the real tabs then keeps the band non-empty instead of hiding everything.
   const visibleTabs = useMemo(() => {
-    const visible = visibleRibbonTabs(tabs, hiddenIds);
-    return visible.length > 0 ? visible : tabs;
-  }, [tabs, hiddenIds]);
+    const visible = visibleRibbonTabs(realTabs, hiddenIds);
+    return visible.length > 0 ? visible : realTabs;
+  }, [realTabs, hiddenIds]);
 
   // Re-registering the domain layout (or a plugin patch) can remove the active
   // tab; fall back to the first one instead of rendering an empty band.
@@ -98,7 +114,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // opens it, and when the selection clears it returns to the first permanent
   // tab. The tab list is the only input, so this is a pure presentation rule and
   // no dispatch path changes.
-  const contextual = tabs.find(entry => entry.contextual);
+  const contextual = realTabs.find(entry => entry.contextual);
   const previousContextual = useRef<string | null>(null);
   useEffect(() => {
     const next = contextual?.id ?? null;
@@ -107,7 +123,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
       setActiveId((visibleTabs.find(entry => !entry.contextual) ?? visibleTabs[0])?.id ?? '');
     }
     previousContextual.current = next;
-  }, [contextual?.id, tabs, visibleTabs]);
+  }, [contextual?.id, realTabs, visibleTabs]);
   useEffect(() => {
     if (!visibleTabs.some(entry => entry.id === activeId)) setActiveId(visibleTabs[0]?.id ?? '');
   }, [visibleTabs, activeId]);
@@ -176,7 +192,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             if (!below) return;
             event.preventDefault();
             setOpenMenu(null);
-            setTabMenu({ x: event.clientX, y: event.clientY });
+            setTabMenu({ x: event.clientX, y: event.clientY, tabId: entry.id });
           }}
         >
           {entry.icon ? <Icon name={entry.icon as IconName} size={14} /> : null}
@@ -210,12 +226,20 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
         <ContextMenu
           menu={{
             sections: [
-              { id: 'ribbon-tab-visibility', items: [...ribbonTabVisibilityItems(tabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)] },
+              { id: 'ribbon-tab-visibility', items: [...ribbonTabVisibilityItems(realTabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)] },
+              { id: 'ribbon-tab-order', items: ribbonTabOrderItems(realTabs, tabOrder, tabMenu.tabId) },
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
             ],
           }}
           anchor={tabMenu}
           onRun={item => {
+            const moveDirection = ribbonTabOrderDirection(item.id);
+            if (moveDirection !== null) {
+              const next = moveRibbonTabOrder(realTabs, tabOrder, tabMenu.tabId, moveDirection);
+              if (next !== null) setTabOrder(next);
+              setTabMenu(null);
+              return;
+            }
             if (item.id === RIBBON_LARGE_BUTTONS_ITEM_ID) {
               toggleLargeButtons();
               setTabMenu(null);
@@ -228,7 +252,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             }
             const id = ribbonTabIdFromVisibilityItemId(item.id);
             if (id !== null) {
-              const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);
+              const next = toggleRibbonTabVisibility(realTabs, hiddenIds, id);
               if (next !== null) setHiddenIds(next);
             }
             setTabMenu(null);

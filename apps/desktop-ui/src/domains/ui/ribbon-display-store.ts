@@ -1,28 +1,36 @@
 // CommandManager display preferences: chrome-local session state.
 //
-// The mechanical CommandManager's right-click menu owns two session-only
-// choices: which tabs are hidden and whether large buttons show their text.
-// Both are presentation state: not a document property, not a command, never
-// persisted to browser storage and never sent over IPC. The band used to keep
-// them in component state, so switching domain or remounting the band reset
-// them mid-session. This module is the one shared store the band reads through
-// `useSyncExternalStore`; closing the app drops the state and the defaults
-// return.
+// The mechanical CommandManager's right-click menu owns three session-only
+// choices: which tabs are hidden, the order of the tab strip and whether large
+// buttons show their text. All are presentation state: not a document
+// property, not a command, never persisted to browser storage and never sent
+// over IPC. The band used to keep them in component state, so switching domain
+// or remounting the band reset them mid-session. This module is the one shared
+// store the band reads through `useSyncExternalStore`; closing the app drops
+// the state and the defaults return.
 //
 // Publication is immutable: every change publishes a new frozen snapshot, and
-// `setHiddenIds` copies its input so a caller cannot mutate the published set.
-// No storage, DOM or IPC is referenced here.
+// `setHiddenIds`/`setTabOrder` copy their inputs so a caller cannot mutate the
+// published set or order. No storage, DOM or IPC is referenced here.
 
 /** The published CommandManager display state. */
 export interface RibbonDisplaySnapshot {
   /** Tabs hidden from the strip by the session Tabs menu. */
   readonly hiddenIds: ReadonlySet<string>;
+  /**
+   * Real tab ids in the session's chosen order. An empty list means the
+   * registration order; unknown/duplicate ids are ignored by the order helper.
+   */
+  readonly order: readonly string[];
   /** Whether large buttons show their label under the glyph (default true). */
   readonly largeButtonsWithText: boolean;
 }
 
+const EMPTY_ORDER: readonly string[] = Object.freeze([]);
+
 const DEFAULT_SNAPSHOT: RibbonDisplaySnapshot = Object.freeze({
   hiddenIds: new Set<string>(),
+  order: EMPTY_ORDER,
   largeButtonsWithText: true,
 });
 
@@ -54,6 +62,17 @@ export function subscribeRibbonDisplay(listener: () => void): () => void {
  */
 export function setHiddenIds(next: ReadonlySet<string>): void {
   publish({ ...snapshot, hiddenIds: new Set(next) });
+}
+
+/**
+ * Replace the tab-strip order with a complete list of real tab ids.
+ *
+ * The input is copied and frozen, so the store owns its order; the previous
+ * snapshot keeps the order it published. The helper ignores unknown/duplicate
+ * ids and appends unlisted real tabs in registration order.
+ */
+export function setTabOrder(next: readonly string[]): void {
+  publish({ ...snapshot, order: Object.freeze([...next]) });
 }
 
 /** Flip the large-buttons-with-text mode; the hidden set is carried over. */

@@ -108,16 +108,16 @@ test('large buttons with text are the default and the compact class is below-onl
   );
 });
 
-test('the tab menu adds a second section with one checkable large-buttons toggle', async () => {
+test('the tab menu adds a button-display section with one checkable large-buttons toggle', async () => {
   const source = await readModule(BAND_TSX);
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
   assert.ok(
     source.includes("id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)]"),
-    'the second section carries exactly the toggle row',
+    'the button-display section carries exactly the toggle row',
   );
   assert.ok(
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
-    'the visibility section stays first and the button-display section second',
+    'the visibility section stays first and the button-display section stays last',
   );
 
   const on = ribbonLargeButtonsItem(true);
@@ -142,11 +142,11 @@ test('the tab menu adds a second section with one checkable large-buttons toggle
 test('the visibility section appends the show-all recovery row after the real tabs', async () => {
   const source = await readModule(BAND_TSX);
   assert.ok(
-    source.includes("items: [...ribbonTabVisibilityItems(tabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)]"),
+    source.includes("items: [...ribbonTabVisibilityItems(realTabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)]"),
     'the tab rows stay in order and show all is appended to the same section',
   );
   assert.ok(
-    source.indexOf('ribbonTabVisibilityItems(tabs, hiddenIds)') < source.indexOf('ribbonShowAllTabsItem(hiddenIds)'),
+    source.indexOf('ribbonTabVisibilityItems(realTabs, hiddenIds)') < source.indexOf('ribbonShowAllTabsItem(hiddenIds)'),
     'show all follows the tab rows',
   );
   assert.ok(
@@ -154,7 +154,7 @@ test('the visibility section appends the show-all recovery row after the real ta
     'the visibility section (now with show all) still precedes the button-display section',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 2, 'show all adds no section of its own');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'show all adds no section of its own');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'));
@@ -181,7 +181,7 @@ test('running the toggle flips session state, closes the menu and keeps visibili
   assert.ok(run.includes('setTabMenu(null);'), 'the menu closes after the toggle');
   assert.ok(run.includes('return;'), 'the toggle does not fall through to visibility');
   assert.ok(run.includes('const id = ribbonTabIdFromVisibilityItemId(item.id);'), 'visibility rows still map by prefix');
-  assert.ok(run.includes('const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);'));
+  assert.ok(run.includes('const next = toggleRibbonTabVisibility(realTabs, hiddenIds, id);'));
   assert.ok(run.includes('if (next !== null) setHiddenIds(next);'));
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'), 'the show-all action has its own branch');
   assert.ok(

@@ -158,7 +158,7 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
   assert.ok(handler.includes('if (!below) return;'), 'above placements leave the native context menu alone');
   assert.ok(handler.includes('event.preventDefault();'), 'the below placement owns the press');
   assert.ok(handler.includes('setOpenMenu(null);'), 'the variant popover closes');
-  assert.ok(handler.includes('setTabMenu({ x: event.clientX, y: event.clientY });'), 'the anchor is the viewport press');
+  assert.ok(handler.includes('setTabMenu({ x: event.clientX, y: event.clientY, tabId: entry.id });'), 'the anchor is the viewport press and the menu remembers the right-clicked tab');
   assert.equal(handler.includes('setActiveId'), false, 'right-click opens the menu without changing the active tab');
 
   assert.equal(
@@ -178,20 +178,25 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
     source.includes('const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;'),
     'only the below-placed CommandManager renders the stored hidden set',
   );
-  assert.ok(source.includes("const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);"));
-  assert.ok(source.includes('ribbonTabVisibilityItems(tabs, hiddenIds)'), 'the menu walks real tabs, not only visible ones');
+  assert.ok(source.includes("const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number; readonly tabId: string } | null>(null);"));
+  assert.ok(source.includes('ribbonTabVisibilityItems(realTabs, hiddenIds)'), 'the menu walks the ordered real tabs, not only visible ones');
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
   assert.ok(
     source.includes("id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)]"),
-    'the same menu carries the large-buttons-with-text toggle as its second section',
+    'the same menu carries the large-buttons-with-text toggle as its last section',
   );
   assert.ok(
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
-    'the visibility section stays first and the button-display section second',
+    'the visibility section stays first and the button-display section last',
+  );
+  assert.ok(
+    source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-tab-order'")
+      && source.indexOf("id: 'ribbon-tab-order'") < source.indexOf("id: 'ribbon-button-display'"),
+    'the order section sits between visibility and button display',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 2, 'the menu has exactly two sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 2, 'each section carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'the menu has exactly three sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 3, 'each section carries its own item list');
   assert.ok(source.includes('{below && tabMenu ? ('), 'the shared menu is rendered only for the below placement');
   assert.ok(source.includes('anchor={tabMenu}'));
 });
@@ -200,7 +205,7 @@ test('menu rows toggle session visibility, close, and fall back / cycle over vis
   const source = await readModule('domains/ui/DomainRibbonBand.tsx');
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('const id = ribbonTabIdFromVisibilityItemId(item.id);'));
-  assert.ok(run.includes('const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);'));
+  assert.ok(run.includes('const next = toggleRibbonTabVisibility(realTabs, hiddenIds, id);'));
   assert.ok(run.includes('if (next !== null) setHiddenIds(next);'));
   assert.ok(run.includes('setTabMenu(null);'));
   assert.ok(source.includes('onDismiss={() => setTabMenu(null)}'));
@@ -208,8 +213,8 @@ test('menu rows toggle session visibility, close, and fall back / cycle over vis
   // Only visible tabs are rendered, and the active tab falls back to the first
   // visible tab when the current one is hidden.
   assert.ok(source.includes('const visibleTabs = useMemo(() => {'));
-  assert.ok(source.includes('const visible = visibleRibbonTabs(tabs, hiddenIds);'));
-  assert.ok(source.includes('visible.length > 0 ? visible : tabs'));
+  assert.ok(source.includes('const visible = visibleRibbonTabs(realTabs, hiddenIds);'));
+  assert.ok(source.includes('visible.length > 0 ? visible : realTabs'));
   assert.ok(source.includes('{visibleTabs.map(entry => ('));
   assert.equal(source.includes('{tabs.map(entry => ('), false, 'hidden tabs are not rendered');
   assert.ok(source.includes('const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];'));
@@ -316,18 +321,18 @@ test('show all clears every hidden id through setHiddenIds and keeps the display
 test('the context menu appends show all after the tab rows and clears store state on run', async () => {
   const source = await readModule('domains/ui/DomainRibbonBand.tsx');
   assert.ok(
-    source.includes("items: [...ribbonTabVisibilityItems(tabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)]"),
+    source.includes("items: [...ribbonTabVisibilityItems(realTabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)]"),
     'the show-all row follows every real tab row in the visibility section',
   );
   assert.ok(source.includes("id: 'ribbon-tab-visibility'"));
   assert.ok(source.includes("id: 'ribbon-button-display'"));
   assert.ok(
     source.indexOf("id: 'ribbon-tab-visibility'") < source.indexOf("id: 'ribbon-button-display'"),
-    'visibility stays the first section and button display the second',
+    'visibility stays the first section and button display the last',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
-  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 2, 'still exactly two sections');
-  assert.equal((menu.match(/\bitems: /g) ?? []).length, 2, 'each section still carries its own item list');
+  assert.equal((menu.match(/\{ id: '/g) ?? []).length, 3, 'still exactly three sections');
+  assert.equal((menu.match(/\bitems: /g) ?? []).length, 3, 'each section still carries its own item list');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   assert.ok(run.includes('if (item.id === RIBBON_SHOW_ALL_TABS_ITEM_ID) {'), 'the action is matched by its stable id');
@@ -340,7 +345,7 @@ test('the context menu appends show all after the tab rows and clears store stat
     run.indexOf('RIBBON_SHOW_ALL_TABS_ITEM_ID') < run.indexOf('const id = ribbonTabIdFromVisibilityItemId(item.id);'),
     'show all is handled before the tab-id parse',
   );
-  assert.ok(run.includes('const next = toggleRibbonTabVisibility(tabs, hiddenIds, id);'));
+  assert.ok(run.includes('const next = toggleRibbonTabVisibility(realTabs, hiddenIds, id);'));
   assert.ok(run.includes('if (next !== null) setHiddenIds(next);'), 'the per-tab toggle path is unchanged');
 
   const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
@@ -359,8 +364,9 @@ test('the context menu appends show all after the tab rows and clears store stat
 test('tab visibility adds no command, IPC or storage; the menu references only catalog keys', async () => {
   const band = await readModule('domains/ui/DomainRibbonBand.tsx');
   const visibility = await readModule('domains/ui/ribbon-tab-visibility.ts');
+  const order = await readModule('domains/ui/ribbon-tab-order.ts');
   const store = await readModule('domains/ui/ribbon-display-store.ts');
-  for (const [label, source] of [['band', band], ['visibility', visibility], ['store', store]]) {
+  for (const [label, source] of [['band', band], ['visibility', visibility], ['order', order], ['store', store]]) {
     for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command']) {
       assert.equal(source.includes(token), false, `${label} must not add ${token}`);
     }
@@ -371,6 +377,8 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
     'ribbon.show_all_tabs',
     'ribbon.tabs_label',
     'ribbon.use_large_buttons_text',
+    'ribbon.move_tab_left',
+    'ribbon.move_tab_right',
   ]) {
     for (const locale of ['zh-CN', 'en']) {
       const catalog = await readCatalog(locale);
@@ -380,15 +388,26 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
   }
   assert.equal((await readCatalog('zh-CN'))['ribbon.show_all_tabs'], '显示全部页签');
   assert.equal((await readCatalog('en'))['ribbon.show_all_tabs'], 'Show All Tabs');
+  assert.equal((await readCatalog('zh-CN'))['ribbon.move_tab_left'], '向左移动页签');
+  assert.equal((await readCatalog('zh-CN'))['ribbon.move_tab_right'], '向右移动页签');
+  assert.equal((await readCatalog('en'))['ribbon.move_tab_left'], 'Move Tab Left');
+  assert.equal((await readCatalog('en'))['ribbon.move_tab_right'], 'Move Tab Right');
   const keys = new Set<string>();
-  for (const source of [band, visibility]) {
+  for (const source of [band, visibility, order]) {
     for (const match of source.matchAll(/'ribbon\.[a-zA-Z0-9_.]+'/g)) {
       keys.add(match[0].slice(1, -1));
     }
   }
   assert.deepEqual(
     [...keys].sort(),
-    ['ribbon.pending.unavailable', 'ribbon.show_all_tabs', 'ribbon.tabs_label', 'ribbon.use_large_buttons_text'],
+    [
+      'ribbon.move_tab_left',
+      'ribbon.move_tab_right',
+      'ribbon.pending.unavailable',
+      'ribbon.show_all_tabs',
+      'ribbon.tabs_label',
+      'ribbon.use_large_buttons_text',
+    ],
     'only existing catalog keys are referenced',
   );
 });

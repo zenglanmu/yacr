@@ -12,6 +12,7 @@ import {
   ribbonDisplaySnapshot,
   resetRibbonDisplayState,
   setHiddenIds,
+  setTabOrder,
   subscribeRibbonDisplay,
   toggleLargeButtons,
 } from '../src/domains/ui/ribbon-display-store.ts';
@@ -34,6 +35,8 @@ test('the default session snapshot hides no tab and keeps large buttons with tex
   const snapshot = ribbonDisplaySnapshot();
   assert.ok(snapshot.hiddenIds instanceof Set);
   assert.equal(snapshot.hiddenIds.size, 0, 'no tab is hidden on a fresh session');
+  assert.deepEqual(snapshot.order, [], 'the default order is empty (registration order)');
+  assert.equal(Object.isFrozen(snapshot.order), true, 'the published order is frozen');
   assert.equal(snapshot.largeButtonsWithText, true, 'large buttons with text is the default mode');
   assert.equal(Object.isFrozen(snapshot), true, 'the published snapshot is frozen');
   assert.equal(ribbonDisplaySnapshot(), snapshot, 'an unchanged store returns the same snapshot object');
@@ -157,6 +160,7 @@ test('show all clears hidden tabs through the store and keeps the button display
 
 test('resetRibbonDisplayState restores the defaults and notifies once', () => {
   setHiddenIds(new Set([ids[0]]));
+  setTabOrder([ids[2], ids[1], ids[0]]);
   toggleLargeButtons();
   let calls = 0;
   const unsubscribe = subscribeRibbonDisplay(() => { calls += 1; });
@@ -165,6 +169,7 @@ test('resetRibbonDisplayState restores the defaults and notifies once', () => {
   assert.equal(calls, 1, 'reset notifies subscribers once');
   const reset = ribbonDisplaySnapshot();
   assert.equal(reset.hiddenIds.size, 0);
+  assert.deepEqual(reset.order, [], 'reset returns to the registration order');
   assert.equal(reset.largeButtonsWithText, true);
   assert.equal(Object.isFrozen(reset), true);
 });
@@ -191,6 +196,7 @@ test('the store is session-only: no storage, DOM, IPC or command', async () => {
     'ribbonDisplaySnapshot',
     'subscribeRibbonDisplay',
     'setHiddenIds',
+    'setTabOrder',
     'toggleLargeButtons',
     'resetRibbonDisplayState',
   ]) {

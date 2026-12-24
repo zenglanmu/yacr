@@ -67,7 +67,7 @@ test('DomainRibbonBand keeps one tab strip and orders it around the band by plac
   assert.ok(source.includes('aria-selected={entry.id === active.id}'));
   assert.ok(source.includes('role="tabpanel" aria-label={tabLabel(t, active)}'));
   assert.ok(source.includes("entry.contextual ? 'is-contextual' : ''"));
-  assert.ok(source.includes('tabs.find(entry => entry.contextual)'));
+  assert.ok(source.includes('realTabs.find(entry => entry.contextual)'), 'the contextual search uses the ordered real tabs');
   assert.ok(source.includes("tabs.find(entry => !entry.accent) ?? tabs[0]"), 'default tab is the first non-accent tab');
   assert.ok(source.includes('useRibbonOverflow(panelsRef'));
   assert.ok(source.includes('offeredPanels(active.panels, shell.palettesAvailable)'));
