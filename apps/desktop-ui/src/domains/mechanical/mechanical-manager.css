@@ -265,6 +265,12 @@
  * dot sit at the feature-row indent. Only the grab height and its hover/focus
  * highlight are painted. */
 
+:root[data-domain="mechanical"] {
+  --mech-rollback-bar: #368dc3;
+  --mech-rollback-bar-hover: #7ccef7;
+  --mech-rollback-bar-highlight: rgba(124, 206, 247, 0.18);
+}
+
 :root[data-domain="mechanical"] .sw-tree__rollback {
   position: relative;
   display: block;
@@ -287,7 +293,7 @@
   height: 2px;
   transform: translateY(-50%);
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--mech-rollback-bar);
 }
 
 :root[data-domain="mechanical"] .sw-tree__rollback::after {
@@ -299,19 +305,19 @@
   height: 6px;
   transform: translateY(-50%);
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--mech-rollback-bar);
 }
 
 :root[data-domain="mechanical"] .sw-tree__rollback:hover,
 :root[data-domain="mechanical"] .sw-tree__rollback:focus-visible {
-  background: var(--pressed);
+  background: var(--mech-rollback-bar-highlight);
 }
 
 :root[data-domain="mechanical"] .sw-tree__rollback:hover::before,
 :root[data-domain="mechanical"] .sw-tree__rollback:hover::after,
 :root[data-domain="mechanical"] .sw-tree__rollback:focus-visible::before,
 :root[data-domain="mechanical"] .sw-tree__rollback:focus-visible::after {
-  background: var(--accent-text);
+  background: var(--mech-rollback-bar-hover);
 }
 
 :root[data-domain="mechanical"] .sw-tree__rollback:focus-visible {

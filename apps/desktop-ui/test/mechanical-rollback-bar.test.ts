@@ -312,6 +312,16 @@ test('the rollback bar stylesheet stays mechanical-scoped and self-contained', a
     }
   }
   assert.ok(stripped.includes('.sw-tree__rollback'), 'the bar class is styled');
+  assert.match(stripped, /--mech-rollback-bar:\s*#368dc3;/i);
+  assert.match(stripped, /--mech-rollback-bar-hover:\s*#7ccef7;/i);
+  const rollbackRules = stripped.slice(stripped.indexOf('.sw-tree__rollback'));
+  assert.match(rollbackRules, /background:\s*var\(--mech-rollback-bar\);/);
+  assert.match(rollbackRules, /background:\s*var\(--mech-rollback-bar-hover\);/);
+  assert.doesNotMatch(
+    rollbackRules,
+    /var\(--accent\b/,
+    'the bar no longer uses the red accent',
+  );
   assert.match(stripped, /\.sw-tree__rollback:focus-visible/);
   assert.match(stripped, /\.sw-tree__rollback:focus-visible::before/);
   assert.match(stripped, /\.sw-tree__rollback\[aria-busy="true"\]/);
