@@ -262,3 +262,41 @@
   padding: 0;
   overflow: visible;
 }
+
+/* The reused Action Recorder and Diagnostics panels are shipped `.palette`
+ * sections. Inside the drawer they drop their panel chrome, fit the drawer
+ * width and let the drawer body scroll; their own headers and the diagnostics
+ * close button stay hidden because the drawer supplies one title bar and close
+ * button. These rules are drawer-scoped and never touch the floating palettes
+ * outside it. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer .recorder {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  overflow: visible;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer .diagnostics {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  overflow: visible;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer .diagnostics__close {
+  display: none;
+}

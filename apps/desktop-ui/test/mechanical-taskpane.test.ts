@@ -1,7 +1,8 @@
-// The mechanical Task Pane: eight real entries (five content entries, three
-// shell actions), content toggling that never switches the left manager or
+// The mechanical Task Pane: eight real entries (seven content entries, one
+// shell action), content toggling that never switches the left manager or
 // tray, the real content bodies behind the drawer (including the reused
-// Parameters Manager and File Info panels), gating, the one Workspace mount as
+// Parameters Manager, File Info, Action Recorder and Diagnostics panels),
+// gating, the one Workspace mount as
 // a right-hand flex dock, the chrome-local session store that keeps the
 // collapse toggle, open content and close state across remounts, the scoped
 // stylesheet (350px content drawer to the right of the 26px rail, a 52px top
@@ -49,8 +50,16 @@ const CSS = 'domains/mechanical/mechanical-taskpane.css';
 const WORKSPACE = 'components/Workspace.tsx';
 const SCOPE = ':root[data-domain="mechanical"]';
 
-const CONTENT_IDS = ['view_palette', 'appearance', 'properties', 'parameters', 'fileinfo'];
-const ACTION_IDS = ['options', 'action_recorder', 'diagnostics'];
+const CONTENT_IDS = [
+  'view_palette',
+  'appearance',
+  'properties',
+  'parameters',
+  'fileinfo',
+  'action_recorder',
+  'diagnostics',
+];
+const ACTION_IDS = ['options'];
 
 beforeEach(() => resetTaskPaneUiState());
 afterEach(() => resetTaskPaneUiState());
@@ -82,8 +91,8 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
       ['parameters', 'content', 'parameters', 'parameters.open'],
       ['fileinfo', 'content', 'fileinfo', 'fileinfo.title'],
       ['options', 'action', undefined, 'file.options'],
-      ['action_recorder', 'action', undefined, 'recorder.title'],
-      ['diagnostics', 'action', undefined, 'diagnostics.open'],
+      ['action_recorder', 'content', 'action_recorder', 'recorder.title'],
+      ['diagnostics', 'content', 'diagnostics', 'diagnostics.open'],
     ],
   );
   assert.deepEqual(
@@ -102,18 +111,27 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
   );
   assert.equal(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length,
-    5,
-    'five content entries',
+    7,
+    'seven content entries',
   );
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').map(entry => entry.id),
     ACTION_IDS,
-    'three action entries keep their order',
+    'only options stays an action entry',
   );
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[3].id, 'parameters', 'parameters stays the fourth entry');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[3].kind, 'content');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[4].id, 'fileinfo', 'file info stays the fifth entry');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[4].kind, 'content');
+  assert.deepEqual(
+    MECHANICAL_TASKPANE_ENTRIES.slice(5).map(entry => [entry.id, entry.kind, entry.content]),
+    [
+      ['options', 'action', undefined],
+      ['action_recorder', 'content', 'action_recorder'],
+      ['diagnostics', 'content', 'diagnostics'],
+    ],
+    'the tail three entries keep their order and content mapping',
+  );
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(taskPaneEntry(entry.id), entry, `${entry.id} resolves to its table row`);
   }
@@ -140,6 +158,11 @@ test('content entries toggle or switch the local open content and run nothing', 
   assert.deepEqual(taskPaneClick(null, 'fileinfo'), { content: 'fileinfo', run: false });
   assert.deepEqual(taskPaneClick('fileinfo', 'fileinfo'), { content: null, run: false });
   assert.deepEqual(taskPaneClick('parameters', 'fileinfo'), { content: 'fileinfo', run: false });
+  assert.deepEqual(taskPaneClick(null, 'action_recorder'), { content: 'action_recorder', run: false });
+  assert.deepEqual(taskPaneClick('action_recorder', 'action_recorder'), { content: null, run: false });
+  assert.deepEqual(taskPaneClick('fileinfo', 'action_recorder'), { content: 'action_recorder', run: false });
+  assert.deepEqual(taskPaneClick('action_recorder', 'diagnostics'), { content: 'diagnostics', run: false });
+  assert.deepEqual(taskPaneClick('diagnostics', 'diagnostics'), { content: null, run: false });
 });
 
 test('content entries leave the manager store, the tray and the shell alone', () => {
@@ -241,25 +264,26 @@ test('options forwards only the shared options shell action', () => {
   resetDomainStore();
 });
 
-test('the action recorder and diagnostics forward only their shared shell actions', () => {
+test('the action recorder and diagnostics are content entries and forward no shell action', () => {
   const initial = mechanicalManagerSnapshot().active;
   resetDomainStore();
   setTrayHidden(true);
   assert.equal(trayHidden(), true, 'precondition: the tray is hidden');
   const actions = [];
-  for (const [id, expected] of [
-    ['action_recorder', SHELL_ACTIONS.actionRecorder],
-    ['diagnostics', SHELL_ACTIONS.diagnostics],
-  ]) {
+  for (const id of ['action_recorder', 'diagnostics']) {
+    const entry = taskPaneEntry(id);
+    assert.equal(entry.kind, 'content', `${id} opens in the drawer`);
+    assert.equal(entry.content, id, `${id} maps to its own content id`);
     runTaskPaneEntry(id, { runAction: action => { actions.push(action); } });
     assert.equal(mechanicalManagerSnapshot().active, initial, `${id} leaves the manager strip alone`);
     assert.equal(trayHidden(), true, `${id} leaves the tray visibility alone`);
     assert.equal(focusedTrayPanel(), null, `${id} opens no named tray panel`);
-    assert.equal(actions.at(-1), expected, `${id} forwards its shared shell action`);
+    assert.deepEqual(taskPaneClick(null, id), { content: id, run: false }, `${id} toggles the drawer`);
+    assert.deepEqual(taskPaneClick(id, id), { content: null, run: false }, `${id} closes on a second click`);
   }
-  assert.deepEqual(actions, [SHELL_ACTIONS.actionRecorder, SHELL_ACTIONS.diagnostics]);
-  assert.equal(SHELL_ACTIONS.actionRecorder, 'actionRecorder');
-  assert.equal(SHELL_ACTIONS.diagnostics, 'diagnostics');
+  assert.deepEqual(actions, [], 'neither forwards its old shared shell action');
+  assert.equal(SHELL_ACTIONS.actionRecorder, 'actionRecorder', 'the shared action token is unchanged');
+  assert.equal(SHELL_ACTIONS.diagnostics, 'diagnostics', 'the shared action token is unchanged');
   setMechanicalManager(initial);
   resetDomainStore();
 });
@@ -274,8 +298,8 @@ test('the model forwards shared shell actions and never touches the manager or I
   );
   assert.match(
     model,
-    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*return;/,
-    'the content branch includes parameters and file info',
+    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
+    'the content branch includes parameters, file info, action recorder and diagnostics',
   );
   assert.equal(
     model.includes('SHELL_ACTIONS.fileinfo'),
@@ -283,8 +307,8 @@ test('the model forwards shared shell actions and never touches the manager or I
     'file info is a content entry and forwards no shell action',
   );
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.options);'));
-  assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.actionRecorder);'));
-  assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.diagnostics);'));
+  assert.equal(model.includes('SHELL_ACTIONS.actionRecorder'), false, 'action recorder is a content entry');
+  assert.equal(model.includes('SHELL_ACTIONS.diagnostics'), false, 'diagnostics is a content entry');
   for (const dropped of [
     'setMechanicalManager',
     'focusTrayPanel',
@@ -324,11 +348,15 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes("import { EntityInfoBody } from '../ui/tray-bodies.tsx';"));
   assert.ok(component.includes("import { ParamsPanel } from '../../components/ParamsPanel.tsx';"));
   assert.ok(component.includes("import { FileInfoPalette } from '../../components/FileInfoPalette.tsx';"));
+  assert.ok(component.includes("import { ActionRecorderPanel } from '../../components/ActionRecorderPanel.tsx';"));
+  assert.ok(component.includes("import { DiagnosticsPalette } from '../../components/DiagnosticsPalette.tsx';"));
   assert.ok(component.includes('<ViewPaletteBody />'));
   assert.ok(component.includes('<MaterialsBody />'));
   assert.ok(component.includes('<EntityInfoBody />'));
   assert.ok(component.includes('<ParamsPanel />'));
   assert.ok(component.includes('<FileInfoPalette />'));
+  assert.ok(component.includes('<ActionRecorderPanel />'));
+  assert.ok(component.includes('<DiagnosticsPalette />'));
   assert.match(
     component,
     /openContent === 'parameters' \? \(\s*<ParamsPanel \/>\s*\)/,
@@ -339,6 +367,17 @@ test('the component opens real content bodies in a drawer and reads catalog labe
     /openContent === 'fileinfo' \? \(\s*<FileInfoPalette \/>\s*\)/,
     'the file info content opens the shipped FileInfoPalette inside the drawer',
   );
+  assert.match(
+    component,
+    /openContent === 'action_recorder' \? \(\s*<ActionRecorderPanel \/>\s*\)/,
+    'the action recorder content opens the shipped ActionRecorderPanel inside the drawer',
+  );
+  assert.match(
+    component,
+    /openContent === 'diagnostics' \? \(\s*<DiagnosticsPalette \/>\s*\)/,
+    'the diagnostics content opens the shipped DiagnosticsPalette inside the drawer',
+  );
+  assert.equal(component.includes('variant="floating"'), false, 'the drawer keeps the window variant');
   assert.equal(
     component.includes('SHELL_ACTIONS.parameters'),
     false,
@@ -472,6 +511,12 @@ test('the component opens real content bodies in a drawer and reads catalog labe
     'openParamsPanel',
     'closeParamsPanel',
     'paramList',
+    'closeRecorderPanel',
+    'openRecorderPanel',
+    'useRecorderStore',
+    'setDiagnosticsOpen',
+    'volatileStatusStore',
+    'cad_action_recorder',
   ]) {
     assert.equal(component.includes(banned), false, `the component must not add ${banned}`);
   }
@@ -686,10 +731,25 @@ test('the stylesheet is mechanical-scoped, a real flex dock and leaves the drawi
   assert.ok(drawerPaletteBody, 'the reused palette body defers scrolling to the drawer');
   assert.ok(drawerPaletteBody.body.includes('padding: 0;'));
   assert.ok(drawerPaletteBody.body.includes('overflow: visible;'));
+  for (const panel of ['recorder', 'diagnostics']) {
+    const rule = parsed.find(candidate => candidate.selector === `${SCOPE} .sw-taskpane__drawer .${panel}`);
+    assert.ok(rule, `the reused ${panel} panel is adapted inside the drawer`);
+    for (const declaration of ['width: auto;', 'padding: 0;', 'border: 0;', 'background: transparent;', 'overflow: visible;']) {
+      assert.ok(rule.body.includes(declaration), `the drawer ${panel} sets ${declaration}`);
+    }
+  }
+  const drawerDiagnosticsClose = parsed.find(
+    rule => rule.selector === `${SCOPE} .sw-taskpane__drawer .diagnostics__close`,
+  );
+  assert.ok(drawerDiagnosticsClose, 'the reused diagnostics close button is hidden inside the drawer');
+  assert.ok(drawerDiagnosticsClose.body.includes('display: none;'));
   for (const selector of [
     `${SCOPE} .sw-taskpane__drawer .palette`,
     `${SCOPE} .sw-taskpane__drawer .fileinfo`,
     `${SCOPE} .sw-taskpane__drawer .params`,
+    `${SCOPE} .sw-taskpane__drawer .recorder`,
+    `${SCOPE} .sw-taskpane__drawer .diagnostics`,
+    `${SCOPE} .sw-taskpane__drawer .diagnostics__close`,
     `${SCOPE} .sw-taskpane__drawer .palette__head`,
     `${SCOPE} .sw-taskpane__drawer .fileinfo__close`,
     `${SCOPE} .sw-taskpane__drawer .palette__body`,

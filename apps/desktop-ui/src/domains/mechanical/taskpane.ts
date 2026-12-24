@@ -1,12 +1,11 @@
 // The mechanical Task Pane's data and action model.
 //
 // A narrow icon bar on the graphics area's right edge lists eight real entries
-// that already exist in this build. It adds no command. Five entries carry a
+// that already exist in this build. It adds no command. Seven entries carry a
 // content panel hosted by the Task Pane's own drawer (the real View Palette,
-// Materials, Entity Info, Parameters Manager and File Info bodies) and never
-// switch the left manager or reveal its tray; the options, action-recorder and
-// diagnostics entries forward to the shared shell actions that own their
-// palettes/dialogs.
+// Materials, Entity Info, Parameters Manager, File Info, Action Recorder and
+// Diagnostics bodies) and never switch the left manager or reveal its tray; only
+// the options entry forwards to the shared shell action that owns its dialog.
 // Active state for a content entry is the session store's open-content id;
 // action entries have no content and never report an active state.
 //
@@ -15,19 +14,18 @@
 import type { IconName } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
-/** The five entries that open a real content panel in the Task Pane drawer. */
+/** The seven entries that open a real content panel in the Task Pane drawer. */
 export type TaskPaneContentId =
   | 'view_palette'
   | 'appearance'
   | 'properties'
   | 'parameters'
-  | 'fileinfo';
-
-/** The three entries that forward a shared shell action. */
-export type TaskPaneActionId =
-  | 'options'
+  | 'fileinfo'
   | 'action_recorder'
   | 'diagnostics';
+
+/** The one entry that forwards a shared shell action. */
+export type TaskPaneActionId = 'options';
 
 /** The eight real Task Pane entries, in top-to-bottom order. */
 export type TaskPaneEntryId = TaskPaneContentId | TaskPaneActionId;
@@ -93,8 +91,20 @@ export const MECHANICAL_TASKPANE_ENTRIES: readonly TaskPaneEntry[] = Object.free
     icon: 'info',
   },
   { id: 'options', kind: 'action', labelKey: 'file.options', icon: 'settings' },
-  { id: 'action_recorder', kind: 'action', labelKey: 'recorder.title', icon: 'record' },
-  { id: 'diagnostics', kind: 'action', labelKey: 'diagnostics.open', icon: 'diagnostics' },
+  {
+    id: 'action_recorder',
+    kind: 'content',
+    content: 'action_recorder',
+    labelKey: 'recorder.title',
+    icon: 'record',
+  },
+  {
+    id: 'diagnostics',
+    kind: 'content',
+    content: 'diagnostics',
+    labelKey: 'diagnostics.open',
+    icon: 'diagnostics',
+  },
 ]);
 
 /** Look one entry up by id; every id in the union is in the table. */
@@ -149,8 +159,8 @@ export interface TaskPaneShell {
  *
  * Content entries are owned by the Task Pane's own drawer, so this function
  * leaves the shared manager store, the tray visibility and the focused tray
- * panel alone for them. The three action entries stay on their shared shell
- * actions: options, action recorder and diagnostics.
+ * panel alone for them. Only the options entry stays on its shared shell
+ * action; action recorder and diagnostics are content entries in the drawer.
  */
 export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): void {
   switch (id) {
@@ -159,15 +169,11 @@ export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): voi
     case 'properties':
     case 'parameters':
     case 'fileinfo':
+    case 'action_recorder':
+    case 'diagnostics':
       return;
     case 'options':
       shell.runAction(SHELL_ACTIONS.options);
-      return;
-    case 'action_recorder':
-      shell.runAction(SHELL_ACTIONS.actionRecorder);
-      return;
-    case 'diagnostics':
-      shell.runAction(SHELL_ACTIONS.diagnostics);
       return;
   }
 }

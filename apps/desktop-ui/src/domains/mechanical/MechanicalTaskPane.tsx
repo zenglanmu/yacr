@@ -10,13 +10,14 @@
 // switcher chip (`.navdock`), which paints over the dock's top band.
 //
 // Eight real entries are offered (view palette, appearance, properties,
-// parameters, file info, options, action recorder, diagnostics). The first five
-// open a real content drawer to the right of the icon rail and reuse the
-// shipped ViewPaletteBody, MaterialsBody, EntityInfoBody, ParamsPanel and
-// FileInfoPalette components; clicking the same entry again closes it and
-// another content entry switches it. The three action entries keep forwarding
-// their shared shell actions and leave the drawer as it was. A content entry is
-// pressed only while its content is open; action entries are never pressed.
+// parameters, file info, options, action recorder, diagnostics). Seven open a
+// real content drawer to the right of the icon rail and reuse the shipped
+// ViewPaletteBody, MaterialsBody, EntityInfoBody, ParamsPanel, FileInfoPalette,
+// ActionRecorderPanel and DiagnosticsPalette components; clicking the same
+// entry again closes it and another content entry switches it. Only the options
+// entry keeps forwarding its shared shell action and leaves the drawer as it
+// was. A content entry is pressed only while its content is open; action
+// entries are never pressed.
 // The collapsed/expanded toggle and the open content panel live in the
 // chrome-local session store, so a domain switch or remount keeps them for the
 // session without persisting anything. The component gates itself on the
@@ -35,6 +36,8 @@ import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { EntityInfoBody } from '../ui/tray-bodies.tsx';
 import { ParamsPanel } from '../../components/ParamsPanel.tsx';
 import { FileInfoPalette } from '../../components/FileInfoPalette.tsx';
+import { ActionRecorderPanel } from '../../components/ActionRecorderPanel.tsx';
+import { DiagnosticsPalette } from '../../components/DiagnosticsPalette.tsx';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
   runTaskPaneEntry,
@@ -157,6 +160,10 @@ export function MechanicalTaskPane() {
               <ParamsPanel />
             ) : openContent === 'fileinfo' ? (
               <FileInfoPalette />
+            ) : openContent === 'action_recorder' ? (
+              <ActionRecorderPanel />
+            ) : openContent === 'diagnostics' ? (
+              <DiagnosticsPalette />
             ) : (
               <EntityInfoBody />
             )}
