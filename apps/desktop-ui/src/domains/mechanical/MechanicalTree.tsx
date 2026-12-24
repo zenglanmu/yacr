@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
+import type { Translator } from '../../i18n.ts';
 import { mateKindKey } from '../assembly/mate-kind.ts';
 import { invoke } from '../../host/invoke.ts';
 import {
@@ -26,6 +27,8 @@ import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
+import { filterMechanicalRows } from './tree-filter.ts';
+import './mechanical-manager.css';
 
 type TreeState =
   | { readonly phase: 'ready'; readonly tree: MechanicalTreeAnswer | null; readonly reason: '' }
@@ -54,6 +57,41 @@ function valueText(row: MechanicalRow): string {
   return row.parameters > 0 ? String(row.parameters) : '';
 }
 
+/** The same display name the row renders, used only for filter matching. */
+function rowFilterLabel(row: MechanicalRow, t: Translator): string {
+  switch (row.kind) {
+    case 'component':
+      return row.token === 'component' ? t('assembly.tree.component') : row.token;
+    case 'mate': {
+      const key = mateKindKey(row.token);
+      return key === null ? row.token : t(key);
+    }
+    case 'sketch':
+      return t('mechanical.sketch.node');
+    case 'feature': {
+      const key = featureOperationKey(row.token);
+      return key === null ? row.token : t(key);
+    }
+    case 'weldment':
+      switch (row.token) {
+        case 'end_cap': return t('mechanical.weldment.end_cap');
+        case 'gusset': return t('mechanical.weldment.gusset');
+        case 'weld_bead': return t('mechanical.weldment.weld_bead');
+        case 'end_trim': return t('mechanical.weldment.end_trim');
+        case 'weld_symbol': return t('mechanical.weldment.weld_symbol');
+        default: return t('mechanical.weldment.structural_member');
+      }
+    case 'cutlist':
+      return row.token;
+    case 'body': {
+      const key = bodyKindKey(row.token);
+      return key === null ? row.token : t(key);
+    }
+    default:
+      return row.token;
+  }
+}
+
 export function MechanicalTreeBody() {
   const { t } = useI18n();
   const shell = useShell();
@@ -61,6 +99,7 @@ export function MechanicalTreeBody() {
   const entityCount = shell.status?.entityCount ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
   const [nonce, setNonce] = useState(0);
+  const [query, setQuery] = useState('');
   const [editError, setEditError] = useState('');
   const [editOrder, setEditOrder] = useState('0');
   const [editValue, setEditValue] = useState('');
@@ -96,14 +135,21 @@ export function MechanicalTreeBody() {
     return () => { live = false; };
   }, [documentLabel, entityCount, commandCount, nonce]);
 
+  useEffect(() => {
+    // The filter is a view of the open document's tree; switching documents
+    // starts from the unfiltered list again.
+    setQuery('');
+  }, [documentLabel]);
+
   const rows = state.tree?.rows ?? [];
-  const components = rows.filter(row => row.kind === 'component');
-  const mates = rows.filter(row => row.kind === 'mate');
-  const sketches = rows.filter(row => row.kind === 'sketch');
-  const features = rows.filter(row => row.kind === 'feature');
-  const weldments = rows.filter(row => row.kind === 'weldment');
-  const cutlists = rows.filter(row => row.kind === 'cutlist');
-  const bodies = rows.filter(row => row.kind === 'body');
+  const filteredRows = filterMechanicalRows(rows, query, row => rowFilterLabel(row, t));
+  const components = filteredRows.filter(row => row.kind === 'component');
+  const mates = filteredRows.filter(row => row.kind === 'mate');
+  const sketches = filteredRows.filter(row => row.kind === 'sketch');
+  const features = filteredRows.filter(row => row.kind === 'feature');
+  const weldments = filteredRows.filter(row => row.kind === 'weldment');
+  const cutlists = filteredRows.filter(row => row.kind === 'cutlist');
+  const bodies = filteredRows.filter(row => row.kind === 'body');
 
   const selectRow = async (ids: readonly number[]) => {
     if (ids.length === 0) return;
@@ -157,6 +203,33 @@ export function MechanicalTreeBody() {
 
   return (
     <div className="mechanical-tree">
+      <div className="sw-tree__filter" role="search">
+        <Icon name="filter" size={12} />
+        <input
+          type="text"
+          className="sw-tree__filter-input"
+          value={query}
+          placeholder={t('mechanical.tree.filter_placeholder')}
+          aria-label={t('mechanical.tree.filter_label')}
+          onChange={event => setQuery(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setQuery('');
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="sw-tree__filter-clear"
+          disabled={query === ''}
+          title={t('mechanical.tree.filter_clear')}
+          aria-label={t('mechanical.tree.filter_clear')}
+          onClick={() => setQuery('')}
+        >
+          <Icon name="close" size={11} />
+        </button>
+      </div>
       <div className="sw-tree__toolbar">
         <button
           type="button"
@@ -168,7 +241,7 @@ export function MechanicalTreeBody() {
           <Icon name="refresh" size={13} />
         </button>
         <span className="sw-tree__count">
-          {t('mechanical.tree.truncated', { shown: rows.length, total: state.tree?.total ?? rows.length })}
+          {t('mechanical.tree.truncated', { shown: filteredRows.length, total: state.tree?.total ?? rows.length })}
         </span>
       </div>
       <MechanicalTreeToolbars
@@ -401,6 +474,9 @@ export function MechanicalTreeBody() {
       ) : null}
       {state.phase === 'ready' && documentLabel !== null && rows.length === 0 ? (
         <p className="concept-panel__hint">{t('mechanical.tree.no_rows')}</p>
+      ) : null}
+      {state.phase === 'ready' && documentLabel !== null && rows.length > 0 && filteredRows.length === 0 ? (
+        <p className="sw-tree__empty">{t('mechanical.tree.filter_no_match')}</p>
       ) : null}
       {menu !== null ? (
         <ContextMenu

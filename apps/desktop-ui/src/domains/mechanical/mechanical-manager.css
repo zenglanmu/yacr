@@ -1,0 +1,98 @@
+/* The left mechanical manager tray and its design-tree filter.
+ *
+ * Every rule is scoped to the mechanical application domain so the shared tray,
+ * tree and tab classes keep their existing behaviour in the other domains. The
+ * filter box lives with the tree; the manager tabs stay icon-only and compact. */
+
+:root[data-domain="mechanical"] .sw-tray__tabs {
+  gap: 0;
+  padding: 0 3px;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tab {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  gap: 0;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tab + .sw-tray__tab {
+  border-left: 1px solid var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .sw-tray__tab.is-active {
+  border-bottom-color: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-tray__tab:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  margin-bottom: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter:focus-within {
+  border-color: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter-input::placeholder {
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter-clear:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .sw-tree__filter-clear:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:root[data-domain="mechanical"] .sw-tree__toolbar {
+  gap: 4px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__count {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
