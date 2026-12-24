@@ -274,6 +274,8 @@ test('new Preferences Files source files stay unbranded and use no side-channel 
     'domains/concept/preferences-draft-settings.ts',
     'domains/concept/preferences-draft-transitions.ts',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
+    'domains/concept/FilesExportDefaultsGroup.tsx',
+    'domains/concept/FilesImportDefaultsGroup.tsx',
     'domains/concept/ConceptPreferencesChrome.tsx',
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptPreferencesPageContent.tsx',

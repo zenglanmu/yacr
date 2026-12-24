@@ -493,6 +493,7 @@ test('Reset Workspace keeps the staged export defaults and a fresh Reset clears 
 
 test('the Files page renders the three real selects in the Export defaults group', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const group = await readModule('domains/concept/FilesExportDefaultsGroup.tsx');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
@@ -504,15 +505,28 @@ test('the Files page renders the three real selects in the Export defaults group
 
   assert.match(
     source,
-    /import \{\s*ACIS_VERSION_CHOICES,\s*DXF_VERSION_CHOICES,\s*PLOT_FORMAT_CHOICES,\s*REF_PATH_TYPE_CHOICES,\s*\} from '\.\/preferences-draft\.ts';/,
+    /import \{\s*REF_PATH_TYPE_CHOICES,\s*\} from '\.\/preferences-draft\.ts';/,
+    'the page keeps only the reference path choices import',
   );
-  assert.match(source, /concept\.preferences\.files\.export_defaults/);
-  assert.match(source, /const plotFormatAvailable = settingsReady && draft\.plotFormat !== null;/);
-  assert.match(source, /const dxfAvailable = settingsReady && draft\.dxfVersion !== null;/);
-  assert.match(source, /const acisAvailable = settingsReady && draft\.acisVersion !== null;/);
-  assert.match(source, /const plotFormatTitle = plotFormatAvailable\s*\n\s*\? t\('options\.help\.plotFormat'\)\s*\n\s*: unavailable\(t\);/);
-  assert.match(source, /const dxfTitle = dxfAvailable\s*\n\s*\? t\('options\.setting\.dxf_version\.help'\)\s*\n\s*: unavailable\(t\);/);
-  assert.match(source, /const acisTitle = acisAvailable\s*\n\s*\? t\('options\.setting\.acis_version\.help'\)\s*\n\s*: unavailable\(t\);/);
+  assert.match(source, /import \{ FilesExportDefaultsGroup \} from '\.\/FilesExportDefaultsGroup\.tsx';/);
+  assert.match(source, /<FilesExportDefaultsGroup/);
+  assert.doesNotMatch(
+    source,
+    /PLOT_FORMAT_CHOICES|DXF_VERSION_CHOICES|ACIS_VERSION_CHOICES/,
+    'the export-default choices moved to the group',
+  );
+  assert.match(
+    group,
+    /import \{\s*ACIS_VERSION_CHOICES,\s*DXF_VERSION_CHOICES,\s*PLOT_FORMAT_CHOICES,\s*\} from '\.\/preferences-draft\.ts';/,
+    'the export group owns the export-default choices import',
+  );
+  assert.match(group, /concept\.preferences\.files\.export_defaults/);
+  assert.match(group, /const plotFormatAvailable = settingsReady && draft\.plotFormat !== null;/);
+  assert.match(group, /const dxfAvailable = settingsReady && draft\.dxfVersion !== null;/);
+  assert.match(group, /const acisAvailable = settingsReady && draft\.acisVersion !== null;/);
+  assert.match(group, /const plotFormatTitle = plotFormatAvailable\s*\n\s*\? t\('options\.help\.plotFormat'\)\s*\n\s*: unavailable\(t\);/);
+  assert.match(group, /const dxfTitle = dxfAvailable\s*\n\s*\? t\('options\.setting\.dxf_version\.help'\)\s*\n\s*: unavailable\(t\);/);
+  assert.match(group, /const acisTitle = acisAvailable\s*\n\s*\? t\('options\.setting\.acis_version\.help'\)\s*\n\s*: unavailable\(t\);/);
 
   for (const [id, field, labelKey, helpKey, choices] of [
     [
@@ -528,32 +542,35 @@ test('the Files page renders the three real selects in the Export defaults group
       'options.setting.acis_version.label', 'options.setting.acis_version.help', 'ACIS_VERSION_CHOICES',
     ],
   ]) {
-    assert.match(source, new RegExp(`id="${id}"`));
-    assert.match(source, new RegExp(`htmlFor="${id}"`));
-    assert.match(source, new RegExp(`aria-label=\\{t\\('${labelKey.replace(/\./g, '\\.')}'\\)\\}`));
-    assert.match(source, new RegExp(`value=\\{draft\\.${field} \\?\\? ''\\}`));
-    assert.match(source, new RegExp(`title=\\{${field === 'plotFormat' ? 'plotFormatTitle' : field === 'dxfVersion' ? 'dxfTitle' : 'acisTitle'}\\}`));
-    assert.match(source, new RegExp(`onChange=\\{event => on${field[0].toUpperCase()}${field.slice(1)}\\(event\\.target\\.value\\)\\}`));
-    assert.match(source, new RegExp(`\\{draft\\.${field} === null && \\(`));
-    assert.match(source, new RegExp(`\\{${choices}\\.map\\(choice =>`));
-    assert.match(source, new RegExp(`t\\('${helpKey.replace(/\./g, '\\.')}'\\)`));
+    assert.match(group, new RegExp(`id="${id}"`));
+    assert.match(group, new RegExp(`htmlFor="${id}"`));
+    assert.match(group, new RegExp(`aria-label=\\{t\\('${labelKey.replace(/\./g, '\\.')}'\\)\\}`));
+    assert.match(group, new RegExp(`value=\\{draft\\.${field} \\?\\? ''\\}`));
+    assert.match(group, new RegExp(`title=\\{${field === 'plotFormat' ? 'plotFormatTitle' : field === 'dxfVersion' ? 'dxfTitle' : 'acisTitle'}\\}`));
+    assert.match(group, new RegExp(`onChange=\\{event => on${field[0].toUpperCase()}${field.slice(1)}\\(event\\.target\\.value\\)\\}`));
+    assert.match(group, new RegExp(`\\{draft\\.${field} === null && \\(`));
+    assert.match(group, new RegExp(`\\{${choices}\\.map\\(choice =>`));
+    assert.match(group, new RegExp(`t\\('${helpKey.replace(/\./g, '\\.')}'\\)`));
   }
-  assert.match(source, /<option key=\{choice\} value=\{choice\}>\{choice\.toUpperCase\(\)\}<\/option>/);
-  assert.match(source, /<option value="" disabled>\{t\('concept\.preferences\.unavailable'\)\}<\/option>/);
-  assert.match(source, /disabled=\{!plotFormatAvailable \|\| busy\}/);
-  assert.match(source, /disabled=\{!dxfAvailable \|\| busy\}/);
-  assert.match(source, /disabled=\{!acisAvailable \|\| busy\}/);
-  assert.match(source, /readonly onPlotFormat: \(value: string\) => void;/);
-  assert.match(source, /readonly onDxfVersion: \(value: string\) => void;/);
-  assert.match(source, /readonly onAcisVersion: \(value: string\) => void;/);
+  assert.match(group, /<option key=\{choice\} value=\{choice\}>\{choice\.toUpperCase\(\)\}<\/option>/);
+  assert.match(group, /<option value="" disabled>\{t\('concept\.preferences\.unavailable'\)\}<\/option>/);
+  assert.match(group, /disabled=\{!plotFormatAvailable \|\| busy\}/);
+  assert.match(group, /disabled=\{!dxfAvailable \|\| busy\}/);
+  assert.match(group, /disabled=\{!acisAvailable \|\| busy\}/);
+  for (const prop of ['onPlotFormat', 'onDxfVersion', 'onAcisVersion']) {
+    assert.match(source, new RegExp(`readonly ${prop}: \\(value: string\\) => void;`));
+    assert.match(group, new RegExp(`readonly ${prop}: \\(value: string\\) => void;`));
+  }
 
   const refPathAt = source.indexOf('id="concept-preferences-ref-path-type"');
-  const exportAt = source.indexOf('concept.preferences.files.export_defaults');
-  const plotAt = source.indexOf('id="concept-preferences-plot-format"');
-  const dxfAt = source.indexOf('id="concept-preferences-dxf-version"');
-  const acisAt = source.indexOf('id="concept-preferences-acis-version"');
+  const exportMountAt = source.indexOf('<FilesExportDefaultsGroup');
+  const exportAt = group.indexOf('concept.preferences.files.export_defaults');
+  const plotAt = group.indexOf('id="concept-preferences-plot-format"');
+  const dxfAt = group.indexOf('id="concept-preferences-dxf-version"');
+  const acisAt = group.indexOf('id="concept-preferences-acis-version"');
   assert.ok(
-    refPathAt > 0 && exportAt > refPathAt && plotAt > exportAt && dxfAt > plotAt && acisAt > dxfAt,
+    refPathAt > 0 && exportMountAt > refPathAt && exportAt > 0
+      && plotAt > exportAt && dxfAt > plotAt && acisAt > dxfAt,
     'the Export defaults group follows the reference path type group and orders plot, DXF then ACIS',
   );
 
@@ -705,6 +722,7 @@ test('the export-default copy reuses the Options keys and adds one group title k
     }
   }
   const source = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const group = await readModule('domains/concept/FilesExportDefaultsGroup.tsx');
   for (const key of [
     'options.field.plotFormat',
     'options.help.plotFormat',
@@ -713,10 +731,12 @@ test('the export-default copy reuses the Options keys and adds one group title k
     'options.setting.acis_version.label',
     'options.setting.acis_version.help',
     'concept.preferences.files.export_defaults',
-    'concept.preferences.unavailable',
   ]) {
-    assert.ok(source.includes(`t('${key}')`), `the page reuses ${key}`);
+    assert.ok(group.includes(`t('${key}')`), `the export group reuses ${key}`);
   }
+  assert.ok(source.includes("t('concept.preferences.unavailable')"), 'the page keeps the neutral unavailable helper');
+  assert.match(group, /import \{ unavailable \} from '\.\/ConceptPreferencesStaticPages\.tsx';/);
+  assert.ok(group.includes('unavailable(t)'), 'the export group reuses the shared neutral helper');
 });
 
 test('the export-default modules stay unbranded, pure, one-way and under the ceilings', async () => {
@@ -727,6 +747,7 @@ test('the export-default modules stay unbranded, pure, one-way and under the cei
   const readback = await readModule('domains/concept/preferences-settings.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const page = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const exportGroup = await readModule('domains/concept/FilesExportDefaultsGroup.tsx');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
 
@@ -781,6 +802,7 @@ test('the export-default modules stay unbranded, pure, one-way and under the cei
     ['preferences-draft.ts', draft],
     ['preferences-settings.ts', readback],
     ['ConceptPreferencesFilesPage.tsx', page],
+    ['FilesExportDefaultsGroup.tsx', exportGroup],
     ['ConceptPreferencesPageContent.tsx', pageContent],
     ['useConceptPreferencesDialog.ts', hook],
   ]) {

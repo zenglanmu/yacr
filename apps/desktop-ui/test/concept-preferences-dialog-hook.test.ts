@@ -138,6 +138,8 @@ test('the dialog state hook imports only its presentation and helper dependencie
     'domains/concept/ConceptPreferencesGeneralPage.tsx',
     'domains/concept/ConceptPreferencesDrawingPage.tsx',
     'domains/concept/ConceptPreferencesFilesPage.tsx',
+    'domains/concept/FilesExportDefaultsGroup.tsx',
+    'domains/concept/FilesImportDefaultsGroup.tsx',
     'domains/concept/ConceptPreferencesGraphicsPage.tsx',
     'domains/concept/ConceptPreferencesStaticPages.tsx',
     'domains/concept/ConceptShortcutsPage.tsx',

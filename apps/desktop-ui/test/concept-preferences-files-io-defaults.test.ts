@@ -472,6 +472,8 @@ test('Reset Workspace keeps the staged file I/O defaults and a fresh Reset clear
 
 test('the Files page renders the PDF checkbox and the import budget group', async () => {
   const source = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const exportGroup = await readModule('domains/concept/FilesExportDefaultsGroup.tsx');
+  const importGroup = await readModule('domains/concept/FilesImportDefaultsGroup.tsx');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
@@ -484,20 +486,28 @@ test('the Files page renders the PDF checkbox and the import budget group', asyn
 
   assert.match(
     source,
-    /import \{\s*ACIS_VERSION_CHOICES,\s*DXF_VERSION_CHOICES,\s*PLOT_FORMAT_CHOICES,\s*REF_PATH_TYPE_CHOICES,\s*\} from '\.\/preferences-draft\.ts';/,
-    'the existing export-default import stays intact',
+    /import \{\s*REF_PATH_TYPE_CHOICES,\s*\} from '\.\/preferences-draft\.ts';/,
+    'the page keeps only the reference path choices import',
   );
   assert.match(
-    source,
+    exportGroup,
+    /import \{\s*ACIS_VERSION_CHOICES,\s*DXF_VERSION_CHOICES,\s*PLOT_FORMAT_CHOICES,\s*\} from '\.\/preferences-draft\.ts';/,
+    'the export group owns the export-default choices import',
+  );
+  assert.match(
+    importGroup,
     /import \{\s*IMPORT_MAX_MESH_EDGES_MAX,\s*IMPORT_MAX_MESH_EDGES_MIN,\s*\} from '\.\/preferences-draft-io-defaults\.ts';/,
   );
-  assert.match(source, /concept\.preferences\.files\.export_defaults/);
-  assert.match(source, /concept\.preferences\.files\.import_defaults/);
+  assert.match(source, /import \{ FilesExportDefaultsGroup \} from '\.\/FilesExportDefaultsGroup\.tsx';/);
+  assert.match(source, /import \{ FilesImportDefaultsGroup \} from '\.\/FilesImportDefaultsGroup\.tsx';/);
+  assert.doesNotMatch(source, /IMPORT_MAX_MESH_EDGES|PLOT_FORMAT_CHOICES|DXF_VERSION_CHOICES|ACIS_VERSION_CHOICES/);
+  assert.match(exportGroup, /concept\.preferences\.files\.export_defaults/);
+  assert.match(importGroup, /concept\.preferences\.files\.import_defaults/);
 
   // The PDF layer checkbox lives in the Export defaults group.
-  assert.match(source, /const pdfLayersAvailable = settingsReady && draft\.pdfIncludeLayers !== null;/);
+  assert.match(exportGroup, /const pdfLayersAvailable = settingsReady && draft\.pdfIncludeLayers !== null;/);
   assert.match(
-    source,
+    exportGroup,
     /const pdfLayersTitle = pdfLayersAvailable\s*\n\s*\? t\('pdf_options\.reason\.layers_setting'\)\s*\n\s*: unavailable\(t\);/,
   );
   for (const needle of [
@@ -511,14 +521,15 @@ test('the Files page renders the PDF checkbox and the import budget group', asyn
     "{t('pdf_options.reason.layers_setting')}",
     "{pdfLayersAvailable && (",
   ]) {
-    assert.ok(source.includes(needle), `the PDF layer control keeps ${needle}`);
+    assert.ok(exportGroup.includes(needle), `the PDF layer control keeps ${needle}`);
   }
   assert.match(source, /readonly onPdfIncludeLayers: \(value: boolean\) => void;/);
+  assert.match(exportGroup, /readonly onPdfIncludeLayers: \(value: boolean\) => void;/);
 
   // The import budget lives in its own Import defaults group after it.
-  assert.match(source, /const importMaxMeshEdgesAvailable = settingsReady && draft\.importMaxMeshEdgesText !== null;/);
+  assert.match(importGroup, /const importMaxMeshEdgesAvailable = settingsReady && draft\.importMaxMeshEdgesText !== null;/);
   assert.match(
-    source,
+    importGroup,
     /const importMaxMeshEdgesTitle = importMaxMeshEdgesAvailable\s*\n\s*\? t\('options\.help\.importMaxMeshEdges'\)\s*\n\s*: unavailable\(t\);/,
   );
   for (const needle of [
@@ -539,19 +550,24 @@ test('the Files page renders the PDF checkbox and the import budget group', asyn
     "{t('options.help.importMaxMeshEdges')}",
     "{importMaxMeshEdgesAvailable && (",
   ]) {
-    assert.ok(source.includes(needle), `the import budget control keeps ${needle}`);
+    assert.ok(importGroup.includes(needle), `the import budget control keeps ${needle}`);
   }
   assert.match(source, /readonly onImportMaxMeshEdgesText: \(value: string\) => void;/);
+  assert.match(importGroup, /readonly onImportMaxMeshEdgesText: \(value: string\) => void;/);
 
-  const exportAt = source.indexOf('concept.preferences.files.export_defaults');
-  const plotAt = source.indexOf('id="concept-preferences-plot-format"');
-  const acisAt = source.indexOf('id="concept-preferences-acis-version"');
-  const pdfAt = source.indexOf('id="concept-preferences-pdf-include-layers"');
-  const importGroupAt = source.indexOf('concept.preferences.files.import_defaults');
-  const importAt = source.indexOf('id="concept-preferences-import-max-mesh-edges"');
+  const exportMountAt = source.indexOf('<FilesExportDefaultsGroup');
+  const importMountAt = source.indexOf('<FilesImportDefaultsGroup');
+  const exportAt = exportGroup.indexOf('concept.preferences.files.export_defaults');
+  const plotAt = exportGroup.indexOf('id="concept-preferences-plot-format"');
+  const dxfAt = exportGroup.indexOf('id="concept-preferences-dxf-version"');
+  const acisAt = exportGroup.indexOf('id="concept-preferences-acis-version"');
+  const pdfAt = exportGroup.indexOf('id="concept-preferences-pdf-include-layers"');
+  const importGroupAt = importGroup.indexOf('concept.preferences.files.import_defaults');
+  const importAt = importGroup.indexOf('id="concept-preferences-import-max-mesh-edges"');
   assert.ok(
-    exportAt > 0 && plotAt > exportAt && acisAt > plotAt && pdfAt > acisAt
-      && importGroupAt > pdfAt && importAt > importGroupAt,
+    exportMountAt > 0 && importMountAt > exportMountAt
+      && exportAt > 0 && plotAt > exportAt && dxfAt > plotAt && acisAt > dxfAt && pdfAt > acisAt
+      && importGroupAt > 0 && importAt > importGroupAt,
     'the PDF checkbox follows the export selects and the Import defaults group follows it',
   );
 
@@ -567,9 +583,17 @@ test('the Files page renders the PDF checkbox and the import budget group', asyn
   assert.match(source, /FILE_ROWS/);
   assert.match(source, /readOnly[\s\S]{0,40}disabled/);
   assert.match(source, /id="concept-preferences-ref-path-type"/);
-  assert.match(source, /id="concept-preferences-dxf-version"/);
+  assert.match(exportGroup, /id="concept-preferences-dxf-version"/);
   assert.doesNotMatch(source, /invoke\(\s*['"]cad_|writeSetting\(|cad_set_setting|localStorage|sessionStorage|fetch\(/);
   assert.doesNotMatch(source, /[\u3400-\u4dbf\u4e00-\u9fff]/);
+  for (const [name, group] of [['export group', exportGroup], ['import group', importGroup]]) {
+    assert.doesNotMatch(
+      group,
+      /invoke\(|writeSetting\(|cad_set_setting|localStorage|sessionStorage|fetch\(/,
+      `${name} has no side channel`,
+    );
+    assert.doesNotMatch(group, /[\u3400-\u4dbf\u4e00-\u9fff]/);
+  }
 
   assert.match(pageContent, /readonly onPdfIncludeLayers: \(value: boolean\) => void;/);
   assert.match(pageContent, /readonly onImportMaxMeshEdgesText: \(value: string\) => void;/);
@@ -710,17 +734,25 @@ test('the new copy reuses existing keys and adds only the Import defaults group 
   }
 
   const page = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const exportGroup = await readModule('domains/concept/FilesExportDefaultsGroup.tsx');
+  const importGroup = await readModule('domains/concept/FilesImportDefaultsGroup.tsx');
   for (const key of [
     'pdf_options.option.include_layer_information',
     'pdf_options.reason.layers_setting',
+  ]) {
+    assert.ok(exportGroup.includes(`t('${key}')`), `the export group reuses ${key}`);
+  }
+  for (const key of [
     'options.field.importMaxMeshEdges',
     'options.help.importMaxMeshEdges',
     'options.unit.segments',
     'concept.preferences.files.import_defaults',
-    'concept.preferences.unavailable',
   ]) {
-    assert.ok(page.includes(`t('${key}')`), `the page reuses ${key}`);
+    assert.ok(importGroup.includes(`t('${key}')`), `the import group reuses ${key}`);
   }
+  assert.ok(page.includes("t('concept.preferences.unavailable')"), 'the page keeps the neutral unavailable helper');
+  assert.match(exportGroup, /import \{ unavailable \} from '\.\/ConceptPreferencesStaticPages\.tsx';/);
+  assert.match(importGroup, /import \{ unavailable \} from '\.\/ConceptPreferencesStaticPages\.tsx';/);
 });
 
 test('the file I/O modules stay unbranded, pure, one-way, CSS-free and under the ceilings', async () => {
@@ -731,6 +763,8 @@ test('the file I/O modules stay unbranded, pure, one-way, CSS-free and under the
   const readback = await readModule('domains/concept/preferences-settings.ts');
   const draft = await readModule('domains/concept/preferences-draft.ts');
   const page = await readModule('domains/concept/ConceptPreferencesFilesPage.tsx');
+  const exportGroup = await readModule('domains/concept/FilesExportDefaultsGroup.tsx');
+  const importGroup = await readModule('domains/concept/FilesImportDefaultsGroup.tsx');
   const pageContent = await readModule('domains/concept/ConceptPreferencesPageContent.tsx');
   const hook = await readModule('domains/concept/useConceptPreferencesDialog.ts');
   const css = await readModule('domains/concept/concept-preferences.css');
@@ -792,6 +826,8 @@ test('the file I/O modules stay unbranded, pure, one-way, CSS-free and under the
     ['preferences-draft.ts', draft],
     ['preferences-settings.ts', readback],
     ['ConceptPreferencesFilesPage.tsx', page],
+    ['FilesExportDefaultsGroup.tsx', exportGroup],
+    ['FilesImportDefaultsGroup.tsx', importGroup],
     ['ConceptPreferencesPageContent.tsx', pageContent],
     ['useConceptPreferencesDialog.ts', hook],
   ]) {
