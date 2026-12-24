@@ -4,7 +4,7 @@
 // a compact horizontal presentation of that same model beside the selected row
 // (SolidWorks' context toolbar): every icon, key and enabled rule comes from
 // `buildFeatureMenu`, and a click runs through the tree's existing dispatch
-// path — the PropertyManager edit for `feature.edit`, the shared `cad_command`
+// path — the PropertyManager edit for `feature.edit`, the shared command
 // funnel for the command items. It opens no menu of its own, never changes the
 // selection, and never steals focus when it appears.
 //
