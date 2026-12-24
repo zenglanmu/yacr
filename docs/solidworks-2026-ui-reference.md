@@ -255,6 +255,10 @@ y=163 开始。两张图都对“页签在按钮下方”给了独立证据。
 
 ## 5. 当前 mechanical 域与参考的差距清单（文件/类级别）
 
+> 本节表格记录第 1 轮采集时的基线差距；后续轮次已落地 PropertyManager、
+> Selection Breadcrumbs、Heads-up 分组、Task Pane 等，当前状态以各轮
+> `docs/validation-mechanical-ui-*` 为准。个别行保留为历史基线，不代表今天仍未实现。
+
 检查的是本分支工作树（`solidworks/r1-reference`，基于 `main`）的代码；本轮未改动这些文件。
 
 | 参考要求（§2–§4） | 当前实现 | 差距与可执行下一步 |
@@ -273,7 +277,7 @@ y=163 开始。两张图都对“页签在按钮下方”给了独立证据。
 | Selection Breadcrumbs（图形区左上、层级链、配合/草图入口） | 全仓 `apps/desktop-ui/src` 与 `crates/cad-ui-core/src` grep 无 `breadcrumb` 实现 | 新下一轮独立改造：在 `Workspace`/图形区角落加只读面包屑，数据来自 `cad_status.selection` 的层级/实体信息；无层级数据时显式不显示而不是造 `Fillet4`；先做视觉/契约，再谈拖动选择。与 `MechanicalHeadsUpToolbar` 的叠放要避让 |
 | Heads-up View Toolbar：透明浮层、每视口、10 组图标顺序 | `headsup.ts` 的 `MECHANICAL_HEADSUP_ITEMS` 9 项（isometric/style/section/fit/previous/orbit/pan/zoomin/zoomout）；`HeadsUpToolbar.tsx` 经 `Workspace.tsx` 渲染 | 参考图（`heads-up-view-toolbar.png`，373×20）图标顺序与当前明显不同且为 10 组（fit、zoom-to-area、previous、section、view orientation、display style、hide/show、appearance、scene、view settings 的读图判断）。把顺序/分组对齐，保留真实命令；orbit/pan/zoomin/zoomout 若不属于参考条，应确认是别处/快捷键而非强行塞进条；逐图标语义未由官方文字命名，标注 UNVERIFIED |
 | 透明背景/叠在视口上 | `MechanicalHeadsUpToolbar` 由 Workspace 渲染；未验证是否透明/随视口 | 检查 `HeadsUpToolbar.tsx` 与 `Workspace.tsx` 的定位；用真实界面检查（本轮不允许构建，故 NOT RUN） |
-| Task Pane | mechanical 域未实现 Task Pane（仅 `domains/drawing/ViewPalette.tsx` 是 View Palette 的独立实现） | 不阻塞本轮参考；下一轮若要像素复刻，先决定是否需要 Task Pane 页签（资源/设计库/视图调色板），没有真实内容不要假列表 |
+| Task Pane | 第 5 轮已实现机械域右侧 Task Pane 窄栏：视图调色板 / 外观 / 属性 / 文件信息 4 个真实入口（`domains/mechanical/MechanicalTaskPane.tsx`）；未做官方全部 8 页签、资源/设计库/文件探索器/自定义属性 | 参考图显示官方图标栏约 33–34px、带蓝头内容区；后续若要展开内容，只在有真实后端时增加，不伪造列表 |
 
 ### 5.1 建议的下一轮改造顺序
 
