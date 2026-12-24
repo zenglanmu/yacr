@@ -277,7 +277,7 @@ test('confirm sends the real FEATUREEDIT through cad_command and failure is not 
   // The typed line itself is the existing builder, still tested by workspace.
   const { featureEditCommand } = await import('../src/domains/mechanical/tree.ts');
   assert.equal(featureEditCommand('2', '10.5'), 'FEATUREEDIT 2 10.5');
-  assert.equal(featureEditCommand('', '10'), null);
+  assert.equal(featureEditCommand('x', '10'), null);
 });
 
 test('the tree double-click and Edit feature item begin the store edit, not the old strip', async () => {
