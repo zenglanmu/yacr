@@ -1178,3 +1178,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **搜索随文档切换重置**：MaterialsPanel 新增 `documentLabel` effect 清空本地 `query`（不动
   selected/edit/tab/entries）；Scenes 经核实基线 effect 已清空 query 并关闭 transient，
   仅补强契约测试。MaterialsPanel 432 行，effect 计数更新；无可见布局变化。
+
+### 6.86 第八十七轮（2026-12-24）
+
+- **结构拆分（行为不变）**：`ConceptPreferencesFilesPage.tsx` 509→360 行，导出默认值/
+  导入默认值两组抽成 `FilesExportDefaultsGroup.tsx`（163 行）、
+  `FilesImportDefaultsGroup.tsx`（66 行）展示组件；原 DOM/class/aria/id/option/help/顺序
+  与 handlers/状态保持。
