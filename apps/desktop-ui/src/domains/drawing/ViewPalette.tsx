@@ -17,6 +17,7 @@ import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf, sourceSurfacesOf } from '../../cad/cad-status.ts';
 import { VIEW_PALETTE_ITEMS, sourceViewCommand } from './view-palette.ts';
+import './drawing-view-palette.css';
 
 /**
  * The host's own refusal text for a non-ack answer.
@@ -59,59 +60,77 @@ export function ViewPaletteBody() {
 
   return (
     <div className="drawing-view-palette">
-      <p className="concept-panel__name">{t('drawing.view_palette.standard_views')}</p>
-      <ul className="sw-tree">
-        {VIEW_PALETTE_ITEMS.map(item => (
-          <li key={item.id} className="sw-tree__row">
-            <button
-              type="button"
-              className="drawing-sheets__select"
-              disabled={!canInsert}
-              onClick={() => void run(item.command)}
-            >
-              <Icon name={item.icon} size={13} />
-              <span className="sw-tree__name">{t(item.labelKey)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {canInsert ? null : (
-        <p className="concept-panel__hint">{t('drawing.view_palette.no_sheet')}</p>
-      )}
-      <p className="concept-panel__hint">{t('drawing.view_palette.hint')}</p>
-      {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
-
-      <p className="concept-panel__name">{t('drawing.view_palette.source_views')}</p>
-      {sourceViews.length === 0 ? (
-        <p className="concept-panel__hint">{t('drawing.view_palette.source_empty')}</p>
-      ) : (
-        <ul className="sw-tree">
-          {sourceViews.map(row => {
-            const command = sourceViewCommand(row);
-            const label = row.name !== '' ? row.name : `#${row.id}`;
-            return (
-              <li key={`source:${row.id}`} className="sw-tree__row">
-                {command === null ? (
-                  <>
-                    <Icon name="reference" size={13} />
-                    <span className="sw-tree__name" title={label}>{label}</span>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="drawing-sheets__select"
-                    onClick={() => void run(command)}
-                  >
-                    <Icon name="reference" size={13} />
-                    <span className="sw-tree__name">{label}</span>
-                  </button>
-                )}
-              </li>
-            );
-          })}
+      <section className="drawing-view-palette__section drawing-view-palette__section--standard">
+        <p className="concept-panel__name drawing-view-palette__title">
+          {t('drawing.view_palette.standard_views')}
+        </p>
+        <ul
+          className="drawing-view-palette__views"
+          aria-label={t('drawing.view_palette.standard_views')}
+        >
+          {VIEW_PALETTE_ITEMS.map(item => (
+            <li key={item.id} className="drawing-view-palette__view">
+              <button
+                type="button"
+                className="drawing-sheets__select drawing-view-palette__tile"
+                disabled={!canInsert}
+                title={t(item.labelKey)}
+                onClick={() => void run(item.command)}
+              >
+                <span className="drawing-view-palette__thumb" aria-hidden="true">
+                  <Icon name={item.icon} size={22} />
+                </span>
+                <span className="drawing-view-palette__label">{t(item.labelKey)}</span>
+              </button>
+            </li>
+          ))}
         </ul>
-      )}
-      <p className="concept-panel__hint">{t('drawing.view_palette.source_hint')}</p>
+        {canInsert ? null : (
+          <p className="concept-panel__hint drawing-view-palette__no-sheet">
+            {t('drawing.view_palette.no_sheet')}
+          </p>
+        )}
+        <p className="concept-panel__hint drawing-view-palette__hint">
+          {t('drawing.view_palette.hint')}
+        </p>
+        {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
+      </section>
+
+      <section className="drawing-view-palette__section drawing-view-palette__section--source">
+        <p className="concept-panel__name drawing-view-palette__title">
+          {t('drawing.view_palette.source_views')}
+        </p>
+        {sourceViews.length === 0 ? (
+          <p className="concept-panel__hint">{t('drawing.view_palette.source_empty')}</p>
+        ) : (
+          <ul className="sw-tree">
+            {sourceViews.map(row => {
+              const command = sourceViewCommand(row);
+              const label = row.name !== '' ? row.name : `#${row.id}`;
+              return (
+                <li key={`source:${row.id}`} className="sw-tree__row">
+                  {command === null ? (
+                    <>
+                      <Icon name="reference" size={13} />
+                      <span className="sw-tree__name" title={label}>{label}</span>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="drawing-sheets__select"
+                      onClick={() => void run(command)}
+                    >
+                      <Icon name="reference" size={13} />
+                      <span className="sw-tree__name">{label}</span>
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="concept-panel__hint">{t('drawing.view_palette.source_hint')}</p>
+      </section>
     </div>
   );
 }

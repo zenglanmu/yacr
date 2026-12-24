@@ -53,6 +53,21 @@ test('the palette lists exactly the six standard DRAWVIEW spellings', () => {
   }
 });
 
+test('the six grid tiles keep their reference order, labels and icons', () => {
+  assert.ok(Object.isFrozen(VIEW_PALETTE_ITEMS), 'the item list is frozen');
+  assert.deepEqual(
+    VIEW_PALETTE_ITEMS.map(item => [item.id, item.labelKey, item.icon]),
+    [
+      ['view.front', 'view.standard.front', 'viewFront'],
+      ['view.right', 'view.standard.right', 'viewRight'],
+      ['view.left', 'view.standard.left', 'viewLeft'],
+      ['view.back', 'view.standard.back', 'viewBack'],
+      ['view.bottom', 'view.standard.bottom', 'viewBottom'],
+      ['view.standard_3_view', 'mechanical.item.standard_3_view', 'viewTop'],
+    ],
+  );
+});
+
 test('a source view row maps onto the command the BIM browser already uses', () => {
   assert.equal(sourceViewCommand(sourceRow({ restore: 'Level 1' })), 'VIEW RESTORE Level 1');
   // A row that restores a named view wins over its derived 2D view, exactly like

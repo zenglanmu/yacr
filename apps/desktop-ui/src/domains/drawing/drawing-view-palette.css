@@ -1,0 +1,126 @@
+/* Drawing View Palette layout.
+ *
+ * The reference's View Palette content panel is a two-column thumbnail grid of
+ * the standard views with a full-width yellow instruction strip above it. This
+ * stylesheet only lays out the existing real buttons: no thumbnail bitmap is
+ * invented, each tile shows the shipped icon inside a white preview well with
+ * the catalog label underneath.
+ *
+ * Every rule starts with `.drawing-view-palette` so the grid and the yellow
+ * hint stay local to this panel; the shared `.concept-panel__hint` and other
+ * panels' hints are untouched. `minmax(0, 1fr)` plus `min-width: 0` lets the
+ * grid fit both the 250px left tray and the 350px Task Pane drawer without
+ * horizontal overflow. */
+
+.drawing-view-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.drawing-view-palette .drawing-view-palette__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.drawing-view-palette .drawing-view-palette__section--source {
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.drawing-view-palette .drawing-view-palette__section .drawing-view-palette__title {
+  margin: 0;
+}
+
+.drawing-view-palette .drawing-view-palette__views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawing-view-palette .drawing-view-palette__view {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+}
+
+.drawing-view-palette .drawing-view-palette__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  min-height: 66px;
+  padding: 6px 4px 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+
+.drawing-view-palette .drawing-view-palette__tile:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--hover);
+}
+
+.drawing-view-palette .drawing-view-palette__tile:active:not(:disabled) {
+  background: var(--row-hover);
+}
+
+.drawing-view-palette .drawing-view-palette__tile:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.drawing-view-palette .drawing-view-palette__tile:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.drawing-view-palette .drawing-view-palette__thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--line-soft);
+  border-radius: 1px;
+  background: #ffffff;
+  color: #2b2b2b;
+}
+
+.drawing-view-palette .drawing-view-palette__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.drawing-view-palette .drawing-view-palette__section .drawing-view-palette__hint {
+  margin: 0;
+  min-height: 21px;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  border: 1px solid #c8c850;
+  background: #ffff80;
+  color: #1f1f1f;
+  font-size: 11px;
+  line-height: 1.4;
+}
