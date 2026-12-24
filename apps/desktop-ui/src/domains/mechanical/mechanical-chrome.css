@@ -336,8 +336,22 @@
 :root[data-domain="mechanical"] .sw-headsup__button {
   width: 24px;
   height: 24px;
+  margin-left: 0;
   border-radius: 2px;
+  box-shadow: none;
   color: var(--mech-icon);
+}
+
+/* Group boundaries carry an explicit separator from the toolbar markup, not a
+   divider inferred from a button's position in the row. */
+:root[data-domain="mechanical"] .sw-headsup__separator {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--mech-divider);
+  pointer-events: none;
 }
 
 :root[data-domain="mechanical"] .sw-headsup__button:hover:not(:disabled) {
@@ -360,9 +374,4 @@
 
 :root[data-domain="mechanical"] .sw-headsup__button + .sw-headsup__button {
   margin-left: 1px;
-}
-
-:root[data-domain="mechanical"] .sw-headsup__button:nth-child(4) {
-  margin-left: 7px;
-  box-shadow: -4px 0 0 -3px var(--mech-divider);
 }

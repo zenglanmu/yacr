@@ -12,7 +12,7 @@ import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { standardViewAvailable } from '../../cad/view3d.ts';
 import { renderedDomain } from '../store.ts';
-import { MECHANICAL_HEADSUP_ITEMS } from './headsup.ts';
+import { headsupEntries, MECHANICAL_HEADSUP_ITEMS } from './headsup.ts';
 
 export function MechanicalHeadsUpToolbar() {
   const { t } = useI18n();
@@ -22,7 +22,18 @@ export function MechanicalHeadsUpToolbar() {
   if (renderedDomain(shell.status) !== 'mechanical' || !shell.documentVisible) return null;
   return (
     <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
-      {MECHANICAL_HEADSUP_ITEMS.map(button => {
+      {headsupEntries(MECHANICAL_HEADSUP_ITEMS).map(entry => {
+        if (entry.kind === 'separator') {
+          return (
+            <span
+              key={entry.key}
+              className="sw-headsup__separator"
+              role="separator"
+              aria-hidden="true"
+            />
+          );
+        }
+        const button = entry.item;
         const enabled = button.standardView
           ? standardViewAvailable(shell, button.standardView)
           : button.command !== undefined && shell.canCommand(button.command);

@@ -5,23 +5,58 @@
 // `runStandardView`); there is no second dispatch table.
 import type { IconName } from '../../icons.tsx';
 
+/** The visible clusters of the floating view toolbar, left to right. */
+export type HeadsUpGroup = 'zoom' | 'section' | 'orientation' | 'navigation';
+
 export interface ViewButton {
   readonly id: string;
   readonly labelKey: string;
   readonly icon: IconName;
+  readonly group: HeadsUpGroup;
   readonly command?: string;
   readonly standardView?: 'isometric';
 }
 
-/** The toolbar rows, in the reference's left-to-right order. */
-export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
-  { id: 'mechanical.headsup.isometric', labelKey: 'view.standard.isometric', icon: 'viewIsometric', standardView: 'isometric' },
-  { id: 'mechanical.headsup.style', labelKey: 'draw.kind.vscurrent', icon: 'view', command: 'VSCURRENT' },
-  { id: 'mechanical.headsup.section', labelKey: 'concept.tool.section_plane', icon: 'viewTop', command: 'SECTIONPLANE' },
-  { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },
-  { id: 'mechanical.headsup.previous', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'VIEWBACK' },
-  { id: 'mechanical.headsup.orbit', labelKey: 'view.orbit_label', icon: 'orbit', command: 'ORBIT' },
-  { id: 'mechanical.headsup.pan', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
-  { id: 'mechanical.headsup.zoomin', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
-  { id: 'mechanical.headsup.zoomout', labelKey: 'toolbar.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
+/** The cluster order on the floating toolbar. */
+export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze([
+  'zoom', 'section', 'orientation', 'navigation',
 ]);
+
+/**
+ * The toolbar rows, in the reference's visible left-to-right order.
+ *
+ * `fit`/`previous` are the zoom cluster, `section` is the section-view cluster,
+ * `isometric`/`style` are view orientation and display style. The navigation
+ * rows are this build's supplement and stay at the end. Reference-only rows
+ * (hide/show, appearances, scene, view settings) have no real command here and
+ * are absent rather than fake buttons.
+ */
+export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
+  { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', group: 'zoom', command: 'FIT' },
+  { id: 'mechanical.headsup.previous', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', group: 'zoom', command: 'VIEWBACK' },
+  { id: 'mechanical.headsup.section', labelKey: 'concept.tool.section_plane', icon: 'viewTop', group: 'section', command: 'SECTIONPLANE' },
+  { id: 'mechanical.headsup.isometric', labelKey: 'view.standard.isometric', icon: 'viewIsometric', group: 'orientation', standardView: 'isometric' },
+  { id: 'mechanical.headsup.style', labelKey: 'draw.kind.vscurrent', icon: 'view', group: 'orientation', command: 'VSCURRENT' },
+  { id: 'mechanical.headsup.orbit', labelKey: 'view.orbit_label', icon: 'orbit', group: 'navigation', command: 'ORBIT' },
+  { id: 'mechanical.headsup.pan', labelKey: 'toolbar.pan', icon: 'pan', group: 'navigation', command: 'PAN' },
+  { id: 'mechanical.headsup.zoomin', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', group: 'navigation', command: 'ZOOMIN' },
+  { id: 'mechanical.headsup.zoomout', labelKey: 'toolbar.zoom_out', icon: 'zoomOut', group: 'navigation', command: 'ZOOMOUT' },
+]);
+
+/** One rendered row: a button (keyed by its id) or an explicit separator. */
+export type HeadsUpEntry =
+  | { readonly kind: 'separator'; readonly key: string }
+  | { readonly kind: 'button'; readonly key: string; readonly item: ViewButton };
+
+/** The rendered row order, with one separator wherever the group changes. */
+export function headsupEntries(items: readonly ViewButton[] = MECHANICAL_HEADSUP_ITEMS): readonly HeadsUpEntry[] {
+  const entries: HeadsUpEntry[] = [];
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (index > 0 && items[index - 1].group !== item.group) {
+      entries.push({ kind: 'separator', key: `separator:${index}` });
+    }
+    entries.push({ kind: 'button', key: item.id, item });
+  }
+  return entries;
+}
