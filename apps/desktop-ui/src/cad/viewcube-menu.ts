@@ -2,10 +2,20 @@
 //
 // AutoCAD's ViewCube context menu exposes view/navigation actions without
 // inventing a second view state: Home runs the existing isometric standard-view
-// path, 2D/3D dispatches `SWITCH2D3D`, and Projection dispatches `PROJECTION`
-// through the shared command funnel. Each row stays visible when unavailable,
-// disabled with the shared admission answer.
+// path, the seven standard views each run the same `runStandardView(view)` path
+// the cube's faces and the ribbon use, 2D/3D dispatches `SWITCH2D3D`, and
+// Projection dispatches `PROJECTION` through the shared command funnel. Each row
+// stays visible when unavailable, disabled with the shared admission answer.
+//
+// Standard-view rows carry `command: null` on purpose: a standard view is a
+// payload-carrying typed request, never a name-only `cad_command`, so the menu
+// only names the view (`viewcube.view.<name>`) and the host (the ViewCube menu
+// component) routes it through `shell.runStandardView`. The row ids and the
+// label keys come from `STANDARD_VIEWS`, so the menu order matches the ribbon
+// and the cube's own faces.
 import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
+import { STANDARD_VIEWS } from './view3d.ts';
+import type { StandardViewName } from './view3d.ts';
 
 export const VIEWCUBE_MENU_IDS = Object.freeze({
   home: 'viewcube.home',
@@ -13,21 +23,70 @@ export const VIEWCUBE_MENU_IDS = Object.freeze({
   projection: 'viewcube.projection',
 });
 
+/** Section ids, in rendering order. Stable: tests and CSS may key on them. */
+export const VIEWCUBE_SECTION_IDS = Object.freeze({
+  views: 'viewcube.views',
+  standardViews: 'viewcube.standard_views',
+  mode: 'viewcube.mode',
+});
+
+/** The stable item id of each of the seven standard views. */
+export const VIEWCUBE_STANDARD_VIEW_IDS: Readonly<Record<StandardViewName, string>> = Object.freeze({
+  top: 'viewcube.view.top',
+  bottom: 'viewcube.view.bottom',
+  front: 'viewcube.view.front',
+  back: 'viewcube.view.back',
+  left: 'viewcube.view.left',
+  right: 'viewcube.view.right',
+  isometric: 'viewcube.view.isometric',
+});
+
+/**
+ * Whether one standard view may be requested right now.
+ *
+ * The caller computes it from the shell (`standardViewAvailable(shell, view)`);
+ * the model never reads the host itself, so the menu can be exercised with
+ * plain Node.
+ */
+export type StandardViewAvailability = (view: StandardViewName) => boolean;
+
+/** The standard view named by a menu item id, or `null` for any other id. */
+export function standardViewForMenuId(id: string): StandardViewName | null {
+  for (const entry of STANDARD_VIEWS) {
+    if (VIEWCUBE_STANDARD_VIEW_IDS[entry.standardView] === id) return entry.standardView;
+  }
+  return null;
+}
+
 function item(id: string, key: string, command: string | null, enabled: boolean): ContextMenuItem {
   return { id, key, command, enabled };
 }
 
-export function viewCubeMenu(canHome: boolean, canSwitch: boolean, canProjection: boolean): ContextMenuModel {
+export function viewCubeMenu(
+  canHome: boolean,
+  canSwitch: boolean,
+  canProjection: boolean,
+  availability: StandardViewAvailability,
+): ContextMenuModel {
   return {
     sections: [
       {
-        id: 'viewcube.views',
+        id: VIEWCUBE_SECTION_IDS.views,
         items: [
           item(VIEWCUBE_MENU_IDS.home, 'viewcube.home', null, canHome),
         ],
       },
       {
-        id: 'viewcube.mode',
+        id: VIEWCUBE_SECTION_IDS.standardViews,
+        items: STANDARD_VIEWS.map(entry => item(
+          VIEWCUBE_STANDARD_VIEW_IDS[entry.standardView],
+          entry.labelKey,
+          null,
+          availability(entry.standardView) === true,
+        )),
+      },
+      {
+        id: VIEWCUBE_SECTION_IDS.mode,
         items: [
           item(VIEWCUBE_MENU_IDS.switch23, 'ribbon.command.view_switch2d3d', 'SWITCH2D3D', canSwitch),
           item(VIEWCUBE_MENU_IDS.projection, 'view.projection', 'PROJECTION', canProjection),
