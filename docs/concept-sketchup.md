@@ -1145,3 +1145,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   选择（默认 PDF/2010/7.0，复用 Options 文案与闭集）；严格 snapshot 读、缺失禁用不猜、
   仅变化写/回读确认/失败取消/Reset 保留；补 `CadSettings` `dxfVersion`/`acisVersion`
   快照字段（旧 JSON 默认 2010/7.0）；真实 Linux 合成截图确认三项可用并显示 help。
+
+### 6.81 第八十二轮（2026-12-24）
+
+- **Preferences > Files PDF 图层/导入上限**：导出默认值组新增真实 `pdfIncludeLayers`
+  checkbox（复用 PDF Options 文案）；导入默认值组新增 `importMaxMeshEdges`（100000–
+  100000000，单位段）输入；严格 snapshot 读、缺失/非法禁用不猜、仅变化写/回读确认；
+  导入上限输入宽 96px 完整显示 16000000；真实 Linux 合成截图确认控件/help 与布局。
