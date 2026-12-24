@@ -6,7 +6,8 @@
 // public names.
 import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
 import { SUPPORT_FILE_SEARCH_PATHS_KEY, sameSupportPaths } from '../../options/options-files.ts';
-import { THEME_CHOICES, WGPU_BACKENDS, parseRealText } from '../../options/options.ts';
+import { THEME_CHOICES, WGPU_BACKENDS, parseIntegerText, parseRealText } from '../../options/options.ts';
+import { GPU_FIELDS } from '../../options/gpu-fields.ts';
 import { MSAA_MODES } from '../../options/msaa-fields.ts';
 import { ORBIT_POLE_MODES } from '../../options/orbit-fields.ts';
 
@@ -36,6 +37,8 @@ export const VIEW_CUBE_IN_2D_SETTING = 'viewCubeIn2d';
 export const VIEW_CUBE_IN_3D_SETTING = 'viewCubeIn3d';
 export const WGPU_BACKEND_SETTING = 'wgpu_backend';
 export const MSAA_MODE_SETTING = 'msaaMode';
+export const GPU_STORAGE_DISABLED_SETTING = 'gpuStorageDisabled';
+export const GPU_BUDGET_PERCENT_SETTING = 'gpuBudgetPercent';
 export const THEME_SETTING = 'theme';
 export const BACKGROUND_MODEL_SETTING = 'backgroundModel';
 export const BACKGROUND_PAPER_SETTING = 'backgroundPaper';
@@ -112,6 +115,18 @@ export const ORBIT_POLE_MODE_CHOICES: readonly ConceptOrbitPoleMode[] = Object.f
 
 /** The read field `cad_settings` reports the crosshair size under. */
 export const CROSSHAIR_PERCENT_FIELD = 'crosshairPercent';
+
+function gpuBudgetRange(): { readonly min: number; readonly max: number } {
+  const field = GPU_FIELDS.find(candidate => candidate.id === GPU_BUDGET_PERCENT_SETTING);
+  if (!field || field.kind !== 'number') throw new Error('gpuBudgetPercent field is a number row');
+  return { min: field.min, max: field.max };
+}
+
+const GPU_BUDGET_RANGE = gpuBudgetRange();
+
+/** GPU memory budget in whole percent (the Options field's inclusive range). */
+export const GPU_BUDGET_PERCENT_MIN = GPU_BUDGET_RANGE.min;
+export const GPU_BUDGET_PERCENT_MAX = GPU_BUDGET_RANGE.max;
 
 /** Recovery snapshot ceiling, in seconds (the host key's inclusive maximum). */
 export const RECOVERY_SECONDS_MAX = 3600;
@@ -211,6 +226,10 @@ export interface ConceptPreferencesSettings {
   readonly wgpuBackend: ConceptWgpuBackend | null;
   /** Root `msaaMode` token, or `null` when missing or unrecognised. */
   readonly msaaMode: ConceptMsaaMode | null;
+  /** Root `gpuStorageDisabled` boolean, or `null` when not reported. */
+  readonly gpuStorageDisabled: boolean | null;
+  /** Root `gpuBudgetPercent` whole percent 10..80, or `null` when not reported. */
+  readonly gpuBudgetPercent: number | null;
   /** Root `theme` token, or `null` when missing or unrecognised. */
   readonly theme: ConceptTheme | null;
   /** Root `backgroundModel` `#rrggbb` colour, or `null` when missing or invalid. */
@@ -365,6 +384,16 @@ export type ConceptPreferenceWrite =
     readonly value: ConceptMsaaMode;
   }
   | {
+    readonly field: typeof GPU_STORAGE_DISABLED_SETTING;
+    readonly key: typeof GPU_STORAGE_DISABLED_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof GPU_BUDGET_PERCENT_SETTING;
+    readonly key: typeof GPU_BUDGET_PERCENT_SETTING;
+    readonly value: number;
+  }
+  | {
     readonly field: typeof THEME_SETTING;
     readonly key: typeof THEME_SETTING;
     readonly value: ConceptTheme;
@@ -444,6 +473,10 @@ export interface ConceptPreferencesDraft {
   readonly wgpuBackend: ConceptWgpuBackend | null;
   /** Staged anti-aliasing token, or `null` when not reported. */
   readonly msaaMode: ConceptMsaaMode | null;
+  /** Staged GPU-storage opt-out, or `null` when not reported. */
+  readonly gpuStorageDisabled: boolean | null;
+  /** Exact GPU memory budget text, or `null` when not reported. */
+  readonly gpuBudgetPercentText: string | null;
   /** Staged interface-theme token, or `null` when not reported. */
   readonly theme: ConceptTheme | null;
   /** Staged model-background hex text, or `null` when not reported. */
@@ -474,6 +507,7 @@ export interface ConceptPreferencesPlan {
     | 'invalid_orbit_sensitivity'
     | 'invalid_pinch_pan_deadzone'
     | 'invalid_pinch_zoom_deadzone'
+    | 'invalid_gpu_budget_percent'
     | 'invalid_background_model'
     | 'invalid_background_paper'
     | null;
@@ -514,6 +548,8 @@ export interface ConceptPreferencesStagedSettings {
   readonly viewCubeIn3d: boolean | null;
   readonly wgpuBackend: ConceptWgpuBackend | null;
   readonly msaaMode: ConceptMsaaMode | null;
+  readonly gpuStorageDisabled: boolean | null;
+  readonly gpuBudgetPercentText: string | null;
   readonly theme: ConceptTheme | null;
   readonly backgroundModelText: string | null;
   readonly backgroundPaperText: string | null;
@@ -578,6 +614,13 @@ export function parseGripSize(text: string): number | null {
 /** Parse the grip display limit as whole objects in 0..32767. */
 export function parseGripObjLimit(text: string): number | null {
   return parseBoundedIntegerText(text, GRIP_OBJ_LIMIT_MIN, GRIP_OBJ_LIMIT_MAX);
+}
+
+/** Parse the GPU memory budget text as a whole percent in 10..80. */
+export function parseGpuBudgetPercent(text: string): number | null {
+  const value = parseIntegerText(text);
+  if (value === null) return null;
+  return value >= GPU_BUDGET_PERCENT_MIN && value <= GPU_BUDGET_PERCENT_MAX ? value : null;
 }
 
 /** Parse the snap spacing text as a finite positive drawing-unit spacing. */

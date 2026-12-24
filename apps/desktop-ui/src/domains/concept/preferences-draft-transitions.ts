@@ -58,6 +58,7 @@ import type {
   ConceptPreferencesSettings,
 } from './preferences-draft-defaults.ts';
 import { backgroundPreferenceWrites } from './preferences-draft-background.ts';
+import { gpuPreferenceWrites } from './preferences-draft-gpu.ts';
 
 /**
  * The changed real settings writes in commit order.
@@ -218,6 +219,9 @@ export function conceptPreferencesWrites(
       value: draft.msaaMode,
     });
   }
+  const gpuPlan = gpuPreferenceWrites(draft, baseline);
+  if (gpuPlan.error !== null) return { writes: [], error: gpuPlan.error };
+  writes.push(...gpuPlan.writes);
   const themeWrite = themePreferenceWrite(draft, baseline);
   if (themeWrite !== null) writes.push(themeWrite);
   if (baseline.axes !== null && draft.axes !== null && draft.axes !== baseline.axes) {

@@ -18,6 +18,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
   const defaults = await readModule('domains/concept/preferences-draft-defaults.ts');
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const background = await readModule('domains/concept/preferences-draft-background.ts');
+  const gpu = await readModule('domains/concept/preferences-draft-gpu.ts');
   const settings = await readModule('domains/concept/preferences-draft-settings.ts');
 
   for (const name of [
@@ -69,6 +70,10 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'PINCH_ZOOM_DEADZONE_MIN',
     'PINCH_ZOOM_DEADZONE_MAX',
     'DEFAULT_RECOVERY_SECONDS',
+    'GPU_STORAGE_DISABLED_SETTING',
+    'GPU_BUDGET_PERCENT_SETTING',
+    'GPU_BUDGET_PERCENT_MIN',
+    'GPU_BUDGET_PERCENT_MAX',
     'WGPU_BACKEND_CHOICES',
     'MSAA_MODE_SETTING',
     'MSAA_MODE_CHOICES',
@@ -93,6 +98,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'parseGripObjLimit',
     'parseSnapSpacing',
     'parseOrbitSensitivity',
+    'parseGpuBudgetPercent',
     'parsePinchPanDeadzone',
     'parsePinchZoomDeadzone',
   ]) {
@@ -155,6 +161,10 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'THEME_SETTING',
     'THEME_SETTING_CHOICES',
     'CROSSHAIR_PERCENT_FIELD',
+    'GPU_STORAGE_DISABLED_SETTING',
+    'GPU_BUDGET_PERCENT_SETTING',
+    'GPU_BUDGET_PERCENT_MIN',
+    'GPU_BUDGET_PERCENT_MAX',
     'isWgpuBackend',
     'isMsaaMode',
     'isTheme',
@@ -169,6 +179,7 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     'parseGripObjLimit',
     'parseSnapSpacing',
     'parseOrbitSensitivity',
+    'parseGpuBudgetPercent',
     'parsePinchPanDeadzone',
     'parsePinchZoomDeadzone',
   ]) {
@@ -271,6 +282,37 @@ test('the draft defaults module owns the settings vocabulary and the draft re-ex
     assert.match(background, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
     assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
   }
+  const gpuReexport = draft.match(/export \{([^}]+)\} from '\.\/preferences-draft-gpu\.ts';/);
+  assert.ok(gpuReexport, 'the draft re-exports the GPU staging names');
+  const gpuNames = gpuReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'gpuBudgetRowVisible',
+    'withConceptPreferencesGpuStorageDisabled',
+    'withConceptPreferencesGpuBudgetPercentText',
+  ]) {
+    assert.ok(gpuNames.includes(name), `${name} stays a named export of the draft`);
+    assert.match(gpu, new RegExp(`export function ${name}\\(`), `${name} lives in the GPU helper`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
+  const gpuTypeReexport = draft.match(/export type \{([^}]+)\} from '\.\/preferences-draft-gpu\.ts';/);
+  assert.ok(gpuTypeReexport, 'the draft re-exports the GPU draft types');
+  const gpuTypeNames = gpuTypeReexport[1].split(',').map(entry => entry.trim()).filter(Boolean);
+  for (const name of [
+    'ConceptPreferencesGpuDraft',
+    'ConceptPreferencesGpuSettings',
+  ]) {
+    assert.ok(gpuTypeNames.includes(name), `${name} stays a named type export of the draft`);
+  }
+  for (const name of [
+    'gpuSettingsFrom',
+    'gpuDraftFields',
+    'gpuKeepFields',
+    'sameGpuDraftFields',
+    'gpuPreferenceWrites',
+  ]) {
+    assert.match(gpu, new RegExp(`export function ${name}\\(`), `${name} is a named helper export`);
+    assert.doesNotMatch(draft, new RegExp(`export function ${name}\\(`), `${name} is not redefined by the draft`);
+  }
 });
 
 test('the draft defaults helper is pure, one-way and under the file ceiling', async () => {
@@ -279,6 +321,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   const transitions = await readModule('domains/concept/preferences-draft-transitions.ts');
   const pointer = await readModule('domains/concept/preferences-draft-pointer.ts');
   const background = await readModule('domains/concept/preferences-draft-background.ts');
+  const gpu = await readModule('domains/concept/preferences-draft-gpu.ts');
   const settings = await readModule('domains/concept/preferences-draft-settings.ts');
 
   const imports = [...defaults.matchAll(/from ['"]([^'"]+)['"]/g)].map(match => match[1]);
@@ -286,6 +329,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     [...new Set(imports)].sort(),
     [
       '../../cad/format-notice-setting.ts',
+      '../../options/gpu-fields.ts',
       '../../options/msaa-fields.ts',
       '../../options/options-files.ts',
       '../../options/options.ts',
@@ -298,6 +342,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(draftImports.includes('./preferences-draft-transitions.ts'));
   assert.ok(draftImports.includes('./preferences-draft-pointer.ts'));
   assert.ok(draftImports.includes('./preferences-draft-background.ts'));
+  assert.ok(draftImports.includes('./preferences-draft-gpu.ts'));
   assert.ok(draftImports.includes('./preferences-draft-settings.ts'));
   assert.ok(
     ![...draftImports, ...imports].includes('./preferences-draft.ts'),
@@ -311,6 +356,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       '../../options/options-files.ts',
       './preferences-draft-background.ts',
       './preferences-draft-defaults.ts',
+      './preferences-draft-gpu.ts',
     ],
     'the transitions helper imports only the vocabulary and the Options key helpers',
   );
@@ -354,6 +400,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
       '../../options/options.ts',
       './preferences-draft-background.ts',
       './preferences-draft-defaults.ts',
+      './preferences-draft-gpu.ts',
       './preferences-draft-pointer.ts',
       './preferences-files.ts',
       './toolbar-prefs.ts',
@@ -388,6 +435,7 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
     assert.ok(!transitions.includes(forbidden), `the transitions helper must not use ${forbidden}`);
     assert.ok(!pointer.includes(forbidden), `the pointer helper must not use ${forbidden}`);
     assert.ok(!background.includes(forbidden), `the background helper must not use ${forbidden}`);
+    assert.ok(!gpu.includes(forbidden), `the GPU helper must not use ${forbidden}`);
     assert.ok(!settings.includes(forbidden), `the settings helper must not use ${forbidden}`);
   }
 
@@ -400,4 +448,5 @@ test('the draft defaults helper is pure, one-way and under the file ceiling', as
   assert.ok(transitions.split('\n').length < 1000, 'the transitions helper stays below the code-file ceiling');
   assert.ok(pointer.split('\n').length < 1000, 'the pointer helper stays below the code-file ceiling');
   assert.ok(background.split('\n').length < 1000, 'the background helper stays below the code-file ceiling');
+  assert.ok(gpu.split('\n').length < 1000, 'the GPU helper stays below the code-file ceiling');
 });

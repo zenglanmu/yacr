@@ -62,6 +62,8 @@ const NO_SETTINGS = Object.freeze({
   viewCubeIn3d: null,
   wgpuBackend: null,
   msaaMode: null,
+  gpuStorageDisabled: null,
+  gpuBudgetPercent: null,
   theme: null,
   backgroundModel: null,
   backgroundPaper: null,
@@ -169,6 +171,8 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
     msaaMode: '2x',
+    gpuStorageDisabled: true,
+    gpuBudgetPercentText: '65',
     theme: 'light',
   };
   const draft = resetConceptWorkspace(kept);
@@ -206,6 +210,8 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     viewCubeIn3d: false,
     wgpuBackend: 'vulkan',
     msaaMode: '2x',
+    gpuStorageDisabled: true,
+    gpuBudgetPercentText: '65',
     theme: 'light',
     backgroundModelText: null,
     backgroundPaperText: null,
@@ -216,6 +222,8 @@ test('Reset Workspace restores both switches through the subscription and keeps 
   });
   assert.equal(draft.wgpuBackend, 'vulkan', 'Reset Workspace keeps the root graphics backend');
   assert.equal(draft.msaaMode, '2x', 'Reset Workspace keeps the root anti-aliasing setting');
+  assert.equal(draft.gpuStorageDisabled, true, 'Reset Workspace keeps the staged GPU storage switch');
+  assert.equal(draft.gpuBudgetPercentText, '65', 'Reset Workspace keeps the staged GPU memory budget');
   assert.equal(draft.theme, 'light', 'Reset Workspace keeps the staged interface theme');
   off();
   restoreDefaults();

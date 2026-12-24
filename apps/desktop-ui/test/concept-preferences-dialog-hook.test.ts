@@ -338,6 +338,11 @@ test('confirm keeps the planned write, settle, theme and close ordering', async 
   ]) {
     assert.match(confirm, new RegExp(`${error}: 'concept\\.preferences\\.error\\.`), `${error} keeps its error key`);
   }
+  assert.match(
+    confirm,
+    /invalid_gpu_budget_percent: 'options\.error\.settings\.invalid_value'/,
+    'the GPU budget error reuses the neutral Options invalid-value key',
+  );
   assert.doesNotMatch(confirm, /writeSetting\(invoke, ['"]fontsDirOverride['"]/);
   assert.doesNotMatch(confirm, /invoke\(\s*['"]cad_/, 'no raw host command in confirm');
   assert.doesNotMatch(hook, /localStorage|sessionStorage|indexedDB/, 'no extra storage');
@@ -368,7 +373,7 @@ test('confirm keeps the planned write, settle, theme and close ordering', async 
     'onLeftDragPans', 'onOrbitPoleMode', 'onOrbitSensitivityText', 'onPinchPanDeadzoneText',
     'onPinchZoomDeadzoneText', 'onPinchSwitchChannel', 'onSupportPaths', 'canPick',
     'onFontsDirOverride', 'onNavbarVisible', 'onViewCubeIn2d', 'onViewCubeIn3d',
-    'onWgpuBackend', 'onMsaaMode', 'onReset',
+    'onWgpuBackend', 'onMsaaMode', 'onGpuStorageDisabled', 'onGpuBudgetPercentText', 'onReset',
   ]) {
     assert.match(builder, new RegExp(`\\b${field}(?::|,)`), `the builder keeps ${field}`);
   }

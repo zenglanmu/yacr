@@ -23,6 +23,8 @@ import {
   CROSSHAIR_SIZE_SETTING,
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
+  GPU_BUDGET_PERCENT_SETTING,
+  GPU_STORAGE_DISABLED_SETTING,
   GRID_SETTING,
   GRIP_OBJ_LIMIT_SETTING,
   GRIP_SIZE_SETTING,
@@ -151,6 +153,14 @@ export function conceptPreferenceWriteVisible(
     case MSAA_MODE_SETTING: {
       const value = settings?.[MSAA_MODE_SETTING];
       return typeof value === 'string' && value === write.value;
+    }
+    case GPU_STORAGE_DISABLED_SETTING: {
+      const value = settings?.[GPU_STORAGE_DISABLED_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case GPU_BUDGET_PERCENT_SETTING: {
+      const value = settings?.[GPU_BUDGET_PERCENT_SETTING];
+      return typeof value === 'number' && Number.isInteger(value) && value === write.value;
     }
     case THEME_SETTING: {
       const value = settings?.[THEME_SETTING];

@@ -86,6 +86,7 @@ test('the settings helper is one-way, pure and under the file ceiling', async ()
       '../../options/options.ts',
       './preferences-draft-background.ts',
       './preferences-draft-defaults.ts',
+      './preferences-draft-gpu.ts',
       './preferences-draft-pointer.ts',
       './preferences-files.ts',
       './toolbar-prefs.ts',

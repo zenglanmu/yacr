@@ -99,6 +99,11 @@ import {
   samePointerDraftFields,
 } from './preferences-draft-pointer.ts';
 import {
+  gpuDraftFields,
+  gpuKeepFields,
+  sameGpuDraftFields,
+} from './preferences-draft-gpu.ts';
+import {
   draftFontsDirEffective,
   draftFontsDirOverride,
 } from './preferences-draft-settings.ts';
@@ -125,6 +130,10 @@ export {
   DEFAULT_RECOVERY_SECONDS,
   FONTS_DIR_OVERRIDE_FIELD,
   FONTS_DIR_SETTING,
+  GPU_BUDGET_PERCENT_MAX,
+  GPU_BUDGET_PERCENT_MIN,
+  GPU_BUDGET_PERCENT_SETTING,
+  GPU_STORAGE_DISABLED_SETTING,
   GRID_SETTING,
   GRIP_OBJ_LIMIT_MAX,
   GRIP_OBJ_LIMIT_MIN,
@@ -176,6 +185,7 @@ export {
   isWgpuBackend,
   parseApertureSize,
   parseCrosshairSize,
+  parseGpuBudgetPercent,
   parseGripObjLimit,
   parseGripSize,
   parseOrbitSensitivity,
@@ -191,6 +201,11 @@ export {
   withConceptPreferencesBackgroundModelText,
   withConceptPreferencesBackgroundPaperText,
 } from './preferences-draft-background.ts';
+export {
+  gpuBudgetRowVisible,
+  withConceptPreferencesGpuBudgetPercentText,
+  withConceptPreferencesGpuStorageDisabled,
+} from './preferences-draft-gpu.ts';
 export {
   withConceptPreferencesLeftDragPans,
   withConceptPreferencesOrbitPoleMode,
@@ -216,6 +231,10 @@ export type {
   ConceptPreferencesBackgroundDraft,
   ConceptPreferencesBackgroundSettings,
 } from './preferences-draft-background.ts';
+export type {
+  ConceptPreferencesGpuDraft,
+  ConceptPreferencesGpuSettings,
+} from './preferences-draft-gpu.ts';
 export type {
   ConceptPreferencesPointerDraft,
   ConceptPreferencesPointerSettings,
@@ -248,6 +267,7 @@ export function withConceptPreferencesSettings(
   const fontsDirEffective = draftFontsDirEffective(settings);
   const fontsDirMissing = settings.fontsDirMissing === true;
   const pointer = pointerDraftFields(settings);
+  const gpu = gpuDraftFields(settings);
   if (
     draft.recoverySecondsText === recoverySecondsText
     && draft.zoomWheel === settings.zoomWheel
@@ -277,6 +297,7 @@ export function withConceptPreferencesSettings(
     && draft.fontsDirMissing === fontsDirMissing
     && sameBackgroundDraftFields(draft, backgroundDraftFields(settings))
     && samePointerDraftFields(draft, pointer)
+    && sameGpuDraftFields(draft, gpu)
   ) {
     return draft;
   }
@@ -310,6 +331,7 @@ export function withConceptPreferencesSettings(
     fontsDirMissing,
     ...backgroundDraftFields(settings),
     ...pointer,
+    ...gpu,
   });
 }
 
@@ -650,5 +672,6 @@ export function resetConceptWorkspace(
     fontsDirMissing: keep.fontsDirMissing ?? false,
     ...backgroundKeepFields(keep),
     ...pointerKeepFields(keep),
+    ...gpuKeepFields(keep),
   });
 }

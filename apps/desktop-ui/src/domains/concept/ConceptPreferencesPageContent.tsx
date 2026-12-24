@@ -110,6 +110,8 @@ export interface PreferencesPageControls {
   readonly onViewCubeIn3d: (value: boolean) => void;
   readonly onWgpuBackend: (value: string) => void;
   readonly onMsaaMode: (value: string) => void;
+  readonly onGpuStorageDisabled: (value: boolean) => void;
+  readonly onGpuBudgetPercentText: (value: string) => void;
   readonly onTheme: (value: string) => void;
   readonly onBackgroundModelText: (value: string) => void;
   readonly onBackgroundPaperText: (value: string) => void;
@@ -201,6 +203,8 @@ export function ConceptPreferencesPageContent({
           settingsReady={controls.settingsReady}
           onWgpuBackend={controls.onWgpuBackend}
           onMsaaMode={controls.onMsaaMode}
+          onGpuStorageDisabled={controls.onGpuStorageDisabled}
+          onGpuBudgetPercentText={controls.onGpuBudgetPercentText}
         />
       );
     case 'shortcuts': return <ConceptShortcutsPage t={t} />;

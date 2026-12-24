@@ -541,7 +541,10 @@ test('the Graphics page renders a real msaa select wired through the window draf
   ].join('\n');
   const settingsSource = await readModule('domains/concept/preferences-settings.ts');
 
-  assert.match(page, /import \{ MSAA_MODE_CHOICES, WGPU_BACKEND_CHOICES \} from '\.\/preferences-draft\.ts';/);
+  assert.match(
+    page,
+    /import \{\s*GPU_BUDGET_PERCENT_MAX,\s*GPU_BUDGET_PERCENT_MIN,\s*MSAA_MODE_CHOICES,\s*WGPU_BACKEND_CHOICES,\s*gpuBudgetRowVisible,\s*\} from '\.\/preferences-draft\.ts';/,
+  );
   assert.match(page, /id="concept-preferences-graphics-msaa"/);
   assert.match(page, /htmlFor="concept-preferences-graphics-msaa"/);
   assert.match(page, /aria-label=\{t\('concept\.preferences\.graphics\.multisample'\)\}/);
@@ -569,7 +572,8 @@ test('the Graphics page renders a real msaa select wired through the window draf
   assert.match(page, /id="concept-preferences-engine-classic" labelKey="concept\.preferences\.graphics\.engine_classic"/);
   assert.match(page, /role="listbox"/);
   assert.ok(!page.includes('onFastFeedback') && !page.includes('onMaxTexture'));
-  assert.ok(!page.includes('onEngine') && !page.includes('onGpu'));
+  assert.ok(!page.includes('onEngine') && !page.includes('onGpuSelection'), 'the disabled GPU selection stays unwired');
+  assert.ok(!page.includes('onGpuEngine'));
 
   assert.match(hook, /withConceptPreferencesMsaaMode/);
   assert.match(pageContent, /onMsaaMode=\{controls\.onMsaaMode\}/);

@@ -39,6 +39,8 @@ import {
   withConceptPreferencesCrosshairSizeText,
   withConceptPreferencesFontsDirOverride,
   withConceptPreferencesFormatNotice,
+  withConceptPreferencesGpuBudgetPercentText,
+  withConceptPreferencesGpuStorageDisabled,
   withConceptPreferencesGrid,
   withConceptPreferencesGripObjLimitText,
   withConceptPreferencesGripSizeText,
@@ -120,6 +122,8 @@ const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   viewCubeIn3d: null,
   wgpuBackend: null,
   msaaMode: null,
+  gpuStorageDisabled: null,
+  gpuBudgetPercent: null,
   theme: null,
   backgroundModel: null,
   backgroundPaper: null,
@@ -244,6 +248,7 @@ export function useConceptPreferencesDialog() {
         invalid_orbit_sensitivity: 'concept.preferences.error.invalid_orbit_sensitivity',
         invalid_pinch_pan_deadzone: 'concept.preferences.error.invalid_pinch_pan_deadzone',
         invalid_pinch_zoom_deadzone: 'concept.preferences.error.invalid_pinch_zoom_deadzone',
+        invalid_gpu_budget_percent: 'options.error.settings.invalid_value',
         invalid_background_model: 'concept.preferences.error.invalid_background_model',
         invalid_background_paper: 'concept.preferences.error.invalid_background_paper',
       } as const;
@@ -332,6 +337,10 @@ export function useConceptPreferencesDialog() {
     onViewCubeIn3d: value => setDraft(current => withConceptPreferencesViewCubeIn3d(current, value)),
     onWgpuBackend: value => setDraft(current => withConceptPreferencesWgpuBackend(current, value)),
     onMsaaMode: value => setDraft(current => withConceptPreferencesMsaaMode(current, value)),
+    onGpuStorageDisabled: value =>
+      setDraft(current => withConceptPreferencesGpuStorageDisabled(current, value)),
+    onGpuBudgetPercentText: value =>
+      setDraft(current => withConceptPreferencesGpuBudgetPercentText(current, value)),
     onReset: resetWorkspace,
   };
 

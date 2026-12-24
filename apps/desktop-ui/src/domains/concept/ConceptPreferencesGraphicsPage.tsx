@@ -18,7 +18,13 @@
 import React from 'react';
 import type { Translator } from '../../i18n.ts';
 import type { ConceptPreferencesDraft } from './preferences-draft.ts';
-import { MSAA_MODE_CHOICES, WGPU_BACKEND_CHOICES } from './preferences-draft.ts';
+import {
+  GPU_BUDGET_PERCENT_MAX,
+  GPU_BUDGET_PERCENT_MIN,
+  MSAA_MODE_CHOICES,
+  WGPU_BACKEND_CHOICES,
+  gpuBudgetRowVisible,
+} from './preferences-draft.ts';
 import { DisabledCheck, unavailable } from './ConceptPreferencesStaticPages.tsx';
 
 export function ConceptPreferencesGraphicsPage({
@@ -28,6 +34,8 @@ export function ConceptPreferencesGraphicsPage({
   settingsReady,
   onWgpuBackend,
   onMsaaMode,
+  onGpuStorageDisabled,
+  onGpuBudgetPercentText,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -35,6 +43,8 @@ export function ConceptPreferencesGraphicsPage({
   readonly settingsReady: boolean;
   readonly onWgpuBackend: (value: string) => void;
   readonly onMsaaMode: (value: string) => void;
+  readonly onGpuStorageDisabled: (value: boolean) => void;
+  readonly onGpuBudgetPercentText: (value: string) => void;
 }) {
   const backendAvailable = settingsReady && draft.wgpuBackend !== null;
   const backendTitle = backendAvailable
@@ -42,6 +52,15 @@ export function ConceptPreferencesGraphicsPage({
     : unavailable(t);
   const msaaAvailable = settingsReady && draft.msaaMode !== null;
   const msaaTitle = msaaAvailable ? t('options.help.msaaMode') : unavailable(t);
+  const gpuStorageAvailable = settingsReady && draft.gpuStorageDisabled !== null;
+  const gpuStorageTitle = gpuStorageAvailable
+    ? t('options.help.gpuStorageDisabled')
+    : unavailable(t);
+  const gpuBudgetVisible = gpuBudgetRowVisible(draft);
+  const gpuBudgetAvailable = settingsReady && draft.gpuBudgetPercentText !== null;
+  const gpuBudgetTitle = gpuBudgetAvailable
+    ? t('options.help.gpuBudgetPercent')
+    : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -102,6 +121,63 @@ export function ConceptPreferencesGraphicsPage({
         {msaaAvailable && (
           <p className="concept-preferences__hint">{t('options.help.msaaMode')}</p>
         )}
+        <section className="concept-preferences__group">
+          <h3 className="concept-preferences__group-title">
+            {t('options.tab.display')}
+          </h3>
+          <div className="concept-preferences__row">
+            <input
+              id="concept-preferences-gpu-storage-disabled"
+              type="checkbox"
+              className="concept-preferences__check"
+              checked={draft.gpuStorageDisabled === true}
+              disabled={!gpuStorageAvailable || busy}
+              title={gpuStorageTitle}
+              onChange={event => onGpuStorageDisabled(event.target.checked)}
+            />
+            <label
+              htmlFor="concept-preferences-gpu-storage-disabled"
+              className={`concept-preferences__label${gpuStorageAvailable ? '' : ' concept-preferences__label--disabled'}`}
+              title={gpuStorageTitle}
+            >
+              {t('options.field.gpuStorageDisabled')}
+            </label>
+          </div>
+          {gpuStorageAvailable && (
+            <p className="concept-preferences__hint">{t('options.help.gpuStorageDisabled')}</p>
+          )}
+          {gpuBudgetVisible && (
+            <div className="concept-preferences__row">
+              <label
+                htmlFor="concept-preferences-gpu-budget-percent"
+                className={`concept-preferences__label${gpuBudgetAvailable ? '' : ' concept-preferences__label--disabled'}`}
+                title={gpuBudgetTitle}
+              >
+                {t('options.field.gpuBudgetPercent')}
+              </label>
+              <span className="concept-preferences__inline">
+                <input
+                  id="concept-preferences-gpu-budget-percent"
+                  type="number"
+                  inputMode="numeric"
+                  className="concept-preferences__input concept-preferences__input--short"
+                  aria-label={t('options.field.gpuBudgetPercent')}
+                  min={GPU_BUDGET_PERCENT_MIN}
+                  max={GPU_BUDGET_PERCENT_MAX}
+                  step={1}
+                  value={draft.gpuBudgetPercentText ?? ''}
+                  disabled={!gpuBudgetAvailable || busy}
+                  title={gpuBudgetTitle}
+                  onChange={event => onGpuBudgetPercentText(event.target.value)}
+                />
+                <span className="concept-preferences__unit">{t('options.unit.percent')}</span>
+              </span>
+            </div>
+          )}
+          {gpuBudgetVisible && gpuBudgetAvailable && (
+            <p className="concept-preferences__hint">{t('options.help.gpuBudgetPercent')}</p>
+          )}
+        </section>
         <DisabledCheck t={t} id="concept-preferences-fast-feedback" labelKey="concept.preferences.graphics.fast_feedback" />
         <DisabledCheck t={t} id="concept-preferences-max-texture" labelKey="concept.preferences.graphics.max_texture" />
       </section>

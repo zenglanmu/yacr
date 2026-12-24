@@ -134,6 +134,8 @@ test('the page switch keeps every branch in the documented order with its origin
     'onFormatNotice={controls.onFormatNotice}',
     'onWgpuBackend={controls.onWgpuBackend}',
     'onMsaaMode={controls.onMsaaMode}',
+    'onGpuStorageDisabled={controls.onGpuStorageDisabled}',
+    'onGpuBudgetPercentText={controls.onGpuBudgetPercentText}',
     'onLargeToolIcons={controls.onLargeToolIcons}',
     'onTheme={controls.onTheme}',
     'onBackgroundModelText={controls.onBackgroundModelText}',
