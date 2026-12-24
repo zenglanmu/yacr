@@ -91,8 +91,9 @@ test('both catalogs carry the official Load or Reload Linetypes labels and neutr
   assert.match(en['linetype_load_dialog.list_empty'], /^Not modelled in this build/);
   assert.match(en['linetype_load_dialog.ok_pending'], /^Not modelled in this build/);
   assert.match(en['layers.linetype_dialog.pending_note'], /Load or Reload Linetypes/);
-  assert.equal(/Load\.\.\. and Help are not modelled/.test(en['layers.linetype_dialog.pending_note']), false,
-    'the Select Linetype note no longer calls Load... pending');
+  assert.match(en['layers.linetype_dialog.pending_note'], /\.lin linetype libraries cannot currently be parsed/);
+  assert.equal(/not modelled|this build/i.test(en['layers.linetype_dialog.pending_note']), false,
+    'the Select Linetype note carries no development wording');
 
   // No reference software product name (or "2024 官方") in any new/modified copy.
   for (const key of [...NEW_KEYS, ...shared]) {

@@ -184,7 +184,7 @@ test('the copy states what off, frozen, locked and plottable actually do', async
   for (const key of ['layers.off.hint', 'layers.frozen.hint']) {
     assert.match(en[key], /same visibility path/i, `en ${key}`);
   }
-  assert.match(en['layers.frozen.hint'], /not implemented/i, 'freezing rules are not claimed');
+  assert.match(en['layers.frozen.hint'], /other freeze rules are not supported/i, 'freezing rules are not claimed');
   // `locked` now refuses entity writes (one database choke point), while
   // `plottable` is still stored only. Each hint must state its own truth.
   assert.match(en['layers.locked.hint'], /cannot be created, changed or deleted/i);

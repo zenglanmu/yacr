@@ -231,8 +231,8 @@ test('both catalogs carry the official dialog labels and matching placeholders',
   // The 0–90 official range and the honest pending wording are in the copy.
   assert.match(en['layers.transparency_dialog.hint'], /0 and 90/);
   assert.match(en['layers.transparency_dialog.hint'], /percentage of transparency/i);
-  assert.match(en['layers.linetype_dialog.load_pending'], /^Not modelled in this build/);
-  assert.match(en['layers.attribute_dialog.help_pending'], /^Not modelled in this build/);
+  assert.match(en['layers.linetype_dialog.load_pending'], /^Not available: .*\.lin.*cannot be parsed or loaded/);
+  assert.match(en['layers.attribute_dialog.help_pending'], /^No help content is available for this dialog/);
   assert.match(en['layers.linetype_dialog.columns_hint'], /Appearance and Description/i);
   assert.match(en['layers.linetype_dialog.columns_hint'], /no pattern is drawn/i);
   assert.match(en['layers.transparency_dialog.bounds_note'], /0–100/);
