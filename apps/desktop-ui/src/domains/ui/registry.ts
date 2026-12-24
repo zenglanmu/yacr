@@ -100,7 +100,7 @@ function validTrayPanel(value: unknown): value is TrayPanel {
   if (!nonEmpty(value['id']) || !nonEmpty(value['titleKey'])) return false;
   const kind = value['kind'];
   if (typeof kind !== 'string') return false;
-  const kinds = ['entityInfo', 'components', 'styles', 'tags', 'conceptTags', 'scenes', 'instructor', 'bimQuery', 'bimProperties', 'bimBrowser', 'bimSchedule', 'bimLevels', 'bimFamilies', 'bimViewRange', 'mechanicalTree', 'assemblyMates', 'assemblyReplace', 'configurations', 'sketchSlot', 'transform3d', 'featureOps', 'drawingSheets', 'drawingFields', 'drawingSection', 'drawingDetail', 'drawingNote', 'drawingSymbols', 'drawingBom', 'drawingViewPalette', 'drawingTables', 'make2d', 'materials', 'soften', 'shadows', 'fog', 'outliner', 'matchPhoto', 'overlays', 'pending'];
+  const kinds = ['entityInfo', 'components', 'styles', 'tags', 'conceptTags', 'scenes', 'instructor', 'bimQuery', 'bimProperties', 'bimBrowser', 'bimSchedule', 'bimLevels', 'bimFamilies', 'bimViewRange', 'mechanicalTree', 'mechanicalProperty', 'assemblyMates', 'assemblyReplace', 'configurations', 'sketchSlot', 'transform3d', 'featureOps', 'drawingSheets', 'drawingFields', 'drawingSection', 'drawingDetail', 'drawingNote', 'drawingSymbols', 'drawingBom', 'drawingViewPalette', 'drawingTables', 'make2d', 'materials', 'soften', 'shadows', 'fog', 'outliner', 'matchPhoto', 'overlays', 'pending'];
   if (!kinds.includes(kind)) return false;
   if (value['title'] !== undefined && !nonEmpty(value['title'])) return false;
   if (value['pendingText'] !== undefined && !nonEmpty(value['pendingText'])) return false;

@@ -66,11 +66,11 @@ test('the mate grammar admits the value-less kinds and rejects bad distances and
 
 test('the mechanical tray carries the design tree, the mate list and the PropertyManager', () => {
   assert.deepEqual(
-    MECHANICAL_TRAY.filter(panel => ['mechanicalTree', 'assemblyMates', 'entityInfo'].includes(panel.kind))
+    MECHANICAL_TRAY.filter(panel => ['mechanicalTree', 'mechanicalProperty', 'assemblyMates'].includes(panel.kind))
       .map(panel => [panel.id, panel.kind]),
     [
       ['mechanical.tree', 'mechanicalTree'],
-      ['mechanical.properties', 'entityInfo'],
+      ['mechanical.properties', 'mechanicalProperty'],
       ['mechanical.mates', 'assemblyMates'],
     ],
   );

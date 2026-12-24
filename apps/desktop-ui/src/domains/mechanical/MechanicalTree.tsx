@@ -29,6 +29,7 @@ import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feat
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { filterMechanicalRows } from './tree-filter.ts';
 import { documentBasename } from './selection-breadcrumb.ts';
+import { beginFeatureEdit } from './feature-edit-store.ts';
 import './mechanical-manager.css';
 
 type TreeState =
@@ -168,15 +169,17 @@ export function MechanicalTreeBody() {
 
   const loadFeatureIntoEdit = (row: MechanicalRow) => {
     const order = row.order;
+    if (documentLabel === null) return;
     if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) return;
-    setEditOrder(String(order));
-    setEditValue(row.value === null ? '' : String(row.value));
-    setEditError(t('mechanical.tree.edit_feature_loaded', { order }));
-    // Editing a feature needs the strip even when the user left it collapsed.
-    setToolsOpen(true);
-    // The strip may be below the row; wait one frame so React has committed the
-    // prefilled value before the field takes focus.
-    window.setTimeout(() => editOrderRef.current?.focus(), 0);
+    const labelKey = featureOperationKey(row.token);
+    // The edit begins in the PropertyManager (the store switches the manager
+    // strip); the old numeric toolbar stays available for its manual strips.
+    beginFeatureEdit({
+      document: documentLabel,
+      order,
+      value: row.value,
+      label: labelKey === null ? row.token : t(labelKey),
+    });
   };
 
   const runFeatureMenu = async (item: ContextMenuItem) => {
@@ -185,8 +188,8 @@ export function MechanicalTreeBody() {
     // leave a live shortcut menu over the tree.
     setMenu(null);
     if (target === null) return;
-    // `feature.edit` is chrome-local: prefill the existing edit strip and let
-    // the user press Rebuild. It never dispatches a command of its own.
+    // `feature.edit` is chrome-local: begin the PropertyManager edit and let
+    // the user confirm there. It never dispatches a command of its own.
     if (item.id === FEATURE_MENU_ITEMS.edit) {
       loadFeatureIntoEdit(target.row);
       return;

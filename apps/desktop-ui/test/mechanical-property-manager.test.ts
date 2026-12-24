@@ -1,0 +1,377 @@
+// The mechanical PropertyManager feature-edit round.
+//
+// The design tree's double click / Edit feature item begins an edit in a
+// chrome-local store, which switches the manager strip to the PropertyManager.
+// This suite exercises the two pure stores directly (default, subscribe,
+// switching, update, cancel, document mismatch), and pins the component,
+// dispatcher, stylesheet and catalog wiring by reading the shipped source. No
+// DOM, React or host is involved.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog, readModule } from './helpers.ts';
+import {
+  mechanicalManagerSnapshot,
+  setMechanicalManager,
+  subscribeMechanicalManager,
+} from '../src/domains/mechanical/manager-store.ts';
+import {
+  beginFeatureEdit,
+  cancelFeatureEdit,
+  clearFeatureEdit,
+  discardFeatureEditForDocument,
+  failFeatureEdit,
+  featureEditForDocument,
+  featureEditSnapshot,
+  setFeatureEditBusy,
+  setFeatureEditError,
+  subscribeFeatureEdit,
+  updateFeatureEdit,
+} from '../src/domains/mechanical/feature-edit-store.ts';
+
+const COMPONENT = 'domains/mechanical/MechanicalPropertyManager.tsx';
+const CSS = 'domains/mechanical/mechanical-property.css';
+const MANAGER_STORE = 'domains/mechanical/manager-store.ts';
+const EDIT_STORE = 'domains/mechanical/feature-edit-store.ts';
+const TRAY = 'domains/mechanical/tray.ts';
+const SLOTS = 'domains/ui/slots.ts';
+const TRAY_BODY = 'domains/ui/tray-body.tsx';
+const DOMAIN_TRAY = 'domains/ui/DomainTray.tsx';
+const TREE = 'domains/mechanical/MechanicalTree.tsx';
+const SCOPE = ':root[data-domain="mechanical"]';
+
+function resetStores() {
+  cancelFeatureEdit();
+  setMechanicalManager('mechanical.tree');
+}
+
+function physicalLines(text) {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function stripComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+function scopedRules(css) {
+  const clean = stripComments(css);
+  const rules = [];
+  for (const chunk of clean.split('}')) {
+    const open = chunk.indexOf('{');
+    if (open === -1) continue;
+    const selector = chunk.slice(0, open).trim();
+    if (selector === '') continue;
+    rules.push({ selector, body: chunk.slice(open + 1) });
+  }
+  return rules;
+}
+
+function blockFor(css, selector) {
+  const found = scopedRules(css).find(rule => rule.selector === selector);
+  assert.ok(found, `missing rule: ${selector}`);
+  return found.body;
+}
+
+test('the manager store defaults to the design tree and notifies subscribers', () => {
+  resetStores();
+  assert.deepEqual(mechanicalManagerSnapshot(), { active: 'mechanical.tree' });
+
+  let calls = 0;
+  const unsubscribe = subscribeMechanicalManager(() => { calls += 1; });
+
+  setMechanicalManager('mechanical.properties');
+  assert.deepEqual(mechanicalManagerSnapshot(), { active: 'mechanical.properties' });
+  assert.equal(calls, 1, 'a real change notifies once');
+
+  const first = mechanicalManagerSnapshot();
+  setMechanicalManager('mechanical.properties');
+  assert.equal(calls, 1, 'selecting the active manager is a no-op');
+  assert.equal(mechanicalManagerSnapshot(), first, 'the snapshot stays referentially stable');
+
+  setMechanicalManager('   ');
+  assert.deepEqual(mechanicalManagerSnapshot(), { active: 'mechanical.properties' });
+  assert.equal(calls, 1, 'an empty manager id is ignored');
+
+  setMechanicalManager('mechanical.tree');
+  assert.equal(calls, 2);
+
+  unsubscribe();
+  setMechanicalManager('mechanical.properties');
+  assert.equal(calls, 2, 'unsubscribed listeners are not called');
+  resetStores();
+});
+
+test('beginFeatureEdit stores the real row values and switches to the PropertyManager', () => {
+  resetStores();
+  assert.equal(featureEditSnapshot().edit, null);
+
+  let calls = 0;
+  const unsubscribe = subscribeFeatureEdit(() => { calls += 1; });
+
+  beginFeatureEdit({ document: '/parts/blade.dwg', order: 2, value: 10.5, label: 'Extrude' });
+
+  const edit = featureEditSnapshot().edit;
+  assert.ok(edit, 'the edit is live');
+  assert.deepEqual(edit, {
+    document: '/parts/blade.dwg',
+    order: '2',
+    value: '10.5',
+    label: 'Extrude',
+    error: '',
+    busy: false,
+  });
+  assert.equal(calls, 1, 'begin publishes one snapshot');
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.properties');
+  assert.deepEqual(featureEditForDocument('/parts/blade.dwg'), edit);
+  assert.equal(featureEditForDocument('/parts/other.dwg'), null);
+  assert.equal(featureEditForDocument(null), null);
+  unsubscribe();
+  resetStores();
+});
+
+test('a row value of null begins an empty distance and invalid rows are ignored', () => {
+  resetStores();
+  beginFeatureEdit({ document: 'part.dwg', order: 0, value: null, label: 'Extrude' });
+  assert.equal(featureEditSnapshot().edit?.value, '');
+
+  resetStores();
+  beginFeatureEdit({ document: '', order: 0, value: 10, label: 'Extrude' });
+  assert.equal(featureEditSnapshot().edit, null, 'an empty document is not editable');
+
+  beginFeatureEdit({ document: 'part.dwg', order: -1, value: 10, label: 'Extrude' });
+  assert.equal(featureEditSnapshot().edit, null, 'a negative order is not editable');
+
+  beginFeatureEdit({ document: 'part.dwg', order: 2.5, value: 10, label: 'Extrude' });
+  assert.equal(featureEditSnapshot().edit, null, 'a non-integer order is not editable');
+
+  beginFeatureEdit({ document: 'part.dwg', order: 0, value: Number.NaN, label: 'Extrude' });
+  assert.equal(featureEditSnapshot().edit, null, 'a non-finite distance is not editable');
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.tree', 'a refused begin does not switch');
+  resetStores();
+});
+
+test('updateFeatureEdit edits the fields, clears the error and respects busy', () => {
+  resetStores();
+  beginFeatureEdit({ document: 'part.dwg', order: 2, value: 10, label: 'Extrude' });
+  updateFeatureEdit({ order: '3', value: '12.5' });
+  assert.equal(featureEditSnapshot().edit?.order, '3');
+  assert.equal(featureEditSnapshot().edit?.value, '12.5');
+
+  failFeatureEdit('feature.not_found: no feature at 3');
+  assert.equal(featureEditSnapshot().edit?.error, 'feature.not_found: no feature at 3');
+  assert.equal(featureEditSnapshot().edit?.busy, false);
+
+  updateFeatureEdit({ value: '20' });
+  assert.equal(featureEditSnapshot().edit?.error, '', 'editing clears the old refusal');
+  assert.equal(featureEditSnapshot().edit?.value, '20');
+
+  setFeatureEditBusy(true);
+  assert.equal(featureEditSnapshot().edit?.busy, true);
+  updateFeatureEdit({ value: '999' });
+  assert.equal(featureEditSnapshot().edit?.value, '20', 'fields are frozen while submitting');
+
+  setFeatureEditError('still busy');
+  failFeatureEdit('feature.refused');
+  assert.equal(featureEditSnapshot().edit?.busy, false);
+  assert.equal(featureEditSnapshot().edit?.error, 'feature.refused');
+  resetStores();
+});
+
+test('cancel clears the edit and writes nothing; the stores have no IPC or storage', async () => {
+  resetStores();
+  beginFeatureEdit({ document: 'part.dwg', order: 2, value: 10, label: 'Extrude' });
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.properties');
+
+  let calls = 0;
+  const unsubscribe = subscribeFeatureEdit(() => { calls += 1; });
+  cancelFeatureEdit();
+  assert.equal(featureEditSnapshot().edit, null);
+  assert.equal(calls, 1);
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.properties', 'cancelling keeps the manager tab');
+  unsubscribe();
+
+  const editor = await readModule(EDIT_STORE);
+  const manager = await readModule(MANAGER_STORE);
+  for (const source of [editor, manager]) {
+    const clean = stripComments(source).replace(/\/\/[^\n]*/g, '');
+    assert.doesNotMatch(clean, /\b(invoke|fetch|navigator|XMLHttpRequest|globalThis)\b/);
+    assert.doesNotMatch(clean, /localStorage|sessionStorage|indexedDB/);
+    assert.doesNotMatch(clean, /'cad_[a-z_]+'|@tauri-apps/);
+    assert.doesNotMatch(clean, /window\.|document\./);
+  }
+  resetStores();
+});
+
+test('a document switch discards an edit that belongs to the previous document', () => {
+  resetStores();
+  beginFeatureEdit({ document: 'part-a.dwg', order: 2, value: 10, label: 'Extrude' });
+
+  assert.equal(discardFeatureEditForDocument('part-a.dwg'), false);
+  assert.ok(featureEditSnapshot().edit, 'the same document keeps its edit');
+
+  assert.equal(discardFeatureEditForDocument('part-b.dwg'), true);
+  assert.equal(featureEditSnapshot().edit, null);
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.properties');
+
+  beginFeatureEdit({ document: 'part-a.dwg', order: 2, value: 10, label: 'Extrude' });
+  assert.equal(discardFeatureEditForDocument(null), true, 'closing the document also discards');
+  assert.equal(featureEditSnapshot().edit, null);
+
+  beginFeatureEdit({ document: 'part-a.dwg', order: 2, value: 10, label: 'Extrude' });
+  clearFeatureEdit();
+  assert.equal(featureEditSnapshot().edit, null);
+  resetStores();
+});
+
+test('the PropertyManager shows the real label, fields, alert and check/close actions', async () => {
+  const component = await readModule(COMPONENT);
+
+  assert.match(component, /<span className="mechanical-property__title" title=\{edit\.label\}>\{edit\.label\}<\/span>/);
+  assert.match(component, /<Icon name="check" size=\{14\} \/>/);
+  assert.match(component, /<Icon name="close" size=\{14\} \/>/);
+  assert.match(component, /title=\{t\('mechanical\.tree\.edit_apply'\)\}/);
+  assert.match(component, /aria-label=\{t\('mechanical\.tree\.edit_apply'\)\}/);
+  assert.match(component, /title=\{t\('tool\.cancel'\)\}/);
+  assert.match(component, /aria-label=\{t\('tool\.cancel'\)\}/);
+  assert.match(component, /aria-busy=\{edit\.busy\}/);
+  assert.match(component, /disabled=\{edit\.busy\}/);
+  assert.match(component, /role="alert"/);
+  assert.match(component, /t\('mechanical\.tree\.edit_order'\)/);
+  assert.match(component, /t\('mechanical\.tree\.edit_value'\)/);
+  assert.match(component, /value=\{edit\.order\}/);
+  assert.match(component, /value=\{edit\.value\}/);
+  assert.match(component, /updateFeatureEdit\(\{ order: event\.currentTarget\.value \}\)/);
+  assert.match(component, /updateFeatureEdit\(\{ value: event\.currentTarget\.value \}\)/);
+});
+
+test('with no edit the panel falls back to the reused EntityInfo body', async () => {
+  const component = await readModule(COMPONENT);
+
+  assert.match(component, /import \{ EntityInfoBody \} from '\.\.\/ui\/tray-bodies\.tsx';/);
+  assert.match(component, /return <EntityInfoBody \/>;/);
+  assert.match(component, /const edit = featureEditForDocument\(documentLabel\);/);
+  assert.match(component, /discardFeatureEditForDocument\(documentLabel\)/);
+});
+
+test('confirm sends the real FEATUREEDIT through cad_command and failure is not faked', async () => {
+  const component = await readModule(COMPONENT);
+
+  assert.match(component, /const command = featureEditCommand\(edit\.order, edit\.value\);/);
+  assert.match(component, /if \(command === null\) \{\s*failFeatureEdit\(t\('mechanical\.tree\.edit_invalid'\)\);/);
+  assert.match(component, /const answer = await invoke\('cad_command', \{ command \}\);/);
+  assert.match(component, /accepted !== true/);
+  assert.match(component, /throw new Error\(command\);/);
+  assert.match(component, /if \(stillSubmitting\(target\)\) clearFeatureEdit\(\);/);
+  assert.match(component, /if \(stillSubmitting\(target\)\) failFeatureEdit\(message\);/);
+  assert.match(
+    component,
+    /latest\.document === target\.document\s*&& latest\.order === target\.order\s*&& latest\.value === target\.value\s*&& latest\.busy;/,
+    'a late answer only settles the same in-flight edit',
+  );
+  // Only the confirm path dispatches; cancel is local and the button handler is
+  // the store's writer-free cancel.
+  assert.equal((component.match(/invoke\(/g) ?? []).length, 1);
+  assert.doesNotMatch(component, /localStorage|sessionStorage|indexedDB|fetch\(/);
+  assert.match(component, /onClick=\{cancelFeatureEdit\}/);
+  assert.match(component, /if \(target\.busy\) return;/);
+
+  // The typed line itself is the existing builder, still tested by workspace.
+  const { featureEditCommand } = await import('../src/domains/mechanical/tree.ts');
+  assert.equal(featureEditCommand('2', '10.5'), 'FEATUREEDIT 2 10.5');
+  assert.equal(featureEditCommand('', '10'), null);
+});
+
+test('the tree double-click and Edit feature item begin the store edit, not the old strip', async () => {
+  const tree = await readModule(TREE);
+
+  assert.match(tree, /import \{ beginFeatureEdit \} from '\.\/feature-edit-store\.ts';/);
+  assert.match(tree, /onDoubleClick=\{\(\) => loadFeatureIntoEdit\(row\)\}/);
+  assert.match(
+    tree,
+    /if \(item\.id === FEATURE_MENU_ITEMS\.edit\) \{\s*loadFeatureIntoEdit\(target\.row\);/,
+  );
+  const load = tree.slice(tree.indexOf('const loadFeatureIntoEdit'), tree.indexOf('const runFeatureMenu'));
+  assert.match(load, /beginFeatureEdit\(\{/);
+  assert.doesNotMatch(load, /setToolsOpen\(true\)/);
+  assert.doesNotMatch(load, /setEditOrder\(|setEditValue\(/);
+  // The manual / weldment strips remain mounted in the tools section.
+  assert.match(tree, /<MechanicalTreeToolbars/);
+});
+
+test('the mechanical tray routes properties to the PropertyManager body', async () => {
+  const tray = await readModule(TRAY);
+  const slots = await readModule(SLOTS);
+  const body = await readModule(TRAY_BODY);
+  const domainTray = await readModule(DOMAIN_TRAY);
+
+  assert.match(
+    tray,
+    /\{ id: 'mechanical\.properties', titleKey: 'mechanical\.panel\.properties', kind: 'mechanicalProperty' \}/,
+  );
+  assert.match(slots, /\| 'mechanicalProperty'/);
+  assert.match(body, /case 'mechanicalProperty': return <MechanicalPropertyManager \/>;/);
+  assert.match(body, /import \{ MechanicalPropertyManager \} from '\.\.\/mechanical\/MechanicalPropertyManager\.tsx';/);
+  assert.match(
+    domainTray,
+    /useSyncExternalStore\(\s*subscribeMechanicalManager,\s*\(\) => mechanicalManagerSnapshot\(\)\.active,/,
+  );
+  assert.match(domainTray, /setMechanicalManager\(entry\.id\)/);
+  assert.doesNotMatch(domainTray, /setManager\(/);
+});
+
+test('the PropertyManager reuses existing catalog keys and adds no new strings', async () => {
+  const component = await readModule(COMPONENT);
+  const [zh, en] = await Promise.all([readCatalog('zh-CN'), readCatalog('en')]);
+
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+  const keys = [...new Set([...component.matchAll(/t\('([^']+)'\)/g)].map(match => match[1]))].sort();
+  assert.deepEqual(keys, [
+    'mechanical.tree.edit_apply',
+    'mechanical.tree.edit_invalid',
+    'mechanical.tree.edit_order',
+    'mechanical.tree.edit_value',
+    'tool.cancel',
+  ]);
+  for (const key of keys) {
+    assert.ok(zh[key], `zh-CN is missing ${key}`);
+    assert.ok(en[key], `en is missing ${key}`);
+  }
+  // The component contains no user-visible literal copy (comments are ASCII
+  // English and there are no CJK characters anywhere in the file).
+  assert.doesNotMatch(component, /[\u4e00-\u9fff]/);
+});
+
+test('the PropertyManager stylesheet is mechanical-scoped and self-contained', async () => {
+  const css = await readModule(CSS);
+  const rules = scopedRules(css);
+  assert.ok(rules.length > 0, 'the stylesheet has rules');
+  for (const { selector } of rules) {
+    for (const part of selector.split(',')) {
+      assert.ok(
+        part.trim().startsWith(SCOPE),
+        `${part.trim()} is not scoped to the mechanical domain`,
+      );
+    }
+  }
+  assert.match(blockFor(css, `${SCOPE} .mechanical-property__confirm`), /color:\s*var\(--ok\);/);
+  assert.match(blockFor(css, `${SCOPE} .mechanical-property__cancel`), /color:\s*var\(--danger\);/);
+  assert.doesNotMatch(css, /solidworks|sketchup|revit|autocad|https?:\/\/|@import|url\(/i);
+  assert.doesNotMatch(css, /未实现|pending|宿主|host/i);
+});
+
+test('the touched PropertyManager files stay under the code-file ceiling', async () => {
+  const files = [
+    ['MechanicalPropertyManager.tsx', await readModule(COMPONENT)],
+    ['mechanical-property.css', await readModule(CSS)],
+    ['manager-store.ts', await readModule(MANAGER_STORE)],
+    ['feature-edit-store.ts', await readModule(EDIT_STORE)],
+    ['MechanicalTree.tsx', await readModule(TREE)],
+    ['DomainTray.tsx', await readModule(DOMAIN_TRAY)],
+    ['tray.ts', await readModule(TRAY)],
+    ['slots.ts', await readModule(SLOTS)],
+    ['tray-body.tsx', await readModule(TRAY_BODY)],
+  ];
+  for (const [name, text] of files) {
+    const lines = physicalLines(text);
+    assert.ok(lines > 0 && lines <= 1000, `${name} is ${lines} lines`);
+  }
+});

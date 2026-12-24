@@ -7,7 +7,8 @@
 //
 //   * the design tree reads the host's `cad_mechanical_tree` projection
 //     (features in evaluation order, then bodies, including mate rows);
-//   * PropertyManager reuses the shared entity-info body over the real
+//   * PropertyManager shows the active feature edit (real order/distance through
+//     `FEATUREEDIT`) and falls back to the shared entity-info body over the real
 //     `cad_status.selection` rows and points at the full Properties palette;
 //   * the mate list edits component mates through the same `MATE`/`DELMATE`
 //     commands as the ribbon;
@@ -24,7 +25,7 @@ import type { TrayPanel } from '../ui/slots.ts';
 
 export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'mechanical.tree', titleKey: 'mechanical.panel.tree', kind: 'mechanicalTree' },
-  { id: 'mechanical.properties', titleKey: 'mechanical.panel.properties', kind: 'entityInfo' },
+  { id: 'mechanical.properties', titleKey: 'mechanical.panel.properties', kind: 'mechanicalProperty' },
   {
     id: 'mechanical.configurations',
     titleKey: 'mechanical.panel.configurations',

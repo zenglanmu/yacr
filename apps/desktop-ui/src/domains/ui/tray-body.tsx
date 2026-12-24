@@ -5,6 +5,7 @@
 import React from 'react';
 import type { TrayPanel } from './slots.ts';
 import { MechanicalTreeBody } from '../mechanical/MechanicalTree.tsx';
+import { MechanicalPropertyManager } from '../mechanical/MechanicalPropertyManager.tsx';
 import { AssemblyMatesBody } from '../assembly/MateList.tsx';
 import { ReplaceComponentPanel } from '../assembly/ReplaceComponentPanel.tsx';
 import { ConfigurationManagerBody } from '../mechanical/ConfigurationManager.tsx';
@@ -55,6 +56,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimFamilies': return <BimFamiliesBody />;
     case 'bimViewRange': return <BimViewRangeBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
+    case 'mechanicalProperty': return <MechanicalPropertyManager />;
     case 'assemblyMates': return <AssemblyMatesBody />;
     case 'assemblyReplace': return <ReplaceComponentPanel />;
     case 'configurations': return <ConfigurationManagerBody />;

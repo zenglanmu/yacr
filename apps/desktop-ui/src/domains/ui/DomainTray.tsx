@@ -41,6 +41,11 @@ import {
   resizeTrayWidth,
   stepTrayWidth,
 } from '../mechanical/tray-resize.ts';
+import {
+  mechanicalManagerSnapshot,
+  setMechanicalManager,
+  subscribeMechanicalManager,
+} from '../mechanical/manager-store.ts';
 
 function Section({
   panel,
@@ -107,9 +112,15 @@ export function DomainTray({ side }: DomainTrayProps) {
   const layout = useDomainUi(domain);
   // Mechanical design shows one manager at a time (design tree / properties /
   // configurations / mates / drawing / appearance tabs), not a stack of thirteen
-  // collapsible sections. The selected manager is chrome-local state; the panel
-  // data and its body are the same registered ones the generic tray renders.
-  const [manager, setManager] = useState('mechanical.tree');
+  // collapsible sections. The selected manager is chrome-local session state in
+  // a shared store: the design tree's feature edit switches it to the
+  // PropertyManager. The panel data and its body are the same registered ones
+  // the generic tray renders.
+  const manager = useSyncExternalStore(
+    subscribeMechanicalManager,
+    () => mechanicalManagerSnapshot().active,
+    () => mechanicalManagerSnapshot().active,
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   // The mechanical left manager is resizable on its right edge. The width is
   // chrome-local state for this mount (never stored, never sent to the host,
@@ -233,7 +244,7 @@ export function DomainTray({ side }: DomainTrayProps) {
                 aria-selected={entry.id === activeId}
                 className={['sw-tray__tab', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
                 title={t(entry.labelKey)}
-                onClick={() => setManager(entry.id)}
+                onClick={() => setMechanicalManager(entry.id)}
               >
                 <Icon name={entry.icon} size={14} />
               </button>
@@ -246,7 +257,7 @@ export function DomainTray({ side }: DomainTrayProps) {
                 aria-selected
                 className="sw-tray__tab sw-tray__tab--secondary is-active"
                 title={t(activeSecondary.labelKey)}
-                onClick={() => setManager(activeSecondary.id)}
+                onClick={() => setMechanicalManager(activeSecondary.id)}
               >
                 <Icon name={activeSecondary.icon} size={14} />
               </button>
@@ -276,7 +287,7 @@ export function DomainTray({ side }: DomainTrayProps) {
                         className={['sw-tray__more-item', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
                         title={t(entry.labelKey)}
                         onClick={() => {
-                          setManager(entry.id);
+                          setMechanicalManager(entry.id);
                           setMoreOpen(false);
                         }}
                       >

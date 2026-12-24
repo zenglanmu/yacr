@@ -33,7 +33,7 @@ function managerLine(source, id) {
   return line;
 }
 
-test('the numeric feature tools default to collapsed and expand when editing a feature', async () => {
+test('the numeric feature tools default to collapsed and a row edit opens the PropertyManager', async () => {
   const tree = await readModule(TREE);
 
   assert.match(tree, /const \[toolsOpen, setToolsOpen\] = useState\(false\);/);
@@ -44,16 +44,38 @@ test('the numeric feature tools default to collapsed and expand when editing a f
     /<details[^>]*\sopen(?!\s*=)/,
     'the tools section is never forced open on mount',
   );
+  assert.match(
+    tree,
+    /import \{ beginFeatureEdit \} from '\.\/feature-edit-store\.ts';/,
+    'the row edit goes through the shared feature-edit store',
+  );
 
   const load = tree.slice(
     tree.indexOf('const loadFeatureIntoEdit'),
     tree.indexOf('const runFeatureMenu'),
   );
   assert.ok(load.length > 0, 'the feature edit loader is still present');
-  assert.match(load, /setToolsOpen\(true\);/);
-  assert.match(load, /setEditOrder\(String\(order\)\);/);
-  assert.match(load, /setEditValue\(row\.value === null \? '' : String\(row\.value\)\);/);
-  assert.match(load, /window\.setTimeout\(\(\) => editOrderRef\.current\?\.focus\(\), 0\);/);
+  assert.match(load, /if \(documentLabel === null\) return;/);
+  assert.match(load, /const labelKey = featureOperationKey\(row\.token\);/);
+  assert.match(load, /beginFeatureEdit\(\{/);
+  for (const field of [
+    'document: documentLabel,',
+    'order,',
+    'value: row.value,',
+    'label: labelKey === null ? row.token : t(labelKey),',
+  ]) {
+    assert.ok(load.includes(field), `the row edit passes ${field}`);
+  }
+  assert.doesNotMatch(load, /setToolsOpen\(true\)/, 'a row edit no longer expands the numeric strip');
+  assert.doesNotMatch(load, /setEditOrder\(|setEditValue\(/, 'a row edit no longer prefills the numeric strip');
+  assert.doesNotMatch(load, /editOrderRef|window\.setTimeout/, 'the PropertyManager owns the edit focus');
+
+  assert.match(tree, /onDoubleClick=\{\(\) => loadFeatureIntoEdit\(row\)\}/);
+  assert.match(
+    tree,
+    /if \(item\.id === FEATURE_MENU_ITEMS\.edit\) \{\s*loadFeatureIntoEdit\(target\.row\);/,
+    'the right-click Edit feature item begins the same edit',
+  );
 
   const detailsStart = tree.indexOf('<details');
   const detailsEnd = tree.indexOf('</details>', detailsStart);
@@ -126,9 +148,16 @@ test('the manager strip keeps four primary tabs and puts secondary managers in M
 
   assert.match(
     tray,
-    /role="menuitemradio"[\s\S]{0,500}setManager\(entry\.id\);\s*setMoreOpen\(false\);/,
+    /role="menuitemradio"[\s\S]{0,500}setMechanicalManager\(entry\.id\);\s*setMoreOpen\(false\);/,
     'picking a secondary manager switches to it and closes the menu',
   );
+  assert.match(
+    tray,
+    /useSyncExternalStore\(\s*subscribeMechanicalManager,\s*\(\) => mechanicalManagerSnapshot\(\)\.active,/,
+    'the manager selection is read from the shared chrome-local store',
+  );
+  assert.doesNotMatch(tray, /setManager\(/, 'no local manager setter remains');
+  assert.doesNotMatch(tray, /useState\('mechanical\.tree'\)/, 'the manager selection is no longer local state');
   assert.match(tray, /if \(event\.key !== 'Escape'\) return;\s*setMoreOpen\(false\);/, 'Escape closes the menu');
   assert.match(tray, /!moreRef\.current\.contains\(event\.target as Node\)/, 'an outside pointer closes the menu');
   assert.match(

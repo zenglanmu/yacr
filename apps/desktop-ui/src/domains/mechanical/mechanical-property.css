@@ -1,0 +1,124 @@
+/* The mechanical PropertyManager feature-edit form.
+ *
+ * Every rule is scoped to the mechanical application domain so the shared tray
+ * keeps its existing look elsewhere. The header mirrors the manager reference:
+ * the feature title on the left with the green confirm check and red cancel
+ * cross on the right, then the real order and distance fields. With no live
+ * edit the component renders the existing EntityInfo body, which brings its own
+ * styles; nothing here reaches it. */
+
+:root[data-domain="mechanical"] .mechanical-property {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .mechanical-property__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__action:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__action:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__confirm {
+  color: var(--ok);
+}
+
+:root[data-domain="mechanical"] .mechanical-property__cancel {
+  color: var(--danger);
+}
+
+:root[data-domain="mechanical"] .mechanical-property__confirm:hover:not(:disabled),
+:root[data-domain="mechanical"] .mechanical-property__cancel:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .mechanical-property__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__label {
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__field input {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__field input:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .mechanical-property__field input:disabled {
+  color: var(--text-disabled);
+}
+
+:root[data-domain="mechanical"] .mechanical-property__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}

@@ -100,6 +100,7 @@ export type TrayPanelKind =
   | 'bimFamilies'
   | 'bimViewRange'
   | 'mechanicalTree'
+  | 'mechanicalProperty'
   | 'assemblyMates'
   | 'assemblyReplace'
   | 'configurations'

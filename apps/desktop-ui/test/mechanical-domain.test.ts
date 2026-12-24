@@ -142,7 +142,11 @@ test('the tray carries the FeatureManager, PropertyManager and the honest pendin
   const expected = await fixture();
   assert.deepEqual(MECHANICAL_TRAY.map(panel => panel.id), expected.tray);
   assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'mechanicalTree').length, 1);
-  assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'entityInfo').length, 1);
+  assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'mechanicalProperty').length, 1);
+  assert.equal(
+    MECHANICAL_TRAY.find(panel => panel.id === 'mechanical.properties')?.kind,
+    'mechanicalProperty',
+  );
   assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'configurations').length, 1);
   for (const panel of MECHANICAL_TRAY.filter(entry => entry.kind === 'pending')) {
     assert.ok(panel.pendingKey, `${panel.id} needs its own sentence`);
