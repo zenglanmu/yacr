@@ -207,7 +207,7 @@ test('running the toggle flips session state, closes the menu and keeps visibili
   assert.ok(resetBranch.includes('setTabMenu(null);'), 'the reset row closes the menu');
   assert.equal(resetBranch.includes('setActiveId'), false, 'reset keeps the active tab');
   assert.equal(source.split('resetRibbonDisplayState()').length - 1, 1, 'the band calls reset exactly once, from the reset row');
-  assert.equal(between(source, 'onDismiss=', '})').includes('resetRibbonDisplayState'), false, 'closing the menu never resets');
+  assert.equal(between(source, 'onDismiss=', '/>').includes('resetRibbonDisplayState'), false, 'closing the menu never resets');
   // The menu row and the root class read the same state, so reopening the menu
   // shows the current check state and the band keeps the current layout.
   assert.ok(source.includes('ribbonLargeButtonsItem(largeButtonsWithText)'));

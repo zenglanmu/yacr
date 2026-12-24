@@ -190,7 +190,7 @@ test('the band appends reset after button display and runs the store reset from 
     'reset is handled before the visibility-id parse',
   );
   assert.equal(source.split('resetRibbonDisplayState()').length - 1, 1, 'the store reset is called exactly once');
-  assert.equal(between(source, 'onDismiss=', '})').includes('resetRibbonDisplayState'), false, 'dismissing the menu never resets');
+  assert.equal(between(source, 'onDismiss=', '/>').includes('resetRibbonDisplayState'), false, 'dismissing the menu never resets');
 
   // Existing rows and shortcuts keep their branches.
   assert.ok(run.includes('const moveDirection = ribbonTabOrderDirection(item.id);'));
