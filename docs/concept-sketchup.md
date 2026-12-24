@@ -1249,3 +1249,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Tags 搜索真实宿主验证（无源码改动）**：真实宿主标记托盘 before 一行 0Continuous；
   输入 0 保持一行；输入 zzz 显示“没有名称包含“zzz”的标记。”；Escape 清空恢复一行。
   合成 DOM input/keydown 非真实键鼠/IME，未测重命名/虚线/颜色/当前标记/删除确认。
+
+### 6.97 第九十八轮（2026-12-24）
+
+- **Help Center 搜索真实宿主验证（无源码改动）**：真实宿主帮助中心初始 92 行，输入“直线”
+  过滤为 `直线L`，输入 zzz 显示“没有匹配的工具。”，清空恢复 92 行。合成 DOM input 非
+  真实键鼠/IME，未测分类/键盘/Run Tool/deep-link。
