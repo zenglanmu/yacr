@@ -2,6 +2,62 @@
   "generatedFrom": "docs/release-notes",
   "releases": [
     {
+      "version": "v0.1.27",
+      "title": "yacr v0.1.27",
+      "date": "2026-12-24",
+      "url": "https://github.com/zenglanmu/yacr/releases/tag/v0.1.27",
+      "sections": [
+        {
+          "heading": "面板搜索与托盘键盘",
+          "headingEn": "Panel search and tray keyboard",
+          "items": [
+            "Scenes 与 Materials 面板新增本地搜索与无匹配提示，搜索词可一键清空；文档切换时旧搜索词自动重置。",
+            "停靠、浮动与自定义托盘的标题栏支持 Shift+F10/ContextMenu 键盘上下文菜单，操作后焦点返回面板头。"
+          ],
+          "itemsEn": [
+            "Scenes and Materials panels gain local search with no-match feedback and a one-click clear; the search text resets when the document changes.",
+            "Docked, floating and custom tray headers support Shift+F10/ContextMenu keyboard context menus, returning focus to the panel header afterwards."
+          ]
+        },
+        {
+          "heading": "首选项",
+          "headingEn": "Preferences",
+          "items": [
+            "Files 新增引用路径类型、导出默认值（打印格式、DXF 版本、ACIS 版本）、PDF 包含图层与导入边段上限，均读写真实宿主设置。",
+            "Drawing 新增导航极点模式，Graphics 新增 GPU 存储开关与预算；设置仅在实际变化时写入并回读确认。",
+            "cad_settings 快照补齐 dxfVersion、acisVersion 与 refPathType，对应选项不再显示为不可用。"
+          ],
+          "itemsEn": [
+            "Files adds reference path type, export defaults (plot format, DXF version, ACIS version), PDF include layers and the import edge-segment budget, all reading and writing real host settings.",
+            "Drawing adds the orbit pole mode, Graphics adds the GPU storage switch and budget; settings are written only when changed and confirmed by read-back.",
+            "The cad_settings snapshot now carries dxfVersion, acisVersion and refPathType, so their options no longer show as unavailable."
+          ]
+        },
+        {
+          "heading": "文档切换",
+          "headingEn": "Document switching",
+          "items": [
+            "Outliner、Components、Tags 与 Help Center 在切换文档后丢弃旧文档的迟到异步结果，不再把旧错误或旧关闭状态写到新文档。",
+            "Components、Outliner、Materials、Scenes 在文档切换时重置本地搜索词、草稿与错误提示。"
+          ],
+          "itemsEn": [
+            "Outliner, Components, Tags and Help Center ignore late async results from a previous document, so old errors or close states no longer land on the new document.",
+            "Components, Outliner, Materials and Scenes reset local search text, drafts and error notices when the document changes."
+          ]
+        },
+        {
+          "heading": "细节修复",
+          "headingEn": "Fixes",
+          "items": [
+            "加宽导入边段上限输入框，八位数字可完整显示。"
+          ],
+          "itemsEn": [
+            "The import edge-segment budget input is wider so eight-digit values are fully visible."
+          ]
+        }
+      ]
+    },
+    {
       "version": "v0.1.26",
       "title": "yacr v0.1.26",
       "date": "2026-12-23",
