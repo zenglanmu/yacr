@@ -60,6 +60,7 @@ function recorder() {
   const fills = [];
   const strokes = [];
   const arcs = [];
+  const measured = [];
   const stack = [];
   let matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let dash = [];
@@ -91,6 +92,7 @@ function recorder() {
     fill() { fills.push(fill); },
     stroke() { strokes.push({ dash: [...dash], stroke, lineWidth }); },
     fillText(text, x, y) { labels.push({ text, x, y, matrix: { ...matrix }, fill }); },
+    measureText(text) { measured.push(text); return { width: text.length * 6 }; },
     set fillStyle(value) { fill = value; },
     set strokeStyle(value) { stroke = value; },
     set lineWidth(value) { lineWidth = value; },
@@ -99,7 +101,7 @@ function recorder() {
     set textAlign(value) {},
     set textBaseline(value) {},
   };
-  return { ctx, labels, fills, strokes, arcs };
+  return { ctx, labels, fills, strokes, arcs, measured };
 }
 
 test('the canonical front basis puts the front cap at the centre and the back is not a front cap', () => {
@@ -328,6 +330,61 @@ test('the cube painter fills and shades visible faces, bevels edges and paints u
   for (const hidden of ['BACK', 'LEFT', 'BOTTOM']) {
     assert.equal(labels.some(entry => entry.text === hidden), false, `${hidden} is culled`);
   }
+});
+
+test('the cube projection keeps the default English face labels when no labels are supplied', () => {
+  const labelsByFace = Object.fromEntries(
+    projectCube(SKEW, SIZE).map(face => [face.id, face.label]),
+  );
+  assert.deepEqual(labelsByFace, {
+    front: 'FRONT',
+    back: 'BACK',
+    right: 'RIGHT',
+    left: 'LEFT',
+    top: 'TOP',
+    bottom: 'BOTTOM',
+  });
+  // The geometry projection owns the default label: a painter override never
+  // mutates the plain projection a geometry caller uses.
+  assert.equal(projectCube(FRONT, SIZE).find(face => face.id === 'front').label, 'FRONT');
+});
+
+test('the cube painter paints localized labels, falls back per face, and keeps geometry and shading', () => {
+  const { ctx, fills, labels, strokes, measured } = recorder();
+  drawCube(ctx, SKEW, SIZE, cubePalette, {
+    fontFamily: 'sans-serif',
+    labels: { front: '前', right: '右' },
+  });
+  const painted = text => labels.find(entry => entry.text === text);
+  const front = painted('前');
+  const right = painted('右');
+  const top = painted('TOP');
+  for (const [entry, text] of [[front, '前'], [right, '右'], [top, 'TOP']]) {
+    assert.ok(entry, `${text} is painted`);
+    assert.deepEqual(
+      entry.matrix,
+      { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },
+      `${text} stays upright screen-space text`,
+    );
+    assert.equal(entry.fill, cubePalette.text, `${text} keeps the face ink`);
+  }
+  // The font fit measures the selected label, never the replaced default.
+  assert.ok(measured.includes('前'));
+  assert.ok(measured.includes('右'));
+  assert.ok(measured.includes('TOP'));
+  // Replaced defaults are gone; hidden faces stay culled.
+  for (const gone of ['FRONT', 'RIGHT', 'BACK', 'LEFT', 'BOTTOM']) {
+    assert.equal(labels.some(entry => entry.text === gone), false, `${gone} is not painted`);
+  }
+  // Geometry and paint are untouched by the label override.
+  for (const tone of [cubePalette.faceSide, cubePalette.face, cubePalette.faceTop]) {
+    assert.ok(fills.includes(tone), `face shading uses ${tone}`);
+  }
+  assert.ok(strokes.some(stroke => stroke.stroke === cubePalette.bevel), 'an inner bevel stroke');
+  assert.ok(strokes.some(stroke => stroke.stroke === cubePalette.edge), 'crisp dark edges');
+  const centreOf = id => projectCube(SKEW, SIZE).find(face => face.id === id).center;
+  assert.deepEqual({ x: front.x, y: front.y }, centreOf('front'), 'the front label sits on the face centre');
+  assert.deepEqual({ x: right.x, y: right.y }, centreOf('right'), 'the right label sits on the face centre');
 });
 
 test('the cube compass projects N/E/S/W from the host basis and omits foreshortened directions', () => {

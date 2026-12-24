@@ -14,7 +14,7 @@
 //     standard views through `runStandardView`, the drag through `runOrbit`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readModule } from './helpers.ts';
+import { readCatalog, readModule } from './helpers.ts';
 import {
   DEFAULT_NAVIGATION,
   navigationSettings,
@@ -175,6 +175,57 @@ test('the component is a cube canvas with hidden real directions, Home and an or
     source.includes('shell.reportError(orbitHint)'),
     'a drag that cannot orbit reports the shared reason instead of doing nothing',
   );
+});
+
+test('the cube canvas labels follow the active catalog and repaint on a language switch', async () => {
+  const source = await readModule('components/ViewCube.tsx');
+  for (const face of ['front', 'back', 'left', 'right', 'top', 'bottom']) {
+    assert.ok(source.includes(`'viewcube.short.${face}'`), `${face} has a short painted-label key`);
+    // The accessibility labels keep their full-name keys, not the short ones.
+    assert.ok(source.includes(`'viewcube.face.${face}'`), `${face} keeps its accessible-name key`);
+  }
+  assert.match(
+    source,
+    /const\s*\{\s*t,\s*locale\s*\}\s*=\s*useI18n\(\)/,
+    'the stage reads the active translator and locale',
+  );
+  assert.ok(source.includes('useMemo'), 'the labels are memoized, not rebuilt on every frame');
+  assert.match(source, /labels:\s*faceLabels/, 'the painter receives the localized face labels');
+  // The paint effect reruns when the language or the derived label map changes.
+  assert.match(
+    source,
+    /drawCube\([\s\S]*?\},\s*\[[^\]]*locale[^\]]*faceLabels[^\]]*\]\);/,
+    'the paint effect depends on the language and the label map',
+  );
+  // No hardcoded face copy: every painted label comes from the catalog.
+  for (const literal of ['FRONT', 'RIGHT', 'TOP', 'LEFT', 'BACK', 'BOTTOM', '前面', '顶面']) {
+    assert.equal(source.includes(`'${literal}'`), false, `no hardcoded '${literal}' label`);
+  }
+});
+
+test('the ViewCube short face labels exist in both catalogs and stay unbranded', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const expected = {
+    front: ['前', 'FRONT'],
+    back: ['后', 'BACK'],
+    right: ['右', 'RIGHT'],
+    left: ['左', 'LEFT'],
+    top: ['顶', 'TOP'],
+    bottom: ['底', 'BOTTOM'],
+  };
+  const banned = /AutoCAD|SolidWorks|SketchUp|Trimble|Revit|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
+  const zhKeys = Object.keys(zh).filter(key => key.startsWith('viewcube.short.')).sort();
+  const enKeys = Object.keys(en).filter(key => key.startsWith('viewcube.short.')).sort();
+  assert.deepEqual(zhKeys, enKeys, 'both catalogs declare the same short keys');
+  assert.equal(zhKeys.length, 6, 'six face labels, no more');
+  for (const [face, [zhText, enText]] of Object.entries(expected)) {
+    const key = `viewcube.short.${face}`;
+    assert.equal(zh[key], zhText, `zh-CN ${key}`);
+    assert.equal(en[key], enText, `en ${key}`);
+    assert.doesNotMatch(zh[key], banned, `zh-CN ${key} uses no brand or development wording`);
+    assert.doesNotMatch(en[key], banned, `en ${key} uses no brand or development wording`);
+  }
 });
 
 test('the cube stylesheet is its own layer, sized for the cube and compass, and not fixed', async () => {

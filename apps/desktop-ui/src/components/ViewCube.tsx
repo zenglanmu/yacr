@@ -33,7 +33,7 @@
 // highlights its face on the canvas. A `null`/degenerate basis, or a canvas that
 // cannot get a 2D context, renders an explicit unavailable state — never a blank
 // box.
-import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
@@ -52,7 +52,10 @@ import './viewcube.css';
 /** A pointer that travels less than this many CSS px is a click, not a drag. */
 const CLICK_SLOP_PX = 4;
 
-/** The catalog key of each direction's accessible name (the painted glyph is ASCII). */
+/**
+ * The catalog key of each direction's accessible name. The canvas paints the
+ * shorter `viewcube.short.*` labels; the hidden buttons keep the full names.
+ */
 const DIRECTION_LABEL_KEYS: Readonly<Record<SphereDirectionId, string>> = {
   front: 'viewcube.face.front',
   back: 'viewcube.face.back',
@@ -162,7 +165,7 @@ function CubeStage({ basis, view, menu }: {
   readonly view: CadViewOrientation;
   readonly menu: ViewCubeContextMenuHandle;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const shell = useShell();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gestureRef = useRef<PointerGesture | null>(null);
@@ -175,6 +178,17 @@ function CubeStage({ basis, view, menu }: {
   const [focus, setFocus] = useState<SphereDirectionId | null>(null);
 
   const title = t('viewcube.title');
+  // The painted face labels follow the active catalog. The memo rebuilds only
+  // when the translator/language changes, and the paint effect depends on it,
+  // so switching language repaints the canvas instead of keeping stale labels.
+  const faceLabels = useMemo<Partial<Record<SphereDirectionId, string>>>(() => ({
+    front: t('viewcube.short.front'),
+    back: t('viewcube.short.back'),
+    right: t('viewcube.short.right'),
+    left: t('viewcube.short.left'),
+    top: t('viewcube.short.top'),
+    bottom: t('viewcube.short.bottom'),
+  }), [t, locale]);
   const orbitEnabled = orbitAvailable({ ...shell, view });
   const orbitReasonKey = orbitUnavailableReasonKey({ ...shell, view });
   // The user's 3D drag rate (`cad_status.navigation`), a single multiplier for
@@ -262,8 +276,14 @@ function CubeStage({ basis, view, menu }: {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawCube(ctx, basis, size, palette, { hover, focus, disabled, fontFamily });
-  }, [basis, size, palette, fontFamily, hover, focus, disabledKey]);
+    drawCube(ctx, basis, size, palette, {
+      hover,
+      focus,
+      disabled,
+      fontFamily,
+      labels: faceLabels,
+    });
+  }, [basis, size, palette, fontFamily, hover, focus, disabledKey, locale, faceLabels]);
 
   // An unmount mid-drag (the layer hides the cube, the view switches to 2D) must
   // stop the coalescer: no queued frame may fire against a gone canvas.

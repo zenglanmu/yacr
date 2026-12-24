@@ -60,8 +60,15 @@ export interface CubePalette {
   readonly compassLabel: string;
 }
 
-/** Hover/focus/disabled styling for one paint. */
-export type CubeDrawState = SphereDrawState;
+/** Hover/focus/disabled styling and face labels for one paint. */
+export interface CubeDrawState extends SphereDrawState {
+  /**
+   * Localized face labels keyed by direction. A missing entry falls back to the
+   * default `CUBE_LABELS`, so callers that pass no labels keep the English
+   * geometry labels and the component can override just the six faces.
+   */
+  readonly labels?: Partial<Record<SphereDirectionId, string>>;
+}
 
 /** The token each cube palette entry comes from (documented, not re-derived). */
 const CUBE_PALETTE_TOKENS: Readonly<Record<keyof CubePalette, string>> = Object.freeze({
@@ -496,6 +503,7 @@ export function drawCube(
   const baseFont = Math.max(7, Math.min(11, Math.round(size * 0.088)));
   for (const face of faces) {
     if (!face.visible) continue;
+    const label = state.labels?.[face.id] ?? face.label;
     const highlighted = face.id === hovered || face.id === focused;
     const isDisabled = disabled.has(face.id);
     const shade = faceShade(face.normal);
@@ -547,13 +555,13 @@ export function drawCube(
     // Screen-space, upright label: never mirrored or upside-down. One label
     // takes the face centre; the font is shrunk only when the face is narrow.
     const maxWidth = shortestEdge(face.polygon) * 0.82;
-    const fontSize = fitLabelFont(ctx, face.label, baseFont, maxWidth, fontFamily);
+    const fontSize = fitLabelFont(ctx, label, baseFont, maxWidth, fontFamily);
     ctx.save();
     ctx.font = `600 ${fontSize}px ${fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isDisabled ? palette.textDisabled : palette.text;
-    ctx.fillText(face.label, face.center.x, face.center.y);
+    ctx.fillText(label, face.center.x, face.center.y);
     ctx.restore();
   }
 }
