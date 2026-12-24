@@ -283,7 +283,9 @@ test('the panel wires navigation to the currently rendered row list only', async
   assert.equal(source.split('shell.submitCommand(command)').length - 1, 1);
   assert.equal((source.match(/invoke\('cad_command'/g) ?? []).length, 1);
   assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 5);
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 0);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1,
+    'the document identity guard is the only ref');
+  assert.ok(source.includes('const documentRef = useRef<string | null>(documentLabel);'));
   assert.ok(!source.includes('localStorage'));
   assert.ok(!source.includes('sessionStorage'));
   assert.ok(!source.includes('queueCadCommand'));

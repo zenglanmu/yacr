@@ -14,7 +14,7 @@
 // No thumbnail, collection or row is invented: an unnamed definition keeps a
 // neutral preview and disables its command, and the rendered list stays capped
 // at 12 rows while the counts report what the status actually holds.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { blocksOf } from '../../cad/cad-status.ts';
@@ -54,6 +54,8 @@ export function ComponentsPanel() {
   const [replaceError, setReplaceError] = useState('');
   const [explodeError, setExplodeError] = useState('');
   const documentLabel = shell.status?.documentLabel ?? null;
+  const documentRef = useRef<string | null>(documentLabel);
+  documentRef.current = documentLabel;
   const blocks = blocksOf(shell.status);
   const selected = selectionCount(shell.status?.selection);
   const listing = useMemo(() => componentPanelRows(blocks, query), [blocks, query]);
@@ -108,7 +110,9 @@ export function ComponentsPanel() {
   const insertComponent = (command: string | null) => {
     if (command === null || !gates.canInsert) return;
     setInsertError('');
+    const documentAtStart = documentRef.current;
     void shell.submitCommand(command).catch((reason: unknown) => {
+      if (documentRef.current !== documentAtStart) return;
       setInsertError(reason instanceof Error ? reason.message : String(reason));
     });
   };
@@ -116,12 +120,15 @@ export function ComponentsPanel() {
   const explodeSelected = () => {
     if (!gates.canExplode) return;
     setExplodeError('');
+    const documentAtStart = documentRef.current;
     void shell.submitCommand(componentExplodeCommand()).catch((reason: unknown) => {
+      if (documentRef.current !== documentAtStart) return;
       setExplodeError(reason instanceof Error ? reason.message : String(reason));
     });
   };
 
   const replaceSelected = async (command: string | null) => {
+    const documentAtStart = documentRef.current;
     setReplaceError('');
     if (command === null) {
       setReplaceError(t('concept.components.replace_invalid'));
@@ -129,10 +136,12 @@ export function ComponentsPanel() {
     }
     try {
       const answer = await invoke('cad_command', { command });
+      if (documentRef.current !== documentAtStart) return;
       if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
         throw new Error(refusalText(answer, command));
       }
     } catch (reason: unknown) {
+      if (documentRef.current !== documentAtStart) return;
       setReplaceError(reason instanceof Error ? reason.message : String(reason));
     }
   };

@@ -370,7 +370,7 @@ test('the search box filters only the list and shows honest empty states', async
 test('switching documents resets only the local component drafts and errors', async () => {
   const source = await readModule('domains/concept/ComponentsPanel.tsx');
 
-  assert.match(source, /import React, \{ useEffect, useMemo, useState \} from 'react';/);
+  assert.match(source, /import React, \{ useEffect, useMemo, useRef, useState \} from 'react';/);
   const reset = source.match(
     /useEffect\(\(\) => \{\s*setName\(''\);\s*setQuery\(''\);\s*setInsertError\(''\);\s*setReplaceError\(''\);\s*setExplodeError\(''\);\s*\}, \[documentLabel\]\);/,
   );
@@ -404,6 +404,161 @@ test('switching documents resets only the local component drafts and errors', as
   assert.ok(source.indexOf('useEffect(() => {') < source.indexOf('if (documentLabel === null) {'),
     'the reset runs before the no-document early return');
   assert.doesNotMatch(effect, /if \(documentLabel/, 'the reset is not gated on a document');
+});
+
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+test('late component action failures from an earlier document are ignored', async () => {
+  const source = stripComments(await readModule('domains/concept/ComponentsPanel.tsx'));
+
+  // The only new hook is the document identity ref; the reset effect and the
+  // five state slots keep their counts.
+  assert.match(source, /^import React, \{ useEffect, useMemo, useRef, useState \} from 'react';$/m);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1,
+    'the document identity guard is the only ref');
+  assert.equal((source.match(/\buseEffect\(/g) ?? []).length, 1,
+    'the reset remains the only effect');
+  assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 5,
+    'no new local state is introduced');
+
+  // The ref is created and synced on every render before the reset effect,
+  // every async handler and the no-document early return.
+  const refAt = source.indexOf('const documentRef = useRef<string | null>(documentLabel);');
+  const syncAt = source.indexOf('documentRef.current = documentLabel;');
+  assert.ok(refAt > 0 && syncAt > refAt, 'the document ref is created and synced');
+  assert.equal((source.match(/\bdocumentRef\.current = documentLabel;/g) ?? []).length, 1,
+    'the document ref is synced at render level');
+  const resetEnd = source.indexOf('}, [documentLabel]);');
+  assert.ok(resetEnd > 0, 'the reset effect exists');
+  const resetStart = source.lastIndexOf('useEffect(() => {', resetEnd);
+  const earlyAt = source.indexOf('if (documentLabel === null) {');
+  assert.ok(resetStart > 0 && earlyAt > resetStart, 'the reset precedes the early return');
+  assert.ok(syncAt < resetStart, 'the sync is not inside the reset effect');
+  assert.ok(syncAt < earlyAt, 'the sync precedes the no-document early return');
+  assert.ok(syncAt < source.indexOf('const insertComponent ='),
+    'the sync precedes the async handlers');
+  assert.ok(!source.slice(resetStart, resetEnd).includes('documentRef'),
+    'the reset effect does not read or write the guard');
+
+  const capture = 'const documentAtStart = documentRef.current;';
+  const guard = 'if (documentRef.current !== documentAtStart) return;';
+  assert.equal((source.match(/\bconst documentAtStart = documentRef\.current;/g) ?? []).length, 3,
+    'each of the three async handlers captures its starting document');
+  assert.equal((source.match(/\bif \(documentRef\.current !== documentAtStart\) return;/g) ?? []).length, 4,
+    'insert and explode guard their rejection; replace guards after await and in catch');
+
+  // Insert: capture after the gate and before the submit; the rejection
+  // callback opens with the guard, so a stale rejection never writes the error.
+  const insertStart = source.indexOf('const insertComponent =');
+  const explodeStart = source.indexOf('const explodeSelected =', insertStart);
+  assert.ok(insertStart >= 0 && explodeStart > insertStart, 'insert handler slice exists');
+  const insert = source.slice(insertStart, explodeStart);
+  const insertCapture = insert.indexOf(capture);
+  const insertCall = insert.indexOf('void shell.submitCommand(command).catch((reason: unknown) => {');
+  const insertGuard = insert.indexOf(guard);
+  const insertErrorWrite = insert.indexOf(
+    'setInsertError(reason instanceof Error ? reason.message : String(reason));',
+  );
+  assert.ok(insertCapture > 0, 'insert captures the document');
+  assert.ok(insertCapture < insertCall, 'insert captures before the host call');
+  assert.ok(insertGuard > insertCall, 'insert guards inside the rejection callback');
+  assert.ok(insertErrorWrite > insertGuard, 'insert error write follows the guard');
+  assert.equal(insert.split(capture).length - 1, 1, 'one insert capture');
+  assert.equal(insert.split(guard).length - 1, 1, 'one insert guard');
+  assert.ok(insertErrorWrite > 0, 'same-document insert errors are still written');
+  assert.equal(insert.split(
+    'setInsertError(reason instanceof Error ? reason.message : String(reason));',
+  ).length - 1, 1, 'insert error write occurs once');
+  const afterInsertCatch = insert
+    .slice(insertCall + 'void shell.submitCommand(command).catch((reason: unknown) => {'.length)
+    .replace(/^\s+/, '');
+  assert.ok(afterInsertCatch.startsWith(guard),
+    'the insert rejection callback starts with the document guard');
+  assert.match(source, /if \(command === null \|\| !gates\.canInsert\) return;/,
+    'the insert gate is unchanged');
+
+  // Explode: same capture/callback-guard order, with the original error setter.
+  const replaceStart = source.indexOf('const replaceSelected =', explodeStart);
+  assert.ok(replaceStart > explodeStart, 'explode handler slice exists');
+  const explode = source.slice(explodeStart, replaceStart);
+  const explodeCapture = explode.indexOf(capture);
+  const explodeCall = explode.indexOf(
+    'void shell.submitCommand(componentExplodeCommand()).catch((reason: unknown) => {',
+  );
+  const explodeGuard = explode.indexOf(guard);
+  const explodeErrorWrite = explode.indexOf(
+    'setExplodeError(reason instanceof Error ? reason.message : String(reason));',
+  );
+  assert.ok(explodeCapture > 0, 'explode captures the document');
+  assert.ok(explodeCapture < explodeCall, 'explode captures before the host call');
+  assert.ok(explodeGuard > explodeCall, 'explode guards inside the rejection callback');
+  assert.ok(explodeErrorWrite > explodeGuard, 'explode error write follows the guard');
+  assert.equal(explode.split(capture).length - 1, 1, 'one explode capture');
+  assert.equal(explode.split(guard).length - 1, 1, 'one explode guard');
+  assert.equal(explode.split(
+    'setExplodeError(reason instanceof Error ? reason.message : String(reason));',
+  ).length - 1, 1, 'same-document explode errors are still written once');
+  const afterExplodeCatch = explode
+    .slice(explodeCall + 'void shell.submitCommand(componentExplodeCommand()).catch((reason: unknown) => {'.length)
+    .replace(/^\s+/, '');
+  assert.ok(afterExplodeCatch.startsWith(guard),
+    'the explode rejection callback starts with the document guard');
+  assert.match(source, /if \(!gates\.canExplode\) return;/,
+    'the explode gate is unchanged');
+
+  // Replace: capture at the start of the async handler, return right after the
+  // host await when stale, and guard the catch before writing the error.
+  const navigateStart = source.indexOf('const navigateRow =', replaceStart);
+  assert.ok(navigateStart > replaceStart, 'replace handler slice exists');
+  const replace = source.slice(replaceStart, navigateStart);
+  assert.match(replace,
+    /const replaceSelected = async \(command: string \| null\) => \{\s*const documentAtStart = documentRef\.current;/,
+    'replace captures the starting document at the top of the async handler');
+  const replaceCapture = replace.indexOf(capture);
+  assert.ok(replaceCapture < replace.indexOf("setReplaceError('');"),
+    'replace captures before the local clear');
+  const awaitAt = replace.indexOf("const answer = await invoke('cad_command', { command });");
+  const refusalAt = replace.indexOf('throw new Error(refusalText(answer, command));');
+  const staleAfterAwait = replace.indexOf(guard, awaitAt + 1);
+  assert.ok(awaitAt > 0, 'replace still awaits the real cad_command');
+  assert.ok(staleAfterAwait > awaitAt, 'replace checks the document after await');
+  assert.ok(staleAfterAwait < refusalAt, 'a stale answer never throws the refusal');
+  const catchAt = replace.indexOf('} catch (reason: unknown) {');
+  const staleCatch = replace.indexOf(guard, catchAt + 1);
+  const replaceErrorWrite = replace.indexOf(
+    'setReplaceError(reason instanceof Error ? reason.message : String(reason));',
+  );
+  assert.ok(catchAt > awaitAt, 'replace keeps its catch branch');
+  assert.ok(staleCatch > catchAt, 'replace checks the document in catch');
+  assert.ok(replaceErrorWrite > staleCatch, 'replace error write follows the catch guard');
+  const afterReplaceCatch = replace
+    .slice(catchAt + '} catch (reason: unknown) {'.length)
+    .replace(/^\s+/, '');
+  assert.ok(afterReplaceCatch.startsWith(guard),
+    'the replace catch starts with the document guard');
+  assert.equal(replace.split(capture).length - 1, 1, 'one replace capture');
+  assert.equal(replace.split(guard).length - 1, 2, 'replace guards after await and in catch');
+  assert.equal(replace.split(
+    'setReplaceError(reason instanceof Error ? reason.message : String(reason));',
+  ).length - 1, 1, 'same-document replace errors are still written once');
+  assert.match(replace, /setReplaceError\(t\('concept\.components\.replace_invalid'\)\);/,
+    'the synchronous invalid-name path is unchanged');
+
+  // No new command, IPC, storage or cancellation path is introduced.
+  assert.equal((source.match(/invoke\('cad_command'/g) ?? []).length, 1,
+    'replace remains the only direct cad_command call');
+  assert.equal((source.match(/shell\.submitCommand\(/g) ?? []).length, 2,
+    'insert and explode remain the only submissions');
+  assert.equal(source.includes('queueCadCommand'), false);
+  assert.equal(source.includes('fetch('), false);
+  assert.equal(source.includes('localStorage'), false);
+  assert.equal(source.includes('sessionStorage'), false);
+  assert.equal(source.includes('AbortController'), false);
+  assert.equal(source.includes('AbortSignal'), false);
 });
 
 test('the Components stylesheet matches the measured reference metrics and colours', async () => {
