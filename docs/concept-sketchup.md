@@ -1131,3 +1131,10 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   select（clamp/free/roll，复用 Options 文案）；严格 snapshot 读取、缺失禁用不猜默认、
   仅变化写/回读确认/失败取消/Reset 保留；无新 host/IPC/存储/i18n/CSS；真实 Linux 合成
   截图显示“三维旋转极点行为”下拉当前“1-保持视图…”。
+
+### 6.79 第八十轮（2026-12-24）
+
+- **Preferences > Graphics GPU 存储/预算**：新增真实 `gpuStorageDisabled` 复选与
+  `gpuBudgetPercent`（10–80%）输入，复用 Options 文案/范围；存储禁用时预算行隐藏且不
+  写入，严格 snapshot 读、缺失禁用不猜、仅变化写/回读确认/失败取消/Reset 保留；真实
+  Linux 合成截图验证勾选/取消勾选时预算行显隐与 80% 值。
