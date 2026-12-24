@@ -23,6 +23,7 @@ import {
   readMechanicalTree,
 } from '../mechanical/tree.ts';
 import type { MechanicalRow, MechanicalTreeAnswer } from '../mechanical/tree.ts';
+import { treeFeatureToneClass } from './tree-feature-tone.ts';
 import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
@@ -653,7 +654,11 @@ export function MechanicalTreeBody() {
                     }
                   }}
                 >
-                  <Icon name={featureIcon(row.token)} size={13} />
+                  <Icon
+                    name={featureIcon(row.token)}
+                    size={13}
+                    className={treeFeatureToneClass(row.token)}
+                  />
                   <span className="sw-tree__name">{labelKey === null ? row.token : t(labelKey)}</span>
                   <span className="sw-tree__meta">
                     {valueText(row)}

@@ -403,3 +403,45 @@
   background: var(--mech-tree-selected-bg);
   color: var(--mech-tree-selected-ink);
 }
+
+/* The feature-row icon tones. Only the colour changes: the glyph, row layout
+ * and every interaction stay the same. The hues are dark enough to read on
+ * the light row, the light blue selected fill and the dimmed suppressed row,
+ * while neutral keeps the row's current ink. */
+
+:root[data-domain="mechanical"] {
+  --mech-tree-feature-sketch: #0b4f9e;
+  --mech-tree-feature-add: #0f6238;
+  --mech-tree-feature-remove: #a2350f;
+  --mech-tree-feature-modify: #6a3fa0;
+  --mech-tree-feature-pattern: #0b606c;
+  --mech-tree-feature-reference: #4f5a68;
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--sketch {
+  color: var(--mech-tree-feature-sketch);
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--add {
+  color: var(--mech-tree-feature-add);
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--remove {
+  color: var(--mech-tree-feature-remove);
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--modify {
+  color: var(--mech-tree-feature-modify);
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--pattern {
+  color: var(--mech-tree-feature-pattern);
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--reference {
+  color: var(--mech-tree-feature-reference);
+}
+
+:root[data-domain="mechanical"] .sw-tree__feature-icon--neutral {
+  color: inherit;
+}
