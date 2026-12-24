@@ -384,28 +384,31 @@ test('Run Tool is gated by the shell and rides the one submit funnel', async () 
   assert.equal(conceptHelpRunBlock('', true, false, true), 'unavailable');
   assert.equal(conceptHelpRunBlock(null, true, false, true), 'unavailable');
 
-  const source = await readModule('domains/concept/ConceptHelpDialog.tsx');
-  assert.ok(source.includes("import { useI18n, useShell } from '../../context.ts';"));
-  assert.ok(source.includes('const shell = useShell();'));
-  assert.ok(source.includes('shell.canCommand(selected.command)'));
+  const dialog = await readModule('domains/concept/ConceptHelpDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptHelpDialog.ts');
+  assert.ok(hook.includes("import { useI18n, useShell } from '../../context.ts';"));
+  assert.ok(hook.includes('const shell = useShell();'));
+  assert.ok(hook.includes('shell.canCommand(selected.command)'));
   assert.equal(
-    source.split('shell.submitCommand(').length - 1,
+    hook.split('shell.submitCommand(').length - 1,
     1,
     'the window has exactly one submit call',
   );
-  assert.ok(source.includes('shell.submitCommand(command)'));
-  assert.ok(source.includes('busy || shell.pending'));
-  assert.ok(source.includes('disabled={block !== null}'));
-  assert.ok(source.includes("t('concept.help.run_no_document')"));
-  assert.ok(source.includes("t('concept.help.run_unavailable')"));
-  assert.ok(source.includes("t('concept.help.run_failed'"));
-  assert.ok(source.includes("reason instanceof Error ? reason.message : String(reason ?? '')"));
-  assert.match(source, /await shell\.submitCommand\(command\)[\s\S]{0,240}closeConceptHelpDialog\(\)/);
-  assert.match(source, /catch \(reason\) \{[\s\S]{0,260}setError\([\s\S]{0,200}return;/);
-  assert.equal(source.includes('invoke('), false, 'no second host call');
-  assert.equal(source.includes("'cad_command'"), false, 'no direct router command');
-  assert.equal(source.includes('runCommand('), false);
-  assert.equal(source.includes('runAction('), false);
+  assert.ok(hook.includes('shell.submitCommand(command)'));
+  assert.ok(hook.includes('busy || shell.pending'));
+  assert.ok(dialog.includes('disabled={block !== null}'));
+  assert.ok(dialog.includes("t('concept.help.run_no_document')"));
+  assert.ok(dialog.includes("t('concept.help.run_unavailable')"));
+  assert.ok(hook.includes("t('concept.help.run_failed'"));
+  assert.ok(hook.includes("reason instanceof Error ? reason.message : String(reason ?? '')"));
+  assert.match(hook, /await shell\.submitCommand\(command\)[\s\S]{0,240}closeConceptHelpDialog\(\)/);
+  assert.match(hook, /catch \(reason\) \{[\s\S]{0,260}setError\([\s\S]{0,200}return;/);
+  for (const source of [dialog, hook]) {
+    assert.equal(source.includes('invoke('), false, 'no second host call');
+    assert.equal(source.includes("'cad_command'"), false, 'no direct router command');
+    assert.equal(source.includes('runCommand('), false);
+    assert.equal(source.includes('runAction('), false);
+  }
 });
 
 test('Help > Help Center opens the real chrome-local store and is no longer pending', async () => {
@@ -462,15 +465,16 @@ test('Help > Help Center opens the real chrome-local store and is no longer pend
   assert.match(host, /<ConceptHelpDialog \/>/);
 
   const dialog = await readModule('domains/concept/ConceptHelpDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptHelpDialog.ts');
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="concept-help-title"'));
   assert.ok(dialog.includes("t('concept.tool.help_center')"));
   assert.ok(dialog.includes("aria-label={t('concept.help.close')}"));
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
-  assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
-  assert.ok(dialog.includes('previous.focus()'));
-  assert.ok(dialog.includes('searchRef.current?.focus()'));
+  assert.ok(hook.includes("event.key !== 'Escape'"));
+  assert.ok(hook.includes("window.addEventListener('keydown', onKeyDown, true)"));
+  assert.ok(hook.includes('previous.focus()'));
+  assert.ok(hook.includes('searchRef.current?.focus()'));
   assert.ok(dialog.includes("aria-label={t('concept.help.categories')}"));
   assert.ok(dialog.includes("aria-label={t('concept.help.search_label')}"));
   assert.ok(dialog.includes("aria-label={t('concept.help.results')}"));
@@ -478,11 +482,13 @@ test('Help > Help Center opens the real chrome-local store and is no longer pend
   assert.ok(dialog.includes('aria-pressed={isSelected}'));
   assert.ok(dialog.includes('aria-live="polite"'));
   assert.ok(dialog.includes('useSyncExternalStore('));
-  assert.ok(dialog.includes('subscribeConceptShortcuts'));
-  assert.ok(dialog.includes('shortcutOverridesSnapshot'));
+  assert.ok(hook.includes('useSyncExternalStore('));
+  assert.ok(hook.includes('subscribeConceptShortcuts'));
+  assert.ok(hook.includes('shortcutOverridesSnapshot'));
   assert.ok(dialog.includes('subscribeConceptHelpDialog'));
   assert.ok(dialog.includes('conceptHelpDialogOpen'));
-  assert.ok(dialog.includes('subscribeConceptHelpDialog'));
+  assert.ok(hook.includes('subscribeConceptHelpDialog'));
+  assert.ok(hook.includes('conceptHelpDialogCommand'));
 });
 
 test('the Help Center store accepts real tool deep links and falls back safely', () => {
@@ -576,24 +582,27 @@ test('the Instructor Learn more deep-links the current tool into the Help Center
 
 test('the Help Center window honors the deep-linked tool, clears filters and keeps live data', async () => {
   const dialog = await readModule('domains/concept/ConceptHelpDialog.tsx');
-  assert.ok(dialog.includes('conceptHelpDialogCommand'));
-  assert.ok(dialog.includes('const requestedCommand = useSyncExternalStore('));
-  assert.ok(dialog.includes('() => conceptHelpDialogCommand()'));
-  assert.ok(dialog.includes("setCategory('all')"));
-  assert.ok(dialog.includes("setQuery('')"));
-  assert.ok(dialog.includes('setSelectedCommand(requestedCommand)'));
-  assert.ok(dialog.includes(
+  const hook = await readModule('domains/concept/useConceptHelpDialog.ts');
+  assert.ok(hook.includes('conceptHelpDialogCommand'));
+  assert.ok(hook.includes('const requestedCommand = useSyncExternalStore('));
+  assert.ok(hook.includes('() => conceptHelpDialogCommand()'));
+  assert.ok(hook.includes("setCategory('all')"));
+  assert.ok(hook.includes("setQuery('')"));
+  assert.ok(hook.includes('setSelectedCommand(requestedCommand)'));
+  assert.ok(hook.includes(
     "rowRefs.current.get(selectedRowCommand)?.scrollIntoView?.({ block: 'nearest' })",
   ));
-  assert.ok(dialog.includes('subscribeConceptShortcuts'), 'the live shortcut view stays');
-  assert.ok(dialog.includes('await shell.submitCommand(command)'), 'Run Tool stays on the funnel');
-  assert.ok(dialog.includes('const selected: ConceptHelpEntry | null'));
-  assert.ok(dialog.includes('rows.find(entry => entry.command === selectedCommand)'));
-  assert.ok(dialog.includes('searchRef.current?.focus()'), 'focus still enters the search field');
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
-  assert.equal(dialog.includes('invoke('), false);
-  assert.equal(dialog.includes('https://'), false);
-  assert.equal(dialog.includes('http://'), false);
+  assert.ok(hook.includes('subscribeConceptShortcuts'), 'the live shortcut view stays');
+  assert.ok(hook.includes('await shell.submitCommand(command)'), 'Run Tool stays on the funnel');
+  assert.ok(hook.includes('const selected: ConceptHelpEntry | null'));
+  assert.ok(hook.includes('rows.find(entry => entry.command === selectedCommand)'));
+  assert.ok(hook.includes('searchRef.current?.focus()'), 'focus still enters the search field');
+  assert.ok(hook.includes("event.key !== 'Escape'"));
+  for (const source of [dialog, hook]) {
+    assert.equal(source.includes('invoke('), false);
+    assert.equal(source.includes('https://'), false);
+    assert.equal(source.includes('http://'), false);
+  }
 
   const css = await readModule('domains/concept/concept-help.css');
   assert.match(css, /\.concept-help__row\.is-selected/);
@@ -626,6 +635,7 @@ test('the Help Center copy is bilingual, catalog-backed and free of brand or dev
   for (const file of [
     'domains/concept/help.ts',
     'domains/concept/help-dialog.ts',
+    'domains/concept/useConceptHelpDialog.ts',
     'domains/concept/ConceptHelpDialog.tsx',
     'domains/concept/concept-help.css',
   ]) {

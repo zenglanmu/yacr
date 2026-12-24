@@ -194,8 +194,9 @@ test('search-filtered tool and shortcut views navigate only the rows they show',
 
 test('only the entry buttons wire keyboard navigation; Enter/Space stay native clicks', async () => {
   const source = await readModule('domains/concept/ConceptHelpDialog.tsx');
-  assert.match(source, /import \{[\s\S]*?helpEntryNavigation,[\s\S]*?\} from '\.\/help\.ts';/);
-  assert.ok(source.includes('const visibleCommands = rows.map(entry => entry.command);'));
+  const hook = await readModule('domains/concept/useConceptHelpDialog.ts');
+  assert.match(hook, /import \{[\s\S]*?helpEntryNavigation,[\s\S]*?\} from '\.\/help\.ts';/);
+  assert.ok(hook.includes('const visibleCommands = rows.map(entry => entry.command);'));
   assert.ok(source.includes('data-help-entry={entry.command}'));
   assert.ok(source.includes('onKeyDown={event => entryKeyDown(event, entry.command)}'));
   // Category tabs keep their own handler; the list and search/Run Tool do not
@@ -219,10 +220,10 @@ test('only the entry buttons wire keyboard navigation; Enter/Space stay native c
 
   // The entry handler guards modifiers/IME, delegates movement to the pure
   // helper, and prevents default/bubbling only for recognized nav keys.
-  const handlerStart = source.indexOf('function entryKeyDown');
-  const handlerEnd = source.indexOf('function selectEntry', handlerStart);
+  const handlerStart = hook.indexOf('function entryKeyDown');
+  const handlerEnd = hook.indexOf('function selectEntry', handlerStart);
   assert.ok(handlerStart >= 0 && handlerEnd > handlerStart);
-  const handler = source.slice(handlerStart, handlerEnd);
+  const handler = hook.slice(handlerStart, handlerEnd);
   assert.ok(handler.includes('event.nativeEvent.isComposing'));
   assert.ok(handler.includes('event.keyCode === 229'));
   for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
@@ -255,25 +256,30 @@ test('only the entry buttons wire keyboard navigation; Enter/Space stay native c
 
 test('selection, Run Tool, search focus, Escape, F1 and Shift+S keep their existing paths', async () => {
   const source = await readModule('domains/concept/ConceptHelpDialog.tsx');
+  const hook = await readModule('domains/concept/useConceptHelpDialog.ts');
   assert.ok(source.includes('onClick={() => selectEntry(entry)}'));
   assert.ok(source.includes('aria-pressed={isSelected}'));
-  assert.equal(source.split('shell.submitCommand(').length - 1, 1);
-  assert.ok(source.includes('await shell.submitCommand(command)'));
+  assert.equal(hook.split('shell.submitCommand(').length - 1, 1);
+  assert.ok(hook.includes('await shell.submitCommand(command)'));
   assert.ok(source.includes('disabled={block !== null}'));
-  assert.ok(source.includes('searchRef.current?.focus()'));
-  assert.ok(source.includes(
+  assert.ok(hook.includes('searchRef.current?.focus()'));
+  assert.ok(hook.includes(
     "if (event.key !== 'Escape' || event.isComposing || busyRef.current) return;",
   ));
-  assert.ok(source.includes("window.addEventListener('keydown', onKeyDown, true)"));
-  assert.ok(source.includes('previous.focus()'));
+  assert.ok(hook.includes("window.addEventListener('keydown', onKeyDown, true)"));
+  assert.ok(hook.includes('previous.focus()'));
   // The helper adds no state, refs, host call or storage.
-  assert.equal((source.match(/\buseState(?:<[^>]*>)?\(/g) ?? []).length, 5);
-  assert.equal((source.match(/\buseRef(?=[<(])/g) ?? []).length, 5);
-  assert.equal(source.includes('invoke('), false);
-  assert.equal(source.includes('cad_command'), false);
-  assert.equal(source.includes('runCommand('), false);
-  assert.equal(source.includes('localStorage'), false);
-  assert.equal(source.includes('sessionStorage'), false);
+  assert.equal((hook.match(/\buseState(?:<[^>]*>)?\(/g) ?? []).length, 5);
+  assert.equal((hook.match(/\buseRef(?=[<(])/g) ?? []).length, 5);
+  assert.equal((source.match(/\buseState(?:<[^>]*>)?\(/g) ?? []).length, 0);
+  assert.equal((source.match(/\buseRef(?=[<(])/g) ?? []).length, 0);
+  for (const moduleSource of [source, hook]) {
+    assert.equal(moduleSource.includes('invoke('), false);
+    assert.equal(moduleSource.includes('cad_command'), false);
+    assert.equal(moduleSource.includes('runCommand('), false);
+    assert.equal(moduleSource.includes('localStorage'), false);
+    assert.equal(moduleSource.includes('sessionStorage'), false);
+  }
 
   // The F1 / Shift+S capture handler in ConceptShortcuts is untouched.
   const shortcuts = await readModule('domains/concept/ConceptShortcuts.tsx');
