@@ -29,6 +29,8 @@ import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
+import { FeatureContextToolbar } from './FeatureContextToolbar.tsx';
+import { featureRowForSelection } from './feature-toolbar.ts';
 import { filterMechanicalRows } from './tree-filter.ts';
 import {
   mechanicalRowKey,
@@ -201,6 +203,9 @@ export function MechanicalTreeBody() {
     ? hostSelectionKey
     : selectedEntityIds(selection).join(',');
   const selectedKey = selectedTreeRowKey(rows, selection, localSelectedKey);
+  // The floating context toolbar is only for a visible selected feature row;
+  // `features` is the filtered list, so filtering the row away hides it.
+  const selectedFeatureRow = featureRowForSelection(features, selectedKey);
 
   useEffect(() => {
     // A filter, truncation or document switch can remove the bar mid-drag.
@@ -296,7 +301,11 @@ export function MechanicalTreeBody() {
       loadFeatureIntoEdit(target.row);
       return;
     }
-    const command = featureMenuCommand(item.id, target.row);
+    await runFeatureCommand(item, target.row);
+  };
+
+  const runFeatureCommand = async (item: ContextMenuItem, row: MechanicalRow) => {
+    const command = featureMenuCommand(item.id, row);
     if (command === null) return;
     setEditError('');
     try {
@@ -308,6 +317,14 @@ export function MechanicalTreeBody() {
     } catch (reason: unknown) {
       setEditError(reason instanceof Error ? reason.message : String(reason));
     }
+  };
+
+  const runFeatureToolbarItem = async (item: ContextMenuItem, row: MechanicalRow) => {
+    if (item.id === FEATURE_MENU_ITEMS.edit) {
+      loadFeatureIntoEdit(row);
+      return;
+    }
+    await runFeatureCommand(item, row);
   };
 
   const dispatchRollbackCommand = async (command: string) => {
@@ -788,6 +805,17 @@ export function MechanicalTreeBody() {
           anchor={{ x: menu.x, y: menu.y }}
           onRun={item => { void runFeatureMenu(item); }}
           onDismiss={() => setMenu(null)}
+        />
+      ) : null}
+      {selectedFeatureRow !== null && selectedKey !== null ? (
+        <FeatureContextToolbar
+          key={selectedKey}
+          row={selectedFeatureRow}
+          rowKey={selectedKey}
+          listRef={treeListRef}
+          layoutKey={query}
+          hidden={menu !== null || barMenu !== null}
+          onRun={(item, row) => { void runFeatureToolbarItem(item, row); }}
         />
       ) : null}
     </div>

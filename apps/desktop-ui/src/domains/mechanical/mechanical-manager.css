@@ -487,3 +487,54 @@
 :root[data-domain="mechanical"] .sw-tree__row-icon--neutral {
   color: inherit;
 }
+
+/* The selected feature row's floating context toolbar. It is portalled to the
+ * body and fixed beside the row, so the tree row layout never changes and the
+ * compact buttons are the only surface that intercepts pointer input. */
+
+:root[data-domain="mechanical"] .sw-feature-toolbar {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-feature-toolbar.is-unplaced {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-feature-toolbar__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-feature-toolbar__button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-feature-toolbar__button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:root[data-domain="mechanical"] .sw-feature-toolbar__button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}

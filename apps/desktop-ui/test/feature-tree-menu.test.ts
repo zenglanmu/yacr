@@ -12,6 +12,7 @@ import {
   buildFeatureMenu,
   featureMenuCommand,
 } from '../src/domains/mechanical/feature-menu.ts';
+import { featureToolbarItems } from '../src/domains/mechanical/feature-toolbar.ts';
 import { readModule } from './helpers.ts';
 
 const ICONS = Object.freeze({
@@ -202,4 +203,26 @@ test('the menu adds icons only: no new keys, commands, IPC, storage or class sur
   assert.equal(/command:\s*['"`]/.test(source), false, 'no literal command on any row');
   // The model stays pure presentation: no IPC, storage, fetch or DOM class use.
   assert.equal(/invoke|@tauri-apps|localStorage|sessionStorage|fetch\(|className|classList/.test(source), false);
+});
+
+test('the floating feature toolbar reuses the menu five items unchanged', async () => {
+  const applied = row({ status: 'applied', order: 2 });
+  const items = featureToolbarItems(applied);
+
+  assert.deepEqual(items, itemsOf(buildFeatureMenu(applied)), 'same ids, keys, icons, commands and order');
+  assert.deepEqual(
+    items.map(item => [item.id, item.icon, item.key, item.enabled]),
+    [
+      ['feature.suppress', 'eyeOff', 'mechanical.tree.suppress', true],
+      ['feature.unsuppress', 'eye', 'mechanical.tree.unsuppress', false],
+      ['feature.rollback', 'undo', 'mechanical.tree.rollback', true],
+      ['feature.rollforward', 'redo', 'mechanical.tree.rollforward', true],
+      ['feature.edit', 'pencil', 'mechanical.tree.menu.edit_feature', true],
+    ],
+  );
+
+  const toolbar = await readModule('domains/mechanical/FeatureContextToolbar.tsx');
+  assert.ok(toolbar.includes('const items = featureToolbarItems(row);'));
+  assert.ok(toolbar.includes('{item.icon ? <Icon name={item.icon} size={14} /> : null}'));
+  assert.equal(/command:\s*['"`]/.test(toolbar), false, 'the toolbar declares no literal command');
 });
