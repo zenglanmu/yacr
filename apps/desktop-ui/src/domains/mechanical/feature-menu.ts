@@ -19,6 +19,11 @@
 // A row addresses an order only when `order` is a non-negative safe integer; a
 // body row (`order: null`) or a malformed order therefore produces five
 // disabled items and never fabricates `FEATURESUPPRESS 0`.
+//
+// Each row carries one established glyph from the shared inline icon set
+// (`eyeOff`, `eye`, `undo`, `redo`, `pencil`). The icon is presentation only:
+// the shared ContextMenu passes the name straight to `Icon`, so no command,
+// key, enabled rule or order changes.
 import type { ContextMenuModel, ContextMenuItem } from '../../commands/context-menu.ts';
 import type { MechanicalRow } from './tree.ts';
 import {
@@ -68,30 +73,35 @@ export function buildFeatureMenu(row: MechanicalRow): ContextMenuModel {
       key: 'mechanical.tree.suppress',
       command: suppressCommand,
       enabled: suppressCommand !== null && !suppressed,
+      icon: 'eyeOff',
     },
     {
       id: FEATURE_MENU_ITEMS.unsuppress,
       key: 'mechanical.tree.unsuppress',
       command: unsuppressCommand,
       enabled: unsuppressCommand !== null && suppressed,
+      icon: 'eye',
     },
     {
       id: FEATURE_MENU_ITEMS.rollback,
       key: 'mechanical.tree.rollback',
       command: rollbackCommand,
       enabled: rollbackCommand !== null,
+      icon: 'undo',
     },
     {
       id: FEATURE_MENU_ITEMS.rollforward,
       key: 'mechanical.tree.rollforward',
       command: rollforwardCommand,
       enabled: rollforwardCommand !== null,
+      icon: 'redo',
     },
     {
       id: FEATURE_MENU_ITEMS.edit,
       key: 'mechanical.tree.menu.edit_feature',
       command: null,
       enabled: order !== null,
+      icon: 'pencil',
     },
   ];
 

@@ -12,6 +12,15 @@ import {
   buildFeatureMenu,
   featureMenuCommand,
 } from '../src/domains/mechanical/feature-menu.ts';
+import { readModule } from './helpers.ts';
+
+const ICONS = Object.freeze({
+  [FEATURE_MENU_ITEMS.suppress]: 'eyeOff',
+  [FEATURE_MENU_ITEMS.unsuppress]: 'eye',
+  [FEATURE_MENU_ITEMS.rollback]: 'undo',
+  [FEATURE_MENU_ITEMS.rollforward]: 'redo',
+  [FEATURE_MENU_ITEMS.edit]: 'pencil',
+});
 
 /** Build one mechanical row, defaulting to an applied EXTRUDE at order 2. */
 function row(overrides = {}) {
@@ -135,4 +144,62 @@ test('featureMenuCommand returns the command only for an enabled item', () => {
     assert.equal(featureMenuCommand(id, body), null);
   }
   assert.equal(featureMenuCommand('feature.delete', applied), null);
+});
+
+test('every row carries its fixed icon and keeps its id, key, command and enabled facts', () => {
+  const menu = buildFeatureMenu(row({ status: 'applied', order: 2 }));
+
+  assert.deepEqual(itemsOf(menu).map(item => [item.id, item.icon]), [
+    ['feature.suppress', 'eyeOff'],
+    ['feature.unsuppress', 'eye'],
+    ['feature.rollback', 'undo'],
+    ['feature.rollforward', 'redo'],
+    ['feature.edit', 'pencil'],
+  ]);
+  assert.deepEqual(itemsOf(menu).map(item => [item.id, item.key, item.command, item.enabled]), [
+    ['feature.suppress', 'mechanical.tree.suppress', 'FEATURESUPPRESS 2', true],
+    ['feature.unsuppress', 'mechanical.tree.unsuppress', 'FEATUREUNSUPPRESS 2', false],
+    ['feature.rollback', 'mechanical.tree.rollback', 'ROLLBACK 2', true],
+    ['feature.rollforward', 'mechanical.tree.rollforward', 'ROLLFORWARD', true],
+    ['feature.edit', 'mechanical.tree.menu.edit_feature', null, true],
+  ]);
+});
+
+test('disabled rows keep their icon and the suppressed state still swaps suppress/unsuppress', () => {
+  const suppressed = buildFeatureMenu(row({ status: 'suppressed', order: 2 }));
+  assert.equal(itemById(suppressed, FEATURE_MENU_ITEMS.suppress).enabled, false);
+  assert.equal(itemById(suppressed, FEATURE_MENU_ITEMS.suppress).icon, 'eyeOff');
+  assert.equal(itemById(suppressed, FEATURE_MENU_ITEMS.unsuppress).enabled, true);
+  assert.equal(itemById(suppressed, FEATURE_MENU_ITEMS.unsuppress).icon, 'eye');
+
+  const body = buildFeatureMenu(row({ kind: 'body', order: null, status: 'ready' }));
+  for (const item of itemsOf(body)) {
+    assert.equal(item.enabled, false, `${item.id} must stay disabled`);
+    assert.equal(item.command, null, `${item.id} must not carry a command`);
+    assert.equal(item.icon, ICONS[item.id], `${item.id} keeps its glyph while disabled`);
+  }
+});
+
+test('the menu adds icons only: no new keys, commands, IPC, storage or class surface', async () => {
+  const source = await readModule('domains/mechanical/feature-menu.ts');
+
+  assert.deepEqual(
+    itemsOf(buildFeatureMenu(row())).map(item => item.key),
+    [
+      'mechanical.tree.suppress',
+      'mechanical.tree.unsuppress',
+      'mechanical.tree.rollback',
+      'mechanical.tree.rollforward',
+      'mechanical.tree.menu.edit_feature',
+    ],
+  );
+  // The five names are the established shared icon ids, nothing else.
+  assert.deepEqual(
+    itemsOf(buildFeatureMenu(row())).map(item => item.icon).sort(),
+    ['eye', 'eyeOff', 'pencil', 'redo', 'undo'],
+  );
+  // Commands still come from the tree helpers; no literal command was added.
+  assert.equal(/command:\s*['"`]/.test(source), false, 'no literal command on any row');
+  // The model stays pure presentation: no IPC, storage, fetch or DOM class use.
+  assert.equal(/invoke|@tauri-apps|localStorage|sessionStorage|fetch\(|className|classList/.test(source), false);
 });
