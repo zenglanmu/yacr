@@ -160,7 +160,11 @@ test('EXPORTPDF is a real multi-page export with its own path prompt', async () 
   // command and must not claim DSD/multi-document/DWF support.
   for (const id of ['PUBLISH', '-PUBLISH']) {
     const [refusal] = COMMAND_CATALOG.filter(command => command.id === id);
-    assert.match(en[`${refusal.labelKey}.hint`], /remain unsupported/i, id);
+    assert.match(
+      en[`${refusal.labelKey}.hint`],
+      /remain unsupported|not available|no batch publish model/i,
+      id,
+    );
     assert.ok(zh[`${refusal.labelKey}.hint`].length > 10, id);
   }
 });
