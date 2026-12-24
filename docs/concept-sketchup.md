@@ -1159,3 +1159,9 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   ACIS 21.0）、PDF 图层/导入上限（true/20000000）、refPathType（none）、orbitPoleMode
   （free）并点击确定，读取 `cad_settings` 确认真实写入，随后经 host IPC 恢复基线并读回；
   合成事件非真实键鼠，恢复非 UI 路径，未测重启保持。
+
+### 6.83 第八十四轮（2026-12-24）
+
+- **Materials 搜索真实宿主验证（无源码改动）**：打开 12 材质合成夹具，在材质托盘输入
+  `Red` 后真实宿主返回 filtered=[Red]、before 12 项；截图确认搜索框 Red+清除按钮、tile
+  网格仅 Red 一个，原托盘控件布局正常。合成 DOM 输入/截图非真实键鼠/像素验收。
