@@ -145,7 +145,7 @@ test('the stylesheet is self-contained and leaves shared geometry untouched', as
   assert.ok(!/\b(cad_|runCommand|dispatchEvent|addEventListener|onclick)\b/.test(clean), 'presentation only');
 
   // Pseudo-elements are decoration only: no text content is injected into the DOM.
-  for (const match of clean.matchAll(/content:\s*([^;]+);/g)) {
+  for (const match of clean.matchAll(/(?:^|[;{\s])content\s*:\s*([^;]+);/g)) {
     assert.equal(match[1].trim(), "''");
   }
 
