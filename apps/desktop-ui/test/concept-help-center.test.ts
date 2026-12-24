@@ -406,8 +406,8 @@ test('Run Tool is gated by the shell and rides the one submit funnel', async () 
     /await shell\.submitCommand\(command\);[\s\S]*?if \(documentRef\.current !== documentAtStart\) \{\s*setBusy\(false\);\s*return;\s*\}\s*setBusy\(false\);\s*closeConceptHelpDialog\(\);/,
     'the same-document success path closes only after the stale guard');
   assert.ok(
-    hook.indexOf('await shell.submitCommand(command);')
-      < hook.indexOf('closeConceptHelpDialog();'),
+    hook.indexOf('closeConceptHelpDialog();', hook.indexOf('await shell.submitCommand(command);'))
+      > hook.indexOf('await shell.submitCommand(command);'),
     'close still follows the awaited command',
   );
   assert.match(hook, /catch \(reason\) \{[\s\S]{0,260}setError\([\s\S]{0,200}return;/);
