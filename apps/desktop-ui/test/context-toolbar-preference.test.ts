@@ -206,7 +206,7 @@ test('FeatureContextToolbar combines the menu gate with showOnSelection and clea
   assert.ok(toolbar.includes('data-feature-context-toolbar=""'));
 
   // Tree selection, right-click menu, More menu and the six real items remain.
-  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null}'));
+  assert.ok(tree.includes('hidden={menu !== null || barMenu !== null || pendingDelete !== null}'));
   assert.ok(tree.includes('menu={buildFeatureMenu(menu.row)}'));
   assert.ok(tree.includes('onRun={item => { void runFeatureMenu(item); }}'));
   assert.ok(tree.includes('onMore={openFeatureMenuFromToolbar}'));
