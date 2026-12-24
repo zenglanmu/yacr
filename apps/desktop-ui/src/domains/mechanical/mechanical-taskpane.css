@@ -222,6 +222,20 @@
   line-height: inherit;
 }
 
+/* The reused File Info palette is the shipped `.palette.fileinfo` section; in
+ * the drawer it keeps that container adapted above, drops any remaining
+ * panel chrome and defers the title bar and close control to the drawer. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer .fileinfo {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
 :root[data-domain="mechanical"] .sw-taskpane__drawer .params {
   width: auto;
   min-width: 0;
@@ -234,6 +248,10 @@
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__drawer .palette__head {
+  display: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer .fileinfo__close {
   display: none;
 }
 

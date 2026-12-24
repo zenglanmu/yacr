@@ -1,13 +1,13 @@
 // The mechanical Task Pane's data and action model.
 //
 // A narrow icon bar on the graphics area's right edge lists eight real entries
-// that already exist in this build. It adds no command. Four entries carry a
+// that already exist in this build. It adds no command. Five entries carry a
 // content panel hosted by the Task Pane's own drawer (the real View Palette,
-// Materials, Entity Info and Parameters Manager bodies) and never switch the
-// left manager or reveal its tray; the file-info, options, action-recorder and
+// Materials, Entity Info, Parameters Manager and File Info bodies) and never
+// switch the left manager or reveal its tray; the options, action-recorder and
 // diagnostics entries forward to the shared shell actions that own their
 // palettes/dialogs.
-// Active state for a content entry is the Task Pane's local open-content id;
+// Active state for a content entry is the session store's open-content id;
 // action entries have no content and never report an active state.
 //
 // Pure data plus the session transitions, so the contract test can call the
@@ -15,12 +15,16 @@
 import type { IconName } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
-/** The four entries that open a real content panel in the Task Pane drawer. */
-export type TaskPaneContentId = 'view_palette' | 'appearance' | 'properties' | 'parameters';
+/** The five entries that open a real content panel in the Task Pane drawer. */
+export type TaskPaneContentId =
+  | 'view_palette'
+  | 'appearance'
+  | 'properties'
+  | 'parameters'
+  | 'fileinfo';
 
-/** The four entries that forward a shared shell action. */
+/** The three entries that forward a shared shell action. */
 export type TaskPaneActionId =
-  | 'fileinfo'
   | 'options'
   | 'action_recorder'
   | 'diagnostics';
@@ -81,7 +85,13 @@ export const MECHANICAL_TASKPANE_ENTRIES: readonly TaskPaneEntry[] = Object.free
     labelKey: 'parameters.open',
     icon: 'properties',
   },
-  { id: 'fileinfo', kind: 'action', labelKey: 'fileinfo.title', icon: 'info' },
+  {
+    id: 'fileinfo',
+    kind: 'content',
+    content: 'fileinfo',
+    labelKey: 'fileinfo.title',
+    icon: 'info',
+  },
   { id: 'options', kind: 'action', labelKey: 'file.options', icon: 'settings' },
   { id: 'action_recorder', kind: 'action', labelKey: 'recorder.title', icon: 'record' },
   { id: 'diagnostics', kind: 'action', labelKey: 'diagnostics.open', icon: 'diagnostics' },
@@ -105,7 +115,7 @@ export function nextTaskPaneContent(
   return current === content ? null : content;
 }
 
-/** What one Task Pane entry click does to the local content state. */
+/** What one Task Pane entry click does to the session content state. */
 export interface TaskPaneClickOutcome {
   readonly content: TaskPaneContentId | null;
   /** Whether the click forwards a shared shell action. */
@@ -115,7 +125,7 @@ export interface TaskPaneClickOutcome {
 /**
  * Resolve one entry click without touching a host.
  *
- * A content entry toggles or switches the local drawer; an action entry keeps
+ * A content entry toggles or switches the session drawer; an action entry keeps
  * whatever content panel is open and forwards its shared shell action.
  */
 export function taskPaneClick(
@@ -139,8 +149,8 @@ export interface TaskPaneShell {
  *
  * Content entries are owned by the Task Pane's own drawer, so this function
  * leaves the shared manager store, the tray visibility and the focused tray
- * panel alone for them. The four action entries stay on their shared shell
- * actions: file info, options, action recorder and diagnostics.
+ * panel alone for them. The three action entries stay on their shared shell
+ * actions: options, action recorder and diagnostics.
  */
 export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): void {
   switch (id) {
@@ -148,9 +158,7 @@ export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): voi
     case 'appearance':
     case 'properties':
     case 'parameters':
-      return;
     case 'fileinfo':
-      shell.runAction(SHELL_ACTIONS.fileinfo);
       return;
     case 'options':
       shell.runAction(SHELL_ACTIONS.options);

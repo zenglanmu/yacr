@@ -10,18 +10,19 @@
 // does; the rail and drawer therefore never sit under that floating card.
 //
 // Eight real entries are offered (view palette, appearance, properties,
-// parameters, file info, options, action recorder, diagnostics). The first four
+// parameters, file info, options, action recorder, diagnostics). The first five
 // open a real content drawer to the right of the icon rail and reuse the
-// shipped ViewPaletteBody, MaterialsBody, EntityInfoBody and ParamsPanel
-// components; clicking the same entry again closes it and another content entry
-// switches it. The four action entries keep forwarding their shared shell
-// actions and leave the drawer as it was. A content entry is pressed only while
-// its content is open; action entries are never pressed.
-// A session-local toggle collapses the dock to the rail's single expand button
-// (hiding the entries and closing the drawer) without persisting anything. The
-// component gates itself on the rendered mechanical profile, desktop layout,
-// non-viewer carrier and a visible document.
-import { useState, useSyncExternalStore } from 'react';
+// shipped ViewPaletteBody, MaterialsBody, EntityInfoBody, ParamsPanel and
+// FileInfoPalette components; clicking the same entry again closes it and
+// another content entry switches it. The three action entries keep forwarding
+// their shared shell actions and leave the drawer as it was. A content entry is
+// pressed only while its content is open; action entries are never pressed.
+// The collapsed/expanded toggle and the open content panel live in the
+// chrome-local session store, so a domain switch or remount keeps them for the
+// session without persisting anything. The component gates itself on the
+// rendered mechanical profile, desktop layout, non-viewer carrier and a
+// visible document.
+import { useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { renderedDomain } from '../store.ts';
@@ -33,24 +34,34 @@ import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';
 import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { EntityInfoBody } from '../ui/tray-bodies.tsx';
 import { ParamsPanel } from '../../components/ParamsPanel.tsx';
+import { FileInfoPalette } from '../../components/FileInfoPalette.tsx';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
   runTaskPaneEntry,
   taskPaneClick,
 } from './taskpane.ts';
-import type { TaskPaneContentId, TaskPaneEntry } from './taskpane.ts';
+import type { TaskPaneEntry } from './taskpane.ts';
+import {
+  setOpenContent,
+  subscribeTaskPaneUi,
+  taskPaneUiSnapshot,
+  toggleCollapsed,
+} from './taskpane-ui-store.ts';
 import './mechanical-taskpane.css';
 
 export function MechanicalTaskPane() {
   const { t } = useI18n();
   const shell = useShell();
-  // Session-local presentation state: collapsing the bar and the open content
-  // panel are never persisted.
-  const [collapsed, setCollapsed] = useState(false);
-  const [openContent, setOpenContent] = useState<TaskPaneContentId | null>(null);
+  // Session-local presentation state from the shared store: collapsing the bar
+  // and the open content panel are never persisted and survive a remount.
+  const { collapsed, openContent } = useSyncExternalStore(
+    subscribeTaskPaneUi,
+    taskPaneUiSnapshot,
+    taskPaneUiSnapshot,
+  );
   // The shared manager store stays subscribed unconditionally; the left manager
-  // remains its own surface while the Task Pane's drawer state is local. The
-  // hook runs before any early return.
+  // remains its own surface while the Task Pane's drawer state lives in the
+  // session store. Both hooks run before any early return.
   useSyncExternalStore(
     subscribeMechanicalManager,
     mechanicalManagerSnapshot,
@@ -74,10 +85,7 @@ export function MechanicalTaskPane() {
     setOpenContent(outcome.content);
     if (outcome.run) runTaskPaneEntry(entry.id, shell);
   };
-  const onToggleCollapsed = () => {
-    if (!collapsed) setOpenContent(null);
-    setCollapsed(open => !open);
-  };
+  const onToggleCollapsed = () => toggleCollapsed();
   return (
     <div className={['sw-taskpane-dock', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}>
       <div
@@ -147,6 +155,8 @@ export function MechanicalTaskPane() {
               </div>
             ) : openContent === 'parameters' ? (
               <ParamsPanel />
+            ) : openContent === 'fileinfo' ? (
+              <FileInfoPalette />
             ) : (
               <EntityInfoBody />
             )}
