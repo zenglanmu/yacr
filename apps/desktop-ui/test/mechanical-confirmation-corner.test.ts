@@ -260,12 +260,18 @@ test('the shared action is the one real FEATUREEDIT submit path and keeps failur
 test('the PropertyManager uses the shared action instead of its own submit copy', async () => {
   const component = await readModule(PM);
   const clean = stripComments(component);
+  assert.match(clean, /import \{ MechanicalToolPropertyManager \} from '\.\/MechanicalToolPropertyManager\.tsx';/);
+  assert.match(clean, /import \{ activeToolForPropertyManager \} from '\.\/tool-manager-transition\.ts';/);
   assert.match(clean, /import \{ cancelFeatureEdit, submitFeatureEdit \} from '\.\/feature-edit-actions\.ts';/);
   assert.match(clean, /onClick=\{\(\) => \{ void submitFeatureEdit\(t\); \}\}/);
   assert.match(clean, /onClick=\{cancelFeatureEdit\}/);
   assert.equal((clean.match(/invoke\(/g) ?? []).length, 0, 'no direct host call in the panel');
   assert.doesNotMatch(clean, /featureEditCommand|failFeatureEdit|clearFeatureEdit|setFeatureEditBusy|setFeatureEditError/);
-  assert.match(clean, /if \(snapshot\.edit === null \|\| edit === null\) return <EntityInfoBody \/>;/);
+  assert.match(
+    clean,
+    /if \(snapshot\.edit === null \|\| edit === null\) \{\s*if \(activeToolForPropertyManager\(shell\.status\?\.tool \?\? null\) === null\) return <EntityInfoBody \/>;\s*return <MechanicalToolPropertyManager \/>;\s*\}/,
+    'no edit falls back to the active tool panel first, then EntityInfo',
+  );
   assert.match(clean, /aria-busy=\{edit\.busy\}/);
   assert.match(clean, /disabled=\{edit\.busy\}/);
 });
