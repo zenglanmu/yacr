@@ -247,9 +247,9 @@ test('the PDF Options catalog is complete in both languages with no product name
   assert.equal(en['pdf_options.reason.layers_setting'].includes('optional-content group'), true);
   assert.equal(en['pdf_options.reason.layers_unavailable'].includes('disabled'), true);
   assert.equal(en['pdf_options.error.not_saved'],
-    'The layer-information setting was not saved ({reason}); the checkbox keeps the value the host confirmed.');
+    'The layer-information setting was not saved ({reason}); the checkbox keeps the confirmed value.');
   assert.equal(en['pdf_options.error.not_reported'],
-    'The layer-information setting could not be confirmed: the host snapshot did not report this preference; the checkbox keeps the value the host confirmed.');
+    'The layer-information setting could not be confirmed: this preference was not reported; the checkbox keeps the confirmed value.');
   assert.equal(en['pdf_options.option.show_results_in_viewer'], 'Show results in viewer');
   // No stray keys outside the pinned model either.
   for (const locale of [zh, en]) {
