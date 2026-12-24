@@ -237,9 +237,10 @@ test('the panel wires navigation to the enabled selectable row name buttons only
   assert.ok(rowSource.includes('onContextMenu={event => onOpenMenu(row, event)}'));
   assert.ok(rowSource.includes("draggable={!filtering && row.kind !== 'group' && row.selectable}"));
 
-  // No new state, ref, IPC, storage or command path was added for navigation.
+  // No new state, IPC, storage or command path was added for navigation; the
+  // second ref is the document identity guard for late async completions.
   assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 13);
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 2);
   assert.equal((rowSource.match(/\buseState[<(]/g) ?? []).length, 0);
   assert.equal((rowSource.match(/\buseRef[<(]/g) ?? []).length, 0);
   assert.doesNotMatch(source, /invoke\(\s*['"]/);

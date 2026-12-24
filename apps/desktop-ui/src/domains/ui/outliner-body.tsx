@@ -104,6 +104,9 @@ export function OutlinerBody() {
     readonly trigger: HTMLElement | null;
   } | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  // Drop late async results from an earlier document: each action captures its start label.
+  const documentRef = useRef<string | null>(documentLabel);
+  documentRef.current = documentLabel;
   const [state, setState] = useState<{
     phase: 'ready' | 'loading' | 'error';
     answer: OutlinerAnswer | null;
@@ -180,7 +183,9 @@ export function OutlinerBody() {
   const zoomToSelection = () => {
     if (zoomCommand === null) return;
     setZoomError('');
+    const documentAtStart = documentRef.current;
     void shell.submitCommand(zoomCommand).catch((reason: unknown) => {
+      if (documentRef.current !== documentAtStart) return;
       setZoomError(reason instanceof Error ? reason.message : String(reason));
     });
   };
@@ -196,7 +201,9 @@ export function OutlinerBody() {
   const eraseSelection = () => {
     if (eraseCommand === null) return;
     setEraseError('');
+    const documentAtStart = documentRef.current;
     void shell.submitCommand(eraseCommand).catch((reason: unknown) => {
+      if (documentRef.current !== documentAtStart) return;
       setEraseError(reason instanceof Error ? reason.message : String(reason));
     });
   };
@@ -233,7 +240,9 @@ export function OutlinerBody() {
     setSelected(next);
     const ids = selectedOutlinerIds(rows, next);
     if (ids.length === 0) return;
+    const documentAtStart = documentRef.current;
     void selectBimEntities(invoke, ids).then(result => {
+      if (documentRef.current !== documentAtStart) return;
       if (result.kind === 'error') setSelectionError(result.reason);
       else setNonce(value => value + 1);
     });
@@ -247,7 +256,9 @@ export function OutlinerBody() {
     const plan = reorderPlan(rows, outlinerRowKey(row), direction);
     if (plan === null) return;
     setSelectionError('');
+    const documentAtStart = documentRef.current;
     void selectBimEntities(invoke, plan.ids).then(result => {
+      if (documentRef.current !== documentAtStart) return;
       if (result.kind === 'error') {
         setSelectionError(result.reason);
         return;
@@ -322,7 +333,9 @@ export function OutlinerBody() {
     const command = groupCreateCommand(groupName);
     if (ids.length === 0 || command === null) return;
     setSelectionError('');
+    const documentAtStart = documentRef.current;
     void selectBimEntities(invoke, ids).then(result => {
+      if (documentRef.current !== documentAtStart) return;
       if (result.kind === 'error') {
         setSelectionError(result.reason);
         return;
@@ -336,7 +349,9 @@ export function OutlinerBody() {
   const hide = (row: OutlinerRow) => {
     if (!row.selectable || row.hidden) return;
     setSelectionError('');
+    const documentAtStart = documentRef.current;
     void selectBimEntities(invoke, row.selectIds).then(result => {
+      if (documentRef.current !== documentAtStart) return;
       if (result.kind === 'error') {
         setSelectionError(result.reason);
         return;
@@ -348,7 +363,9 @@ export function OutlinerBody() {
   const show = (row: OutlinerRow) => {
     if (!row.selectable || !row.hidden) return;
     setSelectionError('');
+    const documentAtStart = documentRef.current;
     void selectBimEntities(invoke, row.selectIds).then(result => {
+      if (documentRef.current !== documentAtStart) return;
       if (result.kind === 'error') {
         setSelectionError(result.reason);
         return;

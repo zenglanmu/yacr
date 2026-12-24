@@ -140,9 +140,10 @@ test('only the focused selectable name button opens the existing row menu by key
   assert.ok(source.includes('buildOutlinerRowMenu(menuRow, {'));
   assert.ok(source.includes('rowMenu !== null && menuRow !== null && menuModel !== null'));
 
-  // No new state, ref, command, IPC or storage path.
+  // No new state, command, IPC or storage path; the second ref is the document
+  // identity guard for late async completions.
   assert.equal((source.match(/\buseState[<(]/g) ?? []).length, 13);
-  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 1);
+  assert.equal((source.match(/\buseRef[<(]/g) ?? []).length, 2);
   assert.doesNotMatch(source, /invoke\(\s*['"]/);
   assert.ok(!source.includes('cad_command'));
   assert.ok(!helper.includes('shell.'));

@@ -732,10 +732,11 @@ test('the Outliner row renderer is its own presentational module with state owne
     'react',
   ].sort());
   // State ownership stays in the body: no hook state, effects or refs in the
-  // row renderer, while the body keeps all thirteen useState and one useRef.
+  // row renderer, while the body keeps all thirteen useState and two refs
+  // (the rename input and the document identity guard).
   assert.doesNotMatch(rowSource, /\buse(State|Ref|Effect|LayoutEffect|Memo|Reducer|Callback)\b/);
   assert.equal((source.match(/\buseState[(<]/g) ?? []).length, 13);
-  assert.equal((source.match(/\buseRef[(<]/g) ?? []).length, 1);
+  assert.equal((source.match(/\buseRef[(<]/g) ?? []).length, 2);
   // The child only wires props to callbacks: no command, IPC, storage, global
   // event wiring or local confirmation path.
   for (const forbidden of [

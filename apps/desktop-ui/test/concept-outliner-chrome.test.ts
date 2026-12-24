@@ -449,6 +449,8 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
     "const [query, setQuery] = useState('');",
     'const [rowMenu, setRowMenu] = useState<{',
     'const renameInputRef = useRef<HTMLInputElement | null>(null);',
+    'const documentRef = useRef<string | null>(documentLabel);',
+    'documentRef.current = documentLabel;',
     'const [state, setState] = useState<{',
     'const toggle = (row: OutlinerRow) => {',
     'const expandAll = () => {',
@@ -483,7 +485,8 @@ test('the body keeps every shared state owner, handler and the one funnel; new m
     assert.ok(body.includes(needle), needle);
   }
   assert.equal((body.match(/\buseState[<(]/g) ?? []).length, 13, 'body keeps all panel state');
-  assert.equal((body.match(/\buseRef[<(]/g) ?? []).length, 1, 'body keeps the rename input ref');
+  assert.equal((body.match(/\buseRef[<(]/g) ?? []).length, 2,
+    'body keeps the rename input ref and the document identity guard');
   assert.equal(body.split('readOutliner(invoke)').length - 1, 1, 'one read site');
   assert.equal(body.split('void shell.submitCommand(zoomCommand)').length - 1, 1, 'one zoom funnel site');
   assert.equal(body.split('void shell.submitCommand(eraseCommand)').length - 1, 1, 'one erase funnel site');
