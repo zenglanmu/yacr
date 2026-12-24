@@ -8,7 +8,8 @@
  * edge keeps the bar clear of the orientation cube, which sits left of the
  * navigation rail. The 34px width and 20px icons match the reference Task Pane
  * icon strip, whose tab band runs x=0..33 with 20x20 icons; the 2px gap keeps
- * the tab pitch at about 30px, matching the reference bands. */
+ * the tab pitch at about 30px, matching the reference bands. The toggle row
+ * sits above the entries; collapsing narrows the bar to the toggle only. */
 :root[data-domain="mechanical"] .sw-taskpane {
   position: absolute;
   top: 56px;
@@ -29,6 +30,17 @@
   background: var(--mech-band);
   color: var(--mech-ink);
   pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane.is-collapsed {
+  width: 24px;
+  padding: 2px 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__button {

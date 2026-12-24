@@ -5301,6 +5301,8 @@
   "mechanical.tray.resize": "调整管理器宽度",
   "mechanical.headsup.label": "视图工具栏",
   "mechanical.breadcrumbs.label": "选择面包屑",
+  "mechanical.taskpane.collapse": "折叠任务窗格",
+  "mechanical.taskpane.expand": "展开任务窗格",
   "mechanical.taskpane.label": "任务窗格",
   "mechanical.status.editing_part": "编辑零件",
   "mechanical.panel.body_folder": "实体",

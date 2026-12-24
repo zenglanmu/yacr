@@ -1,8 +1,9 @@
-// The mechanical Task Pane: six real entries, their active state from the
+// The mechanical Task Pane: eight real entries, their active state from the
 // shared manager store (action entries are never active), the real
 // store/shell actions (no command vocabulary), gating, the one Workspace mount,
-// the scoped stylesheet and the bilingual labels. The pure model is imported
-// and executed; component/stylesheet contracts read the shipped source.
+// the session-local collapse toggle, the scoped stylesheet and the bilingual
+// labels. The pure model is imported and executed; component/stylesheet
+// contracts read the shipped source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -50,7 +51,7 @@ function scopedRules(css) {
   return out;
 }
 
-test('the bar lists the six real entries with existing catalog labels', () => {
+test('the bar lists the eight real entries with existing catalog labels', () => {
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.map(entry => [entry.id, entry.kind, entry.labelKey]),
     [
@@ -60,13 +61,15 @@ test('the bar lists the six real entries with existing catalog labels', () => {
       ['parameters', 'action', 'parameters.open'],
       ['fileinfo', 'action', 'fileinfo.title'],
       ['options', 'action', 'file.options'],
+      ['action_recorder', 'action', 'recorder.title'],
+      ['diagnostics', 'action', 'diagnostics.open'],
     ],
   );
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.icon),
-    ['drawing', 'palette', 'properties', 'properties', 'info', 'settings'],
+    ['drawing', 'palette', 'properties', 'properties', 'info', 'settings', 'record', 'diagnostics'],
   );
-  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 6, 'ids are unique');
+  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 8, 'ids are unique');
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN is missing ${entry.labelKey}`);
     assert.equal(typeof en[entry.labelKey], 'string', `en is missing ${entry.labelKey}`);
@@ -87,7 +90,7 @@ test('active state is derived only from the manager store', () => {
   const actionEntries = MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action');
   assert.deepEqual(
     actionEntries.map(entry => entry.id),
-    ['parameters', 'fileinfo', 'options'],
+    ['parameters', 'fileinfo', 'options', 'action_recorder', 'diagnostics'],
   );
   for (const entry of actionEntries) {
     for (const manager of [
@@ -168,6 +171,29 @@ test('parameters and options forward only their shared shell actions', () => {
   resetDomainStore();
 });
 
+test('the action recorder and diagnostics forward only their shared shell actions', () => {
+  const initial = mechanicalManagerSnapshot().active;
+  resetDomainStore();
+  setTrayHidden(true);
+  assert.equal(trayHidden(), true, 'precondition: the tray is hidden');
+  const actions = [];
+  for (const [id, expected] of [
+    ['action_recorder', SHELL_ACTIONS.actionRecorder],
+    ['diagnostics', SHELL_ACTIONS.diagnostics],
+  ]) {
+    runTaskPaneEntry(id, { runAction: action => { actions.push(action); } });
+    assert.equal(mechanicalManagerSnapshot().active, initial, `${id} leaves the manager strip alone`);
+    assert.equal(trayHidden(), true, `${id} leaves the tray visibility alone`);
+    assert.equal(focusedTrayPanel(), null, `${id} opens no named tray panel`);
+    assert.equal(actions.at(-1), expected, `${id} forwards its shared shell action`);
+  }
+  assert.deepEqual(actions, [SHELL_ACTIONS.actionRecorder, SHELL_ACTIONS.diagnostics]);
+  assert.equal(SHELL_ACTIONS.actionRecorder, 'actionRecorder');
+  assert.equal(SHELL_ACTIONS.diagnostics, 'diagnostics');
+  setMechanicalManager(initial);
+  resetDomainStore();
+});
+
 test('the model uses the shared store transitions and no command or IPC surface', async () => {
   const model = await readModule(MODEL);
   assert.ok(model.includes("import { SHELL_ACTIONS } from '../../ribbon/actions.ts';"));
@@ -176,6 +202,8 @@ test('the model uses the shared store transitions and no command or IPC surface'
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.parameters);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.fileinfo);'));
   assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.options);'));
+  assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.actionRecorder);'));
+  assert.ok(model.includes('shell.runAction(SHELL_ACTIONS.diagnostics);'));
   for (const banned of [
     "'cad_command'",
     '"cad_command"',
@@ -219,6 +247,18 @@ test('the component reads catalog labels and the manager store behind the deskto
   assert.ok(component.includes("entry.kind === 'manager' ? active === entry.id : undefined"));
   assert.ok(component.includes('is-active'));
   assert.ok(component.includes('aria-pressed={pressed}'));
+  // Session-local collapse: a real toggle button with shared catalog labels,
+  // an expanded state and a collapsed class that hides the eight entries.
+  assert.ok(component.includes("import { useState, useSyncExternalStore } from 'react';"));
+  assert.ok(component.includes('const [collapsed, setCollapsed] = useState(false);'));
+  assert.ok(component.includes("collapsed ? 'is-collapsed' : ''"));
+  assert.ok(component.includes("t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')"));
+  assert.ok(component.includes('aria-expanded={!collapsed}'));
+  assert.ok(component.includes("name={collapsed ? 'chevronRight' : 'chevronLeft'}"));
+  assert.ok(component.includes('sw-taskpane__toggle'));
+  assert.ok(component.includes('onClick={() => setCollapsed(open => !open)}'));
+  assert.ok(component.includes('{!collapsed && ('));
+  assert.ok(component.includes('sw-taskpane__entries'));
   // Gating.
   const gate = component.slice(
     component.search(/if \(\s*renderedDomain/),
@@ -237,6 +277,8 @@ test('the component reads catalog labels and the manager store behind the deskto
   const hook = component.indexOf('useSyncExternalStore(');
   const early = component.search(/if \(\s*renderedDomain/);
   assert.ok(hook > 0 && early > hook, 'the store hook is called unconditionally first');
+  const stateHook = component.indexOf('useState(false)');
+  assert.ok(stateHook > 0 && early > stateHook, 'the collapse state hook is unconditional too');
   // Real buttons with focus and a click path; no command/IPC/storage.
   assert.ok(component.includes('<button'));
   assert.ok(component.includes('{MECHANICAL_TASKPANE_ENTRIES.map(entry => {'));
@@ -308,6 +350,14 @@ test('the stylesheet is mechanical-scoped, edge-positioned and pointer-safe', as
   assert.ok(clean.includes('outline: 1px solid var(--focus);'));
   const active = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__button.is-active`);
   assert.ok(active, 'the active state is styled');
+  const collapsed = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane.is-collapsed`);
+  assert.ok(collapsed, 'the collapsed bar rule exists');
+  assert.ok(collapsed.body.includes('width: 24px;'), 'the collapsed bar leaves only the toggle');
+  const entries = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane__entries`);
+  assert.ok(entries, 'the entries wrapper rule exists');
+  assert.ok(entries.body.includes('display: flex;'));
+  assert.ok(entries.body.includes('flex-direction: column;'));
+  assert.ok(entries.body.includes('gap: 2px;'));
   // Self-contained: no brand, external asset, working note or shared geometry.
   assert.doesNotMatch(
     clean,
@@ -321,15 +371,23 @@ test('the stylesheet is mechanical-scoped, edge-positioned and pointer-safe', as
   assert.ok(!clean.includes('--navrail-w'), 'the overlay never takes the navigation column');
 });
 
-test('both catalogs carry only the existing Task Pane labels', async () => {
+test('both catalogs carry the Task Pane labels and the two new collapse keys', async () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(zh['mechanical.taskpane.label'], '任务窗格');
   assert.equal(en['mechanical.taskpane.label'], 'Task pane');
+  assert.equal(zh['mechanical.taskpane.collapse'], '折叠任务窗格');
+  assert.equal(en['mechanical.taskpane.collapse'], 'Collapse task pane');
+  assert.equal(zh['mechanical.taskpane.expand'], '展开任务窗格');
+  assert.equal(en['mechanical.taskpane.expand'], 'Expand task pane');
   for (const catalog of [zh, en]) {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
-      ['mechanical.taskpane.label'],
-      'the Task Pane adds only the shared aria label',
+      [
+        'mechanical.taskpane.collapse',
+        'mechanical.taskpane.expand',
+        'mechanical.taskpane.label',
+      ],
+      'the Task Pane adds only the shared aria label and the collapse toggle labels',
     );
   }
   for (const key of [
@@ -339,6 +397,8 @@ test('both catalogs carry only the existing Task Pane labels', async () => {
     'parameters.open',
     'fileinfo.title',
     'file.options',
+    'recorder.title',
+    'diagnostics.open',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
@@ -347,6 +407,10 @@ test('both catalogs carry only the existing Task Pane labels', async () => {
   assert.equal(en['parameters.open'], 'Parameters Manager');
   assert.equal(zh['file.options'], '选项');
   assert.equal(en['file.options'], 'Options');
+  assert.equal(zh['recorder.title'], '动作录制器');
+  assert.equal(en['recorder.title'], 'Action Recorder');
+  assert.equal(zh['diagnostics.open'], '诊断');
+  assert.equal(en['diagnostics.open'], 'Diagnostics');
 });
 
 test('the new files stay within the code-file size gate', async () => {
