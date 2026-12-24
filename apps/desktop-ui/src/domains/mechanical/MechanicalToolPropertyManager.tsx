@@ -4,11 +4,15 @@
 // shared tool-label catalog, the shared step prompt when that tool has one, its
 // real captured point count (or the host's open-ended flag), and every real
 // typed parameter through the same controls and shell channel as the status
-// bar. Nothing is mirrored locally and no command or IPC is added here. A tool
-// without projected parameters still names itself and its step; a missing or
-// malformed tool renders nothing so the PropertyManager falls back to the
-// shared EntityInfo body.
+// bar. The header's check/cancel pair is the same real `CONFIRM`/`CANCEL`
+// submit funnel as the Confirmation Corner and Enter/Escape: it keeps no local
+// end state — the host's next `cad_status.tool` closes the panel. Nothing is
+// mirrored locally and no command or IPC is added here. A tool without
+// projected parameters still names itself and its step; a missing or malformed
+// tool renders nothing so the PropertyManager falls back to the shared
+// EntityInfo body.
 import React from 'react';
+import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { toolStepPromptKey } from '../../cad/cad.ts';
 import { toolLabelKey } from '../../commands/commands.ts';
@@ -45,6 +49,26 @@ export function MechanicalToolPropertyManager() {
     <section className="mechanical-tool-property" aria-label={t('mechanical.panel.properties')}>
       <div className="mechanical-tool-property__header">
         <span className="mechanical-tool-property__title" title={t(toolNameKey)}>{t(toolNameKey)}</span>
+        <div className="mechanical-tool-property__actions">
+          <button
+            type="button"
+            className="mechanical-tool-property__action mechanical-tool-property__confirm"
+            title={t('tool.prompt.confirm')}
+            aria-label={t('tool.prompt.confirm')}
+            onClick={() => { void shell.submitCommand('CONFIRM'); }}
+          >
+            <Icon name="check" size={14} />
+          </button>
+          <button
+            type="button"
+            className="mechanical-tool-property__action mechanical-tool-property__cancel"
+            title={t('tool.prompt.cancel')}
+            aria-label={t('tool.prompt.cancel')}
+            onClick={() => { void shell.submitCommand('CANCEL'); }}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
       </div>
       {stepKey === null ? null : (
         <p className="mechanical-tool-property__step">{t(stepKey)}</p>

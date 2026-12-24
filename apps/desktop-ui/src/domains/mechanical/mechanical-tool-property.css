@@ -2,8 +2,9 @@
  *
  * Every rule stays inside the mechanical application domain so the shared
  * status-bar controls keep their existing look elsewhere. The header names the
- * running tool; the rows lay the shared parameter controls out in the narrow
- * manager column without replacing them. */
+ * running tool with the green confirm check and red cancel cross on the right
+ * (same tokens as the feature-edit header); the rows lay the shared parameter
+ * controls out in the narrow manager column without replacing them. */
 
 :root[data-domain="mechanical"] .mechanical-tool-property {
   display: flex;
@@ -15,6 +16,7 @@
 :root[data-domain="mechanical"] .mechanical-tool-property__header {
   display: flex;
   align-items: center;
+  gap: 6px;
   min-height: 24px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--line-soft);
@@ -29,6 +31,49 @@
   color: var(--text);
   font-size: 12px;
   font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__action:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__action:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__confirm {
+  color: var(--ok);
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__cancel {
+  color: var(--danger);
+}
+
+:root[data-domain="mechanical"] .mechanical-tool-property__confirm:hover:not(:disabled),
+:root[data-domain="mechanical"] .mechanical-tool-property__cancel:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 :root[data-domain="mechanical"] .mechanical-tool-property__step {

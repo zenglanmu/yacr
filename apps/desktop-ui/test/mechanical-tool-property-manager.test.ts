@@ -85,7 +85,70 @@ test('the active-tool panel returns nothing without a real tool', async () => {
   assert.match(component, /import \{ activeToolForPropertyManager \} from '\.\/tool-manager-transition\.ts';/);
   assert.match(component, /const tool = activeToolForPropertyManager\(shell\.status\?\.tool \?\? null\);/);
   assert.match(component, /if \(tool === null\) return null;/);
+  const guard = component.indexOf('if (tool === null) return null;');
+  const header = component.indexOf('className="mechanical-tool-property__header"');
+  assert.ok(guard > 0 && header > guard, 'no tool returns before the header and its buttons render');
   assert.doesNotMatch(component, /return <EntityInfoBody/, 'the PropertyManager owns the EntityInfo fallback');
+});
+
+test('the header carries real confirm and cancel buttons through shell.submitCommand', async () => {
+  const component = await readModule(COMPONENT);
+  const clean = stripComments(component).replace(/\/\/[^\n]*/g, '');
+
+  assert.match(component, /import \{ Icon \} from '\.\.\/\.\.\/icons\.tsx';/);
+  assert.match(
+    component,
+    /title=\{t\(toolNameKey\)\}>\{t\(toolNameKey\)\}<\/span>\s*<div className="mechanical-tool-property__actions">/,
+    'the action pair sits beside the tool title in the header',
+  );
+  assert.match(
+    component,
+    /className="mechanical-tool-property__action mechanical-tool-property__confirm"/,
+  );
+  assert.match(
+    component,
+    /className="mechanical-tool-property__action mechanical-tool-property__cancel"/,
+  );
+  assert.match(component, /<Icon name="check" size=\{14\} \/>/);
+  assert.match(component, /<Icon name="close" size=\{14\} \/>/);
+  assert.match(
+    component,
+    /title=\{t\('tool\.prompt\.confirm'\)\}\s*aria-label=\{t\('tool\.prompt\.confirm'\)\}\s*onClick=\{\(\) => \{ void shell\.submitCommand\('CONFIRM'\); \}\}/,
+  );
+  assert.match(
+    component,
+    /title=\{t\('tool\.prompt\.cancel'\)\}\s*aria-label=\{t\('tool\.prompt\.cancel'\)\}\s*onClick=\{\(\) => \{ void shell\.submitCommand\('CANCEL'\); \}\}/,
+  );
+
+  const header = component.indexOf('className="mechanical-tool-property__header"');
+  const actions = component.indexOf('className="mechanical-tool-property__actions"');
+  const confirm = component.indexOf('mechanical-tool-property__confirm');
+  const cancel = component.indexOf('mechanical-tool-property__cancel');
+  const step = component.indexOf('className="mechanical-tool-property__step"');
+  assert.ok(header > 0 && actions > header, 'the actions live in the header');
+  assert.ok(confirm > actions && cancel > confirm, 'confirm comes before cancel');
+  assert.ok(step > cancel, 'the buttons stay above the step prompt');
+
+  assert.deepEqual(
+    [...clean.matchAll(/shell\.submitCommand\('([^']+)'\)/g)].map(match => match[1]),
+    ['CONFIRM', 'CANCEL'],
+    'the only submitted selectors are the existing CONFIRM and CANCEL',
+  );
+  assert.equal(
+    clean.match(/shell\.submitCommand\(/g)?.length ?? 0,
+    2,
+    'no other command is submitted from this panel',
+  );
+  assert.equal((clean.match(/'CONFIRM'/g) ?? []).length, 1);
+  assert.equal((clean.match(/'CANCEL'/g) ?? []).length, 1);
+
+  assert.doesNotMatch(clean, /feature-edit|submitFeatureEdit|cancelFeatureEdit|updateFeatureEdit/);
+  assert.doesNotMatch(component, /useState|useEffect|useReducer|useRef/);
+  assert.doesNotMatch(clean, /shell\.status\s*=|shell\.status\?\.tool\s*=|setStatus|setTool|clearTool/);
+  assert.doesNotMatch(clean, /\bdisabled=|\baria-busy=/, 'both buttons stay clickable without guessing state');
+  assert.doesNotMatch(clean, /'cad_[a-z_]+'|@tauri-apps|localStorage|sessionStorage|indexedDB/);
+  assert.doesNotMatch(clean, /\b(invoke|fetch|XMLHttpRequest)\b/);
+  assert.doesNotMatch(component, /[\u4e00-\u9fff]/);
 });
 
 test('the panel shows the real tool name, step, point count and existing Enter/Esc prompts', async () => {
@@ -368,9 +431,42 @@ test('the active-tool stylesheet is mechanical-scoped and self-contained', async
   }
 
   blockFor(css, `${SCOPE} .mechanical-tool-property`);
+  blockFor(css, `${SCOPE} .mechanical-tool-property__header`);
+  blockFor(css, `${SCOPE} .mechanical-tool-property__title`);
+  blockFor(css, `${SCOPE} .mechanical-tool-property__actions`);
+  blockFor(css, `${SCOPE} .mechanical-tool-property__action`);
+  blockFor(css, `${SCOPE} .mechanical-tool-property__confirm`);
+  blockFor(css, `${SCOPE} .mechanical-tool-property__cancel`);
   blockFor(css, `${SCOPE} .mechanical-tool-property__rows`);
   blockFor(css, `${SCOPE} .mechanical-tool-property__row`);
   blockFor(css, `${SCOPE} .mechanical-tool-property__prompts`);
+  const headerBody = blockFor(css, `${SCOPE} .mechanical-tool-property__header`);
+  assert.match(headerBody, /display:\s*flex/);
+  assert.match(headerBody, /align-items:\s*center/);
+  assert.match(headerBody, /gap:\s*6px/);
+  const titleBody = blockFor(css, `${SCOPE} .mechanical-tool-property__title`);
+  assert.match(titleBody, /flex:\s*1 1 auto/);
+  assert.match(titleBody, /min-width:\s*0/);
+  const actionBody = blockFor(css, `${SCOPE} .mechanical-tool-property__action`);
+  assert.match(actionBody, /width:\s*24px/);
+  assert.match(actionBody, /height:\s*24px/);
+  assert.match(actionBody, /border:\s*0/);
+  assert.match(actionBody, /background:\s*transparent/);
+  assert.match(blockFor(css, `${SCOPE} .mechanical-tool-property__confirm`), /color:\s*var\(--ok\)/);
+  assert.match(blockFor(css, `${SCOPE} .mechanical-tool-property__cancel`), /color:\s*var\(--danger\)/);
+  assert.match(
+    blockFor(css, `${SCOPE} .mechanical-tool-property__action:focus-visible`),
+    /outline:\s*1px solid var\(--focus\)/,
+  );
+  assert.match(
+    blockFor(css, `${SCOPE} .mechanical-tool-property__action:disabled`),
+    /opacity:\s*0\.45/,
+  );
+  const hover = scopedRules(css).find(rule =>
+    rule.selector.includes('.mechanical-tool-property__confirm:hover:not(:disabled)') &&
+    rule.selector.includes('.mechanical-tool-property__cancel:hover:not(:disabled)'));
+  assert.ok(hover, 'confirm and cancel share the scoped hover rule');
+  assert.match(hover.body, /background:\s*var\(--hover\)/);
   const clean = stripComments(css);
   assert.ok(!/^\s*:root\s*\{/m.test(clean), 'no bare root block');
   assert.doesNotMatch(clean, /@(media|supports|import|font-face|keyframes|layer)\b/);
