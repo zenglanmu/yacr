@@ -1,32 +1,32 @@
 {
-  "release": "v0.1.26",
+  "release": "v0.1.27",
   "cdnBase": null,
-  "githubBase": "https://github.com/zenglanmu/yacr/releases/download/v0.1.26/",
+  "githubBase": "https://github.com/zenglanmu/yacr/releases/download/v0.1.27/",
   "assets": {
     "linux": {
-      "file": "yacr-0.1.26-linux-x86_64.flatpak",
-      "size": 147484624,
-      "sha256": "8f7d44baf2c53ce8184ad345e2c0ac8ded62a47358067a5a315bc83b6ede87ba"
+      "file": "yacr-0.1.27-linux-x86_64.flatpak",
+      "size": 146950712,
+      "sha256": "26b7d12f09212368d2b77eb2ab9b6a559833bab4a203ff9f2d5ee5ce7fd48d66"
     },
     "windows": {
-      "file": "yacr-0.1.26-windows-x86_64.zip",
-      "size": 133696113,
-      "sha256": "a9f9d60483788f325690de2df73ad67c56f8cf35447a45891b842aff24332484"
+      "file": "yacr-0.1.27-windows-x86_64.zip",
+      "size": 133697064,
+      "sha256": "27208484c64f6b557323105e9959af572bb743b24832d163511e7011233eb319"
     },
     "macos": {
-      "file": "yacr-0.1.26-macos-universal.tar.gz",
-      "size": 198937028,
-      "sha256": "e64445f7774dc8cc92c33388f75a88f2b67efda6d4281eeb2419da810de51ac2"
+      "file": "yacr-0.1.27-macos-universal.tar.gz",
+      "size": 198953800,
+      "sha256": "ca82640be95306f1c27d7e4d2fc87301248da8025d595de685e1c8bcf749844e"
     },
     "android": {
       "file": "app-universal-release.apk",
-      "size": 145660171,
-      "sha256": "40aaa87fbcb7ae7ae5e15b3feb2612837f1a13f1d4651d10d0ba1c59bf4a882d"
+      "size": 145668363,
+      "sha256": "65e2c89937b09c6a33f6c951bab10588f6b03788289f102b7bc35f8dd94e9df0"
     },
     "ios": {
-      "file": "Yacr-0.1.26-ios-release-unsigned.ipa",
-      "size": 86782600,
-      "sha256": "45dadfb7fe7d4c4d26c0b056cd1bd9e6da1878ccd2a6f95b0d088f0f745692d7"
+      "file": "Yacr-0.1.27-ios-release-unsigned.ipa",
+      "size": 86787359,
+      "sha256": "fbb2a3c901de6a7e1b64612e65d499c64b62c8a17529a52d49426c4298e4d823"
     }
   }
 }
