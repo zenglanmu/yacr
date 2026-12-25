@@ -408,14 +408,36 @@ test('the mechanical Help menu adds Search commands, keeps Help Center and About
   assert.ok(shellValue.includes(
     "import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';",
   ));
-  assert.ok(shellValue.includes("else if (action === 'conceptSearch') focusInfoCenterSearch();"));
-  const searchBranch = shellValue.slice(
-    shellValue.indexOf("else if (action === 'conceptSearch')"),
-    shellValue.indexOf("else if (action === 'conceptSearch')") + 80,
+  const searchStart = shellValue.indexOf("else if (action === 'conceptSearch')");
+  const searchEnd = shellValue.indexOf('// Suspend the CAD pointer lane', searchStart);
+  assert.ok(searchStart > 0 && searchEnd > searchStart, 'the conceptSearch branch exists');
+  const searchBranch = shellValue.slice(searchStart, searchEnd);
+  assert.ok(searchBranch.includes('focusInfoCenterSearch();'),
+    'the search action focuses InfoCenter immediately');
+  assert.ok(searchBranch.includes('setTimeout(() => { focusInfoCenterSearch(); }, 0);'),
+    'it focuses again after RibbonMenuBar closeAll(true) restores focus to the trigger');
+  assert.equal(
+    (searchBranch.match(/focusInfoCenterSearch\(\)/g) ?? []).length,
+    2,
+    'only the immediate and the deferred focus calls exist',
   );
-  assert.ok(searchBranch.includes('focusInfoCenterSearch();'));
   assert.equal(searchBranch.includes('helpCenter'), false,
     'Search commands focuses InfoCenter and never opens the Help Center');
+  for (const forbidden of [
+    'invoke(',
+    "'cad_command'",
+    'submitCommand',
+    'runCommand',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+  ]) {
+    assert.equal(
+      searchBranch.includes(forbidden),
+      false,
+      `Search commands must not reference ${forbidden}`,
+    );
+  }
   const infoCenter = await readModule('components/InfoCenter.tsx');
   assert.ok(infoCenter.includes('export function focusInfoCenterSearch(): boolean'));
   assert.ok(infoCenter.includes('input.focus();'));

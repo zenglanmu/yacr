@@ -348,7 +348,13 @@ export function buildShellValue({
       else if (action === 'conceptExtensionManager') openOptionsDialog(requestOpenPopup, 'plugins');
       // The Getting Started top bar's Search button reuses the title-bar
       // InfoCenter field: focus and select it, or no-op when it is absent.
-      else if (action === 'conceptSearch') focusInfoCenterSearch();
+      else if (action === 'conceptSearch') {
+        focusInfoCenterSearch();
+        // RibbonMenuBar's activateRow closes the menu after runAction with
+        // closeAll(true), which returns focus to the menu trigger. Focus the
+        // InfoCenter field again once that close has run, in the next task.
+        setTimeout(() => { focusInfoCenterSearch(); }, 0);
+      }
     },
     // Suspend the CAD pointer lane while chrome (command line) owns the keyboard.
     // This is the **textFocus** reason only: a blur clears it and leaves a
