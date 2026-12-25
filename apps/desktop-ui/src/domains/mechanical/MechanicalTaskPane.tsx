@@ -46,6 +46,7 @@ import { DiagnosticsPalette } from '../../components/DiagnosticsPalette.tsx';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
   runTaskPaneEntry,
+  taskPaneEntry,
   taskPaneClick,
 } from './taskpane.ts';
 import type { TaskPaneEntry } from './taskpane.ts';
@@ -57,7 +58,6 @@ import {
 } from './taskpane-ui-store.ts';
 import {
   subscribeTaskPaneTabs,
-  taskPaneTabVisible,
   taskPaneTabsSnapshot,
 } from './taskpane-tabs-store.ts';
 import { TaskPaneTabsDialog } from './TaskPaneTabsDialog.tsx';
@@ -102,7 +102,7 @@ export function MechanicalTaskPane() {
   );
   // Tab visibility is a second chrome-local session store; the subscription
   // re-renders the rail as soon as the Customize dialog toggles an entry.
-  useSyncExternalStore(
+  const tabs = useSyncExternalStore(
     subscribeTaskPaneTabs,
     taskPaneTabsSnapshot,
     taskPaneTabsSnapshot,
@@ -134,8 +134,14 @@ export function MechanicalTaskPane() {
     : MECHANICAL_TASKPANE_ENTRIES.find(
       entry => entry.kind === 'content'
         && entry.content === openContent
-        && taskPaneTabVisible(entry.id),
+        && !tabs.hiddenIds.has(entry.id),
     ) ?? null;
+  // The rail follows the persisted order: hidden entries are filtered out but
+  // keep their places in the stored order, so showing one again restores it at
+  // the same position.
+  const railEntries = tabs.orderIds
+    .filter(id => !tabs.hiddenIds.has(id))
+    .map(id => taskPaneEntry(id));
   const onEntryClick = (entry: TaskPaneEntry) => {
     const outcome = taskPaneClick(openContent, entry.id);
     setOpenContent(outcome.content);
@@ -168,27 +174,25 @@ export function MechanicalTaskPane() {
         </button>
         {!collapsed && (
           <div className="sw-taskpane__entries">
-            {MECHANICAL_TASKPANE_ENTRIES
-              .filter(entry => taskPaneTabVisible(entry.id))
-              .map(entry => {
-                const pressed = entry.kind === 'content'
-                  ? openContent === entry.content
-                  : undefined;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
-                    title={t(entry.labelKey)}
-                    aria-label={t(entry.labelKey)}
-                    aria-pressed={pressed}
-                    onClick={() => onEntryClick(entry)}
-                    onContextMenu={openCustomizeMenu}
-                  >
-                    <Icon name={entry.icon} size={18} />
-                  </button>
-                );
-              })}
+            {railEntries.map(entry => {
+              const pressed = entry.kind === 'content'
+                ? openContent === entry.content
+                : undefined;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
+                  title={t(entry.labelKey)}
+                  aria-label={t(entry.labelKey)}
+                  aria-pressed={pressed}
+                  onClick={() => onEntryClick(entry)}
+                  onContextMenu={openCustomizeMenu}
+                >
+                  <Icon name={entry.icon} size={18} />
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

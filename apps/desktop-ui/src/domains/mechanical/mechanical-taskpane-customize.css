@@ -75,6 +75,7 @@
 }
 
 :root[data-domain="mechanical"] .sw-taskpane-customize__row {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 24px;
@@ -83,10 +84,43 @@
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
+  cursor: grab;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane-customize__row:hover {
   background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__row:active,
+:root[data-domain="mechanical"] .sw-taskpane-customize__row.is-dragging {
+  cursor: grabbing;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__row.is-dragging {
+  opacity: .55;
+}
+
+/* The drop indicator sits on the edge the dragged tab will land on: above the
+ * target row for a drop in its upper half, below it for the lower half. It is
+ * decorative and never intercepts the pointer. */
+:root[data-domain="mechanical"] .sw-taskpane-customize__row.is-drop-before::before,
+:root[data-domain="mechanical"] .sw-taskpane-customize__row.is-drop-after::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--focus);
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__row.is-drop-before::before {
+  top: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__row.is-drop-after::before {
+  bottom: -1px;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane-customize__check {
@@ -95,7 +129,7 @@
   gap: 6px;
   width: 100%;
   min-height: 24px;
-  cursor: pointer;
+  cursor: grab;
   user-select: none;
 }
 
