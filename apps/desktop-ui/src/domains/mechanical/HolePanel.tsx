@@ -1,7 +1,8 @@
 // The mechanical simple vertical Hole tray panel.
 //
-// `HOLE <x> <y> <diameter> <depth|THROUGH>` is an already-typed host command:
-// it cuts one vertical cylinder from the selected body's top bound along -Z.
+// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]` is an
+// already-typed host command: it cuts one vertical cylinder from the selected
+// body's top bound along -Z, preceded by an optional counterbore cylinder.
 // This panel only builds the line through `holeCommand` and dispatches it on
 // the one `cad_command` funnel. A host refusal is shown verbatim; an unusable
 // input is named locally before IPC. This slice is a simple vertical hole, not
@@ -30,15 +31,23 @@ export function HolePanel() {
   const [diameter, setDiameter] = useState('10');
   const [depth, setDepth] = useState('10');
   const [through, setThrough] = useState(false);
+  const [counterbore, setCounterbore] = useState(false);
+  const [counterboreDiameter, setCounterboreDiameter] = useState('');
+  const [counterboreDepth, setCounterboreDepth] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const command = holeCommand(x, y, diameter, depth, through);
+  const baseCommand = holeCommand(x, y, diameter, depth, through);
+  const command = holeCommand(
+    x, y, diameter, depth, through,
+    counterbore ? { diameter: counterboreDiameter, depth: counterboreDepth } : null,
+  );
   const blank = command === null;
+  const invalidKey = baseCommand === null ? 'hole.invalid' : 'hole.invalid.cbore';
 
   const run = async () => {
     setError('');
     if (command === null) {
-      setError(t('hole.invalid'));
+      setError(t(invalidKey));
       return;
     }
     setBusy(true);
@@ -85,8 +94,32 @@ export function HolePanel() {
         <input type="checkbox" checked={through} onChange={event => setThrough(event.currentTarget.checked)} />
         <span>{t('hole.through')}</span>
       </label>
+      <label className="drawing-fields__field">
+        <input type="checkbox" checked={counterbore} onChange={event => setCounterbore(event.currentTarget.checked)} />
+        <span>{t('hole.counterbore')}</span>
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('hole.counterbore_diameter')}</span>
+        <input
+          type="number"
+          step="any"
+          value={counterboreDiameter}
+          disabled={!counterbore}
+          onChange={event => setCounterboreDiameter(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('hole.counterbore_depth')}</span>
+        <input
+          type="number"
+          step="any"
+          value={counterboreDepth}
+          disabled={!counterbore}
+          onChange={event => setCounterboreDepth(event.currentTarget.value)}
+        />
+      </label>
 
-      {blank ? <p className="concept-panel__hint">{t('hole.invalid')}</p> : null}
+      {blank ? <p className="concept-panel__hint">{t(invalidKey)}</p> : null}
       <button
         type="button"
         className="assembly-mates__apply-button"

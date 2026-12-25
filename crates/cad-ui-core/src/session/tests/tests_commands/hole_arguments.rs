@@ -1,7 +1,7 @@
 //! Typed-argument contracts for the simple vertical `HOLE` command.
 
 use super::super::super::*;
-use cad_app::{CommandId, ExtendedCommandId, HoleInput};
+use cad_app::{CommandId, ExtendedCommandId, HoleCounterbore, HoleInput};
 
 use crate::session::commands::{
     parse_hole_argument, ARGUMENT_SELECTORS, HOLE_MAX_DEPTH, HOLE_SELECTOR,
@@ -32,6 +32,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             y: 2.0,
             diameter: 10.0,
             depth: Some(5.0),
+            counterbore: None,
         })
     );
     assert_eq!(
@@ -41,6 +42,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             y: 2.25,
             diameter: 0.5,
             depth: None,
+            counterbore: None,
         })
     );
     assert_eq!(
@@ -50,6 +52,50 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             y: 0.0,
             diameter: 4.0,
             depth: None,
+            counterbore: None,
+        })
+    );
+}
+
+#[test]
+fn hole_argument_takes_an_optional_trailing_counterbore() {
+    assert_eq!(
+        parse_hole_argument("1 2 10 5 CBORE 16 2"),
+        Ok(HoleInput {
+            x: 1.0,
+            y: 2.0,
+            diameter: 10.0,
+            depth: Some(5.0),
+            counterbore: Some(HoleCounterbore {
+                diameter: 16.0,
+                depth: 2.0,
+            }),
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("0 0 4 through cbore 8 1.5"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 4.0,
+            depth: None,
+            counterbore: Some(HoleCounterbore {
+                diameter: 8.0,
+                depth: 1.5,
+            }),
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("1 2 10 5 CbOrE 16 2"),
+        Ok(HoleInput {
+            x: 1.0,
+            y: 2.0,
+            diameter: 10.0,
+            depth: Some(5.0),
+            counterbore: Some(HoleCounterbore {
+                diameter: 16.0,
+                depth: 2.0,
+            }),
         })
     );
 }
@@ -60,6 +106,10 @@ fn hole_argument_refuses_missing_extra_and_non_positive_tokens_by_name() {
         ("", "hole.invalid_payload"),
         ("1 2 10", "hole.invalid_payload"),
         ("1 2 10 5 6", "hole.invalid_payload"),
+        ("1 2 10 5 CBORE", "hole.invalid_payload"),
+        ("1 2 10 5 CBORE 16", "hole.invalid_payload"),
+        ("1 2 10 5 CBORE 16 2 3", "hole.invalid_payload"),
+        ("1 2 10 5 CSINK 16 2", "hole.invalid_payload"),
         ("1 2 10 UP", "hole.depth"),
         ("1 2 10 1e-2", "hole.depth"),
         ("x 2 10 5", "hole.coordinate"),
@@ -70,6 +120,13 @@ fn hole_argument_refuses_missing_extra_and_non_positive_tokens_by_name() {
         ("1 2 10 0", "hole.depth"),
         ("1 2 10 -3", "hole.depth"),
         ("1 2 10 1000001", "hole.depth"),
+        ("1 2 10 5 CBORE x 2", "hole.counterbore_diameter"),
+        ("1 2 10 5 CBORE 0 2", "hole.counterbore_diameter"),
+        ("1 2 10 5 CBORE -2 2", "hole.counterbore_diameter"),
+        ("1 2 10 5 CBORE 16 x", "hole.counterbore_depth"),
+        ("1 2 10 5 CBORE 16 0", "hole.counterbore_depth"),
+        ("1 2 10 5 CBORE 16 -2", "hole.counterbore_depth"),
+        ("1 2 10 5 CBORE 16 1000001", "hole.counterbore_depth"),
     ] {
         let error = parse_hole_argument(argument).expect_err(argument);
         assert!(error.starts_with(code), "{argument}: {error}");
@@ -77,4 +134,6 @@ fn hole_argument_refuses_missing_extra_and_non_positive_tokens_by_name() {
     assert_eq!(HOLE_MAX_DEPTH, 1_000_000.0);
     assert!(parse_hole_argument("1 2 10 1000000").is_ok());
     assert!(parse_hole_argument("1 2 10 1000000.0001").is_err());
+    assert!(parse_hole_argument("1 2 10 5 CBORE 16 1000000").is_ok());
+    assert!(parse_hole_argument("1 2 10 5 CBORE 16 1000000.0001").is_err());
 }

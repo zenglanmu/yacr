@@ -1,11 +1,12 @@
 // The mechanical simple vertical Hole surface contract.
 //
-// `HOLE <x> <y> <diameter> <depth|THROUGH>` is the already-typed host command.
-// The builder only refuses inputs the grammar cannot carry (non-finite centre,
-// non-positive diameter/depth); the tray row and ribbon entry are chrome-local
-// and open the panel, which owns the typed values and sends the line through
-// the one `cad_command` funnel. This is the simple vertical hole slice, not a
-// Hole Wizard.
+// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]` is the
+// already-typed host command. The builder only refuses inputs the grammar
+// cannot carry (non-finite centre, non-positive diameter/depth, non-positive
+// counterbore values); the tray row and ribbon entry are chrome-local and open
+// the panel, which owns the typed values and sends the line through the one
+// `cad_command` funnel. This is the simple vertical hole slice, not a Hole
+// Wizard.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -23,11 +24,25 @@ function physicalLines(text: string): number {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
-test('the hole line is the exact four-value typed form with depth or THROUGH', () => {
+test('the hole line is the exact four-value typed form with depth or THROUGH and optional CBORE', () => {
   assert.equal(holeCommand(0, 0, 10, 5, false), 'HOLE 0 0 10 5');
   assert.equal(holeCommand('1.5', '-2', '3.5', '0.25', false), 'HOLE 1.5 -2 3.5 0.25');
   assert.equal(holeCommand(0, 0, 10, '', true), 'HOLE 0 0 10 THROUGH');
   assert.equal(holeCommand('0', '0', '4', 'ignored', true), 'HOLE 0 0 4 THROUGH');
+  assert.equal(holeCommand(0, 0, 10, 5, false, null), 'HOLE 0 0 10 5');
+  assert.equal(holeCommand(0, 0, 10, 5, false, undefined), 'HOLE 0 0 10 5');
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }),
+    'HOLE 0 0 10 5 CBORE 16 2',
+  );
+  assert.equal(
+    holeCommand('1.5', '-2', '3.5', '0.25', false, { diameter: '6', depth: '0.1' }),
+    'HOLE 1.5 -2 3.5 0.25 CBORE 6 0.1',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, '', true, { diameter: 16, depth: 2 }),
+    'HOLE 0 0 10 THROUGH CBORE 16 2',
+  );
 });
 
 test('the hole builder refuses non-finite input and non-positive sizes', () => {
@@ -54,13 +69,39 @@ test('the hole builder refuses non-finite input and non-positive sizes', () => {
   }
 });
 
-test('the command line admits HOLE with four tokens and the THROUGH word', () => {
+test('the hole builder refuses non-finite and non-positive counterbore values', () => {
+  for (const counterbore of [
+    { diameter: 0, depth: 2 },
+    { diameter: -1, depth: 2 },
+    { diameter: NaN, depth: 2 },
+    { diameter: Infinity, depth: 2 },
+    { diameter: '', depth: 2 },
+    { diameter: 'x', depth: 2 },
+    { diameter: 16, depth: 0 },
+    { diameter: 16, depth: -2 },
+    { diameter: 16, depth: NaN },
+    { diameter: 16, depth: Infinity },
+    { diameter: 16, depth: '' },
+    { diameter: 16, depth: 'x' },
+  ]) {
+    assert.equal(
+      holeCommand(0, 0, 10, 5, false, counterbore),
+      null,
+      `${String(counterbore.diameter)},${String(counterbore.depth)}`,
+    );
+  }
+});
+
+test('the command line admits HOLE with four or seven tokens and the CBORE keyword', () => {
   const parse = ARGUMENT_COMMANDS.HOLE.parse;
   for (const admitted of [
     '1 2 10 5',
     '-1.5 2.25 0.5 THROUGH',
     '0 0 4 through',
     '0.5 0.5 2 0.25',
+    '1 2 10 5 CBORE 16 2',
+    '0 0 4 through cbore 8 1.5',
+    '-1.5 2.25 0.5 THROUGH CbOrE 2 0.25',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -75,6 +116,15 @@ test('the command line admits HOLE with four tokens and the THROUGH word', () =>
     '1 2 10 0',
     '1 2 10 -3',
     '1 2 10 UP',
+    '1 2 10 5 CBORE',
+    '1 2 10 5 CBORE 16',
+    '1 2 10 5 CBORE 16 2 3',
+    '1 2 10 5 CSINK 16 2',
+    '1 2 10 5 CBORE x 2',
+    '1 2 10 5 CBORE 16 y',
+    '1 2 10 5 CBORE 0 2',
+    '1 2 10 5 CBORE 16 0',
+    '1 2 10 5 CBORE 16 -2',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -110,13 +160,28 @@ test('the tray, action table and body dispatcher register the hole panel', async
 
 test('the panel builds the typed line through holeCommand and shows host refusals verbatim', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
-  assert.match(source, /const command = holeCommand\(x, y, diameter, depth, through\);/);
+  assert.match(
+    source,
+    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore \? \{ diameter: counterboreDiameter, depth: counterboreDepth \} : null,\s*\);/,
+    'the panel passes the optional counterbore pair only when ticked',
+  );
+  assert.match(source, /const baseCommand = holeCommand\(x, y, diameter, depth, through\);/);
+  assert.match(source, /const \[counterbore, setCounterbore\] = useState\(false\);/, 'counterbore is off by default');
+  assert.match(source, /const \[counterboreDiameter, setCounterboreDiameter\] = useState\(''\);/, 'no fabricated counterbore diameter');
+  assert.match(source, /const \[counterboreDepth, setCounterboreDepth\] = useState\(''\);/, 'no fabricated counterbore depth');
+  assert.match(source, /disabled=\{!counterbore\}/, 'the counterbore inputs are enabled only when ticked');
+  assert.match(source, /t\('hole\.counterbore'\)/);
+  assert.match(source, /t\('hole\.counterbore_diameter'\)/);
+  assert.match(source, /t\('hole\.counterbore_depth'\)/);
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one cad_command IPC');
   assert.match(source, /invoke\('cad_command', \{ command \}\)/);
   assert.match(source, /\.accepted !== true/);
   assert.match(source, /throw new Error\(refusalText\(answer, command\)\)/);
   assert.match(source, /role="alert"/);
-  assert.match(source, /t\('hole\.invalid'\)/, 'unusable input is refused locally');
+  assert.match(source, /'hole\.invalid'/, 'the base unusable input hint is refused locally');
+  assert.match(source, /'hole\.invalid\.cbore'/, 'the counterbore unusable input hint is local');
+  assert.match(source, /const invalidKey = baseCommand === null \? 'hole\.invalid' : 'hole\.invalid\.cbore';/);
+  assert.match(source, /t\(invalidKey\)/);
   assert.match(source, /disabled=\{blank \|\| busy\}/, 'the submit is gated on local validity');
   assert.doesNotMatch(source, /localStorage|sessionStorage/);
   assert.doesNotMatch(source, /<style/);
@@ -145,7 +210,11 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     'hole.diameter',
     'hole.depth',
     'hole.through',
+    'hole.counterbore',
+    'hole.counterbore_diameter',
+    'hole.counterbore_depth',
     'hole.invalid',
+    'hole.invalid.cbore',
     'hole.apply',
   ];
   for (const key of keys) {

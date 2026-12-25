@@ -1,4 +1,5 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH>`: one simple vertical hole cut.
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`: one
+//! vertical hole cut with an optional cylindrical counterbore.
 //!
 //! The first slice of a hole feature, kept deliberately narrow:
 //!
@@ -10,11 +11,17 @@
 //!   world **-Z** into the body;
 //! * `depth` is a positive finite blind depth, or `THROUGH` cuts the whole
 //!   body height plus the same through-all margin `EXTRUDECUT` uses;
+//! * an optional counterbore is a wider, shallower cylinder cut from the same
+//!   top plane **before** the main hole: `ExtrudeProfile` + `Boolean Subtract`
+//!   on the target gives an intermediate B-rep, then the main cylinder is
+//!   extruded and subtracted from that intermediate; only the final B-rep is
+//!   stored. Without a counterbore the single-cylinder call sequence is
+//!   unchanged;
 //! * the exact boolean `Subtract` replaces the target row in place (same
 //!   id/layer/space/draw order), in one transaction and one undo step.
 //!
-//! This is **not** a Hole Wizard: sketch points, face normals, counterbores,
-//! countersinks, tapped sizes and standard fastener tables are not modelled.
+//! This is **not** a Hole Wizard: sketch points, face normals, countersinks,
+//! tapped sizes and standard fastener tables are not modelled.
 //! The command records no applied feature-history row, because this slice has
 //! no rebuild evaluator for a hole (its `x`/`y`/diameter are not part of the
 //! history row's single value).
@@ -26,20 +33,130 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use cad_db::DbEntity;
-use cad_domain::{BrepCurve, Point3, SemanticGeometry};
+use cad_domain::{BrepCurve, BrepData, Point3, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
-    execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
-    MAX_EXTRUDE_DISTANCE,
+    execute_solid, BooleanOp, SolidModeler, SolidOperation, SolidOutcome, SolidProduct,
+    SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
 
+/// Extrude one circle from `top_z` along -Z and subtract it from `base`.
+///
+/// Returns the subtracted B-rep and the extrusion + subtraction diagnostics.
+/// Every stage failure keeps the stable `hole.*` / `solid.kernel_failed`
+/// refusal; the caller commits nothing unless all stages succeed.
+fn subtract_cylinder(
+    modeler: &dyn SolidModeler,
+    stamp: &TaskStamp,
+    base: &BrepData,
+    x: f64,
+    y: f64,
+    top_z: f64,
+    radius: f64,
+    distance: f64,
+) -> CadResult<(BrepData, Vec<Diagnostic>)> {
+    let profile = [BrepCurve::Circle {
+        center: Point3 { x, y, z: top_z },
+        normal: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        u_dir: Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        radius,
+    }];
+    let direction = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: -1.0,
+    };
+    let extrusion = execute_solid(
+        modeler,
+        &SolidRequest {
+            stamp: stamp.clone(),
+            operation: SolidOperation::ExtrudeProfile {
+                profile: &profile,
+                direction,
+                distance,
+            },
+        },
+        &|| false,
+    )?;
+    let (cutter, mut diagnostics) = match extrusion.outcome {
+        SolidOutcome::Success(SolidProduct::Body { brep, diagnostics }) => (brep, diagnostics),
+        SolidOutcome::Success(SolidProduct::Mass(_)) => {
+            return Err(CadError::Invariant(
+                "hole.unexpected_mass: the modeler answered an extrusion with mass properties"
+                    .into(),
+            ))
+        }
+        SolidOutcome::Unsupported { reason } => {
+            return Err(CadError::Unsupported(format!(
+                "{}: {}",
+                reason.code, reason.detail
+            )))
+        }
+        SolidOutcome::Failed { diagnostics } => {
+            return Err(CadError::Unsupported(format!(
+                "solid.kernel_failed: {}",
+                crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+            )))
+        }
+    };
+    let subtraction = execute_solid(
+        modeler,
+        &SolidRequest {
+            stamp: stamp.clone(),
+            operation: SolidOperation::Boolean {
+                op: BooleanOp::Subtract,
+                left: base,
+                right: &cutter,
+            },
+        },
+        &|| false,
+    )?;
+    let result = match subtraction.outcome {
+        SolidOutcome::Success(SolidProduct::Body {
+            brep,
+            diagnostics: extra,
+        }) => {
+            diagnostics.extend(extra);
+            brep
+        }
+        SolidOutcome::Success(SolidProduct::Mass(_)) => {
+            return Err(CadError::Invariant(
+                "hole.unexpected_mass: the modeler answered the subtract with mass properties"
+                    .into(),
+            ))
+        }
+        SolidOutcome::Unsupported { reason } => {
+            return Err(CadError::Unsupported(format!(
+                "{}: {}",
+                reason.code, reason.detail
+            )))
+        }
+        SolidOutcome::Failed { diagnostics } => {
+            return Err(CadError::Unsupported(format!(
+                "solid.kernel_failed: {}",
+                crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+            )))
+        }
+    };
+    Ok((result, diagnostics))
+}
+
 impl Application {
-    /// `HOLE <x> <y> <diameter> <depth|THROUGH>`: cut one simple vertical
-    /// cylinder from the selected body's top display bound along world -Z.
+    /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`:
+    /// cut one vertical cylinder from the selected body's top display bound
+    /// along world -Z, preceded by the optional counterbore cylinder.
     pub(crate) fn hole_selected_body(
         &mut self,
         session: &mut SessionState,
@@ -50,7 +167,8 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "hole.invalid_payload",
-                    "HOLE takes <x> <y> <diameter> <depth|THROUGH>",
+                    "HOLE takes <x> <y> <diameter> <depth|THROUGH> \
+                     [CBORE <diameter> <depth>]",
                 ))
             }
         };
@@ -81,6 +199,39 @@ impl Application {
                          {MAX_EXTRUDE_DISTANCE}, got {depth}"
                     ),
                 ));
+            }
+        }
+        if let Some(counterbore) = input.counterbore {
+            if !(counterbore.diameter.is_finite() && counterbore.diameter > input.diameter) {
+                return Err(invalid(
+                    "hole.counterbore_diameter",
+                    format!(
+                        "the counterbore diameter must be finite and larger than the hole \
+                         diameter {}, got {}",
+                        input.diameter, counterbore.diameter
+                    ),
+                ));
+            }
+            if !(counterbore.depth.is_finite()
+                && counterbore.depth > 0.0
+                && counterbore.depth <= MAX_EXTRUDE_DISTANCE)
+            {
+                return Err(invalid(
+                    "hole.counterbore_depth",
+                    format!(
+                        "the counterbore depth must be finite, positive and at most \
+                         {MAX_EXTRUDE_DISTANCE}, got {}",
+                        counterbore.depth
+                    ),
+                ));
+            }
+            if let Some(depth) = input.depth {
+                if !(counterbore.depth < depth) {
+                    return Err(invalid(
+                        "hole.counterbore_depth",
+                        "the counterbore must be shallower than the blind hole",
+                    ));
+                }
             }
         }
 
@@ -128,101 +279,34 @@ impl Application {
             ));
         }
 
-        let profile = [BrepCurve::Circle {
-            center: Point3 {
-                x: input.x,
-                y: input.y,
-                z: top_z,
-            },
-            normal: Point3 {
-                x: 0.0,
-                y: 0.0,
-                z: 1.0,
-            },
-            u_dir: Point3 {
-                x: 1.0,
-                y: 0.0,
-                z: 0.0,
-            },
-            radius: input.diameter * 0.5,
-        }];
-        let direction = Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: -1.0,
+        let stamp = TaskStamp::new(command.document, session.generation);
+        let (mut diagnostics, base) = match input.counterbore {
+            Some(counterbore) => {
+                let (intermediate, diagnostics) = subtract_cylinder(
+                    modeler.as_ref(),
+                    &stamp,
+                    &target.brep,
+                    input.x,
+                    input.y,
+                    top_z,
+                    counterbore.diameter * 0.5,
+                    counterbore.depth,
+                )?;
+                (diagnostics, intermediate)
+            }
+            None => (Vec::new(), target.brep.clone()),
         };
-        let extrusion = execute_solid(
+        let (result, main_diagnostics) = subtract_cylinder(
             modeler.as_ref(),
-            &SolidRequest {
-                stamp: TaskStamp::new(command.document, session.generation),
-                operation: SolidOperation::ExtrudeProfile {
-                    profile: &profile,
-                    direction,
-                    distance,
-                },
-            },
-            &|| false,
+            &stamp,
+            &base,
+            input.x,
+            input.y,
+            top_z,
+            input.diameter * 0.5,
+            distance,
         )?;
-        let (cutter, mut diagnostics) = match extrusion.outcome {
-            SolidOutcome::Success(SolidProduct::Body { brep, diagnostics }) => (brep, diagnostics),
-            SolidOutcome::Success(SolidProduct::Mass(_)) => {
-                return Err(CadError::Invariant(
-                    "hole.unexpected_mass: the modeler answered an extrusion with mass properties"
-                        .into(),
-                ))
-            }
-            SolidOutcome::Unsupported { reason } => {
-                return Err(CadError::Unsupported(format!(
-                    "{}: {}",
-                    reason.code, reason.detail
-                )))
-            }
-            SolidOutcome::Failed { diagnostics } => {
-                return Err(CadError::Unsupported(format!(
-                    "solid.kernel_failed: {}",
-                    crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-                )))
-            }
-        };
-
-        let subtraction = execute_solid(
-            modeler.as_ref(),
-            &SolidRequest {
-                stamp: TaskStamp::new(command.document, session.generation),
-                operation: SolidOperation::Boolean {
-                    op: BooleanOp::Subtract,
-                    left: &target.brep,
-                    right: &cutter,
-                },
-            },
-            &|| false,
-        )?;
-        let result =
-            match subtraction.outcome {
-                SolidOutcome::Success(SolidProduct::Body {
-                    brep,
-                    diagnostics: extra,
-                }) => {
-                    diagnostics.extend(extra);
-                    brep
-                }
-                SolidOutcome::Success(SolidProduct::Mass(_)) => return Err(CadError::Invariant(
-                    "hole.unexpected_mass: the modeler answered the subtract with mass properties"
-                        .into(),
-                )),
-                SolidOutcome::Unsupported { reason } => {
-                    return Err(CadError::Unsupported(format!(
-                        "{}: {}",
-                        reason.code, reason.detail
-                    )))
-                }
-                SolidOutcome::Failed { diagnostics } => {
-                    return Err(CadError::Unsupported(format!(
-                        "solid.kernel_failed: {}",
-                        crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-                    )))
-                }
-            };
+        diagnostics.extend(main_diagnostics);
 
         let after_body =
             crate::app_drawing::solids::solid_body(result, self.solid_tessellator.as_deref())?;
@@ -277,17 +361,27 @@ impl Application {
             },
         )?;
 
+        let counterbore_note = input
+            .counterbore
+            .map(|counterbore| {
+                format!(
+                    " with a counterbore of diameter {} and depth {}",
+                    counterbore.diameter, counterbore.depth
+                )
+            })
+            .unwrap_or_default();
         diagnostics.push(Diagnostic {
             object: Some(ObjectId(id.0)),
             code: "hole.applied".into(),
             message: format!(
                 "HOLE: cut a {} vertical hole of diameter {} at ({}, {}) from z={top_z} along -Z \
-                 into body {} (depth {distance})",
+                 into body {} (depth {distance}){}",
                 if through { "through" } else { "blind" },
                 input.diameter,
                 input.x,
                 input.y,
-                id.0
+                id.0,
+                counterbore_note
             ),
         });
         Ok(CommandOutcome {

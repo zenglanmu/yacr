@@ -1,4 +1,5 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH>` command contracts.
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`
+//! command contracts.
 //!
 //! A fake modeler records the exact `ExtrudeProfile` + `Boolean Subtract`
 //! requests and answers the subtract with a distinguishable shell id, so the
@@ -147,6 +148,7 @@ fn blind() -> HoleInput {
         y: 0.5,
         diameter: 0.4,
         depth: Some(0.5),
+        counterbore: None,
     }
 }
 
@@ -279,6 +281,7 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
             y: 0.5,
             diameter: 1.0,
             depth: None,
+            counterbore: None,
         },
     )
     .expect("THROUGH");
@@ -297,6 +300,174 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
         "unit height 1 + max(0.25, 1.0) margin = 2.0"
     );
     assert!(matches!(recorded[1], HoleCall::Subtract { .. }));
+}
+
+#[test]
+fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let before_revision = revision(&app);
+    let before_entities = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_count();
+
+    let outcome = run_hole(
+        &mut app,
+        &mut session,
+        HoleInput {
+            x: 0.5,
+            y: 0.5,
+            diameter: 0.4,
+            depth: Some(0.5),
+            counterbore: Some(HoleCounterbore {
+                diameter: 0.8,
+                depth: 0.2,
+            }),
+        },
+    )
+    .expect("HOLE CBORE");
+
+    assert_eq!(outcome.objects, vec![ObjectId(BODY)]);
+    assert_eq!(revision(&app).0, before_revision.0 + 1, "one revision");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity_count(),
+        before_entities,
+        "the target is replaced in place, not duplicated"
+    );
+    assert_eq!(
+        stored_shell_id(&app),
+        SHIFTED_SHELL,
+        "the final subtract was stored"
+    );
+
+    let recorded = calls.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 4, "extrude, subtract, extrude, subtract");
+    let HoleCall::Extrude {
+        profile,
+        direction,
+        distance,
+    } = &recorded[0]
+    else {
+        panic!("the first call must be the counterbore extrusion");
+    };
+    let BrepCurve::Circle {
+        center,
+        normal,
+        u_dir,
+        radius,
+    } = &profile[0]
+    else {
+        panic!("the counterbore profile must be a circle");
+    };
+    assert!((center.x - 0.5).abs() < 1e-9);
+    assert!((center.y - 0.5).abs() < 1e-9);
+    assert!((center.z - 1.0).abs() < 1e-9, "the same top bound");
+    assert!((normal.z - 1.0).abs() < 1e-9);
+    assert!((u_dir.x - 1.0).abs() < 1e-9);
+    assert!(
+        (radius - 0.4).abs() < 1e-9,
+        "the counterbore radius is its diameter / 2"
+    );
+    assert!((direction.z + 1.0).abs() < 1e-9);
+    assert!(
+        (distance - 0.2).abs() < 1e-9,
+        "the counterbore depth is the first extrusion distance"
+    );
+    let HoleCall::Subtract { left, right } = &recorded[1] else {
+        panic!("the second call must subtract the counterbore from the target");
+    };
+    assert_eq!(
+        left.shells[0].id, 0,
+        "the first subtract starts from the target body"
+    );
+    assert_eq!(
+        right.shells[0].id, 0,
+        "the counterbore cutter comes from the first extrusion"
+    );
+    let HoleCall::Extrude {
+        profile, distance, ..
+    } = &recorded[2]
+    else {
+        panic!("the third call must be the main hole extrusion");
+    };
+    let BrepCurve::Circle { radius, .. } = &profile[0] else {
+        panic!("the main hole profile must be a circle");
+    };
+    assert!(
+        (radius - 0.2).abs() < 1e-9,
+        "the main radius is its diameter / 2"
+    );
+    assert!(
+        (distance - 0.5).abs() < 1e-9,
+        "the main blind depth follows the counterbore"
+    );
+    let HoleCall::Subtract { left, right } = &recorded[3] else {
+        panic!("the fourth call must subtract the main hole from the intermediate body");
+    };
+    assert_eq!(
+        left.shells[0].id, SHIFTED_SHELL,
+        "the second subtract starts from the intermediate body"
+    );
+    assert_eq!(right.shells[0].id, 0);
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "hole.applied"),
+        "the success is reported"
+    );
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("UNDO");
+    assert_eq!(
+        stored_shell_id(&app),
+        0,
+        "one undo restores the exact pre-hole body"
+    );
+}
+
+#[test]
+fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    run_hole(
+        &mut app,
+        &mut session,
+        HoleInput {
+            x: 0.5,
+            y: 0.5,
+            diameter: 1.0,
+            depth: None,
+            counterbore: Some(HoleCounterbore {
+                diameter: 1.5,
+                depth: 1.5,
+            }),
+        },
+    )
+    .expect("THROUGH CBORE");
+    let recorded = calls.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 4);
+    let HoleCall::Extrude { distance, .. } = &recorded[0] else {
+        panic!("the first call must be the counterbore extrusion");
+    };
+    assert!(
+        (distance - 1.5).abs() < 1e-9,
+        "a through main hole lets the counterbore depth exceed the body height"
+    );
+    let HoleCall::Extrude { distance, .. } = &recorded[2] else {
+        panic!("the third call must be the main hole extrusion");
+    };
+    assert!(
+        (distance - 2.0).abs() < 1e-9,
+        "unit height 1 + max(0.25, 1.0) margin = 2.0"
+    );
 }
 
 #[test]
@@ -454,6 +625,62 @@ fn hole_refuses_bad_payload_values_and_an_outside_centre_before_the_kernel() {
         let text = refusal_text(error);
         assert!(text.starts_with(code), "{text}");
     }
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+    assert!(calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn hole_cbore_refuses_bad_values_before_the_kernel_or_any_write() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let before = revision(&app);
+    let with_cbore = |diameter: f64, depth: f64, main_depth: Option<f64>| HoleInput {
+        x: 0.5,
+        y: 0.5,
+        diameter: 0.4,
+        depth: main_depth,
+        counterbore: Some(HoleCounterbore { diameter, depth }),
+    };
+
+    for (input, code) in [
+        (with_cbore(0.4, 0.2, Some(0.5)), "hole.counterbore_diameter"),
+        (with_cbore(0.2, 0.2, Some(0.5)), "hole.counterbore_diameter"),
+        (
+            with_cbore(f64::NAN, 0.2, Some(0.5)),
+            "hole.counterbore_diameter",
+        ),
+        (
+            with_cbore(f64::INFINITY, 0.2, Some(0.5)),
+            "hole.counterbore_diameter",
+        ),
+        (with_cbore(0.8, 0.0, Some(0.5)), "hole.counterbore_depth"),
+        (with_cbore(0.8, -0.2, Some(0.5)), "hole.counterbore_depth"),
+        (
+            with_cbore(0.8, f64::NAN, Some(0.5)),
+            "hole.counterbore_depth",
+        ),
+        (
+            with_cbore(0.8, f64::INFINITY, Some(0.5)),
+            "hole.counterbore_depth",
+        ),
+        (
+            with_cbore(0.8, cad_kernel_adapter::MAX_EXTRUDE_DISTANCE + 1.0, None),
+            "hole.counterbore_depth",
+        ),
+        (with_cbore(0.8, 0.5, Some(0.5)), "hole.counterbore_depth"),
+        (with_cbore(0.8, 0.6, Some(0.5)), "hole.counterbore_depth"),
+    ] {
+        let error = run_hole(&mut app, &mut session, input).expect_err(code);
+        let text = refusal_text(error);
+        assert!(text.starts_with(code), "{text}");
+    }
+    let error = run_hole(&mut app, &mut session, with_cbore(0.8, 0.5, Some(0.5)))
+        .expect_err("a counterbore as deep as the blind hole");
+    assert_eq!(
+        refusal_text(error),
+        "hole.counterbore_depth: the counterbore must be shallower than the blind hole"
+    );
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
     assert!(calls.lock().unwrap().is_empty());
