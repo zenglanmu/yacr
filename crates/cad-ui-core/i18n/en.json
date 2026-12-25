@@ -5290,6 +5290,7 @@
   "mechanical.menu.edit": "Edit",
   "mechanical.menu.view": "View",
   "mechanical.menu.command_manager": "Show/Hide CommandManager",
+  "mechanical.menu.task_pane": "Show/Hide Task Pane",
   "mechanical.menu.insert": "Insert",
   "mechanical.menu.tools": "Tools",
   "mechanical.menu.window": "Window",

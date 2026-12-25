@@ -10,6 +10,7 @@ import { openPopup } from '../popup/popup.ts';
 import { openOptionsDialog } from '../options/open-options.ts';
 import { PANEL_ACTIONS } from '../chrome/panel-actions.ts';
 import { toggleCommandManager } from '../domains/ui/ribbon-display-store.ts';
+import { toggleCollapsed } from '../domains/mechanical/taskpane-ui-store.ts';
 import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';
 import { requestImportCancel } from '../cad/cad-status.ts';
 import { submitStandardView } from '../cad/view3d.ts';
@@ -328,6 +329,9 @@ export function buildShellValue({
       // band itself is gone; the session store owns the transition and no CAD
       // command is sent.
       else if (action === 'commandManager') toggleCommandManager();
+      // The mechanical View menu shows/hides the Task Pane through the same
+      // chrome-local session store the dock reads; no CAD command is sent.
+      else if (action === 'taskPane') toggleCollapsed();
       // Dialogs are in-DOM overlays (ADR 0021 D1/D2). The host still owns the
       // modal gate and admission; `existing: true` means the same dialog is
       // already open, so there is nothing to do here and it is never a failure.

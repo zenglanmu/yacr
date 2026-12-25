@@ -59,6 +59,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   commandManager: 'commandManager',
   /**
+   * Shows/hides the mechanical Task Pane. Chrome-local session state like the
+   * CommandManager toggle: the View menu row flips the same store the dock
+   * reads, with no router command and no host payload.
+   */
+  taskPane: 'taskPane',
+  /**
    * Opens the concept Make2D tray panel (direction, cut coordinate, hidden-line
    * toggle) instead of firing the bare command. A bare `MAKE2D` still works from
    * a command line, but the menu must present the options surface first.
