@@ -24,10 +24,13 @@
 // the in-memory session behaviour intact and never throws.
 //
 // Publication is immutable: every change publishes a new frozen snapshot, and
-// the previous snapshot keeps its value. A repeated state (or any write while
-// locked) is a no-op that neither writes nor notifies anybody. The lock itself
-// can always be changed from the Toolbars page, including while the band
-// floats.
+// the previous snapshot keeps its value. A repeated state (or an ordinary
+// write while locked) is a no-op that neither writes nor notifies anybody. The
+// lock itself can always be changed from the Toolbars page, including while
+// the band floats. The one locked position write is the viewport-clamp write
+// (`setRibbonFloatClampedPosition`): a restored floating rectangle that lands
+// outside the current viewport must be pulled back so it stays reachable, and
+// that write keeps both flags unchanged.
 //
 // Deliberate boundary: there is no multi-monitor placement and no remembered
 // floating rectangle size. Docking restores the original band slot while
@@ -262,6 +265,23 @@ export function setRibbonFloatLock(locked: boolean): void {
  */
 export function setRibbonFloatPosition(x: number, y: number): void {
   if (snapshot.locked) return;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (snapshot.position.x === x && snapshot.position.y === y) return;
+  commit({ ...snapshot, position: Object.freeze({ x, y }) });
+}
+
+/**
+ * Set the viewport-clamped floating position, including while locked.
+ *
+ * A restored floating CommandManager can carry a position outside the current
+ * viewport. The component measures the band and calls this once with the
+ * clamped origin, even when the user locked the band, so it cannot stay
+ * unreachable. This write is only valid while floating and never changes the
+ * `floating` or `locked` flags. Non-finite coordinates and a repeated position
+ * publish and write nothing.
+ */
+export function setRibbonFloatClampedPosition(x: number, y: number): void {
+  if (!snapshot.floating) return;
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
   if (snapshot.position.x === x && snapshot.position.y === y) return;
   commit({ ...snapshot, position: Object.freeze({ x, y }) });

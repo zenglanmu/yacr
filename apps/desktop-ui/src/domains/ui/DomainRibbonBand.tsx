@@ -55,6 +55,7 @@ import {
 } from './ribbon-tab-float.ts';
 import {
   ribbonFloatSnapshot,
+  setRibbonFloatClampedPosition,
   setRibbonFloatPosition,
   subscribeRibbonFloat,
   toggleRibbonFloat,
@@ -233,6 +234,33 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [commandManagerEnabled, openMenu]);
+
+  // First float/mount: a restored floating position (locked or unlocked) can
+  // lie outside the current viewport. Once the floating root and the window
+  // have a measurable size, clamp the stored origin with the real band size.
+  // Docking or having no document writes nothing, and an origin that already
+  // fits returns null from the helper so no write happens. This is not a
+  // window listener; the resize listener below remains the only one and stays
+  // limited to floating && !locked. The dependencies are intentional:
+  // floating/documentOpen and the stored coordinates. `locked` is absent
+  // because the clamp applies while locked and toggling the lock alone never
+  // requires a write; after a successful clamp the position is inside, so the
+  // effect's rerun is a no-op.
+  useEffect(() => {
+    if (!floating || !shell.documentOpen) return;
+    const root = rootRef.current;
+    if (root === null) return;
+    const bandRect = root.getBoundingClientRect();
+    if (bandRect.width <= 0 || bandRect.height <= 0) return;
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    if (viewport.width <= 0 || viewport.height <= 0) return;
+    const next = resizeRibbonFloatPosition(
+      ribbonFloatSnapshot().position,
+      viewport,
+      { width: bandRect.width, height: bandRect.height },
+    );
+    if (next !== null) setRibbonFloatClampedPosition(next.x, next.y);
+  }, [floating, shell.documentOpen, ribbonFloat.position.x, ribbonFloat.position.y]);
 
   // Keep a floating band inside the viewport when the window shrinks. The
   // listener exists only while the band is floating and unlocked; docking,
