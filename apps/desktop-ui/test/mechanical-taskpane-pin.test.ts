@@ -1,21 +1,23 @@
 // Mechanical Task Pane pin/unpin and unpinned auto-collapse.
 //
-// The pin is a chrome-local session store defaulting to true (the existing
-// behaviour: clicks on the drawing area never collapse the pane). The rail's
-// real pin button toggles it with aria-pressed and the two new catalog labels;
-// it stays available while the rail is collapsed. When the pane is visible,
-// expanded and unpinned, a capture-phase pointerdown on the real
-// `.workspace__canvas` (not interactive overlays or controls) collapses it
-// through the existing `setCollapsed(true)` transition. The listener detaches
-// after the first collapsing press, on unmount, and when the pane hides,
-// collapses or is re-pinned. No command, IPC, storage key or persisted
-// preference is added. The store and classification helpers are imported and
-// executed; React and the shipped JSX/CSS contracts are read as source.
+// The pin store defaults to true (the existing behaviour: clicks on the drawing
+// area never collapse the pane) and persists the choice under its one versioned
+// localStorage key. The rail's real pin button toggles it with aria-pressed and
+// the two new catalog labels; it stays available while the rail is collapsed.
+// When the pane is visible, expanded and unpinned, a capture-phase pointerdown
+// on the real `.workspace__canvas` (not interactive overlays or controls)
+// collapses it through the existing `setCollapsed(true)` transition. The
+// listener detaches after the first collapsing press, on unmount, and when the
+// pane hides, collapses or is re-pinned. No command, IPC or second storage key
+// is added. The store and classification helpers are imported and executed;
+// React and the shipped JSX/CSS contracts are read as source.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
+  TASK_PANE_PIN_STORAGE_KEY,
+  TASK_PANE_PIN_STORAGE_VERSION,
   resetTaskPanePinState,
   setPinned,
   subscribeTaskPanePin,
@@ -184,12 +186,19 @@ test('the pin store notifies once per real change and reset restores the default
   assert.equal(Object.isFrozen(taskPanePinSnapshot()), true);
 });
 
-test('the pin store is session-only: no storage, DOM, IPC, command or React', async () => {
-  const source = await readModule(PIN_STORE);
+test('the pin store persists only its one versioned key: no other storage, DOM, IPC, command or React', async () => {
+  const source = stripComments(await readModule(PIN_STORE));
+  assert.equal(TASK_PANE_PIN_STORAGE_KEY, 'yacr.mechanical.taskPanePinned');
+  assert.equal(TASK_PANE_PIN_STORAGE_VERSION, 1);
+  assert.deepEqual(
+    [...new Set([...source.matchAll(/['"](yacr\.[^'"]+)['"]/g)].map(match => match[1]))],
+    ['yacr.mechanical.taskPanePinned'],
+    'the store names exactly one storage key',
+  );
+  assert.ok(source.includes('localStorage'), 'the preference uses localStorage');
   for (const token of [
     'invoke(',
     'queueCadCommand',
-    'localStorage',
     'sessionStorage',
     'indexedDB',
     'cad_',
@@ -204,11 +213,21 @@ test('the pin store is session-only: no storage, DOM, IPC, command or React', as
   ]) {
     assert.equal(source.includes(token), false, `pin store must not use ${token}`);
   }
+  assert.doesNotMatch(
+    source,
+    /\b(?:getItem|setItem|removeItem)\(\s*['"]/,
+    'every storage access goes through the one key constant',
+  );
+  assert.ok(source.includes('storage.getItem(TASK_PANE_PIN_STORAGE_KEY)'));
+  assert.ok(source.includes('storage.setItem(TASK_PANE_PIN_STORAGE_KEY, JSON.stringify(payload))'));
+  assert.ok(source.includes('storage.removeItem(TASK_PANE_PIN_STORAGE_KEY)'));
+  assert.doesNotMatch(source, /\.clear\(|\.key\(/, 'the store never touches other storage entries');
   for (const name of [
     'taskPanePinSnapshot',
     'subscribeTaskPanePin',
     'setPinned',
     'togglePinned',
+    'hydrateTaskPanePin',
     'resetTaskPanePinState',
   ]) {
     assert.ok(source.includes(`export function ${name}`), `pin store exports ${name}`);
@@ -445,7 +464,11 @@ test('the component wires the helper through the visible/expanded/unpinned effec
   );
   assert.equal(component.includes('window.addEventListener'), false, 'the helper owns the capture wiring');
   assert.equal(component.includes('setCollapsed(false)'), false, 'the component never expands the collapse flag directly');
-  assert.equal((component.match(/setCollapsed\(/g) ?? []).length, 1, 'only the canvas auto-collapse sets the flag');
+  assert.equal(
+    (component.match(/setCollapsed\(/g) ?? []).length,
+    2,
+    'only the canvas and new-document auto-collapse set the flag directly',
+  );
   assert.ok(component.includes('const onToggleCollapsed = () => toggleCollapsed();'));
   assert.ok(component.includes('onClick={onToggleCollapsed}'), 'the rail toggle still expands the pane');
 

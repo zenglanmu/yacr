@@ -449,8 +449,8 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   );
   assert.equal(
     (component.match(/setCollapsed\(/g) ?? []).length,
-    1,
-    'only the unpinned canvas auto-collapse sets the collapse flag directly',
+    2,
+    'only the unpinned canvas and new-document auto-collapse set the collapse flag directly',
   );
   assert.ok(
     component.includes('() => setCollapsed(true)'),

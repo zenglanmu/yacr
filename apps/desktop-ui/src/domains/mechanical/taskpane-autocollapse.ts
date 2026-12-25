@@ -13,6 +13,12 @@
 // ViewCube, a palette, or an input/dropdown leaves the pane open. The listener
 // removes itself after the first collapsing press and on cleanup, so repeated
 // events, unmount and hidden gates never leave it attached.
+//
+// The same unpinned rule covers opening a new document: the official Task Pane
+// collapses when a new document opens while it is unpinned. The component
+// compares the previous `cad_status.documentLabel` with the current one and
+// calls the pure classifier below; a first observation, a missing label on
+// either side, a pinned, hidden or already collapsed pane never collapses.
 
 /** One selector that marks a region which must not collapse the Task Pane. */
 export const TASK_PANE_AUTO_COLLAPSE_IGNORE_SELECTORS: readonly string[] = Object.freeze([
@@ -126,4 +132,27 @@ export function attachTaskPaneAutoCollapse(
     active = false;
     host.removeEventListener('pointerdown', onPointerDown, true);
   };
+}
+
+function isDocumentLabel(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+/**
+ * Whether a `cad_status.documentLabel` change is opening a new document that
+ * should collapse an unpinned, expanded, visible Task Pane.
+ *
+ * A first observation (no previous label), a missing label on either side, a
+ * pinned pane, an already collapsed pane and a hidden pane never trigger.
+ */
+export function shouldAutoCollapseTaskPaneForDocument(
+  previousDocumentLabel: unknown,
+  documentLabel: unknown,
+  visible: boolean,
+  collapsed: boolean,
+  pinned: boolean,
+): boolean {
+  if (!visible || collapsed || pinned) return false;
+  if (!isDocumentLabel(previousDocumentLabel) || !isDocumentLabel(documentLabel)) return false;
+  return previousDocumentLabel !== documentLabel;
 }

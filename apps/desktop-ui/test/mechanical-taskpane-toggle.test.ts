@@ -178,8 +178,8 @@ test('the Task Pane row and the store add no command, IPC, storage or second swi
   assert.equal(component.includes('setCollapsed(false)'), false, 'the dock still never expands the collapse flag directly');
   assert.equal(
     (component.match(/setCollapsed\(/g) ?? []).length,
-    1,
-    'only the unpinned canvas auto-collapse sets the collapse flag directly',
+    2,
+    'only the unpinned canvas and new-document auto-collapse set the collapse flag directly',
   );
   const store = await readModule(STORE);
   for (const name of ['toggleCollapsed', 'setCollapsed', 'setOpenContent', 'resetTaskPaneUiState']) {

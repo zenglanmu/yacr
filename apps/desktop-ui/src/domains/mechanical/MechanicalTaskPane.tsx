@@ -50,15 +50,21 @@
 // component never touches browser storage itself.
 //
 // The rail's pin button sits beside the collapse toggle and stays available
-// while collapsed. The session pin store defaults to pinned=true, which keeps
-// the existing behaviour: a click on the drawing area never collapses the
-// pane. When the user unpins it, a capture-phase pointerdown on the real
+// while collapsed. The pin store defaults to pinned=true, which keeps the
+// existing behaviour: a click on the drawing area never collapses the pane. The
+// choice is persisted across restarts by `taskpane-pin-store.ts` under its one
+// versioned preference key; this component never touches browser storage
+// itself. When the user unpins it, a capture-phase pointerdown on the real
 // `.workspace__canvas` (not the view toolbar, confirmation corner, dialogs,
 // menus, domain switcher, ViewCube, palettes or form controls) collapses it
 // through the existing collapse transition. The listener is
 // attached only while `visible && !collapsed && !pinned`, removes itself after
 // the first collapsing press, and is cleaned up on unmount or when the pane
-// hides or collapses. This adds no command, IPC, storage or new persisted key.
+// hides or collapses. An unpinned pane also collapses when a new document
+// opens: a `cad_status.documentLabel` change compared against the previous
+// label collapses it through the same transition, while a first observation, a
+// missing label, a pinned, hidden or already collapsed pane never triggers.
+// This adds no command, IPC, other persisted key or new i18n.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -103,6 +109,7 @@ import {
 import {
   attachTaskPaneAutoCollapse,
   shouldAttachTaskPaneAutoCollapse,
+  shouldAutoCollapseTaskPaneForDocument,
 } from './taskpane-autocollapse.ts';
 import {
   moveTaskPaneTab,
@@ -253,6 +260,30 @@ export function MechanicalTaskPane() {
     if (!shouldAttachTaskPaneAutoCollapse(visible, collapsed, pinned)) return;
     return attachTaskPaneAutoCollapse(window, () => setCollapsed(true));
   }, [visible, collapsed, pinned]);
+  // Opening a new document while unpinned collapses the pane like the official
+  // Task Pane. The ref remembers the last label seen so a re-render of the same
+  // document is a no-op and a remount starts with a first observation, which
+  // never collapses. A label change while pinned, hidden or already collapsed
+  // is still recorded and therefore does not collapse later.
+  const rawDocumentLabel = shell.status?.documentLabel;
+  const documentLabel = typeof rawDocumentLabel === 'string' ? rawDocumentLabel : null;
+  const previousDocumentLabel = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousDocumentLabel.current;
+    previousDocumentLabel.current = documentLabel;
+    if (
+      !shouldAutoCollapseTaskPaneForDocument(
+        previous,
+        documentLabel,
+        visible,
+        collapsed,
+        pinned,
+      )
+    ) {
+      return;
+    }
+    setCollapsed(true);
+  }, [documentLabel, visible, collapsed, pinned]);
   if (
     renderedDomain(shell.status) !== 'mechanical'
     || shell.mobile
