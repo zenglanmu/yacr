@@ -3137,6 +3137,7 @@
   "error.label.location": "Location",
   "error.label.stack": "Stack",
   "error.label.time": "Time",
+  "error.status.dismiss": "Dismiss error",
   "error.status.open": "View error details",
   "draw.kind.qvdrawing": "Quick View Drawings",
   "draw.kind.qvdrawing.hint": "Chrome-local selector: opens a Quick View panel listing the open drawing. The card is a vector preview, not a stored thumbnail.",

@@ -349,19 +349,28 @@ export function MobileCommandBar() {
         />
       </div>
       {shell.displayedError ? (
-        // The compact banner is the same trigger as the desktop status bar: a
-        // finger-sized button that opens the global error dialog, because the
-        // sentence itself is clipped/wrapped in the bar.
-        <button
-          type="button"
-          className="mobile-commandbar__message error"
-          role="alert"
-          title={shell.displayedError}
-          aria-label={t('error.status.open')}
-          onClick={() => reportError({ kind: 'host', message: shell.displayedError, detail: shell.displayedError })}
-        >
-          {bannerText}
-        </button>
+        // One compact line like the desktop status bar: the sentence stays on a
+        // single ellipsized line, the text button opens the copyable error
+        // dialog, and the adjacent close control dismisses this banner until a
+        // different sentence arrives.
+        <div className="mobile-commandbar__errorbar">
+          <button
+            type="button"
+            className="mobile-commandbar__message error"
+            role="alert"
+            title={shell.displayedError}
+            aria-label={t('error.status.open')}
+            onClick={() => reportError({ kind: 'host', message: shell.displayedError, detail: shell.displayedError })}
+          >
+            <Icon name="alert" size={13} />
+            <span>{bannerText}</span>
+          </button>
+          <IconButton
+            icon="close"
+            label={t('error.status.dismiss')}
+            onClick={shell.dismissError}
+          />
+        </div>
       ) : null}
       {copyMenu !== null ? (
         // Reuses the shortcut-menu overlay: fixed at the press, keyboard-driven,

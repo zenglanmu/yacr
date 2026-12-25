@@ -96,6 +96,7 @@ export interface ShellValueInput {
   readonly toolParameterPending: ShellValue['toolParameterPending'];
   readonly setToolParameterPending: Dispatch<SetStateAction<ToolParameterPending | null>>;
   readonly setError: Dispatch<SetStateAction<string>>;
+  readonly dismissError: () => void;
   readonly t: Translator;
   readonly setLocale: Dispatch<SetStateAction<Locale>>;
   /** The one popup-open path (`App`'s fresh-payload request). */
@@ -164,6 +165,7 @@ export function buildShellValue({
   toolParameterPending,
   setToolParameterPending,
   setError,
+  dismissError,
   t,
   setLocale,
   requestOpenPopup,
@@ -210,6 +212,7 @@ export function buildShellValue({
     // this; `history` above is its command-only projection.
     historyEntries: commandHistory.entries,
     recordHistoryError: commandHistory.recordError, reportError: setError,
+    dismissError,
     command,
     setCommand,
     commandResult,

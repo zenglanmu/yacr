@@ -14,7 +14,7 @@
 // live host. The suite therefore asserts the ordering in the real source.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readModule, readShellSource } from './helpers.ts';
+import { readCatalog, readMobileCss, readModule, readShellSource } from './helpers.ts';
 
 // The wiring was split into `shell/`: the entry file keeps the state, the
 // funnel/shortcut/shell-value seams own the writes. Read the whole seam.
@@ -27,18 +27,33 @@ function at(needle: string, from = 0): number {
   return offset;
 }
 
-test('the banner stays host-first: status.error and pollError are never suppressed', () => {
+test('the banner stays host-first until dismissed: status.error is never written', () => {
   // The precedence is the whole point: a host-reported failure outranks the
-  // chrome's own line, which outranks a poll failure. The fix clears the middle
-  // slot only; it must not touch the host's.
+  // chrome's own line, which outranks a poll failure. Dismissal is a separate
+  // presentation filter; it never rewrites the host's fact.
   assert.ok(
-    source.includes("const displayError = status?.error || error || pollError || ''"),
+    source.includes("const rawDisplayError = status?.error || error || pollError || ''"),
     'the banner must keep `status.error` first, then the chrome line, then the poll failure',
+  );
+  assert.ok(
+    source.includes("const displayError = rawDisplayError === dismissedError ? '' : rawDisplayError"),
+    'a dismissed sentence hides only the exactly matching banner',
   );
   assert.ok(source.includes('displayedError: displayError'), 'the rendered banner reads that one derived value');
   // The chrome never writes the host's error back: it has no channel for it, and
   // a local clear of `status.error` would hide a real host failure.
   assert.equal(/status\.error\s*=/.test(source), false, 'the chrome must never assign status.error');
+});
+
+test('dismissing the mobile banner hides only that sentence until it changes', async () => {
+  assert.ok(source.includes("const [dismissedError, setDismissedError] = useState('')"));
+  assert.ok(
+    source.includes('const dismissError = useCallback(() => setDismissedError(rawDisplayError), [rawDisplayError])'),
+    'dismiss stores the current sentence, not the host state',
+  );
+  assert.ok(source.includes("if (rawDisplayError === '') setDismissedError('')"), 'a cleared error re-arms the banner');
+  const shellValue = await readModule('shell/shell-value.ts');
+  assert.ok(shellValue.includes('dismissError,'), 'the shell value carries the dismissal');
 });
 
 test('a new command attempt clears the chrome line, and admission clears it again', () => {
@@ -102,10 +117,32 @@ test('the banner is the host\'s, and it is not a command-line refusal line', asy
     mobile.includes("reportError({ kind: 'host', message: shell.displayedError"),
     'the mobile banner opens the same host-kind error report',
   );
+  assert.ok(mobile.includes('className="mobile-commandbar__errorbar"'), 'the mobile error row owns its dismiss control');
+  assert.ok(mobile.includes('shell.dismissError'), 'the close control dismisses through the shell');
+  assert.ok(mobile.includes('icon="close"'), 'the dismiss control is a real close icon');
+  assert.ok(mobile.includes("t('error.status.dismiss')"), 'the dismiss control has an accessible label');
   // ...and neither paints the command-line refusal that used to sit under the
   // input as a second copy of a history row.
   for (const [name, presentation] of [['StatusBar.tsx', statusbar], ['MobileCommandBar.tsx', mobile]]) {
     assert.equal(presentation.includes('shell.commandMessage'), false, `${name} paints no command refusal`);
     assert.equal(presentation.includes('line.messageText'), false, `${name} paints no command refusal`);
   }
+});
+
+test('the mobile error banner is one ellipsized line with a finger-sized dismiss button', async () => {
+  const css = await readMobileCss();
+  const start = css.indexOf('.mobile-commandbar__message {');
+  assert.notEqual(start, -1, 'the mobile message rule exists');
+  const block = css.slice(start, css.indexOf('}', start) + 1);
+  assert.ok(block.includes('white-space: nowrap'), 'the sentence never wraps');
+  assert.ok(block.includes('overflow: hidden'), 'the line cannot grow');
+  assert.ok(block.includes('text-overflow: ellipsis'), 'long text is ellipsized');
+  assert.ok(block.includes('height: 44px'), 'one fixed touch-height row, not a multiline block');
+  assert.equal(block.includes('overflow-wrap: anywhere'), false, 'the old wrapping rule is gone');
+  assert.ok(css.includes('.mobile-commandbar__message > span'), 'the text span owns the ellipsis');
+  assert.ok(css.includes('.mobile-commandbar__errorbar {'), 'the message and dismiss share one row');
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  assert.equal(en['error.status.dismiss'], 'Dismiss error');
+  assert.equal(zh['error.status.dismiss'], '关闭错误提示');
 });

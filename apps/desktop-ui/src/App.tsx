@@ -113,6 +113,9 @@ function Shell() {
   const [status, setStatus] = useState<CadStatus | null>(null);
   const [pollError, setPollError] = useState('');
   const [error, setError] = useState('');
+  // A dismissed banner stays out of the way until its sentence changes (or
+  // clears). It never suppresses the host's own `status.error` fact.
+  const [dismissedError, setDismissedError] = useState('');
   const [command, setCommand] = useState('');
   const [commandResult, setCommandResult] = useState<CadCommandResult | null>(null);
   // Admitted commands and refusal sentences; `commands` is its derived command-only list.
@@ -267,7 +270,12 @@ function Shell() {
   // line (a refused command attempt, a forwarded lane failure, a popup refusal),
   // and it is cleared at the start of every new attempt so a stale sentence cannot
   // outlive the action that produced it (see `submitCommand`/`runStandardView`).
-  const displayError = status?.error || error || pollError || '';
+  const rawDisplayError = status?.error || error || pollError || '';
+  const displayError = rawDisplayError === dismissedError ? '' : rawDisplayError;
+  const dismissError = useCallback(() => setDismissedError(rawDisplayError), [rawDisplayError]);
+  useEffect(() => {
+    if (rawDisplayError === '') setDismissedError('');
+  }, [rawDisplayError]);
   // A refused attempt's sentence, recorded once in the one history log.
   useCommandMessageLog(commandResult, t, commandHistory);
 
@@ -547,6 +555,7 @@ function Shell() {
     viewerMode,
     popupOpen,
     displayError,
+    dismissError,
     error,
     pollError,
     command,

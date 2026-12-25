@@ -119,6 +119,13 @@ export interface ShellValue {
    * through its own IPC refusal, not through this.
    */
   readonly reportError: (message: string) => void;
+  /**
+   * Hide the current banner sentence until it changes (or clears).
+   *
+   * This dismisses only the chrome's presentation; the host's `status.error`
+   * remains authoritative and a different sentence shows again.
+   */
+  readonly dismissError: () => void;
   /** The command line's draft. */
   readonly command: string;
   readonly setCommand: Dispatch<SetStateAction<string>>;

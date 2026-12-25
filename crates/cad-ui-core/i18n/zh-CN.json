@@ -3137,6 +3137,7 @@
   "error.label.location": "位置",
   "error.label.stack": "调用堆栈",
   "error.label.time": "时间",
+  "error.status.dismiss": "关闭错误提示",
   "error.status.open": "查看错误详情",
   "draw.kind.qvdrawing": "快速查看图形",
   "draw.kind.qvdrawing.hint": "界面内选择器：打开快速查看面板并列出当前图形；卡片使用矢量预览，不读取存储的缩略图。",
