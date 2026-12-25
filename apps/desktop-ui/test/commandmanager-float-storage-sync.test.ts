@@ -173,8 +173,12 @@ test('the band registers one mounted-only storage listener filtered to the float
     assert.equal(effect.includes(token), false, `the storage sync effect must not use ${token}`);
   }
   assert.ok(
-    source.includes("if (!floating || ribbonFloat.locked) return undefined;"),
-    'the resize clamp stays floating/unlocked only',
+    source.includes("if (!floating || !shell.documentOpen) return undefined;"),
+    'the resize clamp is floating/document gated and independent of the lock',
+  );
+  assert.ok(
+    source.includes('if (next !== null) setRibbonFloatClampedPosition(next.x, next.y);'),
+    'the resize clamp uses the clamp-only write that keeps locked/floating',
   );
   assert.ok(
     source.includes("if (!floating || !shell.documentOpen) return;"),
@@ -245,7 +249,7 @@ test('storage sync adds no command, IPC, storage write or i18n/CSS surface', asy
     'withRibbonFloatItem([',
     'setRibbonFloatClampedPosition(',
     "window.addEventListener('resize', onResize);",
-    'if (!floating || ribbonFloat.locked) return undefined;',
+    "if (!floating || !shell.documentOpen) return undefined;",
     'if (!floating || !shell.documentOpen) return;',
   ]) {
     assert.ok(source.includes(token), `existing float wiring is retained: ${token}`);

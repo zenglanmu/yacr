@@ -258,7 +258,8 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // Docking or having no document writes nothing, and an origin that already
   // fits returns null from the helper so no write happens. This is not a
   // window listener; the resize listener below remains the only one and stays
-  // limited to floating && !locked. The dependencies are intentional:
+  // limited to floating (with a document), independent of the lock. The
+  // dependencies are intentional:
   // floating/documentOpen and the stored coordinates. `locked` is absent
   // because the clamp applies while locked and toggling the lock alone never
   // requires a write; after a successful clamp the position is inside, so the
@@ -280,10 +281,13 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   }, [floating, shell.documentOpen, ribbonFloat.position.x, ribbonFloat.position.y]);
 
   // Keep a floating band inside the viewport when the window shrinks. The
-  // listener exists only while the band is floating and unlocked; docking,
-  // locking or unmounting unregisters it, and it only clamps (no polling).
+  // listener exists only while the band is floating with a document; docking,
+  // closing the document or unmounting unregisters it, and it only clamps (no
+  // polling). Locking does not disable this automatic visibility clamp: the
+  // clamp-only write keeps the floating/locked flags and changes only the
+  // position, while dragging, keyboard movement and float/dock stay locked.
   useEffect(() => {
-    if (!floating || ribbonFloat.locked) return undefined;
+    if (!floating || !shell.documentOpen) return undefined;
     const onResize = () => {
       const bandRect = rootRef.current?.getBoundingClientRect();
       const next = resizeRibbonFloatPosition(
@@ -291,11 +295,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
         { width: window.innerWidth, height: window.innerHeight },
         { width: bandRect?.width ?? 0, height: bandRect?.height ?? 0 },
       );
-      if (next !== null) setRibbonFloatPosition(next.x, next.y);
+      if (next !== null) setRibbonFloatClampedPosition(next.x, next.y);
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [floating, ribbonFloat.locked]);
+  }, [floating, shell.documentOpen]);
 
   const customizeDialog = below && customizeOpen ? (
     <CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />

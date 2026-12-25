@@ -166,7 +166,7 @@ test('the store clamp write only accepts floating positions and leaves lock/floa
   );
 });
 
-test('window listeners stay exactly the tab chord, unlocked resize clamp and storage sync', async () => {
+test('window listeners stay exactly the tab chord, floating resize clamp and storage sync', async () => {
   const source = await readModule(BAND);
   assert.equal((source.match(/window\.addEventListener/g) ?? []).length, 3);
   assert.equal((source.match(/window\.removeEventListener/g) ?? []).length, 3);
@@ -175,10 +175,18 @@ test('window listeners stay exactly the tab chord, unlocked resize clamp and sto
   assert.equal((source.match(/window\.addEventListener\(\s*['"]storage['"]/g) ?? []).length, 1);
 
   const resizeEffect = between(source, '// Keep a floating band inside the viewport', 'const customizeDialog');
-  assert.ok(resizeEffect.includes('if (!floating || ribbonFloat.locked) return undefined;'), 'resize still requires floating && !locked');
+  assert.ok(
+    resizeEffect.includes('if (!floating || !shell.documentOpen) return undefined;'),
+    'resize requires floating and a document, not an unlocked band',
+  );
+  assert.equal(resizeEffect.includes('ribbonFloat.locked'), false, 'resize does not depend on the lock');
   assert.ok(resizeEffect.includes("window.addEventListener('resize', onResize);"));
   assert.ok(resizeEffect.includes("return () => window.removeEventListener('resize', onResize);"));
-  assert.ok(resizeEffect.includes('if (next !== null) setRibbonFloatPosition(next.x, next.y);'), 'resize keeps its ordinary unlocked write');
+  assert.ok(
+    resizeEffect.includes('if (next !== null) setRibbonFloatClampedPosition(next.x, next.y);'),
+    'resize uses the clamp-only write so a locked floating band stays reachable',
+  );
+  assert.equal(resizeEffect.includes('setRibbonFloatPosition'), false, 'resize does not use the lock-gated position write');
 });
 
 test('the round adds no command, IPC, storage or i18n and keeps the existing drag/keyboard/persist/menu wiring', async () => {
@@ -192,8 +200,8 @@ test('the round adds no command, IPC, storage or i18n and keeps the existing dra
     'dragRibbonFloatPosition(',
     'keyboardRibbonFloatPosition(',
     'withRibbonFloatItem([',
-    "if (!floating || ribbonFloat.locked) return undefined;",
-    "if (next !== null) setRibbonFloatPosition(next.x, next.y);",
+    'if (!floating || ribbonFloat.locked) return;',
+    'if (next !== null) setRibbonFloatClampedPosition(next.x, next.y);',
   ]) {
     assert.ok(source.includes(token), `existing wiring is retained: ${token}`);
   }

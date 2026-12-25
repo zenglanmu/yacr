@@ -218,11 +218,13 @@ test('the handle keeps its button/ARIA identity and handles move keys on its own
   assert.equal(handler.includes('queueCadCommand'), false, 'moving the band queues no CAD command');
 });
 
-test('the resize listener exists only while floating/unlocked, clamps and is removed on cleanup', async () => {
+test('the resize listener exists only while floating with a document, clamps even when locked and is removed on cleanup', async () => {
   const source = await readModule(BAND);
   const effect = between(source, '// Keep a floating band inside the viewport', 'const customizeDialog');
 
-  assert.ok(effect.includes('if (!floating || ribbonFloat.locked) return undefined;'), 'the effect is gated by floating and lock');
+  const guard = 'if (!floating || !shell.documentOpen) return undefined;';
+  assert.ok(effect.includes(guard), 'the effect is gated by floating and an open document, not the lock');
+  assert.equal(effect.includes('ribbonFloat.locked'), false, 'the resize listener does not depend on the lock');
   assert.ok(effect.includes('const onResize = () => {'), 'a resize handler is defined');
   for (const token of [
     'ribbonFloatSnapshot().position,',
@@ -230,16 +232,17 @@ test('the resize listener exists only while floating/unlocked, clamps and is rem
     'resizeRibbonFloatPosition(',
     '{ width: window.innerWidth, height: window.innerHeight },',
     '{ width: bandRect?.width ?? 0, height: bandRect?.height ?? 0 },',
-    'if (next !== null) setRibbonFloatPosition(next.x, next.y);',
+    'if (next !== null) setRibbonFloatClampedPosition(next.x, next.y);',
     "window.addEventListener('resize', onResize);",
     "return () => window.removeEventListener('resize', onResize);",
-    '}, [floating, ribbonFloat.locked]);',
+    '}, [floating, shell.documentOpen]);',
   ]) {
     assert.ok(effect.includes(token), `the resize effect provides ${token}`);
   }
+  assert.equal(effect.includes('setRibbonFloatPosition'), false, 'the resize clamp uses the clamp-only write');
   assert.ok(
-    effect.indexOf('if (!floating || ribbonFloat.locked) return undefined;') < effect.indexOf("window.addEventListener('resize', onResize);"),
-    'the listener is not registered while docked or locked',
+    effect.indexOf(guard) < effect.indexOf("window.addEventListener('resize', onResize);"),
+    'the listener is not registered while docked or without a document',
   );
   assert.ok(
     effect.indexOf("window.addEventListener('resize', onResize);") < effect.indexOf("return () => window.removeEventListener('resize', onResize);"),
@@ -327,6 +330,7 @@ test('the keyboard/resize suite and touched modules stay within the file-size ga
     ['commandmanager-float.css', await readModule(CSS)],
     ['commandmanager-float.test.ts', await readFile(new URL('./commandmanager-float.test.ts', import.meta.url), 'utf8')],
     ['commandmanager-float-persist.test.ts', await readFile(new URL('./commandmanager-float-persist.test.ts', import.meta.url), 'utf8')],
+    ['commandmanager-float-resize-lock.test.ts', await readFile(new URL('./commandmanager-float-resize-lock.test.ts', import.meta.url), 'utf8')],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
   ];
   for (const [label, text] of files) {
