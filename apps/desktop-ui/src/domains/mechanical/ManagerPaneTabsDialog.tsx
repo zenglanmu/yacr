@@ -5,8 +5,10 @@
 // four real primary managers from `manager-tabs.ts` — FeatureManager Design
 // Tree, PropertyManager, ConfigurationManager and DisplayManager — and writes
 // the shared visibility store the strip renders from (persistence lives in
-// that store, never in this dialog). There is no DimXpertManager row and no
-// document, command or IPC path.
+// that store, never in this dialog). The list follows the persisted order
+// snapshot, so a tab reordered by dragging in the strip appears at its new
+// place here; reordering itself is not offered in this dialog. There is no
+// DimXpertManager row and no document, command or IPC path.
 //
 // Checking a box shows that manager immediately; unchecking hides it. The last
 // visible manager's checkbox is disabled because the strip must keep one real
@@ -44,6 +46,10 @@ export function ManagerPaneTabsDialog({ onClose }: ManagerPaneTabsDialogProps) {
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   const visibleCount = MECHANICAL_MANAGER_TABS.filter(tab => !snapshot.hidden.has(tab.id)).length;
+  const orderedTabs = snapshot.order.flatMap(id => {
+    const tab = MECHANICAL_MANAGER_TABS.find(candidate => candidate.id === id);
+    return tab === undefined ? [] : [tab];
+  });
 
   // Move focus into the dialog once on mount; hand it back to the opener on
   // unmount when that element is still on the page.
@@ -88,7 +94,7 @@ export function ManagerPaneTabsDialog({ onClose }: ManagerPaneTabsDialogProps) {
           <IconButton icon="close" size="xs" label={t('layers.close')} onClick={onClose} />
         </header>
         <ul className="sw-manager-tabs__list">
-          {MECHANICAL_MANAGER_TABS.map(tab => {
+          {orderedTabs.map(tab => {
             const visible = !snapshot.hidden.has(tab.id);
             // The strip always keeps one manager: the last visible checkbox is
             // disabled, matching the store's refusal to hide it.

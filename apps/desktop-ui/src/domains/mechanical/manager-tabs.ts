@@ -8,8 +8,8 @@
 // icons. There is no DimXpertManager row because this build has no such
 // manager; the reference image's fifth row is deliberately not fabricated.
 //
-// This module is pure data and the two small menu-row builders. It names no
-// command, IPC, storage or React dependency; the session visibility store and
+// This module is pure data plus small menu-row and order helpers. It names no
+// command, IPC, storage or React dependency; the visibility/order store and
 // the tray/dialog components consume it.
 import type { ContextMenuModel, ContextMenuItem } from '../../commands/context-menu.ts';
 import type { IconName } from '../../icons.tsx';
@@ -71,6 +71,49 @@ export function visibleManagerTabs(
 ): readonly MechanicalManagerTab[] {
   if (!hidden || hidden.size === 0) return MECHANICAL_MANAGER_TABS;
   return MECHANICAL_MANAGER_TABS.filter(tab => !hidden.has(tab.id));
+}
+
+/**
+ * The primary manager tabs in a persisted order.
+ *
+ * Unknown, duplicate and non-string ids are ignored; real primary ids missing
+ * from the order are appended in registered strip order, so the result always
+ * contains all four real primaries exactly once. A missing or empty order
+ * returns the registered order.
+ */
+export function orderedManagerTabs(
+  order: readonly string[] | null | undefined,
+): readonly MechanicalManagerTab[] {
+  if (!order || order.length === 0) return MECHANICAL_MANAGER_TABS;
+  const byId = new Map(MECHANICAL_MANAGER_TABS.map(tab => [tab.id, tab]));
+  const seen = new Set<string>();
+  const ordered: MechanicalManagerTab[] = [];
+  for (const id of order) {
+    if (typeof id !== 'string' || seen.has(id)) continue;
+    const tab = byId.get(id);
+    if (tab === undefined) continue;
+    seen.add(id);
+    ordered.push(tab);
+  }
+  for (const tab of MECHANICAL_MANAGER_TABS) {
+    if (!seen.has(tab.id)) ordered.push(tab);
+  }
+  return ordered;
+}
+
+/**
+ * The visible primary manager tabs in the persisted order.
+ *
+ * Hidden real primaries are filtered out while missing/unknown order ids are
+ * repaired by `orderedManagerTabs`, so the strip can never lose a real tab.
+ */
+export function visibleManagerTabsInOrder(
+  hidden: ReadonlySet<string> | null | undefined,
+  order: readonly string[] | null | undefined,
+): readonly MechanicalManagerTab[] {
+  const ordered = orderedManagerTabs(order);
+  if (!hidden || hidden.size === 0) return ordered;
+  return ordered.filter(tab => !hidden.has(tab.id));
 }
 
 /**

@@ -284,7 +284,7 @@ test('the visibility store owns exactly one localStorage key and no IPC, command
     assert.equal(store.includes(banned), false, `the store must not add ${banned}`);
   }
   assert.equal(MANAGER_PANE_TABS_STORAGE_KEY, 'yacr.mechanical.managerPaneTabs');
-  assert.equal(MANAGER_PANE_TABS_STORAGE_VERSION, 1);
+  assert.equal(MANAGER_PANE_TABS_STORAGE_VERSION, 2);
   assert.equal(
     (store.match(/\.localStorage/g) ?? []).length,
     1,
@@ -317,11 +317,11 @@ test('visibility changes persist only the hidden primary ids under one versioned
   assert.equal(storage.writes.length, 1);
   assert.equal(storage.writes[0].key, MANAGER_PANE_TABS_STORAGE_KEY);
   const first = JSON.parse(storage.writes[0].value);
-  assert.deepEqual(Object.keys(first).sort(), ['hidden', 'version']);
-  assert.equal(first.version, 1);
+  assert.deepEqual(Object.keys(first).sort(), ['hidden', 'order', 'version']);
+  assert.equal(first.version, 2);
   assert.deepEqual(first.hidden, ['mechanical.properties']);
-  assert.equal(storage.writes[0].value.includes('active'), false, 'the active manager is never persisted');
-  assert.equal(storage.writes[0].value.includes('mechanical.configurations'), false, 'the active id is never stored');
+  assert.deepEqual(first.order, IDS, 'the full primary order is stored with hidden ids');
+  assert.equal('active' in first, false, 'the active manager is never persisted');
 
   assert.equal(setManagerTabVisible('mechanical.display', false), true);
   assert.deepEqual(JSON.parse(storage.writes[1].value).hidden, [
@@ -390,7 +390,7 @@ test('unreadable or all-hiding stored payloads fall back to all four visible', (
     'null',
     '[]',
     '"mechanical.tree"',
-    '{"version":2,"hidden":["mechanical.tree"]}',
+    '{"version":3,"hidden":["mechanical.tree"]}',
     '{"version":1}',
     '{"version":1,"hidden":"mechanical.tree"}',
     '{"version":1,"hidden":{"mechanical.tree":true}}',
@@ -555,7 +555,7 @@ test('the dialog lists the four real managers and writes the visibility store', 
   assert.ok(dialog.includes('data-testid="manager-pane-tabs-dialog"'));
   assert.ok(dialog.includes('{t(MECHANICAL_MANAGER_CUSTOMIZE_TABS_KEY)}'));
   assert.ok(dialog.includes("label={t('layers.close')}"));
-  assert.ok(dialog.includes('{MECHANICAL_MANAGER_TABS.map(tab => {'));
+  assert.ok(dialog.includes('{orderedTabs.map(tab => {'), 'the dialog renders the persisted order');
   assert.ok(dialog.includes('const visible = !snapshot.hidden.has(tab.id);'));
   assert.ok(dialog.includes('const lastVisible = visible && visibleCount <= 1;'));
   assert.ok(dialog.includes('checked={visible}'));

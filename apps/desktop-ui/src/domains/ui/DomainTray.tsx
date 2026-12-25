@@ -50,11 +50,13 @@ import {
 } from '../mechanical/manager-store.ts';
 import {
   MECHANICAL_MANAGER_CUSTOMIZE_ITEM_ID,
+  isPrimaryManagerTab,
   managerTabContextMenu,
   visibleManagerTabs,
 } from '../mechanical/manager-tabs.ts';
 import {
   managerTabsSnapshot,
+  moveManagerTab,
   subscribeManagerTabs,
 } from '../mechanical/manager-tabs-store.ts';
 import { ManagerPaneTabsDialog } from '../mechanical/ManagerPaneTabsDialog.tsx';
@@ -68,6 +70,7 @@ import {
   activeToolKey,
   nextToolManagerTransition,
 } from '../mechanical/tool-manager-transition.ts';
+import '../mechanical/mechanical-manager-drag.css';
 
 function Section({
   panel,
@@ -150,6 +153,13 @@ export function DomainTray({ side }: DomainTrayProps) {
     () => managerTabsSnapshot().hidden,
     () => managerTabsSnapshot().hidden,
   );
+  // The persisted full order (hidden primaries included) drives the visible
+  // strip order; it shares the same store subscription as the hidden set.
+  const managerTabOrder = useSyncExternalStore(
+    subscribeManagerTabs,
+    () => managerTabsSnapshot().order,
+    () => managerTabsSnapshot().order,
+  );
   // While a real host tool runs, the mechanical left manager follows it: the
   // active tool shows the PropertyManager, and the previous manager comes back
   // after the tool ends unless the user chose another manager or a live feature
@@ -184,11 +194,23 @@ export function DomainTray({ side }: DomainTrayProps) {
   // through Escape/Tab.
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number } | null>(null);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  // Primary-tab drag reorder is transient presentation state; the persisted
+  // order still lives in the shared tab store, the same transition the dialog
+  // uses. A trailing click after a drag must not activate the tab.
+  const [managerDraggingId, setManagerDraggingId] = useState<string | null>(null);
+  const [managerDropTarget, setManagerDropTarget] = useState<{
+    readonly id: string;
+    readonly before: boolean;
+  } | null>(null);
+  const managerSuppressClickUntil = useRef(0);
   const managerMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (domain === 'mechanical' && side === 'left') return;
     setTabMenu(null);
     setCustomizeOpen(false);
+    setManagerDraggingId(null);
+    setManagerDropTarget(null);
+    managerSuppressClickUntil.current = 0;
   }, [domain, side]);
   // The mechanical left manager is resizable on its right edge. The width is
   // chrome-local state for this mount (never stored, never sent to the host,
@@ -280,6 +302,11 @@ export function DomainTray({ side }: DomainTrayProps) {
       icon: tab.icon,
       group: 'primary' as const,
     }));
+    const managerOrderIndex = new Map(managerTabOrder.map((id, index) => [id, index]));
+    primaryManagers.sort((first, second) => (
+      (managerOrderIndex.get(first.id) ?? Number.MAX_SAFE_INTEGER)
+      - (managerOrderIndex.get(second.id) ?? Number.MAX_SAFE_INTEGER)
+    ));
     const secondaryManagers = [
       { id: 'mechanical.mates', labelKey: 'assembly.panel.mates', icon: 'align' as const, group: 'secondary' as const },
       { id: '__drawing', labelKey: 'drawing.panel.sheets', icon: 'drawing' as const, group: 'secondary' as const },
@@ -296,6 +323,21 @@ export function DomainTray({ side }: DomainTrayProps) {
       : layout.tray.find(panel => panel.id === activeId)
         ?? layout.tray.find(panel => panel.id !== 'mechanical.instructor');
     const instructor = layout.tray.find(panel => panel.id === 'mechanical.instructor');
+    const isBeforeManagerMidpoint = (event: React.DragEvent<HTMLButtonElement>): boolean => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      return event.clientY < rect.top + rect.height / 2;
+    };
+    // Dropping below the target row means "before the next row"; dropping
+    // below the last row means "at the end".
+    const managerDropBeforeId = (targetId: string, before: boolean): string | null => {
+      if (before) return targetId;
+      const index = managerTabOrder.indexOf(targetId);
+      return index >= 0 ? managerTabOrder[index + 1] ?? null : null;
+    };
+    const clearManagerDrag = () => {
+      setManagerDraggingId(null);
+      setManagerDropTarget(null);
+    };
     return (
       <>
         <aside
@@ -309,15 +351,72 @@ export function DomainTray({ side }: DomainTrayProps) {
                 key={entry.id}
                 type="button"
                 role="tab"
+                data-manager-id={entry.id}
                 aria-selected={entry.id === activeId}
-                className={['sw-tray__tab', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
+                className={[
+                  'sw-tray__tab',
+                  entry.id === activeId ? 'is-active' : '',
+                  managerDraggingId === entry.id ? 'is-dragging' : '',
+                  managerDropTarget?.id === entry.id
+                    ? (managerDropTarget.before ? 'is-drop-before' : 'is-drop-after')
+                    : '',
+                ].filter(Boolean).join(' ')}
                 title={t(entry.labelKey)}
-                onClick={() => setMechanicalManager(entry.id)}
+                draggable
+                onClick={() => {
+                  if (Date.now() < managerSuppressClickUntil.current) return;
+                  setMechanicalManager(entry.id);
+                }}
                 onContextMenu={event => {
                   event.preventDefault();
                   managerMenuTriggerRef.current = event.currentTarget;
                   setMoreOpen(false);
                   setTabMenu({ x: event.clientX, y: event.clientY });
+                }}
+                onDragStart={event => {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', entry.id);
+                  setManagerDraggingId(entry.id);
+                  setManagerDropTarget(null);
+                  managerSuppressClickUntil.current = Number.POSITIVE_INFINITY;
+                }}
+                onDragOver={event => {
+                  if (managerDraggingId === null || managerDraggingId === entry.id) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  const before = isBeforeManagerMidpoint(event);
+                  setManagerDropTarget(current => (
+                    current !== null && current.id === entry.id && current.before === before
+                      ? current
+                      : { id: entry.id, before }
+                  ));
+                }}
+                onDragLeave={event => {
+                  const related = event.relatedTarget;
+                  if (related instanceof Node && event.currentTarget.contains(related)) return;
+                  setManagerDropTarget(current => (
+                    current !== null && current.id === entry.id ? null : current
+                  ));
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  const transferred = event.dataTransfer.getData('text/plain');
+                  const sourceId = transferred !== '' ? transferred : managerDraggingId;
+                  if (
+                    sourceId !== null
+                    && sourceId !== entry.id
+                    && isPrimaryManagerTab(sourceId)
+                  ) {
+                    moveManagerTab(
+                      sourceId,
+                      managerDropBeforeId(entry.id, isBeforeManagerMidpoint(event)),
+                    );
+                  }
+                  clearManagerDrag();
+                }}
+                onDragEnd={() => {
+                  managerSuppressClickUntil.current = Date.now() + 150;
+                  clearManagerDrag();
                 }}
               >
                 <Icon name={entry.icon} size={14} />

@@ -1,0 +1,51 @@
+/* Mechanical Manager Pane tab drag reorder — mechanical-only chrome.
+ *
+ * The four primary manager tab buttons are HTML5 drag sources and drop targets;
+ * the order change itself is the shared `moveManagerTab` transition, the same
+ * store the Customize Manager Pane Tabs dialog reads. These rules only add the
+ * grab/grabbing cursor, the faded drag source and a 2px landing indicator on
+ * the existing tray tab buttons. The accepted tab strip geometry stays in
+ * `mechanical-manager.css` unchanged; every selector here is scoped to the
+ * mechanical profile and to the tray tab strip.
+ */
+
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab[draggable="true"] {
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab[draggable="true"]:active,
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-dragging {
+  cursor: grabbing;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-dragging {
+  opacity: .55;
+}
+
+/* The drop indicator sits on the edge the dragged tab will land on: above the
+ * target button for a drop in its upper half, below it for the lower half. It
+ * is decorative and never intercepts the pointer. */
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-drop-before,
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-drop-after {
+  position: relative;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-drop-before::before,
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-drop-after::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--focus);
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-drop-before::before {
+  top: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-tray__tabs .sw-tray__tab.is-drop-after::before {
+  bottom: -2px;
+}
