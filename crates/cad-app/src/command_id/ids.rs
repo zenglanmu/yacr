@@ -561,6 +561,15 @@ pub enum CommandId {
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
     DelMate,
+    /// `MATEFLIP` (Work-only): flip the alignment of the last flippable session
+    /// mate (`PARALLEL` at the origin or on a face/edge, face/edge `COINCIDENT`),
+    /// toggle and persist its `flipped` flag and re-solve every mate in one
+    /// transaction / undo step. Takes no payload: a payload is refused as
+    /// `mateflip.takes_no_argument`; no mate is `mateflip.no_mate`; a kind
+    /// without a flipped alignment is `mateflip.unsupported_kind: <token>`.
+    /// The session mate table (including the flag) and the refusal codes are
+    /// contract: see `crate::app_assembly::flip_last_mate`.
+    MateFlip,
     /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
     /// plane, drawn as a persisted rectangular outline.
     DatumPlane,

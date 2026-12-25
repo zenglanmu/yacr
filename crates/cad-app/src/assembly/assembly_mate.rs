@@ -11,6 +11,8 @@ pub struct AssemblyMate {
     /// The two sub-element keys for a face/edge mate, or two `None` for a
     /// component-origin mate.
     pub sub_elements: Vec<Option<String>>,
+    /// Whether a flippable mate is aligned in its reversed orientation.
+    pub flipped: bool,
 }
 /// The payload of one `MATE` command: the kind and its optional scalar.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -50,6 +52,7 @@ pub(crate) fn mates_to_table(mates: &[AssemblyMate]) -> Result<MateTable, String
                 components: mate.components.iter().map(|id| id.0).collect(),
                 value: mate.value,
                 sub_elements: mate.sub_elements.clone(),
+                flipped: mate.flipped,
             })
             .collect(),
     )
@@ -63,6 +66,7 @@ pub(crate) fn mates_from_table(table: &MateTable) -> Vec<AssemblyMate> {
             components: row.components.iter().map(|id| EntityId(*id)).collect(),
             value: row.value,
             sub_elements: row.sub_elements.clone(),
+            flipped: row.flipped,
         })
         .collect()
 }
@@ -403,6 +407,7 @@ pub(crate) fn sub_element_delta(
     value: Option<f64>,
     first: MateRef,
     second: MateRef,
+    flipped: bool,
 ) -> Option<Transform3> {
     let is_face = matches!(first, MateRef::Face { .. });
     let (first_anchor, first_normal, second_anchor, second_normal) = match (first, second) {
@@ -435,8 +440,13 @@ pub(crate) fn sub_element_delta(
             z: -first_normal.z,
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
-        MateKind::Distance | MateKind::Lock => return None,
+        MateKind::Distance | MateKind::Lock | MateKind::LockRotation => return None,
         MateKind::Angle | MateKind::Perpendicular => {
+            // An angle/perpendicular relation has no reversed spelling; a
+            // stored flag on one is not guessed at.
+            if flipped {
+                return None;
+            }
             let radians = match kind {
                 MateKind::Angle => value
                     .filter(|v| v.is_finite() && (0.0..=180.0).contains(v))?
@@ -447,6 +457,15 @@ pub(crate) fn sub_element_delta(
             let rotation = rotation_between(second_normal, target)?;
             return Some(rotated_about(second_anchor, &rotation));
         }
+    };
+    let target = if flipped {
+        Point3 {
+            x: -target.x,
+            y: -target.y,
+            z: -target.z,
+        }
+    } else {
+        target
     };
     let rotation = rotation_between(second_normal, target)?;
     let rotated = rotated_about(second_anchor, &rotation);
@@ -532,7 +551,7 @@ mod tests {
             },
         };
         for degrees in [30.0_f64, 90.0, 180.0] {
-            let delta = sub_element_delta(MateKind::Angle, Some(degrees), first, second)
+            let delta = sub_element_delta(MateKind::Angle, Some(degrees), first, second, false)
                 .expect("an angle delta");
             let rotated = apply_direction(&delta, ref_direction(second));
             let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
@@ -566,7 +585,7 @@ mod tests {
                 z: 0.0,
             },
         };
-        let delta = sub_element_delta(MateKind::Perpendicular, None, first, second)
+        let delta = sub_element_delta(MateKind::Perpendicular, None, first, second, false)
             .expect("a perpendicular delta");
         let rotated = apply_direction(&delta, ref_direction(second));
         let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
@@ -587,7 +606,8 @@ mod tests {
                 z: 0.0,
             },
         };
-        assert!(sub_element_delta(MateKind::Lock, None, face, face).is_none());
+        assert!(sub_element_delta(MateKind::Lock, None, face, face, false).is_none());
+        assert!(sub_element_delta(MateKind::LockRotation, None, face, face, false).is_none());
     }
 
     #[test]
@@ -616,10 +636,92 @@ mod tests {
                 z: 0.0,
             },
         };
-        let delta =
-            sub_element_delta(MateKind::Angle, Some(60.0), first, second).expect("an angle delta");
+        let delta = sub_element_delta(MateKind::Angle, Some(60.0), first, second, false)
+            .expect("an angle delta");
         let rotated = apply_direction(&delta, ref_direction(second));
         let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
         assert!((angle - 60.0_f64.to_radians()).abs() < 1e-9);
+    }
+
+    fn face(normal: Point3) -> MateRef {
+        MateRef::Face {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal,
+        }
+    }
+
+    fn edge(direction: Point3) -> MateRef {
+        MateRef::Edge {
+            anchor: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            direction,
+        }
+    }
+
+    #[test]
+    fn flipping_a_face_coincident_makes_the_normals_point_the_same_way() {
+        let first = face(Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        });
+        let second = face(Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: -1.0,
+        });
+        let not_flipped = sub_element_delta(MateKind::Coincident, None, first, second, false)
+            .expect("default face delta");
+        let aligned = apply_direction(&not_flipped, ref_direction(second));
+        assert!((dot(aligned, ref_direction(first)) + 1.0).abs() < 1e-9, "opposed by default");
+
+        let flipped = sub_element_delta(MateKind::Coincident, None, first, second, true)
+            .expect("flipped face delta");
+        let reversed = apply_direction(&flipped, ref_direction(second));
+        assert!(
+            (dot(reversed, ref_direction(first)) - 1.0).abs() < 1e-9,
+            "the flipped face mate aligns the normals in the same direction"
+        );
+    }
+
+    #[test]
+    fn flipping_an_edge_or_parallel_mate_reverses_the_target() {
+        let x = Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        for (kind, first, second) in [
+            (MateKind::Coincident, edge(x), edge(x)),
+            (MateKind::Parallel, edge(x), edge(x)),
+            (MateKind::Parallel, face(x), face(x)),
+        ] {
+            let delta = sub_element_delta(kind, None, first, second, true)
+                .unwrap_or_else(|| panic!("{kind:?} flipped delta"));
+            let rotated = apply_direction(&delta, ref_direction(second));
+            assert!(
+                (dot(rotated, ref_direction(first)) + 1.0).abs() < 1e-9,
+                "{kind:?} flipped reverses the direction"
+            );
+        }
+    }
+
+    #[test]
+    fn angle_and_perpendicular_do_not_invent_a_flipped_delta() {
+        let first = face(Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        });
+        let second = first;
+        assert!(sub_element_delta(MateKind::Angle, Some(45.0), first, second, true).is_none());
+        assert!(sub_element_delta(MateKind::Perpendicular, None, first, second, true).is_none());
     }
 }

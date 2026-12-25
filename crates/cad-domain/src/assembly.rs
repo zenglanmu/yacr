@@ -33,6 +33,11 @@ pub enum MateKind {
     /// Records the relation without moving either component. Whole components
     /// only: a face/edge lock is refused by name (`assembly.mate.lock_reference`).
     Lock,
+    /// Holds the second component's local X axis at the relative angle it had
+    /// when the mate was created (stored in `value`, signed degrees around
+    /// world Z in `(-180, 180]`). Whole components only: a face/edge
+    /// lock-rotation is refused by name (`assembly.mate.lockrotation_origin_only`).
+    LockRotation,
 }
 
 impl MateKind {
@@ -44,8 +49,13 @@ impl MateKind {
             Self::Angle => "angle",
             Self::Perpendicular => "perpendicular",
             Self::Lock => "lock",
+            Self::LockRotation => "lock_rotation",
         }
     }
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// One persisted mate.
@@ -54,8 +64,10 @@ impl MateKind {
 pub struct MateRow {
     pub kind: MateKind,
     pub components: Vec<u128>,
-    /// The positive separation for [`MateKind::Distance`] or the angle in degrees
-    /// for [`MateKind::Angle`]; absent for the other kinds, which carry no scalar.
+    /// The positive separation for [`MateKind::Distance`], the angle in degrees
+    /// for [`MateKind::Angle`], or the stored signed relative angle for
+    /// [`MateKind::LockRotation`]; absent for the other kinds, which carry no
+    /// scalar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
@@ -63,6 +75,11 @@ pub struct MateRow {
     /// mate; otherwise exactly two non-empty keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_elements: Vec<Option<String>>,
+    /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
+    /// `parallel`) is aligned in its reversed orientation. Absent = `false`
+    /// so a pre-77 row keeps its old meaning.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flipped: bool,
 }
 
 /// The whole table, in creation order.
@@ -134,6 +151,11 @@ impl MateTable {
                     "assembly.mate.lock_reference: row {index} is a lock mate with a face/edge reference"
                 ));
             }
+            if row.kind == MateKind::LockRotation && !row.sub_elements.is_empty() {
+                return Err(format!(
+                    "assembly.mate.lockrotation_origin_only: row {index} is a lock-rotation mate with a face/edge reference"
+                ));
+            }
             match (row.kind, row.value) {
                 (MateKind::Distance, Some(value)) if value.is_finite() && value >= 0.0 => {}
                 (MateKind::Distance, Some(_)) => {
@@ -156,6 +178,18 @@ impl MateTable {
                 (MateKind::Angle, None) => {
                     return Err(format!(
                         "assembly.mate.value: row {index} is an angle mate without a value"
+                    ));
+                }
+                (MateKind::LockRotation, Some(value))
+                    if value.is_finite() && value > -180.0 && value <= 180.0 => {}
+                (MateKind::LockRotation, Some(_)) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} needs a finite signed angle in (-180, 180] degrees"
+                    ));
+                }
+                (MateKind::LockRotation, None) => {
+                    return Err(format!(
+                        "assembly.mate.value: row {index} is a lock-rotation mate without a value"
                     ));
                 }
                 (_, Some(_)) => {
@@ -203,6 +237,7 @@ mod tests {
             components: vec![1, 2],
             value,
             sub_elements: Vec::new(),
+            flipped: false,
         }
     }
 
@@ -214,6 +249,7 @@ mod tests {
         assert_eq!(MateKind::Angle.token(), "angle");
         assert_eq!(MateKind::Perpendicular.token(), "perpendicular");
         assert_eq!(MateKind::Lock.token(), "lock");
+        assert_eq!(MateKind::LockRotation.token(), "lock_rotation");
     }
 
     #[test]
@@ -319,5 +355,66 @@ mod tests {
         let legacy = serde_json::json!({ "kind": "parallel", "components": [3, 4] });
         let decoded = MateTable::from_json(&[legacy]).expect("legacy row");
         assert_eq!(decoded.rows()[0].kind, MateKind::Parallel);
+        assert!(!decoded.rows()[0].flipped);
+    }
+
+    #[test]
+    fn flipped_defaults_false_and_round_trips_when_true() {
+        let legacy = serde_json::json!({
+            "kind": "parallel",
+            "components": [3, 4],
+        });
+        let decoded = MateTable::from_json(&[legacy]).expect("legacy row");
+        assert!(!decoded.rows()[0].flipped);
+        assert!(
+            serde_json::to_value(&decoded.rows()[0])
+                .expect("row json")
+                .get("flipped")
+                .is_none(),
+            "a false flag is omitted"
+        );
+
+        let flipped = MateTable::from_rows(vec![MateRow {
+            kind: MateKind::Parallel,
+            components: vec![3, 4],
+            value: None,
+            sub_elements: Vec::new(),
+            flipped: true,
+        }])
+        .expect("flipped row");
+        let json = flipped.to_json();
+        assert_eq!(json[0]["flipped"], serde_json::json!(true));
+        assert_eq!(MateTable::from_json(&json).expect("decode"), flipped);
+    }
+
+    #[test]
+    fn lock_rotation_token_and_kind_round_trip() {
+        let row = MateRow {
+            kind: MateKind::LockRotation,
+            components: vec![5, 6],
+            value: Some(-90.0),
+            sub_elements: Vec::new(),
+            flipped: false,
+        };
+        let table = MateTable::from_rows(vec![row]).expect("lock rotation row");
+        let json = table.to_json();
+        assert_eq!(json[0]["kind"], "lock_rotation");
+        assert_eq!(json[0]["value"], serde_json::json!(-90.0));
+        assert_eq!(MateTable::from_json(&json).expect("decode"), table);
+        assert_eq!(json[0]["kind"], MateKind::LockRotation.token());
+
+        let mut sub = MateRow {
+            kind: MateKind::LockRotation,
+            components: vec![5, 6],
+            value: Some(0.0),
+            sub_elements: vec![Some("brep:face:0/1".into()), Some("brep:face:0/0".into())],
+            flipped: false,
+        };
+        let error = MateTable::from_rows(vec![sub.clone()]).expect_err("origin only");
+        assert!(error.contains("assembly.mate.lockrotation_origin_only"), "{error}");
+        sub.value = Some(180.5);
+        sub.sub_elements = Vec::new();
+        let error = MateTable::from_rows(vec![sub]).expect_err("angle range");
+        assert!(error.contains("assembly.mate.value"), "{error}");
     }
 }

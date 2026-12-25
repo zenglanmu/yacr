@@ -3791,6 +3791,8 @@
   "draw.kind.insertcomponent": "Insert component (INSERTCOMPONENT)",
   "draw.kind.delmate": "Delete mates (DELMATE)",
   "draw.kind.mate": "Mate (MATE)",
+  "draw.kind.mateflip": "Flip Mate Alignment (MATEFLIP)",
+  "draw.kind.mateflip.hint": "Flip the alignment of the last flippable mate and re-solve: an origin parallel mate rotates the second component 180 degrees about its insertion point, and a face or edge coincident/parallel mate reverses the normal relation; unsupported kinds are refused by name",
   "domain.name.cad2d": "2D drafting",
   "domain.name.concept": "Concept modelling",
   "drawing.ribbon": "Drawing",

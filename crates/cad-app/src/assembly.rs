@@ -25,6 +25,6 @@ pub(crate) use assembly_mate::{
 };
 pub use assembly_mate::{AssemblyMate, AssemblyMateSpec};
 pub(crate) use transform_is_noop::{
-    apply_mates_to_database, has_mate, insert_placement_differs, solved_mate_entities,
-    transform_is_noop,
+    apply_mates_to_database, has_mate, insert_placement_differs, lock_rotation_angle,
+    solved_mate_entities, transform_is_noop,
 };

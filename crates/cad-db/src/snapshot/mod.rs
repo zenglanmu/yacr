@@ -57,6 +57,7 @@ mod dim_style_tier;
 mod has_bom_rollup;
 mod header_settings;
 mod layer_settings_tier;
+mod mate_alignment_tier;
 mod page_setup_tier;
 mod shard_snapshot;
 mod xref_tier;

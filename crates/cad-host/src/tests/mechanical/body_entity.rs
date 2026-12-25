@@ -304,18 +304,21 @@ pub(crate) fn assembly_components_and_mates_project_into_the_tree() {
                 components: vec![EntityId(30), EntityId(31)],
                 value: None,
                 sub_elements: Vec::new(),
+                flipped: false,
             },
             AssemblyMate {
                 kind: MateKind::Distance,
                 components: vec![EntityId(30), EntityId(31)],
                 value: Some(6.0),
                 sub_elements: Vec::new(),
+                flipped: false,
             },
             AssemblyMate {
                 kind: MateKind::Parallel,
                 components: vec![EntityId(30), EntityId(31)],
                 value: None,
                 sub_elements: Vec::new(),
+                flipped: false,
             },
         ];
     }

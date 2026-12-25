@@ -81,7 +81,7 @@ const CONCEPT_COMMANDS = set([
  * AutoCAD commands too.
  */
 const MECHANICAL_COMMANDS = set([
-  'INSERTCOMPONENT', 'REPLACECOMPONENT', 'MATE', 'DELMATE', 'EXPLODEASSEMBLY',
+  'INSERTCOMPONENT', 'REPLACECOMPONENT', 'MATE', 'DELMATE', 'MATEFLIP', 'EXPLODEASSEMBLY',
   'COMPONENTPATTERN',
   'DATUMPLANE', 'DATUMAXIS',
   // The DisplayManager's Scenes page reuses the concept scene panel and its

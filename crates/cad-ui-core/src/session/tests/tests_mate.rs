@@ -1,5 +1,5 @@
-//! `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK`, `MATE DISTANCE <v>` and
-//! `MATE ANGLE <degrees>` typed grammar and dispatch.
+//! `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION`,
+//! `MATE DISTANCE <v>` and `MATE ANGLE <degrees>` typed grammar and dispatch.
 //!
 //! The app owns the solve; this contract pins the value-less kinds, the two
 //! numeric spellings, their `[0, 180]` angle bound, and that a well-formed line
@@ -41,6 +41,8 @@ fn perpendicular_and_lock_are_value_less_typed_kinds() {
         "MATE perpendicular",
         "MATE LOCK",
         "MATE lock",
+        "MATE LOCKROTATION",
+        "MATE lockrotation",
     ] {
         let error = match session.command(text) {
             Err(error) => error,
@@ -57,7 +59,11 @@ fn perpendicular_and_lock_are_value_less_typed_kinds() {
             "{text}: {error}"
         );
     }
-    for text in ["MATE PERPENDICULAR 90", "MATE LOCK 1"] {
+    for text in [
+        "MATE PERPENDICULAR 90",
+        "MATE LOCK 1",
+        "MATE LOCKROTATION 45",
+    ] {
         let error = match session.command(text) {
             Err(error) => error,
             Ok(()) => panic!("{text} must be refused"),
@@ -83,4 +89,37 @@ fn a_well_formed_angle_line_reaches_the_command_layer() {
     );
     assert_eq!(normalize_command("MATE"), Some(CommandId::Mate));
     assert_eq!(canonical_command_name("MATE"), Some("MATE"));
+}
+
+#[test]
+fn mateflip_is_a_work_only_bare_command() {
+    assert_eq!(normalize_command("MATEFLIP"), Some(CommandId::MateFlip));
+    assert_eq!(normalize_command("mateflip"), Some(CommandId::MateFlip));
+    assert_eq!(canonical_command_name("MATEFLIP"), Some("MATEFLIP"));
+    assert!(CommandId::MateFlip.requires_work_mode());
+    assert_eq!(typed_command_argument("MATEFLIP"), None);
+
+    // A bare command has no local argument grammar: trailing text is not a
+    // typed form of MATEFLIP.
+    let session = fresh_session();
+    let text = match session.command("MATEFLIP NOW") {
+        Err(text) => text,
+        Ok(()) => panic!("MATEFLIP takes no argument"),
+    };
+    assert!(
+        text.contains("unknown") || text.contains("unsupported") || text.contains("mateflip."),
+        "{text}"
+    );
+    // The bare line reaches the host (which refuses on the empty session), so
+    // the selector itself is admitted.
+    let text = match session.command("MATEFLIP") {
+        Err(text) => text,
+        Ok(()) => panic!("no document should refuse MATEFLIP"),
+    };
+    assert!(
+        text.contains("document not open")
+            || text.contains("mateflip.no_mate")
+            || text.contains("mateflip."),
+        "{text}"
+    );
 }

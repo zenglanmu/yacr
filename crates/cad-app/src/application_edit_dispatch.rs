@@ -126,6 +126,7 @@ impl Application {
             | CommandId::ComponentPattern
             | CommandId::Mate
             | CommandId::DelMate
+            | CommandId::MateFlip
             | CommandId::DatumPlane
             | CommandId::DatumAxis
             | CommandId::Wall

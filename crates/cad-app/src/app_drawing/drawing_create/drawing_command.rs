@@ -40,6 +40,7 @@ impl Application {
             CommandId::ComponentPattern => self.component_pattern(session, command),
             CommandId::Mate => self.apply_mate(session, command),
             CommandId::DelMate => self.delete_mates(session, command),
+            CommandId::MateFlip => self.flip_last_mate(session, command),
             CommandId::DatumPlane => self.datum_plane(session, command),
             CommandId::DatumAxis => self.datum_axis(session, command),
             CommandId::Wall => self.build_wall(session, command),

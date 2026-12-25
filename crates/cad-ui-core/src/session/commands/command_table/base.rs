@@ -153,6 +153,7 @@ pub(super) const ROWS: &[Row] = &[
     ("BIMAREA", CommandId::BimArea),
     ("BIMSPACE", CommandId::BimSpace),
     ("DELMATE", CommandId::DelMate),
+    ("MATEFLIP", CommandId::MateFlip),
     ("MAKEDRAWING", CommandId::MakeDrawing),
     ("MAKE2D", CommandId::Make2D),
     ("NEWSHEET", CommandId::NewSheet),

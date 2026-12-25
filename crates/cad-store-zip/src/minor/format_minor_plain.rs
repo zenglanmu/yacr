@@ -183,6 +183,10 @@ pub(crate) const FORMAT_MINOR_XREF_PATH_TYPE: u32 = 75;
 /// Each key is omitted at its documented default, so an ordinary document keeps
 /// its lower minor.
 pub(crate) const FORMAT_MINOR_LAYER_SETTINGS: u32 = 76;
+/// A mate row in `tables/mates.json` carries the minor-77 `flipped` flag set to
+/// `true`, or uses the `lock_rotation` mate kind (whose `value` is the stored
+/// signed relative angle). Rows without either keep their lower minor.
+pub(crate) const FORMAT_MINOR_MATE_ALIGNMENT: u32 = 77;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -214,6 +218,8 @@ const _: () = assert!(FORMAT_MINOR_PAGE_SETUP_BINDING == FORMAT_MINOR_XREF_PATH_
 // The Layer Settings file-settings keys are the next tier after the shared
 // minor-75 owners.
 const _: () = assert!(FORMAT_MINOR_XREF_PATH_TYPE + 1 == FORMAT_MINOR_LAYER_SETTINGS);
+// Mate alignment/lock rotation is the next tier after Layer Settings.
+const _: () = assert!(FORMAT_MINOR_LAYER_SETTINGS + 1 == FORMAT_MINOR_MATE_ALIGNMENT);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -259,6 +265,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // The mate alignment fields are the newest tier (77): a minor-76 reader
+    // refuses the unknown `flipped` row key or `lock_rotation` kind instead of
+    // silently dropping the stored alignment. The writer omits `flipped` when
+    // false and keeps ordinary mate kinds, so ordinary documents keep their
+    // lower minor.
+    if snapshot.has_mate_alignment() {
+        return FORMAT_MINOR_MATE_ALIGNMENT;
+    }
     // The Layer Settings file-settings keys are the newest tier (76): a minor-75
     // reader refuses the unknown file-settings keys instead of silently
     // dropping the stored layer evaluation/notification/retain/override values.

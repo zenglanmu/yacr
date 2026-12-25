@@ -91,6 +91,9 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   { id: 'REPLACECOMPONENT', labelKey: 'draw.kind.replacecomponent', icon: 'copy', group: 'modify' },
   { id: 'MATE', labelKey: 'draw.kind.mate', icon: 'align', group: 'modify' },
   { id: 'DELMATE', labelKey: 'draw.kind.delmate', icon: 'erase', group: 'modify' },
+  // Flip the last flippable mate's alignment (origin/face/edge parallel or
+  // face/edge coincident) and re-solve; the flag persists in the mates table.
+  { id: 'MATEFLIP', labelKey: 'draw.kind.mateflip', icon: 'align', group: 'modify' },
   // Single-line TEXT (ADR 0019 decision A): a point and then its text, which is
   // the command's terminal step and travels on `cad_set_tool_text`.
   { id: 'TEXT', labelKey: 'draw.kind.text', icon: 'text', group: 'draw' },

@@ -202,6 +202,39 @@ fn body_min_z(controller: &HostController, id: u128) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+fn body_min_y(controller: &HostController, id: u128) -> f64 {
+    let drawing = controller.drawing().expect("drawing");
+    let entity = drawing.entity(EntityId(id)).expect("body");
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        panic!("not a body");
+    };
+    body.display
+        .mesh
+        .vertices
+        .iter()
+        .map(|point| point.y)
+        .fold(f64::INFINITY, f64::min)
+}
+
+fn execute(
+    controller: &mut HostController,
+    id: CommandId,
+    payload: CommandPayload,
+) -> cad_domain::CadResult<cad_app::CommandOutcome> {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller.application.execute(
+        &mut controller.session,
+        Command {
+            schema_version: 1,
+            id,
+            document,
+            viewport,
+            payload,
+        },
+    )
+}
+
 #[test]
 fn a_face_coincident_mate_moves_the_component_and_survives_reopen() {
     let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
@@ -374,4 +407,106 @@ fn whole_body_and_mixed_references_are_refused_by_name() {
         text.contains("assembly.mate.sub_element") || text.contains("assembly.mate.reference_mix"),
         "{text}"
     );
+}
+
+#[test]
+fn a_face_coincident_mate_flip_reverses_the_normal_relation_and_survives_reopen() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    controller.session.selection = selection(&[(100, "brep:face:0/1"), (101, "brep:face:0/0")]);
+    mate(&mut controller);
+    assert!((body_min_z(&controller, 101) - 10.0).abs() < 1e-9, "B rests on A");
+    let outcome = execute(&mut controller, CommandId::MateFlip, CommandPayload::None)
+        .expect("MATEFLIP");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "mateflip.applied"));
+    assert!(controller.session.assembly_mates[0].flipped);
+    assert!(
+        (body_min_z(&controller, 101)).abs() < 1e-9,
+        "the flipped face mate points B's bottom normal the same way as A's top: {}",
+        body_min_z(&controller, 101)
+    );
+
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::Mates)
+        .expect("mates table");
+    assert_eq!(rows[0]["flipped"], serde_json::json!(true));
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("flipped-face".into()),
+        )
+        .expect("install");
+    assert!(reopened.session.assembly_mates[0].flipped);
+    assert!((body_min_z(&reopened, 101)).abs() < 1e-9);
+}
+
+#[test]
+fn an_edge_coincident_mate_flip_reverses_the_edge_direction() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    let a_edge = cad_domain::mesh_edge_key(p(0.0, 0.0, 10.0), p(10.0, 0.0, 10.0));
+    let b_edge = cad_domain::mesh_edge_key(p(20.0, 0.0, 20.0), p(30.0, 0.0, 20.0));
+    controller.session.selection = selection(&[(100, a_edge.as_str()), (101, b_edge.as_str())]);
+    mate(&mut controller);
+    assert!(
+        (body_min_y(&controller, 101)).abs() < 1e-9,
+        "the unflipped edge mate keeps B's y range 0..10"
+    );
+    execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect("MATEFLIP");
+    assert!(controller.session.assembly_mates[0].flipped);
+    assert!(
+        (body_min_y(&controller, 101) + 10.0).abs() < 1e-9,
+        "the flipped edge mate turns the edge around: min y {}",
+        body_min_y(&controller, 101)
+    );
+}
+
+#[test]
+fn a_lock_rotation_mate_on_faces_is_refused_by_name() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    controller.session.selection = selection(&[(100, "brep:face:0/1"), (101, "brep:face:0/0")]);
+    let error = execute(
+        &mut controller,
+        CommandId::Mate,
+        CommandPayload::Mate(AssemblyMateSpec {
+            kind: MateKind::LockRotation,
+            value: None,
+        }),
+    )
+    .expect_err("a face lock-rotation must be refused");
+    let text = format!("{error}");
+    assert!(
+        text.contains("assembly.mate.lockrotation_origin_only"),
+        "{text}"
+    );
+    assert!(controller.session.assembly_mates.is_empty());
 }

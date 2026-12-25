@@ -27,6 +27,48 @@ fn local_x_angle_delta(
     }
     rotation_about(second, delta)
 }
+/// The signed angle from the first component's local X axis to the second's,
+/// around world Z, wrapped to `(-180, 180]` degrees.
+fn local_x_relative_angle(first: &cad_db::DbEntity, second: &cad_db::DbEntity) -> f64 {
+    let first_x = local_x(first);
+    let second_x = local_x(second);
+    (first_x.x * second_x.y - first_x.y * second_x.x)
+        .atan2(first_x.x * second_x.x + first_x.y * second_x.y)
+}
+/// The signed relative angle (degrees, `(-180, 180]`) a `LOCKROTATION` mate
+/// stores when it is created.
+pub(crate) fn lock_rotation_angle(
+    first: &cad_db::DbEntity,
+    second: &cad_db::DbEntity,
+) -> Option<f64> {
+    let degrees = local_x_relative_angle(first, second).to_degrees();
+    if !degrees.is_finite() {
+        return None;
+    }
+    // Wrap the one open end of `(-180, 180]` (and the rounding next to it) to
+    // the closed 180 endpoint so a stored row always passes the table check.
+    if degrees <= -180.0 + 1e-9 || degrees >= 180.0 - 1e-9 {
+        return Some(180.0);
+    }
+    Some(degrees)
+}
+/// The rotation about the second component's insertion point that puts its
+/// local X axis at the **absolute** signed angle `target` (radians) from the
+/// first component's local X axis around world Z. Unlike the shortest-turn
+/// angle mate, the stored target is absolute, so a 180° ambiguity resolves to
+/// the stored sign. `None` means the axis is already there.
+fn local_x_target_rotation(
+    first: &cad_db::DbEntity,
+    second: &cad_db::DbEntity,
+    target: f64,
+) -> Option<Transform3> {
+    let current = local_x_relative_angle(first, second);
+    let delta = target - current;
+    if delta.abs() < 1e-9 {
+        return None;
+    }
+    rotation_about(second, delta)
+}
 /// Solve every mate over the current placements.
 ///
 /// Each mate moves its **second** component onto its **first**. A chain such as
@@ -69,7 +111,7 @@ pub(crate) fn solved_mate_entities(
                 ) else {
                     continue;
                 };
-                sub_element_delta(mate.kind, mate.value, first_ref, second_ref)
+                sub_element_delta(mate.kind, mate.value, first_ref, second_ref, mate.flipped)
             } else {
                 None
             };
@@ -102,7 +144,14 @@ pub(crate) fn solved_mate_entities(
                         translation
                     }
                     MateKind::Parallel => {
-                        let target = local_x(first);
+                        let mut target = local_x(first);
+                        if mate.flipped {
+                            target = Point3 {
+                                x: -target.x,
+                                y: -target.y,
+                                z: -target.z,
+                            };
+                        }
                         let current = local_x(&second);
                         let angle = (target.y.atan2(target.x) - current.y.atan2(current.x))
                             .rem_euclid(std::f64::consts::TAU);
@@ -136,9 +185,60 @@ pub(crate) fn solved_mate_entities(
                         };
                         rotation
                     }
+                    MateKind::LockRotation => {
+                        let Some(degrees) = mate
+                            .value
+                            .filter(|value| value.is_finite() && *value > -180.0 && *value <= 180.0)
+                        else {
+                            continue;
+                        };
+                        let Some(rotation) =
+                            local_x_target_rotation(first, &second, degrees.to_radians())
+                        else {
+                            continue;
+                        };
+                        rotation
+                    }
                     // A lock records the relation; it never moves a component.
                     MateKind::Lock => continue,
                 }
+            };
+            if transform_is_noop(&delta) {
+                continue;
+            }
+            let mut after = second.clone();
+            after.geometry = cad_db::transform_geometry(&second.geometry, &delta)?;
+            placed.insert(after.id, after);
+            moved = true;
+        }
+        if !moved {
+            break;
+        }
+    }
+    // `LOCKROTATION` is a lock: after every other mate has run, re-apply the
+    // stored absolute relative angles so a later angle/parallel mate cannot
+    // leave the component away from its locked orientation. The bounded pass
+    // also settles a chain of lock-rotation mates.
+    for _pass in 0..8 {
+        let mut moved = false;
+        for mate in mates {
+            if mate.kind != MateKind::LockRotation || mate.sub_elements.len() == 2 {
+                continue;
+            }
+            let Some(first) = placed.get(&mate.components[0]) else {
+                continue;
+            };
+            let Some(second) = placed.get(&mate.components[1]).cloned() else {
+                continue;
+            };
+            let Some(degrees) = mate
+                .value
+                .filter(|value| value.is_finite() && *value > -180.0 && *value <= 180.0)
+            else {
+                continue;
+            };
+            let Some(delta) = local_x_target_rotation(first, &second, degrees.to_radians()) else {
+                continue;
             };
             if transform_is_noop(&delta) {
                 continue;

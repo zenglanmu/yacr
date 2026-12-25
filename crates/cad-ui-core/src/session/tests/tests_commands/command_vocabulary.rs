@@ -97,6 +97,7 @@ command_selector_contract! {
     ReplaceComponent => "REPLACECOMPONENT",
     Mate => "MATE",
     DelMate => "DELMATE",
+    MateFlip => "MATEFLIP",
     MakeDrawing => "MAKEDRAWING",
     Make2D => "MAKE2D",
     DrawTitle => "DRAWTITLE",

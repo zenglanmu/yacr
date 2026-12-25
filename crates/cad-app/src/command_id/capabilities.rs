@@ -158,6 +158,7 @@ impl CommandId {
                 | Self::ComponentPattern
                 | Self::Mate
                 | Self::DelMate
+                | Self::MateFlip
                 | Self::DatumPlane
                 | Self::DatumAxis
                 | Self::Wall

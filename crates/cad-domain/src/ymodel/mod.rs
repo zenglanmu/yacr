@@ -336,7 +336,16 @@ pub const FORMAT_WRITE: u32 = 2;
 /// The fields are stored and round-tripped only: this build does not run
 /// new-layer evaluation, produce new-layer notifications, reload xref layers
 /// from `VISRETAIN`, or evaluate `XREFOVERRIDE`.
-pub const FORMAT_MINOR: u32 = 76;
+///
+/// `77` adds the mate alignment fields to `tables/mates.json`: an optional
+/// `flipped` boolean on a mate row (omitted when `false`) and the
+/// `lock_rotation` mate kind (which stores its signed relative angle in the
+/// row's `value`). The tier is raised only when a document actually has a
+/// `flipped: true` row or a `lock_rotation` row; an ordinary mates table keeps
+/// the minor-37 tier. A pre-77 reader refuses the unknown `flipped` key or
+/// `lock_rotation` kind (and the read gate refuses a lower-minor archive that
+/// carries either) instead of silently dropping the stored alignment.
+pub const FORMAT_MINOR: u32 = 77;
 
 /// Stable failure markers.
 ///

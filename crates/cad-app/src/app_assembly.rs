@@ -436,6 +436,12 @@ impl Application {
                 "assembly.mate.lock_reference: a lock mate applies to whole components only".into(),
             ));
         }
+        if sub_mode && kind == MateKind::LockRotation {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.lockrotation_origin_only: a lock-rotation mate applies to whole components only"
+                    .into(),
+            ));
+        }
         let sub_elements: Vec<Option<String>> = if sub_mode {
             selected.iter().map(|(_, _, key)| key.clone()).collect()
         } else {
@@ -475,6 +481,17 @@ impl Application {
         }
         let (first, _, _) = &selected[0];
         let (second, second_ref, _) = &selected[1];
+        let value = if kind == MateKind::LockRotation {
+            let Some(degrees) = crate::assembly::lock_rotation_angle(first, second) else {
+                return Err(CadError::InvalidInput(
+                    "assembly.mate.lockrotation_angle: the components have no rotation placement"
+                        .into(),
+                ));
+            };
+            Some(degrees)
+        } else {
+            value
+        };
         let already = has_mate(session, kind, value, first.id, second.id, &sub_elements);
         let mut relations = session.assembly_mates.clone();
         if !already {
@@ -483,6 +500,7 @@ impl Application {
                 components: vec![first.id, second.id],
                 value,
                 sub_elements: sub_elements.clone(),
+                flipped: false,
             });
         }
         let document = self
@@ -712,6 +730,120 @@ impl Application {
 }
 
 impl Application {
+    /// `MATEFLIP`: flip the alignment of the last flippable session mate.
+    ///
+    /// Payload-free. The last row of `session.assembly_mates` must be an
+    /// origin or face/edge `PARALLEL`, or a face/edge `COINCIDENT`; origin
+    /// `COINCIDENT`, `DISTANCE`, `ANGLE`, `PERPENDICULAR`, `LOCK` and
+    /// `LOCKROTATION` are refused by kind token (`mateflip.unsupported_kind`).
+    /// The toggled `flipped` flag stays in the session mate table (the next
+    /// save writes it); every mate is re-solved and the geometry change commits
+    /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the
+    /// session mate metadata is not part of the undo record: undo restores the
+    /// geometry, not the mate list or its flag.
+    pub(crate) fn flip_last_mate(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        if !matches!(command.payload, CommandPayload::None) {
+            return Err(CadError::InvalidInput(
+                "mateflip.takes_no_argument: MATEFLIP flips the last mate and takes no argument"
+                    .into(),
+            ));
+        }
+        let Some(last) = session.assembly_mates.last() else {
+            return Err(CadError::InvalidInput(
+                "mateflip.no_mate: there is no session mate to flip".into(),
+            ));
+        };
+        let flippable = matches!(
+            (last.kind, last.sub_elements.len()),
+            (MateKind::Parallel, _) | (MateKind::Coincident, 2)
+        );
+        if !flippable {
+            return Err(CadError::InvalidInput(format!(
+                "mateflip.unsupported_kind: {} has no flip alignment",
+                last.kind.token()
+            )));
+        }
+        let mut relations = session.assembly_mates.clone();
+        let last_index = relations.len() - 1;
+        relations[last_index].flipped = !relations[last_index].flipped;
+        let flipped = relations[last_index].flipped;
+        let kind = relations[last_index].kind;
+        let first_id = relations[last_index]
+            .components
+            .first()
+            .map(|id| id.0)
+            .unwrap_or_default();
+        let second_id = relations[last_index]
+            .components
+            .get(1)
+            .map(|id| id.0)
+            .unwrap_or_default();
+        let document = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        let updated = crate::assembly::solved_mate_entities(&document.drawing, &relations)?;
+        let mut outcome = if updated.is_empty() {
+            CommandOutcome::none()
+        } else {
+            let mut candidate = document.drawing.as_ref().clone();
+            let transaction = crate::app_drawing::next_transaction_id();
+            let mut patches = Vec::with_capacity(updated.len());
+            let mut objects = Vec::with_capacity(updated.len());
+            {
+                let mut staged = candidate
+                    .begin_drawing_transaction("flip mate alignment", transaction)?;
+                for after in updated {
+                    let before = document.drawing.entity(after.id).cloned().ok_or_else(|| {
+                        CadError::Invariant(format!(
+                            "mateflip: component {} vanished",
+                            after.id.0
+                        ))
+                    })?;
+                    staged.update_entity(after.clone())?;
+                    patches.push(drawing_patch(after.id, Some(before), Some(after.clone())));
+                    objects.push(ObjectId(after.id.0));
+                }
+                let change_set = staged.commit()?;
+                self.publish_candidate(
+                    command.document,
+                    candidate,
+                    DrawingUndoRecord::entity_only(
+                        transaction,
+                        "flip mate alignment",
+                        patches,
+                    ),
+                )?;
+                CommandOutcome {
+                    objects,
+                    changes: Some(Arc::new(change_set)),
+                    diagnostics: Vec::new(),
+                    measurement: None,
+                    point_report: None,
+                }
+            }
+        };
+        session.assembly_mates = relations;
+        outcome.diagnostics.push(Diagnostic {
+            object: None,
+            code: "mateflip.applied".into(),
+            message: format!(
+                "MATEFLIP set the last mate ({} between components {} and {}) to flipped={} ({} session mate(s))",
+                kind.token(),
+                first_id,
+                second_id,
+                flipped,
+                session.assembly_mates.len()
+            ),
+        });
+        Ok(outcome)
+    }
+
     /// `DELMATE`: drop every mate that names a selected component.
     ///
     /// Session metadata only: placements are not moved back, no revision or

@@ -139,8 +139,9 @@ impl super::CadSession {
         )
     }
 
-    /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK` or `MATE DISTANCE <value>`
-    /// or `MATE ANGLE <degrees>` between two selected components.
+    /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION` or
+    /// `MATE DISTANCE <value>` or `MATE ANGLE <degrees>` between two selected
+    /// components.
     pub(super) fn mate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let spec = match parts.as_slice() {
@@ -162,6 +163,10 @@ impl super::CadSession {
             },
             [kind] if kind.eq_ignore_ascii_case("LOCK") => AssemblyMateSpec {
                 kind: MateKind::Lock,
+                value: None,
+            },
+            [kind] if kind.eq_ignore_ascii_case("LOCKROTATION") => AssemblyMateSpec {
+                kind: MateKind::LockRotation,
                 value: None,
             },
             [kind, value] if kind.eq_ignore_ascii_case("DISTANCE") => {
@@ -206,7 +211,7 @@ impl super::CadSession {
             }
             _ => {
                 return self.refuse_argument(format!(
-                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, PERPENDICULAR, LOCK, DISTANCE <value> or ANGLE <degrees>; got {text}"
+                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, PERPENDICULAR, LOCK, LOCKROTATION, DISTANCE <value> or ANGLE <degrees>; got {text}"
                 ))
             }
         };

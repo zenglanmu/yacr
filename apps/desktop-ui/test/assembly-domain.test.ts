@@ -50,6 +50,7 @@ test('the mate grammar admits the value-less kinds and rejects bad distances and
   const parse = ASSEMBLY_ARGUMENT_COMMANDS.MATE.parse;
   for (const text of [
     'COINCIDENT', 'coincidence', 'PARALLEL', 'PERPENDICULAR', 'perpendicular', 'LOCK', 'lock',
+    'LOCKROTATION', 'lockrotation',
     'DISTANCE 10', 'distance 0', 'DISTANCE 2.5',
     'ANGLE 0', 'angle 45', 'ANGLE 180', 'ANGLE 22.5',
   ]) {
@@ -58,6 +59,7 @@ test('the mate grammar admits the value-less kinds and rejects bad distances and
   for (const text of [
     '', 'DISTANCE', 'DISTANCE -1', 'DISTANCE 1 2',
     'ANGLE', 'ANGLE -1', 'ANGLE 181', 'PARALLEL 3', 'PERPENDICULAR 90', 'LOCK 1',
+    'LOCKROTATION 30',
     'DISTANCE x', 'ANGLE x',
   ]) {
     assert.equal(parse(text), false, text);
@@ -78,10 +80,11 @@ test('the mechanical tray carries the design tree, the mate list and the Propert
   assert.equal('commandLine' in DOMAIN_PROFILES.mechanical, false, 'the command line is application-global');
 });
 
-test('the catalog carries INSERTCOMPONENT, MATE and DELMATE', () => {
+test('the catalog carries INSERTCOMPONENT, MATE, DELMATE and MATEFLIP', () => {
   const ids = new Set(COMMAND_CATALOG.map(command => command.id));
-  for (const id of ['INSERTCOMPONENT', 'MATE', 'DELMATE']) assert.ok(ids.has(id), id);
+  for (const id of ['INSERTCOMPONENT', 'MATE', 'DELMATE', 'MATEFLIP']) assert.ok(ids.has(id), id);
   assert.equal(COMMAND_CATALOG.find(command => command.id === 'DELMATE')?.labelKey, 'draw.kind.delmate');
+  assert.equal(COMMAND_CATALOG.find(command => command.id === 'MATEFLIP')?.labelKey, 'draw.kind.mateflip');
 });
 
 test('the registry accepts the assemblyMates tray kind and still rejects unknown kinds', () => {
