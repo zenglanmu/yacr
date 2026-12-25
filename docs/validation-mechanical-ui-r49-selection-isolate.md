@@ -51,11 +51,15 @@ IPC、storage 或 i18n key，也没有修改 Feature Context Toolbar、上下文
 - 既有 `enabled` 测试更新 `canCommand` 调用序列，包含两条新命令。
 - 无新命令/IPC/storage 测试更新为六条既有命令集合；i18n 断言两行复用既有 `draw.kind.*` key。
 - 既有的五行语义、属性 action 无命令、隐藏/位置断言、CSS 与 ≤1000 行检查保留。
+- `apps/desktop-ui/test/context-toolbar-preference.test.ts` 的旧精确命令集合断言同步为
+  `['ERASE', 'HIDEOBJECTS', 'ISOLATEOBJECTS', 'MATERIALS', 'UNISOLATEOBJECTS', 'ZOOM OBJECT']`，
+  保留排序与无 IPC 等其它断言，不放宽。
 
 ## 4. 改动文件
 
 - `apps/desktop-ui/src/domains/mechanical/selection-context-toolbar.ts`
 - `apps/desktop-ui/test/selection-context-toolbar.test.ts`
+- `apps/desktop-ui/test/context-toolbar-preference.test.ts`
 - 本文件
 
 ## 5. 验证状态（**NOT RUN**）

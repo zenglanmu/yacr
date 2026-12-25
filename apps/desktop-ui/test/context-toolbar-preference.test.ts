@@ -327,10 +327,10 @@ test('the touched modules add no command, IPC, storage or network path', async (
     'no second runCommand helper is introduced',
   );
   // The selection toolbar's only dispatch is the pre-existing shared shell
-  // branch; the row model still names only the four existing commands.
+  // branch; the row model names only the six existing commands.
   assert.deepEqual(
     [...selectionModel.matchAll(/command:\s*'([^']+)'/g)].map(match => match[1]).sort(),
-    ['ERASE', 'HIDEOBJECTS', 'MATERIALS', 'ZOOM OBJECT'],
+    ['ERASE', 'HIDEOBJECTS', 'ISOLATEOBJECTS', 'MATERIALS', 'UNISOLATEOBJECTS', 'ZOOM OBJECT'],
   );
   assert.ok(selectionToolbar.includes('shell.runCommand(entry.command)'));
   assert.ok(selectionToolbar.includes('shell.runAction(entry.action)'));
