@@ -21,6 +21,11 @@ import {
   taskPaneUiSnapshot,
   toggleCollapsed,
 } from '../src/domains/mechanical/taskpane-ui-store.ts';
+import {
+  resetTaskPaneTabsState,
+  setTaskPaneTabVisible,
+  taskPaneTabVisible,
+} from '../src/domains/mechanical/taskpane-tabs-store.ts';
 
 const MENU = 'domains/mechanical/menu.ts';
 const ACTIONS = 'ribbon/actions.ts';
@@ -28,8 +33,14 @@ const SHELL_VALUE = 'shell/shell-value.ts';
 const STORE = 'domains/mechanical/taskpane-ui-store.ts';
 const COMPONENT = 'domains/mechanical/MechanicalTaskPane.tsx';
 
-beforeEach(() => resetTaskPaneUiState());
-afterEach(() => resetTaskPaneUiState());
+beforeEach(() => {
+  resetTaskPaneUiState();
+  resetTaskPaneTabsState();
+});
+afterEach(() => {
+  resetTaskPaneUiState();
+  resetTaskPaneTabsState();
+});
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -173,6 +184,20 @@ test('both catalogs carry the View-menu Task Pane label with identical keys', as
   assert.equal(zh['mechanical.menu.task_pane'], '显示/隐藏任务窗格');
   assert.equal(en['mechanical.menu.task_pane'], 'Show/Hide Task Pane');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
+});
+
+test('the View-menu toggle is independent of the Customize hidden set and still clears the drawer', () => {
+  assert.equal(setTaskPaneTabVisible('view_palette', false), true);
+  assert.equal(setTaskPaneTabVisible('diagnostics', false), true);
+  setOpenContent('fileinfo');
+  toggleCollapsed();
+  assert.deepEqual(taskPaneUiSnapshot(), { collapsed: true, openContent: null });
+  assert.equal(taskPaneTabVisible('view_palette'), false, 'collapsing does not restore hidden tabs');
+  assert.equal(taskPaneTabVisible('diagnostics'), false);
+  toggleCollapsed();
+  assert.deepEqual(taskPaneUiSnapshot(), { collapsed: false, openContent: null });
+  assert.equal(taskPaneTabVisible('view_palette'), false, 'expanding keeps the hidden set');
+  assert.equal(taskPaneTabVisible('diagnostics'), false);
 });
 
 test('the changed modules and this suite stay within the file-size gate', async () => {

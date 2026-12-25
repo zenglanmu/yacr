@@ -24,9 +24,14 @@
 // rendered mechanical profile, desktop layout, non-viewer carrier and a
 // visible document.
 import { useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { renderedDomain } from '../store.ts';
+import { ContextMenu } from '../../components/ContextMenu.tsx';
+import type { ContextMenuModel } from '../../commands/context-menu.ts';
 import {
   mechanicalManagerSnapshot,
   subscribeMechanicalManager,
@@ -50,7 +55,32 @@ import {
   taskPaneUiSnapshot,
   toggleCollapsed,
 } from './taskpane-ui-store.ts';
+import {
+  subscribeTaskPaneTabs,
+  taskPaneTabVisible,
+  taskPaneTabsSnapshot,
+} from './taskpane-tabs-store.ts';
+import { TaskPaneTabsDialog } from './TaskPaneTabsDialog.tsx';
 import './mechanical-taskpane.css';
+
+// The one shared-menu row on a tab or drawer-title right-click. It opens the
+// Customize dialog and adds no command, IPC or stored state.
+const CUSTOMIZE_MENU: ContextMenuModel = {
+  sections: [
+    {
+      id: 'taskpane-customize',
+      items: [
+        {
+          id: 'taskpane-customize',
+          key: 'mechanical.taskpane.customize',
+          command: null,
+          enabled: true,
+          icon: 'settings',
+        },
+      ],
+    },
+  ],
+};
 
 export function MechanicalTaskPane() {
   const { t } = useI18n();
@@ -70,6 +100,27 @@ export function MechanicalTaskPane() {
     mechanicalManagerSnapshot,
     mechanicalManagerSnapshot,
   );
+  // Tab visibility is a second chrome-local session store; the subscription
+  // re-renders the rail as soon as the Customize dialog toggles an entry.
+  useSyncExternalStore(
+    subscribeTaskPaneTabs,
+    taskPaneTabsSnapshot,
+    taskPaneTabsSnapshot,
+  );
+  // The tab/title shortcut menu and the Customize dialog are local overlay
+  // state. Both live above the gate so the hook order never depends on it; a
+  // state change opens at most one of them at a time.
+  const [menuAnchor, setMenuAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const visible = renderedDomain(shell.status) === 'mechanical'
+    && !shell.mobile
+    && !shell.viewerMode
+    && shell.documentVisible;
+  useEffect(() => {
+    if (visible) return;
+    setMenuAnchor(null);
+    setCustomizeOpen(false);
+  }, [visible]);
   if (
     renderedDomain(shell.status) !== 'mechanical'
     || shell.mobile
@@ -81,7 +132,9 @@ export function MechanicalTaskPane() {
   const openEntry = openContent === null
     ? null
     : MECHANICAL_TASKPANE_ENTRIES.find(
-      entry => entry.kind === 'content' && entry.content === openContent,
+      entry => entry.kind === 'content'
+        && entry.content === openContent
+        && taskPaneTabVisible(entry.id),
     ) ?? null;
   const onEntryClick = (entry: TaskPaneEntry) => {
     const outcome = taskPaneClick(openContent, entry.id);
@@ -89,7 +142,13 @@ export function MechanicalTaskPane() {
     if (outcome.run) runTaskPaneEntry(entry.id, shell);
   };
   const onToggleCollapsed = () => toggleCollapsed();
+  const openCustomizeMenu = (event: MouseEvent<Element>) => {
+    event.preventDefault();
+    setCustomizeOpen(false);
+    setMenuAnchor({ x: event.clientX, y: event.clientY });
+  };
   return (
+    <>
     <div className={['sw-taskpane-dock', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}>
       <div
         className="sw-taskpane"
@@ -109,24 +168,27 @@ export function MechanicalTaskPane() {
         </button>
         {!collapsed && (
           <div className="sw-taskpane__entries">
-            {MECHANICAL_TASKPANE_ENTRIES.map(entry => {
-              const pressed = entry.kind === 'content'
-                ? openContent === entry.content
-                : undefined;
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
-                  title={t(entry.labelKey)}
-                  aria-label={t(entry.labelKey)}
-                  aria-pressed={pressed}
-                  onClick={() => onEntryClick(entry)}
-                >
-                  <Icon name={entry.icon} size={18} />
-                </button>
-              );
-            })}
+            {MECHANICAL_TASKPANE_ENTRIES
+              .filter(entry => taskPaneTabVisible(entry.id))
+              .map(entry => {
+                const pressed = entry.kind === 'content'
+                  ? openContent === entry.content
+                  : undefined;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
+                    title={t(entry.labelKey)}
+                    aria-label={t(entry.labelKey)}
+                    aria-pressed={pressed}
+                    onClick={() => onEntryClick(entry)}
+                    onContextMenu={openCustomizeMenu}
+                  >
+                    <Icon name={entry.icon} size={18} />
+                  </button>
+                );
+              })}
           </div>
         )}
       </div>
@@ -135,7 +197,7 @@ export function MechanicalTaskPane() {
           className="sw-taskpane__drawer"
           aria-label={t(openEntry.labelKey)}
         >
-          <div className="sw-taskpane__drawer-head">
+          <div className="sw-taskpane__drawer-head" onContextMenu={openCustomizeMenu}>
             <span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>
             <button
               type="button"
@@ -171,5 +233,23 @@ export function MechanicalTaskPane() {
         </aside>
       ) : null}
     </div>
+    {menuAnchor === null || typeof document === 'undefined'
+      ? null
+      : createPortal(
+        <ContextMenu
+          menu={CUSTOMIZE_MENU}
+          anchor={menuAnchor}
+          onRun={() => {
+            setMenuAnchor(null);
+            setCustomizeOpen(true);
+          }}
+          onDismiss={() => setMenuAnchor(null)}
+        />,
+        document.body,
+      )}
+    {customizeOpen ? (
+      <TaskPaneTabsDialog onClose={() => setCustomizeOpen(false)} />
+    ) : null}
+    </>
   );
 }

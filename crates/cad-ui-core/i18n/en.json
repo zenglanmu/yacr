@@ -5324,6 +5324,8 @@
   "mechanical.breadcrumbs.label": "Selection breadcrumbs",
   "mechanical.selection_toolbar.label": "Selection toolbar",
   "mechanical.taskpane.collapse": "Collapse task pane",
+  "mechanical.taskpane.customize": "Customize…",
+  "mechanical.taskpane.customize_tabs": "Customize Task Pane Tabs",
   "mechanical.taskpane.expand": "Expand task pane",
   "mechanical.taskpane.label": "Task pane",
   "mechanical.status.editing_part": "Editing Part",

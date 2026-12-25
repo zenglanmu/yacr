@@ -412,10 +412,15 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes('const outcome = taskPaneClick(openContent, entry.id);'));
   assert.ok(component.includes('setOpenContent(outcome.content);'));
   assert.ok(component.includes('if (outcome.run) runTaskPaneEntry(entry.id, shell);'));
-  // Collapse and drawer state come from the chrome-local session store, never
-  // local component state; both store hooks are unconditional.
+  // Collapse and drawer state come from the chrome-local session store; only
+  // the tab/title shortcut menu and Customize dialog overlay state is local,
+  // and every hook is unconditional.
   assert.ok(component.includes("import { useSyncExternalStore } from 'react';"));
-  assert.equal(component.includes('useState'), false, 'the component keeps no local UI state');
+  assert.ok(
+    component.includes('const [menuAnchor, setMenuAnchor] = useState')
+      && component.includes('const [customizeOpen, setCustomizeOpen] = useState'),
+    'only the menu/dialog overlay state is local component state',
+  );
   assert.ok(component.includes('subscribeTaskPaneUi'));
   assert.ok(component.includes('taskPaneUiSnapshot'));
   assert.ok(component.includes('toggleCollapsed'));
@@ -486,14 +491,19 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   }
   // Every hook runs before the early return.
   const early = component.search(/if \(\s*renderedDomain/);
-  assert.equal(component.includes('useState'), false, 'no local state hook runs after the gate');
+  const lastState = component.lastIndexOf('useState');
+  assert.ok(lastState > 0 && lastState < early, 'every local-state hook runs before the gate');
   for (const hook of ['useSyncExternalStore(', 'subscribeTaskPaneUi', 'subscribeMechanicalManager']) {
     const at = component.indexOf(hook);
     assert.ok(at > 0 && early > at, `${hook} is unconditional and before the gate`);
   }
   // Real buttons with focus and a click path; no command/IPC/storage.
   assert.ok(component.includes('<button'));
-  assert.ok(component.includes('{MECHANICAL_TASKPANE_ENTRIES.map(entry => {'));
+  assert.match(
+    component,
+    /MECHANICAL_TASKPANE_ENTRIES\s*\.filter\(entry => taskPaneTabVisible\(entry\.id\)\)\s*\.map\(entry => \{/,
+    'the rail renders only the session-visible entries',
+  );
   assert.ok(component.includes('<Icon name={entry.icon} size={18} />'));
   assert.ok(component.includes('onClick={() => onEntryClick(entry)}'));
   for (const banned of [
@@ -881,15 +891,21 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
   assert.equal(en['mechanical.taskpane.collapse'], 'Collapse task pane');
   assert.equal(zh['mechanical.taskpane.expand'], '展开任务窗格');
   assert.equal(en['mechanical.taskpane.expand'], 'Expand task pane');
+  assert.equal(zh['mechanical.taskpane.customize'], '自定义…');
+  assert.equal(en['mechanical.taskpane.customize'], 'Customize…');
+  assert.equal(zh['mechanical.taskpane.customize_tabs'], '自定义任务窗格选项卡');
+  assert.equal(en['mechanical.taskpane.customize_tabs'], 'Customize Task Pane Tabs');
   for (const catalog of [zh, en]) {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
       [
         'mechanical.taskpane.collapse',
+        'mechanical.taskpane.customize',
+        'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
       ],
-      'the Task Pane adds only the shared aria label and the collapse toggle labels',
+      'the Task Pane adds the shared aria label, the collapse toggle and the two customize labels',
     );
   }
   for (const key of [

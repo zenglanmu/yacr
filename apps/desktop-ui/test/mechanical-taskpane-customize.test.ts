@@ -1,0 +1,408 @@
+// Mechanical Task Pane tab customization: the session hidden set, the
+// last-visible guard, hiding the open content closes the drawer, the shared
+// ContextMenu "Customize…" row on a tab/title right-click, the Customize Task
+// Pane Tabs dialog (all eight real entries, checkbox = visible, last visible
+// disabled), the mechanical-scoped dialog stylesheet, the two new bilingual
+// labels and the unchanged rail/drawer geometry. The store is imported and
+// executed; component/dialog/stylesheet contracts read the shipped source.
+import test, { afterEach, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import { MECHANICAL_TASKPANE_ENTRIES } from '../src/domains/mechanical/taskpane.ts';
+import {
+  resetTaskPaneTabsState,
+  setTaskPaneTabVisible,
+  subscribeTaskPaneTabs,
+  taskPaneTabVisible,
+  taskPaneTabsSnapshot,
+  toggleTaskPaneTabVisible,
+} from '../src/domains/mechanical/taskpane-tabs-store.ts';
+import {
+  resetTaskPaneUiState,
+  setOpenContent,
+  taskPaneUiSnapshot,
+} from '../src/domains/mechanical/taskpane-ui-store.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const STORE = 'domains/mechanical/taskpane-tabs-store.ts';
+const COMPONENT = 'domains/mechanical/MechanicalTaskPane.tsx';
+const DIALOG = 'domains/mechanical/TaskPaneTabsDialog.tsx';
+const CSS = 'domains/mechanical/mechanical-taskpane-customize.css';
+const RAIL_CSS = 'domains/mechanical/mechanical-taskpane.css';
+const SCOPE = ':root[data-domain="mechanical"]';
+
+const ENTRY_IDS = [
+  'view_palette',
+  'appearance',
+  'properties',
+  'parameters',
+  'fileinfo',
+  'options',
+  'action_recorder',
+  'diagnostics',
+];
+
+beforeEach(() => {
+  resetTaskPaneUiState();
+  resetTaskPaneTabsState();
+});
+afterEach(() => {
+  resetTaskPaneUiState();
+  resetTaskPaneTabsState();
+});
+
+function physicalLines(text) {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function scopedRules(css) {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  for (const chunk of clean.split('}')) {
+    const open = chunk.indexOf('{');
+    if (open === -1) continue;
+    const selector = chunk.slice(0, open).trim();
+    if (selector === '') continue;
+    out.push({ selector, body: chunk.slice(open + 1) });
+  }
+  return out;
+}
+
+test('all eight real entries start visible and only visible entries remain', () => {
+  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), ENTRY_IDS);
+  assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], [], 'the default hidden set is empty');
+  assert.equal(Object.isFrozen(taskPaneTabsSnapshot()), true, 'the snapshot is frozen');
+  for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
+    assert.equal(taskPaneTabVisible(entry.id), true, `${entry.id} starts visible`);
+  }
+
+  const before = taskPaneTabsSnapshot();
+  let calls = 0;
+  const unsubscribe = subscribeTaskPaneTabs(() => { calls += 1; });
+  assert.equal(setTaskPaneTabVisible('view_palette', false), true, 'hiding changes the state');
+  assert.equal(calls, 1, 'one publication per real transition');
+  assert.equal(taskPaneTabVisible('view_palette'), false);
+  assert.equal(before.hiddenIds.size, 0, 'the previous snapshot is not mutated');
+  assert.notEqual(taskPaneTabsSnapshot(), before, 'a change publishes a fresh snapshot');
+  assert.equal(Object.isFrozen(taskPaneTabsSnapshot()), true);
+  assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 1);
+
+  assert.equal(setTaskPaneTabVisible('view_palette', false), false, 'a repeated hide publishes nothing');
+  assert.equal(calls, 1);
+  assert.equal(toggleTaskPaneTabVisible('view_palette'), true, 'toggle shows the hidden entry again');
+  assert.equal(taskPaneTabVisible('view_palette'), true);
+  assert.equal(calls, 2);
+  assert.equal(setTaskPaneTabVisible('view_palette', true), false, 'showing an already visible entry is a no-op');
+  assert.equal(calls, 2);
+  assert.equal(setTaskPaneTabVisible('not_an_entry', false), false, 'unknown ids are ignored');
+  assert.equal(calls, 2);
+  unsubscribe();
+  setTaskPaneTabVisible('appearance', false);
+  assert.equal(calls, 2, 'an unsubscribed listener is not called');
+});
+
+test('the last visible entry cannot be hidden and stays published untouched', () => {
+  const all = MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id);
+  const last = all[all.length - 1];
+  for (const id of all.slice(0, -1)) {
+    assert.equal(setTaskPaneTabVisible(id, false), true, `${id} hides`);
+  }
+  assert.equal(all.filter(taskPaneTabVisible).length, 1);
+  assert.equal(taskPaneTabVisible(last), true, 'one entry remains visible');
+
+  const before = taskPaneTabsSnapshot();
+  let calls = 0;
+  const unsubscribe = subscribeTaskPaneTabs(() => { calls += 1; });
+  assert.equal(setTaskPaneTabVisible(last, false), false, 'hiding the last visible entry is refused');
+  assert.equal(toggleTaskPaneTabVisible(last), false, 'toggle also refuses it');
+  assert.equal(calls, 0, 'the refusal publishes nothing');
+  assert.equal(taskPaneTabsSnapshot(), before, 'the snapshot is untouched');
+  assert.equal(taskPaneTabVisible(last), true);
+  assert.equal(all.filter(taskPaneTabVisible).length, 1);
+  unsubscribe();
+});
+
+test('hiding the open content closes the drawer through the existing store', () => {
+  setOpenContent('view_palette');
+  assert.equal(setTaskPaneTabVisible('view_palette', false), true);
+  assert.equal(taskPaneUiSnapshot().openContent, null, 'hiding the open content closes the drawer');
+
+  resetTaskPaneUiState();
+  resetTaskPaneTabsState();
+  setOpenContent('parameters');
+  assert.equal(setTaskPaneTabVisible('appearance', false), true, 'hiding another content entry succeeds');
+  assert.equal(
+    taskPaneUiSnapshot().openContent,
+    'parameters',
+    'hiding a different content entry keeps the open drawer',
+  );
+
+  setOpenContent('parameters');
+  assert.equal(setTaskPaneTabVisible('options', false), true, 'the action entry can be hidden');
+  assert.equal(
+    taskPaneUiSnapshot().openContent,
+    'parameters',
+    'hiding the options action keeps the open drawer',
+  );
+
+  assert.equal(setTaskPaneTabVisible('parameters', false), true);
+  assert.equal(taskPaneUiSnapshot().openContent, null);
+  assert.equal(setTaskPaneTabVisible('parameters', true), true);
+  assert.equal(taskPaneUiSnapshot().openContent, null, 'showing an entry does not reopen the drawer');
+});
+
+test('resetting the tab store restores all eight entries and notifies once', () => {
+  setTaskPaneTabVisible('view_palette', false);
+  setTaskPaneTabVisible('diagnostics', false);
+  assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 2);
+  let calls = 0;
+  const unsubscribe = subscribeTaskPaneTabs(() => { calls += 1; });
+  resetTaskPaneTabsState();
+  assert.equal(calls, 1, 'reset notifies subscribers once');
+  assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+  for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
+    assert.equal(taskPaneTabVisible(entry.id), true, `${entry.id} is visible again`);
+  }
+  unsubscribe();
+});
+
+test('the tab store is session-only: no storage, DOM, IPC, command, React or action token', async () => {
+  const source = await readModule(STORE);
+  for (const token of [
+    'invoke(',
+    'queueCadCommand',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'cad_',
+    'cad_command',
+    'window.',
+    'document.',
+    '@tauri-apps',
+    'fetch(',
+    "from 'react'",
+    "from 'react-dom'",
+    'SHELL_ACTIONS',
+  ]) {
+    assert.equal(source.includes(token), false, `the tab store must not use ${token}`);
+  }
+  for (const name of [
+    'taskPaneTabVisible',
+    'setTaskPaneTabVisible',
+    'toggleTaskPaneTabVisible',
+    'taskPaneTabsSnapshot',
+    'subscribeTaskPaneTabs',
+    'resetTaskPaneTabsState',
+  ]) {
+    assert.ok(source.includes(`export function ${name}`), `the tab store exports ${name}`);
+  }
+  assert.ok(source.includes("from './taskpane-ui-store.ts'"), 'it reuses the existing drawer store');
+  assert.ok(source.includes('setOpenContent('), 'hiding the open content closes the existing drawer');
+  assert.ok(source.includes('Object.freeze'), 'published snapshots are frozen');
+  assert.doesNotMatch(source, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the store carries no raw copy');
+});
+
+test('the pane renders only visible entries and offers Customize from tabs and the drawer title', async () => {
+  const component = await readModule(COMPONENT);
+  assert.ok(component.includes("import { ContextMenu } from '../../components/ContextMenu.tsx';"));
+  assert.ok(component.includes("import { TaskPaneTabsDialog } from './TaskPaneTabsDialog.tsx';"));
+  assert.ok(component.includes("from './taskpane-tabs-store.ts'"));
+  assert.ok(component.includes('subscribeTaskPaneTabs'));
+  assert.match(
+    component,
+    /useSyncExternalStore\(\s*subscribeTaskPaneTabs,\s*taskPaneTabsSnapshot,\s*taskPaneTabsSnapshot,?\s*\)/,
+    'the rail subscribes to the tab visibility store so edits re-render it',
+  );
+  assert.match(
+    component,
+    /MECHANICAL_TASKPANE_ENTRIES\s*\.filter\(entry => taskPaneTabVisible\(entry\.id\)\)\s*\.map\(entry => \{/,
+    'the rail maps only the visible entries',
+  );
+  assert.equal(
+    (component.match(/onContextMenu=\{openCustomizeMenu\}/g) ?? []).length,
+    2,
+    'both tab buttons and the drawer title/head open the shared menu',
+  );
+  assert.ok(component.includes("key: 'mechanical.taskpane.customize'"));
+  assert.ok(component.includes("icon: 'settings'"));
+  assert.ok(component.includes('command: null'));
+  assert.ok(component.includes('event.preventDefault();'));
+  assert.ok(component.includes('setMenuAnchor({ x: event.clientX, y: event.clientY });'));
+  assert.ok(component.includes('menu={CUSTOMIZE_MENU}'));
+  assert.ok(component.includes('anchor={menuAnchor}'));
+  assert.match(component, /setMenuAnchor\(null\);\s*setCustomizeOpen\(true\);/, 'running the row opens the dialog');
+  assert.ok(component.includes('setCustomizeOpen(false);'), 'opening the menu closes the dialog');
+  assert.ok(component.includes('onDismiss={() => setMenuAnchor(null)}'));
+  assert.ok(component.includes('createPortal('));
+  assert.ok(component.includes('document.body'));
+  assert.ok(component.includes('<TaskPaneTabsDialog onClose={() => setCustomizeOpen(false)} />'));
+
+  // The accepted rail/drawer/collapse/toggle behaviours stay in the same
+  // component and are not replaced by the customization overlay.
+  for (const kept of [
+    'aria-expanded={!collapsed}',
+    'aria-pressed={pressed}',
+    'const onToggleCollapsed = () => toggleCollapsed();',
+    "t(collapsed ? 'mechanical.taskpane.expand' : 'mechanical.taskpane.collapse')",
+    'const outcome = taskPaneClick(openContent, entry.id);',
+    'setOpenContent(outcome.content);',
+    'sw-taskpane__drawer',
+    "t('layers.close')",
+    'onClick={() => setOpenContent(null)}',
+  ]) {
+    assert.ok(component.includes(kept), `the Task Pane keeps ${kept}`);
+  }
+  for (const banned of [
+    "'cad_command'",
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'queueCadCommand',
+    'fetch(',
+  ]) {
+    assert.equal(component.includes(banned), false, `the pane must not add ${banned}`);
+  }
+  assert.doesNotMatch(component, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the component carries no raw copy');
+});
+
+test('the Customize dialog lists all eight real entries with checked = visible and guards the last one', async () => {
+  const dialog = await readModule(DIALOG);
+  assert.ok(dialog.includes("import { createPortal } from 'react-dom';"));
+  assert.ok(dialog.includes("import { useI18n } from '../../context.ts';"));
+  assert.ok(dialog.includes("import { IconButton } from '../../components/primitives.tsx';"));
+  assert.ok(dialog.includes('MECHANICAL_TASKPANE_ENTRIES.map(entry => {'), 'the dialog lists the real entry table');
+  assert.ok(
+    MECHANICAL_TASKPANE_ENTRIES.some(entry => entry.id === 'options' && entry.kind === 'action'),
+    'the options action is one of the real entries listed',
+  );
+  assert.ok(dialog.includes('role="dialog"'));
+  assert.ok(dialog.includes('aria-modal="true"'));
+  assert.ok(dialog.includes('aria-labelledby="taskpane-customize-title"'));
+  assert.ok(dialog.includes("t('mechanical.taskpane.customize_tabs')"));
+  assert.ok(dialog.includes("label={t('layers.close')}"), 'the close button uses the shared close label');
+  assert.ok(dialog.includes('type="checkbox"'));
+  assert.ok(dialog.includes('checked={checked}'));
+  assert.ok(dialog.includes('disabled={disabled}'));
+  assert.match(dialog, /const checked = !snapshot\.hiddenIds\.has\(entry\.id\);/);
+  assert.match(
+    dialog,
+    /const disabled = checked && visibleCount <= 1;/,
+    'the last visible entry checkbox is disabled',
+  );
+  assert.ok(dialog.includes('setTaskPaneTabVisible(entry.id, event.target.checked)'));
+  assert.ok(dialog.includes('t(entry.labelKey)'), 'labels reuse each real entry label key');
+  assert.ok(dialog.includes("event.key !== 'Escape'"));
+  assert.ok(dialog.includes('event.preventDefault();'));
+  assert.ok(dialog.includes('event.stopPropagation();'));
+  assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true);"));
+  assert.ok(dialog.includes('event.target === event.currentTarget'), 'the backdrop closes on its own press');
+  assert.ok(dialog.includes('dialogRef.current?.focus?.({ preventScroll: true });'), 'focus moves into the dialog');
+  assert.ok(dialog.includes('previous.focus({ preventScroll: true })'), 'focus returns to the opener');
+  assert.ok(dialog.includes('createPortal('));
+  assert.ok(dialog.includes('document.body'));
+  assert.ok(dialog.includes('subscribeTaskPaneTabs'));
+  assert.ok(dialog.includes('useSyncExternalStore'));
+  assert.ok(dialog.includes("import './mechanical-taskpane-customize.css';"));
+  for (const banned of [
+    "'cad_command'",
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'queueCadCommand',
+    'fetch(',
+  ]) {
+    assert.equal(dialog.includes(banned), false, `the dialog must not add ${banned}`);
+  }
+});
+
+test('the dialog stylesheet is mechanical-scoped and leaves the accepted rail/drawer geometry alone', async () => {
+  const css = await readModule(CSS);
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const parsed = scopedRules(css);
+  assert.ok(parsed.length >= 6, `expected the full dialog coverage, got ${parsed.length} rules`);
+  for (const { selector } of parsed) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith(SCOPE), `unscoped selector: ${part.trim()}`);
+      assert.ok(
+        part.includes('.sw-taskpane-customize'),
+        `not a task pane customize selector: ${part.trim()}`,
+      );
+    }
+  }
+  const backdrop = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane-customize__backdrop`);
+  assert.ok(backdrop, 'the backdrop rule exists');
+  assert.ok(backdrop.body.includes('position: fixed;'));
+  assert.ok(backdrop.body.includes('inset: 0;'));
+  assert.ok(backdrop.body.includes('z-index: 60;'));
+  const dialog = parsed.find(rule => rule.selector === `${SCOPE} .sw-taskpane-customize`);
+  assert.ok(dialog, 'the dialog card rule exists');
+  assert.ok(dialog.body.includes('display: flex;'));
+  assert.ok(dialog.body.includes('flex-direction: column;'));
+  assert.ok(dialog.body.includes('background: var(--chrome-2);'));
+  assert.ok(dialog.body.includes('overflow: hidden;'));
+  assert.ok(clean.includes(':focus-visible'), 'focus rings are styled');
+  assert.ok(clean.includes('outline: 1px solid var(--focus);'));
+  assert.ok(clean.includes('input:disabled'), 'the disabled last-visible checkbox is styled');
+  assert.ok(clean.includes('cursor: not-allowed;'));
+  assert.equal(clean.includes('.sw-taskpane__drawer'), false, 'the dialog CSS does not touch the drawer geometry');
+  assert.equal(clean.includes('.sw-taskpane__button'), false, 'the dialog CSS does not touch the rail buttons');
+  assert.equal(clean.includes('.sw-taskpane-dock'), false, 'the dialog CSS does not touch the dock');
+  assert.equal(clean.includes('.sw-taskpane__entries'), false, 'the dialog CSS does not touch the entries wrapper');
+  assert.equal(clean.includes('@import'), false, 'the stylesheet is self-contained');
+  assert.equal(clean.includes('url('), false, 'the stylesheet loads no external asset');
+
+  const rail = await readModule(RAIL_CSS);
+  assert.ok(rail.includes('flex: 0 0 26px;'), 'the accepted 26px rail is unchanged');
+  assert.ok(rail.includes('width: 26px;'));
+  assert.ok(rail.includes('flex: 0 0 350px;'), 'the accepted 350px drawer is unchanged');
+  assert.ok(rail.includes('width: 350px;'));
+  assert.ok(rail.includes('padding-top: 52px;'), 'the top inset is unchanged');
+});
+
+test('both catalogs carry the two new customize labels and the same Task Pane key set', async () => {
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+  assert.equal(zh['mechanical.taskpane.customize'], '自定义…');
+  assert.equal(en['mechanical.taskpane.customize'], 'Customize…');
+  assert.equal(zh['mechanical.taskpane.customize_tabs'], '自定义任务窗格选项卡');
+  assert.equal(en['mechanical.taskpane.customize_tabs'], 'Customize Task Pane Tabs');
+  for (const catalog of [zh, en]) {
+    assert.deepEqual(
+      Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
+      [
+        'mechanical.taskpane.collapse',
+        'mechanical.taskpane.customize',
+        'mechanical.taskpane.customize_tabs',
+        'mechanical.taskpane.expand',
+        'mechanical.taskpane.label',
+      ],
+      'only the two customize labels join the existing Task Pane keys',
+    );
+  }
+  for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
+    assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN is missing ${entry.labelKey}`);
+    assert.equal(typeof en[entry.labelKey], 'string', `en is missing ${entry.labelKey}`);
+  }
+  assert.equal(typeof zh['layers.close'], 'string');
+  assert.equal(typeof en['layers.close'], 'string');
+});
+
+test('the changed modules and this suite stay within the file-size gate', async () => {
+  const files = [
+    [STORE, await readModule(STORE)],
+    [COMPONENT, await readModule(COMPONENT)],
+    [DIALOG, await readModule(DIALOG)],
+    [CSS, await readModule(CSS)],
+    ['test/mechanical-taskpane-customize.test.ts', await readFile(new URL(import.meta.url), 'utf8')],
+  ];
+  for (const [label, text] of files) {
+    const lines = physicalLines(text);
+    assert.ok(lines > 0 && lines <= 1000, `${label} has ${lines} lines`);
+  }
+});
