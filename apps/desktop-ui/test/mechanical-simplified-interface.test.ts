@@ -6,7 +6,10 @@
 // omitted) and a read-only status-bar chip. It adds no CAD command, IPC or
 // second data path. Round 40 adds the real Task Pane subset (View Palette and
 // Appearance(s)); the official 3DEXPERIENCE / Design Library tabs have no real
-// content in this build and are not invented.
+// content in this build and are not invented. Round 41 adds the real
+// CommandManager subset (Basic Modeling Tools plus the ordinary Features,
+// Sketch and Evaluate tabs) on the same band and display store; it is covered
+// by `mechanical-simplified-commandmanager.test.ts`.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

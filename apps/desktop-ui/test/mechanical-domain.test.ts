@@ -9,7 +9,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog } from './helpers.ts';
-import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import {
+  MECHANICAL_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+} from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
 import { headsupViewSettingsMenu } from '../src/domains/mechanical/headsup-view-settings.ts';
@@ -485,9 +488,10 @@ test('the mechanical assembly "More mates" row opens the mates tray panel', () =
 
 test('every label, title and pending sentence resolves in both catalogs', async () => {
   const keys = new Set<string>();
-  for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_MENU]) keys.add(tab.labelKey);
-  for (const panel of [...allPanels(MECHANICAL_RIBBON_TABS), ...allPanels(MECHANICAL_MENU)]) keys.add(panel.titleKey);
-  for (const item of [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)]) {
+  const ribbonTabs = [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_SIMPLIFIED_RIBBON_TABS];
+  for (const tab of [...ribbonTabs, ...MECHANICAL_MENU]) keys.add(tab.labelKey);
+  for (const panel of [...allPanels(ribbonTabs), ...allPanels(MECHANICAL_MENU)]) keys.add(panel.titleKey);
+  for (const item of [...allItems(ribbonTabs), ...allItems(MECHANICAL_MENU)]) {
     keys.add(item.labelKey);
     if (item.hintKey) keys.add(item.hintKey);
     if (item.pendingKey) keys.add(item.pendingKey);

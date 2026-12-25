@@ -9,7 +9,7 @@
 // the same top row; `surface: 'domain-ribbon'` (`bim`) renders the registered
 // ribbon tabs through the same band geometry. That keeps the app's region order
 // unchanged while the band's renderer is chosen by the profile.
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { useShell } from '../context.ts';
 import { DOMAIN_PROFILES } from './domains.ts';
 import { CommandLine } from '../components/CommandLine.tsx';
@@ -22,10 +22,22 @@ import { ConceptCustomToolbars } from './concept/ConceptCustomToolbars.tsx';
 import { withBimContextualTab } from './bim/contextual.ts';
 import { useDomainUi } from './ui/use-ui-layout.ts';
 import { useRenderedDomain } from './ui/use-domain.ts';
+import { MECHANICAL_SIMPLIFIED_RIBBON_TABS } from './mechanical/ribbon.ts';
+import {
+  simplifiedInterfaceEnabled,
+  subscribeSimplifiedInterface,
+} from './mechanical/simplified-interface-store.ts';
 // Side-effects: each wired profile registers its own slot data.
 import './bim/register.ts';
 import './concept/register.ts';
 import './mechanical/register.ts';
+
+// Other profiles neither subscribe to nor read the mechanical Simplified
+// Interface store; the same no-op pair pattern the menu bar uses keeps every
+// hook call unconditional without adding a listener outside the mechanical
+// profile.
+const NO_SIMPLIFIED_SUBSCRIBE = () => () => undefined;
+const NO_SIMPLIFIED_ENABLED = () => false;
 
 /** The ribbon band or menubar, only when the current profile draws one. */
 export function DomainRibbon() {
@@ -33,10 +45,20 @@ export function DomainRibbon() {
   // `useRenderedDomain` subscribes to the document-less preview too, so the
   // whole top region matches the rendered interface (the fallback notice names
   // the requested domain) without waiting for a host status poll.
-  if (shell.viewerMode) return null;
   const domain = useRenderedDomain(shell.status);
   const profile = DOMAIN_PROFILES[domain];
   const layout = useDomainUi(domain);
+  const mechanical = domain === 'mechanical';
+  // The mechanical CommandManager's Simplified Interface subset is selected
+  // over the same band and the same ribbon display store; the mode is only a
+  // render choice, never a document property. The hook is unconditional and
+  // every other profile keeps the no-op subscription/snapshot pair.
+  const simplified = useSyncExternalStore(
+    mechanical ? subscribeSimplifiedInterface : NO_SIMPLIFIED_SUBSCRIBE,
+    mechanical ? simplifiedInterfaceEnabled : NO_SIMPLIFIED_ENABLED,
+    mechanical ? simplifiedInterfaceEnabled : NO_SIMPLIFIED_ENABLED,
+  );
+  if (shell.viewerMode) return null;
   if (profile.surface === 'menu') {
     return <><DomainMenuBar /><ConceptTopToolbar /><ConceptCustomToolbars /></>;
   }
@@ -50,9 +72,13 @@ export function DomainRibbon() {
     // mechanical CommandManager puts its tab strip below the panel band (its
     // File lives on the menu bar, not in the tabs); the others keep the
     // default `above` placement.
-    const tabs = domain === 'bim' && layout.ribbon
+    const registered = domain === 'bim' && layout.ribbon
       ? withBimContextualTab(layout.ribbon, shell.status?.selection)
       : layout.ribbon;
+    // Simplified Interface swaps in the four real simplified tabs only for the
+    // mechanical profile; every other profile and the off state render the
+    // registered ribbon unchanged.
+    const tabs = mechanical && simplified ? MECHANICAL_SIMPLIFIED_RIBBON_TABS : registered;
     const tabsPosition = domain === 'mechanical' ? 'below' : 'above';
     const band = tabs && tabs.length > 0
       ? <DomainRibbonBand tabs={tabs} tabsPosition={tabsPosition} />

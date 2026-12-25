@@ -304,15 +304,66 @@ const OPTIONS_INQUIRY = panel('mechanical.options.inquiry', 'mechanical.panel.op
   { id: 'mechanical.purge', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
 ]);
 
+// --- Simplified CommandManager -------------------------------------------
+//
+// The reference Simplified Interface shows a "Basic Modeling Tools" first tab
+// with six large buttons with text (Sketch, Line, Corner Rectangle, Circle,
+// Polygon, Centerpoint Arc), followed by the ordinary Features, Sketch and
+// Evaluate tabs. This build reuses the existing real commands and their
+// existing catalog labels: `draw.kind.rectang` ("Rectangle") is the
+// reference's Corner Rectangle, and `draw.kind.arc` ("Arc") is its
+// Centerpoint Arc. No command, action or label key beyond the tab title is
+// added.
+const BASIC_MODELING_TOOLS = panel(
+  'mechanical.basic_modeling_tools.panel',
+  'mechanical.tab.basic_modeling_tools',
+  [
+    { id: 'mechanical.basic.sketch', labelKey: 'draw.kind.sketch', icon: 'spline', command: 'SKETCH', large: true },
+    { id: 'mechanical.basic.line', labelKey: 'draw.kind.line', icon: 'line', command: 'LINE', large: true },
+    { id: 'mechanical.basic.rectang', labelKey: 'draw.kind.rectang', icon: 'rectang', command: 'RECTANG', large: true },
+    { id: 'mechanical.basic.circle', labelKey: 'draw.kind.circle', icon: 'circle', command: 'CIRCLE', large: true },
+    { id: 'mechanical.basic.polygon', labelKey: 'draw.kind.polygon', icon: 'polygon', command: 'POLYGON', large: true },
+    { id: 'mechanical.basic.arc', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC', large: true },
+  ],
+);
+
+// The real tabs are named once so the simplified subset reuses the exact
+// registered objects (same ids, labels and panels), never a copy.
+const FEATURES_TAB = tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_PRIMITIVES, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull');
+const SKETCH_TAB = tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS], 'pencil');
+const ASSEMBLY_TAB = tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE], 'copy');
+const DRAWING_TAB = tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE, DRAWING_BOM], 'drawing');
+const EVALUATE_TAB = tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVALUATE_MASS, EVALUATE_MEASURE, EVALUATE_CHECK], 'properties');
+const VIEW_TAB = tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW], 'view');
+const OPTIONS_TAB = tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY], 'settings');
+
 /** The seven fixed CommandManager tabs, in workflow order (File is on the menu bar). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   // A part opens on Features, not Sketch: the first working tab is the feature
   // history. The rest follows the part → assembly → drawing workflow.
-  tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_PRIMITIVES, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),
-  tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS], 'pencil'),
-  tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE], 'copy'),
-  tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE, DRAWING_BOM], 'drawing'),
-  tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVALUATE_MASS, EVALUATE_MEASURE, EVALUATE_CHECK], 'properties'),
-  tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW], 'view'),
-  tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY], 'settings'),
+  FEATURES_TAB,
+  SKETCH_TAB,
+  ASSEMBLY_TAB,
+  DRAWING_TAB,
+  EVALUATE_TAB,
+  VIEW_TAB,
+  OPTIONS_TAB,
+]);
+
+/**
+ * The four CommandManager tabs of the Simplified Interface.
+ *
+ * Basic Modeling Tools is first and has no accent, so the band opens on it by
+ * its normal first-non-accent rule. The other three are the same registered
+ * tab objects as the full CommandManager; switching the mode off therefore
+ * restores the ordinary seven tabs unchanged. Hidden/order choices stay in
+ * the shared `ribbon-display-store`: ids of tabs absent from the simplified
+ * set are ignored, an unlisted Basic tab is appended in registration order,
+ * and hiding works through the same helper.
+ */
+export const MECHANICAL_SIMPLIFIED_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
+  tab('mechanical.basic_modeling_tools', 'mechanical.tab.basic_modeling_tools', [BASIC_MODELING_TOOLS]),
+  FEATURES_TAB,
+  SKETCH_TAB,
+  EVALUATE_TAB,
 ]);

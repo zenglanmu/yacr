@@ -11,7 +11,10 @@
 // three capabilities. Pending placeholders are excluded by construction.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import {
+  MECHANICAL_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+} from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
 import { headsupHideShowMenu } from '../src/domains/mechanical/headsup-hide-show.ts';
@@ -51,6 +54,7 @@ function knownCommandNames(): ReadonlySet<string> {
 function usableItems(): readonly RibbonItem[] {
   return [
     ...MECHANICAL_RIBBON_TABS.flatMap(tab => tab.panels.flatMap(panel => [...panel.items])),
+    ...MECHANICAL_SIMPLIFIED_RIBBON_TABS.flatMap(tab => tab.panels.flatMap(panel => [...panel.items])),
     ...MECHANICAL_MENU.flatMap(tab => tab.panels.flatMap(panel => [...panel.items])),
     ...MECHANICAL_HEADSUP_ITEMS,
   ].filter(item => item.pendingKey === undefined);
