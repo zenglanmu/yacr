@@ -27,6 +27,9 @@ const TREE = 'domains/mechanical/MechanicalTree.tsx';
 const DIALOG = 'domains/ui/CommandManagerCustomizeDialog.tsx';
 const SELECTION_MODEL = 'domains/mechanical/selection-context-toolbar.ts';
 const SELECTION_CSS = 'domains/mechanical/selection-breadcrumbs.css';
+const QUICK_CONFIGURATIONS = 'domains/mechanical/SelectionQuickConfigurations.tsx';
+const QUICK_CONFIGURATIONS_MODEL = 'domains/mechanical/selection-quick-configurations.ts';
+const QUICK_CONFIGURATIONS_CSS = 'domains/mechanical/mechanical-selection-quick-configurations.css';
 const FEATURE_CSS = 'domains/mechanical/mechanical-manager.css';
 const DIALOG_CSS = 'domains/ui/commandmanager-customize.css';
 
@@ -168,6 +171,15 @@ test('SelectionContextToolbar hides on showOnSelection=false while the breadcrum
     breadcrumbs.indexOf('<nav') < breadcrumbs.indexOf('<SelectionContextToolbar active={active} />'),
     'the toolbar still mounts inside the breadcrumbs nav',
   );
+  // The real Quick Configurations control is mounted by the toolbar after the
+  // seven model rows; the preference still gates the whole row unchanged.
+  assert.ok(
+    toolbar.includes(
+      "import { SelectionQuickConfigurations } from './SelectionQuickConfigurations.tsx';",
+    ),
+  );
+  assert.equal(toolbar.split('<SelectionQuickConfigurations').length - 1, 1);
+  assert.ok(!toolbar.includes('PARAM_LIST_COMMAND'), 'the toolbar itself owns no host read');
 });
 
 test('FeatureContextToolbar combines the menu gate with showOnSelection and cleans up', async () => {
@@ -289,12 +301,13 @@ test('both catalogs carry exactly the two new context toolbar keys with the requ
       Object.keys(catalog).filter(name => name.startsWith('mechanical.context_toolbar.')).sort(),
       [
         'mechanical.context_toolbar.more',
+        'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.section',
         'mechanical.context_toolbar.show_on_selection',
       ],
-      'no quick configurations, quick mates or other fabricated options were added',
+      'quick configurations is the one real new entry; no quick mates or other fabricated options were added',
     );
-    for (const name of ['section', 'show_on_selection']) {
+    for (const name of ['section', 'show_on_selection', 'quick_configurations']) {
       const value = catalog[`mechanical.context_toolbar.${name}`];
       assert.equal(typeof value, 'string');
       assert.ok(value.trim().length > 0);
@@ -308,6 +321,7 @@ test('the touched modules add no command, IPC, storage or network path', async (
   const featureToolbar = stripComments(await readModule(FEATURE_TOOLBAR));
   const dialog = stripComments(await readModule(DIALOG));
   const selectionModel = stripComments(await readModule(SELECTION_MODEL));
+  const quickConfigurations = stripComments(await readModule(QUICK_CONFIGURATIONS));
 
   for (const [name, source] of [
     ['store', store],
@@ -315,6 +329,7 @@ test('the touched modules add no command, IPC, storage or network path', async (
     ['FeatureContextToolbar', featureToolbar],
     ['CommandManagerCustomizeDialog', dialog],
     ['selection-context-toolbar', selectionModel],
+    ['SelectionQuickConfigurations', quickConfigurations],
   ]) {
     for (const banned of ['@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', "'cad_"]) {
       assert.equal(source.includes(banned), false, `${name} must not add ${banned}`);
@@ -355,6 +370,14 @@ test('the touched modules add no command, IPC, storage or network path', async (
   );
   assert.ok(selectionToolbar.includes('shell.runCommand(entry.command)'));
   assert.ok(selectionToolbar.includes('shell.runAction(entry.action)'));
+  // Quick Configurations has exactly one host read — the existing sanctioned
+  // `cad_param_list` through the shared invoke seam — and no storage, second
+  // IPC channel or new command vocabulary.
+  assert.ok(quickConfigurations.includes('invoke(PARAM_LIST_COMMAND)'));
+  assert.equal(quickConfigurations.split('invoke(').length - 1, 1);
+  assert.ok(quickConfigurations.includes('shell.runCommand(command)'));
+  assert.ok(quickConfigurations.includes('shell.canCommand(item.command)'));
+  assert.ok(!selectionToolbar.includes('PARAM_LIST_COMMAND'));
 });
 
 test('the touched stylesheets stay mechanical-scoped and the files stay under 1000 lines', async () => {
@@ -392,6 +415,9 @@ test('the touched stylesheets stay mechanical-scoped and the files stay under 10
     ['MechanicalTree.tsx', await readModule(TREE)],
     ['CommandManagerCustomizeDialog.tsx', await readModule(DIALOG)],
     ['selection-context-toolbar.ts', await readModule(SELECTION_MODEL)],
+    ['SelectionQuickConfigurations.tsx', await readModule(QUICK_CONFIGURATIONS)],
+    ['selection-quick-configurations.ts', await readModule(QUICK_CONFIGURATIONS_MODEL)],
+    ['mechanical-selection-quick-configurations.css', await readModule(QUICK_CONFIGURATIONS_CSS)],
     ['selection-breadcrumbs.css', await readModule(SELECTION_CSS)],
     ['mechanical-manager.css', await readModule(FEATURE_CSS)],
     ['commandmanager-customize.css', await readModule(DIALOG_CSS)],

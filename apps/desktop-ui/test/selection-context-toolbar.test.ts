@@ -408,6 +408,18 @@ test('the component renders only when active and dispatches through the shared s
   assert.ok(component.includes('disabled={!enabled}'));
   assert.ok(component.includes('<Icon name={entry.icon} size={16} />'));
   assert.ok(component.includes('selectionContextToolbarEnabled(entry, shell)'));
+  // The Quick Configurations control is a separate child mounted after the
+  // seven model rows: the row keeps its own state-free dispatch contract.
+  assert.ok(
+    component.includes(
+      "import { SelectionQuickConfigurations } from './SelectionQuickConfigurations.tsx';",
+    ),
+  );
+  assert.equal(component.split('<SelectionQuickConfigurations').length - 1, 1);
+  assert.ok(
+    component.indexOf('<SelectionQuickConfigurations') > component.indexOf('SELECTION_CONTEXT_TOOLBAR_ENTRIES.map'),
+    'the new control follows the seven entries',
+  );
   // Real commands/actions, not a local execution flag.
   assert.ok(component.includes('if (entry.command !== undefined) shell.runCommand(entry.command);'));
   assert.ok(component.includes('else if (entry.action !== undefined) shell.runAction(entry.action);'));
@@ -491,6 +503,7 @@ test('the toolbar adds no command, IPC, storage or execution state', async () =>
   assert.ok(model.includes("command: 'UNISOLATEOBJECTS'"), 'unisolate names the existing command');
   assert.ok(model.includes('action: SHELL_ACTIONS.properties'));
   assert.ok(!model.includes("action: 'properties'"), 'the action comes from the shared table');
+  assert.ok(!model.includes('quick_configuration'), 'the seven-row model keeps no quick configuration row');
   // Pure data/helper: no React, DOM or global access.
   const cleanModel = model.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   assert.doesNotMatch(cleanModel, /\b(window|document|localStorage|sessionStorage|indexedDB)\b/);
@@ -598,7 +611,15 @@ test('the aria label is bilingual and the delete row reuses the existing ERASE k
 });
 
 test('the new files stay within the code-file size gate', async () => {
-  for (const name of [MODEL, TOOLBAR, BREADCRUMBS, STYLES]) {
+  for (const name of [
+    MODEL,
+    TOOLBAR,
+    BREADCRUMBS,
+    STYLES,
+    'domains/mechanical/SelectionQuickConfigurations.tsx',
+    'domains/mechanical/selection-quick-configurations.ts',
+    'domains/mechanical/mechanical-selection-quick-configurations.css',
+  ]) {
     const source = await readModule(name);
     assert.ok(physicalLines(source) <= 1000, `${name} exceeds 1000 lines`);
   }

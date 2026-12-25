@@ -1,0 +1,27 @@
+/* Quick Configurations control beside the selection context toolbar.
+ *
+ * Mechanical-profile only. The wrapper stays pointer-transparent so presses
+ * outside the button still reach the CAD surface; the button reuses the shared
+ * breadcrumb toolbar geometry. The popup itself uses the shared context-menu
+ * surface styles and is portalled to body. */
+:root[data-domain="mechanical"] .sw-breadcrumbs__quick-configurations {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__quick-configurations .sw-breadcrumbs__tool {
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__quick-configurations-error {
+  max-width: 160px;
+  overflow: hidden;
+  color: #a33a2a;
+  font-size: 11px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -5547,6 +5547,7 @@
   "mechanical.tree.sketch_meta": "{entities} entities · {relations} relations",
   "mechanical.tree.menu.label": "Feature actions",
   "mechanical.context_toolbar.more": "More actions",
+  "mechanical.context_toolbar.quick_configurations": "Quick Configurations",
   "mechanical.context_toolbar.section": "Context Toolbar",
   "mechanical.context_toolbar.show_on_selection": "Show context toolbar on selection",
   "mechanical.tree.menu.edit_feature": "Edit feature",

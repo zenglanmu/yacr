@@ -5547,6 +5547,7 @@
   "mechanical.tree.sketch_meta": "{entities} 个图元 · {relations} 个关系",
   "mechanical.tree.menu.label": "特征操作",
   "mechanical.context_toolbar.more": "更多操作",
+  "mechanical.context_toolbar.quick_configurations": "快速配置",
   "mechanical.context_toolbar.section": "上下文工具栏",
   "mechanical.context_toolbar.show_on_selection": "在选择时显示上下文工具栏",
   "mechanical.tree.menu.edit_feature": "编辑特征",

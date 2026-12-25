@@ -4,15 +4,17 @@
 // It renders only while the breadcrumbs are active (`active` is the gate the
 // breadcrumb nav already computed) and the session preference
 // `showOnSelection` (context-toolbar-store) is true; hiding the row leaves the
-// breadcrumbs trail itself rendered. It holds no state of its own: no selection
-// copy, no document copy, no "already ran" flag and no popup or dropdown. The
-// row is mounted inside the breadcrumbs' nav, so the existing D-key placement
-// moves the trail and the row together and a click never closes the trail.
+// breadcrumbs trail itself rendered. The seven rows hold no state of their own:
+// no selection copy, no document copy, no "already ran" flag and no popup. The
+// trailing Quick Configurations control is a separate child that owns its own
+// host read and menu. The row is mounted inside the breadcrumbs' nav, so the
+// existing D-key placement moves the trail and the row together and a click
+// never closes the trail.
 //
 // Labels come from the shared catalogs (`title` and `aria-label` use the same
 // key), glyphs from the shared icon set, and admission from the shared shell:
 // router commands go through `runCommand`, the properties action through
-// `runAction`. Nothing here names a new command, IPC or storage key.
+// `runAction`. The seven rows name no new command, IPC or storage key.
 import { useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -24,6 +26,7 @@ import {
   contextToolbarSnapshot,
   subscribeContextToolbar,
 } from './context-toolbar-store.ts';
+import { SelectionQuickConfigurations } from './SelectionQuickConfigurations.tsx';
 import './selection-breadcrumbs.css';
 
 export interface SelectionContextToolbarProps {
@@ -70,6 +73,7 @@ export function SelectionContextToolbar({ active }: SelectionContextToolbarProps
           </button>
         );
       })}
+      <SelectionQuickConfigurations />
     </div>
   );
 }
