@@ -40,8 +40,9 @@ A new command counts only when all of these are true:
 | 5c (2026-12-14) | `WELDCUTLIST`, `SHEETLIST`, `MATLIST` | 3 | 0 | `crates/cad-app/src/tests/drawing/weldcutlist.rs`, `drawing-tables-panel.test.ts`, typed argument contracts |
 | 5d (2026-12-14) | `BOMEXPORT` | 1 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/bom_export.rs`, typed argument contract |
 | 6 (2026-12-26) | `HOLE` (simple vertical cut), `COMPONENTPATTERN LINEAR`, `WELDCUTLISTEXPORT` | 3 | 0 | `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-app/src/tests/assembly.rs` (`component_pattern_*`), `crates/cad-ui-core/src/session/tests/tests_commands/{hole_arguments,weldcutlist_export}.rs`, `mechanical-hole.test.ts`, `mechanical-component-pattern.test.ts`, `weldcutlist-export.test.ts` |
+| 7 (2026-12-26) | `MATEFLIP`; `MATE LOCKROTATION`; `.ymodel` minor 77 (mate `flipped` + `lock_rotation`) | 1 | 1 | `crates/cad-app/tests/assembly_roundtrip/assembly_roundtrip_mate_flip_and_lock_rotation.rs`, `crates/cad-app/tests/assembly_face_mate.rs`, `crates/cad-store-zip/tests/mate_alignment_minor.rs`, `mechanical-quick-mate-options.test.ts`, `docs/validation-mechanical-ui-r96-mateflip.md` |
 
-**Cumulative new command IDs:** 23 / 100.
+**Cumulative new command IDs:** 24 / 100.
 
 The two mate kinds are real solver/persistence capabilities but share the
 existing `MATE` command name, so they are not counted as new command IDs. If the
@@ -51,7 +52,14 @@ commands, 5c adds three paper tables and 5d adds the BOM CSV export, so the
 capability count is 24 / 100 while the new-ID count is 20 / 100; this ledger
 reports both numbers rather than inflating one. Tranche 6 (2026-12-26, round 95)
 adds `HOLE`, `COMPONENTPATTERN LINEAR` and `WELDCUTLISTEXPORT`, moving both
-counts by three: capability count 27 / 100, new-ID count 23 / 100.
+counts by three: capability count 27 / 100, new-ID count 23 / 100. Tranche 7
+(2026-12-26, round 96) adds `MATEFLIP` plus the new `LOCKROTATION` mate kind
+(shared `MATE` command) and the persisted mate alignment tier: new-ID count
+24 / 100, capability count 29 / 100. Round 96 also added the Tauri-only
+`cad_open_path` host capability (File Explorer file open), the mechanical
+document-kind status context with per-kind Simplified CommandManager tabs, and
+the Context Toolbar option/follow-up controls; those are UI/host capabilities,
+not new CAD command IDs, so they are not added to the command-ID count.
 
 ## Candidate areas for the remaining 80 command IDs
 
