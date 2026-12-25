@@ -611,7 +611,16 @@ test('the component wires the helper through the visible/expanded/unpinned effec
     1,
     'the effect re-runs when visibility, collapse or pin changes',
   );
-  assert.equal(component.includes('window.addEventListener'), false, 'the helper owns the capture wiring');
+  assert.deepEqual(
+    component.match(/window\.addEventListener\([^)]*\)/g) ?? [],
+    ["window.addEventListener('resize', clampFloatingTaskPane)"],
+    'the only window listener is the floating viewport clamp; the helper owns the capture pointer wiring',
+  );
+  assert.doesNotMatch(
+    component,
+    /addEventListener\(\s*['"](?:pointerdown|pointermove|pointerup|pointercancel|mousedown|mouseup|click|contextmenu)/,
+    'pointer and click capture wiring stays in the auto-collapse helper',
+  );
   assert.equal(component.includes('setCollapsed(false)'), false, 'the component never expands the collapse flag directly');
   assert.equal(
     (component.match(/setCollapsed\(/g) ?? []).length,
