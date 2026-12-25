@@ -48,12 +48,19 @@ const VIEW_DISPLAY = panel('mechanical.menu.view_display', 'mechanical.panel.vie
   { id: 'mechanical.menu.vscurrent', labelKey: 'draw.kind.vscurrent', icon: 'view', command: 'VSCURRENT' },
   { id: 'mechanical.menu.projection', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION' },
   { id: 'mechanical.menu.grid', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
+]);
+
+// The reference keeps the window and interface switches under View > Workspace.
+// Seven rows cross `RIBBON_MENU_SUBMENU_MIN`, so the shared projection turns
+// this panel into a real submenu instead of a flat section.
+const VIEW_WORKSPACE = panel('mechanical.menu.view_workspace', 'mechanical.panel.workspace', [
   { id: 'mechanical.menu.clean', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
   { id: 'mechanical.menu.tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
   { id: 'mechanical.menu.command_manager', labelKey: 'mechanical.menu.command_manager', icon: 'menu', action: SHELL_ACTIONS.commandManager },
   { id: 'mechanical.menu.task_pane', labelKey: 'mechanical.menu.task_pane', icon: 'menu', action: SHELL_ACTIONS.taskPane },
   { id: 'mechanical.menu.headsup_toolbar', labelKey: 'mechanical.headsup.label', icon: 'view', action: SHELL_ACTIONS.headsupToolbar },
   { id: 'mechanical.menu.simplified_interface', labelKey: 'mechanical.menu.simplified_interface', icon: 'view', action: SHELL_ACTIONS.simplifiedInterface },
+  { id: 'mechanical.menu.toolbar', labelKey: 'draw.kind.toolbar', icon: 'app', command: 'TOOLBAR' },
 ]);
 
 const VIEW_STANDARD = panel('mechanical.menu.view_standard', 'mechanical.panel.view_standard', [
@@ -155,7 +162,7 @@ const HELP_APP = panel('mechanical.menu.help_app', 'mechanical.section.help', [
 export const MECHANICAL_MENU: readonly RibbonTab[] = Object.freeze([
   tab('mechanical.menu.file', 'ribbon.file', [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL]),
   tab('mechanical.menu.edit', 'mechanical.menu.edit', [EDIT_CLIPBOARD, EDIT_SELECTION]),
-  tab('mechanical.menu.view', 'mechanical.menu.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_ZOOM]),
+  tab('mechanical.menu.view', 'mechanical.menu.view', [VIEW_DISPLAY, VIEW_WORKSPACE, VIEW_STANDARD, VIEW_ZOOM]),
   tab('mechanical.menu.insert', 'mechanical.menu.insert', [INSERT_SKETCH, INSERT_FEATURE, INSERT_REFERENCE, INSERT_ANNOTATE]),
   tab('mechanical.menu.tools', 'mechanical.menu.tools', [TOOLS_EVALUATE, TOOLS_MANAGE, TOOLS_INQUIRY]),
   tab('mechanical.menu.window', 'mechanical.menu.window', [WINDOW_DOCUMENT]),

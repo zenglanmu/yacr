@@ -154,8 +154,13 @@ test('the View standard panel keeps its seven real views and appends the orienta
   assert.ok(view, 'the mechanical View menu exists');
   assert.deepEqual(
     view.panels.map(panel => panel.id),
-    ['mechanical.menu.view_display', 'mechanical.menu.view_standard', 'mechanical.menu.view_zoom'],
-    'the View menu section order is unchanged',
+    [
+      'mechanical.menu.view_display',
+      'mechanical.menu.view_workspace',
+      'mechanical.menu.view_standard',
+      'mechanical.menu.view_zoom',
+    ],
+    'the Workspace panel follows Display and leads the remaining View sections',
   );
   const panel = viewPanel();
   assert.ok(panel, 'the View standard panel exists');

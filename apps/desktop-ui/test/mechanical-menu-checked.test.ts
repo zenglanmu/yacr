@@ -1,8 +1,9 @@
 // The mechanical menu bar's real checkmarks (rounds 23, 26, 29 and 30).
 //
-// The View > Display Show/Hide Task Pane, Show/Hide CommandManager, Grid,
-// Show/Hide Tray, Show/Hide View Toolbar and Simplified Interface rows are toggles whose checked
-// state is a real fact, not a local mirror: Task Pane and CommandManager read
+// The View > Workspace Show/Hide Task Pane, Show/Hide CommandManager,
+// Show/Hide Tray, Show/Hide View Toolbar and Simplified Interface rows, plus the
+// View > Display Grid row, are toggles whose checked state is a real fact, not a
+// local mirror: Task Pane and CommandManager read
 // chrome-local session stores, the heads-up toolbar reads its one persisted
 // chrome-local preference, the tray reads the domain store, and Grid reads the
 // host `gridEnabled` status handed in by the menu
@@ -283,6 +284,7 @@ test('every other mechanical menu row stays a plain menuitem', () => {
     row('mechanical.menu.window_tray'),
     row('mechanical.menu.vscurrent'),
     row('mechanical.menu.clean'),
+    row('mechanical.menu.toolbar'),
   ];
   for (const item of otherRows) {
     assert.equal(mechanicalMenuChecked(item), undefined, `${item.id} is not a store-backed toggle`);

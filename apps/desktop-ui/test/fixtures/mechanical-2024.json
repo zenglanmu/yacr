@@ -71,6 +71,7 @@
     ],
     "mechanical.menu.view": [
       "mechanical.menu.view_display",
+      "mechanical.menu.view_workspace",
       "mechanical.menu.view_standard",
       "mechanical.menu.view_zoom"
     ],

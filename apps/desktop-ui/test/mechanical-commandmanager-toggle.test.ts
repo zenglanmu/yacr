@@ -127,12 +127,17 @@ test('the mechanical View menu carries the show/hide CommandManager shell action
   assert.ok(view, 'the mechanical View menu exists');
   assert.deepEqual(
     view.panels.map(panel => panel.id),
-    ['mechanical.menu.view_display', 'mechanical.menu.view_standard', 'mechanical.menu.view_zoom'],
-    'the View menu section order is unchanged',
+    [
+      'mechanical.menu.view_display',
+      'mechanical.menu.view_workspace',
+      'mechanical.menu.view_standard',
+      'mechanical.menu.view_zoom',
+    ],
+    'the Workspace panel follows Display and leads the remaining View sections',
   );
-  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
-  const item = display?.items.find(entry => entry.id === 'mechanical.menu.command_manager');
-  assert.ok(item, 'the View display panel has the CommandManager row');
+  const workspace = view.panels.find(panel => panel.id === 'mechanical.menu.view_workspace');
+  const item = workspace?.items.find(entry => entry.id === 'mechanical.menu.command_manager');
+  assert.ok(item, 'the View workspace panel has the CommandManager row');
   assert.equal(item.labelKey, 'mechanical.menu.command_manager');
   assert.equal(item.icon, 'menu', 'the row reuses the menu glyph');
   assert.equal(item.action, SHELL_ACTIONS.commandManager);

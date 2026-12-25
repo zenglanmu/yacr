@@ -1,7 +1,7 @@
 // The mechanical menu bar's live checkable rows.
 //
-// Five View > Display rows are toggles whose state is a real fact, never a
-// local mirror:
+// The View > Workspace rows and the View > Display Grid row are toggles whose
+// state is a real fact, never a local mirror:
 //
 //   * Show/Hide Task Pane reads `taskPaneUiSnapshot().collapsed` — the same
 //     session store the Task Pane dock and the `SHELL_ACTIONS.taskPane` toggle

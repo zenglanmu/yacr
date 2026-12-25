@@ -575,9 +575,9 @@ test('the floating toolbar reads the persisted visibility store and hides only i
 test('the View menu row reuses the existing heads-up label and adds no i18n key', async () => {
   const view = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.view');
   assert.ok(view, 'the mechanical View menu exists');
-  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
-  assert.ok(display, 'the View display panel exists');
-  const item = display.items.find(entry => entry.id === 'mechanical.menu.headsup_toolbar');
+  const workspace = view.panels.find(panel => panel.id === 'mechanical.menu.view_workspace');
+  assert.ok(workspace, 'the View workspace panel exists');
+  const item = workspace.items.find(entry => entry.id === 'mechanical.menu.headsup_toolbar');
   assert.ok(item, 'the heads-up toolbar visibility row exists');
   assert.equal(item.labelKey, 'mechanical.headsup.label', 'the row reuses the existing toolbar label');
   assert.equal(item.icon, 'view');
@@ -586,7 +586,7 @@ test('the View menu row reuses the existing heads-up label and adds no i18n key'
   assert.equal(item.command, undefined, 'the row adds no CAD command');
   assert.equal(item.pendingKey, undefined);
   assert.equal(
-    display.items[display.items.indexOf(item) - 1].id,
+    workspace.items[workspace.items.indexOf(item) - 1].id,
     'mechanical.menu.task_pane',
     'the row appends after the Task Pane row',
   );

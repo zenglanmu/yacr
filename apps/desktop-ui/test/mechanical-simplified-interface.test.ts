@@ -109,16 +109,16 @@ function replaceLocalStorage(descriptor) {
   };
 }
 
-function viewDisplay() {
+function viewWorkspace() {
   const view = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.view');
   assert.ok(view, 'the mechanical View menu exists');
-  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
-  assert.ok(display, 'the View display panel exists');
-  return display;
+  const workspace = view.panels.find(panel => panel.id === 'mechanical.menu.view_workspace');
+  assert.ok(workspace, 'the View workspace panel exists');
+  return workspace;
 }
 
 function simplifiedRow() {
-  const item = viewDisplay().items.find(entry => entry.id === ROW_ID);
+  const item = viewWorkspace().items.find(entry => entry.id === ROW_ID);
   assert.ok(item, 'the Simplified Interface row exists');
   return item;
 }
@@ -344,11 +344,16 @@ test('the View menu row is a chrome-local Simplified Interface action with no co
   assert.equal(item.command, undefined, 'the row adds no CAD command');
   assert.equal(item.pendingKey, undefined);
   assert.equal(item.variants, undefined);
-  const display = viewDisplay();
-  assert.equal(display.items.length, 9, 'the View display panel has nine rows');
-  assert.equal(display.items[display.items.length - 1].id, ROW_ID, 'the row is last');
-  const headsupAt = display.items.findIndex(entry => entry.id === 'mechanical.menu.headsup_toolbar');
-  assert.equal(display.items[headsupAt + 1].id, ROW_ID, 'the row follows the heads-up toolbar row');
+  const workspace = viewWorkspace();
+  assert.equal(workspace.items.length, 7, 'the View workspace panel has seven rows');
+  assert.equal(
+    workspace.items[workspace.items.length - 1].id,
+    'mechanical.menu.toolbar',
+    'the real TOOLBAR command is last',
+  );
+  const headsupAt = workspace.items.findIndex(entry => entry.id === 'mechanical.menu.headsup_toolbar');
+  assert.equal(workspace.items[headsupAt + 1].id, ROW_ID, 'the row follows the heads-up toolbar row');
+  assert.equal(workspace.items[headsupAt + 2].id, 'mechanical.menu.toolbar', 'the TOOLBAR row follows Simplified Interface');
   assert.equal(
     COMMAND_CATALOG.some(command => command.id === 'simplifiedInterface' || command.id === 'SIMPLIFIEDINTERFACE'),
     false,

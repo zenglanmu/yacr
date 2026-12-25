@@ -62,8 +62,13 @@ test('the mechanical View menu carries the Show/Hide Task Pane shell action', as
   assert.ok(view, 'the mechanical View menu exists');
   assert.deepEqual(
     view.panels.map(panel => panel.id),
-    ['mechanical.menu.view_display', 'mechanical.menu.view_standard', 'mechanical.menu.view_zoom'],
-    'the View menu section order is unchanged',
+    [
+      'mechanical.menu.view_display',
+      'mechanical.menu.view_workspace',
+      'mechanical.menu.view_standard',
+      'mechanical.menu.view_zoom',
+    ],
+    'the Workspace panel follows Display and leads the remaining View sections',
   );
   const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
   assert.ok(display, 'the View display panel exists');
@@ -73,18 +78,28 @@ test('the mechanical View menu carries the Show/Hide Task Pane shell action', as
       'mechanical.menu.vscurrent',
       'mechanical.menu.projection',
       'mechanical.menu.grid',
+    ],
+    'the Display panel keeps only its three pure display rows',
+  );
+  assert.equal(display.items.length, 3, 'the Display panel has exactly three rows');
+  const workspace = view.panels.find(panel => panel.id === 'mechanical.menu.view_workspace');
+  assert.ok(workspace, 'the View workspace panel exists');
+  assert.deepEqual(
+    workspace.items.map(entry => entry.id),
+    [
       'mechanical.menu.clean',
       'mechanical.menu.tray',
       'mechanical.menu.command_manager',
       'mechanical.menu.task_pane',
       'mechanical.menu.headsup_toolbar',
       'mechanical.menu.simplified_interface',
+      'mechanical.menu.toolbar',
     ],
-    'the Task Pane row stays after the CommandManager row, with the Heads-Up toolbar row after it',
+    'the Workspace panel preserves the moved order and appends the real TOOLBAR command',
   );
-  assert.equal(display.items.length, 9, 'the View display panel keeps the existing rows and appends the Heads-Up and Simplified Interface rows');
-  const item = display.items.find(entry => entry.id === 'mechanical.menu.task_pane');
-  assert.ok(item, 'the View display panel has the Task Pane row');
+  assert.equal(workspace.items.length, 7, 'the Workspace panel has seven rows');
+  const item = workspace.items.find(entry => entry.id === 'mechanical.menu.task_pane');
+  assert.ok(item, 'the View workspace panel has the Task Pane row');
   assert.equal(item.labelKey, 'mechanical.menu.task_pane');
   assert.equal(item.icon, 'menu', 'the row reuses the menu glyph');
   assert.equal(item.action, SHELL_ACTIONS.taskPane);

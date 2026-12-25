@@ -70,16 +70,16 @@ function between(source, start, end) {
   return source.slice(from, to);
 }
 
-function viewDisplay() {
+function viewWorkspace() {
   const view = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.view');
   assert.ok(view, 'the mechanical View menu exists');
-  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
-  assert.ok(display, 'the View display panel exists');
-  return display;
+  const workspace = view.panels.find(panel => panel.id === 'mechanical.menu.view_workspace');
+  assert.ok(workspace, 'the View workspace panel exists');
+  return workspace;
 }
 
 function headsupRow() {
-  const item = viewDisplay().items.find(entry => entry.id === ROW_ID);
+  const item = viewWorkspace().items.find(entry => entry.id === ROW_ID);
   assert.ok(item, 'the heads-up toolbar visibility row exists');
   return item;
 }
@@ -456,21 +456,19 @@ test('runAction flips the shared visibility store; the shell adds no command, IP
 });
 
 test('the View menu appends the visibility row after Task Pane and keeps the existing order', () => {
-  const display = viewDisplay();
+  const workspace = viewWorkspace();
   assert.deepEqual(
-    display.items.map(item => item.id),
+    workspace.items.map(item => item.id),
     [
-      'mechanical.menu.vscurrent',
-      'mechanical.menu.projection',
-      'mechanical.menu.grid',
       'mechanical.menu.clean',
       'mechanical.menu.tray',
       'mechanical.menu.command_manager',
       'mechanical.menu.task_pane',
       ROW_ID,
       'mechanical.menu.simplified_interface',
+      'mechanical.menu.toolbar',
     ],
-    'the new row appends after Task Pane without disturbing the existing rows',
+    'the moved rows keep their order and the real TOOLBAR command closes the Workspace submenu',
   );
   const item = headsupRow();
   assert.equal(item.labelKey, 'mechanical.headsup.label', 'the row reuses the existing toolbar label');
