@@ -4,8 +4,9 @@
 // row: when the band is docked it says "Float CommandManager" and floats it;
 // when the band is floating it says "Dock CommandManager" and docks it. The
 // row is an action (not a checkable state), carries no CAD command and touches
-// no storage, DOM or IPC. Kept framework-free so the Node contract tests can
-// import it directly.
+// no storage, DOM or IPC. While the CommandManager is locked the row keeps its
+// label, glyph and shape but is disabled. Kept framework-free so the Node
+// contract tests can import it directly.
 import type { ContextMenuItem, ContextMenuSection } from '../../commands/context-menu.ts';
 import type { IconName } from '../../icons.tsx';
 
@@ -26,7 +27,7 @@ export interface RibbonFloatItem {
   readonly id: string;
   readonly key: string;
   readonly command: null;
-  readonly enabled: true;
+  readonly enabled: boolean;
   readonly checked: false;
   readonly icon: IconName;
 }
@@ -36,12 +37,12 @@ export interface RibbonFloatItem {
  * action that running the row performs: a docked band offers "Float" with the
  * move glyph, and a floating band offers "Dock" with the dock glyph.
  */
-export function ribbonFloatItem(floating: boolean): RibbonFloatItem {
+export function ribbonFloatItem(floating: boolean, locked = false): RibbonFloatItem {
   return {
     id: RIBBON_FLOAT_ITEM_ID,
     key: floating ? RIBBON_DOCK_COMMANDMANAGER_KEY : RIBBON_FLOAT_COMMANDMANAGER_KEY,
     command: null,
-    enabled: true,
+    enabled: !locked,
     checked: false,
     icon: floating ? 'dock' : 'move',
   };
@@ -57,10 +58,11 @@ export function ribbonFloatItem(floating: boolean): RibbonFloatItem {
 export function withRibbonFloatItem(
   sections: readonly { readonly id: string; readonly items: readonly ContextMenuItem[] }[],
   floating: boolean,
+  locked = false,
 ): ContextMenuSection[] {
   return sections.map(section => (
     section.id === RIBBON_COMMANDMANAGER_SECTION_ID
-      ? { id: section.id, items: [...section.items, ribbonFloatItem(floating)] }
+      ? { id: section.id, items: [...section.items, ribbonFloatItem(floating, locked)] }
       : { id: section.id, items: [...section.items] }
   ));
 }

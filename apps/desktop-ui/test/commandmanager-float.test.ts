@@ -12,6 +12,7 @@ import {
   resetRibbonFloat,
   ribbonFloatSnapshot,
   setRibbonFloat,
+  setRibbonFloatLock,
   subscribeRibbonFloat,
   toggleRibbonFloat,
 } from '../src/domains/ui/ribbon-float-store.ts';
@@ -51,6 +52,7 @@ function stripComments(css) {
 test('the float store defaults to docked and publishes immutable session snapshots', () => {
   const initial = ribbonFloatSnapshot();
   assert.equal(initial.floating, false, 'the CommandManager starts docked');
+  assert.equal(initial.locked, false, 'the CommandManager starts unlocked');
   assert.equal(Object.isFrozen(initial), true, 'the published default is frozen');
 
   let calls = 0;
@@ -85,6 +87,58 @@ test('the float store defaults to docked and publishes immutable session snapsho
   assert.equal(calls, 4, 'an unsubscribed listener is not called');
 });
 
+test('the lock freezes float/dock changes until it is released and reset clears it', () => {
+  let calls = 0;
+  const unsubscribe = subscribeRibbonFloat(() => { calls += 1; });
+
+  toggleRibbonFloat();
+  assert.equal(ribbonFloatSnapshot().floating, true, 'the band floats while unlocked');
+  assert.equal(calls, 1);
+
+  setRibbonFloatLock(true);
+  assert.equal(calls, 2, 'locking publishes once');
+  const locked = ribbonFloatSnapshot();
+  assert.equal(locked.locked, true);
+  assert.equal(locked.floating, true, 'locking keeps the current floating state');
+  assert.equal(Object.isFrozen(locked), true, 'the locked snapshot is frozen');
+
+  setRibbonFloatLock(true);
+  assert.equal(calls, 2, 'setting the same lock state publishes nothing');
+  toggleRibbonFloat();
+  setRibbonFloat(false);
+  assert.equal(calls, 2, 'locked toggle/set are no-ops');
+  assert.equal(ribbonFloatSnapshot(), locked, 'the snapshot is unchanged while locked');
+  assert.equal(ribbonFloatSnapshot().floating, true, 'a locked floating band cannot dock');
+
+  setRibbonFloatLock(false);
+  assert.equal(calls, 3, 'unlocking publishes once');
+  assert.equal(ribbonFloatSnapshot().locked, false);
+  assert.equal(ribbonFloatSnapshot().floating, true, 'unlocking keeps the current floating state');
+
+  setRibbonFloat(false);
+  assert.equal(calls, 4, 'docking works again after unlocking');
+  assert.equal(ribbonFloatSnapshot().floating, false, 'the band docks again');
+
+  setRibbonFloatLock(true);
+  assert.equal(calls, 5);
+  toggleRibbonFloat();
+  setRibbonFloat(true);
+  assert.equal(calls, 5, 'a locked docked band cannot float');
+  assert.equal(ribbonFloatSnapshot().floating, false, 'the docked state stays put while locked');
+
+  resetRibbonFloat();
+  assert.equal(calls, 6, 'reset publishes once from a non-default state');
+  assert.equal(ribbonFloatSnapshot().floating, false, 'reset restores the docked default');
+  assert.equal(ribbonFloatSnapshot().locked, false, 'reset releases the lock');
+  assert.equal(Object.isFrozen(ribbonFloatSnapshot()), true);
+  resetRibbonFloat();
+  assert.equal(calls, 6, 'resetting the default publishes nothing');
+  setRibbonFloatLock(false);
+  assert.equal(calls, 6, 'repeating the default lock state publishes nothing');
+  assert.equal(locked.floating, true, 'the earlier locked snapshot is not mutated');
+  unsubscribe();
+});
+
 test('the deployable modules add no command, IPC, storage, framework or DOM access', async () => {
   for (const [label, source] of [
     ['store', await readModule(STORE)],
@@ -117,6 +171,21 @@ test('the float/dock row is a state-driven, command-free action with stable ids'
   assert.equal(floating.checked, false);
   assert.equal(floating.icon, 'dock', 'a floating band offers the dock glyph');
   assert.notEqual(floating, docked, 'each menu build gets a fresh row');
+
+  const lockedDocked = ribbonFloatItem(false, true);
+  assert.equal(lockedDocked.id, docked.id, 'the locked row keeps its stable id');
+  assert.equal(lockedDocked.key, RIBBON_FLOAT_COMMANDMANAGER_KEY, 'the locked row keeps its label');
+  assert.equal(lockedDocked.command, null, 'the locked row is still not a CAD command');
+  assert.equal(lockedDocked.enabled, false, 'the locked row is disabled');
+  assert.equal(lockedDocked.checked, false);
+  assert.equal(lockedDocked.icon, 'move', 'the locked row keeps its glyph');
+
+  const lockedFloating = ribbonFloatItem(true, true);
+  assert.equal(lockedFloating.id, docked.id);
+  assert.equal(lockedFloating.key, RIBBON_DOCK_COMMANDMANAGER_KEY);
+  assert.equal(lockedFloating.command, null);
+  assert.equal(lockedFloating.enabled, false, 'a locked floating row is disabled too');
+  assert.equal(lockedFloating.icon, 'dock');
 });
 
 test('the merge keeps the six existing sections and appends only the CommandManager row', () => {
@@ -138,6 +207,12 @@ test('the merge keeps the six existing sections and appends only the CommandMana
   const docked = withRibbonFloatItem(base, false);
   assert.equal(docked[1].items[1].key, 'ribbon.float_commandmanager');
   assert.equal(docked[1].items[1].icon, 'move');
+
+  const locked = withRibbonFloatItem(base, true, true);
+  assert.deepEqual(merged.map(section => section.id), locked.map(section => section.id), 'locking adds no section or order change');
+  assert.deepEqual(locked[1].items[1], ribbonFloatItem(true, true), 'the trailing row mirrors the live locked state');
+  assert.equal(locked[1].items[1].enabled, false, 'the merged row is disabled while locked');
+  assert.equal(base[1].items.length, 1, 'the locked merge still does not mutate the input');
 });
 
 test('the band reads the float store, adds the root class and toggles from the menu row', async () => {
@@ -155,7 +230,7 @@ test('the band reads the float store, adds the root class and toggles from the m
   assert.ok(source.includes("below ? 'domain-ribbon--tabs-below' : ''"), 'the below-placement root class is kept');
   assert.ok(source.includes("below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : ''"), 'the compact button class is kept');
   assert.ok(source.includes('withRibbonFloatItem(['), 'the menu keeps its six sections and merges the row');
-  assert.ok(source.includes('], floating),'), 'the merge follows the live float state');
+  assert.ok(source.includes('], floating, ribbonFloat.locked),'), 'the merge follows the live float and lock state');
 
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');
   assert.equal((menu.match(/\{ id: '/g) ?? []).length, 6, 'the menu still has exactly six literal sections');
@@ -170,6 +245,10 @@ test('the band reads the float store, adds the root class and toggles from the m
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   const branch = between(run, 'if (item.id === RIBBON_FLOAT_ITEM_ID) {', 'return;');
   assert.ok(branch.includes('toggleRibbonFloat();'), 'running the row toggles the float store');
+  assert.ok(
+    branch.includes('if (item.enabled && !ribbonFloat.locked) toggleRibbonFloat();'),
+    'the float action runs only while the row is enabled and the CommandManager is unlocked',
+  );
   assert.ok(branch.includes('setTabMenu(null);'), 'running the row closes the shortcut menu');
   assert.equal(branch.includes('setActiveId'), false, 'running the row keeps the active tab');
   assert.equal(branch.includes('queueCadCommand'), false, 'running the row queues no CAD command');
@@ -221,6 +300,8 @@ test('both catalogs carry the new float/dock labels with identical key sets', as
   assert.equal(en['ribbon.float_commandmanager'], 'Float CommandManager');
   assert.equal(zh['ribbon.dock_commandmanager'], '停靠 CommandManager');
   assert.equal(en['ribbon.dock_commandmanager'], 'Dock CommandManager');
+  assert.equal(zh['ribbon.lock_commandmanager'], '锁定 CommandManager 和工具栏');
+  assert.equal(en['ribbon.lock_commandmanager'], 'Lock CommandManager and toolbars');
   assert.equal(RIBBON_FLOAT_COMMANDMANAGER_KEY, 'ribbon.float_commandmanager');
   assert.equal(RIBBON_DOCK_COMMANDMANAGER_KEY, 'ribbon.dock_commandmanager');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');

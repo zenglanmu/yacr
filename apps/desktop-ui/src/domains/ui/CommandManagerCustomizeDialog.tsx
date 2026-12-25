@@ -24,7 +24,8 @@
 //     the Context Toolbar preference (`resetContextToolbar`) and, only while
 //     the Quick Access Toolbar is hidden, dispatches the same `TOOLBAR`
 //     command the checkbox uses. It never fabricates resets for unsupported
-//     options (toolbar lock, Quick Access placement, etc.).
+//     options (Quick Access placement, etc.). The CommandManager lock is its
+//     own real checkbox over `ribbon-float-store`; it is not reset here.
 //
 // A second "Commands" tab is a browser over the same real tabs the dialog
 // receives: `ribbon-command-browser.ts` collects only rows with a real
@@ -73,6 +74,11 @@ import {
   setShowOnSelection,
   subscribeContextToolbar,
 } from '../mechanical/context-toolbar-store.ts';
+import {
+  ribbonFloatSnapshot,
+  setRibbonFloatLock,
+  subscribeRibbonFloat,
+} from './ribbon-float-store.ts';
 import './commandmanager-customize.css';
 
 const CUSTOMIZE_TABS = [
@@ -103,6 +109,11 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     subscribeContextToolbar,
     contextToolbarSnapshot,
     contextToolbarSnapshot,
+  );
+  const ribbonFloat = useSyncExternalStore(
+    subscribeRibbonFloat,
+    ribbonFloatSnapshot,
+    ribbonFloatSnapshot,
   );
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -389,6 +400,17 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                     }}
                   />
                   <span>{t('draw.kind.toolbar')}</span>
+                </label>
+              </section>
+              <section className="cm-customize__section" aria-labelledby="cm-customize-lock-title">
+                <h3 id="cm-customize-lock-title">{t('ribbon.customize_commandmanager_tab')}</h3>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={ribbonFloat.locked}
+                    onChange={event => setRibbonFloatLock(event.target.checked)}
+                  />
+                  <span>{t('ribbon.lock_commandmanager')}</span>
                 </label>
               </section>
               <div className="cm-customize__reset">

@@ -217,11 +217,53 @@ test('the Toolbars tab moves the Context Toolbar section and adds the real Quick
     'the checkbox dispatches the same TOOLBAR / -TOOLBAR HIDE pair as the QAT menu',
   );
   assert.ok(toolbarsPage.includes('if (shell.viewerMode) return;'));
+  assert.ok(toolbarsPage.includes('aria-labelledby="cm-customize-lock-title"'));
+  assert.ok(toolbarsPage.includes('checked={ribbonFloat.locked}'));
+  assert.ok(toolbarsPage.includes('onChange={event => setRibbonFloatLock(event.target.checked)}'));
+  assert.ok(toolbarsPage.includes("t('ribbon.lock_commandmanager')"));
   assert.equal(
     [...toolbarsPage.matchAll(/runCommand\(/g)].length,
     1,
     'the Quick Access Toolbar checkbox is the only in-page dispatch; Reset to Defaults calls the shared handler',
   );
+});
+
+test('the Toolbars tab adds a real CommandManager lock checkbox and leaves the partial reset untouched', async () => {
+  const source = await readModule(DIALOG);
+  assert.ok(source.includes("from './ribbon-float-store.ts';"), 'the dialog reads the shared float store');
+  assert.ok(source.includes('subscribeRibbonFloat'), 'the dialog subscribes to the float/lock snapshot');
+  assert.ok(source.includes('ribbonFloatSnapshot'), 'the dialog uses the stable snapshot reader');
+  assert.ok(source.includes('setRibbonFloatLock'), 'the dialog imports the real lock helper');
+
+  const toolbarsPage = between(
+    source,
+    "{activeTab === 'toolbars' ? (",
+    '<footer className="cm-customize__footer">',
+  );
+  const lockSection = between(
+    toolbarsPage,
+    'aria-labelledby="cm-customize-lock-title"',
+    '</section>',
+  );
+  assert.ok(lockSection.includes('type="checkbox"'), 'the lock is a real checkbox');
+  assert.ok(lockSection.includes('checked={ribbonFloat.locked}'), 'checked comes from the real store');
+  assert.ok(
+    lockSection.includes('onChange={event => setRibbonFloatLock(event.target.checked)}'),
+    'onChange writes the real lock state',
+  );
+  assert.ok(lockSection.includes("t('ribbon.lock_commandmanager')"), 'the label uses the new lock key');
+  assert.equal(lockSection.includes('disabled'), false, 'the lock checkbox is never falsely disabled');
+  assert.equal(lockSection.includes('runCommand'), false, 'the lock dispatches no command');
+  assert.equal(lockSection.includes('invoke('), false, 'the lock uses no IPC');
+  assert.equal(lockSection.includes('localStorage'), false, 'the lock uses no storage');
+
+  const resetBody = between(
+    source,
+    'function resetToolbarsToDefaults(): void {',
+    'function onTabKeyDown',
+  );
+  assert.equal(resetBody.includes('setRibbonFloatLock'), false, 'Reset to Defaults does not touch the lock');
+  assert.equal(resetBody.includes('resetRibbonFloat'), false, 'Reset to Defaults keeps its Context Toolbar + QAT scope');
 });
 
 test('the Toolbars tab adds a real partial Reset to Defaults wired to the two real settings', async () => {
@@ -411,6 +453,8 @@ test('the dialog adds no command, IPC, storage or network; catalogs carry the ne
   assert.equal(en['ribbon.customize_commandmanager'], 'Customize CommandManager...');
   assert.equal(zh['ribbon.reset_toolbars_defaults'], '恢复默认值');
   assert.equal(en['ribbon.reset_toolbars_defaults'], 'Reset to Defaults');
+  assert.equal(zh['ribbon.lock_commandmanager'], '锁定 CommandManager 和工具栏');
+  assert.equal(en['ribbon.lock_commandmanager'], 'Lock CommandManager and toolbars');
   assert.equal(RIBBON_CUSTOMIZE_KEY, 'ribbon.customize_commandmanager');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
 });

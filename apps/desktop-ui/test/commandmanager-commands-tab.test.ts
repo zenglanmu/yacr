@@ -301,6 +301,10 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
     "t('ribbon.reset_toolbars_defaults')",
     'disabled={shell.viewerMode || toolbarsAtDefaults}',
     'onClick={resetToolbarsToDefaults}',
+    'aria-labelledby="cm-customize-lock-title"',
+    'checked={ribbonFloat.locked}',
+    'onChange={event => setRibbonFloatLock(event.target.checked)}',
+    "t('ribbon.lock_commandmanager')",
   ]) {
     assert.ok(toolbarsPage.includes(marker), `the Toolbars page carries ${marker}`);
   }
@@ -319,6 +323,44 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
   );
   assert.equal(toolbarsPage.includes('localStorage'), false);
   assert.equal(toolbarsPage.includes('invoke('), false);
+});
+
+test('the Toolbars page lock checkbox is real, writes only the float store and is never falsely disabled', async () => {
+  const source = await readModule(DIALOG);
+  assert.ok(source.includes("from './ribbon-float-store.ts';"), 'the dialog reads the shared float store');
+  assert.ok(source.includes('subscribeRibbonFloat'), 'the dialog subscribes to float/lock changes');
+  assert.ok(
+    source.includes('const ribbonFloat = useSyncExternalStore('),
+    'the dialog mirrors the float snapshot like the other session stores',
+  );
+  assert.ok(source.includes('ribbonFloatSnapshot'), 'the dialog uses the stable snapshot reader');
+  assert.ok(source.includes('setRibbonFloatLock'), 'the checkbox calls the real lock helper');
+
+  const toolbarsPage = between(
+    source,
+    "{activeTab === 'toolbars' ? (",
+    '<footer className="cm-customize__footer">',
+  );
+  const lockSection = between(
+    toolbarsPage,
+    'aria-labelledby="cm-customize-lock-title"',
+    '</section>',
+  );
+  assert.ok(lockSection.includes('type="checkbox"'), 'the lock is a real checkbox');
+  assert.ok(lockSection.includes('checked={ribbonFloat.locked}'), 'the checkbox mirrors the real lock state');
+  assert.ok(
+    lockSection.includes('onChange={event => setRibbonFloatLock(event.target.checked)}'),
+    'the checkbox writes the real lock state',
+  );
+  assert.ok(lockSection.includes("t('ribbon.lock_commandmanager')"), 'the checkbox uses the new catalog key');
+  assert.equal(lockSection.includes('disabled'), false, 'the lock checkbox has no false disabled state');
+  assert.equal(lockSection.includes('runCommand'), false, 'locking dispatches no CAD command');
+  assert.equal(lockSection.includes('localStorage'), false, 'locking uses no storage');
+  assert.equal(lockSection.includes('invoke('), false, 'locking uses no IPC');
+
+  const resetBody = between(source, 'function resetToolbarsToDefaults(): void {', 'function onTabKeyDown');
+  assert.equal(resetBody.includes('setRibbonFloatLock'), false, 'Reset to Defaults keeps its Context Toolbar + QAT scope');
+  assert.equal(resetBody.includes('resetRibbonFloat'), false, 'Reset to Defaults does not reset the CommandManager lock');
 });
 
 test('the Commands page searches the real rows and renders icon, label, token and Run', async () => {
@@ -440,6 +482,8 @@ test('the new catalog keys exist in both catalogs with the requested values', as
   assert.equal(en['ribbon.customize_commandmanager'], 'Customize CommandManager...');
   assert.equal(zh['ribbon.reset_toolbars_defaults'], '恢复默认值');
   assert.equal(en['ribbon.reset_toolbars_defaults'], 'Reset to Defaults');
+  assert.equal(zh['ribbon.lock_commandmanager'], '锁定 CommandManager 和工具栏');
+  assert.equal(en['ribbon.lock_commandmanager'], 'Lock CommandManager and toolbars');
 });
 
 test('the customize stylesheet stays mechanical-scoped with tabs, scroll, focus and disabled states', async () => {

@@ -277,7 +277,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
               { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
               { id: 'ribbon-customize', items: [ribbonCustomizeItem()] },
               { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] },
-            ], floating),
+            ], floating, ribbonFloat.locked),
           }}
           anchor={tabMenu}
           onRun={item => {
@@ -304,7 +304,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
               return;
             }
             if (item.id === RIBBON_FLOAT_ITEM_ID) {
-              toggleRibbonFloat();
+              if (item.enabled && !ribbonFloat.locked) toggleRibbonFloat();
               setTabMenu(null);
               return;
             }
