@@ -55,9 +55,11 @@ import {
 } from './ribbon-tab-float.ts';
 import {
   ribbonFloatSnapshot,
+  setRibbonFloatPosition,
   subscribeRibbonFloat,
   toggleRibbonFloat,
 } from './ribbon-float-store.ts';
+import { dragRibbonFloatPosition } from './ribbon-float-drag.ts';
 import { CommandManagerCustomizeDialog } from './CommandManagerCustomizeDialog.tsx';
 import './commandmanager-float.css';
 import {
@@ -81,6 +83,14 @@ export interface DomainRibbonBandProps {
   readonly tabs: readonly RibbonTab[];
   /** Which side of the panel band the tab strip sits on. Default: `'above'`. */
   readonly tabsPosition?: DomainRibbonTabsPosition;
+}
+
+interface RibbonFloatDrag {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly originX: number;
+  readonly originY: number;
 }
 
 /** Above-placed bands ignore the mechanical CommandManager's stored hidden set. */
@@ -127,6 +137,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // can be checked again without reopening the menu.
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const panelsRef = useRef<HTMLDivElement | null>(null);
+  // The floating root supplies the measured band rectangle used by the drag
+  // clamp; the handle owns the pointer capture so no window pointer listener
+  // survives outside the handle's lifetime.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const floatDrag = useRef<RibbonFloatDrag | null>(null);
   // The real tabs in the saved session order. Every rendered/cycled/menu tab
   // list below derives from this one sequence.
   const realTabs = useMemo(() => orderedRibbonTabs(tabs, tabOrder), [tabs, tabOrder]);
@@ -221,6 +236,49 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   if (!active) return null;
   if (!commandManagerEnabled) return customizeDialog;
   const panels = offeredPanels(active.panels, shell.palettesAvailable);
+  // The handle owns the drag session through pointer capture. Its listeners
+  // live on the handle itself: docking, locking or unmounting the handle ends
+  // the session, and no window-level pointer listener is installed.
+  const startRibbonFloatDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || !floating || ribbonFloat.locked) return;
+    const position = ribbonFloatSnapshot().position;
+    event.preventDefault();
+    event.stopPropagation();
+    floatDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: position.x,
+      originY: position.y,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const endRibbonFloatDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = floatDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    floatDrag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+  const moveRibbonFloatDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = floatDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    if (!floating || ribbonFloat.locked) {
+      endRibbonFloatDrag(event);
+      return;
+    }
+    const bandRect = rootRef.current?.getBoundingClientRect();
+    const next = dragRibbonFloatPosition(
+      { x: drag.originX, y: drag.originY },
+      { x: drag.startX, y: drag.startY },
+      { x: event.clientX, y: event.clientY },
+      { width: window.innerWidth, height: window.innerHeight },
+      { width: bandRect?.width ?? 0, height: bandRect?.height ?? 0 },
+    );
+    setRibbonFloatPosition(next.x, next.y);
+    if (event.cancelable) event.preventDefault();
+  };
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
     <div key="tab-strip" className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
@@ -263,9 +321,29 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     </div>
   );
   return (
-    <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : '', below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : '', floating ? 'domain-ribbon--floating' : ''].filter(Boolean).join(' ')}>
+    <div
+      ref={rootRef}
+      className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : '', below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : '', floating ? 'domain-ribbon--floating' : ''].filter(Boolean).join(' ')}
+      style={floating ? { left: `${ribbonFloat.position.x}px`, top: `${ribbonFloat.position.y}px` } : undefined}
+    >
       {below ? band : tabStrip}
       {below ? tabStrip : band}
+      {floating && !ribbonFloat.locked ? (
+        <button
+          type="button"
+          className="ribbon-float-handle"
+          aria-label={t('ribbon.move_commandmanager')}
+          title={t('ribbon.move_commandmanager')}
+          onPointerDown={startRibbonFloatDrag}
+          onPointerMove={moveRibbonFloatDrag}
+          onPointerUp={endRibbonFloatDrag}
+          onPointerCancel={endRibbonFloatDrag}
+          onLostPointerCapture={endRibbonFloatDrag}
+          onClick={event => { event.stopPropagation(); }}
+        >
+          <Icon name="move" size={14} />
+        </button>
+      ) : null}
       {customizeDialog}
       {below && tabMenu ? (
         <ContextMenu

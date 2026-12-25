@@ -6,12 +6,13 @@
  * says the below-placed CommandManager is floating. Docking removes the class,
  * so the normal in-flow band geometry is restored exactly.
  *
- * Floating uses one fixed default rectangle (viewport top-left, 24px/120px)
- * with a viewport-clamped width and height. There is **no** drag handler, no
- * remembered position and no multi-monitor placement: this is a real
- * float/dock subset, not the full official drag-positioning behaviour. The
- * tab strip, panel strip, horizontal scrolling, right-click menu, keyboard
- * cycling and the Customize dialog all keep using the same DOM nodes.
+ * Floating starts at the default session rectangle (viewport top-left,
+ * 24px/120px) with a viewport-clamped width and height. The session position
+ * is applied inline by the band and moved with a real pointer-capture handle;
+ * there is no remembered position and no multi-monitor placement. This is a
+ * real float/dock subset, not the full official window behaviour. The tab
+ * strip, panel strip, horizontal scrolling, right-click menu, keyboard cycling
+ * and the Customize dialog all keep using the same DOM nodes.
  */
 
 :root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--floating {
@@ -29,4 +30,36 @@
   border: 1px solid var(--mech-rule);
   border-radius: 4px;
   box-shadow: 0 14px 34px -12px rgba(var(--shadow-rgb), .55), 0 2px 8px rgba(var(--shadow-rgb), .24);
+}
+
+/* The floating CommandManager exposes a real, focusable move handle. It is
+ * rendered only while floating and unlocked, stays inside the mechanical
+ * scope, and captures the pointer for the duration of a drag. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--floating .ribbon-float-handle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--mech-rule);
+  border-radius: 3px;
+  background: var(--mech-band);
+  color: inherit;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--floating .ribbon-float-handle:hover {
+  background: rgba(var(--shadow-rgb), .08);
+}
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--floating .ribbon-float-handle:focus-visible {
+  outline: 2px solid var(--focus, #2b6cb0);
+  outline-offset: 1px;
 }

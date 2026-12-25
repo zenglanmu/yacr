@@ -1,24 +1,36 @@
 // Mechanical CommandManager float/dock state: session presentation state.
 //
-// The official CommandManager supports docking and floating. This build
-// implements the real visibility subset: the band can be **floating** over the
-// viewport at one fixed default position or **docked** in its normal shell
-// slot. It is not a document property, not a CAD command and never persisted,
-// stored or sent over IPC. The store is consumed through
-// `useSyncExternalStore`; closing the session restores the docked default.
+// The official CommandManager supports docking, floating and moving the
+// floating band inside the viewport. This build implements the real session
+// subset: the band can be **floating** over the viewport at a drag-selected
+// position or **docked** in its normal shell slot. The position is a session
+// presentation value (the component clamps drag positions to the viewport); it
+// is not a document property, not a CAD command and never persisted, stored or
+// sent over IPC. The store is consumed through `useSyncExternalStore`; closing
+// the session restores the docked default at the default position.
 //
 // Publication is immutable: every change publishes a new frozen snapshot, and
 // the previous snapshot keeps its value. No storage, DOM, IPC or React is
 // referenced here, so the Node contract tests can import it directly.
 //
 // The official "Lock CommandManager and toolbars" option freezes the current
-// dock/float state: while locked, toggle/set are no-ops. The lock itself can
-// always be changed from the Toolbars page, including while the band floats.
+// dock/float state and position: while locked, toggle/set/position writes are
+// no-ops. The lock itself can always be changed from the Toolbars page,
+// including while the band floats.
 //
-// Deliberate boundary: there is no drag position, no multi-monitor placement
-// and no remembered floating rectangle. Floating always uses the one CSS
-// default rectangle; docking restores the original band slot. This is a
-// partial official float/dock subset, not the full SolidWorks behaviour.
+// Deliberate boundary: the drag position is session-only, there is no
+// multi-monitor placement and no remembered floating rectangle. Docking
+// restores the original band slot while keeping the session position for a
+// later float; this is a partial official float/dock subset, not the full
+// SolidWorks behaviour.
+
+/** Viewport-relative origin of the floating CommandManager rectangle. */
+export interface RibbonFloatPosition {
+  /** Viewport-relative CSS px of the floating band's left edge. */
+  readonly x: number;
+  /** Viewport-relative CSS px of the floating band's top edge. */
+  readonly y: number;
+}
 
 /** The published CommandManager float state. */
 export interface RibbonFloatSnapshot {
@@ -26,9 +38,16 @@ export interface RibbonFloatSnapshot {
   readonly floating: boolean;
   /** Whether the current dock/float state is locked (default false = editable). */
   readonly locked: boolean;
+  /** Session-only floating rectangle origin (default 24, 120). */
+  readonly position: RibbonFloatPosition;
 }
 
-const DEFAULT_SNAPSHOT: RibbonFloatSnapshot = Object.freeze({ floating: false, locked: false });
+const DEFAULT_POSITION: RibbonFloatPosition = Object.freeze({ x: 24, y: 120 });
+const DEFAULT_SNAPSHOT: RibbonFloatSnapshot = Object.freeze({
+  floating: false,
+  locked: false,
+  position: DEFAULT_POSITION,
+});
 
 let snapshot: RibbonFloatSnapshot = DEFAULT_SNAPSHOT;
 const LISTENERS = new Set<() => void>();
@@ -54,7 +73,7 @@ export function subscribeRibbonFloat(listener: () => void): () => void {
  *
  * The state is chrome-local: no command, no document write and no host
  * payload. Docking restores the original in-flow band slot; floating uses the
- * single CSS default position.
+ * current session position.
  */
 export function toggleRibbonFloat(): void {
   if (snapshot.locked) return;
@@ -80,7 +99,20 @@ export function setRibbonFloatLock(locked: boolean): void {
   publish({ ...snapshot, locked });
 }
 
-/** Restore the session default (docked and unlocked). */
+/**
+ * Set the session-only floating position. Non-finite coordinates are ignored,
+ * a repeated position publishes nothing, and the lock freezes position writes
+ * just like toggle/set. The store deliberately does not clamp: the component
+ * clamps against the viewport and band size before calling this.
+ */
+export function setRibbonFloatPosition(x: number, y: number): void {
+  if (snapshot.locked) return;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (snapshot.position.x === x && snapshot.position.y === y) return;
+  publish({ ...snapshot, position: Object.freeze({ x, y }) });
+}
+
+/** Restore the session default (docked, unlocked, default position). */
 export function resetRibbonFloat(): void {
   if (snapshot === DEFAULT_SNAPSHOT) return;
   snapshot = DEFAULT_SNAPSHOT;
