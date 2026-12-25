@@ -7,8 +7,11 @@ use cad_app::{
     next_revision_label, Command, CommandId, CommandPayload, PersistenceState, RevisionInput,
     RevisionRow,
 };
-use cad_db::TableKind;
-use cad_domain::SemanticGeometry;
+use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer, TableKind};
+use cad_domain::{
+    DatabaseId, EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
+};
+use std::sync::Arc;
 
 fn run(controller: &mut HostController, id: CommandId, payload: CommandPayload) {
     let document = controller.document_id;
@@ -37,6 +40,54 @@ fn add(controller: &mut HostController, description: &str) {
             text: description.into(),
         }),
     );
+}
+
+fn controller_with_model_line() -> HostController {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .expect("layer");
+    builder
+        .insert_entity(DbEntity {
+            object: DbObject {
+                id: ObjectId(1),
+                type_key: "AcDbLine".into(),
+                revision: Revision(0),
+                source_handle: None,
+            },
+            id: EntityId(1),
+            layer: LayerId(0),
+            space: SpaceId::Model,
+            geometry: SemanticGeometry::Line {
+                start: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                end: Point3 {
+                    x: 100.0,
+                    y: 60.0,
+                    z: 0.0,
+                },
+            },
+            draw_order: 1,
+        })
+        .expect("model line");
+    let database = builder.finish().expect("database");
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database);
+    controller
 }
 
 fn revision_texts(controller: &HostController) -> Vec<String> {
@@ -198,7 +249,7 @@ fn revision_add_delete_and_clear_follow_the_named_refusals_and_no_op() {
 
 #[test]
 fn revision_table_writes_rows_replaces_its_own_band_and_undo_keeps_the_rows() {
-    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let mut controller = controller_with_model_line();
     run(
         &mut controller,
         CommandId::MakeDrawing,
@@ -250,7 +301,7 @@ fn revision_table_writes_rows_replaces_its_own_band_and_undo_keeps_the_rows() {
 
 #[test]
 fn revision_table_refuses_an_empty_revision_set() {
-    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let mut controller = controller_with_model_line();
     run(
         &mut controller,
         CommandId::MakeDrawing,

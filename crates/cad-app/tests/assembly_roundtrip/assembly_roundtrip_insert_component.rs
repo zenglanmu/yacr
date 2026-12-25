@@ -131,7 +131,12 @@ fn placed_point(controller: &HostController, outcome: &CommandOutcome, point: Po
 pub(crate) fn insert_component_places_the_base_point_at_the_xyz_insertion_and_rotation() {
     let mut controller = controller_with(database_with_base_point(BASE));
     let document = controller.document_id;
-    let depth_before = controller.application.history.get(&document).map(|history| history.undo_depth()).unwrap_or(0);
+    let depth_before = controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0);
     let outcome = execute(
         &mut controller,
         component(
@@ -149,7 +154,12 @@ pub(crate) fn insert_component_places_the_base_point_at_the_xyz_insertion_and_ro
     let changes = outcome.changes.as_ref().expect("change set");
     assert_eq!(changes.changes.len(), 1, "one transaction");
     assert_eq!(
-        controller.application.history.get(&document).map(|history| history.undo_depth()).unwrap_or(0),
+        controller
+            .application
+            .history
+            .get(&document)
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
         depth_before + 1,
         "one undo step"
     );
@@ -227,7 +237,12 @@ pub(crate) fn insert_component_places_the_base_point_at_the_xyz_insertion_and_ro
         "undo removes the one reference"
     );
     assert_eq!(
-        controller.application.history.get(&document).map(|history| history.undo_depth()).unwrap_or(0),
+        controller
+            .application
+            .history
+            .get(&document)
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
         depth_before,
         "undo pops the one transaction"
     );
@@ -379,7 +394,12 @@ pub(crate) fn insert_component_refuses_non_finite_placements_and_unknown_blocks_
     let mut controller = controller_with(database_with_base_point(BASE));
     let document = controller.document_id;
     let entity_count = controller.drawing().expect("drawing").entity_count();
-    let depth_before = controller.application.history.get(&document).map(|history| history.undo_depth()).unwrap_or(0);
+    let depth_before = controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0);
     let insertion = Point3 {
         x: 1.0,
         y: 2.0,
@@ -453,7 +473,12 @@ pub(crate) fn insert_component_refuses_non_finite_placements_and_unknown_blocks_
             "{code} must not write"
         );
         assert_eq!(
-            controller.application.history.get(&document).map(|history| history.undo_depth()).unwrap_or(0),
+            controller
+                .application
+                .history
+                .get(&document)
+                .map(|history| history.undo_depth())
+                .unwrap_or(0),
             depth_before,
             "{code} must not record undo"
         );
