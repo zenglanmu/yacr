@@ -134,7 +134,7 @@ Android 宿主（`apps/app-android` 的 `MainActivity`）读 `WindowInsets.Type.
 
 | 区域 | 文件（相对 `src/components/`） |
 |---|---|
-| 标题 / 快速访问工具栏 / 语言 | `TitleBar.tsx` |
+| 标题 / 快速访问工具栏 / 语言 | `TitleBar.tsx`；共享 QAT 条在 `QuickAccessToolbar.tsx`，标题/CommandManager 位置状态在 `src/domains/ui/qat-location-store.ts` |
 | 功能区 | `Ribbon.tsx`，模型在 `src/ribbon/ribbon-model.ts`；收起后同一行由 `RibbonMenuBar.tsx` 渲染多级菜单栏，投影在 `src/ribbon/ribbon-menu.ts` |
 | 图纸标签 | `DocTabs.tsx` |
 | 工作区 | `Workspace.tsx` |

@@ -21,6 +21,7 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
+import { QuickAccessToolbar } from '../../components/QuickAccessToolbar.tsx';
 import {
   OverflowCue,
   RibbonPanelView,
@@ -41,6 +42,11 @@ import {
   toggleCommandManager,
   toggleLargeButtons,
 } from './ribbon-display-store.ts';
+import {
+  qatLocationSnapshot,
+  qatShownInCommandManager,
+  subscribeQatLocation,
+} from './qat-location-store.ts';
 import {
   moveRibbonTabOrder,
   orderedRibbonTabs,
@@ -127,6 +133,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // band remounts/domain switches. Only the below-placed mechanical
   // CommandManager can float; above-placed bands keep their normal slot.
   const ribbonFloat = useSyncExternalStore(subscribeRibbonFloat, ribbonFloatSnapshot, ribbonFloatSnapshot);
+  // The official Quick Access Tools placement: the same QAT strip lives in the
+  // title row by default and moves under this CommandManager band when chosen.
+  // Above-placed bands never host it, so their title row keeps the toolbar.
+  const qatLocation = useSyncExternalStore(subscribeQatLocation, qatLocationSnapshot, qatLocationSnapshot);
   const floating = below && ribbonFloat.floating;
   const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;
   const tabOrder = below ? ribbonDisplay.order : EMPTY_ORDER;
@@ -136,6 +146,13 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // domain bands ignore it, and the menu bar/workspace stay mounted when the
   // CommandManager is disabled.
   const commandManagerEnabled = below ? ribbonDisplay.enabled : true;
+  const qatInCommandManager = below && qatShownInCommandManager({
+    location: qatLocation.location,
+    mechanical: below,
+    ribbonVisible: shell.chromeVisibility.ribbon,
+    commandManagerEnabled,
+    viewer: shell.viewerMode,
+  });
   // The menu remembers which tab was right-clicked so Move Tab Left/Right
   // applies to that tab, not to whichever tab happens to be active.
   const [tabMenu, setTabMenu] = useState<{ readonly x: number; readonly y: number; readonly tabId: string } | null>(null);
@@ -418,6 +435,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     >
       {below ? band : tabStrip}
       {below ? tabStrip : band}
+      {shell.toolbarVisible && qatInCommandManager ? (
+        <div className="ribbon__qat-row">
+          <QuickAccessToolbar />
+        </div>
+      ) : null}
       {floating && !ribbonFloat.locked ? (
         <button
           type="button"

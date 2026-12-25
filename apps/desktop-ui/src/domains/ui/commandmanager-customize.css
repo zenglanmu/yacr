@@ -384,6 +384,36 @@
   opacity: .55;
 }
 
+:root[data-domain="mechanical"] .cm-customize__qat-location {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 19px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__qat-location .cm-customize__check {
+  min-height: 20px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__check input[type="radio"] {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .cm-customize__check input[type="radio"]:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__check input[type="radio"]:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 :root[data-domain="mechanical"] .cm-customize__reset {
   display: flex;
   align-items: center;

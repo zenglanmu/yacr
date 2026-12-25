@@ -411,6 +411,21 @@
   pointer-events: none;
 }
 
+/* Quick Access Tools in the CommandManager -------------------------------- */
+
+/* The official placement option can move the shared QAT strip under the
+   CommandManager, left aligned. It is one compact row with the band fill and
+   the same hairline the strip closes with; the shared QAT buttons and group
+   rules are reused unchanged. */
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below .ribbon__qat-row {
+  display: flex;
+  align-items: center;
+  height: 23px;
+  padding: 0 4px;
+  background: var(--mech-band);
+  border-bottom: 1px solid var(--mech-rule);
+}
+
 /* Floating view toolbar ------------------------------------------------ */
 
 /* A compact, light strip over the graphics area. The fill is near-opaque so

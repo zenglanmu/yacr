@@ -298,8 +298,8 @@ test('the Toolbars tab adds a real partial Reset to Defaults wired to the three 
   );
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible;/,
-    'disabled is derived from both real context toolbar preferences and the QAT state',
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    'disabled is derived from both real context toolbar preferences and the QAT visibility/location state',
   );
   const resetBody = between(
     source,
@@ -314,6 +314,10 @@ test('the Toolbars tab adds a real partial Reset to Defaults wired to the three 
   assert.ok(
     resetBody.includes('if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);'),
     'the QAT is shown only when it is actually hidden, through the shared command funnel',
+  );
+  assert.ok(
+    resetBody.includes("if (qatLocation.location !== 'menuBar') setQatLocation('menuBar');"),
+    'the QAT placement returns to the menu-bar default through the shared location store',
   );
   assert.equal(
     resetBody.includes('-TOOLBAR HIDE'),

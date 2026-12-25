@@ -34,39 +34,43 @@ test('the QAT customise catalog keys exist in both locales and the disabled butt
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs share one key set');
 
   const titlebar = await readModule('components/TitleBar.tsx');
-  assert.ok(titlebar.includes("import { QatCustomizeMenu } from './QatCustomizeMenu.tsx';"));
-  assert.ok(titlebar.includes('<QatCustomizeMenu />'), 'the trigger is the real customise menu');
+  const qat = await readModule('components/QuickAccessToolbar.tsx');
+  assert.ok(titlebar.includes("import { QuickAccessToolbar } from './QuickAccessToolbar.tsx';"));
+  assert.ok(titlebar.includes('<QuickAccessToolbar />'), 'the title row mounts the shared toolbar');
+  assert.ok(qat.includes("import { QatCustomizeMenu } from './QatCustomizeMenu.tsx';"));
+  assert.ok(qat.includes('<QatCustomizeMenu />'), 'the trigger is the real customise menu');
   assert.equal(
-    /<IconButton[^>]*icon="chevronDown"[^>]*disabled/.test(titlebar),
+    /<IconButton[^>]*icon="chevronDown"[^>]*disabled/.test(qat),
     false,
     'the permanently disabled chevron button is removed',
   );
   assert.equal(
-    titlebar.includes("label={t('qat.customize')} size=\"sm\" disabled"),
+    qat.includes("label={t('qat.customize')} size=\"sm\" disabled"),
     false,
     'no disabled customize IconButton remains',
   );
 });
 
-test('TitleBar keeps the menu inside the QAT strip and viewer mode unchanged', async () => {
+test('QuickAccessToolbar keeps the menu inside the QAT strip and viewer mode unchanged', async () => {
   const titlebar = await readModule('components/TitleBar.tsx');
-  assert.ok(titlebar.includes('{shell.toolbarVisible ? ('), 'QAT strip still owns toolbar visibility');
+  const qat = await readModule('components/QuickAccessToolbar.tsx');
+  assert.ok(qat.includes('{shell.toolbarVisible ? ('), 'QAT strip still owns toolbar visibility');
   assert.ok(
-    titlebar.indexOf('{shell.toolbarVisible ? (') < titlebar.indexOf('<QatCustomizeMenu />'),
+    qat.indexOf('{shell.toolbarVisible ? (') < qat.indexOf('<QatCustomizeMenu />'),
     'the customize trigger lives inside the TOOLBAR strip (hiding the strip hides the trigger)',
   );
-  assert.ok(titlebar.includes('{viewer ? null : ('), 'viewer branch remains');
+  assert.ok(qat.includes('{viewer ? null : ('), 'viewer branch remains');
   assert.ok(
-    titlebar.indexOf('{viewer ? null : (') < titlebar.indexOf('<QatCustomizeMenu />'),
+    qat.indexOf('{viewer ? null : (') < qat.indexOf('<QatCustomizeMenu />'),
     'the customize menu is inside the viewer-hidden branch',
   );
-  assert.equal(titlebar.includes("viewer ? null : <QatCustomizeMenu"), false);
+  assert.equal(qat.includes("viewer ? null : <QatCustomizeMenu"), false);
   // Existing title-row features remain intact.
   assert.ok(titlebar.includes('<ThemeToggle />'));
   assert.ok(titlebar.includes('className="field-inline titlebar__language"'));
   assert.ok(titlebar.includes('{shell.mobile ? null : <InfoCenter onOpenChange={setInfoCenterOpen} />}'));
   for (const id of ['NEW', 'OPEN', 'SAVE', 'UNDO', 'REDO']) {
-    assert.ok(titlebar.includes(`action: () => shell.runCommand('${id}')`), id);
+    assert.ok(qat.includes(`action: () => shell.runCommand('${id}')`), id);
   }
 });
 
@@ -193,9 +197,11 @@ test('component and stylesheet carry no hardcoded CJK', async () => {
   const source = await readModule('components/QatCustomizeMenu.tsx');
   const css = await readModule('components/qat-customize.css');
   const titlebar = await readModule('components/TitleBar.tsx');
+  const qat = await readModule('components/QuickAccessToolbar.tsx');
   assert.equal(CJK.test(source), false, 'QatCustomizeMenu.tsx has no hardcoded CJK');
   assert.equal(CJK.test(css), false, 'qat-customize.css has no hardcoded CJK');
   assert.equal(CJK.test(titlebar), false, 'TitleBar.tsx has no hardcoded CJK');
+  assert.equal(CJK.test(qat), false, 'QuickAccessToolbar.tsx has no hardcoded CJK');
 });
 
 test('qat-customize.css uses chrome tokens and leaves the 30px title row untouched', async () => {

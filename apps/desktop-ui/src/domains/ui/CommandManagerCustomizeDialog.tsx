@@ -21,12 +21,17 @@
 //     the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that reads
 //     `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
 //     `-TOOLBAR HIDE` command pair, exactly like the QAT customize menu. The
-//     page also offers the partial official "Reset to Defaults": it restores
+//     Quick Access Tools placement is the official two-option radio group
+//     (`Show in the Menu Bar` / `Show in the CommandManager`) over the shared
+//     `qat-location-store`, which moves the same QAT strip between the title
+//     row and the left side of the mechanical CommandManager. The page also
+//     offers the partial official "Reset to Defaults": it restores
 //     both Context Toolbar preferences (`resetContextToolbar`) and, only while
 //     the Quick Access Toolbar is hidden, dispatches the same `TOOLBAR`
-//     command the checkbox uses. It never fabricates resets for unsupported
-//     options (Quick Access placement, etc.). The CommandManager lock is its
-//     own real checkbox over `ribbon-float-store`; it is not reset here.
+//     command the checkbox uses; the QAT placement returns to its default
+//     (`menuBar`). It never fabricates resets for unsupported options. The
+//     CommandManager lock is its own real checkbox over `ribbon-float-store`;
+//     it is not reset here.
 //
 // A second "Commands" tab is a browser over the same real tabs the dialog
 // receives: `ribbon-command-browser.ts` collects only rows with a real
@@ -81,6 +86,11 @@ import {
   setRibbonFloatLock,
   subscribeRibbonFloat,
 } from './ribbon-float-store.ts';
+import {
+  qatLocationSnapshot,
+  setQatLocation,
+  subscribeQatLocation,
+} from './qat-location-store.ts';
 import './commandmanager-customize.css';
 
 const CUSTOMIZE_TABS = [
@@ -116,6 +126,11 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     subscribeRibbonFloat,
     ribbonFloatSnapshot,
     ribbonFloatSnapshot,
+  );
+  const qatLocation = useSyncExternalStore(
+    subscribeQatLocation,
+    qatLocationSnapshot,
+    qatLocationSnapshot,
   );
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -165,18 +180,21 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     onClose();
   }
 
-  // The Toolbars page owns three real settings; resetting them is the partial
+  // The Toolbars page owns the real settings; resetting them is the partial
   // official "Reset to Defaults". Both Context Toolbar preferences always
   // return to their defaults (`true`); the Quick Access Toolbar is shown
   // through the same real `TOOLBAR` command the checkbox and QAT menu
-  // dispatch, and only when it is actually hidden.
+  // dispatch, and only when it is actually hidden; the Quick Access Tools
+  // placement returns to the title/menu row default.
   const toolbarsAtDefaults = contextToolbar.showOnSelection
     && contextToolbar.showQuickConfigurations
-    && shell.toolbarVisible;
+    && shell.toolbarVisible
+    && qatLocation.location === 'menuBar';
   function resetToolbarsToDefaults(): void {
     if (shell.viewerMode) return;
     resetContextToolbar();
     if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);
+    if (qatLocation.location !== 'menuBar') setQatLocation('menuBar');
   }
 
   function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {
@@ -413,6 +431,32 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                   />
                   <span>{t('draw.kind.toolbar')}</span>
                 </label>
+                <div
+                  className="cm-customize__qat-location"
+                  role="radiogroup"
+                  aria-labelledby="cm-customize-qat-title"
+                >
+                  <label className="cm-customize__check">
+                    <input
+                      type="radio"
+                      name="cm-customize-qat-location"
+                      checked={qatLocation.location === 'menuBar'}
+                      disabled={shell.viewerMode}
+                      onChange={() => setQatLocation('menuBar')}
+                    />
+                    <span>{t('ribbon.qat_in_menu_bar')}</span>
+                  </label>
+                  <label className="cm-customize__check">
+                    <input
+                      type="radio"
+                      name="cm-customize-qat-location"
+                      checked={qatLocation.location === 'commandManager'}
+                      disabled={shell.viewerMode}
+                      onChange={() => setQatLocation('commandManager')}
+                    />
+                    <span>{t('ribbon.qat_in_commandmanager')}</span>
+                  </label>
+                </div>
               </section>
               <section className="cm-customize__section" aria-labelledby="cm-customize-lock-title">
                 <h3 id="cm-customize-lock-title">{t('ribbon.customize_commandmanager_tab')}</h3>

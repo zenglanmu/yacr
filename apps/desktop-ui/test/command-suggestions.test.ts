@@ -314,7 +314,7 @@ test('every chrome-local selector is admitted without the host vocabulary and ha
 
 test('the QAT undo/redo buttons dispatch real commands, gated by admission only', async () => {
   const { readModule } = await import('./helpers.ts');
-  const titlebar = await readModule('components/TitleBar.tsx');
+  const titlebar = await readModule('components/QuickAccessToolbar.tsx');
   // A tokenless QAT entry renders permanently disabled, so both history buttons
   // must carry a real `runCommand` action — the same funnel the command line uses.
   for (const id of ['UNDO', 'REDO']) {

@@ -990,6 +990,8 @@
   "ribbon.move_commandmanager": "Move CommandManager",
   "ribbon.reset_commandmanager": "Reset Tab Layout to Default",
   "ribbon.reset_toolbars_defaults": "Reset to Defaults",
+  "ribbon.qat_in_menu_bar": "Show in the Menu Bar",
+  "ribbon.qat_in_commandmanager": "Show in the CommandManager",
   "ribbon.customize_commandmanager": "Customize CommandManager...",
   "ribbon.customize_commandmanager_tab": "CommandManager",
   "ribbon.customize_commands_tab": "Commands",

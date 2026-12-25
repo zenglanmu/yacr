@@ -321,8 +321,8 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
   }
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible;/,
-    'Reset to Defaults is disabled only when both Context Toolbar preferences and the QAT are at their defaults',
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    'Reset to Defaults is disabled only when both Context Toolbar preferences and the QAT visibility/location are at their defaults',
   );
   assert.equal(
     [...toolbarsPage.matchAll(/runCommand\(/g)].length,

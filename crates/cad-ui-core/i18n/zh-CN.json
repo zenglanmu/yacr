@@ -990,6 +990,8 @@
   "ribbon.move_commandmanager": "移动 CommandManager",
   "ribbon.reset_commandmanager": "恢复默认页签设置",
   "ribbon.reset_toolbars_defaults": "恢复默认值",
+  "ribbon.qat_in_menu_bar": "在菜单栏中显示",
+  "ribbon.qat_in_commandmanager": "在 CommandManager 中显示",
   "ribbon.customize_commandmanager": "自定义 CommandManager...",
   "ribbon.customize_commandmanager_tab": "CommandManager",
   "ribbon.customize_commands_tab": "命令",

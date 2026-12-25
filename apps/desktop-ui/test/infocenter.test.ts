@@ -199,6 +199,7 @@ test('InfoCenter keyboard, outside press, window blur/resize and row activation 
 
 test('TitleBar mounts InfoCenter at the right without removing QAT, theme or language controls', async () => {
   const titlebar = await readModule('components/TitleBar.tsx');
+  const qat = await readModule('components/QuickAccessToolbar.tsx');
   assert.ok(titlebar.includes("import { InfoCenter } from './InfoCenter.tsx';"));
   assert.ok(titlebar.includes('{shell.mobile ? null : <InfoCenter onOpenChange={setInfoCenterOpen} />}'));
   assert.equal(titlebar.includes('viewer ? null : <InfoCenter'), false, 'the viewer keeps the search box');
@@ -214,12 +215,13 @@ test('TitleBar mounts InfoCenter at the right without removing QAT, theme or lan
     'InfoCenter sits immediately before the utilities cluster',
   );
   // Existing title-row features remain intact.
-  assert.ok(titlebar.includes('{shell.toolbarVisible ? ('));
+  assert.ok(titlebar.includes('<QuickAccessToolbar />'), 'the title row still mounts the shared QAT');
+  assert.ok(qat.includes('{shell.toolbarVisible ? ('), 'the QAT strip still owns toolbar visibility');
   assert.ok(titlebar.includes('<ThemeToggle />'));
   assert.ok(titlebar.includes('className="field-inline titlebar__language"'));
   assert.ok(titlebar.includes('value={locale}'));
   for (const id of ['NEW', 'OPEN', 'SAVE', 'UNDO', 'REDO']) {
-    assert.ok(titlebar.includes(`action: () => shell.runCommand('${id}')`), id);
+    assert.ok(qat.includes(`action: () => shell.runCommand('${id}')`), id);
   }
   assert.ok(titlebar.includes('sidebars.map(sidebar => {'), 'plugin sidebars remain');
 });

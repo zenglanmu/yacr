@@ -115,8 +115,8 @@ test('the menu row carries the app brand for mechanical only, using the shared r
   blockFor(css, `${TOP} .titlebar .app-mark`);
   blockFor(css, `${TOP} .titlebar .titlebar__brand`);
   const titlebar = await readModule(TITLEBAR);
+  const qat = await readModule('components/QuickAccessToolbar.tsx');
   for (const marker of [
-    '<QatCustomizeMenu />',
     '<ThemeToggle />',
     '<InfoCenter onOpenChange={setInfoCenterOpen} />',
     'className="titlebar__workspace"',
@@ -125,36 +125,38 @@ test('the menu row carries the app brand for mechanical only, using the shared r
   ]) {
     assert.ok(titlebar.includes(marker), marker);
   }
+  assert.ok(titlebar.includes('<QuickAccessToolbar />'), 'the title row mounts the shared QAT');
+  assert.ok(qat.includes('<QatCustomizeMenu />'), 'the shared QAT keeps the customise trigger');
 });
 
 test('the mechanical QAT appends PLOT after SAVE and before UNDO through shared admission', async () => {
-  const titlebar = await readModule(TITLEBAR);
-  assert.ok(titlebar.includes("const mechanical = useRenderedDomain(shell.status) === 'mechanical';"));
-  assert.ok(titlebar.includes("import { useRenderedDomain } from '../domains/ui/use-domain.ts';"));
+  const qatSource = await readModule('components/QuickAccessToolbar.tsx');
+  assert.ok(qatSource.includes("const mechanical = useRenderedDomain(shell.status) === 'mechanical';"));
+  assert.ok(qatSource.includes("import { useRenderedDomain } from '../domains/ui/use-domain.ts';"));
   assert.match(
-    titlebar,
+    qatSource,
     /\.\.\.\(mechanical \? \[\{\s*id: 'PLOT',\s*icon: 'printer',\s*labelKey: 'file\.plot',\s*action: \(\) => shell\.runCommand\('PLOT'\),\s*group: 'file',?\s*\} satisfies QatItem\] : \[\]\)/,
     'PLOT is appended only behind the mechanical gate',
   );
 
-  const saveAt = titlebar.indexOf("id: 'SAVE'");
-  const plotAt = titlebar.indexOf("id: 'PLOT'");
-  const undoAt = titlebar.indexOf("id: 'UNDO'");
+  const saveAt = qatSource.indexOf("id: 'SAVE'");
+  const plotAt = qatSource.indexOf("id: 'PLOT'");
+  const undoAt = qatSource.indexOf("id: 'UNDO'");
   assert.ok(saveAt > 0 && saveAt < plotAt && plotAt < undoAt, 'PLOT sits between SAVE and UNDO');
-  assert.equal((titlebar.match(/id: 'PLOT'/g) ?? []).length, 1, 'PLOT appears once');
+  assert.equal((qatSource.match(/id: 'PLOT'/g) ?? []).length, 1, 'PLOT appears once');
   assert.ok(
-    titlebar.indexOf('...(mechanical ?') < plotAt && titlebar.indexOf('] : [])', plotAt) > plotAt,
+    qatSource.indexOf('...(mechanical ?') < plotAt && qatSource.indexOf('] : [])', plotAt) > plotAt,
     'the PLOT entry lives inside the mechanical-only spread',
   );
 
   for (const id of ['NEW', 'OPEN', 'SAVE', 'UNDO', 'REDO']) {
-    assert.ok(titlebar.includes(`id: '${id}'`), `base QAT entry ${id} remains`);
-    assert.ok(titlebar.includes(`action: () => shell.runCommand('${id}')`), `base QAT ${id} keeps its shared dispatch`);
+    assert.ok(qatSource.includes(`id: '${id}'`), `base QAT entry ${id} remains`);
+    assert.ok(qatSource.includes(`action: () => shell.runCommand('${id}')`), `base QAT ${id} keeps its shared dispatch`);
   }
-  const enabled = titlebar.indexOf('const enabled = Boolean(item.action) && shell.canCommand(item.id);');
-  const disabled = titlebar.indexOf('disabled={!enabled}');
+  const enabled = qatSource.indexOf('const enabled = Boolean(item.action) && shell.canCommand(item.id);');
+  const disabled = qatSource.indexOf('disabled={!enabled}');
   assert.ok(enabled > 0 && disabled > enabled, 'QAT enablement stays on shell.canCommand(item.id)');
-  assert.equal(titlebar.includes("item.id === 'PLOT'"), false, 'no per-button local gate');
+  assert.equal(qatSource.includes("item.id === 'PLOT'"), false, 'no per-button local gate');
   assert.equal(CAPABILITY_GATES.PLOT, 'canPlot', 'PLOT stays behind the host capability gate');
 });
 

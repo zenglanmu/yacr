@@ -117,7 +117,7 @@ test('file-level commands are gated by the host capability booleans, never by a 
 
 test('the QAT keeps NEW/OPEN/SAVE as real router actions gated by shared admission', async () => {
   const { readModule } = await import('./helpers.ts');
-  const source = await readModule('components/TitleBar.tsx');
+  const source = await readModule('components/QuickAccessToolbar.tsx');
   // A tokenless QAT entry renders permanently disabled, so the three file
   // actions must carry a real `runCommand` action: availability is then decided
   // by `shell.canCommand` (the shared admission), never by a second local check.
