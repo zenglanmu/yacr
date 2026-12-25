@@ -1,7 +1,7 @@
 // The mechanical menu bar's real checkmarks (rounds 23, 26, 29 and 30).
 //
 // The View > Display Show/Hide Task Pane, Show/Hide CommandManager, Grid,
-// Show/Hide Tray and Show/Hide View Toolbar rows are toggles whose checked
+// Show/Hide Tray, Show/Hide View Toolbar and Simplified Interface rows are toggles whose checked
 // state is a real fact, not a local mirror: Task Pane and CommandManager read
 // chrome-local session stores, the heads-up toolbar reads its one persisted
 // chrome-local preference, the tray reads the domain store, and Grid reads the
@@ -388,12 +388,14 @@ test('DomainMenuBar wires the mechanical resolver and subscribes only for mechan
   assert.ok(source.includes('mechanical ? ribbonDisplaySnapshot : NO_MECHANICAL_SNAPSHOT'));
   assert.ok(source.includes('mechanical ? subscribeHeadsUpVisible : NO_MECHANICAL_SUBSCRIBE'));
   assert.ok(source.includes('mechanical ? headsupVisibleSnapshot : NO_MECHANICAL_SNAPSHOT'));
+  assert.ok(source.includes('mechanical ? subscribeSimplifiedInterface : NO_MECHANICAL_SUBSCRIBE'));
+  assert.ok(source.includes('mechanical ? simplifiedInterfaceSnapshot : NO_MECHANICAL_SNAPSHOT'));
   assert.ok(source.includes('const NO_MECHANICAL_SUBSCRIBE = () => () => undefined;'));
   assert.ok(source.includes('const NO_MECHANICAL_SNAPSHOT = () => null;'));
   assert.equal(
     (source.match(/useSyncExternalStore\(/g) ?? []).length,
-    6,
-    'all three mechanical subscriptions are unconditional hooks alongside the existing live-store hooks',
+    7,
+    'all four mechanical subscriptions are unconditional hooks alongside the existing live-store hooks',
   );
 
   // Hooks run before the early return: every subscription stays unconditional.
@@ -403,6 +405,7 @@ test('DomainMenuBar wires the mechanical resolver and subscribes only for mechan
     'mechanical ? subscribeTaskPaneUi',
     'mechanical ? subscribeRibbonDisplay',
     'mechanical ? subscribeHeadsUpVisible',
+    'mechanical ? subscribeSimplifiedInterface',
     "domain === 'concept' ? subscribeConceptShortcuts",
   ]) {
     const at = source.indexOf(marker);
@@ -463,12 +466,14 @@ test('the resolver and the rows add no command, IPC, storage or React import', a
   assert.ok(code.includes('taskPaneUiSnapshot()'));
   assert.ok(code.includes('ribbonDisplaySnapshot()'));
   assert.ok(code.includes('headsupVisibleSnapshot()'));
+  assert.ok(code.includes('simplifiedInterfaceSnapshot()'));
   assert.ok(code.includes('trayHidden()'));
   assert.ok(code.includes("item.id === 'mechanical.menu.task_pane'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.command_manager'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.grid'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.tray'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.headsup_toolbar'"));
+  assert.ok(code.includes("item.id === 'mechanical.menu.simplified_interface'"));
   assert.ok(code.includes('status?.gridEnabled'));
   assert.ok(code.includes('return undefined;'), 'other rows stay undefined');
 

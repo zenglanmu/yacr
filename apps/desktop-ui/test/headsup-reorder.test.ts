@@ -341,7 +341,7 @@ test('all 13 toolbar buttons wire HTML5 drag reorder to the order store', async 
   assert.ok(source.includes('subscribeHeadsUpOrder,'), 'it subscribes to order changes');
   assert.ok(source.includes('headsupOrderSnapshot,'), 'the snapshot selector is stable');
   assert.ok(source.includes('const orderedItems = headsupOrderedItems(orderSnapshot.order);'));
-  assert.ok(source.includes('headsupEntries(visibleItems).map(entry => {'));
+  assert.ok(source.includes('headsupEntries(renderedItems).map(entry => {'));
   for (const token of [
     'draggable',
     'data-headsup-id={button.id}',

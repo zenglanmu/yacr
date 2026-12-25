@@ -79,6 +79,14 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   headsupToolbar: 'headsupToolbar',
   /**
+   * Toggles the mechanical Simplified Interface mode (the reference's
+   * `View > Simplified Interface` / `View > Workspace > Simplified Interface`
+   * row). Chrome-local session state like the heads-up toolbar toggle: the
+   * View menu row flips the same store the heads-up toolbar and status bar
+   * read, with no router command and no host payload.
+   */
+  simplifiedInterface: 'simplifiedInterface',
+  /**
    * Opens the mechanical DisplayManager on its Scenes page: the heads-up
    * toolbar's Scenes entry. Chrome-local session state like the tray toggle:
    * the action shows the left tray, selects the DisplayManager and its `scenes`

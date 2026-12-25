@@ -516,11 +516,11 @@ test('the 13 rows, order, hidden, toolbar drag out and Corner invariants stay in
   assert.ok(toolbar.includes('const orderedItems = headsupOrderedItems(orderSnapshot.order);'));
   assert.ok(toolbar.includes('const hiddenIds = hiddenSnapshot.hiddenIds;'));
   assert.ok(toolbar.includes('const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));'));
-  assert.ok(toolbar.includes('{headsupEntries(visibleItems).map(entry => {'));
+  assert.ok(toolbar.includes('{headsupEntries(renderedItems).map(entry => {'));
   assert.ok(toolbar.includes('const toolbarVisible = headsUpVisible && shellVisible;'));
   const gateStart = toolbar.indexOf('{toolbarVisible ? (');
   const gateEnd = toolbar.indexOf(') : null}', gateStart);
-  const render = toolbar.indexOf('headsupEntries(visibleItems)');
+  const render = toolbar.indexOf('headsupEntries(renderedItems)');
   const corner = toolbar.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(gateStart > 0 && render > gateStart && gateEnd > render, 'rows stay inside the toolbar-only gate');
   assert.ok(corner > gateEnd, 'the Confirmation Corner stays outside the toolbar gate');

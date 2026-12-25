@@ -118,6 +118,14 @@
   border-left: 2px solid var(--mech-status-on-border);
 }
 
+/* Simplified Interface readout: the mode is a live preference, so the chip
+ * uses the active-state surface and disappears when the mode is off. */
+:root[data-domain="mechanical"] .statusbar__mech-simplified {
+  border-color: var(--mech-status-on-border);
+  background: var(--mech-status-on-bg);
+  color: var(--mech-status-on-ink);
+}
+
 /* Drafting and utility toggles: neutral off state, unobtrusive blue when on,
  * with a readable disabled state. */
 :root[data-domain="mechanical"] .statusbar .status-toggle {

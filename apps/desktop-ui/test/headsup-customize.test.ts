@@ -483,7 +483,7 @@ test('the toolbar filters by order + hidden, recomputes separators and wires the
   assert.ok(source.includes('const orderedItems = headsupOrderedItems(orderSnapshot.order);'));
   assert.ok(source.includes('const hiddenIds = hiddenSnapshot.hiddenIds;'));
   assert.ok(source.includes('const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));'));
-  assert.ok(source.includes('{headsupEntries(visibleItems).map(entry => {'));
+  assert.ok(source.includes('{headsupEntries(renderedItems).map(entry => {'));
   assert.ok(source.includes('onContextMenu={openCustomizeMenu}'), 'toolbar and real buttons handle right-click');
   assert.ok(source.includes('event.preventDefault();'), 'the native context menu is replaced');
   assert.ok(source.includes('const openCustomizeMenu = (event: React.MouseEvent<Element>) => {'));
@@ -515,7 +515,7 @@ test('the toolbar filters by order + hidden, recomputes separators and wires the
   assert.ok(source.includes('const toolbarVisible = headsUpVisible && shellVisible;'));
   const gateStart = source.indexOf('{toolbarVisible ? (');
   const gateEnd = source.indexOf(') : null}', gateStart);
-  const render = source.indexOf('headsupEntries(visibleItems)');
+  const render = source.indexOf('headsupEntries(renderedItems)');
   const corner = source.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(gateStart > 0 && render > gateStart && gateEnd > render, 'rows stay inside the toolbar-only gate');
   assert.ok(corner > gateEnd, 'the Confirmation Corner stays outside the toolbar gate');

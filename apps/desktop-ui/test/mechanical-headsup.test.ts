@@ -505,7 +505,7 @@ test('the floating toolbar reads the persisted visibility store and hides only i
   );
   const gateStart = source.indexOf('{toolbarVisible ? (');
   const gateEnd = source.indexOf(') : null}', gateStart);
-  const render = source.indexOf('headsupEntries(visibleItems)');
+  const render = source.indexOf('headsupEntries(renderedItems)');
   const corner = source.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(
     gateStart > 0 && render > gateStart && gateEnd > render,
@@ -586,7 +586,7 @@ test('the layout helper separates any group change', () => {
 
 test('the toolbar renders real separators and keeps the shared dispatch path', async () => {
   const source = await readModule(TOOLBAR);
-  assert.ok(source.includes('headsupEntries(visibleItems)'));
+  assert.ok(source.includes('headsupEntries(renderedItems)'));
   assert.ok(source.includes('role="toolbar"'));
   assert.ok(source.includes("aria-label={t('mechanical.headsup.label')}"));
   assert.ok(source.includes('className="sw-headsup__separator"'));

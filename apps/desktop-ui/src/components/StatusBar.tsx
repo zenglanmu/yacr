@@ -37,6 +37,10 @@ import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSna
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { namedLengthUnitLabel } from '../domains/mechanical/status-facts.ts';
+import {
+  simplifiedInterfaceEnabled,
+  subscribeSimplifiedInterface,
+} from '../domains/mechanical/simplified-interface-store.ts';
 import { selectionCount } from '../cad/selection-wire.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
 import { activeScaleOf, selectionCyclingBadge, selectionCyclingToggleCommand, statusSelectionCycling } from '../cad/cad-status-shape.ts';
@@ -250,6 +254,13 @@ export function StatusBar() {
   // drafting profile's generic "Ready". The word is presentation only; the
   // document capability stays the host's own report.
   const mechanical = currentDomain(shell.status) === 'mechanical';
+  // The mechanical Simplified Interface is a chrome-local preference the View
+  // menu row toggles. The status bar only reports it as a read-only chip.
+  const simplifiedInterface = useSyncExternalStore(
+    subscribeSimplifiedInterface,
+    simplifiedInterfaceEnabled,
+    simplifiedInterfaceEnabled,
+  );
   // Mechanical-only readouts: the host's stored length-unit token when it is a
   // named unit, and the real selection count only when it is positive. Missing
   // or untyped facts render no chip at all.
@@ -421,6 +432,15 @@ export function StatusBar() {
           <span className="mono">
             {t('properties.selected_count', { count: mechanicalSelected })}
           </span>
+        </output>
+      ) : null}
+      {mechanical && simplifiedInterface ? (
+        <output
+          className="statusbar__mech-chip statusbar__mech-simplified"
+          title={t('mechanical.menu.simplified_interface')}
+          aria-label={t('mechanical.menu.simplified_interface')}
+        >
+          <span>{t('mechanical.menu.simplified_interface')}</span>
         </output>
       ) : null}
 

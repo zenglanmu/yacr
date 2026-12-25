@@ -20,6 +20,10 @@
 //     same session store the floating heads-up toolbar and the
 //     `SHELL_ACTIONS.headsupToolbar` toggle share. The row is checked while the
 //     toolbar is shown.
+//   * Simplified Interface reads `simplifiedInterfaceSnapshot().simplified` —
+//     the same chrome-local store the heads-up toolbar and the
+//     `SHELL_ACTIONS.simplifiedInterface` toggle share. The row is checked
+//     while the abridged interface is on.
 //
 // Every other row returns `undefined`, so the shared renderer leaves it a plain
 // `menuitem` instead of fabricating a checked state. The menu bar subscribes to
@@ -31,6 +35,7 @@
 import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
 import { taskPaneUiSnapshot } from './taskpane-ui-store.ts';
 import { headsupVisibleSnapshot } from './headsup-visible-store.ts';
+import { simplifiedInterfaceSnapshot } from './simplified-interface-store.ts';
 import { ribbonDisplaySnapshot } from '../ui/ribbon-display-store.ts';
 import { trayHidden } from '../store.ts';
 
@@ -59,5 +64,6 @@ export function mechanicalMenuChecked(
   }
   if (item.id === 'mechanical.menu.tray') return !trayHidden();
   if (item.id === 'mechanical.menu.headsup_toolbar') return headsupVisibleSnapshot().visible;
+  if (item.id === 'mechanical.menu.simplified_interface') return simplifiedInterfaceSnapshot().simplified;
   return undefined;
 }

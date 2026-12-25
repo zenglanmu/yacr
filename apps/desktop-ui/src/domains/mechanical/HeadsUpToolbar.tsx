@@ -36,6 +36,7 @@ import { renderedDomain } from '../store.ts';
 import {
   headsupEntries,
   headsupOrderedItems,
+  headsupSimplifiedItems,
   MECHANICAL_HEADSUP_HIDE_SHOW_ID,
   MECHANICAL_HEADSUP_ORIENTATION_ID,
   MECHANICAL_HEADSUP_VIEW_SETTINGS_ID,
@@ -69,6 +70,10 @@ import {
   setHeadsUpItemVisible,
   subscribeHeadsUpHidden,
 } from './headsup-hidden-store.ts';
+import {
+  simplifiedInterfaceEnabled,
+  subscribeSimplifiedInterface,
+} from './simplified-interface-store.ts';
 import {
   headsupDragMoved,
   headsupDragOutId,
@@ -119,6 +124,16 @@ export function MechanicalHeadsUpToolbar() {
     subscribeHeadsUpHidden,
     headsupHiddenSnapshot,
     headsupHiddenSnapshot,
+  );
+  // Simplified Interface is a real subset of the same rows: appearances,
+  // scenes and view settings are omitted while the mode is on. The order and
+  // hidden stores still own all 13 rows, and the overall toolbar switch, the
+  // Confirmation Corner, the Customize dialog and the dropdown menus keep
+  // their own state.
+  const simplified = useSyncExternalStore(
+    subscribeSimplifiedInterface,
+    simplifiedInterfaceEnabled,
+    simplifiedInterfaceEnabled,
   );
   const [customizeAnchor, setCustomizeAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -171,6 +186,12 @@ export function MechanicalHeadsUpToolbar() {
   useEffect(() => {
     viewSettingsOpenRef.current = viewSettingsAnchor !== null;
   }, [viewSettingsAnchor]);
+  // The view-settings entry is one of the Simplified Interface omitted rows:
+  // if its dropdown is open when the mode turns on, close it rather than
+  // leaving a portal for a row that is no longer rendered.
+  useEffect(() => {
+    if (simplified) setViewSettingsAnchor(null);
+  }, [simplified]);
   // Escape cancels the browser's drag and ends it without a drop; remember
   // that so the drag end never mistakes cancellation for a drag out.
   useEffect(() => {
@@ -202,6 +223,7 @@ export function MechanicalHeadsUpToolbar() {
   const orderedItems = headsupOrderedItems(orderSnapshot.order);
   const hiddenIds = hiddenSnapshot.hiddenIds;
   const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));
+  const renderedItems = simplified ? headsupSimplifiedItems(visibleItems) : visibleItems;
   // Right-clicking the toolbar or one of its real buttons opens the shared
   // single-row Customize menu. The native menu is replaced, not extended.
   const openCustomizeMenu = (event: React.MouseEvent<Element>) => {
@@ -265,7 +287,7 @@ export function MechanicalHeadsUpToolbar() {
           aria-label={t('mechanical.headsup.label')}
           onContextMenu={openCustomizeMenu}
         >
-          {headsupEntries(visibleItems).map(entry => {
+          {headsupEntries(renderedItems).map(entry => {
             if (entry.kind === 'separator') {
               return (
                 <span
@@ -461,7 +483,7 @@ export function MechanicalHeadsUpToolbar() {
           />,
           document.body,
         )}
-      {!toolbarVisible || viewSettingsAnchor === null
+      {!toolbarVisible || simplified || viewSettingsAnchor === null
         || hiddenIds.has(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID) || typeof document === 'undefined'
         ? null
         : createPortal(

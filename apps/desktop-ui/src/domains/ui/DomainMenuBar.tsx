@@ -25,6 +25,10 @@ import {
   headsupVisibleSnapshot,
 } from '../mechanical/headsup-visible-store.ts';
 import {
+  subscribeSimplifiedInterface,
+  simplifiedInterfaceSnapshot,
+} from '../mechanical/simplified-interface-store.ts';
+import {
   EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
   itemShortcutLabel,
   shortcutOverridesSnapshot,
@@ -88,6 +92,11 @@ export function DomainMenuBar() {
     mechanical ? subscribeHeadsUpVisible : NO_MECHANICAL_SUBSCRIBE,
     mechanical ? headsupVisibleSnapshot : NO_MECHANICAL_SNAPSHOT,
     mechanical ? headsupVisibleSnapshot : NO_MECHANICAL_SNAPSHOT,
+  );
+  useSyncExternalStore(
+    mechanical ? subscribeSimplifiedInterface : NO_MECHANICAL_SUBSCRIBE,
+    mechanical ? simplifiedInterfaceSnapshot : NO_MECHANICAL_SNAPSHOT,
+    mechanical ? simplifiedInterfaceSnapshot : NO_MECHANICAL_SNAPSHOT,
   );
   // The same live-store rule for shortcut hints: editing a binding re-renders
   // the bar (and an open menu's hint column) instead of leaving a stale label.

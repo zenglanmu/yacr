@@ -166,20 +166,28 @@ test('the View display panel appends the heads-up toolbar visibility row after T
   assert.ok(view, 'the mechanical View menu exists');
   const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
   assert.ok(display, 'the View display panel exists');
-  assert.equal(display.items.length, 8, 'the panel gains exactly the heads-up toolbar row');
-  const tail = display.items.slice(-2).map(item => item.id);
+  assert.equal(display.items.length, 9, 'the panel gains exactly the heads-up toolbar and Simplified Interface rows');
+  const tail = display.items.slice(-3).map(item => item.id);
   assert.deepEqual(
     tail,
-    ['mechanical.menu.task_pane', 'mechanical.menu.headsup_toolbar'],
-    'the new row appends after the Task Pane row and keeps the existing order',
+    ['mechanical.menu.task_pane', 'mechanical.menu.headsup_toolbar', 'mechanical.menu.simplified_interface'],
+    'the new rows append after the Task Pane row and keep the existing order',
   );
-  const item = display.items[display.items.length - 1];
+  const item = display.items.find(entry => entry.id === 'mechanical.menu.headsup_toolbar');
+  assert.ok(item, 'the heads-up toolbar row exists');
   assert.equal(item.labelKey, 'mechanical.headsup.label', 'the row reuses the existing heads-up label');
   assert.equal(item.icon, 'view');
   assert.equal(item.action, SHELL_ACTIONS.headsupToolbar);
   assert.equal(SHELL_ACTIONS.headsupToolbar, 'headsupToolbar');
   assert.equal(item.command, undefined, 'the row adds no CAD command');
   assert.equal(item.pendingKey, undefined, 'the row is real, not pending');
+  const simplified = display.items[display.items.length - 1];
+  assert.equal(simplified.id, 'mechanical.menu.simplified_interface', 'the Simplified Interface row is last');
+  assert.equal(simplified.labelKey, 'mechanical.menu.simplified_interface');
+  assert.equal(simplified.icon, 'view');
+  assert.equal(simplified.action, SHELL_ACTIONS.simplifiedInterface);
+  assert.equal(simplified.command, undefined, 'the row adds no CAD command');
+  assert.equal(simplified.pendingKey, undefined, 'the row is real, not pending');
   assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13, 'the floating toolbar keeps its 13 rows');
 });
 

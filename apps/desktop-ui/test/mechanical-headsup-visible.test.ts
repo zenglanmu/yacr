@@ -468,6 +468,7 @@ test('the View menu appends the visibility row after Task Pane and keeps the exi
       'mechanical.menu.command_manager',
       'mechanical.menu.task_pane',
       ROW_ID,
+      'mechanical.menu.simplified_interface',
     ],
     'the new row appends after Task Pane without disturbing the existing rows',
   );
@@ -514,7 +515,7 @@ test('the floating toolbar reads the store, hides only itself while hidden and k
   const shellGateAt = source.indexOf('if (!shellVisible) return null;');
   const gateStart = source.indexOf('{toolbarVisible ? (');
   const gateEnd = source.indexOf(') : null}', gateStart);
-  const rowsAt = source.indexOf('headsupEntries(visibleItems)');
+  const rowsAt = source.indexOf('headsupEntries(renderedItems)');
   const cornerAt = source.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(hookAt > 0 && shellGateAt > hookAt, 'the store hook runs before the shell gate');
   assert.ok(

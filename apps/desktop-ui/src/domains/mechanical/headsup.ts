@@ -118,3 +118,30 @@ export function headsupEntries(items: readonly ViewButton[] = MECHANICAL_HEADSUP
   }
   return entries;
 }
+
+/**
+ * The heads-up groups the reference Simplified Interface omits for parts and
+ * assemblies: appearances, scenes and view settings. The registered row model
+ * keeps all 13 rows; only the rendered subset changes while the mode is on.
+ */
+export const MECHANICAL_HEADSUP_SIMPLIFIED_EXCLUDED_GROUPS: readonly HeadsUpGroup[] = Object.freeze([
+  'appearance',
+  'scene',
+  'viewSettings',
+]);
+
+/** True when a real heads-up row belongs to a Simplified Interface omitted group. */
+export function headsupSimplifiedExcluded(item: ViewButton): boolean {
+  return MECHANICAL_HEADSUP_SIMPLIFIED_EXCLUDED_GROUPS.includes(item.group);
+}
+
+/**
+ * The rows rendered in Simplified Interface mode, in the given order.
+ *
+ * This is a filter over real rows only: unknown ids, order, hidden state and
+ * the overall toolbar switch stay owned by their existing stores. The input
+ * array is not mutated.
+ */
+export function headsupSimplifiedItems(items: readonly ViewButton[]): readonly ViewButton[] {
+  return items.filter(item => !headsupSimplifiedExcluded(item));
+}
