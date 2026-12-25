@@ -44,6 +44,7 @@ A new command counts only when all of these are true:
 | 8 (2026-12-26) | `MATE CONCENTRIC` (two cylindrical B-Rep faces), `COMPONENTPATTERN CIRCULAR`, `.ymodel` minor 78 (mate `concentric`) | 0 | 1 | `crates/cad-app/tests/assembly_concentric_mate.rs`, `crates/cad-app/src/tests/assembly_circular.rs`, `crates/cad-store-zip/tests/mate_concentric_minor.rs`, `assembly-mates-panel.test.ts`, `mechanical-component-pattern.test.ts`, `docs/validation-mechanical-ui-r97-concentric.md` |
 | 9 (2026-12-26) | `MATE TANGENT` (cylindrical face + planar face), `DRAWVIEW ... SCALE <factor>`, `.ymodel` minor 79 (mate `tangent`) | 0 | 1 | `crates/cad-app/tests/assembly_tangent_mate.rs`, `crates/cad-app/tests/drawing_projected_view.rs`, `crates/cad-store-zip/tests/mate_tangent_minor.rs`, `assembly-mates-panel.test.ts`, `view-palette.test.ts`, `docs/validation-mechanical-ui-r98-tangent.md` |
 | 10 (2026-12-26) | `REVISION` / `REVISIONTABLE` (drawing revision rows + static revision table), `MATE TANGENT` cylinder–cylinder, `INSERTCOMPONENT ... [Z] [ROTATE]`, `.ymodel` minor 80 (drawing revisions table) | 2 | 2 | `crates/cad-app/tests/drawing_revisions.rs`, `crates/cad-app/tests/assembly_tangent_cylinder.rs`, `crates/cad-app/tests/assembly_roundtrip/assembly_roundtrip_insert_component.rs`, `crates/cad-store-zip/tests/drawing_revisions_minor.rs`, `drawing-revisions.test.ts`, `mechanical-selection-quick-mates.test.ts`, `docs/validation-mechanical-ui-r99-revisiontable.md` |
+| 11 (2026-12-26) | `CONSTRUCTION` (sketch construction geometry; `.ymodel` minor 81 `render_attributes.construction`), `HOLE ... [CBORE <d> <depth>]` counterbore, `SECTIONVIEW`/`DETAILVIEW` parent-view cut line/arrows/detail circle markers | 1 | 3 | `crates/cad-app/src/tests/construction.rs`, `crates/cad-app/src/tests/drawing/section.rs`, `crates/cad-app/src/tests/drawing/detail.rs`, `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-store-zip/tests/construction_minor.rs`, `crates/cad-representation/src/tests/construction.rs`, `mechanical-construction.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r100-construction.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -69,7 +70,11 @@ two new command IDs (`REVISION`/`REVISIONTABLE`; new-ID count 24 → 26 / 100) a
 revision-table + cylinder–cylinder tangent capabilities (capability count 33 →
 35 / 100), plus the Z/rotation insert options, the Quick Mates concentric/tangent
 rows and the BOM panel export/rollup/derived-column UI; `.ymodel` minor **80**.
-Round 98 also added the Insert Component
+Tranche 11 (2026-12-26, round 100) adds one new command ID (`CONSTRUCTION`;
+new-ID count 26 → 27 / 100) and three capabilities (construction geometry,
+counterbore hole, parent-view section/detail markers; capability count 33 →
+35 → 38 / 100) plus the weld-symbol section in the Drawing Symbols panel; `.ymodel`
+minor **81**. Round 98 also added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
 Round 97 also added the DisplayManager
