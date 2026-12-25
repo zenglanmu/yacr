@@ -167,4 +167,19 @@ fn a_section_view_survives_save_and_reinstall() {
     }
     assert!((max_x - 100.0).abs() < 1e-9, "{max_x}");
     assert!((max_y - 40.0).abs() < 1e-9, "{max_y}");
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("CUTMARK_"))
+        .expect("cut marker layer");
+    let mark_rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .collect();
+    assert_eq!(mark_rows.len(), 7, "cut line + 4 arrow legs + 2 A labels");
+    assert_eq!(sheet.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        sheet.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true),
+        "the section viewport persists the hidden parent marker"
+    );
 }

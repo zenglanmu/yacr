@@ -6,9 +6,14 @@
 //! and a `DETAIL A` sheet label. The copies persist and undo like any drawing
 //! geometry (no associative update).
 //!
-//! Explicit boundaries: the parent view's detail circle/marker, non-circular
-//! (spline/rectangular) boundaries, associative updates, and detail views taken
-//! from a projected side/section view are not implemented.
+//! The parent view gets the static detail marker on a separate
+//! `DETAILMARK_<n>` layer: the boundary CIRCLE at the model center and one
+//! paper `A` label just outside the 45° point on its rim. The marker is plain
+//! geometry and never moves with the model.
+//!
+//! Explicit boundaries: non-circular (spline/rectangular) boundaries,
+//! associative updates, and detail views taken from a projected side/section
+//! view are not implemented.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_view::{clip, fit_transform};
@@ -26,6 +31,14 @@ const VIEW_MAX: (f64, f64) = (277.0, 190.0);
 /// The second view keeps the right-top band once a detail view takes the bottom.
 const SECOND_TOP: f64 = 128.0;
 const SECOND_BOTTOM: f64 = 120.0;
+/// Draw-order of the parent-view detail boundary CIRCLE (model space). The
+/// detail copies own `8000 + index` (unbounded), so this marker sits above the
+/// old `9500` label default instead of inside that range.
+const DETAILMARK_ORDER: i64 = 9600;
+/// Draw-order of the parent-view `A` paper label.
+const DETAILMARK_LABEL_ORDER: i64 = 9610;
+/// Paper offset of the `A` label outside the 45° point on the rim (mm).
+const DETAILMARK_LABEL_OFFSET: f64 = 2.0;
 
 /// A circular detail boundary in model XY (`cx cy r`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -334,6 +347,16 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
+        let mark_layer = LayerId(detail_layer.0 + 1);
+        let mark_name = format!("DETAILMARK_{}", mark_layer.0);
+        let mark_row = LayerRow {
+            layer: Layer {
+                id: mark_layer,
+                name: mark_name.clone(),
+                visible: true,
+            },
+            attributes: LayerAttributes::default(),
+        };
         let mut entities: Vec<DbEntity> = copies
             .iter()
             .map(|(a, b)| {
@@ -349,6 +372,7 @@ impl Application {
         for (index, entity) in entities.iter_mut().enumerate() {
             entity.draw_order = 8000 + index as i64;
         }
+        let detail_rows = entities.len();
         let mut viewports = layout.viewports.clone();
         viewports[0].clip = clip(VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
         viewports[0].model_to_paper =
@@ -383,10 +407,46 @@ impl Application {
             viewports[1].layer_overrides.insert(detail_layer, true);
             ((VIEW_MID + 10.0, VIEW_MIN.1), (VIEW_MAX.0, SECOND_BOTTOM))
         };
+        // The parent viewport keeps `mark_layer` visible (no override); every
+        // existing non-parent viewport freezes it.
+        for viewport in viewports.iter_mut().skip(1) {
+            viewport.layer_overrides.insert(mark_layer, true);
+        }
+        // Parent-view detail marker: boundary CIRCLE at the model center and one
+        // paper `A` label just outside the 45° point on its rim, projected
+        // through the parent viewport's recomputed transform.
+        let mut mark_circle = circle(
+            candidate.allocate_entity_id(),
+            mark_layer,
+            (cx, cy),
+            input.radius,
+        );
+        mark_circle.draw_order = DETAILMARK_ORDER;
+        entities.push(mark_circle);
+        if let Some(transform) = viewports[0].model_to_paper.inverse() {
+            let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+            let mapped = transform.apply_point(Point3 {
+                x: cx + input.radius * diagonal,
+                y: cy + input.radius * diagonal,
+                z: 0.0,
+            });
+            let position = (
+                mapped.x + DETAILMARK_LABEL_OFFSET * diagonal,
+                mapped.y + DETAILMARK_LABEL_OFFSET * diagonal,
+            );
+            let id = candidate.allocate_entity_id();
+            let mut text = label(id, layout_id, position, "A");
+            text.draw_order = DETAILMARK_LABEL_ORDER;
+            entities.push(text);
+        }
         let mut detail_overrides = std::collections::BTreeMap::new();
         for layer in candidate.layers() {
             detail_overrides.insert(layer.id, true);
         }
+        // `mark_layer` is not installed in `candidate` yet, so the new detail
+        // viewport freezes it explicitly: a detail view never shows its parent
+        // marker (or any earlier marker layer).
+        detail_overrides.insert(mark_layer, true);
         viewports.push(PaperViewport {
             clip: clip(detail_min, detail_max),
             model_to_paper: fit_transform(
@@ -427,7 +487,7 @@ impl Application {
         let cross = crate::app_drawing_view::freeze_layers_in_other_layouts(
             &candidate,
             layout_id,
-            &[detail_layer],
+            &[detail_layer, mark_layer],
         );
         let mut layout_changes: Vec<(LayoutId, Option<LayoutRow>)> =
             vec![(layout_id, Some(row.clone()))];
@@ -443,7 +503,10 @@ impl Application {
                 &[],
                 entity_changes,
                 &[],
-                &[(detail_layer, Some(layer_row.clone()))],
+                &[
+                    (detail_layer, Some(layer_row.clone())),
+                    (mark_layer, Some(mark_row.clone())),
+                ],
                 &layout_changes,
             )?;
         change_set.scope.header();
@@ -466,7 +529,10 @@ impl Application {
                 label: "detailview".into(),
                 patches,
                 block_patches: Vec::new(),
-                layer_patches: vec![layer_patch(detail_layer, None, Some(layer_row))],
+                layer_patches: vec![
+                    layer_patch(detail_layer, None, Some(layer_row)),
+                    layer_patch(mark_layer, None, Some(mark_row)),
+                ],
                 style_patches: Vec::new(),
                 dim_style_patches: Vec::new(),
                 mleader_style_patches: Vec::new(),
@@ -484,10 +550,11 @@ impl Application {
                 object: None,
                 code: "drawing.detail_created".into(),
                 message: format!(
-                    "DETAILVIEW: added a {layer_name} detail view ({} rows) from the top model \
-                     projected into the circle; the parent-view circle/marker, non-circular \
-                     boundaries, side-view details and associative updates are NOT IMPLEMENTED",
-                    entities.len()
+                    "DETAILVIEW: added a {layer_name} detail view ({detail_rows} rows) from the \
+                     top model projected into the circle and a {mark_name} parent detail marker \
+                     ({} rows: boundary circle and A label); non-circular boundaries, side-view \
+                     details and associative updates are NOT IMPLEMENTED",
+                    entities.len() - detail_rows
                 ),
             }],
             measurement: None,

@@ -297,6 +297,12 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         .find(|layer| layer.name.starts_with("SECTION_"))
         .expect("section layer")
         .id;
+    let cutmark_1 = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("CUTMARK_"))
+        .expect("cut marker layer")
+        .id;
     run(
         &mut app,
         &mut session,
@@ -316,6 +322,11 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         Some(&true),
         "sheet 2 freezes sheet 1's section copies"
     );
+    assert_eq!(
+        sheet_2.viewports[0].layer_overrides.get(&cutmark_1),
+        Some(&true),
+        "sheet 2 hides sheet 1's cut marker"
+    );
     // A section on the second sheet is allowed and cross-frozen on the first.
     run(
         &mut app,
@@ -334,6 +345,18 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         .map(|layer| layer.id)
         .collect();
     assert_eq!(sections.len(), 2);
+    let cutmarks: Vec<LayerId> = sections
+        .iter()
+        .map(|section| LayerId(section.0 + 1))
+        .collect();
+    for mark in &cutmarks {
+        assert!(
+            drawing
+                .layers()
+                .any(|layer| layer.id == *mark && layer.name == format!("CUTMARK_{}", mark.0)),
+            "each section layer owns its cut marker layer"
+        );
+    }
     for sheet in [sheets[0], sheets[1]] {
         let layout = drawing.layout(sheet).expect("sheet");
         for section in &sections {
@@ -349,6 +372,21 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
             assert_eq!(
                 shown_here, own,
                 "sheet {sheet:?} shows only its own section"
+            );
+        }
+        for (index, mark) in cutmarks.iter().enumerate() {
+            let shown_here = layout
+                .viewports
+                .iter()
+                .any(|viewport| !viewport.layer_overrides.contains_key(mark));
+            let own = if sheet == sheets[0] {
+                index == 0
+            } else {
+                index == 1
+            };
+            assert_eq!(
+                shown_here, own,
+                "sheet {sheet:?} shows only its own cut marker"
             );
         }
     }
@@ -369,11 +407,20 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         .find(|layer| layer.name.starts_with("DETAIL_"))
         .expect("detail layer")
         .id;
+    let detailmark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAILMARK_"))
+        .expect("detail marker layer")
+        .id;
     let sheet_1 = drawing.layout(sheets[0]).expect("sheet 1");
     assert!(sheet_1
         .viewports
         .iter()
         .all(|viewport| viewport.layer_overrides.get(&detail) == Some(&true)));
+    assert!(sheet_1
+        .viewports
+        .iter()
+        .all(|viewport| viewport.layer_overrides.get(&detailmark) == Some(&true)));
 }
 
 #[test]

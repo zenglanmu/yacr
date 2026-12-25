@@ -267,3 +267,212 @@ fn sectionview_refuses_a_second_section_or_a_side_view_sheet() {
         "{error}"
     );
 }
+
+#[test]
+fn sectionview_marks_the_parent_view_cut_line_arrows_and_labels() {
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let layout_id = layout(&app);
+    cut(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect("section");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let sheet = drawing.layout(layout_id).expect("sheet");
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("CUTMARK_"))
+        .expect("cut marker layer");
+    assert_eq!(mark.name, format!("CUTMARK_{}", mark.id.0));
+    assert!(!mark.name.starts_with("SECTION_"));
+    let rows: Vec<DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .cloned()
+        .collect();
+    assert_eq!(rows.len(), 7, "cut line + 4 arrow legs + 2 A labels");
+    let mut model_lines: Vec<(f64, f64, f64, f64, i64)> = rows
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => {
+                assert_eq!(entity.space, SpaceId::Model);
+                Some((start.x, start.y, end.x, end.y, entity.draw_order))
+            }
+            _ => None,
+        })
+        .collect();
+    model_lines.sort_by_key(|line| line.4);
+    assert_eq!(
+        model_lines.iter().map(|line| line.4).collect::<Vec<_>>(),
+        vec![6100, 6101, 6102, 6103, 6104]
+    );
+    // The cut spans the model bounds, so the bounded extension adds nothing.
+    assert_eq!(
+        (
+            model_lines[0].0,
+            model_lines[0].1,
+            model_lines[0].2,
+            model_lines[0].3
+        ),
+        (0.0, 30.0, 100.0, 30.0)
+    );
+    // Two V arrowheads at the cut ends, both pointing along +Y (the section
+    // view direction of an X-axis cut); the legs open downward by ±15°.
+    let half = std::f64::consts::PI / 12.0;
+    let dx = 6.0 * half.sin();
+    let dy = -6.0 * half.cos();
+    let expected = [
+        (0.0, 30.0, -dx, dy),
+        (0.0, 30.0, dx, dy),
+        (100.0, 30.0, -dx, dy),
+        (100.0, 30.0, dx, dy),
+    ];
+    for (index, (ax, ay, rx, ry)) in expected.into_iter().enumerate() {
+        let line = model_lines[index + 1];
+        assert!((line.0 - ax).abs() < 1e-9, "arrow apex x: {line:?}");
+        assert!((line.1 - ay).abs() < 1e-9, "arrow apex y: {line:?}");
+        assert!((line.2 - (ax + rx)).abs() < 1e-9, "arrow end x: {line:?}");
+        assert!((line.3 - (ay + ry)).abs() < 1e-9, "arrow end y: {line:?}");
+    }
+    let mut labels: Vec<(Point3, String, i64)> = rows
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { position, text, .. } => {
+                assert_eq!(entity.space, SpaceId::Paper(layout_id));
+                Some((*position, text.clone(), entity.draw_order))
+            }
+            _ => None,
+        })
+        .collect();
+    labels.sort_by_key(|label| label.2);
+    assert_eq!(labels.len(), 2, "one A at each cut end");
+    assert_eq!((labels[0].1.as_str(), labels[0].2), ("A", 6110));
+    assert_eq!((labels[1].1.as_str(), labels[1].2), ("A", 6111));
+    // section_app's model is 100×60: the section-view fit is 1.08 paper/model.
+    assert!(
+        (labels[0].0.x - 34.0).abs() < 1e-6 && (labels[0].0.y - 125.0).abs() < 1e-6,
+        "{:?}",
+        labels[0].0
+    );
+    assert!(
+        (labels[1].0.x - 146.0).abs() < 1e-6 && (labels[1].0.y - 125.0).abs() < 1e-6,
+        "{:?}",
+        labels[1].0
+    );
+    // The parent view shows the marker; the section view hides it.
+    assert_eq!(sheet.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        sheet.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true)
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    assert!(!drawing
+        .layers()
+        .any(|layer| layer.name.starts_with("CUTMARK_")));
+}
+
+#[test]
+fn sectionview_extends_the_cut_line_within_bounds_and_new_sheets_hide_the_marker() {
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    cut(&mut app, &mut session, [20.0, 30.0], [80.0, 30.0]).expect("section");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("CUTMARK_"))
+        .expect("cut marker layer");
+    let cut_line = drawing
+        .entities()
+        .find(|entity| entity.layer == mark.id && entity.draw_order == 6100)
+        .expect("cut line");
+    let SemanticGeometry::Line { start, end } = &cut_line.geometry else {
+        panic!("the marker cut line must be a LINE");
+    };
+    assert!((start.x - 14.0).abs() < 1e-9, "6 left: {start:?}");
+    assert!((end.x - 86.0).abs() < 1e-9, "6 right: {end:?}");
+    assert_eq!((start.y, end.y), (30.0, 30.0));
+    // The extension stops at the model bounds 0..100, so a later sheet still
+    // fits 100×60 at 0.9 × min(2.47, 130/60) = 1.95 paper/model.
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let sheet_2 = drawing
+        .layouts()
+        .find(|layout| layout.name == "Sheet2")
+        .expect("second sheet");
+    assert_eq!(
+        sheet_2.viewports[0].layer_overrides.get(&mark.id),
+        Some(&true),
+        "a new sheet hides the parent cut marker"
+    );
+    let scale = sheet_2.viewports[0].model_to_paper.matrix[0][0];
+    assert!(
+        (scale - 1.0 / 1.95).abs() < 1e-9,
+        "the clamped extension must not grow model_bounds: {scale}"
+    );
+}
+
+#[test]
+fn sectionview_marks_a_y_axis_cut_along_the_other_perpendicular_direction() {
+    let (mut app, mut session) = section_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    cut(&mut app, &mut session, [30.0, 0.0], [30.0, 60.0]).expect("section");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("CUTMARK_"))
+        .expect("cut marker layer");
+    let mut model_lines: Vec<(f64, f64, f64, f64, i64)> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => {
+                Some((start.x, start.y, end.x, end.y, entity.draw_order))
+            }
+            _ => None,
+        })
+        .collect();
+    model_lines.sort_by_key(|line| line.4);
+    assert_eq!(model_lines.len(), 5);
+    assert_eq!(
+        (
+            model_lines[0].0,
+            model_lines[0].1,
+            model_lines[0].2,
+            model_lines[0].3
+        ),
+        (30.0, 0.0, 30.0, 60.0),
+        "the vertical cut spans the model y bounds without extension"
+    );
+    // A Y-axis cut looks along +X: both V arrowheads point to +X, legs open
+    // toward -X by ±15°.
+    let half = std::f64::consts::PI / 12.0;
+    let dx = -6.0 * half.cos();
+    let dy = 6.0 * half.sin();
+    for (index, ay) in [0.0, 60.0].into_iter().enumerate() {
+        for (leg, end_y) in [ay + dy, ay - dy].into_iter().enumerate() {
+            let line = model_lines[1 + index * 2 + leg];
+            assert!((line.0 - 30.0).abs() < 1e-9 && (line.1 - ay).abs() < 1e-9);
+            assert!((line.2 - (30.0 + dx)).abs() < 1e-9, "{line:?}");
+            assert!((line.3 - end_y).abs() < 1e-9, "{line:?}");
+        }
+    }
+    let mut labels: Vec<(Point3, String)> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { position, text, .. } => Some((*position, text.clone())),
+            _ => None,
+        })
+        .collect();
+    labels.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
+    assert_eq!(labels.len(), 2);
+    assert_eq!((labels[0].1.as_str(), labels[1].1.as_str()), ("A", "A"));
+    assert!(
+        (labels[0].0.x - 68.4).abs() < 1e-6 && (labels[0].0.y - 90.6).abs() < 1e-6,
+        "{:?}",
+        labels[0].0
+    );
+    assert!(
+        (labels[1].0.x - 68.4).abs() < 1e-6 && (labels[1].0.y - 159.4).abs() < 1e-6,
+        "{:?}",
+        labels[1].0
+    );
+}

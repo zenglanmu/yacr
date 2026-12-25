@@ -137,4 +137,25 @@ fn a_detail_view_survives_save_and_reinstall() {
         &entity.geometry,
         SemanticGeometry::Text { text, .. } if text == "DETAIL A"
     )));
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAILMARK_"))
+        .expect("detail marker layer");
+    let mark_rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .collect();
+    assert_eq!(mark_rows.len(), 2, "boundary circle + A label");
+    assert!(
+        mark_rows
+            .iter()
+            .any(|entity| matches!(entity.geometry, SemanticGeometry::Circle { .. })),
+        "the parent detail circle persists"
+    );
+    assert_eq!(sheet.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        sheet.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true),
+        "the detail viewport persists the hidden parent marker"
+    );
 }

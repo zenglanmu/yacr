@@ -246,13 +246,16 @@ impl Application {
             completeness: Completeness::Complete,
             layer_overrides: {
                 // A new sheet starts with only the model visible: view/section/
-                // detail copies belong to another sheet's viewports.
+                // detail copies and their parent-view markers belong to another
+                // sheet's viewports.
                 let mut overrides = std::collections::BTreeMap::new();
                 for layer in drawing.layers() {
                     let name = layer.name.to_ascii_uppercase();
                     if name.starts_with("VIEW_")
                         || name.starts_with("SECTION_")
                         || name.starts_with("DETAIL_")
+                        || name.starts_with("CUTMARK_")
+                        || name.starts_with("DETAILMARK_")
                     {
                         overrides.insert(layer.id, true);
                     }

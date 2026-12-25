@@ -6,11 +6,15 @@
 //! resulting rectangle (horizontal span of the body perpendicular to the cut,
 //! vertical = Z) with a fixed 45° hatch. The rectangle and hatch are ordinary
 //! model entities on a `SECTION_<n>` layer plus a second paper viewport, so they
-//! persist and undo like any drawing geometry.
+//! persist and undo like any drawing geometry. The parent view gets the static
+//! cut marker on a separate `CUTMARK_<n>` layer: the extended cut line, two V
+//! arrowheads that point in the viewing direction, and two paper `A` labels
+//! projected from the cut ends. The marker is plain geometry and never moves
+//! with the model.
 //!
-//! Explicit boundaries: the cut line/arrows on the parent view, stepped/offset
-//! and partial sections, hollow-cavity sections, and associative updates are not
-//! implemented; the hatch is a fixed line pattern, not a hatch object.
+//! Explicit boundaries: stepped/offset and partial sections, hollow-cavity
+//! sections, and associative updates are not implemented; the hatch is a fixed
+//! line pattern, not a hatch object.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_view::{clip, fit_transform};
@@ -27,6 +31,20 @@ const VIEW_MIN: (f64, f64) = (30.0, 60.0);
 const VIEW_MID: f64 = 150.0;
 const VIEW_MAX: (f64, f64) = (277.0, 190.0);
 const HATCH_CAP: usize = 40;
+/// Desired extension of the cut line past each input endpoint (model units).
+/// The extension is clamped to the original model XY bounds, so a cut ending on
+/// a model bound is not extended and the marker never grows `model_bounds`.
+const CUT_EXTEND: f64 = 6.0;
+/// Length of one leg of the V-shaped view-direction arrowhead (model units).
+const CUT_ARROW_LENGTH: f64 = 6.0;
+/// Half of the V arrowhead opening (15°, so the two legs span 30°).
+const CUT_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
+/// Paper offset of each `A` label past the projected cut-line end (mm).
+const CUT_LABEL_OFFSET: f64 = 2.0;
+/// Draw-order band of the parent cut marker: model rows `6100..=6104`, paper
+/// labels `6110..=6111` (clear of the section rows at `6000+index`).
+const CUTMARK_MODEL_ORDER: i64 = 6100;
+const CUTMARK_LABEL_ORDER: i64 = 6110;
 
 /// A straight section cut line in model coordinates (`x1 y1 x2 y2`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -186,6 +204,79 @@ fn section_geometry(layer: LayerId, horizontal: (f64, f64), vertical: (f64, f64)
         .collect()
 }
 
+/// The parent-view cut marker in model XY: the extended cut line and two V
+/// arrowheads, plus the two extended ends and whether the cut runs along X.
+struct CutMarker {
+    segments: Vec<((f64, f64), (f64, f64))>,
+    ends: [(f64, f64); 2],
+    along_x: bool,
+}
+
+/// Append the two LINEs of a V arrowhead whose apex is `tip` and whose legs
+/// open away from the unit viewing `direction` by ±`CUT_ARROW_HALF_ANGLE`.
+fn arrow_segments(
+    segments: &mut Vec<((f64, f64), (f64, f64))>,
+    tip: (f64, f64),
+    direction: (f64, f64),
+) {
+    let (nx, ny) = direction;
+    let (px, py) = (-ny, nx);
+    let cos = CUT_ARROW_HALF_ANGLE.cos();
+    let sin = CUT_ARROW_HALF_ANGLE.sin();
+    for sign in [-1.0, 1.0] {
+        let vx = -CUT_ARROW_LENGTH * (cos * nx + sign * sin * px);
+        let vy = -CUT_ARROW_LENGTH * (cos * ny + sign * sin * py);
+        segments.push((tip, (tip.0 + vx, tip.1 + vy)));
+    }
+}
+
+/// Build the parent-view marker for an axis-aligned straight cut. Both ends
+/// extend outward by `CUT_EXTEND`, clamped to the original model XY bounds.
+/// An X-axis cut looks along +Y and a Y-axis cut looks along +X: the axes the
+/// section view keeps perpendicular to the cut line in `section_extents`.
+fn cut_marker(input: &SectionViewInput, model_min: Point3, model_max: Point3) -> Option<CutMarker> {
+    let tolerance = 1e-6;
+    let dx = (input.end[0] - input.start[0]).abs();
+    let dy = (input.end[1] - input.start[1]).abs();
+    if dy <= tolerance && dx > tolerance {
+        // Along X at y = constant; the section view shows model X × Z.
+        let y = (input.start[1] + input.end[1]) * 0.5;
+        let low = input.start[0].min(input.end[0]);
+        let high = input.start[0].max(input.end[0]);
+        let low = low - CUT_EXTEND.min((low - model_min.x).max(0.0));
+        let high = high + CUT_EXTEND.min((model_max.x - high).max(0.0));
+        let ends = [(low, y), (high, y)];
+        let direction = (0.0, 1.0);
+        let mut segments = vec![(ends[0], ends[1])];
+        arrow_segments(&mut segments, ends[0], direction);
+        arrow_segments(&mut segments, ends[1], direction);
+        Some(CutMarker {
+            segments,
+            ends,
+            along_x: true,
+        })
+    } else if dx <= tolerance && dy > tolerance {
+        // Along Y at x = constant; the section view shows model Y × Z.
+        let x = (input.start[0] + input.end[0]) * 0.5;
+        let low = input.start[1].min(input.end[1]);
+        let high = input.start[1].max(input.end[1]);
+        let low = low - CUT_EXTEND.min((low - model_min.y).max(0.0));
+        let high = high + CUT_EXTEND.min((model_max.y - high).max(0.0));
+        let ends = [(x, low), (x, high)];
+        let direction = (1.0, 0.0);
+        let mut segments = vec![(ends[0], ends[1])];
+        arrow_segments(&mut segments, ends[0], direction);
+        arrow_segments(&mut segments, ends[1], direction);
+        Some(CutMarker {
+            segments,
+            ends,
+            along_x: false,
+        })
+    } else {
+        None
+    }
+}
+
 impl Application {
     /// `SECTIONVIEW x1 y1 x2 y2`: one planar section of the single body.
     pub(crate) fn section_view(
@@ -286,6 +377,23 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
+        let mark_layer = LayerId(section_layer.0 + 1);
+        let mark_name = format!("CUTMARK_{}", mark_layer.0);
+        let mark_row = LayerRow {
+            layer: Layer {
+                id: mark_layer,
+                name: mark_name.clone(),
+                visible: true,
+            },
+            attributes: LayerAttributes::default(),
+        };
+        let Some(marker) = cut_marker(&input, model_min, model_max) else {
+            return Err(invalid(
+                "drawing.section_miss",
+                "the cut line must be axis-aligned and cross the body (a straight X or Y cut \
+                 inside the body footprint, with non-zero height)",
+            ));
+        };
         let mut entities = section_geometry(section_layer, horizontal, vertical);
         let label_id = candidate.allocate_entity_id();
         entities.push(label(
@@ -299,15 +407,56 @@ impl Application {
             entity.object.id = ObjectId(entity.id.0);
             entity.draw_order = 6000 + index as i64;
         }
+        let section_rows = entities.len();
         let mut viewports = layout.viewports.clone();
         viewports[0].clip = clip(VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
         viewports[0].model_to_paper =
             fit_transform(model_min, model_max, VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
         viewports[0].layer_overrides.insert(section_layer, true);
+        // The parent viewport keeps `mark_layer` visible: it is not inserted in
+        // `viewports[0].layer_overrides`. The marker is model geometry (cut line
+        // + arrows) plus paper labels, all added to this one transaction.
+        for (index, (a, b)) in marker.segments.into_iter().enumerate() {
+            let id = candidate.allocate_entity_id();
+            entities.push(line(
+                id,
+                mark_layer,
+                a,
+                b,
+                CUTMARK_MODEL_ORDER + index as i64,
+            ));
+        }
+        if let Some(paper) = viewports[0].model_to_paper.inverse() {
+            for (index, end) in marker.ends.into_iter().enumerate() {
+                let mapped = paper.apply_point(Point3 {
+                    x: end.0,
+                    y: end.1,
+                    z: 0.0,
+                });
+                let outward = if index == 0 {
+                    -CUT_LABEL_OFFSET
+                } else {
+                    CUT_LABEL_OFFSET
+                };
+                let position = if marker.along_x {
+                    (mapped.x + outward, mapped.y)
+                } else {
+                    (mapped.x, mapped.y + outward)
+                };
+                let id = candidate.allocate_entity_id();
+                let mut text = label(id, layout_id, position, "A");
+                text.draw_order = CUTMARK_LABEL_ORDER + index as i64;
+                entities.push(text);
+            }
+        }
         let mut section_overrides = std::collections::BTreeMap::new();
         for layer in candidate.layers() {
             section_overrides.insert(layer.id, true);
         }
+        // `mark_layer` is not installed in `candidate` yet, so the section
+        // viewport freezes it explicitly: a section view shows only the
+        // `SECTION_<id>` rows, never the parent cut marker.
+        section_overrides.insert(mark_layer, true);
         viewports.push(PaperViewport {
             clip: clip((VIEW_MID + 10.0, VIEW_MIN.1), VIEW_MAX),
             model_to_paper: fit_transform(
@@ -348,7 +497,7 @@ impl Application {
         let cross = crate::app_drawing_view::freeze_layers_in_other_layouts(
             &candidate,
             layout_id,
-            &[section_layer],
+            &[section_layer, mark_layer],
         );
         let mut layout_changes: Vec<(LayoutId, Option<LayoutRow>)> =
             vec![(layout_id, Some(row.clone()))];
@@ -364,7 +513,10 @@ impl Application {
                 &[],
                 entity_changes,
                 &[],
-                &[(section_layer, Some(layer_row.clone()))],
+                &[
+                    (section_layer, Some(layer_row.clone())),
+                    (mark_layer, Some(mark_row.clone())),
+                ],
                 &layout_changes,
             )?;
         change_set.scope.header();
@@ -387,7 +539,10 @@ impl Application {
                 label: "sectionview".into(),
                 patches,
                 block_patches: Vec::new(),
-                layer_patches: vec![layer_patch(section_layer, None, Some(layer_row))],
+                layer_patches: vec![
+                    layer_patch(section_layer, None, Some(layer_row)),
+                    layer_patch(mark_layer, None, Some(mark_row)),
+                ],
                 style_patches: Vec::new(),
                 dim_style_patches: Vec::new(),
                 mleader_style_patches: Vec::new(),
@@ -405,10 +560,11 @@ impl Application {
                 object: None,
                 code: "drawing.section_created".into(),
                 message: format!(
-                    "SECTIONVIEW: added a {layer_name} section view ({} rows) from the display \
-                     bounds of one body; the cut line/arrows on the parent view, stepped/partial \
-                     sections, hollow cavities and associative updates are NOT IMPLEMENTED",
-                    entities.len()
+                    "SECTIONVIEW: added a {layer_name} section view ({section_rows} rows) from \
+                     the display bounds of one body and a {mark_name} parent cut marker ({} rows: \
+                     cut line, two view arrows, two A labels); stepped/partial sections, hollow \
+                     cavities and associative updates are NOT IMPLEMENTED",
+                    entities.len() - section_rows
                 ),
             }],
             measurement: None,

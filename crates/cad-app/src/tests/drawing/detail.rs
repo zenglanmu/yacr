@@ -243,3 +243,145 @@ fn detailview_requires_an_active_paper_sheet() {
     let error = detail(&mut app, &mut session, 75.0, 40.0, 18.0).expect_err("no sheet");
     assert!(format!("{error}").contains("drawing.no_sheet"), "{error}");
 }
+
+#[test]
+fn detailview_marks_the_parent_view_with_a_circle_and_a_label() {
+    let (mut app, mut session) = detail_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let (layout_id, _) = sheet(&app);
+    detail(&mut app, &mut session, 75.0, 40.0, 18.0).expect("detail");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let layout = drawing.layout(layout_id).expect("sheet");
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAILMARK_"))
+        .expect("detail marker layer");
+    assert_eq!(mark.name, format!("DETAILMARK_{}", mark.id.0));
+    assert!(!mark.name.starts_with("DETAIL_"));
+    let rows: Vec<DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .cloned()
+        .collect();
+    assert_eq!(rows.len(), 2, "model circle + paper A label");
+    let circle = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle {
+                center,
+                normal,
+                radius,
+            } => Some((
+                entity.space.clone(),
+                *center,
+                *normal,
+                *radius,
+                entity.draw_order,
+            )),
+            _ => None,
+        })
+        .expect("marker circle");
+    assert_eq!(circle.0, SpaceId::Model);
+    assert_eq!((circle.1.x, circle.1.y, circle.1.z), (75.0, 40.0, 0.0));
+    assert_eq!((circle.2.x, circle.2.y, circle.2.z), (0.0, 0.0, 1.0));
+    assert_eq!(circle.3, 18.0);
+    assert_eq!(circle.4, 9600);
+    let label = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { position, text, .. } => Some((
+                entity.space.clone(),
+                *position,
+                text.clone(),
+                entity.draw_order,
+            )),
+            _ => None,
+        })
+        .expect("marker label");
+    assert_eq!(label.0, SpaceId::Paper(layout_id));
+    assert_eq!(label.2, "A");
+    assert_eq!(label.3, 9610);
+    // The circle point at 45° maps to paper (130.746, 149.546) and the label
+    // moves another 2 mm outward along the same diagonal.
+    assert!(
+        (label.1.x - 132.1603693886396).abs() < 1e-6
+            && (label.1.y - 150.9603693886396).abs() < 1e-6,
+        "{:?}",
+        label.1
+    );
+    assert_eq!(layout.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        layout.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true)
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    assert!(!drawing
+        .layers()
+        .any(|layer| layer.name.starts_with("DETAILMARK_")));
+}
+
+#[test]
+fn detailview_hides_the_marker_in_other_views_and_keeps_the_requested_circle() {
+    let (mut app, mut session) = detail_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    app.execute(
+        &mut session,
+        Command {
+            schema_version: 1,
+            id: CommandId::DrawView,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::DrawingView(crate::DrawingViewInput {
+                direction: "FRONT".into(),
+                scale: 1.0,
+            }),
+        },
+    )
+    .expect("side view");
+    // (5, 5) with radius 10 contains model lines on the x=0/y=0 edges and
+    // extends past the model bounds (0..100, 0..60); the marker keeps it.
+    detail(&mut app, &mut session, 5.0, 5.0, 10.0).expect("detail near origin");
+    let (layout_id, _) = sheet(&app);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let layout = drawing.layout(layout_id).expect("sheet");
+    assert_eq!(layout.viewports.len(), 3, "base + side + detail viewports");
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAILMARK_"))
+        .expect("detail marker layer");
+    assert_eq!(layout.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        layout.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true)
+    );
+    assert_eq!(
+        layout.viewports[2].layer_overrides.get(&mark.id),
+        Some(&true)
+    );
+    let circle = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle { center, radius, .. } => Some((*center, *radius)),
+            _ => None,
+        })
+        .expect("marker circle");
+    assert_eq!((circle.0.x, circle.0.y), (5.0, 5.0));
+    assert_eq!(circle.1, 10.0, "the requested radius is kept as-is");
+    assert!(
+        circle.0.x - circle.1 < 0.0,
+        "the fixture circle legitimately extends past the model bounds"
+    );
+    // A brand-new sheet hides the detail marker too.
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let sheet_2 = drawing
+        .layouts()
+        .find(|layout| layout.name == "Sheet2")
+        .expect("second sheet");
+    assert_eq!(
+        sheet_2.viewports[0].layer_overrides.get(&mark.id),
+        Some(&true)
+    );
+}
