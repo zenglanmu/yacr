@@ -263,7 +263,7 @@ test('the panel reads the named blocks, dispatches the typed line and shows refu
   assert.match(source, /throw new Error\(refusalText\(answer, command\)\)/);
   assert.match(source, /role="alert"/);
   assert.match(source, /t\('assembly\.insert\.invalid\.select'\)/, 'unselected block is refused locally');
-  assert.match(source, /t\('assembly\.insert\.invalid\.coords'\)/, 'bad coordinates are refused locally');
+  assert.match(source, /t\(problem \?\? 'assembly\.insert\.invalid\.coords'\)/, 'bad coordinates are refused locally');
   assert.equal(/localStorage|sessionStorage|indexedDB|fetch\(|WebSocket|@tauri-apps/.test(source), false);
   assert.doesNotMatch(source, /<style/);
   assert.match(source, /import '\.\/mechanical-insert-component\.css';/);
