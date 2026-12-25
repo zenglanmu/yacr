@@ -1,10 +1,12 @@
 // The mechanical simple vertical Hole surface contract.
 //
-// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]` is the
-// already-typed host command. The builder only refuses inputs the grammar
-// cannot carry (non-finite centre, non-positive diameter/depth, non-positive
-// counterbore values); the tray row and ribbon entry are chrome-local and open
-// the panel, which owns the typed values and sends the line through the one
+// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
+// CSINK <diameter> <angle>]` is the already-typed host command. The builder
+// only refuses inputs the grammar cannot carry (non-finite centre,
+// non-positive diameter/depth, non-positive counterbore values, a non-positive
+// countersink diameter or an angle outside (0, 180), and CBORE + CSINK
+// together); the tray row and ribbon entry are chrome-local and open the
+// panel, which owns the typed values and sends the line through the one
 // `cad_command` funnel. This is the simple vertical hole slice, not a Hole
 // Wizard.
 import test from 'node:test';
@@ -42,6 +44,23 @@ test('the hole line is the exact four-value typed form with depth or THROUGH and
   assert.equal(
     holeCommand(0, 0, 10, '', true, { diameter: 16, depth: 2 }),
     'HOLE 0 0 10 THROUGH CBORE 16 2',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, { diameter: 16, angle: 90 }),
+    'HOLE 0 0 10 5 CSINK 16 90',
+  );
+  assert.equal(
+    holeCommand('1.5', '-2', '3.5', '0.25', false, undefined, { diameter: '6', angle: '118.5' }),
+    'HOLE 1.5 -2 3.5 0.25 CSINK 6 118.5',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, '', true, null, { diameter: 16, angle: 90 }),
+    'HOLE 0 0 10 THROUGH CSINK 16 90',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, { diameter: 20, angle: 90 }),
+    null,
+    'CBORE and CSINK are mutually exclusive',
   );
 });
 
@@ -92,7 +111,32 @@ test('the hole builder refuses non-finite and non-positive counterbore values', 
   }
 });
 
-test('the command line admits HOLE with four or seven tokens and the CBORE keyword', () => {
+test('the hole builder refuses non-positive countersink values and angles outside (0, 180)', () => {
+  for (const countersink of [
+    { diameter: 0, angle: 90 },
+    { diameter: -1, angle: 90 },
+    { diameter: NaN, angle: 90 },
+    { diameter: Infinity, angle: 90 },
+    { diameter: '', angle: 90 },
+    { diameter: 'x', angle: 90 },
+    { diameter: 16, angle: 0 },
+    { diameter: 16, angle: -10 },
+    { diameter: 16, angle: 180 },
+    { diameter: 16, angle: 200 },
+    { diameter: 16, angle: NaN },
+    { diameter: 16, angle: Infinity },
+    { diameter: 16, angle: '' },
+    { diameter: 16, angle: 'x' },
+  ]) {
+    assert.equal(
+      holeCommand(0, 0, 10, 5, false, null, countersink),
+      null,
+      `${String(countersink.diameter)},${String(countersink.angle)}`,
+    );
+  }
+});
+
+test('the command line admits HOLE with four or seven tokens and the CBORE or CSINK keyword', () => {
   const parse = ARGUMENT_COMMANDS.HOLE.parse;
   for (const admitted of [
     '1 2 10 5',
@@ -102,6 +146,10 @@ test('the command line admits HOLE with four or seven tokens and the CBORE keywo
     '1 2 10 5 CBORE 16 2',
     '0 0 4 through cbore 8 1.5',
     '-1.5 2.25 0.5 THROUGH CbOrE 2 0.25',
+    '1 2 10 5 CSINK 16 60',
+    '0 0 4 through csink 8 90',
+    '-1.5 2.25 0.5 THROUGH CsInK 2 120',
+    '1 2 10 5 CSINK 16 200',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -119,12 +167,21 @@ test('the command line admits HOLE with four or seven tokens and the CBORE keywo
     '1 2 10 5 CBORE',
     '1 2 10 5 CBORE 16',
     '1 2 10 5 CBORE 16 2 3',
-    '1 2 10 5 CSINK 16 2',
+    '1 2 10 5 CSINK',
+    '1 2 10 5 CSINK 16',
+    '1 2 10 5 CSINK 16 2 3',
+    '1 2 10 5 CBORE 16 2 CSINK 20 1',
+    '1 2 10 5 CSINK 16 2 CBORE 20 1',
     '1 2 10 5 CBORE x 2',
     '1 2 10 5 CBORE 16 y',
     '1 2 10 5 CBORE 0 2',
     '1 2 10 5 CBORE 16 0',
     '1 2 10 5 CBORE 16 -2',
+    '1 2 10 5 CSINK x 60',
+    '1 2 10 5 CSINK 16 y',
+    '1 2 10 5 CSINK 0 60',
+    '1 2 10 5 CSINK 16 0',
+    '1 2 10 5 CSINK 16 -5',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -162,17 +219,26 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(
     source,
-    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore \? \{ diameter: counterboreDiameter, depth: counterboreDepth \} : null,\s*\);/,
-    'the panel passes the optional counterbore pair only when ticked',
+    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore \? \{ diameter: counterboreDiameter, depth: counterboreDepth \} : null,\s*countersink \? \{ diameter: countersinkDiameter, angle: countersinkAngle \} : null,\s*\);/,
+    'the panel passes each optional feature pair only when ticked',
   );
   assert.match(source, /const baseCommand = holeCommand\(x, y, diameter, depth, through\);/);
   assert.match(source, /const \[counterbore, setCounterbore\] = useState\(false\);/, 'counterbore is off by default');
   assert.match(source, /const \[counterboreDiameter, setCounterboreDiameter\] = useState\(''\);/, 'no fabricated counterbore diameter');
   assert.match(source, /const \[counterboreDepth, setCounterboreDepth\] = useState\(''\);/, 'no fabricated counterbore depth');
+  assert.match(source, /const \[countersink, setCountersink\] = useState\(false\);/, 'countersink is off by default');
+  assert.match(source, /const \[countersinkDiameter, setCountersinkDiameter\] = useState\(''\);/, 'no fabricated countersink diameter');
+  assert.match(source, /const \[countersinkAngle, setCountersinkAngle\] = useState\(''\);/, 'no fabricated countersink angle');
   assert.match(source, /disabled=\{!counterbore\}/, 'the counterbore inputs are enabled only when ticked');
+  assert.match(source, /disabled=\{!countersink\}/, 'the countersink inputs are enabled only when ticked');
+  assert.match(source, /if \(checked\) setCountersink\(false\);/, 'ticking CBORE clears CSINK');
+  assert.match(source, /if \(checked\) setCounterbore\(false\);/, 'ticking CSINK clears CBORE');
   assert.match(source, /t\('hole\.counterbore'\)/);
   assert.match(source, /t\('hole\.counterbore_diameter'\)/);
   assert.match(source, /t\('hole\.counterbore_depth'\)/);
+  assert.match(source, /t\('hole\.countersink'\)/);
+  assert.match(source, /t\('hole\.countersink_diameter'\)/);
+  assert.match(source, /t\('hole\.countersink_angle'\)/);
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one cad_command IPC');
   assert.match(source, /invoke\('cad_command', \{ command \}\)/);
   assert.match(source, /\.accepted !== true/);
@@ -180,7 +246,11 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /role="alert"/);
   assert.match(source, /'hole\.invalid'/, 'the base unusable input hint is refused locally');
   assert.match(source, /'hole\.invalid\.cbore'/, 'the counterbore unusable input hint is local');
-  assert.match(source, /const invalidKey = baseCommand === null \? 'hole\.invalid' : 'hole\.invalid\.cbore';/);
+  assert.match(source, /'hole\.invalid\.csink'/, 'the countersink unusable input hint is local');
+  assert.match(
+    source,
+    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: 'hole\.invalid';/,
+  );
   assert.match(source, /t\(invalidKey\)/);
   assert.match(source, /disabled=\{blank \|\| busy\}/, 'the submit is gated on local validity');
   assert.doesNotMatch(source, /localStorage|sessionStorage/);
@@ -213,8 +283,12 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     'hole.counterbore',
     'hole.counterbore_diameter',
     'hole.counterbore_depth',
+    'hole.countersink',
+    'hole.countersink_diameter',
+    'hole.countersink_angle',
     'hole.invalid',
     'hole.invalid.cbore',
+    'hole.invalid.csink',
     'hole.apply',
   ];
   for (const key of keys) {

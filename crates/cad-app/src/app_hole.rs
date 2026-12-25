@@ -1,5 +1,6 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`: one
-//! vertical hole cut with an optional cylindrical counterbore.
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
+//! CSINK <diameter> <angle>]`: one vertical hole cut with an optional
+//! cylindrical counterbore or tapered countersink.
 //!
 //! The first slice of a hole feature, kept deliberately narrow:
 //!
@@ -17,11 +18,20 @@
 //!   extruded and subtracted from that intermediate; only the final B-rep is
 //!   stored. Without a counterbore the single-cylinder call sequence is
 //!   unchanged;
+//! * an optional countersink (`CSINK <diameter> <angle>`) is a cone frustum
+//!   cut from the same top plane before the main hole: the primitive cone has
+//!   its top circle (`radius_top = countersink diameter / 2`) at the body top
+//!   `top_z`, its bottom circle (`radius_bottom = main hole radius`) at
+//!   `top_z - h`, and `h = (R_csink - r_hole) / tan(angle / 2 in radians)`;
+//!   `Primitive` + `Boolean Subtract` gives an intermediate B-rep, then the
+//!   main cylinder is cut as usual. A blind main hole requires `h < depth`;
+//!   a through main hole does not bound `h` by the body height. `CBORE` and
+//!   `CSINK` are mutually exclusive;
 //! * the exact boolean `Subtract` replaces the target row in place (same
 //!   id/layer/space/draw order), in one transaction and one undo step.
 //!
-//! This is **not** a Hole Wizard: sketch points, face normals, countersinks,
-//! tapped sizes and standard fastener tables are not modelled.
+//! This is **not** a Hole Wizard: sketch points, face normals, tapped sizes
+//! and standard fastener tables are not modelled.
 //! The command records no applied feature-history row, because this slice has
 //! no rebuild evaluator for a hole (its `x`/`y`/diameter are not part of the
 //! history row's single value).
@@ -36,12 +46,70 @@ use cad_db::DbEntity;
 use cad_domain::{BrepCurve, BrepData, Point3, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
-    execute_solid, BooleanOp, SolidModeler, SolidOperation, SolidOutcome, SolidProduct,
-    SolidRequest, MAX_EXTRUDE_DISTANCE,
+    execute_solid, BooleanOp, PrimitiveSpec, SolidModeler, SolidOperation, SolidOutcome,
+    SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// Unwrap one kernel answer into a body B-rep plus its diagnostics.
+///
+/// `what` is the grammatical noun phrase for the unexpected-mass invariant
+/// (for example `an extrusion` or `the subtract`); every other refusal keeps
+/// the stable `solid.kernel_failed` / reason-code wrapping.
+fn body_answer(outcome: SolidOutcome, what: &str) -> CadResult<(BrepData, Vec<Diagnostic>)> {
+    let mut diagnostics = Vec::new();
+    let brep = match outcome {
+        SolidOutcome::Success(SolidProduct::Body {
+            brep,
+            diagnostics: extra,
+        }) => {
+            diagnostics.extend(extra);
+            brep
+        }
+        SolidOutcome::Success(SolidProduct::Mass(_)) => {
+            return Err(CadError::Invariant(format!(
+                "hole.unexpected_mass: the modeler answered {what} with mass properties"
+            )))
+        }
+        SolidOutcome::Unsupported { reason } => {
+            return Err(CadError::Unsupported(format!(
+                "{}: {}",
+                reason.code, reason.detail
+            )))
+        }
+        SolidOutcome::Failed { diagnostics } => {
+            return Err(CadError::Unsupported(format!(
+                "solid.kernel_failed: {}",
+                crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+            )))
+        }
+    };
+    Ok((brep, diagnostics))
+}
+
+/// Subtract one already-built cutter from `base`.
+fn subtract_body(
+    modeler: &dyn SolidModeler,
+    stamp: &TaskStamp,
+    base: &BrepData,
+    cutter: &BrepData,
+) -> CadResult<(BrepData, Vec<Diagnostic>)> {
+    let subtraction = execute_solid(
+        modeler,
+        &SolidRequest {
+            stamp: stamp.clone(),
+            operation: SolidOperation::Boolean {
+                op: BooleanOp::Subtract,
+                left: base,
+                right: cutter,
+            },
+        },
+        &|| false,
+    )?;
+    body_answer(subtraction.outcome, "the subtract")
 }
 
 /// Extrude one circle from `top_z` along -Z and subtract it from `base`.
@@ -90,73 +158,56 @@ fn subtract_cylinder(
         },
         &|| false,
     )?;
-    let (cutter, mut diagnostics) = match extrusion.outcome {
-        SolidOutcome::Success(SolidProduct::Body { brep, diagnostics }) => (brep, diagnostics),
-        SolidOutcome::Success(SolidProduct::Mass(_)) => {
-            return Err(CadError::Invariant(
-                "hole.unexpected_mass: the modeler answered an extrusion with mass properties"
-                    .into(),
-            ))
-        }
-        SolidOutcome::Unsupported { reason } => {
-            return Err(CadError::Unsupported(format!(
-                "{}: {}",
-                reason.code, reason.detail
-            )))
-        }
-        SolidOutcome::Failed { diagnostics } => {
-            return Err(CadError::Unsupported(format!(
-                "solid.kernel_failed: {}",
-                crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-            )))
-        }
-    };
-    let subtraction = execute_solid(
+    let (cutter, mut diagnostics) = body_answer(extrusion.outcome, "an extrusion")?;
+    let (result, extra) = subtract_body(modeler, stamp, base, &cutter)?;
+    diagnostics.extend(extra);
+    Ok((result, diagnostics))
+}
+
+/// Build one cone frustum with its top circle at `top_z` and subtract it from
+/// `base`. `radius_bottom` is the main hole radius at `top_z - height`,
+/// `radius_top` the countersink mouth radius at `top_z`.
+fn subtract_cone(
+    modeler: &dyn SolidModeler,
+    stamp: &TaskStamp,
+    base: &BrepData,
+    x: f64,
+    y: f64,
+    top_z: f64,
+    radius_bottom: f64,
+    radius_top: f64,
+    height: f64,
+) -> CadResult<(BrepData, Vec<Diagnostic>)> {
+    let primitive = execute_solid(
         modeler,
         &SolidRequest {
             stamp: stamp.clone(),
-            operation: SolidOperation::Boolean {
-                op: BooleanOp::Subtract,
-                left: base,
-                right: &cutter,
+            operation: SolidOperation::Primitive {
+                spec: PrimitiveSpec::Cone {
+                    origin: Point3 {
+                        x,
+                        y,
+                        z: top_z - height,
+                    },
+                    radius_bottom,
+                    radius_top,
+                    height,
+                },
             },
         },
         &|| false,
     )?;
-    let result = match subtraction.outcome {
-        SolidOutcome::Success(SolidProduct::Body {
-            brep,
-            diagnostics: extra,
-        }) => {
-            diagnostics.extend(extra);
-            brep
-        }
-        SolidOutcome::Success(SolidProduct::Mass(_)) => {
-            return Err(CadError::Invariant(
-                "hole.unexpected_mass: the modeler answered the subtract with mass properties"
-                    .into(),
-            ))
-        }
-        SolidOutcome::Unsupported { reason } => {
-            return Err(CadError::Unsupported(format!(
-                "{}: {}",
-                reason.code, reason.detail
-            )))
-        }
-        SolidOutcome::Failed { diagnostics } => {
-            return Err(CadError::Unsupported(format!(
-                "solid.kernel_failed: {}",
-                crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-            )))
-        }
-    };
+    let (cutter, mut diagnostics) = body_answer(primitive.outcome, "the primitive")?;
+    let (result, extra) = subtract_body(modeler, stamp, base, &cutter)?;
+    diagnostics.extend(extra);
     Ok((result, diagnostics))
 }
 
 impl Application {
-    /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`:
-    /// cut one vertical cylinder from the selected body's top display bound
-    /// along world -Z, preceded by the optional counterbore cylinder.
+    /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
+    /// CSINK <diameter> <angle>]`: cut one vertical cylinder from the selected
+    /// body's top display bound along world -Z, preceded by the optional
+    /// counterbore cylinder or countersink cone.
     pub(crate) fn hole_selected_body(
         &mut self,
         session: &mut SessionState,
@@ -168,7 +219,7 @@ impl Application {
                 return Err(invalid(
                     "hole.invalid_payload",
                     "HOLE takes <x> <y> <diameter> <depth|THROUGH> \
-                     [CBORE <diameter> <depth>]",
+                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>]",
                 ))
             }
         };
@@ -200,6 +251,12 @@ impl Application {
                     ),
                 ));
             }
+        }
+        if input.counterbore.is_some() && input.countersink.is_some() {
+            return Err(invalid(
+                "hole.counterbore_csink",
+                "CBORE and CSINK are mutually exclusive; give at most one",
+            ));
         }
         if let Some(counterbore) = input.counterbore {
             if !(counterbore.diameter.is_finite() && counterbore.diameter > input.diameter) {
@@ -234,6 +291,54 @@ impl Application {
                 }
             }
         }
+        let countersink_height = if let Some(countersink) = input.countersink {
+            if !countersink.diameter.is_finite() || countersink.diameter <= input.diameter {
+                return Err(invalid(
+                    "hole.countersink_diameter",
+                    format!(
+                        "the countersink diameter must be finite and larger than the hole \
+                         diameter {}, got {}",
+                        input.diameter, countersink.diameter
+                    ),
+                ));
+            }
+            if !countersink.angle.is_finite()
+                || countersink.angle <= 0.0
+                || countersink.angle >= 180.0
+            {
+                return Err(invalid(
+                    "hole.countersink_angle",
+                    format!(
+                        "the countersink angle must be finite and strictly between 0 and 180 \
+                         degrees, got {}",
+                        countersink.angle
+                    ),
+                ));
+            }
+            let half_angle = (countersink.angle * 0.5).to_radians();
+            let height = (countersink.diameter * 0.5 - input.diameter * 0.5) / half_angle.tan();
+            if !height.is_finite() || height <= 0.0 || height > MAX_EXTRUDE_DISTANCE {
+                return Err(invalid(
+                    "hole.countersink_depth",
+                    format!(
+                        "the countersink depth {height} must be finite, positive and at most \
+                         {MAX_EXTRUDE_DISTANCE} (check the angle {})",
+                        countersink.angle
+                    ),
+                ));
+            }
+            if let Some(depth) = input.depth {
+                if height >= depth {
+                    return Err(invalid(
+                        "hole.countersink_depth",
+                        "the countersink must be shallower than the blind hole",
+                    ));
+                }
+            }
+            Some(height)
+        } else {
+            None
+        };
 
         let refs = session.selection.refs().to_vec();
         let target = crate::app_chamfer_edge::hole_target(self, command.document, &refs)?;
@@ -280,22 +385,37 @@ impl Application {
         }
 
         let stamp = TaskStamp::new(command.document, session.generation);
-        let (mut diagnostics, base) = match input.counterbore {
-            Some(counterbore) => {
-                let (intermediate, diagnostics) = subtract_cylinder(
-                    modeler.as_ref(),
-                    &stamp,
-                    &target.brep,
-                    input.x,
-                    input.y,
-                    top_z,
-                    counterbore.diameter * 0.5,
-                    counterbore.depth,
-                )?;
-                (diagnostics, intermediate)
-            }
-            None => (Vec::new(), target.brep.clone()),
-        };
+        let (mut diagnostics, base) =
+            match (input.counterbore, input.countersink, countersink_height) {
+                (Some(counterbore), _, _) => {
+                    let (intermediate, diagnostics) = subtract_cylinder(
+                        modeler.as_ref(),
+                        &stamp,
+                        &target.brep,
+                        input.x,
+                        input.y,
+                        top_z,
+                        counterbore.diameter * 0.5,
+                        counterbore.depth,
+                    )?;
+                    (diagnostics, intermediate)
+                }
+                (None, Some(countersink), Some(height)) => {
+                    let (intermediate, diagnostics) = subtract_cone(
+                        modeler.as_ref(),
+                        &stamp,
+                        &target.brep,
+                        input.x,
+                        input.y,
+                        top_z,
+                        input.diameter * 0.5,
+                        countersink.diameter * 0.5,
+                        height,
+                    )?;
+                    (diagnostics, intermediate)
+                }
+                _ => (Vec::new(), target.brep.clone()),
+            };
         let (result, main_diagnostics) = subtract_cylinder(
             modeler.as_ref(),
             &stamp,
@@ -361,15 +481,17 @@ impl Application {
             },
         )?;
 
-        let counterbore_note = input
-            .counterbore
-            .map(|counterbore| {
-                format!(
-                    " with a counterbore of diameter {} and depth {}",
-                    counterbore.diameter, counterbore.depth
-                )
-            })
-            .unwrap_or_default();
+        let feature_note = match (input.counterbore, input.countersink) {
+            (Some(counterbore), _) => format!(
+                " with a counterbore of diameter {} and depth {}",
+                counterbore.diameter, counterbore.depth
+            ),
+            (None, Some(countersink)) => format!(
+                " with a countersink of diameter {} and angle {}",
+                countersink.diameter, countersink.angle
+            ),
+            (None, None) => String::new(),
+        };
         diagnostics.push(Diagnostic {
             object: Some(ObjectId(id.0)),
             code: "hole.applied".into(),
@@ -381,7 +503,7 @@ impl Application {
                 input.x,
                 input.y,
                 id.0,
-                counterbore_note
+                feature_note
             ),
         });
         Ok(CommandOutcome {

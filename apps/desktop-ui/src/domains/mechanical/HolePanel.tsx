@@ -1,12 +1,13 @@
 // The mechanical simple vertical Hole tray panel.
 //
-// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]` is an
-// already-typed host command: it cuts one vertical cylinder from the selected
-// body's top bound along -Z, preceded by an optional counterbore cylinder.
-// This panel only builds the line through `holeCommand` and dispatches it on
-// the one `cad_command` funnel. A host refusal is shown verbatim; an unusable
-// input is named locally before IPC. This slice is a simple vertical hole, not
-// a Hole Wizard.
+// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
+// CSINK <diameter> <angle>]` is an already-typed host command: it cuts one
+// vertical cylinder from the selected body's top bound along -Z, preceded by
+// an optional counterbore cylinder or countersink cone. This panel only builds
+// the line through `holeCommand` and dispatches it on the one `cad_command`
+// funnel. A host refusal is shown verbatim; an unusable input is named locally
+// before IPC. CBORE and CSINK are mutually exclusive. This slice is a simple
+// vertical hole, not a Hole Wizard.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -34,15 +35,25 @@ export function HolePanel() {
   const [counterbore, setCounterbore] = useState(false);
   const [counterboreDiameter, setCounterboreDiameter] = useState('');
   const [counterboreDepth, setCounterboreDepth] = useState('');
+  const [countersink, setCountersink] = useState(false);
+  const [countersinkDiameter, setCountersinkDiameter] = useState('');
+  const [countersinkAngle, setCountersinkAngle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const baseCommand = holeCommand(x, y, diameter, depth, through);
   const command = holeCommand(
     x, y, diameter, depth, through,
     counterbore ? { diameter: counterboreDiameter, depth: counterboreDepth } : null,
+    countersink ? { diameter: countersinkDiameter, angle: countersinkAngle } : null,
   );
   const blank = command === null;
-  const invalidKey = baseCommand === null ? 'hole.invalid' : 'hole.invalid.cbore';
+  const invalidKey = baseCommand === null
+    ? 'hole.invalid'
+    : counterbore
+      ? 'hole.invalid.cbore'
+      : countersink
+        ? 'hole.invalid.csink'
+        : 'hole.invalid';
 
   const run = async () => {
     setError('');
@@ -95,7 +106,15 @@ export function HolePanel() {
         <span>{t('hole.through')}</span>
       </label>
       <label className="drawing-fields__field">
-        <input type="checkbox" checked={counterbore} onChange={event => setCounterbore(event.currentTarget.checked)} />
+        <input
+          type="checkbox"
+          checked={counterbore}
+          onChange={event => {
+            const checked = event.currentTarget.checked;
+            setCounterbore(checked);
+            if (checked) setCountersink(false);
+          }}
+        />
         <span>{t('hole.counterbore')}</span>
       </label>
       <label className="drawing-fields__field">
@@ -116,6 +135,38 @@ export function HolePanel() {
           value={counterboreDepth}
           disabled={!counterbore}
           onChange={event => setCounterboreDepth(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <input
+          type="checkbox"
+          checked={countersink}
+          onChange={event => {
+            const checked = event.currentTarget.checked;
+            setCountersink(checked);
+            if (checked) setCounterbore(false);
+          }}
+        />
+        <span>{t('hole.countersink')}</span>
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('hole.countersink_diameter')}</span>
+        <input
+          type="number"
+          step="any"
+          value={countersinkDiameter}
+          disabled={!countersink}
+          onChange={event => setCountersinkDiameter(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('hole.countersink_angle')}</span>
+        <input
+          type="number"
+          step="any"
+          value={countersinkAngle}
+          disabled={!countersink}
+          onChange={event => setCountersinkAngle(event.currentTarget.value)}
         />
       </label>
 

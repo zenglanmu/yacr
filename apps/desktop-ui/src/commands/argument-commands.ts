@@ -900,20 +900,25 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
     },
   }),
   /**
-   * `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`: the
-   * mechanical simple vertical hole with an optional counterbore. Four tokens
-   * or seven tokens with the `CBORE` keyword (case-insensitive) in the fifth
-   * position: finite signed decimals for x/y, a positive diameter, either a
-   * positive blind depth or the THROUGH word (case-insensitive), and a positive
-   * counterbore diameter/depth when present. The host owns the selection,
-   * body-bounds and cross-value counterbore refusals. Appended last so no
-   * shipped row moves.
+   * `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
+   * CSINK <diameter> <angle>]`: the mechanical simple vertical hole with an
+   * optional counterbore or countersink. Four tokens or seven tokens with the
+   * `CBORE` or `CSINK` keyword (case-insensitive) in the fifth position: finite
+   * signed decimals for x/y, a positive diameter, either a positive blind depth
+   * or the THROUGH word (case-insensitive), and positive numbers for the
+   * trailing pair (the host owns the `(0, 180)` countersink angle range). The
+   * host owns the selection, body-bounds and cross-value counterbore/countersink
+   * refusals. Appended last so no shipped row moves.
    */
   HOLE: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
       if (parts.length !== 4 && parts.length !== 7) return false;
-      if (parts.length === 7 && parts[4].toUpperCase() !== 'CBORE') return false;
+      if (
+        parts.length === 7
+        && parts[4].toUpperCase() !== 'CBORE'
+        && parts[4].toUpperCase() !== 'CSINK'
+      ) return false;
       if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
       if (!isPositiveDecimal(parts[2])) return false;
       if (!(parts[3].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[3]))) return false;

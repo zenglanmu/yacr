@@ -11,8 +11,8 @@
 use super::*;
 use cad_domain::{BodyExact, BrepCurve, BrepData, Point3, SemanticGeometry};
 use cad_kernel_adapter::{
-    BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation, SolidOutcome,
-    SolidProduct, SolidRequest, SolidResult,
+    BooleanOp, ModelerCapabilities, ModelerPrimitives, PrimitiveSpec, SolidModeler, SolidOperation,
+    SolidOutcome, SolidProduct, SolidRequest, SolidResult,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -31,6 +31,9 @@ enum HoleCall {
         profile: Vec<BrepCurve>,
         direction: Point3,
         distance: f64,
+    },
+    Primitive {
+        spec: PrimitiveSpec,
     },
     Subtract {
         left: BrepData,
@@ -86,6 +89,7 @@ impl SolidModeler for FakeHoleModeler {
                 },
                 unit_box(),
             ),
+            SolidOperation::Primitive { spec } => (HoleCall::Primitive { spec }, unit_box()),
             SolidOperation::Boolean { op, left, right } => {
                 assert_eq!(op, BooleanOp::Subtract, "HOLE must subtract");
                 let mut brep = unit_box();
@@ -149,6 +153,7 @@ fn blind() -> HoleInput {
         diameter: 0.4,
         depth: Some(0.5),
         counterbore: None,
+        countersink: None,
     }
 }
 
@@ -282,6 +287,7 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
             diameter: 1.0,
             depth: None,
             counterbore: None,
+            countersink: None,
         },
     )
     .expect("THROUGH");
@@ -323,6 +329,7 @@ fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
                 diameter: 0.8,
                 depth: 0.2,
             }),
+            countersink: None,
         },
     )
     .expect("HOLE CBORE");
@@ -449,6 +456,7 @@ fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
                 diameter: 1.5,
                 depth: 1.5,
             }),
+            countersink: None,
         },
     )
     .expect("THROUGH CBORE");
@@ -641,6 +649,7 @@ fn hole_cbore_refuses_bad_values_before_the_kernel_or_any_write() {
         diameter: 0.4,
         depth: main_depth,
         counterbore: Some(HoleCounterbore { diameter, depth }),
+        countersink: None,
     };
 
     for (input, code) in [
@@ -752,5 +761,236 @@ fn hole_is_work_only_and_refused_in_viewer_mode() {
     let error = run_hole(&mut app, &mut session, blind()).expect_err("Viewer");
     assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
     assert_eq!(revision(&app), before);
+    assert!(calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn hole_csink_cuts_the_cone_frustum_first_then_the_main_hole_in_one_undo_step() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let before_revision = revision(&app);
+    let before_entities = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_count();
+    let outcome = run_hole(
+        &mut app,
+        &mut session,
+        HoleInput {
+            x: 0.5,
+            y: 0.5,
+            diameter: 0.4,
+            depth: Some(0.5),
+            counterbore: None,
+            countersink: Some(HoleCountersink {
+                diameter: 0.8,
+                angle: 90.0,
+            }),
+        },
+    )
+    .expect("HOLE CSINK");
+    assert_eq!(outcome.objects, vec![ObjectId(BODY)]);
+    assert_eq!(revision(&app).0, before_revision.0 + 1, "one revision");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity_count(),
+        before_entities,
+        "the target is replaced in place, not duplicated"
+    );
+    assert_eq!(
+        stored_shell_id(&app),
+        SHIFTED_SHELL,
+        "the final subtract was stored"
+    );
+    let recorded = calls.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 4, "primitive, subtract, extrude, subtract");
+    let HoleCall::Primitive {
+        spec:
+            PrimitiveSpec::Cone {
+                origin,
+                radius_bottom,
+                radius_top,
+                height,
+            },
+    } = &recorded[0]
+    else {
+        panic!("the first call must be the countersink cone primitive");
+    };
+    assert!((origin.x - 0.5).abs() < 1e-9);
+    assert!((origin.y - 0.5).abs() < 1e-9);
+    // h = (0.4 - 0.2) / tan(45 deg) = 0.2; the cone bottom sits at 1.0 - 0.2.
+    assert!((height - 0.2).abs() < 1e-9);
+    assert!((origin.z - 0.8).abs() < 1e-9);
+    assert!(
+        (radius_bottom - 0.2).abs() < 1e-9,
+        "bottom is the main radius"
+    );
+    assert!(
+        (radius_top - 0.4).abs() < 1e-9,
+        "top is the countersink radius"
+    );
+    let HoleCall::Subtract { left, right } = &recorded[1] else {
+        panic!("the second call must subtract the cone from the target");
+    };
+    assert_eq!(
+        left.shells[0].id, 0,
+        "the first subtract starts from the target"
+    );
+    assert_eq!(
+        right.shells[0].id, 0,
+        "the cone cutter comes from the primitive"
+    );
+    let HoleCall::Extrude {
+        profile, distance, ..
+    } = &recorded[2]
+    else {
+        panic!("the third call must be the main hole extrusion");
+    };
+    let BrepCurve::Circle { radius, .. } = &profile[0] else {
+        panic!("the main hole profile must be a circle");
+    };
+    assert!(
+        (radius - 0.2).abs() < 1e-9,
+        "the main radius is its diameter / 2"
+    );
+    assert!(
+        (distance - 0.5).abs() < 1e-9,
+        "the main blind depth follows the cone"
+    );
+    let HoleCall::Subtract { left, right } = &recorded[3] else {
+        panic!("the fourth call must subtract the main hole from the intermediate body");
+    };
+    assert_eq!(
+        left.shells[0].id, SHIFTED_SHELL,
+        "the second subtract starts from the intermediate body"
+    );
+    assert_eq!(right.shells[0].id, 0);
+    let applied = outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "hole.applied");
+    assert!(applied, "the success is reported");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("UNDO");
+    assert_eq!(
+        stored_shell_id(&app),
+        0,
+        "one undo restores the exact pre-hole body"
+    );
+}
+
+#[test]
+fn hole_csink_with_a_through_hole_does_not_bound_the_cone_by_body_height() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    run_hole(
+        &mut app,
+        &mut session,
+        HoleInput {
+            x: 0.5,
+            y: 0.5,
+            diameter: 0.4,
+            depth: None,
+            counterbore: None,
+            countersink: Some(HoleCountersink {
+                diameter: 0.8,
+                angle: 20.0,
+            }),
+        },
+    )
+    .expect("THROUGH CSINK");
+    let recorded = calls.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 4);
+    let expected = 0.2 / (10.0_f64).to_radians().tan();
+    assert!(expected > 1.0, "the cone is deeper than the unit body");
+    let HoleCall::Primitive {
+        spec: PrimitiveSpec::Cone { origin, height, .. },
+    } = &recorded[0]
+    else {
+        panic!("the first call must be the countersink cone primitive");
+    };
+    assert!((*height - expected).abs() < 1e-9);
+    assert!((origin.z - (1.0 - expected)).abs() < 1e-9);
+    let HoleCall::Extrude { distance, .. } = &recorded[2] else {
+        panic!("the third call must be the main hole extrusion");
+    };
+    assert!(
+        (distance - 2.0).abs() < 1e-9,
+        "unit height 1 + max(0.25, 1.0) margin = 2.0"
+    );
+}
+
+#[test]
+fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let before = revision(&app);
+    let with_csink = |diameter: f64, angle: f64, main_depth: Option<f64>| HoleInput {
+        x: 0.5,
+        y: 0.5,
+        diameter: 0.4,
+        depth: main_depth,
+        counterbore: None,
+        countersink: Some(HoleCountersink { diameter, angle }),
+    };
+
+    for (diameter, angle, main_depth, code) in [
+        (0.4, 90.0, Some(0.5), "hole.countersink_diameter"),
+        (0.2, 90.0, Some(0.5), "hole.countersink_diameter"),
+        (f64::NAN, 90.0, Some(0.5), "hole.countersink_diameter"),
+        (f64::INFINITY, 90.0, Some(0.5), "hole.countersink_diameter"),
+        (0.8, 0.0, Some(0.5), "hole.countersink_angle"),
+        (0.8, -10.0, Some(0.5), "hole.countersink_angle"),
+        (0.8, 180.0, Some(0.5), "hole.countersink_angle"),
+        (0.8, 200.0, Some(0.5), "hole.countersink_angle"),
+        (0.8, f64::NAN, Some(0.5), "hole.countersink_angle"),
+        (0.8, f64::INFINITY, Some(0.5), "hole.countersink_angle"),
+        (0.8, 1e-320, None, "hole.countersink_depth"),
+        (0.8, 1e-6, None, "hole.countersink_depth"),
+        (0.8, 90.0, Some(0.2), "hole.countersink_depth"),
+        (0.8, 90.0, Some(0.1), "hole.countersink_depth"),
+    ] {
+        let error = run_hole(
+            &mut app,
+            &mut session,
+            with_csink(diameter, angle, main_depth),
+        )
+        .expect_err(code);
+        let text = refusal_text(error);
+        assert!(text.starts_with(code), "{text}");
+    }
+    let error = run_hole(&mut app, &mut session, with_csink(0.8, 90.0, Some(0.2)))
+        .expect_err("a countersink as deep as the blind hole");
+    assert_eq!(
+        refusal_text(error),
+        "hole.countersink_depth: the countersink must be shallower than the blind hole"
+    );
+
+    let both = HoleInput {
+        x: 0.5,
+        y: 0.5,
+        diameter: 0.4,
+        depth: Some(0.5),
+        counterbore: Some(HoleCounterbore {
+            diameter: 0.8,
+            depth: 0.2,
+        }),
+        countersink: Some(HoleCountersink {
+            diameter: 0.8,
+            angle: 90.0,
+        }),
+    };
+    let error = run_hole(&mut app, &mut session, both).expect_err("CBORE and CSINK together");
+    assert!(
+        refusal_text(error).starts_with("hole.counterbore_csink"),
+        "CBORE and CSINK are mutually exclusive"
+    );
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
     assert!(calls.lock().unwrap().is_empty());
 }
