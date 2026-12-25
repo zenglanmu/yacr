@@ -79,7 +79,8 @@ test('the Cameras page is one DisplayManager tab rendered with the reused body',
 
 test('the Cameras body reads real views and reuses the named-view controller', async () => {
   const component = await readModule(COMPONENT);
-  assert.match(component, /const views = shell\.status\?\.views \?\? \[\];/);
+  assert.match(component, /const views: readonly CadViewStatus\[\] = shell\.status\?\.views \?\? \[\];/);
+  assert.ok(component.includes("import type { CadViewStatus } from '../../cad/cad-status.ts';"));
   assert.match(
     component,
     /import \{ useNamedViewActionController \} from '\.\.\/\.\.\/cad\/use-named-view-actions\.ts';/,

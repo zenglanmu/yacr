@@ -27,6 +27,7 @@ import {
   MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
   mechanicalDocumentKind,
 } from './mechanical/ribbon.ts';
+import type { MechanicalDocumentKind } from './mechanical/ribbon.ts';
 import {
   simplifiedInterfaceEnabled,
   subscribeSimplifiedInterface,
@@ -70,9 +71,10 @@ export function DomainRibbon() {
   // unknown token (older host) keeps the full registered seven-tab set instead
   // of guessing `part`; only the three known tokens select a per-kind set.
   const hostKind = shell.status?.documentKind;
-  const ordinaryKind = hostKind === 'part' || hostKind === 'assembly' || hostKind === 'drawing'
-    ? hostKind
-    : null;
+  const ordinaryKind: MechanicalDocumentKind | null =
+    hostKind === 'part' || hostKind === 'assembly' || hostKind === 'drawing'
+      ? hostKind
+      : null;
   if (shell.viewerMode) return null;
   if (profile.surface === 'menu') {
     return <><DomainMenuBar /><ConceptTopToolbar /><ConceptCustomToolbars /></>;

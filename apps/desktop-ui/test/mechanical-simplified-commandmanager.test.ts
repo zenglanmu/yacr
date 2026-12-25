@@ -722,7 +722,7 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
   const hookAt = chrome.indexOf('const simplified = useSyncExternalStore(');
   const kindAt = chrome.indexOf('const simplifiedKind = mechanicalDocumentKind');
   const hostKindAt = chrome.indexOf('const hostKind = shell.status?.documentKind;');
-  const ordinaryKindAt = chrome.indexOf('const ordinaryKind = hostKind ===');
+  const ordinaryKindAt = chrome.indexOf('const ordinaryKind: MechanicalDocumentKind | null =');
   const viewerAt = chrome.indexOf('if (shell.viewerMode) return null;');
   const surfaceAt = chrome.indexOf("if (profile.surface === 'menu')");
   assert.ok(
@@ -747,7 +747,7 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
   );
   assert.match(
     chrome,
-    /const ordinaryKind = hostKind === 'part' \|\| hostKind === 'assembly' \|\| hostKind === 'drawing'\s*\?\s*hostKind\s*:\s*null;/,
+    /const ordinaryKind: MechanicalDocumentKind \| null =\s*hostKind === 'part' \|\| hostKind === 'assembly' \|\| hostKind === 'drawing'\s*\?\s*hostKind\s*:\s*null;/,
     'only the three known host tokens select an ordinary per-kind set; absent/unknown kinds select none',
   );
   assert.ok(chrome.includes("const registered = domain === 'bim' && layout.ribbon"));

@@ -22,6 +22,7 @@ import {
 } from '../../cad/named-views.ts';
 import type { NamedViewActionFailure } from '../../cad/named-views.ts';
 import { useNamedViewActionController } from '../../cad/use-named-view-actions.ts';
+import type { CadViewStatus } from '../../cad/cad-status.ts';
 
 /** The failure sentence: a host refusal verbatim, or a local catalog key. */
 function failureText(failure: NamedViewActionFailure | null, t: Translator): string | null {
@@ -35,7 +36,7 @@ function failureText(failure: NamedViewActionFailure | null, t: Translator): str
 export function DisplayCamerasBody() {
   const { t } = useI18n();
   const shell = useShell();
-  const views = shell.status?.views ?? [];
+  const views: readonly CadViewStatus[] = shell.status?.views ?? [];
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
   const controller = useNamedViewActionController();
   const [name, setName] = useState('');
