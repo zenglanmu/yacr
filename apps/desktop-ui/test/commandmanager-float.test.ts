@@ -412,7 +412,7 @@ test('the floating band applies the session position inline and renders only a r
 
   const handle = between(
     source,
-    'className="ribbon-float-handle"',
+    '<button\n          type="button"\n          className="ribbon-float-handle"',
     'onClick={event => { event.stopPropagation(); }}',
   );
   for (const token of [
