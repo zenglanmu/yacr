@@ -399,13 +399,33 @@ test('the active store owns exactly one localStorage key and no IPC, command or 
   }
   assert.match(
     store,
-    /storage\.setItem\(MECHANICAL_MANAGER_STORAGE_KEY, serializeActive\(next\)\)/,
-    'only a real change writes',
-  );
-  assert.match(
-    store,
     /if \(next === '' \|\| next === snapshot\.active\) return;/,
     'empty and repeated selections are no-ops',
+  );
+  const setBody = store.slice(
+    store.indexOf('export function setMechanicalManager('),
+    store.indexOf('export function resetMechanicalManager('),
+  );
+  assert.ok(setBody.length > 0, 'the setter body is present');
+  assert.match(
+    setBody,
+    /snapshot = Object\.freeze\(\{ active: next \}\);\s*persistActive\(next\);\s*for \(const listener of \[\.\.\.LISTENERS\]\) listener\(\);/,
+    'a real change publishes, persists and then notifies',
+  );
+  assert.equal(
+    (setBody.match(/\bpersistActive\(/g) ?? []).length,
+    1,
+    'the setter has exactly one persist call after the no-op guards',
+  );
+  const persistHelper = store.slice(
+    store.indexOf('function persistActive('),
+    store.indexOf('function clearPersisted('),
+  );
+  assert.ok(persistHelper.length > 0, 'the persist helper is present');
+  assert.match(
+    persistHelper,
+    /storage\.setItem\(MECHANICAL_MANAGER_STORAGE_KEY, serializeActive\(active\)\);/,
+    'the persist helper writes the single versioned key',
   );
 });
 
