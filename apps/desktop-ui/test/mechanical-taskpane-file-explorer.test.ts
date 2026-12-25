@@ -175,7 +175,7 @@ test('the body reuses the shipped folder host read and session history', async (
   assert.ok(body.includes('readDesignCenterFolder(invoke, trimmed)'), 'the host read receives the trimmed path');
   assert.ok(body.includes('designCenterHistorySnapshot()[0]'), 'the initial path is the first real history location');
   assert.ok(body.includes('recordDesignCenterLocation(answer.path)'), 'a successful read reuses the session history recorder');
-  assert.ok(body.includes('joinDesignCenterPath(current.path, entry.name)'), 'folder navigation reuses the real path join');
+  assert.ok(body.includes('joinDesignCenterPath(current.path, name)'), 'folder navigation reuses the real path join');
   assert.ok(body.includes('sortDesignCenterEntries(current.entries)'), 'entries use the shipped deterministic order');
   assert.ok(body.includes('designCenterEntryKindKey(entry.isDirectory)'), 'kind copy comes from the shipped helper');
   assert.ok(body.includes("designCenterEntrySizeText(entry.size, t('design_center.size.unavailable'))"));
@@ -254,7 +254,7 @@ test('the path input loads on submit or Enter, trims and refuses an empty path l
 test('folder rows navigate through the real answer and Up/Refresh use host fields only', async () => {
   const body = await readModule(BODY);
   assert.ok(body.includes('function enterFolder(name: string): void'));
-  assert.ok(body.includes('const next = joinDesignCenterPath(current.path, entry.name);'));
+  assert.ok(body.includes('const next = joinDesignCenterPath(current.path, name);'));
   assert.ok(body.includes('onClick={() => enterFolder(entry.name)}'), 'a folder row is a real navigation button');
   assert.ok(body.includes('function goUp(): void'));
   assert.ok(body.includes('if (current === null || current.parent === null) return;'), 'a root or unknown parent is refused');
