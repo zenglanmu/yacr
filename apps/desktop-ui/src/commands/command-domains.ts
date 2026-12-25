@@ -12,7 +12,9 @@
 // both BIM and mechanical because both reference profiles use reference planes;
 // `REPLACECOMPONENT` appears in both concept and mechanical because both
 // profiles replace a selected component instance with a named block definition;
-// each overlap is one command, not a copy.
+// `SCENE` appears in both concept and mechanical because the concept Scenes
+// panel and the mechanical DisplayManager's Scenes page both dispatch the same
+// real scene commands; each overlap is one command, not a copy.
 //
 // This is the frontend's admission table (the user-directed scope for now); the
 // host still accepts the names it always accepted. The one funnel
@@ -79,6 +81,9 @@ const CONCEPT_COMMANDS = set([
 const MECHANICAL_COMMANDS = set([
   'INSERTCOMPONENT', 'REPLACECOMPONENT', 'MATE', 'DELMATE', 'EXPLODEASSEMBLY',
   'DATUMPLANE', 'DATUMAXIS',
+  // The DisplayManager's Scenes page reuses the concept scene panel and its
+  // real `SCENE SAVE/RESTORE/LIST/...` commands; concept keeps its ownership.
+  'SCENE',
   'EXTRUDECUT', 'SHELLBOX', 'DRAFTCHECK', 'INTERFERENCECHECK', 'SECTIONPROPS',
   'SLOT',
   'MAKEDRAWING', 'NEWSHEET',

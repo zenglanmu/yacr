@@ -108,7 +108,7 @@
     "drawing.symbols",
     "drawing.bom_panel",
     "drawing.view_palette",
-    "mechanical.appearance",
+    "mechanical.display",
     "mechanical.instructor",
     "feature.ops",
     "drawing.tables"

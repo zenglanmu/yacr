@@ -5315,6 +5315,7 @@
   "mechanical.manager.property": "PropertyManager",
   "mechanical.manager.configuration": "ConfigurationManager",
   "mechanical.manager.appearance": "Appearances",
+  "mechanical.manager.display": "DisplayManager",
   "mechanical.manager.more": "More managers",
   "mechanical.manager.instructor": "Instructor",
   "mechanical.tray.resize": "Resize manager",

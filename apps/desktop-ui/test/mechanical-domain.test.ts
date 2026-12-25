@@ -190,6 +190,19 @@ test('the tray carries the FeatureManager, PropertyManager and the honest pendin
     'mechanicalProperty',
   );
   assert.equal(MECHANICAL_TRAY.filter(panel => panel.kind === 'configurations').length, 1);
+  const display = MECHANICAL_TRAY.find(panel => panel.id === 'mechanical.display');
+  assert.equal(display?.titleKey, 'mechanical.manager.display');
+  assert.equal(display?.kind, 'mechanicalDisplay');
+  assert.equal(
+    MECHANICAL_TRAY.some(panel => panel.id === 'mechanical.appearance'),
+    false,
+    'the appearance tray panel is now the DisplayManager',
+  );
+  assert.equal(
+    MECHANICAL_TRAY.some(panel => panel.kind === 'materials'),
+    false,
+    'the old raw materials tray entry is gone from the mechanical tray',
+  );
   for (const panel of MECHANICAL_TRAY.filter(entry => entry.kind === 'pending')) {
     assert.ok(panel.pendingKey, `${panel.id} needs its own sentence`);
   }

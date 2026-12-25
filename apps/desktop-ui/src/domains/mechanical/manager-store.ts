@@ -1,7 +1,7 @@
 // The mechanical left manager's active tab: chrome-local session state.
 //
-// The FeatureManager, PropertyManager, ConfigurationManager and appearance
-// managers are one manager strip showing one body at a time. The selected
+// The FeatureManager, PropertyManager, ConfigurationManager and DisplayManager
+// are one manager strip showing one body at a time. The selected
 // manager is presentation state only: it is never stored, never sent over IPC
 // and never written to the document. The design-tree feature edit needs to
 // switch the strip to the PropertyManager from a tree-row double click, so the

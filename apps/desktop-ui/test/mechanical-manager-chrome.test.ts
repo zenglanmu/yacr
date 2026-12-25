@@ -15,7 +15,7 @@ const PRIMARY = [
   'mechanical.tree',
   'mechanical.properties',
   'mechanical.configurations',
-  'mechanical.appearance',
+  'mechanical.display',
 ];
 const SECONDARY = ['mechanical.mates', '__drawing'];
 
@@ -131,6 +131,17 @@ test('the manager strip keeps four primary tabs and puts secondary managers in M
   for (const id of PRIMARY) {
     assert.match(managerLine(tray, id), /group: 'primary' as const/, `${id} is a primary manager`);
   }
+  assert.match(
+    managerLine(tray, 'mechanical.display'),
+    /labelKey: 'mechanical\.manager\.display'/,
+    'the DisplayManager tab carries the new manager label',
+  );
+  assert.match(
+    managerLine(tray, 'mechanical.display'),
+    /icon: 'palette' as const/,
+    'the DisplayManager tab keeps the appearance glyph',
+  );
+  assert.equal(tray.includes("id: 'mechanical.appearance'"), false, 'the old appearance manager id is gone');
   for (const id of SECONDARY) {
     assert.match(managerLine(tray, id), /group: 'secondary' as const/, `${id} is a secondary manager`);
   }

@@ -1,0 +1,98 @@
+/* The mechanical DisplayManager (left manager strip).
+ *
+ * One manager, two pages: the reused Appearances body and the reused Scenes
+ * body. Every rule is scoped to the mechanical application domain, so shared
+ * tray, palette and concept classes keep their existing behaviour elsewhere.
+ * The strip stays readable in the narrow tray: tab labels ellipsize, long
+ * content scrolls with the manager panel, and keyboard focus stays visible. */
+
+:root[data-domain="mechanical"] .sw-display-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  min-height: 26px;
+  border-bottom: 1px solid var(--line);
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__tab[aria-selected="true"] {
+  background: var(--panel);
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__tab:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__panel {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The shipped Materials body styles itself under `.concept-tray--default`
+ * `.concept-tray__body`; this manager supplies those two ancestors and only
+ * neutralises the concept tray column geometry so the panel fits the left
+ * manager. Same approach as the mechanical Task Pane drawer. */
+:root[data-domain="mechanical"] .sw-display-manager__appearance {
+  flex: 0 0 auto;
+  width: auto;
+  padding-right: 0;
+  overflow: visible;
+  border-left: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+:root[data-domain="mechanical"] .sw-display-manager__appearance .concept-tray__body {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* The reused Scenes body carries the concept tray's negative margins; inside
+ * the mechanical manager it sits flush and wraps in the available width. Both
+ * reused bodies stay inside the tray instead of pushing it wider. */
+:root[data-domain="mechanical"] .sw-display-manager .concept-scenespanel {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root[data-domain="mechanical"] .sw-display-manager .concept-materialsPanel {
+  min-width: 0;
+  max-width: 100%;
+}

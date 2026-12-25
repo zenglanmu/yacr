@@ -63,6 +63,13 @@ test('the domain tables name the reference-profile additions, and DATUMPLANE ove
   assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'bim'), false);
   assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'concept'), true);
   assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'mechanical'), true);
+  // The mechanical DisplayManager's Scenes page reuses the concept scene panel
+  // and its real SCENE commands; both profiles admit them, the others refuse.
+  assert.deepEqual(commandOwnerDomains('SCENE'), ['concept', 'mechanical']);
+  assert.equal(commandAllowedInDomain('SCENE', 'concept'), true);
+  assert.equal(commandAllowedInDomain('SCENE', 'mechanical'), true);
+  assert.equal(commandAllowedInDomain('SCENE', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('SCENE', 'bim'), false);
   // BIM's walkthrough and the concept Walk tool are the same selector.
   assert.deepEqual(commandOwnerDomains('WALK'), ['bim', 'concept']);
   // Multi-word forms resolve by their base name; a shared base stays shared.
@@ -103,12 +110,13 @@ test('OPENING is a BIM-only hosted-opening command', () => {
   }
 });
 
-test('every concept-owned selector is concept-only (WALK and REPLACECOMPONENT are the overlaps)', () => {  // The table itself is the list; iterating it means a newly appended concept
+test('every concept-owned selector is concept-only (WALK, REPLACECOMPONENT and SCENE are the overlaps)', () => {  // The table itself is the list; iterating it means a newly appended concept
   // command cannot ship without the domain gate noticing. `WALK` (BIM's
   // walkthrough and SketchUp's Walk are the same selector) and
-  // `REPLACECOMPONENT` (shared with mechanical) are the documented overlaps, so
-  // they are the only rows allowed to resolve into another profile.
-  const overlaps = new Set(['WALK', 'REPLACECOMPONENT']);
+  // `REPLACECOMPONENT` and `SCENE` (both shared with mechanical) are the
+  // documented overlaps, so they are the only rows allowed to resolve into
+  // another profile.
+  const overlaps = new Set(['WALK', 'REPLACECOMPONENT', 'SCENE']);
   const concept = DOMAIN_COMMANDS.concept;
   assert.ok(concept.size >= 20, `the concept table lost rows: ${concept.size}`);
   for (const command of concept) {
@@ -125,6 +133,11 @@ test('every concept-owned selector is concept-only (WALK and REPLACECOMPONENT ar
   assert.deepEqual(commandOwnerDomains('REPLACECOMPONENT'), ['concept', 'mechanical']);
   assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'bim'), false);
   assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'mechanical'), true);
+  assert.deepEqual(commandOwnerDomains('SCENE'), ['concept', 'mechanical']);
+  assert.equal(commandAllowedInDomain('SCENE', 'concept'), true);
+  assert.equal(commandAllowedInDomain('SCENE', 'mechanical'), true);
+  assert.equal(commandAllowedInDomain('SCENE', 'bim'), false);
+  assert.equal(commandAllowedInDomain('SCENE', 'cad2d'), false);
   // The multi-word concept selectors keep their exact key rather than being
   // split into a shared base (`CAMERA` stays shared; only `CAMERA TWO-POINT`
   // is concept-owned).

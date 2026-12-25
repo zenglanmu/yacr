@@ -43,7 +43,7 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   { id: 'drawing.symbols', titleKey: 'drawing.panel.symbols', kind: 'drawingSymbols' },
   { id: 'drawing.bom_panel', titleKey: 'drawing.panel.bom', kind: 'drawingBom' },
   { id: 'drawing.view_palette', titleKey: 'drawing.panel.view_palette', kind: 'drawingViewPalette' },
-  { id: 'mechanical.appearance', titleKey: 'mechanical.panel.appearance', kind: 'materials' },
+  { id: 'mechanical.display', titleKey: 'mechanical.manager.display', kind: 'mechanicalDisplay' },
   { id: 'mechanical.instructor', titleKey: 'mechanical.panel.instructor', kind: 'instructor' },
   // The feature-history edits and the paper-table placements are typed writes
   // with their own panels; append last so no shipped tray row moves.

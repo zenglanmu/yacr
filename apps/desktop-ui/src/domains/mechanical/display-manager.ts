@@ -1,0 +1,46 @@
+// The mechanical DisplayManager's two pages and their pure keyboard model.
+//
+// DisplayManager is one manager in the left strip with two official pages:
+// Appearances (the reused Materials body) and Scenes (the reused Scenes body).
+// The selected page is presentation state only: it is never stored, sent over
+// IPC or written to the document. The component owns the React state; this
+// module keeps the tab order, the default and the arrow/Home/End contract
+// testable without React or a host.
+
+/** The two DisplayManager pages, in strip order. */
+export type DisplayManagerTab = 'appearance' | 'scenes';
+
+/** One tab descriptor: the stable id and the catalog key of its label. */
+export interface DisplayManagerTabDescriptor {
+  readonly id: DisplayManagerTab;
+  readonly labelKey: string;
+}
+
+/** Appearance is the first page and the default. */
+export const DISPLAY_MANAGER_DEFAULT_TAB: DisplayManagerTab = 'appearance';
+
+/** The two tabs in display order. */
+export const DISPLAY_MANAGER_TABS: readonly DisplayManagerTabDescriptor[] = Object.freeze<
+  DisplayManagerTabDescriptor[]
+>([
+  { id: 'appearance', labelKey: 'mechanical.manager.appearance' },
+  { id: 'scenes', labelKey: 'concept.panel.scenes' },
+]);
+
+/**
+ * The tab one keyboard event selects, or `null` for keys the strip ignores.
+ * Left/Right wrap, Home goes first and End goes last; any other key leaves the
+ * selection alone (the tab button's native Enter/Space click still works).
+ */
+export function nextDisplayManagerTab(
+  current: DisplayManagerTab,
+  key: string,
+): DisplayManagerTab | null {
+  if (key === 'Home') return DISPLAY_MANAGER_TABS[0].id;
+  if (key === 'End') return DISPLAY_MANAGER_TABS[DISPLAY_MANAGER_TABS.length - 1].id;
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null;
+  const index = DISPLAY_MANAGER_TABS.findIndex(tab => tab.id === current);
+  if (index < 0) return null;
+  const step = key === 'ArrowRight' ? 1 : DISPLAY_MANAGER_TABS.length - 1;
+  return DISPLAY_MANAGER_TABS[(index + step) % DISPLAY_MANAGER_TABS.length].id;
+}

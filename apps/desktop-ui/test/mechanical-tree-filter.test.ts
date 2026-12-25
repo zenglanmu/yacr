@@ -244,7 +244,7 @@ test('the existing manager tabs and command entrypoints remain reachable', async
     'mechanical.configurations',
     'mechanical.mates',
     '__drawing',
-    'mechanical.appearance',
+    'mechanical.display',
   ]) {
     assert.ok(traySource.includes(`id: '${id}'`), `the ${id} manager tab is still present`);
   }

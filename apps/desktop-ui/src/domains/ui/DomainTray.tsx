@@ -121,7 +121,7 @@ export function DomainTray({ side }: DomainTrayProps) {
   const domain = currentDomain(status);
   const layout = useDomainUi(domain);
   // Mechanical design shows one manager at a time (design tree / properties /
-  // configurations / mates / drawing / appearance tabs), not a stack of thirteen
+  // configurations / display / mates / drawing tabs), not a stack of thirteen
   // collapsible sections. The selected manager is chrome-local session state in
   // a shared store: the design tree's feature edit switches it to the
   // PropertyManager. The panel data and its body are the same registered ones
@@ -247,7 +247,7 @@ export function DomainTray({ side }: DomainTrayProps) {
       { id: 'mechanical.tree', labelKey: 'mechanical.manager.feature', icon: 'view' as const, group: 'primary' as const },
       { id: 'mechanical.properties', labelKey: 'mechanical.manager.property', icon: 'properties' as const, group: 'primary' as const },
       { id: 'mechanical.configurations', labelKey: 'mechanical.manager.configuration', icon: 'layers' as const, group: 'primary' as const },
-      { id: 'mechanical.appearance', labelKey: 'mechanical.manager.appearance', icon: 'palette' as const, group: 'primary' as const },
+      { id: 'mechanical.display', labelKey: 'mechanical.manager.display', icon: 'palette' as const, group: 'primary' as const },
       { id: 'mechanical.mates', labelKey: 'assembly.panel.mates', icon: 'align' as const, group: 'secondary' as const },
       { id: '__drawing', labelKey: 'drawing.panel.sheets', icon: 'drawing' as const, group: 'secondary' as const },
     ].filter(entry => {

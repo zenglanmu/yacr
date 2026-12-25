@@ -288,11 +288,11 @@ test('a manager chosen during the tool is never overridden at the end', () => {
     toolKey: 'draw.line',
     manager: 'mechanical.tree',
   });
-  const manual = next(start.state, { toolKey: 'draw.line', manager: 'mechanical.appearance' });
+  const manual = next(start.state, { toolKey: 'draw.line', manager: 'mechanical.display' });
   assert.equal(manual.selectManager, null);
   assert.equal(manual.state.overridden, true);
 
-  const end = next(manual.state, { toolKey: null, manager: 'mechanical.appearance' });
+  const end = next(manual.state, { toolKey: null, manager: 'mechanical.display' });
   assert.equal(end.selectManager, null, 'the user manager stays selected');
   assert.deepEqual(end.state, IDLE_TOOL_MANAGER_STATE);
 
