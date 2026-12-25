@@ -3,8 +3,11 @@
 // A launcher for the existing assembly mate commands and the existing mates
 // tray action: the three rows come from `selection-quick-mates.ts`, and picking
 // one calls the shared shell (`runCommand` for `MATE COINCIDENT` /
-// `MATE PARALLEL`, `runAction` for the mates panel). There is no second
-// command, IPC channel, storage key or local mate state here.
+// `MATE PARALLEL`, `runAction` for the mates panel). After a quick mate is
+// dispatched, the official follow-up preference can show the two real
+// `MATEFLIP` / `MATE LOCKROTATION` buttons from `selection-quick-mate-options.ts`
+// beside the launcher while the same selection is still active. There is no
+// second command, IPC channel, storage key or host result read-back here.
 //
 // The control honors the `Show quick mates` persisted preference from the
 // shared context toolbar store: while it is false the component renders no
@@ -13,9 +16,9 @@
 // selection toolbar untouched.
 //
 // The menu uses the shared context-menu surface classes and placement helper.
-// Each row asks the shared shell for its real admission (`canCommand` for the
-// commands, the action's own availability for the panel action), and a
-// disabled row never dispatches.
+// Each row (and each follow-up button) asks the shared shell for its real
+// admission (`canCommand` for the commands, the action's own availability for
+// the panel action), and a disabled row never dispatches.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
@@ -26,6 +29,14 @@ import {
   SELECTION_QUICK_MATES_ENTRIES,
   quickMateEntryEnabled,
 } from './selection-quick-mates.ts';
+import {
+  nextQuickMateFollowUp,
+  quickMateFollowUps,
+  quickMateKindOfCommand,
+  quickMateSelectionIdentity,
+} from './selection-quick-mate-options.ts';
+import type { QuickMateFollowUpState } from './selection-quick-mate-options.ts';
+import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
 import {
   contextToolbarSnapshot,
   subscribeContextToolbar,
@@ -42,6 +53,10 @@ interface PlacedMenu {
   readonly top: number;
 }
 
+function selectShowFlipAlignmentLockRotation(): boolean {
+  return contextToolbarSnapshot().showFlipAlignmentLockRotation;
+}
+
 export function SelectionQuickMates() {
   const { t } = useI18n();
   const shell = useShell();
@@ -50,8 +65,16 @@ export function SelectionQuickMates() {
     contextToolbarSnapshot,
     contextToolbarSnapshot,
   );
+  const showFlipAlignmentLockRotation = useSyncExternalStore(
+    subscribeContextToolbar,
+    selectShowFlipAlignmentLockRotation,
+    selectShowFlipAlignmentLockRotation,
+  );
+  const selection = (shell.status?.selection ?? null) as BreadcrumbSelectionSlice | null;
+  const selectionIdentity = quickMateSelectionIdentity(selection);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const [placed, setPlaced] = useState<PlacedMenu | null>(null);
+  const [lastQuickMate, setLastQuickMate] = useState<QuickMateFollowUpState | null>(null);
   const rootRef = useRef<HTMLSpanElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -60,8 +83,21 @@ export function SelectionQuickMates() {
     if (!showQuickMates) {
       setAnchor(null);
       setPlaced(null);
+      setLastQuickMate(null);
     }
   }, [showQuickMates]);
+
+  // Turning the follow-up preference off clears any recorded quick mate so
+  // toggling it back on never resurrects stale buttons.
+  useEffect(() => {
+    if (!showFlipAlignmentLockRotation) setLastQuickMate(null);
+  }, [showFlipAlignmentLockRotation]);
+
+  // A changed or empty selection clears the follow-up state. The render gate
+  // below re-validates against the live identity before painting as well.
+  useEffect(() => {
+    setLastQuickMate(previous => nextQuickMateFollowUp(previous, selectionIdentity, null));
+  }, [selectionIdentity]);
 
   useLayoutEffect(() => {
     if (anchor === null) {
@@ -114,6 +150,9 @@ export function SelectionQuickMates() {
   };
 
   const label = t(QUICK_MATES_LABEL_KEY);
+  const followUp = showFlipAlignmentLockRotation
+    ? nextQuickMateFollowUp(lastQuickMate, selectionIdentity, null)
+    : null;
 
   // Every hook above runs before this bailout, so toggling the preference never
   // changes the hook order. While hidden this renders no button or menu.
@@ -141,6 +180,29 @@ export function SelectionQuickMates() {
       >
         <Icon name="align" size={16} />
       </button>
+      {followUp !== null
+        ? quickMateFollowUps(followUp.kind).map(entry => {
+            const entryLabel = t(entry.labelKey);
+            const enabled = quickMateEntryEnabled(entry, shell);
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                className="sw-breadcrumbs__tool"
+                data-quick-mate-follow-up={entry.id}
+                title={entryLabel}
+                aria-label={entryLabel}
+                aria-disabled={enabled ? undefined : 'true'}
+                onClick={() => {
+                  if (!enabled || entry.command === undefined) return;
+                  shell.runCommand(entry.command);
+                }}
+              >
+                <Icon name={entry.icon} size={16} />
+              </button>
+            );
+          })
+        : null}
       {anchor !== null && typeof document !== 'undefined' ? createPortal(
         <div
           ref={menuRef}
@@ -168,6 +230,12 @@ export function SelectionQuickMates() {
                   closeMenu();
                   if (entry.command !== undefined) shell.runCommand(entry.command);
                   else if (entry.action !== undefined) shell.runAction(entry.action);
+                  if (entry.command !== undefined && showFlipAlignmentLockRotation) {
+                    const kind = quickMateKindOfCommand(entry.command);
+                    if (kind !== null) {
+                      setLastQuickMate(previous => nextQuickMateFollowUp(previous, selectionIdentity, kind));
+                    }
+                  }
                 }}
               >
                 <span className="context-menu__label">{rowLabel}</span>

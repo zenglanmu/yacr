@@ -298,6 +298,9 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
     'checked={contextToolbar.showQuickMates}',
     'onChange={event => setShowQuickMates(event.target.checked)}',
     "t('mechanical.context_toolbar.show_quick_mates')",
+    'checked={contextToolbar.showFlipAlignmentLockRotation}',
+    'onChange={event => setShowFlipAlignmentLockRotation(event.target.checked)}',
+    "t('mechanical.context_toolbar.show_flip_alignment_lock_rotation')",
     "t('qat.label')",
     'checked={shell.toolbarVisible}',
     'disabled={shell.viewerMode}',
@@ -324,7 +327,7 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
   }
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showFlipAlignmentLockRotation\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
     'Reset to Defaults is disabled only when both Context Toolbar preferences and the QAT visibility/location are at their defaults',
   );
   assert.equal(

@@ -24,6 +24,14 @@ import {
   SELECTION_QUICK_MATES_ENTRIES,
   quickMateEntryEnabled,
 } from '../src/domains/mechanical/selection-quick-mates.ts';
+import {
+  QUICK_MATE_FLIP_ALIGNMENT_ENTRY,
+  QUICK_MATE_LOCK_ROTATION_ENTRY,
+  nextQuickMateFollowUp,
+  quickMateFollowUps,
+  quickMateKindOfCommand,
+  quickMateSelectionIdentity,
+} from '../src/domains/mechanical/selection-quick-mate-options.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -31,6 +39,7 @@ const tZh = createTranslator({ en, 'zh-CN': zh }, 'zh-CN');
 const tEn = createTranslator({ en, 'zh-CN': zh }, 'en');
 
 const MODEL = 'domains/mechanical/selection-quick-mates.ts';
+const FOLLOW_UP_MODEL = 'domains/mechanical/selection-quick-mate-options.ts';
 const COMPONENT = 'domains/mechanical/SelectionQuickMates.tsx';
 const CSS = 'domains/mechanical/mechanical-selection-quick-mates.css';
 const TOOLBAR = 'domains/mechanical/SelectionContextToolbar.tsx';
@@ -254,6 +263,110 @@ test('the button opens the shared context menu with the three real rows and shar
   assert.equal(component.split('createPortal(').length - 1, 1);
 });
 
+test('after a quick mate the follow-up model offers the two real commands in the official order', () => {
+  const parallel = quickMateFollowUps('parallel');
+  assert.deepEqual(
+    parallel.map(entry => entry.id),
+    [
+      'mechanical.selection_toolbar.flip_alignment',
+      'mechanical.selection_toolbar.lock_rotation',
+    ],
+    'Flip Alignment first, Lock Rotation second',
+  );
+  assert.deepEqual(
+    parallel.map(entry => entry.command),
+    ['MATEFLIP', 'MATE LOCKROTATION'],
+  );
+  assert.deepEqual(
+    parallel.map(entry => entry.icon),
+    ['align', 'lock'],
+    'the follow-up icons are existing icon names',
+  );
+  assert.deepEqual(
+    parallel.map(entry => entry.labelKey),
+    [
+      'mechanical.context_toolbar.flip_alignment',
+      'mechanical.context_toolbar.lock_rotation',
+    ],
+  );
+  assert.deepEqual(
+    quickMateFollowUps('coincident').map(entry => entry.id),
+    ['mechanical.selection_toolbar.lock_rotation'],
+    'a coincident quick mate has no alignment to flip',
+  );
+  assert.equal(QUICK_MATE_FLIP_ALIGNMENT_ENTRY.command, 'MATEFLIP');
+  assert.equal(QUICK_MATE_LOCK_ROTATION_ENTRY.command, 'MATE LOCKROTATION');
+  assert.equal(quickMateKindOfCommand('MATE COINCIDENT'), 'coincident');
+  assert.equal(quickMateKindOfCommand('MATE PARALLEL'), 'parallel');
+  assert.equal(quickMateKindOfCommand('MAKE INDEPENDENT'), null);
+
+  const calls = [];
+  const shell = {
+    canCommand(command) {
+      calls.push(command);
+      return command === 'MATE LOCKROTATION';
+    },
+  };
+  assert.equal(quickMateEntryEnabled(QUICK_MATE_FLIP_ALIGNMENT_ENTRY, shell), false);
+  assert.equal(quickMateEntryEnabled(QUICK_MATE_LOCK_ROTATION_ENTRY, shell), true);
+  assert.deepEqual(calls, ['MATEFLIP', 'MATE LOCKROTATION']);
+
+  for (const entry of [...parallel, ...quickMateFollowUps('coincident')]) {
+    for (const t of [tZh, tEn]) {
+      assert.ok(t(entry.labelKey).length > 0);
+      assert.notEqual(t(entry.labelKey), entry.labelKey, `${entry.id} label resolves`);
+    }
+  }
+  assert.deepEqual(
+    nextQuickMateFollowUp(null, 'AcDbLine\u00007', 'parallel'),
+    { kind: 'parallel', selectionIdentity: 'AcDbLine\u00007' },
+  );
+  assert.equal(
+    nextQuickMateFollowUp({ kind: 'parallel', selectionIdentity: 'AcDbLine\u00007' }, 'AcDbCircle\u00007', null),
+    null,
+    'a changed selection clears the follow-up',
+  );
+  assert.equal(
+    quickMateSelectionIdentity({ count: 1, rows: [{ key: 'id', value: '7' }, { key: 'type', value: 'AcDbLine' }] }),
+    'AcDbLine\u00007',
+  );
+});
+
+test('the follow-up buttons honor the preference, selection identity and shared shell admission', async () => {
+  const component = stripComments(await readModule(COMPONENT));
+  const followUpModel = stripComments(await readModule(FOLLOW_UP_MODEL));
+  assert.ok(component.includes("from './selection-quick-mate-options.ts';"));
+  assert.ok(component.includes('selectShowFlipAlignmentLockRotation'));
+  assert.ok(component.includes('const showFlipAlignmentLockRotation = useSyncExternalStore('));
+  assert.ok(component.includes('const selection = (shell.status?.selection ?? null) as BreadcrumbSelectionSlice | null;'));
+  assert.ok(component.includes('const selectionIdentity = quickMateSelectionIdentity(selection);'));
+  assert.ok(component.includes('const followUp = showFlipAlignmentLockRotation'));
+  assert.ok(component.includes('? nextQuickMateFollowUp(lastQuickMate, selectionIdentity, null)'));
+  assert.ok(component.includes('quickMateFollowUps(followUp.kind)'));
+  assert.ok(component.includes('data-quick-mate-follow-up={entry.id}'));
+  assert.ok(component.includes('if (!enabled || entry.command === undefined) return;'));
+  assert.equal(
+    component.split('shell.runCommand(').length - 1,
+    2,
+    'the menu rows and the follow-ups each dispatch through the one shared funnel',
+  );
+  assert.ok(component.includes('if (entry.command !== undefined && showFlipAlignmentLockRotation) {'));
+  assert.ok(component.includes('setLastQuickMate(previous => nextQuickMateFollowUp(previous, selectionIdentity, kind));'));
+  assert.ok(component.includes('if (!showFlipAlignmentLockRotation) setLastQuickMate(null);'));
+  assert.ok(component.includes('setLastQuickMate(previous => nextQuickMateFollowUp(previous, selectionIdentity, null));'));
+  assert.ok(component.includes('}, [selectionIdentity]);'));
+  assert.ok(component.includes('setLastQuickMate(null);'), 'hiding the toolbar or preference clears the follow-up state');
+  assert.equal(component.includes(' disabled='), false, 'disabled follow-ups use aria-disabled and never dispatch');
+  assert.ok(component.includes('if (!showQuickMates) return null;'));
+  assert.ok(component.includes('SELECTION_QUICK_MATES_ENTRIES.map'));
+  for (const banned of [
+    '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest',
+    'invoke(', 'cad_',
+  ]) {
+    assert.equal(followUpModel.includes(banned), false, `the follow-up model must not add ${banned}`);
+  }
+});
+
 test('the component adds no command, IPC, storage or network path and reuses existing labels/icons', async () => {
   const component = stripComments(await readModule(COMPONENT));
   const model = stripComments(await readModule(MODEL));
@@ -296,10 +409,13 @@ test('the new label exists in both catalogs with the requested copy', () => {
     assert.deepEqual(
       Object.keys(catalog).filter(name => name.startsWith('mechanical.context_toolbar.')).sort(),
       [
+        'mechanical.context_toolbar.flip_alignment',
+        'mechanical.context_toolbar.lock_rotation',
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.quick_mates',
         'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_flip_alignment_lock_rotation',
         'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',
@@ -337,6 +453,7 @@ test('the stylesheet is mechanical-scoped, self-contained and keeps the wrapper 
 test('the new files and this suite stay within the code-file size gate', async () => {
   for (const [name, text] of [
     ['selection-quick-mates.ts', await readModule(MODEL)],
+    ['selection-quick-mate-options.ts', await readModule(FOLLOW_UP_MODEL)],
     ['SelectionQuickMates.tsx', await readModule(COMPONENT)],
     ['mechanical-selection-quick-mates.css', await readModule(CSS)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],

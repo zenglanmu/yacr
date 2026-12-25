@@ -19,7 +19,9 @@
 //     right-click menu and More menu, "Show quick configurations", which hides
 //     only the selection toolbar's real Quick Configurations control, "Show
 //     quick mates", which hides only the selection toolbar's real Quick Mates
-//     control, and "Show in shortcut menu", which shows or hides the same
+//     control, "Show flip alignment and lock rotation after quick mates", which
+//     hides only the Quick Mates follow-up buttons, and "Show in shortcut
+//     menu", which shows or hides the same
 //     selection toolbar at the top of the CAD shortcut menu; plus
 //     the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that reads
 //     `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
@@ -29,7 +31,7 @@
 //     `qat-location-store`, which moves the same QAT strip between the title
 //     row and the left side of the mechanical CommandManager. The page also
 //     offers the partial official "Reset to Defaults": it restores
-//     all four Context Toolbar preferences (`resetContextToolbar`) and, only while
+//     all five Context Toolbar preferences (`resetContextToolbar`) and, only while
 //     the Quick Access Toolbar is hidden, dispatches the same `TOOLBAR`
 //     command the checkbox uses; the QAT placement returns to its default
 //     (`menuBar`). It never fabricates resets for unsupported options. The
@@ -80,6 +82,7 @@ import type { RibbonCommandBrowserEntry } from './ribbon-command-browser.ts';
 import {
   contextToolbarSnapshot,
   resetContextToolbar,
+  setShowFlipAlignmentLockRotation,
   setShowOnSelection,
   setShowInShortcutMenu,
   setShowQuickConfigurations,
@@ -194,6 +197,7 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
   const toolbarsAtDefaults = contextToolbar.showOnSelection
     && contextToolbar.showQuickConfigurations
     && contextToolbar.showQuickMates
+    && contextToolbar.showFlipAlignmentLockRotation
     && contextToolbar.showInShortcutMenu
     && shell.toolbarVisible
     && qatLocation.location === 'menuBar';
@@ -429,6 +433,14 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                     onChange={event => setShowQuickMates(event.target.checked)}
                   />
                   <span>{t('mechanical.context_toolbar.show_quick_mates')}</span>
+                </label>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={contextToolbar.showFlipAlignmentLockRotation}
+                    onChange={event => setShowFlipAlignmentLockRotation(event.target.checked)}
+                  />
+                  <span>{t('mechanical.context_toolbar.show_flip_alignment_lock_rotation')}</span>
                 </label>
                 <label className="cm-customize__check">
                   <input

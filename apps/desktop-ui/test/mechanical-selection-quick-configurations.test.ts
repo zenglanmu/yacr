@@ -332,10 +332,13 @@ test('the new label exists in both catalogs with the requested copy', () => {
     assert.deepEqual(
       Object.keys(catalog).filter(name => name.startsWith('mechanical.context_toolbar.')).sort(),
       [
+        'mechanical.context_toolbar.flip_alignment',
+        'mechanical.context_toolbar.lock_rotation',
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.quick_mates',
         'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_flip_alignment_lock_rotation',
         'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',

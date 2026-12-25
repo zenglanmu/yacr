@@ -2,7 +2,7 @@
 //
 // One persisted preference store is the single source for both context
 // toolbars and the CommandManager Customize dialog's Context Toolbar section.
-// It remembers the four booleans under one versioned localStorage key; the
+// It remembers the five booleans under one versioned localStorage key; the
 // storage-level contract (hydration, reset, failures, restart) is covered in
 // `context-toolbar-persist.test.ts`.
 // The store is imported and executed here; the TSX wiring, the dialog wiring
@@ -15,6 +15,7 @@ import { readCatalog, readModule } from './helpers.ts';
 import {
   contextToolbarSnapshot,
   resetContextToolbar,
+  setShowFlipAlignmentLockRotation,
   setShowInShortcutMenu,
   setShowOnSelection,
   setShowQuickConfigurations,
@@ -72,13 +73,13 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   const initial = contextToolbarSnapshot();
   assert.deepEqual(
     initial,
-    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
+    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true, showFlipAlignmentLockRotation: true },
     'the default shows both context toolbars, the quick configurations and quick mates controls and the shortcut-menu toolbar',
   );
   assert.deepEqual(
     Object.keys(initial),
-    ['showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu', 'showQuickMates'],
-    'the snapshot is exactly four booleans',
+    ['showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu', 'showQuickMates', 'showFlipAlignmentLockRotation'],
+    'the snapshot is exactly five booleans',
   );
   assert.equal(Object.isFrozen(initial), true, 'the default snapshot is frozen');
   assert.equal(contextToolbarSnapshot(), initial, 'the snapshot reference is stable');
@@ -139,19 +140,31 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   setShowQuickMates(true);
   assert.equal(calls, 8, 'restoring the quick mates control publishes once');
 
+  setShowFlipAlignmentLockRotation(false);
+  assert.equal(calls, 9, 'hiding the quick-mate follow-ups publishes once');
+  assert.equal(contextToolbarSnapshot().showFlipAlignmentLockRotation, false);
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'it is independent of show on selection');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'it is independent of quick configurations');
+  assert.equal(contextToolbarSnapshot().showQuickMates, true, 'it is independent of the quick mates control');
+  assert.equal(contextToolbarSnapshot().showInShortcutMenu, true, 'it is independent of the shortcut-menu toolbar');
+  setShowFlipAlignmentLockRotation(false);
+  assert.equal(calls, 9, 'repeating the follow-up preference publishes nothing');
+  setShowFlipAlignmentLockRotation(true);
+  assert.equal(calls, 10, 'restoring the follow-up buttons publishes once');
+
   setShowInShortcutMenu(false);
-  assert.equal(calls, 9, 'hiding the shortcut-menu toolbar publishes once');
+  assert.equal(calls, 11, 'hiding the shortcut-menu toolbar publishes once');
   assert.equal(contextToolbarSnapshot().showInShortcutMenu, false);
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'it is independent of show on selection');
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'it is independent of quick configurations');
   setShowInShortcutMenu(false);
-  assert.equal(calls, 9, 'repeating the shortcut-menu preference publishes nothing');
+  assert.equal(calls, 11, 'repeating the shortcut-menu preference publishes nothing');
   setShowInShortcutMenu(true);
-  assert.equal(calls, 10, 'restoring the shortcut-menu toolbar publishes once');
+  assert.equal(calls, 12, 'restoring the shortcut-menu toolbar publishes once');
 
   unsubscribe();
   setShowOnSelection(false);
-  assert.equal(calls, 10, 'an unsubscribed listener is never called');
+  assert.equal(calls, 12, 'an unsubscribed listener is never called');
 
   let resetCalls = 0;
   const second = subscribeContextToolbar(() => { resetCalls += 1; });
@@ -160,6 +173,7 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
   assert.equal(contextToolbarSnapshot().showInShortcutMenu, true, 'reset restores the shortcut-menu preference');
   assert.equal(contextToolbarSnapshot().showQuickMates, true, 'reset restores the quick mates preference');
+  assert.equal(contextToolbarSnapshot().showFlipAlignmentLockRotation, true, 'reset restores the follow-up preference');
   assert.equal(resetCalls, 1, 'reset from false publishes once');
   resetContextToolbar();
   assert.equal(resetCalls, 1, 'reset at the default publishes nothing');
@@ -168,12 +182,15 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(resetCalls, 2, 'hiding quick configurations publishes once');
   setShowOnSelection(false);
   assert.equal(resetCalls, 3, 'hiding the toolbars publishes once');
+  setShowFlipAlignmentLockRotation(false);
+  assert.equal(resetCalls, 4, 'hiding the follow-up buttons publishes once');
   resetContextToolbar();
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'reset restores show on selection');
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'reset restores quick configurations');
-  assert.equal(resetCalls, 4, 'reset from both non-defaults publishes once');
+  assert.equal(contextToolbarSnapshot().showFlipAlignmentLockRotation, true, 'reset restores the follow-up preference');
+  assert.equal(resetCalls, 5, 'reset from the non-defaults publishes once');
   resetContextToolbar();
-  assert.equal(resetCalls, 4, 'reset at both defaults publishes nothing');
+  assert.equal(resetCalls, 5, 'reset at the defaults publishes nothing');
   second();
 });
 
@@ -185,6 +202,7 @@ test('the store touches only its single versioned storage key and no DOM, IPC, c
     'setShowOnSelection',
     'setShowQuickConfigurations',
     'setShowQuickMates',
+    'setShowFlipAlignmentLockRotation',
     'resetContextToolbar',
     'ContextToolbarSnapshot',
     'setShowInShortcutMenu',
@@ -219,6 +237,7 @@ test('the store touches only its single versioned storage key and no DOM, IPC, c
   assert.match(store, /showQuickConfigurations:\s*boolean/);
   assert.match(store, /showInShortcutMenu:\s*boolean/);
   assert.match(store, /showQuickMates:\s*boolean/);
+  assert.match(store, /showFlipAlignmentLockRotation:\s*boolean/);
   assert.equal(/\b(t|invoke)\s*\(/.test(store), false, 'the store does not translate or call out');
 });
 
@@ -344,6 +363,10 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
   assert.ok(source.includes('setShowOnSelection,'));
   assert.ok(source.includes('setShowQuickConfigurations,'), 'the second Context Toolbar checkbox writes the store');
   assert.ok(source.includes('setShowQuickMates,'), 'the quick mates Context Toolbar checkbox writes the store');
+  assert.ok(
+    source.includes('setShowFlipAlignmentLockRotation,'),
+    'the quick-mate follow-up Context Toolbar checkbox writes the store',
+  );
   assert.ok(source.includes('setShowInShortcutMenu,'), 'the third Context Toolbar checkbox writes the store');
   assert.ok(source.includes('resetContextToolbar,'), 'the Toolbars reset reuses the store reset');
   assert.match(
@@ -371,6 +394,12 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
     source.includes('onChange={event => setShowQuickMates(event.target.checked)}'),
     'the quick mates checkbox writes the checked value to the same store',
   );
+  assert.ok(source.includes("t('mechanical.context_toolbar.show_flip_alignment_lock_rotation')"));
+  assert.ok(source.includes('checked={contextToolbar.showFlipAlignmentLockRotation}'));
+  assert.ok(
+    source.includes('onChange={event => setShowFlipAlignmentLockRotation(event.target.checked)}'),
+    'the quick-mate follow-up checkbox writes the checked value to the same store',
+  );
   assert.ok(source.includes("t('mechanical.context_toolbar.show_in_shortcut_menu')"));
   assert.ok(source.includes('checked={contextToolbar.showInShortcutMenu}'));
   assert.ok(
@@ -379,8 +408,8 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
   );
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
-    'Reset to Defaults is disabled only when all four Context Toolbar preferences and the QAT visibility/location are at their defaults',
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showFlipAlignmentLockRotation\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    'Reset to Defaults is disabled only when all five Context Toolbar preferences and the QAT visibility/location are at their defaults',
   );
   assert.ok(
     source.includes('resetContextToolbar();'),
@@ -404,6 +433,11 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
     source.split("t('mechanical.context_toolbar.show_quick_mates')").length - 1,
     1,
     'exactly one show-quick-mates option',
+  );
+  assert.equal(
+    source.split("t('mechanical.context_toolbar.show_flip_alignment_lock_rotation')").length - 1,
+    1,
+    'exactly one show-flip-alignment-and-lock-rotation option',
   );
   assert.equal(
     source.split("t('mechanical.context_toolbar.show_in_shortcut_menu')").length - 1,
@@ -459,6 +493,12 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
   assert.equal(en['mechanical.context_toolbar.quick_mates'], 'Quick Mates');
   assert.equal(zh['mechanical.context_toolbar.show_quick_mates'], '显示快速配合');
   assert.equal(en['mechanical.context_toolbar.show_quick_mates'], 'Show quick mates');
+  assert.equal(zh['mechanical.context_toolbar.show_flip_alignment_lock_rotation'], '快速配合后显示翻转对齐和锁定旋转');
+  assert.equal(en['mechanical.context_toolbar.show_flip_alignment_lock_rotation'], 'Show flip alignment and lock rotation after quick mates');
+  assert.equal(zh['mechanical.context_toolbar.flip_alignment'], '翻转对齐');
+  assert.equal(en['mechanical.context_toolbar.flip_alignment'], 'Flip Alignment');
+  assert.equal(zh['mechanical.context_toolbar.lock_rotation'], '锁定旋转');
+  assert.equal(en['mechanical.context_toolbar.lock_rotation'], 'Lock Rotation');
   assert.equal(zh['mechanical.context_toolbar.show_in_shortcut_menu'], '在快捷菜单中显示');
   assert.equal(en['mechanical.context_toolbar.show_in_shortcut_menu'], 'Show in shortcut menu');
 
@@ -466,10 +506,13 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
     assert.deepEqual(
       Object.keys(catalog).filter(name => name.startsWith('mechanical.context_toolbar.')).sort(),
       [
+        'mechanical.context_toolbar.flip_alignment',
+        'mechanical.context_toolbar.lock_rotation',
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.quick_mates',
         'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_flip_alignment_lock_rotation',
         'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',
@@ -483,6 +526,9 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
       'show_on_selection',
       'show_quick_configurations',
       'show_quick_mates',
+      'show_flip_alignment_lock_rotation',
+      'flip_alignment',
+      'lock_rotation',
       'quick_configurations',
       'quick_mates',
     ]) {
@@ -531,6 +577,14 @@ test('SelectionQuickMates honors showQuickMates and keeps its hook order', async
   assert.ok(
     source.includes('const { showQuickMates } = useSyncExternalStore('),
     'the control reads the quick mates preference',
+  );
+  assert.ok(
+    source.includes('selectShowFlipAlignmentLockRotation'),
+    'the control subscribes to the follow-up preference through the shared store',
+  );
+  assert.ok(
+    source.includes('quickMateFollowUps(followUp.kind)'),
+    'the follow-up buttons come from the shared quick-mate options model',
   );
   assert.ok(
     source.includes('if (!showQuickMates) {'),

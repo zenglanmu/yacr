@@ -2,34 +2,39 @@
 //
 // The mechanical context toolbars (the selection toolbar beside the
 // breadcrumbs and the selected FeatureManager row's floating toolbar) honor
-// four real preferences: the reference's `Show on selection` option decides
+// five real preferences: the reference's `Show on selection` option decides
 // whether those toolbars are shown while an object/feature is selected,
 // `Show quick configurations` decides whether the selection toolbar shows its
 // Quick Configurations control (and menu), `Show in shortcut menu` decides
 // whether the same selection toolbar appears at the top of the CAD shortcut
-// menu, and `Show quick mates` decides whether the selection toolbar shows its
-// Quick Mates control (and menu). The CommandManager Customize dialog reads and
-// writes all four through its `Context Toolbar` section.
+// menu, `Show quick mates` decides whether the selection toolbar shows its
+// Quick Mates control (and menu), and
+// `Show flip alignment and lock rotation after quick mates` decides whether
+// the Quick Mates control shows the Flip Alignment and Lock Rotation follow-up
+// buttons after a quick mate is dispatched. The CommandManager Customize dialog
+// reads and writes all five through its `Context Toolbar` section.
 //
 // This is presentation state only: not a document property, not a command and
 // never sent over IPC. It is remembered in one versioned `localStorage` entry
 // (`yacr.mechanical.contextToolbar`, JSON
 // `{version:1,showOnSelection:boolean,showQuickConfigurations:boolean,
-// showInShortcutMenu:boolean,showQuickMates:boolean}`) so a
-// restart restores all four choices, mirroring the other mechanical preferences
+// showInShortcutMenu:boolean,showQuickMates:boolean,
+// showFlipAlignmentLockRotation:boolean}`) so a
+// restart restores all five choices, mirroring the other mechanical preferences
 // (Task Pane pin, DisplayManager page, ...). No other key or browser storage
 // is touched.
 //
 // The module hydrates that key safely at load: absent or blocked storage, bad
 // JSON, another version, a non-object payload, a missing/unknown-typed field
-// all fall back to the defaults (`true`/`true`/`true`/`true`) without writing or
-// removing storage; unknown extra fields are ignored. A v1 payload written
-// before `showInShortcutMenu` or `showQuickMates` existed is accepted and each
-// missing field defaults to `true` (backward compatible); a present but
-// non-boolean value or any other missing/bad field rejects the whole payload.
-// A real change writes the single versioned entry for all four current values;
+// all fall back to the defaults (`true`/`true`/`true`/`true`/`true`) without
+// writing or removing storage; unknown extra fields are ignored. A v1 payload
+// written before `showInShortcutMenu`, `showQuickMates` or
+// `showFlipAlignmentLockRotation` existed is accepted and each missing field
+// defaults to `true` (backward compatible); a present but non-boolean value or
+// any other missing/bad field rejects the whole payload.
+// A real change writes the single versioned entry for all five current values;
 // a repeated or invalid value is a no-op that writes nothing.
-// `resetContextToolbar` restores all four defaults and removes the key even
+// `resetContextToolbar` restores all five defaults and removes the key even
 // when the in-memory state is
 // already at the defaults (a stale entry is cleaned), notifying subscribers
 // only on a real change. Every storage access (the property read, getItem,
@@ -70,6 +75,8 @@ export interface ContextToolbarSnapshot {
   readonly showInShortcutMenu: boolean;
   /** Whether the selection toolbar shows the Quick Mates control (default true). */
   readonly showQuickMates: boolean;
+  /** Whether the Quick Mates control shows its Flip Alignment and Lock Rotation follow-ups after a quick mate (default true). */
+  readonly showFlipAlignmentLockRotation: boolean;
 }
 
 const DEFAULT_SNAPSHOT: ContextToolbarSnapshot = Object.freeze({
@@ -77,6 +84,7 @@ const DEFAULT_SNAPSHOT: ContextToolbarSnapshot = Object.freeze({
   showQuickConfigurations: true,
   showInShortcutMenu: true,
   showQuickMates: true,
+  showFlipAlignmentLockRotation: true,
 });
 
 let snapshot: ContextToolbarSnapshot = DEFAULT_SNAPSHOT;
@@ -106,10 +114,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * Returns `null` when the payload is absent, unreadable, another version, not
  * an object, or a required preference is missing or not a boolean (the store
- * then keeps the defaults and never writes back). `showInShortcutMenu` and
- * `showQuickMates` are the backward-compatible extensions: a v1 payload from
- * before either existed defaults the missing field to `true`, while a present
- * non-boolean value rejects the whole payload. Unknown extra fields are ignored.
+ * then keeps the defaults and never writes back). `showInShortcutMenu`,
+ * `showQuickMates` and `showFlipAlignmentLockRotation` are the
+ * backward-compatible extensions: a v1 payload from before one existed defaults
+ * the missing field to `true`, while a present non-boolean value rejects the
+ * whole payload. Unknown extra fields are ignored.
  */
 export function parseContextToolbarStorage(raw: unknown): ContextToolbarSnapshot | null {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_RAW_LENGTH) return null;
@@ -128,7 +137,17 @@ export function parseContextToolbarStorage(raw: unknown): ContextToolbarSnapshot
   if (typeof showInShortcutMenu !== 'boolean') return null;
   const showQuickMates = parsed.showQuickMates === undefined ? true : parsed.showQuickMates;
   if (typeof showQuickMates !== 'boolean') return null;
-  return Object.freeze({ showOnSelection, showQuickConfigurations, showInShortcutMenu, showQuickMates });
+  const showFlipAlignmentLockRotation = parsed.showFlipAlignmentLockRotation === undefined
+    ? true
+    : parsed.showFlipAlignmentLockRotation;
+  if (typeof showFlipAlignmentLockRotation !== 'boolean') return null;
+  return Object.freeze({
+    showOnSelection,
+    showQuickConfigurations,
+    showInShortcutMenu,
+    showQuickMates,
+    showFlipAlignmentLockRotation,
+  });
 }
 
 function readStored(storage: ContextToolbarStorage | null): ContextToolbarSnapshot | null {
@@ -140,7 +159,7 @@ function readStored(storage: ContextToolbarStorage | null): ContextToolbarSnapsh
   }
 }
 
-/** Serialize only the version and the four real preferences. */
+/** Serialize only the version and the five real preferences. */
 function serialize(state: ContextToolbarSnapshot): string {
   return JSON.stringify({
     version: CONTEXT_TOOLBAR_STORAGE_VERSION,
@@ -148,6 +167,7 @@ function serialize(state: ContextToolbarSnapshot): string {
     showQuickConfigurations: state.showQuickConfigurations,
     showInShortcutMenu: state.showInShortcutMenu,
     showQuickMates: state.showQuickMates,
+    showFlipAlignmentLockRotation: state.showFlipAlignmentLockRotation,
   });
 }
 
@@ -187,6 +207,7 @@ export function hydrateContextToolbar(): void {
     && next.showQuickConfigurations === snapshot.showQuickConfigurations
     && next.showInShortcutMenu === snapshot.showInShortcutMenu
     && next.showQuickMates === snapshot.showQuickMates
+    && next.showFlipAlignmentLockRotation === snapshot.showFlipAlignmentLockRotation
   ) return;
   publish(next);
 }
@@ -251,9 +272,9 @@ export function setShowQuickConfigurations(showQuickConfigurations: boolean): vo
  *
  * The Customize dialog's `Show in shortcut menu` checkbox sets the state from
  * its checked value. Repeating the current state or passing a non-boolean value
- * is a no-op that publishes and writes nothing. A real change writes all four
+ * is a no-op that publishes and writes nothing. A real change writes all five
  * current preferences under the single versioned key, preserving the other
- * three.
+ * four.
  * Hiding it leaves the selection toolbar beside the breadcrumbs, the
  * FeatureManager floating toolbar, the shortcut menu's own items and the
  * breadcrumbs trail untouched. A blocked or full storage keeps the in-memory
@@ -272,9 +293,9 @@ export function setShowInShortcutMenu(showInShortcutMenu: boolean): void {
  *
  * The Customize dialog's `Show quick mates` checkbox sets the state from its
  * checked value. Repeating the current state or passing a non-boolean value is
- * a no-op that publishes and writes nothing. A real change writes all four
+ * a no-op that publishes and writes nothing. A real change writes all five
  * current preferences under the single versioned key, preserving the other
- * three. Hiding it leaves the rest of the selection toolbar intact. A blocked
+ * four. Hiding it leaves the rest of the selection toolbar intact. A blocked
  * or full storage keeps the in-memory change.
  */
 export function setShowQuickMates(showQuickMates: boolean): void {
@@ -286,7 +307,27 @@ export function setShowQuickMates(showQuickMates: boolean): void {
 }
 
 /**
- * Restore all four defaults (`true`) and remove the stored entry.
+ * Show or hide the Quick Mates control's Flip Alignment and Lock Rotation
+ * follow-up buttons after a quick mate.
+ *
+ * The Customize dialog's `Show flip alignment and lock rotation after quick
+ * mates` checkbox sets the state from its checked value. Repeating the current
+ * state or passing a non-boolean value is a no-op that publishes and writes
+ * nothing. A real change writes all five current preferences under the single
+ * versioned key, preserving the other four. Hiding the follow-ups leaves the
+ * Quick Mates control, its menu and the rest of the selection toolbar intact.
+ * A blocked or full storage keeps the in-memory change.
+ */
+export function setShowFlipAlignmentLockRotation(showFlipAlignmentLockRotation: boolean): void {
+  if (typeof showFlipAlignmentLockRotation !== 'boolean') return;
+  if (snapshot.showFlipAlignmentLockRotation === showFlipAlignmentLockRotation) return;
+  const next: ContextToolbarSnapshot = { ...snapshot, showFlipAlignmentLockRotation };
+  persist(next);
+  publish(next);
+}
+
+/**
+ * Restore all five defaults (`true`) and remove the stored entry.
  *
  * Cleaning happens even when the in-memory state is already at the defaults
  * (stale entries are removed); listeners are notified only when a preference
@@ -299,6 +340,7 @@ export function resetContextToolbar(): void {
     && snapshot.showQuickConfigurations === DEFAULT_SNAPSHOT.showQuickConfigurations
     && snapshot.showInShortcutMenu === DEFAULT_SNAPSHOT.showInShortcutMenu
     && snapshot.showQuickMates === DEFAULT_SNAPSHOT.showQuickMates
+    && snapshot.showFlipAlignmentLockRotation === DEFAULT_SNAPSHOT.showFlipAlignmentLockRotation
   ) return;
   snapshot = DEFAULT_SNAPSHOT;
   for (const listener of [...LISTENERS]) listener();

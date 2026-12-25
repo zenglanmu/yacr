@@ -217,6 +217,10 @@ test('the Toolbars tab moves the Context Toolbar section and adds the real Quick
   assert.ok(toolbarsPage.includes('checked={contextToolbar.showQuickMates}'));
   assert.ok(toolbarsPage.includes('onChange={event => setShowQuickMates(event.target.checked)}'));
   assert.ok(source.includes('setShowQuickMates,'), 'the dialog imports the real quick mates setter');
+  assert.ok(toolbarsPage.includes("t('mechanical.context_toolbar.show_flip_alignment_lock_rotation')"));
+  assert.ok(toolbarsPage.includes('checked={contextToolbar.showFlipAlignmentLockRotation}'));
+  assert.ok(toolbarsPage.includes('onChange={event => setShowFlipAlignmentLockRotation(event.target.checked)}'));
+  assert.ok(source.includes('setShowFlipAlignmentLockRotation,'), 'the dialog imports the real quick-mate follow-up setter');
   assert.ok(toolbarsPage.includes("t('qat.label')"), 'the section reuses the existing Quick Access Toolbar label');
   assert.ok(toolbarsPage.includes('checked={shell.toolbarVisible}'));
   assert.ok(toolbarsPage.includes('disabled={shell.viewerMode}'));
@@ -302,7 +306,7 @@ test('the Toolbars tab adds a real partial Reset to Defaults wired to the three 
   );
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showFlipAlignmentLockRotation\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
     'disabled is derived from both real context toolbar preferences and the QAT visibility/location state',
   );
   const resetBody = between(

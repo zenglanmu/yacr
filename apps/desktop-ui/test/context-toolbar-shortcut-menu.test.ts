@@ -188,11 +188,15 @@ test('the Toolbars checkbox writes the new preference and Reset restores it', as
   assert.ok(source.includes('onChange={event => setShowQuickMates(event.target.checked)}'));
   assert.ok(source.includes("t('mechanical.context_toolbar.show_quick_mates')"));
   assert.ok(source.includes("t('mechanical.context_toolbar.show_in_shortcut_menu')"));
+  assert.ok(source.includes('setShowFlipAlignmentLockRotation,'));
+  assert.ok(source.includes('checked={contextToolbar.showFlipAlignmentLockRotation}'));
+  assert.ok(source.includes('onChange={event => setShowFlipAlignmentLockRotation(event.target.checked)}'));
+  assert.ok(source.includes("t('mechanical.context_toolbar.show_flip_alignment_lock_rotation')"));
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showFlipAlignmentLockRotation\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
   );
-  assert.ok(source.includes('resetContextToolbar();'), 'Reset still calls the one store reset that restores all four');
+  assert.ok(source.includes('resetContextToolbar();'), 'Reset still calls the one store reset that restores all five');
 });
 
 test('both catalogs carry the new label with the requested copy', async () => {
@@ -205,10 +209,13 @@ test('both catalogs carry the new label with the requested copy', async () => {
     assert.deepEqual(
       Object.keys(catalog).filter(name => name.startsWith('mechanical.context_toolbar.')).sort(),
       [
+        'mechanical.context_toolbar.flip_alignment',
+        'mechanical.context_toolbar.lock_rotation',
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.quick_mates',
         'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_flip_alignment_lock_rotation',
         'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',
