@@ -59,6 +59,14 @@ function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
+// Comments may explain which real actions the rows toggle; only shipped code
+// references are what the no-command/no-IPC/no-storage constraint covers.
+function stripComments(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+}
+
 test('the Task Pane row is checked while the pane is expanded', () => {
   const item = row(TASK_PANE_ID);
   assert.equal(mechanicalMenuChecked(item), true, 'expanded rail is a checked row');
@@ -223,6 +231,7 @@ test('the shared renderer reads the mechanical resolver into role and aria-check
 
 test('the resolver and the two rows add no command, IPC, storage or React import', async () => {
   const helper = await readModule(MENU_STATE);
+  const code = stripComments(helper);
   for (const token of [
     'invoke(',
     'queueCadCommand',
@@ -240,13 +249,13 @@ test('the resolver and the two rows add no command, IPC, storage or React import
     'SHELL_ACTIONS',
     'dispatch',
   ]) {
-    assert.equal(helper.includes(token), false, `menu-state must not reference ${token}`);
+    assert.equal(code.includes(token), false, `menu-state code must not reference ${token}`);
   }
-  assert.ok(helper.includes('taskPaneUiSnapshot()'));
-  assert.ok(helper.includes('ribbonDisplaySnapshot()'));
-  assert.ok(helper.includes("item.id === 'mechanical.menu.task_pane'"));
-  assert.ok(helper.includes("item.id === 'mechanical.menu.command_manager'"));
-  assert.ok(helper.includes('return undefined;'), 'other rows stay undefined');
+  assert.ok(code.includes('taskPaneUiSnapshot()'));
+  assert.ok(code.includes('ribbonDisplaySnapshot()'));
+  assert.ok(code.includes("item.id === 'mechanical.menu.task_pane'"));
+  assert.ok(code.includes("item.id === 'mechanical.menu.command_manager'"));
+  assert.ok(code.includes('return undefined;'), 'other rows stay undefined');
 
   const pane = row(TASK_PANE_ID);
   const commandManager = row(COMMAND_MANAGER_ID);
