@@ -17,9 +17,10 @@
 //     context toolbar on selection" (`context-toolbar-store`), which hides both
 //     mechanical context toolbars while keeping breadcrumbs, tree selection,
 //     right-click menu and More menu, "Show quick configurations", which hides
-//     only the selection toolbar's real Quick Configurations control, and
-//     "Show in shortcut menu", which shows or hides the same selection toolbar
-//     at the top of the CAD shortcut menu; plus
+//     only the selection toolbar's real Quick Configurations control, "Show
+//     quick mates", which hides only the selection toolbar's real Quick Mates
+//     control, and "Show in shortcut menu", which shows or hides the same
+//     selection toolbar at the top of the CAD shortcut menu; plus
 //     the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that reads
 //     `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
 //     `-TOOLBAR HIDE` command pair, exactly like the QAT customize menu. The
@@ -28,7 +29,7 @@
 //     `qat-location-store`, which moves the same QAT strip between the title
 //     row and the left side of the mechanical CommandManager. The page also
 //     offers the partial official "Reset to Defaults": it restores
-//     all three Context Toolbar preferences (`resetContextToolbar`) and, only while
+//     all four Context Toolbar preferences (`resetContextToolbar`) and, only while
 //     the Quick Access Toolbar is hidden, dispatches the same `TOOLBAR`
 //     command the checkbox uses; the QAT placement returns to its default
 //     (`menuBar`). It never fabricates resets for unsupported options. The
@@ -82,6 +83,7 @@ import {
   setShowOnSelection,
   setShowInShortcutMenu,
   setShowQuickConfigurations,
+  setShowQuickMates,
   subscribeContextToolbar,
 } from '../mechanical/context-toolbar-store.ts';
 import {
@@ -191,6 +193,7 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
   // placement returns to the title/menu row default.
   const toolbarsAtDefaults = contextToolbar.showOnSelection
     && contextToolbar.showQuickConfigurations
+    && contextToolbar.showQuickMates
     && contextToolbar.showInShortcutMenu
     && shell.toolbarVisible
     && qatLocation.location === 'menuBar';
@@ -418,6 +421,14 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                     onChange={event => setShowQuickConfigurations(event.target.checked)}
                   />
                   <span>{t('mechanical.context_toolbar.show_quick_configurations')}</span>
+                </label>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={contextToolbar.showQuickMates}
+                    onChange={event => setShowQuickMates(event.target.checked)}
+                  />
+                  <span>{t('mechanical.context_toolbar.show_quick_mates')}</span>
                 </label>
                 <label className="cm-customize__check">
                   <input

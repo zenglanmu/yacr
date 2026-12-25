@@ -24,18 +24,20 @@ const STORE = 'domains/mechanical/context-toolbar-store.ts';
 const SELECTION_TOOLBAR = 'domains/mechanical/SelectionContextToolbar.tsx';
 const FEATURE_TOOLBAR = 'domains/mechanical/FeatureContextToolbar.tsx';
 const QUICK_CONFIG = 'domains/mechanical/SelectionQuickConfigurations.tsx';
+const QUICK_MATES = 'domains/mechanical/SelectionQuickMates.tsx';
 const BREADCRUMBS = 'domains/mechanical/SelectionBreadcrumbs.tsx';
-const DEFAULT = { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true };
+const DEFAULT = { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true };
 
 beforeEach(() => setContextToolbarStorageForTests(null));
 afterEach(() => setContextToolbarStorageForTests(null));
 
-function stored(showOnSelection, showQuickConfigurations, showInShortcutMenu = true) {
+function stored(showOnSelection, showQuickConfigurations, showInShortcutMenu = true, showQuickMates = true) {
   return JSON.stringify({
     version: CONTEXT_TOOLBAR_STORAGE_VERSION,
     showOnSelection,
     showQuickConfigurations,
     showInShortcutMenu,
+    showQuickMates,
   });
 }
 
@@ -93,7 +95,7 @@ test('a foreign write of the context toolbar key publishes a real change and nev
   assert.equal(calls, 1, 'a different persisted state publishes once');
   assert.deepEqual(
     contextToolbarSnapshot(),
-    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false },
+    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false, showQuickMates: true },
   );
   assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
   assert.equal(storage.writes, 0, 're-hydrating a foreign write never writes back');
@@ -120,7 +122,7 @@ test('clearing the stored context toolbar key re-hydrates to the defaults withou
   setContextToolbarStorageForTests(storage);
   assert.deepEqual(
     contextToolbarSnapshot(),
-    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true },
+    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true, showQuickMates: true },
     'the stored preferences are restored first',
   );
   let calls = 0;
@@ -253,7 +255,7 @@ test('Workspace mounts the sync once and unconditionally; it adds no window list
 });
 
 test('the existing toolbar consumers keep their store subscriptions and add no storage listener', async () => {
-  for (const name of [SELECTION_TOOLBAR, FEATURE_TOOLBAR, QUICK_CONFIG]) {
+  for (const name of [SELECTION_TOOLBAR, FEATURE_TOOLBAR, QUICK_CONFIG, QUICK_MATES]) {
     const source = stripComments(await readModule(name));
     assert.ok(
       source.includes('subscribeContextToolbar'),
@@ -313,6 +315,7 @@ test('the sync component keeps the store as the only storage owner and adds no c
 test('the storage-sync suite and touched modules stay within the file-size gate', async () => {
   const files = [
     ['ContextToolbarStorageSync.tsx', await readModule(SYNC)],
+    ['SelectionQuickMates.tsx', await readModule(QUICK_MATES)],
     ['Workspace.tsx', await readModule(WORKSPACE)],
     ['context-toolbar-store.ts', await readModule(STORE)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],

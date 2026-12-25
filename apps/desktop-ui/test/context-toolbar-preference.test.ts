@@ -2,7 +2,7 @@
 //
 // One persisted preference store is the single source for both context
 // toolbars and the CommandManager Customize dialog's Context Toolbar section.
-// It remembers the three booleans under one versioned localStorage key; the
+// It remembers the four booleans under one versioned localStorage key; the
 // storage-level contract (hydration, reset, failures, restart) is covered in
 // `context-toolbar-persist.test.ts`.
 // The store is imported and executed here; the TSX wiring, the dialog wiring
@@ -18,6 +18,7 @@ import {
   setShowInShortcutMenu,
   setShowOnSelection,
   setShowQuickConfigurations,
+  setShowQuickMates,
   subscribeContextToolbar,
 } from '../src/domains/mechanical/context-toolbar-store.ts';
 
@@ -35,6 +36,9 @@ const SELECTION_CSS = 'domains/mechanical/selection-breadcrumbs.css';
 const QUICK_CONFIGURATIONS = 'domains/mechanical/SelectionQuickConfigurations.tsx';
 const QUICK_CONFIGURATIONS_MODEL = 'domains/mechanical/selection-quick-configurations.ts';
 const QUICK_CONFIGURATIONS_CSS = 'domains/mechanical/mechanical-selection-quick-configurations.css';
+const QUICK_MATES = 'domains/mechanical/SelectionQuickMates.tsx';
+const QUICK_MATES_MODEL = 'domains/mechanical/selection-quick-mates.ts';
+const QUICK_MATES_CSS = 'domains/mechanical/mechanical-selection-quick-mates.css';
 const FEATURE_CSS = 'domains/mechanical/mechanical-manager.css';
 const DIALOG_CSS = 'domains/ui/commandmanager-customize.css';
 const SYNC = 'domains/mechanical/ContextToolbarStorageSync.tsx';
@@ -68,13 +72,13 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   const initial = contextToolbarSnapshot();
   assert.deepEqual(
     initial,
-    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true },
-    'the default shows both context toolbars, the quick configurations control and the shortcut-menu toolbar',
+    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
+    'the default shows both context toolbars, the quick configurations and quick mates controls and the shortcut-menu toolbar',
   );
   assert.deepEqual(
     Object.keys(initial),
-    ['showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu'],
-    'the snapshot is exactly three booleans',
+    ['showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu', 'showQuickMates'],
+    'the snapshot is exactly four booleans',
   );
   assert.equal(Object.isFrozen(initial), true, 'the default snapshot is frozen');
   assert.equal(contextToolbarSnapshot(), initial, 'the snapshot reference is stable');
@@ -124,19 +128,30 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'the two preferences stay independent');
 
+  setShowQuickMates(false);
+  assert.equal(calls, 7, 'hiding quick mates publishes once');
+  assert.equal(contextToolbarSnapshot().showQuickMates, false);
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'it is independent of show on selection');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'it is independent of quick configurations');
+  assert.equal(contextToolbarSnapshot().showInShortcutMenu, true, 'it is independent of the shortcut-menu toolbar');
+  setShowQuickMates(false);
+  assert.equal(calls, 7, 'repeating the quick mates preference publishes nothing');
+  setShowQuickMates(true);
+  assert.equal(calls, 8, 'restoring the quick mates control publishes once');
+
   setShowInShortcutMenu(false);
-  assert.equal(calls, 7, 'hiding the shortcut-menu toolbar publishes once');
+  assert.equal(calls, 9, 'hiding the shortcut-menu toolbar publishes once');
   assert.equal(contextToolbarSnapshot().showInShortcutMenu, false);
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'it is independent of show on selection');
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'it is independent of quick configurations');
   setShowInShortcutMenu(false);
-  assert.equal(calls, 7, 'repeating the shortcut-menu preference publishes nothing');
+  assert.equal(calls, 9, 'repeating the shortcut-menu preference publishes nothing');
   setShowInShortcutMenu(true);
-  assert.equal(calls, 8, 'restoring the shortcut-menu toolbar publishes once');
+  assert.equal(calls, 10, 'restoring the shortcut-menu toolbar publishes once');
 
   unsubscribe();
   setShowOnSelection(false);
-  assert.equal(calls, 8, 'an unsubscribed listener is never called');
+  assert.equal(calls, 10, 'an unsubscribed listener is never called');
 
   let resetCalls = 0;
   const second = subscribeContextToolbar(() => { resetCalls += 1; });
@@ -144,6 +159,7 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'reset returns to the default');
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
   assert.equal(contextToolbarSnapshot().showInShortcutMenu, true, 'reset restores the shortcut-menu preference');
+  assert.equal(contextToolbarSnapshot().showQuickMates, true, 'reset restores the quick mates preference');
   assert.equal(resetCalls, 1, 'reset from false publishes once');
   resetContextToolbar();
   assert.equal(resetCalls, 1, 'reset at the default publishes nothing');
@@ -168,6 +184,7 @@ test('the store touches only its single versioned storage key and no DOM, IPC, c
     'subscribeContextToolbar',
     'setShowOnSelection',
     'setShowQuickConfigurations',
+    'setShowQuickMates',
     'resetContextToolbar',
     'ContextToolbarSnapshot',
     'setShowInShortcutMenu',
@@ -201,6 +218,7 @@ test('the store touches only its single versioned storage key and no DOM, IPC, c
   assert.match(store, /showOnSelection:\s*boolean/);
   assert.match(store, /showQuickConfigurations:\s*boolean/);
   assert.match(store, /showInShortcutMenu:\s*boolean/);
+  assert.match(store, /showQuickMates:\s*boolean/);
   assert.equal(/\b(t|invoke)\s*\(/.test(store), false, 'the store does not translate or call out');
 });
 
@@ -325,6 +343,7 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
   assert.ok(source.includes('subscribeContextToolbar,'));
   assert.ok(source.includes('setShowOnSelection,'));
   assert.ok(source.includes('setShowQuickConfigurations,'), 'the second Context Toolbar checkbox writes the store');
+  assert.ok(source.includes('setShowQuickMates,'), 'the quick mates Context Toolbar checkbox writes the store');
   assert.ok(source.includes('setShowInShortcutMenu,'), 'the third Context Toolbar checkbox writes the store');
   assert.ok(source.includes('resetContextToolbar,'), 'the Toolbars reset reuses the store reset');
   assert.match(
@@ -346,6 +365,12 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
     source.includes('onChange={event => setShowQuickConfigurations(event.target.checked)}'),
     'the quick configurations checkbox writes the checked value to the same store',
   );
+  assert.ok(source.includes("t('mechanical.context_toolbar.show_quick_mates')"));
+  assert.ok(source.includes('checked={contextToolbar.showQuickMates}'));
+  assert.ok(
+    source.includes('onChange={event => setShowQuickMates(event.target.checked)}'),
+    'the quick mates checkbox writes the checked value to the same store',
+  );
   assert.ok(source.includes("t('mechanical.context_toolbar.show_in_shortcut_menu')"));
   assert.ok(source.includes('checked={contextToolbar.showInShortcutMenu}'));
   assert.ok(
@@ -354,8 +379,8 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
   );
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
-    'Reset to Defaults is disabled only when all three Context Toolbar preferences and the QAT visibility/location are at their defaults',
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showQuickMates\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    'Reset to Defaults is disabled only when all four Context Toolbar preferences and the QAT visibility/location are at their defaults',
   );
   assert.ok(
     source.includes('resetContextToolbar();'),
@@ -374,6 +399,11 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
     source.split("t('mechanical.context_toolbar.show_quick_configurations')").length - 1,
     1,
     'exactly one show-quick-configurations option',
+  );
+  assert.equal(
+    source.split("t('mechanical.context_toolbar.show_quick_mates')").length - 1,
+    1,
+    'exactly one show-quick-mates option',
   );
   assert.equal(
     source.split("t('mechanical.context_toolbar.show_in_shortcut_menu')").length - 1,
@@ -425,6 +455,10 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
   assert.equal(en['mechanical.context_toolbar.show_on_selection'], 'Show context toolbar on selection');
   assert.equal(zh['mechanical.context_toolbar.show_quick_configurations'], '显示快速配置');
   assert.equal(en['mechanical.context_toolbar.show_quick_configurations'], 'Show quick configurations');
+  assert.equal(zh['mechanical.context_toolbar.quick_mates'], '快速配合');
+  assert.equal(en['mechanical.context_toolbar.quick_mates'], 'Quick Mates');
+  assert.equal(zh['mechanical.context_toolbar.show_quick_mates'], '显示快速配合');
+  assert.equal(en['mechanical.context_toolbar.show_quick_mates'], 'Show quick mates');
   assert.equal(zh['mechanical.context_toolbar.show_in_shortcut_menu'], '在快捷菜单中显示');
   assert.equal(en['mechanical.context_toolbar.show_in_shortcut_menu'], 'Show in shortcut menu');
 
@@ -434,19 +468,23 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
       [
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
+        'mechanical.context_toolbar.quick_mates',
         'mechanical.context_toolbar.section',
         'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',
+        'mechanical.context_toolbar.show_quick_mates',
       ],
-      'quick configurations options are the real entries; no quick mates or other fabricated options were added',
+      'the quick configurations and quick mates options are the real entries; no other fabricated options were added',
     );
     for (const name of [
       'section',
       'show_in_shortcut_menu',
       'show_on_selection',
       'show_quick_configurations',
+      'show_quick_mates',
       'quick_configurations',
+      'quick_mates',
     ]) {
       const value = catalog[`mechanical.context_toolbar.${name}`];
       assert.equal(typeof value, 'string');
@@ -482,6 +520,29 @@ test('SelectionQuickConfigurations honors showQuickConfigurations and keeps its 
   );
 });
 
+test('SelectionQuickMates honors showQuickMates and keeps its hook order', async () => {
+  const source = await readModule(QUICK_MATES);
+  assert.ok(source.includes("from './context-toolbar-store.ts';"));
+  assert.match(
+    source,
+    /useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,?\s*\)/,
+    'reads the shared session store with a stable default snapshot',
+  );
+  assert.ok(
+    source.includes('const { showQuickMates } = useSyncExternalStore('),
+    'the control reads the quick mates preference',
+  );
+  assert.ok(
+    source.includes('if (!showQuickMates) {'),
+    'the hidden branch closes any open menu',
+  );
+  assert.ok(source.includes('if (!showQuickMates) return null;'), 'hidden means no button or menu');
+  const gateAt = source.indexOf('if (!showQuickMates) return null;');
+  assert.ok(gateAt > source.indexOf('useEffect('), 'the menu-closing effect runs before the bailout');
+  assert.ok(gateAt > source.lastIndexOf('useLayoutEffect('), 'the layout effect hook runs before the bailout');
+  assert.ok(gateAt > source.lastIndexOf('useEffect('), 'every effect hook runs before the bailout');
+});
+
 test('the touched modules add no command, IPC or network path; only the store persists its key', async () => {
   const store = stripComments(await readModule(STORE));
   const selectionToolbar = stripComments(await readModule(SELECTION_TOOLBAR));
@@ -489,6 +550,8 @@ test('the touched modules add no command, IPC or network path; only the store pe
   const dialog = stripComments(await readModule(DIALOG));
   const selectionModel = stripComments(await readModule(SELECTION_MODEL));
   const quickConfigurations = stripComments(await readModule(QUICK_CONFIGURATIONS));
+  const quickMates = stripComments(await readModule(QUICK_MATES));
+  const quickMatesModel = stripComments(await readModule(QUICK_MATES_MODEL));
   const sync = stripComments(await readModule(SYNC));
   const workspace = stripComments(await readModule(WORKSPACE));
   const gate = stripComments(await readModule(GATE));
@@ -502,6 +565,8 @@ test('the touched modules add no command, IPC or network path; only the store pe
     ['CommandManagerCustomizeDialog', dialog],
     ['selection-context-toolbar', selectionModel],
     ['SelectionQuickConfigurations', quickConfigurations],
+    ['SelectionQuickMates', quickMates],
+    ['selection-quick-mates', quickMatesModel],
     ['ContextToolbarStorageSync', sync],
     ['Workspace', workspace],
     ['selection-toolbar-gate', gate],
@@ -576,6 +641,17 @@ test('the touched modules add no command, IPC or network path; only the store pe
   assert.equal(quickConfigurations.split('invoke(').length - 1, 1);
   assert.ok(quickConfigurations.includes('shell.runCommand(command)'));
   assert.ok(quickConfigurations.includes('shell.canCommand(item.command)'));
+  // Quick Mates dispatches the two existing mate commands and the existing
+  // mates panel action, with no host read, storage or new command vocabulary.
+  assert.deepEqual(
+    [...quickMatesModel.matchAll(/command:\s*'([^']+)'/g)].map(match => match[1]).sort(),
+    ['MATE COINCIDENT', 'MATE PARALLEL'],
+  );
+  assert.ok(quickMatesModel.includes('action: SHELL_ACTIONS.assemblyMates'));
+  assert.equal(quickMates.includes('invoke('), false, 'quick mates performs no host read');
+  assert.ok(quickMates.includes('shell.runCommand(entry.command)'));
+  assert.ok(quickMates.includes('shell.runAction(entry.action)'));
+  assert.ok(quickMates.includes('shell.canCommand(entry.command)'));
   assert.ok(!selectionToolbar.includes('PARAM_LIST_COMMAND'));
 });
 
@@ -606,6 +682,15 @@ test('the touched stylesheets stay mechanical-scoped and the files stay under 10
   assert.ok(dialogCss.includes(':root[data-domain="mechanical"] .cm-customize__section'));
   assert.ok(dialogCss.includes(':root[data-domain="mechanical"] .cm-customize__check'));
 
+  const quickMatesSelectors = selectorsOf(await readModule(QUICK_MATES_CSS));
+  assert.ok(quickMatesSelectors.length > 0);
+  for (const selector of quickMatesSelectors) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith(':root[data-domain="mechanical"]'), `unscoped selector: ${part.trim()}`);
+      assert.ok(part.includes('.sw-breadcrumbs'), `not a breadcrumb selector: ${part.trim()}`);
+    }
+  }
+
   const files = [
     ['context-toolbar-store.ts', await readModule(STORE)],
     ['SelectionContextToolbar.tsx', await readModule(SELECTION_TOOLBAR)],
@@ -619,6 +704,9 @@ test('the touched stylesheets stay mechanical-scoped and the files stay under 10
     ['SelectionQuickConfigurations.tsx', await readModule(QUICK_CONFIGURATIONS)],
     ['selection-quick-configurations.ts', await readModule(QUICK_CONFIGURATIONS_MODEL)],
     ['mechanical-selection-quick-configurations.css', await readModule(QUICK_CONFIGURATIONS_CSS)],
+    ['SelectionQuickMates.tsx', await readModule(QUICK_MATES)],
+    ['selection-quick-mates.ts', await readModule(QUICK_MATES_MODEL)],
+    ['mechanical-selection-quick-mates.css', await readModule(QUICK_MATES_CSS)],
     ['selection-breadcrumbs.css', await readModule(SELECTION_CSS)],
     ['mechanical-manager.css', await readModule(FEATURE_CSS)],
     ['commandmanager-customize.css', await readModule(DIALOG_CSS)],

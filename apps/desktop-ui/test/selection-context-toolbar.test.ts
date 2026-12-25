@@ -420,6 +420,14 @@ test('the component renders only when active and dispatches through the shared s
     component.indexOf('<SelectionQuickConfigurations') > component.indexOf('SELECTION_CONTEXT_TOOLBAR_ENTRIES.map'),
     'the new control follows the seven entries',
   );
+  assert.ok(
+    component.includes("import { SelectionQuickMates } from './SelectionQuickMates.tsx';"),
+  );
+  assert.equal(component.split('<SelectionQuickMates').length - 1, 1);
+  assert.ok(
+    component.indexOf('<SelectionQuickMates') > component.indexOf('<SelectionQuickConfigurations'),
+    'the quick mates control follows the quick configurations control',
+  );
   // Real commands/actions, not a local execution flag.
   assert.ok(component.includes('if (entry.command !== undefined) shell.runCommand(entry.command);'));
   assert.ok(component.includes('else if (entry.action !== undefined) shell.runAction(entry.action);'));
@@ -619,6 +627,9 @@ test('the new files stay within the code-file size gate', async () => {
     'domains/mechanical/SelectionQuickConfigurations.tsx',
     'domains/mechanical/selection-quick-configurations.ts',
     'domains/mechanical/mechanical-selection-quick-configurations.css',
+    'domains/mechanical/SelectionQuickMates.tsx',
+    'domains/mechanical/selection-quick-mates.ts',
+    'domains/mechanical/mechanical-selection-quick-mates.css',
   ]) {
     const source = await readModule(name);
     assert.ok(physicalLines(source) <= 1000, `${name} exceeds 1000 lines`);

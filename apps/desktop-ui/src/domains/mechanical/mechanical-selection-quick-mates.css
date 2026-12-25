@@ -1,0 +1,17 @@
+/* Quick Mates control beside the selection context toolbar.
+ *
+ * Mechanical-profile only. The wrapper stays pointer-transparent so presses
+ * outside the button still reach the CAD surface; the button reuses the shared
+ * breadcrumb toolbar geometry. The popup itself uses the shared context-menu
+ * surface styles and is portalled to body. */
+:root[data-domain="mechanical"] .sw-breadcrumbs__quick-mates {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-breadcrumbs__quick-mates .sw-breadcrumbs__tool {
+  pointer-events: auto;
+}

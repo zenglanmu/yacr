@@ -4,8 +4,8 @@
 // `yacr.mechanical.contextToolbar` localStorage entry. The store's existing
 // hydration entry point re-reads that entry and publishes a new frozen snapshot
 // only when the preference really changes; every consumer (SelectionContextToolbar,
-// FeatureContextToolbar, SelectionQuickConfigurations and the Customize Toolbar
-// dialog) is already subscribed to that store.
+// FeatureContextToolbar, SelectionQuickConfigurations, SelectionQuickMates and
+// the Customize Toolbar dialog) is already subscribed to that store.
 //
 // The storage listener is mounted-only: it is registered once for the mounted
 // lifetime and removed on unmount. It is never gated on a selection, the expanded

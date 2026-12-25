@@ -1,14 +1,16 @@
 // Mechanical context toolbar preference persistence.
 //
-// All three preferences (`showOnSelection`, `showQuickConfigurations`,
-// `showInShortcutMenu`) live in one versioned localStorage key
+// All four preferences (`showOnSelection`, `showQuickConfigurations`,
+// `showInShortcutMenu`, `showQuickMates`) live in one versioned localStorage key
 // (`yacr.mechanical.contextToolbar` v1
-// `{version, showOnSelection, showQuickConfigurations, showInShortcutMenu}`).
+// `{version, showOnSelection, showQuickConfigurations, showInShortcutMenu,
+// showQuickMates}`).
 // Real changes write only that key and preserve the other preferences; repeated
 // or invalid values write nothing. Hydration is safe for absent/blocked
 // storage, bad JSON, a wrong version, a non-object payload, a missing required
-// field or a wrong-typed field (all fall back to true/true/true), accepts a legacy v1
-// payload missing `showInShortcutMenu` with that field defaulting to true,
+// field or a wrong-typed field (all fall back to true/true/true/true), accepts a
+// legacy v1 payload missing `showInShortcutMenu` or `showQuickMates` with each
+// missing field defaulting to true,
 // ignores unknown extra fields, never writes or removes storage and notifies
 // only on a real change. Reset removes the key
 // even when already at the defaults and notifies only on a real change. Every
@@ -30,6 +32,7 @@ import {
   setShowInShortcutMenu,
   setShowOnSelection,
   setShowQuickConfigurations,
+  setShowQuickMates,
   subscribeContextToolbar,
 } from '../src/domains/mechanical/context-toolbar-store.ts';
 
@@ -97,11 +100,17 @@ function replaceLocalStorage(descriptor) {
   };
 }
 
-const valid = (showOnSelection, showQuickConfigurations, showInShortcutMenu = true) => JSON.stringify({
+const valid = (
+  showOnSelection,
+  showQuickConfigurations,
+  showInShortcutMenu = true,
+  showQuickMates = true,
+) => JSON.stringify({
   version: CONTEXT_TOOLBAR_STORAGE_VERSION,
   showOnSelection,
   showQuickConfigurations,
   showInShortcutMenu,
+  showQuickMates,
 });
 
 test('a real change writes only the single versioned key and preserves the other preference', () => {
@@ -111,7 +120,7 @@ test('a real change writes only the single versioned key and preserves the other
     assert.equal(CONTEXT_TOOLBAR_STORAGE_VERSION, 1);
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true },
+      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
     );
     assert.equal(storage.writes, 0, 'the defaults write nothing');
 
@@ -125,6 +134,8 @@ test('a real change writes only the single versioned key and preserves the other
     setShowQuickConfigurations(null);
     setShowInShortcutMenu('false');
     setShowInShortcutMenu(null);
+    setShowQuickMates('false');
+    setShowQuickMates(null);
     assert.equal(storage.writes, 0, 'repeated and invalid values write nothing');
     assert.equal(calls, 0, 'repeated and invalid values publish nothing');
     assert.equal(contextToolbarSnapshot(), initial, 'a no-op keeps the same reference');
@@ -137,11 +148,12 @@ test('a real change writes only the single versioned key and preserves the other
       showOnSelection: true,
       showQuickConfigurations: false,
       showInShortcutMenu: true,
+      showQuickMates: true,
     });
     assert.deepEqual(
       Object.keys(JSON.parse(storage.entries.get(CONTEXT_TOOLBAR_STORAGE_KEY))),
-      ['version', 'showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu'],
-      'the v1 write order is version, showOnSelection, showQuickConfigurations, showInShortcutMenu',
+      ['version', 'showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu', 'showQuickMates'],
+      'the v1 write order is version, showOnSelection, showQuickConfigurations, showInShortcutMenu, showQuickMates',
     );
     assert.equal(calls, 1);
     assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
@@ -157,6 +169,7 @@ test('a real change writes only the single versioned key and preserves the other
       showOnSelection: false,
       showQuickConfigurations: false,
       showInShortcutMenu: true,
+      showQuickMates: true,
     });
     assert.equal(calls, 2);
 
@@ -168,6 +181,7 @@ test('a real change writes only the single versioned key and preserves the other
       showOnSelection: false,
       showQuickConfigurations: true,
       showInShortcutMenu: true,
+      showQuickMates: true,
     });
     assert.equal(storage.entries.get('unrelated.key'), 'keep', 'other keys are never touched');
     assert.equal(storage.removes, 0);
@@ -208,6 +222,19 @@ test('the parser accepts only a complete v1 boolean payload and ignores unknown 
     parseContextToolbarStorage(JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: 1 })),
     null,
   );
+  assert.equal(
+    parseContextToolbarStorage(JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false, showQuickMates: 'false' })),
+    null,
+    'a present but wrong-typed showQuickMates rejects the whole payload',
+  );
+  assert.equal(
+    parseContextToolbarStorage(JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false, showQuickMates: null })),
+    null,
+  );
+  assert.equal(
+    parseContextToolbarStorage(JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false, showQuickMates: 1 })),
+    null,
+  );
   assert.equal(parseContextToolbarStorage(JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false, note: 'x'.repeat(5000) })), null, 'oversized payloads are refused');
 
   const unknown = parseContextToolbarStorage(JSON.stringify({
@@ -218,34 +245,39 @@ test('the parser accepts only a complete v1 boolean payload and ignores unknown 
   }));
   assert.deepEqual(
     unknown,
-    { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: true },
-    'unknown fields are ignored and a missing legacy showInShortcutMenu defaults to true',
+    { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
+    'unknown fields are ignored and missing legacy showInShortcutMenu/showQuickMates default to true',
   );
   assert.equal(Object.isFrozen(unknown), true);
   assert.deepEqual(
     parseContextToolbarStorage(JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false })),
-    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true },
-    'a legacy v1 payload without showInShortcutMenu keeps the other two values and defaults the new one',
+    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true, showQuickMates: true },
+    'a legacy v1 payload without showInShortcutMenu/showQuickMates keeps the other two values and defaults the new ones',
   );
   assert.deepEqual(
     parseContextToolbarStorage(valid(false, false)),
-    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true },
+    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true, showQuickMates: true },
   );
   assert.deepEqual(
     parseContextToolbarStorage(valid(false, true, false)),
-    { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: false },
-    'the three values restore independently',
+    { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: false, showQuickMates: true },
+    'the four values restore independently',
+  );
+  assert.deepEqual(
+    parseContextToolbarStorage(valid(false, true, false, false)),
+    { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: false, showQuickMates: false },
+    'showQuickMates restores independently of the other three',
   );
   assert.deepEqual(
     parseContextToolbarStorage(valid(true, true)),
-    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true },
+    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
   );
 });
 
 test('hydration falls back to defaults without writing or removing storage and notifies only on change', () => {
   const storage = memoryStorage();
   withInjected(storage, () => {
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true });
     assert.equal(storage.writes + storage.removes, 0, 'an absent key writes and removes nothing');
     assert.ok(storage.gets >= 1, 'injection hydration reads the key once and writes nothing');
 
@@ -264,19 +296,19 @@ test('hydration falls back to defaults without writing or removing storage and n
 
     storage.entries.set(CONTEXT_TOOLBAR_STORAGE_KEY, '{bad json');
     hydrateContextToolbar();
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true }, 'bad JSON defaults');
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true }, 'bad JSON defaults');
     assert.equal(calls, 2, 'a real hydration change notifies once');
     assert.equal(storage.writes, writes, 'hydration does not write');
     assert.equal(storage.removes, removes, 'hydration does not remove');
 
     storage.entries.set(CONTEXT_TOOLBAR_STORAGE_KEY, JSON.stringify({ version: 2, showOnSelection: false, showQuickConfigurations: false }));
     hydrateContextToolbar();
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true }, 'wrong version defaults');
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true }, 'wrong version defaults');
     assert.equal(calls, 2, 'a hydration that keeps the default publishes nothing');
 
     storage.entries.set(CONTEXT_TOOLBAR_STORAGE_KEY, valid(false, true));
     hydrateContextToolbar();
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: true }, 'valid persisted state restores');
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true }, 'valid persisted state restores');
     assert.equal(calls, 3);
     assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
     assert.equal(storage.writes, writes, 'valid hydration does not write');
@@ -300,7 +332,7 @@ test('another window writing or clearing the key re-hydrates without writing bac
     hydrateContextToolbar();
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: true },
+      { showOnSelection: false, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
       'a foreign write restores the persisted pair',
     );
     assert.equal(calls, 1, 'the foreign change publishes once');
@@ -314,7 +346,7 @@ test('another window writing or clearing the key re-hydrates without writing bac
     hydrateContextToolbar();
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true },
+      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
       'a clear returns both preferences to the defaults',
     );
     assert.equal(calls, 2, 'the clear publishes once');
@@ -325,15 +357,16 @@ test('another window writing or clearing the key re-hydrates without writing bac
   });
 });
 
-test('storage is injected/reloaded and a restart restores all three persisted preferences', () => {
+test('storage is injected/reloaded and a restart restores all four persisted preferences', () => {
   const storage = memoryStorage();
   withInjected(storage, () => {
     setShowOnSelection(false);
     setShowQuickConfigurations(false);
     setShowInShortcutMenu(false);
+    setShowQuickMates(false);
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false },
+      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false, showQuickMates: false },
     );
 
     let calls = 0;
@@ -341,8 +374,8 @@ test('storage is injected/reloaded and a restart restores all three persisted pr
     reloadContextToolbarForTests();
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false },
-      'a reload/restart restores the persisted triple',
+      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false, showQuickMates: false },
+      'a reload/restart restores the persisted quadruple',
     );
     assert.equal(calls, 1, 'reload notifies only because the default snapshot really changed');
     assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
@@ -356,13 +389,13 @@ test('storage is injected/reloaded and a restart restores all three persisted pr
     setContextToolbarStorageForTests(storage);
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false },
+      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false, showQuickMates: false },
     );
     unsubscribe();
   });
 });
 
-test('showInShortcutMenu changes independently, persists all three values and restores by reset', () => {
+test('showInShortcutMenu changes independently, persists all four values and restores by reset', () => {
   const storage = memoryStorage();
   withInjected(storage, () => {
     let calls = 0;
@@ -372,7 +405,7 @@ test('showInShortcutMenu changes independently, persists all three values and re
     assert.equal(calls, 1);
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: false },
+      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: false, showQuickMates: true },
       'the shortcut-menu preference changes alone',
     );
     assert.equal(storage.writes, 1);
@@ -381,6 +414,7 @@ test('showInShortcutMenu changes independently, persists all three values and re
       showOnSelection: true,
       showQuickConfigurations: true,
       showInShortcutMenu: false,
+      showQuickMates: true,
     });
 
     setShowInShortcutMenu(false);
@@ -394,6 +428,7 @@ test('showInShortcutMenu changes independently, persists all three values and re
       showOnSelection: false,
       showQuickConfigurations: true,
       showInShortcutMenu: false,
+      showQuickMates: true,
     }, 'a change to another preference preserves the hidden shortcut-menu preference');
 
     // A legacy payload (no showInShortcutMenu) restores the old two values and
@@ -407,7 +442,7 @@ test('showInShortcutMenu changes independently, persists all three values and re
     assert.equal(calls, 3);
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true },
+      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true, showQuickMates: true },
       'a legacy persisted payload defaults only the new preference',
     );
     assert.equal(storage.writes, writes, 'legacy hydration writes nothing back');
@@ -415,8 +450,73 @@ test('showInShortcutMenu changes independently, persists all three values and re
     resetContextToolbar();
     assert.deepEqual(
       contextToolbarSnapshot(),
-      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true },
+      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
       'reset restores the third preference to true too',
+    );
+    assert.equal(calls, 4);
+    assert.equal(storage.entries.has(CONTEXT_TOOLBAR_STORAGE_KEY), false);
+    unsubscribe();
+  });
+});
+
+test('showQuickMates changes independently, persists all four values and legacy payloads default it to true', () => {
+  const storage = memoryStorage();
+  withInjected(storage, () => {
+    let calls = 0;
+    const unsubscribe = subscribeContextToolbar(() => { calls += 1; });
+
+    setShowQuickMates(false);
+    assert.equal(calls, 1);
+    assert.deepEqual(
+      contextToolbarSnapshot(),
+      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: false },
+      'the quick mates preference changes alone',
+    );
+    assert.equal(storage.writes, 1);
+    assert.deepEqual(JSON.parse(storage.entries.get(CONTEXT_TOOLBAR_STORAGE_KEY)), {
+      version: 1,
+      showOnSelection: true,
+      showQuickConfigurations: true,
+      showInShortcutMenu: true,
+      showQuickMates: false,
+    });
+
+    setShowQuickMates(false);
+    assert.equal(calls, 1, 'repeating false writes and publishes nothing');
+    assert.equal(storage.writes, 1);
+
+    setShowOnSelection(false);
+    assert.equal(calls, 2);
+    assert.equal(contextToolbarSnapshot().showQuickMates, false, 'another preference preserves the hidden quick mates control');
+    assert.deepEqual(JSON.parse(storage.entries.get(CONTEXT_TOOLBAR_STORAGE_KEY)), {
+      version: 1,
+      showOnSelection: false,
+      showQuickConfigurations: true,
+      showInShortcutMenu: true,
+      showQuickMates: false,
+    });
+
+    // A legacy payload from before showQuickMates existed restores the other
+    // three values and defaults the missing one to true without writing back.
+    const writes = storage.writes;
+    storage.entries.set(
+      CONTEXT_TOOLBAR_STORAGE_KEY,
+      JSON.stringify({ version: 1, showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false }),
+    );
+    hydrateContextToolbar();
+    assert.equal(calls, 3);
+    assert.deepEqual(
+      contextToolbarSnapshot(),
+      { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false, showQuickMates: true },
+      'a legacy persisted payload defaults only the new quick mates preference',
+    );
+    assert.equal(storage.writes, writes, 'legacy hydration writes nothing back');
+
+    resetContextToolbar();
+    assert.deepEqual(
+      contextToolbarSnapshot(),
+      { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true },
+      'reset restores the quick mates preference to true too',
     );
     assert.equal(calls, 4);
     assert.equal(storage.entries.has(CONTEXT_TOOLBAR_STORAGE_KEY), false);
@@ -430,7 +530,7 @@ test('reset removes the key even at defaults, keeps other keys and notifies only
     'unrelated.key': 'keep',
   });
   withInjected(storage, () => {
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true });
     let calls = 0;
     const unsubscribe = subscribeContextToolbar(() => { calls += 1; });
 
@@ -446,7 +546,7 @@ test('reset removes the key even at defaults, keeps other keys and notifies only
     setShowOnSelection(false);
     assert.equal(calls, 2);
     resetContextToolbar();
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true }, 'reset restores both defaults');
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true }, 'reset restores both defaults');
     assert.equal(calls, 3, 'reset from non-defaults notifies once');
     assert.equal(storage.entries.has(CONTEXT_TOOLBAR_STORAGE_KEY), false);
     assert.equal(storage.entries.get('unrelated.key'), 'keep');
@@ -466,11 +566,11 @@ test('blocked storage, throwing getter/getItem/setItem/removeItem never throw an
   });
   try {
     setContextToolbarStorageForTests(undefined);
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true });
     assert.doesNotThrow(() => setShowOnSelection(false));
     assert.equal(contextToolbarSnapshot().showOnSelection, false, 'the in-memory change still applies');
     assert.doesNotThrow(() => resetContextToolbar());
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true });
   } finally {
     restore();
     setContextToolbarStorageForTests(null);
@@ -483,7 +583,7 @@ test('blocked storage, throwing getter/getItem/setItem/removeItem never throw an
     removeItem() {},
   };
   withInjected(blockedGet, () => {
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true });
     assert.doesNotThrow(() => setShowQuickConfigurations(false));
     assert.equal(contextToolbarSnapshot().showQuickConfigurations, false);
     assert.doesNotThrow(() => resetContextToolbar());
@@ -516,7 +616,7 @@ test('blocked storage, throwing getter/getItem/setItem/removeItem never throw an
     let calls = 0;
     const unsubscribe = subscribeContextToolbar(() => { calls += 1; });
     assert.doesNotThrow(() => resetContextToolbar());
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true, showQuickMates: true });
     assert.equal(calls, 1);
     assert.equal(blockedRemove.removes, 1);
     unsubscribe();
@@ -529,7 +629,7 @@ test('blocked storage, throwing getter/getItem/setItem/removeItem never throw an
     setShowOnSelection(false);
     partial.entries.set(CONTEXT_TOOLBAR_STORAGE_KEY, valid(true, false));
     hydrateContextToolbar();
-    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: false, showInShortcutMenu: true });
+    assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: true, showQuickConfigurations: false, showInShortcutMenu: true, showQuickMates: true });
   });
 });
 

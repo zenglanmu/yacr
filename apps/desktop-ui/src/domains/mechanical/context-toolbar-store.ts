@@ -2,33 +2,35 @@
 //
 // The mechanical context toolbars (the selection toolbar beside the
 // breadcrumbs and the selected FeatureManager row's floating toolbar) honor
-// three real preferences: the reference's `Show on selection` option decides
+// four real preferences: the reference's `Show on selection` option decides
 // whether those toolbars are shown while an object/feature is selected,
 // `Show quick configurations` decides whether the selection toolbar shows its
-// Quick Configurations control (and menu), and `Show in shortcut menu` decides
+// Quick Configurations control (and menu), `Show in shortcut menu` decides
 // whether the same selection toolbar appears at the top of the CAD shortcut
-// menu. The CommandManager Customize dialog reads and writes all three through
-// its `Context Toolbar` section.
+// menu, and `Show quick mates` decides whether the selection toolbar shows its
+// Quick Mates control (and menu). The CommandManager Customize dialog reads and
+// writes all four through its `Context Toolbar` section.
 //
 // This is presentation state only: not a document property, not a command and
 // never sent over IPC. It is remembered in one versioned `localStorage` entry
 // (`yacr.mechanical.contextToolbar`, JSON
 // `{version:1,showOnSelection:boolean,showQuickConfigurations:boolean,
-// showInShortcutMenu:boolean}`) so a
-// restart restores all three choices, mirroring the other mechanical preferences
+// showInShortcutMenu:boolean,showQuickMates:boolean}`) so a
+// restart restores all four choices, mirroring the other mechanical preferences
 // (Task Pane pin, DisplayManager page, ...). No other key or browser storage
 // is touched.
 //
 // The module hydrates that key safely at load: absent or blocked storage, bad
 // JSON, another version, a non-object payload, a missing/unknown-typed field
-// all fall back to the defaults (`true`/`true`/`true`) without writing or
+// all fall back to the defaults (`true`/`true`/`true`/`true`) without writing or
 // removing storage; unknown extra fields are ignored. A v1 payload written
-// before `showInShortcutMenu` existed is accepted and the missing field
-// defaults to `true` (backward compatible); a present but non-boolean value or
-// any other missing/bad field rejects the whole payload. A real change writes
-// the single versioned entry for all three current values; a repeated or
-// invalid value is a no-op that writes nothing. `resetContextToolbar` restores
-// all three defaults and removes the key even when the in-memory state is
+// before `showInShortcutMenu` or `showQuickMates` existed is accepted and each
+// missing field defaults to `true` (backward compatible); a present but
+// non-boolean value or any other missing/bad field rejects the whole payload.
+// A real change writes the single versioned entry for all four current values;
+// a repeated or invalid value is a no-op that writes nothing.
+// `resetContextToolbar` restores all four defaults and removes the key even
+// when the in-memory state is
 // already at the defaults (a stale entry is cleaned), notifying subscribers
 // only on a real change. Every storage access (the property read, getItem,
 // setItem and removeItem) is wrapped, so a blocked or full store leaves the
@@ -66,12 +68,15 @@ export interface ContextToolbarSnapshot {
   readonly showQuickConfigurations: boolean;
   /** Whether the selection toolbar is shown at the top of the CAD shortcut menu (default true). */
   readonly showInShortcutMenu: boolean;
+  /** Whether the selection toolbar shows the Quick Mates control (default true). */
+  readonly showQuickMates: boolean;
 }
 
 const DEFAULT_SNAPSHOT: ContextToolbarSnapshot = Object.freeze({
   showOnSelection: true,
   showQuickConfigurations: true,
   showInShortcutMenu: true,
+  showQuickMates: true,
 });
 
 let snapshot: ContextToolbarSnapshot = DEFAULT_SNAPSHOT;
@@ -101,10 +106,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * Returns `null` when the payload is absent, unreadable, another version, not
  * an object, or a required preference is missing or not a boolean (the store
- * then keeps the defaults and never writes back). The `showInShortcutMenu`
- * field is the one backward-compatible extension: a v1 payload from before it
- * existed defaults it to `true`, while a present non-boolean value rejects the
- * whole payload. Unknown extra fields are ignored.
+ * then keeps the defaults and never writes back). `showInShortcutMenu` and
+ * `showQuickMates` are the backward-compatible extensions: a v1 payload from
+ * before either existed defaults the missing field to `true`, while a present
+ * non-boolean value rejects the whole payload. Unknown extra fields are ignored.
  */
 export function parseContextToolbarStorage(raw: unknown): ContextToolbarSnapshot | null {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_RAW_LENGTH) return null;
@@ -121,7 +126,9 @@ export function parseContextToolbarStorage(raw: unknown): ContextToolbarSnapshot
   if (typeof showOnSelection !== 'boolean' || typeof showQuickConfigurations !== 'boolean') return null;
   const showInShortcutMenu = parsed.showInShortcutMenu === undefined ? true : parsed.showInShortcutMenu;
   if (typeof showInShortcutMenu !== 'boolean') return null;
-  return Object.freeze({ showOnSelection, showQuickConfigurations, showInShortcutMenu });
+  const showQuickMates = parsed.showQuickMates === undefined ? true : parsed.showQuickMates;
+  if (typeof showQuickMates !== 'boolean') return null;
+  return Object.freeze({ showOnSelection, showQuickConfigurations, showInShortcutMenu, showQuickMates });
 }
 
 function readStored(storage: ContextToolbarStorage | null): ContextToolbarSnapshot | null {
@@ -133,13 +140,14 @@ function readStored(storage: ContextToolbarStorage | null): ContextToolbarSnapsh
   }
 }
 
-/** Serialize only the version and the three real preferences. */
+/** Serialize only the version and the four real preferences. */
 function serialize(state: ContextToolbarSnapshot): string {
   return JSON.stringify({
     version: CONTEXT_TOOLBAR_STORAGE_VERSION,
     showOnSelection: state.showOnSelection,
     showQuickConfigurations: state.showQuickConfigurations,
     showInShortcutMenu: state.showInShortcutMenu,
+    showQuickMates: state.showQuickMates,
   });
 }
 
@@ -178,6 +186,7 @@ export function hydrateContextToolbar(): void {
     next.showOnSelection === snapshot.showOnSelection
     && next.showQuickConfigurations === snapshot.showQuickConfigurations
     && next.showInShortcutMenu === snapshot.showInShortcutMenu
+    && next.showQuickMates === snapshot.showQuickMates
   ) return;
   publish(next);
 }
@@ -205,10 +214,10 @@ export function subscribeContextToolbar(listener: () => void): () => void {
  * state from its checked value. Repeating the current state or passing a
  * non-boolean value is a no-op that publishes and writes nothing. A real change
  * writes all current preferences under the single versioned key, preserving the
- * Quick Configurations and shortcut-menu preferences. A hidden context toolbar
- * leaves the breadcrumbs trail, the FeatureManager tree selection, its
- * right-click menu and the More menu untouched. A blocked or full storage keeps
- * the in-memory change.
+ * Quick Configurations, shortcut-menu and Quick Mates preferences. A hidden
+ * context toolbar leaves the breadcrumbs trail, the FeatureManager tree
+ * selection, its right-click menu and the More menu untouched. A blocked or
+ * full storage keeps the in-memory change.
  */
 export function setShowOnSelection(showOnSelection: boolean): void {
   if (typeof showOnSelection !== 'boolean') return;
@@ -225,9 +234,9 @@ export function setShowOnSelection(showOnSelection: boolean): void {
  * from its checked value. Repeating the current state or passing a non-boolean
  * value is a no-op that publishes and writes nothing. A real change writes all
  * current preferences under the single versioned key, preserving the
- * `Show on selection` and shortcut-menu preferences. A hidden control keeps the
- * rest of the selection toolbar intact. A blocked or full storage keeps the
- * in-memory change.
+ * `Show on selection`, shortcut-menu and Quick Mates preferences. A hidden
+ * control keeps the rest of the selection toolbar intact. A blocked or full
+ * storage keeps the in-memory change.
  */
 export function setShowQuickConfigurations(showQuickConfigurations: boolean): void {
   if (typeof showQuickConfigurations !== 'boolean') return;
@@ -242,8 +251,9 @@ export function setShowQuickConfigurations(showQuickConfigurations: boolean): vo
  *
  * The Customize dialog's `Show in shortcut menu` checkbox sets the state from
  * its checked value. Repeating the current state or passing a non-boolean value
- * is a no-op that publishes and writes nothing. A real change writes all three
- * current preferences under the single versioned key, preserving the other two.
+ * is a no-op that publishes and writes nothing. A real change writes all four
+ * current preferences under the single versioned key, preserving the other
+ * three.
  * Hiding it leaves the selection toolbar beside the breadcrumbs, the
  * FeatureManager floating toolbar, the shortcut menu's own items and the
  * breadcrumbs trail untouched. A blocked or full storage keeps the in-memory
@@ -258,7 +268,25 @@ export function setShowInShortcutMenu(showInShortcutMenu: boolean): void {
 }
 
 /**
- * Restore all three defaults (`true`) and remove the stored entry.
+ * Show or hide the selection toolbar's Quick Mates control.
+ *
+ * The Customize dialog's `Show quick mates` checkbox sets the state from its
+ * checked value. Repeating the current state or passing a non-boolean value is
+ * a no-op that publishes and writes nothing. A real change writes all four
+ * current preferences under the single versioned key, preserving the other
+ * three. Hiding it leaves the rest of the selection toolbar intact. A blocked
+ * or full storage keeps the in-memory change.
+ */
+export function setShowQuickMates(showQuickMates: boolean): void {
+  if (typeof showQuickMates !== 'boolean') return;
+  if (snapshot.showQuickMates === showQuickMates) return;
+  const next: ContextToolbarSnapshot = { ...snapshot, showQuickMates };
+  persist(next);
+  publish(next);
+}
+
+/**
+ * Restore all four defaults (`true`) and remove the stored entry.
  *
  * Cleaning happens even when the in-memory state is already at the defaults
  * (stale entries are removed); listeners are notified only when a preference
@@ -270,6 +298,7 @@ export function resetContextToolbar(): void {
     snapshot.showOnSelection === DEFAULT_SNAPSHOT.showOnSelection
     && snapshot.showQuickConfigurations === DEFAULT_SNAPSHOT.showQuickConfigurations
     && snapshot.showInShortcutMenu === DEFAULT_SNAPSHOT.showInShortcutMenu
+    && snapshot.showQuickMates === DEFAULT_SNAPSHOT.showQuickMates
   ) return;
   snapshot = DEFAULT_SNAPSHOT;
   for (const listener of [...LISTENERS]) listener();

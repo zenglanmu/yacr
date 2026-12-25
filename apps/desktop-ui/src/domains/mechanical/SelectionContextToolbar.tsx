@@ -9,8 +9,9 @@
 // gate instead, so both surfaces stay one toolbar with one command set. The
 // seven rows hold no state of their own:
 // no selection copy, no document copy, no "already ran" flag and no popup. The
-// trailing Quick Configurations control is a separate child that owns its own
-// host read and menu. The row is mounted inside the breadcrumbs' nav, so the
+// trailing Quick Configurations and Quick Mates controls are separate children
+// that own their own state and menus. The row is mounted inside the
+// breadcrumbs' nav, so the
 // existing D-key placement moves the trail and the row together and a click
 // never closes the trail.
 //
@@ -30,6 +31,7 @@ import {
   subscribeContextToolbar,
 } from './context-toolbar-store.ts';
 import { SelectionQuickConfigurations } from './SelectionQuickConfigurations.tsx';
+import { SelectionQuickMates } from './SelectionQuickMates.tsx';
 import './selection-breadcrumbs.css';
 
 export interface SelectionContextToolbarProps {
@@ -86,6 +88,7 @@ export function SelectionContextToolbar({ active, surface = 'breadcrumbs' }: Sel
         );
       })}
       <SelectionQuickConfigurations />
+      <SelectionQuickMates />
     </div>
   );
 }
