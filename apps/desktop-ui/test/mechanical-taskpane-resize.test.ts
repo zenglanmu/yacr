@@ -545,7 +545,16 @@ test('the separator follows the drawer: collapsing or closing clears the open co
 
 test('the drag uses pointer capture, not window-level listeners or host conversion', async () => {
   const source = await readModule(COMPONENT);
-  assert.doesNotMatch(source, /window\.addEventListener/);
+  assert.deepEqual(
+    source.match(/window\.addEventListener\([^)]*\)/g) ?? [],
+    ["window.addEventListener('resize', clampFloatingTaskPane)"],
+    'the only window listener is the floating viewport clamp; the helper owns the capture pointer wiring',
+  );
+  assert.doesNotMatch(
+    source,
+    /addEventListener\(\s*['"](?:pointerdown|pointermove|pointerup|pointercancel|mousedown|mouseup|click|contextmenu)/,
+    'pointer and click capture wiring stays in the auto-collapse helper',
+  );
   assert.doesNotMatch(
     source,
     /(window|document)\.addEventListener\(['"](pointermove|pointerup|pointercancel)['"]/,
