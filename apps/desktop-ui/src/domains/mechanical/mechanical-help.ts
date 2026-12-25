@@ -45,6 +45,20 @@ export interface MechanicalHelpCategory {
   readonly labelKey: string;
 }
 
+/**
+ * One displayed category button.
+ *
+ * The ribbon and the menu bar both contribute categories; two different
+ * source keys can share the same localized label (for example the ribbon and
+ * menu "View" tabs). The dialog shows one button per display text and `keys`
+ * lists every real source key that button filters.
+ */
+export interface MechanicalHelpCategoryGroup {
+  readonly id: string;
+  readonly labelKey: string;
+  readonly keys: readonly string[];
+}
+
 /** The category id that shows every entry. */
 export const MECHANICAL_HELP_ALL = 'all';
 
@@ -121,6 +135,45 @@ export const MECHANICAL_HELP_CATEGORIES: readonly MechanicalHelpCategory[] = col
   MECHANICAL_HELP_ENTRIES,
 );
 
+/**
+ * Collapse the category list by **displayed** label, keeping the first key as
+ * the button id and preserving first-use order. `all` always stays its own
+ * button: it is the unfiltered view, not a real source category. The source
+ * entries and their `category` keys are untouched, so the dialog filters the
+ * real catalog instead of inventing rows.
+ */
+export function mechanicalHelpCategoryGroups(
+  categories: readonly MechanicalHelpCategory[],
+  localize: (key: string) => string,
+): readonly MechanicalHelpCategoryGroup[] {
+  const groups: MechanicalHelpCategoryGroup[] = [];
+  const byDisplay = new Map<string, { id: string; labelKey: string; keys: string[] }>();
+  for (const category of categories) {
+    if (category.id === MECHANICAL_HELP_ALL) {
+      groups.push(Object.freeze({
+        id: category.id,
+        labelKey: category.labelKey,
+        keys: Object.freeze([category.id]),
+      }));
+      continue;
+    }
+    const display = localize(category.labelKey);
+    const existing = byDisplay.get(display);
+    if (existing !== undefined) {
+      existing.keys.push(category.id);
+      continue;
+    }
+    const group = { id: category.id, labelKey: category.labelKey, keys: [category.id] };
+    byDisplay.set(display, group);
+    groups.push(group);
+  }
+  return Object.freeze(groups.map(group => Object.freeze({
+    id: group.id,
+    labelKey: group.labelKey,
+    keys: Object.freeze([...group.keys]),
+  })));
+}
+
 const BY_DISPATCH: ReadonlyMap<string, MechanicalHelpEntry> = (() => {
   const index = new Map<string, MechanicalHelpEntry>();
   for (const entry of MECHANICAL_HELP_ENTRIES) {
@@ -164,8 +217,13 @@ export function filterMechanicalHelpEntries(
   query: string,
   localize: (key: string) => string,
 ): readonly MechanicalHelpEntry[] {
+  const selectedLabel = category === MECHANICAL_HELP_ALL ? null : localize(category);
   return entries.filter(entry => {
-    if (category !== MECHANICAL_HELP_ALL && entry.category !== category) return false;
+    if (
+      selectedLabel !== null
+      && entry.category !== category
+      && localize(entry.category) !== selectedLabel
+    ) return false;
     return mechanicalHelpEntryMatches(entry, query, localize);
   });
 }

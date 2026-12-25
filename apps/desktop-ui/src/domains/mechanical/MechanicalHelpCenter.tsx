@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n, useShell } from '../../context.ts';
+import { isTextEntryTarget } from '../../defaults.ts';
 import { Icon } from '../../icons.tsx';
 import { renderedDomain } from '../store.ts';
 import {
@@ -19,14 +20,17 @@ import {
   MECHANICAL_HELP_CATEGORIES,
   MECHANICAL_HELP_ENTRIES,
   filterMechanicalHelpEntries,
+  mechanicalHelpCategoryGroups,
   mechanicalHelpEntryEnabled,
 } from './mechanical-help.ts';
 import type { MechanicalHelpEntry } from './mechanical-help.ts';
 import {
   closeHelpCenter,
   helpCenterSnapshot,
+  openHelpCenter,
   subscribeHelpCenter,
 } from './help-center-store.ts';
+import { mechanicalHelpShortcut } from './help-shortcut.ts';
 import './mechanical-help-center.css';
 
 const FOCUSABLE = [
@@ -37,6 +41,11 @@ const FOCUSABLE = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
+
+function typingTarget(target: EventTarget | null): boolean {
+  return isTextEntryTarget(target)
+    || (target instanceof HTMLElement && target.tagName === 'SELECT');
+}
 
 function dispatchToken(entry: MechanicalHelpEntry): string {
   return entry.kind === 'command' ? entry.command : entry.action;
@@ -49,6 +58,7 @@ function MechanicalHelpCenterWindow() {
   const [category, setCategory] = useState<string>(MECHANICAL_HELP_ALL);
   const searchRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const categories = mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, t);
   const rows = filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, category, query, t);
 
   useEffect(() => {
@@ -135,7 +145,7 @@ function MechanicalHelpCenterWindow() {
         </header>
         <div className="sw-help-center__body">
           <nav className="sw-help-center__categories" aria-label={t('mechanical.help.categories')}>
-            {MECHANICAL_HELP_CATEGORIES.map(entry => {
+            {categories.map(entry => {
               const active = entry.id === category;
               return (
                 <button
@@ -208,6 +218,39 @@ export function MechanicalHelpCenter() {
     helpCenterSnapshot,
     helpCenterSnapshot,
   ).open;
+  const enabled = renderedDomain(shell.status) === 'mechanical'
+    && !shell.viewerMode
+    && !shell.mobile;
+  // The poll replaces `shell` frequently; keep the listener installed once per
+  // enabled profile and read the live state from the ref. The listener is
+  // removed on unmount and on leaving the mechanical desktop profile.
+  const latest = useRef(shell);
+  latest.current = shell;
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const onHelpKeyDown = (event: KeyboardEvent) => {
+      const current = latest.current;
+      const outcome = mechanicalHelpShortcut(event, {
+        domain: renderedDomain(current.status),
+        viewer: current.viewerMode,
+        mobile: current.mobile,
+        typing: typingTarget(event.target)
+          || (typeof document !== 'undefined' && typingTarget(document.activeElement)),
+        popupOpen: current.popupOpen,
+        modalOpen: typeof document !== 'undefined'
+          && document.querySelector('[aria-modal="true"]') !== null,
+        helpCenterOpen: helpCenterSnapshot().open,
+      });
+      if (outcome.kind === 'none') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (outcome.kind === 'open') openHelpCenter();
+    };
+    window.addEventListener('keydown', onHelpKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onHelpKeyDown, true);
+    };
+  }, [enabled]);
   if (
     !open
     || renderedDomain(shell.status) !== 'mechanical'

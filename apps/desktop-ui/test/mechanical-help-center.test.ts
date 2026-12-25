@@ -16,6 +16,7 @@ import {
   MECHANICAL_HELP_CATEGORIES,
   MECHANICAL_HELP_ENTRIES,
   filterMechanicalHelpEntries,
+  mechanicalHelpCategoryGroups,
   mechanicalHelpEntryEnabled,
   mechanicalHelpEntryFor,
   mechanicalHelpEntryMatches,
@@ -28,6 +29,7 @@ import {
   subscribeHelpCenter,
   toggleHelpCenter,
 } from '../src/domains/mechanical/help-center-store.ts';
+import { mechanicalHelpShortcut } from '../src/domains/mechanical/help-shortcut.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const HELP_KEYS = [
@@ -179,6 +181,14 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(helpCenter.icon, 'info');
   assert.equal(helpCenter.category, 'mechanical.menu.help');
 
+  const helpSearch = mechanicalHelpEntryFor('action', SHELL_ACTIONS.conceptSearch);
+  assert.ok(helpSearch, 'the Help menu Search commands action is a real row');
+  assert.equal(helpSearch.kind, 'action');
+  assert.equal(helpSearch.kind === 'action' ? helpSearch.action : '', 'conceptSearch');
+  assert.equal(helpSearch.labelKey, 'infocenter.search_label');
+  assert.equal(helpSearch.icon, 'search');
+  assert.equal(helpSearch.category, 'mechanical.menu.help');
+
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => entry.kind === 'action' && entry.action === 'domainTray').length,
     1,
@@ -223,8 +233,34 @@ test('categories follow the first-use tab/menu label keys and filter the real ro
   for (const category of MECHANICAL_HELP_CATEGORIES.slice(1)) {
     const rows = filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, category.id, '', tEn);
     assert.ok(rows.length > 0, `${category.id} has real rows`);
-    assert.ok(rows.every(row => row.category === category.id));
+    assert.ok(rows.every(row => tEn(row.category) === tEn(category.id)),
+      `${category.id} filters every key with the same displayed category`);
   }
+
+  const enGroups = mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, tEn);
+  assert.equal(enGroups[0].id, MECHANICAL_HELP_ALL);
+  assert.deepEqual(enGroups[0].keys, [MECHANICAL_HELP_ALL]);
+  assert.equal(
+    new Set(enGroups.map(group => tEn(group.labelKey))).size,
+    enGroups.length,
+    'the dialog shows one button per displayed category text',
+  );
+  const viewGroup = enGroups.find(group => tEn(group.labelKey) === 'View');
+  assert.ok(viewGroup, 'the ribbon and menu View categories collapse into one button');
+  assert.deepEqual([...viewGroup.keys], ['mechanical.tab.view', 'mechanical.menu.view']);
+  const viewFromMenu = filterMechanicalHelpEntries(
+    MECHANICAL_HELP_ENTRIES, 'mechanical.menu.view', '', tEn,
+  );
+  const viewFromTab = filterMechanicalHelpEntries(
+    MECHANICAL_HELP_ENTRIES, 'mechanical.tab.view', '', tEn,
+  );
+  assert.deepEqual(viewFromMenu, viewFromTab, 'either real key selects the whole displayed category');
+  assert.ok(viewFromTab.some(row => row.category === 'mechanical.tab.view'));
+  assert.ok(viewFromTab.some(row => row.category === 'mechanical.menu.view'));
+  const zhGroups = mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, tZh);
+  const zhView = zhGroups.find(group => tZh(group.labelKey) === zh['mechanical.tab.view']);
+  assert.ok(zhView, 'the localized category text also merges');
+  assert.deepEqual([...zhView.keys], ['mechanical.tab.view', 'mechanical.menu.view']);
 
   const lower = filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, MECHANICAL_HELP_ALL, 'line', tEn);
   const upper = filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, MECHANICAL_HELP_ALL, 'LINE', tEn);
@@ -323,38 +359,67 @@ test('the Help Center store is session-only with no-op notifications and a test 
   }
 });
 
-test('the mechanical Help menu row opens the help center and keeps About', async () => {
+test('the mechanical Help menu adds Search commands, keeps Help Center and About, and reuses the search action', async () => {
   const helpTab = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.help');
   assert.ok(helpTab, 'the mechanical Help menu exists');
   const panel = helpTab.panels.find(entry => entry.id === 'mechanical.menu.help_app');
   assert.ok(panel, 'the Help menu app panel exists');
   assert.deepEqual(panel.items.map(item => item.id), [
+    'mechanical.menu.help_search',
     'mechanical.menu.help_center',
     'mechanical.menu.about',
   ]);
-  const row = panel.items[0];
+  const search = panel.items[0];
+  assert.equal(search.labelKey, 'infocenter.search_label');
+  assert.equal(search.icon, 'search');
+  assert.equal(search.action, SHELL_ACTIONS.conceptSearch);
+  assert.equal(search.action, 'conceptSearch');
+  assert.equal(search.command, undefined);
+  assert.equal(search.pendingKey, undefined, 'the row is a real action, not a pending placeholder');
+
+  const row = panel.items[1];
   assert.equal(row.labelKey, 'mechanical.menu.help_center');
   assert.equal(row.icon, 'info');
   assert.equal(row.action, SHELL_ACTIONS.helpCenter);
   assert.equal(row.action, 'helpCenter');
   assert.equal(row.command, undefined);
   assert.equal(row.pendingKey, undefined, 'the row is a real action, not a pending placeholder');
-  const about = panel.items[1];
+  const about = panel.items[2];
   assert.equal(about.labelKey, 'file.about');
   assert.equal(about.action, SHELL_ACTIONS.about);
   assert.equal(about.command, undefined);
 
   const { en, zh } = await catalogs();
+  assert.equal(en['infocenter.search_label'], 'Search commands');
+  assert.equal(zh['infocenter.search_label'], '搜索命令');
   assert.equal(en['mechanical.menu.help_center'], 'Help Center');
   assert.equal(zh['mechanical.menu.help_center'], '帮助中心');
 
   const actions = await readModule('ribbon/actions.ts');
+  assert.ok(actions.includes("conceptSearch: 'conceptSearch'"));
+  assert.equal((actions.match(/conceptSearch\s*:/g) ?? []).length, 1,
+    'the search row reuses the one existing action token');
   assert.ok(actions.includes("helpCenter: 'helpCenter'"));
   const shellValue = await readModule('shell/shell-value.ts');
   assert.ok(shellValue.includes(
     "import { toggleHelpCenter } from '../domains/mechanical/help-center-store.ts';",
   ));
   assert.ok(shellValue.includes("else if (action === 'helpCenter') toggleHelpCenter();"));
+  assert.ok(shellValue.includes(
+    "import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';",
+  ));
+  assert.ok(shellValue.includes("else if (action === 'conceptSearch') focusInfoCenterSearch();"));
+  const searchBranch = shellValue.slice(
+    shellValue.indexOf("else if (action === 'conceptSearch')"),
+    shellValue.indexOf("else if (action === 'conceptSearch')") + 80,
+  );
+  assert.ok(searchBranch.includes('focusInfoCenterSearch();'));
+  assert.equal(searchBranch.includes('helpCenter'), false,
+    'Search commands focuses InfoCenter and never opens the Help Center');
+  const infoCenter = await readModule('components/InfoCenter.tsx');
+  assert.ok(infoCenter.includes('export function focusInfoCenterSearch(): boolean'));
+  assert.ok(infoCenter.includes('input.focus();'));
+  assert.ok(infoCenter.includes('input.select();'));
 });
 
 test('the Help Center window is mounted once and gated by profile, carrier and open state', async () => {
@@ -385,7 +450,8 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
     "t('mechanical.help.empty')",
     "t('mechanical.help.run')",
     'filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, category, query, t)',
-    'MECHANICAL_HELP_CATEGORIES.map',
+    'mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, t)',
+    'categories.map',
     'shell.runCommand(entry.command)',
     'shell.runAction(entry.action)',
     'mechanicalHelpEntryEnabled(entry, shell.canCommand)',
@@ -425,7 +491,12 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
   assert.equal(dialog.includes("runCommand('"), false, 'no hard-coded command token');
   assert.equal(dialog.includes("runAction('"), false, 'no hard-coded action token');
 
-  for (const source of [dialog, await readModule('domains/mechanical/mechanical-help.ts')]) {
+  for (const source of [
+    dialog,
+    await readModule('domains/mechanical/mechanical-help.ts'),
+    await readModule('domains/mechanical/help-shortcut.ts'),
+    await readModule('domains/mechanical/menu.ts'),
+  ]) {
     assert.equal(source.includes('invoke('), false, 'no second host call');
     assert.equal(source.includes("'cad_command'"), false, 'no direct router command');
     assert.equal(source.includes('localStorage'), false, 'no browser storage');
@@ -434,6 +505,110 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
     assert.equal(source.includes('fetch('), false, 'no network call');
     assert.equal(source.includes('WebSocket'), false, 'no network call');
   }
+});
+
+test('F1 opens the mechanical Help Center in the desktop profile and declines viewer, mobile, text, popup and other modals', () => {
+  const base = {
+    domain: 'mechanical',
+    viewer: false,
+    mobile: false,
+    typing: false,
+    popupOpen: false,
+    modalOpen: false,
+    helpCenterOpen: false,
+  };
+  const none = { kind: 'none', preventDefault: false };
+  const open = { kind: 'open', preventDefault: true };
+  const keep = { kind: 'keep-open', preventDefault: true };
+  const f1 = { key: 'F1' };
+
+  assert.deepEqual(mechanicalHelpShortcut(f1, base), open);
+  assert.deepEqual(mechanicalHelpShortcut({ ...f1, shiftKey: true }, base), open,
+    'Shift is irrelevant on a function key');
+  assert.deepEqual(mechanicalHelpShortcut({ ...f1, key: 'F2' }, base), none);
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const) {
+    assert.deepEqual(mechanicalHelpShortcut({ ...f1, [modifier]: true }, base), none,
+      `${modifier} declines`);
+  }
+  assert.deepEqual(mechanicalHelpShortcut({ ...f1, isComposing: true }, base), none);
+  assert.deepEqual(mechanicalHelpShortcut({ ...f1, keyCode: 229 }, base), none);
+  assert.deepEqual(mechanicalHelpShortcut({ ...f1, defaultPrevented: true }, base), none);
+
+  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, domain: 'concept' }), none);
+  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, viewer: true }), none);
+  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, mobile: true }), none);
+  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, typing: true }), none);
+  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, popupOpen: true }), none);
+  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, modalOpen: true }), none,
+    'another modal owns the keyboard');
+
+  assert.deepEqual(
+    mechanicalHelpShortcut(f1, { ...base, helpCenterOpen: true, modalOpen: true }),
+    keep,
+    'F1 while open consumes the WebView default and keeps the window open',
+  );
+  assert.deepEqual(
+    mechanicalHelpShortcut(f1, { ...base, helpCenterOpen: true, modalOpen: true, typing: true }),
+    none,
+    'the Help Center search field keeps its own key',
+  );
+
+  resetHelpCenter();
+  try {
+    openHelpCenter();
+    const outcome = mechanicalHelpShortcut(f1, {
+      ...base,
+      helpCenterOpen: helpCenterSnapshot().open,
+      modalOpen: true,
+    });
+    assert.equal(outcome.kind, 'keep-open');
+    assert.deepEqual(helpCenterSnapshot(), { open: true },
+      'the keep-open outcome never toggles the real store');
+  } finally {
+    closeHelpCenter();
+  }
+  assert.deepEqual(helpCenterSnapshot(), { open: false });
+});
+
+test('the Help Center F1 listener is gated to the mechanical desktop profile and cleans up', async () => {
+  const dialog = await readModule('domains/mechanical/MechanicalHelpCenter.tsx');
+  for (const marker of [
+    "import { isTextEntryTarget } from '../../defaults.ts';",
+    "import { mechanicalHelpShortcut } from './help-shortcut.ts';",
+    "const enabled = renderedDomain(shell.status) === 'mechanical'",
+    '&& !shell.viewerMode',
+    '&& !shell.mobile',
+    'if (!enabled) return undefined;',
+    'const onHelpKeyDown = (event: KeyboardEvent) => {',
+    'const outcome = mechanicalHelpShortcut(event, {',
+    'domain: renderedDomain(current.status),',
+    'viewer: current.viewerMode,',
+    'mobile: current.mobile,',
+    'typing: typingTarget(event.target)',
+    '&& typingTarget(document.activeElement)',
+    'popupOpen: current.popupOpen,',
+    "document.querySelector('[aria-modal=\"true\"]')",
+    'helpCenterOpen: helpCenterSnapshot().open,',
+    'event.preventDefault();',
+    'event.stopPropagation();',
+    "if (outcome.kind === 'open') openHelpCenter();",
+    "window.addEventListener('keydown', onHelpKeyDown, true);",
+    "window.removeEventListener('keydown', onHelpKeyDown, true);",
+    '}, [enabled]);',
+  ]) {
+    assert.ok(dialog.includes(marker), `the F1 listener carries ${marker}`);
+  }
+  const start = dialog.indexOf('const onHelpKeyDown');
+  const removeAt = dialog.indexOf(
+    "window.removeEventListener('keydown', onHelpKeyDown, true);",
+    start,
+  );
+  assert.ok(start > 0 && removeAt > start, 'the effect removes the listener it added');
+  const handler = dialog.slice(start, removeAt);
+  assert.equal(handler.includes('toggleHelpCenter'), false, 'F1 never toggles the window');
+  assert.equal(handler.includes('closeHelpCenter'), false, 'F1 never closes the window');
+  assert.equal(handler.includes('runCommand'), false, 'F1 never enters the command funnel');
+  assert.equal(handler.includes('invoke('), false, 'F1 never calls the host');
 });
 
 test('the Help Center copy is bilingual, catalog-backed and resolves every row label', async () => {
@@ -489,6 +664,8 @@ test('the new Help Center files stay under the 1000-line code ceiling', async ()
   for (const file of [
     'domains/mechanical/mechanical-help.ts',
     'domains/mechanical/help-center-store.ts',
+    'domains/mechanical/help-shortcut.ts',
+    'domains/mechanical/menu.ts',
     'domains/mechanical/MechanicalHelpCenter.tsx',
     'domains/mechanical/mechanical-help-center.css',
   ]) {
