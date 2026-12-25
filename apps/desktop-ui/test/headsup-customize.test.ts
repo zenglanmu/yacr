@@ -397,7 +397,8 @@ test('the dialog is a portalled modal that lists real rows in order with real la
   assert.ok(source.includes('id={checkboxId}'));
   assert.ok(source.includes('t(item.labelKey)'));
   assert.ok(source.includes('<Icon name={item.icon} size={15}'));
-  assert.equal(source.includes('draggable'), false, 'the dialog adds no drag reorder');
+  assert.ok(source.includes('draggable={isHidden}'), 'hidden rows are drag sources for drag-in');
+  assert.ok(source.includes('const isHidden = !checked;'), 'only hidden rows are draggable');
   assert.equal(source.includes('moveHeadsUpItem'), false, 'the dialog does not reorder rows');
   assert.equal(source.includes('runCommand'), false, 'the dialog runs no command');
   assert.equal(source.includes('localStorage'), false, 'the dialog reads no storage directly');

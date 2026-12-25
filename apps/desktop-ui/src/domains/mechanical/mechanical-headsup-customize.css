@@ -89,6 +89,14 @@
   background: var(--hover);
 }
 
+:root[data-domain="mechanical"] .sw-headsup-customize__row[draggable='true'] {
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__row[draggable='true']:active {
+  cursor: grabbing;
+}
+
 :root[data-domain="mechanical"] .sw-headsup-customize__check {
   display: flex;
   align-items: center;
