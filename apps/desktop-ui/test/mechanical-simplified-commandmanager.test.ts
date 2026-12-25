@@ -168,7 +168,7 @@ test('Basic Modeling Tools owns one panel with the six real large text buttons',
   }
 });
 
-test('the reference names reuse existing labels and the Help Center stays on the normal ribbon', () => {
+test('the reference names reuse existing labels and the Help Center adds only the simplified SKETCH row', () => {
   const keys = new Set<string>();
   for (const tab of MECHANICAL_SIMPLIFIED_RIBBON_TABS) {
     keys.add(tab.labelKey);
@@ -214,11 +214,18 @@ test('the reference names reuse existing labels and the Help Center stays on the
     'draw.kind.sketch is an existing catalog key, not an added normal-ribbon row',
   );
 
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 153, 'the Help Center catalog is unchanged');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 154, 'the Help Center adds only the real SKETCH row');
+  const sketchHelp = MECHANICAL_HELP_ENTRIES.find(
+    entry => entry.kind === 'command' && entry.command === 'SKETCH',
+  );
+  assert.ok(sketchHelp, 'the simplified Basic SKETCH command is a real Help Center row');
+  assert.equal(sketchHelp.id, 'mechanical.basic.sketch');
+  assert.equal(sketchHelp.labelKey, 'draw.kind.sketch');
+  assert.equal(sketchHelp.category, 'mechanical.tab.basic_modeling_tools');
   assert.equal(
-    MECHANICAL_HELP_ENTRIES.some(entry => entry.kind === 'command' && entry.command === 'SKETCH'),
-    false,
-    'simplified-only buttons are not silently added to the Help Center',
+    MECHANICAL_HELP_ENTRIES.filter(entry => entry.kind === 'command' && entry.command === 'SKETCH').length,
+    1,
+    'the simplified-only SKETCH row appears once',
   );
   assert.equal(
     MECHANICAL_MENU.some(tab => tab.panels.some(panel => panel.items.some(item => item.command === 'SKETCH'))),

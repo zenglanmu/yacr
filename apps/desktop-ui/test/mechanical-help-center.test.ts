@@ -12,7 +12,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readAppSource, readCatalog, readModule } from './helpers.ts';
-import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import {
+  MECHANICAL_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+} from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import {
   MECHANICAL_HELP_ALL,
@@ -113,7 +116,7 @@ function expectedEntries() {
     }
     for (const variant of item.variants ?? []) visitItem(variant, category);
   };
-  for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_MENU]) {
+  for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_SIMPLIFIED_RIBBON_TABS, ...MECHANICAL_MENU]) {
     for (const panel of tab.panels) {
       for (const item of panel.items) {
         visitItem(item, tab.labelKey);
@@ -126,8 +129,8 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
-  assert.equal(expected.length, 153, 'the real catalog stays at 153 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 153, 'the exported catalog keeps all 153 rows');
+  assert.equal(expected.length, 154, 'the real catalog stays at 154 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 154, 'the exported catalog keeps all 154 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,
@@ -196,6 +199,13 @@ test('help entries are exactly the real deduplicated command and action rows', (
     1,
     'the shared LINE row appears once',
   );
+  const sketch = mechanicalHelpEntryFor('command', 'SKETCH');
+  assert.ok(sketch, 'the simplified-only SKETCH command is a real row');
+  assert.equal(sketch.id, 'mechanical.basic.sketch');
+  assert.equal(sketch.labelKey, 'draw.kind.sketch');
+  assert.equal(sketch.icon, 'spline');
+  assert.equal(sketch.hintKey, 'draw.kind.sketch.hint');
+  assert.equal(sketch.category, 'mechanical.tab.basic_modeling_tools');
 
   const materials = MECHANICAL_HELP_ENTRIES
     .filter(entry => entry.kind === 'command' && entry.command === 'MATERIALS');
@@ -354,7 +364,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
   assert.equal(explicit.length, 33, '33 first rows carry their own hintKey');
-  assert.equal(candidates.length, 120, '120 first rows without a hintKey yield a naming candidate');
+  assert.equal(candidates.length, 121, '121 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 8, 'the catalog actually carries eight of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
@@ -412,10 +422,10 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
     ).length,
-    112,
-    '112 naming candidates are absent from the catalog and stay hidden',
+    113,
+    '113 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 153, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 154, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);
