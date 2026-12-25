@@ -469,6 +469,13 @@ test('the component opens real content bodies in a drawer and reads catalog labe
     component.includes('<span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>'),
     'the drawer title follows the open content entry label (fileinfo.title for file info)',
   );
+  const drawerHeadAt = component.indexOf('sw-taskpane__drawer-head');
+  const drawerPinAt = component.indexOf('sw-taskpane__drawer-pin', drawerHeadAt);
+  const drawerCloseAt = component.indexOf('sw-taskpane__drawer-close', drawerHeadAt);
+  assert.ok(
+    drawerPinAt > drawerHeadAt && drawerCloseAt > drawerPinAt,
+    'the drawer pin sits between the title and the close button',
+  );
   assert.ok(component.includes('sw-taskpane__drawer-body'));
   assert.ok(component.includes('aria-label={t(openEntry.labelKey)}'));
   // Real dock order: the root is the flex dock box, the icon rail toolbar

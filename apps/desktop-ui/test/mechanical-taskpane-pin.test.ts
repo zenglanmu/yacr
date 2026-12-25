@@ -296,6 +296,154 @@ test('the rail renders a real pin button beside the collapse toggle', async () =
   }
 });
 
+test('the open drawer title bar carries the same pin control between title and close', async () => {
+  const component = await readModule(COMPONENT);
+  const openDrawerAt = component.indexOf('{!collapsed && openEntry !== null ? (');
+  const drawerBodyAt = component.indexOf('<div className="sw-taskpane__drawer-body">');
+  assert.ok(openDrawerAt > 0 && drawerBodyAt > openDrawerAt, 'the open-drawer branch exists');
+  const drawerPinAt = component.indexOf('sw-taskpane__drawer-pin', openDrawerAt);
+  assert.ok(
+    drawerPinAt > openDrawerAt && drawerPinAt < drawerBodyAt,
+    'the drawer pin lives in the open drawer head, so a closed or collapsed drawer renders none',
+  );
+  assert.equal(
+    component.slice(0, openDrawerAt).includes('sw-taskpane__drawer-pin'),
+    false,
+    'the drawer pin never renders outside the open-drawer branch',
+  );
+  const headAt = component.indexOf('className="sw-taskpane__drawer-head"', openDrawerAt);
+  const titleAt = component.indexOf('sw-taskpane__drawer-title', headAt);
+  const closeAt = component.indexOf('sw-taskpane__drawer-close', drawerPinAt);
+  assert.ok(headAt > openDrawerAt, 'the drawer title bar exists');
+  assert.ok(titleAt > headAt, 'the title precedes the pin');
+  assert.ok(drawerPinAt > titleAt, 'the pin follows the title');
+  assert.ok(closeAt > drawerPinAt, 'the pin sits before the close button');
+
+  const pinButton = component.slice(
+    component.lastIndexOf('<button', drawerPinAt),
+    component.indexOf('</button>', drawerPinAt),
+  );
+  for (const token of [
+    'type="button"',
+    "'sw-taskpane__drawer-pin'",
+    "pinned ? 'is-active' : ''",
+    "title={t(pinned ? 'mechanical.taskpane.unpin' : 'mechanical.taskpane.pin')}",
+    "aria-label={t(pinned ? 'mechanical.taskpane.unpin' : 'mechanical.taskpane.pin')}",
+    'aria-pressed={pinned}',
+    'onClick={onTogglePinned}',
+    '<Icon name="pin" size={14} />',
+  ]) {
+    assert.ok(pinButton.includes(token), `the drawer pin provides ${token}`);
+  }
+  // Closing the drawer or collapsing the pane never touches the pin store:
+  // the drawer is simply gone and only the UI store transitions.
+  setOpenContent('parameters');
+  setPinned(false);
+  setCollapsed(true);
+  assert.deepEqual(taskPaneUiSnapshot(), { collapsed: true, openContent: null });
+  assert.equal(taskPanePinSnapshot().pinned, false, 'closing/collapsing keeps the chosen pin state');
+  setCollapsed(false);
+  assert.equal(taskPanePinSnapshot().pinned, false, 'expanding again keeps the same pin state');
+});
+
+test('the rail and drawer pins share one store subscription and one toggle transition', async () => {
+  const component = stripComments(await readModule(COMPONENT));
+  assert.equal(
+    (component.match(/useSyncExternalStore\(\s*subscribeTaskPanePin/g) ?? []).length,
+    1,
+    'one pin subscription serves both buttons',
+  );
+  assert.equal(
+    (component.match(/from '\.\/taskpane-pin-store\.ts'/g) ?? []).length,
+    1,
+    'the component imports the pin store once',
+  );
+  assert.equal(
+    (component.match(/const onTogglePinned = \(\) => togglePinned\(\);/g) ?? []).length,
+    1,
+    'one shared toggle callback',
+  );
+  assert.equal(
+    (component.match(/onClick=\{onTogglePinned\}/g) ?? []).length,
+    2,
+    'the rail pin and the drawer pin both use the shared callback',
+  );
+  assert.equal(
+    (component.match(/aria-pressed=\{pinned\}/g) ?? []).length,
+    2,
+    'both pins present the one pinned state',
+  );
+  assert.equal(
+    (component.match(
+      /title=\{t\(pinned \? 'mechanical\.taskpane\.unpin' : 'mechanical\.taskpane\.pin'\)\}/g,
+    ) ?? []).length,
+    2,
+    'both pins reuse the existing pin/unpin labels',
+  );
+  assert.equal(component.includes('setPinned('), false, 'the drawer pin adds no second setter path');
+  assert.equal(
+    component.includes('useState'),
+    true,
+    'local state stays limited to the menu, dialog and drag presentation',
+  );
+  assert.equal(
+    component.includes('TASK_PANE_PIN_STORAGE_KEY'),
+    false,
+    'the component never reads the pin storage key directly',
+  );
+
+  // Both buttons subscribe to the same published store: a single toggle
+  // notifies both readers and a second set is a no-op.
+  let railCalls = 0;
+  let drawerCalls = 0;
+  const unsubRail = subscribeTaskPanePin(() => { railCalls += 1; });
+  const unsubDrawer = subscribeTaskPanePin(() => { drawerCalls += 1; });
+  setOpenContent('view_palette');
+  assert.equal(togglePinned(), true);
+  assert.equal(taskPanePinSnapshot().pinned, false);
+  assert.equal(railCalls, 1, 'the rail pin reader sees the toggle');
+  assert.equal(drawerCalls, 1, 'the drawer pin reader sees the same toggle');
+  assert.equal(setPinned(false), false, 'a repeated state publishes nothing to either pin');
+  assert.equal(railCalls, 1);
+  assert.equal(drawerCalls, 1);
+  assert.equal(setPinned(true), true);
+  assert.equal(railCalls, 2);
+  assert.equal(drawerCalls, 2);
+  assert.equal(taskPaneUiSnapshot().openContent, 'view_palette', 'toggling either pin never closes the drawer');
+  unsubRail();
+  unsubDrawer();
+});
+
+test('the drawer title-bar pin adds no command, IPC, storage key or new i18n', async () => {
+  const component = stripComments(await readModule(COMPONENT));
+  for (const banned of [
+    "'cad_command'",
+    '"cad_command"',
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'queueCadCommand',
+    'runCommand',
+    'fetch(',
+    'writeSetting',
+    'readSettings',
+    'TASK_PANE_PIN_STORAGE_KEY',
+  ]) {
+    assert.equal(component.includes(banned), false, `the drawer pin must not add ${banned}`);
+  }
+  assert.equal(
+    (component.match(/from '\.\/taskpane-pin-store\.ts'/g) ?? []).length,
+    1,
+    'no second pin store module is added',
+  );
+  for (const label of ['mechanical.taskpane.pin', 'mechanical.taskpane.unpin']) {
+    assert.ok(component.includes(label), `the drawer pin reuses ${label}`);
+  }
+  assert.ok(component.includes("t('layers.close')"), 'the drawer close button keeps its shared label');
+});
+
 test('only a real drawing-area click collapses; overlays and controls are ignored', () => {
   const canvas = TASK_PANE_AUTO_COLLAPSE_CANVAS_SELECTOR;
   assert.equal(canvas, '.workspace__canvas');
@@ -579,6 +727,63 @@ test('the pin button styles stay in the mechanical scope and keep the 26px rail'
   assert.equal(clean.includes('position: fixed'), false);
   assert.equal(clean.includes('z-index:'), false);
   assert.equal(clean.includes('addEventListener'), false);
+});
+
+test('the drawer pin styles stay scoped, align with the close button and keep 350px', async () => {
+  const css = await readModule(CSS);
+  for (const { selector } of scopedRules(css)) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith(SCOPE), `unscoped selector: ${part.trim()}`);
+      assert.ok(part.includes('.sw-taskpane'), `not a Task Pane selector: ${part.trim()}`);
+    }
+  }
+  const pin = blockFor(css, `${SCOPE} .sw-taskpane__drawer-pin`);
+  const close = blockFor(css, `${SCOPE} .sw-taskpane__drawer-close`);
+  for (const declaration of [
+    'display: inline-flex;',
+    'align-items: center;',
+    'justify-content: center;',
+    'flex: 0 0 auto;',
+    'width: 22px;',
+    'height: 22px;',
+    'padding: 0;',
+    'border: 1px solid transparent;',
+    'border-radius: 2px;',
+    'cursor: pointer;',
+    'pointer-events: auto;',
+  ]) {
+    assert.ok(pin.includes(declaration), `the drawer pin sets ${declaration}`);
+  }
+  assert.ok(
+    close.includes('width: 22px;') && close.includes('height: 22px;'),
+    'the drawer pin matches the close control geometry',
+  );
+  const hover = blockFor(css, `${SCOPE} .sw-taskpane__drawer-pin:hover`);
+  assert.ok(hover.includes('background: var(--mech-hover);'));
+  assert.ok(hover.includes('border-color: var(--mech-hover-edge);'));
+  const pressed = blockFor(css, `${SCOPE} .sw-taskpane__drawer-pin[aria-pressed="true"]`);
+  assert.ok(pressed.includes('background: var(--mech-pressed);'));
+  assert.ok(pressed.includes('border-color: var(--mech-hover-edge);'));
+  assert.ok(pressed.includes('color: var(--mech-ink);'));
+  const focus = blockFor(css, `${SCOPE} .sw-taskpane__drawer-pin:focus-visible`);
+  assert.ok(focus.includes('outline: 1px solid var(--focus);'));
+  assert.ok(focus.includes('outline-offset: -2px;'));
+  const title = blockFor(css, `${SCOPE} .sw-taskpane__drawer-title`);
+  assert.ok(title.includes('flex: 1 1 auto;'));
+  assert.ok(title.includes('min-width: 0;'));
+  assert.ok(title.includes('text-overflow: ellipsis;'), 'the title still truncates beside the extra control');
+  const drawer = blockFor(css, `${SCOPE} .sw-taskpane__drawer`);
+  assert.ok(drawer.includes('flex: 0 0 350px;'));
+  assert.ok(drawer.includes('width: 350px;'), 'the default drawer width is unchanged');
+  const head = blockFor(css, `${SCOPE} .sw-taskpane__drawer-head`);
+  assert.ok(head.includes('display: flex;'));
+  assert.ok(head.includes('gap: 6px;'));
+  assert.ok(blockFor(css, `${SCOPE} .sw-taskpane__resize`).includes('cursor: col-resize;'));
+  assert.ok(blockFor(css, `${SCOPE} .sw-taskpane__button.sw-taskpane__pin`).includes('color: var(--mech-icon);'));
+  const clean = stripComments(css);
+  assert.equal(clean.includes('position: absolute'), false);
+  assert.equal(clean.includes('position: fixed'), false);
+  assert.equal(clean.includes('z-index:'), false);
 });
 
 test('both catalogs carry the pin and unpin labels with matching keys', () => {

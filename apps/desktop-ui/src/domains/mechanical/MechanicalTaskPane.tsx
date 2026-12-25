@@ -65,6 +65,16 @@
 // label collapses it through the same transition, while a first observation, a
 // missing label, a pinned, hidden or already collapsed pane never triggers.
 // This adds no command, IPC, other persisted key or new i18n.
+//
+// The same pin state is also shown in the open drawer's title bar, between the
+// title and the close button, so the official Task Pane's title-bar pin is
+// available without reaching back to the rail. It is a real button with
+// `aria-pressed` and the existing pin/unpin labels that calls the same
+// `onTogglePinned` transition, so both pins always present one store and one
+// persisted preference. The button renders only inside the open drawer (the
+// `!collapsed && openEntry !== null` branch), so closing or collapsing the
+// drawer removes it while leaving the stored pin state unchanged. This adds no
+// command, IPC, storage access or i18n.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -510,6 +520,19 @@ export function MechanicalTaskPane() {
           >
             <div className="sw-taskpane__drawer-head" onContextMenu={openCustomizeMenu}>
               <span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>
+              <button
+                type="button"
+                className={[
+                  'sw-taskpane__drawer-pin',
+                  pinned ? 'is-active' : '',
+                ].filter(Boolean).join(' ')}
+                title={t(pinned ? 'mechanical.taskpane.unpin' : 'mechanical.taskpane.pin')}
+                aria-label={t(pinned ? 'mechanical.taskpane.unpin' : 'mechanical.taskpane.pin')}
+                aria-pressed={pinned}
+                onClick={onTogglePinned}
+              >
+                <Icon name="pin" size={14} />
+              </button>
               <button
                 type="button"
                 className="sw-taskpane__drawer-close"

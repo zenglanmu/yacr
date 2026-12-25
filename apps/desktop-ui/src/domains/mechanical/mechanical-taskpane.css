@@ -238,6 +238,43 @@
   outline-offset: -2px;
 }
 
+/* The drawer-title pin button sits between the title and the close button on
+ * the same 22px control geometry, so the title keeps its ellipsis and the
+ * 350px drawer width is unchanged. The pressed state mirrors the rail pin and
+ * `aria-pressed` carries the state, not colour alone. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--mech-icon);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-pin:hover {
+  background: var(--mech-hover);
+  border-color: var(--mech-hover-edge);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-pin[aria-pressed="true"] {
+  background: var(--mech-pressed);
+  border-color: var(--mech-hover-edge);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-pin:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
 :root[data-domain="mechanical"] .sw-taskpane__drawer-body {
   flex: 1 1 auto;
   min-height: 0;
