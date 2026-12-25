@@ -958,7 +958,7 @@ test('both catalogs carry the dock label with matching keys and no other new Tas
         'mechanical.taskpane.pending.unavailable',
         'mechanical.taskpane.pin',
         'mechanical.taskpane.recent',
-        'mechanical.taskpane.recent_clear_search',
+        'mechanical.taskpane.recent_clear_filters', 'mechanical.taskpane.recent_clear_search',
         'mechanical.taskpane.recent_pinned_empty',
         'mechanical.taskpane.recent_pinned_only',
         'mechanical.taskpane.recent_refresh',
