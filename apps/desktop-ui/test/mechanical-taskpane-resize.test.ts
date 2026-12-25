@@ -669,6 +669,7 @@ test('both catalogs carry the resize label with matching keys and neutral copy',
       Object.keys(catalog).filter(candidate => candidate.startsWith('mechanical.taskpane.')).sort(),
       [
         'mechanical.taskpane.collapse',
+        'mechanical.taskpane.custom_properties',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',

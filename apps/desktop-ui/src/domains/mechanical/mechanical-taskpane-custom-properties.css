@@ -1,0 +1,198 @@
+/* Custom Properties content inside the mechanical Task Pane drawer.
+ *
+ * Mechanical-scoped on purpose: every selector starts at the mechanical
+ * profile root and names the Custom Properties body, so the stylesheet never
+ * reaches the concept Model Info window or any palette outside the drawer.
+ * The rules reuse the shared theme tokens so dark and light need no second
+ * copy. Inputs and buttons stay real form controls with visible focus rings
+ * and disabled styling.
+ */
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-empty {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-group-title {
+  margin: 0;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 24px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-field-label {
+  flex: 0 0 86px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-input::placeholder {
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-input:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-input:disabled {
+  background: var(--mech-disabled);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 24px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-row .sw-taskpane__custom-properties-field {
+  flex: 1 1 auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-row.is-removed .sw-taskpane__custom-properties-field-label {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 2px 0 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-add .sw-taskpane__custom-properties-input {
+  flex: 1 1 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button--compact {
+  min-width: 54px;
+  padding: 0 6px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button--primary:not(:disabled) {
+  border-color: var(--on);
+  background: var(--on);
+  color: var(--on-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-button--primary:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 2px 0 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-apply-note,
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-hint {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__custom-properties-error {
+  margin: 0;
+  padding: 4px 6px;
+  border-left: 2px solid var(--danger);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 14px;
+}

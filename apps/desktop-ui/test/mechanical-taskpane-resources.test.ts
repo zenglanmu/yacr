@@ -1,7 +1,8 @@
 // Mechanical Task Pane Resources content panel.
 //
-// `resources` is a real content entry placed after Recent Files and before the
-// Options action. Its drawer body lists four existing SHELL_ACTIONS rows (Help
+// `resources` is the first real content entry, before File Explorer, and the
+// first official reference Task Pane tab. Its drawer body lists four existing
+// SHELL_ACTIONS rows (Help
 // Center, Search commands, Options, About) and dispatches each through the real
 // `shell.runAction` entry; it adds no command, IPC, storage key, action token or
 // fabricated help/tutorial/forum content. The pure model/store are imported and
@@ -41,17 +42,9 @@ const CSS = 'domains/mechanical/mechanical-taskpane-resources.css';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const FULL_ENTRY_IDS = [
-  'view_palette',
-  'appearance',
-  'properties',
-  'parameters',
-  'fileinfo',
-  'file_explorer',
-  'recent',
-  'resources',
-  'options',
-  'action_recorder',
-  'diagnostics',
+  'resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'recent', 'options',
+  'action_recorder', 'diagnostics',
 ];
 
 const RESOURCE_ROWS = [
@@ -109,14 +102,19 @@ function readTestFile(name) {
   return readFile(new URL(name, import.meta.url), 'utf8');
 }
 
-test('resources is the eighth real content entry, between recent and options', () => {
+test('resources is the first real content entry, before file explorer', () => {
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_ENTRY_IDS);
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 11);
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length, 10);
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 12);
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length, 11);
   assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').length, 1);
   const ids = MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id);
-  assert.equal(ids.indexOf('resources'), ids.indexOf('recent') + 1, 'resources follows recent');
-  assert.equal(ids.indexOf('resources'), ids.indexOf('options') - 1, 'resources precedes options');
+  assert.equal(ids.indexOf('resources'), 0, 'resources is the first entry');
+  assert.equal(ids.indexOf('file_explorer'), ids.indexOf('resources') + 1, 'file explorer follows resources');
+  assert.deepEqual(
+    ids.slice(0, 5),
+    ['resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties'],
+    'the official reference entries keep their relative order',
+  );
   const entry = taskPaneEntry('resources');
   assert.equal(entry.kind, 'content');
   assert.equal(entry.content, 'resources');
@@ -149,9 +147,9 @@ test('resources toggles the drawer, forwards no action and stays outside simplif
   );
 });
 
-test('the default custom order lists all eleven real entries including resources', () => {
+test('the default custom order lists all twelve real entries including resources', () => {
   assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_ENTRY_IDS);
-  assert.equal(taskPaneTabOrderSnapshot().length, 11);
+  assert.equal(taskPaneTabOrderSnapshot().length, 12);
   assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
   assert.equal(taskPaneTabsSnapshot().orderIds.includes('resources'), true);
 });

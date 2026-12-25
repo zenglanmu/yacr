@@ -5345,6 +5345,7 @@
   "mechanical.breadcrumbs.label": "选择面包屑",
   "mechanical.selection_toolbar.label": "选择工具栏",
   "mechanical.taskpane.collapse": "折叠任务窗格",
+  "mechanical.taskpane.custom_properties": "自定义属性",
   "mechanical.taskpane.customize": "自定义…",
   "mechanical.taskpane.customize_tabs": "自定义任务窗格选项卡",
   "mechanical.taskpane.default": "默认",

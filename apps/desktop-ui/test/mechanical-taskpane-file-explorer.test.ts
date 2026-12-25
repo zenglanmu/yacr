@@ -1,7 +1,7 @@
 // Mechanical Task Pane File Explorer content panel.
 //
-// `file_explorer` is a real content entry placed after File Info and before
-// Recent Files. The body reuses the shipped DesignCenter folder read
+// `file_explorer` is a real content entry placed second, after Resources and
+// before View Palette. The body reuses the shipped DesignCenter folder read
 // (`cad_designcenter_folder` via `readDesignCenterFolder`) instead of adding a
 // command, IPC channel, storage key or fabricated entry. These tests pin the
 // entry position and store integration, the reused host read (executed with an
@@ -52,17 +52,9 @@ const CSS = 'domains/mechanical/mechanical-taskpane-file-explorer.css';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const FULL_ENTRY_IDS = [
-  'view_palette',
-  'appearance',
-  'properties',
-  'parameters',
-  'fileinfo',
-  'file_explorer',
-  'recent',
-  'resources',
-  'options',
-  'action_recorder',
-  'diagnostics',
+  'resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'recent', 'options',
+  'action_recorder', 'diagnostics',
 ];
 
 const ANSWER = {
@@ -113,14 +105,14 @@ function readTestFile(name) {
   return readFile(new URL(name, import.meta.url), 'utf8');
 }
 
-test('file explorer is the sixth real entry, between file info and recent files', () => {
+test('file explorer is the second real entry, between resources and view palette', () => {
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_ENTRY_IDS);
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 11);
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length, 10);
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 12);
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length, 11);
   assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').length, 1);
   const ids = MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id);
-  assert.equal(ids.indexOf('file_explorer'), ids.indexOf('fileinfo') + 1, 'file explorer follows file info');
-  assert.equal(ids.indexOf('recent'), ids.indexOf('file_explorer') + 1, 'recent files follow file explorer');
+  assert.equal(ids.indexOf('file_explorer'), ids.indexOf('resources') + 1, 'file explorer follows resources');
+  assert.equal(ids.indexOf('view_palette'), ids.indexOf('file_explorer') + 1, 'view palette follows file explorer');
   const entry = taskPaneEntry('file_explorer');
   assert.equal(entry.kind, 'content');
   assert.equal(entry.content, 'file_explorer');
@@ -152,7 +144,7 @@ test('file explorer toggles the drawer, forwards no action and stays out of simp
 
 test('file explorer participates in the real tab order, visibility and default stores', () => {
   assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_ENTRY_IDS);
-  assert.equal(taskPaneTabOrderSnapshot().length, 11);
+  assert.equal(taskPaneTabOrderSnapshot().length, 12);
   assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 0);
   assert.equal(taskPaneTabsSnapshot().orderIds.includes('file_explorer'), true);
 

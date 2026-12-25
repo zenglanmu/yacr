@@ -3,7 +3,7 @@
 // fallbacks), the last-visible guard, hiding the open content closes the
 // drawer, hiding the default content clears the default, the shared ContextMenu
 // "Customize…" row on a tab/title right-click, the Customize Task Pane Tabs
-// dialog (all eleven real entries, checkbox = visible, last visible disabled,
+// dialog (all twelve real entries, checkbox = visible, last visible disabled,
 // content-only default toggle), the mechanical-scoped dialog stylesheet, the
 // bilingual labels and the unchanged rail/drawer geometry. The store is
 // imported and executed with an injected global localStorage;
@@ -47,22 +47,15 @@ const RAIL_CSS = 'domains/mechanical/mechanical-taskpane.css';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const ENTRY_IDS = [
-  'view_palette', 'appearance', 'properties', 'parameters',
-  'fileinfo', 'file_explorer', 'recent', 'resources', 'options',
+  'resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'recent', 'options',
   'action_recorder', 'diagnostics',
 ];
 
 const CUSTOM_ORDER = [
-  'diagnostics',
-  'options',
-  'appearance',
-  'view_palette',
-  'properties',
-  'parameters',
-  'fileinfo', 'file_explorer',
-  'recent',
-  'resources',
-  'action_recorder',
+  'diagnostics', 'options', 'appearance', 'view_palette', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'file_explorer', 'recent',
+  'resources', 'action_recorder',
 ];
 
 beforeEach(() => {
@@ -134,7 +127,7 @@ function scopedRules(css) {
   return out;
 }
 
-test('all eleven real entries start visible and only visible entries remain', () => {
+test('all twelve real entries start visible and only visible entries remain', () => {
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), ENTRY_IDS);
   assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], [], 'the default hidden set is empty');
   assert.deepEqual([...taskPaneTabOrderSnapshot()], ENTRY_IDS, 'the default order is the table order');
@@ -219,7 +212,7 @@ test('hiding the open content closes the drawer through the existing store', () 
   assert.equal(taskPaneUiSnapshot().openContent, null, 'showing an entry does not reopen the drawer');
 });
 
-test('resetting the tab store restores all eleven entries and notifies once', () => {
+test('resetting the tab store restores all twelve entries and notifies once', () => {
   setTaskPaneTabVisible('view_palette', false);
   setTaskPaneTabVisible('diagnostics', false);
   assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 2);
@@ -396,7 +389,7 @@ test('hydration restores only real hidden ids and ignores unknown ids and duplic
     assert.equal(taskPaneTabVisible('diagnostics'), false);
     assert.equal(
       MECHANICAL_TASKPANE_ENTRIES.filter(entry => taskPaneTabVisible(entry.id)).length,
-      9,
+      10,
     );
 
     // A later real change rewrites the entry in canonical table order and drops
@@ -441,8 +434,8 @@ test('moveTaskPaneTab reorders real ids before another id or to the end, keeping
 
   assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'diagnostics', 'view_palette', 'appearance', 'properties',
-    'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
+    'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties',
+    'properties', 'parameters', 'fileinfo', 'recent', 'options', 'action_recorder',
   ]);
   assert.equal(calls, 1, 'one publication per real move');
   assert.deepEqual([...initial.orderIds], ENTRY_IDS, 'the previous snapshot is not mutated');
@@ -453,8 +446,8 @@ test('moveTaskPaneTab reorders real ids before another id or to the end, keeping
 
   assert.equal(moveTaskPaneTab('view_palette', null), true, 'move to the end');
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'diagnostics', 'appearance', 'properties', 'parameters',
-    'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder', 'view_palette',
+    'resources', 'file_explorer', 'diagnostics', 'appearance', 'custom_properties', 'properties',
+    'parameters', 'fileinfo', 'recent', 'options', 'action_recorder', 'view_palette',
   ]);
 
   assert.equal(moveTaskPaneTab('options', 'diagnostics'), true);
@@ -462,14 +455,14 @@ test('moveTaskPaneTab reorders real ids before another id or to the end, keeping
   assert.equal(moveTaskPaneTab('fileinfo', 'options'), true, 'move a visible entry before a hidden one');
   assert.equal(taskPaneTabVisible('options'), false, 'moving does not reveal a hidden entry');
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'fileinfo', 'options', 'diagnostics', 'appearance',
-    'properties', 'parameters', 'file_explorer', 'recent', 'resources', 'action_recorder', 'view_palette',
+    'resources', 'file_explorer', 'fileinfo', 'options', 'diagnostics', 'appearance',
+    'custom_properties', 'properties', 'parameters', 'recent', 'action_recorder', 'view_palette',
   ]);
   assert.equal(moveTaskPaneTab('options', null), true, 'a hidden entry can move to the end');
   assert.equal(setTaskPaneTabVisible('options', true), true, 'show it again');
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'fileinfo', 'diagnostics', 'appearance', 'properties',
-    'parameters', 'file_explorer', 'recent', 'resources', 'action_recorder', 'view_palette', 'options',
+    'resources', 'file_explorer', 'fileinfo', 'diagnostics', 'appearance', 'custom_properties',
+    'properties', 'parameters', 'recent', 'action_recorder', 'view_palette', 'options',
   ], 'showing again keeps the moved place');
 
   const before = taskPaneTabsSnapshot();
@@ -491,8 +484,8 @@ test('move and visibility changes persist version 2 with the full order and a re
   withLocalStorage(storage, () => {
     assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
     const order = [
-      'diagnostics', 'view_palette', 'appearance', 'properties',
-      'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
+      'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties',
+      'properties', 'parameters', 'fileinfo', 'recent', 'options', 'action_recorder',
     ];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
       version: 3, hidden: [], order, defaultId: null,
@@ -506,10 +499,7 @@ test('move and visibility changes persist version 2 with the full order and a re
     assert.equal(storage.writes, 2);
 
     assert.equal(moveTaskPaneTab('diagnostics', null), true, 'a hidden tab can move');
-    const movedOrder = [
-      'view_palette', 'appearance', 'properties', 'parameters',
-      'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder', 'diagnostics',
-    ];
+    const movedOrder = [...ENTRY_IDS];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
       version: 3, hidden: ['diagnostics'], order: movedOrder, defaultId: null,
     });
@@ -803,7 +793,7 @@ test('the pane renders only visible entries and offers Customize from tabs and t
   assert.doesNotMatch(component, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the component carries no raw copy');
 });
 
-test('the Customize dialog lists all eleven real entries with checked = visible and guards the last one', async () => {
+test('the Customize dialog lists all twelve real entries with checked = visible and guards the last one', async () => {
   const dialog = await readModule(DIALOG);
   assert.ok(dialog.includes("import { createPortal } from 'react-dom';"));
   assert.ok(dialog.includes("import { useI18n } from '../../context.ts';"));
@@ -954,6 +944,7 @@ test('both catalogs carry the two new customize labels and the same Task Pane ke
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
       [
         'mechanical.taskpane.collapse',
+        'mechanical.taskpane.custom_properties',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',

@@ -49,6 +49,7 @@ const CSS = 'domains/mechanical/mechanical-taskpane.css';
 const SCOPE = ':root[data-domain="mechanical"]';
 const TASKPANE_KEYS = [
   'mechanical.taskpane.collapse',
+  'mechanical.taskpane.custom_properties',
   'mechanical.taskpane.customize',
   'mechanical.taskpane.customize_tabs',
   'mechanical.taskpane.default',

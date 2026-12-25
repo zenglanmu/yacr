@@ -32,17 +32,9 @@ const DIALOG = 'domains/mechanical/TaskPaneTabsDialog.tsx';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const ENTRY_IDS = [
-  'view_palette',
-  'appearance',
-  'properties',
-  'parameters',
-  'fileinfo',
-  'file_explorer',
-  'recent',
-  'resources',
-  'options',
-  'action_recorder',
-  'diagnostics',
+  'resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'recent', 'options',
+  'action_recorder', 'diagnostics',
 ];
 
 beforeEach(() => {
@@ -246,8 +238,8 @@ test('rail drops above, below and on the last entry use the real store transitio
     'an upper-half drop moves the dragged entry before the target',
   );
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'diagnostics', 'view_palette', 'appearance', 'properties',
-    'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
+    'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties',
+    'properties', 'parameters', 'fileinfo', 'recent', 'options', 'action_recorder',
   ]);
 
   resetTaskPaneTabsState();
@@ -257,8 +249,8 @@ test('rail drops above, below and on the last entry use the real store transitio
     'a lower-half drop moves the dragged entry before the target next entry',
   );
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'appearance', 'view_palette', 'properties', 'parameters',
-    'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder', 'diagnostics',
+    'resources', 'file_explorer', 'appearance', 'custom_properties', 'view_palette', 'properties',
+    'parameters', 'fileinfo', 'recent', 'options', 'action_recorder', 'diagnostics',
   ]);
 
   resetTaskPaneTabsState();
@@ -268,8 +260,8 @@ test('rail drops above, below and on the last entry use the real store transitio
     'a lower-half drop on the last entry moves the dragged entry to the end',
   );
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
-    'appearance', 'properties', 'parameters', 'fileinfo',
-    'file_explorer', 'recent', 'resources', 'options', 'action_recorder', 'diagnostics', 'view_palette',
+    'resources', 'file_explorer', 'appearance', 'custom_properties', 'properties', 'parameters',
+    'fileinfo', 'recent', 'options', 'action_recorder', 'diagnostics', 'view_palette',
   ]);
 });
 
@@ -294,17 +286,17 @@ test('hidden rail entries stay filtered while the full version-3 order moves and
     assert.equal(setTaskPaneTabVisible('properties', false), true);
     assert.equal(setTaskPaneTabVisible('options', false), true);
     assert.deepEqual(visibleRailIds(), [
-      'view_palette', 'appearance', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder', 'diagnostics',
+      'resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties', 'parameters', 'fileinfo', 'recent', 'action_recorder', 'diagnostics',
     ]);
 
     assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
     const order = [
-      'diagnostics', 'view_palette', 'appearance', 'properties',
-      'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
+      'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties',
+      'properties', 'parameters', 'fileinfo', 'recent', 'options', 'action_recorder',
     ];
     assert.deepEqual([...taskPaneTabOrderSnapshot()], order, 'hidden entries keep their stored slots');
     assert.deepEqual(visibleRailIds(), [
-      'diagnostics', 'view_palette', 'appearance', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder',
+      'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties', 'parameters', 'fileinfo', 'recent', 'action_recorder',
     ]);
     assert.deepEqual(
       [...taskPaneTabsSnapshot().hiddenIds].sort(),
@@ -328,7 +320,7 @@ test('hidden rail entries stay filtered while the full version-3 order moves and
     assert.deepEqual([...taskPaneTabOrderSnapshot()], order);
     assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds].sort(), ['options', 'properties']);
     assert.deepEqual(visibleRailIds(), [
-      'diagnostics', 'view_palette', 'appearance', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder',
+      'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties', 'parameters', 'fileinfo', 'recent', 'action_recorder',
     ]);
   });
 });
@@ -395,6 +387,7 @@ test('the rail drag adds no new Task Pane i18n keys and keeps the catalogs align
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
       [
         'mechanical.taskpane.collapse',
+        'mechanical.taskpane.custom_properties',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',

@@ -947,6 +947,7 @@ test('both catalogs carry the dock label with matching keys and no other new Tas
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
       [
         'mechanical.taskpane.collapse',
+        'mechanical.taskpane.custom_properties',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',

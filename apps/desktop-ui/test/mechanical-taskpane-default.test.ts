@@ -41,31 +41,15 @@ const CSS = 'domains/mechanical/mechanical-taskpane-customize.css';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const ENTRY_IDS = [
-  'view_palette',
-  'appearance',
-  'properties',
-  'parameters',
-  'fileinfo',
-  'file_explorer',
-  'recent',
-  'resources',
-  'options',
-  'action_recorder',
-  'diagnostics',
+  'resources', 'file_explorer', 'view_palette', 'appearance', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'recent', 'options',
+  'action_recorder', 'diagnostics',
 ];
 
 const CUSTOM_ORDER = [
-  'diagnostics',
-  'options',
-  'appearance',
-  'view_palette',
-  'properties',
-  'parameters',
-  'fileinfo',
-  'file_explorer',
-  'recent',
-  'resources',
-  'action_recorder',
+  'diagnostics', 'options', 'appearance', 'view_palette', 'custom_properties',
+  'properties', 'parameters', 'fileinfo', 'file_explorer', 'recent',
+  'resources', 'action_recorder',
 ];
 
 beforeEach(() => {
@@ -215,8 +199,8 @@ test('v3 persists hidden, order and default and a restart restores all three', (
     assert.equal(setTaskPaneTabVisible('diagnostics', false), true);
     assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
     const order = [
-      'diagnostics', 'view_palette', 'appearance', 'properties',
-      'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
+      'resources', 'file_explorer', 'diagnostics', 'view_palette', 'appearance', 'custom_properties',
+      'properties', 'parameters', 'fileinfo', 'recent', 'options', 'action_recorder',
     ];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
       version: 3, hidden: ['diagnostics'], order, defaultId: 'parameters',
@@ -525,6 +509,7 @@ test('the default and resize labels sit in the Task Pane i18n key set and the ca
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
       [
         'mechanical.taskpane.collapse',
+        'mechanical.taskpane.custom_properties',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',
