@@ -346,7 +346,7 @@ test('the shell wires the visibility value, the toolbar strip and the palette cl
   const titlebar = await readModule('components/TitleBar.tsx');
   const qat = await readModule('components/QuickAccessToolbar.tsx');
   assert.ok(titlebar.includes('<QuickAccessToolbar />'), 'the title row mounts the shared QAT by default');
-  assert.ok(qat.includes('{shell.toolbarVisible ? ('), 'the QAT is the toolbar strip TOOLBAR sets');
+  assert.ok(qat.includes('return shell.toolbarVisible ? ('), 'the QAT is the toolbar strip TOOLBAR sets');
   const workspace = await readModule('components/Workspace.tsx');
   assert.ok(workspace.includes('palettesRequested'), 'an explicit palette open still paints');
 });

@@ -216,7 +216,7 @@ test('TitleBar mounts InfoCenter at the right without removing QAT, theme or lan
   );
   // Existing title-row features remain intact.
   assert.ok(titlebar.includes('<QuickAccessToolbar />'), 'the title row still mounts the shared QAT');
-  assert.ok(qat.includes('{shell.toolbarVisible ? ('), 'the QAT strip still owns toolbar visibility');
+  assert.ok(qat.includes('return shell.toolbarVisible ? ('), 'the QAT strip still owns toolbar visibility');
   assert.ok(titlebar.includes('<ThemeToggle />'));
   assert.ok(titlebar.includes('className="field-inline titlebar__language"'));
   assert.ok(titlebar.includes('value={locale}'));

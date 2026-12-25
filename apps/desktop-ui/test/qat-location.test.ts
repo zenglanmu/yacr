@@ -203,7 +203,7 @@ test('the shared QAT keeps the command order, groups, admission, viewer filter a
   assert.ok(qat.includes("const visibleQat = viewer ? qat.filter(item => item.id === 'OPEN') : qat;"));
   assert.ok(qat.includes("const enabled = Boolean(item.action) && shell.canCommand(item.id);"));
   assert.ok(qat.includes('const startsGroup = index > 0 && visibleQat[index - 1]?.group !== item.group;'));
-  assert.ok(qat.includes('{shell.toolbarVisible ? ('));
+  assert.ok(qat.includes('return shell.toolbarVisible ? ('));
   assert.ok(qat.includes(`<div className="qat" role="toolbar" aria-label={t('qat.label')}>`));
   assert.ok(
     qat.indexOf('{viewer ? null : (') < qat.indexOf('<QatCustomizeMenu />'),

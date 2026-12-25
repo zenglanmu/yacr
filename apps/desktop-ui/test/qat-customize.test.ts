@@ -54,9 +54,9 @@ test('the QAT customise catalog keys exist in both locales and the disabled butt
 test('QuickAccessToolbar keeps the menu inside the QAT strip and viewer mode unchanged', async () => {
   const titlebar = await readModule('components/TitleBar.tsx');
   const qat = await readModule('components/QuickAccessToolbar.tsx');
-  assert.ok(qat.includes('{shell.toolbarVisible ? ('), 'QAT strip still owns toolbar visibility');
+  assert.ok(qat.includes('return shell.toolbarVisible ? ('), 'QAT strip still owns toolbar visibility');
   assert.ok(
-    qat.indexOf('{shell.toolbarVisible ? (') < qat.indexOf('<QatCustomizeMenu />'),
+    qat.indexOf('return shell.toolbarVisible ? (') < qat.indexOf('<QatCustomizeMenu />'),
     'the customize trigger lives inside the TOOLBAR strip (hiding the strip hides the trigger)',
   );
   assert.ok(qat.includes('{viewer ? null : ('), 'viewer branch remains');
