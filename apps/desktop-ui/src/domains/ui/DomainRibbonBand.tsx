@@ -59,7 +59,11 @@ import {
   subscribeRibbonFloat,
   toggleRibbonFloat,
 } from './ribbon-float-store.ts';
-import { dragRibbonFloatPosition } from './ribbon-float-drag.ts';
+import {
+  dragRibbonFloatPosition,
+  keyboardRibbonFloatPosition,
+  resizeRibbonFloatPosition,
+} from './ribbon-float-drag.ts';
 import { CommandManagerCustomizeDialog } from './CommandManagerCustomizeDialog.tsx';
 import './commandmanager-float.css';
 import {
@@ -230,6 +234,24 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     };
   }, [commandManagerEnabled, openMenu]);
 
+  // Keep a floating band inside the viewport when the window shrinks. The
+  // listener exists only while the band is floating and unlocked; docking,
+  // locking or unmounting unregisters it, and it only clamps (no polling).
+  useEffect(() => {
+    if (!floating || ribbonFloat.locked) return undefined;
+    const onResize = () => {
+      const bandRect = rootRef.current?.getBoundingClientRect();
+      const next = resizeRibbonFloatPosition(
+        ribbonFloatSnapshot().position,
+        { width: window.innerWidth, height: window.innerHeight },
+        { width: bandRect?.width ?? 0, height: bandRect?.height ?? 0 },
+      );
+      if (next !== null) setRibbonFloatPosition(next.x, next.y);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [floating, ribbonFloat.locked]);
+
   const customizeDialog = below && customizeOpen ? (
     <CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />
   ) : null;
@@ -278,6 +300,25 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     );
     setRibbonFloatPosition(next.x, next.y);
     if (event.cancelable) event.preventDefault();
+  };
+  // Arrow keys move the focused handle by a fixed step and Home returns it to
+  // the default floating origin. The handler is local to the handle so the
+  // event never reaches the window tab-cycle chord or the shell; moving never
+  // changes the active tab or runs a ribbon item.
+  const keyRibbonFloatMove = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!floating || ribbonFloat.locked) return;
+    const bandRect = rootRef.current?.getBoundingClientRect();
+    const next = keyboardRibbonFloatPosition(
+      ribbonFloatSnapshot().position,
+      event.key,
+      event.shiftKey,
+      { width: window.innerWidth, height: window.innerHeight },
+      { width: bandRect?.width ?? 0, height: bandRect?.height ?? 0 },
+    );
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setRibbonFloatPosition(next.x, next.y);
   };
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
@@ -334,6 +375,8 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
           className="ribbon-float-handle"
           aria-label={t('ribbon.move_commandmanager')}
           title={t('ribbon.move_commandmanager')}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
+          onKeyDown={keyRibbonFloatMove}
           onPointerDown={startRibbonFloatDrag}
           onPointerMove={moveRibbonFloatDrag}
           onPointerUp={endRibbonFloatDrag}

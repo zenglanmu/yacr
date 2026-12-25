@@ -1,10 +1,11 @@
 // Pure viewport geometry for dragging the floating mechanical CommandManager.
 //
 // The float store keeps only the numeric session position; the band hands in
-// the viewport and its own measured rectangle so the drag can clamp to the
-// visible viewport. Keeping this arithmetic framework-free lets the Node
-// contract tests execute the delta/clamp behaviour directly. No DOM, storage,
-// IPC, React or CAD command is referenced here.
+// the viewport and its own measured rectangle so the drag, keyboard move and
+// window-resize clamp can all keep the band in the visible viewport. Keeping
+// this arithmetic framework-free lets the Node contract tests execute the
+// delta/step/clamp behaviour directly. No DOM, storage, IPC, React or CAD
+// command is referenced here.
 
 /** Viewport-relative CSS px origin of the floating rectangle. */
 export interface RibbonFloatPoint {
@@ -17,6 +18,13 @@ export interface RibbonFloatSize {
   readonly width: number;
   readonly height: number;
 }
+
+/** One Arrow-key move step in CSS pixels. */
+export const RIBBON_FLOAT_KEY_STEP = 16;
+/** One Shift+Arrow move step in CSS pixels (four normal steps). */
+export const RIBBON_FLOAT_KEY_FAST_STEP = 64;
+/** Home target: the same 24/120 origin the store and floating CSS default to. */
+export const RIBBON_FLOAT_HOME_POSITION: RibbonFloatPoint = Object.freeze({ x: 24, y: 120 });
 
 function finite(value: number, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
@@ -65,4 +73,48 @@ export function dragRibbonFloatPosition(
     viewport,
     band,
   );
+}
+
+/**
+ * Move the floating band by one keyboard step on the move handle.
+ *
+ * Arrow keys move 16px, Shift+Arrow moves 64px and Home returns to the default
+ * floating origin; all results are clamped to the viewport. Returns `null` for
+ * every other key so the caller keeps that key for the browser. The starting
+ * point is clamped first, so a stored off-screen position cannot turn one
+ * arrow press into a teleport.
+ */
+export function keyboardRibbonFloatPosition(
+  position: RibbonFloatPoint,
+  key: string,
+  shiftKey: boolean,
+  viewport: RibbonFloatSize,
+  band: RibbonFloatSize,
+): RibbonFloatPoint | null {
+  if (key === 'Home') {
+    return clampRibbonFloatPosition(RIBBON_FLOAT_HOME_POSITION, viewport, band);
+  }
+  const base = clampRibbonFloatPosition(position, viewport, band);
+  const step = shiftKey === true ? RIBBON_FLOAT_KEY_FAST_STEP : RIBBON_FLOAT_KEY_STEP;
+  let x = base.x;
+  let y = base.y;
+  if (key === 'ArrowLeft') x -= step;
+  else if (key === 'ArrowRight') x += step;
+  else if (key === 'ArrowUp') y -= step;
+  else if (key === 'ArrowDown') y += step;
+  else return null;
+  return clampRibbonFloatPosition({ x, y }, viewport, band);
+}
+
+/**
+ * Clamp the stored floating origin after a window resize. Returns `null` when
+ * it already fits, so the component only writes a real position change.
+ */
+export function resizeRibbonFloatPosition(
+  position: RibbonFloatPoint,
+  viewport: RibbonFloatSize,
+  band: RibbonFloatSize,
+): RibbonFloatPoint | null {
+  const next = clampRibbonFloatPosition(position, viewport, band);
+  return next.x === position.x && next.y === position.y ? null : next;
 }
