@@ -1,9 +1,10 @@
 // Pure width arithmetic for the mechanical left manager's right-edge splitter.
 //
-// The manager width is chrome-local session state owned by `DomainTray`; this
-// module only maps pointer/keyboard input numbers to a clamped CSS width. It is
-// deliberately free of DOM, React, storage, transport, commands and document
-// data so the boundaries can be tested without a browser or host.
+// The manager width is chrome-local presentation state persisted by
+// `manager-width-store` and rendered by `DomainTray`; this module only maps
+// pointer/keyboard input numbers to a clamped CSS width. It is deliberately
+// free of DOM, React, storage, transport, commands and document data so the
+// boundaries can be tested without a browser or host.
 //
 // The default keeps the shipped 286px left manager, so the first render is
 // pixel-identical to the shared tray geometry in `style.css`.

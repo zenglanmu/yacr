@@ -35,7 +35,6 @@ import { Body } from './tray-body.tsx';
 import { BimDock } from '../bim/BimDock.tsx';
 import { ConceptTray } from '../concept/ConceptTray.tsx';
 import {
-  TRAY_WIDTH_DEFAULT,
   TRAY_WIDTH_MAX,
   TRAY_WIDTH_MIN,
   TRAY_WIDTH_STEP,
@@ -43,6 +42,11 @@ import {
   resizeTrayWidth,
   stepTrayWidth,
 } from '../mechanical/tray-resize.ts';
+import {
+  managerWidthSnapshot,
+  setManagerWidth,
+  subscribeManagerWidth,
+} from '../mechanical/manager-width-store.ts';
 import {
   mechanicalManagerSnapshot,
   setMechanicalManager,
@@ -213,9 +217,15 @@ export function DomainTray({ side }: DomainTrayProps) {
     managerSuppressClickUntil.current = 0;
   }, [domain, side]);
   // The mechanical left manager is resizable on its right edge. The width is
-  // chrome-local state for this mount (never stored, never sent to the host,
-  // never written to the document); a remount returns to the default 286px.
-  const [trayWidth, setTrayWidth] = useState<number>(TRAY_WIDTH_DEFAULT);
+  // chrome-local presentation state kept in its own versioned store entry
+  // (`yacr.mechanical.managerWidth`): never sent to the host and never written
+  // to the document, but a fresh launch reopens at the saved width (286 by
+  // default). Pointer drags and keyboard steps write through that store.
+  const trayWidth = useSyncExternalStore(
+    subscribeManagerWidth,
+    () => managerWidthSnapshot().width,
+    () => managerWidthSnapshot().width,
+  );
   const resizeDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const moreToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -263,22 +273,22 @@ export function DomainTray({ side }: DomainTrayProps) {
   const moveTrayResize = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = resizeDrag.current;
     if (drag === null || drag.pointerId !== event.pointerId) return;
-    setTrayWidth(resizeTrayWidth(drag.startWidth, drag.startX, event.clientX));
+    setManagerWidth(resizeTrayWidth(drag.startWidth, drag.startX, event.clientX));
   };
   const keyTrayResize = (event: React.KeyboardEvent<HTMLDivElement>) => {
     // The tray is docked left, so moving the separator left narrows it.
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      setTrayWidth(stepTrayWidth(trayWidth, -TRAY_WIDTH_STEP));
+      setManagerWidth(stepTrayWidth(trayWidth, -TRAY_WIDTH_STEP));
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      setTrayWidth(stepTrayWidth(trayWidth, TRAY_WIDTH_STEP));
+      setManagerWidth(stepTrayWidth(trayWidth, TRAY_WIDTH_STEP));
     } else if (event.key === 'Home') {
       event.preventDefault();
-      setTrayWidth(clampTrayWidth(TRAY_WIDTH_MIN));
+      setManagerWidth(clampTrayWidth(TRAY_WIDTH_MIN));
     } else if (event.key === 'End') {
       event.preventDefault();
-      setTrayWidth(clampTrayWidth(TRAY_WIDTH_MAX));
+      setManagerWidth(clampTrayWidth(TRAY_WIDTH_MAX));
     }
   };
   if (hidden || !layout.tray || layout.tray.length === 0) return null;

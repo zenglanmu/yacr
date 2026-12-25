@@ -6,7 +6,9 @@
 //     breadcrumb uses) while keeping the full document label in `title`;
 //   * the mechanical left manager has a real vertical separator that changes
 //     only its own DOM flex width (pointer capture + Arrow/Home/End keys),
-//     clamped by a pure module and never touching storage, a command or IPC.
+//     clamped by a pure module and persisted through the separate versioned
+//     `manager-width-store` entry (the tray itself never touches storage, a
+//     command or IPC).
 //
 // The pure width arithmetic is imported and executed; the component,
 // stylesheet and catalogs are checked as shipped source text. No DOM, browser
@@ -23,6 +25,13 @@ import {
   resizeTrayWidth,
   stepTrayWidth,
 } from '../src/domains/mechanical/tray-resize.ts';
+import {
+  MANAGER_WIDTH_STORAGE_KEY,
+  MANAGER_WIDTH_STORAGE_VERSION,
+  managerWidthSnapshot,
+  reloadManagerWidthForTests,
+  setManagerWidthStorageForTests,
+} from '../src/domains/mechanical/manager-width-store.ts';
 import { documentBasename } from '../src/domains/mechanical/selection-breadcrumb.ts';
 
 const TRAY = 'domains/ui/DomainTray.tsx';
@@ -154,7 +163,22 @@ test('the pure resize module has no DOM, storage, IPC, command or global state',
 test('DomainTray renders a real mechanical-only separator wired to pointer capture and keys', async () => {
   const source = await readModule(TRAY);
 
-  assert.match(source, /const \[trayWidth, setTrayWidth\] = useState<number>\(TRAY_WIDTH_DEFAULT\);/);
+  assert.match(
+    source,
+    /import\s*\{\s*managerWidthSnapshot,\s*setManagerWidth,\s*subscribeManagerWidth,\s*\}\s*from '\.\.\/mechanical\/manager-width-store\.ts';/,
+    'the tray reads and writes the persisted manager width through the shared store',
+  );
+  assert.match(
+    source,
+    /const trayWidth = useSyncExternalStore\(\s*subscribeManagerWidth,\s*\(\) => managerWidthSnapshot\(\)\.width,\s*\(\) => managerWidthSnapshot\(\)\.width,\s*\);/,
+    'the tray width is a hydrated store snapshot, not mount-local state',
+  );
+  assert.equal(source.includes('setTrayWidth'), false, 'no local width setter remains');
+  assert.equal(
+    /const \[trayWidth, setTrayWidth\] = useState/.test(source),
+    false,
+    'the width is no longer mount-local',
+  );
   const branch = between(source, "if (domain === 'mechanical' && side === 'left') {", "if (domain === 'concept') {");
   assert.ok(branch.includes('role="separator"'), 'the separator is a real ARIA separator');
   assert.ok(branch.includes('aria-orientation="vertical"'));
@@ -189,6 +213,10 @@ test('DomainTray renders a real mechanical-only separator wired to pointer captu
   assert.ok(down.includes('startWidth: trayWidth'));
   const move = between(source, 'const moveTrayResize', 'const keyTrayResize');
   assert.ok(move.includes('resizeTrayWidth(drag.startWidth, drag.startX, event.clientX)'));
+  assert.ok(
+    move.includes('setManagerWidth(resizeTrayWidth(drag.startWidth, drag.startX, event.clientX))'),
+    'pointer moves persist the clamped width through the store',
+  );
   assert.ok(move.includes('drag.pointerId !== event.pointerId'));
   const end = between(source, 'const endTrayResize', 'const startTrayResize');
   assert.ok(end.includes('hasPointerCapture(event.pointerId)'));
@@ -198,14 +226,48 @@ test('DomainTray renders a real mechanical-only separator wired to pointer captu
   const key = between(source, 'const keyTrayResize', 'if (hidden || !layout.tray');
   assert.ok(key.includes("'ArrowLeft'"));
   assert.ok(key.includes('stepTrayWidth(trayWidth, -TRAY_WIDTH_STEP)'));
+  assert.ok(key.includes('setManagerWidth(stepTrayWidth(trayWidth, -TRAY_WIDTH_STEP))'));
   assert.ok(key.includes("'ArrowRight'"));
   assert.ok(key.includes('stepTrayWidth(trayWidth, TRAY_WIDTH_STEP)'));
+  assert.ok(key.includes('setManagerWidth(stepTrayWidth(trayWidth, TRAY_WIDTH_STEP))'));
   assert.ok(key.includes("'Home'"));
   assert.ok(key.includes('clampTrayWidth(TRAY_WIDTH_MIN)'));
+  assert.ok(key.includes('setManagerWidth(clampTrayWidth(TRAY_WIDTH_MIN))'));
   assert.ok(key.includes("'End'"));
   assert.ok(key.includes('clampTrayWidth(TRAY_WIDTH_MAX)'));
+  assert.ok(key.includes('setManagerWidth(clampTrayWidth(TRAY_WIDTH_MAX))'));
   const keyBody = key.slice(key.indexOf('const keyTrayResize'));
   assert.equal((keyBody.match(/event\.preventDefault\(\)/g) ?? []).length, 4);
+});
+
+test('the persisted manager width reaches the store snapshot and the separator aria/inline width', async () => {
+  const storage = {
+    getItem(key) {
+      return key === MANAGER_WIDTH_STORAGE_KEY
+        ? JSON.stringify({ version: MANAGER_WIDTH_STORAGE_VERSION, width: 402 })
+        : null;
+    },
+    setItem() {},
+    removeItem() {},
+  };
+  setManagerWidthStorageForTests(storage);
+  try {
+    reloadManagerWidthForTests();
+    assert.equal(managerWidthSnapshot().width, 402, 'a fresh launch hydrates the saved width');
+    const source = await readModule(TRAY);
+    const hydrated = between(source, 'const trayWidth = useSyncExternalStore(', 'const resizeDrag');
+    assert.ok(hydrated.includes('managerWidthSnapshot().width'), 'the snapshot width feeds trayWidth');
+    const branch = between(source, "if (domain === 'mechanical' && side === 'left') {", "if (domain === 'concept') {");
+    assert.ok(branch.includes('aria-valuenow={trayWidth}'), 'the separator reports the hydrated width');
+    assert.ok(
+      branch.includes('style={{ width: trayWidth, flexBasis: trayWidth, flexGrow: 0, flexShrink: 0 }}'),
+      'the manager column takes the hydrated width',
+    );
+  } finally {
+    setManagerWidthStorageForTests(null);
+    reloadManagerWidthForTests();
+    setManagerWidthStorageForTests(null);
+  }
 });
 
 test('the drag uses pointer capture, not window-level listeners or host conversion', async () => {
@@ -308,6 +370,7 @@ test('the design-tree root shows the document basename and keeps the full label 
 test('the touched mechanical files stay under the code-file ceiling', async () => {
   const files = [
     ['tray-resize.ts', await readModule(RESIZE)],
+    ['manager-width-store.ts', await readModule('domains/mechanical/manager-width-store.ts')],
     ['MechanicalTree.tsx', await readModule(TREE)],
     ['DomainTray.tsx', await readModule(TRAY)],
     ['mechanical-manager.css', await readModule(CSS)],
