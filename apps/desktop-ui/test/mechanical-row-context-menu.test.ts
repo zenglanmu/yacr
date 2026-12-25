@@ -2,8 +2,9 @@
 //
 // Component and body rows reuse the three real selection commands the
 // selection context toolbar already offers (`MATERIALS`, `HIDEOBJECTS`,
-// `ZOOM OBJECT`). The model is pure; the component wiring reads the shipped
-// source text. No React, DOM or host is needed.
+// `ZOOM OBJECT`) plus its chrome-local properties palette action. The model is
+// pure; the component wiring reads the shipped source text. No React, DOM or
+// host is needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -11,10 +12,12 @@ import {
   ROW_CONTEXT_MENU_ITEMS,
   ROW_CONTEXT_MENU_SECTION,
   buildRowContextMenu,
+  isRowContextMenuProperties,
   isRowContextMenuTarget,
   rowContextMenuCommand,
 } from '../src/domains/mechanical/row-context-menu.ts';
 import { SELECTION_CONTEXT_TOOLBAR_ENTRIES } from '../src/domains/mechanical/selection-context-toolbar.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const TREE = 'domains/mechanical/MechanicalTree.tsx';
 const HELPER = 'domains/mechanical/row-context-menu.ts';
@@ -55,9 +58,10 @@ const EXPECTED = [
   [ROW_CONTEXT_MENU_ITEMS.appearance, 'mechanical.item.appearance', 'MATERIALS', 'palette'],
   [ROW_CONTEXT_MENU_ITEMS.hide, 'draw.kind.hideobjects', 'HIDEOBJECTS', 'eyeOff'],
   [ROW_CONTEXT_MENU_ITEMS.zoom, 'toolbar.zoom_object', 'ZOOM OBJECT', 'fit'],
+  [ROW_CONTEXT_MENU_ITEMS.properties, 'properties.panel', null, 'properties'],
 ];
 
-test('component and body rows get the three real actions in order', () => {
+test('component and body rows get the four real actions in order', () => {
   for (const kind of ['component', 'body']) {
     const rowValue = row({ kind });
     assert.equal(isRowContextMenuTarget(rowValue), true);
@@ -85,12 +89,18 @@ test('canCommand drives enabled and a disabled row keeps its command', () => {
       [ROW_CONTEXT_MENU_ITEMS.appearance, true, 'MATERIALS'],
       [ROW_CONTEXT_MENU_ITEMS.hide, false, 'HIDEOBJECTS'],
       [ROW_CONTEXT_MENU_ITEMS.zoom, true, 'ZOOM OBJECT'],
+      [ROW_CONTEXT_MENU_ITEMS.properties, true, null],
     ],
     'a refused action stays visible and disabled with its command intact',
   );
 
   const refused = buildRowContextMenu(row(), () => false);
   for (const item of itemsOf(refused)) {
+    if (isRowContextMenuProperties(item.id)) {
+      assert.equal(item.enabled, true, 'the chrome-local palette entry needs no command admission');
+      assert.equal(item.command, null, 'the palette entry never carries a router command');
+      continue;
+    }
     assert.equal(item.enabled, false, `${item.id} follows canCommand`);
     assert.notEqual(item.command, null, `${item.id} keeps its real command`);
   }
@@ -98,6 +108,11 @@ test('canCommand drives enabled and a disabled row keeps its command', () => {
   const rowValue = row();
   assert.equal(rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.appearance, rowValue, () => true), 'MATERIALS');
   assert.equal(rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.zoom, rowValue, () => true), 'ZOOM OBJECT');
+  assert.equal(
+    rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.properties, rowValue, () => true),
+    null,
+    'the palette entry is never routed through the command funnel',
+  );
   assert.equal(
     rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.hide, rowValue, () => false),
     null,
@@ -117,11 +132,21 @@ test('only component and body rows admit the row menu', () => {
 
 test('the row menu reuses the selection toolbar commands, keys and icons', async () => {
   const [zh, en] = await Promise.all([readCatalog('zh-CN'), readCatalog('en')]);
-  const toolbar = SELECTION_CONTEXT_TOOLBAR_ENTRIES.slice(0, 3);
+  const toolbar = SELECTION_CONTEXT_TOOLBAR_ENTRIES.slice(0, 4);
   assert.deepEqual(
-    toolbar.map(entry => [entry.labelKey, entry.command, entry.icon]),
-    EXPECTED.map(([, key, command, icon]) => [key, command, icon]),
-    'the row menu is the same three real actions, in the same order',
+    toolbar.slice(0, 3).map(entry => [entry.labelKey, entry.command, entry.icon]),
+    EXPECTED.slice(0, 3).map(([, key, command, icon]) => [key, command, icon]),
+    'the row menu is the same three real commands, in the same order',
+  );
+  assert.deepEqual(
+    [toolbar[3].labelKey, toolbar[3].icon, toolbar[3].action, toolbar[3].command],
+    ['properties.panel', 'properties', SHELL_ACTIONS.properties, undefined],
+    'the fourth toolbar entry is the same chrome-local properties action',
+  );
+  assert.equal(
+    EXPECTED[3][2],
+    null,
+    'the row menu properties entry carries no router command',
   );
   for (const [, key] of EXPECTED) {
     assert.equal(typeof zh[key], 'string', `zh-CN is missing the existing ${key}`);
@@ -133,15 +158,24 @@ test('the row menu reuses the selection toolbar commands, keys and icons', async
 test('the helper adds no command, IPC, storage or catalog lookup', async () => {
   const helper = await readModule(HELPER);
   assert.match(helper, /const ROW_CONTEXT_MENU_SECTION = 'row';/);
+  assert.match(helper, /properties: 'mechanical\.row_menu\.properties',/);
   assert.doesNotMatch(helper, /invoke\(|@tauri-apps|\bcad_[a-z_]+/);
   assert.doesNotMatch(helper, /localStorage|sessionStorage|indexedDB|fetch\(/);
   assert.doesNotMatch(helper, /\bt\(/, 'labels stay catalog keys; the helper never resolves text');
+  assert.doesNotMatch(
+    helper,
+    /import\s+[^;]*actions\.ts|shell\.(?:runAction|runCommand)\(/,
+    'the helper imports no action catalog and owns no dispatch',
+  );
 });
 
 test('MechanicalTree right-clicks select the row before opening the shared row menu', async () => {
   const tree = await readModule(TREE);
 
-  assert.ok(tree.includes("import { buildRowContextMenu, rowContextMenuCommand } from './row-context-menu.ts';"));
+  assert.ok(tree.includes(
+    "import { buildRowContextMenu, isRowContextMenuProperties, rowContextMenuCommand } from './row-context-menu.ts';",
+  ));
+  assert.ok(tree.includes("import { SHELL_ACTIONS } from '../../ribbon/actions.ts';"));
   assert.equal(
     (tree.match(/onContextMenu=\{event => rowContextMenu\(event, row\)\}/g) ?? []).length,
     2,
@@ -181,10 +215,24 @@ test('a row-menu click closes the menu and dispatches only the admitted command'
   assert.ok(run.includes('const target = menu;'));
   assert.ok(run.includes('closeRowMenu();'));
   assert.ok(run.includes('if (target === null || target.rowMenu !== true) return;'));
+  const propertiesAt = run.indexOf('if (isRowContextMenuProperties(item.id))');
+  assert.ok(propertiesAt >= 0, 'the properties entry has its own action branch');
+  const actionAt = run.indexOf('shell.runAction(SHELL_ACTIONS.properties);', propertiesAt);
+  assert.ok(actionAt > propertiesAt, 'properties runs the chrome action');
+  const actionReturnAt = run.indexOf('return;', actionAt);
+  assert.ok(actionReturnAt > actionAt, 'properties returns before the command path');
+  const commandAt = run.indexOf('const command = rowContextMenuCommand(item.id, target.row, shell.canCommand);');
+  assert.ok(commandAt > actionReturnAt, 'command items still use the admitted-command helper');
   assert.ok(run.includes('const command = rowContextMenuCommand(item.id, target.row, shell.canCommand);'));
   assert.ok(run.includes('if (command === null) return;'));
   assert.ok(run.includes('shell.runCommand(command);'));
   assert.doesNotMatch(run, /invoke\(|cad_command|setLocalSelectedKey|setSelectError|setNonce|setEditError/);
+  assert.doesNotMatch(run, /runCommand\([^)]*properties/, 'properties is never sent through runCommand');
+  assert.equal(
+    (run.match(/shell\.runAction\(SHELL_ACTIONS\.properties\)/g) ?? []).length,
+    1,
+    'only the properties entry takes the action lane',
+  );
 
   const close = between(tree, 'const closeRowMenu =', 'const openRowMenu =');
   assert.ok(close.includes('rowMenuRequestRef.current += 1;'));
@@ -197,6 +245,24 @@ test('a row-menu click closes the menu and dispatches only the admitted command'
   const commands = [...new Set([...tree.matchAll(/invoke\('([^']+)'/g)].map(match => match[1]))].sort();
   assert.deepEqual(commands, ['cad_command', 'cad_select_entities'], 'no new IPC command');
   assert.doesNotMatch(tree, /localStorage|sessionStorage|indexedDB|fetch\(|@tauri-apps/);
+});
+
+test('the properties row-menu entry is chrome-local and stays enabled without a command', () => {
+  const menu = buildRowContextMenu(row(), () => false);
+  const properties = itemsOf(menu).find(item => item.id === ROW_CONTEXT_MENU_ITEMS.properties);
+  assert.ok(properties !== undefined, 'the properties entry is present');
+  assert.equal(properties.key, 'properties.panel');
+  assert.equal(properties.icon, 'properties');
+  assert.equal(properties.command, null);
+  assert.equal(properties.enabled, true);
+  assert.equal(isRowContextMenuProperties(ROW_CONTEXT_MENU_ITEMS.properties), true);
+  assert.equal(isRowContextMenuProperties(ROW_CONTEXT_MENU_ITEMS.zoom), false);
+  assert.equal(rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.properties, row(), () => true), null);
+  for (const kind of ['feature', 'mate', 'sketch']) {
+    const other = row({ kind });
+    assert.equal(buildRowContextMenu(other, () => true), null);
+    assert.equal(rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.properties, other, () => true), null);
+  }
 });
 
 test('row, feature and rollback menus are mutually exclusive and the toolbar stays hidden', async () => {

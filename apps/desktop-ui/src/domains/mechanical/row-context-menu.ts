@@ -1,15 +1,20 @@
 // The FeatureManager component/body row shortcut menu: a pure, DOM-free model.
 //
 // Component and body rows have no feature order, so the feature menu (suppress,
-// rollback, edit, delete) cannot address them. Instead they share the three real
+// rollback, edit, delete) cannot address them. Instead they share the real
 // selection actions the selection context toolbar already offers: appearance
-// (`MATERIALS`), hide (`HIDEOBJECTS`) and zoom (`ZOOM OBJECT`). Every entry is
-// always present with a stable id; an action the shell refuses to admit right
-// now is `enabled: false` and the shared overlay renders it disabled. No new
-// command, IPC, storage key or catalog key is introduced here.
+// (`MATERIALS`), hide (`HIDEOBJECTS`), zoom (`ZOOM OBJECT`) and the chrome-local
+// properties palette. The first three carry a router command; properties carries
+// no command (`null`) because `PROPERTIES` is a shell action the component runs
+// through `runAction`, never through `runCommand`. Every entry is always present
+// with a stable id; a command the shell refuses to admit right now is
+// `enabled: false` and the shared overlay renders it disabled. The properties
+// palette is chrome-local, so its entry stays enabled without a command gate. No
+// new command, IPC, storage key or catalog key is introduced here.
 //
 // The icon names are the same established glyphs the context toolbar uses
-// (`palette`, `eyeOff`, `fit`); `ContextMenuItem.icon` is presentation only.
+// (`palette`, `eyeOff`, `fit`, `properties`); `ContextMenuItem.icon` is
+// presentation only.
 import type { ContextMenuModel, ContextMenuItem } from '../../commands/context-menu.ts';
 import type { MechanicalRow } from './tree.ts';
 
@@ -21,6 +26,7 @@ export const ROW_CONTEXT_MENU_ITEMS = Object.freeze({
   appearance: 'row.appearance',
   hide: 'row.hide',
   zoom: 'row.zoom',
+  properties: 'mechanical.row_menu.properties',
 });
 
 /** The shell admission rule the model reads (`shell.canCommand`). */
@@ -32,11 +38,13 @@ export function isRowContextMenuTarget(row: MechanicalRow): boolean {
 }
 
 /**
- * Build the three-item component/body menu, or `null` for any other row kind.
+ * Build the four-item component/body menu, or `null` for any other row kind.
  *
- * Each item carries its real command even when currently refused; `enabled`
- * comes from the shared shell admission, so the row is only actionable when
- * the same gate the ribbon and toolbar use would admit it.
+ * Each command item carries its real command even when currently refused;
+ * `enabled` comes from the shared shell admission, so the row is only
+ * actionable when the same gate the ribbon and toolbar use would admit it. The
+ * trailing properties entry is a chrome-local palette action: it has no router
+ * command and stays enabled.
  */
 export function buildRowContextMenu(
   row: MechanicalRow,
@@ -66,8 +74,26 @@ export function buildRowContextMenu(
       enabled: enabled('ZOOM OBJECT'),
       icon: 'fit',
     },
+    {
+      id: ROW_CONTEXT_MENU_ITEMS.properties,
+      key: 'properties.panel',
+      command: null,
+      enabled: true,
+      icon: 'properties',
+    },
   ];
   return { sections: [{ id: ROW_CONTEXT_MENU_SECTION, items }] };
+}
+
+/**
+ * Whether an item id is the chrome-local properties palette entry.
+ *
+ * The component uses this to route the entry through `shell.runAction` instead
+ * of the command funnel; the model keeps `command: null` so no caller can send
+ * it to the router by accident.
+ */
+export function isRowContextMenuProperties(itemId: string): boolean {
+  return itemId === ROW_CONTEXT_MENU_ITEMS.properties;
 }
 
 /**

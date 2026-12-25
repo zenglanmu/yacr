@@ -28,7 +28,8 @@ import { treeRowToneClass } from './tree-row-tone.ts';
 import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
-import { buildRowContextMenu, rowContextMenuCommand } from './row-context-menu.ts';
+import { buildRowContextMenu, isRowContextMenuProperties, rowContextMenuCommand } from './row-context-menu.ts';
+import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { FeatureContextToolbar } from './FeatureContextToolbar.tsx';
 import { FeatureDeleteConfirmDialog } from './FeatureDeleteConfirmDialog.tsx';
@@ -387,6 +388,13 @@ export function MechanicalTreeBody() {
     const target = menu;
     closeRowMenu();
     if (target === null || target.rowMenu !== true) return;
+    // The properties entry is chrome-local: open the existing palette through
+    // the shell action lane. It has no router command and never calls
+    // `runCommand`; the host stays authoritative for what the panel shows.
+    if (isRowContextMenuProperties(item.id)) {
+      shell.runAction(SHELL_ACTIONS.properties);
+      return;
+    }
     const command = rowContextMenuCommand(item.id, target.row, shell.canCommand);
     if (command === null) return;
     shell.runCommand(command);
