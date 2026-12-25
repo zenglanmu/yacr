@@ -487,7 +487,7 @@ pub(crate) fn the_configuration_description_grammar_refuses_bad_names_and_contro
 pub(crate) fn the_typed_configdesc_line_sets_and_clears_a_description() {
     let session = param_session();
     session
-        .command("-PARAMETERS CONFIGDESC mix \"Wall thickness variant\"")
+        .command("-PARAMETERS CONFIGDESC mix Wall thickness variant")
         .expect("the description write is admitted");
     let list = session.param_list().expect("list");
     assert_eq!(list.configurations[0].description, "Wall thickness variant");
