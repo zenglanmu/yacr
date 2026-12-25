@@ -49,12 +49,13 @@ pub(crate) fn the_wire_command_set_is_the_registrys_shared_set() {
         );
     }
     // The desktop-only rows are the difference between the two sets; none of them
-    // is a dom-canvas command (see the `cad_status` test below). The three
-    // recent-drawing rows and the two recovery-snapshot rows are host file
+    // is a dom-canvas command (see the `cad_status` test below). The four
+    // recent-/explicit-path rows and the two recovery-snapshot rows are host file
     // capabilities: a browser carrier answers `cad_recent_files` /
     // `cad_recovery_files` with `supported: false` and refuses `cad_open_recent` /
-    // `cad_set_recent_pinned` / `cad_open_recovery` by name, so none of them may
-    // reach this transport. The ymodel pair asks about *external* resource
+    // `cad_open_path` / `cad_set_recent_pinned` / `cad_open_recovery` by name,
+    // so none of them may reach this transport. The ymodel pair asks about
+    // *external* resource
     // embedding, which a page cannot resolve (its document archive itself is
     // supported), so both are refused by marker. The folder picker is refused
     // for the same reason (a page has no local directory).
@@ -66,6 +67,7 @@ pub(crate) fn the_wire_command_set_is_the_registrys_shared_set() {
             "cad_status",
             "cad_recent_files",
             "cad_open_recent",
+            "cad_open_path",
             "cad_set_recent_pinned",
             "cad_recovery_files",
             "cad_open_recovery",

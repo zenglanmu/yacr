@@ -261,7 +261,8 @@ pub use self::profile::{
     wire_status_json, DocumentOwner, HostProfile, HostSurfaceMode, WireStatus,
 };
 pub use self::recent::{
-    CadRecentFiles, OPEN_RECENT_COMMAND, RECENT_FILES_COMMAND, SET_RECENT_PINNED_COMMAND,
+    open_path_seam_result, CadRecentFiles, OPEN_PATH_COMMAND, OPEN_RECENT_COMMAND,
+    RECENT_FILES_COMMAND, SET_RECENT_PINNED_COMMAND,
 };
 pub use self::recovery_list::{
     CadRecoveryFiles, RecoveryEntry, OPEN_RECOVERY_COMMAND, RECOVERY_FILES_COMMAND,

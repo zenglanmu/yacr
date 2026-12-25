@@ -32,7 +32,7 @@
 //!
 //! * **groups** — `shared` (served by both transports) or `tauri_only` (desktop
 //!   only: `cad_status`, `probe_status`, `probe_input`, `cad_recent_files`,
-//!   `cad_open_recent`, `cad_set_recent_pinned`, `cad_recovery_files`,
+//!   `cad_open_recent`, `cad_open_path`, `cad_set_recent_pinned`, `cad_recovery_files`,
 //!   `cad_open_recovery`); `wasm_export`
 //!   marks a row
 //!   that is *also* a direct wasm export (`probe_input`, `cad_status`). The wasm
@@ -95,6 +95,12 @@ macro_rules! cad_wire_registry {
             // real list (order unchanged; UI sorts pinned rows first).
             @row(tauri_only, host, NoArgs, cad_recent_files, { }, $crate::session::CadRecentFiles, { })
             @row(tauri_only, host, OpenRecentArgs, cad_open_recent, { arg(req, opaque, ::std::string::String) arg(req, display_name, ::std::string::String) }, $crate::session::wire::CadCommandAck, { })
+            // An explicit local path (the Task Pane file explorer's file rows)
+            // enters the same open funnel as an OS "open with": the caller owns
+            // the path, so there is no recent-row handle to validate. The host
+            // validates the path itself and a carrier without a file capability
+            // refuses by name.
+            @row(tauri_only, host, OpenPathArgs, cad_open_path, { arg(req, path, ::std::string::String) }, $crate::session::wire::CadCommandAck, { })
             @row(tauri_only, host, SetRecentPinnedArgs, cad_set_recent_pinned, { arg(req, opaque, ::std::string::String) arg(req, display_name, ::std::string::String) arg(req, pinned, bool) }, $crate::session::CadRecentFiles, { })
             // The recovery snapshots on the start page. Same family: a host file
             // capability, served by the same desktop seam style. The open carries

@@ -6,8 +6,10 @@
 // command, IPC channel, storage key or fabricated entry. These tests pin the
 // entry position and store integration, the reused host read (executed with an
 // injected invoke), real path input/folder navigation/Up/Refresh wiring,
-// loading/unsupported/error/empty/ready states, read-only file rows, the
-// mechanical-scoped stylesheet, bilingual labels and the line ceiling.
+// loading/unsupported/error/empty/ready states, real file-row opens through
+// `cad_open_path` (exact payload, in-flight disable, verbatim refusal alert,
+// folder navigation unchanged, no fake success), the mechanical-scoped
+// stylesheet, bilingual labels and the line ceiling.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -210,6 +212,9 @@ test('the body renders loading, unsupported, error, empty, idle and ready states
   assert.ok(body.includes("phase === 'idle'"), 'idle is an explicit phase');
   assert.ok(body.includes("t('design_center.loading')"), 'loading reuses the DesignCenter copy');
   assert.ok(body.includes("role=\"status\"") && body.includes('aria-busy="true"'), 'loading is announced');
+  assert.ok(body.includes('shell.loading'), 'the host loading state disables file opens');
+  assert.ok(body.includes('openingPath !== null'), 'an open request in flight disables file opens');
+  assert.ok(body.includes('role="alert">{openError}</p>'), 'an open refusal is shown in the panel');
   assert.ok(body.includes("'design_center.error.host_refusal'"), 'host errors reuse the DesignCenter heading');
   assert.ok(body.includes("'options.pending.unavailable'"), 'unsupported uses the shared unavailable copy');
   assert.ok(body.includes("hostError.startsWith('unsupported-runtime:')"), 'the real unsupported reason is detected');
@@ -260,7 +265,7 @@ test('folder rows navigate through the real answer and Up/Refresh use host field
   assert.equal(body.includes("'..'"), false, 'the body never fabricates a parent segment');
 });
 
-test('file rows are read-only display rows and never pretend to open', async () => {
+test('file rows open their explicit path through cad_open_path and folders still navigate', async () => {
   const body = await readModule(BODY);
   assert.ok(body.includes('entry.isDirectory ? ('), 'folders and files take different render branches');
   const folderAt = body.indexOf('entry.isDirectory ? (');
@@ -270,25 +275,52 @@ test('file rows are read-only display rows and never pretend to open', async () 
   const folderBranch = body.slice(folderAt, fileAt);
   const fileBranch = body.slice(fileAt, itemEnd);
   assert.ok(folderBranch.includes('<button'), 'folder rows are buttons');
-  assert.ok(folderBranch.includes('onClick={() => enterFolder(entry.name)}'));
-  assert.ok(fileBranch.includes('<div'), 'file rows are static display rows');
+  assert.ok(folderBranch.includes('onClick={() => enterFolder(entry.name)}'), 'folder rows keep their navigation');
+  assert.ok(fileBranch.includes('<button'), 'file rows are real open buttons');
   assert.ok(fileBranch.includes('sw-taskpane__file-explorer-row--file'));
   assert.ok(fileBranch.includes('data-kind="file"'));
-  assert.equal(fileBranch.includes('onClick'), false, 'file rows expose no open click path');
-  assert.equal(fileBranch.includes('<button'), false, 'file rows are not disabled fake open buttons');
+  assert.equal(fileBranch.includes('<div'), false, 'file rows are no longer static display rows');
   assert.equal(fileBranch.includes('<a'), false, 'file rows link nowhere');
+  assert.ok(fileBranch.includes('onClick={() => { void openFile(entry.name); }}'), 'a file row starts a real open');
+  assert.ok(fileBranch.includes('disabled={openDisabled}'), 'file rows disable while a read or open is in flight');
+  assert.ok(
+    fileBranch.includes("t('start.recent_open', { name: entry.name })"),
+    'the file row label reuses the shipped open copy',
+  );
   assert.ok(body.includes("t('design_center.enter_folder')"), 'the folder row title reuses the shipped copy');
   assert.ok(body.includes('designCenterEntryKindKey(entry.isDirectory)'), 'kind copy comes from the shipped helper');
+
+  // The explicit path is the joined folder + entry name and the exact IPC payload.
+  assert.ok(body.includes('async function openFile(name: string): Promise<void>'));
+  assert.ok(body.includes('const path = joinDesignCenterPath(current.path, name);'));
+  assert.ok(body.includes("await invoke('cad_open_path', { path });"), 'the open sends exactly the joined path');
+  assert.ok(body.includes('setOpeningPath(path);') && body.includes('setOpeningPath(null);'));
+  assert.ok(body.includes('setOpenError(reasonText(reason));'), 'the host refusal is kept verbatim');
+  assert.ok(body.includes('sw-taskpane__file-explorer-open-error'), 'the refusal has its own in-panel style');
+  assert.ok(
+    body.includes('role="alert">{openError}</p>'),
+    'the host refusal is an alert in the panel, not a translated success',
+  );
+  assert.ok(body.includes('shell.loading'), 'the host loading state disables file opens');
+  assert.ok(body.includes('openingPath !== null'), 'a request in flight disables file opens');
+  assert.ok(body.includes("setOpenError('')"), 'starting or succeeding clears the previous refusal');
+
+  // No fake success: an admitted open never changes the folder phase or invents
+  // a document — the outcome still arrives through the host's `cad_status`.
+  const openFnAt = body.indexOf('async function openFile');
+  const openFn = body.slice(openFnAt, body.indexOf('const entries =', openFnAt));
+  assert.equal(openFn.includes('setPhase('), false, 'the open never fakes a folder/document transition');
+  assert.equal(openFn.includes('setCurrent('), false, 'the open never fabricates a listing');
+  assert.equal(openFn.includes('setHostError('), false, 'an open refusal is its own alert, not a folder error');
+  assert.equal(openFn.includes('recordDesignCenterLocation('), false, 'an open adds no history row');
 });
 
-test('the body adds no command, IPC call, storage access or fabricated data', async () => {
+test('the body adds no command, IPC call, storage access or fabricated data beyond cad_open_path', async () => {
   const body = await readModule(BODY);
   const source = stripComments(body);
   for (const banned of [
     "'cad_command'",
     '"cad_command"',
-    'cad_',
-    'invoke(',
     '@tauri-apps',
     'localStorage',
     'sessionStorage',
@@ -301,7 +333,6 @@ test('the body adds no command, IPC call, storage access or fabricated data', as
     'runCommand',
     'submitCommand',
     'runAction(',
-    'shell.',
     'design_center_folder',
     'designCenterFolder"',
     'fake',
@@ -310,6 +341,12 @@ test('the body adds no command, IPC call, storage access or fabricated data', as
   ]) {
     assert.equal(source.includes(banned), false, `the body must not add ${banned}`);
   }
+  // The only IPC call is the one explicit-path open with the exact payload.
+  assert.equal(source.split('invoke(').length - 1, 1, 'the body makes exactly one IPC call');
+  assert.ok(source.includes("await invoke('cad_open_path', { path });"));
+  assert.equal(/cad_(?!open_path\b)/.test(source), false, 'no other CAD/IPC command name is added');
+  const shellUses = source.match(/shell\.[A-Za-z_]+/g) ?? [];
+  assert.deepEqual([...new Set(shellUses)], ['shell.loading'], 'the body reads only the host loading flag');
   assert.doesNotMatch(body, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the body carries no raw copy');
   const model = await readModule(MODEL);
   assert.equal(model.includes('cad_'), false, 'the model adds no IPC name');
@@ -384,6 +421,7 @@ test('the file explorer stylesheet is mechanical-scoped and styles real rows and
     'sw-taskpane__file-explorer-input',
     'sw-taskpane__file-explorer-button',
     'sw-taskpane__file-explorer-input-error',
+    'sw-taskpane__file-explorer-open-error',
     'sw-taskpane__file-explorer-state',
     'sw-taskpane__file-explorer-state--loading',
     'sw-taskpane__file-explorer-state--error',

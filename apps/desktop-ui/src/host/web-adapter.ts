@@ -94,6 +94,7 @@ import {
   WEB_INPUT_COMMAND,
   WEB_MARKER_PREFIX,
   WEB_OPEN_COMMAND,
+  WEB_OPEN_PATH_COMMAND,
   WEB_OPEN_RECENT_COMMAND,
   WEB_OPEN_RELEASE_COMMAND,
   WEB_POPUP_BLOCKED,
@@ -356,6 +357,11 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
           // There is no recorded handle this page could reopen, so the named
           // refusal is the whole answer (no fabricated acknowledgement).
           throw new Error(`unsupported-runtime: ${WEB_OPEN_RECENT_COMMAND}`);
+        case WEB_OPEN_PATH_COMMAND:
+          // A page has no local filesystem path the host opener could read, so
+          // the explicit-path command refuses by name — never forwarded to the
+          // wasm session (which owns no filesystem) and never a fake ack.
+          throw new Error(`unsupported-runtime: ${WEB_OPEN_PATH_COMMAND}`);
         case WEB_SET_RECENT_PINNED_COMMAND:
           // There is no durable recent list on a page to mark, so the named
           // refusal is the whole answer (never an ack that reload would drop).

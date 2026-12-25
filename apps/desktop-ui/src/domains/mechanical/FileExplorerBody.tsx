@@ -1,23 +1,31 @@
 // File Explorer content body for the mechanical Task Pane drawer.
 //
 // It reuses the shipped DesignCenter folder read (`cad_designcenter_folder` via
-// `readDesignCenterFolder`) instead of adding a command, IPC channel, storage
-// key or fabricated entry. A path field loads one real local folder; the host
-// answer (resolved path, parent, entries and truncated flag) drives every row.
+// `readDesignCenterFolder`) for listing instead of adding a second folder-read
+// command, IPC channel, storage key or fabricated entry; file rows add the one
+// explicit-path open command (`cad_open_path`). A path field loads one real
+// local folder; the host answer (resolved path, parent, entries and truncated
+// flag) drives every row.
 // Folder rows navigate through the existing `joinDesignCenterPath` helper and
 // the host's own `parent` field; a root or missing parent keeps Up disabled and
-// nothing is guessed. File rows are read-only display rows, so an unimplemented
-// open is never presentable as a success. States stay explicit: idle prompt,
-// loading, ready (real entries, count and truncation), empty, unsupported (the
-// host's `unsupported-runtime:` reason shown with the shared unavailable copy)
-// and the host's verbatim refusal. The initial path is the first existing
-// DesignCenter session-history location when there is one; otherwise the input
-// stays empty and asks for a path, and no OS home directory is assumed.
+// nothing is guessed. File rows are real open buttons: they join the listing
+// folder with the entry name through the same helper and send the explicit path
+// through the host's `cad_open_path` command. The host (not this body) decides
+// which formats it can open and refuses the rest; its refusal text is shown
+// verbatim in the panel, and the document outcome still arrives through
+// `cad_status`. Opening is disabled while the folder is loading, while the
+// shell is loading, and while one open request is in flight, so a double click
+// cannot start two opens. States stay explicit: idle prompt, loading, ready
+// (real entries, count and truncation), empty, unsupported (the host's
+// `unsupported-runtime:` reason shown with the shared unavailable copy) and the
+// host's verbatim refusal. The initial path is the first existing DesignCenter
+// session-history location when there is one; otherwise the input stays empty
+// and asks for a path, and no OS home directory is assumed.
 // Successful reads reuse the existing session-history recorder. Styles live in
 // the mechanical-scoped stylesheet and never reach outside the drawer.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../icons.tsx';
-import { useI18n } from '../../context.ts';
+import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import {
   designCenterEntryKindKey,
@@ -39,13 +47,17 @@ function reasonText(error: unknown): string {
 
 export function FileExplorerBody() {
   const { t } = useI18n();
+  const shell = useShell();
   const initialPath = useRef((designCenterHistorySnapshot()[0] ?? '').trim()).current;
   const requestSeq = useRef(0);
+  const openSeq = useRef(0);
   const [pathInput, setPathInput] = useState(initialPath);
   const [phase, setPhase] = useState<FolderPhase>(initialPath !== '' ? 'loading' : 'idle');
   const [current, setCurrent] = useState<DesignCenterFolderAnswer | null>(null);
   const [hostError, setHostError] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
+  const [openError, setOpenError] = useState('');
+  const [openingPath, setOpeningPath] = useState<string | null>(null);
 
   async function load(rawPath: string): Promise<void> {
     const trimmed = rawPath.trim();
@@ -59,6 +71,7 @@ export function FileExplorerBody() {
     requestSeq.current = seq;
     setPhase('loading');
     setHostError('');
+    setOpenError('');
     try {
       const answer = await readDesignCenterFolder(invoke, trimmed);
       if (requestSeq.current !== seq) return;
@@ -79,7 +92,10 @@ export function FileExplorerBody() {
     // Only the mount reads the initial history location.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => () => { requestSeq.current += 1; }, []);
+  useEffect(() => () => {
+    requestSeq.current += 1;
+    openSeq.current += 1;
+  }, []);
 
   function submitPath(): void {
     void load(pathInput);
@@ -104,8 +120,27 @@ export function FileExplorerBody() {
     void load(next);
   }
 
+  async function openFile(name: string): Promise<void> {
+    if (current === null || loading || shell.loading || openingPath !== null) return;
+    const path = joinDesignCenterPath(current.path, name);
+    const seq = openSeq.current + 1;
+    openSeq.current = seq;
+    setOpeningPath(path);
+    setOpenError('');
+    try {
+      await invoke('cad_open_path', { path });
+      if (openSeq.current !== seq) return;
+      setOpeningPath(null);
+    } catch (reason) {
+      if (openSeq.current !== seq) return;
+      setOpeningPath(null);
+      setOpenError(reasonText(reason));
+    }
+  }
+
   const entries = current === null ? [] : sortDesignCenterEntries(current.entries);
   const loading = phase === 'loading';
+  const openDisabled = loading || shell.loading || openingPath !== null;
   const unsupported = phase === 'error' && hostError.startsWith('unsupported-runtime:');
 
   return (
@@ -174,6 +209,10 @@ export function FileExplorerBody() {
 
       {inputError !== null ? (
         <p className="sw-taskpane__file-explorer-input-error" role="alert">{inputError}</p>
+      ) : null}
+
+      {openError !== '' ? (
+        <p className="sw-taskpane__file-explorer-open-error" role="alert">{openError}</p>
       ) : null}
 
       {phase === 'idle' ? (
@@ -246,9 +285,15 @@ export function FileExplorerBody() {
                       </span>
                     </button>
                   ) : (
-                    <div
+                    <button
+                      type="button"
                       className="sw-taskpane__file-explorer-row sw-taskpane__file-explorer-row--file"
                       data-kind="file"
+                      title={t('start.recent_open', { name: entry.name })}
+                      aria-label={t('start.recent_open', { name: entry.name })}
+                      aria-busy={openingPath === joinDesignCenterPath(current.path, entry.name)}
+                      disabled={openDisabled}
+                      onClick={() => { void openFile(entry.name); }}
                     >
                       <span className="sw-taskpane__file-explorer-icon" aria-hidden="true">
                         <Icon name="drawing" size={14} />
@@ -262,7 +307,7 @@ export function FileExplorerBody() {
                       <span className="sw-taskpane__file-explorer-size">
                         {designCenterEntrySizeText(entry.size, t('design_center.size.unavailable'))}
                       </span>
-                    </div>
+                    </button>
                   )}
                 </li>
               ))}

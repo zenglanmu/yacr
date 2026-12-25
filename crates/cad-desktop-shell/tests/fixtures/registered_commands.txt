@@ -23,6 +23,7 @@ cad_mechanical_tree
 cad_open_popup
 cad_open_recent
 cad_open_recovery
+cad_open_path
 cad_orbit
 cad_outliner
 cad_overlays

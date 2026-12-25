@@ -1,5 +1,5 @@
-//! The `cad_recent_files` / `cad_open_recent` / `cad_set_recent_pinned` wire
-//! surface.
+//! The `cad_recent_files` / `cad_open_recent` / `cad_open_path` /
+//! `cad_set_recent_pinned` wire surface.
 //!
 //! Recent drawings are **host file data**, not CAD document data and not a
 //! drawing command: the browser carriers cannot reopen a past file without a new
@@ -20,8 +20,9 @@
 //! start panel can redraw from the host's own answer.
 //!
 //! The same open funnel also serves an **explicit path** the carrier received from
-//! the OS (macOS `RunEvent::Opened`); that is not a recent row, so it skips the
-//! list validation. See [`CadSession::open_path`].
+//! the OS (macOS `RunEvent::Opened`) or from the Task Pane file explorer's
+//! `cad_open_path` command; that is not a recent row, so it skips the list
+//! validation. See [`CadSession::open_path`].
 
 use std::path::Path;
 
@@ -35,8 +36,28 @@ pub const RECENT_FILES_COMMAND: &str = "cad_recent_files";
 /// The reopen command name.
 pub const OPEN_RECENT_COMMAND: &str = "cad_open_recent";
 
+/// The explicit-path open command name (Task Pane file explorer rows).
+pub const OPEN_PATH_COMMAND: &str = "cad_open_path";
+
 /// The pin command name: validate one recorded handle and set its marker.
 pub const SET_RECENT_PINNED_COMMAND: &str = "cad_set_recent_pinned";
+
+/// Map the explicit-path funnel's outcome onto the host seam's reply.
+///
+/// `Started` is the only success: the platform read began and the document
+/// outcome still arrives through `cad_status`. `Busy` means a save or another
+/// load owns the file slot, so the seam answers the stable `open.busy:` refusal
+/// instead of dropping the request silently. A platform/import error is
+/// returned unchanged.
+pub fn open_path_seam_result(outcome: Result<PathOpenOutcome, String>) -> Result<(), String> {
+    match outcome? {
+        PathOpenOutcome::Started => Ok(()),
+        PathOpenOutcome::Busy => Err(
+            "open.busy: another save or open owns the file slot; retry once it finishes"
+                .to_string(),
+        ),
+    }
+}
 
 /// One recent-drawings answer (`cad_recent_files` and the pin command).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -153,6 +174,18 @@ mod tests {
         assert_eq!(SET_RECENT_PINNED_COMMAND, "cad_set_recent_pinned");
         assert_eq!(RECENT_FILES_COMMAND, "cad_recent_files");
         assert_eq!(OPEN_RECENT_COMMAND, "cad_open_recent");
+        assert_eq!(OPEN_PATH_COMMAND, "cad_open_path");
+    }
+
+    #[test]
+    fn the_open_path_seam_maps_started_busy_and_platform_errors() {
+        assert_eq!(open_path_seam_result(Ok(PathOpenOutcome::Started)), Ok(()));
+        let busy = open_path_seam_result(Ok(PathOpenOutcome::Busy)).expect_err("busy refuses");
+        assert!(busy.starts_with("open.busy:"), "{busy}");
+        assert_eq!(
+            open_path_seam_result(Err("import.failed: unsupported bytes".to_string())),
+            Err("import.failed: unsupported bytes".to_string())
+        );
     }
 
     #[test]

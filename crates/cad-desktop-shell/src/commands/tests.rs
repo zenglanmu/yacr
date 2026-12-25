@@ -37,6 +37,8 @@ impl crate::state::ShellRecoveryHost for RecordingRecovery {
 #[derive(Default)]
 struct RecordingRecent {
     opened: Mutex<Vec<(String, String)>>,
+    opened_paths: Mutex<Vec<String>>,
+    open_path_error: Mutex<Option<String>>,
     pins: Mutex<Vec<(String, String, bool)>>,
 }
 
@@ -56,6 +58,14 @@ impl crate::state::ShellRecentHost for RecordingRecent {
             .lock()
             .unwrap()
             .push((opaque.to_string(), display_name.to_string()));
+        Ok(())
+    }
+
+    fn open_path(&self, path: &str) -> Result<(), String> {
+        if let Some(error) = self.open_path_error.lock().unwrap().as_ref() {
+            return Err(error.clone());
+        }
+        self.opened_paths.lock().unwrap().push(path.to_string());
         Ok(())
     }
 
@@ -86,10 +96,15 @@ fn the_recent_commands_refuse_by_name_without_a_seam() {
         "unsupported-runtime: cad_open_recent"
     );
     assert_eq!(
+        cad_open_path_impl(&shared, "/tmp/plan.dwg").expect_err("no seam must refuse"),
+        "unsupported-runtime: cad_open_path"
+    );
+    assert_eq!(
         cad_set_recent_pinned_impl(&shared, "/tmp/plan.dwg", "plan.dwg", true)
             .expect_err("no seam must refuse"),
         "unsupported-runtime: cad_set_recent_pinned"
     );
+    assert_eq!(cad_ui_core::session::OPEN_PATH_COMMAND, "cad_open_path");
     assert_eq!(
         cad_ui_core::session::SET_RECENT_PINNED_COMMAND,
         "cad_set_recent_pinned"
@@ -128,6 +143,49 @@ fn a_configured_recent_seam_lists_opens_and_pins_the_validated_handle() {
     // The row wire spelling (camelCase, optional pinned) is pinned in
     // `cad-ui-core`'s `session::recent` tests; this seam only forwards the
     // session's real answer.
+}
+
+#[test]
+fn a_configured_recent_seam_opens_an_explicit_path_and_refuses_blank_or_busy_requests() {
+    let shared = shared();
+    let seam = Arc::new(RecordingRecent::default());
+    crate::state::configure_recent_host(&shared, seam.clone());
+
+    let ack = cad_open_path_impl(&shared, "/work/drawings/plan.dwg").expect("admitted");
+    assert!(ack.accepted, "admission only; the open is in flight");
+    assert_eq!(
+        seam.opened_paths.lock().unwrap().clone(),
+        vec!["/work/drawings/plan.dwg".to_string()],
+        "the seam receives the explicit path unchanged, spaces included"
+    );
+    assert!(
+        seam.opened.lock().unwrap().is_empty(),
+        "an explicit path is not a recent-row handle"
+    );
+
+    for blank in ["", "   ", "\t\n"] {
+        let error = cad_open_path_impl(&shared, blank).expect_err("blank path");
+        assert!(error.starts_with("openpath.invalid_payload:"), "{error}");
+    }
+    assert_eq!(
+        seam.opened_paths.lock().unwrap().len(),
+        1,
+        "a blank path never reaches the seam"
+    );
+
+    // The busy refusal is the seam's stable sentence, passed through unchanged.
+    *seam.open_path_error.lock().unwrap() = Some(
+        "open.busy: another save or open owns the file slot; retry once it finishes".to_string(),
+    );
+    let busy =
+        cad_open_path_impl(&shared, "/work/drawings/site.dwg").expect_err("busy must surface");
+    assert_eq!(busy, "open.busy: another save or open owns the file slot; retry once it finishes");
+
+    // A platform/import refusal keeps the host's own words, never an ack.
+    *seam.open_path_error.lock().unwrap() = Some("import.unsupported: plan.step".to_string());
+    let platform = cad_open_path_impl(&shared, "/work/drawings/plan.step")
+        .expect_err("a platform refusal must surface");
+    assert_eq!(platform, "import.unsupported: plan.step");
 }
 
 #[test]

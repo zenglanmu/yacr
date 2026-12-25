@@ -49,11 +49,12 @@ use crate::state::{lock, ProbeShared};
 mod impls;
 pub use impls::{
     cad_bim_query_impl, cad_command_aliases_impl, cad_create_layer_impl, cad_delete_layer_impl,
-    cad_fonts_impl, cad_layers_impl, cad_open_recent_impl, cad_open_recovery_impl,
-    cad_pick_directory_impl, cad_pick_file_impl, cad_recent_files_impl, cad_recovery_files_impl,
-    cad_rename_layer_impl, cad_set_embed_resources_impl, cad_set_layer_property_impl,
-    cad_set_recent_pinned_impl, cad_set_setting_impl, cad_settings_impl, cad_status_impl,
-    cad_status_wire_impl, cad_ymodel_resource_preview_impl, probe_input_impl, probe_status_impl,
+    cad_fonts_impl, cad_layers_impl, cad_open_path_impl, cad_open_recent_impl,
+    cad_open_recovery_impl, cad_pick_directory_impl, cad_pick_file_impl, cad_recent_files_impl,
+    cad_recovery_files_impl, cad_rename_layer_impl, cad_set_embed_resources_impl,
+    cad_set_layer_property_impl, cad_set_recent_pinned_impl, cad_set_setting_impl,
+    cad_settings_impl, cad_status_impl, cad_status_wire_impl, cad_ymodel_resource_preview_impl,
+    probe_input_impl, probe_status_impl,
 };
 
 // Re-exported for the evidence driver, which must queue through the **same**
@@ -231,6 +232,24 @@ pub fn cad_open_recent(
     display_name: String,
 ) -> Result<CadCommandAck, String> {
     cad_open_recent_impl(&shared.0, &opaque, &display_name)
+}
+
+/// `cad_open_path` command: start opening one explicit local path.
+///
+/// The argument is exactly `{ path }` — the Task Pane file explorer's file row
+/// (the listed folder joined with the entry name). This is the explicit-path
+/// funnel used by an OS "open with", not a recent-row reopen, so no opaque
+/// handle is validated. Resolving means the platform open was **started**; the
+/// document outcome still arrives through `cad_status`. A blank path, a carrier
+/// without the seam (`unsupported-runtime: cad_open_path`), a busy file slot
+/// (`open.busy: …`) and a platform/import error all reject with the host's own
+/// words.
+#[tauri::command]
+pub fn cad_open_path(
+    shared: tauri::State<'_, ProbeShared>,
+    path: String,
+) -> Result<CadCommandAck, String> {
+    cad_open_path_impl(&shared.0, &path)
 }
 
 /// `cad_set_recent_pinned` command: set one recorded recent row's pinned marker.

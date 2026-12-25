@@ -4,8 +4,9 @@
  * profile root and names the file explorer body, so the stylesheet never
  * reaches the DesignCenter float or any palette outside the drawer. The rules
  * reuse the shared theme tokens so dark and light need no second copy. Each
- * folder row is a real button with a 44px minimum target; file rows are static
- * read-only display rows, so they never look or act like a broken open button.
+ * folder and file row is a real button with a 44px minimum target; a file row
+ * opens its explicit path through the host command and is visibly disabled
+ * while an open is in flight.
  */
 :root[data-domain="mechanical"] .sw-taskpane__file-explorer {
   display: flex;
@@ -100,7 +101,8 @@
   cursor: not-allowed;
 }
 
-:root[data-domain="mechanical"] .sw-taskpane__file-explorer-input-error {
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-input-error,
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-open-error {
   margin: 0;
   padding: 6px 8px;
   border-left: 2px solid var(--danger);
@@ -214,7 +216,27 @@
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--file {
-  cursor: default;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--file:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--file:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--file:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--file:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__file-explorer-icon {

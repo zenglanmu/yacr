@@ -68,6 +68,17 @@ pub trait ShellRecentHost: Send + Sync {
     /// own list and uses the stored name.
     fn open_recent(&self, opaque: &str, display_name: &str) -> Result<(), String>;
 
+    /// Start opening one explicit filesystem path supplied by the caller (the
+    /// Task Pane file explorer's file rows; the same funnel as an OS "open
+    /// with"). The path is not a recent-row handle, so there is no list
+    /// validation; the implementation enters the existing
+    /// `CadSession::open_path` / `HostCore::open_path` funnel on its session
+    /// thread. `PathOpenOutcome::Started` answers `Ok(())` (the document outcome
+    /// still arrives through `cad_status`), `PathOpenOutcome::Busy` answers the
+    /// stable `open.busy: …` refusal, and a platform/import error is returned
+    /// unchanged. The command layer refuses an empty path before calling.
+    fn open_path(&self, path: &str) -> Result<(), String>;
+
     /// Set one recorded entry's pinned marker and answer the updated real list.
     /// The host validates the handle against its own durable list (an unknown
     /// or blank handle is refused without a write), persists the marker and

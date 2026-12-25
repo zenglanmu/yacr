@@ -16,7 +16,10 @@ use std::time::Duration;
 
 use cad_desktop_shell::state::ShellRecentHost;
 use cad_desktop_shell::threading::{self, MainThread};
-use cad_ui_core::session::{CadRecentFiles, OPEN_RECENT_COMMAND, SET_RECENT_PINNED_COMMAND};
+use cad_ui_core::session::{
+    open_path_seam_result, CadRecentFiles, OPEN_PATH_COMMAND, OPEN_RECENT_COMMAND,
+    SET_RECENT_PINNED_COMMAND,
+};
 
 use crate::host::CAD;
 
@@ -69,6 +72,11 @@ impl ShellRecentHost for AndroidRecentHost {
         self.on_loop_thread(move || open_on_owner_thread(&opaque, &display_name))
     }
 
+    fn open_path(&self, path: &str) -> Result<(), String> {
+        let path = path.to_string();
+        self.on_loop_thread(move || open_path_on_owner_thread(&path))
+    }
+
     fn set_pinned(
         &self,
         opaque: &str,
@@ -99,6 +107,16 @@ fn open_on_owner_thread(opaque: &str, display_name: &str) -> Result<(), String> 
             .map(|session| session.open_recent(opaque, display_name))
     })
     .unwrap_or_else(|| Err(format!("unsupported-runtime: {OPEN_RECENT_COMMAND}")))
+}
+
+/// Start one explicit path open on the loop thread.
+fn open_path_on_owner_thread(path: &str) -> Result<(), String> {
+    CAD.with(|cad| {
+        cad.borrow().as_ref().map(|session| {
+            open_path_seam_result(session.open_path(std::path::Path::new(path)))
+        })
+    })
+    .unwrap_or_else(|| Err(format!("unsupported-runtime: {OPEN_PATH_COMMAND}")))
 }
 
 /// Set one row's pinned marker on the loop thread and persist it.

@@ -119,6 +119,33 @@ pub fn cad_open_recent_impl(
     Ok(CadCommandAck::accepted())
 }
 
+/// Command body of [`super::cad_open_path`], without the Tauri state wrapper.
+///
+/// A host without the seam refuses by name; a blank path is refused before the
+/// seam is called. The seam enters the session's ordinary explicit-path open
+/// funnel: `Started` becomes the admission ack, `Busy` surfaces the stable
+/// `open.busy:` refusal and a platform/import error is returned unchanged. The
+/// document outcome still arrives through `cad_status`, never here.
+pub fn cad_open_path_impl(
+    shared: &Arc<Mutex<Shared>>,
+    path: &str,
+) -> Result<CadCommandAck, String> {
+    let host = lock(shared).recent_host.clone();
+    let Some(host) = host else {
+        return Err(format!(
+            "unsupported-runtime: {}",
+            cad_ui_core::session::OPEN_PATH_COMMAND
+        ));
+    };
+    if path.trim().is_empty() {
+        return Err(
+            "openpath.invalid_payload: the file explorer row has no path to open".to_string(),
+        );
+    }
+    host.open_path(path)?;
+    Ok(CadCommandAck::accepted())
+}
+
 /// Command body of [`super::cad_set_recent_pinned`], without the Tauri state
 /// wrapper.
 ///
