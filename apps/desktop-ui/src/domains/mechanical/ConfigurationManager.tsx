@@ -17,7 +17,14 @@
 // persisted), and configuration-table edits are document data that the host
 // marks non-undoable; both sentences are said in the panel instead of shipping a
 // fake promise.
-import React, { useEffect, useState } from 'react';
+//
+// Tree Order (Numeric / Literal / Manual (Drag and Drop) / History-Based) is
+// display-only: the host rows are still the only data and activation, create,
+// rename and delete keep addressing them by name. The chosen mode and the
+// manual name list live in one chrome-local preference store, never in the
+// document or over IPC. Design Table order is not offered because this build has
+// no Excel design-table model.
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -30,12 +37,31 @@ import {
   renameConfigCommand,
 } from '../../params/params.ts';
 import type { ParamConfigRow } from '../../params/params.ts';
+import {
+  CONFIGURATION_ORDER_LABEL_KEY,
+  CONFIGURATION_ORDER_MODES,
+  orderConfigurations,
+  reorderManual,
+} from './configuration-order.ts';
+import type { ConfigurationOrderMode } from './configuration-order.ts';
+import {
+  configurationOrderSnapshot,
+  setConfigurationManualOrder,
+  setConfigurationOrderMode,
+  subscribeConfigurationOrder,
+} from './configuration-order-store.ts';
+import './mechanical-configuration-order.css';
 
 export function ConfigurationManagerBody() {
   const { t } = useI18n();
   const shell = useShell();
   const documentLabel = shell.status?.documentLabel ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
+  const order = useSyncExternalStore(
+    subscribeConfigurationOrder,
+    configurationOrderSnapshot,
+    configurationOrderSnapshot,
+  );
   const [active, setActive] = useState<string | null>(null);
   const [configs, setConfigs] = useState<readonly ParamConfigRow[]>([]);
   const [error, setError] = useState('');
@@ -46,6 +72,14 @@ export function ConfigurationManagerBody() {
   // Deleting a configuration is saved document data and is not undoable, so the
   // row asks for a second, explicit press before the write is sent.
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [orderMenuOpen, setOrderMenuOpen] = useState(false);
+  const [dragName, setDragName] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const orderMenuRef = useRef<HTMLDivElement | null>(null);
+  const orderTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const displayed = orderConfigurations(configs, order.mode, order.manual);
+  const displayedNames = displayed.map(config => config.name);
+  const manualMode = order.mode === 'manual';
 
   const load = async () => {
     try {
@@ -76,6 +110,76 @@ export function ConfigurationManagerBody() {
       });
     return () => { live = false; };
   }, [documentLabel, commandCount]);
+
+  // The Tree Order menu is a small popup under its toolbar button: a press
+  // outside the trigger/menu dismisses it, and opening moves focus to the
+  // checked mode so the arrow keys work immediately.
+  useEffect(() => {
+    if (!orderMenuOpen) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target instanceof Node ? event.target : null;
+      if (target !== null && orderMenuRef.current?.contains(target)) return;
+      if (target !== null && orderTriggerRef.current?.contains(target)) return;
+      setOrderMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [orderMenuOpen]);
+
+  useEffect(() => {
+    if (!orderMenuOpen) return;
+    const menu = orderMenuRef.current;
+    if (menu === null) return;
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+    if (items.length === 0) return;
+    const checked = items.find(item => item.getAttribute('aria-checked') === 'true');
+    (checked ?? items[0]).focus();
+  }, [orderMenuOpen]);
+
+  /** Whether the stored manual list names exactly the current configuration set once. */
+  const manualMatchesConfigs = (manual: readonly string[]): boolean => {
+    if (manual.length !== configs.length) return false;
+    const configured = new Set(configs.map(config => config.name));
+    const seen = new Set<string>();
+    for (const name of manual) {
+      if (!configured.has(name) || seen.has(name)) return false;
+      seen.add(name);
+    }
+    return seen.size === configured.size;
+  };
+
+  /**
+   * Pick one Tree Order mode. Entering manual mode with an empty or stale list
+   * seeds it from the currently displayed order so the first render does not
+   * jump; once seeded, only dragging or the move buttons change the manual
+   * order. No host call is made — this is chrome-local presentation state.
+   */
+  const selectOrderMode = (mode: ConfigurationOrderMode) => {
+    if (mode === 'manual' && !manualMatchesConfigs(order.manual)) {
+      setConfigurationManualOrder(displayedNames);
+    }
+    setConfigurationOrderMode(mode);
+    setOrderMenuOpen(false);
+    orderTriggerRef.current?.focus();
+  };
+
+  const moveConfiguration = (name: string, delta: number) => {
+    const from = displayedNames.indexOf(name);
+    if (from < 0) return;
+    const next = reorderManual(displayedNames, from, from + delta);
+    if (next !== displayedNames) setConfigurationManualOrder(next);
+  };
+
+  const dropConfiguration = (dragged: string, target: string) => {
+    const from = displayedNames.indexOf(dragged);
+    const to = displayedNames.indexOf(target);
+    if (from >= 0 && to >= 0) {
+      const next = reorderManual(displayedNames, from, to);
+      if (next !== displayedNames) setConfigurationManualOrder(next);
+    }
+    setDragName(null);
+    setDropTarget(null);
+  };
 
   /**
    * Send one built line and re-read the host's table on admission.
@@ -147,7 +251,12 @@ export function ConfigurationManagerBody() {
     }
   };
 
-  const row = (name: string | null, label: string, config: ParamConfigRow | null) => {
+  const row = (
+    name: string | null,
+    label: string,
+    config: ParamConfigRow | null,
+    index: number | null,
+  ) => {
     const isActive = config === null ? active === null : active === config.name;
     if (config !== null && renaming === config.name) {
       return (
@@ -182,8 +291,59 @@ export function ConfigurationManagerBody() {
         </li>
       );
     }
+    const draggable = manualMode && config !== null && index !== null;
+    const isDropTarget = config !== null && draggable && dragName !== null
+      && dragName !== config.name && dropTarget === config.name;
+    const isDragged = config !== null && draggable && dragName === config.name;
+    const className = [
+      'configuration-manager__row',
+      isActive ? 'is-active' : '',
+      draggable ? 'is-manual' : '',
+      isDragged ? 'is-dragging' : '',
+      isDropTarget ? 'is-drop-target' : '',
+    ].filter(Boolean).join(' ');
     return (
-      <li key={config?.name ?? 'config:base'} className={`configuration-manager__row${isActive ? ' is-active' : ''}`}>
+      <li
+        key={config?.name ?? 'config:base'}
+        className={className}
+        draggable={draggable}
+        onDragStart={event => {
+          if (!draggable || config === null) return;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', config.name);
+          setDragName(config.name);
+          setDropTarget(null);
+        }}
+        onDragOver={event => {
+          if (!draggable || config === null) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          if (dropTarget !== config.name) setDropTarget(config.name);
+        }}
+        onDrop={event => {
+          if (!draggable || config === null) return;
+          event.preventDefault();
+          const dragged = dragName ?? event.dataTransfer.getData('text/plain');
+          if (dragged !== '' && dragged !== config.name) dropConfiguration(dragged, config.name);
+          else {
+            setDragName(null);
+            setDropTarget(null);
+          }
+        }}
+        onDragEnd={() => {
+          setDragName(null);
+          setDropTarget(null);
+        }}
+      >
+        {draggable ? (
+          <span
+            className="configuration-manager__drag"
+            aria-hidden="true"
+            title={t('configurations.order.drag_hint')}
+          >
+            <Icon name="draworder" size={12} />
+          </span>
+        ) : null}
         <button
           type="button"
           className="configuration-manager__select"
@@ -203,6 +363,30 @@ export function ConfigurationManagerBody() {
             </span>
           ) : null}
         </button>
+        {manualMode && config !== null && index !== null ? (
+          <>
+            <button
+              type="button"
+              className="configuration-manager__action configuration-manager__move"
+              title={t('configurations.order.move_up')}
+              aria-label={t('configurations.order.move_up')}
+              disabled={index === 0}
+              onClick={() => moveConfiguration(config.name, -1)}
+            >
+              <Icon name="chevronUp" size={12} />
+            </button>
+            <button
+              type="button"
+              className="configuration-manager__action configuration-manager__move"
+              title={t('configurations.order.move_down')}
+              aria-label={t('configurations.order.move_down')}
+              disabled={index === displayed.length - 1}
+              onClick={() => moveConfiguration(config.name, 1)}
+            >
+              <Icon name="chevronDown" size={12} />
+            </button>
+          </>
+        ) : null}
         {config !== null ? (
           deleting === config.name ? (
             <>
@@ -265,6 +449,79 @@ export function ConfigurationManagerBody() {
         >
           <Icon name="refresh" size={12} />
         </button>
+        <div className="configuration-manager__order">
+          <button
+            ref={orderTriggerRef}
+            type="button"
+            className="configuration-manager__order-trigger"
+            title={t(CONFIGURATION_ORDER_LABEL_KEY)}
+            aria-label={t(CONFIGURATION_ORDER_LABEL_KEY)}
+            aria-haspopup="menu"
+            aria-expanded={orderMenuOpen}
+            onClick={() => setOrderMenuOpen(open => !open)}
+            onKeyDown={event => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setOrderMenuOpen(true);
+              } else if (event.key === 'Escape' && orderMenuOpen) {
+                event.preventDefault();
+                setOrderMenuOpen(false);
+              }
+            }}
+          >
+            <Icon name="list" size={12} />
+          </button>
+          {orderMenuOpen ? (
+            <div
+              ref={orderMenuRef}
+              className="configuration-manager__order-menu"
+              role="menu"
+              aria-label={t(CONFIGURATION_ORDER_LABEL_KEY)}
+              onKeyDown={event => {
+                const menu = orderMenuRef.current;
+                const items = menu === null
+                  ? []
+                  : Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setOrderMenuOpen(false);
+                  orderTriggerRef.current?.focus();
+                  return;
+                }
+                if (items.length === 0) return;
+                const current = items.indexOf(event.target as HTMLButtonElement);
+                let next = -1;
+                if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
+                else if (event.key === 'ArrowUp') {
+                  next = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
+                } else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = items.length - 1;
+                if (next < 0) return;
+                event.preventDefault();
+                items[next].focus();
+              }}
+            >
+              {CONFIGURATION_ORDER_MODES.map(option => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={order.mode === option.id}
+                  className={[
+                    'configuration-manager__order-option',
+                    order.mode === option.id ? 'is-checked' : '',
+                  ].filter(Boolean).join(' ')}
+                  onClick={() => selectOrderMode(option.id)}
+                >
+                  <span className="configuration-manager__order-check" aria-hidden="true">
+                    {order.mode === option.id ? '✓' : ''}
+                  </span>
+                  <span>{t(option.labelKey)}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       <div className="assembly-mates__apply configuration-manager__create">
@@ -300,8 +557,8 @@ export function ConfigurationManagerBody() {
         </button>
       </div>
       <ul className="sw-tree">
-        {row(null, t('configurations.base'), null)}
-        {configs.map(config => row(config.name, config.name, config))}
+        {row(null, t('configurations.base'), null, null)}
+        {displayed.map((config, index) => row(config.name, config.name, config, index))}
       </ul>
       {configs.length === 0 ? (
         <p className="concept-panel__hint">{t('configurations.empty')}</p>

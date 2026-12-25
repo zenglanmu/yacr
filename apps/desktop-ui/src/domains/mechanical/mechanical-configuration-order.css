@@ -1,0 +1,122 @@
+/* ConfigurationManager Tree Order menu and manual reorder chrome.
+ *
+ * Every rule is scoped to the mechanical application domain. The menu is a
+ * small popup under its toolbar trigger; manual mode adds a drag handle, the
+ * grabbed/drop-target states and accessible move buttons to the existing rows.
+ * The accepted row geometry and the other manager styles stay untouched. */
+
+:root[data-domain="mechanical"] .configuration-manager__order {
+  position: relative;
+  display: inline-flex;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-trigger:hover,
+:root[data-domain="mechanical"] .configuration-manager__order-trigger[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-trigger:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 156px;
+  margin-top: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: var(--chrome-2);
+  box-shadow: 0 8px 22px rgba(var(--shadow-rgb), .42);
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-option:hover,
+:root[data-domain="mechanical"] .configuration-manager__order-option.is-checked {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-option:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__order-check {
+  flex: 0 0 10px;
+  width: 10px;
+  color: var(--accent-text);
+  font-size: 10px;
+  line-height: 1;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__drag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--text-dim);
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__row[draggable="true"] {
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__row.is-dragging {
+  opacity: .55;
+  cursor: grabbing;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__row.is-drop-target {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__move:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+:root[data-domain="mechanical"] .configuration-manager__move:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
