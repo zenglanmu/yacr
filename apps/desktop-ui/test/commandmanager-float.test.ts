@@ -486,8 +486,8 @@ test('the floating band applies the stored position inline and renders only a re
 
   assert.equal(
     (source.match(/window\.addEventListener/g) ?? []).length,
-    2,
-    'the only window listeners are the existing rectangle-tab shortcut and the floating resize clamp',
+    3,
+    'the window listeners are the existing rectangle-tab shortcut, the floating resize clamp and the float storage sync',
   );
   assert.equal(
     (source.match(/window\.addEventListener\(\s*['"]keydown['"]/g) ?? []).length,
@@ -498,6 +498,11 @@ test('the floating band applies the stored position inline and renders only a re
     (source.match(/window\.addEventListener\(\s*['"]resize['"]/g) ?? []).length,
     1,
     'the floating band adds exactly one window resize listener',
+  );
+  assert.equal(
+    (source.match(/window\.addEventListener\(\s*['"]storage['"]/g) ?? []).length,
+    1,
+    'the float preference adds exactly one window storage listener',
   );
   assert.doesNotMatch(
     source,

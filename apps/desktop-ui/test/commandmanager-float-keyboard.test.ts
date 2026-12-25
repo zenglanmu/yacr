@@ -4,7 +4,8 @@
 // The step/clamp arithmetic is a pure module imported directly. The React band
 // wiring is a source-level contract because the Node runner has no JSX loader.
 // No CAD command, IPC, storage key, i18n key or window keydown listener is
-// added by this feature; the only new window listener is the resize clamp.
+// added by this feature; the window listeners are the tab chord, the resize
+// clamp and the float-preference storage sync.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -250,13 +251,13 @@ test('the resize listener exists only while floating/unlocked, clamps and is rem
 
   assert.equal(
     (source.match(/window\.addEventListener/g) ?? []).length,
-    2,
-    'window listeners are exactly the existing tab chord and the resize clamp',
+    3,
+    'window listeners are exactly the existing tab chord, the resize clamp and the storage sync',
   );
   assert.equal(
     (source.match(/window\.removeEventListener/g) ?? []).length,
-    2,
-    'both window listeners are removed',
+    3,
+    'all three window listeners are removed',
   );
   assert.equal(
     (source.match(/window\.addEventListener\(\s*['"]keydown['"]/g) ?? []).length,
@@ -267,6 +268,11 @@ test('the resize listener exists only while floating/unlocked, clamps and is rem
     (source.match(/window\.addEventListener\(\s*['"]resize['"]/g) ?? []).length,
     1,
     'only one window resize listener is introduced',
+  );
+  assert.equal(
+    (source.match(/window\.addEventListener\(\s*['"]storage['"]/g) ?? []).length,
+    1,
+    'only one window storage listener is introduced',
   );
   assert.doesNotMatch(
     source,

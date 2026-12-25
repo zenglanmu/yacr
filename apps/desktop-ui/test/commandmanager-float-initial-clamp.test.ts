@@ -166,12 +166,13 @@ test('the store clamp write only accepts floating positions and leaves lock/floa
   );
 });
 
-test('window listeners stay exactly the existing tab chord and unlocked resize clamp', async () => {
+test('window listeners stay exactly the tab chord, unlocked resize clamp and storage sync', async () => {
   const source = await readModule(BAND);
-  assert.equal((source.match(/window\.addEventListener/g) ?? []).length, 2);
-  assert.equal((source.match(/window\.removeEventListener/g) ?? []).length, 2);
+  assert.equal((source.match(/window\.addEventListener/g) ?? []).length, 3);
+  assert.equal((source.match(/window\.removeEventListener/g) ?? []).length, 3);
   assert.equal((source.match(/window\.addEventListener\(\s*['"]keydown['"]/g) ?? []).length, 1);
   assert.equal((source.match(/window\.addEventListener\(\s*['"]resize['"]/g) ?? []).length, 1);
+  assert.equal((source.match(/window\.addEventListener\(\s*['"]storage['"]/g) ?? []).length, 1);
 
   const resizeEffect = between(source, '// Keep a floating band inside the viewport', 'const customizeDialog');
   assert.ok(resizeEffect.includes('if (!floating || ribbonFloat.locked) return undefined;'), 'resize still requires floating && !locked');

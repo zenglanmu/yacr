@@ -54,6 +54,8 @@ import {
   withRibbonFloatItem,
 } from './ribbon-tab-float.ts';
 import {
+  RIBBON_FLOAT_STORAGE_KEY,
+  hydrateRibbonFloat,
   ribbonFloatSnapshot,
   setRibbonFloatClampedPosition,
   setRibbonFloatPosition,
@@ -234,6 +236,21 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [commandManagerEnabled, openMenu]);
+
+  // Sync the CommandManager float preference across same-origin windows. Another
+  // window can write the one versioned key; the store re-reads it through the
+  // existing hydration path, so the band republishes without ever writing back.
+  // A `null` key is a storage clear and returns the store to the docked default.
+  // The listener lives for the band's mount lifetime only, never polls, and
+  // never runs a float/dock or lock action.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== RIBBON_FLOAT_STORAGE_KEY && event.key !== null) return;
+      hydrateRibbonFloat();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // First float/mount: a restored floating position (locked or unlocked) can
   // lie outside the current viewport. Once the floating root and the window
