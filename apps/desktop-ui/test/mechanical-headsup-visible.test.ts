@@ -514,7 +514,7 @@ test('the floating toolbar reads the store, hides only itself while hidden and k
   const shellGateAt = source.indexOf('if (!shellVisible) return null;');
   const gateStart = source.indexOf('{toolbarVisible ? (');
   const gateEnd = source.indexOf(') : null}', gateStart);
-  const rowsAt = source.indexOf('headsupEntries(orderedItems)');
+  const rowsAt = source.indexOf('headsupEntries(visibleItems)');
   const cornerAt = source.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(hookAt > 0 && shellGateAt > hookAt, 'the store hook runs before the shell gate');
   assert.ok(
@@ -542,7 +542,15 @@ test('the floating toolbar reads the store, hides only itself while hidden and k
     source.includes('!toolbarVisible || orientationAnchor === null'),
     'the dropdown portals close with the toolbar',
   );
-  assert.equal(source.includes('.filter('), false, 'no row filter hides individual buttons');
+  assert.ok(
+    source.includes('const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));'),
+    'only the hidden-row store filters individual buttons',
+  );
+  assert.equal(
+    /\.filter\([^\n]*headsUpVisible/.test(source),
+    false,
+    'the overall visibility switch never filters individual rows',
+  );
 
   setHeadsUpVisible(false);
   assert.equal(headsupVisibleSnapshot().visible, false);

@@ -341,7 +341,7 @@ test('all 13 toolbar buttons wire HTML5 drag reorder to the order store', async 
   assert.ok(source.includes('subscribeHeadsUpOrder,'), 'it subscribes to order changes');
   assert.ok(source.includes('headsupOrderSnapshot,'), 'the snapshot selector is stable');
   assert.ok(source.includes('const orderedItems = headsupOrderedItems(orderSnapshot.order);'));
-  assert.ok(source.includes('headsupEntries(orderedItems).map(entry => {'));
+  assert.ok(source.includes('headsupEntries(visibleItems).map(entry => {'));
   for (const token of [
     'draggable',
     'data-headsup-id={button.id}',
@@ -454,7 +454,12 @@ test('the reorder adds no new heads-up i18n keys and both catalogs stay aligned'
   for (const catalog of [zh, en]) {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('mechanical.headsup.')).sort(),
-      ['mechanical.headsup.label', 'mechanical.headsup.view_settings'],
+      [
+        'mechanical.headsup.customize',
+        'mechanical.headsup.customize_title',
+        'mechanical.headsup.label',
+        'mechanical.headsup.view_settings',
+      ],
     );
   }
 });

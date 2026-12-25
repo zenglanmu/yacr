@@ -505,7 +505,7 @@ test('the floating toolbar reads the persisted visibility store and hides only i
   );
   const gateStart = source.indexOf('{toolbarVisible ? (');
   const gateEnd = source.indexOf(') : null}', gateStart);
-  const render = source.indexOf('headsupEntries(orderedItems)');
+  const render = source.indexOf('headsupEntries(visibleItems)');
   const corner = source.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(
     gateStart > 0 && render > gateStart && gateEnd > render,
@@ -520,7 +520,15 @@ test('the floating toolbar reads the persisted visibility store and hides only i
     source.indexOf('useSyncExternalStore(') < source.indexOf('if (!shellVisible) return null;'),
     'the subscription hook runs before the shell gate, so hook order never depends on it',
   );
-  assert.equal(source.includes('.filter('), false, 'no row filter is introduced');
+  assert.ok(
+    source.includes('const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));'),
+    'only the hidden-row store filters individual buttons',
+  );
+  assert.equal(
+    /\.filter\([^\n]*headsUpVisible/.test(source),
+    false,
+    'the overall visibility switch never filters individual rows',
+  );
   assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13, 'the toolbar model keeps all 13 rows');
 
   resetHeadsUpVisibleState();
@@ -578,7 +586,7 @@ test('the layout helper separates any group change', () => {
 
 test('the toolbar renders real separators and keeps the shared dispatch path', async () => {
   const source = await readModule(TOOLBAR);
-  assert.ok(source.includes('headsupEntries(orderedItems)'));
+  assert.ok(source.includes('headsupEntries(visibleItems)'));
   assert.ok(source.includes('role="toolbar"'));
   assert.ok(source.includes("aria-label={t('mechanical.headsup.label')}"));
   assert.ok(source.includes('className="sw-headsup__separator"'));

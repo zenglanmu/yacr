@@ -1,0 +1,124 @@
+/* Customize Heads-Up View Toolbar dialog — mechanical-only chrome.
+ *
+ * The dialog is portalled to body but only opened from the mechanical heads-up
+ * toolbar, so every rule is scoped to `:root[data-domain="mechanical"]` and to
+ * the dialog's own `.sw-headsup-customize` block. The accepted floating toolbar
+ * geometry stays in `mechanical-chrome.css` untouched; nothing here redefines
+ * it or any shared chrome selector.
+ */
+
+:root[data-domain="mechanical"] .sw-headsup-customize__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+  outline: none;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__head h2 {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__row {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 4px;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__row:hover {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  cursor: pointer;
+  user-select: none;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__check:has(input:disabled) {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__check input {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent, var(--focus));
+  cursor: inherit;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__check input:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:root[data-domain="mechanical"] .sw-headsup-customize__icon {
+  flex: 0 0 auto;
+  color: var(--mech-icon);
+}

@@ -5322,6 +5322,8 @@
   "mechanical.manager.instructor": "Instructor",
   "mechanical.tray.resize": "Resize manager",
   "mechanical.headsup.label": "View toolbar",
+  "mechanical.headsup.customize": "Customize…",
+  "mechanical.headsup.customize_title": "Customize Heads-Up View Toolbar",
   "mechanical.headsup.view_settings": "View Settings",
   "mechanical.breadcrumbs.label": "Selection breadcrumbs",
   "mechanical.selection_toolbar.label": "Selection toolbar",

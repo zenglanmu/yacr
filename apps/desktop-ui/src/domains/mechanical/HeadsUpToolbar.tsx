@@ -31,6 +31,7 @@ import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { standardViewAvailable } from '../../cad/view3d.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
+import type { ContextMenuModel } from '../../commands/context-menu.ts';
 import { renderedDomain } from '../store.ts';
 import {
   headsupEntries,
@@ -63,6 +64,30 @@ import {
   headsupToolbarVisible,
   subscribeHeadsUpVisible,
 } from './headsup-visible-store.ts';
+import {
+  headsupHiddenSnapshot,
+  subscribeHeadsUpHidden,
+} from './headsup-hidden-store.ts';
+import { HeadsUpCustomizeDialog } from './HeadsUpCustomizeDialog.tsx';
+
+// The one shared-menu row on a toolbar right-click. It opens the Customize
+// dialog and adds no command, IPC or stored state.
+const HEADSUP_CUSTOMIZE_MENU: ContextMenuModel = {
+  sections: [
+    {
+      id: 'headsup-customize',
+      items: [
+        {
+          id: 'headsup-customize',
+          key: 'mechanical.headsup.customize',
+          command: null,
+          enabled: true,
+          icon: 'settings',
+        },
+      ],
+    },
+  ],
+};
 
 export function MechanicalHeadsUpToolbar() {
   const { t } = useI18n();
@@ -82,6 +107,15 @@ export function MechanicalHeadsUpToolbar() {
     headsupOrderSnapshot,
     headsupOrderSnapshot,
   );
+  // Hidden rows are chrome-local presentation state: the 13 real rows keep
+  // their registered data and order, and only the rendered subset changes.
+  const hiddenSnapshot = useSyncExternalStore(
+    subscribeHeadsUpHidden,
+    headsupHiddenSnapshot,
+    headsupHiddenSnapshot,
+  );
+  const [customizeAnchor, setCustomizeAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   // The orientation menu is a shared `ContextMenu` portalled to body. State and
   // refs stay above the visibility gate so the hook order never depends on it.
   const [orientationAnchor, setOrientationAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
@@ -127,6 +161,8 @@ export function MechanicalHeadsUpToolbar() {
       setOrientationAnchor(null);
       setHideShowAnchor(null);
       setViewSettingsAnchor(null);
+      setCustomizeAnchor(null);
+      setCustomizeOpen(false);
       setDraggingId(null);
       setDropTarget(null);
       suppressDragClickUntil.current = 0;
@@ -134,6 +170,19 @@ export function MechanicalHeadsUpToolbar() {
   }, [toolbarVisible]);
   if (!shellVisible) return null;
   const orderedItems = headsupOrderedItems(orderSnapshot.order);
+  const hiddenIds = hiddenSnapshot.hiddenIds;
+  const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));
+  // Right-clicking the toolbar or one of its real buttons opens the shared
+  // single-row Customize menu. The native menu is replaced, not extended.
+  const openCustomizeMenu = (event: React.MouseEvent<Element>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setOrientationAnchor(null);
+    setHideShowAnchor(null);
+    setViewSettingsAnchor(null);
+    setCustomizeOpen(false);
+    setCustomizeAnchor({ x: event.clientX, y: event.clientY });
+  };
   const isBeforeMidpoint = (event: DragEvent<HTMLButtonElement>): boolean => {
     const rect = event.currentTarget.getBoundingClientRect();
     return event.clientY < rect.top + rect.height / 2;
@@ -155,8 +204,13 @@ export function MechanicalHeadsUpToolbar() {
   return (
     <>
       {toolbarVisible ? (
-        <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
-          {headsupEntries(orderedItems).map(entry => {
+        <div
+          className="sw-headsup"
+          role="toolbar"
+          aria-label={t('mechanical.headsup.label')}
+          onContextMenu={openCustomizeMenu}
+        >
+          {headsupEntries(visibleItems).map(entry => {
             if (entry.kind === 'separator') {
               return (
                 <span
@@ -199,6 +253,7 @@ export function MechanicalHeadsUpToolbar() {
                 aria-haspopup={isMenu ? 'menu' : undefined}
                 aria-expanded={isMenu ? menuOpen : undefined}
                 disabled={!enabled}
+                onContextMenu={openCustomizeMenu}
                 onDragStart={event => {
                   event.dataTransfer.effectAllowed = 'move';
                   event.dataTransfer.setData('text/plain', button.id);
@@ -267,6 +322,8 @@ export function MechanicalHeadsUpToolbar() {
                       return;
                     }
                     suppressOrientationClickRef.current = false;
+                    setCustomizeAnchor(null);
+                    setCustomizeOpen(false);
                     const rect = event.currentTarget.getBoundingClientRect();
                     setOrientationAnchor({ x: rect.left, y: rect.bottom });
                     return;
@@ -277,6 +334,8 @@ export function MechanicalHeadsUpToolbar() {
                       return;
                     }
                     suppressHideShowClickRef.current = false;
+                    setCustomizeAnchor(null);
+                    setCustomizeOpen(false);
                     const rect = event.currentTarget.getBoundingClientRect();
                     setHideShowAnchor({ x: rect.left, y: rect.bottom });
                     return;
@@ -287,6 +346,8 @@ export function MechanicalHeadsUpToolbar() {
                       return;
                     }
                     suppressViewSettingsClickRef.current = false;
+                    setCustomizeAnchor(null);
+                    setCustomizeOpen(false);
                     const rect = event.currentTarget.getBoundingClientRect();
                     setViewSettingsAnchor({ x: rect.left, y: rect.bottom });
                     return;
@@ -303,7 +364,8 @@ export function MechanicalHeadsUpToolbar() {
         </div>
       ) : null}
       <MechanicalConfirmationCorner />
-      {!toolbarVisible || orientationAnchor === null || typeof document === 'undefined'
+      {!toolbarVisible || orientationAnchor === null
+        || hiddenIds.has(MECHANICAL_HEADSUP_ORIENTATION_ID) || typeof document === 'undefined'
         ? null
         : createPortal(
           <ContextMenu
@@ -318,7 +380,8 @@ export function MechanicalHeadsUpToolbar() {
           />,
           document.body,
         )}
-      {!toolbarVisible || hideShowAnchor === null || typeof document === 'undefined'
+      {!toolbarVisible || hideShowAnchor === null
+        || hiddenIds.has(MECHANICAL_HEADSUP_HIDE_SHOW_ID) || typeof document === 'undefined'
         ? null
         : createPortal(
           <ContextMenu
@@ -333,7 +396,8 @@ export function MechanicalHeadsUpToolbar() {
           />,
           document.body,
         )}
-      {!toolbarVisible || viewSettingsAnchor === null || typeof document === 'undefined'
+      {!toolbarVisible || viewSettingsAnchor === null
+        || hiddenIds.has(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID) || typeof document === 'undefined'
         ? null
         : createPortal(
           <ContextMenu
@@ -348,6 +412,23 @@ export function MechanicalHeadsUpToolbar() {
           />,
           document.body,
         )}
+      {!toolbarVisible || customizeAnchor === null || typeof document === 'undefined'
+        ? null
+        : createPortal(
+          <ContextMenu
+            menu={HEADSUP_CUSTOMIZE_MENU}
+            anchor={customizeAnchor}
+            onRun={() => {
+              setCustomizeAnchor(null);
+              setCustomizeOpen(true);
+            }}
+            onDismiss={() => setCustomizeAnchor(null)}
+          />,
+          document.body,
+        )}
+      {toolbarVisible && customizeOpen ? (
+        <HeadsUpCustomizeDialog onClose={() => setCustomizeOpen(false)} />
+      ) : null}
     </>
   );
 }
