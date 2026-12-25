@@ -467,3 +467,38 @@
 :root[data-domain="mechanical"] .sw-headsup__button + .sw-headsup__button {
   margin-left: 1px;
 }
+
+/* Drag reorder: the button itself is the drag handle; the drag state and drop
+   indicator stay inside the floating toolbar and change no row geometry. */
+:root[data-domain="mechanical"] .sw-headsup__button[draggable='true'] {
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button.is-dragging {
+  cursor: grabbing;
+  opacity: .55;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button.is-drop-before,
+:root[data-domain="mechanical"] .sw-headsup__button.is-drop-after {
+  position: relative;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button.is-drop-before::before,
+:root[data-domain="mechanical"] .sw-headsup__button.is-drop-after::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--focus);
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button.is-drop-before::before {
+  left: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-headsup__button.is-drop-after::before {
+  right: -2px;
+}

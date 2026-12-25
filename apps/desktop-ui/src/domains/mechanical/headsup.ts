@@ -78,6 +78,34 @@ export type HeadsUpEntry =
   | { readonly kind: 'separator'; readonly key: string }
   | { readonly kind: 'button'; readonly key: string; readonly item: ViewButton };
 
+/**
+ * Resolve a persisted order of real item ids to the actual toolbar rows.
+ *
+ * Unknown or duplicate ids are ignored and any real row missing from the
+ * requested order is appended in its registered order, so the rendered toolbar
+ * always contains every real row exactly once. The input order is not mutated.
+ */
+export function headsupOrderedItems(
+  order: readonly string[],
+  items: readonly ViewButton[] = MECHANICAL_HEADSUP_ITEMS,
+): readonly ViewButton[] {
+  const byId = new Map(items.map(item => [item.id, item] as const));
+  const seen = new Set<string>();
+  const ordered: ViewButton[] = [];
+  for (const id of order) {
+    const item = byId.get(id);
+    if (item === undefined || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(item);
+  }
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    ordered.push(item);
+  }
+  return ordered;
+}
+
 /** The rendered row order, with one separator wherever the group changes. */
 export function headsupEntries(items: readonly ViewButton[] = MECHANICAL_HEADSUP_ITEMS): readonly HeadsUpEntry[] {
   const entries: HeadsUpEntry[] = [];

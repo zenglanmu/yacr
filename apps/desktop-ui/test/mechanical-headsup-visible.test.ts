@@ -514,7 +514,7 @@ test('the floating toolbar reads the store, hides only itself while hidden and k
   const shellGateAt = source.indexOf('if (!shellVisible) return null;');
   const gateStart = source.indexOf('{toolbarVisible ? (');
   const gateEnd = source.indexOf(') : null}', gateStart);
-  const rowsAt = source.indexOf('headsupEntries(MECHANICAL_HEADSUP_ITEMS)');
+  const rowsAt = source.indexOf('headsupEntries(orderedItems)');
   const cornerAt = source.indexOf('<MechanicalConfirmationCorner />');
   assert.ok(hookAt > 0 && shellGateAt > hookAt, 'the store hook runs before the shell gate');
   assert.ok(

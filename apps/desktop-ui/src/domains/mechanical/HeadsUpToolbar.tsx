@@ -25,6 +25,7 @@
 // The View menu's View (Heads-Up) switch hides only the floating toolbar; the
 // Confirmation Corner mounted beside it keeps its own gate.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -33,11 +34,16 @@ import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { renderedDomain } from '../store.ts';
 import {
   headsupEntries,
+  headsupOrderedItems,
   MECHANICAL_HEADSUP_HIDE_SHOW_ID,
-  MECHANICAL_HEADSUP_ITEMS,
   MECHANICAL_HEADSUP_ORIENTATION_ID,
   MECHANICAL_HEADSUP_VIEW_SETTINGS_ID,
 } from './headsup.ts';
+import {
+  headsupOrderSnapshot,
+  moveHeadsUpItem,
+  subscribeHeadsUpOrder,
+} from './headsup-order-store.ts';
 import {
   headsupStandardViewForMenuId,
   headsupStandardViewMenu,
@@ -69,6 +75,13 @@ export function MechanicalHeadsUpToolbar() {
     headsupToolbarVisible,
     headsupToolbarVisible,
   );
+  // The 13 real rows keep their registered data; only their left-to-right
+  // order comes from the persisted order store.
+  const orderSnapshot = useSyncExternalStore(
+    subscribeHeadsUpOrder,
+    headsupOrderSnapshot,
+    headsupOrderSnapshot,
+  );
   // The orientation menu is a shared `ContextMenu` portalled to body. State and
   // refs stay above the visibility gate so the hook order never depends on it.
   const [orientationAnchor, setOrientationAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
@@ -82,6 +95,16 @@ export function MechanicalHeadsUpToolbar() {
   const [viewSettingsAnchor, setViewSettingsAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const viewSettingsOpenRef = useRef(false);
   const suppressViewSettingsClickRef = useRef(false);
+  // HTML5 drag reorder: the dragged row's real id is written to `dataTransfer`;
+  // the upper/lower half of a target row resolves to the same before-id rule
+  // as the Task Pane drag. A click trailing a drag is suppressed so reordering
+  // never opens a menu or runs a command.
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    readonly id: string;
+    readonly before: boolean;
+  } | null>(null);
+  const suppressDragClickUntil = useRef(0);
   // Presentation only: the floating toolbar belongs to the rendered mechanical
   // shell and is switched on by the View menu's session store; a start page has
   // no drawing to navigate. The Confirmation Corner keeps its own gate and stays
@@ -104,9 +127,28 @@ export function MechanicalHeadsUpToolbar() {
       setOrientationAnchor(null);
       setHideShowAnchor(null);
       setViewSettingsAnchor(null);
+      setDraggingId(null);
+      setDropTarget(null);
+      suppressDragClickUntil.current = 0;
     }
   }, [toolbarVisible]);
   if (!shellVisible) return null;
+  const orderedItems = headsupOrderedItems(orderSnapshot.order);
+  const isBeforeMidpoint = (event: DragEvent<HTMLButtonElement>): boolean => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientY < rect.top + rect.height / 2;
+  };
+  // Dropping below the target row means "before the next row"; dropping below
+  // the last row means "at the end".
+  const dropBeforeId = (targetId: string, before: boolean): string | null => {
+    if (before) return targetId;
+    const index = orderSnapshot.order.indexOf(targetId);
+    return index >= 0 ? orderSnapshot.order[index + 1] ?? null : null;
+  };
+  const clearDrag = () => {
+    setDraggingId(null);
+    setDropTarget(null);
+  };
   // The Confirmation Corner sits beside the view toolbar for the same rendered
   // mechanical shell; it keeps its own domain/document/edit gate and is not
   // hidden by the View (Heads-Up) toolbar switch.
@@ -114,7 +156,7 @@ export function MechanicalHeadsUpToolbar() {
     <>
       {toolbarVisible ? (
         <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
-          {headsupEntries(MECHANICAL_HEADSUP_ITEMS).map(entry => {
+          {headsupEntries(orderedItems).map(entry => {
             if (entry.kind === 'separator') {
               return (
                 <span
@@ -140,16 +182,67 @@ export function MechanicalHeadsUpToolbar() {
               : button.action !== undefined
               ? true
               : button.command !== undefined && shell.canCommand(button.command);
+            let buttonClass = 'sw-headsup__button';
+            if (draggingId === button.id) buttonClass += ' is-dragging';
+            if (dropTarget?.id === button.id) {
+              buttonClass += dropTarget.before ? ' is-drop-before' : ' is-drop-after';
+            }
             return (
               <button
                 key={button.id}
                 type="button"
-                className="sw-headsup__button"
+                className={buttonClass}
+                data-headsup-id={button.id}
+                draggable
                 title={t(button.labelKey)}
                 aria-label={t(button.labelKey)}
                 aria-haspopup={isMenu ? 'menu' : undefined}
                 aria-expanded={isMenu ? menuOpen : undefined}
                 disabled={!enabled}
+                onDragStart={event => {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', button.id);
+                  setDraggingId(button.id);
+                  setDropTarget(null);
+                  suppressDragClickUntil.current = Number.POSITIVE_INFINITY;
+                }}
+                onDragOver={event => {
+                  if (draggingId === null || draggingId === button.id) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  const before = isBeforeMidpoint(event);
+                  setDropTarget(current => (
+                    current !== null && current.id === button.id && current.before === before
+                      ? current
+                      : { id: button.id, before }
+                  ));
+                }}
+                onDragLeave={event => {
+                  const related = event.relatedTarget;
+                  if (related instanceof Node && event.currentTarget.contains(related)) return;
+                  setDropTarget(current => (
+                    current !== null && current.id === button.id ? null : current
+                  ));
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  const transferred = event.dataTransfer.getData('text/plain');
+                  const sourceId = transferred !== '' ? transferred : draggingId;
+                  if (
+                    sourceId !== null
+                    && sourceId !== button.id
+                  ) {
+                    moveHeadsUpItem(
+                      sourceId,
+                      dropBeforeId(button.id, isBeforeMidpoint(event)),
+                    );
+                  }
+                  clearDrag();
+                }}
+                onDragEnd={() => {
+                  suppressDragClickUntil.current = Date.now() + 150;
+                  clearDrag();
+                }}
                 onPointerDown={isOrientation ? () => {
                   // A pointer press that starts while the menu is open is the
                   // shared menu's outside-dismissal; the click that follows must
@@ -162,6 +255,12 @@ export function MechanicalHeadsUpToolbar() {
                   suppressViewSettingsClickRef.current = viewSettingsOpenRef.current;
                 } : undefined}
                 onClick={event => {
+                  if (Date.now() < suppressDragClickUntil.current) {
+                    suppressDragClickUntil.current = 0;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                  }
                   if (isOrientation) {
                     if (suppressOrientationClickRef.current && event.detail !== 0) {
                       suppressOrientationClickRef.current = false;
