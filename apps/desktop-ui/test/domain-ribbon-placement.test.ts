@@ -81,7 +81,11 @@ test('only the mechanical domain asks for the below placement in the chrome wrap
     'mechanical is below and every other domain-ribbon profile keeps above',
   );
   assert.equal((chrome.match(/tabsPosition=/g) ?? []).length, 1, 'one band call site');
-  assert.ok(chrome.includes('<DomainRibbonBand tabs={tabs} tabsPosition={tabsPosition} />'));
+  assert.ok(chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />'));
+  assert.ok(
+    chrome.includes("const bandKey = domain === 'mechanical' && simplified ? 'mechanical-simplified-band' : 'mechanical-band';"),
+    'the mechanical band key follows the Simplified Interface mode so a switch remounts the band',
+  );
   assert.ok(chrome.includes("return <Ribbon />;"), 'the drafting Ribbon path is untouched');
   assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');
   assert.equal(DOMAIN_PROFILES.bim.surface, 'domain-ribbon');

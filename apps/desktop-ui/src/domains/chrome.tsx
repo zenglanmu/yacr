@@ -80,8 +80,13 @@ export function DomainRibbon() {
     // registered ribbon unchanged.
     const tabs = mechanical && simplified ? MECHANICAL_SIMPLIFIED_RIBBON_TABS : registered;
     const tabsPosition = domain === 'mechanical' ? 'below' : 'above';
+    // A mode switch remounts the mechanical band so its local activeId returns
+    // to the first non-accent tab (Basic Modeling Tools on, Features off). Every
+    // other case keeps one stable key, so other profiles never remount on a
+    // mechanical mode change and their selection behaviour is unchanged.
+    const bandKey = domain === 'mechanical' && simplified ? 'mechanical-simplified-band' : 'mechanical-band';
     const band = tabs && tabs.length > 0
-      ? <DomainRibbonBand tabs={tabs} tabsPosition={tabsPosition} />
+      ? <DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />
       : null;
     const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
     if (!menu) return band;

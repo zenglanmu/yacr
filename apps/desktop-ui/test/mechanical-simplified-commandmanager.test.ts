@@ -362,7 +362,14 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
     'mechanical+simplified selects the subset; every other case keeps the registered tabs',
   );
   assert.ok(chrome.includes("const tabsPosition = domain === 'mechanical' ? 'below' : 'above';"));
-  assert.ok(chrome.includes('<DomainRibbonBand tabs={tabs} tabsPosition={tabsPosition} />'));
+  assert.ok(
+    chrome.includes("const bandKey = domain === 'mechanical' && simplified ? 'mechanical-simplified-band' : 'mechanical-band';"),
+    'the band key changes only for mechanical+simplified; every other case keeps the stable key',
+  );
+  assert.ok(
+    chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />'),
+    'the band remounts when the mechanical Simplified Interface mode changes',
+  );
   assert.equal((chrome.match(/tabsPosition=/g) ?? []).length, 1, 'one band call site');
   for (const writer of [
     'setSimplifiedInterface',
