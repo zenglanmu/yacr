@@ -115,6 +115,59 @@ export function taskPaneEntry(id: TaskPaneEntryId): TaskPaneEntry {
 }
 
 /**
+ * The real entries the reference Simplified Interface keeps in its Task Pane:
+ * View Palette and Appearance(s). The official simplified Task Pane also shows
+ * 3DEXPERIENCE and Design Library; this build has no real content for those,
+ * so they are not invented here. The full eight-entry table above and its
+ * default visibility and order stay unchanged.
+ */
+export const MECHANICAL_TASKPANE_SIMPLIFIED_IDS: readonly TaskPaneEntryId[] = Object.freeze([
+  'view_palette',
+  'appearance',
+]);
+
+/** Whether a real Task Pane entry is shown in Simplified Interface mode. */
+export function taskPaneEntryVisibleInSimplified(id: string): boolean {
+  return MECHANICAL_TASKPANE_SIMPLIFIED_IDS.some(candidate => candidate === id);
+}
+
+/** Whether a content panel is shown in Simplified Interface mode. */
+export function taskPaneContentVisibleInSimplified(content: TaskPaneContentId): boolean {
+  const entry = MECHANICAL_TASKPANE_ENTRIES.find(
+    candidate => candidate.kind === 'content' && candidate.content === content,
+  );
+  return entry !== undefined && entry.kind === 'content' && taskPaneEntryVisibleInSimplified(entry.id);
+}
+
+/**
+ * The content panel allowed in the given mode: Simplified Interface keeps only
+ * the real subset, while the default off mode returns the input unchanged.
+ * This is a pure derivation; the caller owns any session-store transition.
+ */
+export function taskPaneContentInMode(
+  content: TaskPaneContentId | null,
+  simplified: boolean,
+): TaskPaneContentId | null {
+  if (!simplified || content === null) return content;
+  return taskPaneContentVisibleInSimplified(content) ? content : null;
+}
+
+/**
+ * The rail entry ids for one render: the persisted order with hidden entries
+ * removed and, while Simplified Interface is on, restricted to the real
+ * simplified subset. The order array and hidden set are never mutated.
+ */
+export function taskPaneVisibleEntryIds(
+  orderIds: readonly TaskPaneEntryId[],
+  hiddenIds: ReadonlySet<TaskPaneEntryId>,
+  simplified: boolean,
+): TaskPaneEntryId[] {
+  return orderIds.filter(
+    id => !hiddenIds.has(id) && (!simplified || taskPaneEntryVisibleInSimplified(id)),
+  );
+}
+
+/**
  * Toggle a content panel: clicking the open entry closes it, clicking another
  * entry switches to that entry. Never persistent, never a manager switch.
  */

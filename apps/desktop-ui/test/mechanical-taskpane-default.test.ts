@@ -474,13 +474,13 @@ test('the pane wires the one-shot default opener into the existing session store
     'const expandedFromCollapsed = !becameVisible',
     'const firstVisible = becameVisible && !defaultOpenSettled.current;',
     'if (becameVisible) defaultOpenSettled.current = true;',
-    'defaultContent: taskPaneDefaultContent(),',
+    'defaultContent: taskPaneContentInMode(taskPaneDefaultContent(), simplified),',
     'collapsed,',
     'firstVisible,',
     'expandedFromCollapsed,',
     'const next = taskPaneDefaultOpenContent({',
     'if (next !== null) setOpenContent(next);',
-    '}, [visible, collapsed, openContent, tabs]);',
+    '}, [visible, collapsed, openContent, tabs, simplified]);',
   ]) {
     assert.ok(component.includes(token), `the pane default opener contains ${token}`);
   }

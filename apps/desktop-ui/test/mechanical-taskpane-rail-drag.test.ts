@@ -202,8 +202,8 @@ test('the visible rail buttons are HTML5 drag sources wired to moveTaskPaneTab',
   );
   assert.match(
     code,
-    /const railEntries = tabs\.orderIds\s*\.filter\(id => !tabs\.hiddenIds\.has\(id\)\)\s*\.map\(id => taskPaneEntry\(id\)\);/,
-    'the rail still renders only visible entries in the persisted order',
+    /const railEntries = taskPaneVisibleEntryIds\(tabs\.orderIds, tabs\.hiddenIds, simplified\)\s*\.map\(id => taskPaneEntry\(id\)\);/,
+    'the rail still renders only visible entries in the persisted order, filtered by the simplified subset',
   );
   assert.match(
     code,

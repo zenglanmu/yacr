@@ -754,8 +754,8 @@ test('the pane renders only visible entries and offers Customize from tabs and t
   );
   assert.match(
     component,
-    /const railEntries = tabs\.orderIds\s*\.filter\(id => !tabs\.hiddenIds\.has\(id\)\)\s*\.map\(id => taskPaneEntry\(id\)\);/,
-    'the rail maps only the visible entries in the persisted order',
+    /const railEntries = taskPaneVisibleEntryIds\(tabs\.orderIds, tabs\.hiddenIds, simplified\)\s*\.map\(id => taskPaneEntry\(id\)\);/,
+    'the rail maps only the visible entries in the persisted order, filtered by the simplified subset',
   );
   assert.equal(
     (component.match(/onContextMenu=\{openCustomizeMenu\}/g) ?? []).length,

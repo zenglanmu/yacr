@@ -16,8 +16,10 @@
 //
 // This is the one shared store the mechanical shell, the View menu and the
 // status-bar readout read through `useSyncExternalStore`. The heads-up toolbar
-// rows, their order and hidden preferences, the Task Pane, the Confirmation
-// Corner and the menus keep their own stores and are untouched by this flag.
+// rows and the Task Pane's tab visibility, order and default preferences keep
+// their own stores; this flag never rewrites those preferences and both
+// surfaces only derive their rendered subset from it. The Confirmation Corner
+// and the menus keep their own stores as well.
 //
 // Publication is immutable: every change publishes a new frozen snapshot. No
 // DOM, IPC, command or React is referenced here.

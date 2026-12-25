@@ -95,6 +95,16 @@
 // dock root so the rail, drawer, width, collapse, pin, close, ordering,
 // default-tab, customize and View-menu paths all stay on the same components.
 // This adds no command or IPC.
+//
+// Simplified Interface (round 40) is a chrome-local render filter layered on
+// this same rail: while the mode is on, only the two real entries matching the
+// reference subset (View Palette and Appearance(s)) render. The full eight-
+// entry table, hidden set, order and default preference stay in their existing
+// stores, so turning the mode off restores the visible entries. A content
+// panel outside the subset closes through the existing session transition and
+// a disallowed default does not open. The reference's 3DEXPERIENCE and Design
+// Library tabs have no real content in this build and are not invented here.
+// This adds no command, IPC, storage key or i18n.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -119,9 +129,12 @@ import { DiagnosticsPalette } from '../../components/DiagnosticsPalette.tsx';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
   runTaskPaneEntry,
+  taskPaneContentInMode,
   taskPaneEntry,
+  taskPaneEntryVisibleInSimplified,
   taskPaneClick,
   taskPaneDefaultOpenContent,
+  taskPaneVisibleEntryIds,
 } from './taskpane.ts';
 import type { TaskPaneEntry, TaskPaneEntryId } from './taskpane.ts';
 import {
@@ -131,6 +144,10 @@ import {
   taskPaneUiSnapshot,
   toggleCollapsed,
 } from './taskpane-ui-store.ts';
+import {
+  simplifiedInterfaceEnabled,
+  subscribeSimplifiedInterface,
+} from './simplified-interface-store.ts';
 import {
   subscribeTaskPanePin,
   taskPanePinSnapshot,
@@ -234,6 +251,13 @@ export function MechanicalTaskPane() {
     subscribeTaskPaneTabs,
     taskPaneTabsSnapshot,
     taskPaneTabsSnapshot,
+  );
+  // Simplified Interface is a separate chrome-local preference; the rail and
+  // default-open paths derive from it without writing the tab store.
+  const simplified = useSyncExternalStore(
+    subscribeSimplifiedInterface,
+    simplifiedInterfaceEnabled,
+    simplifiedInterfaceEnabled,
   );
   // The persisted drawer width is its own chrome-local store: dragging or
   // keying the separator changes only this DOM flex width and the preference.
@@ -369,13 +393,20 @@ export function MechanicalTaskPane() {
     if (becameVisible) defaultOpenSettled.current = true;
     const next = taskPaneDefaultOpenContent({
       openContent,
-      defaultContent: taskPaneDefaultContent(),
+      defaultContent: taskPaneContentInMode(taskPaneDefaultContent(), simplified),
       collapsed,
       firstVisible,
       expandedFromCollapsed,
     });
     if (next !== null) setOpenContent(next);
-  }, [visible, collapsed, openContent, tabs]);
+  }, [visible, collapsed, openContent, tabs, simplified]);
+  // Simplified Interface hides content outside its real subset. A drawer left
+  // open on one of those contents closes through the existing session
+  // transition; hidden/order/default preferences stay untouched.
+  useEffect(() => {
+    const allowed = taskPaneContentInMode(openContent, simplified);
+    if (allowed !== openContent) setOpenContent(allowed);
+  }, [simplified, openContent]);
   useEffect(() => {
     if (!shouldAttachTaskPaneAutoCollapse(visible, collapsed, pinned)) return;
     return attachTaskPaneAutoCollapse(window, () => setCollapsed(true));
@@ -417,13 +448,13 @@ export function MechanicalTaskPane() {
     : MECHANICAL_TASKPANE_ENTRIES.find(
       entry => entry.kind === 'content'
         && entry.content === openContent
-        && !tabs.hiddenIds.has(entry.id),
+        && !tabs.hiddenIds.has(entry.id)
+        && (!simplified || taskPaneEntryVisibleInSimplified(entry.id)),
     ) ?? null;
   // The rail follows the persisted order: hidden entries are filtered out but
-  // keep their places in the stored order, so showing one again restores it at
-  // the same position.
-  const railEntries = tabs.orderIds
-    .filter(id => !tabs.hiddenIds.has(id))
+  // keep their places in the stored order, and Simplified Interface layers its
+  // real subset on top; turning the mode off restores the visible entries.
+  const railEntries = taskPaneVisibleEntryIds(tabs.orderIds, tabs.hiddenIds, simplified)
     .map(id => taskPaneEntry(id));
   const isBeforeMidpoint = (event: DragEvent<HTMLButtonElement>): boolean => {
     const rect = event.currentTarget.getBoundingClientRect();

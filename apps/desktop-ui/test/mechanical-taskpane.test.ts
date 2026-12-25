@@ -517,8 +517,8 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes('<button'));
   assert.match(
     component,
-    /const railEntries = tabs\.orderIds\s*\.filter\(id => !tabs\.hiddenIds\.has\(id\)\)\s*\.map\(id => taskPaneEntry\(id\)\);/,
-    'the rail renders only the visible entries in the persisted order',
+    /const railEntries = taskPaneVisibleEntryIds\(tabs\.orderIds, tabs\.hiddenIds, simplified\)\s*\.map\(id => taskPaneEntry\(id\)\);/,
+    'the rail renders only the visible entries in the persisted order, filtered by the simplified subset',
   );
   assert.ok(component.includes('<Icon name={entry.icon} size={18} />'));
   assert.ok(component.includes('onClick={() => onEntryClick(entry)}'));

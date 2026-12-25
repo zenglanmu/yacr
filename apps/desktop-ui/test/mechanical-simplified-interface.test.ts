@@ -4,7 +4,9 @@
 // real, switchable subset: one chrome-local preference, a View > Display row,
 // a real 10-row heads-up toolbar subset (appearances, scenes and view settings
 // omitted) and a read-only status-bar chip. It adds no CAD command, IPC or
-// second data path. Task Pane Simplified tabs are deliberately not invented.
+// second data path. Round 40 adds the real Task Pane subset (View Palette and
+// Appearance(s)); the official 3DEXPERIENCE / Design Library tabs have no real
+// content in this build and are not invented.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
