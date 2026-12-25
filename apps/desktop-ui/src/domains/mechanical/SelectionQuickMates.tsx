@@ -1,10 +1,11 @@
 // The selection context toolbar's Quick Mates control.
 //
 // A launcher for the existing assembly mate commands and the existing mates
-// tray action: the three rows come from `selection-quick-mates.ts`, and picking
-// one calls the shared shell (`runCommand` for `MATE COINCIDENT` /
-// `MATE PARALLEL`, `runAction` for the mates panel). After a quick mate is
-// dispatched, the official follow-up preference can show the two real
+// tray action: the rows come from `selection-quick-mates.ts`, and picking one
+// calls the shared shell (`runCommand` for `MATE COINCIDENT` /
+// `MATE CONCENTRIC` / `MATE PARALLEL` / `MATE TANGENT`, `runAction` for the
+// mates panel). After a quick mate is dispatched, the official follow-up
+// preference can show the two real
 // `MATEFLIP` / `MATE LOCKROTATION` buttons from `selection-quick-mate-options.ts`
 // beside the launcher while the same selection is still active. There is no
 // second command, IPC channel, storage key or host result read-back here.

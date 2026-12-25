@@ -3,7 +3,9 @@
 //! radius on the current side, sliding in the plane and along the axis stays
 //! free, a re-solve is a no-op, the row survives reopen and re-solves, and the
 //! command refuses whole components/bodies, planar-planar, edge-edge,
-//! axis-axis, face-edge, mixed references, scalars, MATEFLIP and viewer mode.
+//! face-edge, mixed references, scalars, MATEFLIP and viewer mode. A tangent
+//! mate between two cylindrical faces is covered by
+//! `assembly_tangent_cylinder.rs`.
 
 use std::sync::Arc;
 
@@ -767,7 +769,7 @@ fn tangent_refuses_other_reference_shapes_by_name() {
     let cylinder_edge = cad_domain::mesh_edge_key(o, add(o, scale(ax, 10.0)));
     let box_edge = cad_domain::mesh_edge_key(p(0.0, 0.0, 0.0), p(10.0, 0.0, 0.0));
 
-    let cases: [[(u128, Option<&str>); 2]; 5] = [
+    let cases: [[(u128, Option<&str>); 2]; 4] = [
         // planar/planar
         [(100, Some("brep:face:0/1")), (101, Some("brep:face:0/4"))],
         // edge/edge
@@ -775,8 +777,6 @@ fn tangent_refuses_other_reference_shapes_by_name() {
             (100, Some(cylinder_edge.as_str())),
             (101, Some(box_edge.as_str())),
         ],
-        // axis/axis
-        [(100, Some("brep:face:0/0")), (102, Some("brep:face:0/0"))],
         // face/edge
         [
             (101, Some("brep:face:0/4")),

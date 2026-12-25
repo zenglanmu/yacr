@@ -5,11 +5,11 @@
 // selection toolbar are read as text, like the existing toolbar contracts
 // (there is no JSX loader in the Node test runner).
 //
-// The control adds no command, IPC channel or storage key: it lists the two
-// existing `MATE COINCIDENT` / `MATE PARALLEL` commands and the existing
-// `SHELL_ACTIONS.assemblyMates` panel action, and dispatches through the shared
-// shell. Its show/hide preference comes from the shared persisted
-// `context-toolbar-store`.
+// The control adds no command, IPC channel or storage key: it lists the four
+// existing `MATE COINCIDENT` / `MATE CONCENTRIC` / `MATE PARALLEL` /
+// `MATE TANGENT` commands and the existing `SHELL_ACTIONS.assemblyMates` panel
+// action, and dispatches through the shared shell. Its show/hide preference
+// comes from the shared persisted `context-toolbar-store`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -19,6 +19,7 @@ import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MATE_TYPE_COMMANDS } from '../src/domains/assembly/mate-types.ts';
 import {
   QUICK_MATES_LABEL_KEY,
   SELECTION_QUICK_MATES_ENTRIES,
@@ -62,36 +63,40 @@ function selectorsOf(css) {
     .filter(Boolean);
 }
 
-test('the menu has exactly three real rows: coincident, parallel and more mates', () => {
+test('the menu has exactly five real rows: coincident, concentric, parallel, tangent and more mates', () => {
   assert.deepEqual(
     SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.id),
     [
       'mechanical.selection_toolbar.mate_coincident',
+      'mechanical.selection_toolbar.mate_concentric',
       'mechanical.selection_toolbar.mate_parallel',
+      'mechanical.selection_toolbar.mate_tangent',
       'mechanical.selection_toolbar.more_mates',
     ],
   );
   assert.deepEqual(
     SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.icon),
-    ['align', 'align', 'align'],
+    ['align', 'align', 'align', 'align', 'align'],
   );
   assert.deepEqual(
     SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.labelKey),
     [
       'assembly.item.mate_coincident',
+      'assembly.item.mate_concentric',
       'assembly.item.mate_parallel',
+      'assembly.item.mate_tangent',
       'assembly.item.more_mates',
     ],
   );
   assert.deepEqual(
     SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.command ?? null),
-    ['MATE COINCIDENT', 'MATE PARALLEL', null],
+    ['MATE COINCIDENT', 'MATE CONCENTRIC', 'MATE PARALLEL', 'MATE TANGENT', null],
   );
   assert.deepEqual(
     SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.action ?? null),
-    [null, null, SHELL_ACTIONS.assemblyMates],
+    [null, null, null, null, SHELL_ACTIONS.assemblyMates],
   );
-  assert.equal(new Set(SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.id)).size, 3);
+  assert.equal(new Set(SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.id)).size, 5);
   for (const entry of SELECTION_QUICK_MATES_ENTRIES) {
     const tokens = [entry.command ?? null, entry.action ?? null].filter(value => value !== null);
     assert.equal(tokens.length, 1, `${entry.id} must carry exactly one dispatch token`);
@@ -102,7 +107,7 @@ test('the menu has exactly three real rows: coincident, parallel and more mates'
   }
   // No unimplemented mate kind is invented in the Quick Mates list.
   const commands = SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.command ?? '');
-  for (const fabricated of ['DISTANCE', 'ANGLE', 'PERPENDICULAR', 'LOCK', 'TANGENT', 'CONCENTRIC']) {
+  for (const fabricated of ['DISTANCE', 'ANGLE', 'PERPENDICULAR', 'LOCK']) {
     assert.equal(
       commands.some(command => command.includes(fabricated)),
       false,
@@ -115,17 +120,39 @@ test('the command rows are existing MATE selectors and the action is the existin
   const ids = new Set(COMMAND_CATALOG.map(command => command.id));
   assert.ok(ids.has('MATE'), 'MATE is the existing catalog command');
   assert.equal(ARGUMENT_COMMANDS.MATE.parse('COINCIDENT'), true);
+  assert.equal(ARGUMENT_COMMANDS.MATE.parse('CONCENTRIC'), true);
   assert.equal(ARGUMENT_COMMANDS.MATE.parse('PARALLEL'), true);
+  assert.equal(ARGUMENT_COMMANDS.MATE.parse('TANGENT'), true);
   const coincident = SELECTION_QUICK_MATES_ENTRIES.find(
     entry => entry.command === 'MATE COINCIDENT',
+  );
+  const concentric = SELECTION_QUICK_MATES_ENTRIES.find(
+    entry => entry.command === 'MATE CONCENTRIC',
   );
   const parallel = SELECTION_QUICK_MATES_ENTRIES.find(
     entry => entry.command === 'MATE PARALLEL',
   );
+  const tangent = SELECTION_QUICK_MATES_ENTRIES.find(
+    entry => entry.command === 'MATE TANGENT',
+  );
   assert.ok(coincident, 'the coincident row exists');
+  assert.ok(concentric, 'the concentric row exists');
   assert.ok(parallel, 'the parallel row exists');
+  assert.ok(tangent, 'the tangent row exists');
   assert.equal(coincident.action, undefined);
+  assert.equal(concentric.action, undefined);
   assert.equal(parallel.action, undefined);
+  assert.equal(tangent.action, undefined);
+  for (const [row, sharedId] of [
+    [concentric, 'concentric'],
+    [tangent, 'tangent'],
+  ] as const) {
+    const shared = MATE_TYPE_COMMANDS.find(command => command.id === sharedId);
+    assert.ok(shared, `${sharedId} is an existing mate-type command`);
+    assert.equal(row.labelKey, shared.labelKey);
+    assert.equal(row.command, shared.command);
+    assert.equal(row.icon, 'align');
+  }
   const more = SELECTION_QUICK_MATES_ENTRIES.find(
     entry => entry.id === 'mechanical.selection_toolbar.more_mates',
   );
@@ -171,9 +198,16 @@ test('enabled follows canCommand for commands and the action availability for th
       quickMateEntryEnabled(entry, permissive),
     ]),
   );
-  assert.deepEqual(calls, ['MATE COINCIDENT', 'MATE PARALLEL']);
+  assert.deepEqual(calls, [
+    'MATE COINCIDENT',
+    'MATE CONCENTRIC',
+    'MATE PARALLEL',
+    'MATE TANGENT',
+  ]);
   assert.equal(enabled['mechanical.selection_toolbar.mate_coincident'], false);
+  assert.equal(enabled['mechanical.selection_toolbar.mate_concentric'], false);
   assert.equal(enabled['mechanical.selection_toolbar.mate_parallel'], true);
+  assert.equal(enabled['mechanical.selection_toolbar.mate_tangent'], false);
   assert.equal(enabled['mechanical.selection_toolbar.more_mates'], true);
 
   const actionCalls = [];
@@ -227,7 +261,7 @@ test('the component reads showQuickMates and renders no button or menu while fal
   assert.equal(component.includes('PARAM_LIST_COMMAND'), false);
 });
 
-test('the button opens the shared context menu with the three real rows and shared dispatch', async () => {
+test('the button opens the shared context menu with the five real rows and shared dispatch', async () => {
   const component = stripComments(await readModule(COMPONENT));
   assert.ok(component.includes("import { createPortal } from 'react-dom';"));
   assert.ok(component.includes("import { placeContextMenu } from '../../commands/context-menu.ts';"));
@@ -294,10 +328,26 @@ test('after a quick mate the follow-up model offers the two real commands in the
     ['mechanical.selection_toolbar.lock_rotation'],
     'a coincident quick mate has no alignment to flip',
   );
+  assert.deepEqual(
+    quickMateFollowUps('concentric').map(entry => entry.id),
+    ['mechanical.selection_toolbar.lock_rotation'],
+    'a concentric quick mate locks rotation but has no alignment to flip',
+  );
+  assert.deepEqual(
+    quickMateFollowUps('concentric').map(entry => entry.command),
+    ['MATE LOCKROTATION'],
+  );
+  assert.deepEqual(
+    quickMateFollowUps('tangent'),
+    [],
+    'a tangent quick mate has no flip alignment and no lock rotation',
+  );
   assert.equal(QUICK_MATE_FLIP_ALIGNMENT_ENTRY.command, 'MATEFLIP');
   assert.equal(QUICK_MATE_LOCK_ROTATION_ENTRY.command, 'MATE LOCKROTATION');
   assert.equal(quickMateKindOfCommand('MATE COINCIDENT'), 'coincident');
+  assert.equal(quickMateKindOfCommand('MATE CONCENTRIC'), 'concentric');
   assert.equal(quickMateKindOfCommand('MATE PARALLEL'), 'parallel');
+  assert.equal(quickMateKindOfCommand('MATE TANGENT'), 'tangent');
   assert.equal(quickMateKindOfCommand('MAKE INDEPENDENT'), null);
 
   const calls = [];
@@ -311,7 +361,12 @@ test('after a quick mate the follow-up model offers the two real commands in the
   assert.equal(quickMateEntryEnabled(QUICK_MATE_LOCK_ROTATION_ENTRY, shell), true);
   assert.deepEqual(calls, ['MATEFLIP', 'MATE LOCKROTATION']);
 
-  for (const entry of [...parallel, ...quickMateFollowUps('coincident')]) {
+  for (const entry of [
+    ...parallel,
+    ...quickMateFollowUps('coincident'),
+    ...quickMateFollowUps('concentric'),
+    ...quickMateFollowUps('tangent'),
+  ]) {
     for (const t of [tZh, tEn]) {
       assert.ok(t(entry.labelKey).length > 0);
       assert.notEqual(t(entry.labelKey), entry.labelKey, `${entry.id} label resolves`);

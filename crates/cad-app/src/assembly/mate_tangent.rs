@@ -1,5 +1,6 @@
 //! Tangent mate placement delta for a cylindrical B-rep face and a planar
-//! B-rep face in either selection order.
+//! B-rep face in either selection order, or for two cylindrical B-rep faces
+//! (external tangency).
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -62,9 +63,10 @@ fn target_distance(signed: f64, radius: f64) -> f64 {
     }
 }
 
-/// The placement delta for a `Tangent` mate between one planar face and one
-/// cylindrical face. The **second** reference's component moves; a `flipped`
-/// tangent is not a supported spelling and returns `None`.
+/// The placement delta for a `Tangent` mate. It accepts one planar face and one
+/// cylindrical face (either order) or two cylindrical faces. The **second**
+/// reference's component moves; a `flipped` tangent is not a supported spelling
+/// and returns `None`.
 pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> Option<Transform3> {
     if flipped {
         return None;
@@ -115,6 +117,40 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
             // `-normal * (wanted - signed)` changes the signed axis-to-plane
             // distance from `signed` to `wanted`.
             let translation = Transform3::translation(scale(target, signed - wanted));
+            Some(translation.matrix_mul(&rotated))
+        }
+        (
+            MateRef::Axis {
+                anchor: first_anchor,
+                direction: first_direction,
+                radius: first_radius,
+            },
+            MateRef::Axis {
+                anchor: second_anchor,
+                direction: second_direction,
+                radius: second_radius,
+            },
+        ) => {
+            let first_direction = normalized(first_direction)?;
+            let rotation = rotation_between(second_direction, first_direction)?;
+            // Rotating about the second anchor keeps it fixed, so the
+            // translation below works on the unrotated anchor.
+            let rotated = rotated_about(second_anchor, &rotation);
+            let separation = sub(second_anchor, first_anchor);
+            let along = dot(separation, first_direction);
+            let perpendicular = sub(separation, scale(first_direction, along));
+            let perpendicular_length = perpendicular
+                .x
+                .hypot(perpendicular.y)
+                .hypot(perpendicular.z);
+            let radial = if perpendicular_length < 1e-9 {
+                // Coaxial or coincident axes: pick a deterministic perpendicular.
+                perpendicular_to(first_direction)?
+            } else {
+                normalized(perpendicular)?
+            };
+            let wanted = scale(radial, first_radius.abs() + second_radius.abs());
+            let translation = Transform3::translation(sub(wanted, perpendicular));
             Some(translation.matrix_mul(&rotated))
         }
         _ => None,
@@ -170,6 +206,14 @@ mod tests {
             anchor,
             direction,
             radius: 3.0,
+        }
+    }
+
+    fn axis_with_radius(anchor: Point3, direction: Point3, radius: f64) -> MateRef {
+        MateRef::Axis {
+            anchor,
+            direction,
+            radius,
         }
     }
 
@@ -253,6 +297,52 @@ mod tests {
     }
 
     #[test]
+    fn two_axes_rotate_parallel_offset_to_radius_sum_and_keep_slides() {
+        let first = axis_with_radius(p(0.0, 0.0, 0.0), unit(p(0.0, 0.0, 1.0)), 2.0);
+        let second = axis_with_radius(p(3.0, 4.0, 7.0), unit(p(1.0, 0.0, 0.0)), 5.0);
+        let delta = tangent_delta(first, second, false).expect("tangent delta");
+        // The second axis points at the first direction after rotating about
+        // its own anchor, which the rotation keeps fixed.
+        let direction = apply_direction(&delta, p(1.0, 0.0, 0.0));
+        assert!((direction.z - 1.0).abs() < 1e-9, "{direction:?}");
+        let moved = apply_point(&delta, p(3.0, 4.0, 7.0));
+        assert!((moved.x - 4.2).abs() < 1e-9, "{moved:?}");
+        assert!((moved.y - 5.6).abs() < 1e-9, "{moved:?}");
+        assert!(
+            (moved.z - 7.0).abs() < 1e-9,
+            "the axial slide is kept: {moved:?}"
+        );
+        let distance = (moved.x * moved.x + moved.y * moved.y).sqrt();
+        assert!((distance - 7.0).abs() < 1e-9, "{distance}");
+
+        // Re-solving is a no-op and the axial slide stays free.
+        let settled = axis_with_radius(moved, direction, 5.0);
+        assert!(is_identity(
+            &tangent_delta(first, settled, false).expect("settled delta")
+        ));
+        let slid = axis_with_radius(p(4.2, 5.6, 12.5), direction, 5.0);
+        assert!(is_identity(
+            &tangent_delta(first, slid, false).expect("slide delta")
+        ));
+    }
+
+    #[test]
+    fn two_coaxial_axes_use_the_deterministic_perpendicular_fallback() {
+        let first = axis_with_radius(p(0.0, 0.0, 0.0), unit(p(0.0, 0.0, 1.0)), 2.0);
+        let second = axis_with_radius(p(0.0, 0.0, 5.0), unit(p(0.0, 0.0, 1.0)), 3.0);
+        let delta = tangent_delta(first, second, false).expect("degenerate delta");
+        let moved = apply_point(&delta, p(0.0, 0.0, 5.0));
+        assert!(
+            moved.x.abs() < 1e-9 && (moved.y - 5.0).abs() < 1e-9 && (moved.z - 5.0).abs() < 1e-9,
+            "{moved:?}"
+        );
+        let settled = axis_with_radius(moved, p(0.0, 0.0, 1.0), 3.0);
+        assert!(is_identity(
+            &tangent_delta(first, settled, false).expect("settled delta")
+        ));
+    }
+
+    #[test]
     fn tangent_delta_rejects_other_reference_pairs_and_flip() {
         let x = p(1.0, 0.0, 0.0);
         let face_ref = face(p(0.0, 0.0, 0.0), x);
@@ -263,9 +353,11 @@ mod tests {
         let axis_ref = axis(p(0.0, 0.0, 0.0), x);
         assert!(tangent_delta(face_ref, face_ref, false).is_none());
         assert!(tangent_delta(edge_ref, edge_ref, false).is_none());
-        assert!(tangent_delta(axis_ref, axis_ref, false).is_none());
         assert!(tangent_delta(face_ref, edge_ref, false).is_none());
         assert!(tangent_delta(face_ref, axis_ref, true).is_none());
+        assert!(tangent_delta(axis_ref, axis_ref, true).is_none());
+        assert!(tangent_delta(edge_ref, axis_ref, false).is_none());
+        assert!(tangent_delta(axis_ref, edge_ref, false).is_none());
         assert_eq!(MateKind::Tangent.token(), "tangent");
     }
 }

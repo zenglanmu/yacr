@@ -8,9 +8,9 @@
 // them, reads a host result or keeps selection state of its own.
 //
 // A parallel mate leaves an alignment that can be flipped, so Flip Alignment
-// follows only `MATE PARALLEL`. A coincident mate (the origin-coincident quick
-// mate has no alignment to flip) offers only Lock Rotation, which follows both
-// quick mates. Face/edge mates are not part of the Quick Mates menu.
+// follows only `MATE PARALLEL`. Lock Rotation follows the coincident value, the
+// concentric and the parallel quick mates. A tangent quick mate offers no
+// follow-up. Face/edge mates are not part of the Quick Mates menu.
 //
 // The selection identity reuses the existing single-selection identity helper
 // from `selection-breadcrumb.ts` (which reads `selectionCount`); there is no
@@ -21,8 +21,8 @@ import { breadcrumbSelectionIdentity } from './selection-breadcrumb.ts';
 import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
 import type { SelectionQuickMateEntry } from './selection-quick-mates.ts';
 
-/** The Quick Mates kinds that can be followed by the two options. */
-export type QuickMateKind = 'coincident' | 'parallel';
+/** The Quick Mates kinds the follow-up option table knows about. */
+export type QuickMateKind = 'coincident' | 'concentric' | 'parallel' | 'tangent';
 
 /** Flip Alignment: offered only after a parallel quick mate. */
 export const QUICK_MATE_FLIP_ALIGNMENT_ENTRY: SelectionQuickMateEntry = Object.freeze({
@@ -32,7 +32,7 @@ export const QUICK_MATE_FLIP_ALIGNMENT_ENTRY: SelectionQuickMateEntry = Object.f
   command: 'MATEFLIP',
 });
 
-/** Lock Rotation: offered after both quick mate kinds. */
+/** Lock Rotation: offered after coincident, concentric and parallel quick mates. */
 export const QUICK_MATE_LOCK_ROTATION_ENTRY: SelectionQuickMateEntry = Object.freeze({
   id: 'mechanical.selection_toolbar.lock_rotation',
   icon: 'lock',
@@ -45,22 +45,28 @@ const PARALLEL_FOLLOW_UPS: readonly SelectionQuickMateEntry[] = Object.freeze([
   QUICK_MATE_LOCK_ROTATION_ENTRY,
 ]);
 
-const COINCIDENT_FOLLOW_UPS: readonly SelectionQuickMateEntry[] = Object.freeze([
+const LOCK_ROTATION_FOLLOW_UPS: readonly SelectionQuickMateEntry[] = Object.freeze([
   QUICK_MATE_LOCK_ROTATION_ENTRY,
 ]);
 
+const NO_FOLLOW_UPS: readonly SelectionQuickMateEntry[] = Object.freeze([]);
+
 /**
  * The ordered follow-up rows for the last dispatched quick mate kind:
- * Flip Alignment first (parallel only), then Lock Rotation.
+ * Flip Alignment first (parallel only), then Lock Rotation. Tangent has none.
  */
 export function quickMateFollowUps(kind: QuickMateKind): readonly SelectionQuickMateEntry[] {
-  return kind === 'parallel' ? PARALLEL_FOLLOW_UPS : COINCIDENT_FOLLOW_UPS;
+  if (kind === 'parallel') return PARALLEL_FOLLOW_UPS;
+  if (kind === 'tangent') return NO_FOLLOW_UPS;
+  return LOCK_ROTATION_FOLLOW_UPS;
 }
 
 /** Map a dispatched Quick Mates command to its kind, or `null` for any other row. */
 export function quickMateKindOfCommand(command: string): QuickMateKind | null {
   if (command === 'MATE COINCIDENT') return 'coincident';
+  if (command === 'MATE CONCENTRIC') return 'concentric';
   if (command === 'MATE PARALLEL') return 'parallel';
+  if (command === 'MATE TANGENT') return 'tangent';
   return null;
 }
 

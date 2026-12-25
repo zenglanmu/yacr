@@ -1,11 +1,13 @@
 // The mechanical selection context toolbar's Quick Mates model.
 //
 // Pure data so the contract test can walk the same rows without a DOM. Every
-// row names an existing assembly ribbon row: the real `MATE COINCIDENT` and
-// `MATE PARALLEL` commands and the shared `SHELL_ACTIONS.assemblyMates` chrome
-// action that focuses the existing mates tray panel. There is no second command
-// vocabulary, no fabricated mate kind (no distance/angle row is offered here)
-// and no selection, document, execution or IPC state in this module.
+// command row names an existing assembly mate command: the real `MATE
+// COINCIDENT`, `MATE CONCENTRIC`, `MATE PARALLEL` and `MATE TANGENT` commands;
+// the last row is the shared `SHELL_ACTIONS.assemblyMates` chrome action that
+// focuses the existing mates tray panel. There is no second command
+// vocabulary, no fabricated mate kind (no distance/angle/perpendicular/lock
+// row is offered here) and no selection, document, execution or IPC state in
+// this module.
 import type { IconName } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
@@ -22,9 +24,9 @@ export interface SelectionQuickMateEntry {
 }
 
 /**
- * The Quick Mates menu rows, top to bottom: the two implemented mate commands
- * (coincident, parallel) and the existing More Mates panel action. The rows
- * reuse the assembly ribbon's labels, icons and dispatch tokens verbatim.
+ * The Quick Mates menu rows, top to bottom: coincident, concentric, parallel,
+ * tangent and the existing More Mates panel action. The rows reuse the
+ * assembly mate labels, icons and dispatch tokens verbatim.
  */
 export const SELECTION_QUICK_MATES_ENTRIES: readonly SelectionQuickMateEntry[] = Object.freeze([
   {
@@ -34,10 +36,22 @@ export const SELECTION_QUICK_MATES_ENTRIES: readonly SelectionQuickMateEntry[] =
     command: 'MATE COINCIDENT',
   },
   {
+    id: 'mechanical.selection_toolbar.mate_concentric',
+    icon: 'align',
+    labelKey: 'assembly.item.mate_concentric',
+    command: 'MATE CONCENTRIC',
+  },
+  {
     id: 'mechanical.selection_toolbar.mate_parallel',
     icon: 'align',
     labelKey: 'assembly.item.mate_parallel',
     command: 'MATE PARALLEL',
+  },
+  {
+    id: 'mechanical.selection_toolbar.mate_tangent',
+    icon: 'align',
+    labelKey: 'assembly.item.mate_tangent',
+    command: 'MATE TANGENT',
   },
   {
     id: 'mechanical.selection_toolbar.more_mates',

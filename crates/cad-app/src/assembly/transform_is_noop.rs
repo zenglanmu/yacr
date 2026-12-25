@@ -203,9 +203,10 @@ pub(crate) fn solved_mate_entities(
                     // A concentric mate needs two cylindrical face references;
                     // `apply_mate` refuses an origin selection, so the origin
                     // branch does not guess a placement for it.
-                    // A tangent mate needs one cylindrical face and one planar
-                    // face; `apply_mate` refuses every origin selection, so
-                    // this branch does not guess a placement either.
+                    // A tangent mate needs two cylindrical faces or one
+                    // cylindrical face and one planar face; `apply_mate`
+                    // refuses every origin selection, so this branch does not
+                    // guess a placement either.
                     MateKind::Concentric | MateKind::Tangent => continue,
                 }
             };

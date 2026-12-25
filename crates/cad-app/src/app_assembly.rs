@@ -184,7 +184,7 @@ impl Application {
                         }
                         if kind == MateKind::Tangent {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.tangent_reference: a tangent mate needs one cylindrical face reference and one planar face reference"
+                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references or one cylindrical face reference and one planar face reference"
                                     .into(),
                             ));
                         }
@@ -223,7 +223,7 @@ impl Application {
         let sub_mode = selected[0].2.is_some();
         if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
             return Err(CadError::InvalidInput(
-                "assembly.mate.tangent_reference: a tangent mate needs one cylindrical face reference and one planar face reference"
+                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references or one cylindrical face reference and one planar face reference"
                     .into(),
             ));
         }
@@ -288,11 +288,14 @@ impl Application {
                     ) | (
                         Some(crate::assembly::MateRef::Axis { .. }),
                         Some(crate::assembly::MateRef::Face { .. })
+                    ) | (
+                        Some(crate::assembly::MateRef::Axis { .. }),
+                        Some(crate::assembly::MateRef::Axis { .. })
                     )
                 );
                 if !valid {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.tangent_reference: a tangent mate needs one cylindrical face reference and one planar face reference"
+                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references or one cylindrical face reference and one planar face reference"
                             .into(),
                     ));
                 }
