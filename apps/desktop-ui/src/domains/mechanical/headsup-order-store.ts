@@ -3,8 +3,8 @@
 //
 // The official heads-up toolbar supports reordering its buttons by dragging
 // them while Customize is active. This build keeps the reorder interaction
-// always available on the floating toolbar (there is no drag in/out of the
-// toolbar and no customize dialog yet); the only persisted state is the
+// always available on the floating toolbar; dragging a button off the toolbar
+// hides it through the separate hidden-row store, and this store owns only the
 // left-to-right order of the 13 real toolbar rows. It is chrome-local
 // presentation state: not a document property, not a CAD command and never
 // sent over IPC. One versioned key `yacr.mechanical.headsupOrder` holds

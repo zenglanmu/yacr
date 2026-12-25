@@ -66,8 +66,14 @@ import {
 } from './headsup-visible-store.ts';
 import {
   headsupHiddenSnapshot,
+  setHeadsUpItemVisible,
   subscribeHeadsUpHidden,
 } from './headsup-hidden-store.ts';
+import {
+  headsupDragMoved,
+  headsupDragOutId,
+  headsupDragPoint,
+} from './headsup-drag-out.ts';
 import { HeadsUpCustomizeDialog } from './HeadsUpCustomizeDialog.tsx';
 
 // The one shared-menu row on a toolbar right-click. It opens the Customize
@@ -132,13 +138,22 @@ export function MechanicalHeadsUpToolbar() {
   // HTML5 drag reorder: the dragged row's real id is written to `dataTransfer`;
   // the upper/lower half of a target row resolves to the same before-id rule
   // as the Task Pane drag. A click trailing a drag is suppressed so reordering
-  // never opens a menu or runs a command.
+  // never opens a menu or runs a command. A drag that leaves the toolbar
+  // without a drop on a toolbar button hides its own row instead of reordering,
+  // and the same reference rule keeps that decision independent of React's
+  // deferred state updates.
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     readonly id: string;
     readonly before: boolean;
   } | null>(null);
   const suppressDragClickUntil = useRef(0);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const dragSourceIdRef = useRef<string | null>(null);
+  const dragStartPointRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const dragEndPointRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const dragHandledRef = useRef(false);
+  const dragCancelledRef = useRef(false);
   // Presentation only: the floating toolbar belongs to the rendered mechanical
   // shell and is switched on by the View menu's session store; a start page has
   // no drawing to navigate. The Confirmation Corner keeps its own gate and stays
@@ -156,6 +171,16 @@ export function MechanicalHeadsUpToolbar() {
   useEffect(() => {
     viewSettingsOpenRef.current = viewSettingsAnchor !== null;
   }, [viewSettingsAnchor]);
+  // Escape cancels the browser's drag and ends it without a drop; remember
+  // that so the drag end never mistakes cancellation for a drag out.
+  useEffect(() => {
+    if (draggingId === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dragCancelledRef.current = true;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [draggingId]);
   useEffect(() => {
     if (!toolbarVisible) {
       setOrientationAnchor(null);
@@ -166,6 +191,11 @@ export function MechanicalHeadsUpToolbar() {
       setDraggingId(null);
       setDropTarget(null);
       suppressDragClickUntil.current = 0;
+      dragSourceIdRef.current = null;
+      dragStartPointRef.current = null;
+      dragEndPointRef.current = null;
+      dragHandledRef.current = false;
+      dragCancelledRef.current = false;
     }
   }, [toolbarVisible]);
   if (!shellVisible) return null;
@@ -198,6 +228,30 @@ export function MechanicalHeadsUpToolbar() {
     setDraggingId(null);
     setDropTarget(null);
   };
+  // A drag that ends without a drop accepted by a toolbar button hides the
+  // dragged row only when the pointer really left the measured toolbar rect.
+  // The hidden store refuses unknown ids and the last visible row, keeps the
+  // row's order slot, and persists the same preference the dialog edits.
+  const finishDrag = () => {
+    const toolbar = toolbarRef.current;
+    const rect = toolbar !== null ? toolbar.getBoundingClientRect() : null;
+    const sourceId = headsupDragOutId({
+      sourceId: dragSourceIdRef.current,
+      handled: dragHandledRef.current,
+      cancelled: dragCancelledRef.current,
+      moved: headsupDragMoved(dragStartPointRef.current, dragEndPointRef.current),
+      point: dragEndPointRef.current,
+      toolbarRect: rect === null
+        ? null
+        : { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+    });
+    if (sourceId !== null) setHeadsUpItemVisible(sourceId, false);
+    dragSourceIdRef.current = null;
+    dragStartPointRef.current = null;
+    dragEndPointRef.current = null;
+    dragHandledRef.current = false;
+    dragCancelledRef.current = false;
+  };
   // The Confirmation Corner sits beside the view toolbar for the same rendered
   // mechanical shell; it keeps its own domain/document/edit gate and is not
   // hidden by the View (Heads-Up) toolbar switch.
@@ -205,6 +259,7 @@ export function MechanicalHeadsUpToolbar() {
     <>
       {toolbarVisible ? (
         <div
+          ref={toolbarRef}
           className="sw-headsup"
           role="toolbar"
           aria-label={t('mechanical.headsup.label')}
@@ -260,6 +315,11 @@ export function MechanicalHeadsUpToolbar() {
                   setDraggingId(button.id);
                   setDropTarget(null);
                   suppressDragClickUntil.current = Number.POSITIVE_INFINITY;
+                  dragSourceIdRef.current = button.id;
+                  dragStartPointRef.current = headsupDragPoint(event.clientX, event.clientY);
+                  dragEndPointRef.current = null;
+                  dragHandledRef.current = false;
+                  dragCancelledRef.current = false;
                 }}
                 onDragOver={event => {
                   if (draggingId === null || draggingId === button.id) return;
@@ -292,10 +352,15 @@ export function MechanicalHeadsUpToolbar() {
                       dropBeforeId(button.id, isBeforeMidpoint(event)),
                     );
                   }
+                  dragHandledRef.current = true;
                   clearDrag();
+                }}
+                onDragEndCapture={event => {
+                  dragEndPointRef.current = headsupDragPoint(event.clientX, event.clientY);
                 }}
                 onDragEnd={() => {
                   suppressDragClickUntil.current = Date.now() + 150;
+                  finishDrag();
                   clearDrag();
                 }}
                 onPointerDown={isOrientation ? () => {
