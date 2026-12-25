@@ -18,12 +18,19 @@
 // refresh button in the panel header increments only that nonce and adds no
 // command, IPC, storage or fabricated list. It stays disabled while the real
 // read is in flight (or a pin write is pending) to avoid duplicate requests.
+// A local search field narrows the already-loaded supported list through the
+// shared `filterRecentEntries()` helper (case-insensitive displayName/location);
+// it adds no IPC, command, storage or fabricated row. The query lives in the
+// outer body so it survives the refresh remount, while clearing it restores the
+// full real list. A non-empty query with no match shows the existing no-match
+// copy instead of pretending the host has no recent files.
 import { useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { unavailableReasonKey } from '../../commands/commands.ts';
 import {
   MAX_RECENT_ENTRIES,
+  filterRecentEntries,
   recentFileType,
   recentLastOpened,
   sortRecentEntries,
@@ -34,15 +41,26 @@ import './mechanical-taskpane-recent.css';
 
 export function RecentFilesBody() {
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [query, setQuery] = useState('');
   return (
     <RecentFilesContent
       key={refreshNonce}
+      query={query}
+      onQueryChange={setQuery}
       onRefresh={() => setRefreshNonce(value => value + 1)}
     />
   );
 }
 
-function RecentFilesContent({ onRefresh }: { readonly onRefresh: () => void }) {
+function RecentFilesContent({
+  query,
+  onQueryChange,
+  onRefresh,
+}: {
+  readonly query: string;
+  readonly onQueryChange: (value: string) => void;
+  readonly onRefresh: () => void;
+}) {
   const { t } = useI18n();
   const shell = useShell();
   const recent = useRecentFiles();
@@ -50,6 +68,7 @@ function RecentFilesContent({ onRefresh }: { readonly onRefresh: () => void }) {
   const openDisabled = shell.loading || !canOpen;
   const loading = recent.state.kind === 'loading';
   const refreshDisabled = loading || recent.pinBusy;
+  const searchDisabled = recent.state.kind !== 'supported';
   const openRefusal = t(
     unavailableReasonKey('OPEN', { status: shell.status, pending: shell.pending }),
     { command: t('file.open') },
@@ -57,12 +76,27 @@ function RecentFilesContent({ onRefresh }: { readonly onRefresh: () => void }) {
   const openRecent = (entry: RecentFileEntry) => {
     if (!openDisabled) recent.open(entry);
   };
-  const entries = recent.state.kind === 'supported'
+  const sortedEntries = recent.state.kind === 'supported'
     ? sortRecentEntries(recent.state.entries).slice(0, MAX_RECENT_ENTRIES)
+    : [];
+  const entries = recent.state.kind === 'supported'
+    ? filterRecentEntries(sortedEntries, query)
     : [];
   return (
     <section className="sw-taskpane__recent" aria-label={t('mechanical.taskpane.recent')}>
       <div className="sw-taskpane__recent-head">
+        <div className="sw-taskpane__recent-search">
+          <Icon name="search" size={14} />
+          <input
+            type="search"
+            className="sw-taskpane__recent-search-input"
+            value={query}
+            placeholder={t('start.recent_search')}
+            aria-label={t('start.recent_search')}
+            disabled={searchDisabled}
+            onChange={event => onQueryChange(event.target.value)}
+          />
+        </div>
         <button
           type="button"
           className="sw-taskpane__recent-refresh"
@@ -99,10 +133,15 @@ function RecentFilesContent({ onRefresh }: { readonly onRefresh: () => void }) {
           <Icon name="alert" size={16} />
           <p>{t('start.recent_failed', { name: t('start.recent'), reason: recent.state.reason })}</p>
         </div>
-      ) : entries.length === 0 ? (
+      ) : sortedEntries.length === 0 ? (
         <div className="sw-taskpane__recent-state">
           <Icon name="drawing" size={20} />
           <p>{t('start.recent_empty')}</p>
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="sw-taskpane__recent-state">
+          <Icon name="search" size={20} />
+          <p>{t('start.recent_no_match')}</p>
         </div>
       ) : (
         <ul className="sw-taskpane__recent-list">

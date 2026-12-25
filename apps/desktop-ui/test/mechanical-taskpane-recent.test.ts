@@ -26,6 +26,7 @@ import {
   RECENT_LIST_COMMAND,
   RECENT_OPEN_COMMAND,
   RECENT_PIN_COMMAND,
+  filterRecentEntries,
 } from '../src/files/recent.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -226,6 +227,91 @@ test('the refresh button remounts the inner recent body through a local nonce', 
   }
 });
 
+test('the recent body adds a local search input that filters the real supported list', async () => {
+  const body = await readModule(BODY);
+  assert.match(
+    body,
+    /export function RecentFilesBody\(\) \{[\s\S]*?const \[refreshNonce, setRefreshNonce\] = useState\(0\);[\s\S]*?const \[query, setQuery\] = useState\(''\);[\s\S]*?\n\}/,
+    'the query state lives in the outer body so the refresh remount keeps it',
+  );
+  assert.ok(body.includes('query={query}'), 'the outer body passes the query to the inner body');
+  assert.ok(body.includes('onQueryChange={setQuery}'), 'the inner body only updates the outer local query');
+  assert.ok(body.includes('filterRecentEntries('), 'the body reuses the shipped filter helper');
+  assert.ok(
+    body.includes('filterRecentEntries(sortedEntries, query)'),
+    'the query narrows only the already-sorted real list',
+  );
+  assert.ok(
+    /const sortedEntries = recent\.state\.kind === 'supported'[\s\S]*?sortRecentEntries\(recent\.state\.entries\)\.slice\(0, MAX_RECENT_ENTRIES\)/.test(body),
+    'the search input filters the same ten-row real list',
+  );
+  assert.ok(body.includes("const searchDisabled = recent.state.kind !== 'supported';"));
+  assert.ok(body.includes('className="sw-taskpane__recent-search"'), 'the search field sits in the panel header');
+  assert.ok(body.includes('className="sw-taskpane__recent-search-input"'), 'the input has its own class');
+  assert.ok(body.includes('<Icon name="search" size={14} />'), 'the field uses the existing search icon');
+  assert.ok(body.includes('type="search"'), 'the field is a real search input');
+  assert.ok(body.includes('value={query}'), 'the input is controlled by the local query');
+  assert.ok(
+    body.includes("placeholder={t('start.recent_search')}"),
+    'the placeholder reuses the shipped start search copy',
+  );
+  assert.ok(
+    body.includes("aria-label={t('start.recent_search')}"),
+    'the input has an accessible name from the shipped copy',
+  );
+  assert.ok(body.includes('disabled={searchDisabled}'), 'the input disables when the list state is not supported');
+  assert.ok(
+    body.includes('onChange={event => onQueryChange(event.target.value)}'),
+    'typing only updates local state',
+  );
+  assert.ok(body.includes("sortedEntries.length === 0"), 'the truly empty list keeps its empty state');
+  assert.ok(body.includes("t('start.recent_no_match')"), 'a filtered-out real list shows the no-match copy');
+  assert.ok(body.includes("t('start.recent_empty')"), 'a host with no entries still shows the empty copy');
+  for (const banned of [
+    "'cad_command'",
+    '"cad_command"',
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'fetch(',
+    'cad_recent_files',
+    'cad_open_recent',
+    'cad_set_recent_pinned',
+  ]) {
+    assert.equal(body.includes(banned), false, `the search adds no ${banned}`);
+  }
+  assert.ok(body.includes('recent.open(entry)'), 'Open still calls the existing recent.open wrapper');
+  assert.ok(body.includes('recent.pin(entry, !entry.pinned)'), 'the pin toggle still reuses recent.pin');
+});
+
+test('the local search matches real displayName and location case-insensitively and clearing restores it', () => {
+  const rows = [
+    {
+      displayName: 'Plan-A.dwg',
+      opaque: 'a',
+      location: '/home/user/Projects/Plan-A.dwg',
+      openedAtMs: 1000,
+      pinned: false,
+    },
+    {
+      displayName: 'Section.ymodel',
+      opaque: 'b',
+      location: null,
+      openedAtMs: 2000,
+      pinned: true,
+    },
+  ];
+  assert.deepEqual(filterRecentEntries(rows, 'plan').map(row => row.opaque), ['a']);
+  assert.deepEqual(filterRecentEntries(rows, 'PROJECTS').map(row => row.opaque), ['a']);
+  assert.deepEqual(filterRecentEntries(rows, 'section').map(row => row.opaque), ['b']);
+  assert.deepEqual(filterRecentEntries(rows, 'missing'), []);
+  assert.equal(filterRecentEntries(rows, ''), rows, 'clearing the query restores the original list');
+  assert.equal(filterRecentEntries(rows, '   '), rows, 'a blank query also restores the original list');
+  assert.deepEqual(rows.map(row => row.opaque), ['a', 'b'], 'filtering never mutates the host list');
+});
+
 test('the Task Pane opens the recent body under the existing content id and reuses IPC', async () => {
   const component = await readModule(COMPONENT);
   assert.ok(component.includes("import { RecentFilesBody } from './RecentFilesBody.tsx';"));
@@ -270,6 +356,8 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
   for (const key of [
     'start.recent',
     'start.recent_empty',
+    'start.recent_search',
+    'start.recent_no_match',
     'start.recent_unavailable',
     'start.recent_open',
     'start.recent_failed',
@@ -281,6 +369,10 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
   }
+  assert.equal(zh['start.recent_search'], '搜索');
+  assert.equal(en['start.recent_search'], 'Search');
+  assert.equal(zh['start.recent_no_match'], '没有匹配的图纸');
+  assert.equal(en['start.recent_no_match'], 'No matching drawings');
   for (const value of [zh['mechanical.taskpane.recent'], en['mechanical.taskpane.recent']]) {
     assert.doesNotMatch(value, /solidworks|sketchup|revit|autocad/i);
     assert.doesNotMatch(value, /未实现|pending|not implemented/i);
@@ -301,6 +393,8 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
   for (const className of [
     'sw-taskpane__recent',
     'sw-taskpane__recent-head',
+    'sw-taskpane__recent-search',
+    'sw-taskpane__recent-search-input',
     'sw-taskpane__recent-refresh',
     'sw-taskpane__recent-state',
     'sw-taskpane__recent-state--loading',
@@ -326,6 +420,8 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pin:disabled`), 'busy pin is styled');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-refresh:disabled`), 'busy refresh is styled');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-refresh:focus-visible`), 'refresh focus is visible');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-search:focus-within`), 'search focus is visible');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-search-input:disabled`), 'disabled search is styled');
   assert.doesNotMatch(clean, /https?:|url\(|@import|@font-face|@keyframes|position: fixed|z-index:/);
   assert.doesNotMatch(clean, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the stylesheet carries no raw copy');
 });

@@ -9,6 +9,9 @@
  * optional pin is a sibling real button overlaid on the row's trailing track.
  * The header's refresh button is the same real-button treatment; it is disabled
  * while a real list read or pin write is in flight.
+ * The header also hosts a local search field that narrows the loaded list; it
+ * reuses the shared field/line/focus tokens and is disabled while the list
+ * state is not supported.
  */
 :root[data-domain="mechanical"] .sw-taskpane__recent {
   display: flex;
@@ -20,8 +23,54 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 6px;
   min-height: 26px;
   margin-bottom: 4px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-search:focus-within {
+  border-color: var(--focus);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-search > .icon {
+  flex: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-search-input::placeholder {
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-search-input:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__recent-refresh {
