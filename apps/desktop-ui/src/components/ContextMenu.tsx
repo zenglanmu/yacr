@@ -225,7 +225,7 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
                 {/* Optional leading glyph: rows without one keep the exact text
                     layout they had, so the shared menu gains no empty icon cell. */}
                 {item.icon ? <Icon name={item.icon} size={14} className="context-menu__icon" /> : null}
-                <span className="context-menu__label">{t(item.key)}</span>
+                <span className="context-menu__label">{item.label ?? t(item.key)}</span>
                 {/* The repeat item names the command it would repeat: the name is
                     the machine identifier every other affordance already shows. */}
                 {item.id === 'repeat.last' && item.command ? (

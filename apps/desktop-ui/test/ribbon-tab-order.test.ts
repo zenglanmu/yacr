@@ -208,7 +208,7 @@ test('the band builds one ordered real-tab list and uses it for every tab surfac
   assert.ok(source.includes("from './ribbon-tab-order.ts';"), 'the band imports the order helpers');
   assert.ok(source.includes('const tabOrder = below ? ribbonDisplay.order : EMPTY_ORDER;'), 'the stored order applies to the below CommandManager only');
   assert.ok(
-    source.includes('const realTabs = useMemo(() => orderedRibbonTabs(tabs, tabOrder), [tabs, tabOrder]);'),
+    source.includes('const realTabs = useMemo(() => orderedRibbonTabs(allTabs, tabOrder), [allTabs, tabOrder]);'),
     'the ordered real tabs are the one tab source',
   );
   assert.ok(source.includes('const visible = visibleRibbonTabs(realTabs, hiddenIds);'), 'visibility filters the ordered tabs');
@@ -237,7 +237,7 @@ test('the context menu keeps visibility, order, button-display, commandmanager a
     'the order section is built from the right-clicked tab and the ordered list',
   );
   assert.ok(
-    source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] }"),
+    source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)] }"),
     'the reset section is built from the whole display snapshot and follows button display',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');

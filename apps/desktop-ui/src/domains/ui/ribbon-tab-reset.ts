@@ -30,17 +30,25 @@ export interface RibbonTabResetItem {
 
 /**
  * The single reset row. It is enabled only while at least one of the four
- * session layout choices differs from its default: a disabled CommandManager,
- * any hidden tab, a saved tab order, or compact icon-only buttons. The row is
- * an action, never a checkable state, and carries no command. The caller resets
- * the store itself through `resetRibbonDisplayState()`.
+ * session layout choices differs from its default (a disabled CommandManager,
+ * any hidden tab, a saved tab order or compact icon-only buttons) or, when the
+ * caller passes `hasCustomTabs`, a custom tab exists. The row is an action,
+ * never a checkable state, and carries no command. The caller resets the store
+ * itself through `resetRibbonDisplayState()`.
  */
-export function ribbonResetItem(snapshot: RibbonDisplaySnapshot): RibbonTabResetItem {
+export function ribbonResetItem(
+  snapshot: RibbonDisplaySnapshot,
+  hasCustomTabs = false,
+): RibbonTabResetItem {
   return {
     id: RIBBON_TAB_RESET_ITEM_ID,
     key: RIBBON_RESET_KEY,
     command: null,
-    enabled: !snapshot.enabled || snapshot.hiddenIds.size > 0 || snapshot.order.length > 0 || !snapshot.largeButtonsWithText,
+    enabled: !snapshot.enabled
+      || snapshot.hiddenIds.size > 0
+      || snapshot.order.length > 0
+      || !snapshot.largeButtonsWithText
+      || hasCustomTabs,
     checked: false,
   };
 }

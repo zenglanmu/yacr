@@ -385,7 +385,7 @@ test('the shared overlay renders an icon only when the item carries one', async 
     'the icon is conditional, never an empty placeholder cell',
   );
   // The text label renders for every row, with or without an icon.
-  assert.ok(component.includes('<span className="context-menu__label">{t(item.key)}</span>'));
+  assert.ok(component.includes('<span className="context-menu__label">{item.label ?? t(item.key)}</span>'));
   // Check cell, then optional icon, then label: existing row alignment is kept.
   const checkAt = component.indexOf('context-menu__check');
   const iconAt = component.indexOf('<Icon name={item.icon}');

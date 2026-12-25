@@ -55,6 +55,25 @@ import { Button, IconButton } from '../../components/primitives.tsx';
 import { Icon } from '../../icons.tsx';
 import { itemLabel, tabLabel } from '../../ribbon/ribbon-model.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
+import { COMMAND_CATALOG } from '../../commands/catalog.ts';
+import {
+  CUSTOM_TAB_DEFAULT_NAME_KEY,
+  CUSTOM_TAB_DRAG_MIME,
+  CUSTOM_TABS_MAX_COUNT,
+  addCommandToCustomTab,
+  createCustomTab,
+  customTabCatalogEntry,
+  customTabNameErrorKey,
+  deleteCustomTab,
+  renameCustomTab,
+} from './custom-tabs.ts';
+import type { CustomTab } from './custom-tabs.ts';
+import {
+  customTabsSnapshot,
+  resetCustomTabs,
+  setCustomTabs,
+  subscribeCustomTabs,
+} from './custom-tabs-store.ts';
 import {
   resetRibbonDisplayState,
   ribbonDisplaySnapshot,
@@ -124,6 +143,9 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
   const shell = useShell();
   const [activeTab, setActiveTab] = useState<CustomizeTabId>('commandmanager');
   const [query, setQuery] = useState('');
+  const [targetTabId, setTargetTabId] = useState('');
+  const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({});
+  const [renameErrors, setRenameErrors] = useState<Record<string, string>>({});
   const snapshot = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
   const contextToolbar = useSyncExternalStore(
     subscribeContextToolbar,
@@ -140,6 +162,11 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     qatLocationSnapshot,
     qatLocationSnapshot,
   );
+  const customTabs = useSyncExternalStore(
+    subscribeCustomTabs,
+    customTabsSnapshot,
+    customTabsSnapshot,
+  );
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   // The dialog walks the real tabs in the session's saved order, exactly like
@@ -149,13 +176,19 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     () => ribbonTabVisibilityItems(realTabs, snapshot.hiddenIds),
     [realTabs, snapshot.hiddenIds],
   );
-  const resetRow = ribbonResetItem(snapshot);
+  const resetRow = ribbonResetItem(snapshot, customTabs.tabs.length > 0);
   // The Commands page is built from the same tabs the dialog was handed.
   const commandEntries = useMemo(() => ribbonCommandEntries(tabs), [tabs]);
   const visibleCommands = useMemo(
     () => filterRibbonCommandEntries(commandEntries, query, t),
     [commandEntries, query, t],
   );
+  // The target tab of the Commands page's Add buttons defaults to the first
+  // custom tab; a deleted selection falls back to the current first tab.
+  const activeTargetTabId = customTabs.tabs.some(tab => tab.id === targetTabId)
+    ? targetTabId
+    : customTabs.tabs[0]?.id ?? '';
+  const activeTargetTab = customTabs.tabs.find(tab => tab.id === activeTargetTabId) ?? null;
 
   // Move focus into the dialog once on mount; hand it back to whatever owned
   // it before on unmount when that element is still on the page.
@@ -188,6 +221,111 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     onClose();
   }
 
+  // Custom tabs: create with the catalog default name, rename through the
+  // shared validator, delete and drop stale layout references, and add catalog
+  // commands either by drag or by the keyboard-accessible target picker.
+  function createCustomTabFromDialog(): void {
+    const next = createCustomTab(customTabs, t(CUSTOM_TAB_DEFAULT_NAME_KEY));
+    if (next !== null) setCustomTabs(next);
+  }
+
+  function beginRename(tab: CustomTab, value: string): void {
+    setRenameDrafts(drafts => ({ ...drafts, [tab.id]: value }));
+    setRenameErrors(errors => {
+      if (!(tab.id in errors)) return errors;
+      const remaining = { ...errors };
+      delete remaining[tab.id];
+      return remaining;
+    });
+  }
+
+  function renameCustomTabFromDialog(tab: CustomTab): void {
+    const draft = renameDrafts[tab.id] ?? tab.name;
+    const errorKey = customTabNameErrorKey(draft);
+    if (errorKey !== null) {
+      setRenameErrors(errors => ({ ...errors, [tab.id]: errorKey }));
+      return;
+    }
+    const next = renameCustomTab(customTabs, tab.id, draft);
+    if (next === null) return;
+    setCustomTabs(next);
+    setRenameErrors(errors => {
+      if (!(tab.id in errors)) return errors;
+      const remaining = { ...errors };
+      delete remaining[tab.id];
+      return remaining;
+    });
+    setRenameDrafts(drafts => {
+      if (!(tab.id in drafts)) return drafts;
+      const remaining = { ...drafts };
+      delete remaining[tab.id];
+      return remaining;
+    });
+  }
+
+  function deleteCustomTabFromDialog(tabId: string): void {
+    const next = deleteCustomTab(customTabs, tabId);
+    if (next === null) return;
+    setCustomTabs(next);
+    setRenameDrafts(drafts => {
+      if (!(tabId in drafts)) return drafts;
+      const remaining = { ...drafts };
+      delete remaining[tabId];
+      return remaining;
+    });
+    setRenameErrors(errors => {
+      if (!(tabId in errors)) return errors;
+      const remaining = { ...errors };
+      delete remaining[tabId];
+      return remaining;
+    });
+    // Drop layout references to the removed id so a later custom-<n> reuse
+    // cannot inherit a stale hidden or reordered entry.
+    if (snapshot.hiddenIds.has(tabId)) {
+      const hidden = new Set(snapshot.hiddenIds);
+      hidden.delete(tabId);
+      setHiddenIds(hidden);
+    }
+    if (snapshot.order.includes(tabId)) {
+      setTabOrder(snapshot.order.filter(entry => entry !== tabId));
+    }
+  }
+
+  function addCommandTokenToTab(token: string, tabId: string): void {
+    if (customTabCatalogEntry(token, COMMAND_CATALOG) === null) return;
+    const next = addCommandToCustomTab(customTabs, tabId, token);
+    if (next !== null) setCustomTabs(next);
+  }
+
+  function addBrowserEntryToTargetTab(entry: RibbonCommandBrowserEntry): void {
+    if (entry.kind !== 'command' || activeTargetTabId === '') return;
+    addCommandTokenToTab(entry.command, activeTargetTabId);
+  }
+
+  function startCommandDrag(
+    event: React.DragEvent<HTMLLIElement>,
+    entry: RibbonCommandBrowserEntry,
+    addable: boolean,
+  ): void {
+    if (!addable) {
+      event.preventDefault();
+      return;
+    }
+    const token = entry.kind === 'command' ? entry.command : entry.action;
+    event.dataTransfer.setData(CUSTOM_TAB_DRAG_MIME, token);
+    event.dataTransfer.effectAllowed = 'copy';
+  }
+
+  function dragOverCustomTab(event: React.DragEvent<HTMLLIElement>): void {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function dropCommandOnCustomTab(event: React.DragEvent<HTMLLIElement>, tabId: string): void {
+    event.preventDefault();
+    addCommandTokenToTab(event.dataTransfer.getData(CUSTOM_TAB_DRAG_MIME), tabId);
+  }
+
   // The Toolbars page owns the real settings; resetting them is the partial
   // official "Reset to Defaults". All Context Toolbar preferences always
   // return to their defaults (`true`); the Quick Access Toolbar is shown
@@ -204,6 +342,7 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
   function resetToolbarsToDefaults(): void {
     if (shell.viewerMode) return;
     resetContextToolbar();
+    resetCustomTabs();
     if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);
     if (qatLocation.location !== 'menuBar') setQatLocation('menuBar');
   }
@@ -319,6 +458,74 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                   })}
                 </ul>
               </section>
+              <section className="cm-customize__section" aria-labelledby="cm-customize-custom-tabs-title">
+                <h3 id="cm-customize-custom-tabs-title">{t('ribbon.custom_tabs_label')}</h3>
+                <div className="cm-customize__custom-head">
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="cm-customize__new-tab"
+                    disabled={customTabs.tabs.length >= CUSTOM_TABS_MAX_COUNT}
+                    onClick={createCustomTabFromDialog}
+                  >
+                    {t('ribbon.customize_new_tab')}
+                  </Button>
+                  <span className="cm-customize__hint">{t('ribbon.customize_custom_tabs_boundary')}</span>
+                </div>
+                {customTabs.tabs.length === 0 ? (
+                  <p className="cm-customize__empty" role="status">{t('ribbon.customize_no_custom_tabs')}</p>
+                ) : (
+                  <ul className="cm-customize__list" aria-label={t('ribbon.custom_tabs_label')}>
+                    {customTabs.tabs.map(tab => {
+                      const errorKey = renameErrors[tab.id];
+                      return (
+                        <li
+                          key={tab.id}
+                          className="cm-customize__row cm-customize__custom-row"
+                          data-custom-tab-id={tab.id}
+                          onDragOver={dragOverCustomTab}
+                          onDrop={event => dropCommandOnCustomTab(event, tab.id)}
+                        >
+                          <input
+                            type="text"
+                            className="cm-customize__name-input"
+                            aria-label={t('ribbon.customize_tab_name')}
+                            value={renameDrafts[tab.id] ?? tab.name}
+                            onChange={event => beginRename(tab, event.target.value)}
+                            onKeyDown={event => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                renameCustomTabFromDialog(tab);
+                              }
+                            }}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="cm-customize__rename"
+                            aria-label={`${t('ribbon.customize_rename_tab')} ${tab.name}`}
+                            onClick={() => renameCustomTabFromDialog(tab)}
+                          >
+                            {t('ribbon.customize_rename_tab')}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="cm-customize__delete"
+                            aria-label={`${t('ribbon.customize_delete_tab')} ${tab.name}`}
+                            onClick={() => deleteCustomTabFromDialog(tab.id)}
+                          >
+                            {t('ribbon.customize_delete_tab')}
+                          </Button>
+                          {errorKey ? (
+                            <span className="cm-customize__error" role="alert">{t(errorKey)}</span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
               <section className="cm-customize__section" aria-labelledby="cm-customize-options-title">
                 <h3 id="cm-customize-options-title">{t('ribbon.panel_settings')}</h3>
                 <label className="cm-customize__check">
@@ -348,6 +555,24 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
               aria-labelledby="cm-customize-view-tab-commands"
             >
               <div className="cm-customize__commands">
+                <div className="cm-customize__target">
+                  <label htmlFor="cm-customize-target-tab">{t('ribbon.customize_target_tab')}</label>
+                  <select
+                    id="cm-customize-target-tab"
+                    value={activeTargetTabId}
+                    disabled={customTabs.tabs.length === 0}
+                    onChange={event => setTargetTabId(event.target.value)}
+                  >
+                    {customTabs.tabs.map(tab => (
+                      <option key={tab.id} value={tab.id}>{tab.name}</option>
+                    ))}
+                  </select>
+                  {customTabs.tabs.length === 0 ? (
+                    <p className="cm-customize__hint" role="status">{t('ribbon.customize_no_custom_tab')}</p>
+                  ) : (
+                    <p className="cm-customize__hint">{t('ribbon.customize_drag_hint')}</p>
+                  )}
+                </div>
                 <div className="cm-customize__search">
                   <Icon name="search" size={13} />
                   <input
@@ -366,12 +591,19 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                       const label = itemLabel(t, entry);
                       const token = entry.kind === 'command' ? entry.command : entry.action;
                       const enabled = ribbonCommandEntryEnabled(entry, shell.canCommand);
+                      const addable = entry.kind === 'command'
+                        && customTabCatalogEntry(token, COMMAND_CATALOG) !== null;
+                      const added = addable
+                        && activeTargetTab !== null
+                        && activeTargetTab.commands.includes(token);
                       return (
                         <li
                           key={`${entry.kind}:${token}`}
                           className="cm-customize__command"
                           data-command-kind={entry.kind}
                           data-command-token={token}
+                          draggable={addable}
+                          onDragStart={event => startCommandDrag(event, entry, addable)}
                         >
                           <span className="cm-customize__command-icon" aria-hidden="true">
                             <Icon name={entry.icon} size={15} />
@@ -392,6 +624,17 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                             onClick={() => runEntry(entry)}
                           >
                             {t('ribbon.command_run')}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="cm-customize__add"
+                            disabled={!addable || added || activeTargetTab === null}
+                            title={!addable ? t('ribbon.customize_add_unavailable') : undefined}
+                            aria-label={`${t('ribbon.customize_add_to_tab')} ${label}`}
+                            onClick={() => addBrowserEntryToTargetTab(entry)}
+                          >
+                            {t('ribbon.customize_add_to_tab')}
                           </Button>
                         </li>
                       );
@@ -524,7 +767,7 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
             variant="ghost"
             size="xs"
             disabled={!resetRow.enabled}
-            onClick={() => resetRibbonDisplayState()}
+            onClick={() => { resetRibbonDisplayState(); resetCustomTabs(); }}
           >
             {t(resetRow.key)}
           </Button>

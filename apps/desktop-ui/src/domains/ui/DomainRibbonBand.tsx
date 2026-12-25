@@ -74,6 +74,13 @@ import {
   resizeRibbonFloatPosition,
 } from './ribbon-float-drag.ts';
 import { CommandManagerCustomizeDialog } from './CommandManagerCustomizeDialog.tsx';
+import { COMMAND_CATALOG } from '../../commands/catalog.ts';
+import { customTabRibbonTabs } from './custom-tabs.ts';
+import {
+  customTabsSnapshot,
+  resetCustomTabs,
+  subscribeCustomTabs,
+} from './custom-tabs-store.ts';
 import './commandmanager-float.css';
 import {
   RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID,
@@ -96,6 +103,13 @@ export interface DomainRibbonBandProps {
   readonly tabs: readonly RibbonTab[];
   /** Which side of the panel band the tab strip sits on. Default: `'above'`. */
   readonly tabsPosition?: DomainRibbonTabsPosition;
+  /**
+   * Append the chrome-local custom tabs to the right of the registered tabs.
+   *
+   * Only the ordinary mechanical CommandManager sets this; the Simplified
+   * Interface and every other profile render their registered tabs unchanged.
+   */
+  readonly showCustomTabs?: boolean;
 }
 
 interface RibbonFloatDrag {
@@ -111,7 +125,7 @@ const EMPTY_HIDDEN: ReadonlySet<string> = new Set<string>();
 /** Above-placed bands ignore the mechanical CommandManager's stored tab order. */
 const EMPTY_ORDER: readonly string[] = Object.freeze([]);
 
-export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonBandProps) {
+export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs = false }: DomainRibbonBandProps) {
   const { t, locale } = useI18n();
   const shell = useShell();
   const below = tabsPosition === 'below';
@@ -129,6 +143,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // choices; above-placed bands ignore the stored hidden set, order and compact
   // mode.
   const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
+  // Custom tabs are chrome-local presentation data. The subscription is
+  // unconditional so the hook order stays stable; `showCustomTabs` gates
+  // whether they join this band at all.
+  const customTabs = useSyncExternalStore(subscribeCustomTabs, customTabsSnapshot, customTabsSnapshot);
   // The official float/dock subset is session presentation state shared across
   // band remounts/domain switches. Only the below-placed mechanical
   // CommandManager can float; above-placed bands keep their normal slot.
@@ -166,9 +184,17 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // survives outside the handle's lifetime.
   const rootRef = useRef<HTMLDivElement | null>(null);
   const floatDrag = useRef<RibbonFloatDrag | null>(null);
-  // The real tabs in the saved session order. Every rendered/cycled/menu tab
-  // list below derives from this one sequence.
-  const realTabs = useMemo(() => orderedRibbonTabs(tabs, tabOrder), [tabs, tabOrder]);
+  // Custom tabs are appended to the **right** of the registered tabs (the
+  // official insertion order) only for the ordinary below-placed mechanical
+  // CommandManager; other profiles and the Simplified Interface never include
+  // them. The real tabs in the saved session order follow: every
+  // rendered/cycled/menu tab list below derives from this one sequence.
+  const customTabStrip = below && showCustomTabs;
+  const allTabs = useMemo(
+    () => (customTabStrip ? [...tabs, ...customTabRibbonTabs(customTabs.tabs, COMMAND_CATALOG)] : tabs),
+    [tabs, customTabStrip, customTabs.tabs],
+  );
+  const realTabs = useMemo(() => orderedRibbonTabs(allTabs, tabOrder), [allTabs, tabOrder]);
   // Hidden tabs leave the strip but stay in the Tabs menu. A layout/plugin
   // change can theoretically shrink the real set to hidden tabs only; showing
   // the real tabs then keeps the band non-empty instead of hiding everything.
@@ -319,7 +345,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   }, [floating, shell.documentOpen]);
 
   const customizeDialog = below && customizeOpen ? (
-    <CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />
+    <CommandManagerCustomizeDialog tabs={allTabs} onClose={() => setCustomizeOpen(false)} />
   ) : null;
   if (!active) return null;
   if (!commandManagerEnabled) return customizeDialog;
@@ -468,7 +494,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
               { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
               { id: 'ribbon-customize', items: [ribbonCustomizeItem()] },
-              { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] },
+              { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)] },
             ], floating, ribbonFloat.locked),
           }}
           anchor={tabMenu}
@@ -507,6 +533,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             }
             if (item.id === RIBBON_TAB_RESET_ITEM_ID) {
               resetRibbonDisplayState();
+              resetCustomTabs();
               setTabMenu(null);
               return;
             }

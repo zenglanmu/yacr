@@ -169,9 +169,15 @@ test('the dialog edits large buttons, enable and reset through the real store he
     source.includes('onChange={event => setCommandManagerEnabled(event.target.checked)}'),
     'enable checkbox calls setCommandManagerEnabled with the checked value',
   );
-  assert.ok(source.includes('const resetRow = ribbonResetItem(snapshot);'), 'reset uses the shared reset model');
+  assert.ok(
+    source.includes('const resetRow = ribbonResetItem(snapshot, customTabs.tabs.length > 0);'),
+    'reset uses the shared reset model and also enables while custom tabs exist',
+  );
   assert.ok(source.includes('disabled={!resetRow.enabled}'), 'reset is disabled at session defaults');
-  assert.ok(source.includes('onClick={() => resetRibbonDisplayState()}'), 'reset calls the store reset');
+  assert.ok(
+    source.includes('onClick={() => { resetRibbonDisplayState(); resetCustomTabs(); }}'),
+    'reset clears both the display state and the custom tabs',
+  );
   assert.ok(source.includes('{t(RIBBON_LARGE_BUTTONS_KEY)}') && source.includes('{t(RIBBON_ENABLE_COMMANDMANAGER_KEY)}'));
   assert.ok(source.includes('{t(resetRow.key)}'), 'reset reuses its catalog key');
   assert.ok(source.includes('t(RIBBON_CUSTOMIZE_KEY)'), 'title and menu share the new customize key');
@@ -371,8 +377,8 @@ test('the band adds a Customize section, opens the dialog, closes the menu and k
   );
 
   assert.ok(
-    source.includes('<CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />'),
-    'the band hands the real tabs to the dialog',
+    source.includes('<CommandManagerCustomizeDialog tabs={allTabs} onClose={() => setCustomizeOpen(false)} />'),
+    'the band hands the real tabs, custom tabs included, to the dialog',
   );
   assert.ok(source.includes('{customizeDialog}'), 'the dialog renders alongside the band/menu');
   assert.ok(source.includes('if (!commandManagerEnabled) return customizeDialog;'), 'a disabled band keeps the dialog');

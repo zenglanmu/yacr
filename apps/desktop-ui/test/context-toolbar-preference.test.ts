@@ -471,7 +471,7 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
   assert.ok(source.includes('const realTabs = useMemo(() => orderedRibbonTabs(tabs, snapshot.order), [tabs, snapshot.order]);'));
   assert.ok(source.includes('checked={snapshot.largeButtonsWithText}'));
   assert.ok(source.includes('checked={snapshot.enabled}'));
-  assert.ok(source.includes('onClick={() => resetRibbonDisplayState()}'));
+  assert.ok(source.includes('onClick={() => { resetRibbonDisplayState(); resetCustomTabs(); }}'));
   assert.ok(source.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
   assert.ok(source.includes("if (event.key !== 'Escape' || event.isComposing) return;"));
   assert.ok(source.includes("window.addEventListener('keydown', onKeyDown, true);"));

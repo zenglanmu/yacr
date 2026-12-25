@@ -174,7 +174,7 @@ test('the band appends reset after button display and runs the store reset from 
     'visibility → order → button display → commandmanager → reset',
   );
   assert.ok(
-    source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] }"),
+    source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)] }"),
     'the reset section is built from the whole display snapshot',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');

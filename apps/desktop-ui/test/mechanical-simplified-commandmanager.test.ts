@@ -770,7 +770,7 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
     'the band key includes the document kind for both simplified and ordinary mechanical modes; missing kinds and other profiles keep the stable key',
   );
   assert.ok(
-    chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />'),
+    chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} showCustomTabs={mechanical && !simplified} />'),
     'the band remounts when the mechanical Simplified Interface mode or document kind changes',
   );
   assert.equal((chrome.match(/tabsPosition=/g) ?? []).length, 1, 'one band call site');
@@ -792,7 +792,7 @@ test('the band and Customize dialog keep the shared display store and add no sim
   assert.equal(dialog.includes('MECHANICAL_RIBBON_TABS'), false, 'the dialog lists the tabs it receives, not a hardcoded set');
   const band = await readModule(BAND);
   assert.ok(band.includes('const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);'));
-  assert.ok(band.includes('<CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />'));
+  assert.ok(band.includes('<CommandManagerCustomizeDialog tabs={allTabs} onClose={() => setCustomizeOpen(false)} />'));
   assert.equal(band.includes('simplified-interface-store'), false, 'the band reads the tabs prop and its display store only');
   const ribbon = await readModule(RIBBON);
   // The source comment may name the shared store module; only real code

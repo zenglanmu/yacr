@@ -117,7 +117,7 @@ export function DomainRibbon() {
           : 'mechanical-band'
       : 'mechanical-band';
     const band = tabs && tabs.length > 0
-      ? <DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />
+      ? <DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} showCustomTabs={mechanical && !simplified} />
       : null;
     const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
     if (!menu) return band;

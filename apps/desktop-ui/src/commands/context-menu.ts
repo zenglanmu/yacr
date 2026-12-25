@@ -42,6 +42,14 @@ export interface ContextMenuSelection {
 export interface ContextMenuItem {
   readonly id: string;
   readonly key: string;
+  /**
+   * Optional literal display text; wins over `key` when present.
+   *
+   * User-named rows (mechanical CommandManager custom tabs) have no catalog
+   * key, so they hand over finished text; their `key` stays a stable synthetic
+   * identifier that is never shown.
+   */
+  readonly label?: string;
   readonly command: string | null;
   readonly enabled: boolean;
   /** Present on checkable rows (status-bar customization); absent elsewhere. */

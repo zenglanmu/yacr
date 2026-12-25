@@ -20,12 +20,16 @@ export type { RibbonTabId } from './ribbon-tab-cycle.ts';
 /** A real tab the visibility rows can label. */
 export interface RibbonTabVisibilityTab extends RibbonTabId {
   readonly labelKey: string;
+  /** Literal tab name (a custom tab); wins over `labelKey` when present. */
+  readonly label?: string;
 }
 
 /** A row of the context-menu Tabs list; structural match for `ContextMenuItem`. */
 export interface RibbonTabVisibilityItem {
   readonly id: string;
   readonly key: string;
+  /** Literal tab name (a custom tab); present only when the tab carries one. */
+  readonly label?: string;
   readonly command: null;
   readonly enabled: boolean;
   readonly checked: boolean;
@@ -123,6 +127,7 @@ export function ribbonTabVisibilityItems<T extends RibbonTabVisibilityTab>(
     return {
       id: ribbonTabVisibilityItemId(tab.id),
       key: tab.labelKey,
+      ...(tab.label ? { label: tab.label } : {}),
       command: null,
       enabled,
       checked,

@@ -199,7 +199,7 @@ test('the band right-clicks only below and reuses the shared ContextMenu for eve
     'the reset section follows button display',
   );
   assert.ok(
-    source.includes("id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)]"),
+    source.includes("id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)]"),
     'the reset section carries the reset row built from the display snapshot',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');

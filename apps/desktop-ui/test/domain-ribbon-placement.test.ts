@@ -81,7 +81,7 @@ test('only the mechanical domain asks for the below placement in the chrome wrap
     'mechanical is below and every other domain-ribbon profile keeps above',
   );
   assert.equal((chrome.match(/tabsPosition=/g) ?? []).length, 1, 'one band call site');
-  assert.ok(chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />'));
+  assert.ok(chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} showCustomTabs={mechanical && !simplified} />'));
   assert.match(
     chrome,
     /const bandKey = mechanical\s*\?\s*simplified\s*\?\s*`mechanical-simplified-\$\{simplifiedKind\}`\s*:\s*ordinaryKind !== null\s*\?\s*`mechanical-\$\{ordinaryKind\}-band`\s*:\s*'mechanical-band'\s*:\s*'mechanical-band';/,
