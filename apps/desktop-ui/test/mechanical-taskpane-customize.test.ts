@@ -401,7 +401,7 @@ test('hydration restores only real hidden ids and ignores unknown ids and duplic
     assert.equal(taskPaneTabVisible('diagnostics'), false);
     assert.equal(
       MECHANICAL_TASKPANE_ENTRIES.filter(entry => taskPaneTabVisible(entry.id)).length,
-      6,
+      7,
     );
 
     // A later real change rewrites the entry in canonical table order and drops
