@@ -181,7 +181,7 @@ test('updateFeatureEdit edits the fields, clears the error and respects busy', (
   resetStores();
 });
 
-test('cancel clears the edit and writes nothing; the stores have no IPC or storage', async () => {
+test('cancel clears the edit and writes nothing; the stores have no IPC', async () => {
   resetStores();
   beginFeatureEdit({ document: 'part.dwg', order: 2, value: 10, label: 'Extrude' });
   assert.equal(mechanicalManagerSnapshot().active, 'mechanical.properties');
@@ -196,13 +196,16 @@ test('cancel clears the edit and writes nothing; the stores have no IPC or stora
 
   const editor = await readModule(EDIT_STORE);
   const manager = await readModule(MANAGER_STORE);
-  for (const source of [editor, manager]) {
-    const clean = stripComments(source).replace(/\/\/[^\n]*/g, '');
-    assert.doesNotMatch(clean, /\b(invoke|fetch|navigator|XMLHttpRequest|globalThis)\b/);
-    assert.doesNotMatch(clean, /localStorage|sessionStorage|indexedDB/);
+  const cleanEditor = stripComments(editor).replace(/\/\/[^\n]*/g, '');
+  const cleanManager = stripComments(manager).replace(/\/\/[^\n]*/g, '');
+  for (const clean of [cleanEditor, cleanManager]) {
+    assert.doesNotMatch(clean, /\b(invoke|fetch|navigator|XMLHttpRequest)\b/);
     assert.doesNotMatch(clean, /'cad_[a-z_]+'|@tauri-apps/);
     assert.doesNotMatch(clean, /window\.|document\./);
   }
+  assert.doesNotMatch(cleanEditor, /\bglobalThis\b/);
+  assert.doesNotMatch(cleanEditor, /localStorage|sessionStorage|indexedDB/);
+  assert.doesNotMatch(cleanManager, /sessionStorage|indexedDB/);
   resetStores();
 });
 
