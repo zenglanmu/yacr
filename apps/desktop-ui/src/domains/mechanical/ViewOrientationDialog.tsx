@@ -17,6 +17,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
+import type { IconName } from '../../icons.tsx';
 import { IconButton } from '../../components/primitives.tsx';
 import { STANDARD_VIEWS, standardViewAvailable } from '../../cad/view3d.ts';
 import { renderedDomain } from '../store.ts';
@@ -133,7 +134,7 @@ function ViewOrientationDialogWindow() {
                   disabled={!available}
                   onClick={() => { shell.runStandardView(entry.standardView); }}
                 >
-                  <Icon name={entry.icon} size={22} className="sw-view-orientation__glyph" />
+                  <Icon name={entry.icon as IconName} size={22} className="sw-view-orientation__glyph" />
                   <span className="sw-view-orientation__label">{t(entry.labelKey)}</span>
                 </button>
               </li>

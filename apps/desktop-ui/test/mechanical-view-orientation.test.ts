@@ -219,13 +219,14 @@ test('the dialog lists the real views with real availability and dispatches thro
   const dialog = await readModule(DIALOG);
   for (const marker of [
     "import { STANDARD_VIEWS, standardViewAvailable } from '../../cad/view3d.ts';",
+    "import type { IconName } from '../../icons.tsx';",
     'STANDARD_VIEWS.map(entry => {',
     'const available = standardViewAvailable(shell, entry.standardView);',
     'disabled={!available}',
     'shell.runStandardView(entry.standardView)',
     "t('mechanical.item.view_orientation')",
     't(entry.labelKey)',
-    '<Icon name={entry.icon}',
+    '<Icon name={entry.icon as IconName}',
     "t('layers.close')",
     'role="dialog"',
     'aria-modal="true"',
