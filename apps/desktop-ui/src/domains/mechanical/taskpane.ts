@@ -125,15 +125,57 @@ export function taskPaneEntry(id: TaskPaneEntryId): TaskPaneEntry {
 
 /**
  * The real entries the reference Simplified Interface keeps in its Task Pane:
- * View Palette and Appearance(s). The official simplified Task Pane also shows
- * 3DEXPERIENCE and Design Library; this build has no real content for those,
- * so they are not invented here. The full nine-entry table above and its
+ * View Palette and Appearance(s). The full nine-entry table above and its
  * default visibility and order stay unchanged.
  */
 export const MECHANICAL_TASKPANE_SIMPLIFIED_IDS: readonly TaskPaneEntryId[] = Object.freeze([
   'view_palette',
   'appearance',
 ]);
+
+/**
+ * The reference Simplified Interface's two other tabs. This build has no real
+ * content, command or IPC for either one, so they are modeled only as disabled
+ * reference rows in Simplified Interface mode and never join the real entry
+ * table, Customize dialog, persisted order/hidden state, default tab, click
+ * path or content store.
+ */
+export type TaskPanePendingId = '3dexperience' | 'design_library';
+
+/** One unavailable reference tab shown disabled in Simplified Interface mode. */
+export interface TaskPanePendingEntry {
+  readonly id: TaskPanePendingId;
+  readonly labelKey: string;
+  readonly icon: IconName;
+  readonly pendingKey: string;
+}
+
+/** The two unavailable reference tabs, in the reference's top-to-bottom order. */
+export const MECHANICAL_TASKPANE_SIMPLIFIED_PENDING: readonly TaskPanePendingEntry[] = Object.freeze([
+  {
+    id: '3dexperience',
+    labelKey: 'mechanical.taskpane.pending.experience',
+    icon: 'view',
+    pendingKey: 'mechanical.taskpane.pending.unavailable',
+  },
+  {
+    id: 'design_library',
+    labelKey: 'mechanical.taskpane.pending.design_library',
+    icon: 'open',
+    pendingKey: 'mechanical.taskpane.pending.unavailable',
+  },
+]);
+
+const NO_TASKPANE_PENDING: readonly TaskPanePendingEntry[] = Object.freeze([]);
+
+/**
+ * The unavailable reference tabs for one render: the fixed two while
+ * Simplified Interface is on, none in the normal interface. They are derived
+ * from the mode alone and never read or write the tab store.
+ */
+export function taskPanePendingEntries(simplified: boolean): readonly TaskPanePendingEntry[] {
+  return simplified ? MECHANICAL_TASKPANE_SIMPLIFIED_PENDING : NO_TASKPANE_PENDING;
+}
 
 /** Whether a real Task Pane entry is shown in Simplified Interface mode. */
 export function taskPaneEntryVisibleInSimplified(id: string): boolean {

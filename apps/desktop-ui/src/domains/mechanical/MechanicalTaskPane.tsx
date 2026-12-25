@@ -97,15 +97,18 @@
 // default-tab, customize and View-menu paths all stay on the same components.
 // This adds no command or IPC.
 //
-// Simplified Interface (round 40) is a chrome-local render filter layered on
-// this same rail: while the mode is on, only the two real entries matching the
-// reference subset (View Palette and Appearance(s)) render. The full nine-
-// entry table, hidden set, order and default preference stay in their existing
-// stores, so turning the mode off restores the visible entries. A content
-// panel outside the subset closes through the existing session transition and
-// a disallowed default does not open. The reference's 3DEXPERIENCE and Design
-// Library tabs have no real content in this build and are not invented here.
-// This adds no command, IPC, storage key or i18n.
+// Simplified Interface is a chrome-local render filter layered on this same
+// rail: while the mode is on, only the two real entries matching the reference
+// subset (View Palette and Appearance(s)) render, after the reference's
+// 3DEXPERIENCE and Design Library tabs. This build has no real content for
+// those two, so they render as disabled buttons with an unavailable tooltip
+// from `taskpane.ts`; they carry no click path and never enter openContent,
+// default, order, hidden, drag or Customize state. The full nine-entry table,
+// hidden set, order and default preference stay in their existing stores, so
+// turning the mode off removes the disabled reference tabs and restores the
+// visible entries. A content panel outside the subset closes through the
+// existing session transition and a disallowed default does not open. This
+// adds no command, IPC or storage access.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -136,6 +139,7 @@ import {
   taskPaneEntryVisibleInSimplified,
   taskPaneClick,
   taskPaneDefaultOpenContent,
+  taskPanePendingEntries,
   taskPaneVisibleEntryIds,
 } from './taskpane.ts';
 import type { TaskPaneEntry, TaskPaneEntryId } from './taskpane.ts';
@@ -458,6 +462,9 @@ export function MechanicalTaskPane() {
   // real subset on top; turning the mode off restores the visible entries.
   const railEntries = taskPaneVisibleEntryIds(tabs.orderIds, tabs.hiddenIds, simplified)
     .map(id => taskPaneEntry(id));
+  // The two unavailable reference tabs exist only while Simplified Interface is
+  // on and render first; they are derived from the mode, never from the store.
+  const pendingEntries = taskPanePendingEntries(simplified);
   const isBeforeMidpoint = (event: DragEvent<HTMLButtonElement>): boolean => {
     const rect = event.currentTarget.getBoundingClientRect();
     return event.clientY < rect.top + rect.height / 2;
@@ -645,6 +652,20 @@ export function MechanicalTaskPane() {
         </button>
         {!collapsed && (
           <div className="sw-taskpane__entries">
+            {pendingEntries.map(pending => (
+              <button
+                key={pending.id}
+                type="button"
+                className="sw-taskpane__button sw-taskpane__button--unavailable"
+                data-entry-id={pending.id}
+                disabled
+                aria-disabled="true"
+                title={t(pending.pendingKey)}
+                aria-label={t(pending.pendingKey)}
+              >
+                <Icon name={pending.icon} size={18} />
+              </button>
+            ))}
             {railEntries.map(entry => {
               const pressed = entry.kind === 'content'
                 ? openContent === entry.content

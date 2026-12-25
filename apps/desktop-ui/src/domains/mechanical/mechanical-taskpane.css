@@ -135,6 +135,16 @@
   outline-offset: -2px;
 }
 
+/* Disabled reference tabs (Simplified Interface's unavailable entries) keep
+ * the rail geometry and icon box but drop hover, pointer and pressed cues. */
+:root[data-domain="mechanical"] .sw-taskpane__button:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--mech-icon);
+  cursor: default;
+  opacity: 0.45;
+}
+
 :root[data-domain="mechanical"] .sw-taskpane__button .icon {
   flex: 0 0 auto;
 }

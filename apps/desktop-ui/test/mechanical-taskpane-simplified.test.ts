@@ -2,13 +2,13 @@
 //
 // The reference Simplified Interface shows four Task Pane tabs: 3DEXPERIENCE,
 // Design Library, View Palette and Appearance(s). This build has no real
-// content for 3DEXPERIENCE or Design Library, so it applies Simplified
-// Interface to the two real entries it ships (view_palette, appearance) and
-// never invents the missing two. The full nine-entry rail model, its default
-// visibility and order, and the tab/default/order preference store are
-// unchanged: the simplified subset is a derived render filter that turns off
-// cleanly. The pure helpers are imported and executed; the component, dialog
-// and store contracts read the shipped source.
+// content for 3DEXPERIENCE or Design Library, so it shows them as two disabled
+// pending rows before the two real entries it ships (view_palette, appearance).
+// They never join the nine-entry model, its default visibility/order, the
+// default tab, click/content, Customize or storage state: the pending rows and
+// simplified subset are derived render filters that turn off cleanly. The pure
+// helpers are imported and executed; the component, dialog and store contracts
+// read the shipped source.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,10 +16,14 @@ import { readCatalog, readModule } from './helpers.ts';
 import {
   MECHANICAL_TASKPANE_ENTRIES,
   MECHANICAL_TASKPANE_SIMPLIFIED_IDS,
+  MECHANICAL_TASKPANE_SIMPLIFIED_PENDING,
   taskPaneContentInMode,
   taskPaneContentVisibleInSimplified,
+  taskPaneClick,
   taskPaneDefaultOpenContent,
+  taskPaneEntry,
   taskPaneEntryVisibleInSimplified,
+  taskPanePendingEntries,
   taskPaneVisibleEntryIds,
 } from '../src/domains/mechanical/taskpane.ts';
 import {
@@ -109,8 +113,8 @@ test('the simplified subset names only the two real entries and rejects unknown 
     assert.equal(taskPaneContentVisibleInSimplified(id), false, `${id} content is hidden by the simplified subset`);
   }
   assert.equal(taskPaneEntryVisibleInSimplified('not_an_entry'), false, 'unknown ids are rejected');
-  assert.equal(taskPaneEntryVisibleInSimplified('3dexperience'), false, 'no 3DEXPERIENCE entry is invented');
-  assert.equal(taskPaneEntryVisibleInSimplified('design_library'), false, 'no Design Library entry is invented');
+  assert.equal(taskPaneEntryVisibleInSimplified('3dexperience'), false, 'the pending 3DEXPERIENCE row is not a real simplified entry');
+  assert.equal(taskPaneEntryVisibleInSimplified('design_library'), false, 'the pending Design Library row is not a real simplified entry');
   assert.equal(
     MECHANICAL_TASKPANE_ENTRIES.some(entry => entry.id === '3dexperience' || entry.id === 'design_library'),
     false,
@@ -172,6 +176,125 @@ test('the simplified rail intersects hidden and keeps the persisted order, resto
     taskPaneVisibleEntryIds(order, hiddenBoth, false),
     FULL_IDS.filter(id => id !== 'view_palette' && id !== 'appearance'),
   );
+});
+
+test('the simplified pending reference tabs are two rows before the two real entries', () => {
+  assert.deepEqual(
+    MECHANICAL_TASKPANE_SIMPLIFIED_PENDING.map(entry => [entry.id, entry.labelKey, entry.icon, entry.pendingKey]),
+    [
+      ['3dexperience', 'mechanical.taskpane.pending.experience', 'view', 'mechanical.taskpane.pending.unavailable'],
+      ['design_library', 'mechanical.taskpane.pending.design_library', 'open', 'mechanical.taskpane.pending.unavailable'],
+    ],
+  );
+  assert.equal(MECHANICAL_TASKPANE_SIMPLIFIED_PENDING.length, 2);
+  assert.equal(Object.isFrozen(MECHANICAL_TASKPANE_SIMPLIFIED_PENDING), true);
+  for (const entry of MECHANICAL_TASKPANE_SIMPLIFIED_PENDING) {
+    assert.equal('content' in entry, false, `${entry.id} opens no content`);
+    assert.equal('command' in entry, false, `${entry.id} carries no command`);
+    assert.equal(zh[entry.pendingKey], '此内容在当前版本不可用');
+    assert.equal(en[entry.pendingKey], 'This content is unavailable in this build');
+  }
+  assert.equal(zh['mechanical.taskpane.pending.experience'], '3DEXPERIENCE');
+  assert.equal(en['mechanical.taskpane.pending.experience'], '3DEXPERIENCE');
+  assert.equal(zh['mechanical.taskpane.pending.design_library'], '设计库');
+  assert.equal(en['mechanical.taskpane.pending.design_library'], 'Design Library');
+  assert.deepEqual(taskPanePendingEntries(false), [], 'the normal rail shows no pending rows');
+  assert.deepEqual(taskPanePendingEntries(true), MECHANICAL_TASKPANE_SIMPLIFIED_PENDING);
+  const order = Object.freeze([...FULL_IDS]);
+  const simplifiedRail = [
+    ...taskPanePendingEntries(true).map(entry => entry.id),
+    ...taskPaneVisibleEntryIds(order, new Set(), true),
+  ];
+  assert.deepEqual(simplifiedRail, ['3dexperience', 'design_library', 'view_palette', 'appearance']);
+  assert.deepEqual(
+    [...taskPanePendingEntries(false).map(entry => entry.id), ...taskPaneVisibleEntryIds(order, new Set(), false)],
+    FULL_IDS,
+    'Simplified off restores exactly the nine real entries',
+  );
+  assert.deepEqual(
+    [...taskPanePendingEntries(true).map(entry => entry.id), ...taskPaneVisibleEntryIds(order, new Set(), false)],
+    ['3dexperience', 'design_library', ...FULL_IDS],
+    'the normal rail contains all nine real entries and never the pending rows',
+  );
+});
+
+test('the pending reference tabs never enter content, default, order, hidden or Customize state', () => {
+  for (const id of ['3dexperience', 'design_library']) {
+    assert.throws(() => taskPaneEntry(id), /unknown Task Pane entry/);
+    assert.throws(() => taskPaneClick(null, id), /unknown Task Pane entry/);
+    assert.equal(setTaskPaneTabVisible(id, false), false);
+    assert.equal(moveTaskPaneTab(id, 'view_palette'), false);
+    assert.equal(setTaskPaneDefault(id), false);
+    assert.equal(taskPaneEntryVisibleInSimplified(id), false);
+    assert.equal(taskPaneContentVisibleInSimplified(id), false);
+  }
+  assert.equal(taskPaneDefaultIdSnapshot(), null);
+  assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_IDS);
+  assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 0);
+  assert.deepEqual(taskPaneUiSnapshot(), { collapsed: false, openContent: null });
+  setSimplifiedInterface(true);
+  assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_IDS, 'the stored order stays the nine real entries');
+  assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 0, 'pending rows never enter the hidden set');
+  assert.equal(taskPaneDefaultIdSnapshot(), null, 'pending rows never become the default tab');
+  assert.deepEqual(taskPaneUiSnapshot(), { collapsed: false, openContent: null }, 'pending rows open no content');
+});
+
+test('the pane renders the two pending reference tabs as real disabled buttons first', async () => {
+  const component = await readModule(COMPONENT);
+  assert.ok(component.includes('taskPanePendingEntries,'), 'the pane imports the pending helper');
+  assert.ok(component.includes('const pendingEntries = taskPanePendingEntries(simplified);'));
+  const pendingAt = component.indexOf('const pendingEntries =');
+  const railAt = component.indexOf('const railEntries =');
+  assert.ok(pendingAt > 0 && railAt > pendingAt, 'pending rows derive before the real rail mapping');
+  const pendingMapAt = component.indexOf('{pendingEntries.map(');
+  const railMapAt = component.indexOf('{railEntries.map(');
+  assert.ok(pendingMapAt > 0 && railMapAt > pendingMapAt, 'pending buttons render before the real entries');
+  const pendingBlock = component.slice(pendingMapAt, railMapAt);
+  for (const kept of [
+    'type="button"',
+    'className="sw-taskpane__button sw-taskpane__button--unavailable"',
+    'disabled',
+    'aria-disabled="true"',
+    'title={t(pending.pendingKey)}',
+    'aria-label={t(pending.pendingKey)}',
+    '<Icon name={pending.icon} size={18} />',
+  ]) {
+    assert.ok(pendingBlock.includes(kept), `the pending button keeps ${kept}`);
+  }
+  for (const banned of [
+    'onClick',
+    'onContextMenu',
+    'draggable',
+    'onDragStart',
+    'onDrop',
+    'onDragEnd',
+    'aria-pressed',
+    'is-active',
+  ]) {
+    assert.equal(pendingBlock.includes(banned), false, `the pending button does not wire ${banned}`);
+  }
+  assert.equal(component.includes('setOpenContent(pending'), false, 'pending rows open no drawer');
+});
+
+test('the dialog and tab store never import or list the pending reference tabs', async () => {
+  const dialog = await readModule(DIALOG);
+  const tabsStore = await readModule(TABS_STORE);
+  for (const source of [dialog, tabsStore]) {
+    assert.equal(source.includes('MECHANICAL_TASKPANE_SIMPLIFIED_PENDING'), false);
+    assert.equal(source.includes('taskPanePendingEntries'), false);
+    assert.equal(source.includes('3dexperience'), false);
+    assert.equal(source.includes('design_library'), false);
+  }
+});
+
+test('the stylesheet marks the pending buttons disabled without changing the rail geometry', async () => {
+  const css = await readModule('domains/mechanical/mechanical-taskpane.css');
+  const disabled = ':root[data-domain="mechanical"] .sw-taskpane__button:disabled';
+  assert.ok(css.includes(disabled), 'the disabled rail button rule exists');
+  const rule = css.slice(css.indexOf(disabled), css.indexOf('}', css.indexOf(disabled)));
+  assert.ok(rule.includes('cursor: default;'));
+  assert.ok(rule.includes('opacity: 0.45;'));
+  assert.ok(rule.includes('background: transparent;'));
 });
 
 test('toggling Simplified never rewrites hidden, order, default or open state stores', () => {
