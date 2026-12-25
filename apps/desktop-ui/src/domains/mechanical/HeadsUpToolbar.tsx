@@ -18,10 +18,11 @@
 // `SHOWOBJECTS`, `ISOLATEOBJECTS` and `UNISOLATEOBJECTS`, routed through
 // `shell.runCommand`; its rows keep the real admission of each command and the
 // button opens while any is admitted.
-// The gear button (`mechanical.headsup.view_settings`) offers `GRID` and
-// `UCSICON TOGGLE` through the same `shell.runCommand` path, with the same
-// per-command admission and open gate; the host status supplies each row's
-// real checked state.
+// The gear button (`mechanical.headsup.view_settings`) offers `GRID`,
+// `UCSICON TOGGLE`, Shadows and Fog through the same `shell.runCommand` path,
+// with the same per-command admission and open gate; the host status supplies
+// the Grid/UCS-icon checked state and the document display read supplies the
+// Shadows/Fog state and real toggle direction.
 // The shared menu owns Escape, outside-press dismissal and keyboard traversal.
 // The View menu's View (Heads-Up) switch hides only the floating toolbar; the
 // Confirmation Corner mounted beside it keeps its own gate.
@@ -30,10 +31,13 @@ import type { DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
+import { invoke } from '../../host/invoke.ts';
 import { standardViewAvailable } from '../../cad/view3d.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import type { ContextMenuModel } from '../../commands/context-menu.ts';
 import { renderedDomain } from '../store.ts';
+import { readDisplay } from '../concept/display.ts';
+import type { DisplayAnswer } from '../concept/display.ts';
 import {
   headsupEntries,
   headsupOrderedItems,
@@ -151,6 +155,19 @@ export function MechanicalHeadsUpToolbar() {
   const [viewSettingsAnchor, setViewSettingsAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const viewSettingsOpenRef = useRef(false);
   const suppressViewSettingsClickRef = useRef(false);
+  // The Shadows/Fog rows read the real document display record. This mirrors
+  // the DisplayBody lifecycle: read on mount and again when the document
+  // label/projection changes, never on a timer and never as a write. A failed
+  // or stale read degrades the rows to disabled/unknown instead of inventing a
+  // state; the label key keeps a previous answer from bleeding into a new
+  // document.
+  const documentLabel = shell.status?.documentLabel ?? null;
+  const entityCount = shell.status?.entityCount ?? null;
+  const commandCount = shell.status?.commandLog?.length ?? 0;
+  const [displayState, setDisplayState] = useState<{
+    readonly documentLabel: string | null;
+    readonly answer: DisplayAnswer | null;
+  }>({ documentLabel: null, answer: null });
   // HTML5 drag reorder: the dragged row's real id is written to `dataTransfer`;
   // the upper/lower half of a target row resolves to the same before-id rule
   // as the Task Pane drag. A click trailing a drag is suppressed so reordering
@@ -193,6 +210,21 @@ export function MechanicalHeadsUpToolbar() {
   useEffect(() => {
     if (simplified) setViewSettingsAnchor(null);
   }, [simplified]);
+  useEffect(() => {
+    if (documentLabel === null) {
+      setDisplayState({ documentLabel: null, answer: null });
+      return undefined;
+    }
+    let live = true;
+    readDisplay(invoke)
+      .then(answer => {
+        if (live) setDisplayState({ documentLabel, answer });
+      })
+      .catch(() => {
+        if (live) setDisplayState({ documentLabel, answer: null });
+      });
+    return () => { live = false; };
+  }, [documentLabel, entityCount, commandCount]);
   // Escape cancels the browser's drag and ends it without a drop; remember
   // that so the drag end never mistakes cancellation for a drag out.
   useEffect(() => {
@@ -221,6 +253,7 @@ export function MechanicalHeadsUpToolbar() {
     }
   }, [toolbarVisible]);
   if (!shellVisible) return null;
+  const display = displayState.documentLabel === documentLabel ? displayState.answer : null;
   const orderedItems = headsupOrderedItems(orderSnapshot.order);
   const hiddenIds = hiddenSnapshot.hiddenIds;
   const visibleItems = orderedItems.filter(item => !hiddenIds.has(item.id));
@@ -308,7 +341,7 @@ export function MechanicalHeadsUpToolbar() {
             const enabled = isHideShow
               ? headsupHideShowEnabled(command => shell.canCommand(command))
               : isViewSettings
-              ? headsupViewSettingsEnabled(command => shell.canCommand(command))
+              ? headsupViewSettingsEnabled(command => shell.canCommand(command), display)
               : button.standardView
               ? standardViewAvailable(shell, button.standardView)
               : button.action !== undefined
@@ -489,11 +522,11 @@ export function MechanicalHeadsUpToolbar() {
         ? null
         : createPortal(
           <ContextMenu
-            menu={headsupViewSettingsMenu(command => shell.canCommand(command), shell.status)}
+            menu={headsupViewSettingsMenu(command => shell.canCommand(command), shell.status, display)}
             anchor={viewSettingsAnchor}
             onRun={item => {
               setViewSettingsAnchor(null);
-              const command = headsupViewSettingsCommandForMenuId(item.id);
+              const command = headsupViewSettingsCommandForMenuId(item.id, display);
               if (command !== null) shell.runCommand(command);
             }}
             onDismiss={() => setViewSettingsAnchor(null)}

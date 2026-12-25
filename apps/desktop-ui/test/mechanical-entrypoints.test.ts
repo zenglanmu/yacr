@@ -174,11 +174,16 @@ test('the heads-up hide/show menu dispatches the four visibility commands in the
   assert.equal(MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.show'), undefined);
 });
 
-test('the heads-up view-settings menu dispatches GRID and UCSICON TOGGLE in the mechanical domain', () => {
-  const rows = headsupViewSettingsMenu(() => true).sections.flatMap(section => section.items);
+test('the heads-up view-settings menu dispatches GRID, UCSICON TOGGLE, SHADOWS and FOG in the mechanical domain', () => {
+  const rows = headsupViewSettingsMenu(() => true, null, {
+    shadows: { enabled: true, cast: false, azimuth: 135, elevation: 45 },
+    fog: { enabled: false, start: 100, end: 1000, color: [200, 210, 220] },
+  }).sections.flatMap(section => section.items);
   for (const [id, command, labelKey] of [
     ['headsup.grid', 'GRID', 'overlay.grid'],
     ['headsup.ucsicon', 'UCSICON TOGGLE', 'draw.kind.ucsicon'],
+    ['headsup.shadows', 'SHADOWS OFF', 'concept.panel.shadows'],
+    ['headsup.fog', 'FOG ON', 'concept.panel.fog'],
   ] as const) {
     const row = rows.find(entry => entry.id === id);
     assert.ok(row, `${id} exists`);

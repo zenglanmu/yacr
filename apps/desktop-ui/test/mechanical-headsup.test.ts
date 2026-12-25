@@ -36,7 +36,9 @@ import {
   headsupHideShowMenu,
 } from '../src/domains/mechanical/headsup-hide-show.ts';
 import {
+  HEADSUP_FOG_ID,
   HEADSUP_GRID_ID,
+  HEADSUP_SHADOWS_ID,
   HEADSUP_UCSICON_ID,
   HEADSUP_VIEW_SETTINGS_SECTION_ID,
   headsupViewSettingsCommandForMenuId,
@@ -196,7 +198,7 @@ test('the scene row opens the left DisplayManager as a chrome-local shell action
   assert.equal(scene.action, 'sceneManager', 'the row reuses the shared shell action token');
 });
 
-test('the view-settings group is one gear menu entry with the existing GRID and UCSICON TOGGLE rows', () => {
+test('the view-settings group is one gear menu entry with the existing GRID, UCSICON TOGGLE, SHADOWS and FOG rows', () => {
   const viewSettings = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === MECHANICAL_HEADSUP_VIEW_SETTINGS_ID);
   assert.ok(viewSettings, 'the view-settings gear entry exists');
   assert.deepEqual(
@@ -226,10 +228,14 @@ test('the view-settings group is one gear menu entry with the existing GRID and 
     [
       [HEADSUP_GRID_ID, 'overlay.grid', 'GRID', true],
       [HEADSUP_UCSICON_ID, 'draw.kind.ucsicon', 'UCSICON TOGGLE', true],
+      [HEADSUP_SHADOWS_ID, 'concept.panel.shadows', null, false],
+      [HEADSUP_FOG_ID, 'concept.panel.fog', null, false],
     ],
   );
   assert.equal(headsupViewSettingsCommandForMenuId(HEADSUP_GRID_ID), 'GRID');
   assert.equal(headsupViewSettingsCommandForMenuId(HEADSUP_UCSICON_ID), 'UCSICON TOGGLE');
+  assert.equal(headsupViewSettingsCommandForMenuId(HEADSUP_SHADOWS_ID), null);
+  assert.equal(headsupViewSettingsCommandForMenuId(HEADSUP_FOG_ID), null);
   assert.equal(headsupViewSettingsCommandForMenuId('headsup.unknown'), null);
   assert.equal(headsupViewSettingsCommandForMenuId(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID), null);
 });
@@ -636,9 +642,10 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.ok(source.includes('headsupHideShowEnabled(command => shell.canCommand(command))'));
   assert.ok(source.includes('headsupHideShowMenu(command => shell.canCommand(command))'));
   assert.ok(source.includes('headsupHideShowCommandForMenuId(item.id)'));
-  assert.ok(source.includes('headsupViewSettingsEnabled(command => shell.canCommand(command))'));
-  assert.ok(source.includes('headsupViewSettingsMenu(command => shell.canCommand(command), shell.status)'));
-  assert.ok(source.includes('headsupViewSettingsCommandForMenuId(item.id)'));
+  assert.ok(source.includes('headsupViewSettingsEnabled(command => shell.canCommand(command), display)'));
+  assert.ok(source.includes('headsupViewSettingsMenu(command => shell.canCommand(command), shell.status, display)'));
+  assert.ok(source.includes('headsupViewSettingsCommandForMenuId(item.id, display)'));
+  assert.ok(source.includes('readDisplay(invoke)'), 'the view-settings menu reads the real display record');
   assert.ok(source.includes('shell.runCommand(command)'));
   assert.equal(source.includes("'HIDEOBJECTS'"), false, 'hide uses the generic command branch, with no special case');
   assert.equal(source.includes('"HIDEOBJECTS"'), false, 'hide uses the generic command branch, with no special case');
@@ -656,6 +663,10 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.equal(source.includes('"GRID"'), false, 'grid uses the mapped command, with no hardcoded token');
   assert.equal(source.includes("'UCSICON"), false, 'UCS icon uses the mapped command, with no hardcoded token');
   assert.equal(source.includes('"UCSICON'), false, 'UCS icon uses the mapped command, with no hardcoded token');
+  assert.equal(source.includes("'SHADOWS"), false, 'Shadows uses the mapped command, with no hardcoded token');
+  assert.equal(source.includes('"SHADOWS'), false, 'Shadows uses the mapped command, with no hardcoded token');
+  assert.equal(source.includes("'FOG"), false, 'Fog uses the mapped command, with no hardcoded token');
+  assert.equal(source.includes('"FOG'), false, 'Fog uses the mapped command, with no hardcoded token');
   for (const banned of ['invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', "'cad_command'", '"cad_command"']) {
     assert.equal(source.includes(banned), false, `the toolbar must not add ${banned}`);
   }

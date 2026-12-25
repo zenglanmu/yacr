@@ -54,9 +54,9 @@ export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze(
  * `UNISOLATEOBJECTS`, `appearance` is the real
  * `MATERIALS` entry, `scene` is the chrome-local shell action that opens the
  * left DisplayManager on its Scenes page (no CAD command), `view_settings` is
- * the gear dropdown whose shared `ContextMenu` exposes the existing grid and UCS
- * icon commands, and the navigation rows are this build's supplement and stay at
- * the end.
+ * the gear dropdown whose shared `ContextMenu` exposes the existing grid, UCS
+ * icon, Shadows and Fog commands, and the navigation rows are this build's
+ * supplement and stay at the end.
  */
 export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', group: 'zoom', command: 'FIT' },

@@ -146,12 +146,17 @@ test('the heads-up toolbar rows carry one real view token or a shared dropdown m
   const orientation = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.isometric');
   assert.ok(orientation, 'the orientation menu entry exists');
   assert.equal(orientation.labelKey, 'view.standard_label');
-  const viewSettingsRows = headsupViewSettingsMenu(() => true).sections.flatMap(section => section.items);
+  const viewSettingsRows = headsupViewSettingsMenu(() => true, null, {
+    shadows: { enabled: false, cast: false, azimuth: 135, elevation: 45 },
+    fog: { enabled: false, start: 100, end: 1000, color: [200, 210, 220] },
+  }).sections.flatMap(section => section.items);
   assert.deepEqual(
     viewSettingsRows.map(row => [row.id, row.key, row.command, row.icon]),
     [
       ['headsup.grid', 'overlay.grid', 'GRID', 'grid'],
       ['headsup.ucsicon', 'draw.kind.ucsicon', 'UCSICON TOGGLE', 'axes'],
+      ['headsup.shadows', 'concept.panel.shadows', 'SHADOWS ON', 'sun'],
+      ['headsup.fog', 'concept.panel.fog', 'FOG ON', 'view'],
     ],
   );
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
