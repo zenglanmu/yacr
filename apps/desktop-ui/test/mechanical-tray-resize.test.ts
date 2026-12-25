@@ -215,7 +215,17 @@ test('the drag uses pointer capture, not window-level listeners or host conversi
     source,
     /(window|document)\.addEventListener\(['"](pointermove|pointerup|pointercancel)['"]/,
   );
-  assert.doesNotMatch(source, /getBoundingClientRect|clientToLocal|devicePixelRatio/);
+  // Host coordinate conversion stays banned across the whole component.
+  assert.doesNotMatch(source, /clientToLocal|devicePixelRatio/);
+  // The tray width resize handlers themselves stay pointer-capture-only and
+  // never measure the DOM.
+  const resizeHandlers = between(source, 'const endTrayResize', 'if (hidden || !layout.tray');
+  assert.doesNotMatch(resizeHandlers, /getBoundingClientRect|clientToLocal|devicePixelRatio/);
+  // The manager-tab drag midpoint is the one intentional bounding-rect user;
+  // its exact before/after rule is asserted by mechanical-manager-drag tests.
+  const managerDrag = between(source, 'const isBeforeManagerMidpoint', 'const clearManagerDrag');
+  assert.ok(managerDrag.includes('getBoundingClientRect'));
+  assert.ok(managerDrag.includes('event.clientY < rect.top + rect.height / 2'));
 });
 
 test('the mechanical manager stays chrome-only: no IPC, storage or new command', async () => {
