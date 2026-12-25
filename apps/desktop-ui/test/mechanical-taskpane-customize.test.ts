@@ -1,19 +1,24 @@
-// Mechanical Task Pane tab customization: the session hidden set, the
+// Mechanical Task Pane tab customization: the hidden set persisted under one
+// versioned localStorage key (with safe hydrate and fallbacks), the
 // last-visible guard, hiding the open content closes the drawer, the shared
 // ContextMenu "Customize…" row on a tab/title right-click, the Customize Task
 // Pane Tabs dialog (all eight real entries, checkbox = visible, last visible
 // disabled), the mechanical-scoped dialog stylesheet, the two new bilingual
 // labels and the unchanged rail/drawer geometry. The store is imported and
-// executed; component/dialog/stylesheet contracts read the shipped source.
+// executed with an injected global localStorage; component/dialog/stylesheet
+// contracts read the shipped source.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import { MECHANICAL_TASKPANE_ENTRIES } from '../src/domains/mechanical/taskpane.ts';
 import {
+  hydrateTaskPaneTabs,
   resetTaskPaneTabsState,
   setTaskPaneTabVisible,
   subscribeTaskPaneTabs,
+  TASK_PANE_TABS_STORAGE_KEY,
+  TASK_PANE_TABS_STORAGE_VERSION,
   taskPaneTabVisible,
   taskPaneTabsSnapshot,
   toggleTaskPaneTabVisible,
@@ -22,6 +27,7 @@ import {
   resetTaskPaneUiState,
   setOpenContent,
   taskPaneUiSnapshot,
+  toggleCollapsed,
 } from '../src/domains/mechanical/taskpane-ui-store.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -56,6 +62,49 @@ afterEach(() => {
 
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
+function memoryStorage(initial = {}) {
+  const entries = new Map(Object.entries(initial));
+  const storage = {
+    entries,
+    writes: 0,
+    removes: 0,
+    getItem: key => (entries.has(key) ? entries.get(key) : null),
+    setItem: (key, value) => {
+      storage.writes += 1;
+      entries.set(key, String(value));
+    },
+    removeItem: key => {
+      storage.removes += 1;
+      entries.delete(key);
+    },
+  };
+  return storage;
+}
+
+function replaceLocalStorage(descriptor) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...descriptor });
+  return () => {
+    if (previous === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', previous);
+  };
+}
+
+function withLocalStorage(storage, body) {
+  const restore = replaceLocalStorage({ writable: true, value: storage });
+  try {
+    return body();
+  } finally {
+    restore();
+  }
 }
 
 function scopedRules(css) {
@@ -169,12 +218,19 @@ test('resetting the tab store restores all eight entries and notifies once', () 
   unsubscribe();
 });
 
-test('the tab store is session-only: no storage, DOM, IPC, command, React or action token', async () => {
-  const source = await readModule(STORE);
+test('the tab store persists only its one key and uses no session storage, other key, IPC or command', async () => {
+  const source = stripComments(await readModule(STORE));
+  assert.equal(TASK_PANE_TABS_STORAGE_KEY, 'yacr.mechanical.taskPaneTabs');
+  assert.equal(TASK_PANE_TABS_STORAGE_VERSION, 1);
+  assert.deepEqual(
+    [...new Set([...source.matchAll(/['"](yacr\.[^'"]+)['"]/g)].map(match => match[1]))],
+    ['yacr.mechanical.taskPaneTabs'],
+    'the store names exactly one storage key',
+  );
+  assert.ok(source.includes('localStorage'), 'the preference uses localStorage');
   for (const token of [
     'invoke(',
     'queueCadCommand',
-    'localStorage',
     'sessionStorage',
     'indexedDB',
     'cad_',
@@ -183,18 +239,31 @@ test('the tab store is session-only: no storage, DOM, IPC, command, React or act
     'document.',
     '@tauri-apps',
     'fetch(',
+    'XMLHttpRequest',
     "from 'react'",
     "from 'react-dom'",
     'SHELL_ACTIONS',
+    'writeSetting',
+    'readSettings',
   ]) {
     assert.equal(source.includes(token), false, `the tab store must not use ${token}`);
   }
+  assert.doesNotMatch(
+    source,
+    /\b(?:getItem|setItem|removeItem)\(\s*['"]/,
+    'every storage access goes through the one key constant',
+  );
+  assert.ok(source.includes('storage.getItem(TASK_PANE_TABS_STORAGE_KEY)'));
+  assert.ok(source.includes('storage.setItem(TASK_PANE_TABS_STORAGE_KEY, JSON.stringify(payload))'));
+  assert.ok(source.includes('storage.removeItem(TASK_PANE_TABS_STORAGE_KEY)'));
+  assert.doesNotMatch(source, /\.clear\(|\.key\(/, 'the store never touches other storage entries');
   for (const name of [
     'taskPaneTabVisible',
     'setTaskPaneTabVisible',
     'toggleTaskPaneTabVisible',
     'taskPaneTabsSnapshot',
     'subscribeTaskPaneTabs',
+    'hydrateTaskPaneTabs',
     'resetTaskPaneTabsState',
   ]) {
     assert.ok(source.includes(`export function ${name}`), `the tab store exports ${name}`);
@@ -203,6 +272,221 @@ test('the tab store is session-only: no storage, DOM, IPC, command, React or act
   assert.ok(source.includes('setOpenContent('), 'hiding the open content closes the existing drawer');
   assert.ok(source.includes('Object.freeze'), 'published snapshots are frozen');
   assert.doesNotMatch(source, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the store carries no raw copy');
+});
+
+test('hiding and showing persist only real hidden ids in one versioned JSON entry', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    assert.equal(setTaskPaneTabVisible('view_palette', false), true);
+    assert.equal(storage.entries.size, 1, 'only the single preference key is written');
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 1,
+      hidden: ['view_palette'],
+    });
+    assert.equal(storage.writes, 1);
+
+    assert.equal(setTaskPaneTabVisible('diagnostics', false), true);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 1,
+      hidden: ['view_palette', 'diagnostics'],
+    });
+    assert.equal(storage.writes, 2);
+
+    assert.equal(toggleTaskPaneTabVisible('view_palette'), true);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 1,
+      hidden: ['diagnostics'],
+    });
+    assert.equal(storage.writes, 3);
+
+    assert.equal(setTaskPaneTabVisible('view_palette', true), false, 'a repeated show is a no-op');
+    assert.equal(setTaskPaneTabVisible('not_an_entry', false), false, 'an unknown id is a no-op');
+    assert.equal(storage.writes, 3, 'no-op transitions write nothing');
+    assert.equal(storage.entries.size, 1);
+  });
+});
+
+test('hydration restores only real hidden ids and ignores unknown ids and duplicates', () => {
+  const storage = memoryStorage({
+    [TASK_PANE_TABS_STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      hidden: ['diagnostics', 'not_an_entry', 'view_palette', 'diagnostics', 7, null],
+    }),
+  });
+  withLocalStorage(storage, () => {
+    hydrateTaskPaneTabs();
+    assert.equal(Object.isFrozen(taskPaneTabsSnapshot()), true);
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], ['view_palette', 'diagnostics']);
+    assert.equal(taskPaneTabVisible('view_palette'), false);
+    assert.equal(taskPaneTabVisible('diagnostics'), false);
+    assert.equal(
+      MECHANICAL_TASKPANE_ENTRIES.filter(entry => taskPaneTabVisible(entry.id)).length,
+      6,
+    );
+
+    // A later real change rewrites the entry in canonical table order and drops
+    // the unknown ids that were present in storage.
+    assert.equal(setTaskPaneTabVisible('appearance', false), true);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 1,
+      hidden: ['view_palette', 'appearance', 'diagnostics'],
+    });
+  });
+});
+
+test('a restart hydrates the hidden ids the previous session wrote', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    assert.equal(setTaskPaneTabVisible('parameters', false), true);
+    const persisted = storage.entries.get(TASK_PANE_TABS_STORAGE_KEY);
+    assert.deepEqual(JSON.parse(persisted), { version: 1, hidden: ['parameters'] });
+
+    // reset clears the one key and the in-memory state (all visible); restore
+    // the captured value, then hydrate as a fresh module load would.
+    resetTaskPaneTabsState();
+    assert.equal(storage.entries.has(TASK_PANE_TABS_STORAGE_KEY), false);
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    storage.entries.set(TASK_PANE_TABS_STORAGE_KEY, persisted);
+    hydrateTaskPaneTabs();
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], ['parameters']);
+    assert.equal(taskPaneTabVisible('parameters'), false);
+    assert.equal(taskPaneTabVisible('diagnostics'), true);
+  });
+});
+
+test('bad JSON, stale versions, wrong shapes and blocked storage fall back to all visible without throwing', () => {
+  const storage = memoryStorage({
+    [TASK_PANE_TABS_STORAGE_KEY]: JSON.stringify({ version: 1, hidden: ['diagnostics'] }),
+  });
+  withLocalStorage(storage, () => {
+    hydrateTaskPaneTabs();
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], ['diagnostics']);
+
+    for (const raw of [
+      '',
+      '{',
+      'null',
+      '[]',
+      'true',
+      '"diagnostics"',
+      '{}',
+      JSON.stringify({ version: 1 }),
+      JSON.stringify({ version: 1, hidden: 'diagnostics' }),
+      JSON.stringify({ version: 1, hidden: [1, null, false, {}] }),
+      JSON.stringify({ version: 2, hidden: ['diagnostics'] }),
+      JSON.stringify({ hidden: ['diagnostics'] }),
+    ]) {
+      storage.entries.set(TASK_PANE_TABS_STORAGE_KEY, raw);
+      assert.doesNotThrow(() => hydrateTaskPaneTabs(), raw);
+      assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], [], raw);
+      for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
+        assert.equal(taskPaneTabVisible(entry.id), true, `${raw}: ${entry.id} visible`);
+      }
+    }
+  });
+
+  withLocalStorage(undefined, () => {
+    assert.doesNotThrow(() => hydrateTaskPaneTabs());
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    assert.equal(setTaskPaneTabVisible('diagnostics', false), true, 'in-memory works without storage');
+    assert.doesNotThrow(() => resetTaskPaneTabsState());
+    assert.equal(taskPaneTabVisible('diagnostics'), true);
+  });
+
+  const throwing = {
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('denied'); },
+    removeItem() { throw new Error('denied'); },
+  };
+  withLocalStorage(throwing, () => {
+    assert.doesNotThrow(() => hydrateTaskPaneTabs());
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    assert.equal(setTaskPaneTabVisible('view_palette', false), true);
+    assert.equal(taskPaneTabVisible('view_palette'), false, 'the session state still changes');
+    assert.doesNotThrow(() => resetTaskPaneTabsState());
+    assert.equal(taskPaneTabVisible('view_palette'), true);
+  });
+
+  const restore = replaceLocalStorage({
+    get() { throw new Error('SecurityError'); },
+  });
+  try {
+    assert.doesNotThrow(() => hydrateTaskPaneTabs());
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    assert.equal(setTaskPaneTabVisible('appearance', false), true);
+    assert.equal(taskPaneTabVisible('appearance'), false);
+    assert.doesNotThrow(() => resetTaskPaneTabsState());
+    assert.equal(taskPaneTabVisible('appearance'), true);
+  } finally {
+    restore();
+  }
+});
+
+test('a persisted value that hides every entry falls back to all visible', () => {
+  const all = MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id);
+  const storage = memoryStorage({
+    [TASK_PANE_TABS_STORAGE_KEY]: JSON.stringify({ version: 1, hidden: all }),
+  });
+  withLocalStorage(storage, () => {
+    assert.doesNotThrow(() => hydrateTaskPaneTabs());
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    assert.equal(all.filter(taskPaneTabVisible).length, all.length, 'every real entry is visible');
+  });
+
+  const withUnknown = memoryStorage({
+    [TASK_PANE_TABS_STORAGE_KEY]: JSON.stringify({ version: 1, hidden: [...all, 'not_an_entry'] }),
+  });
+  withLocalStorage(withUnknown, () => {
+    hydrateTaskPaneTabs();
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    assert.equal(all.filter(taskPaneTabVisible).length, all.length);
+  });
+});
+
+test('reset clears the one key, restores all entries and the last-visible refusal writes nothing', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    const all = MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id);
+    for (const id of all.slice(0, -1)) {
+      assert.equal(setTaskPaneTabVisible(id, false), true, `${id} hides`);
+    }
+    assert.equal(all.filter(taskPaneTabVisible).length, 1);
+    const persisted = storage.entries.get(TASK_PANE_TABS_STORAGE_KEY);
+    const writes = storage.writes;
+    assert.equal(setTaskPaneTabVisible(all[all.length - 1], false), false, 'the last visible entry stays');
+    assert.equal(storage.writes, writes, 'the refusal writes nothing');
+    assert.equal(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY), persisted);
+    assert.equal(all.filter(taskPaneTabVisible).length, 1);
+
+    resetTaskPaneTabsState();
+    assert.equal(storage.entries.has(TASK_PANE_TABS_STORAGE_KEY), false, 'reset removes the preference key');
+    assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
+    assert.equal(all.filter(taskPaneTabVisible).length, all.length);
+  });
+});
+
+test('only hidden ids are persisted; open content and collapsed stay session-only', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    setOpenContent('parameters');
+    toggleCollapsed();
+    assert.equal(taskPaneUiSnapshot().collapsed, true);
+    assert.equal(storage.entries.size, 0, 'session presentation writes no storage');
+
+    setTaskPaneTabVisible('diagnostics', false);
+    const persisted = JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY));
+    assert.deepEqual(persisted, { version: 1, hidden: ['diagnostics'] });
+    assert.deepEqual(Object.keys(persisted).sort(), ['hidden', 'version']);
+
+    setOpenContent('fileinfo');
+    toggleCollapsed();
+    assert.equal(taskPaneUiSnapshot().collapsed, false);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 1,
+      hidden: ['diagnostics'],
+    });
+    assert.equal(storage.writes, 1, 'only the tab visibility change wrote the key');
+  });
 });
 
 test('the pane renders only visible entries and offers Customize from tabs and the drawer title', async () => {

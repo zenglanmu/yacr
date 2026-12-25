@@ -502,7 +502,7 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.match(
     component,
     /MECHANICAL_TASKPANE_ENTRIES\s*\.filter\(entry => taskPaneTabVisible\(entry\.id\)\)\s*\.map\(entry => \{/,
-    'the rail renders only the session-visible entries',
+    'the rail renders only the visible entries',
   );
   assert.ok(component.includes('<Icon name={entry.icon} size={18} />'));
   assert.ok(component.includes('onClick={() => onEntryClick(entry)}'));
