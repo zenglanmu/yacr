@@ -185,6 +185,11 @@ test('only an unhandled, cancelled-free, moved drag outside the rect names its r
     null,
     'non-finite coordinates never hide',
   );
+  assert.equal(
+    headsupDragOutId(dragSession({ toolbarRect: { ...RECT, right: Number.POSITIVE_INFINITY } })),
+    null,
+    'a non-finite toolbar rect never hides',
+  );
 
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
     assert.equal(isHeadsUpDragId(item.id), true, `${item.id} is a real row`);

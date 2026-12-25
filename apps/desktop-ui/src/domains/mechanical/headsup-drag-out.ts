@@ -62,21 +62,23 @@ export function headsupDragMoved(
   return start.x !== end.x || start.y !== end.y;
 }
 
+function isFinitePoint(point: HeadsUpPointer): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+function isFiniteRect(rect: HeadsUpToolbarRect): boolean {
+  return Number.isFinite(rect.left)
+    && Number.isFinite(rect.top)
+    && Number.isFinite(rect.right)
+    && Number.isFinite(rect.bottom);
+}
+
 /** Is `point` on or inside the closed rect? Non-finite inputs are outside. */
 export function headsupPointInRect(
   point: HeadsUpPointer,
   rect: HeadsUpToolbarRect,
 ): boolean {
-  if (
-    !Number.isFinite(point.x)
-    || !Number.isFinite(point.y)
-    || !Number.isFinite(rect.left)
-    || !Number.isFinite(rect.top)
-    || !Number.isFinite(rect.right)
-    || !Number.isFinite(rect.bottom)
-  ) {
-    return false;
-  }
+  if (!isFinitePoint(point) || !isFiniteRect(rect)) return false;
   return point.x >= rect.left && point.x <= rect.right
     && point.y >= rect.top && point.y <= rect.bottom;
 }
@@ -98,6 +100,7 @@ export function headsupDragOutId(session: HeadsUpDragOutSession): string | null 
   const point = session.point;
   const rect = session.toolbarRect;
   if (point === null || rect === null) return null;
+  if (!isFinitePoint(point) || !isFiniteRect(rect)) return null;
   if (headsupPointInRect(point, rect)) return null;
   return sourceId;
 }

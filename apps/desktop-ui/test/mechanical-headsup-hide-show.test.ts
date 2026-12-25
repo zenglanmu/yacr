@@ -163,9 +163,27 @@ test('Escape, outside presses, keyboard and focus stay with the shared ContextMe
   assert.ok(source.includes('<ContextMenu'));
   assert.ok(source.includes('anchor={hideShowAnchor}'));
   assert.ok(source.includes('onDismiss={() => setHideShowAnchor(null)}'));
-  assert.equal(source.includes('addEventListener('), false, 'the toolbar installs no dismissal listeners');
-  assert.equal(source.includes('onKeyDown'), false, 'the toolbar handles no menu keys');
-  assert.equal(source.includes("'Escape'"), false, 'Escape stays with the shared ContextMenu');
+  // The shared ContextMenu stays the only menu dismissal path. The toolbar's
+  // one allowed listener is the drag-out Escape cancellation; it installs no
+  // outside-press/pointer/click listener and handles no menu keys itself.
+  const listeners = [...source.matchAll(/addEventListener\('([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(listeners, ['keydown'], 'only the drag-out keydown cancel listener is installed');
+  assert.ok(
+    source.includes("window.addEventListener('keydown', onKeyDown, true);"),
+    'the drag-out Escape cancel listener is on window keydown',
+  );
+  assert.equal(/addEventListener\('(?:pointerdown|mousedown|click|contextmenu)/.test(source), false, 'no outside-press or click dismissal listener');
+  assert.equal(source.includes('document.addEventListener('), false, 'the toolbar installs no document dismissal listeners');
+  assert.equal(source.includes('onKeyDown={'), false, 'the toolbar handles no menu keys through a JSX handler');
+  assert.ok(
+    source.includes("if (event.key === 'Escape') dragCancelledRef.current = true;"),
+    'the drag-out Escape cancel listener exists',
+  );
+  assert.equal(
+    source.split("'Escape'").length - 1,
+    1,
+    'Escape is only the drag-out cancel check, not menu dismissal',
+  );
   const shared = await readModule(SHARED_MENU);
   assert.ok(shared.includes("key === 'Escape'"));
   assert.ok(shared.includes("document.addEventListener('pointerdown', onPointerDown, true)"));
