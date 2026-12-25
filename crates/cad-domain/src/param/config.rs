@@ -9,6 +9,8 @@
 //! * `suppressed` removes base sequences from the effective table;
 //! * `parent` names another configuration whose overrides/suppression are
 //!   applied first (child wins).
+//! * `description` is free-form metadata saved with the configuration; it never
+//!   affects evaluation, overrides, suppression or the active selection.
 //!
 //! Resolving the active configuration produces a plain [`ParamTable`], so the
 //! evaluator, the slot bindings and every caller keep using the same pure
@@ -48,12 +50,19 @@ pub const PARAM_CONFIG_ACTIVE: &str = "param.config_active";
 /// A configuration cannot be deleted while another configuration names it as
 /// its parent.
 pub const PARAM_CONFIG_HAS_CHILDREN: &str = "param.config_has_children";
+/// A configuration description is malformed: it carries a control character or
+/// exceeds the UTF-8 byte budget. Free-form metadata, never an evaluation input.
+pub const PARAM_CONFIG_DESCRIPTION: &str = "param.config_description";
+/// Most UTF-8 bytes a configuration description may occupy.
+pub const PARAM_MAX_CONFIG_DESCRIPTION_BYTES: usize = 256;
 
 /// One named configuration overlay.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParamConfig {
     pub name: String,
     pub parent: Option<String>,
+    /// Free-form description (missing/empty means "no description").
+    pub description: String,
     pub overrides: BTreeMap<ParamSeq, Expr>,
     pub suppressed: BTreeSet<ParamSeq>,
 }
@@ -65,6 +74,7 @@ impl ParamConfig {
         Ok(Self {
             name,
             parent: None,
+            description: String::new(),
             overrides: BTreeMap::new(),
             suppressed: BTreeSet::new(),
         })
@@ -75,6 +85,27 @@ impl ParamConfig {
         validate_name(&parent)?;
         self.parent = Some(parent);
         Ok(self)
+    }
+
+    /// Replace the stored description; surrounding whitespace is trimmed and an
+    /// empty text clears it.
+    ///
+    /// A description is metadata and never changes evaluation. A control
+    /// character (newline, tab, …) is refused before trimming, so a multi-line
+    /// value cannot slip in through surrounding whitespace; the trimmed UTF-8
+    /// byte length is capped at [`PARAM_MAX_CONFIG_DESCRIPTION_BYTES`]. Both
+    /// refusals carry [`PARAM_CONFIG_DESCRIPTION`].
+    pub fn set_description(&mut self, text: &str) -> Result<(), ParamError> {
+        if text.chars().any(char::is_control) {
+            return Err(ParamError::new(
+                PARAM_CONFIG_DESCRIPTION,
+                "a configuration description must not contain control characters",
+            ));
+        }
+        let trimmed = text.trim();
+        validate_description(trimmed)?;
+        self.description = trimmed.to_string();
+        Ok(())
     }
 
     pub fn set_override(&mut self, seq: ParamSeq, expr: Expr) -> Result<(), ParamError> {
@@ -91,6 +122,7 @@ impl ParamConfig {
     /// table-level check; this checks names and expression shapes).
     pub fn validate(&self, base: &ParamTable) -> Result<(), ParamError> {
         validate_name(&self.name)?;
+        validate_description(&self.description)?;
         if let Some(parent) = &self.parent {
             validate_name(parent)?;
         }
@@ -119,6 +151,26 @@ impl ParamConfig {
         }
         Ok(())
     }
+}
+
+fn validate_description(text: &str) -> Result<(), ParamError> {
+    if text.chars().any(char::is_control) {
+        return Err(ParamError::new(
+            PARAM_CONFIG_DESCRIPTION,
+            "a configuration description must not contain control characters",
+        ));
+    }
+    if text.len() > PARAM_MAX_CONFIG_DESCRIPTION_BYTES {
+        return Err(ParamError::new(
+            PARAM_CONFIG_DESCRIPTION,
+            format!(
+                "configuration description is {} bytes, over the \
+                 {PARAM_MAX_CONFIG_DESCRIPTION_BYTES}-byte budget",
+                text.len()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 fn validate_name(name: &str) -> Result<(), ParamError> {
@@ -166,6 +218,10 @@ impl ParamConfigTable {
 
     pub fn get(&self, name: &str) -> Option<&ParamConfig> {
         self.rows.get(name)
+    }
+
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut ParamConfig> {
+        self.rows.get_mut(name)
     }
 
     pub fn remove(&mut self, name: &str) -> Option<ParamConfig> {

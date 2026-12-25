@@ -117,6 +117,7 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
         configurations: vec![crate::param::ParamConfigRow {
             name: "mix".to_string(),
             parent: None,
+            description: "Wall thickness variant".to_string(),
             active: true,
             overrides: 1,
             suppressed: 0,
@@ -139,9 +140,26 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
     assert_eq!(value["rows"][0]["status"], "overridden");
     assert_eq!(value["rows"][0]["seq"], 1);
     assert_eq!(value["configurations"][0]["name"], "mix");
+    assert_eq!(
+        value["configurations"][0]["description"],
+        "Wall thickness variant"
+    );
     assert_eq!(value["configurations"][0]["active"], true);
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);
+
+    // An older host answer that predates the description field still decodes:
+    // a missing description is the empty string, never an error.
+    let mut legacy = serde_json::to_value(&answer).expect("serialize");
+    legacy["configurations"][0]
+        .as_object_mut()
+        .expect("configuration object")
+        .remove("description");
+    let decoded: HostReadAnswer = serde_json::from_value(legacy).expect("legacy decode");
+    let HostReadAnswer::ParamList(list) = decoded else {
+        panic!("a parameter-list answer must decode as a parameter list");
+    };
+    assert_eq!(list.configurations[0].description, "");
 }
 
 #[test]

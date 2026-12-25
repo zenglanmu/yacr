@@ -24,7 +24,7 @@
 //! { "kind": "paramList",
 //!   "active": "Small",           // null when the base table is in force
 //!   "configurations": [          // every named configuration, name order
-//!     { "name": "Small", "parent": null, "active": true,
+//!     { "name": "Small", "parent": null, "description": "", "active": true,
 //!       "overrides": 2, "suppressed": 1 }
 //!   ],
 //!   "rows": [
@@ -75,6 +75,10 @@ pub struct ParamConfigRow {
     pub name: String,
     /// The parent configuration this overlay extends, or `null`.
     pub parent: Option<String>,
+    /// The configuration's free-form description; empty when none was saved.
+    /// Defaulted on decode so an answer from an older host still parses.
+    #[serde(default)]
+    pub description: String,
     /// Whether this configuration is the one currently applied.
     pub active: bool,
     /// How many parameter slots this row's own overlay replaces.
@@ -109,6 +113,7 @@ impl ParamListResponse {
                 .map(|row| ParamConfigRow {
                     name: row.name,
                     parent: row.parent,
+                    description: row.description,
                     active: row.active,
                     overrides: row.overrides,
                     suppressed: row.suppressed,

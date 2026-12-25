@@ -204,6 +204,10 @@ pub(crate) const FORMAT_MINOR_DRAWING_REVISIONS: u32 = 80;
 /// is a sketch construction line/curve. Written only when true, so an ordinary
 /// document keeps its lower minor.
 pub(crate) const FORMAT_MINOR_CONSTRUCTION: u32 = 81;
+/// A configuration row in `tables/configurations.json` carries a non-empty
+/// `description` string. Written only when non-empty, so an ordinary document
+/// keeps its lower minor.
+pub(crate) const FORMAT_MINOR_CONFIG_DESCRIPTIONS: u32 = 82;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -242,6 +246,7 @@ const _: () = assert!(FORMAT_MINOR_MATE_ALIGNMENT + 1 == FORMAT_MINOR_CONCENTRIC
 const _: () = assert!(FORMAT_MINOR_CONCENTRIC_MATE + 1 == FORMAT_MINOR_TANGENT_MATE);
 const _: () = assert!(FORMAT_MINOR_TANGENT_MATE + 1 == FORMAT_MINOR_DRAWING_REVISIONS);
 const _: () = assert!(FORMAT_MINOR_DRAWING_REVISIONS + 1 == FORMAT_MINOR_CONSTRUCTION);
+const _: () = assert!(FORMAT_MINOR_CONSTRUCTION + 1 == FORMAT_MINOR_CONFIG_DESCRIPTIONS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -287,6 +292,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Configuration descriptions are the newest tier (82): a minor-81 reader
+    // refuses the unknown `description` row key instead of silently dropping the
+    // configuration's description. The writer omits the key when empty, so an
+    // ordinary document keeps its lower minor.
+    if snapshot.has_config_descriptions() {
+        return FORMAT_MINOR_CONFIG_DESCRIPTIONS;
+    }
     // Construction geometry is the newest tier (81): a minor-80 reader would
     // drop the unknown `render_attributes.construction` key and redraw the
     // entity as an ordinary profile edge, so refuse instead. The writer omits

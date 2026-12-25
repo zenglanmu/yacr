@@ -200,18 +200,27 @@ export function isTableExportArgument(argument: string): boolean {
 
 /**
  * `-PARAMETERS ?|LIST|NEW|SET|RENAME|DELETE|CONFIG|CONFIGNEW|CONFIGRENAME|
- * CONFIGDELETE …`: the command-line Parameter Manager's **shape** only.
+ * CONFIGDELETE|CONFIGDESC …`: the command-line Parameter Manager's **shape**
+ * only.
  *
  * The host grammar owns the names, kinds and expressions (`NEW <name> <kind>
  * <expr>`, `SET <target> <expr>`, `RENAME <target> <name>`, `DELETE <target>`,
  * `CONFIG [<name>]`, `CONFIGNEW <name> [PARENT <parent>]`,
- * `CONFIGRENAME <name> <new-name>`, `CONFIGDELETE <name>`), including every
- * `param.*` refusal. This predicate only refuses a line that cannot be one of
+ * `CONFIGRENAME <name> <new-name>`, `CONFIGDELETE <name>`,
+ * `CONFIGDESC <name> [<description...>]`), including every `param.*` refusal.
+ * A control character anywhere in the line is refused (the host's CONFIGDESC
+ * grammar refuses it too). This predicate only refuses a line that cannot be one of
  * those forms, so a malformed line is the shared `command.unsupported` refusal
  * before IPC rather than a fabricated command. Quoted names with spaces are
  * tokenised like the host's own `take_token`.
  */
 export function isDashParametersArgument(argument: string): boolean {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+  const leading = splitWord(argument);
+  if (leading === null) return false;
+  if (leading.word.toUpperCase() === 'CONFIGDESC') {
+    return isConfigDescriptionTail(leading.rest);
+  }
   const parts = splitQuotedTokens(argument);
   if (parts === null || parts.length === 0) return false;
   const option = parts[0].toUpperCase();
@@ -230,6 +239,23 @@ export function isDashParametersArgument(argument: string): boolean {
   if (option === 'CONFIGRENAME') return parts.length === 3;
   if (option === 'CONFIGDELETE') return parts.length === 2;
   return false;
+}
+
+/**
+ * `CONFIGDESC <name> [<description...>]`: one name token or one double-quoted
+ * name, then a free-form description tail.
+ *
+ * The description is the raw remainder (the host takes it verbatim), so its
+ * double quotes are literal and are not balanced like tokens.
+ */
+function isConfigDescriptionTail(rest: string): boolean {
+  const text = rest.trimStart();
+  if (text === '') return false;
+  if (text.startsWith('"')) {
+    const close = text.indexOf('"', 1);
+    return close > 1;
+  }
+  return true;
 }
 
 /**

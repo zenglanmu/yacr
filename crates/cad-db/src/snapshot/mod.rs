@@ -53,6 +53,7 @@ use cad_domain::{BundledKind, EntityId, Revision};
 use crate::scope::TableKind;
 
 mod bytes_equal;
+mod config_descriptions_tier;
 mod dim_style_tier;
 mod drawing_revisions_tier;
 mod has_bom_rollup;

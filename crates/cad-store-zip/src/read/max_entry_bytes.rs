@@ -2,13 +2,14 @@
 use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_MULTILINE, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONSTRUCTION,
-    FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3,
-    FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT,
-    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
-    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
+    FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
+    FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_FIELDS,
+    FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PLOT_DEVICE_STYLE,
+    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
+    FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_XREF_PATH_TYPE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -242,6 +243,23 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but a mate row uses the `tangent` kind \
                  that only minor {FORMAT_MINOR_TANGENT_MATE} models; refusing rather than \
                  silently keeping or dropping the tangent relation",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive carrying a configuration description came from a
+    // writer that stamped a higher minor than it understood. Accepting it would
+    // silently drop the description, so refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_CONFIG_DESCRIPTIONS
+        && snapshot.has_config_descriptions()
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a configuration row carries a \
+                 description in tables/configurations.json that only minor \
+                 {FORMAT_MINOR_CONFIG_DESCRIPTIONS} models; refusing rather than silently \
+                 dropping the configuration description",
                 manifest.format.minor
             ),
         ));

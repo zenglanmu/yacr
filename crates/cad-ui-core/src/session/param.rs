@@ -97,6 +97,10 @@ impl CadSession {
                 cad_app::CommandId::Param,
                 cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigDelete { name }),
             ),
+            DashParametersOps::ConfigDesc { name, description } => (
+                cad_app::CommandId::Param,
+                cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigDesc { name, description }),
+            ),
         };
         self.dispatch_typed_argument(DASH_PARAMETERS_SELECTOR, id, payload)
     }

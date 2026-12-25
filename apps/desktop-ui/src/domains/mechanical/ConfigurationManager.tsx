@@ -8,10 +8,13 @@
 //
 // The panel also writes the configuration table itself: `CONFIGNEW` (with an
 // optional parent chosen from the current rows), `CONFIGRENAME` and
-// `CONFIGDELETE`. Every write is one `-PARAMETERS …` line through the same
-// `cad_command` funnel and the rows are re-read from the host afterwards — never
-// patched locally. The host owns the refusals (an active configuration and one
-// with children cannot be deleted), and its reason is shown verbatim.
+// `CONFIGDELETE`, plus `CONFIGDESC` for the configuration's free-form
+// description (saved metadata, empty clears it). Every write is one
+// `-PARAMETERS …` line through the same `cad_command` funnel and the rows are
+// re-read from the host afterwards — never patched locally. The host owns the
+// refusals (an active configuration and one with children cannot be deleted; a
+// malformed description is `param.config_description`), and its reason is shown
+// verbatim.
 //
 // Honest boundaries: the active configuration is runtime state (it is not
 // persisted), and configuration-table edits are document data that the host
@@ -31,6 +34,7 @@ import { invoke } from '../../host/invoke.ts';
 import {
   PARAM_LIST_COMMAND,
   configActivationCommand,
+  configDescriptionCommand,
   createConfigCommand,
   deleteConfigCommand,
   parseParamListAnswer,
@@ -69,6 +73,10 @@ export function ConfigurationManagerBody() {
   const [draftParent, setDraftParent] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  // The description editor is one inline row like rename; the stored text is
+  // host data, so the value is only loaded for editing and re-read after save.
+  const [describing, setDescribing] = useState<string | null>(null);
+  const [descriptionValue, setDescriptionValue] = useState('');
   // Deleting a configuration is saved document data and is not undoable, so the
   // row asks for a second, explicit press before the write is sent.
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -185,12 +193,17 @@ export function ConfigurationManagerBody() {
    * Send one built line and re-read the host's table on admission.
    *
    * `null` means the panel could not build a line the typed grammar can carry
-   * (empty name, embedded quote), which is reported before any IPC. A rejection
-   * carries the host's verbatim reason (for example `param.config_active: …`).
+   * (empty name, embedded quote, a description control character), which is
+   * reported before any IPC under `invalidKey`. A rejection carries the host's
+   * verbatim reason (for example `param.config_active: …` or
+   * `param.config_description: …`).
    */
-  const send = async (command: string | null): Promise<boolean> => {
+  const send = async (
+    command: string | null,
+    invalidKey = 'configurations.invalid_name',
+  ): Promise<boolean> => {
     if (command === null) {
-      setError(t('configurations.invalid_name'));
+      setError(t(invalidKey));
       return false;
     }
     setError('');
@@ -231,6 +244,7 @@ export function ConfigurationManagerBody() {
   const beginRename = (name: string) => {
     setError('');
     setDeleting(null);
+    setDescribing(null);
     setRenaming(name);
     setRenameValue(name);
   };
@@ -244,10 +258,34 @@ export function ConfigurationManagerBody() {
     if (await send(renameConfigCommand(name, renameValue))) cancelRename();
   };
 
+  const beginDescription = (name: string, description: string) => {
+    setError('');
+    setDeleting(null);
+    setRenaming(null);
+    setDescribing(name);
+    setDescriptionValue(description);
+  };
+
+  const cancelDescription = () => {
+    setDescribing(null);
+    setDescriptionValue('');
+  };
+
+  const commitDescription = async (name: string) => {
+    // An empty value clears the description; the host grammar owns that rule.
+    if (await send(
+      configDescriptionCommand(name, descriptionValue),
+      'configurations.invalid_description',
+    )) {
+      cancelDescription();
+    }
+  };
+
   const remove = async (name: string) => {
     if (await send(deleteConfigCommand(name))) {
       setDeleting(null);
       if (renaming === name) cancelRename();
+      if (describing === name) cancelDescription();
     }
   };
 
@@ -258,6 +296,40 @@ export function ConfigurationManagerBody() {
     index: number | null,
   ) => {
     const isActive = config === null ? active === null : active === config.name;
+    if (config !== null && describing === config.name) {
+      return (
+        <li key={config.name} className="configuration-manager__row is-editing">
+          <input
+            className="configuration-manager__rename"
+            type="text"
+            autoFocus
+            aria-label={t('configurations.edit_description')}
+            placeholder={t('configurations.description_placeholder')}
+            value={descriptionValue}
+            onChange={event => setDescriptionValue(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void commitDescription(config.name);
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelDescription();
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            onClick={() => void commitDescription(config.name)}
+          >
+            {t('configurations.save')}
+          </button>
+          <button type="button" className="assembly-mates__apply-button" onClick={cancelDescription}>
+            {t('configurations.cancel')}
+          </button>
+        </li>
+      );
+    }
     if (config !== null && renaming === config.name) {
       return (
         <li key={config.name} className="configuration-manager__row is-editing">
@@ -362,6 +434,15 @@ export function ConfigurationManagerBody() {
               {t('configurations.counts', { overrides: config.overrides, suppressed: config.suppressed })}
             </span>
           ) : null}
+          {config?.description ? (
+            <span
+              className="configuration-manager__description"
+              title={config.description}
+              aria-label={`${t('configurations.description')}: ${config.description}`}
+            >
+              {config.description}
+            </span>
+          ) : null}
         </button>
         {manualMode && config !== null && index !== null ? (
           <>
@@ -414,6 +495,15 @@ export function ConfigurationManagerBody() {
               <button
                 type="button"
                 className="configuration-manager__action"
+                title={t('configurations.edit_description')}
+                aria-label={t('configurations.edit_description')}
+                onClick={() => beginDescription(config.name, config.description)}
+              >
+                <Icon name="pencil" size={12} />
+              </button>
+              <button
+                type="button"
+                className="configuration-manager__action"
                 title={t('configurations.rename')}
                 aria-label={t('configurations.rename')}
                 onClick={() => beginRename(config.name)}
@@ -425,7 +515,7 @@ export function ConfigurationManagerBody() {
                 className="configuration-manager__action"
                 title={t('configurations.delete')}
                 aria-label={t('configurations.delete')}
-                onClick={() => { setDeleting(config.name); setRenaming(null); }}
+                onClick={() => { setDeleting(config.name); setRenaming(null); setDescribing(null); }}
               >
                 <Icon name="trash" size={12} />
               </button>

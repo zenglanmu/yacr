@@ -33,7 +33,8 @@ impl Application {
             }
             crate::command_payload::ParamOp::ConfigCreate { .. }
             | crate::command_payload::ParamOp::ConfigRename { .. }
-            | crate::command_payload::ParamOp::ConfigDelete { .. } => {
+            | crate::command_payload::ParamOp::ConfigDelete { .. }
+            | crate::command_payload::ParamOp::ConfigDesc { .. } => {
                 return self.param_config_edit(document_id, drawing, op);
             }
             _ => {}
@@ -180,14 +181,15 @@ impl Application {
             point_report: None,
         })
     }
-    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE`: stored configuration-table
-    /// edits.
+    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE|CONFIGDESC`: stored
+    /// configuration-table edits.
     ///
     /// The caller builds the next table from the current one; the database's
     /// [`DrawingDatabase::apply_param_config_table`] validates the whole table
     /// and the selection before anything mutates. No derived geometry changes
-    /// because create/rename/non-active delete never change the effective table,
-    /// so the `ChangeSet` marks only `TableKind::Configurations`.
+    /// because create/rename/non-active delete/description edits never change
+    /// the effective table, so the `ChangeSet` marks only
+    /// `TableKind::Configurations`.
     ///
     /// **Not undoable.** There is no configuration-table history patch type yet,
     /// so the candidate is published directly and no history step is pushed, the
@@ -243,6 +245,15 @@ impl Application {
                     )));
                 }
                 next.remove(name);
+            }
+            crate::command_payload::ParamOp::ConfigDesc { name, description } => {
+                let config = next.get_mut(name).ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    ))
+                })?;
+                config.set_description(description).map_err(to_cad)?;
             }
             _ => {
                 return Err(CadError::Invariant(
@@ -370,6 +381,7 @@ impl crate::command_payload::ParamOp {
             Self::ConfigCreate { .. } => "configcreate",
             Self::ConfigRename { .. } => "configrename",
             Self::ConfigDelete { .. } => "configdelete",
+            Self::ConfigDesc { .. } => "configdesc",
             Self::Delete { .. } => "delete",
             Self::Rename { .. } => "rename",
             Self::Bind { .. } => "bind",
@@ -445,7 +457,10 @@ impl crate::command_payload::ParamOp {
                     "a configuration op is handled before the patch planner".into(),
                 ));
             }
-            Self::ConfigCreate { .. } | Self::ConfigRename { .. } | Self::ConfigDelete { .. } => {
+            Self::ConfigCreate { .. }
+            | Self::ConfigRename { .. }
+            | Self::ConfigDelete { .. }
+            | Self::ConfigDesc { .. } => {
                 return Err(CadError::Invariant(
                     "a configuration-table op is handled before the patch planner".into(),
                 ));

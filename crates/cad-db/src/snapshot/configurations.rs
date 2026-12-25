@@ -16,9 +16,12 @@
 //!   (`"01"`, `"0"`, `"+1"` and `"1.0"` are refused) and each value is the
 //!   parameter expression codec (`snapshot/parameters.rs`);
 //! * `suppressed` — required array of integer sequences `>= 1`, unique.
+//! * `description` — optional string (the configuration's free-form description);
+//!   omitted when empty, missing = `""`. A non-string, a control character or a
+//!   value over the domain byte budget is refused (`param.config_description`).
 //!
-//! Every key is required, an extra key is refused and duplicate configuration
-//! names are refused. The table is validated against the **base parameter
+//! Every key but `description` is required, an extra key is refused and duplicate
+//! configuration names are refused. The table is validated against the **base parameter
 //! table** (`ParamConfigTable::validate`: unknown parent, parent cycle, override
 //! of a missing sequence), and the row/encoded budgets use the parameter
 //! vocabulary (`param.budget_exceeded`), never the BIM one.
@@ -127,7 +130,7 @@ fn encode_config(config: &ParamConfig) -> Value {
         .iter()
         .map(|seq| Value::from(seq.0))
         .collect();
-    object(vec![
+    let mut entries = vec![
         ("name", Value::from(config.name.as_str())),
         (
             "parent",
@@ -135,7 +138,13 @@ fn encode_config(config: &ParamConfig) -> Value {
         ),
         ("overrides", Value::Object(overrides)),
         ("suppressed", Value::Array(suppressed)),
-    ])
+    ];
+    // Empty is the absent state: an ordinary document never pays the minor-82
+    // tier for a description it does not have.
+    if !config.description.is_empty() {
+        entries.push(("description", Value::from(config.description.as_str())));
+    }
+    object(entries)
 }
 
 /// Decode one configuration row strictly.
@@ -147,11 +156,19 @@ fn decode_config(value: &Value, context: String) -> Result<ParamConfig, Snapshot
         Value::String(parent) => Some(parent),
         _ => return Err(reader.error("parent: expected a string or null")),
     };
+    let description = match reader.opt_take("description") {
+        None => String::new(),
+        Some(Value::String(text)) => text,
+        Some(_) => return Err(reader.error("description: expected a string")),
+    };
     let overrides = reader.take("overrides")?;
     let suppressed = reader.take("suppressed")?;
     reader.finish()?;
 
     let mut config = ParamConfig::new(name).map_err(|error| param_error(&context, error))?;
+    config
+        .set_description(&description)
+        .map_err(|error| param_error(&format!("{context}.description"), error))?;
     if let Some(parent) = parent {
         config = config
             .with_parent(parent)

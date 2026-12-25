@@ -13,6 +13,7 @@ import {
   PARAMETERS_CLOSE_COMMAND,
   PARAMETERS_COMMAND,
   configActivationCommand,
+  configDescriptionCommand,
   createConfigCommand,
   createParamCommand,
   deleteConfigCommand,
@@ -209,6 +210,36 @@ test('the configuration builders spell CONFIGNEW/CONFIGRENAME/CONFIGDELETE exact
   assert.equal(deleteConfigCommand('bad"name'), null);
 });
 
+test('the configuration description builder spells CONFIGDESC and refuses control characters', () => {
+  assert.equal(
+    configDescriptionCommand('Thin', 'Wall thickness variant'),
+    '-PARAMETERS CONFIGDESC Thin Wall thickness variant',
+  );
+  assert.equal(
+    configDescriptionCommand('  Thin  ', '  Wall thickness variant  '),
+    '-PARAMETERS CONFIGDESC Thin Wall thickness variant',
+  );
+  assert.equal(
+    configDescriptionCommand('My config', 'A note'),
+    '-PARAMETERS CONFIGDESC "My config" A note',
+  );
+  // An empty or whitespace-only description is the clear form (name only).
+  assert.equal(configDescriptionCommand('Thin', ''), '-PARAMETERS CONFIGDESC Thin');
+  assert.equal(configDescriptionCommand('Thin', '   '), '-PARAMETERS CONFIGDESC Thin');
+  // The description is the raw tail: double quotes inside it are literal text.
+  assert.equal(
+    configDescriptionCommand('Thin', 'say "hi"'),
+    '-PARAMETERS CONFIGDESC Thin say "hi"',
+  );
+  // Unbuildable names and any control character refuse the line locally.
+  assert.equal(configDescriptionCommand('', 'note'), null);
+  assert.equal(configDescriptionCommand('   ', 'note'), null);
+  assert.equal(configDescriptionCommand('bad"name', 'note'), null);
+  assert.equal(configDescriptionCommand('Thin', 'two\nlines'), null);
+  assert.equal(configDescriptionCommand('Thin', 'tab\there'), null);
+  assert.equal(configDescriptionCommand('bad\tname', 'note'), null);
+});
+
 test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIG'), true);
   assert.equal(isDashParametersArgument('CONFIG Thin'), true);
@@ -216,6 +247,10 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIGNEW "My config" PARENT Base'), true);
   assert.equal(isDashParametersArgument('CONFIGRENAME Thin Wide'), true);
   assert.equal(isDashParametersArgument('CONFIGDELETE Thin'), true);
+  assert.equal(isDashParametersArgument('CONFIGDESC Thin'), true);
+  assert.equal(isDashParametersArgument('CONFIGDESC Thin Wall thickness variant'), true);
+  assert.equal(isDashParametersArgument('configdesc "Wide wall" a note'), true);
+  assert.equal(isDashParametersArgument('CONFIGDESC "Wide wall"'), true);
   // Malformed shapes are refused before IPC.
   assert.equal(isDashParametersArgument('CONFIGNEW'), false);
   assert.equal(isDashParametersArgument('CONFIGNEW Thin Base'), false);
@@ -223,6 +258,27 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIGRENAME Thin'), false);
   assert.equal(isDashParametersArgument('CONFIGDELETE'), false);
   assert.equal(isDashParametersArgument('CONFIGDELETE Thin Extra'), false);
+  assert.equal(isDashParametersArgument('CONFIGDESC'), false);
+  assert.equal(isDashParametersArgument('CONFIGDESC ""'), false);
+  assert.equal(isDashParametersArgument('CONFIGDESC "" note'), false);
+  assert.equal(isDashParametersArgument('CONFIGDESC "unterminated'), false);
+  assert.equal(isDashParametersArgument('CONFIGDESC Thin two\nlines'), false);
+});
+
+test('the configuration rows carry the description and old or malformed values default to empty', () => {
+  const answer = parseParamListAnswer({
+    configurations: [
+      { name: 'Thin', parent: null, active: false, overrides: 0, suppressed: 0, description: 'Wall variant' },
+      { name: 'Plain', parent: null, active: false, overrides: 0, suppressed: 0 },
+      { name: 'Odd', parent: null, active: false, overrides: 0, suppressed: 0, description: 7 },
+    ],
+    rows: [],
+    total: 0,
+  });
+  assert.deepEqual(
+    answer.configurations.map(row => [row.name, row.description]),
+    [['Thin', 'Wall variant'], ['Plain', ''], ['Odd', '']],
+  );
 });
 
 test('the two chrome words are exact bare matches', () => {

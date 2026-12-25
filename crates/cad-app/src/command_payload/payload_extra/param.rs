@@ -10,10 +10,10 @@
 ///
 /// One command performs exactly one op. [`ParamOp::Config`] is a runtime
 /// evaluation mode with no configuration-selection patch type, and
-/// [`ParamOp::ConfigCreate`]/[`ParamOp::ConfigRename`]/[`ParamOp::ConfigDelete`]
-/// are stored table edits with no configuration-table history patch type yet, so
-/// those four record no undo step. Every other op is one transaction and one undo
-/// step.
+/// [`ParamOp::ConfigCreate`], [`ParamOp::ConfigRename`], [`ParamOp::ConfigDelete`]
+/// and [`ParamOp::ConfigDesc`] are stored table edits with no
+/// configuration-table history patch type yet, so those five record no undo
+/// step. Every other op is one transaction and one undo step.
 ///
 /// [`ParamOp::SetValue`] is the table-level value/expression write: it replaces
 /// one row's expression and lets the merged write path re-derive every bound
@@ -71,6 +71,13 @@ pub enum ParamOp {
     /// and the active selection (`param.config_active`). A stored table edit with
     /// no undo step, like [`ParamOp::ConfigCreate`].
     ConfigDelete { name: String },
+    /// Set one stored configuration's description; an empty text clears it.
+    ///
+    /// The name must exist (`param.unknown_config`); the domain validates the
+    /// description (`param.config_description`). The active configuration may be
+    /// described too: a description is metadata and changes no derived geometry.
+    /// A stored table edit with no undo step, like [`ParamOp::ConfigCreate`].
+    ConfigDesc { name: String, description: String },
     /// Remove a row that no binding and no other expression references.
     Delete { seq: cad_domain::param::ParamSeq },
     /// Change a row's name; references address the sequence, so they keep working.

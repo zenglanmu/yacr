@@ -379,7 +379,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// minor. A pre-81 reader refuses the unknown attribute key (and the read gate
 /// refuses a lower-minor archive that carries it) instead of silently turning
 /// a construction edge into a profile edge.
-pub const FORMAT_MINOR: u32 = 81;
+///
+/// `82` adds the per-configuration description
+/// (`description` in `tables/configurations.json`): free-form metadata saved
+/// with the configuration. The tier is raised only when a row actually carries
+/// a non-empty description; the writer omits the key otherwise, so an ordinary
+/// document keeps its lower minor. A pre-82 reader refuses the unknown row key
+/// (and the read gate refuses a lower-minor archive that carries it) instead of
+/// silently dropping the description.
+pub const FORMAT_MINOR: u32 = 82;
 
 /// Stable failure markers.
 ///

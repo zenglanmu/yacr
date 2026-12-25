@@ -436,3 +436,92 @@ fn a_configuration_naming_a_missing_base_row_is_refused_on_encode() {
         error.detail
     );
 }
+
+// -------------------------------------------------------- description ---
+
+fn described_row(name: &str, description: &str) -> Value {
+    let mut row = config_row(name, Value::Null, json!({}), json!([]));
+    row["description"] = Value::from(description);
+    row
+}
+
+#[test]
+fn a_configuration_description_round_trips_and_empty_omits_the_key() {
+    let base = base_table();
+    let decoded = configurations::decode_configurations(
+        &table_with(vec![described_row("thin", "Wall thickness variant")]),
+        &base,
+    )
+    .expect("decode");
+    assert_eq!(
+        decoded.get("thin").expect("thin").description,
+        "Wall thickness variant"
+    );
+    let encoded =
+        configurations::encode_configurations(&db_with(base.clone(), decoded)).expect("encode");
+    assert_eq!(
+        encoded[0]["description"],
+        Value::from("Wall thickness variant")
+    );
+
+    // A row without the key decodes as the empty description and is written
+    // without the key, so an ordinary document never pays the minor-82 tier.
+    let plain = configurations::decode_configurations(
+        &table_with(vec![config_row("thin", Value::Null, json!({}), json!([]))]),
+        &base,
+    )
+    .expect("decode");
+    assert_eq!(plain.get("thin").expect("thin").description, "");
+    let encoded = configurations::encode_configurations(&db_with(base, plain)).expect("encode");
+    assert!(encoded[0].get("description").is_none());
+}
+
+#[test]
+fn a_malformed_configuration_description_is_refused() {
+    let mut wrong_type = config_row("thin", Value::Null, json!({}), json!([]));
+    wrong_type["description"] = json!(7);
+    let error = decode_error(vec![wrong_type]);
+    assert!(
+        error.detail.contains("description: expected a string"),
+        "{}",
+        error.detail
+    );
+
+    let mut control = config_row("thin", Value::Null, json!({}), json!([]));
+    control["description"] = json!("line\nbreak");
+    let error = decode_error(vec![control]);
+    assert!(
+        error
+            .detail
+            .contains(cad_domain::param::PARAM_CONFIG_DESCRIPTION),
+        "{}",
+        error.detail
+    );
+
+    let over = "x".repeat(cad_domain::param::PARAM_MAX_CONFIG_DESCRIPTION_BYTES + 1);
+    let error = decode_error(vec![described_row("thin", &over)]);
+    assert!(
+        error
+            .detail
+            .contains(cad_domain::param::PARAM_CONFIG_DESCRIPTION),
+        "{}",
+        error.detail
+    );
+}
+
+#[test]
+fn the_writer_refuses_a_configuration_description_the_domain_rejects() {
+    let mut config = ParamConfig::new("thin").expect("config");
+    config.description = "bad\nvalue".to_string();
+    let mut db = db_with(base_table(), ParamConfigTable::new());
+    db.param_configs.insert(config).expect("config");
+    let error = configurations::encode_configurations(&db)
+        .expect_err("the writer must refuse a malformed description");
+    assert!(
+        error
+            .detail
+            .contains(cad_domain::param::PARAM_CONFIG_DESCRIPTION),
+        "{}",
+        error.detail
+    );
+}

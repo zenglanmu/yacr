@@ -428,7 +428,97 @@ pub(crate) fn the_configuration_management_grammar_refuses_missing_and_extra_ope
 pub(crate) fn the_unknown_option_reason_lists_the_configuration_forms() {
     let reason = invalid_dash_parameters_argument_reason("FROB wall");
     assert!(reason.contains("unsupported CAD command"), "{reason}");
-    for form in ["CONFIGNEW", "CONFIGRENAME", "CONFIGDELETE"] {
+    for form in ["CONFIGNEW", "CONFIGRENAME", "CONFIGDELETE", "CONFIGDESC"] {
         assert!(reason.contains(form), "{form} missing from {reason}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// `-PARAMETERS CONFIGDESC` (stored description metadata).
+// ---------------------------------------------------------------------------
+#[test]
+pub(crate) fn the_configuration_description_grammar_takes_name_and_free_description() {
+    assert_eq!(
+        parse_dash_parameters_argument("CONFIGDESC wall", names).expect("clear"),
+        DashParametersOps::ConfigDesc {
+            name: "wall".into(),
+            description: String::new(),
+        }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument(
+            "configdesc \"Wide wall\"   Wall thickness variant  ",
+            names
+        )
+        .expect("quoted name with a description"),
+        DashParametersOps::ConfigDesc {
+            name: "Wide wall".into(),
+            description: "Wall thickness variant".into(),
+        }
+    );
+    assert_eq!(
+        parse_dash_parameters_argument("CONFIGDESC wall note with spaces", names)
+            .expect("bare name, description tail"),
+        DashParametersOps::ConfigDesc {
+            name: "wall".into(),
+            description: "note with spaces".into(),
+        }
+    );
+}
+
+#[test]
+pub(crate) fn the_configuration_description_grammar_refuses_bad_names_and_control_characters() {
+    for refused in [
+        "CONFIGDESC",
+        "CONFIGDESC \"\"",
+        "CONFIGDESC \"\" note",
+        "CONFIGDESC \"unterminated",
+        "CONFIGDESC wall two\nlines",
+        "CONFIGDESC wall tab\there",
+    ] {
+        assert!(
+            parse_dash_parameters_argument(refused, names).is_err(),
+            "{refused:?} must be refused"
+        );
+    }
+}
+
+#[test]
+pub(crate) fn the_typed_configdesc_line_sets_and_clears_a_description() {
+    let session = param_session();
+    session
+        .command("-PARAMETERS CONFIGDESC mix \"Wall thickness variant\"")
+        .expect("the description write is admitted");
+    let list = session.param_list().expect("list");
+    assert_eq!(list.configurations[0].description, "Wall thickness variant");
+    assert!(
+        list.configurations[0].active,
+        "metadata never changes the active mode"
+    );
+    assert_eq!(list.configurations[0].overrides, 1);
+    assert_eq!(list.configurations[0].suppressed, 1);
+
+    session
+        .command("-PARAMETERS CONFIGDESC mix")
+        .expect("an empty description clears it");
+    assert_eq!(
+        session.param_list().expect("list").configurations[0].description,
+        ""
+    );
+
+    let refused = session
+        .command("-PARAMETERS CONFIGDESC missing note")
+        .expect_err("an unknown configuration is refused");
+    assert!(refused.contains("param.unknown_config"), "{refused}");
+
+    let over = "x".repeat(257);
+    let refused = session
+        .command(&format!("-PARAMETERS CONFIGDESC mix {over}"))
+        .expect_err("an over-budget description is refused by the domain");
+    assert!(refused.contains("param.config_description"), "{refused}");
+    assert_eq!(
+        session.param_list().expect("list").configurations[0].description,
+        "",
+        "a refused description writes nothing"
+    );
 }

@@ -59,6 +59,7 @@ fn param_database(activate_mix: bool) -> DrawingDatabase {
     builder.set_parameters(table).expect("parameters");
     let mut configs = ParamConfigTable::new();
     let mut mix = ParamConfig::new("mix").expect("name");
+    mix.set_description("Thin variant").expect("description");
     mix.set_override(ParamSeq(1), Expr::Num(5.0))
         .expect("override");
     mix.suppress(ParamSeq(3));
@@ -139,6 +140,7 @@ fn the_base_table_lists_every_row_as_inherited() {
     assert!(!list.configurations[0].active);
     assert_eq!(list.configurations[0].overrides, 1);
     assert_eq!(list.configurations[0].suppressed, 1);
+    assert_eq!(list.configurations[0].description, "Thin variant");
 }
 
 #[test]

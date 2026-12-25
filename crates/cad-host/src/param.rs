@@ -45,6 +45,8 @@ pub struct ParamConfigRow {
     pub name: String,
     /// The parent configuration this overlay extends, if any.
     pub parent: Option<String>,
+    /// The configuration's free-form description (empty when none was saved).
+    pub description: String,
     /// Whether this configuration is the one currently applied.
     pub active: bool,
     /// How many parameter slots this row's own overlay replaces.
@@ -87,6 +89,7 @@ impl HostCore {
             .map(|config| ParamConfigRow {
                 name: config.name.clone(),
                 parent: config.parent.clone(),
+                description: config.description.clone(),
                 active: active == Some(config.name.as_str()),
                 overrides: config.overrides.len(),
                 suppressed: config.suppressed.len(),

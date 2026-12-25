@@ -24,8 +24,8 @@
 //
 // ```jsonc
 // { "active": "Small" | null,
-//   "configurations": [{ "name": "Small", "parent": null, "active": true,
-//                        "overrides": 2, "suppressed": 1 }],
+//   "configurations": [{ "name": "Small", "parent": null, "description": "",
+//                        "active": true, "overrides": 2, "suppressed": 1 }],
 //   "rows": [{ "seq": 1, "name": "r", "kind": "length", "unit": "mm",
 //              "value": 5.0, "status": "overridden" }],
 //   "total": 1 }
@@ -74,6 +74,8 @@ export interface ParamConfigRow {
   readonly name: string;
   /** The parent configuration this overlay extends, or `null`. */
   readonly parent: string | null;
+  /** The configuration's free-form description; `''` when none was saved. */
+  readonly description: string;
   /** Whether this configuration is the one currently applied. */
   readonly active: boolean;
   /** How many slots this row's own overlay replaces. */
@@ -136,6 +138,28 @@ export function renameConfigCommand(name: string, next: string): string | null {
 export function deleteConfigCommand(name: string): string | null {
   const target = paramTargetToken(name.trim());
   return target === null ? null : `${DASH_PARAMETERS_COMMAND} CONFIGDELETE ${target}`;
+}
+
+/** ASCII/C1 control characters, including newline and tab. */
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+
+/**
+ * One `-PARAMETERS CONFIGDESC <name> [<description...>]` line, or `null`.
+ *
+ * The name follows the configuration builders' quoting rule (trimmed; a quote
+ * or newline refuses the line). The description is trimmed; an empty text means
+ * "clear" and emits the name-only form. A control character in the name or the
+ * description refuses the line (the typed grammar has no escape for it). The
+ * description is the raw tail, so double quotes inside it are literal text.
+ */
+export function configDescriptionCommand(name: string, description: string): string | null {
+  if (CONTROL_CHARACTER.test(name) || CONTROL_CHARACTER.test(description)) return null;
+  const target = paramTargetToken(name.trim());
+  if (target === null) return null;
+  const text = description.trim();
+  return text === ''
+    ? `${DASH_PARAMETERS_COMMAND} CONFIGDESC ${target}`
+    : `${DASH_PARAMETERS_COMMAND} CONFIGDESC ${target} ${text}`;
 }
 
 /** Whether typed text is the bare `PARAMETERS` selector (`parameters` included). */
@@ -209,6 +233,7 @@ export function parseParamListAnswer(answer: unknown): ParamListAnswer {
     configurations.push({
       name,
       parent: typeof fields.parent === 'string' && fields.parent !== '' ? fields.parent : null,
+      description: typeof fields.description === 'string' ? fields.description : '',
       active: fields.active === true,
       overrides: countOf(fields.overrides),
       suppressed: countOf(fields.suppressed),

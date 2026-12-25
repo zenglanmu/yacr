@@ -17,6 +17,7 @@
 //! -PARAMETERS CONFIGNEW <name> [PARENT <parent>]  add an empty configuration
 //! -PARAMETERS CONFIGRENAME <name> <new-name>      rename a stored configuration
 //! -PARAMETERS CONFIGDELETE <name>                 delete a childless, inactive one
+//! -PARAMETERS CONFIGDESC <name> [<description...>] set/clear a configuration's description
 //! ```
 //!
 //! * `<name>` is one token; a name with spaces is quoted (`"My width"`). Names
@@ -34,10 +35,12 @@
 //!   but are not admitted on this typed line: a function name is refused as an
 //!   unknown parameter by name.
 //!
-//! Every form performs exactly one `PARAM` op, so one command is one transaction,
-//! one revision and one undo step. Nothing is defaulted: a missing operand, an
-//! unknown keyword, an empty target or an unparsable expression is a stable
-//! refusal and writes nothing.
+//! Every form performs exactly one `PARAM` op. Parameter-table edits are one
+//! transaction/revision/undo step; configuration-table edits (`CONFIGNEW`,
+//! `CONFIGRENAME`, `CONFIGDELETE`, `CONFIGDESC`) are stored metadata with one
+//! revision and no undo step (no configuration-table history patch type exists).
+//! Nothing is defaulted: a missing operand, an unknown keyword, an empty target
+//! or an unparsable expression is a stable refusal and writes nothing.
 //!
 //! The grammar is split from `session/point_style.rs` (the argument dispatch)
 //! because it is a pure parser here and a session read there; every SQL-free

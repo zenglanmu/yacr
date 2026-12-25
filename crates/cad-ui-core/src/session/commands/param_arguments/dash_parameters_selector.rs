@@ -49,6 +49,10 @@ pub enum DashParametersOps {
     ConfigRename { name: String, next: String },
     /// `CONFIGDELETE <name>`: remove one stored configuration.
     ConfigDelete { name: String },
+    /// `CONFIGDESC <name> [<description...>]`: set (or clear, with no
+    /// description) one stored configuration's free-form description. Stored
+    /// metadata, not a runtime mode.
+    ConfigDesc { name: String, description: String },
 }
 /// A refusal carrying one stable `param.*` marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,7 +98,7 @@ pub fn parse_dash_parameters_argument(
     if text.is_empty() {
         return Err(ParamArgumentError::invalid(
             "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE, CONFIG, \
-             CONFIGNEW, CONFIGRENAME or CONFIGDELETE",
+             CONFIGNEW, CONFIGRENAME, CONFIGDELETE or CONFIGDESC",
         ));
     }
     let (keyword, rest) = take_token(text)
@@ -158,6 +162,7 @@ pub fn parse_dash_parameters_argument(
             name: Some(take_name(rest)?),
         }),
         "CONFIGNEW" => parse_config_create(rest),
+        "CONFIGDESC" => parse_config_description(rest),
         "CONFIGRENAME" => {
             let (name, rest) = take_token(rest).ok_or_else(|| {
                 ParamArgumentError::invalid("CONFIGRENAME needs a name and a new name")
@@ -196,7 +201,7 @@ pub fn parse_dash_parameters_argument(
         }
         other => Err(ParamArgumentError::invalid(format!(
             "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE, CONFIG, \
-             CONFIGNEW, CONFIGRENAME or CONFIGDELETE)"
+             CONFIGNEW, CONFIGRENAME, CONFIGDELETE or CONFIGDESC)"
         ))),
     }
 }
@@ -226,14 +231,65 @@ fn parse_config_create(rest: &str) -> Result<DashParametersOps, ParamArgumentErr
         parent: Some(parent),
     })
 }
+/// `CONFIGDESC <name> [<description...>]`.
+///
+/// The name is one bare token or one double-quoted token; everything after it
+/// (trimmed) is the description, so the text may contain spaces. An empty
+/// description clears the stored value. A control character is a grammar
+/// refusal, matching the domain's own `param.config_description` rule (the
+/// domain still owns the byte budget and the unknown-name refusal).
+fn parse_config_description(rest: &str) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, tail) = take_config_name(rest)?;
+    if name.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGDESC name must not contain control characters",
+        ));
+    }
+    let description = tail.trim();
+    if description.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGDESC description must not contain control characters",
+        ));
+    }
+    Ok(DashParametersOps::ConfigDesc {
+        name,
+        description: description.to_string(),
+    })
+}
+/// One `CONFIGDESC` name: a bare token or a double-quoted token, plus the
+/// remainder (the description tail).
+///
+/// Unlike [`take_name`] (whose name is the whole remainder), text after the
+/// name is the description rather than a refusal.
+fn take_config_name(text: &str) -> Result<(String, &str), ParamArgumentError> {
+    let trimmed = text.trim_start();
+    if trimmed.is_empty() {
+        return Err(ParamArgumentError::invalid("CONFIGDESC needs a name"));
+    }
+    if trimmed.starts_with('"') {
+        let (name, tail) = take_token(trimmed).ok_or_else(|| {
+            ParamArgumentError::invalid("CONFIGDESC has an unterminated quoted name")
+        })?;
+        if name.is_empty() {
+            return Err(ParamArgumentError::invalid(
+                "CONFIGDESC needs a non-empty configuration name",
+            ));
+        }
+        return Ok((name, tail));
+    }
+    let (name, tail) = take_token(trimmed)
+        .ok_or_else(|| ParamArgumentError::invalid("CONFIGDESC needs a name"))?;
+    Ok((name, tail))
+}
 /// The stable refusal for a `-PARAMETERS` argument outside the grammar.
 pub fn invalid_dash_parameters_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (-PARAMETERS takes ?/LIST or one option: \
          NEW <name> <length|number|angle> <expr>, SET <target> <expr>, RENAME <target> <name>, \
          DELETE <target>, CONFIG [<name>], CONFIGNEW <name> [PARENT <parent>], \
-         CONFIGRENAME <name> <new-name> or CONFIGDELETE <name>; <target> is an exact name or a \
-         sequence and <expr> is a number or an arithmetic expression over parameter names)",
+         CONFIGRENAME <name> <new-name>, CONFIGDELETE <name> or CONFIGDESC <name> \
+         [<description...>]; <target> is an exact name or a sequence and <expr> is a number or \
+         an arithmetic expression over parameter names)",
         text.trim()
     )
 }

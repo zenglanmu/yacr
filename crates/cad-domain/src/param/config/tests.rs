@@ -251,3 +251,53 @@ fn an_override_must_still_match_the_base_kind() {
     let error = resolve_active(&base, &configs, Some("wrong")).unwrap_err();
     assert_eq!(error.code(), super::super::PARAM_UNIT_MISMATCH);
 }
+
+#[test]
+fn a_description_is_trimmed_and_an_empty_text_clears_it() {
+    let mut thin = config("thin");
+    assert_eq!(
+        thin.description, "",
+        "a new configuration has no description"
+    );
+    thin.set_description("  Wall thickness variant  ").unwrap();
+    assert_eq!(thin.description, "Wall thickness variant");
+    thin.set_description("   ").unwrap();
+    assert_eq!(
+        thin.description, "",
+        "whitespace-only clears the description"
+    );
+}
+
+#[test]
+fn a_description_with_a_control_character_or_over_budget_is_refused() {
+    let mut thin = config("thin");
+    thin.set_description("kept").unwrap();
+    for bad in ["two\nlines", "tab\there", "trailing\r"] {
+        let error = thin.set_description(bad).unwrap_err();
+        assert_eq!(error.code(), PARAM_CONFIG_DESCRIPTION, "{bad:?}");
+        assert_eq!(thin.description, "kept", "a refusal writes nothing");
+    }
+    let over = "x".repeat(PARAM_MAX_CONFIG_DESCRIPTION_BYTES + 1);
+    let error = thin.set_description(&over).unwrap_err();
+    assert_eq!(error.code(), PARAM_CONFIG_DESCRIPTION);
+    assert_eq!(thin.description, "kept");
+    let exact = "x".repeat(PARAM_MAX_CONFIG_DESCRIPTION_BYTES);
+    thin.set_description(&exact).unwrap();
+    assert_eq!(thin.description.len(), PARAM_MAX_CONFIG_DESCRIPTION_BYTES);
+}
+
+#[test]
+fn validate_refuses_a_description_assigned_past_the_setter() {
+    let base = base();
+    let mut broken = config("broken");
+    broken.description = "two\nlines".to_string();
+    assert_eq!(
+        broken.validate(&base).unwrap_err().code(),
+        PARAM_CONFIG_DESCRIPTION
+    );
+    broken.description = "x".repeat(PARAM_MAX_CONFIG_DESCRIPTION_BYTES + 1);
+    assert_eq!(
+        broken.validate(&base).unwrap_err().code(),
+        PARAM_CONFIG_DESCRIPTION
+    );
+}
