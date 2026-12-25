@@ -42,6 +42,7 @@ A new command counts only when all of these are true:
 | 6 (2026-12-26) | `HOLE` (simple vertical cut), `COMPONENTPATTERN LINEAR`, `WELDCUTLISTEXPORT` | 3 | 0 | `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-app/src/tests/assembly.rs` (`component_pattern_*`), `crates/cad-ui-core/src/session/tests/tests_commands/{hole_arguments,weldcutlist_export}.rs`, `mechanical-hole.test.ts`, `mechanical-component-pattern.test.ts`, `weldcutlist-export.test.ts` |
 | 7 (2026-12-26) | `MATEFLIP`; `MATE LOCKROTATION`; `.ymodel` minor 77 (mate `flipped` + `lock_rotation`) | 1 | 1 | `crates/cad-app/tests/assembly_roundtrip/assembly_roundtrip_mate_flip_and_lock_rotation.rs`, `crates/cad-app/tests/assembly_face_mate.rs`, `crates/cad-store-zip/tests/mate_alignment_minor.rs`, `mechanical-quick-mate-options.test.ts`, `docs/validation-mechanical-ui-r96-mateflip.md` |
 | 8 (2026-12-26) | `MATE CONCENTRIC` (two cylindrical B-Rep faces), `COMPONENTPATTERN CIRCULAR`, `.ymodel` minor 78 (mate `concentric`) | 0 | 1 | `crates/cad-app/tests/assembly_concentric_mate.rs`, `crates/cad-app/src/tests/assembly_circular.rs`, `crates/cad-store-zip/tests/mate_concentric_minor.rs`, `assembly-mates-panel.test.ts`, `mechanical-component-pattern.test.ts`, `docs/validation-mechanical-ui-r97-concentric.md` |
+| 9 (2026-12-26) | `MATE TANGENT` (cylindrical face + planar face), `DRAWVIEW ... SCALE <factor>`, `.ymodel` minor 79 (mate `tangent`) | 0 | 1 | `crates/cad-app/tests/assembly_tangent_mate.rs`, `crates/cad-app/tests/drawing_projected_view.rs`, `crates/cad-store-zip/tests/mate_tangent_minor.rs`, `assembly-mates-panel.test.ts`, `view-palette.test.ts`, `docs/validation-mechanical-ui-r98-tangent.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -59,7 +60,13 @@ counts by three: capability count 27 / 100, new-ID count 23 / 100. Tranche 7
 24 / 100, capability count 29 / 100. Tranche 8 (2026-12-26, round 97) adds the
 `CONCENTRIC` mate kind (shared `MATE` command) and the `COMPONENTPATTERN
 CIRCULAR` form (shared command name), so the new-ID count stays 24 / 100 while
-the capability count moves to 31 / 100. Round 97 also added the DisplayManager
+the capability count moves to 31 / 100. Tranche 9 (2026-12-26, round 98) adds the
+`TANGENT` mate kind (shared `MATE` command) and the `DRAWVIEW ... SCALE <factor>`
+view scale (shared `DRAWVIEW` command), so the new-ID count stays 24 / 100 while
+the capability count moves to 33 / 100. Round 98 also added the Insert Component
+panel (real block definitions), the ConfigurationManager Tree Order menu and the
+`.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
+Round 97 also added the DisplayManager
 Cameras page (real named views), the ordinary CommandManager per document kind
 with the status-bar editing context, and the `.ymodel` minor 78 tier; those are
 UI/host capabilities, not new CAD command IDs. Round 96 also added the Tauri-only
