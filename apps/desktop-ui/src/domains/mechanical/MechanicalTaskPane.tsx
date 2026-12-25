@@ -83,13 +83,18 @@
 // clicking the title-bar dock button (or double-clicking the title bar) returns
 // it to the default right-hand dock. Pointer capture on the title bar keeps the
 // move/up/cancel events local, the title-bar buttons never start a drag, and
-// text selection is disabled in CSS. Floating is chrome-local session state in
-// `taskpane-float-store.ts`; hiding the pane, switching the domain or
-// unmounting clears the drag and returns the store to its default dock. The
-// floating class and inline left/top live on the existing dock root so the
-// rail, drawer, width, collapse, pin, close, ordering, default-tab, customize
-// and View-menu paths all stay on the same components. This adds no command,
-// IPC or storage access.
+// text selection is disabled in CSS. Floating state is owned by
+// `taskpane-float-store.ts`, which persists it across restarts under its one
+// versioned preference key and hydrates it before the first render; this
+// component never touches browser storage itself. After hydration the restored
+// floating position is clamped into the live viewport (same 8px edge and
+// title-row rule as the drag) and re-clamped on a window resize, writing the
+// corrected position back only when it actually changed. Hiding the pane,
+// switching the domain or unmounting clears the drag and returns the store to
+// its default dock. The floating class and inline left/top live on the existing
+// dock root so the rail, drawer, width, collapse, pin, close, ordering,
+// default-tab, customize and View-menu paths all stay on the same components.
+// This adds no command or IPC.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -277,6 +282,9 @@ export function MechanicalTaskPane() {
   const wasVisible = useRef(false);
   const previousCollapsed = useRef(collapsed);
   const defaultOpenSettled = useRef(false);
+  // A pane that was never shown in this mount (welcome page, another domain)
+  // must not erase the floating preference hydrated for the next real view.
+  const paneWasVisible = useRef(false);
   const visible = renderedDomain(shell.status) === 'mechanical'
     && !shell.mobile
     && !shell.viewerMode
@@ -284,8 +292,29 @@ export function MechanicalTaskPane() {
   const clearTaskPaneFloatDrag = () => {
     floatDrag.current = null;
   };
+  // Clamp the (possibly hydrated) floating position into the live viewport.
+  // Reading the live store snapshot inside the helper keeps the resize listener
+  // from snapping back to the position captured on its first render; the store
+  // ignores an unchanged rounded position, so a valid restore writes nothing.
+  const clampFloatingTaskPane = () => {
+    const dock = dockRef.current;
+    const dockRect = dock !== null ? dock.getBoundingClientRect() : null;
+    const width = dockRect !== null && dockRect.width > 0
+      ? Math.max(dockRect.width, TASK_PANE_FLOAT_WIDTH_DEFAULT)
+      : TASK_PANE_FLOAT_WIDTH_DEFAULT;
+    const height = dockRect !== null && dockRect.height > 0 ? dockRect.height : 0;
+    const current = taskPaneFloatSnapshot();
+    const next = clampTaskPaneFloatPosition(
+      { x: current.x, y: current.y },
+      { width: window.innerWidth, height: window.innerHeight },
+      width,
+      height,
+    );
+    setTaskPaneFloatPosition(next.x, next.y);
+  };
   useEffect(() => {
     if (visible) return;
+    if (!paneWasVisible.current) return;
     setMenuAnchor(null);
     setCustomizeOpen(false);
     setDraggingId(null);
@@ -296,13 +325,31 @@ export function MechanicalTaskPane() {
     clearTaskPaneFloatDrag();
     dockTaskPane();
   }, [visible]);
-  // A remount, domain switch or hidden pane never keeps a stale drag or a
-  // floating window: the next visible mount starts from the default dock.
+  // Only a pane that has actually been visible in this session returns to the
+  // default dock when it later hides; an initially hidden mount keeps the
+  // hydrated floating state for the first real view.
+  useEffect(() => {
+    if (visible) paneWasVisible.current = true;
+  }, [visible]);
+  // An unmount clears any stale drag and returns the session to the default
+  // dock, retiring the floating window with the component.
   useEffect(() => () => {
     suppressFloatClickUntil.current = 0;
     clearTaskPaneFloatDrag();
     dockTaskPane();
   }, []);
+  // Restored or floating positions stay reachable: clamp once when the pane
+  // becomes visible/floating and again whenever the window resizes. The effect
+  // depends only on visibility and the floating flag, never on the position, so
+  // ordinary renders do not write to storage.
+  useEffect(() => {
+    if (!visible || !floating) return;
+    clampFloatingTaskPane();
+    window.addEventListener('resize', clampFloatingTaskPane);
+    return () => {
+      window.removeEventListener('resize', clampFloatingTaskPane);
+    };
+  }, [visible, floating]);
   useEffect(() => {
     if (!visible) {
       wasVisible.current = false;

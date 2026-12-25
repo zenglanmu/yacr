@@ -23,7 +23,10 @@ import {
   taskPaneDragExceeded,
 } from '../src/domains/mechanical/taskpane-float.ts';
 import {
+  TASK_PANE_FLOAT_STORAGE_KEY,
+  TASK_PANE_FLOAT_STORAGE_VERSION,
   dockTaskPane,
+  hydrateTaskPaneFloat,
   resetTaskPaneFloatState,
   setTaskPaneFloatPosition,
   setTaskPaneFloating,
@@ -90,6 +93,51 @@ function between(source, start, end) {
   const to = source.indexOf(end, from + start.length);
   assert.ok(to > from, `missing ${end} after ${start}`);
   return source.slice(from, to);
+}
+
+function memoryStorage(initial = {}) {
+  const entries = new Map(Object.entries(initial));
+  const storage = {
+    entries,
+    writes: 0,
+    removes: 0,
+    getItem: key => (entries.has(key) ? entries.get(key) : null),
+    setItem: (key, value) => {
+      storage.writes += 1;
+      entries.set(key, String(value));
+    },
+    removeItem: key => {
+      storage.removes += 1;
+      entries.delete(key);
+    },
+  };
+  return storage;
+}
+
+function replaceLocalStorage(descriptor) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...descriptor });
+  return () => {
+    if (previous === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', previous);
+  };
+}
+
+function withLocalStorage(storage, body) {
+  const restore = replaceLocalStorage({ writable: true, value: storage });
+  try {
+    return body();
+  } finally {
+    restore();
+  }
+}
+
+function hydrateWith(raw) {
+  const storage = memoryStorage({ [TASK_PANE_FLOAT_STORAGE_KEY]: raw });
+  withLocalStorage(storage, () => {
+    assert.doesNotThrow(() => hydrateTaskPaneFloat(), raw);
+  });
+  return storage;
 }
 
 test('the float constants describe the 5px drag threshold and floating window bounds', () => {
@@ -262,12 +310,255 @@ test('toggle, dock and setFloating transition through the default docked snapsho
   assert.equal(Object.isFrozen(taskPaneFloatSnapshot()), true);
 });
 
-test('the float store is session-only with no storage, DOM, IPC, command or React', async () => {
+test('a real float change writes only the versioned float key and a repeated state writes nothing', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    assert.equal(TASK_PANE_FLOAT_STORAGE_KEY, 'yacr.mechanical.taskPaneFloat');
+    assert.equal(TASK_PANE_FLOAT_STORAGE_VERSION, 1);
+
+    assert.equal(setTaskPaneFloating(true), true);
+    assert.equal(storage.entries.size, 1, 'only the single float key is written');
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: true,
+      x: 0,
+      y: 0,
+    });
+    assert.deepEqual(
+      Object.keys(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY))),
+      ['version', 'floating', 'x', 'y'],
+      'the v1 write order is version, floating, x, y',
+    );
+    assert.equal(storage.writes, 1);
+
+    assert.equal(setTaskPaneFloating(true), false, 'a repeated flag writes nothing');
+    assert.equal(storage.writes, 1);
+
+    assert.equal(setTaskPaneFloatPosition(120.4, 80.6), true);
+    assert.equal(storage.writes, 2);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: true,
+      x: 120,
+      y: 81,
+    });
+
+    assert.equal(setTaskPaneFloatPosition(120, 81), false, 'a repeated position writes nothing');
+    assert.equal(storage.writes, 2);
+
+    assert.equal(toggleTaskPaneFloating(), true);
+    assert.equal(storage.writes, 3);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: false,
+      x: 0,
+      y: 0,
+    });
+
+    assert.equal(dockTaskPane(), false, 'docking an already docked pane writes nothing');
+    assert.equal(setTaskPaneFloating(false), false, 'setFloating(false) repeats the dock without writing');
+    assert.equal(storage.writes, 3);
+
+    assert.equal(setTaskPaneFloating(true), true);
+    assert.equal(setTaskPaneFloatPosition(50, 60), true);
+    assert.equal(storage.writes, 5);
+    assert.equal(dockTaskPane(), true);
+    assert.equal(storage.writes, 6);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: false,
+      x: 0,
+      y: 0,
+    });
+    assert.equal(storage.entries.size, 1, 'no other storage key is written');
+  });
+});
+
+test('reset removes only the float key and restores default; a restart hydrates the persisted state', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    assert.equal(setTaskPaneFloating(true), true);
+    assert.equal(setTaskPaneFloatPosition(220, 140), true);
+    const persisted = storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY);
+    storage.entries.set('unrelated.key', 'keep');
+    const writesBeforeReset = storage.writes;
+
+    resetTaskPaneFloatState();
+    assert.equal(storage.entries.has(TASK_PANE_FLOAT_STORAGE_KEY), false, 'reset removes the float key');
+    assert.equal(storage.entries.get('unrelated.key'), 'keep', 'reset never touches other keys');
+    assert.equal(storage.removes, 1, 'reset removes only its key');
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 }, 'reset restores the default');
+    assert.equal(storage.writes, writesBeforeReset, 'reset does not write');
+
+    storage.entries.set(TASK_PANE_FLOAT_STORAGE_KEY, persisted);
+    hydrateTaskPaneFloat();
+    assert.deepEqual(
+      taskPaneFloatSnapshot(),
+      { floating: true, x: 220, y: 140 },
+      'a restart restores the persisted float state',
+    );
+    assert.equal(Object.isFrozen(taskPaneFloatSnapshot()), true);
+
+    let calls = 0;
+    const unsubscribe = subscribeTaskPaneFloat(() => { calls += 1; });
+    hydrateTaskPaneFloat();
+    assert.equal(calls, 0, 'hydrating the same state publishes nothing');
+    unsubscribe();
+
+    assert.equal(toggleTaskPaneFloating(), true);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: false,
+      x: 0,
+      y: 0,
+    });
+  });
+});
+
+test('hydrating a persisted floating state publishes a frozen snapshot without writing', () => {
+  resetTaskPaneFloatState();
+  const storage = hydrateWith(JSON.stringify({ version: 1, floating: true, x: 120, y: 80 }));
+  assert.deepEqual(taskPaneFloatSnapshot(), { floating: true, x: 120, y: 80 });
+  assert.equal(Object.isFrozen(taskPaneFloatSnapshot()), true);
+  assert.equal(storage.writes, 0, 'hydration reads without writing');
+  resetTaskPaneFloatState();
+});
+
+test('bad JSON, wrong versions, wrong shapes and non-finite numbers fall back to the default docked snapshot', () => {
+  for (const raw of [
+    '',
+    '{',
+    'null',
+    '[]',
+    'true',
+    '"false"',
+    '{}',
+    '{"version":1}',
+    '{"version":1,"floating":"true","x":1,"y":2}',
+    '{"version":1,"floating":1,"x":1,"y":2}',
+    '{"version":1,"floating":true,"x":"1","y":2}',
+    '{"version":1,"floating":true,"x":1,"y":null}',
+    '{"version":1,"floating":true,"x":1}',
+    '{"version":1,"floating":true,"x":1e999,"y":2}',
+    '{"version":2,"floating":true,"x":1,"y":2}',
+    '{"floating":true,"x":1,"y":2}',
+  ]) {
+    resetTaskPaneFloatState();
+    hydrateWith(raw);
+    assert.deepEqual(
+      taskPaneFloatSnapshot(),
+      { floating: false, x: 0, y: 0 },
+      `bad payload falls back: ${raw}`,
+    );
+  }
+});
+
+test('a persisted docked state may carry a zero or retained position and stays docked', () => {
+  resetTaskPaneFloatState();
+  hydrateWith(JSON.stringify({ version: 1, floating: false, x: 0, y: 0 }));
+  assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+  resetTaskPaneFloatState();
+  hydrateWith(JSON.stringify({ version: 1, floating: false, x: 12, y: 34 }));
+  assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 12, y: 34 });
+  assert.equal(taskPaneFloatSnapshot().floating, false, 'a docked preference never starts floating');
+  resetTaskPaneFloatState();
+});
+
+test('absent, throwing or getter-throwing storage falls back safely and keeps in-memory behaviour', () => {
+  withLocalStorage(undefined, () => {
+    assert.doesNotThrow(() => hydrateTaskPaneFloat());
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+    assert.equal(setTaskPaneFloating(true), true);
+    assert.equal(taskPaneFloatSnapshot().floating, true, 'the in-memory session still changes');
+    assert.equal(setTaskPaneFloatPosition(40, 50), true);
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: true, x: 40, y: 50 });
+    assert.doesNotThrow(() => resetTaskPaneFloatState());
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+  });
+
+  const throwing = {
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('denied'); },
+    removeItem() { throw new Error('denied'); },
+  };
+  withLocalStorage(throwing, () => {
+    assert.doesNotThrow(() => hydrateTaskPaneFloat());
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+    assert.equal(setTaskPaneFloating(true), true);
+    assert.equal(taskPaneFloatSnapshot().floating, true, 'the in-memory session still changes');
+    assert.equal(setTaskPaneFloatPosition(40, 50), true);
+    assert.equal(taskPaneFloatSnapshot().x, 40);
+    assert.doesNotThrow(() => resetTaskPaneFloatState());
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+  });
+
+  const restore = replaceLocalStorage({
+    get() { throw new Error('SecurityError'); },
+  });
+  try {
+    assert.doesNotThrow(() => hydrateTaskPaneFloat());
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+    assert.equal(setTaskPaneFloating(true), true);
+    assert.equal(taskPaneFloatSnapshot().floating, true);
+    assert.doesNotThrow(() => resetTaskPaneFloatState());
+    assert.equal(taskPaneFloatSnapshot().floating, false);
+  } finally {
+    restore();
+  }
+});
+
+test('a restored floating position clamps into the viewport and a viewport change writes the clamp back', () => {
+  const storage = hydrateWith(JSON.stringify({ version: 1, floating: true, x: 5000, y: 5000 }));
+  assert.equal(storage.writes, 0, 'hydrating a restored position writes nothing');
+  withLocalStorage(storage, () => {
+    hydrateTaskPaneFloat();
+    assert.deepEqual(taskPaneFloatSnapshot(), { floating: true, x: 5000, y: 5000 });
+    const restored = clampTaskPaneFloatPosition(
+      taskPaneFloatSnapshot(),
+      { width: 1024, height: 768 },
+      381,
+      400,
+    );
+    assert.deepEqual(restored, { x: 635, y: 360 }, 'the restored position keeps the 8px edge and title row');
+    assert.equal(setTaskPaneFloatPosition(restored.x, restored.y), true);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: true,
+      x: 635,
+      y: 360,
+    });
+
+    const resized = clampTaskPaneFloatPosition(
+      taskPaneFloatSnapshot(),
+      { width: 600, height: 400 },
+      381,
+      400,
+    );
+    assert.deepEqual(resized, { x: 211, y: 8 }, 'a smaller viewport clamps the restored window again');
+    assert.equal(setTaskPaneFloatPosition(resized.x, resized.y), true);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_FLOAT_STORAGE_KEY)), {
+      version: 1,
+      floating: true,
+      x: 211,
+      y: 8,
+    });
+
+    const unchanged = clampTaskPaneFloatPosition(
+      taskPaneFloatSnapshot(),
+      { width: 600, height: 400 },
+      381,
+      400,
+    );
+    assert.deepEqual(unchanged, { x: 211, y: 8 });
+    assert.equal(setTaskPaneFloatPosition(unchanged.x, unchanged.y), false, 'a valid restore writes nothing');
+  });
+});
+
+test('the float store persists one versioned key and has no DOM, IPC, command or React', async () => {
   const source = stripComments(await readModule(STORE));
   for (const token of [
     'invoke(',
     'queueCadCommand',
-    'localStorage',
     'sessionStorage',
     'indexedDB',
     'cad_',
@@ -285,9 +576,15 @@ test('the float store is session-only with no storage, DOM, IPC, command or Reac
   ]) {
     assert.equal(source.includes(token), false, `the float store must not use ${token}`);
   }
-  assert.doesNotMatch(source, /['"]yacr\./, 'the float store writes no storage key');
+  assert.deepEqual(
+    source.match(/['"]yacr\.[^'"]*['"]/g) ?? [],
+    [`'yacr.mechanical.taskPaneFloat'`],
+    'the float store references exactly its one storage key',
+  );
+  assert.ok(source.includes('localStorage'), 'the float store hydrates its preference from localStorage');
   assert.ok(source.includes('Object.freeze'), 'published snapshots are frozen');
   for (const name of [
+    'hydrateTaskPaneFloat',
     'taskPaneFloatSnapshot',
     'subscribeTaskPaneFloat',
     'setTaskPaneFloating',
@@ -411,7 +708,61 @@ test('the title bar starts a pointer-capture float drag with the 5px threshold a
   }
   const dock = between(component, 'const onDockTaskPane', 'const startTaskPaneFloatDrag');
   assert.ok(dock.includes('const onDockTaskPane = () => dockTaskPane();'));
-  assert.doesNotMatch(component, /window\.addEventListener/, 'the drag stays on the captured title bar');
+  assert.equal(
+    (component.match(/window\.addEventListener/g) ?? []).length,
+    1,
+    'the only window listener is the viewport resize clamp',
+  );
+  assert.ok(component.includes("window.addEventListener('resize', clampFloatingTaskPane);"));
+  assert.doesNotMatch(
+    component,
+    /window\.addEventListener\(\s*['"](?:pointer|mouse)/,
+    'the drag stays on the captured title bar',
+  );
+});
+
+test('the pane clamps a hydrated floating position on view and re-clamps on resize without per-render writes', async () => {
+  const component = await readModule(COMPONENT);
+  const helper = between(component, 'const clampFloatingTaskPane', 'useEffect(() => {');
+  for (const token of [
+    'const dock = dockRef.current;',
+    'dock.getBoundingClientRect()',
+    'TASK_PANE_FLOAT_WIDTH_DEFAULT',
+    'Math.max(dockRect.width, TASK_PANE_FLOAT_WIDTH_DEFAULT)',
+    'const current = taskPaneFloatSnapshot();',
+    'clampTaskPaneFloatPosition(',
+    '{ width: window.innerWidth, height: window.innerHeight }',
+    'setTaskPaneFloatPosition(next.x, next.y);',
+  ]) {
+    assert.ok(helper.includes(token), `the floating clamp provides ${token}`);
+  }
+  const effect = between(
+    component,
+    'if (!visible || !floating) return;',
+    '}, [visible, floating]);',
+  );
+  for (const token of [
+    'clampFloatingTaskPane();',
+    "window.addEventListener('resize', clampFloatingTaskPane);",
+    "window.removeEventListener('resize', clampFloatingTaskPane);",
+  ]) {
+    assert.ok(effect.includes(token), `the viewport clamp effect provides ${token}`);
+  }
+  assert.equal(
+    (component.match(/\[visible, floating\]/g) ?? []).length,
+    1,
+    'the clamp effect depends only on visibility and the floating flag, not on the position',
+  );
+  const early = component.search(/if \(\s*renderedDomain/);
+  assert.ok(
+    component.indexOf('const clampFloatingTaskPane') > 0
+      && component.indexOf('const clampFloatingTaskPane') < early,
+    'the clamp helper is declared before the render gate',
+  );
+  assert.ok(
+    component.indexOf("window.addEventListener('resize', clampFloatingTaskPane);") < early,
+    'the resize clamp listener is wired before the render gate',
+  );
 });
 
 test('the floating title bar renders the dock button and double-click toggles back to the dock', async () => {
@@ -476,6 +827,17 @@ test('hiding, switching domains or unmounting clears the drag and returns to the
   assert.equal(taskPaneFloatSnapshot().floating, true);
   dockTaskPane();
   assert.deepEqual(taskPaneFloatSnapshot(), { floating: false, x: 0, y: 0 });
+});
+
+test('an initially hidden mount keeps the hydrated float preference for the first real view', async () => {
+  const component = await readModule(COMPONENT);
+  assert.ok(component.includes('const paneWasVisible = useRef(false);'));
+  assert.ok(component.includes('if (visible) paneWasVisible.current = true;'));
+  const visibleEffect = between(component, 'useEffect(() => {', 'useEffect(() => () => {');
+  const guardAt = visibleEffect.indexOf('if (!paneWasVisible.current) return;');
+  const dockAt = visibleEffect.indexOf('dockTaskPane();');
+  assert.ok(guardAt > 0, 'the hidden-pane cleanup checks whether the pane was ever visible');
+  assert.ok(dockAt > guardAt, 'the initial hidden mount returns before docking away the hydrated preference');
 });
 
 test('the float path adds no new command, IPC or storage access to the component', async () => {
