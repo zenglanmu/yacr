@@ -1,4 +1,6 @@
-// The drawing BOM write lines used by the panel and its tests.
+// The drawing BOM write lines used by the panel and its tests. Every builder
+// here is only a UI entry point for an existing typed host command; local
+// checks mirror the typed argument grammar and never invent document state.
 export function bomSetQuantityCommand(item: number, quantity: string | number): string | null {
   if (!Number.isSafeInteger(item) || item <= 0) return null;
   const parsed = typeof quantity === 'number' ? quantity : Number(quantity);
@@ -123,6 +125,45 @@ export function bomColumnAddCommand(key: string, header: string): string | null 
 export function bomColumnDeleteCommand(key: string): string | null {
   const column = key.trim().toUpperCase();
   return /^[A-Z][A-Z0-9_]{0,15}$/.test(column) ? `BOMCOLUMN DELETE ${column}` : null;
+}
+
+/**
+ * `BOMEXPORT <path.csv>`: export the active sheet's stored BOM to a CSV file.
+ * The whole trimmed tail is the destination path (it may contain spaces and
+ * keeps its typed case); a runtime without a filesystem and every semantic
+ * refusal stay the host's (`unsupported-runtime: bom-export`, `bomexport.*`).
+ */
+export function bomExportCommand(path: string): string | null {
+  const destination = path.trim();
+  if (destination === '') return null;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(destination)) return null;
+  return destination.toLowerCase().endsWith('.csv') ? `BOMEXPORT ${destination}` : null;
+}
+
+function derivedKey(key: string): string | null {
+  const column = key.trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]{0,15}$/.test(column)) return null;
+  return column === 'ITEM' || column === 'PART' || column === 'QTY' ? null : column;
+}
+
+/**
+ * `BOMDERIVED ADD <KEY> <HEADER> <SOURCE>`: define a read-only derived column
+ * (`QTY x <SOURCE>` extra column). The host still checks that SOURCE names a
+ * defined extra column, that KEY is free and the four-column cap.
+ */
+export function bomDerivedAddCommand(key: string, header: string, source: string): string | null {
+  const column = derivedKey(key);
+  const from = derivedKey(source);
+  if (column === null || from === null) return null;
+  const label = header.trim();
+  if (label === '' || label.length > 24 || /[\u0000-\u001f\u007f-\u009f]/.test(label)) return null;
+  return `BOMDERIVED ADD ${column} ${label} ${from}`;
+}
+
+/** `BOMDERIVED DELETE <KEY>`: remove one derived-column definition. */
+export function bomDerivedDeleteCommand(key: string): string | null {
+  const column = key.trim().toUpperCase();
+  return /^[A-Z][A-Z0-9_]{0,15}$/.test(column) ? `BOMDERIVED DELETE ${column}` : null;
 }
 
 /** The cross-sheet aggregate command (writes on the active sheet). */

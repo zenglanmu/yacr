@@ -4,20 +4,28 @@
 // `BOMSET <item> QTY <n>` plus one `BOMSET <item> <KEY> <value>` per extra
 // column; Delete sends `BOMDELETE <item>`. Document-wide extra columns are
 // managed with `BOMCOLUMN ADD/DELETE`; every command is real and re-renders the
-// paper table.
+// paper table. Export (`BOMEXPORT <path.csv>`), cross-sheet roll-up
+// (`BOMROLLUP`) and derived columns (`BOMDERIVED ADD/DELETE`) are UI entry
+// points for the existing typed commands; derived cells are read-only values
+// reported by the host, never recomputed here.
 import React, { useEffect, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
+import { activeSpaceOf } from '../../cad/cad-status.ts';
 import {
   bomClearCommand,
   bomColumnAddCommand,
   bomColumnDeleteCommand,
   bomCopyCommand,
   bomDeleteCommand,
+  bomDerivedAddCommand,
+  bomDerivedDeleteCommand,
+  bomExportCommand,
   bomInsertCommand,
   bomMoveDownCommand,
   bomMoveUpCommand,
   bomRenumberCommand,
+  bomRollupCommand,
   bomSetQuantityCommand,
   bomSetValueCommand,
   bomSortCommand,
@@ -61,6 +69,10 @@ export function DrawingBomBody() {
   const [newPart, setNewPart] = useState('');
   const [newQty, setNewQty] = useState('1');
   const [templateName, setTemplateName] = useState('');
+  const [exportPath, setExportPath] = useState('');
+  const [derivedKey, setDerivedKey] = useState('');
+  const [derivedHeader, setDerivedHeader] = useState('');
+  const [derivedSource, setDerivedSource] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState('');
   const [nonce, setNonce] = useState(0);
@@ -107,6 +119,15 @@ export function DrawingBomBody() {
     }
   };
 
+  const runExport = async () => {
+    const command = bomExportCommand(exportPath);
+    if (command === null) {
+      setError(t('drawing.bom_panel.export_invalid'));
+      return;
+    }
+    if (await run(command)) setExportPath('');
+  };
+
   const applyRow = async (row: CadBomRow) => {
     if (!(await run(bomSetQuantityCommand(row.item, draft[row.item] ?? '')))) return;
     for (const column of bom?.extraColumns ?? []) {
@@ -141,6 +162,16 @@ export function DrawingBomBody() {
     });
   };
 
+  const paperActive = activeSpaceOf(shell.status).kind === 'paper';
+  const canRollup = bom === null && paperActive;
+  const rollupTitle = !canRollup
+    ? t(
+        bom !== null
+          ? 'drawing.bom_panel.rollup_needs_empty'
+          : 'drawing.bom_panel.rollup_needs_sheet',
+      )
+    : undefined;
+
   return (
     <div className="drawing-bom-panel">
       {bom === null ? (
@@ -155,6 +186,43 @@ export function DrawingBomBody() {
           </button>
         </>
       ) : null}
+      <div className="drawing-bom-panel__row">
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={!canRollup}
+          title={rollupTitle}
+          onClick={() => void run(bomRollupCommand())}
+        >
+          {t('drawing.bom_panel.rollup')}
+        </button>
+      </div>
+      <div className="drawing-bom-panel__template">
+        <div className="drawing-bom-panel__row">
+          <input
+            type="text"
+            className="drawing-bom-panel__path"
+            value={exportPath}
+            disabled={bom === null}
+            aria-label={t('drawing.bom_panel.export_path')}
+            placeholder={t('drawing.bom_panel.export_placeholder')}
+            onChange={event => setExportPath(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || bom === null) return;
+              event.preventDefault();
+              void runExport();
+            }}
+          />
+          <button
+            type="button"
+            className="assembly-mates__apply-button"
+            disabled={bom === null}
+            onClick={() => void runExport()}
+          >
+            {t('drawing.bom_panel.export')}
+          </button>
+        </div>
+      </div>
       {bom?.rollup ? (
         <p className="concept-panel__hint">
           {t('drawing.bom_panel.rollup_hint', { sources: String(bom.sources) })}
@@ -444,6 +512,78 @@ export function DrawingBomBody() {
               }}
             >
               {t('drawing.bom_panel.add_column')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {bom !== null ? (
+        <div className="drawing-bom-panel__template">
+          <h3 className="sw-tree__group">{t('drawing.bom_panel.derived_title')}</h3>
+          {bom.derivedColumns.length === 0 ? (
+            <p className="concept-panel__hint">{t('drawing.bom_panel.derived_empty')}</p>
+          ) : null}
+          {bom.derivedColumns.map(column => (
+            <div key={`bom-derived-column:${column.key}`} className="drawing-bom-panel__row">
+              <span className="sw-tree__meta">{column.key}</span>
+              <span className="drawing-bom-panel__part">{column.header}</span>
+              <span className="sw-tree__meta">{column.source}</span>
+              <button
+                type="button"
+                className="assembly-mates__delete"
+                disabled={bom?.rollup === true}
+                aria-label={t('drawing.bom_panel.derived_delete')}
+                onClick={() => void run(bomDerivedDeleteCommand(column.key))}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <div className="drawing-bom-panel__row">
+            <input
+              type="text"
+              className="drawing-bom-panel__key"
+              value={derivedKey}
+              disabled={bom?.rollup === true}
+              aria-label={t('drawing.bom_panel.derived_key')}
+              placeholder={t('drawing.bom_panel.derived_key')}
+              onChange={event => setDerivedKey(event.currentTarget.value)}
+            />
+            <input
+              type="text"
+              className="drawing-bom-panel__header"
+              value={derivedHeader}
+              disabled={bom?.rollup === true}
+              aria-label={t('drawing.bom_panel.derived_header')}
+              placeholder={t('drawing.bom_panel.derived_header')}
+              onChange={event => setDerivedHeader(event.currentTarget.value)}
+            />
+            <input
+              type="text"
+              className="drawing-bom-panel__key"
+              value={derivedSource}
+              disabled={bom?.rollup === true}
+              aria-label={t('drawing.bom_panel.derived_source')}
+              placeholder={t('drawing.bom_panel.derived_source')}
+              onChange={event => setDerivedSource(event.currentTarget.value)}
+            />
+            <button
+              type="button"
+              className="assembly-mates__apply-button"
+              disabled={bom?.rollup === true}
+              onClick={async () => {
+                const command = bomDerivedAddCommand(derivedKey, derivedHeader, derivedSource);
+                if (command === null) {
+                  setError(t('drawing.bom_panel.derived_invalid'));
+                  return;
+                }
+                if (await run(command)) {
+                  setDerivedKey('');
+                  setDerivedHeader('');
+                  setDerivedSource('');
+                }
+              }}
+            >
+              {t('drawing.bom_panel.derived_add')}
             </button>
           </div>
         </div>
