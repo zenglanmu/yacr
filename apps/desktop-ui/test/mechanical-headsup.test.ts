@@ -1,7 +1,8 @@
 // The mechanical heads-up view toolbar: official group order, one real token
 // per row, explicit group separators and the scoped separator style. Round 29
-// adds the official View (Heads-Up) overall switch: a session-only visibility
-// store that the View menu, the menu checkmark and the floating toolbar share.
+// adds the official View (Heads-Up) overall switch; round 30 persists that
+// choice in one versioned localStorage key that the View menu, the menu
+// checkmark and the floating toolbar share.
 //
 // Pure data and source checks only; no DOM and no browser.
 import test from 'node:test';
@@ -15,8 +16,11 @@ import {
   headsupEntries,
 } from '../src/domains/mechanical/headsup.ts';
 import {
+  HEADSUP_VISIBLE_STORAGE_KEY,
+  HEADSUP_VISIBLE_STORAGE_VERSION,
   headsupToolbarVisible,
   headsupVisibleSnapshot,
+  hydrateHeadsUpVisible,
   resetHeadsUpVisibleState,
   setHeadsUpVisible,
   subscribeHeadsUpVisible,
@@ -403,7 +407,7 @@ test('the rendered rows put one separator on every group boundary and nowhere el
   assert.equal(separators.length, MECHANICAL_HEADSUP_GROUPS.length - 1);
 });
 
-test('the heads-up visibility store is session-only, immutable and defaults visible', async () => {
+test('the heads-up visibility store is persisted, immutable and defaults visible', async () => {
   resetHeadsUpVisibleState();
   const first = headsupVisibleSnapshot();
   assert.deepEqual(first, { visible: true });
@@ -455,15 +459,22 @@ test('the heads-up visibility store is session-only, immutable and defaults visi
     'setHeadsUpVisible',
     'toggleHeadsUpVisible',
     'resetHeadsUpVisibleState',
+    'hydrateHeadsUpVisible',
   ]) {
     assert.ok(source.includes(`export function ${name}`), `the store exports ${name}`);
   }
+  assert.equal(HEADSUP_VISIBLE_STORAGE_KEY, 'yacr.mechanical.headsupToolbar');
+  assert.equal(HEADSUP_VISIBLE_STORAGE_VERSION, 1);
+  assert.equal(typeof hydrateHeadsUpVisible, 'function', 'hydrate is a callable export');
+  assert.ok(source.includes("yacr.mechanical.headsupToolbar"), 'the versioned storage key is present');
+  assert.ok(source.includes('version: HEADSUP_VISIBLE_STORAGE_VERSION'), 'the payload carries the version');
+  assert.ok(source.includes('typeof record.visible !== \'boolean\''), 'non-boolean visible is rejected');
   for (const banned of ["from 'react'", 'document.', 'window.', 'fetch(']) {
     assert.equal(source.includes(banned), false, `the store must not reference ${banned}`);
   }
 });
 
-test('the floating toolbar reads the session store and hides only itself while hidden', async () => {
+test('the floating toolbar reads the persisted visibility store and hides only itself while hidden', async () => {
   const source = await readModule(TOOLBAR);
   assert.match(source, /import React, \{[^}]*\buseSyncExternalStore\b[^}]*\} from 'react';/);
   assert.match(
@@ -484,7 +495,7 @@ test('the floating toolbar reads the session store and hides only itself while h
   );
   assert.ok(
     source.includes('const toolbarVisible = headsUpVisible && shellVisible;'),
-    'the session store switches only the toolbar gate',
+    'the visibility store switches only the toolbar gate',
   );
   assert.ok(source.includes('if (!shellVisible) return null;'), 'the shell gate still returns null');
   assert.equal(
@@ -639,7 +650,7 @@ test('the separator is styled inside the mechanical scope with no positional hac
 });
 
 test('the data and toolbar modules add no command, IPC or storage surface', async () => {
-  for (const path of [DATA, HIDE_SHOW, VIEW_SETTINGS, VISIBLE_STORE, TOOLBAR]) {
+  for (const path of [DATA, HIDE_SHOW, VIEW_SETTINGS, TOOLBAR]) {
     const source = await readModule(path);
     for (const banned of ['invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', "'cad_command'", '"cad_command"', 'fetch(']) {
       assert.equal(source.includes(banned), false, `${path} must not add ${banned}`);
@@ -648,4 +659,18 @@ test('the data and toolbar modules add no command, IPC or storage surface', asyn
     const lines = source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
     assert.ok(lines > 0 && lines <= 1000, `${path} is ${lines} lines`);
   }
+
+  const store = await readModule(VISIBLE_STORE);
+  for (const banned of ['invoke(', '@tauri-apps', 'sessionStorage', 'indexedDB', "'cad_command'", '"cad_command"', 'fetch(', 'queueCadCommand', 'storage.clear(', 'storage.key(']) {
+    assert.equal(store.includes(banned), false, `the visibility store must not add ${banned}`);
+  }
+  assert.ok(store.includes('localStorage'), 'the visibility store uses its one localStorage key');
+  assert.deepEqual(
+    [...new Set(store.match(/yacr\.[A-Za-z0-9._-]+/g) ?? [])],
+    [HEADSUP_VISIBLE_STORAGE_KEY],
+    'the visibility store names no other key',
+  );
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(store), false, 'the visibility store: no hardcoded CJK');
+  const storeLines = store.endsWith('\n') ? store.slice(0, -1).split('\n').length : store.split('\n').length;
+  assert.ok(storeLines > 0 && storeLines <= 1000, `the visibility store is ${storeLines} lines`);
 });

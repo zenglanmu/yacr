@@ -1,16 +1,18 @@
-// The mechanical menu bar's real checkmarks (rounds 23, 26 and 29).
+// The mechanical menu bar's real checkmarks (rounds 23, 26, 29 and 30).
 //
 // The View > Display Show/Hide Task Pane, Show/Hide CommandManager, Grid,
 // Show/Hide Tray and Show/Hide View Toolbar rows are toggles whose checked
-// state is a real fact, not a local mirror: Task Pane, CommandManager and the
-// heads-up toolbar read chrome-local session stores, the tray reads the domain
-// store, and Grid reads the host `gridEnabled` status handed in by the menu
+// state is a real fact, not a local mirror: Task Pane and CommandManager read
+// chrome-local session stores, the heads-up toolbar reads its one persisted
+// chrome-local preference, the tray reads the domain store, and Grid reads the
+// host `gridEnabled` status handed in by the menu
 // bar. This suite locks the resolver's honesty (known false stays
 // unchecked, an unknown fact and every other row stay `undefined`), the store
 // change visibility through the published snapshots, the mechanical-only
 // menubar wiring/subscription with the live status (other profiles keep the
 // no-op), the unchanged concept resolver, the shared renderer's
-// role/aria-checked path, the absence of new commands/IPC/storage, and the
+// role/aria-checked path, the absence of new menu/resolver commands, IPC or
+// storage references, and the
 // file-size ceiling.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +35,9 @@ import {
   toggleCommandManager,
 } from '../src/domains/ui/ribbon-display-store.ts';
 import {
+  HEADSUP_VISIBLE_STORAGE_KEY,
   headsupVisibleSnapshot,
+  hydrateHeadsUpVisible,
   resetHeadsUpVisibleState,
   setHeadsUpVisible,
   subscribeHeadsUpVisible,
@@ -90,6 +94,25 @@ function stripComments(text) {
   return text
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
+}
+
+function memoryStorage(initial = {}) {
+  const entries = new Map(Object.entries(initial));
+  const writes = [];
+  return {
+    entries,
+    writes,
+    getItem(key) {
+      return entries.has(key) ? entries.get(key) : null;
+    },
+    setItem(key, value) {
+      writes.push({ key, value });
+      entries.set(key, value);
+    },
+    removeItem(key) {
+      entries.delete(key);
+    },
+  };
 }
 
 test('the Task Pane row is checked while the pane is expanded', () => {
@@ -224,6 +247,35 @@ test('the View Toolbar row is checked while the heads-up toolbar is visible', ()
   toggleHeadsUpVisible();
   assert.equal(mechanicalMenuChecked(item), true);
   assert.equal(mechanicalMenuChecked(row(TASK_PANE_ID)), true);
+});
+
+test('the View Toolbar checkmark follows the hydrated persisted preference', () => {
+  const item = row(HEADSUP_ID);
+  const storage = memoryStorage({
+    [HEADSUP_VISIBLE_STORAGE_KEY]: JSON.stringify({ version: 1, visible: false }),
+  });
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    writable: true,
+    value: storage,
+  });
+  try {
+    hydrateHeadsUpVisible();
+    assert.equal(headsupVisibleSnapshot().visible, false, 'the stored hidden preference is hydrated');
+    assert.equal(mechanicalMenuChecked(item), false, 'a hydrated hidden toolbar is unchecked');
+    setHeadsUpVisible(true);
+    assert.equal(mechanicalMenuChecked(item), true, 'showing the toolbar checks the row');
+    assert.deepEqual(
+      JSON.parse(storage.entries.get(HEADSUP_VISIBLE_STORAGE_KEY)),
+      { version: 1, visible: true },
+      'the real transition persists the new choice',
+    );
+    assert.deepEqual(storage.writes.map(entry => entry.key), [HEADSUP_VISIBLE_STORAGE_KEY]);
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage;
+    else Object.defineProperty(globalThis, 'localStorage', previous);
+  }
 });
 
 test('every other mechanical menu row stays a plain menuitem', () => {
