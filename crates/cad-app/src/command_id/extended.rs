@@ -837,6 +837,9 @@ pub enum ExtendedCommandId {
     /// `EXTRUDECUT`: extrudes the selected closed planar profile through the
     /// selected exact solid and subtracts the exact cutter (Work-only).
     ExtrudeCut,
+    /// `HOLE <x> <y> <diameter> <depth|THROUGH>`: cuts one simple vertical
+    /// cylinder into the selected exact solid body from its top bound (Work-only).
+    Hole,
     /// `FILLETEDGE`: rounds one edge of the selected exact solid (Work-only; ADR-0036).
     FilletEdge,
     /// `EDGE`: no 3D face-edge visibility model.

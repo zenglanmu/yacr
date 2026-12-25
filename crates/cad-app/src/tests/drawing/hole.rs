@@ -1,0 +1,471 @@
+//! `HOLE <x> <y> <diameter> <depth|THROUGH>` command contracts.
+//!
+//! A fake modeler records the exact `ExtrudeProfile` + `Boolean Subtract`
+//! requests and answers the subtract with a distinguishable shell id, so the
+//! command layer (centre/radius/direction/depth mapping, in-place replacement,
+//! one undo) is pinned independently of the kernel. The real kernel is not
+//! linked into `cad-app`: this is a bounded fake-modeler contract, not a real
+//! solidkernel result.
+
+use super::*;
+use cad_domain::{BodyExact, BrepCurve, BrepData, Point3, SemanticGeometry};
+use cad_kernel_adapter::{
+    BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation, SolidOutcome,
+    SolidProduct, SolidRequest, SolidResult,
+};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use super::extrude_profile::{exact_target, line, refusal_text};
+use super::solids::{p, unit_box};
+
+const BODY: u128 = 1301;
+const BODY_OTHER: u128 = 1302;
+const LINE_OTHER: u128 = 1303;
+const SHIFTED_SHELL: u32 = 7;
+
+#[derive(Debug, Clone, PartialEq)]
+enum HoleCall {
+    Extrude {
+        profile: Vec<BrepCurve>,
+        direction: Point3,
+        distance: f64,
+    },
+    Subtract {
+        left: BrepData,
+        right: BrepData,
+    },
+}
+
+struct FakeHoleModeler {
+    calls: Arc<Mutex<Vec<HoleCall>>>,
+}
+
+impl SolidModeler for FakeHoleModeler {
+    fn registration(&self) -> Registration {
+        Registration {
+            type_key: "test.fake-hole".into(),
+            version: 1,
+            priority: 1,
+            entity_types: vec!["3DSOLID".into()],
+            capabilities: vec!["extrude.profile".into(), "booleans".into()],
+        }
+    }
+
+    fn capabilities(&self) -> ModelerCapabilities {
+        ModelerCapabilities {
+            primitives: ModelerPrimitives::default(),
+            booleans: true,
+            mass_properties: false,
+            chamfer: false,
+            offset_face: false,
+            extrude_profile: true,
+            revolve_profile: false,
+            fillet: false,
+            shell: false,
+            nurbs: false,
+        }
+    }
+
+    fn execute(
+        &self,
+        request: &SolidRequest<'_>,
+        _cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> CadResult<SolidResult> {
+        let (call, brep) = match request.operation {
+            SolidOperation::ExtrudeProfile {
+                profile,
+                direction,
+                distance,
+            } => (
+                HoleCall::Extrude {
+                    profile: profile.to_vec(),
+                    direction,
+                    distance,
+                },
+                unit_box(),
+            ),
+            SolidOperation::Boolean { op, left, right } => {
+                assert_eq!(op, BooleanOp::Subtract, "HOLE must subtract");
+                let mut brep = unit_box();
+                brep.shells[0].id = SHIFTED_SHELL;
+                (
+                    HoleCall::Subtract {
+                        left: left.clone(),
+                        right: right.clone(),
+                    },
+                    brep,
+                )
+            }
+            ref other => panic!("HOLE sent an unexpected operation: {other:?}"),
+        };
+        self.calls.lock().unwrap().push(call);
+        Ok(SolidResult {
+            stamp: request.stamp.clone(),
+            outcome: SolidOutcome::Success(SolidProduct::Body {
+                brep,
+                diagnostics: Vec::new(),
+            }),
+        })
+    }
+}
+
+fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
+    let (app, session) = super::extrude_profile::app_with(entities);
+    (app, session)
+}
+
+fn hole_fixture() -> (Application, SessionState, Arc<Mutex<Vec<HoleCall>>>) {
+    let (mut app, session) = app_with(vec![exact_target(BODY)]);
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    app.set_solid_modeler(Some(Arc::new(FakeHoleModeler {
+        calls: calls.clone(),
+    })));
+    (app, session, calls)
+}
+
+fn select(session: &mut SessionState, refs: Vec<SelectionRef>) {
+    session.selection = SelectionSet::from_refs(refs);
+}
+
+fn run_hole(
+    app: &mut Application,
+    session: &mut SessionState,
+    input: HoleInput,
+) -> CadResult<CommandOutcome> {
+    execute(
+        app,
+        session,
+        CommandId::Extended(ExtendedCommandId::Hole),
+        CommandPayload::Hole(input),
+    )
+}
+
+fn blind() -> HoleInput {
+    HoleInput {
+        x: 0.5,
+        y: 0.5,
+        diameter: 0.4,
+        depth: Some(0.5),
+    }
+}
+
+fn stored_shell_id(app: &Application) -> u32 {
+    let entity = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(EntityId(BODY))
+        .expect("the body row exists");
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        panic!("the body row must stay a Body3d");
+    };
+    let BodyExact::Exact(brep) = &body.exact else {
+        panic!("the body must stay exact");
+    };
+    brep.shells[0].id
+}
+
+#[test]
+fn hole_cuts_a_blind_vertical_cylinder_and_replaces_the_body_in_place() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let before_revision = revision(&app);
+    let before = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(EntityId(BODY))
+        .cloned()
+        .expect("the body row exists");
+    let before_entities = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_count();
+
+    let outcome = run_hole(&mut app, &mut session, blind()).expect("HOLE");
+
+    assert_eq!(outcome.objects, vec![ObjectId(BODY)]);
+    assert_eq!(revision(&app).0, before_revision.0 + 1, "one revision");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity_count(),
+        before_entities,
+        "the target is replaced in place"
+    );
+    let after = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(EntityId(BODY))
+        .cloned()
+        .expect("the body row still exists");
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.layer, before.layer);
+    assert_eq!(after.space, before.space);
+    assert_eq!(after.draw_order, before.draw_order);
+    assert_eq!(after.object.type_key, before.object.type_key);
+    assert_eq!(stored_shell_id(&app), SHIFTED_SHELL, "the subtract result was stored");
+
+    let recorded = calls.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 2, "one extrude then one subtract");
+    let HoleCall::Extrude {
+        profile,
+        direction,
+        distance,
+    } = &recorded[0]
+    else {
+        panic!("the first call must be the extrusion");
+    };
+    assert_eq!(profile.len(), 1, "one circle profile");
+    let BrepCurve::Circle {
+        center,
+        normal,
+        u_dir,
+        radius,
+    } = &profile[0]
+    else {
+        panic!("the extrusion profile must be a circle");
+    };
+    assert!((center.x - 0.5).abs() < 1e-9);
+    assert!((center.y - 0.5).abs() < 1e-9);
+    assert!((center.z - 1.0).abs() < 1e-9, "the profile sits on the top bound");
+    assert!((normal.z - 1.0).abs() < 1e-9);
+    assert!((u_dir.x - 1.0).abs() < 1e-9);
+    assert!((radius - 0.2).abs() < 1e-9, "radius is diameter / 2");
+    assert!((direction.z + 1.0).abs() < 1e-9, "the cut goes along -Z");
+    assert!(direction.x.abs() < 1e-9 && direction.y.abs() < 1e-9);
+    assert!((distance - 0.5).abs() < 1e-9, "the blind depth is the distance");
+    let HoleCall::Subtract { left, right } = &recorded[1] else {
+        panic!("the second call must be the subtract");
+    };
+    assert_eq!(left.shells.len(), 1);
+    assert_eq!(right.shells.len(), 1);
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "hole.applied"),
+        "the success is reported"
+    );
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("UNDO");
+    assert_eq!(
+        stored_shell_id(&app),
+        0,
+        "one undo restores the exact pre-hole body"
+    );
+}
+
+#[test]
+fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    run_hole(
+        &mut app,
+        &mut session,
+        HoleInput {
+            x: 0.5,
+            y: 0.5,
+            diameter: 1.0,
+            depth: None,
+        },
+    )
+    .expect("THROUGH");
+    let recorded = calls.lock().unwrap().clone();
+    let HoleCall::Extrude {
+        direction, distance, ..
+    } = &recorded[0]
+    else {
+        panic!("the first call must be the extrusion");
+    };
+    assert!((direction.z + 1.0).abs() < 1e-9);
+    assert!(
+        (distance - 2.0).abs() < 1e-9,
+        "unit height 1 + max(0.25, 1.0) margin = 2.0"
+    );
+    assert!(matches!(recorded[1], HoleCall::Subtract { .. }));
+}
+
+#[test]
+fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
+    let before_input = blind();
+
+    // No selection.
+    let (mut app, mut session, calls) = hole_fixture();
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, before_input).expect_err("empty selection");
+    assert!(refusal_text(error).starts_with("hole.selection_required"));
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+    assert!(calls.lock().unwrap().is_empty());
+
+    // A LINE is not a solid body.
+    let (mut app, mut session, calls) = hole_fixture_with(vec![
+        exact_target(BODY),
+        line(LINE_OTHER, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0)),
+    ]);
+    select(&mut session, vec![ref_of(LINE_OTHER)]);
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, before_input).expect_err("a LINE");
+    assert!(refusal_text(error).starts_with("hole.not_a_solid"));
+    assert_eq!(revision(&app), before);
+    assert!(calls.lock().unwrap().is_empty());
+
+    // Two distinct bodies.
+    let (mut app, mut session, calls) = hole_fixture_with(vec![
+        exact_target(BODY),
+        exact_target(BODY_OTHER),
+    ]);
+    select(&mut session, vec![ref_of(BODY), ref_of(BODY_OTHER)]);
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, before_input).expect_err("two bodies");
+    assert!(refusal_text(error).starts_with("hole.selection_multiple"));
+    assert_eq!(revision(&app), before);
+    assert!(calls.lock().unwrap().is_empty());
+
+    // A face ref names a sub-element, not one whole body.
+    let (mut app, mut session, calls) = hole_fixture();
+    select(
+        &mut session,
+        vec![super::chamfer_edge::face_ref(BODY, "face-0")],
+    );
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, before_input).expect_err("a face ref");
+    assert!(refusal_text(error).starts_with("hole.not_addressable"));
+    assert_eq!(revision(&app), before);
+    assert!(calls.lock().unwrap().is_empty());
+
+    // A ref from another document is a selection change.
+    let (app, _session, _calls) = hole_fixture();
+    let foreign = SelectionRef {
+        document: DocumentId(2),
+        ..ref_of(BODY)
+    };
+    let error = crate::app_chamfer_edge::hole_target(&app, DocumentId(1), &[foreign])
+        .expect_err("a foreign ref");
+    assert!(refusal_text(error).starts_with("hole.selection_changed"));
+}
+
+fn hole_fixture_with(
+    entities: Vec<DbEntity>,
+) -> (Application, SessionState, Arc<Mutex<Vec<HoleCall>>>) {
+    let (mut app, session) = app_with(entities);
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    app.set_solid_modeler(Some(Arc::new(FakeHoleModeler {
+        calls: calls.clone(),
+    })));
+    (app, session, calls)
+}
+
+#[test]
+fn hole_refuses_bad_payload_values_and_an_outside_centre_before_the_kernel() {
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let before = revision(&app);
+
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::Hole),
+        CommandPayload::None,
+    )
+    .expect_err("no payload");
+    assert!(refusal_text(error).starts_with("hole.invalid_payload"));
+
+    for (input, code) in [
+        (HoleInput { x: f64::NAN, ..blind() }, "hole.coordinate"),
+        (HoleInput { y: f64::INFINITY, ..blind() }, "hole.coordinate"),
+        (HoleInput { diameter: 0.0, ..blind() }, "hole.diameter"),
+        (HoleInput { diameter: -1.0, ..blind() }, "hole.diameter"),
+        (HoleInput { diameter: f64::NAN, ..blind() }, "hole.diameter"),
+        (HoleInput { depth: Some(0.0), ..blind() }, "hole.depth"),
+        (HoleInput { depth: Some(-1.0), ..blind() }, "hole.depth"),
+        (HoleInput { depth: Some(f64::NAN), ..blind() }, "hole.depth"),
+        (
+            HoleInput {
+                depth: Some(cad_kernel_adapter::MAX_EXTRUDE_DISTANCE + 1.0),
+                ..blind()
+            },
+            "hole.depth",
+        ),
+        (HoleInput { x: 2.0, ..blind() }, "hole.outside_body"),
+        (HoleInput { y: -0.5, ..blind() }, "hole.outside_body"),
+    ] {
+        let error = run_hole(&mut app, &mut session, input).expect_err(code);
+        let text = refusal_text(error);
+        assert!(text.starts_with(code), "{text}");
+    }
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+    assert!(calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn hole_without_a_modeler_or_while_a_solid_boolean_runs_is_refused() {
+    let (mut app, mut session) = app_with(vec![exact_target(BODY)]);
+    select(&mut session, vec![ref_of(BODY)]);
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, blind()).expect_err("no modeler");
+    assert!(refusal_text(error).starts_with("unsupported-runtime: solid-modeler"));
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let release = Arc::new(AtomicBool::new(false));
+    let operands: Vec<crate::tasks::SolidBooleanOperand> = {
+        let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+        let entity = drawing.entity(EntityId(BODY)).expect("body").clone();
+        vec![crate::tasks::SolidBooleanOperand {
+            id: entity.id,
+            revision: entity.object.revision,
+            brep: unit_box(),
+            snapshot: entity,
+        }]
+    };
+    let plan = crate::tasks::SolidBooleanPlan {
+        document: DocumentId(1),
+        op: BooleanOp::Union,
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        draw_order: 0,
+        operands,
+    };
+    app.start_solid_boolean(
+        plan,
+        Arc::new(super::chamfer_edge::BlockingBooleanModeler {
+            release: release.clone(),
+        }),
+    )
+    .expect("start a blocking boolean");
+    assert!(app.solid_boolean_running(), "the kernel slot is held");
+
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, blind()).expect_err("kernel busy");
+    assert!(
+        refusal_text(error).starts_with("hole.kernel_busy:"),
+        "the command must not queue behind the kernel"
+    );
+    assert!(calls.lock().unwrap().is_empty());
+    assert_eq!(revision(&app), before);
+
+    release.store(true, Ordering::SeqCst);
+    app.abort_solid_boolean();
+}
+
+#[test]
+fn hole_is_work_only_and_refused_in_viewer_mode() {
+    assert!(
+        CommandId::Extended(ExtendedCommandId::Hole).requires_work_mode(),
+        "HOLE writes the body, so Viewer refuses it"
+    );
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    session.switch_mode(AppMode::Viewer).expect("Viewer mode");
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, blind()).expect_err("Viewer");
+    assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
+    assert_eq!(revision(&app), before);
+    assert!(calls.lock().unwrap().is_empty());
+}

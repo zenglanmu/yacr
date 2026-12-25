@@ -110,6 +110,7 @@ mod app_display;
 mod app_explode;
 mod app_extrude;
 mod app_fillet_edge;
+mod app_hole;
 mod app_flip;
 mod app_follow_me;
 mod app_guide;
@@ -490,7 +491,7 @@ pub use command_payload::{
     DimTextEditCommand, DimensionBatchPayload, DimensionChainCommand, DisplayCommand,
     DwgPropsCommand, EdgeColorCommand, EntityPropertyWrite, FieldCreate, FilterExpression,
     FilterLogic, FilterRequest, FlipAxis, GripStretchCommand, GroupCommand, GroupEditCommand,
-    GuideCommand, HatchDrawOrder, HatchEditOption, HatchOriginCommand, ImageAdjustCommand,
+    GuideCommand, HatchDrawOrder, HatchEditOption, HatchOriginCommand, HoleInput, ImageAdjustCommand,
     ImageAttachCommand, ImageClipCommand, JoinMode, JoinOptions, JustifyTextCommand,
     LayerSettingsWrite, LayerStateCommand, LeaderCommand, LinetypeCommand, LookAroundCommand,
     MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment, MLeaderContentSpec,

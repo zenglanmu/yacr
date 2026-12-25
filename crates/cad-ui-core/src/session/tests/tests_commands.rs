@@ -39,6 +39,7 @@ mod gradient;
 mod hatch_assoc_setting;
 mod hatchedit;
 mod hatchedit_pattern_file;
+mod hole_arguments;
 mod header_arguments;
 mod ibl_environment;
 mod image_arguments;

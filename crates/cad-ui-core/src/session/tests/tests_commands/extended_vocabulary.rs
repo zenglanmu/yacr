@@ -141,6 +141,7 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::Shell
                 | ExtendedCommandId::GeomConstraint
                 | ExtendedCommandId::ExtrudeCut
+                | ExtendedCommandId::Hole
                 | ExtendedCommandId::PressPull
                 | ExtendedCommandId::Extrude
                 | ExtendedCommandId::Revolve

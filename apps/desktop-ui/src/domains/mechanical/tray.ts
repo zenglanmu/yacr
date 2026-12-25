@@ -50,4 +50,7 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   { id: 'feature.ops', titleKey: 'feature.panel.ops', kind: 'featureOps' },
   { id: 'drawing.tables', titleKey: 'drawing.panel.tables', kind: 'drawingTables' },
   { id: 'assembly.pattern', titleKey: 'assembly.panel.pattern', kind: 'componentPattern' },
+  // The simple vertical hole panel: typed centre/diameter/depth or THROUGH.
+  // Appended last so no shipped tray row moves.
+  { id: 'feature.hole', titleKey: 'mechanical.panel.hole', kind: 'hole' },
 ]);

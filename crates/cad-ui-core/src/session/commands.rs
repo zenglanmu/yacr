@@ -213,6 +213,9 @@ pub use draw2::*;
 // The `SLOT` / `MIRROR3D` / `ROTATE3D` typed forms.
 mod draw3_grammar;
 pub use draw3_grammar::*;
+// The simple vertical `HOLE <x> <y> <diameter> <depth|THROUGH>` grammar.
+mod hole_grammar;
+pub use hole_grammar::*;
 // The 2026-11-12 SHAPE/MINSERT/ADDSELECTED grammars.
 mod shape_block;
 pub use shape_block::*;

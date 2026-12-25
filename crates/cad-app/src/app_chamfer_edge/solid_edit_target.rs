@@ -26,28 +26,45 @@ pub type ChamferEdgeTarget = SolidEditTarget;
 pub(crate) struct FaceEditWords {
     code: &'static str,
     command: &'static str,
+    /// Whether a sub-element ref on a body collapses to that body. The face
+    /// edits accept a face click; `HOLE` needs one whole selected body, so it
+    /// refuses a face ref by name.
+    accepts_sub_elements: bool,
 }
 pub(crate) const CHAMFER_WORDS: FaceEditWords = FaceEditWords {
     code: "chamferedge",
     command: "CHAMFEREDGE",
+    accepts_sub_elements: true,
 };
 /// The words the one-edge **round** (`FILLETEDGE`) refusals use. Same body
 /// rules as [`CHAMFER_WORDS`]; only the code prefix and command name differ.
 pub(crate) const FILLET_WORDS: FaceEditWords = FaceEditWords {
     code: "filletedge",
     command: "FILLETEDGE",
+    accepts_sub_elements: true,
 };
 pub(crate) const PRESS_PULL_WORDS: FaceEditWords = FaceEditWords {
     code: "presspull",
     command: "PRESSPULL",
+    accepts_sub_elements: true,
 };
 pub(crate) const SHELL_WORDS: FaceEditWords = FaceEditWords {
     code: "shell",
     command: "SHELL",
+    accepts_sub_elements: true,
 };
 pub(crate) const EXTRUDECUT_WORDS: FaceEditWords = FaceEditWords {
     code: "extrudecut",
     command: "EXTRUDECUT",
+    accepts_sub_elements: true,
+};
+/// The words the simple vertical `HOLE` refusals use. Unlike the face edits,
+/// `HOLE` never collapses a face/edge sub-element: the selection must be one
+/// whole exact solid body.
+pub(crate) const HOLE_WORDS: FaceEditWords = FaceEditWords {
+    code: "hole",
+    command: "HOLE",
+    accepts_sub_elements: false,
 };
 /// Resolve the one body `CHAMFEREDGE` operates on.
 ///
@@ -114,6 +131,16 @@ pub fn extrude_cut_target(
 ) -> CadResult<SolidEditTarget> {
     solid_face_edit_target(app, document, references, EXTRUDECUT_WORDS)
 }
+/// Resolve the one body `HOLE` cuts its simple vertical cylinder into. Same
+/// exact-body rules as `EXTRUDECUT`, except a face/edge sub-element ref is
+/// refused (`hole.not_addressable`) rather than collapsed to its body.
+pub fn hole_target(
+    app: &Application,
+    document: DocumentId,
+    references: &[SelectionRef],
+) -> CadResult<SolidEditTarget> {
+    solid_face_edit_target(app, document, references, HOLE_WORDS)
+}
 pub(crate) fn solid_face_edit_target(
     app: &Application,
     document: DocumentId,
@@ -146,6 +173,16 @@ pub(crate) fn solid_face_edit_target(
                     "entity {} is referenced through a block instance, which has no addressable \
                      body identity",
                     reference.entity.0
+                ),
+            ));
+        }
+        if !words.accepts_sub_elements && reference.sub_element.is_some() {
+            return Err(invalid(
+                &format!("{}.not_addressable", words.code),
+                format!(
+                    "entity {} is selected through a face/edge sub-element; {} needs one whole \
+                     solid body",
+                    reference.entity.0, words.command
                 ),
             ));
         }

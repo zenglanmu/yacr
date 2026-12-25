@@ -78,6 +78,9 @@ impl Application {
             // EXTRUDECUT extrudes the selected closed profile through the selected
             // exact body and subtracts the cutter in place (one transaction).
             ExtendedCommandId::ExtrudeCut => self.extrude_cut_selected(session, command)?,
+            // HOLE cuts one simple vertical cylinder from the selected body's top
+            // display bound along world -Z in place (one transaction / one undo).
+            ExtendedCommandId::Hole => self.hole_selected_body(session, command)?,
             // PRESSPULL moves one face of the selected exact solid in place
             // (same capture shape and in-place rewrite as CHAMFEREDGE; the
             // signed distance is the session typed channel).

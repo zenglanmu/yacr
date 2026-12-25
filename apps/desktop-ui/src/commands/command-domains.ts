@@ -90,7 +90,7 @@ const MECHANICAL_COMMANDS = set([
   // The DisplayManager's Shadows/Fog pages reuse the concept display bodies and
   // their real `SHADOWS ...` / `FOG ...` commands; concept keeps ownership.
   'SHADOWS', 'FOG',
-  'EXTRUDECUT', 'SHELLBOX', 'DRAFTCHECK', 'INTERFERENCECHECK', 'SECTIONPROPS',
+  'EXTRUDECUT', 'HOLE', 'SHELLBOX', 'DRAFTCHECK', 'INTERFERENCECHECK', 'SECTIONPROPS',
   'SLOT',
   'MAKEDRAWING', 'NEWSHEET',
   'DRAWTITLE', 'DRAWDIM', 'DRAWMODELITEMS', 'DRAWSMARTDIM', 'DRAWBOM',

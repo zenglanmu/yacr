@@ -208,6 +208,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   slot: 'slot',
   /**
+   * Opens the mechanical Hole tray panel. Chrome-local like the slot panel:
+   * the panel owns the typed centre/diameter/depth and sends `HOLE …`, so the
+   * ribbon must not fire a value-less command.
+   */
+  hole: 'hole',
+  /**
    * Opens the mechanical 3D Transform tray panel. Chrome-local like the slot
    * panel: the panel owns the axis/angle choice and sends `MIRROR3D`/`ROTATE3D`,
    * so the ribbon rows must not fire a value-less command.

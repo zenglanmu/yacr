@@ -363,13 +363,13 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const explicit = source.filter(entry => entry.explicitHint);
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
-  assert.equal(explicit.length, 33, '33 first rows carry their own hintKey');
+  assert.equal(explicit.length, 34, '34 first rows carry their own hintKey');
   assert.equal(candidates.length, 124, '124 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 9, 'the catalog actually carries nine of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    42,
-    'the visible hint rows grow from 33 explicit hints to 42 (33 + 9 fallback)',
+    43,
+    'the visible hint rows grow from 34 explicit hints to 43 (34 + 9 fallback)',
   );
   assert.equal(
     source.filter(entry => entry.labelKey.endsWith('.hint')).length,
@@ -387,7 +387,8 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     'command:EXTRUDE', 'command:REVOLVE', 'command:SWEEP', 'command:LOFT', 'command:THICKEN',
     'command:BOX', 'command:CONE', 'command:CYLINDER', 'command:SPHERE', 'command:TORUS',
     'command:WEDGE', 'command:PYRAMID', 'command:SUBTRACT', 'command:UNION',
-    'command:INTERSECT', 'command:PRESSPULL', 'command:EXTRUDECUT', 'command:CHAMFEREDGE',
+    'command:INTERSECT', 'command:PRESSPULL', 'command:EXTRUDECUT', 'action:hole',
+    'command:CHAMFEREDGE',
     'command:SHELLBOX', 'command:FILLETEDGE', 'command:DATUMPLANE', 'command:DATUMAXIS',
     'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',
     'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD', 'command:VPORTS',

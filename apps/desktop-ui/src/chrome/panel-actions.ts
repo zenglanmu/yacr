@@ -88,6 +88,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The mechanical Sketch Slot row: show the tray and open the panel that owns
   // the five typed values; it dispatches the typed `SLOT …` line.
   slot: () => focusTrayPanel('sketch.slot'),
+  // The mechanical Hole row: show the tray and open the panel that owns the
+  // centre/diameter/depth; it dispatches the typed `HOLE …` line.
+  hole: () => focusTrayPanel('feature.hole'),
   // The mechanical MIRROR3D/ROTATE3D rows: show the tray and open the panel that
   // owns the axis/angle choice; it dispatches the typed transform line.
   transform3d: () => focusTrayPanel('modify.transform3d'),

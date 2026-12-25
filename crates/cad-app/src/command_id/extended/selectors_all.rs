@@ -361,6 +361,7 @@ impl ExtendedCommandId {
         Self::ChamferEdge,
         Self::Shell,
         Self::ExtrudeCut,
+        Self::Hole,
         Self::FilletEdge,
         Self::Edge,
         Self::Xedges,

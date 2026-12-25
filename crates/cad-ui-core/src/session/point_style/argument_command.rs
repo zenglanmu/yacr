@@ -302,6 +302,7 @@ impl CadSession {
             super::super::commands::BIMSPACE_SELECTOR => self.bim_space_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::THICKEN_SELECTOR => self.thicken_argument(argument, text),
+            super::super::commands::HOLE_SELECTOR => self.hole_argument(argument, text),
             "DRAWTITLE" => self.drawtitle_argument(argument, text),
             "DRAWDIM" => self.drawdim_argument(argument, text),
             "FEATUREEDIT" => self.featureedit_argument(argument, text),

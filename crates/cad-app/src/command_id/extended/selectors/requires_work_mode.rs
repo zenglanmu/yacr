@@ -133,6 +133,7 @@ impl ExtendedCommandId {
                 | Self::Shell
                 | Self::GeomConstraint
                 | Self::ExtrudeCut
+                | Self::Hole
                 | Self::PressPull
                 // EXTRUDE/REVOLVE insert one new exact body from the selected profile.
                 | Self::Extrude

@@ -140,6 +140,8 @@ export const HOST_NAMES_HEAD: string[] = [
   // COMPONENTPATTERN (2026-12-25): the assembly linear component pattern's
   // typed `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
   'COMPONENTPATTERN',
+  // HOLE: the mechanical simple vertical hole's typed four-value line.
+  'HOLE',
   // BLOCK (2026-11-01): the block **definition** command. It starts from the
   // current selection (the host begins it only with a non-empty selection), takes
   // one base-point pick, then the new block name on the same terminal text step

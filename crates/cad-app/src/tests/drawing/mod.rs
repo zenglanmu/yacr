@@ -469,6 +469,8 @@ mod interference;
 mod draft_check;
 // `THICKEN`: one planar sheet body offset into a closed solid.
 mod thicken;
+// The simple vertical HOLE feature (fake-modeler contract).
+mod hole;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 // `SWEEP`: single and multi-segment straight paths.

@@ -113,7 +113,8 @@
     "mechanical.instructor",
     "feature.ops",
     "drawing.tables",
-    "assembly.pattern"
+    "assembly.pattern",
+    "feature.hole"
   ],
   "pendingTools": [
     "mechanical.pierce",

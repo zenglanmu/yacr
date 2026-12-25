@@ -883,4 +883,20 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.slice(2).some(part => Number(part) !== 0);
     },
   }),
+  /**
+   * `HOLE <x> <y> <diameter> <depth|THROUGH>`: the mechanical simple vertical
+   * hole. Exactly four tokens: finite signed decimals for x/y, a positive
+   * diameter, and either a positive blind depth or the THROUGH word
+   * (case-insensitive). The host owns the selection and body-bounds refusals.
+   * Appended last so no shipped row moves.
+   */
+  HOLE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length !== 4) return false;
+      if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
+      if (!isPositiveDecimal(parts[2])) return false;
+      return parts[3].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[3]);
+    },
+  }),
 });

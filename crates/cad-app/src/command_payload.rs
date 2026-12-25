@@ -797,6 +797,7 @@ pub enum CommandPayload {
     Architecture(crate::ArchCommand),
     DraftCheck(crate::DraftCheckInput),
     Thicken(f64),
+    Hole(HoleInput),
     BomDerived(crate::BomDerivedInput),
     BomTemplatePreset(crate::BomTemplatePresetInput),
     EndCap(f64),

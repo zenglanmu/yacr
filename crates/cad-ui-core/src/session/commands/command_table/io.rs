@@ -265,6 +265,7 @@ pub(super) const ROWS: &[Row] = &[
         "EXTRUDECUT",
         CommandId::Extended(ExtendedCommandId::ExtrudeCut),
     ),
+    ("HOLE", CommandId::Extended(ExtendedCommandId::Hole)),
     (
         "FILLETEDGE",
         CommandId::Extended(ExtendedCommandId::FilletEdge),

@@ -151,6 +151,9 @@ const FEATURE_CUT = panel('mechanical.feature.cut', 'mechanical.panel.feature_cu
   { id: 'mechanical.intersect', labelKey: 'draw.kind.intersect', icon: 'dot', command: 'INTERSECT', hintKey: 'draw.kind.intersect.hint' },
   { id: 'mechanical.presspull', labelKey: 'draw.kind.presspull', icon: 'move', command: 'PRESSPULL', hintKey: 'draw.kind.presspull.hint' },
   { id: 'mechanical.extrude_cut', labelKey: 'mechanical.item.extrude_cut', icon: 'trim', command: 'EXTRUDECUT', hintKey: 'draw.kind.extrudecut.hint', large: true },
+  // The simple vertical hole: the tray panel owns the typed values and sends
+  // `HOLE <x> <y> <diameter> <depth|THROUGH>`; this is not a Hole Wizard.
+  { id: 'mechanical.hole', labelKey: 'draw.kind.hole', icon: 'circle', action: SHELL_ACTIONS.hole, hintKey: 'draw.kind.hole.hint' },
 ]);
 
 const FEATURE_FILLET = panel('mechanical.feature.fillet', 'mechanical.panel.feature_fillet', [

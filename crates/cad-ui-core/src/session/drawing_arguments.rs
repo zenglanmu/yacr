@@ -27,6 +27,7 @@ mod feature_history_argument;
 mod footing_argument;
 mod framing_argument;
 mod gridline_argument;
+mod hole_argument;
 mod level_argument;
 mod level_edit_argument;
 mod make2d_argument;
