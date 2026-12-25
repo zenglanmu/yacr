@@ -1,0 +1,51 @@
+/* Mechanical Task Pane rail tab drag reorder — mechanical-only chrome.
+ *
+ * The visible rail entries are HTML5 drag sources and drop targets; the order
+ * change itself is the shared `moveTaskPaneTab` transition, the same one the
+ * Customize dialog uses. These rules only add the grab/grabbing cursor, the
+ * faded drag source and a 2px landing indicator on the existing rail buttons.
+ * The accepted rail width (26px), drawer width (350px), top inset and flex
+ * layout stay in `mechanical-taskpane.css` unchanged; every selector here is
+ * scoped to the mechanical profile and to the Task Pane entries.
+ */
+
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button {
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button:active,
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-dragging {
+  cursor: grabbing;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-dragging {
+  opacity: .55;
+}
+
+/* The drop indicator sits on the edge the dragged tab will land on: above the
+ * target button for a drop in its upper half, below it for the lower half. It
+ * is decorative and never intercepts the pointer. */
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-drop-before,
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-drop-after {
+  position: relative;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-drop-before::before,
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-drop-after::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--focus);
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-drop-before::before {
+  top: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__entries .sw-taskpane__button.is-drop-after::before {
+  bottom: -2px;
+}

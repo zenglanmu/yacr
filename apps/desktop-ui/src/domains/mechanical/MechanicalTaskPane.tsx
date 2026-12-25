@@ -23,9 +23,17 @@
 // session without persisting anything. The component gates itself on the
 // rendered mechanical profile, desktop layout, non-viewer carrier and a
 // visible document.
+//
+// The visible rail entries are also HTML5 drag sources and drop targets: a
+// drag writes the real entry id to `dataTransfer` and a drop moves it before or
+// after the target through `moveTaskPaneTab`, the same store transition the
+// Customize dialog uses. The same-id, unknown-id and unchanged-order drops are
+// no-ops handled by the store; a click that trails a drag is suppressed so
+// reordering never opens the entry's content drawer. Collapsing removes the
+// entries from the DOM, so a collapsed rail renders and drags nothing.
 import { useSyncExternalStore } from 'react';
-import { useEffect, useState } from 'react';
-import type { MouseEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { DragEvent, MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -49,7 +57,7 @@ import {
   taskPaneEntry,
   taskPaneClick,
 } from './taskpane.ts';
-import type { TaskPaneEntry } from './taskpane.ts';
+import type { TaskPaneEntry, TaskPaneEntryId } from './taskpane.ts';
 import {
   setOpenContent,
   subscribeTaskPaneUi,
@@ -57,11 +65,13 @@ import {
   toggleCollapsed,
 } from './taskpane-ui-store.ts';
 import {
+  moveTaskPaneTab,
   subscribeTaskPaneTabs,
   taskPaneTabsSnapshot,
 } from './taskpane-tabs-store.ts';
 import { TaskPaneTabsDialog } from './TaskPaneTabsDialog.tsx';
 import './mechanical-taskpane.css';
+import './mechanical-taskpane-raildrag.css';
 
 // The one shared-menu row on a tab or drawer-title right-click. It opens the
 // Customize dialog and adds no command, IPC or stored state.
@@ -81,6 +91,10 @@ const CUSTOMIZE_MENU: ContextMenuModel = {
     },
   ],
 };
+
+function isTaskPaneEntryId(value: string): value is TaskPaneEntryId {
+  return MECHANICAL_TASKPANE_ENTRIES.some(entry => entry.id === value);
+}
 
 export function MechanicalTaskPane() {
   const { t } = useI18n();
@@ -112,6 +126,14 @@ export function MechanicalTaskPane() {
   // state change opens at most one of them at a time.
   const [menuAnchor, setMenuAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  // Rail drag reorder is local presentation state only; the persisted order
+  // still lives in the shared tab store.
+  const [draggingId, setDraggingId] = useState<TaskPaneEntryId | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    readonly id: TaskPaneEntryId;
+    readonly before: boolean;
+  } | null>(null);
+  const suppressClickUntil = useRef(0);
   const visible = renderedDomain(shell.status) === 'mechanical'
     && !shell.mobile
     && !shell.viewerMode
@@ -120,6 +142,9 @@ export function MechanicalTaskPane() {
     if (visible) return;
     setMenuAnchor(null);
     setCustomizeOpen(false);
+    setDraggingId(null);
+    setDropTarget(null);
+    suppressClickUntil.current = 0;
   }, [visible]);
   if (
     renderedDomain(shell.status) !== 'mechanical'
@@ -142,7 +167,23 @@ export function MechanicalTaskPane() {
   const railEntries = tabs.orderIds
     .filter(id => !tabs.hiddenIds.has(id))
     .map(id => taskPaneEntry(id));
+  const isBeforeMidpoint = (event: DragEvent<HTMLButtonElement>): boolean => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientY < rect.top + rect.height / 2;
+  };
+  // Dropping below the target row means "before the next row"; dropping below
+  // the last row means "at the end" (the dialog uses the same rule).
+  const dropBeforeId = (targetId: TaskPaneEntryId, before: boolean): TaskPaneEntryId | null => {
+    if (before) return targetId;
+    const index = tabs.orderIds.indexOf(targetId);
+    return index >= 0 ? tabs.orderIds[index + 1] ?? null : null;
+  };
+  const clearDrag = () => {
+    setDraggingId(null);
+    setDropTarget(null);
+  };
   const onEntryClick = (entry: TaskPaneEntry) => {
+    if (Date.now() < suppressClickUntil.current) return;
     const outcome = taskPaneClick(openContent, entry.id);
     setOpenContent(outcome.content);
     if (outcome.run) runTaskPaneEntry(entry.id, shell);
@@ -178,16 +219,71 @@ export function MechanicalTaskPane() {
               const pressed = entry.kind === 'content'
                 ? openContent === entry.content
                 : undefined;
+              const className = [
+                'sw-taskpane__button',
+                pressed === true ? 'is-active' : '',
+                draggingId === entry.id ? 'is-dragging' : '',
+                dropTarget?.id === entry.id
+                  ? (dropTarget.before ? 'is-drop-before' : 'is-drop-after')
+                  : '',
+              ].filter(Boolean).join(' ');
               return (
                 <button
                   key={entry.id}
                   type="button"
-                  className={['sw-taskpane__button', pressed === true ? 'is-active' : ''].filter(Boolean).join(' ')}
+                  className={className}
+                  data-entry-id={entry.id}
+                  draggable
                   title={t(entry.labelKey)}
                   aria-label={t(entry.labelKey)}
                   aria-pressed={pressed}
                   onClick={() => onEntryClick(entry)}
                   onContextMenu={openCustomizeMenu}
+                  onDragStart={event => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', entry.id);
+                    setDraggingId(entry.id);
+                    setDropTarget(null);
+                    suppressClickUntil.current = Number.POSITIVE_INFINITY;
+                  }}
+                  onDragOver={event => {
+                    if (draggingId === null || draggingId === entry.id) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    const before = isBeforeMidpoint(event);
+                    setDropTarget(current => (
+                      current !== null && current.id === entry.id && current.before === before
+                        ? current
+                        : { id: entry.id, before }
+                    ));
+                  }}
+                  onDragLeave={event => {
+                    const related = event.relatedTarget;
+                    if (related instanceof Node && event.currentTarget.contains(related)) return;
+                    setDropTarget(current => (
+                      current !== null && current.id === entry.id ? null : current
+                    ));
+                  }}
+                  onDrop={event => {
+                    event.preventDefault();
+                    const transferred = event.dataTransfer.getData('text/plain');
+                    const sourceId = transferred !== '' ? transferred : draggingId;
+                    if (
+                      sourceId !== null
+                      && sourceId !== entry.id
+                      && isTaskPaneEntryId(sourceId)
+                    ) {
+                      moveTaskPaneTab(
+                        sourceId,
+                        dropBeforeId(entry.id, isBeforeMidpoint(event)),
+                      );
+                    }
+                    clearDrag();
+                  }}
+                  onDragEnd={() => {
+                    suppressClickUntil.current = Date.now() + 150;
+                    clearDrag();
+                  }}
                 >
                   <Icon name={entry.icon} size={18} />
                 </button>
