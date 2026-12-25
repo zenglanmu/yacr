@@ -1,13 +1,16 @@
-// The mechanical menu bar's real checkmarks (round 23).
+// The mechanical menu bar's real checkmarks (rounds 23 and 26).
 //
-// The View > Display Show/Hide Task Pane and Show/Hide CommandManager rows are
-// toggles whose checked state is a live chrome-local store fact, not a local
-// mirror. This suite locks the resolver's honesty for the two real ids (known
-// false stays unchecked, every other row stays `undefined`), the store change
-// visibility through the published snapshots, the mechanical-only menubar
-// wiring/subscription (other profiles keep the no-op), the unchanged concept
-// resolver, the shared renderer's role/aria-checked path, the absence of new
-// commands/IPC/storage, and the file-size ceiling.
+// The View > Display Show/Hide Task Pane, Show/Hide CommandManager, Grid and
+// Show/Hide Tray rows are toggles whose checked state is a real fact, not a
+// local mirror: the first two read chrome-local session stores, the tray reads
+// the domain store, and Grid reads the host `gridEnabled` status handed in by
+// the menu bar. This suite locks the resolver's honesty (known false stays
+// unchecked, an unknown fact and every other row stay `undefined`), the store
+// change visibility through the published snapshots, the mechanical-only
+// menubar wiring/subscription with the live status (other profiles keep the
+// no-op), the unchanged concept resolver, the shared renderer's
+// role/aria-checked path, the absence of new commands/IPC/storage, and the
+// file-size ceiling.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -28,21 +31,32 @@ import {
   subscribeRibbonDisplay,
   toggleCommandManager,
 } from '../src/domains/ui/ribbon-display-store.ts';
+import {
+  resetDomainStore,
+  subscribeDomainStore,
+  setTrayHidden,
+  toggleTray,
+  trayHidden,
+} from '../src/domains/store.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const MENU_STATE = 'domains/mechanical/menu-state.ts';
 const DOMAIN_MENU = 'domains/ui/DomainMenuBar.tsx';
 const TASK_PANE_ID = 'mechanical.menu.task_pane';
 const COMMAND_MANAGER_ID = 'mechanical.menu.command_manager';
+const GRID_ID = 'mechanical.menu.grid';
+const TRAY_ID = 'mechanical.menu.tray';
 
 beforeEach(() => {
   resetTaskPaneUiState();
   resetRibbonDisplayState();
+  resetDomainStore();
 });
 
 afterEach(() => {
   resetTaskPaneUiState();
   resetRibbonDisplayState();
+  resetDomainStore();
 });
 
 function row(id) {
@@ -101,15 +115,69 @@ test('the CommandManager row is checked while the band is enabled', () => {
   assert.equal(mechanicalMenuChecked(item), true);
 });
 
+test('the Grid row reads the host gridEnabled status and stays unknown without it', () => {
+  const item = row(GRID_ID);
+  assert.equal(item.command, 'GRID', 'the row keeps the existing GRID command');
+  assert.equal(item.action, undefined, 'the row is a command, not a shell action');
+  assert.equal(item.pendingKey, undefined);
+
+  assert.equal(mechanicalMenuChecked(item), undefined, 'a missing status is unknown, not unchecked');
+  assert.equal(mechanicalMenuChecked(item, null), undefined, 'a null status is unknown');
+  assert.equal(mechanicalMenuChecked(item, {}), undefined, 'a status without gridEnabled is unknown');
+  assert.equal(
+    mechanicalMenuChecked(item, { gridEnabled: 'yes' }),
+    undefined,
+    'a non-boolean gridEnabled is never guessed',
+  );
+  assert.equal(mechanicalMenuChecked(item, { gridEnabled: true }), true, 'an enabled grid checks the row');
+  assert.equal(
+    mechanicalMenuChecked(item, { gridEnabled: false }),
+    false,
+    'a disabled grid is a real unchecked box, not unknown',
+  );
+});
+
+test('the Tray row is checked while the domain tray is visible', () => {
+  const item = row(TRAY_ID);
+  assert.equal(item.action, SHELL_ACTIONS.domainTray, 'the row keeps the existing domainTray action');
+  assert.equal(item.command, undefined, 'the tray row adds no CAD command');
+  assert.equal(item.pendingKey, undefined);
+  assert.equal(trayHidden(), false);
+  assert.equal(mechanicalMenuChecked(item), true, 'a visible tray is a checked row');
+
+  setTrayHidden(true);
+  assert.equal(trayHidden(), true);
+  assert.equal(mechanicalMenuChecked(item), false, 'a hidden tray is a real unchecked box');
+
+  setTrayHidden(false);
+  assert.equal(mechanicalMenuChecked(item), true);
+
+  let calls = 0;
+  const unsubscribe = subscribeDomainStore(() => { calls += 1; });
+  toggleTray();
+  assert.equal(calls, 1, 'the domainTray toggle publishes one notification');
+  assert.equal(mechanicalMenuChecked(item), false, 'the tray toggle flips the check');
+  toggleTray();
+  assert.equal(mechanicalMenuChecked(item), true);
+  assert.equal(calls, 2);
+  unsubscribe();
+
+  assert.equal(
+    mechanicalMenuChecked(item, { gridEnabled: false }),
+    true,
+    'the tray row ignores the host grid status',
+  );
+});
+
 test('every other mechanical menu row stays a plain menuitem', () => {
   const otherRows = [
-    row('mechanical.menu.grid'),
-    row('mechanical.menu.tray'),
+    row('mechanical.menu.window_tray'),
     row('mechanical.menu.vscurrent'),
     row('mechanical.menu.clean'),
   ];
   for (const item of otherRows) {
     assert.equal(mechanicalMenuChecked(item), undefined, `${item.id} is not a store-backed toggle`);
+    assert.equal(mechanicalMenuChecked(item, { gridEnabled: true }), undefined, `${item.id} stays plain with a status`);
   }
   // Another resolver's ids and near-miss ids never borrow these two states.
   assert.equal(
@@ -122,6 +190,14 @@ test('every other mechanical menu row stays a plain menuitem', () => {
   );
   assert.equal(
     mechanicalMenuChecked({ id: 'mechanical.menu.command_manager.extra', labelKey: 'x', icon: 'menu' }),
+    undefined,
+  );
+  assert.equal(
+    mechanicalMenuChecked({ id: 'mechanical.menu.grid.extra', labelKey: 'x', icon: 'grid' }, { gridEnabled: true }),
+    undefined,
+  );
+  assert.equal(
+    mechanicalMenuChecked({ id: 'mechanical.menu.tray.extra', labelKey: 'x', icon: 'menu' }),
     undefined,
   );
 });
@@ -173,8 +249,21 @@ test('DomainMenuBar wires the mechanical resolver and subscribes only for mechan
     /import \{[\s\S]*?ribbonDisplaySnapshot[\s\S]*?subscribeRibbonDisplay[\s\S]*?\} from '\.\/ribbon-display-store\.ts';/,
   );
   assert.ok(
-    source.includes("menuChecked={domain === 'mechanical' ? mechanicalMenuChecked : conceptChecked}"),
+    source.includes("menuChecked={domain === 'mechanical' ? mechanicalChecked : conceptChecked}"),
     'the one shared renderer receives the mechanical resolver only for mechanical',
+  );
+  assert.match(
+    source,
+    /const mechanicalChecked = domain === 'mechanical'\s*\?\s*\(item: RibbonItem\) => mechanicalMenuChecked\(item, shell\.status\)\s*:\s*undefined;/,
+    'the mechanical resolver receives the live host status',
+  );
+  assert.ok(
+    source.includes('mechanicalMenuChecked(item, shell.status)'),
+    'the mechanical resolver closes over shell.status on every render',
+  );
+  assert.ok(
+    source.includes('useSyncExternalStore(subscribeDomainStore, domainStoreSnapshot, domainStoreSnapshot)'),
+    'the tray check re-renders through the existing domain store subscription',
   );
   assert.ok(source.includes('mechanical ? subscribeTaskPaneUi : NO_MECHANICAL_SUBSCRIBE'));
   assert.ok(source.includes('mechanical ? taskPaneUiSnapshot : NO_MECHANICAL_SNAPSHOT'));
@@ -253,8 +342,12 @@ test('the resolver and the two rows add no command, IPC, storage or React import
   }
   assert.ok(code.includes('taskPaneUiSnapshot()'));
   assert.ok(code.includes('ribbonDisplaySnapshot()'));
+  assert.ok(code.includes('trayHidden()'));
   assert.ok(code.includes("item.id === 'mechanical.menu.task_pane'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.command_manager'"));
+  assert.ok(code.includes("item.id === 'mechanical.menu.grid'"));
+  assert.ok(code.includes("item.id === 'mechanical.menu.tray'"));
+  assert.ok(code.includes('status?.gridEnabled'));
   assert.ok(code.includes('return undefined;'), 'other rows stay undefined');
 
   const pane = row(TASK_PANE_ID);
@@ -265,6 +358,15 @@ test('the resolver and the two rows add no command, IPC, storage or React import
   assert.equal(commandManager.action, SHELL_ACTIONS.commandManager);
   assert.equal(commandManager.command, undefined, 'the CommandManager row stays a chrome action');
   assert.equal(commandManager.pendingKey, undefined);
+
+  const grid = row(GRID_ID);
+  assert.equal(grid.command, 'GRID', 'the Grid row keeps its command');
+  assert.equal(grid.action, undefined);
+  assert.equal(grid.pendingKey, undefined);
+  const tray = row(TRAY_ID);
+  assert.equal(tray.action, SHELL_ACTIONS.domainTray);
+  assert.equal(tray.command, undefined, 'the Tray row stays a chrome action');
+  assert.equal(tray.pendingKey, undefined);
 });
 
 test('the changed modules and this suite stay within the file-size gate', async () => {

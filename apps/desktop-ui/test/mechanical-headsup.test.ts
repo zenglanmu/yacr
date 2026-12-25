@@ -430,7 +430,7 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.ok(source.includes('headsupHideShowMenu(command => shell.canCommand(command))'));
   assert.ok(source.includes('headsupHideShowCommandForMenuId(item.id)'));
   assert.ok(source.includes('headsupViewSettingsEnabled(command => shell.canCommand(command))'));
-  assert.ok(source.includes('headsupViewSettingsMenu(command => shell.canCommand(command))'));
+  assert.ok(source.includes('headsupViewSettingsMenu(command => shell.canCommand(command), shell.status)'));
   assert.ok(source.includes('headsupViewSettingsCommandForMenuId(item.id)'));
   assert.ok(source.includes('shell.runCommand(command)'));
   assert.equal(source.includes("'HIDEOBJECTS'"), false, 'hide uses the generic command branch, with no special case');

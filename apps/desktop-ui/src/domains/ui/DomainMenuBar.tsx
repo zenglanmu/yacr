@@ -66,8 +66,10 @@ export function DomainMenuBar() {
   useSyncExternalStore(subscribeConceptTrayLayout, conceptTrayLayoutSnapshot, conceptTrayLayoutSnapshot);
   // The mechanical View rows read the Task Pane and CommandManager session
   // stores the same way: the bar re-renders (and the open menu's checked rows
-  // follow) the moment either toggle changes, never from a local mirror. Other
-  // profiles keep a no-op subscription and a constant snapshot.
+  // follow) the moment either toggle changes, never from a local mirror. The
+  // tray row reads the domain store subscribed above, and the grid row reads
+  // the host status handed to the resolver on each render. Other profiles keep
+  // a no-op subscription and a constant snapshot.
   useSyncExternalStore(
     mechanical ? subscribeTaskPaneUi : NO_MECHANICAL_SUBSCRIBE,
     mechanical ? taskPaneUiSnapshot : NO_MECHANICAL_SNAPSHOT,
@@ -89,9 +91,13 @@ export function DomainMenuBar() {
   // display-grid switch and the UCS-icon flag); the Default Tray rows keep
   // their chrome-local stores. The shell context re-renders this bar on every
   // status update, so the resolver closes over the render's current status and
-  // the open menu's aria-checked rows follow it without a local mirror.
+  // the open menu's aria-checked rows follow it without a local mirror. The
+  // mechanical resolver receives the same live status for its Grid row.
   const conceptChecked = domain === 'concept'
     ? (item: RibbonItem) => conceptMenuChecked(item, shell.status)
+    : undefined;
+  const mechanicalChecked = domain === 'mechanical'
+    ? (item: RibbonItem) => mechanicalMenuChecked(item, shell.status)
     : undefined;
   // The mechanical menu row carries the application identity instead of the
   // title row's duplicate mark. The brand is the `app.title` prefix; the
@@ -110,7 +116,7 @@ export function DomainMenuBar() {
         tabs={layout.menu}
         showExpand={false}
         labelKey="domain.menu_label"
-        menuChecked={domain === 'mechanical' ? mechanicalMenuChecked : conceptChecked}
+        menuChecked={domain === 'mechanical' ? mechanicalChecked : conceptChecked}
         menuShortcut={domain === 'concept' ? conceptMenuShortcut(overrides) : undefined}
         menuLabel={domain === 'concept' ? conceptTrayMenuLabel(t) : undefined}
       />

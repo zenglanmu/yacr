@@ -1,6 +1,8 @@
 // The mechanical heads-up view-settings menu: one gear dropdown with the two
 // existing command-line capabilities GRID and UCSICON TOGGLE, opened through
-// the shared ContextMenu.
+// the shared ContextMenu. Each row also carries the host's real checked state
+// (grid switch, UCS-icon flag) when the status reports it, while admission
+// still independently decides enabled/disabled and the command/icon stay.
 //
 // Pure model tests and source checks only; no DOM and no browser.
 import test from 'node:test';
@@ -46,6 +48,20 @@ function items(menu) {
   return menu.sections.flatMap(section => section.items);
 }
 
+function status(gridEnabled, iconVisible) {
+  return {
+    gridEnabled,
+    ucs: {
+      name: 'World',
+      origin: [0, 0, 0],
+      xAxis: [1, 0, 0],
+      yAxis: [0, 1, 0],
+      zAxis: [0, 0, 1],
+      iconVisible,
+    },
+  };
+}
+
 function physicalLines(source) {
   return source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
 }
@@ -63,6 +79,10 @@ test('the view-settings menu lists GRID then UCSICON TOGGLE with stable ids and 
     ['headsup.ucsicon', 'draw.kind.ucsicon', 'UCSICON TOGGLE', false],
   ]);
   assert.ok(rows.every(row => row.pendingKey === undefined), 'both commands are real, not pending');
+  assert.ok(
+    rows.every(row => row.checked === undefined),
+    'without host status both rows stay plain menuitems instead of a guessed check',
+  );
 });
 
 test('per-command availability drives enabled and disabled rows stay visible', () => {
@@ -87,6 +107,72 @@ test('per-command availability drives enabled and disabled rows stay visible', (
 test('the grid row uses the grid glyph and the UCS icon row the axes glyph, even when disabled', () => {
   assert.deepEqual(items(headsupViewSettingsMenu(() => false)).map(row => row.icon), ['grid', 'axes']);
   assert.deepEqual(items(headsupViewSettingsMenu(() => true)).map(row => row.icon), ['grid', 'axes']);
+});
+
+test('the two rows carry the live grid and UCS-icon check state from the host status', () => {
+  const on = items(headsupViewSettingsMenu(() => true, status(true, true)));
+  assert.deepEqual(
+    on.map(row => [row.id, row.checked]),
+    [
+      ['headsup.grid', true],
+      ['headsup.ucsicon', true],
+    ],
+    'both host switches on check both rows',
+  );
+  const off = items(headsupViewSettingsMenu(() => true, status(false, false)));
+  assert.deepEqual(
+    off.map(row => [row.id, row.checked]),
+    [
+      ['headsup.grid', false],
+      ['headsup.ucsicon', false],
+    ],
+    'a known false is a real unchecked box, not unknown',
+  );
+  const mixed = items(headsupViewSettingsMenu(() => true, status(true, false)));
+  assert.deepEqual(mixed.map(row => row.checked), [true, false], 'the two rows read independent facts');
+  assert.deepEqual(
+    items(headsupViewSettingsMenu(() => true, status(false, true))).map(row => row.checked),
+    [false, true],
+  );
+});
+
+test('a missing status or missing host field keeps the affected row checked-unknown', () => {
+  for (const missing of [undefined, null, {}]) {
+    const rows = items(headsupViewSettingsMenu(() => true, missing));
+    assert.deepEqual(
+      rows.map(row => row.checked),
+      [undefined, undefined],
+      'no status means no fabricated check for either row',
+    );
+  }
+  assert.deepEqual(
+    items(headsupViewSettingsMenu(() => true, { gridEnabled: true })).map(row => row.checked),
+    [true, undefined],
+    'a status without the UCS block leaves only the UCS row unknown',
+  );
+  assert.deepEqual(
+    items(headsupViewSettingsMenu(() => true, status(undefined, false))).map(row => row.checked),
+    [undefined, false],
+    'a missing gridEnabled leaves only the Grid row unknown',
+  );
+  assert.deepEqual(
+    items(headsupViewSettingsMenu(() => true, status('yes', 'yes'))).map(row => row.checked),
+    [undefined, undefined],
+    'non-boolean host facts are never guessed',
+  );
+});
+
+test('checked and disabled stay independent: a disabled row keeps its command, icon and real check', () => {
+  const rows = items(headsupViewSettingsMenu(command => command === 'GRID', status(false, true)));
+  assert.deepEqual(
+    rows.map(row => [row.id, row.key, row.command, row.enabled, row.checked, row.icon]),
+    [
+      ['headsup.grid', 'overlay.grid', 'GRID', true, false, 'grid'],
+      ['headsup.ucsicon', 'draw.kind.ucsicon', 'UCSICON TOGGLE', false, true, 'axes'],
+    ],
+    'disabled keeps the command/icon and does not erase the check',
+  );
+  assert.ok(rows.every(row => row.pendingKey === undefined), 'checked rows stay real commands, not pending');
 });
 
 test('the gear button is enabled when at least one view-settings command is admitted', () => {
@@ -165,7 +251,7 @@ test('the gear button opens the portalled shared menu and reads real admission',
   assert.ok(source.includes("import { createPortal } from 'react-dom'"));
   assert.ok(source.includes("import { ContextMenu } from '../../components/ContextMenu.tsx'"));
   assert.ok(source.includes('headsupViewSettingsEnabled(command => shell.canCommand(command))'));
-  assert.ok(source.includes('headsupViewSettingsMenu(command => shell.canCommand(command))'));
+  assert.ok(source.includes('headsupViewSettingsMenu(command => shell.canCommand(command), shell.status)'));
   assert.ok(source.includes('const isViewSettings = button.id === MECHANICAL_HEADSUP_VIEW_SETTINGS_ID;'));
   assert.ok(source.includes('const isMenu = isOrientation || isHideShow || isViewSettings;'));
   assert.ok(source.includes("aria-haspopup={isMenu ? 'menu' : undefined}"));
@@ -240,6 +326,11 @@ test('Escape, outside presses, keyboard and focus stay with the shared ContextMe
 
 test('the view-settings model is DOM-free, pure and adds no command, IPC or storage', async () => {
   const model = await readModule(MODEL);
+  assert.ok(
+    model.includes("import { ucsIconVisible } from '../../cad/ucs-manager.ts';"),
+    'the UCS row reuses the existing ucs-manager helper',
+  );
+  assert.ok(model.includes('ucsIconVisible(status)'), 'the helper reads the status handed in by the caller');
   assert.equal(/\b(window|document)\b/.test(model), false, 'menu model is DOM-free');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(model), false, 'no hardcoded CJK');
   assert.equal(/@tauri-apps/.test(model), false, 'no Tauri import');

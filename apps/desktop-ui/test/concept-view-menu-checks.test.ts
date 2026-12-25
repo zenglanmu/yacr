@@ -203,7 +203,8 @@ test('only the concept menubar passes the status-backed resolver and keeps no lo
     source,
     /const conceptChecked = domain === 'concept'\s*\?\s*\(item: RibbonItem\) => conceptMenuChecked\(item, shell\.status\)\s*:\s*undefined;/,
   );
-  assert.ok(source.includes("menuChecked={domain === 'mechanical' ? mechanicalMenuChecked : conceptChecked}"));
+  assert.ok(source.includes("menuChecked={domain === 'mechanical' ? mechanicalChecked : conceptChecked}"));
+  assert.ok(source.includes('mechanicalMenuChecked(item, shell.status)'));
   assert.ok(source.includes('menuShortcut={domain === \'concept\' ? conceptMenuShortcut(overrides) : undefined}'));
   assert.ok(source.includes('menuLabel={domain === \'concept\' ? conceptTrayMenuLabel(t) : undefined}'));
   assert.doesNotMatch(source, /useState|useReducer/, 'checked state is never a local mirror');

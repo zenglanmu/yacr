@@ -19,7 +19,8 @@
 // admission of each command and the button opens while either is admitted.
 // The gear button (`mechanical.headsup.view_settings`) offers `GRID` and
 // `UCSICON TOGGLE` through the same `shell.runCommand` path, with the same
-// per-command admission and open gate.
+// per-command admission and open gate; the host status supplies each row's
+// real checked state.
 // The shared menu owns Escape, outside-press dismissal and keyboard traversal.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -217,7 +218,7 @@ export function MechanicalHeadsUpToolbar() {
         ? null
         : createPortal(
           <ContextMenu
-            menu={headsupViewSettingsMenu(command => shell.canCommand(command))}
+            menu={headsupViewSettingsMenu(command => shell.canCommand(command), shell.status)}
             anchor={viewSettingsAnchor}
             onRun={item => {
               setViewSettingsAnchor(null);
