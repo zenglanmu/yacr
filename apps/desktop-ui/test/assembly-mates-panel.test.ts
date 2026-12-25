@@ -2,8 +2,8 @@
 //
 // The panel must expose exactly the mate kinds this build implements
 // (`MATE COINCIDENT`, `MATE PARALLEL`, `MATE PERPENDICULAR`, `MATE DISTANCE <v>`,
-// `MATE ANGLE <deg>`, `MATE LOCK`, `MATE CONCENTRIC`) and state the
-// unimplemented ones as pending text. These assertions are pure: they read the
+// `MATE ANGLE <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`) and keep
+// the pending list empty. These assertions are pure: they read the
 // shared command catalog, the mate-type table and the panel source, so no
 // DOM/React rendering is needed.
 import test from 'node:test';
@@ -22,7 +22,7 @@ test('MATE and DELMATE are catalogued commands', () => {
   assert.ok(ids.has('DELMATE'), 'DELMATE');
 });
 
-test('the mate-type selector names the seven implemented kinds in order', () => {
+test('the mate-type selector names the eight implemented kinds in order', () => {
   const rows = mateTypeCommands();
   assert.deepEqual(rows.map(row => row.id), [
     'coincident',
@@ -32,6 +32,7 @@ test('the mate-type selector names the seven implemented kinds in order', () => 
     'angle',
     'lock',
     'concentric',
+    'tangent',
   ]);
   assert.deepEqual(rows.map(row => row.command), [
     'MATE COINCIDENT',
@@ -41,6 +42,7 @@ test('the mate-type selector names the seven implemented kinds in order', () => 
     'MATE ANGLE',
     'MATE LOCK',
     'MATE CONCENTRIC',
+    'MATE TANGENT',
   ]);
   assert.deepEqual(rows.map(row => row.labelKey), [
     'assembly.mates.apply_coincident',
@@ -50,8 +52,9 @@ test('the mate-type selector names the seven implemented kinds in order', () => 
     'assembly.mates.apply_angle',
     'assembly.mates.apply_lock',
     'assembly.item.mate_concentric',
+    'assembly.item.mate_tangent',
   ]);
-  assert.deepEqual(rows.map(row => row.value), [null, null, null, 'distance', 'angle', null, null]);
+  assert.deepEqual(rows.map(row => row.value), [null, null, null, 'distance', 'angle', null, null, null]);
 });
 
 test('the selector is one frozen table, not a per-call rebuild', () => {
@@ -59,8 +62,8 @@ test('the selector is one frozen table, not a per-call rebuild', () => {
   assert.equal(Object.isFrozen(MATE_TYPE_COMMANDS), true);
 });
 
-test('tangent has no clickable row while concentric is a real row', () => {
-  assert.deepEqual([...PENDING_MATE_KINDS], ['tangent']);
+test('every implemented mate kind is a real row and no pending kind remains', () => {
+  assert.deepEqual([...PENDING_MATE_KINDS], []);
   const ids = new Set(mateTypeCommands().map(row => row.id));
   const labels = new Set(mateTypeCommands().map(row => row.labelKey));
   for (const kind of PENDING_MATE_KINDS) {
@@ -71,34 +74,34 @@ test('tangent has no clickable row while concentric is a real row', () => {
     assert.equal(
       row.id === 'coincident' || row.id === 'parallel' || row.id === 'perpendicular'
         || row.id === 'distance' || row.id === 'angle' || row.id === 'lock'
-        || row.id === 'concentric',
+        || row.id === 'concentric' || row.id === 'tangent',
       true,
       row.id,
     );
   }
   const commands = mateTypeCommands().map(row => row.command);
-  assert.equal(commands.includes('MATE TANGENT'), false, 'no MATE TANGENT row');
+  assert.equal(commands.includes('MATE TANGENT'), true, 'a real MATE TANGENT row');
   assert.equal(commands.includes('MATE CONCENTRIC'), true, 'a real MATE CONCENTRIC row');
 });
 
-test('the panel wires the selector, the selection rule and the pending sentence', async () => {
+test('the panel wires the selector, the selection rule and the conditional pending sentence', async () => {
   const source = await readModule('domains/assembly/MateList.tsx');
   // The shared selection rule (same helper the shortcut menu uses).
   assert.match(source, /import \{ selectionCount \} from '\.\.\/\.\.\/cad\/selection-wire\.ts';/);
   assert.match(source, /selectionCount\(shell\.status\?\.selection\) === 2/);
-  // Seven real apply buttons come from the table; the host keeps the verdict.
+  // Eight real apply buttons come from the table; the host keeps the verdict.
   assert.match(source, /mateTypeCommands\(\)\.map/);
   assert.match(source, /disabled=\{!ready\}/);
-  // The kind heading, the arity hint and the explicit pending sentence.
+  // The kind heading, the arity hint and the pending sentence render only
+  // while PENDING_MATE_KINDS is non-empty (it is empty for this build).
   assert.match(source, /t\('assembly\.mates\.kind'\)/);
   assert.match(source, /t\('assembly\.mates\.selection_hint'\)/);
+  assert.match(source, /PENDING_MATE_KINDS\.length > 0/);
   assert.match(source, /t\('assembly\.mates\.pending'\)/);
   // Existing beats stay: error alert, mate list and DELMATE deletion.
   assert.match(source, /role="alert"/);
   assert.match(source, /'DELMATE'/);
   assert.match(source, /mateKindKey\(row\.token\)/);
-  // No fake button for an unimplemented kind.
-  for (const kind of ['TANGENT']) {
-    assert.equal(source.includes(`MATE ${kind}`), false, kind);
-  }
+  // The tangent row lives in the shared table, not as a hard-coded panel command.
+  assert.equal(source.includes('MATE TANGENT'), false);
 });

@@ -4,8 +4,8 @@
 // (`kind: "mate"`); this panel only lists them, selects their components through
 // the shared selection seam and deletes them through the shared DELMATE command.
 //
-// The mate-type rows come from `mate-types.ts`: exactly the seven kinds this
-// build implements. Tangent is stated as pending text, never as a button.
+// The mate-type rows come from `mate-types.ts`: exactly the eight kinds this
+// build implements, including tangent on a cylinder face plus a plane face.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -13,7 +13,7 @@ import { invoke } from '../../host/invoke.ts';
 import { selectionCount } from '../../cad/selection-wire.ts';
 import { readMechanicalTree } from '../mechanical/tree.ts';
 import { mateKindKey } from './mate-kind.ts';
-import { mateTypeCommands } from './mate-types.ts';
+import { PENDING_MATE_KINDS, mateTypeCommands } from './mate-types.ts';
 import type { MateTypeCommand } from './mate-types.ts';
 import type { MechanicalRow } from '../mechanical/tree.ts';
 
@@ -148,7 +148,9 @@ export function AssemblyMatesBody() {
       </div>
       {ready ? null : <p className="concept-panel__hint">{t('assembly.mates.selection_hint')}</p>}
       <p className="concept-panel__hint">{t('assembly.mates.hint')}</p>
-      <p className="concept-panel__hint">{t('assembly.mates.pending')}</p>
+      {PENDING_MATE_KINDS.length > 0 ? (
+        <p className="concept-panel__hint">{t('assembly.mates.pending')}</p>
+      ) : null}
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {mates.length === 0 ? <p className="concept-panel__hint">{t('assembly.mates.empty')}</p> : null}
       <ul className="sw-tree">

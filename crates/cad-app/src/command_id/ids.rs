@@ -553,12 +553,12 @@ pub enum CommandId {
     ReplaceComponent,
     /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or `CIRCULAR <count> <angle_deg> <cx> <cy> <cz>` (Work-only): linear or circular copies of the selected model-space INSERT components.
     ComponentPattern,
-    /// `MATE` (Work-only): one assembly mate between two component INSERTs or two body sub-elements; `CONCENTRIC` takes two cylindrical B-rep faces.
+    /// `MATE` (Work-only): one assembly mate between two component INSERTs or two body sub-elements; `CONCENTRIC` takes two cylindrical B-rep faces, and `TANGENT` takes one cylindrical B-rep face plus one planar B-rep face in either order.
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
     DelMate,
     /// `MATEFLIP` (Work-only): flip the alignment of the last flippable mate
-    /// (`PARALLEL` origin or face/edge, face/edge `COINCIDENT`, cylindrical-face `CONCENTRIC`), persist `flipped` and re-solve every mate in one transaction / undo step; no payload (`mateflip.takes_no_argument`), no mate `mateflip.no_mate`, unsupported kind `mateflip.unsupported_kind: <token>`; see `crate::app_assembly::flip_last_mate`.
+    /// (`PARALLEL` origin or face/edge, face/edge `COINCIDENT`, cylindrical-face `CONCENTRIC`; `TANGENT` is refused), persist `flipped` and re-solve every mate in one transaction / undo step; no payload (`mateflip.takes_no_argument`), no mate `mateflip.no_mate`, unsupported kind `mateflip.unsupported_kind: <token>`; see `crate::app_assembly::flip_last_mate`.
     MateFlip,
     /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
     /// plane, drawn as a persisted rectangular outline.

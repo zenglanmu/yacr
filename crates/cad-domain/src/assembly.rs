@@ -44,6 +44,14 @@ pub enum MateKind {
     /// needs two `brep:face:` sub-elements; component-origin or planar/edge
     /// references are refused by name (`assembly.mate.concentric_reference`).
     Concentric,
+    /// Makes a cylindrical B-rep face tangent to a planar B-rep face: the
+    /// cylinder axis is rotated parallel to the plane and moved until the axis
+    /// sits one radius from the plane on the side it was on, while sliding in
+    /// the plane and along the axis stays free. Carries no scalar and needs a
+    /// cylindrical face plus a planar face in either order; component-origin,
+    /// edge, axis/axis and planar/planar references are refused by name
+    /// (`assembly.mate.tangent_reference`).
+    Tangent,
 }
 
 impl MateKind {
@@ -57,6 +65,7 @@ impl MateKind {
             Self::Lock => "lock",
             Self::LockRotation => "lock_rotation",
             Self::Concentric => "concentric",
+            Self::Tangent => "tangent",
         }
     }
 }
@@ -259,6 +268,7 @@ mod tests {
         assert_eq!(MateKind::Lock.token(), "lock");
         assert_eq!(MateKind::LockRotation.token(), "lock_rotation");
         assert_eq!(MateKind::Concentric.token(), "concentric");
+        assert_eq!(MateKind::Tangent.token(), "tangent");
     }
 
     #[test]
@@ -472,5 +482,40 @@ mod tests {
         assert_eq!(decoded.rows()[0].kind, MateKind::Concentric);
         assert_eq!(decoded.rows()[0].value, None);
         assert!(!decoded.rows()[0].flipped);
+    }
+
+    #[test]
+    fn tangent_token_and_row_round_trip_with_and_without_flip() {
+        for flipped in [false, true] {
+            let row = MateRow {
+                kind: MateKind::Tangent,
+                components: vec![9, 10],
+                value: None,
+                sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/1".into())],
+                flipped,
+            };
+            let table = MateTable::from_rows(vec![row]).expect("tangent row");
+            let json = table.to_json();
+            assert_eq!(json[0]["kind"], "tangent");
+            assert_eq!(json[0]["kind"], MateKind::Tangent.token());
+            assert!(
+                json[0].get("value").is_none(),
+                "a tangent mate carries no scalar"
+            );
+            if flipped {
+                assert_eq!(json[0]["flipped"], serde_json::json!(true));
+            } else {
+                assert!(json[0].get("flipped").is_none(), "false flags are omitted");
+            }
+            assert_eq!(MateTable::from_json(&json).expect("decode"), table);
+        }
+    }
+
+    #[test]
+    fn tangent_rejects_a_scalar() {
+        let error = MateTable::from_rows(vec![row(MateKind::Tangent, Some(1.0))])
+            .expect_err("tangent takes no value");
+        assert!(error.contains("assembly.mate.value"), "{error}");
+        assert!(MateTable::from_rows(vec![row(MateKind::Tangent, None)]).is_ok());
     }
 }

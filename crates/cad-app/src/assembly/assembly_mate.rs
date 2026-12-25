@@ -181,11 +181,13 @@ pub(crate) enum MateRef {
         anchor: Point3,
         direction: Point3,
     },
-    /// A cylindrical B-rep face's axis: a point on the axis and its unit
-    /// direction. Only a concentric mate accepts this reference shape.
+    /// A cylindrical B-rep face's axis: a point on the axis, its unit
+    /// direction, and the world radius (already scaled by the B-rep
+    /// placement). Concentric and tangent mates accept this reference shape.
     Axis {
         anchor: Point3,
         direction: Point3,
+        radius: f64,
     },
 }
 pub(crate) fn normalized(vector: Point3) -> Option<Point3> {
@@ -345,10 +347,16 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             }
             // A cylindrical face contributes its axis: the placement-mapped
             // origin point and the unit direction of the axis. Planar/edge
-            // mates never accept this shape; only `Concentric` does.
-            BrepSurface::Cylinder { origin, axis, .. } => Some(MateRef::Axis {
+            // mates never accept this shape; only `Concentric` and `Tangent` do.
+            BrepSurface::Cylinder {
+                origin,
+                axis,
+                radius,
+                ..
+            } => Some(MateRef::Axis {
                 anchor: placement.apply(*origin),
                 direction: normalized(placement.apply_direction(*axis))?,
+                radius: (*radius).abs() * placement.scale.abs(),
             }),
             _ => None,
         }
@@ -482,15 +490,20 @@ pub(crate) fn sub_element_delta(
     second: MateRef,
     flipped: bool,
 ) -> Option<Transform3> {
+    if kind == MateKind::Tangent {
+        return super::mate_tangent::tangent_delta(first, second, flipped);
+    }
     if matches!(first, MateRef::Axis { .. }) || matches!(second, MateRef::Axis { .. }) {
         let (
             MateRef::Axis {
                 anchor: first_anchor,
                 direction: first_direction,
+                radius: _,
             },
             MateRef::Axis {
                 anchor: second_anchor,
                 direction: second_direction,
+                radius: _,
             },
         ) = (first, second)
         else {
@@ -564,7 +577,11 @@ pub(crate) fn sub_element_delta(
             z: -first_normal.z,
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
-        MateKind::Distance | MateKind::Lock | MateKind::LockRotation | MateKind::Concentric => {
+        MateKind::Distance
+        | MateKind::Lock
+        | MateKind::LockRotation
+        | MateKind::Concentric
+        | MateKind::Tangent => {
             return None;
         }
         MateKind::Angle | MateKind::Perpendicular => {
@@ -636,7 +653,11 @@ mod tests {
     }
 
     fn axis(anchor: Point3, direction: Point3) -> MateRef {
-        MateRef::Axis { anchor, direction }
+        MateRef::Axis {
+            anchor,
+            direction,
+            radius: 3.0,
+        }
     }
 
     fn transform_is_identity(transform: &Transform3) -> bool {

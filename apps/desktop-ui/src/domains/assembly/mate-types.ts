@@ -1,15 +1,13 @@
 // The assembly PropertyManager's mate-type selector.
 //
-// This build implements seven mate kinds: coincident, parallel, perpendicular,
-// distance, angle, lock and concentric (`MATE COINCIDENT`, `MATE PARALLEL`,
-// `MATE PERPENDICULAR`, `MATE DISTANCE <v>`, `MATE ANGLE <deg>`, `MATE LOCK`,
-// `MATE CONCENTRIC`). The host owns the authoritative refusal — selection
-// arity, geometry compatibility, face/edge lock, cylindrical-face-only
-// concentric — so this module only names the real commands and never grows a
-// row for a kind the backend cannot execute.
-//
-// Tangent is named in the panel's pending sentence; it has no command and
-// therefore no row here.
+// This build implements eight mate kinds: coincident, parallel, perpendicular,
+// distance, angle, lock, concentric and tangent (`MATE COINCIDENT`,
+// `MATE PARALLEL`, `MATE PERPENDICULAR`, `MATE DISTANCE <v>`, `MATE ANGLE
+// <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`). The host owns the
+// authoritative refusal — selection arity, geometry compatibility, face/edge
+// lock, cylindrical-face-only concentric, cylinder/plane-only tangent — so
+// this module only names the real commands and never grows a row for a kind
+// the backend cannot execute.
 import type { MateKindToken } from './mate-kind.ts';
 
 /** One implemented mate kind as the panel renders it. */
@@ -22,7 +20,7 @@ export interface MateTypeCommand {
   readonly value: 'distance' | 'angle' | null;
 }
 
-/** The seven implemented mate kinds, in the panel's presentation order. */
+/** The eight implemented mate kinds, in the panel's presentation order. */
 export const MATE_TYPE_COMMANDS: readonly MateTypeCommand[] = Object.freeze([
   {
     id: 'coincident',
@@ -66,6 +64,12 @@ export const MATE_TYPE_COMMANDS: readonly MateTypeCommand[] = Object.freeze([
     command: 'MATE CONCENTRIC',
     value: null,
   },
+  {
+    id: 'tangent',
+    labelKey: 'assembly.item.mate_tangent',
+    command: 'MATE TANGENT',
+    value: null,
+  },
 ] as const);
 
 /** The mate-type rows the panel exposes; one table, one order. */
@@ -79,4 +83,4 @@ export function mateTypeCommands(): readonly MateTypeCommand[] {
  * The panel states these as one pending sentence and renders no button for
  * them: naming a type without a command would be a fake affordance.
  */
-export const PENDING_MATE_KINDS: readonly string[] = Object.freeze(['tangent'] as const);
+export const PENDING_MATE_KINDS: readonly string[] = Object.freeze([] as string[]);

@@ -261,6 +261,25 @@ pub(crate) fn mateflip_refuses_every_kind_without_a_flipped_alignment_by_token()
 }
 
 #[test]
+pub(crate) fn mateflip_refuses_a_tangent_mate_by_token() {
+    let mut controller = controller_with(database());
+    controller.session.assembly_mates = vec![cad_app::AssemblyMate {
+        kind: MateKind::Tangent,
+        components: vec![EntityId(30), EntityId(31)],
+        value: None,
+        sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/1".into())],
+        flipped: false,
+    }];
+    let error = mateflip(&mut controller).expect_err("tangent has no flip");
+    assert!(
+        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.unsupported_kind: tangent")),
+        "{error}"
+    );
+    assert!(!controller.session.assembly_mates[0].flipped);
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+}
+
+#[test]
 pub(crate) fn lock_rotation_records_the_signed_relative_angle_and_reopen_is_a_no_op() {
     for degrees in [-45.0_f64, 30.0, 180.0] {
         let mut controller = controller_with(database_with_b_rotation(degrees));

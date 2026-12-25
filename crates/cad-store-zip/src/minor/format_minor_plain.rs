@@ -191,6 +191,10 @@ pub(crate) const FORMAT_MINOR_MATE_ALIGNMENT: u32 = 77;
 /// (two cylindrical face references whose axes are aligned). Rows of every
 /// other kind keep their lower minor.
 pub(crate) const FORMAT_MINOR_CONCENTRIC_MATE: u32 = 78;
+/// A mate row in `tables/mates.json` uses the minor-79 `tangent` mate kind
+/// (one cylindrical face and one planar face in a tangent relation). Rows of
+/// every other kind keep their lower minor.
+pub(crate) const FORMAT_MINOR_TANGENT_MATE: u32 = 79;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -226,6 +230,7 @@ const _: () = assert!(FORMAT_MINOR_XREF_PATH_TYPE + 1 == FORMAT_MINOR_LAYER_SETT
 const _: () = assert!(FORMAT_MINOR_LAYER_SETTINGS + 1 == FORMAT_MINOR_MATE_ALIGNMENT);
 // The concentric mate kind is the next tier after mate alignment/lock rotation.
 const _: () = assert!(FORMAT_MINOR_MATE_ALIGNMENT + 1 == FORMAT_MINOR_CONCENTRIC_MATE);
+const _: () = assert!(FORMAT_MINOR_CONCENTRIC_MATE + 1 == FORMAT_MINOR_TANGENT_MATE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -271,7 +276,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // The concentric mate kind is the newest tier (78): a minor-77 reader
+    // The tangent mate kind is the newest tier (79): a minor-78 reader refuses
+    // the unknown `tangent` kind instead of silently dropping the plane/cylinder
+    // relation. Ordinary, flipped/lock-rotation and concentric rows keep their
+    // lower minor.
+    if snapshot.has_mate_tangent() {
+        return FORMAT_MINOR_TANGENT_MATE;
+    }
+    // The concentric mate kind is the next tier (78): a minor-77 reader
     // refuses the unknown `concentric` kind instead of silently dropping the
     // axis relation. Ordinary mate rows (including flipped/lock_rotation ones)
     // keep their lower minor.

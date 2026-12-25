@@ -189,7 +189,7 @@ impl super::CadSession {
         )
     }
 
-    /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC`
+    /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|TANGENT`
     /// or `MATE DISTANCE <value>` or `MATE ANGLE <degrees>` between two selected
     /// components/faces/edges.
     pub(super) fn mate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
@@ -221,6 +221,10 @@ impl super::CadSession {
             },
             [kind] if kind.eq_ignore_ascii_case("CONCENTRIC") => AssemblyMateSpec {
                 kind: MateKind::Concentric,
+                value: None,
+            },
+            [kind] if kind.eq_ignore_ascii_case("TANGENT") => AssemblyMateSpec {
+                kind: MateKind::Tangent,
                 value: None,
             },
             [kind, value] if kind.eq_ignore_ascii_case("DISTANCE") => {
@@ -265,7 +269,7 @@ impl super::CadSession {
             }
             _ => {
                 return self.refuse_argument(format!(
-                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, PERPENDICULAR, LOCK, LOCKROTATION, CONCENTRIC, DISTANCE <value> or ANGLE <degrees>; got {text}"
+                    "assembly.mate.unsupported: MATE takes COINCIDENT, PARALLEL, PERPENDICULAR, LOCK, LOCKROTATION, CONCENTRIC, TANGENT, DISTANCE <value> or ANGLE <degrees>; got {text}"
                 ))
             }
         };

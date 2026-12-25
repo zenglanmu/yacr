@@ -353,7 +353,16 @@ pub const FORMAT_WRITE: u32 = 2;
 /// rows keep minor 37. A pre-78 reader refuses the unknown kind (and the read
 /// gate refuses a lower-minor archive that carries it) instead of silently
 /// dropping the axis relation.
-pub const FORMAT_MINOR: u32 = 78;
+///
+/// `79` adds the `tangent` mate kind (one cylindrical B-rep face and one
+/// planar B-rep face whose surface is made tangent; sliding in the plane and
+/// along the axis stays free, and current side is preserved). The tier is
+/// raised only when a mates row actually has the `tangent` kind; concentric
+/// rows keep minor 78, flipped/lock-rotation rows keep minor 77 and ordinary
+/// rows keep minor 37. A pre-79 reader refuses the unknown kind (and the read
+/// gate refuses a lower-minor archive that carries it) instead of silently
+/// dropping the tangent relation.
+pub const FORMAT_MINOR: u32 = 79;
 
 /// Stable failure markers.
 ///

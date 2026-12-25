@@ -1,0 +1,271 @@
+//! Tangent mate placement delta for a cylindrical B-rep face and a planar
+//! B-rep face in either selection order.
+
+use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
+use cad_domain::{Point3, Transform3};
+
+fn sub(a: Point3, b: Point3) -> Point3 {
+    Point3 {
+        x: a.x - b.x,
+        y: a.y - b.y,
+        z: a.z - b.z,
+    }
+}
+
+fn scale(v: Point3, factor: f64) -> Point3 {
+    Point3 {
+        x: v.x * factor,
+        y: v.y * factor,
+        z: v.z * factor,
+    }
+}
+
+/// A deterministic unit direction perpendicular to `reference`: `cross(reference,
+/// X)` unless `reference` is nearly parallel to X, then `cross(reference, Y)`.
+fn perpendicular_to(reference: Point3) -> Option<Point3> {
+    let helper = if reference.x.abs() < 0.9 {
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        }
+    } else {
+        Point3 {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        }
+    };
+    normalized(cross(reference, helper))
+}
+
+/// `direction` projected perpendicular to `reference`, with a deterministic
+/// fallback when the two are (nearly) parallel.
+fn projected_perpendicular(direction: Point3, reference: Point3) -> Option<Point3> {
+    let along = dot(direction, reference);
+    if along.abs() >= 1.0 - 1e-12 {
+        return perpendicular_to(reference);
+    }
+    let projected = sub(direction, scale(reference, along));
+    normalized(projected).or_else(|| perpendicular_to(reference))
+}
+
+fn side_distance(axis_anchor: Point3, plane_anchor: Point3, plane_normal: Point3) -> f64 {
+    dot(sub(axis_anchor, plane_anchor), plane_normal)
+}
+
+fn target_distance(signed: f64, radius: f64) -> f64 {
+    if signed < -1e-12 {
+        -radius
+    } else {
+        radius
+    }
+}
+
+/// The placement delta for a `Tangent` mate between one planar face and one
+/// cylindrical face. The **second** reference's component moves; a `flipped`
+/// tangent is not a supported spelling and returns `None`.
+pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> Option<Transform3> {
+    if flipped {
+        return None;
+    }
+    match (first, second) {
+        (
+            MateRef::Face {
+                anchor: plane_anchor,
+                normal: plane_normal,
+            },
+            MateRef::Axis {
+                anchor: axis_anchor,
+                direction: axis_direction,
+                radius,
+            },
+        ) => {
+            let normal = normalized(plane_normal)?;
+            let direction = normalized(axis_direction)?;
+            let radius = radius.abs();
+            let target = projected_perpendicular(direction, normal)?;
+            let rotation = rotation_between(direction, target)?;
+            let rotated = rotated_about(axis_anchor, &rotation);
+            let signed = side_distance(axis_anchor, plane_anchor, normal);
+            let wanted = target_distance(signed, radius);
+            let translation = Transform3::translation(scale(normal, wanted - signed));
+            Some(translation.matrix_mul(&rotated))
+        }
+        (
+            MateRef::Axis {
+                anchor: axis_anchor,
+                direction: axis_direction,
+                radius,
+            },
+            MateRef::Face {
+                anchor: plane_anchor,
+                normal: plane_normal,
+            },
+        ) => {
+            let normal = normalized(plane_normal)?;
+            let direction = normalized(axis_direction)?;
+            let radius = radius.abs();
+            let target = projected_perpendicular(normal, direction)?;
+            let rotation = rotation_between(normal, target)?;
+            let rotated = rotated_about(plane_anchor, &rotation);
+            let signed = side_distance(axis_anchor, plane_anchor, target);
+            let wanted = target_distance(signed, radius);
+            // The plane is the moved component here: moving its anchor by
+            // `-normal * (wanted - signed)` changes the signed axis-to-plane
+            // distance from `signed` to `wanted`.
+            let translation = Transform3::translation(scale(target, signed - wanted));
+            Some(translation.matrix_mul(&rotated))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cad_domain::MateKind;
+
+    fn p(x: f64, y: f64, z: f64) -> Point3 {
+        Point3 { x, y, z }
+    }
+
+    fn unit(v: Point3) -> Point3 {
+        let len = v.x.hypot(v.y).hypot(v.z);
+        p(v.x / len, v.y / len, v.z / len)
+    }
+
+    fn apply_point(transform: &Transform3, point: Point3) -> Point3 {
+        let m = &transform.matrix;
+        p(
+            m[0][0] * point.x + m[0][1] * point.y + m[0][2] * point.z + m[0][3],
+            m[1][0] * point.x + m[1][1] * point.y + m[1][2] * point.z + m[1][3],
+            m[2][0] * point.x + m[2][1] * point.y + m[2][2] * point.z + m[2][3],
+        )
+    }
+
+    fn apply_direction(transform: &Transform3, direction: Point3) -> Point3 {
+        let m = &transform.matrix;
+        p(
+            m[0][0] * direction.x + m[0][1] * direction.y + m[0][2] * direction.z,
+            m[1][0] * direction.x + m[1][1] * direction.y + m[1][2] * direction.z,
+            m[2][0] * direction.x + m[2][1] * direction.y + m[2][2] * direction.z,
+        )
+    }
+
+    fn is_identity(transform: &Transform3) -> bool {
+        let identity = Transform3::identity().matrix;
+        (0..3).all(|row| {
+            (0..4)
+                .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+        })
+    }
+
+    fn face(anchor: Point3, normal: Point3) -> MateRef {
+        MateRef::Face { anchor, normal }
+    }
+
+    fn axis(anchor: Point3, direction: Point3) -> MateRef {
+        MateRef::Axis {
+            anchor,
+            direction,
+            radius: 3.0,
+        }
+    }
+
+    #[test]
+    fn face_then_axis_rotates_and_offsets_the_cylinder_side() {
+        let plane = face(p(10.0, 10.0, 0.0), p(0.0, 1.0, 0.0));
+        let cylinder = axis(p(20.0, 0.0, 0.0), unit(p(0.0, 1.0, 1.0)));
+        let delta = tangent_delta(plane, cylinder, false).expect("tangent delta");
+        let direction = apply_direction(&delta, unit(p(0.0, 1.0, 1.0)));
+        assert!(
+            (dot(direction, p(0.0, 1.0, 0.0))).abs() < 1e-9,
+            "{direction:?}"
+        );
+        assert!((direction.z - 1.0).abs() < 1e-9, "{direction:?}");
+        let moved = apply_point(&delta, p(20.0, 0.0, 0.0));
+        assert!(
+            (moved.x - 20.0).abs() < 1e-9 && (moved.y - 7.0).abs() < 1e-9,
+            "{moved:?}"
+        );
+        assert!((moved.z).abs() < 1e-9, "{moved:?}");
+
+        // Re-solving is a no-op and the plane/axis slide stays free.
+        let settled = axis(moved, direction);
+        assert!(is_identity(
+            &tangent_delta(plane, settled, false).expect("settled delta")
+        ));
+        let slid = axis(p(25.0, 7.0, 2.0), direction);
+        assert!(is_identity(
+            &tangent_delta(plane, slid, false).expect("slide delta")
+        ));
+    }
+
+    #[test]
+    fn axis_then_face_rotates_and_offsets_the_plane_side() {
+        let cylinder = axis(p(0.0, 20.0, 0.0), unit(p(1.0, 1.0, 0.0)));
+        let plane = face(p(10.0, 0.0, 0.0), p(1.0, 0.0, 0.0));
+        let delta = tangent_delta(cylinder, plane, false).expect("tangent delta");
+        let normal = apply_direction(&delta, p(1.0, 0.0, 0.0));
+        assert!(
+            dot(normal, p(1.0, 0.0, 0.0)) < 1.0 - 1e-6,
+            "rotated: {normal:?}"
+        );
+        assert!(
+            dot(normal, unit(p(1.0, 1.0, 0.0))).abs() < 1e-9,
+            "{normal:?}"
+        );
+        let moved = apply_point(&delta, p(10.0, 0.0, 0.0));
+        let signed = dot(sub(p(0.0, 20.0, 0.0), moved), normal);
+        assert!((signed + 3.0).abs() < 1e-9, "distance = radius: {signed}");
+
+        // Re-solving is a no-op and sliding along the axis/in-plane keeps it.
+        assert!(is_identity(
+            &tangent_delta(cylinder, face(moved, normal), false).expect("settled delta")
+        ));
+        let slid_anchor = p(
+            moved.x + unit(p(1.0, 1.0, 0.0)).x * 2.0,
+            moved.y + unit(p(1.0, 1.0, 0.0)).y * 2.0,
+            moved.z + 3.0,
+        );
+        assert!(is_identity(
+            &tangent_delta(cylinder, face(slid_anchor, normal), false).expect("slide delta")
+        ));
+    }
+
+    #[test]
+    fn parallel_axis_and_normal_use_the_deterministic_perpendicular_fallback() {
+        let plane = face(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0));
+        let cylinder = axis(p(0.0, 0.0, 5.0), p(0.0, 0.0, 1.0));
+        let delta = tangent_delta(plane, cylinder, false).expect("degenerate delta");
+        let direction = apply_direction(&delta, p(0.0, 0.0, 1.0));
+        assert!(direction.z.abs() < 1e-9, "{direction:?}");
+        let moved = apply_point(&delta, p(0.0, 0.0, 5.0));
+        assert!((moved.z - 3.0).abs() < 1e-9, "{moved:?}");
+
+        let reverse = tangent_delta(cylinder, plane, false).expect("reverse degenerate delta");
+        let normal = apply_direction(&reverse, p(0.0, 0.0, 1.0));
+        assert!(normal.z.abs() < 1e-9, "{normal:?}");
+        let moved_plane = apply_point(&reverse, p(0.0, 0.0, 0.0));
+        let signed = dot(sub(p(0.0, 0.0, 5.0), moved_plane), normal);
+        assert!((signed - 3.0).abs() < 1e-9, "{signed}");
+    }
+
+    #[test]
+    fn tangent_delta_rejects_other_reference_pairs_and_flip() {
+        let x = p(1.0, 0.0, 0.0);
+        let face_ref = face(p(0.0, 0.0, 0.0), x);
+        let edge_ref = MateRef::Edge {
+            anchor: p(0.0, 0.0, 0.0),
+            direction: x,
+        };
+        let axis_ref = axis(p(0.0, 0.0, 0.0), x);
+        assert!(tangent_delta(face_ref, face_ref, false).is_none());
+        assert!(tangent_delta(edge_ref, edge_ref, false).is_none());
+        assert!(tangent_delta(axis_ref, axis_ref, false).is_none());
+        assert!(tangent_delta(face_ref, edge_ref, false).is_none());
+        assert!(tangent_delta(face_ref, axis_ref, true).is_none());
+        assert_eq!(MateKind::Tangent.token(), "tangent");
+    }
+}

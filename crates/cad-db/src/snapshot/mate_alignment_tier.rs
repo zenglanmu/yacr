@@ -1,10 +1,10 @@
-//! Tier predicates for the persisted mate alignment, lock-rotation and
-//! concentric fields (`.ymodel` minors 77 and 78).
+//! Tier predicates for the persisted mate alignment, lock-rotation,
+//! concentric and tangent fields (`.ymodel` minors 77, 78 and 79).
 //!
 //! Kept in its own module so the large table codec files stay inside the
 //! code-size gate. The predicates answer the questions the store needs: does
 //! any `Mates` row carry `flipped == true` or the `lock_rotation` kind (77), or
-//! the `concentric` kind (78)?
+//! the `concentric` kind (78), or the `tangent` kind (79)?
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -39,6 +39,19 @@ impl DocumentSnapshot {
             rows.iter().any(|row| {
                 row.get("kind").and_then(serde_json::Value::as_str) == Some("concentric")
             })
+        })
+    }
+
+    /// Whether any `tables/mates.json` row uses the `tangent` mate kind.
+    ///
+    /// A tangent row stores the cylindrical/planar face keys and omits `value`,
+    /// so the kind token itself is the minor-79 evidence. A pre-79 reader
+    /// refuses the unknown kind (and the read gate refuses a lower-minor
+    /// archive that carries it) instead of silently dropping the relation.
+    pub fn has_mate_tangent(&self) -> bool {
+        self.tables.get(TableKind::Mates).is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.get("kind").and_then(serde_json::Value::as_str) == Some("tangent"))
         })
     }
 }

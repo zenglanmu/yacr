@@ -1,7 +1,7 @@
 // The assembly mate vocabulary shared by the tree rows and the mate panel.
 //
 // The host persists `kind` tokens (`coincident`, `distance`, `parallel`,
-// `angle`, `perpendicular`, `lock`, `concentric`); every label resolves through
+// `angle`, `perpendicular`, `lock`, `concentric`, `tangent`); every label resolves through
 // the catalog, and an unknown token is shown verbatim instead of inventing a
 // translated name.
 export type MateKindToken =
@@ -11,7 +11,8 @@ export type MateKindToken =
   | 'angle'
   | 'perpendicular'
   | 'lock'
-  | 'concentric';
+  | 'concentric'
+  | 'tangent';
 
 export function mateKindKey(token: string): string | null {
   switch (token) {
@@ -22,6 +23,7 @@ export function mateKindKey(token: string): string | null {
     case 'perpendicular': return 'assembly.mate.perpendicular';
     case 'lock': return 'assembly.mate.lock';
     case 'concentric': return 'assembly.mate.concentric';
+    case 'tangent': return 'assembly.mate.tangent';
     default: return null;
   }
 }

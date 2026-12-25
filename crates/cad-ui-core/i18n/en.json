@@ -3772,7 +3772,7 @@
   "assembly.mates.kind": "Mate type",
   "assembly.mates.apply_perpendicular": "Perpendicular mate",
   "assembly.mates.apply_lock": "Lock mate",
-  "assembly.mates.pending": "Tangent mates are not supported yet.",
+  "assembly.mates.pending": "Tangent mates apply to a cylindrical face and a planar face.",
   "assembly.mates.selection_hint": "Select two components, faces or edges first.",
   "assembly.mates.hint": "Select two components, then apply a mate; distance keeps the current direction and angle measures from the first component’s local X axis.",
   "assembly.mates.distance_invalid": "The distance must be a finite non-negative number.",
@@ -3785,7 +3785,7 @@
   "assembly.panel.components": "Components",
   "assembly.item.mate_parallel": "Parallel mate",
   "assembly.item.more_mates": "More mates (distance/angle)",
-  "assembly.pending.more_mates": "Additional mate types such as tangent are not supported yet; coincident, parallel, perpendicular, distance, angle, lock and concentric are available.",
+  "assembly.pending.more_mates": "More mate types: coincident, parallel, perpendicular, distance, angle, lock, concentric and tangent are supported.",
   "assembly.item.insert_component": "Insert component",
   "assembly.item.mate_coincident": "Coincident mate",
   "assembly.item.mate_concentric": "Concentric Mate",
@@ -10733,5 +10733,7 @@
   "componentpattern.angle": "Angle (degrees)",
   "componentpattern.center_x": "Center X",
   "componentpattern.center_y": "Center Y",
-  "componentpattern.center_z": "Center Z"
+  "componentpattern.center_z": "Center Z",
+  "assembly.mate.tangent": "Tangent",
+  "assembly.item.mate_tangent": "Tangent Mate"
 }

@@ -60,6 +60,7 @@ test('the mate grammar admits the value-less kinds and rejects bad distances and
     'COINCIDENT', 'coincidence', 'PARALLEL', 'PERPENDICULAR', 'perpendicular', 'LOCK', 'lock',
     'LOCKROTATION', 'lockrotation',
     'CONCENTRIC', 'concentric',
+    'TANGENT', 'tangent',
     'DISTANCE 10', 'distance 0', 'DISTANCE 2.5',
     'ANGLE 0', 'angle 45', 'ANGLE 180', 'ANGLE 22.5',
   ]) {
@@ -70,6 +71,7 @@ test('the mate grammar admits the value-less kinds and rejects bad distances and
     'ANGLE', 'ANGLE -1', 'ANGLE 181', 'PARALLEL 3', 'PERPENDICULAR 90', 'LOCK 1',
     'LOCKROTATION 30',
     'CONCENTRIC 30',
+    'TANGENT 30',
     'DISTANCE x', 'ANGLE x',
   ]) {
     assert.equal(parse(text), false, text);

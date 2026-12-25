@@ -164,7 +164,7 @@ impl Application {
                     (SemanticGeometry::Body3d(_), Some(sub)) => {
                         if crate::assembly::canonical_sub_element(&entity, sub).is_none() {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical face (concentric mates only) or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical face (concentric and tangent mates) or a linear mesh edge"
                                     .into(),
                             ));
                         }
@@ -179,6 +179,12 @@ impl Application {
                         if kind == MateKind::Concentric {
                             return Err(CadError::InvalidInput(
                                 "assembly.mate.concentric_reference: a concentric mate needs two cylindrical face references"
+                                    .into(),
+                            ));
+                        }
+                        if kind == MateKind::Tangent {
+                            return Err(CadError::InvalidInput(
+                                "assembly.mate.tangent_reference: a tangent mate needs one cylindrical face reference and one planar face reference"
                                     .into(),
                             ));
                         }
@@ -198,7 +204,7 @@ impl Application {
                     Some(key) => Some(
                         crate::assembly::canonical_sub_element(&entity, &key).ok_or_else(|| {
                             CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical face (concentric mates only) or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical face (concentric and tangent mates) or a linear mesh edge"
                                     .into(),
                             )
                         })?,
@@ -215,6 +221,12 @@ impl Application {
             ));
         }
         let sub_mode = selected[0].2.is_some();
+        if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.tangent_reference: a tangent mate needs one cylindrical face reference and one planar face reference"
+                    .into(),
+            ));
+        }
         if selected[1].2.is_some() != sub_mode {
             return Err(CadError::InvalidInput(
                 "assembly.mate.reference_mix: select either two whole components or two faces/edges"
@@ -267,10 +279,27 @@ impl Application {
                             .into(),
                     ));
                 }
+            } else if kind == MateKind::Tangent {
+                let valid = matches!(
+                    (first_ref, second_ref),
+                    (
+                        Some(crate::assembly::MateRef::Face { .. }),
+                        Some(crate::assembly::MateRef::Axis { .. })
+                    ) | (
+                        Some(crate::assembly::MateRef::Axis { .. }),
+                        Some(crate::assembly::MateRef::Face { .. })
+                    )
+                );
+                if !valid {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.tangent_reference: a tangent mate needs one cylindrical face reference and one planar face reference"
+                            .into(),
+                    ));
+                }
             } else {
                 if first_axis || second_axis {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: a cylindrical face reference is only accepted by a concentric mate"
+                        "assembly.mate.concentric_reference: a cylindrical face reference is only accepted by a concentric or tangent mate"
                             .into(),
                     ));
                 }
@@ -548,8 +577,8 @@ impl Application {
     /// Payload-free. The last row of `session.assembly_mates` must be an
     /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, or a
     /// cylindrical-face `CONCENTRIC`; origin `COINCIDENT`, `DISTANCE`, `ANGLE`,
-    /// `PERPENDICULAR`, `LOCK` and `LOCKROTATION` are refused by kind token
-    /// (`mateflip.unsupported_kind`).
+    /// `PERPENDICULAR`, `LOCK`, `LOCKROTATION` and `TANGENT` are refused by
+    /// kind token (`mateflip.unsupported_kind`).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the
