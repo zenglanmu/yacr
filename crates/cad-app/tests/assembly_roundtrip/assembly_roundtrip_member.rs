@@ -241,6 +241,7 @@ pub(crate) fn insert_component_resolves_a_named_block_or_the_first_block() {
                         z: 0.0,
                     },
                     rotation_deg: 0.0,
+                    scale: 1.0,
                 }),
             },
         )

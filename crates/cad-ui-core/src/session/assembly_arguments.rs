@@ -10,32 +10,37 @@ use cad_domain::Point3;
 const COMPONENTPATTERN_ARGUMENT: &str = "componentpattern.argument: COMPONENTPATTERN takes \
 LINEAR <count> <dx> <dy> <dz> or CIRCULAR <count> <angle_deg> <cx> <cy> <cz>";
 
-const INSERTCOMPONENT_ARGUMENT: &str =
-    "insertcomponent.invalid: INSERTCOMPONENT takes [<name>] <x> <y> [Z <z>] [ROTATE <deg>]";
+const INSERTCOMPONENT_ARGUMENT: &str = "insertcomponent.invalid: INSERTCOMPONENT takes \
+    [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]";
 const INSERTCOMPONENT_OPTION_VALUE: &str =
-    "insertcomponent.invalid: the Z and ROTATE options take one finite number each";
+    "insertcomponent.invalid: the Z, ROTATE and SCALE options take one finite number each";
 const INSERTCOMPONENT_OPTION_REPEAT: &str =
-    "insertcomponent.invalid: the Z and ROTATE options may each appear at most once";
+    "insertcomponent.invalid: the Z, ROTATE and SCALE options may each appear at most once";
 const INSERTCOMPONENT_FINITE: &str = "insertcomponent.invalid: the insertion point must be finite";
 
-/// Parse `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]`.
+/// Parse `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`.
 ///
-/// The optional `Z` and `ROTATE` keyword pairs are stripped from the end in
-/// either order, at most once each; their values must be finite `f64`s. The
-/// remaining last two tokens are `x` and `y` (finite `f64`s) and every earlier
-/// token joins into the block name, so a block literally named `Z` still parses
-/// (`Z 1 2` leaves `1 2` as the last two tokens, not a keyword pair).
+/// The optional `Z`, `ROTATE` and `SCALE` keyword pairs are stripped from the
+/// end in any order, at most once each; their values must be finite `f64`s.
+/// The positivity of `SCALE` is a host semantic rule (`insertcomponent.scale`),
+/// matching how `ROTATE` only carries a finite number here and its bound lives
+/// in the host. The remaining last two tokens are `x` and `y` (finite `f64`s)
+/// and every earlier token joins into the block name, so a block literally
+/// named `Z` still parses (`Z 1 2` leaves `1 2` as the last two tokens, not a
+/// keyword pair).
 pub(super) fn parse_insertcomponent_argument(
     argument: &str,
 ) -> Result<AssemblyInsertComponent, &'static str> {
     let mut parts: Vec<&str> = argument.split_whitespace().collect();
     let mut z: Option<f64> = None;
     let mut rotation: Option<f64> = None;
+    let mut scale: Option<f64> = None;
     while parts.len() >= 2 {
         let keyword = parts[parts.len() - 2];
         let is_z = keyword.eq_ignore_ascii_case("Z");
         let is_rotate = keyword.eq_ignore_ascii_case("ROTATE");
-        if !is_z && !is_rotate {
+        let is_scale = keyword.eq_ignore_ascii_case("SCALE");
+        if !is_z && !is_rotate && !is_scale {
             break;
         }
         let value = parts[parts.len() - 1]
@@ -43,7 +48,13 @@ pub(super) fn parse_insertcomponent_argument(
             .ok()
             .filter(|value| value.is_finite())
             .ok_or(INSERTCOMPONENT_OPTION_VALUE)?;
-        let slot = if is_z { &mut z } else { &mut rotation };
+        let slot = if is_z {
+            &mut z
+        } else if is_rotate {
+            &mut rotation
+        } else {
+            &mut scale
+        };
         if slot.is_some() {
             return Err(INSERTCOMPONENT_OPTION_REPEAT);
         }
@@ -71,6 +82,7 @@ pub(super) fn parse_insertcomponent_argument(
             z: z.unwrap_or(0.0),
         },
         rotation_deg: rotation.unwrap_or(0.0),
+        scale: scale.unwrap_or(1.0),
     })
 }
 
@@ -216,8 +228,9 @@ impl super::CadSession {
         )
     }
 
-    /// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]`: place a
-    /// component block, optionally at an elevation and in-plane rotation.
+    /// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`:
+    /// place a component block, optionally at an elevation, in-plane rotation
+    /// and uniform scale.
     pub(super) fn insertcomponent_argument(
         &self,
         argument: &str,

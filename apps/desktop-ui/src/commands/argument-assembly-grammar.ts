@@ -1,14 +1,15 @@
-// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]` and `MATE COINCIDENT|PARALLEL|
-// PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|TANGENT|DISTANCE <v>|ANGLE <degrees>`
-// local admission.
+// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`
+// and `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|
+// TANGENT|DISTANCE <v>|ANGLE <degrees>` local admission.
 //
 // Syntax only: the Rust router owns component-block resolution and mate
-// semantics. The trailing `Z`/`ROTATE` keyword pairs are optional (each at most
-// once, either order) and take one finite decimal; after stripping them the
-// last two INSERTCOMPONENT tokens must be finite decimals and an optional block
-// name is everything before them. A distance mate needs one finite,
-// non-negative decimal; an angle mate one finite decimal in [0, 180]; the other
-// seven kinds take no value.
+// semantics. The trailing `Z`/`ROTATE`/`SCALE` keyword pairs are optional
+// (each at most once, any order) and take one finite decimal; after stripping
+// them the last two INSERTCOMPONENT tokens must be finite decimals and an
+// optional block name is everything before them. The positive SCALE semantics
+// live in the host (`insertcomponent.scale`), like the rotation bound. A
+// distance mate needs one finite, non-negative decimal; an angle mate one
+// finite decimal in [0, 180]; the other seven kinds take no value.
 import { isPositiveDecimal } from './argument-clip-grammar.ts';
 
 function isFiniteDecimal(text: string): boolean {
@@ -45,16 +46,20 @@ export const ASSEMBLY_ARGUMENT_COMMANDS = Object.freeze({
       let end = parts.length;
       let zSeen = false;
       let rotationSeen = false;
+      let scaleSeen = false;
       while (end >= 2) {
         const keyword = parts[end - 2].toUpperCase();
-        if (keyword !== 'Z' && keyword !== 'ROTATE') break;
+        if (keyword !== 'Z' && keyword !== 'ROTATE' && keyword !== 'SCALE') break;
         if (!isFiniteDecimal(parts[end - 1])) return false;
         if (keyword === 'Z') {
           if (zSeen) return false;
           zSeen = true;
-        } else {
+        } else if (keyword === 'ROTATE') {
           if (rotationSeen) return false;
           rotationSeen = true;
+        } else {
+          if (scaleSeen) return false;
+          scaleSeen = true;
         }
         end -= 2;
       }

@@ -6,8 +6,8 @@ use super::*;
 /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|TANGENT|DISTANCE <v>|ANGLE <deg>`:
 /// the typed assembly mate.
 pub const MATE_SELECTOR: &str = "MATE";
-/// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]`: the typed
-/// component placement.
+/// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`: the
+/// typed component placement.
 pub const INSERTCOMPONENT_SELECTOR: &str = "INSERTCOMPONENT";
 /// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
 pub const REPLACECOMPONENT_SELECTOR: &str = "REPLACECOMPONENT";

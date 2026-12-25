@@ -252,10 +252,22 @@ fn component_at(
     z: f64,
     rotation_deg: f64,
 ) -> AssemblyInsertComponent {
+    scaled_component_at(name, x, y, z, rotation_deg, 1.0)
+}
+
+fn scaled_component_at(
+    name: Option<&str>,
+    x: f64,
+    y: f64,
+    z: f64,
+    rotation_deg: f64,
+    scale: f64,
+) -> AssemblyInsertComponent {
     AssemblyInsertComponent {
         name: name.map(str::to_string),
         insertion: Point3 { x, y, z },
         rotation_deg,
+        scale,
     }
 }
 
@@ -312,6 +324,85 @@ fn insertcomponent_parses_optional_z_and_rotation_pairs_from_the_tail() {
         parse_insertcomponent_argument("  PART_A   10  20   Z   5  "),
         Ok(component_at(Some("PART_A"), 10.0, 20.0, 5.0, 0.0))
     );
+    // `SCALE` is a third optional pair in the same shape: finite number,
+    // stripped from the tail in any order.
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 SCALE 2"),
+        Ok(scaled_component_at(
+            Some("PART_A"),
+            10.0,
+            20.0,
+            0.0,
+            0.0,
+            2.0
+        ))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("part_a 10 20 scale 0.5"),
+        Ok(scaled_component_at(
+            Some("part_a"),
+            10.0,
+            20.0,
+            0.0,
+            0.0,
+            0.5
+        ))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 Z 5 ROTATE 90 SCALE 2"),
+        Ok(scaled_component_at(
+            Some("PART_A"),
+            10.0,
+            20.0,
+            5.0,
+            90.0,
+            2.0
+        ))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 SCALE 2 ROTATE 90 Z 5"),
+        Ok(scaled_component_at(
+            Some("PART_A"),
+            10.0,
+            20.0,
+            5.0,
+            90.0,
+            2.0
+        ))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("10 20 SCALE 2"),
+        Ok(scaled_component_at(None, 10.0, 20.0, 0.0, 0.0, 2.0))
+    );
+    // Like `Z`/`ROTATE`, a block named `SCALE` still parses.
+    assert_eq!(
+        parse_insertcomponent_argument("SCALE 1 2"),
+        Ok(component_at(Some("SCALE"), 1.0, 2.0, 0.0, 0.0))
+    );
+    // The syntax layer only checks the finite-number shape; the positive
+    // semantics belong to the host (`insertcomponent.scale`).
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 SCALE 0"),
+        Ok(scaled_component_at(
+            Some("PART_A"),
+            10.0,
+            20.0,
+            0.0,
+            0.0,
+            0.0
+        ))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 SCALE -2"),
+        Ok(scaled_component_at(
+            Some("PART_A"),
+            10.0,
+            20.0,
+            0.0,
+            0.0,
+            -2.0
+        ))
+    );
 }
 
 #[test]
@@ -336,7 +427,13 @@ fn insertcomponent_refuses_missing_repeated_unknown_and_non_finite_options() {
         "NaN 20",
         "10 inf",
         "10 20 FOO 5",
-        "10 20 SCALE 2",
+        "10 20 SCALE",
+        "10 20 SCALE 2 SCALE 3",
+        "10 20 Z 5 SCALE 2 Z 6",
+        "10 20 SCALE 2 ROTATE 90 SCALE 3",
+        "10 20 SCALE x",
+        "10 20 SCALE NaN",
+        "10 20 SCALE inf",
     ] {
         assert!(
             parse_insertcomponent_argument(refused).is_err(),
@@ -356,10 +453,23 @@ fn the_insert_component_session_line_admits_options_and_names_the_grammar_refusa
         ("PART_A 10 20 Z 5", "INSERTCOMPONENT PART_A 10 20 Z 5"),
         ("10 20 Z 5 ROTATE 90", "INSERTCOMPONENT 10 20 Z 5 ROTATE 90"),
         (
+            "PART_A 10 20 SCALE 2",
+            "INSERTCOMPONENT PART_A 10 20 SCALE 2",
+        ),
+        (
+            "PART_A 10 20 Z 5 ROTATE 90 SCALE 2",
+            "INSERTCOMPONENT PART_A 10 20 Z 5 ROTATE 90 SCALE 2",
+        ),
+        (
+            "10 20 SCALE 2 ROTATE 90 Z 5",
+            "INSERTCOMPONENT 10 20 SCALE 2 ROTATE 90 Z 5",
+        ),
+        (
             "Weldment Bracket 10 20 ROTATE 90 Z 5",
             "INSERTCOMPONENT Weldment Bracket 10 20 ROTATE 90 Z 5",
         ),
         ("Z 1 2", "INSERTCOMPONENT Z 1 2"),
+        ("SCALE 1 2", "INSERTCOMPONENT SCALE 1 2"),
     ] {
         let error = session
             .insertcomponent_argument(argument, text)
@@ -381,6 +491,13 @@ fn the_insert_component_session_line_admits_options_and_names_the_grammar_refusa
         ("10 20 Z NaN", "INSERTCOMPONENT 10 20 Z NaN"),
         ("10 20 ROTATE inf", "INSERTCOMPONENT 10 20 ROTATE inf"),
         ("10 20 FOO 5", "INSERTCOMPONENT 10 20 FOO 5"),
+        ("10 20 SCALE", "INSERTCOMPONENT 10 20 SCALE"),
+        ("10 20 SCALE NaN", "INSERTCOMPONENT 10 20 SCALE NaN"),
+        ("10 20 SCALE inf", "INSERTCOMPONENT 10 20 SCALE inf"),
+        (
+            "10 20 SCALE 2 SCALE 3",
+            "INSERTCOMPONENT 10 20 SCALE 2 SCALE 3",
+        ),
     ] {
         let error = session
             .insertcomponent_argument(argument, text)
@@ -398,7 +515,25 @@ fn the_insert_component_session_line_admits_options_and_names_the_grammar_refusa
         .insertcomponent_argument("", "INSERTCOMPONENT")
         .unwrap_err();
     assert!(
-        error.contains("[<name>] <x> <y> [Z <z>] [ROTATE <deg>]"),
+        error.contains("[<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]"),
         "the form message names the optional pairs: {error}"
     );
+    // Non-positive SCALE is accepted by the finite-number grammar and refused
+    // by the host before block resolution.
+    for (argument, text) in [
+        ("10 20 SCALE 0", "INSERTCOMPONENT 10 20 SCALE 0"),
+        ("10 20 SCALE -2", "INSERTCOMPONENT 10 20 SCALE -2"),
+    ] {
+        let error = session
+            .insertcomponent_argument(argument, text)
+            .unwrap_err();
+        assert!(
+            error.contains("insertcomponent.scale"),
+            "the host names the non-positive scale: {text}: {error}"
+        );
+        assert!(
+            !error.contains("insertcomponent.no_block"),
+            "the refused scale never reaches block resolution: {text}: {error}"
+        );
+    }
 }

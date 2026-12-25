@@ -1,12 +1,13 @@
 // The mechanical Assembly "Insert Component" surface helpers.
 //
-// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]` is already parsed
-// by the host (`crates/cad-ui-core/src/session/assembly_arguments.rs`): the
-// optional trailing `Z`/`ROTATE` pairs carry the elevation and the in-plane
-// rotation, and the optional block name is every remaining token except the
-// last two finite decimals. The panel lists the document's named block
-// definitions (`cad_status.blocks`) and dispatches the typed line on the one
-// `cad_command` funnel.
+// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`
+// is already parsed by the host
+// (`crates/cad-ui-core/src/session/assembly_arguments.rs`): the optional
+// trailing `Z`/`ROTATE`/`SCALE` pairs carry the elevation, the in-plane
+// rotation and the uniform scale, and the optional block name is every
+// remaining token except the last two finite decimals. The panel lists the
+// document's named block definitions (`cad_status.blocks`) and dispatches the
+// typed line on the one `cad_command` funnel.
 //
 // This module only filters/sorts the block list, builds the typed line and names
 // the local validation problem. Whether a document is open, whether the block
@@ -25,7 +26,8 @@ export type InsertComponentProblem =
   | 'assembly.insert.invalid.select'
   | 'assembly.insert.invalid.coords'
   | 'assembly.insert.invalid.z'
-  | 'assembly.insert.invalid.rotation';
+  | 'assembly.insert.invalid.rotation'
+  | 'assembly.insert.invalid.scale';
 
 // C0 controls (including NUL, tab and newline), DEL and C1 controls. A command
 // line cannot carry them: the host splits the argument on whitespace, so a
@@ -53,15 +55,29 @@ function optionValue(value: string | number): string | null | undefined {
   return Number(text) === 0 ? null : text;
 }
 
+// `undefined` is an unusable or non-positive scale, `null` is the default
+// (blank or 1, omitted from the emitted line), otherwise the canonical decimal
+// token. The positivity rule matches the host's `insertcomponent.scale`.
+function scaleValue(value: string | number): string | null | undefined {
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const text = coordinate(value);
+  if (text === null) return undefined;
+  const number = Number(text);
+  if (number <= 0) return undefined;
+  return number === 1 ? null : text;
+}
+
 /**
- * Build `INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>]`, or `null`
- * when the name is empty or carries a control character, or a coordinate /
- * option value is not a finite plain decimal.
+ * Build `INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`,
+ * or `null` when the name is empty or carries a control character, a
+ * coordinate / option value is not a finite plain decimal, or the scale is not
+ * positive.
  *
  * The name keeps internal spaces verbatim (the host rebuilds it from every
  * token before the last two numbers and the trailing option pairs);
  * leading/trailing whitespace is trimmed. Blank or zero `Z`/`ROTATE` inputs are
- * omitted, so the default placement keeps the legacy three-token line.
+ * omitted and a blank or unit `SCALE` input is omitted, so the default
+ * placement keeps the legacy three-token line.
  */
 export function insertComponentCommand(
   name: string | null | undefined,
@@ -69,6 +85,7 @@ export function insertComponentCommand(
   yText: string | number,
   zText: string | number = '',
   rotationText: string | number = '',
+  scaleText: string | number = '',
 ): string | null {
   const trimmed = typeof name === 'string' ? name.trim() : '';
   if (trimmed === '' || CONTROL.test(trimmed)) return null;
@@ -77,10 +94,12 @@ export function insertComponentCommand(
   if (x === null || y === null) return null;
   const z = optionValue(zText);
   const rotation = optionValue(rotationText);
-  if (z === undefined || rotation === undefined) return null;
+  const scale = scaleValue(scaleText);
+  if (z === undefined || rotation === undefined || scale === undefined) return null;
   let line = `INSERTCOMPONENT ${trimmed} ${x} ${y}`;
   if (z !== null) line += ` Z ${z}`;
   if (rotation !== null) line += ` ROTATE ${rotation}`;
+  if (scale !== null) line += ` SCALE ${scale}`;
   return line;
 }
 
@@ -117,7 +136,7 @@ export function insertComponentBlocks(
 /**
  * The local advisory key for one draft: no selected block / unusable block name
  * first, then unusable X/Y coordinates, then an unusable optional Z or
- * rotation. `null` means the command line can be sent.
+ * rotation or scale. `null` means the command line can be sent.
  */
 export function insertComponentValidationKey(
   name: string | null | undefined,
@@ -125,11 +144,13 @@ export function insertComponentValidationKey(
   yText: string | number,
   zText: string | number = '',
   rotationText: string | number = '',
+  scaleText: string | number = '',
 ): InsertComponentProblem | null {
   const trimmed = typeof name === 'string' ? name.trim() : '';
   if (trimmed === '' || CONTROL.test(trimmed)) return 'assembly.insert.invalid.select';
   if (insertComponentCommand(trimmed, xText, yText) === null) return 'assembly.insert.invalid.coords';
   if (optionValue(zText) === undefined) return 'assembly.insert.invalid.z';
   if (optionValue(rotationText) === undefined) return 'assembly.insert.invalid.rotation';
+  if (scaleValue(scaleText) === undefined) return 'assembly.insert.invalid.scale';
   return null;
 }

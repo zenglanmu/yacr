@@ -2,11 +2,11 @@
 //
 // The panel lists the document's named block definitions (`cad_status.blocks`)
 // and dispatches the already-typed
-// `INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>]` line on the one
-// `cad_command` funnel. An unnamed block cannot be addressed by that line and
-// is therefore not listed. A host refusal is shown verbatim; an unusable draft
-// is refused locally before IPC. The panel keeps no copy of the model and never
-// fabricates a component row after a successful insert.
+// `INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`
+// line on the one `cad_command` funnel. An unnamed block cannot be addressed
+// by that line and is therefore not listed. A host refusal is shown verbatim;
+// an unusable draft is refused locally before IPC. The panel keeps no copy of
+// the model and never fabricates a component row after a successful insert.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -40,6 +40,7 @@ export function InsertComponentPanel() {
   const [y, setY] = useState('0');
   const [z, setZ] = useState('0');
   const [rotation, setRotation] = useState('0');
+  const [scale, setScale] = useState('1');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const selected = chosen !== null && choices.some(choice => choice.name === chosen)
@@ -47,10 +48,10 @@ export function InsertComponentPanel() {
     : null;
   const command = selected === null
     ? null
-    : insertComponentCommand(selected, x, y, z, rotation);
+    : insertComponentCommand(selected, x, y, z, rotation, scale);
   const listReady = hasDocument && choices.length > 0;
   const problem = listReady
-    ? insertComponentValidationKey(selected, x, y, z, rotation)
+    ? insertComponentValidationKey(selected, x, y, z, rotation, scale)
     : null;
   const ready = listReady && selected !== null && command !== null && !busy;
 
@@ -156,6 +157,16 @@ export function InsertComponentPanel() {
             value={rotation}
             disabled={!listReady}
             onChange={event => setRotation(event.currentTarget.value)}
+          />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('assembly.insert.scale')}</span>
+          <input
+            type="number"
+            step="any"
+            value={scale}
+            disabled={!listReady}
+            onChange={event => setScale(event.currentTarget.value)}
           />
         </label>
       </div>
