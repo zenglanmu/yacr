@@ -107,6 +107,23 @@
   flex: 0 0 auto;
 }
 
+/* Pin button ---------------------------------------------------------------- */
+
+/* The pin button sits beside the collapse toggle on the same 24px button
+ * pitch, so the 26px rail geometry is unchanged. Its pressed state (pinned)
+ * uses the mechanical fill and the button's own aria-pressed attribute, so
+ * the state is not carried by colour alone and remains visible while the
+ * rail is collapsed. */
+:root[data-domain="mechanical"] .sw-taskpane__button.sw-taskpane__pin {
+  color: var(--mech-icon);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__button.sw-taskpane__pin[aria-pressed="true"] {
+  background: var(--mech-pressed);
+  border-color: var(--mech-hover-edge);
+  color: var(--mech-ink);
+}
+
 /* Drawer resize separator --------------------------------------------------- */
 
 /* The drawer's non-docked (left) edge is a real separator between the rail and

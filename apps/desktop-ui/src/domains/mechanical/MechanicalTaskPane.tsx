@@ -48,6 +48,17 @@
 // the range ends, all through the pure `taskpane-resize.ts` arithmetic. The
 // width is the one persisted preference `taskpane-width-store.ts` owns; this
 // component never touches browser storage itself.
+//
+// The rail's pin button sits beside the collapse toggle and stays available
+// while collapsed. The session pin store defaults to pinned=true, which keeps
+// the existing behaviour: a click on the drawing area never collapses the
+// pane. When the user unpins it, a capture-phase pointerdown on the real
+// `.workspace__canvas` (not the view toolbar, confirmation corner, dialogs,
+// menus, domain switcher, ViewCube, palettes or form controls) collapses it
+// through the existing collapse transition. The listener is
+// attached only while `visible && !collapsed && !pinned`, removes itself after
+// the first collapsing press, and is cleaned up on unmount or when the pane
+// hides or collapses. This adds no command, IPC, storage or new persisted key.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -78,11 +89,21 @@ import {
 } from './taskpane.ts';
 import type { TaskPaneEntry, TaskPaneEntryId } from './taskpane.ts';
 import {
+  setCollapsed,
   setOpenContent,
   subscribeTaskPaneUi,
   taskPaneUiSnapshot,
   toggleCollapsed,
 } from './taskpane-ui-store.ts';
+import {
+  subscribeTaskPanePin,
+  taskPanePinSnapshot,
+  togglePinned,
+} from './taskpane-pin-store.ts';
+import {
+  attachTaskPaneAutoCollapse,
+  shouldAttachTaskPaneAutoCollapse,
+} from './taskpane-autocollapse.ts';
 import {
   moveTaskPaneTab,
   taskPaneDefaultContent,
@@ -161,6 +182,13 @@ export function MechanicalTaskPane() {
     taskPaneWidthSnapshot,
     taskPaneWidthSnapshot,
   );
+  // Pinned is its own chrome-local session store; it defaults to true and
+  // gates the automatic collapse on a graphics-area click.
+  const { pinned } = useSyncExternalStore(
+    subscribeTaskPanePin,
+    taskPanePinSnapshot,
+    taskPanePinSnapshot,
+  );
   // The tab/title shortcut menu and the Customize dialog are local overlay
   // state. Both live above the gate so the hook order never depends on it; a
   // state change opens at most one of them at a time.
@@ -221,6 +249,10 @@ export function MechanicalTaskPane() {
     });
     if (next !== null) setOpenContent(next);
   }, [visible, collapsed, openContent, tabs]);
+  useEffect(() => {
+    if (!shouldAttachTaskPaneAutoCollapse(visible, collapsed, pinned)) return;
+    return attachTaskPaneAutoCollapse(window, () => setCollapsed(true));
+  }, [visible, collapsed, pinned]);
   if (
     renderedDomain(shell.status) !== 'mechanical'
     || shell.mobile
@@ -264,6 +296,7 @@ export function MechanicalTaskPane() {
     if (outcome.run) runTaskPaneEntry(entry.id, shell);
   };
   const onToggleCollapsed = () => toggleCollapsed();
+  const onTogglePinned = () => togglePinned();
   const openCustomizeMenu = (event: MouseEvent<Element>) => {
     event.preventDefault();
     setCustomizeOpen(false);
@@ -327,6 +360,20 @@ export function MechanicalTaskPane() {
           onClick={onToggleCollapsed}
         >
           <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
+        </button>
+        <button
+          type="button"
+          className={[
+            'sw-taskpane__button',
+            'sw-taskpane__pin',
+            pinned ? 'is-active' : '',
+          ].filter(Boolean).join(' ')}
+          title={t(pinned ? 'mechanical.taskpane.unpin' : 'mechanical.taskpane.pin')}
+          aria-label={t(pinned ? 'mechanical.taskpane.unpin' : 'mechanical.taskpane.pin')}
+          aria-pressed={pinned}
+          onClick={onTogglePinned}
+        >
+          <Icon name="pin" size={18} />
         </button>
         {!collapsed && (
           <div className="sw-taskpane__entries">

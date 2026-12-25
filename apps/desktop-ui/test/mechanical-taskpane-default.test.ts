@@ -524,7 +524,9 @@ test('the default and resize labels sit in the Task Pane i18n key set and the ca
         'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
+        'mechanical.taskpane.pin',
         'mechanical.taskpane.resize',
+        'mechanical.taskpane.unpin',
       ],
       'the resize label joins the existing Task Pane keys alongside the default label',
     );

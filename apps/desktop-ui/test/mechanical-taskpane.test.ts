@@ -443,9 +443,18 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes('onClick={onToggleCollapsed}'));
   assert.ok(component.includes('const onToggleCollapsed = () => toggleCollapsed();'));
   assert.equal(
-    component.includes('setCollapsed('),
+    component.includes('setCollapsed(false)'),
     false,
-    'the component never sets the collapse flag directly; the store toggle clears the drawer',
+    'the component never expands the collapse flag directly; the store toggle expands the rail',
+  );
+  assert.equal(
+    (component.match(/setCollapsed\(/g) ?? []).length,
+    1,
+    'only the unpinned canvas auto-collapse sets the collapse flag directly',
+  );
+  assert.ok(
+    component.includes('() => setCollapsed(true)'),
+    'the auto-collapse closes the rail through the session store',
   );
   assert.ok(component.includes('{!collapsed && ('));
   assert.ok(component.includes('{!collapsed && openEntry !== null ? ('));
@@ -907,7 +916,9 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
+        'mechanical.taskpane.pin',
         'mechanical.taskpane.resize',
+        'mechanical.taskpane.unpin',
       ],
       'the Task Pane adds the shared aria label, the collapse toggle, the customize/default and resize labels',
     );

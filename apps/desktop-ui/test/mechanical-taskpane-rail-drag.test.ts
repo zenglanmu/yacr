@@ -397,7 +397,9 @@ test('the rail drag adds no new Task Pane i18n keys and keeps the catalogs align
         'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
+        'mechanical.taskpane.pin',
         'mechanical.taskpane.resize',
+        'mechanical.taskpane.unpin',
       ],
       'rail drag reuses existing labels; the resize key belongs to the separator round',
     );
