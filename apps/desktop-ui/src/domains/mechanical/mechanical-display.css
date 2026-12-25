@@ -1,9 +1,10 @@
 /* The mechanical DisplayManager (left manager strip).
  *
- * One manager, four pages: the reused Appearances, Scenes, Shadows and Fog
- * bodies. Every rule is scoped to the mechanical application domain, so shared
- * tray, palette and concept classes keep their existing behaviour elsewhere.
- * The strip stays readable in the narrow tray: the four tab labels share the
+ * One manager, five pages: the reused Appearances, Scenes, Shadows and Fog
+ * bodies plus the real saved-view Cameras page. Every rule is scoped to the
+ * mechanical application domain, so shared tray, palette and concept classes
+ * keep their existing behaviour elsewhere.
+ * The strip stays readable in the narrow tray: the five tab labels share the
  * row and ellipsize, long panel content scrolls with the manager panel, and
  * keyboard focus stays visible. */
 
@@ -107,4 +108,140 @@
 :root[data-domain="mechanical"] .sw-display-manager .concept-displaypanels {
   min-width: 0;
   max-width: 100%;
+}
+
+/* The Cameras page lists the document's saved named views. It reuses the
+ * DisplayManager panel geometry and only adds the row, save-form, empty and
+ * failure/notice states; all colors come from the shared theme tokens. */
+:root[data-domain="mechanical"] .sw-display-manager__cameras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__save-label {
+  flex: 1 0 100%;
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-cameras__input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__input:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__input:disabled {
+  opacity: 0.6;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__error {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__notice {
+  margin: 0;
+  color: var(--ok);
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__empty {
+  margin: 0;
+  padding: 8px 4px;
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-cameras__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+:root[data-domain="mechanical"] .sw-cameras__row:hover {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-cameras__main {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-cameras__camera {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+:root[data-domain="mechanical"] .sw-cameras__confirm {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--danger);
+  border-radius: 2px;
+  color: var(--danger);
 }

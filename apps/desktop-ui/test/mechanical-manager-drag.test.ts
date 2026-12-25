@@ -739,11 +739,12 @@ test('the drag stylesheet is mechanical-scoped and adds only drag decoration', a
   assert.ok(base.includes('gap: 0;'), 'the accepted tab strip gap is unchanged');
 });
 
-test('the order feature adds no new i18n keys or catalog drift', async () => {
+test('the manager keys keep the order feature labels plus the round 97 Cameras tab', async () => {
   const [zh, en] = await Promise.all([readCatalog('zh-CN'), readCatalog('en')]);
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   const managerKeys = [
     'mechanical.manager.appearance',
+    'mechanical.manager.cameras',
     'mechanical.manager.configuration',
     'mechanical.manager.customize',
     'mechanical.manager.customize_tabs',
@@ -757,7 +758,7 @@ test('the order feature adds no new i18n keys or catalog drift', async () => {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('mechanical.manager.')).sort(),
       managerKeys,
-      'tab drag reuses existing labels and adds no key',
+      'tab drag reuses existing labels; the only later manager key is the Cameras tab',
     );
   }
 });
