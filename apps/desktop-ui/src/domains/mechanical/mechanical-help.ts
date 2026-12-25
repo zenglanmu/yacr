@@ -23,9 +23,13 @@ interface MechanicalHelpEntryBase {
   /** Glyph name shared with the source row. */
   readonly icon: IconName;
   /**
-   * Catalog key for the item's own limit, copied from the first source row's
-   * `RibbonItem.hintKey`; `null` when that row has none. The Help Center never
-   * invents or backfills a hint from a later duplicate.
+   * Catalog key for the item's own limit. The first source row's non-empty
+   * `RibbonItem.hintKey` wins; otherwise a `draw.kind.*` labelKey yields the
+   * real catalog naming candidate `labelKey + '.hint'`. A candidate may still
+   * be absent from the catalog, so visibility is resolved by
+   * `mechanicalHelpHintText`, which hides a key the catalog does not carry.
+   * The Help Center never invents an entry, adds a catalog key, or backfills a
+   * hint from a later duplicate.
    */
   readonly hintKey: string | null;
   /** The source tab/menu labelKey of the first occurrence. */
@@ -90,9 +94,7 @@ function collectEntries(): readonly MechanicalHelpEntry[] {
       const key = `${dispatch.kind}:${dispatch.value}`;
       if (!seen.has(key)) {
         seen.add(key);
-        const hintKey = typeof item.hintKey === 'string' && item.hintKey.trim().length > 0
-          ? item.hintKey.trim()
-          : null;
+        const hintKey = mechanicalHelpHintKey(item);
         const base = {
           id: item.id,
           labelKey: item.labelKey,
@@ -236,6 +238,36 @@ export function filterMechanicalHelpEntries(
     ) return false;
     return mechanicalHelpEntryMatches(entry, query, localize);
   });
+}
+
+/**
+ * The hint catalog key for one source row.
+ *
+ * An explicit `hintKey` wins; otherwise `draw.kind.*` labels follow the real
+ * catalog's `labelKey + '.hint'` naming rule. Other labels have no hint key.
+ */
+export function mechanicalHelpHintKey(
+  item: { readonly labelKey: string; readonly hintKey?: string },
+): string | null {
+  const own = typeof item.hintKey === 'string' ? item.hintKey.trim() : '';
+  if (own.length > 0) return own;
+  return item.labelKey.startsWith('draw.kind.') ? `${item.labelKey}.hint` : null;
+}
+
+/**
+ * The visible hint text for one entry, or `null` when the row has no hint or
+ * the catalog does not actually carry its key.
+ *
+ * The localizer returns a missing key unchanged; that identity check hides a
+ * missing hint rather than rendering the raw key or leaving a placeholder.
+ */
+export function mechanicalHelpHintText(
+  t: (key: string) => string,
+  entry: MechanicalHelpEntry,
+): string | null {
+  if (entry.hintKey === null) return null;
+  const text = t(entry.hintKey);
+  return text === entry.hintKey ? null : text;
 }
 
 /**

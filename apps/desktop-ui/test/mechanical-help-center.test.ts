@@ -1,10 +1,12 @@
-// Mechanical Help Center (round 21).
+// Mechanical Help Center (rounds 21 and 25).
 //
 // The catalog is checked against the real command/action-bearing ribbon and
 // menu rows, the session store, the Help menu row and the shell action are
 // pinned, and the window itself is source-checked because this suite runs plain
 // Node with no DOM. Run goes through the shared shell (`runCommand` behind
 // `canCommand`, `runAction` for chrome-local actions) and closes the window.
+// Round 25 adds the `draw.kind.*` hintKey naming fallback and hides a fallback
+// candidate the real catalog does not carry.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -20,6 +22,8 @@ import {
   mechanicalHelpEntryEnabled,
   mechanicalHelpEntryFor,
   mechanicalHelpEntryMatches,
+  mechanicalHelpHintKey,
+  mechanicalHelpHintText,
 } from '../src/domains/mechanical/mechanical-help.ts';
 import {
   closeHelpCenter,
@@ -67,6 +71,7 @@ function expectedEntries() {
     labelKey: string;
     icon: string;
     hintKey: string | null;
+    explicitHint: boolean;
     kind: string;
     value: string;
     category: string;
@@ -87,13 +92,17 @@ function expectedEntries() {
         const key = `${kind}:${value}`;
         if (!seen.has(key)) {
           seen.add(key);
+          const explicitHint = typeof item.hintKey === 'string' && item.hintKey.trim().length > 0
+            ? item.hintKey.trim()
+            : null;
           entries.push({
             id: item.id,
             labelKey: item.labelKey,
             icon: item.icon,
-            hintKey: typeof item.hintKey === 'string' && item.hintKey.trim().length > 0
-              ? item.hintKey.trim()
-              : null,
+            hintKey: explicitHint ?? (
+              item.labelKey.startsWith('draw.kind.') ? `${item.labelKey}.hint` : null
+            ),
+            explicitHint: explicitHint !== null,
             kind,
             value,
             category,
@@ -127,7 +136,19 @@ test('help entries are exactly the real deduplicated command and action rows', (
     value: entry.kind === 'command' ? entry.command : entry.action,
     category: entry.category,
   }));
-  assert.deepEqual(projected, expected, 'the catalog adds no invented row and keeps the first occurrence');
+  assert.deepEqual(
+    projected,
+    expected.map(entry => ({
+      id: entry.id,
+      labelKey: entry.labelKey,
+      icon: entry.icon,
+      hintKey: entry.hintKey,
+      kind: entry.kind,
+      value: entry.value,
+      category: entry.category,
+    })),
+    'the catalog adds no invented row and keeps the first occurrence',
+  );
 
   const seen = new Set<string>();
   for (const entry of MECHANICAL_HELP_ENTRIES) {
@@ -140,7 +161,7 @@ test('help entries are exactly the real deduplicated command and action rows', (
     assert.ok(entry.icon.length > 0);
     assert.ok(
       entry.hintKey === null || entry.hintKey.length > 0,
-      'hintKey is either a real catalog key or null',
+      'hintKey is either a catalog key/candidate or null',
     );
     assert.ok(entry.category.length > 0);
     assert.ok(entry.search.includes(entry.id.toLowerCase()), 'the row id is searchable');
@@ -162,7 +183,11 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(line.id, 'mechanical.line', 'the ribbon row wins over the menu row');
   assert.equal(line.labelKey, 'draw.kind.line');
   assert.equal(line.icon, 'line');
-  assert.equal(line.hintKey, null, 'a source row without hintKey yields null');
+  assert.equal(
+    line.hintKey,
+    'draw.kind.line.hint',
+    'a draw.kind label without a source hintKey yields the catalog naming candidate',
+  );
   assert.equal(line.category, 'mechanical.tab.sketch');
   assert.equal(mechanicalHelpEntryFor('action', 'line'), null, 'dispatch kinds do not cross');
   assert.equal(
@@ -231,6 +256,101 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(mechanicalHelpEntryFor('action', 'notARealAction'), null);
   assert.equal(mechanicalHelpEntryFor('command', '   '), null);
   assert.equal(mechanicalHelpEntryFor('action', null), null);
+});
+
+test('hint keys prefer the source row, fall back for draw.kind labels and hide missing keys', async () => {
+  assert.equal(mechanicalHelpHintKey({ labelKey: 'draw.kind.sample' }), 'draw.kind.sample.hint');
+  assert.equal(
+    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample', hintKey: 'mechanical.item.sample.hint' }),
+    'mechanical.item.sample.hint',
+    'an existing source hintKey wins over the naming fallback',
+  );
+  assert.equal(
+    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample', hintKey: '   ' }),
+    'draw.kind.sample.hint',
+    'a blank source hintKey falls back',
+  );
+  assert.equal(mechanicalHelpHintKey({ labelKey: 'mechanical.item.sample' }), null);
+  assert.equal(mechanicalHelpHintKey({ labelKey: 'file.about' }), null);
+
+  const { en, zh } = await catalogs();
+  const tEn = localizer(en);
+  const tZh = localizer(zh);
+  const missing = mechanicalHelpEntryFor('command', 'LINE');
+  assert.ok(missing);
+  assert.equal(missing.hintKey, 'draw.kind.line.hint');
+  assert.equal(en['draw.kind.line.hint'], undefined, 'the LINE catalog has no hint text');
+  assert.equal(mechanicalHelpHintText(tEn, missing), null, 'a missing key is hidden, not shown raw');
+  assert.equal(mechanicalHelpHintText(tZh, missing), null);
+  assert.equal(
+    mechanicalHelpHintText(key => key, missing),
+    null,
+    'the identity localizer is the missing-key signal',
+  );
+
+  const xline = mechanicalHelpEntryFor('command', 'XLINE');
+  assert.ok(xline);
+  assert.equal(xline.labelKey, 'draw.kind.xline');
+  assert.equal(xline.hintKey, 'draw.kind.xline.hint');
+  assert.equal(typeof en['draw.kind.xline.hint'], 'string');
+  assert.equal(mechanicalHelpHintText(tEn, xline), en['draw.kind.xline.hint']);
+  assert.equal(mechanicalHelpHintText(tZh, xline), zh['draw.kind.xline.hint']);
+
+  const extrude = mechanicalHelpEntryFor('command', 'EXTRUDE');
+  assert.ok(extrude);
+  assert.equal(extrude.hintKey, 'draw.kind.extrude.hint');
+  assert.equal(mechanicalHelpHintText(tEn, extrude), en['draw.kind.extrude.hint']);
+
+  const noHint = mechanicalHelpEntryFor('action', 'about');
+  assert.ok(noHint);
+  assert.equal(noHint.hintKey, null);
+  assert.equal(mechanicalHelpHintText(tEn, noHint), null);
+});
+
+test('the real catalog backs more hint rows through the naming fallback', async () => {
+  const { en, zh } = await catalogs();
+  const tEn = localizer(en);
+  const tZh = localizer(zh);
+  const source = expectedEntries();
+  const explicit = source.filter(entry => entry.explicitHint);
+  const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
+  const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
+  assert.equal(explicit.length, 33, '33 first rows carry their own hintKey');
+  assert.equal(candidates.length, 38, '38 draw.kind rows yield a naming candidate');
+  assert.equal(backed.length, 6, 'the catalog actually carries six of those candidates');
+  assert.equal(
+    MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
+    39,
+    'the visible hint rows grow from 33 explicit hints to 39 (33 + 6 fallback)',
+  );
+  const visibleEn = MECHANICAL_HELP_ENTRIES
+    .filter(entry => mechanicalHelpHintText(tEn, entry) !== null)
+    .map(entry => `${entry.kind}:${entry.kind === 'command' ? entry.command : entry.action}`);
+  const visibleZh = MECHANICAL_HELP_ENTRIES
+    .filter(entry => mechanicalHelpHintText(tZh, entry) !== null)
+    .map(entry => `${entry.kind}:${entry.kind === 'command' ? entry.command : entry.action}`);
+  assert.deepEqual(visibleZh, visibleEn, 'both locales hide the same missing candidates');
+  assert.ok(visibleEn.includes('command:XLINE'),
+    'a formerly hintless draw.kind command gains its real hint');
+  assert.equal(visibleEn.includes('command:LINE'), false, 'a missing candidate stays hidden');
+  assert.equal(
+    MECHANICAL_HELP_ENTRIES.filter(
+      entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
+    ).length,
+    32,
+    '32 draw.kind candidates are absent from the catalog and stay hidden',
+  );
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 151, 'the fallback adds no row');
+
+  for (const entry of MECHANICAL_HELP_ENTRIES) {
+    const text = mechanicalHelpHintText(tEn, entry);
+    if (text !== null) {
+      assert.notEqual(text, entry.hintKey, 'a visible hint is never the raw catalog key');
+      assert.ok(text.trim().length > 0, `${entry.hintKey} is non-empty`);
+    } else if (entry.hintKey !== null) {
+      assert.equal(tEn(entry.hintKey), entry.hintKey, `${entry.hintKey} is genuinely absent`);
+    }
+  }
 });
 
 test('categories follow the first-use tab/menu label keys and filter the real rows', async () => {
@@ -499,7 +619,8 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
     "t('mechanical.help.run')",
     'sw-help-center__row-text',
     'sw-help-center__row-hint',
-    'const hint = entry.hintKey === null ? null : t(entry.hintKey);',
+    'mechanicalHelpHintText',
+    'const hint = mechanicalHelpHintText(t, entry);',
     'title={hint}',
     'filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, category, query, t)',
     'mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, t)',
@@ -538,6 +659,11 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
     (dialog.match(/sw-help-center__row-hint/g) ?? []).length,
     1,
     'hintless rows render no hint placeholder and hinted rows render exactly one hint',
+  );
+  assert.equal(
+    dialog.includes('entry.hintKey'),
+    false,
+    'the dialog delegates missing-key visibility to the helper instead of rendering the raw key',
   );
   assert.equal(
     /['"][A-Za-z0-9_.]+\.hint['"]/.test(dialog),
@@ -697,11 +823,12 @@ test('the Help Center copy is bilingual, catalog-backed and resolves every row l
     for (const entry of MECHANICAL_HELP_ENTRIES) {
       assert.equal(typeof catalog[entry.labelKey], 'string',
         `${locale} is missing ${entry.labelKey}`);
-      if (entry.hintKey !== null) {
-        assert.equal(typeof catalog[entry.hintKey], 'string',
-          `${locale} is missing the existing hint ${entry.hintKey}`);
-        assert.ok(catalog[entry.hintKey].trim().length > 0,
-          `${locale} hint ${entry.hintKey} is empty`);
+      const hint = mechanicalHelpHintText(localizer(catalog), entry);
+      if (hint !== null) {
+        assert.equal(typeof catalog[entry.hintKey as string], 'string',
+          `${locale} is missing the visible hint ${entry.hintKey}`);
+        assert.ok(hint.trim().length > 0, `${locale} hint ${entry.hintKey} is empty`);
+        assert.doesNotMatch(hint, BRAND_OR_DEV_COPY, `${locale} hint ${entry.hintKey}`);
       }
     }
   }

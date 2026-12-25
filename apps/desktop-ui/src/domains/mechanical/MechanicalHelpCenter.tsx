@@ -22,6 +22,7 @@ import {
   filterMechanicalHelpEntries,
   mechanicalHelpCategoryGroups,
   mechanicalHelpEntryEnabled,
+  mechanicalHelpHintText,
 } from './mechanical-help.ts';
 import type { MechanicalHelpEntry } from './mechanical-help.ts';
 import {
@@ -183,7 +184,7 @@ function MechanicalHelpCenterWindow() {
               ) : rows.map(entry => {
                 const enabled = mechanicalHelpEntryEnabled(entry, shell.canCommand);
                 const token = dispatchToken(entry);
-                const hint = entry.hintKey === null ? null : t(entry.hintKey);
+                const hint = mechanicalHelpHintText(t, entry);
                 return (
                   <li key={`${entry.kind}:${token}`} className="sw-help-center__item">
                     <span className="sw-help-center__row-icon" aria-hidden="true">
