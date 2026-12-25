@@ -8,6 +8,10 @@
 // using its source tab/menu labelKey as the category. Categories reuse the real
 // tab/menu label keys, so the filter list mirrors the ribbon and menu rather
 // than a second taxonomy.
+//
+// Search covers the row's id, label key and dispatch token plus the real
+// catalog-backed hint text it displays. A hint key the catalog does not carry
+// is hidden by the same rule the dialog uses, so the raw key never matches.
 import type { RibbonItem, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { IconName } from '../../icons.tsx';
 import { MECHANICAL_MENU } from './menu.ts';
@@ -211,7 +215,14 @@ export function mechanicalHelpEntryFor(kind: MechanicalHelpKind, raw: unknown): 
   return value === null ? null : BY_DISPATCH.get(`${kind}:${value}`) ?? null;
 }
 
-/** Whether one entry matches a case-insensitive search over its real fields. */
+/**
+ * Whether one entry matches a case-insensitive search over its real fields.
+ *
+ * The displayed hint text counts as a searchable field, but only when the
+ * catalog actually carries `hintKey` (`mechanicalHelpHintText` returns null for
+ * a missing key). No hint text is hard-coded or invented here: the localizer
+ * supplies the real catalog string.
+ */
 export function mechanicalHelpEntryMatches(
   entry: MechanicalHelpEntry,
   query: string,
@@ -220,7 +231,9 @@ export function mechanicalHelpEntryMatches(
   const needle = query.trim().toLowerCase();
   if (needle.length === 0) return true;
   const label = localize(entry.labelKey).toLowerCase();
-  return label.includes(needle) || entry.search.includes(needle);
+  if (label.includes(needle) || entry.search.includes(needle)) return true;
+  const hint = mechanicalHelpHintText(localize, entry);
+  return hint !== null && hint.toLowerCase().includes(needle);
 }
 
 /** Filter the catalog by category id and search text. */
