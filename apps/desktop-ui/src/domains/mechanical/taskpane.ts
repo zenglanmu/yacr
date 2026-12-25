@@ -149,6 +149,40 @@ export function taskPaneClick(
   return { content: current, run: true };
 }
 
+/** The inputs that decide whether a default content should open right now. */
+export interface TaskPaneDefaultOpenInput {
+  /** The drawer content currently open in the session, or null for none. */
+  readonly openContent: TaskPaneContentId | null;
+  /** The visible default content from the tab store, or null for no default. */
+  readonly defaultContent: TaskPaneContentId | null;
+  /** Whether the icon rail is currently collapsed. */
+  readonly collapsed: boolean;
+  /** Whether this is the first visible render of the Task Pane mount. */
+  readonly firstVisible: boolean;
+  /** Whether the pane just transitioned from collapsed to expanded. */
+  readonly expandedFromCollapsed: boolean;
+}
+
+/**
+ * Resolve one one-shot default-tab opening, without touching a host.
+ *
+ * The default opens only when no drawer content is open, the preferred content
+ * is a visible content entry, and the caller is at a real trigger: the first
+ * visible render of a mount or an explicit collapsed→expanded transition. A
+ * later render (for example after the user closes the drawer) resolves to
+ * null, so the default never reopens on every render. A hidden, action or
+ * cleared default arrives as null and never opens.
+ */
+export function taskPaneDefaultOpenContent(
+  input: TaskPaneDefaultOpenInput,
+): TaskPaneContentId | null {
+  if (input.collapsed) return null;
+  if (input.openContent !== null) return null;
+  if (input.defaultContent === null) return null;
+  if (!input.firstVisible && !input.expandedFromCollapsed) return null;
+  return input.defaultContent;
+}
+
 /** The host shell capability the action entries use. */
 export interface TaskPaneShell {
   readonly runAction: (action: string) => void;

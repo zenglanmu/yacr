@@ -23,7 +23,10 @@ import {
 } from '../src/domains/mechanical/taskpane-ui-store.ts';
 import {
   resetTaskPaneTabsState,
+  setTaskPaneDefault,
   setTaskPaneTabVisible,
+  taskPaneDefaultContent,
+  taskPaneDefaultIdSnapshot,
   taskPaneTabVisible,
 } from '../src/domains/mechanical/taskpane-tabs-store.ts';
 
@@ -199,6 +202,18 @@ test('the View-menu toggle is independent of the Customize hidden set and still 
   assert.deepEqual(taskPaneUiSnapshot(), { collapsed: false, openContent: null });
   assert.equal(taskPaneTabVisible('view_palette'), false, 'expanding keeps the hidden set');
   assert.equal(taskPaneTabVisible('diagnostics'), false);
+});
+
+test('the View-menu toggle keeps the default tab preference across collapse and expand', () => {
+  assert.equal(setTaskPaneDefault('parameters'), true);
+  toggleCollapsed();
+  assert.equal(taskPaneDefaultIdSnapshot(), 'parameters');
+  assert.equal(taskPaneDefaultContent(), 'parameters');
+  toggleCollapsed();
+  assert.equal(taskPaneUiSnapshot().openContent, null, 'the store still expands with no session content; the pane applies the default once');
+  assert.equal(taskPaneDefaultContent(), 'parameters');
+  assert.equal(setTaskPaneTabVisible('parameters', false), true);
+  assert.equal(taskPaneDefaultIdSnapshot(), null, 'hiding default content clears the preference even through the View-menu session state');
 });
 
 test('the changed modules and this suite stay within the file-size gate', async () => {

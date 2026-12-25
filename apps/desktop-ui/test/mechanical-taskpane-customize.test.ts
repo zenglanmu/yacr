@@ -1,12 +1,13 @@
-// Mechanical Task Pane tab customization: the hidden set persisted under one
-// versioned localStorage key (with safe hydrate and fallbacks), the
-// last-visible guard, hiding the open content closes the drawer, the shared
-// ContextMenu "Customize…" row on a tab/title right-click, the Customize Task
-// Pane Tabs dialog (all eight real entries, checkbox = visible, last visible
-// disabled), the mechanical-scoped dialog stylesheet, the two new bilingual
-// labels and the unchanged rail/drawer geometry. The store is imported and
-// executed with an injected global localStorage; component/dialog/stylesheet
-// contracts read the shipped source.
+// Mechanical Task Pane tab customization: the hidden set, order and default id
+// persisted under one versioned localStorage key (with safe hydrate and
+// fallbacks), the last-visible guard, hiding the open content closes the
+// drawer, hiding the default content clears the default, the shared ContextMenu
+// "Customize…" row on a tab/title right-click, the Customize Task Pane Tabs
+// dialog (all eight real entries, checkbox = visible, last visible disabled,
+// content-only default toggle), the mechanical-scoped dialog stylesheet, the
+// bilingual labels and the unchanged rail/drawer geometry. The store is
+// imported and executed with an injected global localStorage;
+// component/dialog/stylesheet contracts read the shipped source.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -16,10 +17,13 @@ import {
   hydrateTaskPaneTabs,
   moveTaskPaneTab,
   resetTaskPaneTabsState,
+  setTaskPaneDefault,
   setTaskPaneTabVisible,
   subscribeTaskPaneTabs,
   TASK_PANE_TABS_STORAGE_KEY,
   TASK_PANE_TABS_STORAGE_VERSION,
+  taskPaneDefaultContent,
+  taskPaneDefaultIdSnapshot,
   taskPaneTabOrderSnapshot,
   taskPaneTabVisible,
   taskPaneTabsSnapshot,
@@ -233,10 +237,57 @@ test('resetting the tab store restores all eight entries and notifies once', () 
   unsubscribe();
 });
 
+test('the default content id is validated, persisted, cleared on hide and cleared on reset', () => {
+  const storage = memoryStorage();
+  withLocalStorage(storage, () => {
+    assert.equal(taskPaneDefaultIdSnapshot(), null);
+    assert.equal(taskPaneDefaultContent(), null);
+    let calls = 0;
+    const unsubscribe = subscribeTaskPaneTabs(() => { calls += 1; });
+    assert.equal(setTaskPaneDefault('parameters'), true);
+    assert.equal(calls, 1);
+    assert.equal(taskPaneDefaultIdSnapshot(), 'parameters');
+    assert.equal(taskPaneDefaultContent(), 'parameters');
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 3, hidden: [], order: ENTRY_IDS, defaultId: 'parameters',
+    });
+    assert.deepEqual(
+      Object.keys(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY))),
+      ['version', 'hidden', 'order', 'defaultId'],
+      'the v3 write order is version, hidden, order, defaultId',
+    );
+    assert.equal(setTaskPaneDefault('parameters'), false, 'the same default is a no-op');
+    assert.equal(calls, 1);
+    assert.equal(setTaskPaneDefault('options'), true, 'an action entry normalizes to no default');
+    assert.equal(taskPaneDefaultIdSnapshot(), null);
+    assert.equal(setTaskPaneDefault('options'), false);
+    assert.equal(calls, 2);
+    assert.equal(setTaskPaneDefault(null), false);
+    assert.equal(setTaskPaneDefault('fileinfo'), true);
+    assert.equal(setTaskPaneDefault(null), true);
+    assert.equal(taskPaneDefaultIdSnapshot(), null);
+    assert.equal(calls, 4);
+    assert.equal(setTaskPaneDefault('fileinfo'), true);
+    assert.equal(setTaskPaneTabVisible('fileinfo', false), true);
+    assert.equal(taskPaneDefaultIdSnapshot(), null, 'hiding the default content clears it');
+    assert.equal(taskPaneDefaultContent(), null);
+    assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
+      version: 3, hidden: ['fileinfo'], order: ENTRY_IDS, defaultId: null,
+    });
+    assert.equal(setTaskPaneDefault('fileinfo'), true, 'a hidden content can be marked but does not resolve');
+    assert.equal(taskPaneDefaultIdSnapshot(), 'fileinfo');
+    assert.equal(taskPaneDefaultContent(), null);
+    unsubscribe();
+    resetTaskPaneTabsState();
+    assert.equal(taskPaneDefaultIdSnapshot(), null);
+    assert.equal(storage.entries.has(TASK_PANE_TABS_STORAGE_KEY), false);
+  });
+});
+
 test('the tab store persists only its one key and uses no session storage, other key, IPC or command', async () => {
   const source = stripComments(await readModule(STORE));
   assert.equal(TASK_PANE_TABS_STORAGE_KEY, 'yacr.mechanical.taskPaneTabs');
-  assert.equal(TASK_PANE_TABS_STORAGE_VERSION, 2);
+  assert.equal(TASK_PANE_TABS_STORAGE_VERSION, 3);
   assert.deepEqual(
     [...new Set([...source.matchAll(/['"](yacr\.[^'"]+)['"]/g)].map(match => match[1]))],
     ['yacr.mechanical.taskPaneTabs'],
@@ -276,6 +327,9 @@ test('the tab store persists only its one key and uses no session storage, other
     'taskPaneTabVisible',
     'setTaskPaneTabVisible',
     'toggleTaskPaneTabVisible',
+    'taskPaneDefaultIdSnapshot',
+    'setTaskPaneDefault',
+    'taskPaneDefaultContent',
     'taskPaneTabsSnapshot',
     'taskPaneTabOrderSnapshot',
     'moveTaskPaneTab',
@@ -297,25 +351,28 @@ test('hiding and showing persist only real hidden ids in one versioned JSON entr
     assert.equal(setTaskPaneTabVisible('view_palette', false), true);
     assert.equal(storage.entries.size, 1, 'only the single preference key is written');
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2,
+      version: 3,
       hidden: ['view_palette'],
       order: ENTRY_IDS,
+      defaultId: null,
     });
     assert.equal(storage.writes, 1);
 
     assert.equal(setTaskPaneTabVisible('diagnostics', false), true);
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2,
+      version: 3,
       hidden: ['view_palette', 'diagnostics'],
       order: ENTRY_IDS,
+      defaultId: null,
     });
     assert.equal(storage.writes, 2);
 
     assert.equal(toggleTaskPaneTabVisible('view_palette'), true);
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2,
+      version: 3,
       hidden: ['diagnostics'],
       order: ENTRY_IDS,
+      defaultId: null,
     });
     assert.equal(storage.writes, 3);
 
@@ -349,9 +406,10 @@ test('hydration restores only real hidden ids and ignores unknown ids and duplic
     // the unknown ids that were present in storage.
     assert.equal(setTaskPaneTabVisible('appearance', false), true);
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2,
+      version: 3,
       hidden: ['view_palette', 'appearance', 'diagnostics'],
       order: ENTRY_IDS,
+      defaultId: null,
     });
   });
 });
@@ -361,7 +419,9 @@ test('a restart hydrates the hidden ids the previous session wrote', () => {
   withLocalStorage(storage, () => {
     assert.equal(setTaskPaneTabVisible('parameters', false), true);
     const persisted = storage.entries.get(TASK_PANE_TABS_STORAGE_KEY);
-    assert.deepEqual(JSON.parse(persisted), { version: 2, hidden: ['parameters'], order: ENTRY_IDS });
+    assert.deepEqual(JSON.parse(persisted), {
+      version: 3, hidden: ['parameters'], order: ENTRY_IDS, defaultId: null,
+    });
 
     // reset clears the one key and the in-memory state (all visible); restore
     // the captured value, then hydrate as a fresh module load would.
@@ -438,13 +498,13 @@ test('move and visibility changes persist version 2 with the full order and a re
       'parameters', 'fileinfo', 'options', 'action_recorder',
     ];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2, hidden: [], order,
+      version: 3, hidden: [], order, defaultId: null,
     });
     assert.equal(storage.writes, 1);
 
     assert.equal(setTaskPaneTabVisible('diagnostics', false), true);
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2, hidden: ['diagnostics'], order,
+      version: 3, hidden: ['diagnostics'], order, defaultId: null,
     });
     assert.equal(storage.writes, 2);
 
@@ -454,7 +514,7 @@ test('move and visibility changes persist version 2 with the full order and a re
       'fileinfo', 'options', 'action_recorder', 'diagnostics',
     ];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2, hidden: ['diagnostics'], order: movedOrder,
+      version: 3, hidden: ['diagnostics'], order: movedOrder, defaultId: null,
     });
     assert.equal(storage.writes, 3);
     assert.equal(moveTaskPaneTab('diagnostics', null), false, 'the end move is now a no-op');
@@ -463,7 +523,9 @@ test('move and visibility changes persist version 2 with the full order and a re
 
     assert.equal(setTaskPaneTabVisible('diagnostics', true), true);
     const persisted = storage.entries.get(TASK_PANE_TABS_STORAGE_KEY);
-    assert.deepEqual(JSON.parse(persisted), { version: 2, hidden: [], order: movedOrder });
+    assert.deepEqual(JSON.parse(persisted), {
+      version: 3, hidden: [], order: movedOrder, defaultId: null,
+    });
 
     resetTaskPaneTabsState();
     assert.equal(storage.entries.has(TASK_PANE_TABS_STORAGE_KEY), false);
@@ -544,7 +606,7 @@ test('bad JSON, stale versions, wrong shapes and blocked storage fall back to al
       JSON.stringify({ version: 1, hidden: [1, null, false, {}] }),
       JSON.stringify({ version: 2, hidden: 'diagnostics' }),
       JSON.stringify({ version: 2, hidden: [1, null, false, {}] }),
-      JSON.stringify({ version: 3, hidden: ['diagnostics'] }),
+      JSON.stringify({ version: 4, hidden: ['diagnostics'] }),
       JSON.stringify({ hidden: ['diagnostics'] }),
     ]) {
       storage.entries.set(TASK_PANE_TABS_STORAGE_KEY, raw);
@@ -661,16 +723,19 @@ test('only hidden ids are persisted; open content and collapsed stay session-onl
 
     setTaskPaneTabVisible('diagnostics', false);
     const persisted = JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY));
-    assert.deepEqual(persisted, { version: 2, hidden: ['diagnostics'], order: ENTRY_IDS });
-    assert.deepEqual(Object.keys(persisted).sort(), ['hidden', 'order', 'version']);
+    assert.deepEqual(persisted, {
+      version: 3, hidden: ['diagnostics'], order: ENTRY_IDS, defaultId: null,
+    });
+    assert.deepEqual(Object.keys(persisted).sort(), ['defaultId', 'hidden', 'order', 'version']);
 
     setOpenContent('fileinfo');
     toggleCollapsed();
     assert.equal(taskPaneUiSnapshot().collapsed, false);
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
-      version: 2,
+      version: 3,
       hidden: ['diagnostics'],
       order: ENTRY_IDS,
+      defaultId: null,
     });
     assert.equal(storage.writes, 1, 'only the tab visibility change wrote the key');
   });
@@ -783,6 +848,16 @@ test('the Customize dialog lists all eight real entries with checked = visible a
   assert.ok(dialog.includes('subscribeTaskPaneTabs'));
   assert.ok(dialog.includes('useSyncExternalStore'));
   assert.ok(dialog.includes("import './mechanical-taskpane-customize.css';"));
+  assert.ok(dialog.includes('setTaskPaneDefault('), 'the default toggle uses the one store transition');
+  assert.ok(dialog.includes('const defaultId = snapshot.defaultId;'));
+  assert.ok(dialog.includes('aria-pressed={defaultId === entry.id}'));
+  assert.ok(dialog.includes("t('mechanical.taskpane.default')"));
+  assert.ok(dialog.includes("t('options.pending.unavailable')"));
+  assert.ok(dialog.includes("disabled={!isContent}"));
+  assert.ok(dialog.includes('setTaskPaneDefault(isDefault ? null : entry.id)'));
+  assert.ok(dialog.includes("draggable={false}"));
+  assert.ok(dialog.includes('onDragStart={event => {'));
+  assert.ok(dialog.includes('event.stopPropagation();'));
   for (const token of [
     'draggable',
     'onDragStart',
@@ -851,6 +926,9 @@ test('the dialog stylesheet is mechanical-scoped and leaves the accepted rail/dr
   assert.ok(clean.includes('.sw-taskpane-customize__row.is-dragging'), 'the dragged row is styled');
   assert.ok(clean.includes('.sw-taskpane-customize__row.is-drop-before::before'), 'the before-drop indicator exists');
   assert.ok(clean.includes('.sw-taskpane-customize__row.is-drop-after::before'), 'the after-drop indicator exists');
+  assert.ok(clean.includes('.sw-taskpane-customize__default'), 'the default toggle is styled');
+  assert.ok(clean.includes('.sw-taskpane-customize__default[aria-pressed="true"]'), 'the pressed default is marked');
+  assert.ok(clean.includes('.sw-taskpane-customize__default:disabled'), 'the disabled action default is styled');
   assert.equal(clean.includes('.sw-taskpane__drawer'), false, 'the dialog CSS does not touch the drawer geometry');
   assert.equal(clean.includes('.sw-taskpane__button'), false, 'the dialog CSS does not touch the rail buttons');
   assert.equal(clean.includes('.sw-taskpane-dock'), false, 'the dialog CSS does not touch the dock');
@@ -872,6 +950,8 @@ test('both catalogs carry the two new customize labels and the same Task Pane ke
   assert.equal(en['mechanical.taskpane.customize'], 'Customize…');
   assert.equal(zh['mechanical.taskpane.customize_tabs'], '自定义任务窗格选项卡');
   assert.equal(en['mechanical.taskpane.customize_tabs'], 'Customize Task Pane Tabs');
+  assert.equal(zh['mechanical.taskpane.default'], '默认');
+  assert.equal(en['mechanical.taskpane.default'], 'Default');
   for (const catalog of [zh, en]) {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
@@ -879,10 +959,11 @@ test('both catalogs carry the two new customize labels and the same Task Pane ke
         'mechanical.taskpane.collapse',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
+        'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
       ],
-      'only the two customize labels join the existing Task Pane keys',
+      'the default label joins the existing Task Pane keys',
     );
   }
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {

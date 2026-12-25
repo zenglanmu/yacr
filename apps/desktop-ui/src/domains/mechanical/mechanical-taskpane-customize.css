@@ -151,3 +151,44 @@
   outline: 1px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* The default-tab toggle sits at the right edge of every row. It is a real
+ * button with a pressed state; the pressed state is clearly filled so the
+ * current default remains visible without relying on colour alone (aria-pressed
+ * carries the same state). Action rows have no content and stay disabled. */
+:root[data-domain="mechanical"] .sw-taskpane-customize__default {
+  flex: 0 0 auto;
+  min-width: 44px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__default:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__default:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__default[aria-pressed="true"] {
+  background: var(--accent, var(--focus));
+  border-color: var(--accent, var(--focus));
+  color: var(--chrome-2);
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-customize__default:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}

@@ -3,7 +3,7 @@
 // transition, drops above/below a target resolve to the same before-id rule as
 // the Customize dialog, same/unknown/unchanged drops are no-ops, a trailing
 // click is suppressed, hidden entries are not rendered and keep their stored
-// slots, and the shared version-2 preference is the only persisted state. The
+// slots, and the shared version-3 preference is the only persisted state. The
 // component and stylesheet contracts read the shipped source; the store is
 // imported and executed with an injected global localStorage.
 import test, { afterEach, beforeEach } from 'node:test';
@@ -285,7 +285,7 @@ test('same, unknown, unchanged and already-last rail drops are no-ops that write
   });
 });
 
-test('hidden rail entries stay filtered while the full version-2 order moves and survives a restart', () => {
+test('hidden rail entries stay filtered while the full version-3 order moves and survives a restart', () => {
   const storage = memoryStorage();
   withLocalStorage(storage, () => {
     assert.equal(setTaskPaneTabVisible('properties', false), true);
@@ -312,6 +312,7 @@ test('hidden rail entries stay filtered while the full version-2 order moves and
       version: TASK_PANE_TABS_STORAGE_VERSION,
       hidden: ['properties', 'options'],
       order,
+      defaultId: null,
     });
     assert.equal(storage.entries.size, 1, 'the only stored key is the existing tab preference');
     assert.equal(storage.writes, 3, 'two visibility changes and one move each write once');
@@ -393,10 +394,11 @@ test('the rail drag adds no new Task Pane i18n keys and keeps the catalogs align
         'mechanical.taskpane.collapse',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
+        'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
       ],
-      'rail drag reuses existing labels and adds no catalog key',
+      'rail drag reuses existing labels; the default key belongs to this round',
     );
   }
 });

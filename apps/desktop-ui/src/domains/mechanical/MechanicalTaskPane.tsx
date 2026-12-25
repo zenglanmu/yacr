@@ -31,6 +31,14 @@
 // no-ops handled by the store; a click that trails a drag is suppressed so
 // reordering never opens the entry's content drawer. Collapsing removes the
 // entries from the DOM, so a collapsed rail renders and drags nothing.
+//
+// A persisted default content entry (the Customize dialog's "Default" toggle)
+// opens once on the first visible render of a mount when the drawer is empty,
+// and again only on an explicit collapsed→expanded transition. Closing the
+// drawer does not reopen it on later renders, and a hidden or cleared default
+// never opens. With no default the default expanded-empty session state is
+// unchanged. This is a session transition through the existing UI store; it
+// adds no command, IPC or storage access here.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -56,6 +64,7 @@ import {
   runTaskPaneEntry,
   taskPaneEntry,
   taskPaneClick,
+  taskPaneDefaultOpenContent,
 } from './taskpane.ts';
 import type { TaskPaneEntry, TaskPaneEntryId } from './taskpane.ts';
 import {
@@ -66,6 +75,7 @@ import {
 } from './taskpane-ui-store.ts';
 import {
   moveTaskPaneTab,
+  taskPaneDefaultContent,
   subscribeTaskPaneTabs,
   taskPaneTabsSnapshot,
 } from './taskpane-tabs-store.ts';
@@ -134,6 +144,11 @@ export function MechanicalTaskPane() {
     readonly before: boolean;
   } | null>(null);
   const suppressClickUntil = useRef(0);
+  // One-shot default-tab bookkeeping: only the first visible render of this
+  // mount and an explicit collapsed→expanded transition may open the default.
+  const wasVisible = useRef(false);
+  const previousCollapsed = useRef(collapsed);
+  const defaultOpenSettled = useRef(false);
   const visible = renderedDomain(shell.status) === 'mechanical'
     && !shell.mobile
     && !shell.viewerMode
@@ -146,6 +161,32 @@ export function MechanicalTaskPane() {
     setDropTarget(null);
     suppressClickUntil.current = 0;
   }, [visible]);
+  useEffect(() => {
+    if (!visible) {
+      wasVisible.current = false;
+      previousCollapsed.current = collapsed;
+      return;
+    }
+    const becameVisible = !wasVisible.current;
+    const expandedFromCollapsed = !becameVisible
+      && previousCollapsed.current
+      && !collapsed;
+    wasVisible.current = true;
+    previousCollapsed.current = collapsed;
+    // The first visible render of this mount settles the default once; a
+    // later render (including after the user closes the drawer) has neither
+    // trigger and therefore never reopens it.
+    const firstVisible = becameVisible && !defaultOpenSettled.current;
+    if (becameVisible) defaultOpenSettled.current = true;
+    const next = taskPaneDefaultOpenContent({
+      openContent,
+      defaultContent: taskPaneDefaultContent(),
+      collapsed,
+      firstVisible,
+      expandedFromCollapsed,
+    });
+    if (next !== null) setOpenContent(next);
+  }, [visible, collapsed, openContent, tabs]);
   if (
     renderedDomain(shell.status) !== 'mechanical'
     || shell.mobile

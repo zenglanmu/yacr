@@ -895,6 +895,8 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
   assert.equal(en['mechanical.taskpane.customize'], 'Customize…');
   assert.equal(zh['mechanical.taskpane.customize_tabs'], '自定义任务窗格选项卡');
   assert.equal(en['mechanical.taskpane.customize_tabs'], 'Customize Task Pane Tabs');
+  assert.equal(zh['mechanical.taskpane.default'], '默认');
+  assert.equal(en['mechanical.taskpane.default'], 'Default');
   for (const catalog of [zh, en]) {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('mechanical.taskpane.')).sort(),
@@ -902,10 +904,11 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.collapse',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
+        'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
       ],
-      'the Task Pane adds the shared aria label, the collapse toggle and the two customize labels',
+      'the Task Pane adds the shared aria label, the collapse toggle and the customize/default labels',
     );
   }
   for (const key of [

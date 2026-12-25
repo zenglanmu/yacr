@@ -3,10 +3,15 @@
 // The Task Pane's tab/title shortcut menu offers one "Customize…" row, which
 // opens this modal. It lists all eight real entries (seven content entries and
 // the options action, hidden ones included) in the persisted tab order, with a
-// checkbox each: checked means the entry is shown in the rail. Every change
-// applies immediately through the session tab store and the rail updates on the
-// next publication; the last visible entry's checkbox is disabled because the
-// store refuses to hide it, so the rail can never become empty.
+// checkbox each: checked means the entry is shown in the rail. Each content
+// row also has a "Default" toggle: pressing it makes that content the default
+// tab opened on a fresh Task Pane mount or when the collapsed pane expands;
+// pressing the pressed toggle again clears the default. The action entry
+// (options) has no content, so its default button stays disabled and explains
+// why; no default is faked for it. Every change applies immediately through
+// the session tab store and the rail updates on the next publication; the last
+// visible entry's checkbox is disabled because the store refuses to hide it,
+// so the rail can never become empty.
 //
 // Each row is also an HTML5 drag source and drop target: dragging a row writes
 // its real entry id to `dataTransfer` and dropping on another row moves the
@@ -27,6 +32,7 @@ import { MECHANICAL_TASKPANE_ENTRIES, taskPaneEntry } from './taskpane.ts';
 import type { TaskPaneEntryId } from './taskpane.ts';
 import {
   moveTaskPaneTab,
+  setTaskPaneDefault,
   setTaskPaneTabVisible,
   subscribeTaskPaneTabs,
   taskPaneTabsSnapshot,
@@ -52,6 +58,10 @@ export function TaskPaneTabsDialog({ onClose }: TaskPaneTabsDialogProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
   const suppressClickUntil = useRef(0);
+  // Pointer presses on the Default button must not start the row drag: the
+  // button sits inside the draggable `<li>`, so the dragstart guard below
+  // cancels the drag while this flag is set and clears it again.
+  const blockRowDrag = useRef(false);
   const [draggingId, setDraggingId] = useState<TaskPaneEntryId | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     readonly id: TaskPaneEntryId;
@@ -61,6 +71,7 @@ export function TaskPaneTabsDialog({ onClose }: TaskPaneTabsDialogProps) {
     entry => !snapshot.hiddenIds.has(entry.id),
   ).length;
   const orderedEntries = snapshot.orderIds.map(id => taskPaneEntry(id));
+  const defaultId = snapshot.defaultId;
 
   // Move focus into the dialog once on mount; hand it back to whatever owned
   // it before on unmount when that element is still on the page.
@@ -126,6 +137,8 @@ export function TaskPaneTabsDialog({ onClose }: TaskPaneTabsDialogProps) {
           {orderedEntries.map(entry => {
             const checked = !snapshot.hiddenIds.has(entry.id);
             const disabled = checked && visibleCount <= 1;
+            const isContent = entry.kind === 'content';
+            const isDefault = defaultId === entry.id;
             const checkboxId = `taskpane-tab-${entry.id}`;
             const rowClass = [
               'sw-taskpane-customize__row',
@@ -147,6 +160,11 @@ export function TaskPaneTabsDialog({ onClose }: TaskPaneTabsDialogProps) {
                   }
                 }}
                 onDragStart={event => {
+                  if (blockRowDrag.current) {
+                    blockRowDrag.current = false;
+                    event.preventDefault();
+                    return;
+                  }
                   event.dataTransfer.effectAllowed = 'move';
                   event.dataTransfer.setData('text/plain', entry.id);
                   setDraggingId(entry.id);
@@ -204,6 +222,30 @@ export function TaskPaneTabsDialog({ onClose }: TaskPaneTabsDialogProps) {
                   />
                   <span>{t(entry.labelKey)}</span>
                 </label>
+                <button
+                  type="button"
+                  className="sw-taskpane-customize__default"
+                  title={isContent
+                    ? t('mechanical.taskpane.default')
+                    : t('options.pending.unavailable')}
+                  aria-pressed={defaultId === entry.id}
+                  disabled={!isContent}
+                  draggable={false}
+                  onPointerDown={() => { blockRowDrag.current = true; }}
+                  onPointerUp={() => { blockRowDrag.current = false; }}
+                  onPointerCancel={() => { blockRowDrag.current = false; }}
+                  onDragStart={event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onClick={event => {
+                    event.stopPropagation();
+                    if (Date.now() < suppressClickUntil.current) return;
+                    setTaskPaneDefault(isDefault ? null : entry.id);
+                  }}
+                >
+                  {t('mechanical.taskpane.default')}
+                </button>
               </li>
             );
           })}
