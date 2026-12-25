@@ -26,9 +26,33 @@ use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, Drawin
 const VIEW_MIN: (f64, f64) = (30.0, 60.0);
 const VIEW_MID: f64 = 150.0;
 const VIEW_MAX: (f64, f64) = (277.0, 190.0);
+/// Largest accepted `DRAWVIEW ... SCALE <factor>`.
+pub(crate) const VIEW_SCALE_MAX: f64 = 1000.0;
+
+/// A `DRAWVIEW` request: the direction token plus the paper scale applied to the
+/// view's fit (default `1.0`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawingViewInput {
+    pub direction: String,
+    /// Paper-per-model multiplier for the viewport (`(0, 1000]`).
+    pub scale: f64,
+}
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// Validate the requested view scale; `drawing.view_scale` names the refusal.
+fn view_scale(scale: f64) -> CadResult<f64> {
+    if !(scale.is_finite() && scale > 0.0 && scale <= VIEW_SCALE_MAX) {
+        return Err(invalid(
+            "drawing.view_scale",
+            format!(
+                "the view scale must be finite, greater than 0 and at most 1000; got {scale}"
+            ),
+        ));
+    }
+    Ok(scale)
 }
 
 /// The model→paper fit for one axis-aligned clip.
@@ -38,11 +62,29 @@ pub(crate) fn fit_transform(
     clip_min: (f64, f64),
     clip_max: (f64, f64),
 ) -> Transform3 {
+    fit_transform_scaled(min, max, clip_min, clip_max, 1.0)
+}
+
+/// The fit for one clip with an explicit view scale: the paper-per-model scale
+/// is multiplied by `scale`, so a `SCALE 2` view draws twice as large on paper
+/// and the stored paper→model matrix diagonal is divided by `scale`. The view
+/// stays centred on its clip. `scale == 1.0` is bit-identical to
+/// [`fit_transform`].
+pub(crate) fn fit_transform_scaled(
+    min: Point3,
+    max: Point3,
+    clip_min: (f64, f64),
+    clip_max: (f64, f64),
+    scale: f64,
+) -> Transform3 {
     let model_w = (max.x - min.x).max(1e-9);
     let model_h = (max.y - min.y).max(1e-9);
     let view_w = clip_max.0 - clip_min.0;
     let view_h = clip_max.1 - clip_min.1;
-    let paper_per_model = (view_w / model_w).min(view_h / model_h) * 0.9;
+    let mut paper_per_model = (view_w / model_w).min(view_h / model_h) * 0.9;
+    if scale != 1.0 {
+        paper_per_model *= scale;
+    }
     let model_per_paper = 1.0 / paper_per_model;
     let view_center = Point3 {
         x: (min.x + max.x) * 0.5,
@@ -254,24 +296,32 @@ fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
 }
 
 impl Application {
-    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM`: add one projected viewport and its
-    /// layer copies.
+    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD [SCALE <factor>]`: add
+    /// one projected viewport and its layer copies.
+    ///
+    /// The direction form applies `scale` only to the new side-view viewport
+    /// (`viewports[1]`); the existing top viewport re-fits at the default scale.
+    /// `STANDARD` applies the scale to all three viewports it rearranges. The
+    /// projected copies keep their model-space coordinates either way.
     pub(crate) fn draw_view(
         &mut self,
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let direction = match &command.payload {
-            CommandPayload::DrawingView(direction) => direction.to_ascii_uppercase(),
+        let (direction, scale) = match &command.payload {
+            CommandPayload::DrawingView(input) => (
+                input.direction.to_ascii_uppercase(),
+                view_scale(input.scale)?,
+            ),
             _ => {
                 return Err(invalid(
                     "drawing.view_payload",
-                    "DRAWVIEW takes a DrawingView direction payload",
+                    "DRAWVIEW takes a DrawingViewInput payload",
                 ))
             }
         };
         if direction == "STANDARD" {
-            return self.draw_standard_views(session, command);
+            return self.draw_standard_views(session, command, scale);
         }
         let Some(rotation) = projection_rotation(&direction) else {
             return Err(CadError::Unsupported(format!(
@@ -423,11 +473,12 @@ impl Application {
         viewports[0].layer_overrides = top_overrides;
         viewports.push(PaperViewport {
             clip: clip((VIEW_MID + 10.0, VIEW_MIN.1), VIEW_MAX),
-            model_to_paper: fit_transform(
+            model_to_paper: fit_transform_scaled(
                 front_min,
                 front_max,
                 (VIEW_MID + 10.0, VIEW_MIN.1),
                 VIEW_MAX,
+                scale,
             ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: front_overrides,
@@ -532,6 +583,7 @@ impl Application {
         &mut self,
         session: &SessionState,
         command: &Command,
+        scale: f64,
     ) -> CadResult<CommandOutcome> {
         let SpaceId::Paper(layout_id) = session.active_space else {
             return Err(invalid(
@@ -694,11 +746,18 @@ impl Application {
         };
         let mut viewports = layout.viewports.clone();
         viewports[0].clip = clip(TOP_CLIP.0, TOP_CLIP.1);
-        viewports[0].model_to_paper = fit_transform(top_min, top_max, TOP_CLIP.0, TOP_CLIP.1);
+        viewports[0].model_to_paper =
+            fit_transform_scaled(top_min, top_max, TOP_CLIP.0, TOP_CLIP.1, scale);
         viewports[0].layer_overrides = overrides(top_layer, [front_layer, right_layer]);
         viewports.push(PaperViewport {
             clip: clip(FRONT_CLIP.0, FRONT_CLIP.1),
-            model_to_paper: fit_transform(front_min, front_max, FRONT_CLIP.0, FRONT_CLIP.1),
+            model_to_paper: fit_transform_scaled(
+                front_min,
+                front_max,
+                FRONT_CLIP.0,
+                FRONT_CLIP.1,
+                scale,
+            ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: overrides(front_layer, [top_layer, right_layer]),
             frame: None,
@@ -709,7 +768,13 @@ impl Application {
         });
         viewports.push(PaperViewport {
             clip: clip(RIGHT_CLIP.0, RIGHT_CLIP.1),
-            model_to_paper: fit_transform(right_min, right_max, RIGHT_CLIP.0, RIGHT_CLIP.1),
+            model_to_paper: fit_transform_scaled(
+                right_min,
+                right_max,
+                RIGHT_CLIP.0,
+                RIGHT_CLIP.1,
+                scale,
+            ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: overrides(right_layer, [top_layer, front_layer]),
             frame: None,

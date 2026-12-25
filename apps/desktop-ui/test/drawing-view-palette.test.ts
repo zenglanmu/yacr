@@ -20,6 +20,8 @@ const ROOT = '.drawing-view-palette';
 const CATALOG_KEYS = [
   'drawing.view_palette.hint',
   'drawing.view_palette.no_sheet',
+  'drawing.view_palette.scale_invalid',
+  'drawing.view_palette.scale_label',
   'drawing.view_palette.source_empty',
   'drawing.view_palette.source_hint',
   'drawing.view_palette.source_views',
@@ -67,7 +69,11 @@ test('standard views render as a two-column tile grid over the same six commands
   const source = await readModule(SOURCE);
   const text = compact(source);
 
-  assert.ok(source.includes("import { VIEW_PALETTE_ITEMS, sourceViewCommand } from './view-palette.ts';"));
+  assert.ok(
+    source.includes(
+      "import { VIEW_PALETTE_ITEMS, sourceViewCommand, viewPaletteCommand } from './view-palette.ts';",
+    ),
+  );
   assert.ok(source.includes('{VIEW_PALETTE_ITEMS.map(item => ('), 'the grid still maps the model rows');
   assert.ok(text.includes('className="drawing-view-palette__views"'), 'the list uses the grid class');
   assert.ok(text.includes('className="drawing-view-palette__view"'), 'each tile is a grid item');
@@ -76,7 +82,10 @@ test('standard views render as a two-column tile grid over the same six commands
     'the real select semantics stay on the tile button',
   );
   assert.ok(text.includes('disabled={!canInsert}'), 'non-paper sheets still disable every insert tile');
-  assert.ok(text.includes('onClick={() => void run(item.command)}'), 'the tile dispatches the model command');
+  assert.ok(
+    text.includes('onClick={() => insert(item.direction)}'),
+    'the tile composes its command from the model direction and the scale field',
+  );
   assert.ok(text.includes('className="drawing-view-palette__thumb" aria-hidden="true"'), 'icon well is decorative');
   assert.ok(text.includes('<Icon name={item.icon} size={22} />'), 'the tile keeps the item icon');
   assert.ok(text.includes('className="drawing-view-palette__label"'), 'the tile keeps the catalog label');
@@ -171,7 +180,40 @@ test('source views keep the existing rows, commands and empty state', async () =
   assert.ok(text.includes("const label = row.name !== '' ? row.name : `#${row.id}`;"));
 });
 
-test('the palette adds no new i18n key, command, IPC call or storage', async () => {
+test('the scale field validates locally and does not dispatch on bad text', async () => {
+  const source = await readModule(SOURCE);
+  const text = compact(source);
+  assert.ok(
+    text.includes("const [scaleText, setScaleText] = useState('1');"),
+    'the scale field defaults to 1',
+  );
+  assert.ok(
+    text.includes("const [scaleError, setScaleError] = useState('');"),
+    'the field error starts empty',
+  );
+  assert.ok(text.includes('type="number"'), 'the scale field is numeric');
+  assert.ok(text.includes('step="any"'), 'fractional scales are allowed');
+  assert.ok(text.includes("{t('drawing.view_palette.scale_label')}"), 'the field has a catalog label');
+  assert.ok(
+    text.includes('const command = viewPaletteCommand(direction, scaleText);'),
+    'the component composes the command through the model helper',
+  );
+  assert.ok(text.includes('if (command === null) {'), 'a null command stops the insert');
+  assert.ok(
+    text.includes("setScaleError(t('drawing.view_palette.scale_invalid'));"),
+    'invalid scale text names the field error',
+  );
+  assert.ok(text.includes('role="alert"'), 'the local error is announced');
+  assert.ok(text.includes('aria-invalid={scaleError !== \'\'}'), 'the input marks its invalid state');
+
+  // The null guard returns before `run` is called: bad text dispatches nothing.
+  const guard = source.indexOf('if (command === null) {');
+  const ret = source.indexOf('return;', guard);
+  const dispatch = source.indexOf('void run(command);', guard);
+  assert.ok(guard !== -1 && ret !== -1 && dispatch !== -1 && ret < dispatch);
+});
+
+test('the palette uses only its shipped catalog keys and the existing command seam', async () => {
   const source = await readModule(SOURCE);
   const code = stripJsComments(source);
   const literalKeys = [
@@ -184,7 +226,7 @@ test('the palette adds no new i18n key, command, IPC call or storage', async () 
     const paletteKeys = Object.keys(catalog)
       .filter(key => key.startsWith('drawing.view_palette.'))
       .sort();
-    assert.deepEqual(paletteKeys, CATALOG_KEYS, `${locale} catalogs carry no extra View Palette key`);
+    assert.deepEqual(paletteKeys, CATALOG_KEYS, `${locale} catalogs carry exactly the View Palette keys`);
     for (const key of CATALOG_KEYS) {
       assert.equal(typeof catalog[key], 'string', `${locale} ${key} exists`);
       assert.ok(catalog[key].length > 0, `${locale} ${key} is not empty`);

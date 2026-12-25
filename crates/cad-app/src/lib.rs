@@ -225,6 +225,7 @@ pub use app_drawing_bom_columns::BomColumnInput;
 pub use app_drawing_detail::DetailViewInput;
 pub use app_drawing_note::DrawNoteInput;
 pub use app_drawing_section::SectionViewInput;
+pub use app_drawing_view::DrawingViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
 pub use app_make2d::Make2DInput;
 pub use app_make2d::{Make2DPhase, Make2DProgressSnapshot};

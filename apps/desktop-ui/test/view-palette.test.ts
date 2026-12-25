@@ -8,7 +8,11 @@
 // view wins over a derived 2D view, and a row with neither stays informational.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEW_PALETTE_ITEMS, sourceViewCommand } from '../src/domains/drawing/view-palette.ts';
+import {
+  VIEW_PALETTE_ITEMS,
+  sourceViewCommand,
+  viewPaletteCommand,
+} from '../src/domains/drawing/view-palette.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -79,6 +83,37 @@ test('a source view row maps onto the command the BIM browser already uses', () 
   assert.equal(sourceViewCommand(sourceRow({ hasView: true })), 'VIEWSOURCE 7');
   assert.equal(sourceViewCommand(sourceRow()), null);
   assert.equal(sourceViewCommand(sourceRow({ hasCamera: true })), null);
+});
+
+test('viewPaletteCommand composes the default and scaled DRAWVIEW lines', () => {
+  assert.equal(viewPaletteCommand('FRONT'), 'DRAWVIEW FRONT');
+  assert.equal(viewPaletteCommand('FRONT', ''), 'DRAWVIEW FRONT');
+  assert.equal(viewPaletteCommand('FRONT', '   '), 'DRAWVIEW FRONT');
+  assert.equal(viewPaletteCommand('FRONT', '2'), 'DRAWVIEW FRONT SCALE 2');
+  assert.equal(viewPaletteCommand('FRONT', '0.5'), 'DRAWVIEW FRONT SCALE 0.5');
+  assert.equal(viewPaletteCommand('STANDARD', '0.5'), 'DRAWVIEW STANDARD SCALE 0.5');
+  assert.equal(viewPaletteCommand('RIGHT', '1'), 'DRAWVIEW RIGHT SCALE 1');
+  // The number is canonicalised through Number: case-insensitive direction,
+  // surrounding whitespace dropped, trailing zeros removed.
+  assert.equal(viewPaletteCommand(' front ', ' 2.50 '), 'DRAWVIEW FRONT SCALE 2.5');
+  assert.equal(viewPaletteCommand('STANDARD', '1000'), 'DRAWVIEW STANDARD SCALE 1000');
+  assert.equal(viewPaletteCommand('FRONT', '1e3'), 'DRAWVIEW FRONT SCALE 1000');
+  // Non-numeric, non-finite, non-positive and out-of-range text is refused
+  // locally (the component then shows its field error and dispatches nothing).
+  for (const bad of ['0', '-1', '-0.5', 'abc', 'NaN', 'Infinity', '1000.1', '2x']) {
+    assert.equal(viewPaletteCommand('FRONT', bad), null, bad);
+  }
+  assert.equal(viewPaletteCommand('', '2'), null, 'an empty direction has no command');
+});
+
+test('every palette row carries the direction its command is composed from', () => {
+  for (const item of VIEW_PALETTE_ITEMS) {
+    assert.equal(
+      viewPaletteCommand(item.direction, ''),
+      item.command,
+      `${item.id}: the default command matches the direction`,
+    );
+  }
 });
 
 test('the mechanical tray carries a live View Palette panel', () => {

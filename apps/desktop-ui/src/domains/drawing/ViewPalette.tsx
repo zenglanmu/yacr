@@ -16,7 +16,7 @@ import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf, sourceSurfacesOf } from '../../cad/cad-status.ts';
-import { VIEW_PALETTE_ITEMS, sourceViewCommand } from './view-palette.ts';
+import { VIEW_PALETTE_ITEMS, sourceViewCommand, viewPaletteCommand } from './view-palette.ts';
 import './drawing-view-palette.css';
 
 /**
@@ -45,6 +45,8 @@ export function ViewPaletteBody() {
   const canInsert = activeSpaceOf(shell.status).kind === 'paper';
   const sourceViews = sourceSurfacesOf(shell.status).filter(row => row.kind === 'view');
   const [error, setError] = useState('');
+  const [scaleText, setScaleText] = useState('1');
+  const [scaleError, setScaleError] = useState('');
 
   const run = async (command: string) => {
     setError('');
@@ -58,12 +60,48 @@ export function ViewPaletteBody() {
     }
   };
 
+  // A tile composes `DRAWVIEW <direction> [SCALE <k>]` with the current scale.
+  // Invalid scale text is refused locally: it names the field error and does
+  // not dispatch a command the host would refuse.
+  const insert = (direction: string) => {
+    const command = viewPaletteCommand(direction, scaleText);
+    if (command === null) {
+      setScaleError(t('drawing.view_palette.scale_invalid'));
+      return;
+    }
+    setScaleError('');
+    void run(command);
+  };
+
   return (
     <div className="drawing-view-palette">
       <section className="drawing-view-palette__section drawing-view-palette__section--standard">
         <p className="concept-panel__name drawing-view-palette__title">
           {t('drawing.view_palette.standard_views')}
         </p>
+        <label className="drawing-view-palette__scale">
+          <span>{t('drawing.view_palette.scale_label')}</span>
+          <input
+            type="number"
+            step="any"
+            min="0"
+            className="drawing-view-palette__scale-input"
+            value={scaleText}
+            aria-invalid={scaleError !== ''}
+            onChange={event => {
+              setScaleText(event.target.value);
+              setScaleError('');
+            }}
+          />
+        </label>
+        {scaleError !== '' ? (
+          <p
+            className="concept-panel__hint drawing-view-palette__scale-error"
+            role="alert"
+          >
+            {scaleError}
+          </p>
+        ) : null}
         <ul
           className="drawing-view-palette__views"
           aria-label={t('drawing.view_palette.standard_views')}
@@ -75,7 +113,7 @@ export function ViewPaletteBody() {
                 className="drawing-sheets__select drawing-view-palette__tile"
                 disabled={!canInsert}
                 title={t(item.labelKey)}
-                onClick={() => void run(item.command)}
+                onClick={() => insert(item.direction)}
               >
                 <span className="drawing-view-palette__thumb" aria-hidden="true">
                   <Icon name={item.icon} size={22} />

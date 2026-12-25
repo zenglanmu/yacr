@@ -164,7 +164,10 @@ fn detailview_after_a_side_view_shrinks_it_and_adds_a_third_viewport() {
             id: CommandId::DrawView,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::DrawingView("FRONT".into()),
+            payload: CommandPayload::DrawingView(crate::DrawingViewInput {
+                direction: "FRONT".into(),
+                scale: 1.0,
+            }),
         },
     )
     .expect("side view");
@@ -218,7 +221,10 @@ fn detailview_refuses_bad_circles_empty_areas_and_a_fourth_view() {
                 id: CommandId::DrawView,
                 document: DocumentId(1),
                 viewport: ViewportId(1),
-                payload: CommandPayload::DrawingView("FRONT".into()),
+                payload: CommandPayload::DrawingView(crate::DrawingViewInput {
+                    direction: "FRONT".into(),
+                    scale: 1.0,
+                }),
             },
         )
         .expect_err("side view limit");

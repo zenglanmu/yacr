@@ -138,10 +138,16 @@ impl super::super::CadSession {
     }
 }
 impl super::super::CadSession {
-    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM`: one projected orthographic view
-    /// on the sheet.
+    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD [SCALE <factor>]`: one
+    /// projected orthographic view on the sheet. `SCALE` (case-insensitive) is
+    /// optional; an omitted scale is `1.0`, and the accepted range is
+    /// `(0, 1000]`.
     pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let direction = argument.trim().to_ascii_uppercase();
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        let direction = parts
+            .first()
+            .map(|word| word.to_ascii_uppercase())
+            .unwrap_or_default();
         if !matches!(
             direction.as_str(),
             "FRONT" | "RIGHT" | "LEFT" | "BACK" | "BOTTOM" | "STANDARD"
@@ -151,10 +157,33 @@ impl super::super::CadSession {
                  and STANDARD; got {text}"
             ));
         }
+        let scale = match parts.as_slice() {
+            [_] => 1.0,
+            [_, keyword, factor] if keyword.eq_ignore_ascii_case("SCALE") => {
+                let Ok(scale) = factor.parse::<f64>() else {
+                    return self.refuse_argument(format!(
+                        "drawing.view_scale: the view scale must be a number; got {factor:?}"
+                    ));
+                };
+                if !(scale.is_finite() && scale > 0.0 && scale <= 1000.0) {
+                    return self.refuse_argument(format!(
+                        "drawing.view_scale: the view scale must be finite, greater than 0 and \
+                         at most 1000; got {scale}"
+                    ));
+                }
+                scale
+            }
+            _ => {
+                return self.refuse_argument(format!(
+                    "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>]; got \
+                     {text}"
+                ))
+            }
+        };
         self.dispatch_typed_argument(
             "DRAWVIEW",
             cad_app::CommandId::DrawView,
-            cad_app::CommandPayload::DrawingView(direction),
+            cad_app::CommandPayload::DrawingView(cad_app::DrawingViewInput { direction, scale }),
         )
     }
 }

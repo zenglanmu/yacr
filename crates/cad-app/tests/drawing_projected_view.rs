@@ -4,11 +4,18 @@
 use std::sync::Arc;
 
 use cad_app::host::HostController;
-use cad_app::{Command, CommandId, CommandPayload, PersistenceState};
+use cad_app::{Command, CommandId, CommandPayload, DrawingViewInput, PersistenceState};
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 use cad_domain::{
     DatabaseId, EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
 };
+
+fn drawview(direction: &str, scale: f64) -> CommandPayload {
+    CommandPayload::DrawingView(DrawingViewInput {
+        direction: direction.into(),
+        scale,
+    })
+}
 
 fn line(id: u128, a: [f64; 3], b: [f64; 3]) -> DbEntity {
     DbEntity {
@@ -86,6 +93,49 @@ fn run(controller: &mut HostController, id: CommandId, payload: CommandPayload) 
         .expect("drawing command");
 }
 
+fn controller_with_drawing() -> HostController {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(
+        &mut controller,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    );
+    controller
+}
+
+/// The centre of a viewport's paper clip, as `(x, y)`.
+fn paper_center(viewport: &cad_db::PaperViewport) -> (f64, f64) {
+    let mut min = [f64::INFINITY; 2];
+    let mut max = [f64::NEG_INFINITY; 2];
+    for point in &viewport.clip {
+        min[0] = min[0].min(point.x);
+        min[1] = min[1].min(point.y);
+        max[0] = max[0].max(point.x);
+        max[1] = max[1].max(point.y);
+    }
+    ((min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5)
+}
+
+/// The stored paper→model transform maps the clip centre to the model centre
+/// of the projected copies, so scaling keeps the view centred.
+fn centred_on_clip(viewport: &cad_db::PaperViewport, model_center: (f64, f64)) -> bool {
+    let (paper_x, paper_y) = paper_center(viewport);
+    let mapped = viewport.model_to_paper.apply_point(Point3 {
+        x: paper_x,
+        y: paper_y,
+        z: 0.0,
+    });
+    (mapped.x - model_center.0).abs() < 1e-9 && (mapped.y - model_center.1).abs() < 1e-9
+}
+
 #[test]
 fn drawview_front_adds_a_second_viewport_and_projected_layer_and_survives_reopen() {
     let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
@@ -101,7 +151,7 @@ fn drawview_front_adds_a_second_viewport_and_projected_layer_and_survives_reopen
     run(
         &mut source,
         CommandId::DrawView,
-        CommandPayload::DrawingView("FRONT".into()),
+        drawview("FRONT", 1.0),
     );
     let drawing = source.drawing().expect("drawing");
     let layout = drawing.layouts().next().expect("sheet");
@@ -179,7 +229,7 @@ fn a_second_projected_view_is_refused_by_name() {
     run(
         &mut controller,
         CommandId::DrawView,
-        CommandPayload::DrawingView("FRONT".into()),
+        drawview("FRONT", 1.0),
     );
     let error = controller
         .application
@@ -190,7 +240,7 @@ fn a_second_projected_view_is_refused_by_name() {
                 id: CommandId::DrawView,
                 document,
                 viewport: controller.viewport_id,
-                payload: CommandPayload::DrawingView("RIGHT".into()),
+                payload: drawview("RIGHT", 1.0),
             },
         )
         .expect_err("only one projected view");
@@ -246,7 +296,7 @@ fn every_supported_orthographic_direction_projects_on_its_own_axes() {
         run(
             &mut controller,
             CommandId::DrawView,
-            CommandPayload::DrawingView(direction.into()),
+            drawview(direction, 1.0),
         );
         let drawing = controller.drawing().expect("drawing");
         let layout = drawing.layouts().next().expect("sheet");
@@ -283,7 +333,7 @@ fn drawview_standard_adds_three_layers_viewports_and_extents_in_one_undo() {
     run(
         &mut controller,
         CommandId::DrawView,
-        CommandPayload::DrawingView("STANDARD".into()),
+        drawview("STANDARD", 1.0),
     );
     let drawing = controller.drawing().expect("drawing");
     let layout = drawing.layouts().next().expect("sheet");
@@ -382,4 +432,150 @@ fn drawview_standard_adds_three_layers_viewports_and_extents_in_one_undo() {
     assert!(!drawing.entities().any(|entity| entity.layer == top.id
         || entity.layer == front.id
         || entity.layer == right.id));
+}
+
+#[test]
+fn drawview_front_scale_scales_only_the_side_viewport_and_keeps_centering() {
+    let mut base = controller_with_drawing();
+    run(&mut base, CommandId::DrawView, drawview("FRONT", 1.0));
+    let base_drawing = base.drawing().expect("drawing");
+    let base_layout = base_drawing.layouts().next().expect("sheet").clone();
+    let mut base_geometry: Vec<_> = base_drawing
+        .entities()
+        .filter(|entity| entity.layer.0 != 0)
+        .map(|entity| (entity.id, entity.geometry.clone()))
+        .collect();
+    base_geometry.sort_by_key(|(id, _)| id.0);
+
+    // The stored `model_to_paper` is a paper→model map, so doubling the
+    // paper-per-model scale halves its diagonal; the view stays centred on the
+    // clip and the top viewport keeps the untouched default fit.
+    for (scale, stored_factor) in [(2.0_f64, 0.5_f64), (0.5_f64, 2.0_f64)] {
+        let mut scaled = controller_with_drawing();
+        run(&mut scaled, CommandId::DrawView, drawview("FRONT", scale));
+        let drawing = scaled.drawing().expect("drawing");
+        let layout = drawing.layouts().next().expect("sheet");
+        assert_eq!(layout.viewports.len(), 2, "SCALE {scale}: top + front");
+        assert_eq!(
+            layout.viewports[0].model_to_paper, base_layout.viewports[0].model_to_paper,
+            "SCALE {scale} leaves the top viewport at the default scale"
+        );
+        let base_matrix = base_layout.viewports[1].model_to_paper.matrix;
+        let scaled_matrix = layout.viewports[1].model_to_paper.matrix;
+        assert!(
+            (scaled_matrix[0][0] - base_matrix[0][0] * stored_factor).abs() < 1e-12,
+            "SCALE {scale}: x scale {} vs {}",
+            scaled_matrix[0][0],
+            base_matrix[0][0] * stored_factor
+        );
+        assert!(
+            (scaled_matrix[1][1] - base_matrix[1][1] * stored_factor).abs() < 1e-12,
+            "SCALE {scale}: y scale {} vs {}",
+            scaled_matrix[1][1],
+            base_matrix[1][1] * stored_factor
+        );
+        assert!(
+            centred_on_clip(&layout.viewports[1], (50.0, 20.0)),
+            "SCALE {scale}: the side view stays centred on its clip"
+        );
+        let mut geometry: Vec<_> = drawing
+            .entities()
+            .filter(|entity| entity.layer.0 != 0)
+            .map(|entity| (entity.id, entity.geometry.clone()))
+            .collect();
+        geometry.sort_by_key(|(id, _)| id.0);
+        assert_eq!(
+            geometry, base_geometry,
+            "SCALE {scale}: the projected copies keep their model-space coordinates"
+        );
+    }
+}
+
+#[test]
+fn drawview_standard_scale_scales_all_three_viewports_and_keeps_centering() {
+    let mut base = controller_with_drawing();
+    run(&mut base, CommandId::DrawView, drawview("STANDARD", 1.0));
+    let base_drawing = base.drawing().expect("drawing");
+    let base_layout = base_drawing.layouts().next().expect("sheet").clone();
+    let mut base_geometry: Vec<_> = base_drawing
+        .entities()
+        .filter(|entity| entity.layer.0 != 0)
+        .map(|entity| (entity.id, entity.geometry.clone()))
+        .collect();
+    base_geometry.sort_by_key(|(id, _)| id.0);
+
+    let mut scaled = controller_with_drawing();
+    run(&mut scaled, CommandId::DrawView, drawview("STANDARD", 2.0));
+    let drawing = scaled.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 3, "top + front + right");
+    let centers = [(50.0, 30.0), (50.0, 20.0), (30.0, 20.0)];
+    for (index, center) in centers.iter().enumerate() {
+        let base_matrix = base_layout.viewports[index].model_to_paper.matrix;
+        let scaled_matrix = layout.viewports[index].model_to_paper.matrix;
+        assert!(
+            (scaled_matrix[0][0] - base_matrix[0][0] * 0.5).abs() < 1e-12,
+            "viewport {index}: x scale {} vs {}",
+            scaled_matrix[0][0],
+            base_matrix[0][0] * 0.5
+        );
+        assert!(
+            (scaled_matrix[1][1] - base_matrix[1][1] * 0.5).abs() < 1e-12,
+            "viewport {index}: y scale {} vs {}",
+            scaled_matrix[1][1],
+            base_matrix[1][1] * 0.5
+        );
+        assert!(
+            centred_on_clip(&layout.viewports[index], *center),
+            "viewport {index}: the view stays centred on its clip"
+        );
+    }
+    let mut geometry: Vec<_> = drawing
+        .entities()
+        .filter(|entity| entity.layer.0 != 0)
+        .map(|entity| (entity.id, entity.geometry.clone()))
+        .collect();
+    geometry.sort_by_key(|(id, _)| id.0);
+    assert_eq!(
+        geometry, base_geometry,
+        "STANDARD SCALE 2: the projected copies keep their model-space coordinates"
+    );
+}
+
+#[test]
+fn drawview_refuses_an_out_of_range_scale_by_name() {
+    for scale in [0.0, -1.0, f64::NAN, f64::INFINITY, 1000.5] {
+        let mut controller = controller_with_drawing();
+        let document = controller.document_id;
+        let error = controller
+            .application
+            .execute(
+                &mut controller.session,
+                Command {
+                    schema_version: 1,
+                    id: CommandId::DrawView,
+                    document,
+                    viewport: controller.viewport_id,
+                    payload: drawview("FRONT", scale),
+                },
+            )
+            .expect_err("out-of-range scale");
+        assert!(
+            format!("{error}").contains("drawing.view_scale"),
+            "scale {scale}: {error}"
+        );
+        let drawing = controller.drawing().expect("drawing");
+        let layout = drawing.layouts().next().expect("sheet");
+        assert_eq!(
+            layout.viewports.len(),
+            1,
+            "scale {scale}: the sheet view is left alone"
+        );
+    }
+    // The upper bound itself is accepted.
+    let mut controller = controller_with_drawing();
+    run(&mut controller, CommandId::DrawView, drawview("FRONT", 1000.0));
+    let drawing = controller.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 2, "SCALE 1000 is within range");
 }

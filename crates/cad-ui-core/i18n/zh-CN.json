@@ -3954,6 +3954,8 @@
   "drawing.pending.properties": "工程图属性当前不可用：图幅/比例/标题栏字段不可编辑。",
   "drawing.view_palette.hint": "单击视图，将其放到当前图纸的默认位置。",
   "drawing.view_palette.no_sheet": "请先切换到工程图图纸（新建工程图或新图纸），再插入视图。",
+  "drawing.view_palette.scale_invalid": "视图比例必须是大于 0 且不超过 1000 的有限数字。",
+  "drawing.view_palette.scale_label": "视图比例",
   "drawing.view_palette.standard_views": "标准视图",
   "drawing.view_palette.source_views": "导入的源视图",
   "drawing.view_palette.source_empty": "本文档没有导入的源视图。",

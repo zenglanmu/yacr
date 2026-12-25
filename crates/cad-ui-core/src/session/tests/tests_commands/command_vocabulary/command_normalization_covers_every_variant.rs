@@ -471,6 +471,73 @@ pub(crate) fn drawview_standard_passes_argument_validation_and_reaches_the_sheet
 }
 
 #[test]
+pub(crate) fn drawview_scale_argument_accepts_the_optional_scale_and_refuses_bad_forms() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    // Valid direction + optional SCALE (case-insensitive keyword) reach the
+    // drawing command's sheet gate.
+    for (argument, text) in [
+        ("FRONT SCALE 2", "DRAWVIEW FRONT SCALE 2"),
+        ("front scale 0.5", "DRAWVIEW front scale 0.5"),
+        ("STANDARD SCALE 0.5", "DRAWVIEW STANDARD SCALE 0.5"),
+        ("RIGHT SCALE 1000", "DRAWVIEW RIGHT SCALE 1000"),
+        ("BOTTOM SCALE 1.25", "DRAWVIEW BOTTOM SCALE 1.25"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            !error.contains("drawing.view_scale") && !error.contains("drawing.view_argument"),
+            "{text}: the optional scale parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.no_view"),
+            "{text}: reached the drawing command's sheet gate: {error}"
+        );
+    }
+    // A non-numeric, non-finite, non-positive or out-of-range scale is refused
+    // by the stable `drawing.view_scale` code.
+    for (argument, text) in [
+        ("FRONT SCALE 0", "DRAWVIEW FRONT SCALE 0"),
+        ("FRONT SCALE -1", "DRAWVIEW FRONT SCALE -1"),
+        ("FRONT SCALE NaN", "DRAWVIEW FRONT SCALE NaN"),
+        ("FRONT SCALE inf", "DRAWVIEW FRONT SCALE inf"),
+        ("FRONT SCALE 1000.5", "DRAWVIEW FRONT SCALE 1000.5"),
+        ("STANDARD SCALE abc", "DRAWVIEW STANDARD SCALE abc"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            error.contains("drawing.view_scale"),
+            "{text}: expected drawing.view_scale, got {error}"
+        );
+    }
+    // Extra or missing tokens are refused as an argument-form error.
+    for (argument, text) in [
+        ("FRONT SCALE", "DRAWVIEW FRONT SCALE"),
+        ("FRONT SCALE 2 EXTRA", "DRAWVIEW FRONT SCALE 2 EXTRA"),
+        ("FRONT 2", "DRAWVIEW FRONT 2"),
+        ("FRONT bogus 2", "DRAWVIEW FRONT bogus 2"),
+        ("FRONT SCALE 2 SCALE 3", "DRAWVIEW FRONT SCALE 2 SCALE 3"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            error.contains("drawing.view_argument"),
+            "{text}: expected drawing.view_argument, got {error}"
+        );
+    }
+    // The unknown-direction wording is unchanged, with or without a scale.
+    for (argument, text) in [
+        ("SIDE", "DRAWVIEW SIDE"),
+        ("SIDE SCALE 2", "DRAWVIEW SIDE SCALE 2"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            error.contains("drawing.view_unsupported"),
+            "{text}: an unknown direction is refused by name: {error}"
+        );
+    }
+}
+
+#[test]
 pub(crate) fn make2d_accepts_the_six_views_and_refuses_a_bad_form() {
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),

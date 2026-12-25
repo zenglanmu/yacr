@@ -769,7 +769,9 @@ pub enum CommandPayload {
     },
     FeatureDelete(crate::FeatureOrderInput),
     FeatureReorder(crate::FeatureReorderInput),
-    DrawingView(String),
+    /// `DRAWVIEW <direction> [SCALE <factor>]`: one projected drawing view
+    /// with its optional paper scale (`1.0` = the untransformed fit).
+    DrawingView(crate::DrawingViewInput),
     Make2D(crate::Make2DInput),
     SectionView(crate::SectionViewInput),
     DetailView(crate::DetailViewInput),

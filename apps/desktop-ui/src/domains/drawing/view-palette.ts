@@ -21,6 +21,8 @@ export interface ViewPaletteItem {
   /** Catalog key of the button label. */
   readonly labelKey: string;
   readonly icon: IconName;
+  /** The `DRAWVIEW` direction token the row composes with the scale. */
+  readonly direction: string;
   /** The exact command line the button dispatches (a `DRAWVIEW` spelling). */
   readonly command: string;
 }
@@ -33,18 +35,39 @@ export interface ViewPaletteItem {
  * argument here.
  */
 export const VIEW_PALETTE_ITEMS: readonly ViewPaletteItem[] = Object.freeze<ViewPaletteItem[]>([
-  { id: 'view.front', labelKey: 'view.standard.front', icon: 'viewFront', command: 'DRAWVIEW FRONT' },
-  { id: 'view.right', labelKey: 'view.standard.right', icon: 'viewRight', command: 'DRAWVIEW RIGHT' },
-  { id: 'view.left', labelKey: 'view.standard.left', icon: 'viewLeft', command: 'DRAWVIEW LEFT' },
-  { id: 'view.back', labelKey: 'view.standard.back', icon: 'viewBack', command: 'DRAWVIEW BACK' },
-  { id: 'view.bottom', labelKey: 'view.standard.bottom', icon: 'viewBottom', command: 'DRAWVIEW BOTTOM' },
+  { id: 'view.front', labelKey: 'view.standard.front', icon: 'viewFront', direction: 'FRONT', command: 'DRAWVIEW FRONT' },
+  { id: 'view.right', labelKey: 'view.standard.right', icon: 'viewRight', direction: 'RIGHT', command: 'DRAWVIEW RIGHT' },
+  { id: 'view.left', labelKey: 'view.standard.left', icon: 'viewLeft', direction: 'LEFT', command: 'DRAWVIEW LEFT' },
+  { id: 'view.back', labelKey: 'view.standard.back', icon: 'viewBack', direction: 'BACK', command: 'DRAWVIEW BACK' },
+  { id: 'view.bottom', labelKey: 'view.standard.bottom', icon: 'viewBottom', direction: 'BOTTOM', command: 'DRAWVIEW BOTTOM' },
   {
     id: 'view.standard_3_view',
     labelKey: 'mechanical.item.standard_3_view',
     icon: 'viewTop',
+    direction: 'STANDARD',
     command: 'DRAWVIEW STANDARD',
   },
 ]);
+
+/**
+ * The command one palette row dispatches for the given scale text.
+ *
+ * An empty/omitted scale keeps the plain `DRAWVIEW <DIRECTION>` default; a
+ * positive finite scale at most 1000 composes `DRAWVIEW <DIRECTION> SCALE <k>`
+ * with the number canonicalised by `Number`. Non-numeric, non-finite,
+ * non-positive or out-of-range text returns `null` so the caller can refuse
+ * locally without dispatching.
+ */
+export function viewPaletteCommand(direction: string, scaleText = ''): string | null {
+  const normalized = direction.trim().toUpperCase();
+  if (normalized === '') return null;
+  const base = `DRAWVIEW ${normalized}`;
+  const text = scaleText.trim();
+  if (text === '') return base;
+  const scale = Number(text);
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 1000) return null;
+  return `${base} SCALE ${String(scale)}`;
+}
 
 /**
  * The command one imported source view row opens, or `null` when informational.
