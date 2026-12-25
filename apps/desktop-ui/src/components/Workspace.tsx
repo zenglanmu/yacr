@@ -62,6 +62,7 @@ import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';
 import { ContextToolbarStorageSync } from '../domains/mechanical/ContextToolbarStorageSync.tsx';
+import { QatLocationStorageSync } from '../domains/ui/QatLocationStorageSync.tsx';
 import { MechanicalTaskPane } from '../domains/mechanical/MechanicalTaskPane.tsx';
 import { MechanicalHelpCenter } from '../domains/mechanical/MechanicalHelpCenter.tsx';
 import { ViewOrientationDialog } from '../domains/mechanical/ViewOrientationDialog.tsx';
@@ -338,6 +339,12 @@ export function Workspace() {
           it sits outside every selection/expanded/simplified/domain/viewer
           gate so another window's write reaches the store in any domain. */}
       <ContextToolbarStorageSync />
+      {/* Cross-window sync for the persisted Quick Access Toolbar location.
+          Like the sync above it renders nothing and owns one mounted-only
+          window storage listener; it sits outside every QAT visibility,
+          placement, domain and viewer gate so another window's write still
+          reaches the store while the QAT is hidden or hosted by either row. */}
+      <QatLocationStorageSync />
       {/* The mechanical Help Center: one portal-mounted window for the whole
           tree. The component itself gates on the rendered mechanical profile,
           the desktop layout, a non-viewer carrier and the session open flag,

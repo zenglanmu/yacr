@@ -1,11 +1,13 @@
-// Quick Access Toolbar placement contract (rounds 68/69).
+// Quick Access Toolbar placement contract (rounds 68/69/70).
 //
 // The official Quick Access Tools option moves the one QAT strip between the
 // title/menu row and the mechanical CommandManager. The placement is
 // presentation state persisted across restarts under one versioned key owned
 // by the store (storage-level details live in `qat-location-persist.test.ts`);
-// its pure rules are imported directly, while the component wiring is pinned
-// as source contracts because the Node test runner has no JSX loader.
+// cross-window sync lives in the always-mounted `QatLocationStorageSync.tsx`
+// component (`qat-location-storage-sync.test.ts`). Its pure rules are imported
+// directly, while the component wiring is pinned as source contracts because
+// the Node test runner has no JSX loader.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -21,6 +23,8 @@ import {
 } from '../src/domains/ui/qat-location-store.ts';
 
 const STORE = 'domains/ui/qat-location-store.ts';
+const SYNC = 'domains/ui/QatLocationStorageSync.tsx';
+const WORKSPACE = 'components/Workspace.tsx';
 const QAT = 'components/QuickAccessToolbar.tsx';
 const TITLEBAR = 'components/TitleBar.tsx';
 const BAND = 'domains/ui/DomainRibbonBand.tsx';
@@ -271,7 +275,7 @@ test('the Toolbars reset restores the placement to the menu-bar default', async 
   assert.ok(resetBody.includes('if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);'));
 });
 
-test('the placement adds no command, IPC or new window listener; only the store owns its one key', async () => {
+test('the placement adds no command or IPC; the store owns its one key and the mounted sync owns the one storage listener', async () => {
   const files = [
     ['qat', await readModule(QAT)],
     ['titlebar', await readModule(TITLEBAR)],
@@ -306,6 +310,27 @@ test('the placement adds no command, IPC or new window listener; only the store 
     ((await readModule(BAND)).match(/addEventListener/g) ?? []).length,
     5,
     'the band keeps exactly its five existing listeners',
+  );
+  const sync = stripComments(await readModule(SYNC));
+  assert.ok(
+    sync.includes("window.addEventListener('storage', onStorage);"),
+    'the always-mounted QAT location sync owns the one storage listener',
+  );
+  assert.ok(
+    sync.includes("window.removeEventListener('storage', onStorage)"),
+    'the mounted QAT location sync removes its storage listener',
+  );
+  assert.equal(sync.includes('yacr.mechanical.qatLocation'), false, 'the sync reuses the store key constant');
+  const workspace = await readModule(WORKSPACE);
+  assert.equal(
+    (workspace.match(/<QatLocationStorageSync\s*\/>/g) ?? []).length,
+    1,
+    'Workspace mounts the always-present QAT location sync once',
+  );
+  assert.equal(
+    (workspace.match(/window\.addEventListener/g) ?? []).length,
+    0,
+    'Workspace adds no window listener itself',
   );
   const dialog = await readModule(DIALOG);
   assert.equal(

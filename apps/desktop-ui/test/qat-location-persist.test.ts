@@ -8,9 +8,11 @@
 // `menuBar`), ignores unknown extra fields, never writes or removes storage
 // and notifies only on a real change. Reset removes the key even when already
 // at the default and notifies only on a real change. Every storage access is
-// wrapped, so blocked/failing storage keeps the in-memory state. No storage
-// event listener is added. The store is imported and executed; no JSX loader
-// is involved.
+// wrapped, so blocked/failing storage keeps the in-memory state. The store
+// itself adds no storage event listener: cross-window sync lives in the
+// always-mounted `QatLocationStorageSync.tsx` component, which calls the same
+// `hydrateQatLocation()` entry point. The store is imported and executed; no
+// JSX loader is involved.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -29,6 +31,8 @@ import {
 } from '../src/domains/ui/qat-location-store.ts';
 
 const STORE = 'domains/ui/qat-location-store.ts';
+const SYNC = 'domains/ui/QatLocationStorageSync.tsx';
+const WORKSPACE = 'components/Workspace.tsx';
 
 beforeEach(() => {
   setQatLocationStorageForTests(null);
@@ -442,7 +446,7 @@ test('every storage access addresses only the single QAT location key', () => {
   );
 });
 
-test('the persisted store stays free of IPC, commands, React, DOM, window, storage events and other storage', async () => {
+test('the persisted store stays free of IPC, commands, React, DOM, window and storage events while the mounted sync owns the one listener', async () => {
   const source = stripComments(await readModule(STORE));
   for (const banned of [
     '@tauri-apps', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', 'invoke(',
@@ -460,8 +464,27 @@ test('the persisted store stays free of IPC, commands, React, DOM, window, stora
   assert.equal(source.includes('try {'), true, 'storage accesses are wrapped');
   assert.equal(source.includes('QAT_LOCATION_STORAGE_VERSION = 1'), true);
 
+  const sync = stripComments(await readModule(SYNC));
+  assert.ok(
+    sync.includes("window.addEventListener('storage', onStorage);"),
+    'the always-mounted QAT location sync owns the one storage listener',
+  );
+  assert.ok(
+    sync.includes("window.removeEventListener('storage', onStorage)"),
+    'the mounted QAT location sync removes its storage listener on unmount',
+  );
+  assert.equal(sync.includes('yacr.mechanical.qatLocation'), false, 'the sync reuses the store key constant');
+  const workspace = await readModule(WORKSPACE);
+  assert.equal(
+    (workspace.match(/<QatLocationStorageSync\s*\/>/g) ?? []).length,
+    1,
+    'Workspace mounts the QAT location sync once',
+  );
+
   const files = [
     ['qat-location-store.ts', await readModule(STORE)],
+    ['QatLocationStorageSync.tsx', await readModule(SYNC)],
+    ['Workspace.tsx', await readModule(WORKSPACE)],
     ['qat-location.test.ts', await readFile(new URL('./qat-location.test.ts', import.meta.url), 'utf8')],
     ['qat-location-persist.test.ts', await readFile(new URL(import.meta.url), 'utf8')],
   ];
