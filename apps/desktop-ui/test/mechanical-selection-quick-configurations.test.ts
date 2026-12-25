@@ -37,6 +37,7 @@ const MODEL = 'domains/mechanical/selection-quick-configurations.ts';
 const COMPONENT = 'domains/mechanical/SelectionQuickConfigurations.tsx';
 const CSS = 'domains/mechanical/mechanical-selection-quick-configurations.css';
 const TOOLBAR = 'domains/mechanical/SelectionContextToolbar.tsx';
+const SYNC = 'domains/mechanical/ContextToolbarStorageSync.tsx';
 
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
@@ -282,7 +283,8 @@ test('no configurations, no document and a read failure leave an honest disabled
 test('the control adds no command, IPC, storage or network path and reuses existing glyph/label keys', async () => {
   const component = stripComments(await readModule(COMPONENT));
   const model = stripComments(await readModule(MODEL));
-  for (const [name, source] of [['component', component], ['model', model]]) {
+  const sync = stripComments(await readModule(SYNC));
+  for (const [name, source] of [['component', component], ['model', model], ['sync', sync]]) {
     for (const banned of [
       '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest',
     ]) {
@@ -305,6 +307,13 @@ test('the control adds no command, IPC, storage or network path and reuses exist
   assert.equal(QUICK_CONFIGURATIONS_LABEL_KEY, 'mechanical.context_toolbar.quick_configurations');
   const keys = [...component.matchAll(/\bt\('([^']+)'/g)].map(match => match[1]);
   assert.deepEqual(keys, [], 'the component reads its label through the model key constant');
+  // The cross-window sync re-hydrates the shared store but never writes the
+  // quick configurations preference itself.
+  assert.equal(sync.includes('showQuickConfigurations'), false);
+  assert.equal(sync.includes('setShowQuickConfigurations'), false);
+  assert.equal(sync.includes('localStorage'), false, 'the sync reads storage only through the store');
+  assert.ok(sync.includes("window.addEventListener('storage', onStorage);"));
+  assert.ok(sync.includes("window.removeEventListener('storage', onStorage)"));
   // No new key enters the Help Center/localStorage/command-domain tables here.
   const toolbar = await readModule(TOOLBAR);
   assert.ok(toolbar.includes('<SelectionQuickConfigurations />'));
@@ -363,6 +372,7 @@ test('the new files and this suite stay within the code-file size gate', async (
   for (const [name, text] of [
     ['selection-quick-configurations.ts', await readModule(MODEL)],
     ['SelectionQuickConfigurations.tsx', await readModule(COMPONENT)],
+    ['ContextToolbarStorageSync.tsx', await readModule(SYNC)],
     ['mechanical-selection-quick-configurations.css', await readModule(CSS)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
   ]) {

@@ -36,6 +36,8 @@ const QUICK_CONFIGURATIONS_MODEL = 'domains/mechanical/selection-quick-configura
 const QUICK_CONFIGURATIONS_CSS = 'domains/mechanical/mechanical-selection-quick-configurations.css';
 const FEATURE_CSS = 'domains/mechanical/mechanical-manager.css';
 const DIALOG_CSS = 'domains/ui/commandmanager-customize.css';
+const SYNC = 'domains/mechanical/ContextToolbarStorageSync.tsx';
+const WORKSPACE = 'components/Workspace.tsx';
 
 beforeEach(() => resetContextToolbar());
 afterEach(() => resetContextToolbar());
@@ -444,6 +446,8 @@ test('the touched modules add no command, IPC or network path; only the store pe
   const dialog = stripComments(await readModule(DIALOG));
   const selectionModel = stripComments(await readModule(SELECTION_MODEL));
   const quickConfigurations = stripComments(await readModule(QUICK_CONFIGURATIONS));
+  const sync = stripComments(await readModule(SYNC));
+  const workspace = stripComments(await readModule(WORKSPACE));
 
   for (const [name, source] of [
     ['store', store],
@@ -452,6 +456,8 @@ test('the touched modules add no command, IPC or network path; only the store pe
     ['CommandManagerCustomizeDialog', dialog],
     ['selection-context-toolbar', selectionModel],
     ['SelectionQuickConfigurations', quickConfigurations],
+    ['ContextToolbarStorageSync', sync],
+    ['Workspace', workspace],
   ]) {
     for (const banned of ['@tauri-apps', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', "'cad_"]) {
       assert.equal(source.includes(banned), false, `${name} must not add ${banned}`);
@@ -472,6 +478,22 @@ test('the touched modules add no command, IPC or network path; only the store pe
   for (const banned of ['invoke(', 'queueCadCommand', 'cad_command']) {
     assert.equal(dialog.includes(banned), false, `must not add ${banned}`);
   }
+  for (const banned of ['localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'invoke(', 'queueCadCommand', 'cad_command']) {
+    assert.equal(sync.includes(banned), false, `ContextToolbarStorageSync must not add ${banned}`);
+  }
+  assert.equal(sync.includes('yacr.mechanical.contextToolbar'), false, 'the sync reuses the store key constant');
+  assert.ok(
+    sync.includes("window.addEventListener('storage', onStorage);"),
+    'the sync owns the mounted-only storage listener',
+  );
+  assert.ok(
+    sync.includes("window.removeEventListener('storage', onStorage)"),
+    'the sync removes the storage listener on unmount',
+  );
+  assert.ok(
+    workspace.includes('<ContextToolbarStorageSync />'),
+    'Workspace mounts the always-present sync component',
+  );
   assert.ok(
     dialog.includes('shell.runCommand(entry.command)'),
     'the Customize dialog dispatches only through the shared command funnel',
@@ -542,6 +564,8 @@ test('the touched stylesheets stay mechanical-scoped and the files stay under 10
     ['FeatureContextToolbar.tsx', await readModule(FEATURE_TOOLBAR)],
     ['MechanicalTree.tsx', await readModule(TREE)],
     ['CommandManagerCustomizeDialog.tsx', await readModule(DIALOG)],
+    ['ContextToolbarStorageSync.tsx', await readModule(SYNC)],
+    ['Workspace.tsx', await readModule(WORKSPACE)],
     ['selection-context-toolbar.ts', await readModule(SELECTION_MODEL)],
     ['SelectionQuickConfigurations.tsx', await readModule(QUICK_CONFIGURATIONS)],
     ['selection-quick-configurations.ts', await readModule(QUICK_CONFIGURATIONS_MODEL)],

@@ -61,6 +61,7 @@ import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';
+import { ContextToolbarStorageSync } from '../domains/mechanical/ContextToolbarStorageSync.tsx';
 import { MechanicalTaskPane } from '../domains/mechanical/MechanicalTaskPane.tsx';
 import { MechanicalHelpCenter } from '../domains/mechanical/MechanicalHelpCenter.tsx';
 import { ViewOrientationDialog } from '../domains/mechanical/ViewOrientationDialog.tsx';
@@ -332,6 +333,11 @@ export function Workspace() {
           document and a non-viewer carrier; other domains render nothing, and
           the right trays below still come after it. */}
       {viewer ? null : <MechanicalTaskPane />}
+      {/* Cross-window sync for the persisted Context Toolbar preferences. It
+          renders nothing and owns one mounted-only window storage listener;
+          it sits outside every selection/expanded/simplified/domain/viewer
+          gate so another window's write reaches the store in any domain. */}
+      <ContextToolbarStorageSync />
       {/* The mechanical Help Center: one portal-mounted window for the whole
           tree. The component itself gates on the rendered mechanical profile,
           the desktop layout, a non-viewer carrier and the session open flag,

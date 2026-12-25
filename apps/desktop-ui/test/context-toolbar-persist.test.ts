@@ -242,6 +242,43 @@ test('hydration falls back to defaults without writing or removing storage and n
   });
 });
 
+test('another window writing or clearing the key re-hydrates without writing back', () => {
+  const storage = memoryStorage({ 'unrelated.key': 'keep' });
+  withInjected(storage, () => {
+    let calls = 0;
+    const unsubscribe = subscribeContextToolbar(() => { calls += 1; });
+    const writes = storage.writes;
+    const removes = storage.removes;
+
+    storage.entries.set(CONTEXT_TOOLBAR_STORAGE_KEY, valid(false, true));
+    hydrateContextToolbar();
+    assert.deepEqual(
+      contextToolbarSnapshot(),
+      { showOnSelection: false, showQuickConfigurations: true },
+      'a foreign write restores the persisted pair',
+    );
+    assert.equal(calls, 1, 'the foreign change publishes once');
+    assert.equal(storage.writes, writes, 'a foreign write is never echoed back');
+    assert.equal(storage.removes, removes, 'a foreign write is not removed');
+
+    hydrateContextToolbar();
+    assert.equal(calls, 1, 're-hydrating the same foreign state stays silent');
+
+    storage.entries.delete(CONTEXT_TOOLBAR_STORAGE_KEY);
+    hydrateContextToolbar();
+    assert.deepEqual(
+      contextToolbarSnapshot(),
+      { showOnSelection: true, showQuickConfigurations: true },
+      'a clear returns both preferences to the defaults',
+    );
+    assert.equal(calls, 2, 'the clear publishes once');
+    assert.equal(storage.entries.get('unrelated.key'), 'keep', 'other keys are untouched');
+    assert.equal(storage.writes, writes, 'a clear is not written back');
+    assert.equal(storage.removes, removes, 'a clear is not removed again');
+    unsubscribe();
+  });
+});
+
 test('storage is injected/reloaded and a restart restores both persisted preferences', () => {
   const storage = memoryStorage();
   withInjected(storage, () => {
