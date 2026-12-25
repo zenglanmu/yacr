@@ -1,6 +1,6 @@
 // Mechanical Task Pane Recent Files content panel.
 //
-// The panel is the ninth real entry, placed after File Info and before Options,
+// The panel is a real entry, placed after File Info and before Resources,
 // and it opens the new RecentFilesBody in the existing drawer. The body only
 // reads the shipped `useRecentFiles()` controller (the same hook the start
 // panel uses), renders the host's real list/state and dispatches the existing
@@ -44,6 +44,7 @@ const ENTRY_IDS = [
   'parameters',
   'fileinfo',
   'recent',
+  'resources',
   'options',
   'action_recorder',
   'diagnostics',
@@ -66,7 +67,7 @@ function scopedRules(css) {
   return out;
 }
 
-test('recent is the ninth real content entry, after file info and before options', () => {
+test('recent stays after file info and before resources and options', () => {
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), ENTRY_IDS);
   const entry = taskPaneEntry('recent');
   assert.equal(entry.kind, 'content');
@@ -75,8 +76,9 @@ test('recent is the ninth real content entry, after file info and before options
   assert.equal(entry.icon, 'open');
   const ids = MECHANICAL_TASKPANE_ENTRIES.map(candidate => candidate.id);
   assert.equal(ids.indexOf('recent'), ids.indexOf('fileinfo') + 1, 'recent follows file info');
-  assert.equal(ids.indexOf('recent'), ids.indexOf('options') - 1, 'recent precedes options');
-  assert.equal(ENTRY_IDS.length, 9);
+  assert.equal(ids.indexOf('resources'), ids.indexOf('recent') + 1, 'resources follows recent');
+  assert.equal(ids.indexOf('resources'), ids.indexOf('options') - 1, 'resources precedes options');
+  assert.equal(ENTRY_IDS.length, 10);
 });
 
 test('the recent entry toggles the drawer, runs no shell action and stays out of simplified mode', () => {
@@ -101,7 +103,7 @@ test('the recent entry toggles the drawer, runs no shell action and stays out of
   assert.deepEqual(
     taskPaneVisibleEntryIds(ENTRY_IDS, new Set(), false),
     ENTRY_IDS,
-    'the full rail shows all nine entries',
+    'the full rail shows all ten entries',
   );
 });
 

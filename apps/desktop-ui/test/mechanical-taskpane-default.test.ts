@@ -47,6 +47,7 @@ const ENTRY_IDS = [
   'parameters',
   'fileinfo',
   'recent',
+  'resources',
   'options',
   'action_recorder',
   'diagnostics',
@@ -61,6 +62,7 @@ const CUSTOM_ORDER = [
   'parameters',
   'fileinfo',
   'recent',
+  'resources',
   'action_recorder',
 ];
 
@@ -212,7 +214,7 @@ test('v3 persists hidden, order and default and a restart restores all three', (
     assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
     const order = [
       'diagnostics', 'view_palette', 'appearance', 'properties',
-      'parameters', 'fileinfo', 'recent', 'options', 'action_recorder',
+      'parameters', 'fileinfo', 'recent', 'resources', 'options', 'action_recorder',
     ];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
       version: 3, hidden: ['diagnostics'], order, defaultId: 'parameters',
@@ -533,6 +535,7 @@ test('the default and resize labels sit in the Task Pane i18n key set and the ca
         'mechanical.taskpane.pin',
         'mechanical.taskpane.recent',
         'mechanical.taskpane.resize',
+        'mechanical.taskpane.resources',
         'mechanical.taskpane.unpin',
       ],
       'the resize label joins the existing Task Pane keys alongside the default label',

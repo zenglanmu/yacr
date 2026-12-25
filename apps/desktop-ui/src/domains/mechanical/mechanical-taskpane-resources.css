@@ -1,0 +1,84 @@
+/* Resources content inside the mechanical Task Pane drawer.
+ *
+ * Mechanical-scoped on purpose: every selector starts at the mechanical
+ * profile root and names the resources body, so the stylesheet never reaches
+ * any palette or menu outside the drawer. The rules reuse the shared theme
+ * tokens so dark and light need no second copy. Each row is a real button with
+ * a 44px minimum target.
+ */
+:root[data-domain="mechanical"] .sw-taskpane__resources {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 0;
+  list-style: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-item {
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-row:hover {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-row:active {
+  background: var(--pressed);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-row:hover .sw-taskpane__resources-icon {
+  color: var(--accent-text);
+  border-color: var(--accent-strong);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resources-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

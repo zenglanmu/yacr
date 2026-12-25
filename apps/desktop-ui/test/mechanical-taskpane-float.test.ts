@@ -959,6 +959,7 @@ test('both catalogs carry the dock label with matching keys and no other new Tas
         'mechanical.taskpane.pin',
         'mechanical.taskpane.recent',
         'mechanical.taskpane.resize',
+        'mechanical.taskpane.resources',
         'mechanical.taskpane.unpin',
       ],
       'the dock label is the only new Task Pane key in this round',

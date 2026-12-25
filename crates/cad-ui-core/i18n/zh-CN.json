@@ -5348,6 +5348,7 @@
   "mechanical.taskpane.pin": "固定任务窗格",
   "mechanical.taskpane.recent": "最近文件",
   "mechanical.taskpane.resize": "调整任务窗格大小",
+  "mechanical.taskpane.resources": "资源",
   "mechanical.taskpane.unpin": "取消固定任务窗格",
   "mechanical.status.editing_part": "编辑零件",
   "mechanical.panel.body_folder": "实体",

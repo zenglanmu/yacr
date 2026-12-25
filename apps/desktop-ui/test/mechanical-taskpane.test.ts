@@ -1,7 +1,8 @@
-// The mechanical Task Pane: nine real entries (eight content entries, one
+// The mechanical Task Pane: ten real entries (nine content entries, one
 // shell action), content toggling that never switches the left manager or
 // tray, the real content bodies behind the drawer (including the reused
-// Parameters Manager, File Info, Action Recorder and Diagnostics panels),
+// Parameters Manager, File Info, Resources, Action Recorder and Diagnostics
+// panels),
 // gating, the one Workspace mount as
 // a right-hand flex dock, the chrome-local session store that keeps the
 // collapse toggle, open content and close state across remounts, the scoped
@@ -52,7 +53,7 @@ const SCOPE = ':root[data-domain="mechanical"]';
 
 const CONTENT_IDS = [
   'view_palette', 'appearance', 'properties', 'parameters',
-  'fileinfo', 'recent', 'action_recorder', 'diagnostics',
+  'fileinfo', 'recent', 'resources', 'action_recorder', 'diagnostics',
 ];
 const ACTION_IDS = ['options'];
 
@@ -76,7 +77,7 @@ function scopedRules(css) {
   return out;
 }
 
-test('the bar lists the nine real entries with their kinds and content ids', () => {
+test('the bar lists the ten real entries with their kinds and content ids', () => {
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.map(entry => [entry.id, entry.kind, entry.content, entry.labelKey]),
     [
@@ -84,14 +85,15 @@ test('the bar lists the nine real entries with their kinds and content ids', () 
       ['appearance', 'content', 'appearance', 'mechanical.manager.appearance'],
       ['properties', 'content', 'properties', 'properties.panel'], ['parameters', 'content', 'parameters', 'parameters.open'],
       ['fileinfo', 'content', 'fileinfo', 'fileinfo.title'], ['recent', 'content', 'recent', 'mechanical.taskpane.recent'],
+      ['resources', 'content', 'resources', 'mechanical.taskpane.resources'],
       ['options', 'action', undefined, 'file.options'], ['action_recorder', 'content', 'action_recorder', 'recorder.title'],
       ['diagnostics', 'content', 'diagnostics', 'diagnostics.open'],
     ],
   );
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.icon), [
-    'drawing', 'palette', 'properties', 'properties', 'info', 'open', 'settings', 'record', 'diagnostics',
+    'drawing', 'palette', 'properties', 'properties', 'info', 'open', 'info', 'settings', 'record', 'diagnostics',
   ]);
-  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 9, 'ids are unique');
+  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 10, 'ids are unique');
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN is missing ${entry.labelKey}`);
     assert.equal(typeof en[entry.labelKey], 'string', `en is missing ${entry.labelKey}`);
@@ -103,8 +105,8 @@ test('the bar lists the nine real entries with their kinds and content ids', () 
   );
   assert.equal(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length,
-    8,
-    'eight content entries',
+    9,
+    'nine content entries',
   );
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').map(entry => entry.id),
@@ -120,11 +122,12 @@ test('the bar lists the nine real entries with their kinds and content ids', () 
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.slice(6).map(entry => [entry.id, entry.kind, entry.content]),
     [
+      ['resources', 'content', 'resources'],
       ['options', 'action', undefined],
       ['action_recorder', 'content', 'action_recorder'],
       ['diagnostics', 'content', 'diagnostics'],
     ],
-    'the tail three entries keep their order and content mapping',
+    'the tail four entries keep their order and content mapping',
   );
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(taskPaneEntry(entry.id), entry, `${entry.id} resolves to its table row`);
@@ -291,8 +294,8 @@ test('the model forwards shared shell actions and never touches the manager or I
   );
   assert.match(
     model,
-    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'recent':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
-    'the content branch includes parameters, file info, recent files, action recorder and diagnostics',
+    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'recent':\s*case 'resources':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
+    'the content branch includes parameters, file info, recent files, resources, action recorder and diagnostics',
   );
   assert.equal(
     model.includes('SHELL_ACTIONS.fileinfo'),
@@ -931,7 +934,8 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.label', 'mechanical.taskpane.pending.design_library',
         'mechanical.taskpane.pending.experience', 'mechanical.taskpane.pending.unavailable',
         'mechanical.taskpane.pin', 'mechanical.taskpane.recent',
-        'mechanical.taskpane.resize', 'mechanical.taskpane.unpin',
+        'mechanical.taskpane.resize', 'mechanical.taskpane.resources',
+        'mechanical.taskpane.unpin',
       ],
       'the Task Pane adds the shared aria label, the collapse toggle, the customize/default and resize labels',
     );
