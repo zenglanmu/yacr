@@ -20,6 +20,8 @@ use cad_domain::{
 mod assembly_roundtrip_a_parallel_mate_copies_the_first_components_x;
 #[path = "assembly_roundtrip/assembly_roundtrip_an_angle_mate_rotates_the_second_component.rs"]
 mod assembly_roundtrip_an_angle_mate_rotates_the_second_component;
+#[path = "assembly_roundtrip/assembly_roundtrip_insert_component.rs"]
+mod assembly_roundtrip_insert_component;
 #[path = "assembly_roundtrip/assembly_roundtrip_mate_flip_and_lock_rotation.rs"]
 mod assembly_roundtrip_mate_flip_and_lock_rotation;
 #[path = "assembly_roundtrip/assembly_roundtrip_member.rs"]
@@ -33,6 +35,11 @@ pub(crate) use assembly_roundtrip_a_parallel_mate_copies_the_first_components_x:
 pub(crate) use assembly_roundtrip_an_angle_mate_rotates_the_second_component::{
     an_angle_mate_rotates_the_second_component_and_persists,
     angle_payload_validation_bounds_the_value_to_zero_and_one_hundred_eighty,
+};
+pub(crate) use assembly_roundtrip_insert_component::{
+    insert_component_places_the_base_point_at_the_xyz_insertion_and_rotation,
+    insert_component_refuses_non_finite_placements_and_unknown_blocks_without_writing,
+    insert_component_z_only_and_legacy_forms_match_the_block_transform,
 };
 pub(crate) use assembly_roundtrip_mate_flip_and_lock_rotation::{
     a_flipped_parallel_mate_survives_snapshot_reopen,

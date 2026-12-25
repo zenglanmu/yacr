@@ -17,24 +17,38 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let (name, insertion) = match &command.payload {
-            CommandPayload::InsertComponent(component) => {
-                (component.name.clone(), component.insertion)
-            }
-            CommandPayload::None => (
-                None,
-                cad_domain::Point3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                },
-            ),
-            _ => {
-                return Err(CadError::InvalidInput(
-                    "INSERTCOMPONENT needs an InsertComponent { name, insertion } payload".into(),
-                ))
-            }
-        };
+        let (name, insertion, rotation_deg) =
+            match &command.payload {
+                CommandPayload::InsertComponent(component) => (
+                    component.name.clone(),
+                    component.insertion,
+                    component.rotation_deg,
+                ),
+                CommandPayload::None => (
+                    None,
+                    cad_domain::Point3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0,
+                    },
+                    0.0,
+                ),
+                _ => return Err(CadError::InvalidInput(
+                    "INSERTCOMPONENT needs an InsertComponent { name, insertion, rotation_deg } \
+                     payload"
+                        .into(),
+                )),
+            };
+        if !(insertion.x.is_finite() && insertion.y.is_finite() && insertion.z.is_finite()) {
+            return Err(CadError::InvalidInput(
+                "insertcomponent.invalid: the insertion point must be finite".into(),
+            ));
+        }
+        if !rotation_deg.is_finite() {
+            return Err(CadError::InvalidInput(
+                "insertcomponent.rotation: the component rotation must be finite".into(),
+            ));
+        }
         let document = self
             .workspace
             .documents
@@ -68,7 +82,7 @@ impl Application {
                 insertion,
                 name: block_name,
                 scale: [1.0, 1.0, 1.0],
-                rotation_deg: 0.0,
+                rotation_deg,
             },
         };
         self.insert_block(session, &inner)

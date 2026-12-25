@@ -1,11 +1,13 @@
 // The mechanical Assembly "Insert Component" surface contract.
 //
-// `INSERTCOMPONENT [<name>] <x> <y>` is the already-typed host command; the
-// builder refuses names the line cannot carry and non-finite coordinates, and
-// keeps every name token before the last two numbers. The panel lists only the
-// document's named block definitions (`cad_status.blocks`), dispatches the typed
-// line on the one `cad_command` funnel and shows a host refusal verbatim. No new
-// IPC channel, command id, storage key or persistent table is introduced.
+// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]` is the already-typed
+// host command; the builder refuses names the line cannot carry and non-finite
+// coordinates/options, keeps every name token before the last two numbers, and
+// omits blank or zero `Z`/`ROTATE` inputs so the default placement keeps the
+// legacy line. The panel lists only the document's named block definitions
+// (`cad_status.blocks`), dispatches the typed line on the one `cad_command`
+// funnel and shows a host refusal verbatim. No new IPC channel, command id,
+// storage key or persistent table is introduced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -30,7 +32,7 @@ const basicAssembly = MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND.assembly
   .find(tab => tab.id === 'mechanical.basic_assembly_tools');
 const basicItems = basicAssembly?.panels.flatMap(panel => [...panel.items]) ?? [];
 
-test('the insert line is the exact typed INSERTCOMPONENT <name> <x> <y> form', () => {
+test('the insert line is the typed INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>] form', () => {
   assert.equal(insertComponentCommand('Bracket', 0, 0), 'INSERTCOMPONENT Bracket 0 0');
   assert.equal(
     insertComponentCommand('Weldment Bracket', '12.5', '-3'),
@@ -40,15 +42,65 @@ test('the insert line is the exact typed INSERTCOMPONENT <name> <x> <y> form', (
   assert.equal(insertComponentCommand('Part 1', '1', '2'), 'INSERTCOMPONENT Part 1 1 2');
   assert.equal(insertComponentCommand('Part 1 2', '0', '0'), 'INSERTCOMPONENT Part 1 2 0 0');
   assert.equal(insertComponentCommand('Bracket', '+5', '2.5'), 'INSERTCOMPONENT Bracket 5 2.5');
-  // The emitted line passes the shared typed-argument admission: the last two
-  // tokens are finite decimals and every earlier token belongs to the name.
+  // Blank or zero optional inputs keep the legacy three-token line.
+  for (const [z, rotation] of [
+    ['', ''],
+    ['0', '0'],
+    ['0.0', '-0'],
+    ['   ', ' 0 '],
+    [0, 0],
+  ] as const) {
+    assert.equal(
+      insertComponentCommand('Bracket', 0, 0, z, rotation),
+      'INSERTCOMPONENT Bracket 0 0',
+      `${JSON.stringify(z)},${JSON.stringify(rotation)}`,
+    );
+  }
+  // Non-default Z / rotation emit the trailing keyword pairs in Z-then-ROTATE
+  // order; negative and decimal values are preserved.
+  assert.equal(
+    insertComponentCommand('Bracket', '1', '2', '5'),
+    'INSERTCOMPONENT Bracket 1 2 Z 5',
+  );
+  assert.equal(
+    insertComponentCommand('Bracket', 0, 0, '', '90'),
+    'INSERTCOMPONENT Bracket 0 0 ROTATE 90',
+  );
+  assert.equal(
+    insertComponentCommand('Weldment Bracket', '12.5', '-3', '5', '90'),
+    'INSERTCOMPONENT Weldment Bracket 12.5 -3 Z 5 ROTATE 90',
+  );
+  assert.equal(
+    insertComponentCommand('  Bracket  ', ' 1 ', ' 2 ', ' -2.5 ', ' 45.5 '),
+    'INSERTCOMPONENT Bracket 1 2 Z -2.5 ROTATE 45.5',
+  );
+  assert.equal(
+    insertComponentCommand('Part 1', '0', '0', '0', '180'),
+    'INSERTCOMPONENT Part 1 0 0 ROTATE 180',
+  );
+  assert.equal(
+    insertComponentCommand('Part 1', '0', '0', '7.25', '0'),
+    'INSERTCOMPONENT Part 1 0 0 Z 7.25',
+  );
+  // The optional inputs use the same coordinate admission as X/Y: a numeric
+  // spelling that canonicalizes to a plain decimal is emitted canonically.
+  assert.equal(
+    insertComponentCommand('Bracket', 0, 0, '1e3', ''),
+    'INSERTCOMPONENT Bracket 0 0 Z 1000',
+  );
+  // The emitted line passes the shared typed-argument admission: the trailing
+  // option pairs and the last two remaining tokens are finite decimals.
   const parse = ARGUMENT_COMMANDS.INSERTCOMPONENT.parse;
-  for (const [name, x, y] of [
+  for (const [name, x, y, z, rotation] of [
     ['Bracket', 0, 0],
     ['Weldment Bracket', '12.5', '-3'],
     ['Part 1', '1', '2'],
+    ['Bracket', 0, 0, '5'],
+    ['Bracket', 0, 0, '', '90'],
+    ['Weldment Bracket', '12.5', '-3', '5', '90'],
+    ['Bracket', 0, 0, '-2.5', '-45.5'],
   ] as const) {
-    const line = insertComponentCommand(name, x, y);
+    const line = insertComponentCommand(name, x, y, z, rotation);
     assert.ok(line, `${name} builds a line`);
     assert.equal(parse(line.slice('INSERTCOMPONENT '.length)), true, line);
   }
@@ -79,6 +131,25 @@ test('the insert builder refuses empty/control-character names and non-finite co
       `${String(x)},${String(y)}`,
     );
   }
+  for (const [z, rotation] of [
+    ['x', ''],
+    ['NaN', ''],
+    ['1e21', ''],
+    [NaN, 0],
+    [Infinity, 0],
+    ['', 'y'],
+    ['', 'NaN'],
+    ['', '1e21'],
+    [0, -Infinity],
+    ['1e309', ''],
+    [1e21, ''],
+  ] as const) {
+    assert.equal(
+      insertComponentCommand('Bracket', 0, 0, z, rotation),
+      null,
+      `${String(z)},${String(rotation)}`,
+    );
+  }
 });
 
 test('the validation key names the missing block before the unusable coordinates', () => {
@@ -89,6 +160,15 @@ test('the validation key names the missing block before the unusable coordinates
   assert.equal(insertComponentValidationKey('Bracket', '0', 'y'), 'assembly.insert.invalid.coords');
   assert.equal(insertComponentValidationKey('Bracket', '0', '0'), null);
   assert.equal(insertComponentValidationKey('Weldment Bracket', '12.5', '-3'), null);
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', 'x', ''), 'assembly.insert.invalid.z');
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', 'NaN', ''), 'assembly.insert.invalid.z');
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', '', 'y'), 'assembly.insert.invalid.rotation');
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', '', 'NaN'), 'assembly.insert.invalid.rotation');
+  // Unusable X/Y still wins over an unusable option; valid options pass.
+  assert.equal(insertComponentValidationKey('Bracket', 'x', '0', 'bad', 'bad'), 'assembly.insert.invalid.coords');
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', '5', '90'), null);
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', '-2.5', '-45.5'), null);
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0', '0', '0'), null);
 });
 
 test('the block list keeps only named definitions, deduplicates and sorts them', () => {
@@ -166,8 +246,17 @@ test('the panel reads the named blocks, dispatches the typed line and shows refu
   assert.match(source, /aria-pressed=\{selected === choice\.name\}/);
   assert.match(source, /disabled=\{!listReady\}/);
   assert.match(source, /disabled=\{!ready\}/);
-  assert.match(source, /insertComponentValidationKey\(selected, x, y\)/);
-  assert.match(source, /insertComponentCommand\(selected, x, y\)/);
+  assert.match(source, /insertComponentValidationKey\(selected, x, y, z, rotation\)/);
+  assert.match(source, /insertComponentCommand\(selected, x, y, z, rotation\)/);
+  assert.match(source, /const \[z, setZ\] = useState\('0'\);/);
+  assert.match(source, /const \[rotation, setRotation\] = useState\('0'\);/);
+  assert.match(source, /t\('assembly\.insert\.z'\)/);
+  assert.match(source, /t\('assembly\.insert\.rotation'\)/);
+  assert.match(source, /value=\{z\}/);
+  assert.match(source, /value=\{rotation\}/);
+  assert.match(source, /onChange=\{event => setZ\(event\.currentTarget\.value\)\}/);
+  assert.match(source, /onChange=\{event => setRotation\(event\.currentTarget\.value\)\}/);
+  assert.equal((source.match(/<input/g) ?? []).length, 4, 'X, Y, Z and rotation inputs');
   assert.match(source, /invoke\('cad_command', \{ command \}\)/);
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one cad_command IPC');
   assert.match(source, /\.accepted !== true/);
@@ -205,10 +294,27 @@ test('INSERTCOMPONENT remains a real mechanical command with typed argument admi
   assert.equal(commandAllowedInDomain('INSERTCOMPONENT', 'concept'), false);
   assert.equal(commandAllowedInDomain('INSERTCOMPONENT', 'cad2d'), false);
   const parse = ARGUMENT_COMMANDS.INSERTCOMPONENT.parse;
-  for (const text of ['Bracket 0 0', 'Weldment Bracket 12.5 -3', 'Part 1 1 2', '0 0']) {
+  for (const text of [
+    'Bracket 0 0',
+    'Weldment Bracket 12.5 -3',
+    'Part 1 1 2',
+    '0 0',
+    'Bracket 0 0 Z 5',
+    'Bracket 0 0 ROTATE -45.5',
+    'Bracket 0 0 Z 5 ROTATE 90',
+    'Bracket 0 0 ROTATE 90 Z 5',
+    '10 20 Z 5 ROTATE 90',
+    'Z 1 2',
+  ]) {
     assert.equal(parse(text), true, text);
   }
-  for (const text of ['', 'Bracket', 'Bracket x 0', 'Bracket 0 y', 'Bracket NaN 0']) {
+  for (const text of [
+    '', 'Bracket', 'Bracket x 0', 'Bracket 0 y', 'Bracket NaN 0',
+    'Bracket 0 0 Z', 'Bracket 0 0 ROTATE', 'Bracket 0 0 Z 5 Z 6',
+    'Bracket 0 0 ROTATE 90 ROTATE 0', 'Bracket 0 0 Z x', 'Bracket 0 0 Z NaN',
+    'Bracket 0 0 ROTATE inf', 'Bracket 0 0 FOO 5', 'Bracket 0 0 SCALE 2',
+    'Z 5',
+  ]) {
     assert.equal(parse(text), false, text);
   }
 });
@@ -226,9 +332,13 @@ test('the insert copy keys exist in both catalogs and the key sets stay equal', 
     'assembly.insert.base_point',
     'assembly.insert.x',
     'assembly.insert.y',
+    'assembly.insert.z',
+    'assembly.insert.rotation',
     'assembly.insert.apply',
     'assembly.insert.invalid.select',
     'assembly.insert.invalid.coords',
+    'assembly.insert.invalid.z',
+    'assembly.insert.invalid.rotation',
   ];
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);

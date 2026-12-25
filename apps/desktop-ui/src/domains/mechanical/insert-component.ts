@@ -1,9 +1,10 @@
 // The mechanical Assembly "Insert Component" surface helpers.
 //
-// `INSERTCOMPONENT [<name>] <x> <y>` is already parsed by the host
-// (`crates/cad-ui-core/src/session/assembly_arguments.rs`): the optional block
-// name is every token except the last two finite decimals, and the insertion
-// point is placed at Z = 0. The panel lists the document's named block
+// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]` is already parsed
+// by the host (`crates/cad-ui-core/src/session/assembly_arguments.rs`): the
+// optional trailing `Z`/`ROTATE` pairs carry the elevation and the in-plane
+// rotation, and the optional block name is every remaining token except the
+// last two finite decimals. The panel lists the document's named block
 // definitions (`cad_status.blocks`) and dispatches the typed line on the one
 // `cad_command` funnel.
 //
@@ -22,7 +23,9 @@ export interface InsertComponentChoice {
 /** The local advisory keys the panel shows before any IPC. */
 export type InsertComponentProblem =
   | 'assembly.insert.invalid.select'
-  | 'assembly.insert.invalid.coords';
+  | 'assembly.insert.invalid.coords'
+  | 'assembly.insert.invalid.z'
+  | 'assembly.insert.invalid.rotation';
 
 // C0 controls (including NUL, tab and newline), DEL and C1 controls. A command
 // line cannot carry them: the host splits the argument on whitespace, so a
@@ -41,24 +44,44 @@ function coordinate(value: string | number): string | null {
   return PLAIN_DECIMAL.test(text) ? text : null;
 }
 
+// `undefined` is an unusable optional value, `null` is the default (blank or
+// zero, omitted from the emitted line), otherwise the canonical decimal token.
+function optionValue(value: string | number): string | null | undefined {
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const text = coordinate(value);
+  if (text === null) return undefined;
+  return Number(text) === 0 ? null : text;
+}
+
 /**
- * Build `INSERTCOMPONENT <name> <x> <y>`, or `null` when the name is empty or
- * carries a control character, or a coordinate is not a finite plain decimal.
+ * Build `INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>]`, or `null`
+ * when the name is empty or carries a control character, or a coordinate /
+ * option value is not a finite plain decimal.
  *
  * The name keeps internal spaces verbatim (the host rebuilds it from every
- * token before the last two numbers); leading/trailing whitespace is trimmed.
+ * token before the last two numbers and the trailing option pairs);
+ * leading/trailing whitespace is trimmed. Blank or zero `Z`/`ROTATE` inputs are
+ * omitted, so the default placement keeps the legacy three-token line.
  */
 export function insertComponentCommand(
   name: string | null | undefined,
   xText: string | number,
   yText: string | number,
+  zText: string | number = '',
+  rotationText: string | number = '',
 ): string | null {
   const trimmed = typeof name === 'string' ? name.trim() : '';
   if (trimmed === '' || CONTROL.test(trimmed)) return null;
   const x = coordinate(xText);
   const y = coordinate(yText);
   if (x === null || y === null) return null;
-  return `INSERTCOMPONENT ${trimmed} ${x} ${y}`;
+  const z = optionValue(zText);
+  const rotation = optionValue(rotationText);
+  if (z === undefined || rotation === undefined) return null;
+  let line = `INSERTCOMPONENT ${trimmed} ${x} ${y}`;
+  if (z !== null) line += ` Z ${z}`;
+  if (rotation !== null) line += ` ROTATE ${rotation}`;
+  return line;
 }
 
 /**
@@ -93,15 +116,20 @@ export function insertComponentBlocks(
 
 /**
  * The local advisory key for one draft: no selected block / unusable block name
- * first, then unusable coordinates. `null` means the command line can be sent.
+ * first, then unusable X/Y coordinates, then an unusable optional Z or
+ * rotation. `null` means the command line can be sent.
  */
 export function insertComponentValidationKey(
   name: string | null | undefined,
   xText: string | number,
   yText: string | number,
+  zText: string | number = '',
+  rotationText: string | number = '',
 ): InsertComponentProblem | null {
   const trimmed = typeof name === 'string' ? name.trim() : '';
   if (trimmed === '' || CONTROL.test(trimmed)) return 'assembly.insert.invalid.select';
   if (insertComponentCommand(trimmed, xText, yText) === null) return 'assembly.insert.invalid.coords';
+  if (optionValue(zText) === undefined) return 'assembly.insert.invalid.z';
+  if (optionValue(rotationText) === undefined) return 'assembly.insert.invalid.rotation';
   return null;
 }

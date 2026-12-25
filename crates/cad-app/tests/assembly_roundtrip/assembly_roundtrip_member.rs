@@ -240,6 +240,7 @@ pub(crate) fn insert_component_resolves_a_named_block_or_the_first_block() {
                         y: 2.0,
                         z: 0.0,
                     },
+                    rotation_deg: 0.0,
                 }),
             },
         )

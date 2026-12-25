@@ -92,12 +92,15 @@ pub struct StretchPolygonCommand {
     pub base: Point3,
     pub delta: Point3,
 }
-/// `INSERTCOMPONENT [<name>] <x> <y>`: one assembly component insertion.
+/// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]`: one assembly
+/// component insertion on the block-reference path.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssemblyInsertComponent {
     /// Block name; `None` selects the first component block.
     pub name: Option<String>,
     pub insertion: Point3,
+    /// In-plane rotation about world +Z, in degrees; finite, default `0`.
+    pub rotation_deg: f64,
 }
 /// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
 #[derive(Debug, Clone, PartialEq)]

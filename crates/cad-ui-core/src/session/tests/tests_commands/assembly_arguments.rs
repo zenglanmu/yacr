@@ -11,8 +11,10 @@ use std::rc::Rc;
 
 use super::super::super::*;
 use super::super::test_support::*;
-use crate::session::assembly_arguments::parse_componentpattern_argument;
-use cad_app::{ComponentPatternInput, ComponentPatternMode};
+use crate::session::assembly_arguments::{
+    parse_componentpattern_argument, parse_insertcomponent_argument,
+};
+use cad_app::{AssemblyInsertComponent, ComponentPatternInput, ComponentPatternMode};
 use cad_domain::Point3;
 
 fn blank_session() -> CadSession {
@@ -240,5 +242,163 @@ fn the_component_pattern_session_line_reaches_the_host_or_names_the_grammar_refu
     assert!(
         error.contains("componentpattern.center"),
         "the non-finite center is named locally: {error}"
+    );
+}
+
+fn component_at(
+    name: Option<&str>,
+    x: f64,
+    y: f64,
+    z: f64,
+    rotation_deg: f64,
+) -> AssemblyInsertComponent {
+    AssemblyInsertComponent {
+        name: name.map(str::to_string),
+        insertion: Point3 { x, y, z },
+        rotation_deg,
+    }
+}
+
+#[test]
+fn insertcomponent_parses_optional_z_and_rotation_pairs_from_the_tail() {
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20"),
+        Ok(component_at(Some("PART_A"), 10.0, 20.0, 0.0, 0.0))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 Z 5"),
+        Ok(component_at(Some("PART_A"), 10.0, 20.0, 5.0, 0.0))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 ROTATE 90"),
+        Ok(component_at(Some("PART_A"), 10.0, 20.0, 0.0, 90.0))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("part_a 10 20 z -2.5 rotate -45.5"),
+        Ok(component_at(Some("part_a"), 10.0, 20.0, -2.5, -45.5))
+    );
+    // The keyword pairs may appear in either order.
+    assert_eq!(
+        parse_insertcomponent_argument("PART_A 10 20 ROTATE 90 Z 5"),
+        Ok(component_at(Some("PART_A"), 10.0, 20.0, 5.0, 90.0))
+    );
+    // No name: the remaining last two tokens are x and y.
+    assert_eq!(
+        parse_insertcomponent_argument("10 20 Z 5 ROTATE 90"),
+        Ok(component_at(None, 10.0, 20.0, 5.0, 90.0))
+    );
+    // A block named like an option keyword still parses when the last token
+    // pair is not a keyword pair.
+    assert_eq!(
+        parse_insertcomponent_argument("Z 1 2"),
+        Ok(component_at(Some("Z"), 1.0, 2.0, 0.0, 0.0))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("ROTATE 1 2"),
+        Ok(component_at(Some("ROTATE"), 1.0, 2.0, 0.0, 0.0))
+    );
+    // A name with spaces keeps every earlier token verbatim.
+    assert_eq!(
+        parse_insertcomponent_argument("Weldment Bracket 10 20 Z 5 ROTATE 90"),
+        Ok(component_at(
+            Some("Weldment Bracket"),
+            10.0,
+            20.0,
+            5.0,
+            90.0
+        ))
+    );
+    assert_eq!(
+        parse_insertcomponent_argument("  PART_A   10  20   Z   5  "),
+        Ok(component_at(Some("PART_A"), 10.0, 20.0, 5.0, 0.0))
+    );
+}
+
+#[test]
+fn insertcomponent_refuses_missing_repeated_unknown_and_non_finite_options() {
+    for refused in [
+        "",
+        "PART_A",
+        "PART_A 10",
+        "Z",
+        "Z 5",
+        "10 20 Z",
+        "10 20 ROTATE",
+        "10 20 Z 5 Z 6",
+        "10 20 ROTATE 90 ROTATE 0",
+        "10 20 Z 5 ROTATE 90 Z 6",
+        "10 20 Z x",
+        "10 20 Z NaN",
+        "10 20 Z inf",
+        "10 20 ROTATE x",
+        "10 20 ROTATE NaN",
+        "10 20 ROTATE inf",
+        "NaN 20",
+        "10 inf",
+        "10 20 FOO 5",
+        "10 20 SCALE 2",
+    ] {
+        assert!(
+            parse_insertcomponent_argument(refused).is_err(),
+            "{refused:?}"
+        );
+    }
+}
+
+#[test]
+fn the_insert_component_session_line_admits_options_and_names_the_grammar_refusal() {
+    let session = blank_session();
+    // A well-formed line (with or without the optional pairs) passes the
+    // session grammar and reaches the host's block resolution: the blank demo
+    // has no component block to place.
+    for (argument, text) in [
+        ("PART_A 10 20", "INSERTCOMPONENT PART_A 10 20"),
+        ("PART_A 10 20 Z 5", "INSERTCOMPONENT PART_A 10 20 Z 5"),
+        ("10 20 Z 5 ROTATE 90", "INSERTCOMPONENT 10 20 Z 5 ROTATE 90"),
+        (
+            "Weldment Bracket 10 20 ROTATE 90 Z 5",
+            "INSERTCOMPONENT Weldment Bracket 10 20 ROTATE 90 Z 5",
+        ),
+        ("Z 1 2", "INSERTCOMPONENT Z 1 2"),
+    ] {
+        let error = session
+            .insertcomponent_argument(argument, text)
+            .unwrap_err();
+        assert!(
+            error.contains("insertcomponent.no_block"),
+            "the valid line reaches the host: {text}: {error}"
+        );
+    }
+    for (argument, text) in [
+        ("", "INSERTCOMPONENT"),
+        ("10 20 Z", "INSERTCOMPONENT 10 20 Z"),
+        ("10 20 ROTATE", "INSERTCOMPONENT 10 20 ROTATE"),
+        ("10 20 Z 5 Z 6", "INSERTCOMPONENT 10 20 Z 5 Z 6"),
+        (
+            "10 20 ROTATE 90 ROTATE 0",
+            "INSERTCOMPONENT 10 20 ROTATE 90 ROTATE 0",
+        ),
+        ("10 20 Z NaN", "INSERTCOMPONENT 10 20 Z NaN"),
+        ("10 20 ROTATE inf", "INSERTCOMPONENT 10 20 ROTATE inf"),
+        ("10 20 FOO 5", "INSERTCOMPONENT 10 20 FOO 5"),
+    ] {
+        let error = session
+            .insertcomponent_argument(argument, text)
+            .unwrap_err();
+        assert!(
+            error.contains("insertcomponent.invalid"),
+            "the invalid line is named locally: {text}: {error}"
+        );
+        assert!(
+            !error.contains("insertcomponent.no_block"),
+            "the invalid line never reaches the host: {text}: {error}"
+        );
+    }
+    let error = session
+        .insertcomponent_argument("", "INSERTCOMPONENT")
+        .unwrap_err();
+    assert!(
+        error.contains("[<name>] <x> <y> [Z <z>] [ROTATE <deg>]"),
+        "the form message names the optional pairs: {error}"
     );
 }

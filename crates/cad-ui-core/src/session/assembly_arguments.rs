@@ -10,6 +10,70 @@ use cad_domain::Point3;
 const COMPONENTPATTERN_ARGUMENT: &str = "componentpattern.argument: COMPONENTPATTERN takes \
 LINEAR <count> <dx> <dy> <dz> or CIRCULAR <count> <angle_deg> <cx> <cy> <cz>";
 
+const INSERTCOMPONENT_ARGUMENT: &str =
+    "insertcomponent.invalid: INSERTCOMPONENT takes [<name>] <x> <y> [Z <z>] [ROTATE <deg>]";
+const INSERTCOMPONENT_OPTION_VALUE: &str =
+    "insertcomponent.invalid: the Z and ROTATE options take one finite number each";
+const INSERTCOMPONENT_OPTION_REPEAT: &str =
+    "insertcomponent.invalid: the Z and ROTATE options may each appear at most once";
+const INSERTCOMPONENT_FINITE: &str = "insertcomponent.invalid: the insertion point must be finite";
+
+/// Parse `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]`.
+///
+/// The optional `Z` and `ROTATE` keyword pairs are stripped from the end in
+/// either order, at most once each; their values must be finite `f64`s. The
+/// remaining last two tokens are `x` and `y` (finite `f64`s) and every earlier
+/// token joins into the block name, so a block literally named `Z` still parses
+/// (`Z 1 2` leaves `1 2` as the last two tokens, not a keyword pair).
+pub(super) fn parse_insertcomponent_argument(
+    argument: &str,
+) -> Result<AssemblyInsertComponent, &'static str> {
+    let mut parts: Vec<&str> = argument.split_whitespace().collect();
+    let mut z: Option<f64> = None;
+    let mut rotation: Option<f64> = None;
+    while parts.len() >= 2 {
+        let keyword = parts[parts.len() - 2];
+        let is_z = keyword.eq_ignore_ascii_case("Z");
+        let is_rotate = keyword.eq_ignore_ascii_case("ROTATE");
+        if !is_z && !is_rotate {
+            break;
+        }
+        let value = parts[parts.len() - 1]
+            .parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
+            .ok_or(INSERTCOMPONENT_OPTION_VALUE)?;
+        let slot = if is_z { &mut z } else { &mut rotation };
+        if slot.is_some() {
+            return Err(INSERTCOMPONENT_OPTION_REPEAT);
+        }
+        *slot = Some(value);
+        parts.truncate(parts.len() - 2);
+    }
+    if parts.len() < 2 {
+        return Err(INSERTCOMPONENT_ARGUMENT);
+    }
+    let y = parts[parts.len() - 1]
+        .parse::<f64>()
+        .map_err(|_| INSERTCOMPONENT_ARGUMENT)?;
+    let x = parts[parts.len() - 2]
+        .parse::<f64>()
+        .map_err(|_| INSERTCOMPONENT_ARGUMENT)?;
+    if !(x.is_finite() && y.is_finite()) {
+        return Err(INSERTCOMPONENT_FINITE);
+    }
+    let name = (parts.len() > 2).then(|| parts[..parts.len() - 2].join(" "));
+    Ok(AssemblyInsertComponent {
+        name,
+        insertion: Point3 {
+            x,
+            y,
+            z: z.unwrap_or(0.0),
+        },
+        rotation_deg: rotation.unwrap_or(0.0),
+    })
+}
+
 fn parse_componentpattern_count(token: &str) -> Result<usize, &'static str> {
     if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("componentpattern.count: count must be an integer 2..=64");
@@ -152,40 +216,21 @@ impl super::CadSession {
         )
     }
 
-    /// `INSERTCOMPONENT [<name>] <x> <y>`: place a component block.
+    /// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]`: place a
+    /// component block, optionally at an elevation and in-plane rotation.
     pub(super) fn insertcomponent_argument(
         &self,
         argument: &str,
         text: &str,
     ) -> Result<(), String> {
-        let parts: Vec<&str> = argument.split_whitespace().collect();
-        if parts.len() < 2 {
-            return self.refuse_argument(format!(
-                "insertcomponent.invalid: INSERTCOMPONENT takes [<name>] <x> <y>; got {text}"
-            ));
-        }
-        let y = parts[parts.len() - 1].parse::<f64>().map_err(|_| {
-            "insertcomponent.invalid: the last two tokens must be x and y".to_string()
-        });
-        let x = parts[parts.len() - 2].parse::<f64>();
-        let (Ok(x), Ok(y)) = (x, y) else {
-            return self.refuse_argument(format!(
-                "insertcomponent.invalid: INSERTCOMPONENT takes [<name>] <x> <y>; got {text}"
-            ));
+        let input = match parse_insertcomponent_argument(argument) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(format!("{reason}; got {text}")),
         };
-        if !(x.is_finite() && y.is_finite()) {
-            return self.refuse_argument(
-                "insertcomponent.invalid: the insertion point must be finite".to_string(),
-            );
-        }
-        let name = (parts.len() > 2).then(|| parts[..parts.len() - 2].join(" "));
         self.dispatch_typed_argument(
             "INSERTCOMPONENT",
             CommandId::InsertComponent,
-            CommandPayload::InsertComponent(AssemblyInsertComponent {
-                name,
-                insertion: Point3 { x, y, z: 0.0 },
-            }),
+            CommandPayload::InsertComponent(input),
         )
     }
 

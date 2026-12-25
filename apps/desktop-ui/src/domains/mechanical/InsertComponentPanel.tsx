@@ -1,11 +1,12 @@
 // The mechanical Assembly "Insert Component" tray panel.
 //
 // The panel lists the document's named block definitions (`cad_status.blocks`)
-// and dispatches the already-typed `INSERTCOMPONENT <name> <x> <y>` line on the
-// one `cad_command` funnel. An unnamed block cannot be addressed by that line
-// and is therefore not listed. A host refusal is shown verbatim; an unusable
-// draft is refused locally before IPC. The panel keeps no copy of the model and
-// never fabricates a component row after a successful insert.
+// and dispatches the already-typed
+// `INSERTCOMPONENT <name> <x> <y> [Z <z>] [ROTATE <deg>]` line on the one
+// `cad_command` funnel. An unnamed block cannot be addressed by that line and
+// is therefore not listed. A host refusal is shown verbatim; an unusable draft
+// is refused locally before IPC. The panel keeps no copy of the model and never
+// fabricates a component row after a successful insert.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -37,14 +38,20 @@ export function InsertComponentPanel() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [x, setX] = useState('0');
   const [y, setY] = useState('0');
+  const [z, setZ] = useState('0');
+  const [rotation, setRotation] = useState('0');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const selected = chosen !== null && choices.some(choice => choice.name === chosen)
     ? chosen
     : null;
-  const command = selected === null ? null : insertComponentCommand(selected, x, y);
+  const command = selected === null
+    ? null
+    : insertComponentCommand(selected, x, y, z, rotation);
   const listReady = hasDocument && choices.length > 0;
-  const problem = listReady ? insertComponentValidationKey(selected, x, y) : null;
+  const problem = listReady
+    ? insertComponentValidationKey(selected, x, y, z, rotation)
+    : null;
   const ready = listReady && selected !== null && command !== null && !busy;
 
   const run = async () => {
@@ -54,7 +61,7 @@ export function InsertComponentPanel() {
       return;
     }
     if (command === null) {
-      setError(t('assembly.insert.invalid.coords'));
+      setError(t(problem ?? 'assembly.insert.invalid.coords'));
       return;
     }
     setBusy(true);
@@ -129,6 +136,26 @@ export function InsertComponentPanel() {
             value={y}
             disabled={!listReady}
             onChange={event => setY(event.currentTarget.value)}
+          />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('assembly.insert.z')}</span>
+          <input
+            type="number"
+            step="any"
+            value={z}
+            disabled={!listReady}
+            onChange={event => setZ(event.currentTarget.value)}
+          />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('assembly.insert.rotation')}</span>
+          <input
+            type="number"
+            step="any"
+            value={rotation}
+            disabled={!listReady}
+            onChange={event => setRotation(event.currentTarget.value)}
           />
         </label>
       </div>

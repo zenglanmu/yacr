@@ -1,12 +1,14 @@
-// `INSERTCOMPONENT [<name>] <x> <y>` and `MATE COINCIDENT|PARALLEL|
+// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>]` and `MATE COINCIDENT|PARALLEL|
 // PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|TANGENT|DISTANCE <v>|ANGLE <degrees>`
 // local admission.
 //
 // Syntax only: the Rust router owns component-block resolution and mate
-// semantics. The last two INSERTCOMPONENT tokens must be finite decimals; an
-// optional block name is everything before them. A distance mate needs one
-// finite, non-negative decimal; an angle mate one finite decimal in [0, 180];
-// the other seven kinds take no value.
+// semantics. The trailing `Z`/`ROTATE` keyword pairs are optional (each at most
+// once, either order) and take one finite decimal; after stripping them the
+// last two INSERTCOMPONENT tokens must be finite decimals and an optional block
+// name is everything before them. A distance mate needs one finite,
+// non-negative decimal; an angle mate one finite decimal in [0, 180]; the other
+// seven kinds take no value.
 import { isPositiveDecimal } from './argument-clip-grammar.ts';
 
 function isFiniteDecimal(text: string): boolean {
@@ -40,11 +42,24 @@ export const ASSEMBLY_ARGUMENT_COMMANDS = Object.freeze({
   INSERTCOMPONENT: Object.freeze({
     parse: (argument: string) => {
       const parts = argument.trim().split(/\s+/).filter(part => part !== '');
-      if (parts.length < 2) return false;
-      const y = parts[parts.length - 1];
-      const x = parts[parts.length - 2];
-      if (!isFiniteDecimal(x) || !isFiniteDecimal(y)) return false;
-      return parts.length === 2 || parts.slice(0, -2).every(part => part !== '');
+      let end = parts.length;
+      let zSeen = false;
+      let rotationSeen = false;
+      while (end >= 2) {
+        const keyword = parts[end - 2].toUpperCase();
+        if (keyword !== 'Z' && keyword !== 'ROTATE') break;
+        if (!isFiniteDecimal(parts[end - 1])) return false;
+        if (keyword === 'Z') {
+          if (zSeen) return false;
+          zSeen = true;
+        } else {
+          if (rotationSeen) return false;
+          rotationSeen = true;
+        }
+        end -= 2;
+      }
+      if (end < 2) return false;
+      return isFiniteDecimal(parts[end - 2]) && isFiniteDecimal(parts[end - 1]);
     },
   }),
   // The whole trimmed tail is the target block name; the host validates the
