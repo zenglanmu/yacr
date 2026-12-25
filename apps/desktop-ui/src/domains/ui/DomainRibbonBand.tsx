@@ -49,7 +49,17 @@ import {
 } from './ribbon-tab-order.ts';
 import { RIBBON_TAB_RESET_ITEM_ID, ribbonResetItem } from './ribbon-tab-reset.ts';
 import { RIBBON_CUSTOMIZE_ITEM_ID, ribbonCustomizeItem } from './ribbon-tab-customize.ts';
+import {
+  RIBBON_FLOAT_ITEM_ID,
+  withRibbonFloatItem,
+} from './ribbon-tab-float.ts';
+import {
+  ribbonFloatSnapshot,
+  subscribeRibbonFloat,
+  toggleRibbonFloat,
+} from './ribbon-float-store.ts';
 import { CommandManagerCustomizeDialog } from './CommandManagerCustomizeDialog.tsx';
+import './commandmanager-float.css';
 import {
   RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID,
   RIBBON_LARGE_BUTTONS_ITEM_ID,
@@ -96,6 +106,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   // choices; above-placed bands ignore the stored hidden set, order and compact
   // mode.
   const ribbonDisplay = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
+  // The official float/dock subset is session presentation state shared across
+  // band remounts/domain switches. Only the below-placed mechanical
+  // CommandManager can float; above-placed bands keep their normal slot.
+  const ribbonFloat = useSyncExternalStore(subscribeRibbonFloat, ribbonFloatSnapshot, ribbonFloatSnapshot);
+  const floating = below && ribbonFloat.floating;
   const hiddenIds = below ? ribbonDisplay.hiddenIds : EMPTY_HIDDEN;
   const tabOrder = below ? ribbonDisplay.order : EMPTY_ORDER;
   const largeButtonsWithText = ribbonDisplay.largeButtonsWithText;
@@ -180,7 +195,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
   }, [commandManagerEnabled]);
 
   const active = visibleTabs.find(entry => entry.id === activeId) ?? visibleTabs[0];
-  const overflow = useRibbonOverflow(panelsRef, `${active?.id ?? ''}/${locale}/${commandManagerEnabled ? 'on' : 'off'}`);
+  const overflow = useRibbonOverflow(panelsRef, `${active?.id ?? ''}/${locale}/${commandManagerEnabled ? 'on' : 'off'}/${floating ? 'float' : 'dock'}`);
   const reserve = ribbonCueReserve(overflow);
 
   // Dismiss an open variant popover on Escape or a click outside it, exactly
@@ -248,21 +263,21 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
     </div>
   );
   return (
-    <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : '', below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : ''].filter(Boolean).join(' ')}>
+    <div className={['region', 'region--ribbon', 'ribbon', 'domain-ribbon', 'app-region', below ? 'domain-ribbon--tabs-below' : '', below && !largeButtonsWithText ? 'domain-ribbon--compact-buttons' : '', floating ? 'domain-ribbon--floating' : ''].filter(Boolean).join(' ')}>
       {below ? band : tabStrip}
       {below ? tabStrip : band}
       {customizeDialog}
       {below && tabMenu ? (
         <ContextMenu
           menu={{
-            sections: [
+            sections: withRibbonFloatItem([
               { id: 'ribbon-tab-visibility', items: [...ribbonTabVisibilityItems(realTabs, hiddenIds), ribbonShowAllTabsItem(hiddenIds)] },
               { id: 'ribbon-tab-order', items: ribbonTabOrderItems(realTabs, tabOrder, tabMenu.tabId) },
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
               { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
               { id: 'ribbon-customize', items: [ribbonCustomizeItem()] },
               { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay)] },
-            ],
+            ], floating),
           }}
           anchor={tabMenu}
           onRun={item => {
@@ -285,6 +300,11 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above' }: DomainRibbonB
             }
             if (item.id === RIBBON_ENABLE_COMMANDMANAGER_ITEM_ID) {
               toggleCommandManager();
+              setTabMenu(null);
+              return;
+            }
+            if (item.id === RIBBON_FLOAT_ITEM_ID) {
+              toggleRibbonFloat();
               setTabMenu(null);
               return;
             }

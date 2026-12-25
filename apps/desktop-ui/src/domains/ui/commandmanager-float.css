@@ -1,0 +1,32 @@
+/* Mechanical CommandManager float/dock — partial official subset.
+ *
+ * Every rule is scoped twice: `:root[data-domain="mechanical"]` keeps the
+ * drafting ribbon, BIM and concept profiles untouched, and
+ * `.domain-ribbon--floating` only exists while the shared session float store
+ * says the below-placed CommandManager is floating. Docking removes the class,
+ * so the normal in-flow band geometry is restored exactly.
+ *
+ * Floating uses one fixed default rectangle (viewport top-left, 24px/120px)
+ * with a viewport-clamped width and height. There is **no** drag handler, no
+ * remembered position and no multi-monitor placement: this is a real
+ * float/dock subset, not the full official drag-positioning behaviour. The
+ * tab strip, panel strip, horizontal scrolling, right-click menu, keyboard
+ * cycling and the Customize dialog all keep using the same DOM nodes.
+ */
+
+:root[data-domain="mechanical"] .domain-ribbon--tabs-below.domain-ribbon--floating {
+  position: fixed;
+  top: 120px;
+  left: 24px;
+  z-index: 42;
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 48px));
+  max-height: calc(100vh - 144px);
+  max-height: calc(100dvh - 144px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--mech-band);
+  border: 1px solid var(--mech-rule);
+  border-radius: 4px;
+  box-shadow: 0 14px 34px -12px rgba(var(--shadow-rgb), .55), 0 2px 8px rgba(var(--shadow-rgb), .24);
+}

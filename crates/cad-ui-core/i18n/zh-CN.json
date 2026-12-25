@@ -984,6 +984,8 @@
   "ribbon.variants": "{name} 选项",
   "ribbon.use_large_buttons_text": "使用大按钮带文字",
   "ribbon.enable_commandmanager": "启用 CommandManager",
+  "ribbon.float_commandmanager": "浮动 CommandManager",
+  "ribbon.dock_commandmanager": "停靠 CommandManager",
   "ribbon.reset_commandmanager": "恢复默认页签设置",
   "ribbon.reset_toolbars_defaults": "恢复默认值",
   "ribbon.customize_commandmanager": "自定义 CommandManager...",

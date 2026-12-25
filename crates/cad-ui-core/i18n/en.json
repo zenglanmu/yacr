@@ -984,6 +984,8 @@
   "ribbon.variants": "{name} options",
   "ribbon.use_large_buttons_text": "Use Large Buttons with Text",
   "ribbon.enable_commandmanager": "Enable CommandManager",
+  "ribbon.float_commandmanager": "Float CommandManager",
+  "ribbon.dock_commandmanager": "Dock CommandManager",
   "ribbon.reset_commandmanager": "Reset Tab Layout to Default",
   "ribbon.reset_toolbars_defaults": "Reset to Defaults",
   "ribbon.customize_commandmanager": "Customize CommandManager...",
