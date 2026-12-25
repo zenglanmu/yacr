@@ -90,6 +90,47 @@
   background: var(--hover);
 }
 
+:root[data-domain="mechanical"] .sw-manager-tabs__row[draggable="true"] {
+  cursor: grab;
+}
+
+:root[data-domain="mechanical"] .sw-manager-tabs__row[draggable="true"]:active,
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-dragging {
+  cursor: grabbing;
+}
+
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-dragging {
+  opacity: .55;
+}
+
+/* The drop indicator sits on the edge the row will land on: above the target
+ * row for a drop in its upper half, below it for the lower half. It is
+ * decorative and never intercepts the pointer. */
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-drop-before,
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-drop-after {
+  position: relative;
+}
+
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-drop-before::before,
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-drop-after::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--focus);
+  pointer-events: none;
+}
+
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-drop-before::before {
+  top: -2px;
+}
+
+:root[data-domain="mechanical"] .sw-manager-tabs__row.is-drop-after::before {
+  bottom: -2px;
+}
+
 :root[data-domain="mechanical"] .sw-manager-tabs__row input[type="checkbox"] {
   flex: 0 0 auto;
   width: 13px;

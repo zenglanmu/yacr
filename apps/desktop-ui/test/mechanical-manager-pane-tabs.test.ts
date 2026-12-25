@@ -565,6 +565,34 @@ test('the dialog lists the four real managers and writes the visibility store', 
   assert.ok(dialog.includes('useSyncExternalStore('));
   assert.ok(dialog.includes('subscribeManagerTabs'));
   assert.ok(dialog.includes('ManagerPaneTabsDialogProps'));
+  assert.match(
+    dialog,
+    /import\s*\{[\s\S]*?\bmoveManagerTab\b[\s\S]*?\}\s*from '\.\/manager-tabs-store\.ts';/,
+    'the dialog reorders through the shared manager tab store',
+  );
+  assert.match(
+    dialog,
+    /import\s*\{[\s\S]*?\bisPrimaryManagerTab\b[\s\S]*?\}\s*from '\.\/manager-tabs\.ts';/,
+    'the dialog validates dragged manager ids',
+  );
+  for (const token of [
+    'draggable',
+    'onDragStart={event => {',
+    'onDragOver={event => {',
+    'onDragLeave={event => {',
+    'onDrop={event => {',
+    'onDragEnd={() => {',
+    "event.dataTransfer.setData('text/plain', tab.id);",
+    'moveManagerTab(',
+    'isPrimaryManagerTab(sourceId)',
+    'is-drop-before',
+    'is-drop-after',
+    'is-dragging',
+    'suppressClickUntil',
+  ]) {
+    assert.ok(dialog.includes(token), `the dialog wiring stays visible: ${token}`);
+  }
+  assert.ok(dialog.includes('data-manager-id={tab.id}'), 'the row keeps its manager identity for drop targets');
   assert.equal(/dimxpert/i.test(stripComments(dialog)), false, 'the dialog fabricates no DimXpertManager row');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'the dialog carries no hard-coded Chinese copy');
   for (const token of [
@@ -637,6 +665,13 @@ test('the dialog stylesheet stays mechanical-scoped and self-contained', async (
     ':focus-visible',
     ':disabled',
     'opacity:',
+    '.sw-manager-tabs__row[draggable="true"]',
+    '.sw-manager-tabs__row.is-dragging',
+    '.sw-manager-tabs__row.is-drop-before::before',
+    '.sw-manager-tabs__row.is-drop-after::before',
+    'cursor: grab;',
+    'cursor: grabbing;',
+    'pointer-events: none;',
     '@media (max-width: 1024px)',
   ]) {
     assert.ok(clean.includes(token), `${token} is present`);

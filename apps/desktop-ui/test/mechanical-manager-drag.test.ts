@@ -529,9 +529,20 @@ test('the tray renders visible primaries in the store order and wires HTML5 drag
   assert.doesNotMatch(component, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the tray carries no raw copy');
 });
 
-test('the manager tab dialog lists rows in the persisted order and adds no drag of its own', async () => {
+test('the manager tab dialog lists rows in the persisted order and wires drag reorder through moveManagerTab', async () => {
   const dialog = await readModule(DIALOG);
   const code = stripComments(dialog);
+  assert.match(
+    code,
+    /import\s*\{[\s\S]*?\bmoveManagerTab\b[\s\S]*?\}\s*from '\.\/manager-tabs-store\.ts';/,
+    'the dialog drives reorder through the shared store transition',
+  );
+  assert.match(
+    code,
+    /import\s*\{[\s\S]*?\bisPrimaryManagerTab\b[\s\S]*?\}\s*from '\.\/manager-tabs\.ts';/,
+    'the dialog validates dragged ids against the real primary managers',
+  );
+  assert.ok(dialog.includes("import './mechanical-manager-pane-tabs.css';"));
   assert.match(
     code,
     /const orderedTabs = snapshot\.order\.flatMap\(id => \{\s*const tab = MECHANICAL_MANAGER_TABS\.find\(candidate => candidate\.id === id\);\s*return tab === undefined \? \[\] : \[tab\];\s*\}\);/,
@@ -544,12 +555,138 @@ test('the manager tab dialog lists rows in the persisted order and adds no drag 
     'checked={visible}',
     'disabled={lastVisible}',
     'onChange={() => { toggleManagerTab(tab.id); }}',
+    'htmlFor={checkboxId}',
+    'const checkboxId = `sw-manager-tab-${tab.id}`;',
   ]) {
     assert.ok(dialog.includes(kept), `the dialog keeps ${kept}`);
   }
-  for (const banned of ['draggable', 'onDragStart', 'onDragOver', 'onDrop', 'moveManagerTab']) {
-    assert.equal(code.includes(banned), false, `the manager dialog does not add drag behavior: ${banned}`);
+  assert.match(code, /const rowClass = \[/, 'each row gets drag state classes');
+  assert.ok(code.includes("'sw-manager-tabs__row'"));
+  assert.match(code, /draggingId === tab\.id \? 'is-dragging' : ''/);
+  assert.match(code, /dropTarget\?\.id === tab\.id/);
+  const rowAt = code.indexOf('{orderedTabs.map(tab => {');
+  const rowBlock = code.slice(rowAt, code.indexOf('</li>', rowAt));
+  for (const token of [
+    'className={rowClass}',
+    'data-manager-id={tab.id}',
+    'draggable',
+    'onClick={event => {',
+    'onDragStart={event => {',
+    'onDragOver={event => {',
+    'onDragLeave={event => {',
+    'onDrop={event => {',
+    'onDragEnd={() => {',
+    "event.dataTransfer.effectAllowed = 'move';",
+    "event.dataTransfer.setData('text/plain', tab.id);",
+    "event.dataTransfer.dropEffect = 'move';",
+    "event.dataTransfer.getData('text/plain')",
+    "const sourceId = transferred !== '' ? transferred : draggingId;",
+    'sourceId !== null',
+    'sourceId !== tab.id',
+    'isPrimaryManagerTab(sourceId)',
+    'if (draggingId === null || draggingId === tab.id) return;',
+    'moveManagerTab(',
+    'dropBeforeId(tab.id, isBeforeMidpoint(event))',
+    'is-drop-before',
+    'is-drop-after',
+    'is-dragging',
+    'suppressClickUntil',
+    'isBeforeMidpoint',
+  ]) {
+    assert.ok(rowBlock.includes(token), `the manager dialog row wires drag reorder: ${token}`);
   }
+  assert.ok(
+    code.includes('snapshot.order[index + 1] ?? null'),
+    'a lower-half drop resolves to the next stored primary or the end',
+  );
+  assert.equal(
+    (code.match(/\bdraggable\b/g) ?? []).length,
+    1,
+    'only the manager rows are drag sources',
+  );
+  assert.match(
+    code,
+    /const isBeforeMidpoint = \(event: DragEvent<HTMLLIElement>\): boolean => \{\s*const rect = event\.currentTarget\.getBoundingClientRect\(\);\s*return event\.clientY < rect\.top \+ rect\.height \/ 2;\s*\};/,
+    'the drop half follows the row midpoint',
+  );
+  assert.equal(
+    code.split('clearDrag();').length - 1,
+    2,
+    'drop and drag end both clear the drag state',
+  );
+  assert.match(code, /setDraggingId\(null\);\s*setDropTarget\(null\);/);
+  assert.match(code, /setDraggingId\(tab\.id\);/);
+  assert.match(code, /suppressClickUntil\.current = Number\.POSITIVE_INFINITY;/);
+  assert.match(code, /suppressClickUntil\.current = Date\.now\(\) \+ 150;/);
+  assert.match(
+    code,
+    /onClick=\{event => \{\s*if \(Date\.now\(\) < suppressClickUntil\.current\) \{\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);\s*\}\s*\}\}/,
+    'a click that trails a drag never toggles a row checkbox',
+  );
+  const dragBlock = rowBlock.slice(rowBlock.indexOf('onDragStart={event => {'));
+  assert.equal(
+    dragBlock.includes('setMechanicalManager'),
+    false,
+    'dialog drag events never switch the active manager',
+  );
+});
+
+test('dialog drop positions use the shared order and keep hidden slots and active intact', () => {
+  const storage = memoryStorage();
+  setManagerTabsStorageForTests(storage);
+  setMechanicalManager('mechanical.display');
+  assert.equal(setManagerTabVisible('mechanical.properties', false), true);
+  assert.deepEqual([...managerTabOrderSnapshot()], IDS, 'hiding keeps the full stored order');
+
+  assert.equal(moveManagerTab('mechanical.display', 'mechanical.tree'), true);
+  assert.deepEqual([...managerTabOrderSnapshot()], [
+    'mechanical.display',
+    'mechanical.tree',
+    'mechanical.properties',
+    'mechanical.configurations',
+  ], 'an upper-half drop moves the source before the target');
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.display', 'dragging never switches the active manager');
+  assert.deepEqual([...managerTabsSnapshot().hidden], ['mechanical.properties'], 'the hidden primary keeps its slot');
+  assert.deepEqual(visibleIds(), [
+    'mechanical.display',
+    'mechanical.tree',
+    'mechanical.configurations',
+  ], 'the visible order follows the full stored order');
+
+  assert.equal(moveManagerTab('mechanical.tree', 'mechanical.configurations'), true);
+  assert.deepEqual([...managerTabOrderSnapshot()], [
+    'mechanical.display',
+    'mechanical.properties',
+    'mechanical.tree',
+    'mechanical.configurations',
+  ], 'a lower-half drop moves before the next row in the full order');
+
+  assert.equal(moveManagerTab('mechanical.tree', null), true);
+  assert.deepEqual([...managerTabOrderSnapshot()], [
+    'mechanical.display',
+    'mechanical.properties',
+    'mechanical.configurations',
+    'mechanical.tree',
+  ], 'a lower-half drop on the last row moves to the end');
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.display', 'every drop leaves the active manager alone');
+
+  const writesBeforeRefusals = storage.writes.length;
+  assert.equal(moveManagerTab('mechanical.mates', 'mechanical.display'), false, 'an unknown source is refused');
+  assert.equal(moveManagerTab('mechanical.tree', 'mechanical.mates'), false, 'an unknown target is refused');
+  assert.equal(moveManagerTab('mechanical.tree', 'mechanical.tree'), false, 'a self drop is refused');
+  assert.equal(moveManagerTab('mechanical.tree', null), false, 'an unchanged drop is refused');
+  assert.equal(storage.writes.length, writesBeforeRefusals, 'refused dialog drops write nothing');
+
+  const payload = JSON.parse(storage.entries.get(MANAGER_PANE_TABS_STORAGE_KEY));
+  assert.equal(payload.version, MANAGER_PANE_TABS_STORAGE_VERSION);
+  assert.deepEqual(payload.hidden, ['mechanical.properties']);
+  assert.deepEqual(payload.order, [
+    'mechanical.display',
+    'mechanical.properties',
+    'mechanical.configurations',
+    'mechanical.tree',
+  ], 'the v2 payload stores the reordered full primary order');
+  assert.equal('active' in payload, false, 'the active manager is never persisted');
 });
 
 test('the drag stylesheet is mechanical-scoped and adds only drag decoration', async () => {
