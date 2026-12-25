@@ -155,7 +155,7 @@ test('Escape, outside presses and keyboard traversal stay with the shared Contex
   );
 });
 
-test('the orientation menu adds no command, IPC, storage or i18n key', async () => {
+test('the orientation menu adds no command, storage or unsanctioned IPC', async () => {
   const model = await readModule(DATA);
   const toolbar = await readModule(TOOLBAR);
   const rows = items(headsupStandardViewMenu(() => true));
@@ -163,11 +163,45 @@ test('the orientation menu adds no command, IPC, storage or i18n key', async () 
   for (const [name, source] of [['headsup-orientation.ts', model], ['HeadsUpToolbar.tsx', toolbar]]) {
     assert.equal(/@tauri-apps/.test(source), false, `${name}: no Tauri import`);
     assert.equal(
-      /\b(localStorage|sessionStorage|indexedDB|fetch|invoke|XMLHttpRequest|WebSocket)\b/.test(source),
+      /\b(localStorage|sessionStorage|indexedDB|fetch|XMLHttpRequest|WebSocket)\b/.test(source),
       false,
-      `${name}: no IPC or storage`,
+      `${name}: no storage or network`,
     );
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, `${name}: no hardcoded CJK`);
+  }
+  // The orientation menu itself adds no IPC. The toolbar's one sanctioned
+  // host read is the existing display read (`readDisplay` / `DISPLAY_COMMAND`
+  // inside display.ts); everything else stays banned.
+  assert.equal(
+    /\b(localStorage|sessionStorage|indexedDB|fetch|invoke|XMLHttpRequest|WebSocket)\b/.test(model),
+    false,
+    'headsup-orientation.ts: no IPC or storage',
+  );
+  const invokeImport = "import { invoke } from '../../host/invoke.ts';";
+  assert.ok(toolbar.includes(invokeImport), 'the toolbar passes the one shared invoke');
+  assert.ok(
+    toolbar.includes("import { readDisplay } from '../concept/display.ts';"),
+    'the toolbar reuses the existing display read',
+  );
+  assert.equal(
+    toolbar.split('readDisplay(invoke)').length - 1,
+    1,
+    'exactly one sanctioned display read',
+  );
+  const withoutSanctionedRead = toolbar
+    .replace(invokeImport, '')
+    .replace('readDisplay(invoke)', '');
+  assert.equal(/\binvoke\b/.test(withoutSanctionedRead), false, 'the toolbar has no other invoke call');
+  assert.equal(toolbar.includes('invoke('), false, 'the toolbar invokes no other IPC command directly');
+  for (const banned of [
+    "'cad_display'",
+    '"cad_display"',
+    "'cad_command'",
+    '"cad_command"',
+    'queueCadCommand',
+    'submitCommand',
+  ]) {
+    assert.equal(toolbar.includes(banned), false, `the toolbar must not add ${banned}`);
   }
   assert.equal(/\b(window|document)\b/.test(model), false, 'menu model is DOM-free');
   assert.equal(/runCommand/.test(model), false, 'menu model has no command dispatch');
