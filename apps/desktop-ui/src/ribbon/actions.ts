@@ -87,6 +87,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   simplifiedInterface: 'simplifiedInterface',
   /**
+   * Opens the mechanical View Orientation dialog: a chrome-local modal that
+   * lists the seven real standard views and dispatches each click through
+   * `shell.runStandardView(view)`. Like the other mechanical View toggles this
+   * is a shell action with no router command and no host payload.
+   */
+  viewOrientation: 'viewOrientation',
+  /**
    * Opens the mechanical DisplayManager on its Scenes page: the heads-up
    * toolbar's Scenes entry. Chrome-local session state like the tray toggle:
    * the action shows the left tray, selects the DisplayManager and its `scenes`

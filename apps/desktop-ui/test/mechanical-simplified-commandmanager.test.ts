@@ -214,7 +214,7 @@ test('the reference names reuse existing labels and the Help Center adds only th
     'draw.kind.sketch is an existing catalog key, not an added normal-ribbon row',
   );
 
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 154, 'the Help Center adds only the real SKETCH row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 155, 'the Help Center adds only the real SKETCH row');
   const sketchHelp = MECHANICAL_HELP_ENTRIES.find(
     entry => entry.kind === 'command' && entry.command === 'SKETCH',
   );

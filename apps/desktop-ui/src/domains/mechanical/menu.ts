@@ -56,7 +56,15 @@ const VIEW_DISPLAY = panel('mechanical.menu.view_display', 'mechanical.panel.vie
   { id: 'mechanical.menu.simplified_interface', labelKey: 'mechanical.menu.simplified_interface', icon: 'view', action: SHELL_ACTIONS.simplifiedInterface },
 ]);
 
-const VIEW_STANDARD = panel('mechanical.menu.view_standard', 'mechanical.panel.view_standard', standardViewItems());
+const VIEW_STANDARD = panel('mechanical.menu.view_standard', 'mechanical.panel.view_standard', [
+  ...standardViewItems(),
+  {
+    id: 'mechanical.menu.view_orientation',
+    labelKey: 'mechanical.item.view_orientation',
+    icon: 'view',
+    action: SHELL_ACTIONS.viewOrientation,
+  },
+]);
 
 const VIEW_ZOOM = panel('mechanical.menu.view_zoom', 'mechanical.section.navigate', [
   { id: 'mechanical.menu.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },

@@ -63,6 +63,7 @@ import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.t
 import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';
 import { MechanicalTaskPane } from '../domains/mechanical/MechanicalTaskPane.tsx';
 import { MechanicalHelpCenter } from '../domains/mechanical/MechanicalHelpCenter.tsx';
+import { ViewOrientationDialog } from '../domains/mechanical/ViewOrientationDialog.tsx';
 import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { SelectionCycleList } from './SelectionCycleList.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
@@ -336,6 +337,12 @@ export function Workspace() {
           the desktop layout, a non-viewer carrier and the session open flag,
           so it takes no layout space and never changes the partition. */}
       <MechanicalHelpCenter />
+      {/* The mechanical View Orientation dialog: one portal-mounted modal for
+          the whole tree. The component gates itself on the rendered mechanical
+          profile, the desktop layout, a non-viewer carrier and a visible
+          document, so it takes no layout space and never changes the
+          partition. */}
+      <ViewOrientationDialog />
       {slotsDesktop && !viewer && !showStart && renderedDomainId === 'concept'
         ? <ConceptDockedTrays side="right" /> : null}
       {slotsDesktop && !viewer && !showStart && traySide === 'right' && !conceptTrayFloating

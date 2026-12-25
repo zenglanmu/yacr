@@ -5453,6 +5453,7 @@
   "mechanical.item.explode.hint": "Select one or more assembly components (INSERT block references), set explodeDistance, then run: each component moves by that distance along the direction from the selection centroid to its insertion point; coincident points fall back to +X/+Y in selection order. Only the INSERT transforms change, in one transaction / one undo step, with no new table.",
   "mechanical.item.model_view": "Model View",
   "mechanical.item.projected_view": "Projected View",
+  "mechanical.item.view_orientation": "View Orientation…",
   "mechanical.item.standard_3_view": "Standard 3 View",
   "mechanical.item.standard_3_view.hint": "Write top, front and right view copies on the VIEW_TOP/VIEW_FRONT/VIEW_RIGHT layers with a fixed non-overlapping layout, and add three paper viewports; the copies do not update with the model, and one projected view set is allowed per sheet.",
   "mechanical.item.sweep": "Sweep",

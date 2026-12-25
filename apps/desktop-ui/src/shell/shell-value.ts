@@ -13,6 +13,7 @@ import { toggleCommandManager } from '../domains/ui/ribbon-display-store.ts';
 import { toggleCollapsed } from '../domains/mechanical/taskpane-ui-store.ts';
 import { toggleHeadsUpVisible } from '../domains/mechanical/headsup-visible-store.ts';
 import { toggleSimplifiedInterface } from '../domains/mechanical/simplified-interface-store.ts';
+import { toggleViewOrientation } from '../domains/mechanical/view-orientation-store.ts';
 import { setTrayHidden } from '../domains/store.ts';
 import { setMechanicalManager } from '../domains/mechanical/manager-store.ts';
 import { setDisplayManagerTab } from '../domains/mechanical/display-manager-store.ts';
@@ -354,6 +355,9 @@ export function buildShellValue({
       // chrome-local preference the heads-up toolbar and status bar read; no
       // CAD command is sent.
       else if (action === 'simplifiedInterface') toggleSimplifiedInterface();
+      // The mechanical View menu's View Orientation row opens the chrome-local
+      // dialog; the dialog itself dispatches the real standard views.
+      else if (action === 'viewOrientation') toggleViewOrientation();
       // Dialogs are in-DOM overlays (ADR 0021 D1/D2). The host still owns the
       // modal gate and admission; `existing: true` means the same dialog is
       // already open, so there is nothing to do here and it is never a failure.

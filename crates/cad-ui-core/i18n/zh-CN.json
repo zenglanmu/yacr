@@ -5453,6 +5453,7 @@
   "mechanical.item.explode.hint": "选中一个或多个装配体组件（INSERT 块引用），设置 explodeDistance 后执行：每个组件沿“选择集插入点质心 → 自身插入点”方向移动该距离；重合插入点按选择顺序回退到 +X/+Y。只改写 INSERT transform，一条事务/一步撤销，不新增表。",
   "mechanical.item.model_view": "模型视图",
   "mechanical.item.projected_view": "投影视图",
+  "mechanical.item.view_orientation": "视图定向…",
   "mechanical.item.standard_3_view": "标准三视图",
   "mechanical.item.standard_3_view.hint": "在当前图纸按固定布局写入顶视图、前视图与右视图副本（VIEW_TOP/VIEW_FRONT/VIEW_RIGHT 三个图层），并增加三个 paper viewport；副本不随模型更新，每张图纸最多一组投影视图。",
   "mechanical.item.sweep": "扫掠",
