@@ -268,7 +268,9 @@ fn component_pattern_circular_quarter_turn_rotates_copies_in_world_space() {
     select(&mut session, &[5]);
     let source_before = insert_parts(&app, 5);
     let before_rev = revision(&app);
-    let outcome = pattern_circular(&mut app, &mut session, 4, 90.0, pattern_origin())
+    // A full 360-degree sweep with four instances gives quarter-turn (90-degree)
+    // copies at 90, 180 and 270 degrees.
+    let outcome = pattern_circular(&mut app, &mut session, 4, 360.0, pattern_origin())
         .expect("the circular pattern commits");
 
     assert_eq!(outcome.objects.len(), 3, "count 4 means three copies");
@@ -284,7 +286,7 @@ fn component_pattern_circular_quarter_turn_rotates_copies_in_world_space() {
     let rotate = |degrees: f64| {
         Transform3::rotation_axis(WorldAxis::Z, degrees.to_radians(), pattern_origin())
     };
-    for (index, degrees) in [90.0, 180.0, 270.0].into_iter().enumerate() {
+    for (index, degrees) in [90.0_f64, 180.0, 270.0].into_iter().enumerate() {
         let (block, transform, attributes) = insert_parts(&app, outcome.objects[index].0);
         assert_eq!(block, BlockId(10));
         assert_eq!(attributes, source_before.2, "the attributes are copied");
@@ -337,7 +339,7 @@ fn component_pattern_circular_full_turn_spaces_copies_by_count() {
         .expect("the full turn commits");
     assert_eq!(outcome.objects.len(), 3);
     // 360 / count = 90 degrees; the copies are at 90, 180 and 270 (not 120/240).
-    for (index, degrees) in [90.0, 180.0, 270.0].into_iter().enumerate() {
+    for (index, degrees) in [90.0_f64, 180.0, 270.0].into_iter().enumerate() {
         let (_, transform, _) = insert_parts(&app, outcome.objects[index].0);
         let rotate =
             Transform3::rotation_axis(WorldAxis::Z, degrees.to_radians(), pattern_origin());
@@ -368,7 +370,7 @@ fn component_pattern_circular_partial_sweep_spaces_copies_by_count_minus_one() {
         .expect("the partial sweep commits");
     assert_eq!(outcome.objects.len(), 2);
     // 180 / (count - 1) = 90 degrees: the copies are at 90 and 180.
-    for (index, degrees) in [90.0, 180.0].into_iter().enumerate() {
+    for (index, degrees) in [90.0_f64, 180.0].into_iter().enumerate() {
         let (_, transform, _) = insert_parts(&app, outcome.objects[index].0);
         let rotate =
             Transform3::rotation_axis(WorldAxis::Z, degrees.to_radians(), pattern_origin());

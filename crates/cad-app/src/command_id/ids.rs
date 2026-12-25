@@ -551,13 +551,9 @@ pub enum CommandId {
     /// `INSERT` to the named block, preserving each transform and attribute set.
     /// One transaction / one undo step; see `crate::app_assembly::replace_component`.
     ReplaceComponent,
-    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or
-    /// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`
-    /// (Work-only): linear or circular copies of the selected model-space
-    /// INSERT components.
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or `CIRCULAR <count> <angle_deg> <cx> <cy> <cz>` (Work-only): linear or circular copies of the selected model-space INSERT components.
     ComponentPattern,
-    /// `MATE` (Work-only): one assembly mate between two component INSERTs or
-    /// two body sub-elements; `CONCENTRIC` takes two cylindrical B-rep faces.
+    /// `MATE` (Work-only): one assembly mate between two component INSERTs or two body sub-elements; `CONCENTRIC` takes two cylindrical B-rep faces.
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
     DelMate,

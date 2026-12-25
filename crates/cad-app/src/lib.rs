@@ -544,6 +544,7 @@ mod design_center_insert;
 mod design_center_redefine;
 
 mod app_assembly;
+mod app_assembly_pattern;
 mod app_drawing_bom;
 mod app_drawing_bom_columns;
 mod app_drawing_bom_derived;
