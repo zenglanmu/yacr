@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
+import { MECHANICAL_MANAGER_TABS } from '../src/domains/mechanical/manager-tabs.ts';
 
 const TREE = 'domains/mechanical/MechanicalTree.tsx';
 const TOOLBARS = 'domains/mechanical/MechanicalTreeToolbars.tsx';
@@ -127,35 +128,62 @@ test('all seven numeric feature and weldment strips remain complete', async () =
 
 test('the manager strip keeps four primary tabs and puts secondary managers in More', async () => {
   const tray = await readModule(TRAY);
+  const tabs = MECHANICAL_MANAGER_TABS;
 
-  for (const id of PRIMARY) {
-    assert.match(managerLine(tray, id), /group: 'primary' as const/, `${id} is a primary manager`);
-  }
-  assert.match(
-    managerLine(tray, 'mechanical.display'),
-    /labelKey: 'mechanical\.manager\.display'/,
-    'the DisplayManager tab carries the new manager label',
+  assert.deepEqual(tabs.map(tab => tab.id), PRIMARY, 'the four primary managers keep strip order');
+  assert.deepEqual(
+    tabs.map(tab => tab.labelKey),
+    [
+      'mechanical.manager.feature',
+      'mechanical.manager.property',
+      'mechanical.manager.configuration',
+      'mechanical.manager.display',
+    ],
+    'the tabs reuse the existing manager labels',
+  );
+  assert.deepEqual(
+    tabs.map(tab => tab.icon),
+    ['view', 'properties', 'layers', 'palette'],
+    'the tabs keep the view/properties/layers/palette glyphs',
+  );
+  assert.equal(
+    tabs.some(tab => /dimxpert/i.test(tab.id) || /dimxpert/i.test(tab.labelKey)),
+    false,
+    'no DimXpertManager row is fabricated',
+  );
+  assert.equal(
+    tabs.some(tab => tab.id === 'mechanical.appearance'),
+    false,
+    'the old appearance manager id is gone',
   );
   assert.match(
-    managerLine(tray, 'mechanical.display'),
-    /icon: 'palette' as const/,
-    'the DisplayManager tab keeps the appearance glyph',
+    tray,
+    /import\s*\{[\s\S]*?\bvisibleManagerTabs\b[\s\S]*?\}\s*from '\.\.\/mechanical\/manager-tabs\.ts';/,
+    'the tray renders the primary managers from the shared tab data',
   );
-  assert.equal(tray.includes("id: 'mechanical.appearance'"), false, 'the old appearance manager id is gone');
+  assert.match(
+    tray,
+    /const primaryManagers = visibleManagerTabs\(hiddenManagerTabs\)\.map\(tab => \(\{/,
+    'the primary strip is filtered by the session visibility store',
+  );
+  assert.match(tray, /const secondaryManagers = \[/, 'secondary managers stay tray-local');
   for (const id of SECONDARY) {
     assert.match(managerLine(tray, id), /group: 'secondary' as const/, `${id} is a secondary manager`);
   }
-  for (const id of [...PRIMARY, ...SECONDARY]) {
+  for (const id of SECONDARY) {
     assert.ok(tray.includes(`id: '${id}'`), `${id} is still reachable`);
   }
 
-  assert.match(tray, /if \(entry\.group === 'primary'\) return true;/, 'primary managers are never filtered out');
   assert.match(tray, /if \(entry\.id === '__drawing'\) return drawingPanels\.length > 0;/);
   assert.match(tray, /\{secondaryManagers\.length > 0 \? \(/, 'More only renders when a secondary manager exists');
   assert.match(tray, /<Icon name="more" size=\{14\} \/>/);
   assert.match(tray, /aria-haspopup="menu"/);
   assert.match(tray, /aria-expanded=\{moreOpen\}/);
-  assert.match(tray, /onClick=\{\(\) => setMoreOpen\(open => !open\)\}/);
+  assert.match(
+    tray,
+    /onClick=\{\(\) => \{\s*setTabMenu\(null\);\s*setMoreOpen\(open => !open\);\s*\}\}/,
+    'opening More closes the manager-tab shortcut menu',
+  );
 
   assert.match(
     tray,

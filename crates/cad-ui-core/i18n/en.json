@@ -5317,6 +5317,8 @@
   "mechanical.manager.appearance": "Appearances",
   "mechanical.manager.display": "DisplayManager",
   "mechanical.manager.more": "More managers",
+  "mechanical.manager.customize": "Customize…",
+  "mechanical.manager.customize_tabs": "Customize Manager Pane Tabs",
   "mechanical.manager.instructor": "Instructor",
   "mechanical.tray.resize": "Resize manager",
   "mechanical.headsup.label": "View toolbar",

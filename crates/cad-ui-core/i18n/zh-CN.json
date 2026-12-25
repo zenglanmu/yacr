@@ -5317,6 +5317,8 @@
   "mechanical.manager.appearance": "外观",
   "mechanical.manager.display": "显示管理器",
   "mechanical.manager.more": "更多管理器",
+  "mechanical.manager.customize": "自定义…",
+  "mechanical.manager.customize_tabs": "自定义管理器窗格选项卡",
   "mechanical.manager.instructor": "操作提示",
   "mechanical.tray.resize": "调整管理器宽度",
   "mechanical.headsup.label": "视图工具栏",

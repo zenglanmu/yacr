@@ -18,8 +18,10 @@
 //   * Instructor names the active tool and its real next step;
 //   * `pending` names the missing panel instead of drawing an empty one.
 import React, { useEffect, useRef, useSyncExternalStore, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
+import { ContextMenu } from '../../components/ContextMenu.tsx';
 import {
   clearFocusedTrayPanel,
   currentDomain,
@@ -46,6 +48,16 @@ import {
   setMechanicalManager,
   subscribeMechanicalManager,
 } from '../mechanical/manager-store.ts';
+import {
+  MECHANICAL_MANAGER_CUSTOMIZE_ITEM_ID,
+  managerTabContextMenu,
+  visibleManagerTabs,
+} from '../mechanical/manager-tabs.ts';
+import {
+  managerTabsSnapshot,
+  subscribeManagerTabs,
+} from '../mechanical/manager-tabs-store.ts';
+import { ManagerPaneTabsDialog } from '../mechanical/ManagerPaneTabsDialog.tsx';
 import {
   featureEditForDocument,
   subscribeFeatureEdit,
@@ -131,6 +143,13 @@ export function DomainTray({ side }: DomainTrayProps) {
     () => mechanicalManagerSnapshot().active,
     () => mechanicalManagerSnapshot().active,
   );
+  // The four primary managers are filtered by the session Customize Manager
+  // Pane Tabs visibility store; the data itself lives in `manager-tabs.ts`.
+  const hiddenManagerTabs = useSyncExternalStore(
+    subscribeManagerTabs,
+    () => managerTabsSnapshot().hidden,
+    () => managerTabsSnapshot().hidden,
+  );
   // While a real host tool runs, the mechanical left manager follows it: the
   // active tool shows the PropertyManager, and the previous manager comes back
   // after the tool ends unless the user chose another manager or a live feature
@@ -159,6 +178,18 @@ export function DomainTray({ side }: DomainTrayProps) {
     }
   }, [domain, side, activeTool, manager, featureEditActive]);
   const [moreOpen, setMoreOpen] = useState(false);
+  // Manager-tab shortcut menu and its Customize dialog are transient local
+  // chrome: only one shortcut menu is live at a time, and opening the dialog
+  // dismisses the menu. The trigger ref restores focus when the menu closes
+  // through Escape/Tab.
+  const [tabMenu, setTabMenu] = useState<{ x: number; y: number } | null>(null);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const managerMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (domain === 'mechanical' && side === 'left') return;
+    setTabMenu(null);
+    setCustomizeOpen(false);
+  }, [domain, side]);
   // The mechanical left manager is resizable on its right edge. The width is
   // chrome-local state for this mount (never stored, never sent to the host,
   // never written to the document); a remount returns to the default 286px.
@@ -243,20 +274,20 @@ export function DomainTray({ side }: DomainTrayProps) {
     // The drawing surface contributes several panels; they share one tab so the
     // manager strip stays readable.
     const drawingPanels = layout.tray.filter(panel => panel.id.startsWith('drawing.'));
-    const managerEntries = [
-      { id: 'mechanical.tree', labelKey: 'mechanical.manager.feature', icon: 'view' as const, group: 'primary' as const },
-      { id: 'mechanical.properties', labelKey: 'mechanical.manager.property', icon: 'properties' as const, group: 'primary' as const },
-      { id: 'mechanical.configurations', labelKey: 'mechanical.manager.configuration', icon: 'layers' as const, group: 'primary' as const },
-      { id: 'mechanical.display', labelKey: 'mechanical.manager.display', icon: 'palette' as const, group: 'primary' as const },
+    const primaryManagers = visibleManagerTabs(hiddenManagerTabs).map(tab => ({
+      id: tab.id,
+      labelKey: tab.labelKey,
+      icon: tab.icon,
+      group: 'primary' as const,
+    }));
+    const secondaryManagers = [
       { id: 'mechanical.mates', labelKey: 'assembly.panel.mates', icon: 'align' as const, group: 'secondary' as const },
       { id: '__drawing', labelKey: 'drawing.panel.sheets', icon: 'drawing' as const, group: 'secondary' as const },
     ].filter(entry => {
-      if (entry.group === 'primary') return true;
       if (entry.id === '__drawing') return drawingPanels.length > 0;
       return layout.tray?.some(panel => panel.id === entry.id);
     });
-    const primaryManagers = managerEntries.filter(entry => entry.group === 'primary');
-    const secondaryManagers = managerEntries.filter(entry => entry.group === 'secondary');
+    const managerEntries = [...primaryManagers, ...secondaryManagers];
     const activeId = managerEntries.some(entry => entry.id === manager) ? manager : primaryManagers[0]?.id;
     const activeSecondary = secondaryManagers.find(entry => entry.id === activeId);
     const drawingTab = activeId === '__drawing';
@@ -282,6 +313,12 @@ export function DomainTray({ side }: DomainTrayProps) {
                 className={['sw-tray__tab', entry.id === activeId ? 'is-active' : ''].filter(Boolean).join(' ')}
                 title={t(entry.labelKey)}
                 onClick={() => setMechanicalManager(entry.id)}
+                onContextMenu={event => {
+                  event.preventDefault();
+                  managerMenuTriggerRef.current = event.currentTarget;
+                  setMoreOpen(false);
+                  setTabMenu({ x: event.clientX, y: event.clientY });
+                }}
               >
                 <Icon name={entry.icon} size={14} />
               </button>
@@ -309,7 +346,10 @@ export function DomainTray({ side }: DomainTrayProps) {
                   aria-expanded={moreOpen}
                   aria-label={t('mechanical.manager.more')}
                   title={t('mechanical.manager.more')}
-                  onClick={() => setMoreOpen(open => !open)}
+                  onClick={() => {
+                    setTabMenu(null);
+                    setMoreOpen(open => !open);
+                  }}
                 >
                   <Icon name="more" size={14} />
                 </button>
@@ -383,6 +423,32 @@ export function DomainTray({ side }: DomainTrayProps) {
           onLostPointerCapture={() => { resizeDrag.current = null; }}
           onKeyDown={keyTrayResize}
         />
+        {tabMenu === null || typeof document === 'undefined'
+          ? null
+          : createPortal(
+            <ContextMenu
+              menu={managerTabContextMenu()}
+              anchor={tabMenu}
+              onRun={item => {
+                if (item.id !== MECHANICAL_MANAGER_CUSTOMIZE_ITEM_ID) return;
+                setTabMenu(null);
+                const trigger = managerMenuTriggerRef.current;
+                if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+                setCustomizeOpen(true);
+              }}
+              onDismiss={options => {
+                setTabMenu(null);
+                if (options?.restoreFocus) {
+                  const trigger = managerMenuTriggerRef.current;
+                  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+                }
+              }}
+            />,
+            document.body,
+          )}
+        {customizeOpen ? (
+          <ManagerPaneTabsDialog onClose={() => setCustomizeOpen(false)} />
+        ) : null}
       </>
     );
   }

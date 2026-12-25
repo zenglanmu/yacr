@@ -238,15 +238,17 @@ test('the filter stylesheet is mechanical-scoped and imported by the tree', asyn
 
 test('the existing manager tabs and command entrypoints remain reachable', async () => {
   const traySource = await readModule('domains/ui/DomainTray.tsx');
+  const managerTabs = await readModule('domains/mechanical/manager-tabs.ts');
   for (const id of [
     'mechanical.tree',
     'mechanical.properties',
     'mechanical.configurations',
-    'mechanical.mates',
-    '__drawing',
     'mechanical.display',
   ]) {
-    assert.ok(traySource.includes(`id: '${id}'`), `the ${id} manager tab is still present`);
+    assert.ok(managerTabs.includes(`id: '${id}'`), `the ${id} manager tab is still present in the shared data`);
+  }
+  for (const id of ['mechanical.mates', '__drawing']) {
+    assert.ok(traySource.includes(`id: '${id}'`), `the ${id} secondary manager tab is still present`);
   }
 });
 

@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
+import { MECHANICAL_MANAGER_TABS } from '../src/domains/mechanical/manager-tabs.ts';
 import {
   DISPLAY_MANAGER_DEFAULT_TAB,
   DISPLAY_MANAGER_TABS,
@@ -166,12 +167,21 @@ test('the manager strip, slot union and tray dispatcher route mechanicalDisplay'
   assert.match(slots, /\| 'mechanicalDisplay'/);
   assert.match(body, /import \{ MechanicalDisplayManager \} from '\.\.\/mechanical\/MechanicalDisplayManager\.tsx';/);
   assert.match(body, /case 'mechanicalDisplay': return <MechanicalDisplayManager \/>;/);
+  const displayTab = MECHANICAL_MANAGER_TABS.find(tab => tab.id === 'mechanical.display');
+  assert.ok(displayTab, 'the DisplayManager is one of the real primary manager tabs');
+  assert.equal(displayTab.labelKey, 'mechanical.manager.display');
+  assert.equal(displayTab.icon, 'palette');
   assert.match(
     domainTray,
-    /\{ id: 'mechanical\.display', labelKey: 'mechanical\.manager\.display', icon: 'palette' as const, group: 'primary' as const \}/,
+    /visibleManagerTabs\(hiddenManagerTabs\)/,
+    'the strip renders the primary managers from the shared tab data',
   );
   assert.doesNotMatch(domainTray, /id: 'mechanical\.appearance'/, 'the old manager tab id is gone');
-  assert.match(domainTray, /if \(entry\.group === 'primary'\) return true;/);
+  assert.equal(
+    MECHANICAL_MANAGER_TABS.some(tab => tab.id === 'mechanical.appearance'),
+    false,
+    'the old appearance manager id is gone from the tab data too',
+  );
   assert.match(domainTray, /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/);
 });
 

@@ -14,6 +14,7 @@ import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
 import { headsupViewSettingsMenu } from '../src/domains/mechanical/headsup-view-settings.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
+import { MECHANICAL_MANAGER_TABS } from '../src/domains/mechanical/manager-tabs.ts';
 import {
   MECHANICAL_TREE_COMMAND,
   bodyKindKey,
@@ -216,6 +217,24 @@ test('the tray carries the FeatureManager, PropertyManager and the honest pendin
   for (const panel of MECHANICAL_TRAY.filter(entry => entry.kind === 'pending')) {
     assert.ok(panel.pendingKey, `${panel.id} needs its own sentence`);
   }
+});
+
+test('the manager pane tabs match the four real primary mechanical tray panels', () => {
+  assert.deepEqual(
+    MECHANICAL_MANAGER_TABS.map(tab => tab.id),
+    ['mechanical.tree', 'mechanical.properties', 'mechanical.configurations', 'mechanical.display'],
+    'the Manager Pane lists the four real primary managers in strip order',
+  );
+  for (const tab of MECHANICAL_MANAGER_TABS) {
+    const panel = MECHANICAL_TRAY.find(entry => entry.id === tab.id);
+    assert.ok(panel, `${tab.id} is a real registered mechanical tray panel`);
+    assert.equal(panel.kind === 'pending', false, `${tab.id} is not a placeholder panel`);
+  }
+  assert.equal(
+    MECHANICAL_MANAGER_TABS.some(tab => /dimxpert/i.test(tab.id) || /dimxpert/i.test(tab.labelKey)),
+    false,
+    'there is no fabricated DimXpertManager tab',
+  );
 });
 
 test('every item is either exactly one dispatch token or an explicit pending sentence', () => {
