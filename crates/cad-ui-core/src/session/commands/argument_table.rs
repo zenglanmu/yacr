@@ -3,7 +3,8 @@
 
 use super::*;
 
-/// `MATE COINCIDENT|PARALLEL|DISTANCE <v>|ANGLE <deg>`: the typed assembly mate.
+/// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|DISTANCE <v>|ANGLE <deg>`:
+/// the typed assembly mate.
 pub const MATE_SELECTOR: &str = "MATE";
 /// `INSERTCOMPONENT [<name>] <x> <y>`: the typed component placement.
 pub const INSERTCOMPONENT_SELECTOR: &str = "INSERTCOMPONENT";

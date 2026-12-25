@@ -4,9 +4,8 @@
 // (`kind: "mate"`); this panel only lists them, selects their components through
 // the shared selection seam and deletes them through the shared DELMATE command.
 //
-// The mate-type rows come from `mate-types.ts`: exactly the four kinds this
-// build implements. Perpendicular/tangent/concentric/lock are stated as pending
-// text, never as buttons.
+// The mate-type rows come from `mate-types.ts`: exactly the seven kinds this
+// build implements. Tangent is stated as pending text, never as a button.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';

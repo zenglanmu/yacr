@@ -38,6 +38,12 @@ pub enum MateKind {
     /// world Z in `(-180, 180]`). Whole components only: a face/edge
     /// lock-rotation is refused by name (`assembly.mate.lockrotation_origin_only`).
     LockRotation,
+    /// Aligns the axes of two cylindrical B-rep faces: the second axis is made
+    /// collinear with the first (direction same, or reversed when the row is
+    /// flipped) while sliding along the axis stays free. Carries no scalar and
+    /// needs two `brep:face:` sub-elements; component-origin or planar/edge
+    /// references are refused by name (`assembly.mate.concentric_reference`).
+    Concentric,
 }
 
 impl MateKind {
@@ -50,6 +56,7 @@ impl MateKind {
             Self::Perpendicular => "perpendicular",
             Self::Lock => "lock",
             Self::LockRotation => "lock_rotation",
+            Self::Concentric => "concentric",
         }
     }
 }
@@ -71,13 +78,14 @@ pub struct MateRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
-    /// `mesh:edge:<bits>`) for a face/edge mate. Absent/empty = component-origin
-    /// mate; otherwise exactly two non-empty keys.
+    /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical face is accepted
+    /// only by a concentric mate). Absent/empty = component-origin mate;
+    /// otherwise exactly two non-empty keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
-    /// `parallel`) is aligned in its reversed orientation. Absent = `false`
-    /// so a pre-77 row keeps its old meaning.
+    /// `parallel`, cylindrical-face `concentric`) is aligned in its reversed
+    /// orientation. Absent = `false` so a pre-77 row keeps its old meaning.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flipped: bool,
 }
@@ -250,6 +258,7 @@ mod tests {
         assert_eq!(MateKind::Perpendicular.token(), "perpendicular");
         assert_eq!(MateKind::Lock.token(), "lock");
         assert_eq!(MateKind::LockRotation.token(), "lock_rotation");
+        assert_eq!(MateKind::Concentric.token(), "concentric");
     }
 
     #[test]
@@ -419,5 +428,49 @@ mod tests {
         sub.sub_elements = Vec::new();
         let error = MateTable::from_rows(vec![sub]).expect_err("angle range");
         assert!(error.contains("assembly.mate.value"), "{error}");
+    }
+
+    #[test]
+    fn concentric_token_and_row_round_trip_with_and_without_flip() {
+        for flipped in [false, true] {
+            let row = MateRow {
+                kind: MateKind::Concentric,
+                components: vec![7, 8],
+                value: None,
+                sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/1".into())],
+                flipped,
+            };
+            let table = MateTable::from_rows(vec![row]).expect("concentric row");
+            let json = table.to_json();
+            assert_eq!(json[0]["kind"], "concentric");
+            assert_eq!(json[0]["kind"], MateKind::Concentric.token());
+            assert!(
+                json[0].get("value").is_none(),
+                "a concentric mate carries no scalar"
+            );
+            if flipped {
+                assert_eq!(json[0]["flipped"], serde_json::json!(true));
+            } else {
+                assert!(json[0].get("flipped").is_none(), "false flags are omitted");
+            }
+            assert_eq!(MateTable::from_json(&json).expect("decode"), table);
+        }
+    }
+
+    #[test]
+    fn concentric_rejects_a_scalar_and_an_old_row_keeps_its_defaults() {
+        let error = MateTable::from_rows(vec![row(MateKind::Concentric, Some(1.0))])
+            .expect_err("concentric takes no value");
+        assert!(error.contains("assembly.mate.value"), "{error}");
+        assert!(MateTable::from_rows(vec![row(MateKind::Concentric, None)]).is_ok());
+
+        let legacy = serde_json::json!({
+            "kind": "concentric",
+            "components": [3, 4],
+        });
+        let decoded = MateTable::from_json(&[legacy]).expect("legacy concentric row");
+        assert_eq!(decoded.rows()[0].kind, MateKind::Concentric);
+        assert_eq!(decoded.rows()[0].value, None);
+        assert!(!decoded.rows()[0].flipped);
     }
 }

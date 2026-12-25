@@ -2,12 +2,13 @@
 use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_MULTILINE, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
-    FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT,
-    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
-    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_DIM_STYLE_A1,
+    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_FIELDS,
+    FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PLOT_DEVICE_STYLE,
+    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
+    FORMAT_MINOR_XREF_PATH_TYPE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -230,6 +231,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // them would silently accept a document no reader of that minor could have
     // produced, and dropping them would lose the stored layer settings. Refuse
     // instead (ADR-0037 D11/D13).
+    // A lower-minor archive whose mates table carries the `concentric` kind
+    // came from a writer that did not model it: keeping it would accept a
+    // document no reader of that minor could have produced, and dropping it
+    // would lose the aligned cylindrical axes. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_CONCENTRIC_MATE && snapshot.has_mate_concentric() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a mate row uses the `concentric` kind \
+                 that only minor {FORMAT_MINOR_CONCENTRIC_MATE} models; refusing rather than \
+                 silently keeping or dropping the aligned cylindrical axes",
+                manifest.format.minor
+            ),
+        ));
+    }
     // A lower-minor archive whose mates table carries a `flipped` flag or the
     // `lock_rotation` kind came from a writer that did not model them: keeping
     // them would accept a document no reader of that minor could have produced,

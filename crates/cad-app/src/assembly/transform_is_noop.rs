@@ -200,6 +200,10 @@ pub(crate) fn solved_mate_entities(
                     }
                     // A lock records the relation; it never moves a component.
                     MateKind::Lock => continue,
+                    // A concentric mate needs two cylindrical face references;
+                    // `apply_mate` refuses an origin selection, so the origin
+                    // branch does not guess a placement for it.
+                    MateKind::Concentric => continue,
                 }
             };
             if transform_is_noop(&delta) {

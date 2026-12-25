@@ -1,9 +1,10 @@
-//! Tier predicate for the persisted mate alignment and lock-rotation fields
-//! (`.ymodel` minor 77).
+//! Tier predicates for the persisted mate alignment, lock-rotation and
+//! concentric fields (`.ymodel` minors 77 and 78).
 //!
 //! Kept in its own module so the large table codec files stay inside the
-//! code-size gate. The predicate answers the one question the store needs: does
-//! any `Mates` row carry `flipped == true` or the `lock_rotation` kind?
+//! code-size gate. The predicates answer the questions the store needs: does
+//! any `Mates` row carry `flipped == true` or the `lock_rotation` kind (77), or
+//! the `concentric` kind (78)?
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -22,6 +23,21 @@ impl DocumentSnapshot {
             rows.iter().any(|row| {
                 row.get("flipped").and_then(serde_json::Value::as_bool) == Some(true)
                     || row.get("kind").and_then(serde_json::Value::as_str) == Some("lock_rotation")
+            })
+        })
+    }
+
+    /// Whether any `tables/mates.json` row uses the `concentric` mate kind.
+    ///
+    /// The writer omits `value` for a concentric row and stores only the two
+    /// cylindrical face keys and the optional `flipped` flag, so the kind token
+    /// itself is the minor-78 evidence. A pre-78 reader refuses the unknown
+    /// kind (and the read gate refuses a lower-minor archive that carries it)
+    /// instead of silently dropping the concentric relation.
+    pub fn has_mate_concentric(&self) -> bool {
+        self.tables.get(TableKind::Mates).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("kind").and_then(serde_json::Value::as_str) == Some("concentric")
             })
         })
     }

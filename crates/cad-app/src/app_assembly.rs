@@ -490,7 +490,7 @@ impl Application {
                     (SemanticGeometry::Body3d(_), Some(sub)) => {
                         if crate::assembly::canonical_sub_element(&entity, sub).is_none() {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical face (concentric mates only) or a linear mesh edge"
                                     .into(),
                             ));
                         }
@@ -502,6 +502,12 @@ impl Application {
                         ));
                     }
                     (SemanticGeometry::Body3d(_), None) => {
+                        if kind == MateKind::Concentric {
+                            return Err(CadError::InvalidInput(
+                                "assembly.mate.concentric_reference: a concentric mate needs two cylindrical face references"
+                                    .into(),
+                            ));
+                        }
                         return Err(CadError::InvalidInput(
                             "assembly.mate.sub_element: select a face or edge of the body, not the whole body"
                                 .into(),
@@ -518,7 +524,7 @@ impl Application {
                     Some(key) => Some(
                         crate::assembly::canonical_sub_element(&entity, &key).ok_or_else(|| {
                             CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical face (concentric mates only) or a linear mesh edge"
                                     .into(),
                             )
                         })?,
@@ -552,6 +558,12 @@ impl Application {
                     .into(),
             ));
         }
+        if kind == MateKind::Concentric && !sub_mode {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.concentric_reference: a concentric mate needs two cylindrical face references"
+                    .into(),
+            ));
+        }
         let sub_elements: Vec<Option<String>> = if sub_mode {
             selected.iter().map(|(_, _, key)| key.clone()).collect()
         } else {
@@ -572,21 +584,38 @@ impl Application {
                 .2
                 .as_deref()
                 .and_then(|key| crate::assembly::resolve_mate_ref(&selected[1].0, key));
-            let same_kind = matches!(
-                (first_ref, second_ref),
-                (
-                    Some(crate::assembly::MateRef::Face { .. }),
-                    Some(crate::assembly::MateRef::Face { .. })
-                ) | (
-                    Some(crate::assembly::MateRef::Edge { .. }),
-                    Some(crate::assembly::MateRef::Edge { .. })
-                )
-            );
-            if !same_kind {
-                return Err(CadError::InvalidInput(
-                    "assembly.mate.reference_mix: a face mate needs two faces and an edge mate two edges"
-                        .into(),
-                ));
+            let first_axis = matches!(first_ref, Some(crate::assembly::MateRef::Axis { .. }));
+            let second_axis = matches!(second_ref, Some(crate::assembly::MateRef::Axis { .. }));
+            if kind == MateKind::Concentric {
+                if !(first_axis && second_axis) {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.concentric_reference: a concentric mate needs two cylindrical face references"
+                            .into(),
+                    ));
+                }
+            } else {
+                if first_axis || second_axis {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.concentric_reference: a cylindrical face reference is only accepted by a concentric mate"
+                            .into(),
+                    ));
+                }
+                let same_kind = matches!(
+                    (first_ref, second_ref),
+                    (
+                        Some(crate::assembly::MateRef::Face { .. }),
+                        Some(crate::assembly::MateRef::Face { .. })
+                    ) | (
+                        Some(crate::assembly::MateRef::Edge { .. }),
+                        Some(crate::assembly::MateRef::Edge { .. })
+                    )
+                );
+                if !same_kind {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.reference_mix: a face mate needs two faces and an edge mate two edges"
+                            .into(),
+                    ));
+                }
             }
         }
         let (first, _, _) = &selected[0];
@@ -843,9 +872,10 @@ impl Application {
     /// `MATEFLIP`: flip the alignment of the last flippable session mate.
     ///
     /// Payload-free. The last row of `session.assembly_mates` must be an
-    /// origin or face/edge `PARALLEL`, or a face/edge `COINCIDENT`; origin
-    /// `COINCIDENT`, `DISTANCE`, `ANGLE`, `PERPENDICULAR`, `LOCK` and
-    /// `LOCKROTATION` are refused by kind token (`mateflip.unsupported_kind`).
+    /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, or a
+    /// cylindrical-face `CONCENTRIC`; origin `COINCIDENT`, `DISTANCE`, `ANGLE`,
+    /// `PERPENDICULAR`, `LOCK` and `LOCKROTATION` are refused by kind token
+    /// (`mateflip.unsupported_kind`).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the
@@ -869,7 +899,7 @@ impl Application {
         };
         let flippable = matches!(
             (last.kind, last.sub_elements.len()),
-            (MateKind::Parallel, _) | (MateKind::Coincident, 2)
+            (MateKind::Parallel, _) | (MateKind::Coincident, 2) | (MateKind::Concentric, 2)
         );
         if !flippable {
             return Err(CadError::InvalidInput(format!(

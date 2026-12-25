@@ -253,10 +253,12 @@ test('measurement and mechanical-pending copy keeps their real capability limits
   assert.match(zh['mechanical.pending.configurations'], /ConfigurationManager/);
   assert.match(zh['mechanical.pending.configurations'], /配置随文件保存/);
   assert.match(en['mechanical.pending.configurations'], /configurations stay in the file/i);
-  assert.match(zh['assembly.mates.pending'], /相切与同轴/);
-  assert.match(en['assembly.mates.pending'], /tangent and concentric/i);
-  assert.match(zh['assembly.pending.more_mates'], /重合、平行、垂直、距离、角度与锁定/);
-  assert.match(en['assembly.pending.more_mates'], /coincident, parallel, perpendicular, distance, angle and lock/i);
+  assert.match(zh['assembly.mates.pending'], /相切/);
+  assert.doesNotMatch(zh['assembly.mates.pending'], /同轴/);
+  assert.match(en['assembly.mates.pending'], /tangent/i);
+  assert.doesNotMatch(en['assembly.mates.pending'], /concentric/i);
+  assert.match(zh['assembly.pending.more_mates'], /重合、平行、垂直、距离、角度、锁定与同轴心/);
+  assert.match(en['assembly.pending.more_mates'], /coincident, parallel, perpendicular, distance, angle, lock and concentric/i);
 });
 
 test('command menu, open notice, tool parameter and view gallery keep their boundaries', async () => {

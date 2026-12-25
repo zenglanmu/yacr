@@ -1,11 +1,12 @@
 // `INSERTCOMPONENT [<name>] <x> <y>` and `MATE COINCIDENT|PARALLEL|
-// PERPENDICULAR|LOCK|LOCKROTATION|DISTANCE <v>|ANGLE <degrees>` local admission.
+// PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|DISTANCE <v>|ANGLE <degrees>`
+// local admission.
 //
 // Syntax only: the Rust router owns component-block resolution and mate
 // semantics. The last two INSERTCOMPONENT tokens must be finite decimals; an
 // optional block name is everything before them. A distance mate needs one
 // finite, non-negative decimal; an angle mate one finite decimal in [0, 180];
-// the other five kinds take no value.
+// the other six kinds take no value.
 import { isPositiveDecimal } from './argument-clip-grammar.ts';
 
 function isFiniteDecimal(text: string): boolean {
@@ -24,6 +25,7 @@ export const ASSEMBLY_ARGUMENT_COMMANDS = Object.freeze({
           'PERPENDICULAR',
           'LOCK',
           'LOCKROTATION',
+          'CONCENTRIC',
         ].includes(parts[0].toUpperCase());
       }
       if (parts.length !== 2) return false;

@@ -6,7 +6,8 @@ use super::*;
 pub struct AssemblyMate {
     pub kind: MateKind,
     pub components: Vec<EntityId>,
-    /// Only [`MateKind::Distance`] and [`MateKind::Angle`] carry a scalar.
+    /// [`MateKind::Distance`], [`MateKind::Angle`] and
+    /// [`MateKind::LockRotation`] carry a scalar; the other kinds do not.
     pub value: Option<f64>,
     /// The two sub-element keys for a face/edge mate, or two `None` for a
     /// component-origin mate.
@@ -169,11 +170,23 @@ pub(crate) fn distance_translation(
         z: target.z - at.z,
     }))
 }
-/// One resolved face/edge reference.
+/// One resolved face/edge/axis reference.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum MateRef {
-    Face { anchor: Point3, normal: Point3 },
-    Edge { anchor: Point3, direction: Point3 },
+    Face {
+        anchor: Point3,
+        normal: Point3,
+    },
+    Edge {
+        anchor: Point3,
+        direction: Point3,
+    },
+    /// A cylindrical B-rep face's axis: a point on the axis and its unit
+    /// direction. Only a concentric mate accepts this reference shape.
+    Axis {
+        anchor: Point3,
+        direction: Point3,
+    },
 }
 pub(crate) fn normalized(vector: Point3) -> Option<Point3> {
     let length = vector.x.hypot(vector.y).hypot(vector.z);
@@ -313,23 +326,32 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
         let brep = body.exact_brep()?;
         let shell = brep.shells.iter().find(|shell| shell.id == shell_id)?;
         let face = shell.faces.iter().find(|face| face.id == face_id)?;
-        let BrepSurface::Plane { origin, normal, .. } = &face.surface else {
-            return None;
-        };
-        let normal = if face.reversed {
-            Point3 {
-                x: -normal.x,
-                y: -normal.y,
-                z: -normal.z,
-            }
-        } else {
-            *normal
-        };
         let placement = brep.placement.unwrap_or_else(BrepPlacement::identity);
-        Some(MateRef::Face {
-            anchor: placement.apply(*origin),
-            normal: normalized(placement.apply_direction(normal))?,
-        })
+        match &face.surface {
+            BrepSurface::Plane { origin, normal, .. } => {
+                let normal = if face.reversed {
+                    Point3 {
+                        x: -normal.x,
+                        y: -normal.y,
+                        z: -normal.z,
+                    }
+                } else {
+                    *normal
+                };
+                Some(MateRef::Face {
+                    anchor: placement.apply(*origin),
+                    normal: normalized(placement.apply_direction(normal))?,
+                })
+            }
+            // A cylindrical face contributes its axis: the placement-mapped
+            // origin point and the unit direction of the axis. Planar/edge
+            // mates never accept this shape; only `Concentric` does.
+            BrepSurface::Cylinder { origin, axis, .. } => Some(MateRef::Axis {
+                anchor: placement.apply(*origin),
+                direction: normalized(placement.apply_direction(*axis))?,
+            }),
+            _ => None,
+        }
     } else {
         let (start, end) = if let Some(rest) = key.strip_prefix("mesh:edge-vertices:") {
             let (a, b) = rest.split_once(':')?;
@@ -452,7 +474,7 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
         z: reference.z * cos + perpendicular.z * sin,
     })
 }
-/// The placement delta for one face/edge mate.
+/// The placement delta for one face/edge or axis (concentric) mate.
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -460,6 +482,57 @@ pub(crate) fn sub_element_delta(
     second: MateRef,
     flipped: bool,
 ) -> Option<Transform3> {
+    if matches!(first, MateRef::Axis { .. }) || matches!(second, MateRef::Axis { .. }) {
+        let (
+            MateRef::Axis {
+                anchor: first_anchor,
+                direction: first_direction,
+            },
+            MateRef::Axis {
+                anchor: second_anchor,
+                direction: second_direction,
+            },
+        ) = (first, second)
+        else {
+            return None;
+        };
+        if kind != MateKind::Concentric {
+            return None;
+        }
+        let target = if flipped {
+            Point3 {
+                x: -first_direction.x,
+                y: -first_direction.y,
+                z: -first_direction.z,
+            }
+        } else {
+            first_direction
+        };
+        let rotation = rotation_between(second_direction, target)?;
+        let rotated = rotated_about(second_anchor, &rotation);
+        // The closest point on the first axis to the second anchor: moving the
+        // second anchor there aligns the lines but keeps its axial position, so
+        // slides along the shared axis remain free.
+        let along = dot(
+            Point3 {
+                x: second_anchor.x - first_anchor.x,
+                y: second_anchor.y - first_anchor.y,
+                z: second_anchor.z - first_anchor.z,
+            },
+            first_direction,
+        );
+        let closest = Point3 {
+            x: first_anchor.x + first_direction.x * along,
+            y: first_anchor.y + first_direction.y * along,
+            z: first_anchor.z + first_direction.z * along,
+        };
+        let translation = Transform3::translation(Point3 {
+            x: closest.x - second_anchor.x,
+            y: closest.y - second_anchor.y,
+            z: closest.z - second_anchor.z,
+        });
+        return Some(translation.matrix_mul(&rotated));
+    }
     let is_face = matches!(first, MateRef::Face { .. });
     let (first_anchor, first_normal, second_anchor, second_normal) = match (first, second) {
         (
@@ -491,7 +564,9 @@ pub(crate) fn sub_element_delta(
             z: -first_normal.z,
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
-        MateKind::Distance | MateKind::Lock | MateKind::LockRotation => return None,
+        MateKind::Distance | MateKind::Lock | MateKind::LockRotation | MateKind::Concentric => {
+            return None;
+        }
         MateKind::Angle | MateKind::Perpendicular => {
             // An angle/perpendicular relation has no reversed spelling; a
             // stored flag on one is not guessed at.
@@ -547,7 +622,29 @@ mod tests {
         match reference {
             MateRef::Face { normal, .. } => normal,
             MateRef::Edge { direction, .. } => direction,
+            MateRef::Axis { direction, .. } => direction,
         }
+    }
+
+    fn apply_point(transform: &Transform3, point: Point3) -> Point3 {
+        let m = &transform.matrix;
+        Point3 {
+            x: m[0][0] * point.x + m[0][1] * point.y + m[0][2] * point.z + m[0][3],
+            y: m[1][0] * point.x + m[1][1] * point.y + m[1][2] * point.z + m[1][3],
+            z: m[2][0] * point.x + m[2][1] * point.y + m[2][2] * point.z + m[2][3],
+        }
+    }
+
+    fn axis(anchor: Point3, direction: Point3) -> MateRef {
+        MateRef::Axis { anchor, direction }
+    }
+
+    fn transform_is_identity(transform: &Transform3) -> bool {
+        let identity = Transform3::identity().matrix;
+        (0..3).all(|row| {
+            (0..4)
+                .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+        })
     }
 
     fn apply_direction(transform: &Transform3, vector: Point3) -> Point3 {
@@ -777,5 +874,87 @@ mod tests {
         let second = first;
         assert!(sub_element_delta(MateKind::Angle, Some(45.0), first, second, true).is_none());
         assert!(sub_element_delta(MateKind::Perpendicular, None, first, second, true).is_none());
+    }
+
+    #[test]
+    fn concentric_axis_mate_aligns_the_lines_and_keeps_the_axial_slide() {
+        let first = axis(
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+        );
+        let second = axis(
+            Point3 {
+                x: 10.0,
+                y: 5.0,
+                z: 7.0,
+            },
+            Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        let delta = sub_element_delta(MateKind::Concentric, None, first, second, false)
+            .expect("a concentric axis delta");
+        let direction = apply_direction(&delta, ref_direction(second));
+        assert!((direction.z - 1.0).abs() < 1e-9, "{direction:?}");
+        let moved = apply_point(
+            &delta,
+            Point3 {
+                x: 10.0,
+                y: 5.0,
+                z: 7.0,
+            },
+        );
+        assert!(moved.x.abs() < 1e-9 && moved.y.abs() < 1e-9, "{moved:?}");
+        assert!(
+            (moved.z - 7.0).abs() < 1e-9,
+            "the axial slide is kept: {moved:?}"
+        );
+
+        // Solving the same pair again is a no-op.
+        let settled = axis(moved, direction);
+        let again = sub_element_delta(MateKind::Concentric, None, first, settled, false)
+            .expect("a settled delta");
+        assert!(transform_is_identity(&again), "{again:?}");
+
+        // The flipped orientation reverses the axis direction by 180 degrees
+        // while keeping the anchor on the same line.
+        let flipped = sub_element_delta(MateKind::Concentric, None, first, settled, true)
+            .expect("a flipped concentric delta");
+        let reversed = apply_direction(&flipped, direction);
+        assert!((reversed.z + 1.0).abs() < 1e-9, "{reversed:?}");
+        let flipped_anchor = apply_point(&flipped, moved);
+        assert!(
+            flipped_anchor.x.abs() < 1e-9 && flipped_anchor.y.abs() < 1e-9,
+            "{flipped_anchor:?}"
+        );
+        let trace = flipped.matrix[0][0] + flipped.matrix[1][1] + flipped.matrix[2][2];
+        assert!((trace + 1.0).abs() < 1e-9, "a 180-degree rotation: {trace}");
+    }
+
+    #[test]
+    fn concentric_axis_mate_rejects_planar_and_mixed_references() {
+        let x = Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let axis_ref = axis(Point3::default(), x);
+        let face_ref = face(x);
+        let edge_ref = edge(x);
+        assert!(sub_element_delta(MateKind::Concentric, None, face_ref, face_ref, false).is_none());
+        assert!(sub_element_delta(MateKind::Concentric, None, edge_ref, edge_ref, false).is_none());
+        assert!(sub_element_delta(MateKind::Concentric, None, axis_ref, face_ref, false).is_none());
+        assert!(sub_element_delta(MateKind::Coincident, None, axis_ref, axis_ref, false).is_none());
+        assert!(sub_element_delta(MateKind::Parallel, None, axis_ref, axis_ref, false).is_none());
     }
 }

@@ -1,4 +1,4 @@
-//! `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION`,
+//! `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC`,
 //! `MATE DISTANCE <v>` and `MATE ANGLE <degrees>` typed grammar and dispatch.
 //!
 //! The app owns the solve; this contract pins the value-less kinds, the two
@@ -43,6 +43,8 @@ fn perpendicular_and_lock_are_value_less_typed_kinds() {
         "MATE lock",
         "MATE LOCKROTATION",
         "MATE lockrotation",
+        "MATE CONCENTRIC",
+        "MATE concentric",
     ] {
         let error = match session.command(text) {
             Err(error) => error,
@@ -63,6 +65,7 @@ fn perpendicular_and_lock_are_value_less_typed_kinds() {
         "MATE PERPENDICULAR 90",
         "MATE LOCK 1",
         "MATE LOCKROTATION 45",
+        "MATE CONCENTRIC 30",
     ] {
         let error = match session.command(text) {
             Err(error) => error,
