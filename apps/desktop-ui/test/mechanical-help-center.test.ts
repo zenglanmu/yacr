@@ -169,7 +169,7 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(about.kind === 'action' ? about.action : '', 'about');
   assert.equal(about.labelKey, 'file.about');
   assert.equal(about.icon, 'app');
-  assert.equal(about.category, 'mechanical.menu.help');
+  assert.equal(about.category, 'ribbon.file', 'first occurrence is the shared File panel row');
 
   const helpCenter = mechanicalHelpEntryFor('action', SHELL_ACTIONS.helpCenter);
   assert.ok(helpCenter, 'the Help Center chrome action is a real row');
