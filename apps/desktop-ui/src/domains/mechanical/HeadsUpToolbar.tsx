@@ -22,7 +22,7 @@
 // per-command admission and open gate; the host status supplies each row's
 // real checked state.
 // The shared menu owns Escape, outside-press dismissal and keyboard traversal.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -51,10 +51,22 @@ import {
   headsupViewSettingsMenu,
 } from './headsup-view-settings.ts';
 import { MechanicalConfirmationCorner } from './MechanicalConfirmationCorner.tsx';
+import {
+  headsupVisibleSnapshot,
+  subscribeHeadsUpVisible,
+} from './headsup-visible-store.ts';
 
 export function MechanicalHeadsUpToolbar() {
   const { t } = useI18n();
   const shell = useShell();
+  // The View menu's View (Heads-Up) switch owns this session-only flag. A
+  // hidden toolbar returns null; the 13-row list and dropdown menus stay
+  // unchanged, so showing it again restores the same toolbar.
+  const headsUpVisible = useSyncExternalStore(
+    subscribeHeadsUpVisible,
+    headsupVisibleSnapshot,
+    headsupVisibleSnapshot,
+  );
   // The orientation menu is a shared `ContextMenu` portalled to body. State and
   // refs stay above the visibility gate so the hook order never depends on it.
   const [orientationAnchor, setOrientationAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
@@ -68,9 +80,10 @@ export function MechanicalHeadsUpToolbar() {
   const [viewSettingsAnchor, setViewSettingsAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const viewSettingsOpenRef = useRef(false);
   const suppressViewSettingsClickRef = useRef(false);
-  // Presentation only: the toolbar belongs to the rendered mechanical shell, and
-  // a start page has no drawing to navigate.
-  const visible = renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;
+  // Presentation only: the toolbar belongs to the rendered mechanical shell, is
+  // switched on by the View menu's session store, and a start page has no
+  // drawing to navigate.
+  const visible = headsUpVisible && renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;
   // Synced in an effect (not during render): while a press closes the menu, the
   // toolbar's own onClick still sees that it was open and does not reopen it.
   useEffect(() => {

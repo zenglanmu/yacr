@@ -11,6 +11,7 @@ import { openOptionsDialog } from '../options/open-options.ts';
 import { PANEL_ACTIONS } from '../chrome/panel-actions.ts';
 import { toggleCommandManager } from '../domains/ui/ribbon-display-store.ts';
 import { toggleCollapsed } from '../domains/mechanical/taskpane-ui-store.ts';
+import { toggleHeadsUpVisible } from '../domains/mechanical/headsup-visible-store.ts';
 import { setTrayHidden } from '../domains/store.ts';
 import { setMechanicalManager } from '../domains/mechanical/manager-store.ts';
 import { setDisplayManagerTab } from '../domains/mechanical/display-manager-store.ts';
@@ -336,6 +337,10 @@ export function buildShellValue({
       // The mechanical View menu shows/hides the Task Pane through the same
       // chrome-local session store the dock reads; no CAD command is sent.
       else if (action === 'taskPane') toggleCollapsed();
+      // The mechanical View menu shows/hides the heads-up view toolbar through
+      // the same chrome-local session store the floating toolbar reads; no CAD
+      // command is sent.
+      else if (action === 'headsupToolbar') toggleHeadsUpVisible();
       // The mechanical heads-up Scenes row opens the left DisplayManager on its
       // Scenes page: select the manager, make the left tray visible and select
       // the Scenes page. Chrome-local session state only; no CAD command is sent.

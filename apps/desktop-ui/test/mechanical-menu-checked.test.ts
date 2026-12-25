@@ -1,10 +1,11 @@
-// The mechanical menu bar's real checkmarks (rounds 23 and 26).
+// The mechanical menu bar's real checkmarks (rounds 23, 26 and 29).
 //
-// The View > Display Show/Hide Task Pane, Show/Hide CommandManager, Grid and
-// Show/Hide Tray rows are toggles whose checked state is a real fact, not a
-// local mirror: the first two read chrome-local session stores, the tray reads
-// the domain store, and Grid reads the host `gridEnabled` status handed in by
-// the menu bar. This suite locks the resolver's honesty (known false stays
+// The View > Display Show/Hide Task Pane, Show/Hide CommandManager, Grid,
+// Show/Hide Tray and Show/Hide View Toolbar rows are toggles whose checked
+// state is a real fact, not a local mirror: Task Pane, CommandManager and the
+// heads-up toolbar read chrome-local session stores, the tray reads the domain
+// store, and Grid reads the host `gridEnabled` status handed in by the menu
+// bar. This suite locks the resolver's honesty (known false stays
 // unchecked, an unknown fact and every other row stay `undefined`), the store
 // change visibility through the published snapshots, the mechanical-only
 // menubar wiring/subscription with the live status (other profiles keep the
@@ -32,6 +33,13 @@ import {
   toggleCommandManager,
 } from '../src/domains/ui/ribbon-display-store.ts';
 import {
+  headsupVisibleSnapshot,
+  resetHeadsUpVisibleState,
+  setHeadsUpVisible,
+  subscribeHeadsUpVisible,
+  toggleHeadsUpVisible,
+} from '../src/domains/mechanical/headsup-visible-store.ts';
+import {
   resetDomainStore,
   subscribeDomainStore,
   setTrayHidden,
@@ -46,17 +54,20 @@ const TASK_PANE_ID = 'mechanical.menu.task_pane';
 const COMMAND_MANAGER_ID = 'mechanical.menu.command_manager';
 const GRID_ID = 'mechanical.menu.grid';
 const TRAY_ID = 'mechanical.menu.tray';
+const HEADSUP_ID = 'mechanical.menu.headsup_toolbar';
 
 beforeEach(() => {
   resetTaskPaneUiState();
   resetRibbonDisplayState();
   resetDomainStore();
+  resetHeadsUpVisibleState();
 });
 
 afterEach(() => {
   resetTaskPaneUiState();
   resetRibbonDisplayState();
   resetDomainStore();
+  resetHeadsUpVisibleState();
 });
 
 function row(id) {
@@ -169,6 +180,52 @@ test('the Tray row is checked while the domain tray is visible', () => {
   );
 });
 
+test('the View Toolbar row is checked while the heads-up toolbar is visible', () => {
+  const item = row(HEADSUP_ID);
+  assert.equal(item.labelKey, 'mechanical.headsup.label', 'the row reuses the existing toolbar label');
+  assert.equal(item.icon, 'view');
+  assert.equal(item.action, SHELL_ACTIONS.headsupToolbar, 'the row keeps the headsupToolbar shell action');
+  assert.equal(item.command, undefined, 'the toolbar row adds no CAD command');
+  assert.equal(item.pendingKey, undefined);
+  assert.equal(mechanicalMenuChecked(item), true, 'a visible toolbar is a checked row');
+
+  setHeadsUpVisible(false);
+  assert.equal(mechanicalMenuChecked(item), false, 'a hidden toolbar is a real unchecked box');
+  assert.equal(headsupVisibleSnapshot().visible, false);
+
+  setHeadsUpVisible(true);
+  assert.equal(mechanicalMenuChecked(item), true, 'showing the toolbar checks the row again');
+
+  toggleHeadsUpVisible();
+  assert.equal(mechanicalMenuChecked(item), false, 'the menu switch toggle flips the check');
+  toggleHeadsUpVisible();
+  assert.equal(mechanicalMenuChecked(item), true);
+
+  assert.equal(
+    mechanicalMenuChecked(item, { gridEnabled: false }),
+    true,
+    'the toolbar row ignores the host grid status',
+  );
+
+  let calls = 0;
+  const unsubscribe = subscribeHeadsUpVisible(() => { calls += 1; });
+  toggleHeadsUpVisible();
+  assert.equal(calls, 1, 'the headsupToolbar toggle publishes one notification');
+  toggleHeadsUpVisible();
+  assert.equal(calls, 2);
+  unsubscribe();
+
+  // The other mechanical View stores stay independent of the toolbar flag.
+  setCollapsed(true);
+  toggleHeadsUpVisible();
+  assert.equal(mechanicalMenuChecked(item), false);
+  assert.equal(mechanicalMenuChecked(row(TASK_PANE_ID)), false);
+  setCollapsed(false);
+  toggleHeadsUpVisible();
+  assert.equal(mechanicalMenuChecked(item), true);
+  assert.equal(mechanicalMenuChecked(row(TASK_PANE_ID)), true);
+});
+
 test('every other mechanical menu row stays a plain menuitem', () => {
   const otherRows = [
     row('mechanical.menu.window_tray'),
@@ -179,7 +236,7 @@ test('every other mechanical menu row stays a plain menuitem', () => {
     assert.equal(mechanicalMenuChecked(item), undefined, `${item.id} is not a store-backed toggle`);
     assert.equal(mechanicalMenuChecked(item, { gridEnabled: true }), undefined, `${item.id} stays plain with a status`);
   }
-  // Another resolver's ids and near-miss ids never borrow these two states.
+  // Another resolver's ids and near-miss ids never borrow these states.
   assert.equal(
     mechanicalMenuChecked({ id: 'GRID', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' }),
     undefined,
@@ -198,6 +255,10 @@ test('every other mechanical menu row stays a plain menuitem', () => {
   );
   assert.equal(
     mechanicalMenuChecked({ id: 'mechanical.menu.tray.extra', labelKey: 'x', icon: 'menu' }),
+    undefined,
+  );
+  assert.equal(
+    mechanicalMenuChecked({ id: 'mechanical.menu.headsup_toolbar.extra', labelKey: 'x', icon: 'view' }),
     undefined,
   );
 });
@@ -248,6 +309,10 @@ test('DomainMenuBar wires the mechanical resolver and subscribes only for mechan
     source,
     /import \{[\s\S]*?ribbonDisplaySnapshot[\s\S]*?subscribeRibbonDisplay[\s\S]*?\} from '\.\/ribbon-display-store\.ts';/,
   );
+  assert.match(
+    source,
+    /import \{[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\bheadsupVisibleSnapshot\b[\s\S]*?\} from '\.\.\/mechanical\/headsup-visible-store\.ts';/,
+  );
   assert.ok(
     source.includes("menuChecked={domain === 'mechanical' ? mechanicalChecked : conceptChecked}"),
     'the one shared renderer receives the mechanical resolver only for mechanical',
@@ -269,12 +334,14 @@ test('DomainMenuBar wires the mechanical resolver and subscribes only for mechan
   assert.ok(source.includes('mechanical ? taskPaneUiSnapshot : NO_MECHANICAL_SNAPSHOT'));
   assert.ok(source.includes('mechanical ? subscribeRibbonDisplay : NO_MECHANICAL_SUBSCRIBE'));
   assert.ok(source.includes('mechanical ? ribbonDisplaySnapshot : NO_MECHANICAL_SNAPSHOT'));
+  assert.ok(source.includes('mechanical ? subscribeHeadsUpVisible : NO_MECHANICAL_SUBSCRIBE'));
+  assert.ok(source.includes('mechanical ? headsupVisibleSnapshot : NO_MECHANICAL_SNAPSHOT'));
   assert.ok(source.includes('const NO_MECHANICAL_SUBSCRIBE = () => () => undefined;'));
   assert.ok(source.includes('const NO_MECHANICAL_SNAPSHOT = () => null;'));
   assert.equal(
     (source.match(/useSyncExternalStore\(/g) ?? []).length,
-    5,
-    'both mechanical subscriptions are unconditional hooks alongside the existing live-store hooks',
+    6,
+    'all three mechanical subscriptions are unconditional hooks alongside the existing live-store hooks',
   );
 
   // Hooks run before the early return: every subscription stays unconditional.
@@ -283,6 +350,7 @@ test('DomainMenuBar wires the mechanical resolver and subscribes only for mechan
   for (const marker of [
     'mechanical ? subscribeTaskPaneUi',
     'mechanical ? subscribeRibbonDisplay',
+    'mechanical ? subscribeHeadsUpVisible',
     "domain === 'concept' ? subscribeConceptShortcuts",
   ]) {
     const at = source.indexOf(marker);
@@ -318,7 +386,7 @@ test('the shared renderer reads the mechanical resolver into role and aria-check
   assert.ok(surface.includes('aria-checked={view.checked === undefined ? undefined : view.checked}'));
 });
 
-test('the resolver and the two rows add no command, IPC, storage or React import', async () => {
+test('the resolver and the rows add no command, IPC, storage or React import', async () => {
   const helper = await readModule(MENU_STATE);
   const code = stripComments(helper);
   for (const token of [
@@ -342,11 +410,13 @@ test('the resolver and the two rows add no command, IPC, storage or React import
   }
   assert.ok(code.includes('taskPaneUiSnapshot()'));
   assert.ok(code.includes('ribbonDisplaySnapshot()'));
+  assert.ok(code.includes('headsupVisibleSnapshot()'));
   assert.ok(code.includes('trayHidden()'));
   assert.ok(code.includes("item.id === 'mechanical.menu.task_pane'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.command_manager'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.grid'"));
   assert.ok(code.includes("item.id === 'mechanical.menu.tray'"));
+  assert.ok(code.includes("item.id === 'mechanical.menu.headsup_toolbar'"));
   assert.ok(code.includes('status?.gridEnabled'));
   assert.ok(code.includes('return undefined;'), 'other rows stay undefined');
 
@@ -367,6 +437,10 @@ test('the resolver and the two rows add no command, IPC, storage or React import
   assert.equal(tray.action, SHELL_ACTIONS.domainTray);
   assert.equal(tray.command, undefined, 'the Tray row stays a chrome action');
   assert.equal(tray.pendingKey, undefined);
+  const headsup = row(HEADSUP_ID);
+  assert.equal(headsup.action, SHELL_ACTIONS.headsupToolbar);
+  assert.equal(headsup.command, undefined, 'the heads-up toolbar row stays a chrome action');
+  assert.equal(headsup.pendingKey, undefined);
 });
 
 test('the changed modules and this suite stay within the file-size gate', async () => {

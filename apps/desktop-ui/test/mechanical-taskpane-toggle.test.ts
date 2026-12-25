@@ -74,10 +74,11 @@ test('the mechanical View menu carries the Show/Hide Task Pane shell action', as
       'mechanical.menu.tray',
       'mechanical.menu.command_manager',
       'mechanical.menu.task_pane',
+      'mechanical.menu.headsup_toolbar',
     ],
-    'the Task Pane row appends after the CommandManager row and keeps the existing order',
+    'the Task Pane row stays after the CommandManager row, with the Heads-Up toolbar row after it',
   );
-  assert.equal(display.items.length, 7, 'the View display panel gains exactly one row');
+  assert.equal(display.items.length, 8, 'the View display panel keeps the existing rows and appends the Heads-Up row');
   const item = display.items.find(entry => entry.id === 'mechanical.menu.task_pane');
   assert.ok(item, 'the View display panel has the Task Pane row');
   assert.equal(item.labelKey, 'mechanical.menu.task_pane');

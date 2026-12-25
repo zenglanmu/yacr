@@ -72,6 +72,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   taskPane: 'taskPane',
   /**
+   * Shows/hides the mechanical heads-up view toolbar (the official
+   * `View (Heads-Up)` overall switch). Chrome-local session state like the
+   * Task Pane toggle: the View menu row flips the same store the floating
+   * toolbar reads, with no router command and no host payload.
+   */
+  headsupToolbar: 'headsupToolbar',
+  /**
    * Opens the mechanical DisplayManager on its Scenes page: the heads-up
    * toolbar's Scenes entry. Chrome-local session state like the tray toggle:
    * the action shows the left tray, selects the DisplayManager and its `scenes`

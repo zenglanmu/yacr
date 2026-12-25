@@ -52,6 +52,7 @@ const VIEW_DISPLAY = panel('mechanical.menu.view_display', 'mechanical.panel.vie
   { id: 'mechanical.menu.tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
   { id: 'mechanical.menu.command_manager', labelKey: 'mechanical.menu.command_manager', icon: 'menu', action: SHELL_ACTIONS.commandManager },
   { id: 'mechanical.menu.task_pane', labelKey: 'mechanical.menu.task_pane', icon: 'menu', action: SHELL_ACTIONS.taskPane },
+  { id: 'mechanical.menu.headsup_toolbar', labelKey: 'mechanical.headsup.label', icon: 'view', action: SHELL_ACTIONS.headsupToolbar },
 ]);
 
 const VIEW_STANDARD = panel('mechanical.menu.view_standard', 'mechanical.panel.view_standard', standardViewItems());

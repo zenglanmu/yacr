@@ -1,6 +1,6 @@
 // The mechanical menu bar's live checkable rows.
 //
-// Four View > Display rows are toggles whose state is a real fact, never a
+// Five View > Display rows are toggles whose state is a real fact, never a
 // local mirror:
 //
 //   * Show/Hide Task Pane reads `taskPaneUiSnapshot().collapsed` — the same
@@ -16,16 +16,21 @@
 //   * Show/Hide Tray reads `trayHidden()` from the domain store — the same flag
 //     the tray header and `SHELL_ACTIONS.domainTray` toggle. The row is checked
 //     while the tray is visible (`trayHidden` false).
+//   * Show/Hide View Toolbar reads `headsupVisibleSnapshot().visible` — the
+//     same session store the floating heads-up toolbar and the
+//     `SHELL_ACTIONS.headsupToolbar` toggle share. The row is checked while the
+//     toolbar is shown.
 //
 // Every other row returns `undefined`, so the shared renderer leaves it a plain
 // `menuitem` instead of fabricating a checked state. The menu bar subscribes to
-// the Task Pane, CommandManager and domain stores through `useSyncExternalStore`
-// and re-renders on every host status update, so an open menu re-renders with
-// the current checked rows; this module itself only reads the published
-// snapshots and the status value handed in. No storage, DOM, IPC or React is
-// referenced here.
+// the Task Pane, CommandManager, heads-up toolbar and domain stores through
+// `useSyncExternalStore` and re-renders on every host status update, so an open
+// menu re-renders with the current checked rows; this module itself only reads
+// the published snapshots and the status value handed in. No storage, DOM, IPC
+// or React is referenced here.
 import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
 import { taskPaneUiSnapshot } from './taskpane-ui-store.ts';
+import { headsupVisibleSnapshot } from './headsup-visible-store.ts';
 import { ribbonDisplaySnapshot } from '../ui/ribbon-display-store.ts';
 import { trayHidden } from '../store.ts';
 
@@ -38,9 +43,9 @@ export interface MechanicalMenuStatus {
  * The checked state of one mechanical menu row, or `undefined` for every row
  * that is not a real toggle.
  *
- * Task Pane, CommandManager and tray are chrome-local stores; Grid is the host
- * status the caller passes in. Known false stays a real unchecked box; a
- * missing or non-boolean `gridEnabled` stays `undefined`.
+ * Task Pane, CommandManager, heads-up toolbar and tray are chrome-local
+ * stores; Grid is the host status the caller passes in. Known false stays a
+ * real unchecked box; a missing or non-boolean `gridEnabled` stays `undefined`.
  */
 export function mechanicalMenuChecked(
   item: RibbonItem,
@@ -53,5 +58,6 @@ export function mechanicalMenuChecked(
     return typeof on === 'boolean' ? on : undefined;
   }
   if (item.id === 'mechanical.menu.tray') return !trayHidden();
+  if (item.id === 'mechanical.menu.headsup_toolbar') return headsupVisibleSnapshot().visible;
   return undefined;
 }

@@ -161,6 +161,28 @@ test('the heads-up toolbar rows carry one real view token or a shared dropdown m
   }
 });
 
+test('the View display panel appends the heads-up toolbar visibility row after Task Pane', () => {
+  const view = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.view');
+  assert.ok(view, 'the mechanical View menu exists');
+  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
+  assert.ok(display, 'the View display panel exists');
+  assert.equal(display.items.length, 8, 'the panel gains exactly the heads-up toolbar row');
+  const tail = display.items.slice(-2).map(item => item.id);
+  assert.deepEqual(
+    tail,
+    ['mechanical.menu.task_pane', 'mechanical.menu.headsup_toolbar'],
+    'the new row appends after the Task Pane row and keeps the existing order',
+  );
+  const item = display.items[display.items.length - 1];
+  assert.equal(item.labelKey, 'mechanical.headsup.label', 'the row reuses the existing heads-up label');
+  assert.equal(item.icon, 'view');
+  assert.equal(item.action, SHELL_ACTIONS.headsupToolbar);
+  assert.equal(SHELL_ACTIONS.headsupToolbar, 'headsupToolbar');
+  assert.equal(item.command, undefined, 'the row adds no CAD command');
+  assert.equal(item.pendingKey, undefined, 'the row is real, not pending');
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13, 'the floating toolbar keeps its 13 rows');
+});
+
 test('the File menu leads the menu bar and reaches every file command', () => {
   const file = MECHANICAL_MENU[0];
   assert.equal(file.id, 'mechanical.menu.file');

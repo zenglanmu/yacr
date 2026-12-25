@@ -1,9 +1,12 @@
 // The mechanical heads-up view toolbar: official group order, one real token
-// per row, explicit group separators and the scoped separator style.
+// per row, explicit group separators and the scoped separator style. Round 29
+// adds the official View (Heads-Up) overall switch: a session-only visibility
+// store that the View menu, the menu checkmark and the floating toolbar share.
 //
 // Pure data and source checks only; no DOM and no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import {
   MECHANICAL_HEADSUP_GROUPS,
   MECHANICAL_HEADSUP_HIDE_SHOW_ID,
@@ -11,6 +14,13 @@ import {
   MECHANICAL_HEADSUP_VIEW_SETTINGS_ID,
   headsupEntries,
 } from '../src/domains/mechanical/headsup.ts';
+import {
+  headsupVisibleSnapshot,
+  resetHeadsUpVisibleState,
+  setHeadsUpVisible,
+  subscribeHeadsUpVisible,
+  toggleHeadsUpVisible,
+} from '../src/domains/mechanical/headsup-visible-store.ts';
 import {
   HEADSUP_HIDE_OBJECTS_ID,
   HEADSUP_HIDE_SHOW_SECTION_ID,
@@ -41,6 +51,7 @@ const TOOLBAR = 'domains/mechanical/HeadsUpToolbar.tsx';
 const DATA = 'domains/mechanical/headsup.ts';
 const HIDE_SHOW = 'domains/mechanical/headsup-hide-show.ts';
 const VIEW_SETTINGS = 'domains/mechanical/headsup-view-settings.ts';
+const VISIBLE_STORE = 'domains/mechanical/headsup-visible-store.ts';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const EXPECTED = [
@@ -391,6 +402,123 @@ test('the rendered rows put one separator on every group boundary and nowhere el
   assert.equal(separators.length, MECHANICAL_HEADSUP_GROUPS.length - 1);
 });
 
+test('the heads-up visibility store is session-only, immutable and defaults visible', async () => {
+  resetHeadsUpVisibleState();
+  const first = headsupVisibleSnapshot();
+  assert.deepEqual(first, { visible: true });
+  assert.equal(Object.isFrozen(first), true, 'the published snapshot is frozen');
+  assert.equal(headsupVisibleSnapshot(), first, 'an unchanged store keeps its snapshot');
+
+  let calls = 0;
+  const unsubscribe = subscribeHeadsUpVisible(() => { calls += 1; });
+  setHeadsUpVisible(true);
+  assert.equal(calls, 0, 'repeating the current state publishes nothing');
+  setHeadsUpVisible(false);
+  assert.equal(calls, 1, 'hiding publishes one notification');
+  const hidden = headsupVisibleSnapshot();
+  assert.deepEqual(hidden, { visible: false });
+  assert.equal(Object.isFrozen(hidden), true, 'the new snapshot is frozen too');
+  assert.notEqual(hidden, first, 'a change publishes a fresh snapshot');
+  assert.deepEqual(first, { visible: true }, 'the old snapshot is never mutated');
+  setHeadsUpVisible(false);
+  assert.equal(calls, 1, 'repeating hidden publishes nothing');
+
+  toggleHeadsUpVisible();
+  assert.equal(calls, 2, 'showing publishes one notification');
+  assert.deepEqual(headsupVisibleSnapshot(), { visible: true });
+  toggleHeadsUpVisible();
+  assert.equal(calls, 3, 'the next toggle hides again');
+  assert.deepEqual(headsupVisibleSnapshot(), { visible: false });
+
+  unsubscribe();
+  setHeadsUpVisible(true);
+  assert.equal(calls, 3, 'unsubscribed listeners stay silent');
+  assert.deepEqual(headsupVisibleSnapshot(), { visible: true });
+
+  resetHeadsUpVisibleState();
+  assert.deepEqual(headsupVisibleSnapshot(), { visible: true }, 'reset restores the visible default');
+  assert.equal(Object.isFrozen(headsupVisibleSnapshot()), true);
+
+  const source = await readModule(VISIBLE_STORE);
+  for (const name of [
+    'headsupVisibleSnapshot',
+    'subscribeHeadsUpVisible',
+    'setHeadsUpVisible',
+    'toggleHeadsUpVisible',
+    'resetHeadsUpVisibleState',
+  ]) {
+    assert.ok(source.includes(`export function ${name}`), `the store exports ${name}`);
+  }
+  for (const banned of ["from 'react'", 'document.', 'window.', 'fetch(']) {
+    assert.equal(source.includes(banned), false, `the store must not reference ${banned}`);
+  }
+});
+
+test('the floating toolbar reads the session store and returns null while hidden', async () => {
+  const source = await readModule(TOOLBAR);
+  assert.match(source, /import React, \{[^}]*\buseSyncExternalStore\b[^}]*\} from 'react';/);
+  assert.match(
+    source,
+    /import \{[\s\S]*?\bheadsupVisibleSnapshot\b[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\} from '\.\/headsup-visible-store\.ts';/,
+  );
+  assert.ok(source.includes('const headsUpVisible = useSyncExternalStore('), 'the toolbar subscribes to the store');
+  assert.ok(source.includes('subscribeHeadsUpVisible,'), 'it subscribes to the heads-up visibility changes');
+  assert.ok(source.includes('headsupVisibleSnapshot,'), 'it reads the published snapshot');
+  assert.ok(
+    source.includes("const visible = headsUpVisible && renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;"),
+    'the store rides the existing domain/document visibility gate',
+  );
+  assert.ok(source.includes('if (!visible) return null;'), 'hiding returns null');
+  const gate = source.indexOf('if (!visible) return null;');
+  const render = source.indexOf('headsupEntries(MECHANICAL_HEADSUP_ITEMS)');
+  assert.ok(gate > 0 && render > gate, 'the early return runs before any of the 13 rows are rendered');
+  assert.ok(
+    source.indexOf('useSyncExternalStore(') < gate,
+    'the subscription hook runs before the visibility gate, so hook order never depends on it',
+  );
+  assert.equal(source.includes('.filter('), false, 'no row filter is introduced');
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13, 'the toolbar model keeps all 13 rows');
+
+  resetHeadsUpVisibleState();
+  toggleHeadsUpVisible();
+  assert.deepEqual(headsupVisibleSnapshot(), { visible: false });
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13, 'hiding changes no row');
+  toggleHeadsUpVisible();
+  assert.deepEqual(headsupVisibleSnapshot(), { visible: true });
+  assert.deepEqual(
+    MECHANICAL_HEADSUP_ITEMS.map(item => item.id),
+    EXPECTED.map(row => row[0]),
+    'showing restores the same 13 rows in the same order',
+  );
+  resetHeadsUpVisibleState();
+});
+
+test('the View menu row reuses the existing heads-up label and adds no i18n key', async () => {
+  const view = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.view');
+  assert.ok(view, 'the mechanical View menu exists');
+  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
+  assert.ok(display, 'the View display panel exists');
+  const item = display.items.find(entry => entry.id === 'mechanical.menu.headsup_toolbar');
+  assert.ok(item, 'the heads-up toolbar visibility row exists');
+  assert.equal(item.labelKey, 'mechanical.headsup.label', 'the row reuses the existing toolbar label');
+  assert.equal(item.icon, 'view');
+  assert.equal(item.action, SHELL_ACTIONS.headsupToolbar);
+  assert.equal(SHELL_ACTIONS.headsupToolbar, 'headsupToolbar');
+  assert.equal(item.command, undefined, 'the row adds no CAD command');
+  assert.equal(item.pendingKey, undefined);
+  assert.equal(
+    display.items[display.items.indexOf(item) - 1].id,
+    'mechanical.menu.task_pane',
+    'the row appends after the Task Pane row',
+  );
+
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.equal(zh['mechanical.headsup.label'], '视图工具栏');
+  assert.equal(en['mechanical.headsup.label'], 'View toolbar');
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
+});
+
 test('the layout helper separates any group change', () => {
   const rows = headsupEntries([
     { id: 'a', labelKey: 'x', icon: 'fit', group: 'zoom', command: 'FIT' },
@@ -478,7 +606,7 @@ test('the separator is styled inside the mechanical scope with no positional hac
 });
 
 test('the data and toolbar modules add no command, IPC or storage surface', async () => {
-  for (const path of [DATA, HIDE_SHOW, VIEW_SETTINGS, TOOLBAR]) {
+  for (const path of [DATA, HIDE_SHOW, VIEW_SETTINGS, VISIBLE_STORE, TOOLBAR]) {
     const source = await readModule(path);
     for (const banned of ['invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', "'cad_command'", '"cad_command"', 'fetch(']) {
       assert.equal(source.includes(banned), false, `${path} must not add ${banned}`);

@@ -196,3 +196,21 @@ test('the heads-up view-settings menu dispatches GRID and UCSICON TOGGLE in the 
   assert.equal(item.standardView, undefined);
   assert.equal(item.pendingKey, undefined);
 });
+
+test('the View menu heads-up toolbar row is a known chrome-local shell action', () => {
+  const view = MECHANICAL_MENU.find(tab => tab.id === 'mechanical.menu.view');
+  assert.ok(view, 'the mechanical View menu exists');
+  const display = view.panels.find(panel => panel.id === 'mechanical.menu.view_display');
+  const item = display?.items.find(entry => entry.id === 'mechanical.menu.headsup_toolbar');
+  assert.ok(item, 'the heads-up toolbar visibility row exists in the View display panel');
+  assert.equal(item.labelKey, 'mechanical.headsup.label', 'the label key is the existing toolbar label');
+  assert.equal(item.icon, 'view');
+  assert.equal(item.action, SHELL_ACTIONS.headsupToolbar);
+  assert.equal(SHELL_ACTIONS.headsupToolbar, 'headsupToolbar');
+  assert.equal(item.command, undefined, 'the row adds no CAD command');
+  assert.equal(item.pendingKey, undefined, 'the row is a real entrypoint, not pending');
+  assert.ok(
+    Object.values(SHELL_ACTIONS).includes(item.action),
+    'the action is in the shared shell-action table',
+  );
+});
