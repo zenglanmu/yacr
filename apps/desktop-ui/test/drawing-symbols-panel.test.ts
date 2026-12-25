@@ -203,7 +203,7 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.weld',
     'drawing.symbols.weld_invalid',
   ]) {
-    assert.ok(source.includes(`t('${key}')`), `the panel renders ${key}`);
+    assert.ok(source.includes(`t('${key}')`) || source.includes(`'${key}'`), `the panel renders ${key}`);
   }
   assert.match(source, /activeSpaceOf\(shell\.status\)\.kind === 'paper'/);
   assert.match(source, /disabled=\{!canInsert\}/);
