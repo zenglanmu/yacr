@@ -13,6 +13,12 @@ import {
 } from '../src/domains/mechanical/display-manager.ts';
 import { MECHANICAL_TASKPANE_ENTRIES } from '../src/domains/mechanical/taskpane.ts';
 import {
+  registerDomainUi,
+  registerPluginUi,
+  resetDomainUi,
+  uiLayoutFor,
+} from '../src/domains/ui/registry.ts';
+import {
   commandAllowedInDomain,
   commandOwnerDomains,
 } from '../src/commands/command-domains.ts';
@@ -94,6 +100,27 @@ test('the manager strip, slot union and tray dispatcher route mechanicalDisplay'
   assert.doesNotMatch(domainTray, /id: 'mechanical\.appearance'/, 'the old manager tab id is gone');
   assert.match(domainTray, /if \(entry\.group === 'primary'\) return true;/);
   assert.match(domainTray, /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/);
+});
+
+test('the UI registry accepts the mechanicalDisplay tray kind and still rejects unknown kinds', () => {
+  resetDomainUi();
+  try {
+    registerDomainUi('mechanical', { tray: MECHANICAL_TRAY });
+    const panel = uiLayoutFor('mechanical').tray?.find(entry => entry.id === 'mechanical.display');
+    assert.ok(panel, 'the registered mechanical tray keeps the DisplayManager');
+    assert.equal(panel.kind, 'mechanicalDisplay');
+    assert.throws(
+      () => registerPluginUi({
+        id: 'test.unknown-display-kind',
+        domain: 'mechanical',
+        tray: [{ id: 'test.bad', titleKey: 'mechanical.manager.display', kind: 'not-a-kind' }],
+      }),
+      /domain\.ui: patch test\.unknown-display-kind/,
+      'the allowlist stays strict for unknown kinds',
+    );
+  } finally {
+    resetDomainUi();
+  }
 });
 
 test('the DisplayManager defaults to Appearances and reuses both shipped bodies', async () => {

@@ -11,13 +11,14 @@
 | `apps/desktop-ui/src/domains/ui/DomainTray.tsx` | 第四项 manager entry 改为 `{ id: 'mechanical.display', labelKey: 'mechanical.manager.display', icon: 'palette' }`；其余 entries/overflow/active fallback 不变 |
 | `apps/desktop-ui/src/domains/ui/slots.ts` | `TrayPanelKind` 增加 `'mechanicalDisplay'` |
 | `apps/desktop-ui/src/domains/ui/tray-body.tsx` | 新增 `case 'mechanicalDisplay': return <MechanicalDisplayManager />;` |
+| `apps/desktop-ui/src/domains/ui/registry.ts` | `validTrayPanel` 的运行时 kinds allowlist 同步加入 `'mechanicalDisplay'`（否则注册整张机械托盘会因 `domain.ui: mechanical.tray` 失败；未知 kind 仍被拒绝） |
 | `apps/desktop-ui/src/domains/mechanical/display-manager.ts` | 新纯模型：两个页签（外观、场景）、默认页（外观）与 Left/Right/Home/End 页签键盘切换 |
 | `apps/desktop-ui/src/domains/mechanical/MechanicalDisplayManager.tsx` | 新管理器：`role=tablist/tab/tabpanel`、`aria-selected`、`aria-controls`、`aria-labelledby`；默认渲染 `<MaterialsBody />`，切到场景渲染 `<ScenesBody />`；不复制命令/读取逻辑，无新命令、IPC、storage 或文档写入 |
 | `apps/desktop-ui/src/domains/mechanical/mechanical-display.css` | 机械域作用域（`:root[data-domain="mechanical"]`）的 DisplayManager 页签与容器样式；复用 Materials/Scenes 既有样式，适配窄托盘/换行/焦点可见 |
 | `apps/desktop-ui/src/commands/command-domains.ts` | `MECHANICAL_COMMANDS` 增加 `SCENE`（与 concept 重叠，类似 `DATUMPLANE`/`REPLACECOMPONENT`）；concept 仍保留 `SCENE` 资格 |
 | `crates/cad-ui-core/i18n/zh-CN.json` / `en.json` | 新增 `mechanical.manager.display`：`显示管理器` / `DisplayManager`；页签复用 `mechanical.manager.appearance` 与 `concept.panel.scenes` |
 | `apps/desktop-ui/test/fixtures/mechanical-2024.json` | 机械托盘 id 列表同步为 `mechanical.display` |
-| `apps/desktop-ui/test/mechanical-display-manager.test.ts`（新） | 页签模型/默认页/键盘；托盘 id/label/kind 替换；slot/manager entry/dispatcher；两页复用 MaterialsBody/ScenesBody；aria；无新 IPC/命令/storage；`SCENE` 机械域准入；Task Pane appearance 入口不变；i18n；CSS 作用域；≤1000 行 |
+| `apps/desktop-ui/test/mechanical-display-manager.test.ts`（新） | 页签模型/默认页/键盘；托盘 id/label/kind 替换；slot/manager entry/dispatcher；UI registry 接受 `mechanicalDisplay` 且仍拒绝未知 kind；两页复用 MaterialsBody/ScenesBody；aria；无新 IPC/命令/storage；`SCENE` 机械域准入；Task Pane appearance 入口不变；i18n；CSS 作用域；≤1000 行 |
 | `apps/desktop-ui/test/mechanical-domain.test.ts` | 托盘断言补充 `mechanical.display` 的 titleKey/kind，确认旧 appearance/materials 行移除 |
 | `apps/desktop-ui/test/mechanical-manager-chrome.test.ts` | PRIMARY 的 `mechanical.appearance` 更新为 `mechanical.display`，增加 label/icon/旧 id 移除断言 |
 | `apps/desktop-ui/test/mechanical-tree-filter.test.ts` | 管理器页签存在性列表同步到 `mechanical.display` |
