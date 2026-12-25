@@ -15,6 +15,11 @@ import {
 } from '../concept/tray-layout.ts';
 import { conceptTrayMenuLabel } from '../concept/tray-menu.ts';
 import { conceptMenuChecked } from '../concept/view-menu-state.ts';
+import { mechanicalMenuChecked } from '../mechanical/menu-state.ts';
+import {
+  subscribeTaskPaneUi,
+  taskPaneUiSnapshot,
+} from '../mechanical/taskpane-ui-store.ts';
 import {
   EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
   itemShortcutLabel,
@@ -24,10 +29,17 @@ import {
 import type { ConceptShortcutOverrides } from '../concept/shortcut-overrides.ts';
 import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
 import { useDomainUi } from './use-ui-layout.ts';
+import {
+  ribbonDisplaySnapshot,
+  subscribeRibbonDisplay,
+} from './ribbon-display-store.ts';
 
 // Other profiles neither read nor subscribe to the concept shortcut overlay.
 const NO_SHORTCUT_SUBSCRIBE = () => () => undefined;
 const NO_SHORTCUT_SNAPSHOT = () => EMPTY_CONCEPT_SHORTCUT_OVERRIDES;
+// Other profiles neither read nor subscribe to the mechanical View stores.
+const NO_MECHANICAL_SUBSCRIBE = () => () => undefined;
+const NO_MECHANICAL_SNAPSHOT = () => null;
 
 /**
  * The concept menu's shortcut-hint resolver: the live binding's display label
@@ -45,12 +57,27 @@ export function DomainMenuBar() {
   const { t } = useI18n();
   const domain = currentDomain(shell.status);
   const layout = useDomainUi(domain);
+  const mechanical = domain === 'mechanical';
   // The Default Tray submenu's checkmarks read the live chrome-local stores:
   // one for the tray's Show/Hide state, one for each panel's visibility. The
   // external-store subscriptions re-render the bar (and the open menu's
   // aria-checked rows) the moment either store changes, never a local mirror.
   useSyncExternalStore(subscribeDomainStore, domainStoreSnapshot, domainStoreSnapshot);
   useSyncExternalStore(subscribeConceptTrayLayout, conceptTrayLayoutSnapshot, conceptTrayLayoutSnapshot);
+  // The mechanical View rows read the Task Pane and CommandManager session
+  // stores the same way: the bar re-renders (and the open menu's checked rows
+  // follow) the moment either toggle changes, never from a local mirror. Other
+  // profiles keep a no-op subscription and a constant snapshot.
+  useSyncExternalStore(
+    mechanical ? subscribeTaskPaneUi : NO_MECHANICAL_SUBSCRIBE,
+    mechanical ? taskPaneUiSnapshot : NO_MECHANICAL_SNAPSHOT,
+    mechanical ? taskPaneUiSnapshot : NO_MECHANICAL_SNAPSHOT,
+  );
+  useSyncExternalStore(
+    mechanical ? subscribeRibbonDisplay : NO_MECHANICAL_SUBSCRIBE,
+    mechanical ? ribbonDisplaySnapshot : NO_MECHANICAL_SNAPSHOT,
+    mechanical ? ribbonDisplaySnapshot : NO_MECHANICAL_SNAPSHOT,
+  );
   // The same live-store rule for shortcut hints: editing a binding re-renders
   // the bar (and an open menu's hint column) instead of leaving a stale label.
   const overrides = useSyncExternalStore(
@@ -69,7 +96,6 @@ export function DomainMenuBar() {
   // The mechanical menu row carries the application identity instead of the
   // title row's duplicate mark. The brand is the `app.title` prefix; the
   // shared renderer stays untouched and other profiles render no brand here.
-  const mechanical = domain === 'mechanical';
   const brand = mechanical ? t('app.title').split(' — ')[0] : '';
   if (!layout.menu || layout.menu.length === 0) return null;
   return (
@@ -84,7 +110,7 @@ export function DomainMenuBar() {
         tabs={layout.menu}
         showExpand={false}
         labelKey="domain.menu_label"
-        menuChecked={conceptChecked}
+        menuChecked={domain === 'mechanical' ? mechanicalMenuChecked : conceptChecked}
         menuShortcut={domain === 'concept' ? conceptMenuShortcut(overrides) : undefined}
         menuLabel={domain === 'concept' ? conceptTrayMenuLabel(t) : undefined}
       />

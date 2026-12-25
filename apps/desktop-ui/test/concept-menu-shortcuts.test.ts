@@ -195,7 +195,7 @@ test('only the concept menu bar subscribes to the shortcut overlay and passes th
   assert.match(source, /domain === 'concept' \? subscribeConceptShortcuts : NO_SHORTCUT_SUBSCRIBE/);
   assert.match(source, /domain === 'concept' \? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT/);
   assert.match(source, /menuShortcut=\{domain === 'concept' \? conceptMenuShortcut\(overrides\) : undefined\}/);
-  assert.ok(source.includes('menuChecked={conceptChecked}'));
+  assert.ok(source.includes("menuChecked={domain === 'mechanical' ? mechanicalMenuChecked : conceptChecked}"));
   assert.ok(source.includes('conceptMenuChecked(item, shell.status)'));
   assert.ok(source.includes("domain === 'concept'"));
   assert.doesNotMatch(source, /canCommand\(/, 'the wrapper must not re-derive admission');
