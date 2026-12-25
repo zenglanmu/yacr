@@ -251,7 +251,7 @@ test('the gear button is enabled when at least one view-settings command is admi
     true,
   );
   assert.equal(
-    headsupViewSettingsEnabled(command => command === 'FOG ON', display(false, true)),
+    headsupViewSettingsEnabled(command => command === 'FOG OFF', display(false, true)),
     true,
   );
 });
