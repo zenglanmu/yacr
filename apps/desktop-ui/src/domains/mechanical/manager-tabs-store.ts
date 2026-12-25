@@ -5,9 +5,9 @@
 // not a document property, not a command and never sent over IPC. Only the
 // hidden primary ids are remembered in one versioned `localStorage` entry
 // (`yacr.mechanical.managerPaneTabs`, JSON `{version:1, hidden:[...]}`); the
-// active manager is session state and is deliberately never stored. The hidden
-// set is published as an immutable snapshot so the tray and the dialog stay in
-// sync through `useSyncExternalStore`.
+// active manager has its own entry in `manager-store.ts` and is never written
+// to this one. The hidden set is published as an immutable snapshot so the tray
+// and the dialog stay in sync through `useSyncExternalStore`.
 //
 // Two invariants keep the strip usable:
 //
@@ -200,7 +200,8 @@ export function managerTabVisible(id: string): boolean {
  *
  * Hiding the currently active primary manager switches the strip to the first
  * still-visible primary manager in registered order, so the active selection
- * never names a hidden tab. The active manager itself is never persisted.
+ * never names a hidden tab. That switch goes through `setMechanicalManager`, so
+ * the active store persists the new selection in its own entry.
  */
 export function setManagerTabVisible(id: string, visible: boolean): boolean {
   ensureLoaded();

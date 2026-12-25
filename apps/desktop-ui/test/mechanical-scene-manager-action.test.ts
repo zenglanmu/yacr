@@ -153,21 +153,24 @@ test('runAction routes sceneManager to the manager, tray and DisplayManager tab'
   assert.equal(run.includes("else if (action === 'sceneManager')"), true);
 });
 
-test('the scene action stores add no command, IPC or storage surface', async () => {
+test('the scene action stores add no command, IPC or new storage surface', async () => {
   for (const path of [MANAGER_STORE, DISPLAY_STORE, DOMAIN_STORE]) {
     const source = await readModule(path);
-    for (const banned of [
+    const banned = [
       'invoke(',
       '@tauri-apps',
-      'localStorage',
       'sessionStorage',
       'indexedDB',
       'fetch(',
       "'cad_command'",
       '"cad_command"',
       "from 'react'",
-    ]) {
-      assert.equal(source.includes(banned), false, `${path} must not add ${banned}`);
+    ];
+    // The manager store owns the documented active-manager entry; the other
+    // stores and every non-localStorage surface stay untouched.
+    if (path !== MANAGER_STORE) banned.push('localStorage');
+    for (const token of banned) {
+      assert.equal(source.includes(token), false, `${path} must not add ${token}`);
     }
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, `${path}: no hardcoded CJK`);
   }

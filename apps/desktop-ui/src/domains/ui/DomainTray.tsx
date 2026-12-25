@@ -134,10 +134,10 @@ export function DomainTray({ side }: DomainTrayProps) {
   const layout = useDomainUi(domain);
   // Mechanical design shows one manager at a time (design tree / properties /
   // configurations / display / mates / drawing tabs), not a stack of thirteen
-  // collapsible sections. The selected manager is chrome-local session state in
-  // a shared store: the design tree's feature edit switches it to the
-  // PropertyManager. The panel data and its body are the same registered ones
-  // the generic tray renders.
+  // collapsible sections. The selected manager is chrome-local persisted UI
+  // state in a shared store (its own versioned entry): the design tree's
+  // feature edit switches it to the PropertyManager. The panel data and its
+  // body are the same registered ones the generic tray renders.
   const manager = useSyncExternalStore(
     subscribeMechanicalManager,
     () => mechanicalManagerSnapshot().active,
