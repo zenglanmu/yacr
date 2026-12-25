@@ -207,6 +207,10 @@ test('the Toolbars tab moves the Context Toolbar section and adds the real Quick
   assert.ok(toolbarsPage.includes("t('mechanical.context_toolbar.section')"));
   assert.ok(toolbarsPage.includes('checked={contextToolbar.showOnSelection}'));
   assert.ok(toolbarsPage.includes('onChange={event => setShowOnSelection(event.target.checked)}'));
+  assert.ok(toolbarsPage.includes("t('mechanical.context_toolbar.show_quick_configurations')"));
+  assert.ok(toolbarsPage.includes('checked={contextToolbar.showQuickConfigurations}'));
+  assert.ok(toolbarsPage.includes('onChange={event => setShowQuickConfigurations(event.target.checked)}'));
+  assert.ok(source.includes('setShowQuickConfigurations,'), 'the dialog imports the real quick configurations setter');
   assert.ok(toolbarsPage.includes("t('qat.label')"), 'the section reuses the existing Quick Access Toolbar label');
   assert.ok(toolbarsPage.includes('checked={shell.toolbarVisible}'));
   assert.ok(toolbarsPage.includes('disabled={shell.viewerMode}'));
@@ -266,7 +270,7 @@ test('the Toolbars tab adds a real CommandManager lock checkbox and leaves the p
   assert.equal(resetBody.includes('resetRibbonFloat'), false, 'Reset to Defaults keeps its Context Toolbar + QAT scope');
 });
 
-test('the Toolbars tab adds a real partial Reset to Defaults wired to the two real settings', async () => {
+test('the Toolbars tab adds a real partial Reset to Defaults wired to the three real settings', async () => {
   const source = await readModule(DIALOG);
   const toolbarsPage = between(
     source,
@@ -290,9 +294,10 @@ test('the Toolbars tab adds a real partial Reset to Defaults wired to the two re
     source.includes('const QAT_SHOW_COMMAND = \'TOOLBAR\';'),
     'the reset reuses the existing TOOLBAR command token',
   );
-  assert.ok(
-    source.includes('const toolbarsAtDefaults = contextToolbar.showOnSelection && shell.toolbarVisible;'),
-    'disabled is derived from the real context toolbar and QAT state',
+  assert.match(
+    source,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible;/,
+    'disabled is derived from both real context toolbar preferences and the QAT state',
   );
   const resetBody = between(
     source,

@@ -153,9 +153,10 @@ test('the component reads the sanctioned host read on open, document and command
   assert.equal(component.split('invoke(').length - 1, 1, 'one host read');
   assert.equal(component.includes('cad_param_list'), false, 'the read name comes from the shared constant');
   assert.equal(component.includes('@tauri-apps'), false);
-  // The effect depends on the live document label and command log length — no
-  // interval, timeout, animation loop or polling read.
-  assert.ok(component.includes('}, [documentLabel, commandCount]);'));
+  // The effect depends on the live document label, command log length and the
+  // quick-configurations preference — no interval, timeout, animation loop or
+  // polling read.
+  assert.ok(component.includes('}, [documentLabel, commandCount, showQuickConfigurations]);'));
   assert.ok(component.includes('const commandCount = shell.status?.commandLog?.length ?? 0;'));
   assert.equal(/\bsetInterval\b|\bsetTimeout\b|requestAnimationFrame/.test(component), false);
   // Late answers from an older document are discarded.
@@ -175,8 +176,58 @@ test('the component reads the sanctioned host read on open, document and command
   assert.ok(component.includes('.catch((reason: unknown) => {'));
   assert.ok(component.includes("setError(reason instanceof Error ? reason.message : String(reason));"));
   // No local active mirror is ever written optimistically: the only writes are
-  // the host read, the no-document clear and the failed-read clear.
-  assert.equal(component.split('setActive(').length - 1, 3);
+  // the host read, the hidden clear, the no-document clear and the failed-read
+  // clear.
+  assert.equal(component.split('setActive(').length - 1, 4);
+});
+
+test('showQuickConfigurations=false hides the control and skips the host read, keeping hooks unconditional', async () => {
+  const component = stripComments(await readModule(COMPONENT));
+  assert.ok(component.includes("contextToolbarSnapshot,"));
+  assert.ok(component.includes("subscribeContextToolbar,"));
+  assert.ok(component.includes("from './context-toolbar-store.ts';"));
+  assert.match(
+    component,
+    /useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,?\s*\)/,
+    'subscribes to the shared preference store with a stable default snapshot',
+  );
+  assert.ok(
+    component.includes('const { showQuickConfigurations } = useSyncExternalStore('),
+    'the control reads the real preference',
+  );
+  // Hidden branch comes before the invoke call and returns without reading.
+  const hiddenAt = component.indexOf('if (!showQuickConfigurations) {');
+  const invokeAt = component.indexOf('invoke(PARAM_LIST_COMMAND)');
+  assert.ok(hiddenAt > 0 && invokeAt > hiddenAt, 'the hidden branch precedes the host read');
+  assert.ok(
+    component.includes('if (!showQuickConfigurations) return null;'),
+    'hidden renders no button, error or menu',
+  );
+  // The bailout follows every hook so toggling the preference never changes
+  // hook order.
+  const gateAt = component.indexOf('if (!showQuickConfigurations) return null;');
+  assert.ok(gateAt > component.indexOf('useEffect('), 'the data effect runs before the bailout');
+  assert.ok(gateAt > component.lastIndexOf('useLayoutEffect('), 'the layout effect runs before the bailout');
+  assert.ok(gateAt > component.lastIndexOf('useEffect('), 'every effect hook runs before the bailout');
+  assert.ok(
+    component.includes('}, [documentLabel, commandCount, showQuickConfigurations]);'),
+    'restoring the preference re-runs the gated read',
+  );
+  // The hidden branch clears the old list/active/error/menu state instead of
+  // rendering stale or fabricated rows.
+  const hiddenBranch = component.slice(
+    hiddenAt,
+    component.indexOf('if (documentLabel === null) {', hiddenAt),
+  );
+  for (const marker of ['setConfigs([]);', 'setActive(null);', "setError('');", 'setAnchor(null);', 'setPlaced(null);', 'return undefined;']) {
+    assert.ok(hiddenBranch.includes(marker), `the hidden branch clears ${marker}`);
+  }
+  assert.equal(hiddenBranch.includes('invoke('), false, 'the hidden branch issues no host read');
+  // Default true behavior stays: the host read, the existing menu and the
+  // existing activation path are untouched.
+  assert.ok(component.includes('invoke(PARAM_LIST_COMMAND)'));
+  assert.ok(component.includes('quickConfigurationItems(configs, active)'));
+  assert.ok(component.includes('if (command !== null) shell.runCommand(command);'));
 });
 
 test('the button opens a menu of real names, checks the host active row and runs the shared command', async () => {
@@ -262,6 +313,8 @@ test('the new label exists in both catalogs with the requested copy', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(zh[QUICK_CONFIGURATIONS_LABEL_KEY], '快速配置');
   assert.equal(en[QUICK_CONFIGURATIONS_LABEL_KEY], 'Quick Configurations');
+  assert.equal(zh['mechanical.context_toolbar.show_quick_configurations'], '显示快速配置');
+  assert.equal(en['mechanical.context_toolbar.show_quick_configurations'], 'Show quick configurations');
   for (const t of [tZh, tEn]) {
     assert.notEqual(t(QUICK_CONFIGURATIONS_LABEL_KEY), QUICK_CONFIGURATIONS_LABEL_KEY);
   }
@@ -273,6 +326,7 @@ test('the new label exists in both catalogs with the requested copy', () => {
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.section',
         'mechanical.context_toolbar.show_on_selection',
+        'mechanical.context_toolbar.show_quick_configurations',
       ],
     );
   }

@@ -5555,6 +5555,7 @@
   "mechanical.context_toolbar.quick_configurations": "Quick Configurations",
   "mechanical.context_toolbar.section": "Context Toolbar",
   "mechanical.context_toolbar.show_on_selection": "Show context toolbar on selection",
+  "mechanical.context_toolbar.show_quick_configurations": "Show quick configurations",
   "mechanical.tree.menu.edit_feature": "Edit feature",
   "mechanical.tree.edit_feature_loaded": "Feature {order} loaded into the edit fields.",
   "mechanical.tree.delete_confirm": "Delete feature “{name}”? You can undo this operation.",

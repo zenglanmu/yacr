@@ -13,6 +13,7 @@ import {
   contextToolbarSnapshot,
   resetContextToolbar,
   setShowOnSelection,
+  setShowQuickConfigurations,
   subscribeContextToolbar,
 } from '../src/domains/mechanical/context-toolbar-store.ts';
 
@@ -56,8 +57,16 @@ function selectorsOf(css) {
 
 test('the store defaults to show, publishes immutable snapshots and stays silent on repeats', () => {
   const initial = contextToolbarSnapshot();
-  assert.deepEqual(initial, { showOnSelection: true }, 'the default shows both context toolbars');
-  assert.deepEqual(Object.keys(initial), ['showOnSelection'], 'the snapshot is exactly one boolean');
+  assert.deepEqual(
+    initial,
+    { showOnSelection: true, showQuickConfigurations: true },
+    'the default shows both context toolbars and the quick configurations control',
+  );
+  assert.deepEqual(
+    Object.keys(initial),
+    ['showOnSelection', 'showQuickConfigurations'],
+    'the snapshot is exactly two booleans',
+  );
   assert.equal(Object.isFrozen(initial), true, 'the default snapshot is frozen');
   assert.equal(contextToolbarSnapshot(), initial, 'the snapshot reference is stable');
 
@@ -72,6 +81,7 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(calls, 1, 'hiding publishes once');
   const hidden = contextToolbarSnapshot();
   assert.equal(hidden.showOnSelection, false, 'false hides both toolbars');
+  assert.equal(hidden.showQuickConfigurations, true, 'hiding both toolbars preserves quick configurations');
   assert.equal(Object.isFrozen(hidden), true, 'a published snapshot is frozen');
   assert.notEqual(hidden, initial, 'a change publishes a new snapshot');
   assert.equal(initial.showOnSelection, true, 'the previous snapshot is unchanged');
@@ -85,17 +95,49 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'true restores both toolbars');
   assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
 
+  setShowQuickConfigurations(false);
+  assert.equal(calls, 3, 'hiding quick configurations publishes once');
+  const noQuick = contextToolbarSnapshot();
+  assert.equal(noQuick.showOnSelection, true, 'hiding quick configurations preserves show on selection');
+  assert.equal(noQuick.showQuickConfigurations, false, 'false hides the quick configurations control');
+  assert.equal(Object.isFrozen(noQuick), true, 'a published snapshot is frozen');
+  assert.notEqual(noQuick, initial, 'a change publishes a new snapshot');
+  setShowQuickConfigurations(false);
+  assert.equal(calls, 3, 'repeating false publishes nothing');
+  setShowOnSelection(false);
+  assert.equal(calls, 4, 'hiding the toolbars preserves the hidden quick configurations');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, false);
+  setShowOnSelection(true);
+  assert.equal(calls, 5, 'restoring the toolbars preserves the hidden quick configurations');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, false);
+  setShowQuickConfigurations(true);
+  assert.equal(calls, 6, 'restoring quick configurations publishes once');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'the two preferences stay independent');
+
   unsubscribe();
   setShowOnSelection(false);
-  assert.equal(calls, 2, 'an unsubscribed listener is never called');
+  assert.equal(calls, 6, 'an unsubscribed listener is never called');
 
   let resetCalls = 0;
   const second = subscribeContextToolbar(() => { resetCalls += 1; });
   resetContextToolbar();
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'reset returns to the default');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
   assert.equal(resetCalls, 1, 'reset from false publishes once');
   resetContextToolbar();
   assert.equal(resetCalls, 1, 'reset at the default publishes nothing');
+
+  setShowQuickConfigurations(false);
+  assert.equal(resetCalls, 2, 'hiding quick configurations publishes once');
+  setShowOnSelection(false);
+  assert.equal(resetCalls, 3, 'hiding the toolbars publishes once');
+  resetContextToolbar();
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'reset restores show on selection');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'reset restores quick configurations');
+  assert.equal(resetCalls, 4, 'reset from both non-defaults publishes once');
+  resetContextToolbar();
+  assert.equal(resetCalls, 4, 'reset at both defaults publishes nothing');
   second();
 });
 
@@ -105,6 +147,7 @@ test('the store is pure session data with no storage, DOM, IPC, command or React
     'contextToolbarSnapshot',
     'subscribeContextToolbar',
     'setShowOnSelection',
+    'setShowQuickConfigurations',
     'resetContextToolbar',
     'ContextToolbarSnapshot',
   ]) {
@@ -121,6 +164,7 @@ test('the store is pure session data with no storage, DOM, IPC, command or React
     assert.equal(store.includes(banned), false, `the store must not use ${banned}`);
   }
   assert.match(store, /showOnSelection:\s*boolean/);
+  assert.match(store, /showQuickConfigurations:\s*boolean/);
   assert.equal(/\b(t|invoke)\s*\(/.test(store), false, 'the store does not translate or call out');
 });
 
@@ -227,13 +271,14 @@ test('FeatureContextToolbar combines the menu gate with showOnSelection and clea
   assert.ok(toolbar.includes('onMore(row, { x: rect.left, y: rect.bottom });'));
 });
 
-test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired to the store', async () => {
+test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wired to the store', async () => {
   const source = await readModule(DIALOG);
 
   assert.ok(source.includes("from '../mechanical/context-toolbar-store.ts';"));
   assert.ok(source.includes('contextToolbarSnapshot,'));
   assert.ok(source.includes('subscribeContextToolbar,'));
   assert.ok(source.includes('setShowOnSelection,'));
+  assert.ok(source.includes('setShowQuickConfigurations,'), 'the second Context Toolbar checkbox writes the store');
   assert.ok(source.includes('resetContextToolbar,'), 'the Toolbars reset reuses the store reset');
   assert.match(
     source,
@@ -248,9 +293,20 @@ test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired
     source.includes('onChange={event => setShowOnSelection(event.target.checked)}'),
     'the checkbox writes the checked value to the one store',
   );
+  assert.ok(source.includes("t('mechanical.context_toolbar.show_quick_configurations')"));
+  assert.ok(source.includes('checked={contextToolbar.showQuickConfigurations}'));
+  assert.ok(
+    source.includes('onChange={event => setShowQuickConfigurations(event.target.checked)}'),
+    'the quick configurations checkbox writes the checked value to the same store',
+  );
+  assert.match(
+    source,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible;/,
+    'Reset to Defaults is disabled only when both Context Toolbar preferences and the QAT are at their defaults',
+  );
   assert.ok(
     source.includes('resetContextToolbar();'),
-    'Reset to Defaults restores the one real Context Toolbar preference',
+    'Reset to Defaults restores both real Context Toolbar preferences',
   );
   assert.ok(
     source.includes('onClick={resetToolbarsToDefaults}'),
@@ -260,6 +316,11 @@ test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired
     source.split("t('mechanical.context_toolbar.show_on_selection')").length - 1,
     1,
     'exactly one selection-context-toolbar option',
+  );
+  assert.equal(
+    source.split("t('mechanical.context_toolbar.show_quick_configurations')").length - 1,
+    1,
+    'exactly one show-quick-configurations option',
   );
   assert.equal(
     source.split('mechanical.context_toolbar.section').length - 1,
@@ -298,12 +359,14 @@ test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired
   assert.ok(source.includes("return createPortal("));
 });
 
-test('both catalogs carry exactly the two new context toolbar keys with the requested values', () => {
+test('both catalogs carry exactly the context toolbar keys with the requested values', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
   assert.equal(zh['mechanical.context_toolbar.section'], '上下文工具栏');
   assert.equal(en['mechanical.context_toolbar.section'], 'Context Toolbar');
   assert.equal(zh['mechanical.context_toolbar.show_on_selection'], '在选择时显示上下文工具栏');
   assert.equal(en['mechanical.context_toolbar.show_on_selection'], 'Show context toolbar on selection');
+  assert.equal(zh['mechanical.context_toolbar.show_quick_configurations'], '显示快速配置');
+  assert.equal(en['mechanical.context_toolbar.show_quick_configurations'], 'Show quick configurations');
 
   for (const catalog of [zh, en]) {
     assert.deepEqual(
@@ -313,15 +376,48 @@ test('both catalogs carry exactly the two new context toolbar keys with the requ
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.section',
         'mechanical.context_toolbar.show_on_selection',
+        'mechanical.context_toolbar.show_quick_configurations',
       ],
-      'quick configurations is the one real new entry; no quick mates or other fabricated options were added',
+      'quick configurations options are the real entries; no quick mates or other fabricated options were added',
     );
-    for (const name of ['section', 'show_on_selection', 'quick_configurations']) {
+    for (const name of [
+      'section',
+      'show_on_selection',
+      'show_quick_configurations',
+      'quick_configurations',
+    ]) {
       const value = catalog[`mechanical.context_toolbar.${name}`];
       assert.equal(typeof value, 'string');
       assert.ok(value.trim().length > 0);
     }
   }
+});
+
+test('SelectionQuickConfigurations honors showQuickConfigurations and keeps its hook order', async () => {
+  const source = await readModule(QUICK_CONFIGURATIONS);
+  assert.ok(source.includes("from './context-toolbar-store.ts';"));
+  assert.match(
+    source,
+    /useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,?\s*\)/,
+    'reads the shared session store with a stable default snapshot',
+  );
+  assert.ok(
+    source.includes('const { showQuickConfigurations } = useSyncExternalStore('),
+    'the control reads the quick configurations preference',
+  );
+  assert.ok(
+    source.includes('if (!showQuickConfigurations) {'),
+    'the data effect gates the host read while hidden',
+  );
+  assert.ok(source.includes('if (!showQuickConfigurations) return null;'), 'hidden means no button or menu');
+  const gateAt = source.indexOf('if (!showQuickConfigurations) return null;');
+  assert.ok(gateAt > source.indexOf('useEffect('), 'the data effect hook runs before the bailout');
+  assert.ok(gateAt > source.lastIndexOf('useLayoutEffect('), 'the layout effect hook runs before the bailout');
+  assert.ok(gateAt > source.lastIndexOf('useEffect('), 'every effect hook runs before the bailout');
+  assert.ok(
+    source.includes('}, [documentLabel, commandCount, showQuickConfigurations]);'),
+    'the data effect re-reads when the preference is restored',
+  );
 });
 
 test('the touched modules add no command, IPC, storage or network path', async () => {

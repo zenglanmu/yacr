@@ -13,13 +13,19 @@
 // reports unavailability instead of fabricating a list or a success. Late
 // answers from an older document are discarded.
 //
+// The control honors the `Show quick configurations` session preference from
+// the shared context toolbar store: while it is false the component renders no
+// button or menu and the data effect issues no host read. Hooks still run in a
+// stable order before the early return. Hiding only this control leaves the
+// rest of the selection toolbar untouched.
+//
 // The menu uses the shared context-menu surface classes and placement helper.
 // Configuration names are literal host data, so they render directly instead of
 // going through the translation catalog — a configuration literally named like
 // a catalog key must still read as that name. Each row asks the shared
 // `shell.canCommand` about its real activation line, and a disabled row never
 // dispatches.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -33,6 +39,10 @@ import {
   quickConfigurationItems,
   quickConfigurationsAvailable,
 } from './selection-quick-configurations.ts';
+import {
+  contextToolbarSnapshot,
+  subscribeContextToolbar,
+} from './context-toolbar-store.ts';
 import './mechanical-selection-quick-configurations.css';
 
 interface MenuAnchor {
@@ -48,6 +58,11 @@ interface PlacedMenu {
 export function SelectionQuickConfigurations() {
   const { t } = useI18n();
   const shell = useShell();
+  const { showQuickConfigurations } = useSyncExternalStore(
+    subscribeContextToolbar,
+    contextToolbarSnapshot,
+    contextToolbarSnapshot,
+  );
   const documentLabel = shell.status?.documentLabel ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
   const [configs, setConfigs] = useState<readonly ParamConfigRow[]>([]);
@@ -59,6 +74,14 @@ export function SelectionQuickConfigurations() {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!showQuickConfigurations) {
+      setConfigs([]);
+      setActive(null);
+      setError('');
+      setAnchor(null);
+      setPlaced(null);
+      return undefined;
+    }
     if (documentLabel === null) {
       setConfigs([]);
       setActive(null);
@@ -83,7 +106,7 @@ export function SelectionQuickConfigurations() {
         setError(reason instanceof Error ? reason.message : String(reason));
       });
     return () => { live = false; };
-  }, [documentLabel, commandCount]);
+  }, [documentLabel, commandCount, showQuickConfigurations]);
 
   // A document switch must never leave a menu addressing the previous
   // document's list open. This runs unconditionally (the component is only
@@ -146,6 +169,11 @@ export function SelectionQuickConfigurations() {
     setAnchor(null);
     setPlaced(null);
   };
+
+  // Every hook above runs before this bailout, so toggling the preference never
+  // changes the hook order. While hidden this renders no button, error or menu
+  // and the data effect above skips the host read.
+  if (!showQuickConfigurations) return null;
 
   return (
     <span ref={rootRef} className="sw-breadcrumbs__quick-configurations">

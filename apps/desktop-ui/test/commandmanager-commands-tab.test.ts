@@ -291,6 +291,9 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
     'checked={contextToolbar.showOnSelection}',
     'onChange={event => setShowOnSelection(event.target.checked)}',
     "t('mechanical.context_toolbar.show_on_selection')",
+    'checked={contextToolbar.showQuickConfigurations}',
+    'onChange={event => setShowQuickConfigurations(event.target.checked)}',
+    "t('mechanical.context_toolbar.show_quick_configurations')",
     "t('qat.label')",
     'checked={shell.toolbarVisible}',
     'disabled={shell.viewerMode}',
@@ -310,12 +313,16 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
   }
   for (const marker of [
     'const QAT_SHOW_COMMAND = \'TOOLBAR\';',
-    'const toolbarsAtDefaults = contextToolbar.showOnSelection && shell.toolbarVisible;',
     'resetContextToolbar();',
     'if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);',
   ]) {
     assert.ok(source.includes(marker), `the reset wiring keeps ${marker}`);
   }
+  assert.match(
+    source,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible;/,
+    'Reset to Defaults is disabled only when both Context Toolbar preferences and the QAT are at their defaults',
+  );
   assert.equal(
     [...toolbarsPage.matchAll(/runCommand\(/g)].length,
     1,

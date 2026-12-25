@@ -13,15 +13,16 @@
 //     keeps this dialog open so the box can be checked again;
 //   * "Reset Tab Layout to Default" (`resetRibbonDisplayState`), enabled only
 //     while one of the four session choices differs from its default;
-//   * a "Toolbars" tab with two real settings: the reference's one "Context
-//     Toolbar" option, "Show context toolbar on selection"
-//     (`context-toolbar-store`), which hides both mechanical context toolbars
-//     while keeping breadcrumbs, tree selection, right-click menu and More
-//     menu; and the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that
-//     reads `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
+//   * a "Toolbars" tab with the reference's "Context Toolbar" options: "Show
+//     context toolbar on selection" (`context-toolbar-store`), which hides both
+//     mechanical context toolbars while keeping breadcrumbs, tree selection,
+//     right-click menu and More menu, and "Show quick configurations", which
+//     hides only the selection toolbar's real Quick Configurations control; plus
+//     the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that reads
+//     `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
 //     `-TOOLBAR HIDE` command pair, exactly like the QAT customize menu. The
 //     page also offers the partial official "Reset to Defaults": it restores
-//     the Context Toolbar preference (`resetContextToolbar`) and, only while
+//     both Context Toolbar preferences (`resetContextToolbar`) and, only while
 //     the Quick Access Toolbar is hidden, dispatches the same `TOOLBAR`
 //     command the checkbox uses. It never fabricates resets for unsupported
 //     options (Quick Access placement, etc.). The CommandManager lock is its
@@ -72,6 +73,7 @@ import {
   contextToolbarSnapshot,
   resetContextToolbar,
   setShowOnSelection,
+  setShowQuickConfigurations,
   subscribeContextToolbar,
 } from '../mechanical/context-toolbar-store.ts';
 import {
@@ -163,12 +165,14 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     onClose();
   }
 
-  // The Toolbars page owns only two real settings; resetting them is the
-  // partial official "Reset to Defaults". The session preference always
-  // returns to its default (`true`); the Quick Access Toolbar is shown through
-  // the same real `TOOLBAR` command the checkbox and QAT menu dispatch, and
-  // only when it is actually hidden.
-  const toolbarsAtDefaults = contextToolbar.showOnSelection && shell.toolbarVisible;
+  // The Toolbars page owns three real settings; resetting them is the partial
+  // official "Reset to Defaults". Both Context Toolbar preferences always
+  // return to their defaults (`true`); the Quick Access Toolbar is shown
+  // through the same real `TOOLBAR` command the checkbox and QAT menu
+  // dispatch, and only when it is actually hidden.
+  const toolbarsAtDefaults = contextToolbar.showOnSelection
+    && contextToolbar.showQuickConfigurations
+    && shell.toolbarVisible;
   function resetToolbarsToDefaults(): void {
     if (shell.viewerMode) return;
     resetContextToolbar();
@@ -384,6 +388,14 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                     onChange={event => setShowOnSelection(event.target.checked)}
                   />
                   <span>{t('mechanical.context_toolbar.show_on_selection')}</span>
+                </label>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={contextToolbar.showQuickConfigurations}
+                    onChange={event => setShowQuickConfigurations(event.target.checked)}
+                  />
+                  <span>{t('mechanical.context_toolbar.show_quick_configurations')}</span>
                 </label>
               </section>
               <section className="cm-customize__section" aria-labelledby="cm-customize-qat-title">
