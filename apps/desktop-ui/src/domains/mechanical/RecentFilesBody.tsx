@@ -13,6 +13,12 @@
 // start panel's real admission rule. The optional pin control reuses
 // `recent.pin(entry, !entry.pinned)`. Styles live in the mechanical-scoped
 // stylesheet and never reach outside the drawer.
+// A local refresh nonce remounts the inner body (through its React `key`) so
+// the shipped `useRecentFiles()` effect re-reads its existing list IPC; the
+// refresh button in the panel header increments only that nonce and adds no
+// command, IPC, storage or fabricated list. It stays disabled while the real
+// read is in flight (or a pin write is pending) to avoid duplicate requests.
+import { useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { unavailableReasonKey } from '../../commands/commands.ts';
@@ -27,11 +33,23 @@ import type { RecentFileEntry } from '../../files/recent.ts';
 import './mechanical-taskpane-recent.css';
 
 export function RecentFilesBody() {
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  return (
+    <RecentFilesContent
+      key={refreshNonce}
+      onRefresh={() => setRefreshNonce(value => value + 1)}
+    />
+  );
+}
+
+function RecentFilesContent({ onRefresh }: { readonly onRefresh: () => void }) {
   const { t } = useI18n();
   const shell = useShell();
   const recent = useRecentFiles();
   const canOpen = shell.canCommand('OPEN');
   const openDisabled = shell.loading || !canOpen;
+  const loading = recent.state.kind === 'loading';
+  const refreshDisabled = loading || recent.pinBusy;
   const openRefusal = t(
     unavailableReasonKey('OPEN', { status: shell.status, pending: shell.pending }),
     { command: t('file.open') },
@@ -44,6 +62,18 @@ export function RecentFilesBody() {
     : [];
   return (
     <section className="sw-taskpane__recent" aria-label={t('mechanical.taskpane.recent')}>
+      <div className="sw-taskpane__recent-head">
+        <button
+          type="button"
+          className="sw-taskpane__recent-refresh"
+          title={t('mechanical.taskpane.recent_refresh')}
+          aria-label={t('mechanical.taskpane.recent_refresh')}
+          disabled={refreshDisabled}
+          onClick={onRefresh}
+        >
+          <Icon name="refresh" size={14} />
+        </button>
+      </div>
       {recent.openError ? (
         <p className="sw-taskpane__recent-error" role="alert">
           {t('start.recent_failed', { name: recent.openError.name, reason: recent.openError.reason })}

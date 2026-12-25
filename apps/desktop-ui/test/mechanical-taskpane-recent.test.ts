@@ -177,6 +177,55 @@ test('the body uses the shipped recent hook and renders every real state', async
   assert.ok(body.includes("import './mechanical-taskpane-recent.css';"), 'the body carries its own scoped stylesheet');
 });
 
+test('the refresh button remounts the inner recent body through a local nonce', async () => {
+  const body = await readModule(BODY);
+  assert.ok(body.includes('function RecentFilesContent('), 'the inner body is split out');
+  assert.match(
+    body,
+    /function RecentFilesContent\([^)]*\)[\s\S]*?const recent = useRecentFiles\(\);/,
+    'the inner body holds the shipped hook',
+  );
+  assert.ok(body.includes('key={refreshNonce}'), 'the nonce is the inner component key');
+  assert.ok(body.includes('const [refreshNonce, setRefreshNonce] = useState(0);'), 'the nonce is local state');
+  assert.ok(
+    body.includes('onRefresh={() => setRefreshNonce(value => value + 1)}'),
+    'the refresh prop only increments the local nonce',
+  );
+  assert.ok(body.includes('className="sw-taskpane__recent-head"'), 'the button sits in the panel header');
+  assert.ok(body.includes('className="sw-taskpane__recent-refresh"'), 'the refresh button has its own class');
+  assert.ok(body.includes('<Icon name="refresh" size={14} />'), 'the button uses the existing refresh icon');
+  assert.ok(body.includes("title={t('mechanical.taskpane.recent_refresh')}"), 'the button carries the new label');
+  assert.ok(
+    body.includes("aria-label={t('mechanical.taskpane.recent_refresh')}"),
+    'the button has an accessible name',
+  );
+  assert.ok(
+    body.includes("const loading = recent.state.kind === 'loading';"),
+    'the disabled state follows the real loading state',
+  );
+  assert.ok(
+    body.includes('const refreshDisabled = loading || recent.pinBusy;'),
+    'the button also disables while a real pin write is in flight',
+  );
+  assert.ok(body.includes('disabled={refreshDisabled}'), 'the button uses the real disabled state');
+  assert.ok(body.includes('onClick={onRefresh}'), 'the click only reaches the nonce increment');
+  for (const banned of [
+    "'cad_command'",
+    '"cad_command"',
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'fetch(',
+    'cad_recent_files',
+    'cad_open_recent',
+    'cad_set_recent_pinned',
+  ]) {
+    assert.equal(body.includes(banned), false, `the refresh adds no ${banned}`);
+  }
+});
+
 test('the Task Pane opens the recent body under the existing content id and reuses IPC', async () => {
   const component = await readModule(COMPONENT);
   assert.ok(component.includes("import { RecentFilesBody } from './RecentFilesBody.tsx';"));
@@ -216,6 +265,8 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(zh['mechanical.taskpane.recent'], '最近文件');
   assert.equal(en['mechanical.taskpane.recent'], 'Recent Files');
+  assert.equal(zh['mechanical.taskpane.recent_refresh'], '刷新最近文件');
+  assert.equal(en['mechanical.taskpane.recent_refresh'], 'Refresh recent files');
   for (const key of [
     'start.recent',
     'start.recent_empty',
@@ -249,6 +300,8 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
   }
   for (const className of [
     'sw-taskpane__recent',
+    'sw-taskpane__recent-head',
+    'sw-taskpane__recent-refresh',
     'sw-taskpane__recent-state',
     'sw-taskpane__recent-state--loading',
     'sw-taskpane__recent-state--error',
@@ -271,6 +324,8 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-row:focus-visible`), 'row focus is visible');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pin.is-pinned`), 'the host pin marker is styled');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pin:disabled`), 'busy pin is styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-refresh:disabled`), 'busy refresh is styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-refresh:focus-visible`), 'refresh focus is visible');
   assert.doesNotMatch(clean, /https?:|url\(|@import|@font-face|@keyframes|position: fixed|z-index:/);
   assert.doesNotMatch(clean, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the stylesheet carries no raw copy');
 });

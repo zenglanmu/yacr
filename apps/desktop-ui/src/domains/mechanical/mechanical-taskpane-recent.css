@@ -7,11 +7,50 @@
  * `--line-soft`, `--focus`, `--danger`, `--accent-text`) so dark and light need
  * no second copy. Each row is a real button with a 44px minimum target; the
  * optional pin is a sibling real button overlaid on the row's trailing track.
+ * The header's refresh button is the same real-button treatment; it is disabled
+ * while a real list read or pin write is in flight.
  */
 :root[data-domain="mechanical"] .sw-taskpane__recent {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 26px;
+  margin-bottom: 4px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-refresh {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-refresh:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-refresh:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-refresh:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__recent-state {

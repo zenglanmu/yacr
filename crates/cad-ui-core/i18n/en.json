@@ -5355,6 +5355,7 @@
   "mechanical.taskpane.pending.unavailable": "This content is unavailable in this build",
   "mechanical.taskpane.pin": "Pin Task Pane",
   "mechanical.taskpane.recent": "Recent Files",
+  "mechanical.taskpane.recent_refresh": "Refresh recent files",
   "mechanical.taskpane.resize": "Resize Task Pane",
   "mechanical.taskpane.resources": "Resources",
   "mechanical.taskpane.unpin": "Unpin Task Pane",
