@@ -416,6 +416,7 @@ test('tab visibility adds no command, IPC or storage; the menu references only c
     [...keys].sort(),
     [
       'ribbon.enable_commandmanager',
+      'ribbon.move_commandmanager',
       'ribbon.move_tab_left',
       'ribbon.move_tab_right',
       'ribbon.pending.unavailable',
