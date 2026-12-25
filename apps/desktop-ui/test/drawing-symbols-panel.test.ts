@@ -1,4 +1,5 @@
-// Drawing-symbols panel contracts: the five typed write lines, the tray row, the
+// Drawing-symbols panel contracts: the six typed write lines (five paper
+// symbols plus the weld symbol over the selected weld bead), the tray row, the
 // Drawing ribbon entry and the copy boundaries.
 //
 // The builders are the only thing the panel adds; the commands already exist on
@@ -15,11 +16,13 @@ import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
 import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import {
+  WELD_SYMBOL_KINDS,
   balloonCommand,
   datumFeatureCommand,
   geomTolCommand,
   holeCalloutCommand,
   surfaceFinishCommand,
+  weldSymbolCommand,
 } from '../src/domains/drawing/symbols.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -104,6 +107,35 @@ test('a hole-callout text rejects empty, control and over-128-byte text', () => 
   assert.equal(holeCalloutCommand(35, 200, 'é'.repeat(65)), null, 'over 128 encoded bytes');
 });
 
+test('the weld-symbol kinds mirror the host WeldSymbol::KINDS order', () => {
+  assert.deepEqual([...WELD_SYMBOL_KINDS], ['FILLET', 'SQUARE', 'V', 'BEVEL', 'U', 'J']);
+});
+
+test('a weld-symbol line normalises one of the six kinds and bounded length/angle', () => {
+  assert.equal(weldSymbolCommand('FILLET', 40, 45), 'WELDSYMBOL FILLET 40 45');
+  assert.equal(weldSymbolCommand('fillet', '40', '45'), 'WELDSYMBOL FILLET 40 45');
+  assert.equal(weldSymbolCommand(' v ', ' 010.50 ', ' 045 '), 'WELDSYMBOL V 10.5 45');
+  assert.equal(weldSymbolCommand('SQUARE', '1000', '90'), 'WELDSYMBOL SQUARE 1000 90');
+  assert.equal(weldSymbolCommand('J', '.5', '0'), 'WELDSYMBOL J 0.5 0');
+  for (const kind of WELD_SYMBOL_KINDS) {
+    assert.equal(weldSymbolCommand(kind, 1, 0), `WELDSYMBOL ${kind} 1 0`, kind);
+  }
+});
+
+test('a weld-symbol line rejects a non-kind, bad length and bad angle', () => {
+  for (const kind of ['', '  ', 'BAD', 'FILLETX', 'V-FILLET', '0'] as const) {
+    assert.equal(weldSymbolCommand(kind, 40, 45), null, `kind ${JSON.stringify(kind)}`);
+  }
+  for (const length of [0, -1, 1000.5, '0', '-1', '1001', 'x', '', '1e3', '0x10', Infinity, NaN] as const) {
+    assert.equal(weldSymbolCommand('FILLET', length, 45), null, `length ${String(length)}`);
+  }
+  for (const angle of [-0.1, 90.1, '-1', '91', 'x', '', '1e2', Infinity, NaN] as const) {
+    assert.equal(weldSymbolCommand('FILLET', 40, angle), null, `angle ${String(angle)}`);
+  }
+  assert.equal(weldSymbolCommand('FILLET', 1000.0001, 45), null, 'length over 1000');
+  assert.equal(weldSymbolCommand('FILLET', 40, 90.0001), null, 'angle over 90');
+});
+
 test('the shared argument grammar recognizes both callout tails', () => {
   for (const id of ['SURFACEFINISH', 'HOLECALLOUT'] as const) {
     const parse = ARGUMENT_COMMANDS[id].parse;
@@ -140,7 +172,7 @@ test('SURFACEFINISH and HOLECALLOUT are mechanical-owned and admitted there', ()
   }
 });
 
-test('the Symbols panel exposes all five typed writers, stays paper-only and shows host refusals', async () => {
+test('the Symbols panel exposes all six typed writers, stays paper-only and shows host refusals', async () => {
   const source = await readModule('domains/drawing/SymbolsPanel.tsx');
   for (const builder of [
     'balloonCommand(',
@@ -148,6 +180,7 @@ test('the Symbols panel exposes all five typed writers, stays paper-only and sho
     'geomTolCommand(',
     'surfaceFinishCommand(',
     'holeCalloutCommand(',
+    'weldSymbolCommand(',
   ]) {
     assert.ok(source.includes(builder), `the panel dispatches ${builder}`);
   }
@@ -162,15 +195,39 @@ test('the Symbols panel exposes all five typed writers, stays paper-only and sho
     'drawing.symbols.geomtol',
     'drawing.symbols.surface',
     'drawing.symbols.hole',
+    'drawing.symbols.weld_title',
+    'drawing.symbols.weld_hint',
+    'drawing.symbols.weld_kind',
+    'drawing.symbols.weld_length',
+    'drawing.symbols.weld_angle',
+    'drawing.symbols.weld',
+    'drawing.symbols.weld_invalid',
   ]) {
     assert.ok(source.includes(`t('${key}')`), `the panel renders ${key}`);
   }
   assert.match(source, /activeSpaceOf\(shell\.status\)\.kind === 'paper'/);
   assert.match(source, /disabled=\{!canInsert\}/);
   assert.match(source, /invoke\('cad_command', \{ command \}\)/);
+  assert.equal(
+    (source.match(/invoke\('cad_command'/g) ?? []).length,
+    1,
+    'the weld section reuses the single cad_command funnel',
+  );
   assert.match(source, /refusalText\(answer, command\)/);
   assert.match(source, /role="alert"/);
   assert.match(source, /drawing\.symbols\.invalid/);
+  assert.ok(source.includes("WELD_SYMBOL_KINDS.map("), 'the kind options are driven by the six-kind list');
+  assert.ok(source.includes('<select'), 'the kind is a real select over the six kinds');
+  assert.match(source, /const \[weldKind, setWeldKind\] = useState<string>\(WELD_SYMBOL_KINDS\[0\]\)/);
+  assert.match(source, /const \[weldLength, setWeldLength\] = useState\('40'\)/);
+  assert.match(source, /const \[weldAngle, setWeldAngle\] = useState\('45'\)/);
+  assert.match(
+    source,
+    /weldSymbolCommand\(weldKind, weldLength, weldAngle\),\s*'drawing\.symbols\.weld_invalid'/,
+    'the weld section reports its own invalid key instead of the paper-coordinate one',
+  );
+  assert.doesNotMatch(source, /localStorage/);
+  assert.doesNotMatch(source, /@tauri-apps/);
 });
 
 test('the drawing symbols tray panel is a live drawingSymbols body', () => {
@@ -187,6 +244,14 @@ test('the Drawing annotate row opens the Symbols panel through the shell action'
     .flatMap(entry => [...entry.items])
     .find(entry => entry.id === 'mechanical.drawing_symbols');
   assert.ok(item, 'the Drawing Symbols row exists');
+  assert.equal(
+    MECHANICAL_RIBBON_TABS
+      .flatMap(tab => tab.panels)
+      .flatMap(entry => [...entry.items])
+      .filter(entry => entry.id === 'mechanical.drawing_symbols').length,
+    1,
+    'the weld section adds no ribbon row',
+  );
   assert.equal(item.action, SHELL_ACTIONS.drawingSymbols);
   assert.equal(item.labelKey, 'drawing.panel.symbols');
   assert.equal(item.command, undefined, 'the panel owns the typed command');
@@ -207,6 +272,13 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.surface',
     'drawing.symbols.hole',
     'drawing.symbols.invalid',
+    'drawing.symbols.weld_title',
+    'drawing.symbols.weld_hint',
+    'drawing.symbols.weld_kind',
+    'drawing.symbols.weld_length',
+    'drawing.symbols.weld_angle',
+    'drawing.symbols.weld',
+    'drawing.symbols.weld_invalid',
   ];
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);
@@ -221,7 +293,45 @@ test('the symbols copy is bilingual and describes the real static underline and 
   assert.match(en['drawing.symbols.hint'], /SURFACEFINISH adds an 8 mm underline/);
   assert.match(en['drawing.symbols.hint'], /HOLECALLOUT adds one short 12 x 8 mm leader/);
   assert.doesNotMatch(en['drawing.symbols.hint'], /no leader/i);
+  assert.match(en['drawing.symbols.hint'], /Weld symbols offer six kinds \(FILLET\/SQUARE\/V\/BEVEL\/U\/J\)/);
+  assert.doesNotMatch(en['drawing.symbols.hint'], /have no symbol library/);
   assert.match(zh['drawing.symbols.hint'], /SURFACEFINISH 带 8 mm 下划线/);
   assert.match(zh['drawing.symbols.hint'], /HOLECALLOUT 带一条 12 x 8 mm 短引线/);
   assert.doesNotMatch(zh['drawing.symbols.hint'], /没有引线/);
+  assert.match(zh['drawing.symbols.hint'], /焊缝符号提供六种类型（FILLET\/SQUARE\/V\/BEVEL\/U\/J）/);
+  assert.doesNotMatch(zh['drawing.symbols.hint'], /也没有符号库/);
+  assert.match(en['drawing.symbols.weld_hint'], /single currently selected weld bead/);
+  assert.match(en['drawing.symbols.weld_hint'], /no paper coordinates/);
+  assert.match(zh['drawing.symbols.weld_hint'], /当前选中的一条焊缝/);
+  assert.match(zh['drawing.symbols.weld_hint'], /不需要 paper 坐标/);
+});
+
+test('both catalogs carry the same drawing.symbols key set including the weld keys', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const zhKeys = Object.keys(zh).filter(key => key.startsWith('drawing.symbols.')).sort();
+  const enKeys = Object.keys(en).filter(key => key.startsWith('drawing.symbols.')).sort();
+  assert.deepEqual(zhKeys, enKeys, 'the drawing.symbols keys stay paired');
+  assert.deepEqual(zhKeys, [
+    'drawing.symbols.balloon',
+    'drawing.symbols.datum',
+    'drawing.symbols.geomtol',
+    'drawing.symbols.hint',
+    'drawing.symbols.hole',
+    'drawing.symbols.hole_text',
+    'drawing.symbols.invalid',
+    'drawing.symbols.item',
+    'drawing.symbols.letter',
+    'drawing.symbols.no_sheet',
+    'drawing.symbols.surface',
+    'drawing.symbols.surface_text',
+    'drawing.symbols.text',
+    'drawing.symbols.weld',
+    'drawing.symbols.weld_angle',
+    'drawing.symbols.weld_hint',
+    'drawing.symbols.weld_invalid',
+    'drawing.symbols.weld_kind',
+    'drawing.symbols.weld_length',
+    'drawing.symbols.weld_title',
+  ]);
 });

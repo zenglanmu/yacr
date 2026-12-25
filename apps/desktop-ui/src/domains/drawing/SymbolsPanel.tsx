@@ -3,25 +3,31 @@
 // Five already-implemented typed commands place static paper annotations:
 // `BALLOON <item> <x> <y>`, `DATUMFEATURE <letter> <x> <y>`,
 // `GEOMTOL <x> <y> <text>`, `SURFACEFINISH <x> <y> <text>` and
-// `HOLECALLOUT <x> <y> <text>`. This panel is only a writer: it builds the
-// line through the pure builders in `symbols.ts` and dispatches it on the one
-// `cad_command` funnel, showing the host's refusal verbatim.
+// `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>`,
+// attaches one of the six real weld-symbol kinds to the single selected weld
+// bead and prints it on the first drawing sheet; unlike the other five it takes
+// no paper coordinates. This panel is only a writer: it builds the line through
+// the pure builders in `symbols.ts` and dispatches it on the one `cad_command`
+// funnel, showing the host's refusal verbatim.
 //
 // Symbols are insertable only on a paper sheet; in model space the insert
 // buttons are disabled and the panel names the missing step instead of firing a
-// command the host refuses. The annotations are not associative, there is no
-// symbol library or hole chart, SURFACEFINISH just adds an 8 mm underline and
+// command the host refuses. The annotations are not associative, the weld kinds
+// are the only real symbol library (six kinds) and there is no general symbol
+// library or hole chart, SURFACEFINISH just adds an 8 mm underline and
 // HOLECALLOUT just adds one short fixed leader; the hint says so once.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf } from '../../cad/cad-status.ts';
 import {
+  WELD_SYMBOL_KINDS,
   balloonCommand,
   datumFeatureCommand,
   geomTolCommand,
   holeCalloutCommand,
   surfaceFinishCommand,
+  weldSymbolCommand,
 } from './symbols.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
@@ -47,12 +53,15 @@ export function SymbolsPanelBody() {
   const [text, setText] = useState('0.05');
   const [finishText, setFinishText] = useState('Ra 3.2');
   const [holeText, setHoleText] = useState('M6 x 1 - 6H');
+  const [weldKind, setWeldKind] = useState<string>(WELD_SYMBOL_KINDS[0]);
+  const [weldLength, setWeldLength] = useState('40');
+  const [weldAngle, setWeldAngle] = useState('45');
   const [error, setError] = useState('');
 
-  const run = async (command: string | null) => {
+  const run = async (command: string | null, invalidKey = 'drawing.symbols.invalid') => {
     setError('');
     if (command === null) {
-      setError(t('drawing.symbols.invalid'));
+      setError(t(invalidKey));
       return;
     }
     try {
@@ -172,6 +181,51 @@ export function SymbolsPanelBody() {
         onClick={() => void run(holeCalloutCommand(x, y, holeText))}
       >
         {t('drawing.symbols.hole')}
+      </button>
+
+      <p className="concept-panel__hint">{t('drawing.symbols.weld_title')}</p>
+      <p className="concept-panel__hint">{t('drawing.symbols.weld_hint')}</p>
+
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.weld_kind')}</span>
+        <select value={weldKind} onChange={event => setWeldKind(event.currentTarget.value)}>
+          {WELD_SYMBOL_KINDS.map(kind => (
+            <option key={kind} value={kind}>{kind}</option>
+          ))}
+        </select>
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.weld_length')}</span>
+        <input
+          type="number"
+          min="0"
+          max="1000"
+          step="any"
+          value={weldLength}
+          onChange={event => setWeldLength(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.weld_angle')}</span>
+        <input
+          type="number"
+          min="0"
+          max="90"
+          step="any"
+          value={weldAngle}
+          onChange={event => setWeldAngle(event.currentTarget.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={!canInsert}
+        onClick={() => void run(
+          weldSymbolCommand(weldKind, weldLength, weldAngle),
+          'drawing.symbols.weld_invalid',
+        )}
+      >
+        {t('drawing.symbols.weld')}
       </button>
     </div>
   );

@@ -7,10 +7,26 @@
 // invalid input before any IPC. Coordinates are numbers, never quoted strings;
 // the text stays the last (free-form) token. The byte caps mirror the host:
 // GEOMTOL and HOLECALLOUT take up to 128 UTF-8 bytes, SURFACEFINISH up to 64.
+//
+// `WELDSYMBOL <kind> <length> <angle>` is the one symbol write that takes no
+// paper coordinates: the host attaches the symbol to the single selected weld
+// bead and prints it on the first drawing sheet. Its kind list mirrors
+// `WeldSymbol::KINDS` in `crates/cad-app/src/app_weldment/weldment_member.rs`
+// (order and spelling), and its bounds mirror `WeldSymbol::validate`:
+// 0 < length <= 1000 and 0 <= angle <= 90.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function coordinate(value: string | number): number | null {
   const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** A finite number written in plain decimal notation (no hex or exponent). */
+function decimal(value: string | number): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const trimmed = value.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) return null;
+  const number = Number(trimmed);
   return Number.isFinite(number) ? number : null;
 }
 
@@ -102,4 +118,29 @@ export function holeCalloutCommand(
   const label = annotationText(text, 128);
   if (label === null) return null;
   return `HOLECALLOUT ${at[0]} ${at[1]} ${label}`;
+}
+
+/**
+ * The six weld-symbol kinds the host accepts, in `WeldSymbol::KINDS` order.
+ * Source: `crates/cad-app/src/app_weldment/weldment_member.rs`.
+ */
+export const WELD_SYMBOL_KINDS = ['FILLET', 'SQUARE', 'V', 'BEVEL', 'U', 'J'] as const;
+
+/**
+ * `WELDSYMBOL <kind> <length> <angle>` for the selected weld bead: one of the
+ * six kinds (input case is normalised to upper case), a plain decimal length
+ * in `(0, 1000]` and a plain decimal angle in `[0, 90]`.
+ */
+export function weldSymbolCommand(
+  kind: string,
+  lengthText: string | number,
+  angleText: string | number,
+): string | null {
+  const token = kind.trim().toUpperCase();
+  if (!(WELD_SYMBOL_KINDS as readonly string[]).includes(token)) return null;
+  const length = decimal(lengthText);
+  if (length === null || length <= 0 || length > 1000) return null;
+  const angle = decimal(angleText);
+  if (angle === null || angle < 0 || angle > 90) return null;
+  return `WELDSYMBOL ${token} ${length} ${angle}`;
 }

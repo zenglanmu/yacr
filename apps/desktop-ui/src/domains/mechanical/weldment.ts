@@ -90,17 +90,6 @@ export function endTrimCommand(angle: string | number): string | null {
   return `ENDTRIM ${parsed}`;
 }
 
-/** `WELDSYMBOL <kind> <length> <angle>` or `null`. */
-export function weldSymbolCommand(
-  kind: string,
-  length: string | number,
-  angle: string | number,
-): string | null {
-  const token = kind.trim().toUpperCase();
-  if (!['FILLET', 'SQUARE', 'V', 'BEVEL', 'U', 'J'].includes(token)) return null;
-  const l = typeof length === 'number' ? length : Number(length);
-  const a = typeof angle === 'number' ? angle : Number(angle);
-  if (!Number.isFinite(l) || l <= 0 || l > 1000) return null;
-  if (!Number.isFinite(a) || a < 0 || a > 90) return null;
-  return `WELDSYMBOL ${token} ${l} ${a}`;
-}
+// `WELDSYMBOL <kind> <length> <angle>` is shared with the Drawing Symbols
+// panel; the single builder and kind list live in the drawing symbol helpers.
+export { weldSymbolCommand } from '../drawing/symbols.ts';
