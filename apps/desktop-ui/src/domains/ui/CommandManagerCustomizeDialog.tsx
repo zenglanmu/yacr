@@ -13,10 +13,13 @@
 //     keeps this dialog open so the box can be checked again;
 //   * "Reset Tab Layout to Default" (`resetRibbonDisplayState`), enabled only
 //     while one of the four session choices differs from its default;
-//   * a "Context Toolbar" section with the reference's one real option,
-//     "Show context toolbar on selection" (`context-toolbar-store`), which
-//     hides both mechanical context toolbars while keeping breadcrumbs,
-//     tree selection, right-click menu and More menu.
+//   * a "Toolbars" tab with two real settings: the reference's one "Context
+//     Toolbar" option, "Show context toolbar on selection"
+//     (`context-toolbar-store`), which hides both mechanical context toolbars
+//     while keeping breadcrumbs, tree selection, right-click menu and More
+//     menu; and the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that
+//     reads `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
+//     `-TOOLBAR HIDE` command pair, exactly like the QAT customize menu.
 //
 // A second "Commands" tab is a browser over the same real tabs the dialog
 // receives: `ribbon-command-browser.ts` collects only rows with a real
@@ -69,6 +72,7 @@ import './commandmanager-customize.css';
 const CUSTOMIZE_TABS = [
   { id: 'commandmanager', labelKey: 'ribbon.customize_commandmanager_tab' },
   { id: 'commands', labelKey: 'ribbon.customize_commands_tab' },
+  { id: 'toolbars', labelKey: 'ribbon.customize_toolbars_tab' },
 ] as const;
 
 type CustomizeTabId = typeof CUSTOMIZE_TABS[number]['id'];
@@ -269,19 +273,9 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                   <span>{t(RIBBON_ENABLE_COMMANDMANAGER_KEY)}</span>
                 </label>
               </section>
-              <section className="cm-customize__section" aria-labelledby="cm-customize-context-toolbar-title">
-                <h3 id="cm-customize-context-toolbar-title">{t('mechanical.context_toolbar.section')}</h3>
-                <label className="cm-customize__check">
-                  <input
-                    type="checkbox"
-                    checked={contextToolbar.showOnSelection}
-                    onChange={event => setShowOnSelection(event.target.checked)}
-                  />
-                  <span>{t('mechanical.context_toolbar.show_on_selection')}</span>
-                </label>
-              </section>
             </div>
-          ) : (
+          ) : null}
+          {activeTab === 'commands' ? (
             <div
               id="cm-customize-view-panel-commands"
               className="cm-customize__page"
@@ -341,7 +335,43 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                 )}
               </div>
             </div>
-          )}
+          ) : null}
+          {activeTab === 'toolbars' ? (
+            <div
+              id="cm-customize-view-panel-toolbars"
+              className="cm-customize__page"
+              role="tabpanel"
+              aria-labelledby="cm-customize-view-tab-toolbars"
+            >
+              <section className="cm-customize__section" aria-labelledby="cm-customize-context-toolbar-title">
+                <h3 id="cm-customize-context-toolbar-title">{t('mechanical.context_toolbar.section')}</h3>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={contextToolbar.showOnSelection}
+                    onChange={event => setShowOnSelection(event.target.checked)}
+                  />
+                  <span>{t('mechanical.context_toolbar.show_on_selection')}</span>
+                </label>
+              </section>
+              <section className="cm-customize__section" aria-labelledby="cm-customize-qat-title">
+                <h3 id="cm-customize-qat-title">{t('qat.label')}</h3>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={shell.toolbarVisible}
+                    disabled={shell.viewerMode}
+                    aria-label={t('draw.kind.toolbar')}
+                    onChange={() => {
+                      if (shell.viewerMode) return;
+                      shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR');
+                    }}
+                  />
+                  <span>{t('draw.kind.toolbar')}</span>
+                </label>
+              </section>
+            </div>
+          ) : null}
         </div>
         <footer className="cm-customize__footer">
           <Button

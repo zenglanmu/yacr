@@ -988,6 +988,7 @@
   "ribbon.customize_commandmanager": "自定义 CommandManager...",
   "ribbon.customize_commandmanager_tab": "CommandManager",
   "ribbon.customize_commands_tab": "命令",
+  "ribbon.customize_toolbars_tab": "工具栏",
   "ribbon.command_search": "搜索命令",
   "ribbon.command_search_placeholder": "搜索命令或操作",
   "ribbon.command_run": "运行",

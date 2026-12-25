@@ -988,6 +988,7 @@
   "ribbon.customize_commandmanager": "Customize CommandManager...",
   "ribbon.customize_commandmanager_tab": "CommandManager",
   "ribbon.customize_commands_tab": "Commands",
+  "ribbon.customize_toolbars_tab": "Toolbars",
   "ribbon.command_search": "Search commands",
   "ribbon.command_search_placeholder": "Search commands or actions",
   "ribbon.command_run": "Run",

@@ -246,6 +246,23 @@ test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired
     'exactly one Context Toolbar section',
   );
 
+  const commandManagerStart = source.indexOf("{activeTab === 'commandmanager' ? (");
+  const commandsStart = source.indexOf("{activeTab === 'commands' ? (");
+  const toolbarsStart = source.indexOf("{activeTab === 'toolbars' ? (");
+  const contextSectionAt = source.indexOf('cm-customize-context-toolbar-title');
+  assert.ok(commandManagerStart >= 0 && commandsStart > commandManagerStart, 'the CommandManager page stays');
+  assert.ok(toolbarsStart > commandsStart, 'the Toolbars page follows Commands');
+  assert.ok(contextSectionAt > toolbarsStart, 'the Context Toolbar section moved to the Toolbars page');
+  assert.equal(
+    source.slice(commandManagerStart, commandsStart).includes('contextToolbar'),
+    false,
+    'the CommandManager page no longer duplicates the context toolbar option',
+  );
+  assert.ok(source.includes("{ id: 'toolbars', labelKey: 'ribbon.customize_toolbars_tab' }"));
+  assert.ok(source.includes('checked={shell.toolbarVisible}'), 'the Quick Access Toolbar checkbox mirrors the shell');
+  assert.ok(source.includes('disabled={shell.viewerMode}'), 'viewer mode disables the Quick Access Toolbar checkbox');
+  assert.ok(source.includes("t('draw.kind.toolbar')"), 'the Quick Access Toolbar label reuses the existing key');
+
   // Existing tabs, options, close, Escape, backdrop and focus behavior stay.
   assert.ok(source.includes('const realTabs = useMemo(() => orderedRibbonTabs(tabs, snapshot.order), [tabs, snapshot.order]);'));
   assert.ok(source.includes('checked={snapshot.largeButtonsWithText}'));
@@ -318,8 +335,12 @@ test('the touched modules add no command, IPC, storage or network path', async (
   );
   assert.equal(
     [...dialog.matchAll(/runCommand\(/g)].length,
-    1,
-    'the dialog introduces no second command dispatch path',
+    2,
+    'the dialog dispatches the Commands Run and the Quick Access Toolbar toggle',
+  );
+  assert.ok(
+    dialog.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),
+    'the Quick Access Toolbar toggle reuses the real TOOLBAR command pair',
   );
   assert.equal(
     /[A-Za-z0-9_]runCommand/.test(dialog),

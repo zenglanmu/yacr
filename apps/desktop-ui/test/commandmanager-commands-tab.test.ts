@@ -29,6 +29,14 @@ const localize = key => ({
   'mech.tab.b': '标注',
 }[key] ?? key);
 
+function between(source, start, end) {
+  const from = source.indexOf(start);
+  assert.ok(from >= 0, `missing ${start}`);
+  const to = source.indexOf(end, from);
+  assert.ok(to > from, `missing ${end} after ${start}`);
+  return source.slice(from, to);
+}
+
 function fixtureTabs() {
   return [
     {
@@ -204,6 +212,14 @@ test('the dialog adds a CommandManager/Commands tablist with the default page un
   assert.ok(source.includes("const [activeTab, setActiveTab] = useState<CustomizeTabId>('commandmanager');"));
   assert.ok(source.includes("{ id: 'commandmanager', labelKey: 'ribbon.customize_commandmanager_tab' }"));
   assert.ok(source.includes("{ id: 'commands', labelKey: 'ribbon.customize_commands_tab' }"));
+  assert.ok(source.includes("{ id: 'toolbars', labelKey: 'ribbon.customize_toolbars_tab' }"));
+  assert.ok(
+    source.indexOf("labelKey: 'ribbon.customize_commandmanager_tab'") <
+      source.indexOf("labelKey: 'ribbon.customize_commands_tab'") &&
+      source.indexOf("labelKey: 'ribbon.customize_commands_tab'") <
+        source.indexOf("labelKey: 'ribbon.customize_toolbars_tab'"),
+    'the tab order is CommandManager → Commands → Toolbars',
+  );
   assert.ok(source.includes('role="tablist"'));
   assert.ok(source.includes('role="tab"'));
   assert.ok(source.includes('aria-selected={selected}'));
@@ -211,6 +227,7 @@ test('the dialog adds a CommandManager/Commands tablist with the default page un
   assert.ok(source.includes('role="tabpanel"'));
   assert.ok(source.includes('aria-labelledby="cm-customize-view-tab-commandmanager"'));
   assert.ok(source.includes('aria-labelledby="cm-customize-view-tab-commands"'));
+  assert.ok(source.includes('aria-labelledby="cm-customize-view-tab-toolbars"'));
   assert.ok(source.includes("if (event.key === 'ArrowRight')"));
   assert.ok(source.includes("if (event.key === 'ArrowLeft')"));
   assert.ok(source.includes("else if (event.key === 'Home')"));
@@ -234,6 +251,63 @@ test('the dialog adds a CommandManager/Commands tablist with the default page un
   assert.equal(source.includes('MECHANICAL_RIBBON_TABS'), false, 'no hardcoded tab list');
   assert.equal(source.includes('MECHANICAL_SIMPLIFIED_RIBBON_TABS'), false, 'no simplified branch');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
+});
+
+test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settings', async () => {
+  const source = await readModule(DIALOG);
+  const commandManagerPage = between(
+    source,
+    "{activeTab === 'commandmanager' ? (",
+    "{activeTab === 'commands' ? (",
+  );
+  assert.equal(commandManagerPage.includes('contextToolbar'), false, 'the Context Toolbar section left the CommandManager page');
+  assert.equal(commandManagerPage.includes('show_on_selection'), false);
+  for (const marker of [
+    'toggleRibbonTabVisibility(realTabs, snapshot.hiddenIds, tab.id)',
+    'moveRibbonTabOrder(realTabs, snapshot.order, tab.id,',
+    'toggleLargeButtons()',
+    'setCommandManagerEnabled(event.target.checked)',
+  ]) {
+    assert.ok(commandManagerPage.includes(marker), `the CommandManager page keeps ${marker}`);
+  }
+  const commandsPage = between(
+    source,
+    "{activeTab === 'commands' ? (",
+    "{activeTab === 'toolbars' ? (",
+  );
+  assert.ok(commandsPage.includes('onClick={() => runEntry(entry)}'), 'the Commands page still runs rows');
+
+  const toolbarsPage = between(
+    source,
+    "{activeTab === 'toolbars' ? (",
+    '<footer className="cm-customize__footer">',
+  );
+  assert.ok(toolbarsPage.includes('id="cm-customize-view-panel-toolbars"'));
+  assert.ok(toolbarsPage.includes('role="tabpanel"'));
+  assert.ok(toolbarsPage.includes('aria-labelledby="cm-customize-view-tab-toolbars"'));
+  for (const marker of [
+    'aria-labelledby="cm-customize-context-toolbar-title"',
+    "t('mechanical.context_toolbar.section')",
+    'checked={contextToolbar.showOnSelection}',
+    'onChange={event => setShowOnSelection(event.target.checked)}',
+    "t('mechanical.context_toolbar.show_on_selection')",
+    "t('qat.label')",
+    'checked={shell.toolbarVisible}',
+    'disabled={shell.viewerMode}',
+    "aria-label={t('draw.kind.toolbar')}",
+    "<span>{t('draw.kind.toolbar')}</span>",
+    "shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')",
+    'if (shell.viewerMode) return;',
+  ]) {
+    assert.ok(toolbarsPage.includes(marker), `the Toolbars page carries ${marker}`);
+  }
+  assert.equal(
+    [...toolbarsPage.matchAll(/runCommand\(/g)].length,
+    1,
+    'the Quick Access Toolbar checkbox uses the shared command funnel once',
+  );
+  assert.equal(toolbarsPage.includes('localStorage'), false);
+  assert.equal(toolbarsPage.includes('invoke('), false);
 });
 
 test('the Commands page searches the real rows and renders icon, label, token and Run', async () => {
@@ -282,7 +356,15 @@ test('Run goes through the shared shell, closes the dialog and adds no IPC/stora
   assert.ok(commandAt > guardAt && runCommandAt > commandAt, 'commands use the shared command funnel');
   assert.ok(runActionAt > runCommandAt, 'actions use the shared action funnel');
   assert.ok(closeAt > runActionAt, 'the dialog closes after dispatch');
-  assert.equal([...source.matchAll(/runCommand\(/g)].length, 1, 'only one command call exists');
+  assert.equal(
+    [...source.matchAll(/runCommand\(/g)].length,
+    2,
+    'the Commands Run and the Quick Access Toolbar toggle are the only command call sites',
+  );
+  assert.ok(
+    source.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),
+    'the Quick Access Toolbar toggle reuses the real TOOLBAR pair',
+  );
   assert.equal(/[A-Za-z0-9_]runCommand/.test(source), false, 'no second runCommand helper');
   assert.ok(source.includes('const shell = useShell();'));
 
@@ -333,6 +415,8 @@ test('the new catalog keys exist in both catalogs with the requested values', as
   assert.equal(en['ribbon.customize_commandmanager_tab'], 'CommandManager');
   assert.equal(zh['ribbon.customize_commands_tab'], '命令');
   assert.equal(en['ribbon.customize_commands_tab'], 'Commands');
+  assert.equal(zh['ribbon.customize_toolbars_tab'], '工具栏');
+  assert.equal(en['ribbon.customize_toolbars_tab'], 'Toolbars');
   assert.equal(zh['ribbon.command_search'], '搜索命令');
   assert.equal(en['ribbon.command_search'], 'Search commands');
   assert.equal(zh['ribbon.command_search_placeholder'], '搜索命令或操作');

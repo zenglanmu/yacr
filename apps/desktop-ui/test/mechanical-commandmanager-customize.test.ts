@@ -175,6 +175,55 @@ test('the dialog edits large buttons, enable and reset through the real store he
   assert.ok(source.includes('t(RIBBON_CUSTOMIZE_KEY)'), 'title and menu share the new customize key');
 });
 
+test('the Toolbars tab moves the Context Toolbar section and adds the real Quick Access Toolbar checkbox', async () => {
+  const source = await readModule(DIALOG);
+  assert.ok(
+    source.includes("{ id: 'toolbars', labelKey: 'ribbon.customize_toolbars_tab' }"),
+    'the Toolbars tab follows CommandManager and Commands',
+  );
+  assert.ok(
+    source.includes("useState<CustomizeTabId>('commandmanager')"),
+    'the dialog still opens on CommandManager',
+  );
+
+  const commandManagerPage = between(
+    source,
+    "{activeTab === 'commandmanager' ? (",
+    "{activeTab === 'commands' ? (",
+  );
+  assert.ok(commandManagerPage.includes('{realTabs.map((tab, index) => {'));
+  assert.ok(commandManagerPage.includes('toggleLargeButtons()'));
+  assert.ok(commandManagerPage.includes('setCommandManagerEnabled(event.target.checked)'));
+  assert.equal(commandManagerPage.includes('contextToolbar'), false, 'no duplicated context toolbar option');
+  assert.equal(commandManagerPage.includes('show_on_selection'), false);
+
+  const toolbarsPage = between(
+    source,
+    "{activeTab === 'toolbars' ? (",
+    '<footer className="cm-customize__footer">',
+  );
+  assert.ok(toolbarsPage.includes('id="cm-customize-view-panel-toolbars"'));
+  assert.ok(toolbarsPage.includes('aria-labelledby="cm-customize-view-tab-toolbars"'));
+  assert.ok(toolbarsPage.includes("t('mechanical.context_toolbar.section')"));
+  assert.ok(toolbarsPage.includes('checked={contextToolbar.showOnSelection}'));
+  assert.ok(toolbarsPage.includes('onChange={event => setShowOnSelection(event.target.checked)}'));
+  assert.ok(toolbarsPage.includes("t('qat.label')"), 'the section reuses the existing Quick Access Toolbar label');
+  assert.ok(toolbarsPage.includes('checked={shell.toolbarVisible}'));
+  assert.ok(toolbarsPage.includes('disabled={shell.viewerMode}'));
+  assert.ok(toolbarsPage.includes("aria-label={t('draw.kind.toolbar')}"));
+  assert.ok(toolbarsPage.includes("<span>{t('draw.kind.toolbar')}</span>"));
+  assert.ok(
+    toolbarsPage.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),
+    'the checkbox dispatches the same TOOLBAR / -TOOLBAR HIDE pair as the QAT menu',
+  );
+  assert.ok(toolbarsPage.includes('if (shell.viewerMode) return;'));
+  assert.equal(
+    [...toolbarsPage.matchAll(/runCommand\(/g)].length,
+    1,
+    'the Quick Access Toolbar checkbox has one shared-shell dispatch',
+  );
+});
+
 test('the dialog dismisses through its close button, Escape and the backdrop', async () => {
   const source = await readModule(DIALOG);
   assert.ok(source.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'), 'backdrop closes on a direct press');
@@ -294,8 +343,12 @@ test('the dialog adds no command, IPC, storage or network; catalogs carry the ne
   );
   assert.equal(
     [...dialog.matchAll(/runCommand\(/g)].length,
-    1,
-    'the only command call is the shared shell.runCommand',
+    2,
+    'the Commands Run and the Quick Access Toolbar toggle are the only command call sites',
+  );
+  assert.ok(
+    dialog.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),
+    'the Toolbars tab reuses the real TOOLBAR command pair through the shell',
   );
   assert.equal(
     /[A-Za-z0-9_]runCommand/.test(dialog),
