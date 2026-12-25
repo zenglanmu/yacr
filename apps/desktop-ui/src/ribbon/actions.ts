@@ -195,6 +195,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   replaceComponent: 'replaceComponent',
   /**
+   * Opens the assembly "Insert Component" tray panel. Chrome-local like the
+   * component-pattern panel: the panel lists the document's named block
+   * definitions and sends the typed `INSERTCOMPONENT <name> <x> <y>` line, so
+   * the ribbon rows must not fire a value-less command.
+   */
+  insertComponent: 'insertComponent',
+  /**
    * Opens the mechanical Assembly Linear Component Pattern tray panel.
    * Chrome-local like the slot panel: the panel owns count/offset and sends
    * `COMPONENTPATTERN LINEAR …`, so the ribbon row must not fire a value-less

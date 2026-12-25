@@ -1,0 +1,259 @@
+// The mechanical Assembly "Insert Component" surface contract.
+//
+// `INSERTCOMPONENT [<name>] <x> <y>` is the already-typed host command; the
+// builder refuses names the line cannot carry and non-finite coordinates, and
+// keeps every name token before the last two numbers. The panel lists only the
+// document's named block definitions (`cad_status.blocks`), dispatches the typed
+// line on the one `cad_command` funnel and shows a host refusal verbatim. No new
+// IPC channel, command id, storage key or persistent table is introduced.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  insertComponentBlocks,
+  insertComponentCommand,
+  insertComponentValidationKey,
+} from '../src/domains/mechanical/insert-component.ts';
+import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
+import {
+  MECHANICAL_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
+} from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_HELP_ENTRIES, mechanicalHelpEntryFor } from '../src/domains/mechanical/mechanical-help.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
+import { commandAllowedInDomain, commandOwnerDomains } from '../src/commands/command-domains.ts';
+import { readCatalog, readModule } from './helpers.ts';
+
+const items = MECHANICAL_RIBBON_TABS.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
+const basicAssembly = MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND.assembly
+  .find(tab => tab.id === 'mechanical.basic_assembly_tools');
+const basicItems = basicAssembly?.panels.flatMap(panel => [...panel.items]) ?? [];
+
+test('the insert line is the exact typed INSERTCOMPONENT <name> <x> <y> form', () => {
+  assert.equal(insertComponentCommand('Bracket', 0, 0), 'INSERTCOMPONENT Bracket 0 0');
+  assert.equal(
+    insertComponentCommand('Weldment Bracket', '12.5', '-3'),
+    'INSERTCOMPONENT Weldment Bracket 12.5 -3',
+  );
+  assert.equal(insertComponentCommand('  Bracket  ', ' 4 ', ' -5.5 '), 'INSERTCOMPONENT Bracket 4 -5.5');
+  assert.equal(insertComponentCommand('Part 1', '1', '2'), 'INSERTCOMPONENT Part 1 1 2');
+  assert.equal(insertComponentCommand('Part 1 2', '0', '0'), 'INSERTCOMPONENT Part 1 2 0 0');
+  assert.equal(insertComponentCommand('Bracket', '+5', '2.5'), 'INSERTCOMPONENT Bracket 5 2.5');
+  // The emitted line passes the shared typed-argument admission: the last two
+  // tokens are finite decimals and every earlier token belongs to the name.
+  const parse = ARGUMENT_COMMANDS.INSERTCOMPONENT.parse;
+  for (const [name, x, y] of [
+    ['Bracket', 0, 0],
+    ['Weldment Bracket', '12.5', '-3'],
+    ['Part 1', '1', '2'],
+  ] as const) {
+    const line = insertComponentCommand(name, x, y);
+    assert.ok(line, `${name} builds a line`);
+    assert.equal(parse(line.slice('INSERTCOMPONENT '.length)), true, line);
+  }
+});
+
+test('the insert builder refuses empty/control-character names and non-finite coordinates', () => {
+  for (const name of [
+    '', '   ', '\t', null, undefined,
+    'bad\nname', 'bad\tname', 'bad\u0000name', 'bad\u007fname', 'bad\u0085name',
+  ]) {
+    assert.equal(insertComponentCommand(name, 0, 0), null, JSON.stringify(name));
+  }
+  for (const [x, y] of [
+    [NaN, 0],
+    [0, NaN],
+    [Infinity, 0],
+    [0, -Infinity],
+    ['', 0],
+    [0, '   '],
+    ['x', 0],
+    [0, 'y'],
+    ['1e309', 0],
+    [1e21, 0],
+  ] as const) {
+    assert.equal(
+      insertComponentCommand('Bracket', x, y),
+      null,
+      `${String(x)},${String(y)}`,
+    );
+  }
+});
+
+test('the validation key names the missing block before the unusable coordinates', () => {
+  assert.equal(insertComponentValidationKey(null, '0', '0'), 'assembly.insert.invalid.select');
+  assert.equal(insertComponentValidationKey('  ', '0', '0'), 'assembly.insert.invalid.select');
+  assert.equal(insertComponentValidationKey('bad\nname', '0', '0'), 'assembly.insert.invalid.select');
+  assert.equal(insertComponentValidationKey('Bracket', 'x', '0'), 'assembly.insert.invalid.coords');
+  assert.equal(insertComponentValidationKey('Bracket', '0', 'y'), 'assembly.insert.invalid.coords');
+  assert.equal(insertComponentValidationKey('Bracket', '0', '0'), null);
+  assert.equal(insertComponentValidationKey('Weldment Bracket', '12.5', '-3'), null);
+});
+
+test('the block list keeps only named definitions, deduplicates and sorts them', () => {
+  const rows = insertComponentBlocks([
+    { name: null, memberCount: 1, basePoint: null },
+    { name: '', memberCount: 2, basePoint: null },
+    { name: '   ', memberCount: 2, basePoint: null },
+    { name: 'bad\nname', memberCount: 2, basePoint: null },
+    { name: 'Widget', memberCount: 3, basePoint: [1, 2, 3] },
+    { name: '  Widget  ', memberCount: 9, basePoint: null },
+    { name: 'alpha', memberCount: 4, basePoint: null },
+    { name: 'Zeta', memberCount: 5, basePoint: [0, 0, 0] },
+  ]);
+  assert.deepEqual(rows, [
+    { name: 'alpha', memberCount: 4, basePoint: null },
+    { name: 'Widget', memberCount: 3, basePoint: [1, 2, 3] },
+    { name: 'Zeta', memberCount: 5, basePoint: [0, 0, 0] },
+  ]);
+  assert.deepEqual(insertComponentBlocks([]), []);
+});
+
+test('the insert tray panel is a real assemblyInsert body appended last', () => {
+  const panel = MECHANICAL_TRAY.find(entry => entry.id === 'assembly.insert');
+  assert.ok(panel, 'the insert panel is in the mechanical tray');
+  assert.equal(panel.kind, 'assemblyInsert');
+  assert.equal(panel.titleKey, 'assembly.panel.insert');
+  assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 1]?.id, 'assembly.insert');
+});
+
+test('both insert_component ribbon rows open the panel through the shell action', () => {
+  assert.equal(SHELL_ACTIONS.insertComponent, 'insertComponent');
+  for (const item of [
+    items.find(entry => entry.id === 'mechanical.insert_component'),
+    basicItems.find(entry => entry.id === 'mechanical.basic.insert_component'),
+  ]) {
+    assert.ok(item, 'the insert_component row exists');
+    assert.equal(item.action, SHELL_ACTIONS.insertComponent);
+    assert.equal(item.command, undefined, 'the panel owns the typed command');
+    assert.equal(item.labelKey, 'assembly.item.insert_component');
+    assert.equal(item.icon, 'copy');
+    assert.equal(item.large, true);
+    assert.equal(item.pendingKey, undefined);
+  }
+  const help = mechanicalHelpEntryFor('action', SHELL_ACTIONS.insertComponent);
+  assert.ok(help && help.kind === 'action');
+  assert.equal(help.id, 'mechanical.insert_component');
+  assert.equal(help.labelKey, 'assembly.item.insert_component');
+  assert.ok(
+    MECHANICAL_HELP_ENTRIES.some(
+      entry => entry.kind === 'action' && entry.action === SHELL_ACTIONS.insertComponent,
+    ),
+  );
+});
+
+test('the action table, tray body and registry register the assemblyInsert kind', async () => {
+  const actions = await readModule('chrome/panel-actions.ts');
+  assert.match(actions, /insertComponent: \(\) => focusTrayPanel\('assembly\.insert'\)/);
+  const body = await readModule('domains/ui/tray-body.tsx');
+  assert.match(body, /import \{ InsertComponentPanel \} from '\.\.\/mechanical\/InsertComponentPanel\.tsx';/);
+  assert.match(body, /case 'assemblyInsert': return <InsertComponentPanel \/>;/);
+  const slots = await readModule('domains/ui/slots.ts');
+  assert.match(slots, /\| 'assemblyInsert'/);
+  const registry = await readModule('domains/ui/registry.ts');
+  assert.match(registry, /'componentPattern', 'assemblyInsert', 'configurations'/);
+});
+
+test('the panel reads the named blocks, dispatches the typed line and shows refusals verbatim', async () => {
+  const source = await readModule('domains/mechanical/InsertComponentPanel.tsx');
+  assert.match(source, /import \{ blocksOf \} from '\.\.\/\.\.\/cad\/cad-status-shape\.ts';/);
+  assert.match(source, /const choices = insertComponentBlocks\(blocksOf\(shell\.status\)\);/);
+  assert.match(source, /const hasDocument = \(shell\.status\?\.documentLabel \?\? null\) !== null;/);
+  assert.match(source, /t\('assembly\.insert\.no_document'\)/);
+  assert.match(source, /t\('assembly\.insert\.no_blocks'\)/);
+  assert.match(source, /aria-pressed=\{selected === choice\.name\}/);
+  assert.match(source, /disabled=\{!listReady\}/);
+  assert.match(source, /disabled=\{!ready\}/);
+  assert.match(source, /insertComponentValidationKey\(selected, x, y\)/);
+  assert.match(source, /insertComponentCommand\(selected, x, y\)/);
+  assert.match(source, /invoke\('cad_command', \{ command \}\)/);
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one cad_command IPC');
+  assert.match(source, /\.accepted !== true/);
+  assert.match(source, /throw new Error\(refusalText\(answer, command\)\)/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /t\('assembly\.insert\.invalid\.select'\)/, 'unselected block is refused locally');
+  assert.match(source, /t\('assembly\.insert\.invalid\.coords'\)/, 'bad coordinates are refused locally');
+  assert.equal(/localStorage|sessionStorage|indexedDB|fetch\(|WebSocket|@tauri-apps/.test(source), false);
+  assert.doesNotMatch(source, /<style/);
+  assert.match(source, /import '\.\/mechanical-insert-component\.css';/);
+
+  const helper = await readModule('domains/mechanical/insert-component.ts');
+  assert.equal(/invoke\(|localStorage|sessionStorage|indexedDB|fetch\(|WebSocket|@tauri-apps/.test(helper), false);
+});
+
+test('the new stylesheet stays scoped to the mechanical domain', async () => {
+  const css = await readModule('domains/mechanical/mechanical-insert-component.css');
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  const selectors = rules.split('}').map(block => block.split('{')[0].trim()).filter(text => text !== '');
+  assert.ok(selectors.length > 0, 'the stylesheet has real rules');
+  for (const selector of selectors) {
+    assert.ok(
+      selector.startsWith(':root[data-domain="mechanical"] '),
+      `stylesheet rule is mechanically scoped: ${selector}`,
+    );
+  }
+  assert.match(css, /\.mechanical-insert-component__row\[aria-pressed="true"\]/);
+});
+
+test('INSERTCOMPONENT remains a real mechanical command with typed argument admission', () => {
+  assert.ok(COMMAND_CATALOG.some(command => command.id === 'INSERTCOMPONENT'));
+  assert.deepEqual([...commandOwnerDomains('INSERTCOMPONENT')], ['mechanical']);
+  assert.equal(commandAllowedInDomain('INSERTCOMPONENT', 'mechanical'), true);
+  assert.equal(commandAllowedInDomain('INSERTCOMPONENT', 'bim'), false);
+  assert.equal(commandAllowedInDomain('INSERTCOMPONENT', 'concept'), false);
+  assert.equal(commandAllowedInDomain('INSERTCOMPONENT', 'cad2d'), false);
+  const parse = ARGUMENT_COMMANDS.INSERTCOMPONENT.parse;
+  for (const text of ['Bracket 0 0', 'Weldment Bracket 12.5 -3', 'Part 1 1 2', '0 0']) {
+    assert.equal(parse(text), true, text);
+  }
+  for (const text of ['', 'Bracket', 'Bracket x 0', 'Bracket 0 y', 'Bracket NaN 0']) {
+    assert.equal(parse(text), false, text);
+  }
+});
+
+test('the insert copy keys exist in both catalogs and the key sets stay equal', async () => {
+  const zh = await readCatalog('zh-CN') as Record<string, string>;
+  const en = await readCatalog('en') as Record<string, string>;
+  const keys = [
+    'assembly.panel.insert',
+    'assembly.insert.hint',
+    'assembly.insert.no_document',
+    'assembly.insert.no_blocks',
+    'assembly.insert.blocks',
+    'assembly.insert.members',
+    'assembly.insert.base_point',
+    'assembly.insert.x',
+    'assembly.insert.y',
+    'assembly.insert.apply',
+    'assembly.insert.invalid.select',
+    'assembly.insert.invalid.coords',
+  ];
+  for (const key of keys) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].trim().length > 0, `zh-CN ${key} is non-empty`);
+    assert.ok(en[key].trim().length > 0, `en ${key} is non-empty`);
+  }
+  assert.equal(zh['assembly.panel.insert'], '插入零部件');
+  assert.equal(en['assembly.panel.insert'], 'Insert Component');
+  assert.equal(zh['assembly.insert.members'].includes('{count}'), true);
+  assert.equal(en['assembly.insert.members'].includes('{count}'), true);
+  for (const placeholder of ['{x}', '{y}', '{z}']) {
+    assert.equal(zh['assembly.insert.base_point'].includes(placeholder), true, `zh ${placeholder}`);
+    assert.equal(en['assembly.insert.base_point'].includes(placeholder), true, `en ${placeholder}`);
+  }
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+});
+
+test('the new insert files stay inside the 1000-line code ceiling', async () => {
+  for (const name of [
+    'domains/mechanical/insert-component.ts',
+    'domains/mechanical/InsertComponentPanel.tsx',
+    'domains/mechanical/mechanical-insert-component.css',
+  ]) {
+    const source = await readModule(name);
+    assert.ok(source.split('\n').length <= 1000, `${name} stays at or below 1000 lines`);
+  }
+});

@@ -82,6 +82,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The assembly "Replace Component" row: show the tray and open the panel that
   // chooses the block; it dispatches the typed `REPLACECOMPONENT <name>`.
   replaceComponent: () => focusTrayPanel('assembly.replace'),
+  // The assembly "Insert Component" row: show the tray and open the panel that
+  // lists the document's named blocks and dispatches the typed
+  // `INSERTCOMPONENT <name> <x> <y>` line at the chosen insertion point.
+  insertComponent: () => focusTrayPanel('assembly.insert'),
   // The assembly Linear Component Pattern row: show the tray and open the
   // panel that owns count/offset; it dispatches the typed `COMPONENTPATTERN` line.
   componentPattern: () => focusTrayPanel('assembly.pattern'),

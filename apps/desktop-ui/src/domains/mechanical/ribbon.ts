@@ -185,7 +185,7 @@ const FEATURE_REFERENCE = panel('mechanical.feature.reference', 'mechanical.pane
 // --- Assembly -------------------------------------------------------------
 
 const ASSEMBLY_COMPONENTS = panel('mechanical.assembly.components', 'mechanical.panel.assembly_components', [
-  { id: 'mechanical.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', command: 'INSERTCOMPONENT', large: true },
+  { id: 'mechanical.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', action: SHELL_ACTIONS.insertComponent, large: true },
   { id: 'mechanical.insert', labelKey: 'draw.kind.insertblock', icon: 'copy', command: 'INSERT' },
   { id: 'mechanical.block', labelKey: 'draw.kind.blockdefine', icon: 'copy', command: 'BLOCK' },
   { id: 'mechanical.replace_component', labelKey: 'draw.kind.replacecomponent', icon: 'copy', action: SHELL_ACTIONS.replaceComponent },
@@ -340,7 +340,7 @@ const BASIC_ASSEMBLY_TOOLS = panel(
   'mechanical.basic_assembly_tools.panel',
   'mechanical.tab.basic_assembly_tools',
   [
-    { id: 'mechanical.basic.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', command: 'INSERTCOMPONENT', large: true },
+    { id: 'mechanical.basic.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', action: SHELL_ACTIONS.insertComponent, large: true },
     { id: 'mechanical.basic.mate_coincident', labelKey: 'assembly.item.mate_coincident', icon: 'align', command: 'MATE COINCIDENT', large: true },
     { id: 'mechanical.basic.mate_parallel', labelKey: 'assembly.item.mate_parallel', icon: 'align', command: 'MATE PARALLEL', large: true },
     { id: 'mechanical.basic.assembly_mates', labelKey: 'assembly.item.more_mates', icon: 'align', action: SHELL_ACTIONS.assemblyMates, large: true },

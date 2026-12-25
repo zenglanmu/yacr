@@ -142,7 +142,6 @@ test('normal ribbon rows win dedup and the simplified Basic tab adds only SKETCH
   // Basic Assembly/Drawing Tools only reuse normal Assembly/Drawing tokens, so
   // the Help Center keeps the first normal-ribbon occurrence and adds no row.
   for (const [command, id, labelKey] of [
-    ['INSERTCOMPONENT', 'mechanical.insert_component', 'assembly.item.insert_component'],
     ['MATE COINCIDENT', 'mechanical.mate_coincident', 'assembly.item.mate_coincident'],
     ['MATE PARALLEL', 'mechanical.mate_parallel', 'assembly.item.mate_parallel'],
     ['MAKEDRAWING', 'mechanical.make_drawing', 'drawing.item.make'],
@@ -157,6 +156,7 @@ test('normal ribbon rows win dedup and the simplified Basic tab adds only SKETCH
   }
   for (const [action, id] of [
     [SHELL_ACTIONS.assemblyMates, 'mechanical.more_mates'],
+    [SHELL_ACTIONS.insertComponent, 'mechanical.insert_component'],
     [SHELL_ACTIONS.componentPattern, 'mechanical.component_pattern'],
     [SHELL_ACTIONS.replaceComponent, 'mechanical.replace_component'],
     [SHELL_ACTIONS.viewPalette, 'mechanical.view_palette'],
@@ -166,6 +166,9 @@ test('normal ribbon rows win dedup and the simplified Basic tab adds only SKETCH
     assert.ok(row && row.kind === 'action', `${action} is a real Help Center row`);
     assert.equal(row.id, id, `${action} keeps the normal ribbon occurrence`);
   }
+  // Insert Component now opens its tray panel instead of firing a bare
+  // command, so the Help Center carries the action row and no command row.
+  assert.equal(mechanicalHelpEntryFor('command', 'INSERTCOMPONENT'), null);
 });
 
 test('SKETCH is category-scoped and searchable, and its missing hint stays hidden', async () => {

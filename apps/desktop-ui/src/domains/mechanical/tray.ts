@@ -53,4 +53,8 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // The simple vertical hole panel: typed centre/diameter/depth or THROUGH.
   // Appended last so no shipped tray row moves.
   { id: 'feature.hole', titleKey: 'mechanical.panel.hole', kind: 'hole' },
+  // The assembly Insert Component panel: lists the document's named block
+  // definitions and sends the typed `INSERTCOMPONENT <name> <x> <y>` line.
+  // Appended last so no shipped tray row moves.
+  { id: 'assembly.insert', titleKey: 'assembly.panel.insert', kind: 'assemblyInsert' },
 ]);

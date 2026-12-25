@@ -30,8 +30,16 @@ test('the assembly tab exposes insert-component, mates and move', () => {
   assert.ok(ASSEMBLY_TAB, 'mechanical keeps an assembly tab');
   assert.deepEqual(
     items().filter(item => typeof item.command === 'string').map(item => item.command),
-    ['INSERTCOMPONENT', 'INSERT', 'BLOCK', 'MATE COINCIDENT', 'MATE PARALLEL', 'INTERFERENCECHECK', 'MOVE', 'ROTATE', 'EXPLODEASSEMBLY'],
+    ['INSERT', 'BLOCK', 'MATE COINCIDENT', 'MATE PARALLEL', 'INTERFERENCECHECK', 'MOVE', 'ROTATE', 'EXPLODEASSEMBLY'],
   );
+  const insert = items().find(item => item.id === 'mechanical.insert_component');
+  assert.ok(insert, 'the Insert Component row exists');
+  assert.equal(insert.action, SHELL_ACTIONS.insertComponent);
+  assert.equal(insert.command, undefined, 'Insert Component opens its panel, not a value-less INSERTCOMPONENT');
+  assert.equal(insert.labelKey, 'assembly.item.insert_component');
+  assert.equal(insert.icon, 'copy');
+  assert.equal(insert.large, true);
+  assert.equal(insert.pendingKey, undefined);
   assert.deepEqual(
     items().filter(item => typeof item.pendingKey === 'string').map(item => item.id),
     ['mechanical.new_part'],

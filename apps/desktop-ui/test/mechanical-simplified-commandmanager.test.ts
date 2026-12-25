@@ -115,7 +115,7 @@ const BASIC_ASSEMBLY_ROWS: readonly BasicRowSpec[] = [
     id: 'mechanical.basic.insert_component',
     labelKey: 'assembly.item.insert_component',
     icon: 'copy',
-    command: 'INSERTCOMPONENT',
+    action: SHELL_ACTIONS.insertComponent,
   },
   {
     id: 'mechanical.basic.mate_coincident',

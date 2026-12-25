@@ -1,0 +1,53 @@
+/* The mechanical Assembly "Insert Component" tray panel.
+ *
+ * Every rule is scoped to the mechanical application domain, so the shared
+ * `drawing-fields` and `assembly-mates` classes keep their existing behaviour
+ * in the other domains. The pressed row carries its selected state through
+ * `aria-pressed`, not colour alone. */
+
+:root[data-domain="mechanical"] .mechanical-insert-component__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-domain="mechanical"] .mechanical-insert-component__row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .mechanical-insert-component__row:hover {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .mechanical-insert-component__row[aria-pressed="true"] {
+  background: var(--pressed);
+  border-color: var(--accent);
+}
+
+:root[data-domain="mechanical"] .mechanical-insert-component__row:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .mechanical-insert-component__name {
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .mechanical-insert-component__meta {
+  color: var(--text-muted);
+  font-size: 10px;
+}
