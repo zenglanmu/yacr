@@ -19,7 +19,12 @@
 //     while keeping breadcrumbs, tree selection, right-click menu and More
 //     menu; and the Quick Access Toolbar checkbox (`draw.kind.toolbar`) that
 //     reads `shell.toolbarVisible` and dispatches the existing `TOOLBAR` /
-//     `-TOOLBAR HIDE` command pair, exactly like the QAT customize menu.
+//     `-TOOLBAR HIDE` command pair, exactly like the QAT customize menu. The
+//     page also offers the partial official "Reset to Defaults": it restores
+//     the Context Toolbar preference (`resetContextToolbar`) and, only while
+//     the Quick Access Toolbar is hidden, dispatches the same `TOOLBAR`
+//     command the checkbox uses. It never fabricates resets for unsupported
+//     options (toolbar lock, Quick Access placement, etc.).
 //
 // A second "Commands" tab is a browser over the same real tabs the dialog
 // receives: `ribbon-command-browser.ts` collects only rows with a real
@@ -64,6 +69,7 @@ import {
 import type { RibbonCommandBrowserEntry } from './ribbon-command-browser.ts';
 import {
   contextToolbarSnapshot,
+  resetContextToolbar,
   setShowOnSelection,
   subscribeContextToolbar,
 } from '../mechanical/context-toolbar-store.ts';
@@ -76,6 +82,9 @@ const CUSTOMIZE_TABS = [
 ] as const;
 
 type CustomizeTabId = typeof CUSTOMIZE_TABS[number]['id'];
+
+/** The existing command token that shows a hidden Quick Access Toolbar. */
+const QAT_SHOW_COMMAND = 'TOOLBAR';
 
 export interface CommandManagerCustomizeDialogProps {
   /** The mechanical CommandManager's real tabs (registration order). */
@@ -141,6 +150,18 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     if (entry.kind === 'command') shell.runCommand(entry.command);
     else shell.runAction(entry.action);
     onClose();
+  }
+
+  // The Toolbars page owns only two real settings; resetting them is the
+  // partial official "Reset to Defaults". The session preference always
+  // returns to its default (`true`); the Quick Access Toolbar is shown through
+  // the same real `TOOLBAR` command the checkbox and QAT menu dispatch, and
+  // only when it is actually hidden.
+  const toolbarsAtDefaults = contextToolbar.showOnSelection && shell.toolbarVisible;
+  function resetToolbarsToDefaults(): void {
+    if (shell.viewerMode) return;
+    resetContextToolbar();
+    if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);
   }
 
   function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {
@@ -370,6 +391,18 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                   <span>{t('draw.kind.toolbar')}</span>
                 </label>
               </section>
+              <div className="cm-customize__reset">
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  icon="refresh"
+                  iconSize={13}
+                  disabled={shell.viewerMode || toolbarsAtDefaults}
+                  onClick={resetToolbarsToDefaults}
+                >
+                  {t('ribbon.reset_toolbars_defaults')}
+                </Button>
+              </div>
             </div>
           ) : null}
         </div>

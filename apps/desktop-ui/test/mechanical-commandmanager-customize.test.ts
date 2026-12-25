@@ -220,7 +220,56 @@ test('the Toolbars tab moves the Context Toolbar section and adds the real Quick
   assert.equal(
     [...toolbarsPage.matchAll(/runCommand\(/g)].length,
     1,
-    'the Quick Access Toolbar checkbox has one shared-shell dispatch',
+    'the Quick Access Toolbar checkbox is the only in-page dispatch; Reset to Defaults calls the shared handler',
+  );
+});
+
+test('the Toolbars tab adds a real partial Reset to Defaults wired to the two real settings', async () => {
+  const source = await readModule(DIALOG);
+  const toolbarsPage = between(
+    source,
+    "{activeTab === 'toolbars' ? (",
+    '<footer className="cm-customize__footer">',
+  );
+  assert.ok(
+    toolbarsPage.includes("t('ribbon.reset_toolbars_defaults')"),
+    'the button reuses the new catalog key',
+  );
+  assert.ok(toolbarsPage.includes('icon="refresh"'), 'the button reuses the existing refresh icon');
+  assert.ok(
+    toolbarsPage.includes('disabled={shell.viewerMode || toolbarsAtDefaults}'),
+    'viewer mode or already-default toolbars disable the reset',
+  );
+  assert.ok(
+    toolbarsPage.includes('onClick={resetToolbarsToDefaults}'),
+    'the button calls the real reset handler',
+  );
+  assert.ok(
+    source.includes('const QAT_SHOW_COMMAND = \'TOOLBAR\';'),
+    'the reset reuses the existing TOOLBAR command token',
+  );
+  assert.ok(
+    source.includes('const toolbarsAtDefaults = contextToolbar.showOnSelection && shell.toolbarVisible;'),
+    'disabled is derived from the real context toolbar and QAT state',
+  );
+  const resetBody = between(
+    source,
+    'function resetToolbarsToDefaults(): void {',
+    'function onTabKeyDown',
+  );
+  assert.ok(resetBody.includes('if (shell.viewerMode) return;'), 'viewer mode refuses the reset');
+  assert.ok(
+    resetBody.includes('resetContextToolbar();'),
+    'the Context Toolbar section returns to its real store default',
+  );
+  assert.ok(
+    resetBody.includes('if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);'),
+    'the QAT is shown only when it is actually hidden, through the shared command funnel',
+  );
+  assert.equal(
+    resetBody.includes('-TOOLBAR HIDE'),
+    false,
+    'the reset never hides an already visible Quick Access Toolbar',
   );
 });
 
@@ -343,8 +392,8 @@ test('the dialog adds no command, IPC, storage or network; catalogs carry the ne
   );
   assert.equal(
     [...dialog.matchAll(/runCommand\(/g)].length,
-    2,
-    'the Commands Run and the Quick Access Toolbar toggle are the only command call sites',
+    3,
+    'the Commands Run, the Quick Access Toolbar toggle and Reset to Defaults are the only command call sites',
   );
   assert.ok(
     dialog.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),
@@ -360,6 +409,8 @@ test('the dialog adds no command, IPC, storage or network; catalogs carry the ne
   const en = await readCatalog('en');
   assert.equal(zh['ribbon.customize_commandmanager'], '自定义 CommandManager...');
   assert.equal(en['ribbon.customize_commandmanager'], 'Customize CommandManager...');
+  assert.equal(zh['ribbon.reset_toolbars_defaults'], '恢复默认值');
+  assert.equal(en['ribbon.reset_toolbars_defaults'], 'Reset to Defaults');
   assert.equal(RIBBON_CUSTOMIZE_KEY, 'ribbon.customize_commandmanager');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
 });

@@ -985,6 +985,7 @@
   "ribbon.use_large_buttons_text": "Use Large Buttons with Text",
   "ribbon.enable_commandmanager": "Enable CommandManager",
   "ribbon.reset_commandmanager": "Reset Tab Layout to Default",
+  "ribbon.reset_toolbars_defaults": "Reset to Defaults",
   "ribbon.customize_commandmanager": "Customize CommandManager...",
   "ribbon.customize_commandmanager_tab": "CommandManager",
   "ribbon.customize_commands_tab": "Commands",

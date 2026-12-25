@@ -298,13 +298,24 @@ test('the Toolbars page owns the Context Toolbar and Quick Access Toolbar settin
     "<span>{t('draw.kind.toolbar')}</span>",
     "shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')",
     'if (shell.viewerMode) return;',
+    "t('ribbon.reset_toolbars_defaults')",
+    'disabled={shell.viewerMode || toolbarsAtDefaults}',
+    'onClick={resetToolbarsToDefaults}',
   ]) {
     assert.ok(toolbarsPage.includes(marker), `the Toolbars page carries ${marker}`);
+  }
+  for (const marker of [
+    'const QAT_SHOW_COMMAND = \'TOOLBAR\';',
+    'const toolbarsAtDefaults = contextToolbar.showOnSelection && shell.toolbarVisible;',
+    'resetContextToolbar();',
+    'if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);',
+  ]) {
+    assert.ok(source.includes(marker), `the reset wiring keeps ${marker}`);
   }
   assert.equal(
     [...toolbarsPage.matchAll(/runCommand\(/g)].length,
     1,
-    'the Quick Access Toolbar checkbox uses the shared command funnel once',
+    'the Quick Access Toolbar checkbox is the only in-page dispatch; Reset to Defaults calls the shared handler',
   );
   assert.equal(toolbarsPage.includes('localStorage'), false);
   assert.equal(toolbarsPage.includes('invoke('), false);
@@ -358,8 +369,8 @@ test('Run goes through the shared shell, closes the dialog and adds no IPC/stora
   assert.ok(closeAt > runActionAt, 'the dialog closes after dispatch');
   assert.equal(
     [...source.matchAll(/runCommand\(/g)].length,
-    2,
-    'the Commands Run and the Quick Access Toolbar toggle are the only command call sites',
+    3,
+    'the Commands Run, the Quick Access Toolbar toggle and Reset to Defaults are the only command call sites',
   );
   assert.ok(
     source.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),
@@ -427,6 +438,8 @@ test('the new catalog keys exist in both catalogs with the requested values', as
   assert.equal(en['ribbon.command_empty'], 'No commands match your search.');
   assert.equal(zh['ribbon.customize_commandmanager'], '自定义 CommandManager...', 'the existing title key is unchanged');
   assert.equal(en['ribbon.customize_commandmanager'], 'Customize CommandManager...');
+  assert.equal(zh['ribbon.reset_toolbars_defaults'], '恢复默认值');
+  assert.equal(en['ribbon.reset_toolbars_defaults'], 'Reset to Defaults');
 });
 
 test('the customize stylesheet stays mechanical-scoped with tabs, scroll, focus and disabled states', async () => {

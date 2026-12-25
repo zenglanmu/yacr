@@ -234,6 +234,7 @@ test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired
   assert.ok(source.includes('contextToolbarSnapshot,'));
   assert.ok(source.includes('subscribeContextToolbar,'));
   assert.ok(source.includes('setShowOnSelection,'));
+  assert.ok(source.includes('resetContextToolbar,'), 'the Toolbars reset reuses the store reset');
   assert.match(
     source,
     /const contextToolbar = useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,\s*\);/,
@@ -246,6 +247,14 @@ test('CommandManagerCustomizeDialog adds one real Context Toolbar checkbox wired
   assert.ok(
     source.includes('onChange={event => setShowOnSelection(event.target.checked)}'),
     'the checkbox writes the checked value to the one store',
+  );
+  assert.ok(
+    source.includes('resetContextToolbar();'),
+    'Reset to Defaults restores the one real Context Toolbar preference',
+  );
+  assert.ok(
+    source.includes('onClick={resetToolbarsToDefaults}'),
+    'the reset button is wired to the real handler, not a toast',
   );
   assert.equal(
     source.split("t('mechanical.context_toolbar.show_on_selection')").length - 1,
@@ -350,8 +359,8 @@ test('the touched modules add no command, IPC, storage or network path', async (
   );
   assert.equal(
     [...dialog.matchAll(/runCommand\(/g)].length,
-    2,
-    'the dialog dispatches the Commands Run and the Quick Access Toolbar toggle',
+    3,
+    'the dialog dispatches the Commands Run, the Quick Access Toolbar toggle and Reset to Defaults',
   );
   assert.ok(
     dialog.includes("shell.runCommand(shell.toolbarVisible ? '-TOOLBAR HIDE' : 'TOOLBAR')"),

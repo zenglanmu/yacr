@@ -384,6 +384,24 @@
   opacity: .55;
 }
 
+:root[data-domain="mechanical"] .cm-customize__reset {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__reset .ui-button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__reset .ui-button:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 :root[data-domain="mechanical"] .cm-customize__footer {
   flex: 0 0 auto;
   display: flex;
