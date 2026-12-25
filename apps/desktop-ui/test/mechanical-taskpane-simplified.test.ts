@@ -4,7 +4,7 @@
 // Design Library, View Palette and Appearance(s). This build has no real
 // content for 3DEXPERIENCE or Design Library, so it applies Simplified
 // Interface to the two real entries it ships (view_palette, appearance) and
-// never invents the missing two. The full eight-entry rail model, its default
+// never invents the missing two. The full nine-entry rail model, its default
 // visibility and order, and the tab/default/order preference store are
 // unchanged: the simplified subset is a derived render filter that turns off
 // cleanly. The pure helpers are imported and executed; the component, dialog
@@ -57,6 +57,7 @@ const FULL_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'recent',
   'options',
   'action_recorder',
   'diagnostics',
@@ -66,6 +67,7 @@ const DISALLOWED_CONTENT_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'recent',
   'action_recorder',
   'diagnostics',
 ];
@@ -90,8 +92,8 @@ test('the simplified subset names only the two real entries and rejects unknown 
   assert.deepEqual([...MECHANICAL_TASKPANE_SIMPLIFIED_IDS], SIMPLIFIED_IDS);
   assert.equal(MECHANICAL_TASKPANE_SIMPLIFIED_IDS.length, 2);
   assert.equal(Object.isFrozen(MECHANICAL_TASKPANE_SIMPLIFIED_IDS), true);
-  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_IDS, 'the eight-entry table is unchanged');
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 8);
+  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_IDS, 'the nine-entry table is unchanged');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 9);
   for (const id of SIMPLIFIED_IDS) {
     const entry = MECHANICAL_TASKPANE_ENTRIES.find(candidate => candidate.id === id);
     assert.ok(entry, `${id} is a real entry`);
@@ -124,12 +126,12 @@ test('the simplified subset names only the two real entries and rejects unknown 
   }
 });
 
-test('the simplified rail intersects hidden and keeps the persisted order, restoring all eight off', () => {
+test('the simplified rail intersects hidden and keeps the persisted order, restoring all nine off', () => {
   const order = Object.freeze([...FULL_IDS]);
   const noHidden = new Set();
   assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, false), FULL_IDS);
   assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, true), SIMPLIFIED_IDS);
-  assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, false), FULL_IDS, 'off restores all eight');
+  assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, false), FULL_IDS, 'off restores all nine');
   assert.deepEqual([...order], FULL_IDS, 'the persisted order is never mutated');
   assert.equal(noHidden.size, 0, 'the hidden set is never mutated');
 
@@ -141,6 +143,7 @@ test('the simplified rail intersects hidden and keeps the persisted order, resto
     'properties',
     'parameters',
     'fileinfo',
+    'recent',
     'action_recorder',
   ]);
   assert.deepEqual(
@@ -155,7 +158,7 @@ test('the simplified rail intersects hidden and keeps the persisted order, resto
   assert.deepEqual(
     taskPaneVisibleEntryIds(order, hiddenViewPalette, false),
     FULL_IDS.filter(id => id !== 'view_palette'),
-    'off restores the remaining seven after the hidden filter',
+    'off restores the remaining eight after the hidden filter',
   );
   assert.deepEqual([...hiddenViewPalette], ['view_palette'], 'the hidden set is not mutated');
 
@@ -211,8 +214,8 @@ test('toggling Simplified never rewrites hidden, order, default or open state st
   assert.equal(taskPaneDefaultContent(), 'parameters', 'off restores the full default for the next trigger');
   assert.deepEqual(
     taskPaneVisibleEntryIds(orderBefore, tabsBefore.hiddenIds, false),
-    ['diagnostics', 'appearance', 'properties', 'parameters', 'fileinfo', 'options', 'action_recorder'],
-    'off restores the seven entries left by the hidden filter',
+    ['diagnostics', 'appearance', 'properties', 'parameters', 'fileinfo', 'recent', 'options', 'action_recorder'],
+    'off restores the eight entries left by the hidden filter',
   );
   unsubscribe();
 });
@@ -320,7 +323,7 @@ test('the pane subscribes to Simplified and wires the rail, close and default pa
   }
 });
 
-test('the Customize dialog keeps all eight real entries and stays outside the simplified filter', async () => {
+test('the Customize dialog keeps all nine real entries and stays outside the simplified filter', async () => {
   const dialog = await readModule(DIALOG);
   assert.equal(
     dialog.includes('simplified-interface-store'),

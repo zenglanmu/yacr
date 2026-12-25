@@ -1,4 +1,4 @@
-// The mechanical Task Pane: eight real entries (seven content entries, one
+// The mechanical Task Pane: nine real entries (eight content entries, one
 // shell action), content toggling that never switches the left manager or
 // tray, the real content bodies behind the drawer (including the reused
 // Parameters Manager, File Info, Action Recorder and Diagnostics panels),
@@ -51,13 +51,8 @@ const WORKSPACE = 'components/Workspace.tsx';
 const SCOPE = ':root[data-domain="mechanical"]';
 
 const CONTENT_IDS = [
-  'view_palette',
-  'appearance',
-  'properties',
-  'parameters',
-  'fileinfo',
-  'action_recorder',
-  'diagnostics',
+  'view_palette', 'appearance', 'properties', 'parameters',
+  'fileinfo', 'recent', 'action_recorder', 'diagnostics',
 ];
 const ACTION_IDS = ['options'];
 
@@ -81,25 +76,22 @@ function scopedRules(css) {
   return out;
 }
 
-test('the bar lists the eight real entries with their kinds and content ids', () => {
+test('the bar lists the nine real entries with their kinds and content ids', () => {
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.map(entry => [entry.id, entry.kind, entry.content, entry.labelKey]),
     [
       ['view_palette', 'content', 'view_palette', 'drawing.panel.view_palette'],
       ['appearance', 'content', 'appearance', 'mechanical.manager.appearance'],
-      ['properties', 'content', 'properties', 'properties.panel'],
-      ['parameters', 'content', 'parameters', 'parameters.open'],
-      ['fileinfo', 'content', 'fileinfo', 'fileinfo.title'],
-      ['options', 'action', undefined, 'file.options'],
-      ['action_recorder', 'content', 'action_recorder', 'recorder.title'],
+      ['properties', 'content', 'properties', 'properties.panel'], ['parameters', 'content', 'parameters', 'parameters.open'],
+      ['fileinfo', 'content', 'fileinfo', 'fileinfo.title'], ['recent', 'content', 'recent', 'mechanical.taskpane.recent'],
+      ['options', 'action', undefined, 'file.options'], ['action_recorder', 'content', 'action_recorder', 'recorder.title'],
       ['diagnostics', 'content', 'diagnostics', 'diagnostics.open'],
     ],
   );
-  assert.deepEqual(
-    MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.icon),
-    ['drawing', 'palette', 'properties', 'properties', 'info', 'settings', 'record', 'diagnostics'],
-  );
-  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 8, 'ids are unique');
+  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.icon), [
+    'drawing', 'palette', 'properties', 'properties', 'info', 'open', 'settings', 'record', 'diagnostics',
+  ]);
+  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 9, 'ids are unique');
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN is missing ${entry.labelKey}`);
     assert.equal(typeof en[entry.labelKey], 'string', `en is missing ${entry.labelKey}`);
@@ -111,8 +103,8 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
   );
   assert.equal(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length,
-    7,
-    'seven content entries',
+    8,
+    'eight content entries',
   );
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').map(entry => entry.id),
@@ -123,8 +115,10 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[3].kind, 'content');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[4].id, 'fileinfo', 'file info stays the fifth entry');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[4].kind, 'content');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[5].id, 'recent', 'recent files stay the sixth entry');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[5].kind, 'content');
   assert.deepEqual(
-    MECHANICAL_TASKPANE_ENTRIES.slice(5).map(entry => [entry.id, entry.kind, entry.content]),
+    MECHANICAL_TASKPANE_ENTRIES.slice(6).map(entry => [entry.id, entry.kind, entry.content]),
     [
       ['options', 'action', undefined],
       ['action_recorder', 'content', 'action_recorder'],
@@ -136,7 +130,6 @@ test('the bar lists the eight real entries with their kinds and content ids', ()
     assert.equal(taskPaneEntry(entry.id), entry, `${entry.id} resolves to its table row`);
   }
 });
-
 test('content entries toggle or switch the local open content and run nothing', () => {
   assert.equal(nextTaskPaneContent(null, 'view_palette'), 'view_palette');
   assert.equal(nextTaskPaneContent('view_palette', 'view_palette'), null, 'the same entry closes');
@@ -298,8 +291,8 @@ test('the model forwards shared shell actions and never touches the manager or I
   );
   assert.match(
     model,
-    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
-    'the content branch includes parameters, file info, action recorder and diagnostics',
+    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'recent':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
+    'the content branch includes parameters, file info, recent files, action recorder and diagnostics',
   );
   assert.equal(
     model.includes('SHELL_ACTIONS.fileinfo'),
@@ -348,6 +341,7 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes("import { EntityInfoBody } from '../ui/tray-bodies.tsx';"));
   assert.ok(component.includes("import { ParamsPanel } from '../../components/ParamsPanel.tsx';"));
   assert.ok(component.includes("import { FileInfoPalette } from '../../components/FileInfoPalette.tsx';"));
+  assert.ok(component.includes("import { RecentFilesBody } from './RecentFilesBody.tsx';"));
   assert.ok(component.includes("import { ActionRecorderPanel } from '../../components/ActionRecorderPanel.tsx';"));
   assert.ok(component.includes("import { DiagnosticsPalette } from '../../components/DiagnosticsPalette.tsx';"));
   assert.ok(component.includes('<ViewPaletteBody />'));
@@ -355,6 +349,7 @@ test('the component opens real content bodies in a drawer and reads catalog labe
   assert.ok(component.includes('<EntityInfoBody />'));
   assert.ok(component.includes('<ParamsPanel />'));
   assert.ok(component.includes('<FileInfoPalette />'));
+  assert.ok(component.includes('<RecentFilesBody />'));
   assert.ok(component.includes('<ActionRecorderPanel />'));
   assert.ok(component.includes('<DiagnosticsPalette />'));
   assert.match(
@@ -366,6 +361,11 @@ test('the component opens real content bodies in a drawer and reads catalog labe
     component,
     /openContent === 'fileinfo' \? \(\s*<FileInfoPalette \/>\s*\)/,
     'the file info content opens the shipped FileInfoPalette inside the drawer',
+  );
+  assert.match(
+    component,
+    /openContent === 'recent' \? \(\s*<RecentFilesBody \/>\s*\)/,
+    'the recent content opens the shipped RecentFilesBody inside the drawer',
   );
   assert.match(
     component,
@@ -933,6 +933,7 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
         'mechanical.taskpane.pin',
+        'mechanical.taskpane.recent',
         'mechanical.taskpane.resize',
         'mechanical.taskpane.unpin',
       ],

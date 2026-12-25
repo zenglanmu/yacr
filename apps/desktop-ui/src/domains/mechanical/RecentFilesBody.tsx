@@ -1,0 +1,135 @@
+// Recent Files content body for the mechanical Task Pane drawer.
+//
+// It reuses the shipped `useRecentFiles()` controller from `files/recent.ts`
+// (the same hook the start panel reads) so the host owns the list, the open
+// request and the pinned marker; this body adds no IPC, command, path parsing
+// or fabricated entry. Every row shows the host's real `displayName`, real
+// `location` when supplied (never invented when `null`) and the real
+// `openedAtMs` formatted by the existing `recentLastOpened` helper; the file
+// type comes from `recentFileType`. States stay explicit: loading, unsupported,
+// failed (the host's reason), empty and the supported list capped at ten rows.
+// Open dispatches the existing `recent.open(entry)` wrapper and is disabled
+// while the shell is loading or OPEN is not admitted, mirroring the
+// start panel's real admission rule. The optional pin control reuses
+// `recent.pin(entry, !entry.pinned)`. Styles live in the mechanical-scoped
+// stylesheet and never reach outside the drawer.
+import { Icon } from '../../icons.tsx';
+import { useI18n, useShell } from '../../context.ts';
+import { unavailableReasonKey } from '../../commands/commands.ts';
+import {
+  MAX_RECENT_ENTRIES,
+  recentFileType,
+  recentLastOpened,
+  sortRecentEntries,
+  useRecentFiles,
+} from '../../files/recent.ts';
+import type { RecentFileEntry } from '../../files/recent.ts';
+import './mechanical-taskpane-recent.css';
+
+export function RecentFilesBody() {
+  const { t } = useI18n();
+  const shell = useShell();
+  const recent = useRecentFiles();
+  const canOpen = shell.canCommand('OPEN');
+  const openDisabled = shell.loading || !canOpen;
+  const openRefusal = t(
+    unavailableReasonKey('OPEN', { status: shell.status, pending: shell.pending }),
+    { command: t('file.open') },
+  );
+  const openRecent = (entry: RecentFileEntry) => {
+    if (!openDisabled) recent.open(entry);
+  };
+  const entries = recent.state.kind === 'supported'
+    ? sortRecentEntries(recent.state.entries).slice(0, MAX_RECENT_ENTRIES)
+    : [];
+  return (
+    <section className="sw-taskpane__recent" aria-label={t('mechanical.taskpane.recent')}>
+      {recent.openError ? (
+        <p className="sw-taskpane__recent-error" role="alert">
+          {t('start.recent_failed', { name: recent.openError.name, reason: recent.openError.reason })}
+        </p>
+      ) : null}
+      {recent.pinError ? (
+        <p className="sw-taskpane__recent-error" role="alert">
+          {t('start.recent_pin_failed', { name: recent.pinError.name, reason: recent.pinError.reason })}
+        </p>
+      ) : null}
+      {recent.state.kind === 'loading' ? (
+        <div className="sw-taskpane__recent-state sw-taskpane__recent-state--loading" role="status" aria-busy="true">
+          <Icon name="spinner" size={16} className="spin" />
+          <span className="sr-only">{t('start.recent')}</span>
+        </div>
+      ) : recent.state.kind === 'unsupported' ? (
+        <div className="sw-taskpane__recent-state">
+          <Icon name="info" size={16} />
+          <p>{t('start.recent_unavailable')}</p>
+        </div>
+      ) : recent.state.kind === 'failed' ? (
+        <div className="sw-taskpane__recent-state sw-taskpane__recent-state--error" role="alert">
+          <Icon name="alert" size={16} />
+          <p>{t('start.recent_failed', { name: t('start.recent'), reason: recent.state.reason })}</p>
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="sw-taskpane__recent-state">
+          <Icon name="drawing" size={20} />
+          <p>{t('start.recent_empty')}</p>
+        </div>
+      ) : (
+        <ul className="sw-taskpane__recent-list">
+          {entries.map((entry, index) => {
+            const openLabel = t('start.recent_open', { name: entry.displayName });
+            const pinLabel = entry.pinned
+              ? t('start.unpin', { name: entry.displayName })
+              : t('start.pin', { name: entry.displayName });
+            return (
+              <li key={`${index}:${entry.opaque}`} className="sw-taskpane__recent-item">
+                <button
+                  type="button"
+                  className="sw-taskpane__recent-row"
+                  disabled={openDisabled}
+                  aria-label={openLabel}
+                  title={openDisabled ? openRefusal : openLabel}
+                  onClick={() => openRecent(entry)}
+                >
+                  <span className="sw-taskpane__recent-icon" aria-hidden="true">
+                    <Icon name="drawing" size={16} />
+                  </span>
+                  <span className="sw-taskpane__recent-text">
+                    <span
+                      className="sw-taskpane__recent-name"
+                      title={entry.location ?? entry.displayName}
+                    >
+                      {entry.displayName}
+                    </span>
+                    {entry.location !== null ? (
+                      <span className="sw-taskpane__recent-path" title={entry.location}>
+                        {entry.location}
+                      </span>
+                    ) : null}
+                    <span className="sw-taskpane__recent-meta">
+                      <span className="sw-taskpane__recent-type">{recentFileType(entry)}</span>
+                      <span className="sw-taskpane__recent-opened">{recentLastOpened(entry.openedAtMs)}</span>
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={entry.pinned
+                    ? 'sw-taskpane__recent-pin is-pinned'
+                    : 'sw-taskpane__recent-pin'}
+                  aria-label={pinLabel}
+                  aria-pressed={entry.pinned}
+                  title={pinLabel}
+                  disabled={recent.pinBusy}
+                  onClick={() => recent.pin(entry, !entry.pinned)}
+                >
+                  <Icon name="pin" size={14} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

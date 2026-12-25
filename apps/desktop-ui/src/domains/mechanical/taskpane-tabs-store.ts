@@ -4,7 +4,7 @@
 // The official Task Pane lets a right-click on a tab or its title open a
 // Customize dialog that shows or hides tabs, and the help says those settings
 // persist across restart. This build keeps that choice as a hidden set and an
-// order over the eight real entries in `taskpane.ts`: every entry starts
+// order over the nine real entries in `taskpane.ts`: every entry starts
 // visible in table order, the rail renders only the visible entries in the
 // stored order, the drawer closes when its own content is hidden, and one
 // visible content entry may be marked as the default tab. Only the hidden ids,
@@ -36,7 +36,7 @@
 // for an unknown id, an unknown `before` target, or a move that would not change
 // the order. Publication is immutable: every change publishes a new frozen
 // snapshot with copied hidden and order values, so a previous snapshot keeps
-// the state it published. The stored order always contains all eight real
+// the state it published. The stored order always contains all nine real
 // entries, hidden ones included, so hiding and showing a tab never loses its
 // place. Hiding the default content clears the default id in the same
 // transition.
@@ -75,7 +75,7 @@ interface PersistedTaskPaneTabs {
 export interface TaskPaneTabsSnapshot {
   /** Real entry ids hidden from the rail by the customize dialog. */
   readonly hiddenIds: ReadonlySet<TaskPaneEntryId>;
-  /** All eight real entry ids in the persisted rail/dialog order. */
+  /** All nine real entry ids in the persisted rail/dialog order. */
   readonly orderIds: readonly TaskPaneEntryId[];
   /** The preferred content entry id, or null when there is no default. */
   readonly defaultId: TaskPaneContentId | null;
@@ -458,7 +458,7 @@ export function taskPaneDefaultContent(): TaskPaneContentId | null {
 }
 
 /**
- * Restore all eight entries to visible in table order and clear the persisted
+ * Restore all nine entries to visible in table order and clear the persisted
  * preference (test/reset seam; not called by the UI).
  */
 export function resetTaskPaneTabsState(): void {

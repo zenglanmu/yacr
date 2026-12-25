@@ -9,11 +9,12 @@
 // instead keeps the rail and drawer below the floating top-right domain
 // switcher chip (`.navdock`), which paints over the dock's top band.
 //
-// Eight real entries are offered (view palette, appearance, properties,
-// parameters, file info, options, action recorder, diagnostics). Seven open a
-// real content drawer to the right of the icon rail and reuse the shipped
-// ViewPaletteBody, MaterialsBody, EntityInfoBody, ParamsPanel, FileInfoPalette,
-// ActionRecorderPanel and DiagnosticsPalette components; clicking the same
+// Nine real entries are offered (view palette, appearance, properties,
+// parameters, file info, recent files, options, action recorder, diagnostics).
+// Eight open a real content drawer to the right of the icon rail and reuse the
+// shipped ViewPaletteBody, MaterialsBody, EntityInfoBody, ParamsPanel,
+// FileInfoPalette, RecentFilesBody, ActionRecorderPanel and DiagnosticsPalette
+// components; clicking the same
 // entry again closes it and another content entry switches it. Only the options
 // entry keeps forwarding its shared shell action and leaves the drawer as it
 // was. A content entry is pressed only while its content is open; action
@@ -98,7 +99,7 @@
 //
 // Simplified Interface (round 40) is a chrome-local render filter layered on
 // this same rail: while the mode is on, only the two real entries matching the
-// reference subset (View Palette and Appearance(s)) render. The full eight-
+// reference subset (View Palette and Appearance(s)) render. The full nine-
 // entry table, hidden set, order and default preference stay in their existing
 // stores, so turning the mode off restores the visible entries. A content
 // panel outside the subset closes through the existing session transition and
@@ -124,6 +125,7 @@ import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { EntityInfoBody } from '../ui/tray-bodies.tsx';
 import { ParamsPanel } from '../../components/ParamsPanel.tsx';
 import { FileInfoPalette } from '../../components/FileInfoPalette.tsx';
+import { RecentFilesBody } from './RecentFilesBody.tsx';
 import { ActionRecorderPanel } from '../../components/ActionRecorderPanel.tsx';
 import { DiagnosticsPalette } from '../../components/DiagnosticsPalette.tsx';
 import {
@@ -801,6 +803,8 @@ export function MechanicalTaskPane() {
                 <ParamsPanel />
               ) : openContent === 'fileinfo' ? (
                 <FileInfoPalette />
+              ) : openContent === 'recent' ? (
+                <RecentFilesBody />
               ) : openContent === 'action_recorder' ? (
                 <ActionRecorderPanel />
               ) : openContent === 'diagnostics' ? (

@@ -1,0 +1,226 @@
+/* Recent Files content inside the mechanical Task Pane drawer.
+ *
+ * Mechanical-scoped on purpose: every selector starts at the mechanical
+ * profile root and names the recent body, so the stylesheet never reaches the
+ * start page's `.recent-files` list or any palette outside the drawer. The
+ * rules reuse the shared theme tokens (`--row-hover`, `--pressed`, `--field`,
+ * `--line-soft`, `--focus`, `--danger`, `--accent-text`) so dark and light need
+ * no second copy. Each row is a real button with a 44px minimum target; the
+ * optional pin is a sibling real button overlaid on the row's trailing track.
+ */
+:root[data-domain="mechanical"] .sw-taskpane__recent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 14px 12px;
+  border: 1px dashed var(--line-soft);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-state > .icon {
+  flex: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-state p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-state--loading {
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-state--loading > .icon {
+  color: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-state--error {
+  border-style: solid;
+  border-left: 2px solid var(--danger);
+  background: var(--field);
+  color: var(--danger);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 0;
+  list-style: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-item {
+  position: relative;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 34px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:disabled {
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:hover:not(:disabled) .sw-taskpane__recent-icon {
+  color: var(--accent-text);
+  border-color: var(--accent-strong);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:disabled .sw-taskpane__recent-icon {
+  color: var(--text-disabled);
+  border-color: var(--line);
+  background: transparent;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-name {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-row:disabled .sw-taskpane__recent-name {
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-path {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-type {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-opened {
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pin {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pin:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pin:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pin:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pin.is-pinned {
+  background: var(--field);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-error {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  background: var(--field);
+  border-left: 2px solid var(--danger);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

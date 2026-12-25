@@ -1,7 +1,7 @@
 // Customize Task Pane Tabs dialog.
 //
 // The Task Pane's tab/title shortcut menu offers one "Customize…" row, which
-// opens this modal. It lists all eight real entries (seven content entries and
+// opens this modal. It lists all nine real entries (eight content entries and
 // the options action, hidden ones included) in the persisted tab order, with a
 // checkbox each: checked means the entry is shown in the rail. Each content
 // row also has a "Default" toggle: pressing it makes that content the default

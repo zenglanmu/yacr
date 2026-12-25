@@ -23,7 +23,7 @@
  * roughly 24px pitch) and the drawer defaults to 350px, the measured content
  * panel width; the drawer's left edge is a real separator that can tighten or
  * widen it within the bounded range while the default stays 350px. The toggle
- * row sits above the eight entries; collapsing narrows the rail to the toggle
+ * row sits above the nine entries; collapsing narrows the rail to the toggle
  * only and hides the entries, the separator and the drawer. Every rule stays
  * inside the mechanical profile scope. */
 :root[data-domain="mechanical"] .sw-taskpane-dock {

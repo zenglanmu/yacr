@@ -1,0 +1,288 @@
+// Mechanical Task Pane Recent Files content panel.
+//
+// The panel is the ninth real entry, placed after File Info and before Options,
+// and it opens the new RecentFilesBody in the existing drawer. The body only
+// reads the shipped `useRecentFiles()` controller (the same hook the start
+// panel uses), renders the host's real list/state and dispatches the existing
+// `recent.open`/`recent.pin` IPC wrappers; it adds no command, IPC, storage key
+// or fabricated file. These assertions import the pure model and execute the
+// state transitions, then read the body/component/stylesheet/i18n contracts as
+// source text (the house style for region contracts).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import {
+  MECHANICAL_TASKPANE_ENTRIES,
+  MECHANICAL_TASKPANE_SIMPLIFIED_IDS,
+  runTaskPaneEntry,
+  taskPaneClick,
+  taskPaneContentInMode,
+  taskPaneEntry,
+  taskPaneEntryVisibleInSimplified,
+  taskPaneVisibleEntryIds,
+} from '../src/domains/mechanical/taskpane.ts';
+import {
+  RECENT_LIST_COMMAND,
+  RECENT_OPEN_COMMAND,
+  RECENT_PIN_COMMAND,
+} from '../src/files/recent.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const MODEL = 'domains/mechanical/taskpane.ts';
+const BODY = 'domains/mechanical/RecentFilesBody.tsx';
+const COMPONENT = 'domains/mechanical/MechanicalTaskPane.tsx';
+const CSS = 'domains/mechanical/mechanical-taskpane-recent.css';
+const SCOPE = ':root[data-domain="mechanical"]';
+
+const ENTRY_IDS = [
+  'view_palette',
+  'appearance',
+  'properties',
+  'parameters',
+  'fileinfo',
+  'recent',
+  'options',
+  'action_recorder',
+  'diagnostics',
+];
+
+function physicalLines(text) {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function scopedRules(css) {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  for (const chunk of clean.split('}')) {
+    const open = chunk.indexOf('{');
+    if (open === -1) continue;
+    const selector = chunk.slice(0, open).trim();
+    if (selector === '') continue;
+    out.push({ selector, body: chunk.slice(open + 1) });
+  }
+  return out;
+}
+
+test('recent is the ninth real content entry, after file info and before options', () => {
+  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), ENTRY_IDS);
+  const entry = taskPaneEntry('recent');
+  assert.equal(entry.kind, 'content');
+  assert.equal(entry.content, 'recent');
+  assert.equal(entry.labelKey, 'mechanical.taskpane.recent');
+  assert.equal(entry.icon, 'open');
+  const ids = MECHANICAL_TASKPANE_ENTRIES.map(candidate => candidate.id);
+  assert.equal(ids.indexOf('recent'), ids.indexOf('fileinfo') + 1, 'recent follows file info');
+  assert.equal(ids.indexOf('recent'), ids.indexOf('options') - 1, 'recent precedes options');
+  assert.equal(ENTRY_IDS.length, 9);
+});
+
+test('the recent entry toggles the drawer, runs no shell action and stays out of simplified mode', () => {
+  assert.deepEqual(taskPaneClick(null, 'recent'), { content: 'recent', run: false });
+  assert.deepEqual(taskPaneClick('recent', 'recent'), { content: null, run: false });
+  assert.deepEqual(taskPaneClick('fileinfo', 'recent'), { content: 'recent', run: false });
+  assert.deepEqual(taskPaneClick('recent', 'options'), { content: 'recent', run: true });
+  const actions = [];
+  runTaskPaneEntry('recent', { runAction: action => { actions.push(action); } });
+  assert.deepEqual(actions, [], 'recent opens the drawer and forwards no shell action');
+
+  assert.deepEqual([...MECHANICAL_TASKPANE_SIMPLIFIED_IDS], ['view_palette', 'appearance']);
+  assert.equal(MECHANICAL_TASKPANE_SIMPLIFIED_IDS.length, 2);
+  assert.equal(taskPaneEntryVisibleInSimplified('recent'), false);
+  assert.equal(taskPaneContentInMode('recent', true), null);
+  assert.equal(taskPaneContentInMode('recent', false), 'recent');
+  assert.deepEqual(
+    taskPaneVisibleEntryIds(ENTRY_IDS, new Set(), true),
+    ['view_palette', 'appearance'],
+    'the simplified rail still resolves to only the two real subset entries',
+  );
+  assert.deepEqual(
+    taskPaneVisibleEntryIds(ENTRY_IDS, new Set(), false),
+    ENTRY_IDS,
+    'the full rail shows all nine entries',
+  );
+});
+
+test('the body uses the shipped recent hook and renders every real state', async () => {
+  const body = await readModule(BODY);
+  assert.ok(body.includes("from '../../files/recent.ts'"), 'the body reads the shipped recent module');
+  assert.ok(body.includes('useRecentFiles()'), 'the body uses the real recent-files hook');
+  assert.ok(body.includes('recentFileType(entry)'), 'the file type comes from the existing helper');
+  assert.ok(body.includes('recentLastOpened(entry.openedAtMs)'), 'the opened time comes from the existing helper');
+  assert.ok(body.includes('sortRecentEntries('), 'pinned rows sort first through the shared helper');
+  assert.ok(body.includes('.slice(0, MAX_RECENT_ENTRIES)'), 'the list is capped at the real ten-row maximum');
+  assert.ok(body.includes('entry.displayName'), 'the row shows the host display name');
+  assert.ok(body.includes('entry.location'), 'the row shows the host location when present');
+  assert.ok(body.includes('entry.openedAtMs'), 'the row renders the host opened tick');
+  assert.equal(body.includes('new Date('), false, 'the body never formats a timestamp itself');
+  assert.equal(body.includes('split('), false, 'the body never parses a path or name itself');
+  for (const state of [
+    "recent.state.kind === 'loading'",
+    "recent.state.kind === 'unsupported'",
+    "recent.state.kind === 'failed'",
+    'entries.length === 0',
+    'recent.state.reason',
+  ]) {
+    assert.ok(body.includes(state), `the body renders the real ${state} state`);
+  }
+  for (const token of [
+    'recent.openError',
+    'recent.pinError',
+    "role=\"alert\"",
+    "role=\"status\"",
+    'aria-busy="true"',
+    "name=\"spinner\"",
+    "name=\"info\"",
+    "name=\"alert\"",
+    "name=\"drawing\"",
+  ]) {
+    assert.ok(body.includes(token), `the body keeps ${token}`);
+  }
+  assert.ok(body.includes('const openDisabled = shell.loading || !canOpen;'), 'open follows real admission');
+  assert.ok(body.includes("shell.canCommand('OPEN')"), 'open checks the real OPEN admission');
+  assert.ok(body.includes("unavailableReasonKey('OPEN'"), 'a held row carries the real refusal reason');
+  assert.ok(body.includes('disabled={openDisabled}'), 'rows disable while loading or not admitted');
+  assert.ok(body.includes('if (!openDisabled) recent.open(entry);'), 'open is guarded by real admission');
+  assert.ok(body.includes('recent.open(entry)'), 'Open calls the existing recent.open wrapper');
+  assert.ok(body.includes('recent.pin(entry, !entry.pinned)'), 'the pin toggle reuses recent.pin');
+  assert.ok(body.includes('disabled={recent.pinBusy}'), 'the pin disables while a real pin write is in flight');
+  assert.ok(body.includes('aria-pressed={entry.pinned}'), 'the pin reflects the host marker');
+  assert.ok(body.includes("aria-label={t('mechanical.taskpane.recent')}"));
+  assert.ok(body.includes("t('start.recent_open',"), 'the row label reuses the start recent-open copy');
+  assert.ok(body.includes("t('start.recent_empty')"), 'the empty state reuses the start empty copy');
+  assert.ok(body.includes("t('start.recent_unavailable')"), 'the unsupported state reuses the start copy');
+  assert.ok(body.includes("t('start.recent_failed'"), 'failures reuse the start reason-bearing copy');
+  for (const banned of [
+    "'cad_command'",
+    '"cad_command"',
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'queueCadCommand',
+    'runCommand',
+    'fetch(',
+    'cad_recent_files',
+    'cad_open_recent',
+    'cad_set_recent_pinned',
+  ]) {
+    assert.equal(body.includes(banned), false, `the body must not add ${banned}`);
+  }
+  assert.doesNotMatch(body, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the body carries no raw copy');
+  assert.ok(body.includes("import './mechanical-taskpane-recent.css';"), 'the body carries its own scoped stylesheet');
+});
+
+test('the Task Pane opens the recent body under the existing content id and reuses IPC', async () => {
+  const component = await readModule(COMPONENT);
+  assert.ok(component.includes("import { RecentFilesBody } from './RecentFilesBody.tsx';"));
+  assert.match(
+    component,
+    /openContent === 'fileinfo' \? \(\s*<FileInfoPalette \/>\s*\)\s*: openContent === 'recent' \? \(\s*<RecentFilesBody \/>\s*\)/,
+    'the recent content opens the body in the existing drawer',
+  );
+  for (const kept of [
+    'sw-taskpane__drawer',
+    'sw-taskpane__drawer-body',
+    'const outcome = taskPaneClick(openContent, entry.id);',
+    'const railEntries = taskPaneVisibleEntryIds(tabs.orderIds, tabs.hiddenIds, simplified)',
+    'TASK_PANE_WIDTH_MIN',
+    'moveTaskPaneTab(',
+    'togglePinned',
+    'setTaskPaneFloating(',
+  ]) {
+    assert.ok(component.includes(kept), `the pane keeps ${kept}`);
+  }
+  for (const banned of ["'cad_command'", 'invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'fetch(']) {
+    assert.equal(component.includes(banned), false, `the pane must not add ${banned}`);
+  }
+  // The three wire names stay the shipped ones; the body never calls them
+  // directly, so the panel adds no IPC and no command.
+  assert.equal(RECENT_LIST_COMMAND, 'cad_recent_files');
+  assert.equal(RECENT_OPEN_COMMAND, 'cad_open_recent');
+  assert.equal(RECENT_PIN_COMMAND, 'cad_set_recent_pinned');
+  const model = await readModule(MODEL);
+  assert.equal(model.includes('recent'), true, 'the model names the recent entry');
+  assert.equal(model.includes('cad_'), false, 'the model adds no IPC name');
+  assert.equal(model.includes('invoke('), false, 'the model adds no IPC call');
+  assert.equal(model.includes('localStorage'), false, 'the model adds no storage');
+});
+
+test('the recent key is in both catalogs and the reused start labels exist', () => {
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+  assert.equal(zh['mechanical.taskpane.recent'], '最近文件');
+  assert.equal(en['mechanical.taskpane.recent'], 'Recent Files');
+  for (const key of [
+    'start.recent',
+    'start.recent_empty',
+    'start.recent_unavailable',
+    'start.recent_open',
+    'start.recent_failed',
+    'start.recent_pin_failed',
+    'start.pin',
+    'start.unpin',
+    'file.open',
+  ]) {
+    assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en is missing ${key}`);
+  }
+  for (const value of [zh['mechanical.taskpane.recent'], en['mechanical.taskpane.recent']]) {
+    assert.doesNotMatch(value, /solidworks|sketchup|revit|autocad/i);
+    assert.doesNotMatch(value, /未实现|pending|not implemented/i);
+  }
+});
+
+test('the recent stylesheet stays mechanical-scoped and styles the real states', async () => {
+  const css = await readModule(CSS);
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const parsed = scopedRules(css);
+  assert.ok(parsed.length >= 12, `expected the full recent coverage, got ${parsed.length} rules`);
+  for (const { selector } of parsed) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith(SCOPE), `unscoped recent selector: ${part.trim()}`);
+      assert.ok(part.includes('.sw-taskpane__recent'), `not a recent selector: ${part.trim()}`);
+    }
+  }
+  for (const className of [
+    'sw-taskpane__recent',
+    'sw-taskpane__recent-state',
+    'sw-taskpane__recent-state--loading',
+    'sw-taskpane__recent-state--error',
+    'sw-taskpane__recent-list',
+    'sw-taskpane__recent-item',
+    'sw-taskpane__recent-row',
+    'sw-taskpane__recent-icon',
+    'sw-taskpane__recent-text',
+    'sw-taskpane__recent-name',
+    'sw-taskpane__recent-path',
+    'sw-taskpane__recent-meta',
+    'sw-taskpane__recent-type',
+    'sw-taskpane__recent-opened',
+    'sw-taskpane__recent-pin',
+    'sw-taskpane__recent-error',
+  ]) {
+    assert.ok(clean.includes(className), `the stylesheet styles ${className}`);
+  }
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-row:disabled`), 'disabled rows are styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-row:focus-visible`), 'row focus is visible');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pin.is-pinned`), 'the host pin marker is styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pin:disabled`), 'busy pin is styled');
+  assert.doesNotMatch(clean, /https?:|url\(|@import|@font-face|@keyframes|position: fixed|z-index:/);
+  assert.doesNotMatch(clean, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the stylesheet carries no raw copy');
+});
+
+test('the recent model, body, component, stylesheet and suite stay within the line gate', async () => {
+  const files = [
+    [MODEL, await readModule(MODEL)],
+    [BODY, await readModule(BODY)],
+    [COMPONENT, await readModule(COMPONENT)],
+    [CSS, await readModule(CSS)],
+    ['test/mechanical-taskpane-recent.test.ts', await readFile(new URL(import.meta.url), 'utf8')],
+  ];
+  for (const [label, text] of files) {
+    const lines = physicalLines(text);
+    assert.ok(lines > 0 && lines <= 1000, `${label} has ${lines} lines`);
+  }
+});
