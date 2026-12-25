@@ -10700,5 +10700,14 @@
   "componentpattern.count": "Instances (including source)",
   "componentpattern.dx": "Offset X",
   "componentpattern.dy": "Offset Y",
-  "componentpattern.dz": "Offset Z"
+  "componentpattern.dz": "Offset Z",
+  "componentpattern.mode": "Pattern type",
+  "componentpattern.mode.linear": "Linear",
+  "componentpattern.mode.circular": "Circular",
+  "componentpattern.hint.circular": "Select model-space INSERT components, then set the total instance count, the sweep angle (degrees) and the world Z-axis center (cx, cy, cz). The original components stay.",
+  "componentpattern.invalid.circular": "Select at least one component and check the count (2-64), a non-zero angle within plus or minus 360 degrees and a finite center.",
+  "componentpattern.angle": "Angle (degrees)",
+  "componentpattern.center_x": "Center X",
+  "componentpattern.center_y": "Center Y",
+  "componentpattern.center_z": "Center Z"
 }

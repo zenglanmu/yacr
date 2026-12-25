@@ -1,15 +1,17 @@
-// The mechanical Assembly Linear Component Pattern tray panel.
+// The mechanical Assembly Component Pattern tray panel.
 //
-// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` is an already-typed host
-// command: it copies the selected model-space INSERT components and keeps the
-// sources. This panel builds the line through `componentPatternCommand` and
-// dispatches it on the one `cad_command` funnel. A host refusal is shown
+// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` and
+// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>` are
+// already-typed host commands: both copy the selected model-space INSERT
+// components and keep the sources. This panel builds the line for the chosen
+// mode through `componentPatternCommand` / `componentPatternCircularCommand`
+// and dispatches it on the one `cad_command` funnel. A host refusal is shown
 // verbatim; an unusable input is named locally before IPC.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectionCount } from '../../cad/selection-wire.ts';
-import { componentPatternCommand } from './component-pattern.ts';
+import { componentPatternCircularCommand, componentPatternCommand } from './component-pattern.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
 function refusalText(answer: unknown, command: string): string {
@@ -28,19 +30,30 @@ export function ComponentPatternPanel() {
   const shell = useShell();
   const selected = selectionCount(shell.status?.selection);
   const hasSelection = selected > 0;
+  const [mode, setMode] = useState<'linear' | 'circular'>('linear');
   const [count, setCount] = useState('3');
   const [dx, setDx] = useState('10');
   const [dy, setDy] = useState('0');
   const [dz, setDz] = useState('0');
+  const [angle, setAngle] = useState('360');
+  const [centerX, setCenterX] = useState('0');
+  const [centerY, setCenterY] = useState('0');
+  const [centerZ, setCenterZ] = useState('0');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const command = componentPatternCommand(count, dx, dy, dz);
+  const command = mode === 'linear'
+    ? componentPatternCommand(count, dx, dy, dz)
+    : componentPatternCircularCommand(count, angle, centerX, centerY, centerZ);
   const invalid = !hasSelection || command === null;
+  const hint = mode === 'linear' ? t('componentpattern.hint') : t('componentpattern.hint.circular');
+  const invalidCopy = mode === 'linear'
+    ? t('componentpattern.invalid')
+    : t('componentpattern.invalid.circular');
 
   const run = async () => {
     setError('');
     if (command === null || !hasSelection) {
-      setError(t('componentpattern.invalid'));
+      setError(invalidCopy);
       return;
     }
     setBusy(true);
@@ -58,27 +71,59 @@ export function ComponentPatternPanel() {
 
   return (
     <div className="assembly-mates">
-      <p className="concept-panel__hint">{t('componentpattern.hint')}</p>
+      <p className="concept-panel__hint">{hint}</p>
+
+      <label className="assembly-mates__field">
+        <span>{t('componentpattern.mode')}</span>
+        <select
+          value={mode}
+          onChange={event => setMode(event.currentTarget.value === 'circular' ? 'circular' : 'linear')}
+        >
+          <option value="linear">{t('componentpattern.mode.linear')}</option>
+          <option value="circular">{t('componentpattern.mode.circular')}</option>
+        </select>
+      </label>
 
       <label className="assembly-mates__field">
         <span>{t('componentpattern.count')}</span>
         <input type="number" step="1" value={count} onChange={event => setCount(event.currentTarget.value)} />
       </label>
 
-      <div className="drawing-fields__coords">
-        {([
-          ['dx', dx, setDx],
-          ['dy', dy, setDy],
-          ['dz', dz, setDz],
-        ] as const).map(([key, value, setter]) => (
-          <label key={key} className="drawing-fields__coord">
-            <span>{t(`componentpattern.${key}`)}</span>
-            <input type="number" step="any" value={value} onChange={event => setter(event.currentTarget.value)} />
+      {mode === 'linear' ? (
+        <div className="drawing-fields__coords">
+          {([
+            ['dx', dx, setDx],
+            ['dy', dy, setDy],
+            ['dz', dz, setDz],
+          ] as const).map(([key, value, setter]) => (
+            <label key={key} className="drawing-fields__coord">
+              <span>{t(`componentpattern.${key}`)}</span>
+              <input type="number" step="any" value={value} onChange={event => setter(event.currentTarget.value)} />
+            </label>
+          ))}
+        </div>
+      ) : (
+        <>
+          <label className="assembly-mates__field">
+            <span>{t('componentpattern.angle')}</span>
+            <input type="number" step="any" value={angle} onChange={event => setAngle(event.currentTarget.value)} />
           </label>
-        ))}
-      </div>
+          <div className="drawing-fields__coords">
+            {([
+              ['center_x', centerX, setCenterX],
+              ['center_y', centerY, setCenterY],
+              ['center_z', centerZ, setCenterZ],
+            ] as const).map(([key, value, setter]) => (
+              <label key={key} className="drawing-fields__coord">
+                <span>{t(`componentpattern.${key}`)}</span>
+                <input type="number" step="any" value={value} onChange={event => setter(event.currentTarget.value)} />
+              </label>
+            ))}
+          </div>
+        </>
+      )}
 
-      {invalid ? <p className="concept-panel__hint">{t('componentpattern.invalid')}</p> : null}
+      {invalid ? <p className="concept-panel__hint">{invalidCopy}</p> : null}
       <button
         type="button"
         className="assembly-mates__apply-button"

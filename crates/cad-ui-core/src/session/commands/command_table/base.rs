@@ -453,7 +453,8 @@ pub(super) const ROWS: &[Row] = &[
     ("VPCLIP", CommandId::VpClip),
     ("VPSCALE", CommandId::VpScale),
     ("LAYVPI", CommandId::LayVpi),
-    // The mechanical Assembly linear component pattern (`COMPONENTPATTERN LINEAR
-    // <count> <dx> <dy> <dz>`). Work-only; the current selection is the input.
+    // The mechanical Assembly component pattern (`COMPONENTPATTERN LINEAR
+    // <count> <dx> <dy> <dz>` / `COMPONENTPATTERN CIRCULAR <count> <angle_deg>
+    // <cx> <cy> <cz>`). Work-only; the current selection is the input.
     ("COMPONENTPATTERN", CommandId::ComponentPattern),
 ];

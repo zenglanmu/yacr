@@ -9,7 +9,9 @@ pub const MATE_SELECTOR: &str = "MATE";
 pub const INSERTCOMPONENT_SELECTOR: &str = "INSERTCOMPONENT";
 /// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
 pub const REPLACECOMPONENT_SELECTOR: &str = "REPLACECOMPONENT";
-/// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear component copies.
+/// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or
+/// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear or
+/// circular component copies.
 pub const COMPONENTPATTERN_SELECTOR: &str = "COMPONENTPATTERN";
 /// `DATUMPLANE <X|Y|Z> <offset> [name]`: the typed reference plane.
 pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";

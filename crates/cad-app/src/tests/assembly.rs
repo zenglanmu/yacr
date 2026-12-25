@@ -47,6 +47,12 @@ fn insert_entity(
 }
 
 fn assembly_app() -> (Application, SessionState) {
+    assembly_app_with(Vec::new())
+}
+
+/// The base assembly fixture plus extra model-space rows (inserted after the
+/// block-space row so entity ids stay predictable).
+fn assembly_app_with(extra: Vec<DbEntity>) -> (Application, SessionState) {
     let (mut app, session) = application_with_document();
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     b.insert_layer(Layer {
@@ -120,6 +126,9 @@ fn assembly_app() -> (Application, SessionState) {
         SpaceId::Block(BlockId(10)),
     ))
     .unwrap();
+    for entity in extra {
+        b.insert_entity(entity).unwrap();
+    }
     let drawing = b.finish().unwrap();
     app.workspace
         .documents
@@ -354,7 +363,10 @@ fn component_pattern(
         session,
         command(
             CommandId::ComponentPattern,
-            CommandPayload::ComponentPattern(ComponentPatternInput { count, offset }),
+            CommandPayload::ComponentPattern(ComponentPatternInput {
+                count,
+                mode: ComponentPatternMode::Linear { offset },
+            }),
         ),
     )
 }

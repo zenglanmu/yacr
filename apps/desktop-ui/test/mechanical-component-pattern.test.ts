@@ -8,7 +8,10 @@
 // funnel. No new IPC, storage key or CSS file is introduced.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { componentPatternCommand } from '../src/domains/mechanical/component-pattern.ts';
+import {
+  componentPatternCircularCommand,
+  componentPatternCommand,
+} from '../src/domains/mechanical/component-pattern.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -54,6 +57,50 @@ test('the pattern builder refuses bad counts, non-finite offsets and the zero ve
   }
 });
 
+test('the circular component pattern line is the exact CIRCULAR six-token form', () => {
+  assert.equal(
+    componentPatternCircularCommand(4, 90, 0, 0, 0),
+    'COMPONENTPATTERN CIRCULAR 4 90 0 0 0',
+  );
+  assert.equal(
+    componentPatternCircularCommand('2', '-180', '5', '-4', '2.5'),
+    'COMPONENTPATTERN CIRCULAR 2 -180 5 -4 2.5',
+  );
+  assert.equal(
+    componentPatternCircularCommand(64, 360, -1.5, 2.25, 0.5),
+    'COMPONENTPATTERN CIRCULAR 64 360 -1.5 2.25 0.5',
+  );
+});
+
+test('the circular pattern builder refuses bad counts, angles and center coordinates', () => {
+  for (const [count, angle, cx, cy, cz] of [
+    [1, 90, 0, 0, 0],
+    [65, 90, 0, 0, 0],
+    [2.5, 90, 0, 0, 0],
+    ['', 90, 0, 0, 0],
+    ['abc', 90, 0, 0, 0],
+    [NaN, 90, 0, 0, 0],
+    [4, 0, 0, 0, 0],
+    [4, '0', 0, 0, 0],
+    [4, 360.01, 0, 0, 0],
+    [4, -360.01, 0, 0, 0],
+    [4, NaN, 0, 0, 0],
+    [4, Infinity, 0, 0, 0],
+    [4, 'x', 0, 0, 0],
+    [4, '', 0, 0, 0],
+    [4, 90, NaN, 0, 0],
+    [4, 90, 0, Infinity, 0],
+    [4, 90, 0, 0, 'x'],
+    [4, 90, 0, 0, ''],
+  ]) {
+    assert.equal(
+      componentPatternCircularCommand(count, angle, cx, cy, cz),
+      null,
+      `${String(count)},${String(angle)},${String(cx)},${String(cy)},${String(cz)}`,
+    );
+  }
+});
+
 test('the assembly pattern tray panel is a real componentPattern body', () => {
   const panel = MECHANICAL_TRAY.find(entry => entry.id === 'assembly.pattern');
   assert.ok(panel, 'the component pattern panel is in the mechanical tray');
@@ -80,9 +127,14 @@ test('the panel dispatches the typed line and shows the host refusal verbatim', 
   assert.match(source, /refusalText\(answer, command\)/);
   assert.match(source, /role="alert"/);
   assert.match(source, /componentPatternCommand\(count, dx, dy, dz\)/);
+  assert.match(source, /componentPatternCircularCommand\(count, angle, centerX, centerY, centerZ\)/);
+  assert.match(source, /useState<'linear' \| 'circular'>\('linear'\)/);
+  assert.match(source, /<select/);
+  assert.match(source, /t\('componentpattern\.mode'\)/);
   // One shared command funnel only; no storage and no second IPC channel.
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1);
   assert.match(source, /t\('componentpattern\.invalid'\)/);
+  assert.match(source, /t\('componentpattern\.invalid\.circular'\)/);
   assert.equal(source.includes('localStorage'), false);
   assert.equal(source.includes('sessionStorage'), false);
 });
@@ -102,6 +154,9 @@ test('COMPONENTPATTERN is mechanical-only and the argument grammar mirrors the h
     'LINEAR 3 10 0 0',
     'linear 2 0 12.5 -3',
     'LINEAR 64 -1.5 2.25 0.5',
+    'CIRCULAR 4 90 0 0 0',
+    'circular 2 -180 5 -4 2.5',
+    'CIRCULAR 64 360 -1.5 2.25 0.5',
   ]) {
     assert.equal(parse(text), true, text);
   }
@@ -114,6 +169,16 @@ test('COMPONENTPATTERN is mechanical-only and the argument grammar mirrors the h
     'LINEAR 3 NaN 0 0',
     'LINEAR 3 10 0',
     'LINEAR 3 0 0 0',
+    'CIRCULAR',
+    'CIRCULAR 3 90 0 0',
+    'CIRCULAR 3 90 0 0 0 0',
+    'CIRCULAR 1 90 0 0 0',
+    'CIRCULAR 65 90 0 0 0',
+    'CIRCULAR 3 0 0 0 0',
+    'CIRCULAR 3 360.1 0 0 0',
+    'CIRCULAR 3 -360.1 0 0 0',
+    'CIRCULAR 3 NaN 0 0 0',
+    'CIRCULAR 3 90 0 NaN 0',
   ]) {
     assert.equal(parse(text), false, text);
   }
@@ -132,6 +197,15 @@ test('both catalogs carry every component-pattern copy key', async () => {
     'componentpattern.dx',
     'componentpattern.dy',
     'componentpattern.dz',
+    'componentpattern.mode',
+    'componentpattern.mode.linear',
+    'componentpattern.mode.circular',
+    'componentpattern.hint.circular',
+    'componentpattern.invalid.circular',
+    'componentpattern.angle',
+    'componentpattern.center_x',
+    'componentpattern.center_y',
+    'componentpattern.center_z',
   ];
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en ${key}`);

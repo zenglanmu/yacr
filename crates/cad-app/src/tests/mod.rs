@@ -206,6 +206,7 @@ fn application_with_layouts() -> (Application, SessionState) {
 mod annotation_scale;
 mod area_object;
 mod assembly;
+mod assembly_circular;
 mod attribute_commands;
 mod audit;
 mod block_attribute_status;

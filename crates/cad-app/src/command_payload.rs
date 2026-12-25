@@ -758,8 +758,10 @@ pub enum CommandPayload {
     SketchDimension(crate::SketchDimensionKind, f64),
     InsertComponent(crate::AssemblyInsertComponent),
     ReplaceComponent(crate::ReplaceComponentInput),
-    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear copies of the
-    /// selected model-space INSERT components (Work-only).
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or
+    /// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear
+    /// or circular copies of the selected model-space INSERT components
+    /// (Work-only).
     ComponentPattern(ComponentPatternInput),
     Mate(crate::AssemblyMateSpec),
     DrawingTitle(crate::DrawingTitleInput),

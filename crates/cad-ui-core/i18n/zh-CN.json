@@ -10700,5 +10700,14 @@
   "componentpattern.count": "实例总数（含源）",
   "componentpattern.dx": "X 步距",
   "componentpattern.dy": "Y 步距",
-  "componentpattern.dz": "Z 步距"
+  "componentpattern.dz": "Z 步距",
+  "componentpattern.mode": "阵列类型",
+  "componentpattern.mode.linear": "线性",
+  "componentpattern.mode.circular": "圆周",
+  "componentpattern.hint.circular": "选择模型空间中的 INSERT 零部件，设置实例总数、扫掠角度（度）与世界 Z 轴中心 (cx, cy, cz)。源零部件保留。",
+  "componentpattern.invalid.circular": "请选择至少一个零部件，并检查实例总数（2-64）、非零且不超过 ±360 度的角度与有限中心坐标。",
+  "componentpattern.angle": "角度（度）",
+  "componentpattern.center_x": "中心 X",
+  "componentpattern.center_y": "中心 Y",
+  "componentpattern.center_z": "中心 Z"
 }

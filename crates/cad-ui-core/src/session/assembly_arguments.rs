@@ -2,60 +2,110 @@
 
 use cad_app::{
     AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload, ComponentPatternInput,
-    ReplaceComponentInput,
+    ComponentPatternMode, ReplaceComponentInput,
 };
 use cad_domain::assembly::MateKind;
 use cad_domain::Point3;
 
-/// Parse one `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
-///
-/// `count` is a total instance count (`2..=64`), `dx`/`dy`/`dz` are finite
-/// decimals and the offset vector must be non-zero. The command layer owns the
-/// selection and transaction rules.
-pub(super) fn parse_componentpattern_argument(
-    argument: &str,
-) -> Result<ComponentPatternInput, &'static str> {
-    let parts: Vec<&str> = argument.split_whitespace().collect();
-    if parts.len() != 5 || !parts[0].eq_ignore_ascii_case("LINEAR") {
-        return Err(
-            "componentpattern.argument: COMPONENTPATTERN takes LINEAR <count> <dx> <dy> <dz>",
-        );
-    }
-    if parts[1].is_empty() || !parts[1].bytes().all(|byte| byte.is_ascii_digit()) {
+const COMPONENTPATTERN_ARGUMENT: &str = "componentpattern.argument: COMPONENTPATTERN takes \
+LINEAR <count> <dx> <dy> <dz> or CIRCULAR <count> <angle_deg> <cx> <cy> <cz>";
+
+fn parse_componentpattern_count(token: &str) -> Result<usize, &'static str> {
+    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("componentpattern.count: count must be an integer 2..=64");
     }
-    let count: usize = parts[1]
+    let count: usize = token
         .parse()
         .map_err(|_| "componentpattern.count: count must be an integer 2..=64")?;
     if !(2..=64).contains(&count) {
         return Err("componentpattern.count: count must be an integer 2..=64");
     }
+    Ok(count)
+}
+
+/// Parse one `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or
+/// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>` line.
+///
+/// `count` is a total instance count (`2..=64`). For LINEAR, `dx`/`dy`/`dz` are
+/// finite decimals and the offset vector must be non-zero. For CIRCULAR,
+/// `angle_deg` is a finite non-zero sweep with `|angle_deg| <= 360` and
+/// `cx`/`cy`/`cz` are finite center coordinates on the world Z rotation axis.
+/// The command layer owns the selection and transaction rules.
+pub(super) fn parse_componentpattern_argument(
+    argument: &str,
+) -> Result<ComponentPatternInput, &'static str> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    let Some(form) = parts.first() else {
+        return Err(COMPONENTPATTERN_ARGUMENT);
+    };
+    if form.eq_ignore_ascii_case("LINEAR") {
+        if parts.len() != 5 {
+            return Err(COMPONENTPATTERN_ARGUMENT);
+        }
+        let count = parse_componentpattern_count(parts[1])?;
+        let mut values = [0.0_f64; 3];
+        for (slot, token) in values.iter_mut().zip(&parts[2..]) {
+            let value = token
+                .parse::<f64>()
+                .map_err(|_| "componentpattern.offset: dx, dy and dz must be finite numbers")?;
+            if !value.is_finite() {
+                return Err("componentpattern.offset: dx, dy and dz must be finite numbers");
+            }
+            *slot = value;
+        }
+        if values.iter().all(|value| *value == 0.0) {
+            return Err("componentpattern.offset: the offset vector must be non-zero");
+        }
+        return Ok(ComponentPatternInput {
+            count,
+            mode: ComponentPatternMode::Linear {
+                offset: Point3 {
+                    x: values[0],
+                    y: values[1],
+                    z: values[2],
+                },
+            },
+        });
+    }
+    if !form.eq_ignore_ascii_case("CIRCULAR") || parts.len() != 6 {
+        return Err(COMPONENTPATTERN_ARGUMENT);
+    }
+    let count = parse_componentpattern_count(parts[1])?;
+    let angle_deg = parts[2].parse::<f64>().map_err(|_| {
+        "componentpattern.angle: angle_deg must be a finite non-zero number in [-360, 360]"
+    })?;
+    if !angle_deg.is_finite() || angle_deg == 0.0 || angle_deg.abs() > 360.0 {
+        return Err(
+            "componentpattern.angle: angle_deg must be a finite non-zero number in [-360, 360]",
+        );
+    }
     let mut values = [0.0_f64; 3];
-    for (slot, token) in values.iter_mut().zip(&parts[2..]) {
+    for (slot, token) in values.iter_mut().zip(&parts[3..]) {
         let value = token
             .parse::<f64>()
-            .map_err(|_| "componentpattern.offset: dx, dy and dz must be finite numbers")?;
+            .map_err(|_| "componentpattern.center: cx, cy and cz must be finite numbers")?;
         if !value.is_finite() {
-            return Err("componentpattern.offset: dx, dy and dz must be finite numbers");
+            return Err("componentpattern.center: cx, cy and cz must be finite numbers");
         }
         *slot = value;
     }
-    if values.iter().all(|value| *value == 0.0) {
-        return Err("componentpattern.offset: the offset vector must be non-zero");
-    }
     Ok(ComponentPatternInput {
         count,
-        offset: Point3 {
-            x: values[0],
-            y: values[1],
-            z: values[2],
+        mode: ComponentPatternMode::Circular {
+            angle_deg,
+            center: Point3 {
+                x: values[0],
+                y: values[1],
+                z: values[2],
+            },
         },
     })
 }
 
 impl super::CadSession {
-    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear copies of the
-    /// selected model-space INSERT components.
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or
+    /// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear
+    /// or circular copies of the selected model-space INSERT components.
     pub(super) fn componentpattern_argument(
         &self,
         argument: &str,
