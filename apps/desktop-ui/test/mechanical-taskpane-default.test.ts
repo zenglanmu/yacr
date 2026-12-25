@@ -534,6 +534,7 @@ test('the default and resize labels sit in the Task Pane i18n key set and the ca
         'mechanical.taskpane.pending.unavailable',
         'mechanical.taskpane.pin',
         'mechanical.taskpane.recent',
+        'mechanical.taskpane.recent_clear_search',
         'mechanical.taskpane.recent_refresh',
         'mechanical.taskpane.resize',
         'mechanical.taskpane.resources',
