@@ -117,9 +117,7 @@ fn a_construction_marker_is_written_at_minor_eighty_one_and_reads_back() {
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_construction_geometry());
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
-    assert!(reopened
-        .entity_render_attributes(EntityId(7))
-        .construction);
+    assert!(reopened.entity_render_attributes(EntityId(7)).construction);
 }
 
 #[test]
@@ -129,9 +127,7 @@ fn an_ordinary_document_keeps_the_lower_tier_and_omits_the_marker() {
     let loaded = read_bytes(&bytes);
     assert!(!loaded.snapshot.has_construction_geometry());
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
-    assert!(!reopened
-        .entity_render_attributes(EntityId(7))
-        .construction);
+    assert!(!reopened.entity_render_attributes(EntityId(7)).construction);
 }
 
 #[test]

@@ -324,10 +324,7 @@ fn loops_from_refs(
         }
         // Construction geometry is not a loft section/edge: skip it so a
         // construction curve inside a section selection cannot join the ring.
-        if drawing
-            .entity_render_attributes(entity.id)
-            .construction
-        {
+        if drawing.entity_render_attributes(entity.id).construction {
             continue;
         }
         match &entity.geometry {

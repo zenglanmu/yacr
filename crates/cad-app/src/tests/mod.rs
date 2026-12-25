@@ -328,6 +328,7 @@ mod point_display_style;
 mod refedit;
 mod revision_cloud;
 // The Wave 27 read-only recovery/AEC/URL report contracts.
+mod construction;
 mod display;
 mod recovery;
 mod scenes;
@@ -335,7 +336,6 @@ mod section;
 mod select_filter;
 mod select_similar;
 mod show_objects;
-mod construction;
 mod soften;
 // SSX Express-Tool selection-filter contracts.
 mod ssx;

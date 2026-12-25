@@ -5,8 +5,8 @@
 //! feature profile/profile-path builders skip construction rows.
 
 use super::*;
-use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, EntityRenderAttributes, Layer};
 use crate::tests::inquiry::app_from_builder;
+use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, EntityRenderAttributes, Layer};
 
 const LINE_A: u128 = 901;
 const LINE_B: u128 = 902;
@@ -154,11 +154,11 @@ fn select(app: &mut Application, session: &mut SessionState, ids: &[u128]) {
     .expect("selection");
 }
 
-fn construction(
-    app: &mut Application,
-    session: &mut SessionState,
-) -> CadResult<CommandOutcome> {
-    app.execute(session, command(CommandId::Construction, CommandPayload::None))
+fn construction(app: &mut Application, session: &mut SessionState) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        command(CommandId::Construction, CommandPayload::None),
+    )
 }
 
 fn revision(app: &Application) -> Revision {
@@ -217,7 +217,13 @@ fn construction_toggles_the_selection_and_undo_restores_it() {
     let outcome = construction(&mut app, &mut session).expect("mark construction");
     assert_eq!(outcome.objects, vec![ObjectId(LINE_A), ObjectId(LINE_B)]);
     assert_eq!(revision(&app), Revision(before.0 + 1));
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+    assert_eq!(
+        app.history
+            .get(&DocumentId(1))
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
+        1
+    );
     assert!(construction_of(&app, LINE_A));
     assert!(construction_of(&app, LINE_B));
     assert!(!construction_of(&app, LINE_C));
@@ -275,9 +281,19 @@ fn a_mixed_selection_becomes_uniform_construction_and_clears_together() {
 
 #[test]
 fn construction_refusals_are_named_and_write_nothing() {
-    let (mut app, mut session) = app_with(vec![text_entity(TEXT), line(LINE_A, p3(0.0, 0.0, 0.0), p3(1.0, 0.0, 0.0))], &[]);
+    let (mut app, mut session) = app_with(
+        vec![
+            text_entity(TEXT),
+            line(LINE_A, p3(0.0, 0.0, 0.0), p3(1.0, 0.0, 0.0)),
+        ],
+        &[],
+    );
     let before = revision(&app);
-    let depth = app.history[&DocumentId(1)].undo_depth();
+    let depth = app
+        .history
+        .get(&DocumentId(1))
+        .map(|history| history.undo_depth())
+        .unwrap_or(0);
 
     // Empty selection.
     let error = refusal_text(construction(&mut app, &mut session).unwrap_err());
@@ -289,7 +305,10 @@ fn construction_refusals_are_named_and_write_nothing() {
     // A TEXT entity is not a sketch curve/point.
     session.selection.replace([ref_of(TEXT)]);
     let error = refusal_text(construction(&mut app, &mut session).unwrap_err());
-    assert!(error.starts_with("construction.unsupported_entity:"), "{error}");
+    assert!(
+        error.starts_with("construction.unsupported_entity:"),
+        "{error}"
+    );
 
     // Another document.
     session.selection.replace([SelectionRef {
@@ -312,7 +331,10 @@ fn construction_refusals_are_named_and_write_nothing() {
         sub_element: None,
     }]);
     let error = refusal_text(construction(&mut app, &mut session).unwrap_err());
-    assert!(error.starts_with("construction.not_addressable:"), "{error}");
+    assert!(
+        error.starts_with("construction.not_addressable:"),
+        "{error}"
+    );
 
     // Sub-element ref.
     session.selection.replace([SelectionRef {
@@ -325,7 +347,10 @@ fn construction_refusals_are_named_and_write_nothing() {
         }),
     }]);
     let error = refusal_text(construction(&mut app, &mut session).unwrap_err());
-    assert!(error.starts_with("construction.not_addressable:"), "{error}");
+    assert!(
+        error.starts_with("construction.not_addressable:"),
+        "{error}"
+    );
 
     // Missing entity.
     session.selection.replace([ref_of(999)]);
@@ -336,7 +361,13 @@ fn construction_refusals_are_named_and_write_nothing() {
     );
 
     assert_eq!(revision(&app), before, "a refusal writes nothing");
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), depth);
+    assert_eq!(
+        app.history
+            .get(&DocumentId(1))
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
+        depth
+    );
 }
 
 #[test]
@@ -365,7 +396,13 @@ fn a_construction_edge_is_excluded_from_the_extrude_profile() {
         "expected the existing not-closed refusal, got {error}"
     );
     assert_eq!(revision(&app), before, "the refusal writes nothing");
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+    assert_eq!(
+        app.history
+            .get(&DocumentId(1))
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
+        0
+    );
 }
 
 #[test]

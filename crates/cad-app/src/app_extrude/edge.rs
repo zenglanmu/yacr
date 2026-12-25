@@ -186,10 +186,7 @@ impl Application {
             // skipped exactly like an unselected row, so a closed loop with one
             // construction edge refuses as not closed (and a fully-construction
             // selection has no profile edge at all).
-            if drawing
-                .entity_render_attributes(entity.id)
-                .construction
-            {
+            if drawing.entity_render_attributes(entity.id).construction {
                 continue;
             }
             match &entity.geometry {

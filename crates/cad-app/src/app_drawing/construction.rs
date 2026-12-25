@@ -106,7 +106,10 @@ impl Application {
             let entity = drawing.entity(reference.entity).ok_or_else(|| {
                 invalid(
                     "construction.selection_changed",
-                    format!("entity {} does not exist in this drawing", reference.entity.0),
+                    format!(
+                        "entity {} does not exist in this drawing",
+                        reference.entity.0
+                    ),
                 )
             })?;
             if entity.space != SpaceId::Model {
@@ -163,7 +166,8 @@ impl Application {
             })
             .collect();
         let change_set = {
-            let mut staged = candidate.begin_drawing_transaction("construction geometry", transaction)?;
+            let mut staged =
+                candidate.begin_drawing_transaction("construction geometry", transaction)?;
             for (id, attributes) in next {
                 staged.update_entity_display(id, attributes)?;
             }
@@ -211,7 +215,9 @@ impl Application {
                 message: if target {
                     format!("CONSTRUCTION: marked {count} entity/entities as construction geometry")
                 } else {
-                    format!("CONSTRUCTION: cleared the construction marker on {count} entity/entities")
+                    format!(
+                        "CONSTRUCTION: cleared the construction marker on {count} entity/entities"
+                    )
                 },
             }],
             measurement: None,

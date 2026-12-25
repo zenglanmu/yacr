@@ -194,7 +194,9 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
         "an unset soften key is omitted, never written as null"
     );
     assert!(
-        encoded_plain["render_attributes"].get("construction").is_none(),
+        encoded_plain["render_attributes"]
+            .get("construction")
+            .is_none(),
         "a false construction key is omitted, never written as false or null"
     );
 

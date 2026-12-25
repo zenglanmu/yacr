@@ -111,10 +111,7 @@ pub(crate) fn plan(
         // Construction geometry is skipped from SWEEP's selection roles: it is
         // neither a profile, a path nor a guide, so a construction curve cannot
         // silently become a sweep bound.
-        if drawing
-            .entity_render_attributes(entity.id)
-            .construction
-        {
+        if drawing.entity_render_attributes(entity.id).construction {
             continue;
         }
         if let Some(sub) = &reference.sub_element {

@@ -9,20 +9,15 @@ use super::*;
 use cad_db::LinetypePattern;
 
 fn construction_attrs(linetype_scale: f64) -> EntityRenderAttributes {
-    let mut attributes = attrs_linetype(EntityLineType::Explicit {
-        name: "Continuous".into(),
-        pattern: LinetypePattern::continuous(),
-        scale: 1.0,
-    });
+    // `ByLayer` resolves through the entity's own stored scale (an `Explicit`
+    // variant's embedded scale stays authoritative and would ignore this field).
+    let mut attributes = attrs_linetype(EntityLineType::ByLayer);
     attributes.linetype_scale = linetype_scale;
     attributes.construction = true;
     attributes
 }
 
-fn line_db_with(
-    line: DbEntity,
-    attributes: EntityRenderAttributes,
-) -> cad_db::DrawingDatabase {
+fn line_db_with(line: DbEntity, attributes: EntityRenderAttributes) -> cad_db::DrawingDatabase {
     let mut b = empty_db();
     let id = line.id;
     b.insert_entity(line).unwrap();
@@ -43,11 +38,7 @@ fn construction_line_is_dashed_while_an_ordinary_line_stays_continuous() {
         },
     );
     let ordinary_rep = registry
-        .build_expanded(
-            &ordinary,
-            ordinary.entity(EntityId(1)).unwrap(),
-            &context(),
-        )
+        .build_expanded(&ordinary, ordinary.entity(EntityId(1)).unwrap(), &context())
         .unwrap();
     assert_eq!(line_primitives(&ordinary_rep).len(), 1);
 
@@ -56,7 +47,10 @@ fn construction_line_is_dashed_while_an_ordinary_line_stays_continuous() {
         .build_expanded(&dashed, dashed.entity(EntityId(1)).unwrap(), &context())
         .unwrap();
     let runs = line_primitives(&rep);
-    assert!(runs.len() > 1, "a construction line must be split into dashes");
+    assert!(
+        runs.len() > 1,
+        "a construction line must be split into dashes"
+    );
     assert_eq!(rep.completeness, Completeness::Complete);
     assert_eq!(rep.fragments[0].linetype.elements, vec![4.0, -2.0]);
     assert!(!rep.fragments[0].linetype_unresolved);

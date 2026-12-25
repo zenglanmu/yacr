@@ -226,7 +226,7 @@ impl Application {
                 ));
             }
             if let Some(depth) = input.depth {
-                if !(counterbore.depth < depth) {
+                if counterbore.depth >= depth {
                     return Err(invalid(
                         "hole.counterbore_depth",
                         "the counterbore must be shallower than the blind hole",
