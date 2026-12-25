@@ -5557,6 +5557,7 @@
   "mechanical.context_toolbar.more": "更多操作",
   "mechanical.context_toolbar.quick_configurations": "快速配置",
   "mechanical.context_toolbar.section": "上下文工具栏",
+  "mechanical.context_toolbar.show_in_shortcut_menu": "在快捷菜单中显示",
   "mechanical.context_toolbar.show_on_selection": "在选择时显示上下文工具栏",
   "mechanical.context_toolbar.show_quick_configurations": "显示快速配置",
   "mechanical.tree.menu.edit_feature": "编辑特征",

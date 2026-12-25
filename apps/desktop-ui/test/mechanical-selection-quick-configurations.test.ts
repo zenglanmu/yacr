@@ -335,6 +335,7 @@ test('the new label exists in both catalogs with the requested copy', () => {
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',
       ],

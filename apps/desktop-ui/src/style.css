@@ -3602,6 +3602,14 @@ button, input, select { font: inherit; color: inherit; }
 }
 .context-menu__item[aria-disabled="true"] .context-menu__command { color: var(--text-disabled); }
 .context-menu__separator { height: 1px; margin: 3px 2px; background: var(--line-soft); opacity: .5; }
+/* Optional header above the sections (the mechanical selection context
+   toolbar). It is a quiet strip inside the menu; unlike a menu item it carries
+   its own toolbar buttons, and the menu keeps its focus/aria-activedescendant
+   model on the item list below. */
+.context-menu__leading {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 0; padding: 2px 2px 4px;
+}
 
 /* Color chooser ----------------------------------------------------------- */
 /* The in-DOM chooser both palettes open (`ColorChooser.tsx`): the swatch trigger

@@ -2,7 +2,7 @@
 //
 // One persisted preference store is the single source for both context
 // toolbars and the CommandManager Customize dialog's Context Toolbar section.
-// It remembers the two booleans under one versioned localStorage key; the
+// It remembers the three booleans under one versioned localStorage key; the
 // storage-level contract (hydration, reset, failures, restart) is covered in
 // `context-toolbar-persist.test.ts`.
 // The store is imported and executed here; the TSX wiring, the dialog wiring
@@ -15,6 +15,7 @@ import { readCatalog, readModule } from './helpers.ts';
 import {
   contextToolbarSnapshot,
   resetContextToolbar,
+  setShowInShortcutMenu,
   setShowOnSelection,
   setShowQuickConfigurations,
   subscribeContextToolbar,
@@ -38,6 +39,9 @@ const FEATURE_CSS = 'domains/mechanical/mechanical-manager.css';
 const DIALOG_CSS = 'domains/ui/commandmanager-customize.css';
 const SYNC = 'domains/mechanical/ContextToolbarStorageSync.tsx';
 const WORKSPACE = 'components/Workspace.tsx';
+const GATE = 'domains/mechanical/selection-toolbar-gate.ts';
+const SHELL_CHROME = 'shell/ShellChrome.tsx';
+const CONTEXT_MENU = 'components/ContextMenu.tsx';
 
 beforeEach(() => resetContextToolbar());
 afterEach(() => resetContextToolbar());
@@ -64,13 +68,13 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   const initial = contextToolbarSnapshot();
   assert.deepEqual(
     initial,
-    { showOnSelection: true, showQuickConfigurations: true },
-    'the default shows both context toolbars and the quick configurations control',
+    { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true },
+    'the default shows both context toolbars, the quick configurations control and the shortcut-menu toolbar',
   );
   assert.deepEqual(
     Object.keys(initial),
-    ['showOnSelection', 'showQuickConfigurations'],
-    'the snapshot is exactly two booleans',
+    ['showOnSelection', 'showQuickConfigurations', 'showInShortcutMenu'],
+    'the snapshot is exactly three booleans',
   );
   assert.equal(Object.isFrozen(initial), true, 'the default snapshot is frozen');
   assert.equal(contextToolbarSnapshot(), initial, 'the snapshot reference is stable');
@@ -120,15 +124,26 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'the two preferences stay independent');
 
+  setShowInShortcutMenu(false);
+  assert.equal(calls, 7, 'hiding the shortcut-menu toolbar publishes once');
+  assert.equal(contextToolbarSnapshot().showInShortcutMenu, false);
+  assert.equal(contextToolbarSnapshot().showOnSelection, true, 'it is independent of show on selection');
+  assert.equal(contextToolbarSnapshot().showQuickConfigurations, true, 'it is independent of quick configurations');
+  setShowInShortcutMenu(false);
+  assert.equal(calls, 7, 'repeating the shortcut-menu preference publishes nothing');
+  setShowInShortcutMenu(true);
+  assert.equal(calls, 8, 'restoring the shortcut-menu toolbar publishes once');
+
   unsubscribe();
   setShowOnSelection(false);
-  assert.equal(calls, 6, 'an unsubscribed listener is never called');
+  assert.equal(calls, 8, 'an unsubscribed listener is never called');
 
   let resetCalls = 0;
   const second = subscribeContextToolbar(() => { resetCalls += 1; });
   resetContextToolbar();
   assert.equal(contextToolbarSnapshot().showOnSelection, true, 'reset returns to the default');
   assert.equal(contextToolbarSnapshot().showQuickConfigurations, true);
+  assert.equal(contextToolbarSnapshot().showInShortcutMenu, true, 'reset restores the shortcut-menu preference');
   assert.equal(resetCalls, 1, 'reset from false publishes once');
   resetContextToolbar();
   assert.equal(resetCalls, 1, 'reset at the default publishes nothing');
@@ -155,6 +170,7 @@ test('the store touches only its single versioned storage key and no DOM, IPC, c
     'setShowQuickConfigurations',
     'resetContextToolbar',
     'ContextToolbarSnapshot',
+    'setShowInShortcutMenu',
   ]) {
     assert.ok(
       store.includes(`export function ${name}`) || store.includes(`export interface ${name}`),
@@ -184,6 +200,7 @@ test('the store touches only its single versioned storage key and no DOM, IPC, c
   }
   assert.match(store, /showOnSelection:\s*boolean/);
   assert.match(store, /showQuickConfigurations:\s*boolean/);
+  assert.match(store, /showInShortcutMenu:\s*boolean/);
   assert.equal(/\b(t|invoke)\s*\(/.test(store), false, 'the store does not translate or call out');
 });
 
@@ -208,18 +225,28 @@ test('SelectionContextToolbar hides on showOnSelection=false while the breadcrum
   const hookAt = toolbar.indexOf('useSyncExternalStore(');
   const activeGate = toolbar.indexOf('if (!active) return null;');
   const preferenceGate = toolbar.indexOf('if (!showOnSelection) return null;');
+  const shortcutGate = toolbar.indexOf('if (!showInShortcutMenu) return null;');
   assert.ok(hookAt > 0, 'the store hook is present');
   assert.ok(activeGate > hookAt, 'hooks run before the active gate');
   assert.ok(preferenceGate > activeGate, 'the preference gate follows the active gate');
+  assert.ok(shortcutGate > activeGate, 'the shortcut-menu preference gate follows the active gate');
   assert.ok(toolbar.indexOf('useI18n()') < hookAt, 'hooks stay unconditional');
   assert.ok(toolbar.indexOf('useShell()') < hookAt, 'hooks stay unconditional');
   assert.equal(
     toolbar.split('return null;').length - 1,
-    2,
-    'only the active gate and the preference gate return null',
+    3,
+    'only the active gate and the two surface preference gates return null',
   );
   assert.ok(toolbar.includes('role="toolbar"'));
   assert.ok(toolbar.includes('aria-label={t(\'mechanical.selection_toolbar.label\')}'));
+  assert.ok(
+    toolbar.includes("readonly surface?: 'breadcrumbs' | 'shortcut-menu';"),
+    'the same toolbar exposes the two surface gates',
+  );
+  assert.ok(
+    toolbar.includes("if (surface === 'shortcut-menu') {"),
+    'the shortcut-menu surface honors showInShortcutMenu instead of showOnSelection',
+  );
 
   // Breadcrumbs keep their own gate, trail and toolbar mount: hiding the
   // toolbar never hides the trail and never adds a second preference gate.
@@ -298,6 +325,7 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
   assert.ok(source.includes('subscribeContextToolbar,'));
   assert.ok(source.includes('setShowOnSelection,'));
   assert.ok(source.includes('setShowQuickConfigurations,'), 'the second Context Toolbar checkbox writes the store');
+  assert.ok(source.includes('setShowInShortcutMenu,'), 'the third Context Toolbar checkbox writes the store');
   assert.ok(source.includes('resetContextToolbar,'), 'the Toolbars reset reuses the store reset');
   assert.match(
     source,
@@ -318,10 +346,16 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
     source.includes('onChange={event => setShowQuickConfigurations(event.target.checked)}'),
     'the quick configurations checkbox writes the checked value to the same store',
   );
+  assert.ok(source.includes("t('mechanical.context_toolbar.show_in_shortcut_menu')"));
+  assert.ok(source.includes('checked={contextToolbar.showInShortcutMenu}'));
+  assert.ok(
+    source.includes('onChange={event => setShowInShortcutMenu(event.target.checked)}'),
+    'the shortcut-menu checkbox writes the checked value to the same store',
+  );
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
-    'Reset to Defaults is disabled only when both Context Toolbar preferences and the QAT visibility/location are at their defaults',
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    'Reset to Defaults is disabled only when all three Context Toolbar preferences and the QAT visibility/location are at their defaults',
   );
   assert.ok(
     source.includes('resetContextToolbar();'),
@@ -340,6 +374,11 @@ test('CommandManagerCustomizeDialog adds two real Context Toolbar checkboxes wir
     source.split("t('mechanical.context_toolbar.show_quick_configurations')").length - 1,
     1,
     'exactly one show-quick-configurations option',
+  );
+  assert.equal(
+    source.split("t('mechanical.context_toolbar.show_in_shortcut_menu')").length - 1,
+    1,
+    'exactly one show-in-shortcut-menu option',
   );
   assert.equal(
     source.split('mechanical.context_toolbar.section').length - 1,
@@ -386,6 +425,8 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
   assert.equal(en['mechanical.context_toolbar.show_on_selection'], 'Show context toolbar on selection');
   assert.equal(zh['mechanical.context_toolbar.show_quick_configurations'], '显示快速配置');
   assert.equal(en['mechanical.context_toolbar.show_quick_configurations'], 'Show quick configurations');
+  assert.equal(zh['mechanical.context_toolbar.show_in_shortcut_menu'], '在快捷菜单中显示');
+  assert.equal(en['mechanical.context_toolbar.show_in_shortcut_menu'], 'Show in shortcut menu');
 
   for (const catalog of [zh, en]) {
     assert.deepEqual(
@@ -394,6 +435,7 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
         'mechanical.context_toolbar.more',
         'mechanical.context_toolbar.quick_configurations',
         'mechanical.context_toolbar.section',
+        'mechanical.context_toolbar.show_in_shortcut_menu',
         'mechanical.context_toolbar.show_on_selection',
         'mechanical.context_toolbar.show_quick_configurations',
       ],
@@ -401,6 +443,7 @@ test('both catalogs carry exactly the context toolbar keys with the requested va
     );
     for (const name of [
       'section',
+      'show_in_shortcut_menu',
       'show_on_selection',
       'show_quick_configurations',
       'quick_configurations',
@@ -448,6 +491,9 @@ test('the touched modules add no command, IPC or network path; only the store pe
   const quickConfigurations = stripComments(await readModule(QUICK_CONFIGURATIONS));
   const sync = stripComments(await readModule(SYNC));
   const workspace = stripComments(await readModule(WORKSPACE));
+  const gate = stripComments(await readModule(GATE));
+  const shellChrome = stripComments(await readModule(SHELL_CHROME));
+  const contextMenu = stripComments(await readModule(CONTEXT_MENU));
 
   for (const [name, source] of [
     ['store', store],
@@ -458,6 +504,9 @@ test('the touched modules add no command, IPC or network path; only the store pe
     ['SelectionQuickConfigurations', quickConfigurations],
     ['ContextToolbarStorageSync', sync],
     ['Workspace', workspace],
+    ['selection-toolbar-gate', gate],
+    ['ShellChrome', shellChrome],
+    ['ContextMenu', contextMenu],
   ]) {
     for (const banned of ['@tauri-apps', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', "'cad_"]) {
       assert.equal(source.includes(banned), false, `${name} must not add ${banned}`);
@@ -573,6 +622,9 @@ test('the touched stylesheets stay mechanical-scoped and the files stay under 10
     ['selection-breadcrumbs.css', await readModule(SELECTION_CSS)],
     ['mechanical-manager.css', await readModule(FEATURE_CSS)],
     ['commandmanager-customize.css', await readModule(DIALOG_CSS)],
+    ['selection-toolbar-gate.ts', await readModule(GATE)],
+    ['ShellChrome.tsx', await readModule(SHELL_CHROME)],
+    ['ContextMenu.tsx', await readModule(CONTEXT_MENU)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
   ];
   for (const [name, text] of files) {

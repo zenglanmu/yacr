@@ -212,6 +212,7 @@ export function SelectionQuickConfigurations() {
           aria-label={label}
           style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
           data-selection-quick-configurations-menu=""
+          data-context-menu-child=""
         >
           {items.map(item => {
             const enabled = shell.canCommand(item.command);

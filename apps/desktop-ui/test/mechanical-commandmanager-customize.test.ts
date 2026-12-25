@@ -298,7 +298,7 @@ test('the Toolbars tab adds a real partial Reset to Defaults wired to the three 
   );
   assert.match(
     source,
-    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
+    /const toolbarsAtDefaults = contextToolbar\.showOnSelection\s*&& contextToolbar\.showQuickConfigurations\s*&& contextToolbar\.showInShortcutMenu\s*&& shell\.toolbarVisible\s*&& qatLocation\.location === 'menuBar';/,
     'disabled is derived from both real context toolbar preferences and the QAT visibility/location state',
   );
   const resetBody = between(

@@ -25,16 +25,17 @@ const SELECTION_TOOLBAR = 'domains/mechanical/SelectionContextToolbar.tsx';
 const FEATURE_TOOLBAR = 'domains/mechanical/FeatureContextToolbar.tsx';
 const QUICK_CONFIG = 'domains/mechanical/SelectionQuickConfigurations.tsx';
 const BREADCRUMBS = 'domains/mechanical/SelectionBreadcrumbs.tsx';
-const DEFAULT = { showOnSelection: true, showQuickConfigurations: true };
+const DEFAULT = { showOnSelection: true, showQuickConfigurations: true, showInShortcutMenu: true };
 
 beforeEach(() => setContextToolbarStorageForTests(null));
 afterEach(() => setContextToolbarStorageForTests(null));
 
-function stored(showOnSelection, showQuickConfigurations) {
+function stored(showOnSelection, showQuickConfigurations, showInShortcutMenu = true) {
   return JSON.stringify({
     version: CONTEXT_TOOLBAR_STORAGE_VERSION,
     showOnSelection,
     showQuickConfigurations,
+    showInShortcutMenu,
   });
 }
 
@@ -86,11 +87,14 @@ test('a foreign write of the context toolbar key publishes a real change and nev
   const stop = subscribeContextToolbar(() => { calls += 1; });
   assert.equal(storage.gets, 1, 'initial hydration reads the one context toolbar key once');
 
-  const next = stored(false, false);
+  const next = stored(false, false, false);
   storage.entries.set(CONTEXT_TOOLBAR_STORAGE_KEY, next);
   hydrateContextToolbar();
   assert.equal(calls, 1, 'a different persisted state publishes once');
-  assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: false, showQuickConfigurations: false });
+  assert.deepEqual(
+    contextToolbarSnapshot(),
+    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: false },
+  );
   assert.equal(Object.isFrozen(contextToolbarSnapshot()), true);
   assert.equal(storage.writes, 0, 're-hydrating a foreign write never writes back');
   assert.equal(storage.removes, 0, 're-hydrating a foreign write never removes');
@@ -114,7 +118,11 @@ test('clearing the stored context toolbar key re-hydrates to the defaults withou
     [CONTEXT_TOOLBAR_STORAGE_KEY]: stored(false, false),
   });
   setContextToolbarStorageForTests(storage);
-  assert.deepEqual(contextToolbarSnapshot(), { showOnSelection: false, showQuickConfigurations: false }, 'the stored preferences are restored first');
+  assert.deepEqual(
+    contextToolbarSnapshot(),
+    { showOnSelection: false, showQuickConfigurations: false, showInShortcutMenu: true },
+    'the stored preferences are restored first',
+  );
   let calls = 0;
   const stop = subscribeContextToolbar(() => { calls += 1; });
 

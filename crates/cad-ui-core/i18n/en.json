@@ -5557,6 +5557,7 @@
   "mechanical.context_toolbar.more": "More actions",
   "mechanical.context_toolbar.quick_configurations": "Quick Configurations",
   "mechanical.context_toolbar.section": "Context Toolbar",
+  "mechanical.context_toolbar.show_in_shortcut_menu": "Show in shortcut menu",
   "mechanical.context_toolbar.show_on_selection": "Show context toolbar on selection",
   "mechanical.context_toolbar.show_quick_configurations": "Show quick configurations",
   "mechanical.tree.menu.edit_feature": "Edit feature",

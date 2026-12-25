@@ -5,7 +5,7 @@
 // It is rendered inside `ShellContext.Provider`, so it reads the shell value
 // through the one context (the CAD shortcut menu runs its item through the same
 // `runCommand` funnel as the ribbon and command line).
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { useI18n, useShell } from '../context.ts';
 import { useHostTheme } from '../theme/theme.ts';
@@ -26,6 +26,16 @@ import { MobilePropertiesSheet } from '../components/MobilePropertiesSheet.tsx';
 import { ChromeSurfaces } from '../components/ChromeSurfaces.tsx';
 import { ConceptDialogs } from '../domains/concept/ConceptToolbarsDialog.tsx';
 import { ConceptSceneTabs } from '../domains/concept/ConceptSceneTabs.tsx';
+import { SelectionContextToolbar } from '../domains/mechanical/SelectionContextToolbar.tsx';
+import {
+  contextToolbarSnapshot,
+  subscribeContextToolbar,
+} from '../domains/mechanical/context-toolbar-store.ts';
+import {
+  mechanicalManagerSnapshot,
+  subscribeMechanicalManager,
+} from '../domains/mechanical/manager-store.ts';
+import { selectionContextToolbarActive } from '../domains/mechanical/selection-toolbar-gate.ts';
 import type { ChromeVisibility } from '../chrome/visibility.ts';
 import type { ContextMenuState } from '../commands/context-menu.ts';
 import type { MobileDrawerState } from '../layout/mobile-drawer.ts';
@@ -86,6 +96,21 @@ export function ShellChrome({
   // first-paint cache. `ThemeToggle` keeps the same hook for its icon target.
   useHostTheme(shell.status?.theme, reportedSurfaceMode(shell));
   const viewer = shell.viewerMode;
+  const contextToolbar = useSyncExternalStore(
+    subscribeContextToolbar,
+    contextToolbarSnapshot,
+    contextToolbarSnapshot,
+  );
+  const manager = useSyncExternalStore(
+    subscribeMechanicalManager,
+    mechanicalManagerSnapshot,
+    mechanicalManagerSnapshot,
+  );
+  // The shortcut-menu header reuses the selection toolbar under its own real
+  // gate (`showInShortcutMenu`) and the same live-selection gate as the
+  // breadcrumb toolbar (`!mobile`, `!viewer`, mechanical domain, one object).
+  const shortcutToolbarActive = contextToolbar.showInShortcutMenu
+    && selectionContextToolbarActive(shell, manager.active);
   return (
     <>
         <main className={['shell', cleanScreen ? 'is-clean' : ''].filter(Boolean).join(' ')}>
@@ -141,6 +166,9 @@ export function ShellChrome({
           <ContextMenu
             menu={contextMenu.menu}
             anchor={contextMenu.point}
+            leading={shortcutToolbarActive ? (
+              <SelectionContextToolbar active surface="shortcut-menu" />
+            ) : undefined}
             onRun={item => {
               setContextMenu(null);
               if (item.command) shell.runCommand(item.command);

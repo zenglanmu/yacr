@@ -30,17 +30,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { selectionCount } from '../../cad/selection-wire.ts';
-import { renderedDomain } from '../store.ts';
 import { mechanicalManagerSnapshot, subscribeMechanicalManager } from './manager-store.ts';
 import { readMechanicalTree } from './tree.ts';
 import type { MechanicalTreeAnswer } from './tree.ts';
 import {
   breadcrumbSelectionIdentity,
   buildSelectionBreadcrumbs,
-  isAnnotationDimensionSelection,
 } from './selection-breadcrumb.ts';
 import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
+import { selectionContextToolbarActive } from './selection-toolbar-gate.ts';
 import { usePointerPlacement } from './pointer-placement.ts';
 import { SelectionContextToolbar } from './SelectionContextToolbar.tsx';
 import './selection-breadcrumbs.css';
@@ -62,14 +60,7 @@ export function SelectionBreadcrumbs() {
   );
   const documentLabel = shell.documentLabel ?? shell.status?.documentLabel ?? null;
   const selection = (shell.status?.selection ?? null) as BreadcrumbSelectionSlice | null;
-  const active = renderedDomain(shell.status) === 'mechanical'
-    && !shell.mobile
-    && !shell.viewerMode
-    && shell.documentVisible
-    && documentLabel !== null
-    && selectionCount(selection) === 1
-    && manager.active !== 'mechanical.properties'
-    && !isAnnotationDimensionSelection(selection);
+  const active = selectionContextToolbarActive(shell, manager.active);
   const identity = breadcrumbSelectionIdentity(selection);
   // The identity key keeps late tree answers tied to the selection they were
   // requested for. The document label is part of the key, so switching

@@ -33,6 +33,14 @@ interface ContextMenuProps {
   readonly menu: ContextMenuModel | null;
   /** The press, in viewport CSS px (the app converts the partition point). */
   readonly anchor: { readonly x: number; readonly y: number };
+  /**
+   * Optional header rendered before the menu sections (the mechanical selection
+   * context toolbar). When omitted the menu DOM, keyboard model and ARIA are
+   * unchanged. Header buttons are not menu items: they have no ids that
+   * `aria-activedescendant` can address, so the menu's active item never lands
+   * on them.
+   */
+  readonly leading?: React.ReactNode;
   /** An activated item; the app closes the menu and dispatches it. */
   readonly onRun: (item: ContextMenuItem) => void;
   /** `restoreFocus` is `true` when the keyboard left the menu (Escape/Tab). */
@@ -47,7 +55,7 @@ interface ContextMenuProps {
  * @param onDismiss receives `{restoreFocus}`: `true` when the keyboard left the
  *                  menu (Escape/Tab) and focus must go back to the drawing area
  */
-export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps) {
+export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: ContextMenuProps) {
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
   // `null` until the menu has been measured: the first paint is invisible, so
@@ -85,6 +93,16 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
       // An IME composition owns its keys (Enter/Escape included).
       if (event.isComposing || event.keyCode === 229) return;
       const key = event.key;
+      // A header toolbar is real interactive content. Enter/Space on a focused
+      // header button belongs to that button, not to the menu's active item, so
+      // those keys are left to native activation while the menu still owns
+      // Escape/Tab and arrow navigation.
+      const target = event.target;
+      if (
+        (key === 'Enter' || key === ' ' || key === 'Spacebar')
+        && target instanceof Element
+        && target.closest('[data-context-menu-leading]') !== null
+      ) return;
       const close = () => {
         event.preventDefault();
         event.stopPropagation();
@@ -126,7 +144,13 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
     const dismiss = () => onDismiss({ restoreFocus: false });
     const contains = (target: EventTarget | null): boolean => {
       const root = rootRef.current;
-      return Boolean(root && target && typeof target === 'object' && root.contains(target as Node));
+      if (!root || !target || typeof target !== 'object') return false;
+      if (root.contains(target as Node)) return true;
+      // A header toolbar may open its own popup (Quick Configurations) in a
+      // portal outside this root; a press in that popup still belongs to the
+      // open menu and must not dismiss the menu before its click runs.
+      return target instanceof Element
+        && target.closest('[data-context-menu-child]') !== null;
     };
     const onPointerDown = (event: PointerEvent) => { if (!contains(event.target)) dismiss(); };
     // A long menu scrolls inside itself (`max-height`), and that scroll must not
@@ -157,6 +181,14 @@ export function ContextMenu({ menu, anchor, onRun, onDismiss }: ContextMenuProps
       style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
       data-yacr-context-menu="cad"
     >
+      {leading !== undefined && leading !== null ? (
+        <>
+          <div className="context-menu__leading" data-context-menu-leading="">
+            {leading}
+          </div>
+          {sections.length > 0 ? <div className="context-menu__separator" role="separator" /> : null}
+        </>
+      ) : null}
       {sections.map((section, sectionIndex) => (
         <React.Fragment key={section.id}>
           {sectionIndex > 0 ? <div className="context-menu__separator" role="separator" /> : null}
