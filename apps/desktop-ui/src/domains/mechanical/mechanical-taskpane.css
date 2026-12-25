@@ -40,6 +40,38 @@
   color: var(--mech-ink);
 }
 
+/* Floating Task Pane ------------------------------------------------------- */
+
+/* A title-bar drag that crosses its threshold detaches the dock root from the
+ * workspace flex row. Fixed positioning paints the same rail + drawer over the
+ * drawing without taking layout width; the floating window caps its height so
+ * the rail and drawer scroll instead of growing past the viewport. The 52px
+ * top inset belongs only to the docked column, so the floating window starts
+ * at the title bar's accepted position. */
+:root[data-domain="mechanical"] .sw-taskpane-dock.is-floating {
+  position: fixed;
+  z-index: 30;
+  height: auto;
+  max-height: calc(100vh - 16px);
+  max-width: calc(100vw - 16px);
+  padding-top: 0;
+  border: 1px solid var(--mech-rule);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-dock.is-floating .sw-taskpane {
+  min-height: 0;
+  max-height: calc(100vh - 18px);
+  overflow-y: auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane-dock.is-floating .sw-taskpane__drawer {
+  min-height: 0;
+  max-height: calc(100vh - 18px);
+}
+
 :root[data-domain="mechanical"] .sw-taskpane {
   display: flex;
   flex-direction: column;
@@ -199,6 +231,13 @@
   border-bottom: 1px solid var(--mech-divider);
   background: var(--mech-strip);
   color: var(--mech-ink);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-head:active {
+  cursor: grabbing;
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__drawer-title {
@@ -234,6 +273,35 @@
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__drawer-close:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* The floating title bar's dock button uses the same 22px control geometry as
+ * pin and close, so adding or removing it keeps the title ellipsis and the
+ * 350px drawer width stable. */
+:root[data-domain="mechanical"] .sw-taskpane__drawer-dock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--mech-ink);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-dock:hover {
+  background: var(--mech-hover);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__drawer-dock:focus-visible {
   outline: 1px solid var(--focus);
   outline-offset: -2px;
 }

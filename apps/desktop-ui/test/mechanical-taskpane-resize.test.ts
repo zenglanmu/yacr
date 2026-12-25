@@ -514,7 +514,7 @@ test('the pane renders a real separator only with an open drawer, wired to point
   assert.ok(end.includes('releasePointerCapture(event.pointerId)'));
 
   // Keyboard: left widens, right narrows, Home/End hit the bounds, 16px step.
-  const key = between(component, 'const keyTaskPaneResize', 'return (');
+  const key = between(component, 'const keyTaskPaneResize', 'const onDockTaskPane');
   assert.ok(key.includes("'ArrowLeft'"));
   assert.ok(key.includes('stepTaskPaneWidth(taskPaneWidth, TASK_PANE_WIDTH_STEP)'));
   assert.ok(key.includes("'ArrowRight'"));
@@ -626,8 +626,16 @@ test('the separator stylesheet is mechanical-scoped, grabbable, focus-visible an
   // No overlay or second layout, and the accepted geometry stays the default.
   const clean = stripComments(css);
   assert.equal(clean.includes('position: absolute'), false);
-  assert.equal(clean.includes('position: fixed'), false);
-  assert.equal(clean.includes('z-index:'), false);
+  const floatingSelector = `${SCOPE} .sw-taskpane-dock.is-floating`;
+  const floatingRule = rules.find(rule => rule.selector === floatingSelector);
+  assert.ok(floatingRule, 'the floating dock rule exists');
+  assert.ok(floatingRule.body.includes('position: fixed;'));
+  assert.ok(floatingRule.body.includes('z-index:'));
+  for (const rule of rules) {
+    if (rule.selector === floatingSelector) continue;
+    assert.equal(rule.body.includes('position: fixed'), false, `only the floating dock is fixed: ${rule.selector}`);
+    assert.equal(rule.body.includes('z-index:'), false, `only the floating dock sets z-index: ${rule.selector}`);
+  }
   const rail = blockFor(css, `${SCOPE} .sw-taskpane`);
   assert.ok(rail.includes('flex: 0 0 26px;'), 'the rail stays 26px');
   assert.ok(rail.includes('width: 26px;'));
@@ -655,6 +663,7 @@ test('both catalogs carry the resize label with matching keys and neutral copy',
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',
+        'mechanical.taskpane.dock',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
         'mechanical.taskpane.pin',

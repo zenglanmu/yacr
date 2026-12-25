@@ -782,13 +782,21 @@ test('the stylesheet is mechanical-scoped, a real flex dock and leaves the drawi
   ]) {
     assert.ok(selector.includes('.sw-taskpane__drawer'), `${selector} stays drawer-scoped`);
   }
-  // In-flow dock: the native partition layout is untouched and the shared
-  // palette layer keeps its own stacking.
+  // In-flow dock; only the explicit floating dock rule is fixed-positioned.
   assert.ok(!clean.includes('.native-input'), 'the native input layout is untouched');
-  assert.ok(!clean.includes('position: fixed'), 'the drawer stays inside the drawing area');
   assert.ok(!clean.includes('.palette-layer'), 'the shared palette layer is untouched');
-  assert.ok(!clean.includes('position: absolute'), 'nothing in the task pane overlays the drawing');
-  assert.ok(!clean.includes('z-index:'), 'the task pane no longer sets a stacking level');
+  assert.ok(!clean.includes('position: absolute'), 'nothing in the task pane uses absolute positioning');
+  const floatingSelector = `${SCOPE} .sw-taskpane-dock.is-floating`;
+  const floatingRule = parsed.find(rule => rule.selector === floatingSelector);
+  assert.ok(floatingRule?.body.includes('position: fixed;') === true, 'the floating dock is fixed-positioned');
+  assert.ok(floatingRule?.body.includes('z-index:') === true, 'the floating dock carries a stacking level');
+  for (const rule of parsed) {
+    if (rule.selector === floatingSelector) continue;
+    assert.ok(
+      !rule.body.includes('position: fixed') && !rule.body.includes('z-index:'),
+      `only the floating dock is positioned: ${rule.selector}`,
+    );
+  }
   // Self-contained: no brand, external asset, working note or shared geometry.
   assert.doesNotMatch(
     clean,
@@ -921,6 +929,7 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',
+        'mechanical.taskpane.dock',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
         'mechanical.taskpane.pin',

@@ -522,6 +522,7 @@ test('the default and resize labels sit in the Task Pane i18n key set and the ca
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',
+        'mechanical.taskpane.dock',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
         'mechanical.taskpane.pin',

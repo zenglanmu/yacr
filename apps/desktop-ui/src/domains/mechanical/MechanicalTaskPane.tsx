@@ -75,6 +75,21 @@
 // `!collapsed && openEntry !== null` branch), so closing or collapsing the
 // drawer removes it while leaving the stored pin state unchanged. This adds no
 // command, IPC, storage access or i18n.
+//
+// The drawer title bar is also the real drag surface for the floating mode:
+// pressing the title bar and moving past the 5px threshold detaches the dock
+// into a fixed-position window at the current dock/pointer origin, clamped to
+// the viewport; dragging the floating title bar then moves that window and
+// clicking the title-bar dock button (or double-clicking the title bar) returns
+// it to the default right-hand dock. Pointer capture on the title bar keeps the
+// move/up/cancel events local, the title-bar buttons never start a drag, and
+// text selection is disabled in CSS. Floating is chrome-local session state in
+// `taskpane-float-store.ts`; hiding the pane, switching the domain or
+// unmounting clears the drag and returns the store to its default dock. The
+// floating class and inline left/top live on the existing dock root so the
+// rail, drawer, width, collapse, pin, close, ordering, default-tab, customize
+// and View-menu paths all stay on the same components. This adds no command,
+// IPC or storage access.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
@@ -141,6 +156,19 @@ import {
   subscribeTaskPaneWidth,
   taskPaneWidthSnapshot,
 } from './taskpane-width-store.ts';
+import {
+  TASK_PANE_FLOAT_WIDTH_DEFAULT,
+  clampTaskPaneFloatPosition,
+  dragTaskPaneFloatPosition,
+  taskPaneDragExceeded,
+} from './taskpane-float.ts';
+import {
+  dockTaskPane,
+  setTaskPaneFloatPosition,
+  setTaskPaneFloating,
+  subscribeTaskPaneFloat,
+  taskPaneFloatSnapshot,
+} from './taskpane-float-store.ts';
 import './mechanical-taskpane.css';
 import './mechanical-taskpane-raildrag.css';
 
@@ -165,6 +193,16 @@ const CUSTOMIZE_MENU: ContextMenuModel = {
 
 function isTaskPaneEntryId(value: string): value is TaskPaneEntryId {
   return MECHANICAL_TASKPANE_ENTRIES.some(entry => entry.id === value);
+}
+
+interface TaskPaneFloatDrag {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly width: number;
+  moved: boolean;
 }
 
 export function MechanicalTaskPane() {
@@ -206,6 +244,13 @@ export function MechanicalTaskPane() {
     taskPanePinSnapshot,
     taskPanePinSnapshot,
   );
+  // Floating is chrome-local session state: the dock root reads it here and
+  // the effect below returns it to the default dock when the pane hides.
+  const { floating, x: floatX, y: floatY } = useSyncExternalStore(
+    subscribeTaskPaneFloat,
+    taskPaneFloatSnapshot,
+    taskPaneFloatSnapshot,
+  );
   // The tab/title shortcut menu and the Customize dialog are local overlay
   // state. Both live above the gate so the hook order never depends on it; a
   // state change opens at most one of them at a time.
@@ -222,6 +267,11 @@ export function MechanicalTaskPane() {
   // Pointer capture keeps the resize drag on the separator itself: no
   // window-level listeners and no host coordinate conversion.
   const resizeDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+  // The dock root is measured only when a title-bar drag starts so the floating
+  // origin matches the docked pane instead of jumping under the pointer.
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const floatDrag = useRef<TaskPaneFloatDrag | null>(null);
+  const suppressFloatClickUntil = useRef(0);
   // One-shot default-tab bookkeeping: only the first visible render of this
   // mount and an explicit collapsed→expanded transition may open the default.
   const wasVisible = useRef(false);
@@ -231,6 +281,9 @@ export function MechanicalTaskPane() {
     && !shell.mobile
     && !shell.viewerMode
     && shell.documentVisible;
+  const clearTaskPaneFloatDrag = () => {
+    floatDrag.current = null;
+  };
   useEffect(() => {
     if (visible) return;
     setMenuAnchor(null);
@@ -239,7 +292,17 @@ export function MechanicalTaskPane() {
     setDropTarget(null);
     suppressClickUntil.current = 0;
     resizeDrag.current = null;
+    suppressFloatClickUntil.current = 0;
+    clearTaskPaneFloatDrag();
+    dockTaskPane();
   }, [visible]);
+  // A remount, domain switch or hidden pane never keeps a stale drag or a
+  // floating window: the next visible mount starts from the default dock.
+  useEffect(() => () => {
+    suppressFloatClickUntil.current = 0;
+    clearTaskPaneFloatDrag();
+    dockTaskPane();
+  }, []);
   useEffect(() => {
     if (!visible) {
       wasVisible.current = false;
@@ -383,9 +446,93 @@ export function MechanicalTaskPane() {
       setTaskPaneWidth(clampTaskPaneWidth(TASK_PANE_WIDTH_MAX));
     }
   };
+  const onDockTaskPane = () => dockTaskPane();
+  const startTaskPaneFloatDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('button') !== null) return;
+    const dock = dockRef.current;
+    if (dock === null) return;
+    const dockRect = dock.getBoundingClientRect();
+    const headRect = event.currentTarget.getBoundingClientRect();
+    floatDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: dockRect.left,
+      originY: headRect.top,
+      width: dockRect.width > 0 ? dockRect.width : TASK_PANE_FLOAT_WIDTH_DEFAULT,
+      moved: floating,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  const moveTaskPaneFloatDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = floatDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    if (
+      !drag.moved
+      && !taskPaneDragExceeded(drag.startX, drag.startY, event.clientX, event.clientY)
+    ) {
+      return;
+    }
+    if (!drag.moved) {
+      drag.moved = true;
+      suppressFloatClickUntil.current = Date.now() + 250;
+    }
+    const dockRect = dockRef.current?.getBoundingClientRect();
+    const width = dockRect !== undefined && dockRect.width > 0 ? dockRect.width : drag.width;
+    const height = floating && dockRect !== undefined && dockRect.height > 0
+      ? dockRect.height
+      : 0;
+    const next = dragTaskPaneFloatPosition(
+      { x: drag.originX, y: drag.originY },
+      { x: drag.startX, y: drag.startY },
+      { x: event.clientX, y: event.clientY },
+      { width: window.innerWidth, height: window.innerHeight },
+      width,
+      height,
+    );
+    setTaskPaneFloatPosition(next.x, next.y);
+    if (!floating) setTaskPaneFloating(true);
+    if (event.cancelable) event.preventDefault();
+  };
+  const endTaskPaneFloatDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = floatDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    clearTaskPaneFloatDrag();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+  const toggleTaskPaneFloat = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest('button') !== null) return;
+    if (Date.now() < suppressFloatClickUntil.current) return;
+    if (floating) {
+      dockTaskPane();
+      return;
+    }
+    const dock = dockRef.current;
+    if (dock === null) return;
+    const dockRect = dock.getBoundingClientRect();
+    const headRect = event.currentTarget.getBoundingClientRect();
+    const next = clampTaskPaneFloatPosition(
+      { x: dockRect.left, y: headRect.top },
+      { width: window.innerWidth, height: window.innerHeight },
+      dockRect.width > 0 ? dockRect.width : TASK_PANE_FLOAT_WIDTH_DEFAULT,
+      0,
+    );
+    setTaskPaneFloatPosition(next.x, next.y);
+    setTaskPaneFloating(true);
+  };
   return (
     <>
-    <div className={['sw-taskpane-dock', collapsed ? 'is-collapsed' : ''].filter(Boolean).join(' ')}>
+    <div
+      ref={dockRef}
+      className={['sw-taskpane-dock', collapsed ? 'is-collapsed' : '', floating ? 'is-floating' : ''].filter(Boolean).join(' ')}
+      style={floating ? { left: `${floatX}px`, top: `${floatY}px` } : undefined}
+    >
       <div
         className="sw-taskpane"
         role="toolbar"
@@ -518,8 +665,28 @@ export function MechanicalTaskPane() {
             aria-label={t(openEntry.labelKey)}
             style={{ flex: `0 0 ${taskPaneWidth}px`, width: `${taskPaneWidth}px` }}
           >
-            <div className="sw-taskpane__drawer-head" onContextMenu={openCustomizeMenu}>
+            <div
+              className="sw-taskpane__drawer-head"
+              onContextMenu={openCustomizeMenu}
+              onPointerDown={startTaskPaneFloatDrag}
+              onPointerMove={moveTaskPaneFloatDrag}
+              onPointerUp={endTaskPaneFloatDrag}
+              onPointerCancel={endTaskPaneFloatDrag}
+              onLostPointerCapture={clearTaskPaneFloatDrag}
+              onDoubleClick={toggleTaskPaneFloat}
+            >
               <span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>
+              {floating ? (
+                <button
+                  type="button"
+                  className="sw-taskpane__drawer-dock"
+                  title={t('mechanical.taskpane.dock')}
+                  aria-label={t('mechanical.taskpane.dock')}
+                  onClick={onDockTaskPane}
+                >
+                  <Icon name="dock" size={14} />
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={[

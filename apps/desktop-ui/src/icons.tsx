@@ -307,6 +307,9 @@ const P = {
   // Pushpin (start page Pinned column): a head over a shaft, the conventional
   // "keep at the top" mark; its filled state is the row's own `pinned` fact.
   pin: <><path d="M9 3h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 13v8" /></>,
+  // Dock (Task Pane title bar): a window outline with its docked right column,
+  // distinct from the pushpin used by the separate pin control.
+  dock: <><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" /><path d="M14.5 4.5v15" /><path d="M17.2 9.5v5" /></>,
   alert: <><path d="M12 4 21 20H3z" /><path d="M12 10v5M12 17.6h.01" /></>,
   spinner: <><path d="M12 4a8 8 0 1 1-8 8" /></>,
   // Quick View refresh: the conventional circular arrow. It marks the one

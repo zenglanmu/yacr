@@ -52,6 +52,7 @@ const TASKPANE_KEYS = [
   'mechanical.taskpane.customize',
   'mechanical.taskpane.customize_tabs',
   'mechanical.taskpane.default',
+  'mechanical.taskpane.dock',
   'mechanical.taskpane.expand',
   'mechanical.taskpane.label',
   'mechanical.taskpane.pin',
@@ -723,9 +724,18 @@ test('the pin button styles stay in the mechanical scope and keep the 26px rail'
   const button = blockFor(css, `${SCOPE} .sw-taskpane__button`);
   assert.ok(button.includes('height: 24px;'), 'the pin uses the existing 24px button pitch');
   const clean = stripComments(css);
+  const rules = scopedRules(css);
   assert.equal(clean.includes('position: absolute'), false);
-  assert.equal(clean.includes('position: fixed'), false);
-  assert.equal(clean.includes('z-index:'), false);
+  const floatingSelector = `${SCOPE} .sw-taskpane-dock.is-floating`;
+  const floatingRule = rules.find(rule => rule.selector === floatingSelector);
+  assert.ok(floatingRule, 'the floating dock rule exists');
+  assert.ok(floatingRule.body.includes('position: fixed;'));
+  assert.ok(floatingRule.body.includes('z-index:'));
+  for (const rule of rules) {
+    if (rule.selector === floatingSelector) continue;
+    assert.equal(rule.body.includes('position: fixed'), false, `only the floating dock is fixed: ${rule.selector}`);
+    assert.equal(rule.body.includes('z-index:'), false, `only the floating dock sets z-index: ${rule.selector}`);
+  }
   assert.equal(clean.includes('addEventListener'), false);
 });
 
@@ -781,9 +791,18 @@ test('the drawer pin styles stay scoped, align with the close button and keep 35
   assert.ok(blockFor(css, `${SCOPE} .sw-taskpane__resize`).includes('cursor: col-resize;'));
   assert.ok(blockFor(css, `${SCOPE} .sw-taskpane__button.sw-taskpane__pin`).includes('color: var(--mech-icon);'));
   const clean = stripComments(css);
+  const rules = scopedRules(css);
   assert.equal(clean.includes('position: absolute'), false);
-  assert.equal(clean.includes('position: fixed'), false);
-  assert.equal(clean.includes('z-index:'), false);
+  const floatingSelector = `${SCOPE} .sw-taskpane-dock.is-floating`;
+  const floatingRule = rules.find(rule => rule.selector === floatingSelector);
+  assert.ok(floatingRule, 'the floating dock rule exists');
+  assert.ok(floatingRule.body.includes('position: fixed;'));
+  assert.ok(floatingRule.body.includes('z-index:'));
+  for (const rule of rules) {
+    if (rule.selector === floatingSelector) continue;
+    assert.equal(rule.body.includes('position: fixed'), false, `only the floating dock is fixed: ${rule.selector}`);
+    assert.equal(rule.body.includes('z-index:'), false, `only the floating dock sets z-index: ${rule.selector}`);
+  }
 });
 
 test('both catalogs carry the pin and unpin labels with matching keys', () => {

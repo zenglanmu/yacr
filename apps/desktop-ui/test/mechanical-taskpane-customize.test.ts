@@ -960,6 +960,7 @@ test('both catalogs carry the two new customize labels and the same Task Pane ke
         'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs',
         'mechanical.taskpane.default',
+        'mechanical.taskpane.dock',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
         'mechanical.taskpane.pin',
