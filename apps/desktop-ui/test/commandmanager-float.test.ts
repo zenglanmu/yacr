@@ -2,8 +2,8 @@
 //
 // The store, menu row and cross-section merge are pure modules and imported
 // directly. The React band wiring is a source-level contract because the Node
-// test runner has no JSX loader. No CAD command, IPC, storage or DOM state is
-// added by this feature.
+// test runner has no JSX loader. No CAD command, IPC or DOM state is added by
+// this feature; the store owns exactly one versioned localStorage key.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -96,7 +96,7 @@ test('the float store defaults to docked and publishes immutable session snapsho
   assert.equal(calls, 4, 'an unsubscribed listener is not called');
 });
 
-test('the float position is finite, repeatable, session-only and frozen with the snapshot', () => {
+test('the float position is finite, repeatable, persisted on change and frozen with the snapshot', () => {
   let calls = 0;
   const unsubscribe = subscribeRibbonFloat(() => { calls += 1; });
   const initial = ribbonFloatSnapshot();
@@ -260,16 +260,26 @@ test('the lock freezes float/dock changes until it is released and reset clears 
   unsubscribe();
 });
 
-test('the deployable modules add no command, IPC, storage, framework or DOM access', async () => {
+test('the deployable modules add no command, IPC, framework or DOM access', async () => {
   for (const [label, source] of [
     ['store', await readModule(STORE)],
     ['row', await readModule(ROW)],
     ['drag', await readModule(DRAG)],
   ]) {
-    for (const token of ['invoke(', 'queueCadCommand', 'localStorage', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command', 'fetch(', '@tauri-apps', "from 'react'", 'window.', 'document.', 'getBoundingClientRect', 'addEventListener']) {
+    for (const token of ['invoke(', 'queueCadCommand', 'sessionStorage', 'indexedDB', 'cad_', 'cad_command', 'fetch(', '@tauri-apps', "from 'react'", 'window.', 'document.', 'getBoundingClientRect', 'addEventListener']) {
       assert.equal(source.includes(token), false, `${label} must not use ${token}`);
     }
     assert.ok(source.includes('command: null') || label === 'store' || label === 'drag', 'the row carries no CAD command');
+  }
+  const store = await readModule(STORE);
+  assert.deepEqual(
+    store.match(/['"]yacr\.[^'"]*['"]/g) ?? [],
+    ["'yacr.mechanical.ribbonFloat'"],
+    'the store references exactly its one storage key',
+  );
+  for (const label of ['row', 'drag']) {
+    const source = label === 'row' ? await readModule(ROW) : await readModule(DRAG);
+    assert.equal(source.includes('localStorage'), false, `the ${label} must not use localStorage`);
   }
 });
 
@@ -390,10 +400,10 @@ test('the band reads the float store, adds the root class and toggles from the m
   }
 });
 
-test('the floating band applies the session position inline and renders only a real pointer-capture move handle', async () => {
+test('the floating band applies the stored position inline and renders only a real pointer-capture move handle', async () => {
   const source = await readModule(BAND);
   assert.ok(source.includes("from './ribbon-float-drag.ts';"), 'the band imports the pure drag geometry');
-  assert.ok(source.includes('setRibbonFloatPosition,'), 'the band writes the session position');
+  assert.ok(source.includes('setRibbonFloatPosition,'), 'the band writes the stored position');
   assert.ok(source.includes('const rootRef = useRef<HTMLDivElement | null>(null);'), 'the root is measured for clamping');
   assert.ok(source.includes('const floatDrag = useRef<RibbonFloatDrag | null>(null);'), 'the drag session lives in a ref');
   assert.ok(source.includes('ref={rootRef}'), 'the root ref is attached');
@@ -547,6 +557,7 @@ test('the float store, row, stylesheet, band and this suite stay within the file
     ['ribbon-tab-float.ts', await readModule(ROW)],
     ['commandmanager-float.css', await readModule(CSS)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
+    ['commandmanager-float-persist.test.ts', await readFile(new URL('./commandmanager-float-persist.test.ts', import.meta.url), 'utf8')],
   ];
   for (const [label, text] of files) {
     const lines = physicalLines(text);
