@@ -60,6 +60,7 @@ const TASKPANE_KEYS = [
   'mechanical.taskpane.pending.unavailable',
   'mechanical.taskpane.pin',
   'mechanical.taskpane.recent',
+  'mechanical.taskpane.recent_refresh',
   'mechanical.taskpane.resize',
   'mechanical.taskpane.resources',
   'mechanical.taskpane.unpin',

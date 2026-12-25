@@ -934,8 +934,8 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.label', 'mechanical.taskpane.pending.design_library',
         'mechanical.taskpane.pending.experience', 'mechanical.taskpane.pending.unavailable',
         'mechanical.taskpane.pin', 'mechanical.taskpane.recent',
-        'mechanical.taskpane.resize', 'mechanical.taskpane.resources',
-        'mechanical.taskpane.unpin',
+        'mechanical.taskpane.recent_refresh', 'mechanical.taskpane.resize',
+        'mechanical.taskpane.resources', 'mechanical.taskpane.unpin',
       ],
       'the Task Pane adds the shared aria label, the collapse toggle, the customize/default and resize labels',
     );
