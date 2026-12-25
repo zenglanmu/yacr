@@ -1,19 +1,55 @@
-// Mechanical context toolbar preferences: chrome-local session state.
+// Mechanical context toolbar preferences: one versioned localStorage entry.
 //
 // The mechanical context toolbars (the selection toolbar beside the
 // breadcrumbs and the selected FeatureManager row's floating toolbar) honor
-// one real preference, the reference's `Show on selection` option: whether
-// those toolbars are shown while an object/feature is selected. The selection
-// toolbar's Quick Configurations control honors a second real preference,
-// `Show quick configurations`: whether that control (and its menu) is shown
-// inside the selection context toolbar. The CommandManager Customize dialog
+// two real preferences: the reference's `Show on selection` option decides
+// whether those toolbars are shown while an object/feature is selected, and
+// `Show quick configurations` decides whether the selection toolbar shows its
+// Quick Configurations control (and menu). The CommandManager Customize dialog
 // reads and writes both through its `Context Toolbar` section.
 //
-// This is presentation state only: not a document property, not a command,
-// never persisted to browser storage and never sent over IPC. Closing the app
-// drops the state and both defaults (`true`) return. Publication is immutable:
-// every change publishes a new frozen snapshot, and the default snapshot is
-// frozen too. No storage, DOM, IPC, command or React code is referenced here.
+// This is presentation state only: not a document property, not a command and
+// never sent over IPC. It is remembered in one versioned `localStorage` entry
+// (`yacr.mechanical.contextToolbar`, JSON
+// `{version:1,showOnSelection:boolean,showQuickConfigurations:boolean}`) so a
+// restart restores both choices, mirroring the other mechanical preferences
+// (Task Pane pin, DisplayManager page, ...). No other key or browser storage
+// is touched.
+//
+// The module hydrates that key safely at load: absent or blocked storage, bad
+// JSON, another version, a non-object payload, a missing/unknown-typed field
+// all fall back to the defaults (`true`/`true`) without writing or removing
+// storage; unknown extra fields are ignored. A real change writes the single
+// versioned entry for both current values; a repeated or invalid value is a
+// no-op that writes nothing. `resetContextToolbar` restores both defaults and
+// removes the key even when the in-memory state is already at the defaults (a
+// stale entry is cleaned), notifying subscribers only on a real change. Every
+// storage access (the property read, getItem, setItem and removeItem) is
+// wrapped, so a blocked or full store leaves the in-memory behaviour intact.
+//
+// Publication is immutable: every change publishes a new frozen snapshot, and
+// the default snapshot is frozen too. No storage-DOM-IPC-command-React binding
+// is referenced beyond `globalThis.localStorage`; the module owns no React
+// hook and no window/document reference.
+
+/** The single storage key owned by the context toolbar preferences. */
+export const CONTEXT_TOOLBAR_STORAGE_KEY = 'yacr.mechanical.contextToolbar';
+
+/** Bump when the stored shape changes; other versions fall back to the defaults. */
+export const CONTEXT_TOOLBAR_STORAGE_VERSION = 1;
+
+/** Refuse absurdly large payloads instead of parsing them. */
+const MAX_RAW_LENGTH = 4096;
+
+/** A storage slice (a real `Storage` fits; tests inject fakes). */
+export interface ContextToolbarStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/** `undefined` = use the host storage; `null` = disabled; object = injected. */
+let storageOverride: ContextToolbarStorage | null | undefined;
 
 /** The published context toolbar preferences. */
 export interface ContextToolbarSnapshot {
@@ -30,6 +66,104 @@ const DEFAULT_SNAPSHOT: ContextToolbarSnapshot = Object.freeze({
 
 let snapshot: ContextToolbarSnapshot = DEFAULT_SNAPSHOT;
 const LISTENERS = new Set<() => void>();
+
+/** The page's `localStorage`, or `null` when it is absent or blocked. */
+function activeStorage(): ContextToolbarStorage | null {
+  if (storageOverride !== undefined) return storageOverride;
+  try {
+    const holder = globalThis as unknown as {
+      readonly [name: string]: ContextToolbarStorage | undefined;
+    };
+    const storage = holder.localStorage;
+    return storage ?? null;
+  } catch {
+    // Private modes may throw on property access: no persisted state.
+    return null;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Parse a raw stored payload into a real preference snapshot.
+ *
+ * Returns `null` when the payload is absent, unreadable, another version, not
+ * an object, or either preference is missing or not a boolean (the store then
+ * keeps the defaults and never writes back). Unknown extra fields are ignored.
+ */
+export function parseContextToolbarStorage(raw: unknown): ContextToolbarSnapshot | null {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_RAW_LENGTH) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  if (parsed.version !== CONTEXT_TOOLBAR_STORAGE_VERSION) return null;
+  const showOnSelection = parsed.showOnSelection;
+  const showQuickConfigurations = parsed.showQuickConfigurations;
+  if (typeof showOnSelection !== 'boolean' || typeof showQuickConfigurations !== 'boolean') return null;
+  return Object.freeze({ showOnSelection, showQuickConfigurations });
+}
+
+function readStored(storage: ContextToolbarStorage | null): ContextToolbarSnapshot | null {
+  if (storage === null) return null;
+  try {
+    return parseContextToolbarStorage(storage.getItem(CONTEXT_TOOLBAR_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+/** Serialize only the version and the two real preferences. */
+function serialize(state: ContextToolbarSnapshot): string {
+  return JSON.stringify({
+    version: CONTEXT_TOOLBAR_STORAGE_VERSION,
+    showOnSelection: state.showOnSelection,
+    showQuickConfigurations: state.showQuickConfigurations,
+  });
+}
+
+function persist(state: ContextToolbarSnapshot): void {
+  const storage = activeStorage();
+  if (storage === null) return;
+  try {
+    storage.setItem(CONTEXT_TOOLBAR_STORAGE_KEY, serialize(state));
+  } catch {
+    // Quota/private mode: keep the in-memory state, skip persistence.
+  }
+}
+
+function clearPersisted(): void {
+  const storage = activeStorage();
+  if (storage === null) return;
+  try {
+    storage.removeItem(CONTEXT_TOOLBAR_STORAGE_KEY);
+  } catch {
+    // A refused clear leaves the entry; the session keeps its default state.
+  }
+}
+
+/**
+ * Load the persisted preferences into the published snapshot.
+ *
+ * Called once at module load; exported as the test seam for simulating a
+ * restart with a stored preference. An absent or invalid value falls back to
+ * the defaults without writing or removing storage. Notification happens only
+ * when the in-memory state really changes.
+ */
+export function hydrateContextToolbar(): void {
+  const stored = readStored(activeStorage());
+  const next = stored === null ? DEFAULT_SNAPSHOT : stored;
+  if (
+    next.showOnSelection === snapshot.showOnSelection
+    && next.showQuickConfigurations === snapshot.showQuickConfigurations
+  ) return;
+  publish(next);
+}
 
 function publish(next: ContextToolbarSnapshot): void {
   snapshot = Object.freeze(next);
@@ -51,31 +185,50 @@ export function subscribeContextToolbar(listener: () => void): () => void {
  * Show or hide the mechanical context toolbars on selection.
  *
  * The Customize dialog's `Show context toolbar on selection` checkbox sets the
- * state from its checked value. Repeating the current state publishes nothing.
- * A hidden context toolbar leaves the breadcrumbs trail, the FeatureManager
- * tree selection, its right-click menu and the More menu untouched. The Quick
- * Configurations preference is preserved.
+ * state from its checked value. Repeating the current state or passing a
+ * non-boolean value is a no-op that publishes and writes nothing. A real change
+ * writes both current preferences under the single versioned key, preserving
+ * the Quick Configurations preference. A hidden context toolbar leaves the
+ * breadcrumbs trail, the FeatureManager tree selection, its right-click menu
+ * and the More menu untouched. A blocked or full storage keeps the in-memory
+ * change.
  */
 export function setShowOnSelection(showOnSelection: boolean): void {
+  if (typeof showOnSelection !== 'boolean') return;
   if (snapshot.showOnSelection === showOnSelection) return;
-  publish({ ...snapshot, showOnSelection });
+  const next: ContextToolbarSnapshot = { ...snapshot, showOnSelection };
+  persist(next);
+  publish(next);
 }
 
 /**
  * Show or hide the selection toolbar's Quick Configurations control.
  *
  * The Customize dialog's `Show quick configurations` checkbox sets the state
- * from its checked value. Repeating the current state publishes nothing. A
- * hidden control keeps the rest of the selection toolbar intact, and the
- * `Show on selection` preference is preserved.
+ * from its checked value. Repeating the current state or passing a non-boolean
+ * value is a no-op that publishes and writes nothing. A real change writes both
+ * current preferences under the single versioned key, preserving the
+ * `Show on selection` preference. A hidden control keeps the rest of the
+ * selection toolbar intact. A blocked or full storage keeps the in-memory
+ * change.
  */
 export function setShowQuickConfigurations(showQuickConfigurations: boolean): void {
+  if (typeof showQuickConfigurations !== 'boolean') return;
   if (snapshot.showQuickConfigurations === showQuickConfigurations) return;
-  publish({ ...snapshot, showQuickConfigurations });
+  const next: ContextToolbarSnapshot = { ...snapshot, showQuickConfigurations };
+  persist(next);
+  publish(next);
 }
 
-/** Restore both session defaults (`true`); only tests reset this store. */
+/**
+ * Restore both defaults (`true`) and remove the stored entry.
+ *
+ * Cleaning happens even when the in-memory state is already at the defaults
+ * (stale entries are removed); listeners are notified only when a preference
+ * actually changed. The Customize dialog's Reset to Defaults calls this.
+ */
 export function resetContextToolbar(): void {
+  clearPersisted();
   if (
     snapshot.showOnSelection === DEFAULT_SNAPSHOT.showOnSelection
     && snapshot.showQuickConfigurations === DEFAULT_SNAPSHOT.showQuickConfigurations
@@ -83,3 +236,24 @@ export function resetContextToolbar(): void {
   snapshot = DEFAULT_SNAPSHOT;
   for (const listener of [...LISTENERS]) listener();
 }
+
+/**
+ * Test hook: point the store at an injected storage and forget the cached
+ * snapshot. `undefined` returns to the page's own storage; `null` disables
+ * persistence for the session.
+ */
+export function setContextToolbarStorageForTests(
+  storage: ContextToolbarStorage | null | undefined,
+): void {
+  storageOverride = storage;
+  snapshot = DEFAULT_SNAPSHOT;
+  hydrateContextToolbar();
+}
+
+/** Test hook: re-read the active storage as a fresh launch would. */
+export function reloadContextToolbarForTests(): void {
+  snapshot = DEFAULT_SNAPSHOT;
+  hydrateContextToolbar();
+}
+
+hydrateContextToolbar();

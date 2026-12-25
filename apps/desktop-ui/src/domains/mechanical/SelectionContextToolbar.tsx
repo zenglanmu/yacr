@@ -2,7 +2,7 @@
 // actions beside the selection breadcrumbs.
 //
 // It renders only while the breadcrumbs are active (`active` is the gate the
-// breadcrumb nav already computed) and the session preference
+// breadcrumb nav already computed) and the persisted preference
 // `showOnSelection` (context-toolbar-store) is true; hiding the row leaves the
 // breadcrumbs trail itself rendered. The seven rows hold no state of their own:
 // no selection copy, no document copy, no "already ran" flag and no popup. The

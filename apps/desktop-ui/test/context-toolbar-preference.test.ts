@@ -1,7 +1,10 @@
 // Mechanical context toolbar preference (`Show on selection`).
 //
-// One session-only boolean store is the single source for both context
+// One persisted preference store is the single source for both context
 // toolbars and the CommandManager Customize dialog's Context Toolbar section.
+// It remembers the two booleans under one versioned localStorage key; the
+// storage-level contract (hydration, reset, failures, restart) is covered in
+// `context-toolbar-persist.test.ts`.
 // The store is imported and executed here; the TSX wiring, the dialog wiring
 // and the stylesheets are read as source text, like the existing toolbar and
 // Customize contracts (there is no JSX loader in the Node test runner).
@@ -141,7 +144,7 @@ test('the store defaults to show, publishes immutable snapshots and stays silent
   second();
 });
 
-test('the store is pure session data with no storage, DOM, IPC, command or React access', async () => {
+test('the store touches only its single versioned storage key and no DOM, IPC, command or React', async () => {
   const store = stripComments(await readModule(STORE));
   for (const name of [
     'contextToolbarSnapshot',
@@ -157,11 +160,25 @@ test('the store is pure session data with no storage, DOM, IPC, command or React
     );
   }
   for (const banned of [
-    '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest',
+    '@tauri-apps', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest',
     'invoke(', 'queueCadCommand', 'runCommand', 'cad_command', "'cad_", 'createPortal',
     'React', 'useState', 'useEffect', 'useSyncExternalStore', 'document', 'window',
   ]) {
     assert.equal(store.includes(banned), false, `the store must not use ${banned}`);
+  }
+  assert.equal(
+    store.split('localStorage').length - 1,
+    1,
+    'the store reads the host localStorage getter exactly once (inside a try/catch)',
+  );
+  assert.equal(
+    store.split('yacr.mechanical.contextToolbar').length - 1,
+    1,
+    'the store names exactly one persisted key',
+  );
+  assert.equal(store.includes('CONTEXT_TOOLBAR_STORAGE_VERSION = 1'), true);
+  for (const access of ['storage.getItem(', 'storage.setItem(', 'storage.removeItem(']) {
+    assert.equal(store.split(access).length - 1, 1, `the store has one ${access.trim()} call site`);
   }
   assert.match(store, /showOnSelection:\s*boolean/);
   assert.match(store, /showQuickConfigurations:\s*boolean/);
@@ -420,7 +437,7 @@ test('SelectionQuickConfigurations honors showQuickConfigurations and keeps its 
   );
 });
 
-test('the touched modules add no command, IPC, storage or network path', async () => {
+test('the touched modules add no command, IPC or network path; only the store persists its key', async () => {
   const store = stripComments(await readModule(STORE));
   const selectionToolbar = stripComments(await readModule(SELECTION_TOOLBAR));
   const featureToolbar = stripComments(await readModule(FEATURE_TOOLBAR));
@@ -436,10 +453,16 @@ test('the touched modules add no command, IPC, storage or network path', async (
     ['selection-context-toolbar', selectionModel],
     ['SelectionQuickConfigurations', quickConfigurations],
   ]) {
-    for (const banned of ['@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', "'cad_"]) {
+    for (const banned of ['@tauri-apps', 'sessionStorage', 'indexedDB', 'fetch(', 'XMLHttpRequest', "'cad_"]) {
       assert.equal(source.includes(banned), false, `${name} must not add ${banned}`);
     }
+    if (name !== 'store') assert.equal(source.includes('localStorage'), false, `${name} must not read storage`);
   }
+  assert.equal(
+    store.split('localStorage').length - 1,
+    1,
+    'the shared store is the only localStorage reader, and it reads only the host getter once',
+  );
   assert.equal(store.includes('invoke('), false);
   assert.equal(store.includes('runCommand'), false);
   assert.equal(store.includes('queueCadCommand'), false);

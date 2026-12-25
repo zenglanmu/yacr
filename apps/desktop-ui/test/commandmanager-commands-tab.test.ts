@@ -4,7 +4,8 @@
 // TSX wiring is a source-level contract because the Node test runner has no
 // JSX loader. Run reuses the shared shell (`runCommand` behind `canCommand`,
 // `runAction` for chrome-local actions) and closes the dialog. No command,
-// IPC, storage or network path is added.
+// IPC, storage or network path is added; the shared context-toolbar store owns
+// its own versioned persistence key.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

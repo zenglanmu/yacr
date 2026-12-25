@@ -5,9 +5,10 @@
 // selection toolbar are read as text, like the existing toolbar contracts
 // (there is no JSX loader in the Node test runner).
 //
-// The control adds no command, IPC channel or storage key: it reads the
+// The control itself adds no command, IPC channel or storage key: it reads the
 // existing `cad_param_list` answer and dispatches the existing
-// `-PARAMETERS CONFIG <name>` line through the shared shell.
+// `-PARAMETERS CONFIG <name>` line through the shared shell. Its show/hide
+// preference comes from the shared persisted `context-toolbar-store`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

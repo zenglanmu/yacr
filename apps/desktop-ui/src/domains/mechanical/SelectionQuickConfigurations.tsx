@@ -13,7 +13,7 @@
 // reports unavailability instead of fabricating a list or a success. Late
 // answers from an older document are discarded.
 //
-// The control honors the `Show quick configurations` session preference from
+// The control honors the `Show quick configurations` persisted preference from
 // the shared context toolbar store: while it is false the component renders no
 // button or menu and the data effect issues no host read. Hooks still run in a
 // stable order before the early return. Hiding only this control leaves the

@@ -19,7 +19,7 @@
 // tree row layout is untouched and the toolbar's buttons are the only surface
 // that intercepts pointer input. The tree hides it while a context menu is
 // open; the component hides itself when the row is out of view or filtered out.
-// The session preference `showOnSelection` (context-toolbar-store) hides the
+// The persisted preference `showOnSelection` (context-toolbar-store) hides the
 // toolbar without touching the tree's selection, right-click menu or More menu.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
@@ -76,7 +76,7 @@ export function FeatureContextToolbar({
     contextToolbarSnapshot,
   );
   // One gate for measurement, listeners, placement and rendering: a menu/rollback
-  // menu open or the session preference off hides the toolbar and cleans up.
+  // menu open or the persisted preference off hides the toolbar and cleans up.
   const hidden = hiddenByMenu || !showOnSelection;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [anchor, setAnchor] = useState<ToolbarRect | null>(null);

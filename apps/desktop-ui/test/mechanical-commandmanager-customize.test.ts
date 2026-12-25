@@ -1,7 +1,9 @@
 // Customize CommandManager dialog (mechanical CommandManager tab shortcut menu).
 //
 // The dialog edits the same session display store the band and its shortcut
-// menu use; there is no document, command, storage or IPC path. Pure helpers
+// menu use, and reads/writes the shared context-toolbar preference store; the
+// dialog itself adds no document, command, storage or IPC path (only that store
+// owns its versioned key). Pure helpers
 // and the store are imported directly; the TSX wiring is a source-level
 // contract because the Node test runner has no JSX loader.
 import test, { afterEach, beforeEach } from 'node:test';
