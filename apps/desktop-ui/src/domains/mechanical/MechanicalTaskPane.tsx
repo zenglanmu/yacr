@@ -39,9 +39,19 @@
 // never opens. With no default the default expanded-empty session state is
 // unchanged. This is a session transition through the existing UI store; it
 // adds no command, IPC or storage access here.
+//
+// The drawer's undocked (left) edge carries a real ARIA separator between the
+// 26px rail and the drawer. It is rendered only while the drawer is visible
+// (not collapsed and a content entry is open), so a collapsed or empty pane
+// shows no dead handle. Pointer capture drives a left-drag that widens the
+// right-docked drawer; ArrowLeft/ArrowRight step by 16px and Home/End jump to
+// the range ends, all through the pure `taskpane-resize.ts` arithmetic. The
+// width is the one persisted preference `taskpane-width-store.ts` owns; this
+// component never touches browser storage itself.
 import { useSyncExternalStore } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -80,6 +90,19 @@ import {
   taskPaneTabsSnapshot,
 } from './taskpane-tabs-store.ts';
 import { TaskPaneTabsDialog } from './TaskPaneTabsDialog.tsx';
+import {
+  TASK_PANE_WIDTH_MAX,
+  TASK_PANE_WIDTH_MIN,
+  TASK_PANE_WIDTH_STEP,
+  clampTaskPaneWidth,
+  resizeTaskPaneWidth,
+  stepTaskPaneWidth,
+} from './taskpane-resize.ts';
+import {
+  setTaskPaneWidth,
+  subscribeTaskPaneWidth,
+  taskPaneWidthSnapshot,
+} from './taskpane-width-store.ts';
 import './mechanical-taskpane.css';
 import './mechanical-taskpane-raildrag.css';
 
@@ -131,6 +154,13 @@ export function MechanicalTaskPane() {
     taskPaneTabsSnapshot,
     taskPaneTabsSnapshot,
   );
+  // The persisted drawer width is its own chrome-local store: dragging or
+  // keying the separator changes only this DOM flex width and the preference.
+  const { width: taskPaneWidth } = useSyncExternalStore(
+    subscribeTaskPaneWidth,
+    taskPaneWidthSnapshot,
+    taskPaneWidthSnapshot,
+  );
   // The tab/title shortcut menu and the Customize dialog are local overlay
   // state. Both live above the gate so the hook order never depends on it; a
   // state change opens at most one of them at a time.
@@ -144,6 +174,9 @@ export function MechanicalTaskPane() {
     readonly before: boolean;
   } | null>(null);
   const suppressClickUntil = useRef(0);
+  // Pointer capture keeps the resize drag on the separator itself: no
+  // window-level listeners and no host coordinate conversion.
+  const resizeDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   // One-shot default-tab bookkeeping: only the first visible render of this
   // mount and an explicit collapsed→expanded transition may open the default.
   const wasVisible = useRef(false);
@@ -160,6 +193,7 @@ export function MechanicalTaskPane() {
     setDraggingId(null);
     setDropTarget(null);
     suppressClickUntil.current = 0;
+    resizeDrag.current = null;
   }, [visible]);
   useEffect(() => {
     if (!visible) {
@@ -234,6 +268,46 @@ export function MechanicalTaskPane() {
     event.preventDefault();
     setCustomizeOpen(false);
     setMenuAnchor({ x: event.clientX, y: event.clientY });
+  };
+  const endTaskPaneResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = resizeDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    resizeDrag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+  const startTaskPaneResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: taskPaneWidth,
+    };
+  };
+  const moveTaskPaneResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = resizeDrag.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    setTaskPaneWidth(resizeTaskPaneWidth(drag.startWidth, drag.startX, event.clientX));
+  };
+  const keyTaskPaneResize = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // The drawer is docked right, so moving the separator left widens it.
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setTaskPaneWidth(stepTaskPaneWidth(taskPaneWidth, TASK_PANE_WIDTH_STEP));
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setTaskPaneWidth(stepTaskPaneWidth(taskPaneWidth, -TASK_PANE_WIDTH_STEP));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      setTaskPaneWidth(clampTaskPaneWidth(TASK_PANE_WIDTH_MIN));
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      setTaskPaneWidth(clampTaskPaneWidth(TASK_PANE_WIDTH_MAX));
+    }
   };
   return (
     <>
@@ -334,44 +408,63 @@ export function MechanicalTaskPane() {
         )}
       </div>
       {!collapsed && openEntry !== null ? (
-        <aside
-          className="sw-taskpane__drawer"
-          aria-label={t(openEntry.labelKey)}
-        >
-          <div className="sw-taskpane__drawer-head" onContextMenu={openCustomizeMenu}>
-            <span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>
-            <button
-              type="button"
-              className="sw-taskpane__drawer-close"
-              title={t('layers.close')}
-              aria-label={t('layers.close')}
-              onClick={() => setOpenContent(null)}
-            >
-              <Icon name="close" size={14} />
-            </button>
-          </div>
-          <div className="sw-taskpane__drawer-body">
-            {openContent === 'view_palette' ? (
-              <ViewPaletteBody />
-            ) : openContent === 'appearance' ? (
-              <div className="concept-tray--default sw-taskpane__drawer-panel">
-                <div className="concept-tray__body">
-                  <MaterialsBody />
+        <>
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('mechanical.taskpane.resize')}
+            aria-valuemin={TASK_PANE_WIDTH_MIN}
+            aria-valuemax={TASK_PANE_WIDTH_MAX}
+            aria-valuenow={taskPaneWidth}
+            tabIndex={0}
+            className="sw-taskpane__resize"
+            onPointerDown={startTaskPaneResize}
+            onPointerMove={moveTaskPaneResize}
+            onPointerUp={endTaskPaneResize}
+            onPointerCancel={endTaskPaneResize}
+            onLostPointerCapture={() => { resizeDrag.current = null; }}
+            onKeyDown={keyTaskPaneResize}
+          />
+          <aside
+            className="sw-taskpane__drawer"
+            aria-label={t(openEntry.labelKey)}
+            style={{ flex: `0 0 ${taskPaneWidth}px`, width: `${taskPaneWidth}px` }}
+          >
+            <div className="sw-taskpane__drawer-head" onContextMenu={openCustomizeMenu}>
+              <span className="sw-taskpane__drawer-title">{t(openEntry.labelKey)}</span>
+              <button
+                type="button"
+                className="sw-taskpane__drawer-close"
+                title={t('layers.close')}
+                aria-label={t('layers.close')}
+                onClick={() => setOpenContent(null)}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+            <div className="sw-taskpane__drawer-body">
+              {openContent === 'view_palette' ? (
+                <ViewPaletteBody />
+              ) : openContent === 'appearance' ? (
+                <div className="concept-tray--default sw-taskpane__drawer-panel">
+                  <div className="concept-tray__body">
+                    <MaterialsBody />
+                  </div>
                 </div>
-              </div>
-            ) : openContent === 'parameters' ? (
-              <ParamsPanel />
-            ) : openContent === 'fileinfo' ? (
-              <FileInfoPalette />
-            ) : openContent === 'action_recorder' ? (
-              <ActionRecorderPanel />
-            ) : openContent === 'diagnostics' ? (
-              <DiagnosticsPalette />
-            ) : (
-              <EntityInfoBody />
-            )}
-          </div>
-        </aside>
+              ) : openContent === 'parameters' ? (
+                <ParamsPanel />
+              ) : openContent === 'fileinfo' ? (
+                <FileInfoPalette />
+              ) : openContent === 'action_recorder' ? (
+                <ActionRecorderPanel />
+              ) : openContent === 'diagnostics' ? (
+                <DiagnosticsPalette />
+              ) : (
+                <EntityInfoBody />
+              )}
+            </div>
+          </aside>
+        </>
       ) : null}
     </div>
     {menuAnchor === null || typeof document === 'undefined'

@@ -510,7 +510,7 @@ test('the pane wires the one-shot default opener into the existing session store
   assert.equal(store.includes('invoke('), false);
 });
 
-test('the default label stays the only new Task Pane i18n key and the catalogs match', () => {
+test('the default and resize labels sit in the Task Pane i18n key set and the catalogs match', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(zh['mechanical.taskpane.default'], '默认');
   assert.equal(en['mechanical.taskpane.default'], 'Default');
@@ -524,8 +524,9 @@ test('the default label stays the only new Task Pane i18n key and the catalogs m
         'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
+        'mechanical.taskpane.resize',
       ],
-      'only the default label joins the existing Task Pane keys',
+      'the resize label joins the existing Task Pane keys alongside the default label',
     );
   }
 });

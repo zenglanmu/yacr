@@ -907,8 +907,9 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
         'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
+        'mechanical.taskpane.resize',
       ],
-      'the Task Pane adds the shared aria label, the collapse toggle and the customize/default labels',
+      'the Task Pane adds the shared aria label, the collapse toggle, the customize/default and resize labels',
     );
   }
   for (const key of [

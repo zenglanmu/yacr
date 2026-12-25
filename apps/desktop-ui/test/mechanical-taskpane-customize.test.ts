@@ -962,8 +962,9 @@ test('both catalogs carry the two new customize labels and the same Task Pane ke
         'mechanical.taskpane.default',
         'mechanical.taskpane.expand',
         'mechanical.taskpane.label',
+        'mechanical.taskpane.resize',
       ],
-      'the default label joins the existing Task Pane keys',
+      'the resize label joins the existing Task Pane keys alongside the default label',
     );
   }
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {

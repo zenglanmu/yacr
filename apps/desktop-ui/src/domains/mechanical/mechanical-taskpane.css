@@ -20,10 +20,12 @@
  * button.
  *
  * The rail is 26px wide (the reference strip is 26px with 18px icons on a
- * roughly 24px pitch) and the drawer is 350px, the measured content panel
- * width. The toggle row sits above the eight entries; collapsing narrows the
- * rail to the toggle only and hides the entries and the drawer. Every rule
- * stays inside the mechanical profile scope. */
+ * roughly 24px pitch) and the drawer defaults to 350px, the measured content
+ * panel width; the drawer's left edge is a real separator that can tighten or
+ * widen it within the bounded range while the default stays 350px. The toggle
+ * row sits above the eight entries; collapsing narrows the rail to the toggle
+ * only and hides the entries, the separator and the drawer. Every rule stays
+ * inside the mechanical profile scope. */
 :root[data-domain="mechanical"] .sw-taskpane-dock {
   flex: 0 0 auto;
   display: flex;
@@ -103,6 +105,51 @@
 
 :root[data-domain="mechanical"] .sw-taskpane__button .icon {
   flex: 0 0 auto;
+}
+
+/* Drawer resize separator --------------------------------------------------- */
+
+/* The drawer's non-docked (left) edge is a real separator between the rail and
+ * the drawer, rendered only while the drawer is open. It stays in the same row
+ * flex and paints a 1px rule through its `::before` line, so the accepted rail
+ * and drawer geometry remains one flex row. */
+:root[data-domain="mechanical"] .sw-taskpane__resize {
+  display: flex;
+  justify-content: center;
+  flex: 0 0 5px;
+  width: 5px;
+  align-self: stretch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resize::before {
+  content: '';
+  display: block;
+  width: 1px;
+  height: 100%;
+  background: var(--mech-rule);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resize:hover,
+:root[data-domain="mechanical"] .sw-taskpane__resize:focus-visible {
+  background: var(--mech-hover);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resize:hover::before,
+:root[data-domain="mechanical"] .sw-taskpane__resize:focus-visible::before {
+  background: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__resize:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
 }
 
 /* Content drawer ----------------------------------------------------------- */
