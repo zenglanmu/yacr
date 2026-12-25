@@ -406,6 +406,8 @@ test('the rail drag adds no new Task Pane i18n keys and keeps the catalogs align
         'mechanical.taskpane.pin',
         'mechanical.taskpane.recent',
         'mechanical.taskpane.recent_clear_search',
+        'mechanical.taskpane.recent_pinned_empty',
+        'mechanical.taskpane.recent_pinned_only',
         'mechanical.taskpane.recent_refresh',
         'mechanical.taskpane.resize',
         'mechanical.taskpane.resources',

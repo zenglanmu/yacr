@@ -61,6 +61,8 @@ const TASKPANE_KEYS = [
   'mechanical.taskpane.pin',
   'mechanical.taskpane.recent',
   'mechanical.taskpane.recent_clear_search',
+  'mechanical.taskpane.recent_pinned_empty',
+  'mechanical.taskpane.recent_pinned_only',
   'mechanical.taskpane.recent_refresh',
   'mechanical.taskpane.resize',
   'mechanical.taskpane.resources',
