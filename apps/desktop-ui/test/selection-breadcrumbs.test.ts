@@ -21,6 +21,7 @@ const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 const tZh = createTranslator({ en, 'zh-CN': zh }, 'zh-CN');
 const tEn = createTranslator({ en, 'zh-CN': zh }, 'en');
+const GATE = 'domains/mechanical/selection-toolbar-gate.ts';
 
 const ANNOTATION_TYPES = [
   'AcDbDimension',
@@ -266,13 +267,20 @@ test('the pure module uses no global, DOM, storage or IPC', async () => {
 
 test('the overlay gates on mechanical desktop viewer document and single selection', async () => {
   const component = await readModule('domains/mechanical/SelectionBreadcrumbs.tsx');
+  const gate = await readModule(GATE);
   assert.ok(component.includes("import { readMechanicalTree } from './tree.ts'"));
   assert.ok(component.includes("import { invoke } from '../../host/invoke.ts'"));
-  assert.ok(component.includes("renderedDomain(shell.status) === 'mechanical'"));
-  assert.ok(component.includes('!shell.mobile'));
-  assert.ok(component.includes('!shell.viewerMode'));
-  assert.ok(component.includes('shell.documentVisible'));
-  assert.ok(component.includes('selectionCount(selection) === 1'));
+  assert.ok(
+    component.includes("import { selectionContextToolbarActive } from './selection-toolbar-gate.ts'"),
+    'the overlay uses the shared selection toolbar gate',
+  );
+  assert.ok(component.includes('selectionContextToolbarActive(shell, manager.active)'));
+  assert.ok(gate.includes("renderedDomain(shell.status) === 'mechanical'"));
+  assert.ok(gate.includes('!shell.mobile'));
+  assert.ok(gate.includes('!shell.viewerMode'));
+  assert.ok(gate.includes('shell.documentVisible'));
+  assert.ok(gate.includes('selectionCount(selection) === 1'));
+  assert.ok(gate.includes('documentLabel !== null'));
   assert.ok(component.includes("import './selection-breadcrumbs.css';"));
   // One selection read per live key; late answers are guarded by the key check.
   assert.ok(component.includes('let live = true'));
@@ -297,6 +305,7 @@ test('the overlay gates on mechanical desktop viewer document and single selecti
 
 test('the overlay hides while the PropertyManager is active and for annotation selections', async () => {
   const component = await readModule('domains/mechanical/SelectionBreadcrumbs.tsx');
+  const gate = await readModule(GATE);
   assert.ok(
     component.includes(
       "import { mechanicalManagerSnapshot, subscribeMechanicalManager } from './manager-store.ts';",
@@ -306,9 +315,20 @@ test('the overlay hides while the PropertyManager is active and for annotation s
     component,
     /useSyncExternalStore\(\s*subscribeMechanicalManager,\s*mechanicalManagerSnapshot,\s*mechanicalManagerSnapshot,?\s*\)/,
   );
-  assert.ok(component.includes("manager.active !== 'mechanical.properties'"));
-  assert.ok(component.includes('isAnnotationDimensionSelection'));
-  assert.ok(component.includes('!isAnnotationDimensionSelection(selection)'));
+  assert.ok(
+    component.includes('selectionContextToolbarActive(shell, manager.active)'),
+    'the overlay delegates the manager/annotation gate to the shared helper',
+  );
+  assert.ok(
+    gate.includes("const PROPERTIES_MANAGER = 'mechanical.properties';"),
+    'the shared gate names the PropertyManager',
+  );
+  assert.ok(
+    gate.includes('managerActive !== PROPERTIES_MANAGER'),
+    'the PropertyManager hides both toolbar surfaces',
+  );
+  assert.ok(gate.includes('isAnnotationDimensionSelection'));
+  assert.ok(gate.includes('!isAnnotationDimensionSelection(selection)'));
 
   // The manager subscription and tree effect both run before the early return.
   const managerHook = component.indexOf('useSyncExternalStore(');
