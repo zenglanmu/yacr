@@ -1,0 +1,264 @@
+/* File Explorer content inside the mechanical Task Pane drawer.
+ *
+ * Mechanical-scoped on purpose: every selector starts at the mechanical
+ * profile root and names the file explorer body, so the stylesheet never
+ * reaches the DesignCenter float or any palette outside the drawer. The rules
+ * reuse the shared theme tokens so dark and light need no second copy. Each
+ * folder row is a real button with a 44px minimum target; file rows are static
+ * read-only display rows, so they never look or act like a broken open button.
+ */
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-pathbar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-path-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-pathrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-input::placeholder {
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-input:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-button:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-input-error {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--danger);
+  background: var(--field);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--line-soft);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-state--loading {
+  justify-content: center;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-state--loading > .icon {
+  color: var(--accent);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-state--error {
+  flex-direction: column;
+  align-items: flex-start;
+  border-style: solid;
+  border-left: 2px solid var(--danger);
+  background: var(--field);
+  color: var(--danger);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-state--error p {
+  margin: 0;
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-reason {
+  margin: 0;
+  max-width: 100%;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-count,
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 0;
+  list-style: none;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-item {
+  min-width: 0;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--folder {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--folder:hover {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--folder:active {
+  background: var(--pressed);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--folder:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--file {
+  cursor: default;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-row--folder:hover .sw-taskpane__file-explorer-icon {
+  border-color: var(--accent-strong);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-kind {
+  flex: none;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__file-explorer-size {
+  flex: none;
+  min-width: 32px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}

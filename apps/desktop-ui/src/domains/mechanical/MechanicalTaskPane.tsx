@@ -9,13 +9,13 @@
 // instead keeps the rail and drawer below the floating top-right domain
 // switcher chip (`.navdock`), which paints over the dock's top band.
 //
-// Ten real entries are offered (view palette, appearance, properties,
-// parameters, file info, recent files, resources, options, action recorder,
-// diagnostics).
-// Nine open a real content drawer to the right of the icon rail and reuse the
+// Eleven real entries are offered (view palette, appearance, properties,
+// parameters, file info, file explorer, recent files, resources, options,
+// action recorder, diagnostics).
+// Ten open a real content drawer to the right of the icon rail and reuse the
 // shipped ViewPaletteBody, MaterialsBody, EntityInfoBody, ParamsPanel,
-// FileInfoPalette, RecentFilesBody, ResourcesBody, ActionRecorderPanel and
-// DiagnosticsPalette components; clicking the same
+// FileInfoPalette, FileExplorerBody, RecentFilesBody, ResourcesBody,
+// ActionRecorderPanel and DiagnosticsPalette components; clicking the same
 // entry again closes it and another content entry switches it. Only the options
 // entry keeps forwarding its shared shell action and leaves the drawer as it
 // was. A content entry is pressed only while its content is open; action
@@ -104,7 +104,7 @@
 // 3DEXPERIENCE and Design Library tabs. This build has no real content for
 // those two, so they render as disabled buttons with an unavailable tooltip
 // from `taskpane.ts`; they carry no click path and never enter openContent,
-// default, order, hidden, drag or Customize state. The full ten-entry table,
+// default, order, hidden, drag or Customize state. The full eleven-entry table,
 // hidden set, order and default preference stay in their existing stores, so
 // turning the mode off removes the disabled reference tabs and restores the
 // visible entries. A content panel outside the subset closes through the
@@ -129,6 +129,7 @@ import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { EntityInfoBody } from '../ui/tray-bodies.tsx';
 import { ParamsPanel } from '../../components/ParamsPanel.tsx';
 import { FileInfoPalette } from '../../components/FileInfoPalette.tsx';
+import { FileExplorerBody } from './FileExplorerBody.tsx';
 import { RecentFilesBody } from './RecentFilesBody.tsx';
 import { ResourcesBody } from './ResourcesBody.tsx';
 import { ActionRecorderPanel } from '../../components/ActionRecorderPanel.tsx';
@@ -834,6 +835,8 @@ export function MechanicalTaskPane() {
                 <ActionRecorderPanel />
               ) : openContent === 'diagnostics' ? (
                 <DiagnosticsPalette />
+              ) : openContent === 'file_explorer' ? (
+                <FileExplorerBody />
               ) : (
                 <EntityInfoBody />
               )}

@@ -5350,6 +5350,8 @@
   "mechanical.taskpane.default": "默认",
   "mechanical.taskpane.dock": "停靠任务窗格",
   "mechanical.taskpane.expand": "展开任务窗格",
+  "mechanical.taskpane.file_explorer": "文件资源管理器",
+  "mechanical.taskpane.file_explorer_prompt": "输入本地文件夹路径并加载。",
   "mechanical.taskpane.label": "任务窗格",
   "mechanical.taskpane.pending.design_library": "设计库",
   "mechanical.taskpane.pending.experience": "3DEXPERIENCE",

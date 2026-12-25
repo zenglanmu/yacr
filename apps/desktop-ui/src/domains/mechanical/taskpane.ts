@@ -1,11 +1,11 @@
 // The mechanical Task Pane's data and action model.
 //
-// A narrow icon bar on the graphics area's right edge lists ten real entries
-// that already exist in this build. It adds no command. Nine entries carry a
+// A narrow icon bar on the graphics area's right edge lists eleven real entries
+// that already exist in this build. It adds no command. Ten entries carry a
 // content panel hosted by the Task Pane's own drawer (the real View Palette,
-// Materials, Entity Info, Parameters Manager, File Info, Recent Files, Action
-// Recorder, Diagnostics and Resources bodies) and never switch the left manager
-// or reveal its tray; only
+// Materials, Entity Info, Parameters Manager, File Info, File Explorer, Recent
+// Files, Action Recorder, Diagnostics and Resources bodies) and never switch
+// the left manager or reveal its tray; only
 // the options entry forwards to the shared shell action that owns its dialog.
 // Active state for a content entry is the session store's open-content id;
 // action entries have no content and never report an active state.
@@ -15,13 +15,14 @@
 import type { IconName } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
-/** The nine entries that open a real content panel in the Task Pane drawer. */
+/** The ten entries that open a real content panel in the Task Pane drawer. */
 export type TaskPaneContentId =
   | 'view_palette'
   | 'appearance'
   | 'properties'
   | 'parameters'
   | 'fileinfo'
+  | 'file_explorer'
   | 'recent'
   | 'resources'
   | 'action_recorder'
@@ -30,7 +31,7 @@ export type TaskPaneContentId =
 /** The one entry that forwards a shared shell action. */
 export type TaskPaneActionId = 'options';
 
-/** The ten real Task Pane entries, in top-to-bottom order. */
+/** The eleven real Task Pane entries, in top-to-bottom order. */
 export type TaskPaneEntryId = TaskPaneContentId | TaskPaneActionId;
 
 /** Whether an entry opens a content panel or forwards a shell action. */
@@ -94,6 +95,13 @@ export const MECHANICAL_TASKPANE_ENTRIES: readonly TaskPaneEntry[] = Object.free
     icon: 'info',
   },
   {
+    id: 'file_explorer',
+    kind: 'content',
+    content: 'file_explorer',
+    labelKey: 'mechanical.taskpane.file_explorer',
+    icon: 'open',
+  },
+  {
     id: 'recent',
     kind: 'content',
     content: 'recent',
@@ -133,7 +141,7 @@ export function taskPaneEntry(id: TaskPaneEntryId): TaskPaneEntry {
 
 /**
  * The real entries the reference Simplified Interface keeps in its Task Pane:
- * View Palette and Appearance(s). The full ten-entry table above and its
+ * View Palette and Appearance(s). The full eleven-entry table above and its
  * default visibility and order stay unchanged.
  */
 export const MECHANICAL_TASKPANE_SIMPLIFIED_IDS: readonly TaskPaneEntryId[] = Object.freeze([
@@ -315,6 +323,7 @@ export function runTaskPaneEntry(id: TaskPaneEntryId, shell: TaskPaneShell): voi
     case 'properties':
     case 'parameters':
     case 'fileinfo':
+    case 'file_explorer':
     case 'recent':
     case 'resources':
     case 'action_recorder':

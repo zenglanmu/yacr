@@ -1,7 +1,7 @@
-// The mechanical Task Pane: ten real entries (nine content entries, one
+// The mechanical Task Pane: eleven real entries (ten content entries, one
 // shell action), content toggling that never switches the left manager or
 // tray, the real content bodies behind the drawer (including the reused
-// Parameters Manager, File Info, Resources, Action Recorder and Diagnostics
+// Parameters Manager, File Info, File Explorer, Resources, Action Recorder and Diagnostics
 // panels),
 // gating, the one Workspace mount as
 // a right-hand flex dock, the chrome-local session store that keeps the
@@ -53,13 +53,11 @@ const SCOPE = ':root[data-domain="mechanical"]';
 
 const CONTENT_IDS = [
   'view_palette', 'appearance', 'properties', 'parameters',
-  'fileinfo', 'recent', 'resources', 'action_recorder', 'diagnostics',
+  'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder', 'diagnostics',
 ];
 const ACTION_IDS = ['options'];
-
 beforeEach(() => resetTaskPaneUiState());
 afterEach(() => resetTaskPaneUiState());
-
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
@@ -77,23 +75,23 @@ function scopedRules(css) {
   return out;
 }
 
-test('the bar lists the ten real entries with their kinds and content ids', () => {
+test('the bar lists the eleven real entries with their kinds and content ids', () => {
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.map(entry => [entry.id, entry.kind, entry.content, entry.labelKey]),
     [
       ['view_palette', 'content', 'view_palette', 'drawing.panel.view_palette'],
       ['appearance', 'content', 'appearance', 'mechanical.manager.appearance'],
       ['properties', 'content', 'properties', 'properties.panel'], ['parameters', 'content', 'parameters', 'parameters.open'],
-      ['fileinfo', 'content', 'fileinfo', 'fileinfo.title'], ['recent', 'content', 'recent', 'mechanical.taskpane.recent'],
+      ['fileinfo', 'content', 'fileinfo', 'fileinfo.title'], ['file_explorer', 'content', 'file_explorer', 'mechanical.taskpane.file_explorer'], ['recent', 'content', 'recent', 'mechanical.taskpane.recent'],
       ['resources', 'content', 'resources', 'mechanical.taskpane.resources'],
       ['options', 'action', undefined, 'file.options'], ['action_recorder', 'content', 'action_recorder', 'recorder.title'],
       ['diagnostics', 'content', 'diagnostics', 'diagnostics.open'],
     ],
   );
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.icon), [
-    'drawing', 'palette', 'properties', 'properties', 'info', 'open', 'info', 'settings', 'record', 'diagnostics',
+    'drawing', 'palette', 'properties', 'properties', 'info', 'open', 'open', 'info', 'settings', 'record', 'diagnostics',
   ]);
-  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 10, 'ids are unique');
+  assert.equal(new Set(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id)).size, 11, 'ids are unique');
   for (const entry of MECHANICAL_TASKPANE_ENTRIES) {
     assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN is missing ${entry.labelKey}`);
     assert.equal(typeof en[entry.labelKey], 'string', `en is missing ${entry.labelKey}`);
@@ -105,8 +103,8 @@ test('the bar lists the ten real entries with their kinds and content ids', () =
   );
   assert.equal(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length,
-    9,
-    'nine content entries',
+    10,
+    'ten content entries',
   );
   assert.deepEqual(
     MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').map(entry => entry.id),
@@ -117,10 +115,12 @@ test('the bar lists the ten real entries with their kinds and content ids', () =
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[3].kind, 'content');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[4].id, 'fileinfo', 'file info stays the fifth entry');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[4].kind, 'content');
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES[5].id, 'recent', 'recent files stay the sixth entry');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[5].id, 'file_explorer', 'file explorer stays the sixth entry');
   assert.equal(MECHANICAL_TASKPANE_ENTRIES[5].kind, 'content');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[6].id, 'recent', 'recent files stay the seventh entry');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES[6].kind, 'content');
   assert.deepEqual(
-    MECHANICAL_TASKPANE_ENTRIES.slice(6).map(entry => [entry.id, entry.kind, entry.content]),
+    MECHANICAL_TASKPANE_ENTRIES.slice(7).map(entry => [entry.id, entry.kind, entry.content]),
     [
       ['resources', 'content', 'resources'],
       ['options', 'action', undefined],
@@ -294,7 +294,7 @@ test('the model forwards shared shell actions and never touches the manager or I
   );
   assert.match(
     model,
-    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'recent':\s*case 'resources':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
+    /case 'properties':\s*case 'parameters':\s*case 'fileinfo':\s*case 'file_explorer':\s*case 'recent':\s*case 'resources':\s*case 'action_recorder':\s*case 'diagnostics':\s*return;/,
     'the content branch includes parameters, file info, recent files, resources, action recorder and diagnostics',
   );
   assert.equal(
@@ -930,7 +930,7 @@ test('both catalogs carry the Task Pane labels, the collapse keys and the shared
       [
         'mechanical.taskpane.collapse', 'mechanical.taskpane.customize',
         'mechanical.taskpane.customize_tabs', 'mechanical.taskpane.default',
-        'mechanical.taskpane.dock', 'mechanical.taskpane.expand',
+        'mechanical.taskpane.dock', 'mechanical.taskpane.expand', 'mechanical.taskpane.file_explorer', 'mechanical.taskpane.file_explorer_prompt',
         'mechanical.taskpane.label', 'mechanical.taskpane.pending.design_library',
         'mechanical.taskpane.pending.experience', 'mechanical.taskpane.pending.unavailable',
         'mechanical.taskpane.pin', 'mechanical.taskpane.recent', 'mechanical.taskpane.recent_clear_filters',

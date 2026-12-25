@@ -54,6 +54,8 @@ const TASKPANE_KEYS = [
   'mechanical.taskpane.default',
   'mechanical.taskpane.dock',
   'mechanical.taskpane.expand',
+  'mechanical.taskpane.file_explorer',
+  'mechanical.taskpane.file_explorer_prompt',
   'mechanical.taskpane.label',
   'mechanical.taskpane.pending.design_library',
   'mechanical.taskpane.pending.experience',

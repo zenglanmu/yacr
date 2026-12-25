@@ -46,6 +46,7 @@ const ENTRY_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'options',
@@ -61,6 +62,7 @@ const CUSTOM_ORDER = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'action_recorder',
@@ -214,7 +216,7 @@ test('v3 persists hidden, order and default and a restart restores all three', (
     assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
     const order = [
       'diagnostics', 'view_palette', 'appearance', 'properties',
-      'parameters', 'fileinfo', 'recent', 'resources', 'options', 'action_recorder',
+      'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
     ];
     assert.deepEqual(JSON.parse(storage.entries.get(TASK_PANE_TABS_STORAGE_KEY)), {
       version: 3, hidden: ['diagnostics'], order, defaultId: 'parameters',

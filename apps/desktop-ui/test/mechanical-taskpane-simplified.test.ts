@@ -4,7 +4,7 @@
 // Design Library, View Palette and Appearance(s). This build has no real
 // content for 3DEXPERIENCE or Design Library, so it shows them as two disabled
 // pending rows before the two real entries it ships (view_palette, appearance).
-// They never join the ten-entry model, its default visibility/order, the
+// They never join the eleven-entry model, its default visibility/order, the
 // default tab, click/content, Customize or storage state: the pending rows and
 // simplified subset are derived render filters that turn off cleanly. The pure
 // helpers are imported and executed; the component, dialog and store contracts
@@ -61,6 +61,7 @@ const FULL_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'options',
@@ -72,6 +73,7 @@ const DISALLOWED_CONTENT_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'action_recorder',
@@ -98,8 +100,8 @@ test('the simplified subset names only the two real entries and rejects unknown 
   assert.deepEqual([...MECHANICAL_TASKPANE_SIMPLIFIED_IDS], SIMPLIFIED_IDS);
   assert.equal(MECHANICAL_TASKPANE_SIMPLIFIED_IDS.length, 2);
   assert.equal(Object.isFrozen(MECHANICAL_TASKPANE_SIMPLIFIED_IDS), true);
-  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_IDS, 'the ten-entry table is unchanged');
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 10);
+  assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_IDS, 'the eleven-entry table is unchanged');
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 11);
   for (const id of SIMPLIFIED_IDS) {
     const entry = MECHANICAL_TASKPANE_ENTRIES.find(candidate => candidate.id === id);
     assert.ok(entry, `${id} is a real entry`);
@@ -132,12 +134,12 @@ test('the simplified subset names only the two real entries and rejects unknown 
   }
 });
 
-test('the simplified rail intersects hidden and keeps the persisted order, restoring all ten off', () => {
+test('the simplified rail intersects hidden and keeps the persisted order, restoring all eleven off', () => {
   const order = Object.freeze([...FULL_IDS]);
   const noHidden = new Set();
   assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, false), FULL_IDS);
   assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, true), SIMPLIFIED_IDS);
-  assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, false), FULL_IDS, 'off restores all ten');
+  assert.deepEqual(taskPaneVisibleEntryIds(order, noHidden, false), FULL_IDS, 'off restores all eleven');
   assert.deepEqual([...order], FULL_IDS, 'the persisted order is never mutated');
   assert.equal(noHidden.size, 0, 'the hidden set is never mutated');
 
@@ -149,6 +151,7 @@ test('the simplified rail intersects hidden and keeps the persisted order, resto
     'properties',
     'parameters',
     'fileinfo',
+    'file_explorer',
     'recent',
     'resources',
     'action_recorder',
@@ -165,7 +168,7 @@ test('the simplified rail intersects hidden and keeps the persisted order, resto
   assert.deepEqual(
     taskPaneVisibleEntryIds(order, hiddenViewPalette, false),
     FULL_IDS.filter(id => id !== 'view_palette'),
-    'off restores the remaining nine after the hidden filter',
+    'off restores the remaining ten after the hidden filter',
   );
   assert.deepEqual([...hiddenViewPalette], ['view_palette'], 'the hidden set is not mutated');
 
@@ -212,12 +215,12 @@ test('the simplified pending reference tabs are two rows before the two real ent
   assert.deepEqual(
     [...taskPanePendingEntries(false).map(entry => entry.id), ...taskPaneVisibleEntryIds(order, new Set(), false)],
     FULL_IDS,
-    'Simplified off restores exactly the ten real entries',
+    'Simplified off restores exactly the eleven real entries',
   );
   assert.deepEqual(
     [...taskPanePendingEntries(true).map(entry => entry.id), ...taskPaneVisibleEntryIds(order, new Set(), false)],
     ['3dexperience', 'design_library', ...FULL_IDS],
-    'the normal rail contains all ten real entries and never the pending rows',
+    'the normal rail contains all eleven real entries and never the pending rows',
   );
 });
 
@@ -236,7 +239,7 @@ test('the pending reference tabs never enter content, default, order, hidden or 
   assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 0);
   assert.deepEqual(taskPaneUiSnapshot(), { collapsed: false, openContent: null });
   setSimplifiedInterface(true);
-  assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_IDS, 'the stored order stays the ten real entries');
+  assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_IDS, 'the stored order stays the eleven real entries');
   assert.equal(taskPaneTabsSnapshot().hiddenIds.size, 0, 'pending rows never enter the hidden set');
   assert.equal(taskPaneDefaultIdSnapshot(), null, 'pending rows never become the default tab');
   assert.deepEqual(taskPaneUiSnapshot(), { collapsed: false, openContent: null }, 'pending rows open no content');
@@ -341,8 +344,8 @@ test('toggling Simplified never rewrites hidden, order, default or open state st
   assert.equal(taskPaneDefaultContent(), 'parameters', 'off restores the full default for the next trigger');
   assert.deepEqual(
     taskPaneVisibleEntryIds(orderBefore, tabsBefore.hiddenIds, false),
-    ['diagnostics', 'appearance', 'properties', 'parameters', 'fileinfo', 'recent', 'resources', 'options', 'action_recorder'],
-    'off restores the nine entries left by the hidden filter',
+    ['diagnostics', 'appearance', 'properties', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder'],
+    'off restores the ten entries left by the hidden filter',
   );
   unsubscribe();
 });
@@ -450,7 +453,7 @@ test('the pane subscribes to Simplified and wires the rail, close and default pa
   }
 });
 
-test('the Customize dialog keeps all ten real entries and stays outside the simplified filter', async () => {
+test('the Customize dialog keeps all eleven real entries and stays outside the simplified filter', async () => {
   const dialog = await readModule(DIALOG);
   assert.equal(
     dialog.includes('simplified-interface-store'),

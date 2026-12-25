@@ -44,6 +44,7 @@ const ENTRY_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'options',
@@ -68,7 +69,7 @@ function scopedRules(css) {
   return out;
 }
 
-test('recent stays after file info and before resources and options', () => {
+test('recent stays after file explorer and before resources and options', () => {
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), ENTRY_IDS);
   const entry = taskPaneEntry('recent');
   assert.equal(entry.kind, 'content');
@@ -76,10 +77,11 @@ test('recent stays after file info and before resources and options', () => {
   assert.equal(entry.labelKey, 'mechanical.taskpane.recent');
   assert.equal(entry.icon, 'open');
   const ids = MECHANICAL_TASKPANE_ENTRIES.map(candidate => candidate.id);
-  assert.equal(ids.indexOf('recent'), ids.indexOf('fileinfo') + 1, 'recent follows file info');
+  assert.equal(ids.indexOf('file_explorer'), ids.indexOf('fileinfo') + 1, 'file explorer follows file info');
+  assert.equal(ids.indexOf('recent'), ids.indexOf('file_explorer') + 1, 'recent follows file explorer');
   assert.equal(ids.indexOf('resources'), ids.indexOf('recent') + 1, 'resources follows recent');
   assert.equal(ids.indexOf('resources'), ids.indexOf('options') - 1, 'resources precedes options');
-  assert.equal(ENTRY_IDS.length, 10);
+  assert.equal(ENTRY_IDS.length, 11);
 });
 
 test('the recent entry toggles the drawer, runs no shell action and stays out of simplified mode', () => {
@@ -104,7 +106,7 @@ test('the recent entry toggles the drawer, runs no shell action and stays out of
   assert.deepEqual(
     taskPaneVisibleEntryIds(ENTRY_IDS, new Set(), false),
     ENTRY_IDS,
-    'the full rail shows all ten entries',
+    'the full rail shows all eleven entries',
   );
 });
 

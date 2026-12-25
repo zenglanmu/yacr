@@ -37,6 +37,7 @@ const ENTRY_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'options',
@@ -246,7 +247,7 @@ test('rail drops above, below and on the last entry use the real store transitio
   );
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
     'diagnostics', 'view_palette', 'appearance', 'properties',
-    'parameters', 'fileinfo', 'recent', 'resources', 'options', 'action_recorder',
+    'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
   ]);
 
   resetTaskPaneTabsState();
@@ -257,7 +258,7 @@ test('rail drops above, below and on the last entry use the real store transitio
   );
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
     'appearance', 'view_palette', 'properties', 'parameters',
-    'fileinfo', 'recent', 'resources', 'options', 'action_recorder', 'diagnostics',
+    'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder', 'diagnostics',
   ]);
 
   resetTaskPaneTabsState();
@@ -268,7 +269,7 @@ test('rail drops above, below and on the last entry use the real store transitio
   );
   assert.deepEqual([...taskPaneTabOrderSnapshot()], [
     'appearance', 'properties', 'parameters', 'fileinfo',
-    'recent', 'resources', 'options', 'action_recorder', 'diagnostics', 'view_palette',
+    'file_explorer', 'recent', 'resources', 'options', 'action_recorder', 'diagnostics', 'view_palette',
   ]);
 });
 
@@ -293,17 +294,17 @@ test('hidden rail entries stay filtered while the full version-3 order moves and
     assert.equal(setTaskPaneTabVisible('properties', false), true);
     assert.equal(setTaskPaneTabVisible('options', false), true);
     assert.deepEqual(visibleRailIds(), [
-      'view_palette', 'appearance', 'parameters', 'fileinfo', 'recent', 'resources', 'action_recorder', 'diagnostics',
+      'view_palette', 'appearance', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder', 'diagnostics',
     ]);
 
     assert.equal(moveTaskPaneTab('diagnostics', 'view_palette'), true);
     const order = [
       'diagnostics', 'view_palette', 'appearance', 'properties',
-      'parameters', 'fileinfo', 'recent', 'resources', 'options', 'action_recorder',
+      'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'options', 'action_recorder',
     ];
     assert.deepEqual([...taskPaneTabOrderSnapshot()], order, 'hidden entries keep their stored slots');
     assert.deepEqual(visibleRailIds(), [
-      'diagnostics', 'view_palette', 'appearance', 'parameters', 'fileinfo', 'recent', 'resources', 'action_recorder',
+      'diagnostics', 'view_palette', 'appearance', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder',
     ]);
     assert.deepEqual(
       [...taskPaneTabsSnapshot().hiddenIds].sort(),
@@ -327,7 +328,7 @@ test('hidden rail entries stay filtered while the full version-3 order moves and
     assert.deepEqual([...taskPaneTabOrderSnapshot()], order);
     assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds].sort(), ['options', 'properties']);
     assert.deepEqual(visibleRailIds(), [
-      'diagnostics', 'view_palette', 'appearance', 'parameters', 'fileinfo', 'recent', 'resources', 'action_recorder',
+      'diagnostics', 'view_palette', 'appearance', 'parameters', 'fileinfo', 'file_explorer', 'recent', 'resources', 'action_recorder',
     ]);
   });
 });
@@ -399,6 +400,8 @@ test('the rail drag adds no new Task Pane i18n keys and keeps the catalogs align
         'mechanical.taskpane.default',
         'mechanical.taskpane.dock',
         'mechanical.taskpane.expand',
+        'mechanical.taskpane.file_explorer',
+        'mechanical.taskpane.file_explorer_prompt',
         'mechanical.taskpane.label',
         'mechanical.taskpane.pending.design_library',
         'mechanical.taskpane.pending.experience',

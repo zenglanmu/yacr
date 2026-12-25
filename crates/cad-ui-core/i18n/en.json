@@ -5350,6 +5350,8 @@
   "mechanical.taskpane.default": "Default",
   "mechanical.taskpane.dock": "Dock Task Pane",
   "mechanical.taskpane.expand": "Expand task pane",
+  "mechanical.taskpane.file_explorer": "File Explorer",
+  "mechanical.taskpane.file_explorer_prompt": "Enter a local folder path and load it.",
   "mechanical.taskpane.label": "Task pane",
   "mechanical.taskpane.pending.design_library": "Design Library",
   "mechanical.taskpane.pending.experience": "3DEXPERIENCE",

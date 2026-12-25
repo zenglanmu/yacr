@@ -46,6 +46,7 @@ const FULL_ENTRY_IDS = [
   'properties',
   'parameters',
   'fileinfo',
+  'file_explorer',
   'recent',
   'resources',
   'options',
@@ -108,10 +109,10 @@ function readTestFile(name) {
   return readFile(new URL(name, import.meta.url), 'utf8');
 }
 
-test('resources is the seventh real content entry, between recent and options', () => {
+test('resources is the eighth real content entry, between recent and options', () => {
   assert.deepEqual(MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id), FULL_ENTRY_IDS);
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 10);
-  assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length, 9);
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.length, 11);
+  assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'content').length, 10);
   assert.equal(MECHANICAL_TASKPANE_ENTRIES.filter(entry => entry.kind === 'action').length, 1);
   const ids = MECHANICAL_TASKPANE_ENTRIES.map(entry => entry.id);
   assert.equal(ids.indexOf('resources'), ids.indexOf('recent') + 1, 'resources follows recent');
@@ -148,9 +149,9 @@ test('resources toggles the drawer, forwards no action and stays outside simplif
   );
 });
 
-test('the default custom order lists all ten real entries including resources', () => {
+test('the default custom order lists all eleven real entries including resources', () => {
   assert.deepEqual([...taskPaneTabOrderSnapshot()], FULL_ENTRY_IDS);
-  assert.equal(taskPaneTabOrderSnapshot().length, 10);
+  assert.equal(taskPaneTabOrderSnapshot().length, 11);
   assert.deepEqual([...taskPaneTabsSnapshot().hiddenIds], []);
   assert.equal(taskPaneTabsSnapshot().orderIds.includes('resources'), true);
 });
