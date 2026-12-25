@@ -51,6 +51,22 @@ test('status validates explicit empty document and rejects unknown or malformed 
   assert.equal(parseCadStatus(snapKind), snapKind);
   const snapKindNull = { ...empty, snapKind: null };
   assert.equal(parseCadStatus(snapKindNull), snapKindNull);
+  // The optional mechanical document context is a string or `null` when
+  // present. An unknown token stays tolerated (the Simplified Interface falls
+  // back to the part tab set), while a non-string is a contract violation.
+  const documentKind = { ...empty, documentKind: 'assembly' };
+  assert.equal(parseCadStatus(documentKind), documentKind);
+  const unknownDocumentKind = { ...empty, documentKind: 'sheet' };
+  assert.equal(parseCadStatus(unknownDocumentKind), unknownDocumentKind);
+  const documentKindNull = { ...empty, documentKind: null };
+  assert.equal(parseCadStatus(documentKindNull), documentKindNull);
+  for (const value of [1, {}, [], true]) {
+    assert.throws(
+      () => parseCadStatus({ ...empty, documentKind: value }),
+      /CAD_STATUS_INVALID/,
+      `documentKind ${JSON.stringify(value)}`,
+    );
+  }
   // The cursor's world coordinate is required and strictly shaped: `null` or
   // exactly three finite numbers. A malformed point is rejected outright, never
   // rendered as a drawing coordinate the host did not compute.

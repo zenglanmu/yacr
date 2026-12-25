@@ -22,7 +22,10 @@ import { ConceptCustomToolbars } from './concept/ConceptCustomToolbars.tsx';
 import { withBimContextualTab } from './bim/contextual.ts';
 import { useDomainUi } from './ui/use-ui-layout.ts';
 import { useRenderedDomain } from './ui/use-domain.ts';
-import { MECHANICAL_SIMPLIFIED_RIBBON_TABS } from './mechanical/ribbon.ts';
+import {
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
+  mechanicalDocumentKind,
+} from './mechanical/ribbon.ts';
 import {
   simplifiedInterfaceEnabled,
   subscribeSimplifiedInterface,
@@ -58,6 +61,10 @@ export function DomainRibbon() {
     mechanical ? simplifiedInterfaceEnabled : NO_SIMPLIFIED_ENABLED,
     mechanical ? simplifiedInterfaceEnabled : NO_SIMPLIFIED_ENABLED,
   );
+  // The host derives the mechanical document context from the authoritative
+  // document (`part` / `assembly` / `drawing`); absent or unknown tokens fall
+  // back to the part tab set.
+  const simplifiedKind = mechanicalDocumentKind(shell.status?.documentKind);
   if (shell.viewerMode) return null;
   if (profile.surface === 'menu') {
     return <><DomainMenuBar /><ConceptTopToolbar /><ConceptCustomToolbars /></>;
@@ -75,16 +82,22 @@ export function DomainRibbon() {
     const registered = domain === 'bim' && layout.ribbon
       ? withBimContextualTab(layout.ribbon, shell.status?.selection)
       : layout.ribbon;
-    // Simplified Interface swaps in the four real simplified tabs only for the
-    // mechanical profile; every other profile and the off state render the
-    // registered ribbon unchanged.
-    const tabs = mechanical && simplified ? MECHANICAL_SIMPLIFIED_RIBBON_TABS : registered;
+    // Simplified Interface swaps in the real simplified tabs only for the
+    // mechanical profile, picking the Basic tools tab set for the document
+    // context; every other profile and the off state render the registered
+    // ribbon unchanged.
+    const tabs = mechanical && simplified
+      ? MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[simplifiedKind]
+      : registered;
     const tabsPosition = domain === 'mechanical' ? 'below' : 'above';
-    // A mode switch remounts the mechanical band so its local activeId returns
-    // to the first non-accent tab (Basic Modeling Tools on, Features off). Every
-    // other case keeps one stable key, so other profiles never remount on a
-    // mechanical mode change and their selection behaviour is unchanged.
-    const bandKey = domain === 'mechanical' && simplified ? 'mechanical-simplified-band' : 'mechanical-band';
+    // A mode or document-kind switch remounts the mechanical band so its local
+    // activeId returns to the first non-accent tab (Basic Modeling / Basic
+    // Assembly / Basic Drawing Tools on, Features off). Every other case keeps
+    // one stable key, so other profiles never remount on a mechanical switch
+    // and their selection behaviour is unchanged.
+    const bandKey = domain === 'mechanical' && simplified
+      ? `mechanical-simplified-${simplifiedKind}`
+      : 'mechanical-band';
     const band = tabs && tabs.length > 0
       ? <DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />
       : null;

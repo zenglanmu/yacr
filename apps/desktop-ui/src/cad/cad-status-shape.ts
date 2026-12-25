@@ -191,6 +191,13 @@ export interface CadStatus {
   readonly documentLabel: string | null;
   /** Effective document domain (`cad2d|bim|concept|mechanical`; null with no document). */
   readonly applicationDomain?: string | null;
+  /**
+   * Mechanical document context derived from the authoritative document:
+   * `part`, `assembly` or `drawing`; absent without a document and on an older
+   * host. Unknown strings are ignored by the Simplified Interface (it falls
+   * back to the part tab set), never guessed into a context.
+   */
+  readonly documentKind?: 'part' | 'assembly' | 'drawing' | null;
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */

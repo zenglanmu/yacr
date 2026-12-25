@@ -351,19 +351,15 @@ pub struct CadGripSuppression {
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
-/// an unknown value is `null`, and a count is never fabricated. The additive
-/// exceptions are [`Self::opened_source`] (ADR-0041 D5), which is serialized
-/// only for a reverse-engineered source so every other document's wire is
-/// unchanged, [`Self::make2d_progress`], which is serialized only while a
-/// background Make 2D job is running, [`Self::recovery_progress`], which is
-/// serialized only while the background recovery writer runs, and
-/// [`Self::find_options`], which is omitted without a document, and
-/// [`Self::grip_suppression`], which is omitted while every selected object
-/// draws its grips. `error` is a technical,
-/// locale-neutral string from the real host state (a command/completion
-/// failure, a resource diagnostic or a render diagnostic); it is never a
-/// localized UI label. `import_progress` carries the real, live open progress
-/// while one is running (see [`CadImportProgress`]), `selection` the real
+/// an unknown value is `null`, and a count is never fabricated. Additive
+/// exceptions: [`Self::opened_source`] (ADR-0041 D5, only for a reverse-engineered
+/// source), [`Self::make2d_progress`] (while a Make 2D job runs),
+/// [`Self::recovery_progress`] (while the recovery writer runs),
+/// [`Self::find_options`] (omitted without a document) and
+/// [`Self::grip_suppression`] (only while grips are suppressed). `error` is a
+/// technical, locale-neutral host string (a command/completion failure, resource
+/// or render diagnostic), never a localized UI label. `import_progress` carries
+/// the real live open progress (see [`CadImportProgress`]), `selection` the real
 /// current selection (see [`CadSelection`]) and `popup` the host's open modal
 /// popup (see [`CadPopup`]).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -413,13 +409,16 @@ pub struct CadStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_source: Option<OpenedSource>,
     /// The application domain the chrome renders for the current document
-    /// (ADR-0053 D2), or `null` without a document.
-    ///
-    /// Host truth: the document's named value, or the conservative derivation
-    /// (BIM data → `bim`, everything else → `cad2d`). It is an interface token,
-    /// not a claim about the import format; `openedSource` stays the provenance
-    /// key.
+    /// (ADR-0053 D2), or `null` without a document. Host truth: the document's
+    /// named value, or the conservative derivation (BIM data → `bim`, everything
+    /// else → `cad2d`). It is an interface token, not a claim about the import
+    /// format; `openedSource` stays the provenance key.
     pub application_domain: Option<String>,
+    /// Mechanical document context derived from the authoritative document:
+    /// `"drawing"` while a paper layout is active, `"assembly"` when the model
+    /// space holds INSERT components, `"part"` otherwise; absent without a document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document_kind: Option<String>,
     /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or
     /// absent without a document. Session state only (no document field): it is
     /// the value `VSCURRENT` stores and the Styles tray highlights.

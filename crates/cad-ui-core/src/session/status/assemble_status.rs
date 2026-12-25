@@ -40,6 +40,7 @@ pub(crate) fn assemble_status(
     grip_drag: bool,
     layouts: Vec<CadLayoutTab>,
     active_space: CadActiveSpace,
+    document_kind: Option<String>,
     drawing_bom: Option<CadDrawingBom>,
     theme: String,
     view: Option<CadViewOrientation>,
@@ -67,6 +68,10 @@ pub(crate) fn assemble_status(
         // (never inferred here).
         opened_source: None,
         application_domain: None,
+        // Derived by `CadSession::snapshot` from the authoritative document;
+        // the assembler carries the caller's honest value (None when there is
+        // no document or document context to derive from).
+        document_kind,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

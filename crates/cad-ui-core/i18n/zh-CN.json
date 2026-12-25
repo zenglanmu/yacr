@@ -5315,6 +5315,8 @@
   "draw.kind.pie.hint": "三次点击画一个闭合扇形：圆心、圆周上一点（半径）、再点一下定终点角度。",
   "mechanical.tab.file": "文件",
   "mechanical.tab.basic_modeling_tools": "基本建模工具",
+  "mechanical.tab.basic_assembly_tools": "基本装配体工具",
+  "mechanical.tab.basic_drawing_tools": "基本工程图工具",
   "mechanical.tab.sketch": "草图",
   "mechanical.tab.features": "特征",
   "mechanical.tab.assembly": "装配体",

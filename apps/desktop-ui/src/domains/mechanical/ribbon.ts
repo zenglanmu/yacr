@@ -331,6 +331,37 @@ const BASIC_MODELING_TOOLS = panel(
   ],
 );
 
+// The Simplified Interface also has Basic Assembly Tools and Basic Drawing
+// Tools, shown while the authoritative document is in that mechanical context
+// (`cad_status.documentKind`). Every row reuses an existing Assembly/Drawing
+// tab row's real command or shell action, label key and glyph; the simplified
+// ids are new so no row id is shared with the full tabs, and none is pending.
+const BASIC_ASSEMBLY_TOOLS = panel(
+  'mechanical.basic_assembly_tools.panel',
+  'mechanical.tab.basic_assembly_tools',
+  [
+    { id: 'mechanical.basic.insert_component', labelKey: 'assembly.item.insert_component', icon: 'copy', command: 'INSERTCOMPONENT', large: true },
+    { id: 'mechanical.basic.mate_coincident', labelKey: 'assembly.item.mate_coincident', icon: 'align', command: 'MATE COINCIDENT', large: true },
+    { id: 'mechanical.basic.mate_parallel', labelKey: 'assembly.item.mate_parallel', icon: 'align', command: 'MATE PARALLEL', large: true },
+    { id: 'mechanical.basic.assembly_mates', labelKey: 'assembly.item.more_mates', icon: 'align', action: SHELL_ACTIONS.assemblyMates, large: true },
+    { id: 'mechanical.basic.component_pattern', labelKey: 'draw.kind.componentpattern', icon: 'arrayrect', action: SHELL_ACTIONS.componentPattern, large: true },
+    { id: 'mechanical.basic.replace_component', labelKey: 'draw.kind.replacecomponent', icon: 'copy', action: SHELL_ACTIONS.replaceComponent, large: true },
+  ],
+);
+
+const BASIC_DRAWING_TOOLS = panel(
+  'mechanical.basic_drawing_tools.panel',
+  'mechanical.tab.basic_drawing_tools',
+  [
+    { id: 'mechanical.basic.make_drawing', labelKey: 'drawing.item.make', icon: 'drawing', command: 'MAKEDRAWING', large: true },
+    { id: 'mechanical.basic.projected_view', labelKey: 'drawing.item.projected_view', icon: 'viewFront', command: 'DRAWVIEW FRONT', large: true },
+    { id: 'mechanical.basic.bom', labelKey: 'drawing.item.bom', icon: 'table', command: 'DRAWBOM', large: true },
+    { id: 'mechanical.basic.drawing_smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimlinear', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint', large: true },
+    { id: 'mechanical.basic.view_palette', labelKey: 'drawing.panel.view_palette', icon: 'drawing', action: SHELL_ACTIONS.viewPalette, large: true },
+    { id: 'mechanical.basic.drawing_tables', labelKey: 'draw.kind.weldcutlist', icon: 'table', action: SHELL_ACTIONS.drawingTables, large: true },
+  ],
+);
+
 // The real tabs are named once so the simplified subset reuses the exact
 // registered objects (same ids, labels and panels), never a copy.
 const FEATURES_TAB = tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_PRIMITIVES, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull');
@@ -354,8 +385,25 @@ export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   OPTIONS_TAB,
 ]);
 
+const BASIC_MODELING_TAB = tab(
+  'mechanical.basic_modeling_tools',
+  'mechanical.tab.basic_modeling_tools',
+  [BASIC_MODELING_TOOLS],
+);
+const BASIC_ASSEMBLY_TAB = tab(
+  'mechanical.basic_assembly_tools',
+  'mechanical.tab.basic_assembly_tools',
+  [BASIC_ASSEMBLY_TOOLS],
+);
+const BASIC_DRAWING_TAB = tab(
+  'mechanical.basic_drawing_tools',
+  'mechanical.tab.basic_drawing_tools',
+  [BASIC_DRAWING_TOOLS],
+);
+
 /**
- * The four CommandManager tabs of the Simplified Interface.
+ * The four CommandManager tabs of the Simplified Interface's default (`part`)
+ * set.
  *
  * Basic Modeling Tools is first and has no accent, so the band opens on it by
  * its normal first-non-accent rule. The other three are the same registered
@@ -366,8 +414,53 @@ export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
  * and hiding works through the same helper.
  */
 export const MECHANICAL_SIMPLIFIED_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
-  tab('mechanical.basic_modeling_tools', 'mechanical.tab.basic_modeling_tools', [BASIC_MODELING_TOOLS]),
+  BASIC_MODELING_TAB,
   FEATURES_TAB,
   SKETCH_TAB,
   EVALUATE_TAB,
 ]);
+
+const SIMPLIFIED_ASSEMBLY_TABS: readonly RibbonTab[] = Object.freeze([
+  BASIC_ASSEMBLY_TAB,
+  ASSEMBLY_TAB,
+  SKETCH_TAB,
+  EVALUATE_TAB,
+]);
+
+const SIMPLIFIED_DRAWING_TABS: readonly RibbonTab[] = Object.freeze([
+  BASIC_DRAWING_TAB,
+  DRAWING_TAB,
+  SKETCH_TAB,
+  EVALUATE_TAB,
+]);
+
+/** The mechanical document contexts the Simplified Interface switches on. */
+export type MechanicalDocumentKind = 'part' | 'assembly' | 'drawing';
+
+/**
+ * The Simplified Interface CommandManager tab set per mechanical document
+ * context.
+ *
+ * `part` is the legacy four-tab set (Basic Modeling Tools, Features, Sketch,
+ * Evaluate). `assembly` and `drawing` lead with their own Basic tools tab and
+ * otherwise reuse the exact registered full tab objects, so a document-context
+ * change only swaps the Basic tab and its relevant full tab. The host derives
+ * the context (`cad_status.documentKind`) from the authoritative document; the
+ * chrome falls back to `part` for an absent or unknown token.
+ */
+export const MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND: Readonly<
+  Record<MechanicalDocumentKind, readonly RibbonTab[]>
+> = Object.freeze({
+  part: MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+  assembly: SIMPLIFIED_ASSEMBLY_TABS,
+  drawing: SIMPLIFIED_DRAWING_TABS,
+});
+
+/**
+ * Normalize a host `cad_status.documentKind` token to a known mechanical
+ * document context. Absent, `null`, unknown strings and non-strings all fall
+ * back to `part` — never a guessed assembly/drawing context.
+ */
+export function mechanicalDocumentKind(value: unknown): MechanicalDocumentKind {
+  return value === 'assembly' || value === 'drawing' ? value : 'part';
+}

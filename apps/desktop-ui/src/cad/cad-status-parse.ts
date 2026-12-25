@@ -616,6 +616,15 @@ export function parseCadStatus(value: unknown): CadStatus {
     && !(typeof status.selectionKey === 'string' && status.selectionKey.length > 0)) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The mechanical document context is optional for older hosts and omitted
+  // without a document. A present value must be a string; an unknown token is
+  // tolerated and ignored by the Simplified Interface (part fallback), never a
+  // guessed context and never a reason to reject the whole status.
+  if (status.documentKind !== undefined
+    && status.documentKind !== null
+    && typeof status.documentKind !== 'string') {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The canvas anti-aliasing token is optional for older hosts, but a present
   // value must be one of the three real schema tokens: a guess would show a
   // wrong anti-aliasing state in Model Info.

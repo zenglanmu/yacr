@@ -137,6 +137,8 @@ pub(crate) fn blank_status_reports_no_document_capabilities() {
         // No document: no paper tabs and the honest model space.
         Vec::new(),
         CadActiveSpace::Model,
+        // No document: no mechanical document context.
+        None,
         None,
         "dark".into(),
         None,
@@ -316,6 +318,8 @@ pub(crate) fn document_status_reports_counts_and_camera() {
         true,
         Vec::new(),
         CadActiveSpace::Model,
+        // The context is carried verbatim, never derived by the assembler.
+        Some("assembly".into()),
         None,
         "dark".into(),
         None,
@@ -371,5 +375,10 @@ pub(crate) fn document_status_reports_counts_and_camera() {
     assert!(
         status.tool.is_none(),
         "a grip drag never fabricates a tool block"
+    );
+    assert_eq!(
+        status.document_kind.as_deref(),
+        Some("assembly"),
+        "the mechanical document context is carried verbatim"
     );
 }

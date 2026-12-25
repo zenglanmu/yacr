@@ -7,6 +7,7 @@ use crate::session::status::{document_capabilities, DocumentCapabilities};
 
 mod advertised_capabilities;
 mod document_capabilities_follow_the_host_flags_and;
+mod document_kind_projection;
 mod dyn_input_projection;
 mod grip_session_projection;
 mod grips_projection;
@@ -28,6 +29,12 @@ pub(crate) use document_capabilities_follow_the_host_flags_and::{
     session_status_projects_the_real_save_pending_state_onto_can_save,
     the_status_carries_the_grip_drag_flag_on_the_wire_in_both_states,
     the_status_wire_carries_the_open_pipeline_keys,
+};
+pub(crate) use document_kind_projection::{
+    document_kind_is_absent_without_a_document,
+    document_kind_is_assembly_when_the_model_space_holds_an_insert,
+    document_kind_is_drawing_while_a_paper_layout_is_active,
+    document_kind_is_part_for_an_empty_or_plain_model_space,
 };
 pub(crate) use dyn_input_projection::{
     a_live_capture_projects_the_fields_the_base_and_the_delta,

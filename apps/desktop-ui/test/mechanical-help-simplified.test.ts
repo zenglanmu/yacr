@@ -12,9 +12,10 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   MECHANICAL_RIBBON_TABS,
-  MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
 } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import {
   MECHANICAL_HELP_ALL,
   MECHANICAL_HELP_ENTRIES,
@@ -75,7 +76,13 @@ function sourceRows() {
     }
     for (const variant of item.variants ?? []) visit(variant, category);
   };
-  for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_SIMPLIFIED_RIBBON_TABS, ...MECHANICAL_MENU]) {
+  for (const tab of [
+    ...MECHANICAL_RIBBON_TABS,
+    ...(['part', 'assembly', 'drawing'] as const).flatMap(
+      kind => [...MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[kind]],
+    ),
+    ...MECHANICAL_MENU,
+  ]) {
     for (const panel of tab.panels) {
       for (const item of panel.items) visit(item, tab.labelKey);
     }
@@ -106,7 +113,8 @@ test('normal ribbon rows win dedup and the simplified Basic tab adds only SKETCH
 
   const normalSketch = allItems(MECHANICAL_RIBBON_TABS).filter(item => item.command === 'SKETCH');
   assert.equal(normalSketch.length, 0, 'the normal ribbon has no SKETCH row');
-  const basic = MECHANICAL_SIMPLIFIED_RIBBON_TABS.find(tab => tab.id === 'mechanical.basic_modeling_tools');
+  const basic = MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND.part
+    .find(tab => tab.id === 'mechanical.basic_modeling_tools');
   assert.ok(basic, 'the Basic Modeling Tools tab exists');
   const basicSketch = allItems([basic]).filter(item => item.command === 'SKETCH');
   assert.equal(basicSketch.length, 1, 'the Basic tab owns the one simplified-only SKETCH item');
@@ -130,6 +138,34 @@ test('normal ribbon rows win dedup and the simplified Basic tab adds only SKETCH
     1,
     'SKETCH appears exactly once',
   );
+
+  // Basic Assembly/Drawing Tools only reuse normal Assembly/Drawing tokens, so
+  // the Help Center keeps the first normal-ribbon occurrence and adds no row.
+  for (const [command, id, labelKey] of [
+    ['INSERTCOMPONENT', 'mechanical.insert_component', 'assembly.item.insert_component'],
+    ['MATE COINCIDENT', 'mechanical.mate_coincident', 'assembly.item.mate_coincident'],
+    ['MATE PARALLEL', 'mechanical.mate_parallel', 'assembly.item.mate_parallel'],
+    ['MAKEDRAWING', 'mechanical.make_drawing', 'drawing.item.make'],
+    ['DRAWVIEW FRONT', 'mechanical.projected_view', 'drawing.item.projected_view'],
+    ['DRAWBOM', 'mechanical.bom', 'drawing.item.bom'],
+    ['DRAWSMARTDIM', 'mechanical.drawing_smart_dimension', 'drawing.item.smart_dimension'],
+  ] as const) {
+    const row = mechanicalHelpEntryFor('command', command);
+    assert.ok(row && row.kind === 'command', `${command} is a real Help Center row`);
+    assert.equal(row.id, id, `${command} keeps the normal ribbon occurrence`);
+    assert.equal(row.labelKey, labelKey);
+  }
+  for (const [action, id] of [
+    [SHELL_ACTIONS.assemblyMates, 'mechanical.more_mates'],
+    [SHELL_ACTIONS.componentPattern, 'mechanical.component_pattern'],
+    [SHELL_ACTIONS.replaceComponent, 'mechanical.replace_component'],
+    [SHELL_ACTIONS.viewPalette, 'mechanical.view_palette'],
+    [SHELL_ACTIONS.drawingTables, 'mechanical.weldcutlist'],
+  ] as const) {
+    const row = mechanicalHelpEntryFor('action', action);
+    assert.ok(row && row.kind === 'action', `${action} is a real Help Center row`);
+    assert.equal(row.id, id, `${action} keeps the normal ribbon occurrence`);
+  }
 });
 
 test('SKETCH is category-scoped and searchable, and its missing hint stays hidden', async () => {

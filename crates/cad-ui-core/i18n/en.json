@@ -5315,6 +5315,8 @@
   "draw.kind.pie.hint": "Three clicks draw one closed pie: the centre, a point on the circle (the radius), then a point that sets the end angle.",
   "mechanical.tab.file": "File",
   "mechanical.tab.basic_modeling_tools": "Basic Modeling Tools",
+  "mechanical.tab.basic_assembly_tools": "Basic Assembly Tools",
+  "mechanical.tab.basic_drawing_tools": "Basic Drawing Tools",
   "mechanical.tab.sketch": "Sketch",
   "mechanical.tab.features": "Features",
   "mechanical.tab.assembly": "Assembly",

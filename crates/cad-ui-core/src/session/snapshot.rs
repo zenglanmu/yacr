@@ -13,6 +13,7 @@ use crate::session::status::{
 use cad_domain::SpaceId;
 
 mod drawing_status;
+mod document_kind;
 mod glyphs;
 
 impl CadSession {
@@ -82,6 +83,10 @@ impl CadSession {
         let selection = projected.selection;
         let layouts = projected.layouts;
         let active_space = projected.active_space;
+        // The mechanical document context (part / assembly / drawing), derived
+        // from the authoritative drawing and the active space before `drawing`
+        // is moved into the rest of the projection below.
+        let document_kind = document_kind::project(drawing.as_deref(), &active_space);
         // The active paper layout's current layout viewport (`CVPORT` marker in
         // the session) and the drawing header's `$MAXACTVP` value. Both are
         // additive optional blocks: no document/layout/viewport means absent,
@@ -376,6 +381,7 @@ impl CadSession {
             self.core.grip_drag_active(),
             layouts,
             active_space,
+            document_kind,
             drawing_bom,
             theme,
             view,

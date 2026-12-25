@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { readAppSource, readCatalog, readModule } from './helpers.ts';
 import {
   MECHANICAL_RIBBON_TABS,
-  MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
 } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import {
@@ -116,7 +116,13 @@ function expectedEntries() {
     }
     for (const variant of item.variants ?? []) visitItem(variant, category);
   };
-  for (const tab of [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_SIMPLIFIED_RIBBON_TABS, ...MECHANICAL_MENU]) {
+  for (const tab of [
+    ...MECHANICAL_RIBBON_TABS,
+    ...(['part', 'assembly', 'drawing'] as const).flatMap(
+      kind => [...MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[kind]],
+    ),
+    ...MECHANICAL_MENU,
+  ]) {
     for (const panel of tab.panels) {
       for (const item of panel.items) {
         visitItem(item, tab.labelKey);

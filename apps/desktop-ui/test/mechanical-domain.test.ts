@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { readCatalog } from './helpers.ts';
 import {
   MECHANICAL_RIBBON_TABS,
-  MECHANICAL_SIMPLIFIED_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
 } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
@@ -507,7 +507,12 @@ test('the mechanical assembly "More mates" row opens the mates tray panel', () =
 
 test('every label, title and pending sentence resolves in both catalogs', async () => {
   const keys = new Set<string>();
-  const ribbonTabs = [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_SIMPLIFIED_RIBBON_TABS];
+  const ribbonTabs = [
+    ...MECHANICAL_RIBBON_TABS,
+    ...(['part', 'assembly', 'drawing'] as const).flatMap(
+      kind => [...MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[kind]],
+    ),
+  ];
   for (const tab of [...ribbonTabs, ...MECHANICAL_MENU]) keys.add(tab.labelKey);
   for (const panel of [...allPanels(ribbonTabs), ...allPanels(MECHANICAL_MENU)]) keys.add(panel.titleKey);
   for (const item of [...allItems(ribbonTabs), ...allItems(MECHANICAL_MENU)]) {

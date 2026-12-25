@@ -1,16 +1,17 @@
 // Local Help Center catalog for the mechanical profile.
 //
 // Every row is derived from the real command-bearing and action-bearing normal
-// ribbon, Simplified CommandManager and menu items. The catalog adds nothing of
-// its own: an item with no dispatch token (a pending row, a standard-view row)
-// never becomes an entry. Deduplication is per dispatch token (`kind` +
-// canonical `value`): the same command or action appears once, keeping the
-// first label/icon/hintKey and using its source tab/menu labelKey as the
-// category. Normal ribbon rows are visited before the Simplified CommandManager,
-// so a shared command keeps its normal-ribbon occurrence; the Simplified
-// CommandManager contributes only its genuinely new rows (SKETCH). Categories
-// reuse the real tab/menu label keys, so the filter list mirrors the ribbon and
-// menu rather than a second taxonomy.
+// ribbon, Simplified CommandManager (one set per mechanical document kind) and
+// menu items. The catalog adds nothing of its own: an item with no dispatch
+// token (a pending row, a standard-view row) never becomes an entry.
+// Deduplication is per dispatch token (`kind` + canonical `value`): the same
+// command or action appears once, keeping the first label/icon/hintKey and
+// using its source tab/menu labelKey as the category. Normal ribbon rows are
+// visited before the Simplified CommandManager, so a shared command keeps its
+// normal-ribbon occurrence; the Basic Assembly/Drawing Tools rows all reuse
+// existing commands/actions, so only the genuinely new SKETCH row is added.
+// Categories reuse the real tab/menu label keys, so the filter list mirrors the
+// ribbon and menu rather than a second taxonomy.
 //
 // Search covers the row's id, label key and dispatch token plus the real
 // catalog-backed hint text it displays. A hint key the catalog does not carry
@@ -18,7 +19,10 @@
 import type { RibbonItem, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { IconName } from '../../icons.tsx';
 import { MECHANICAL_MENU } from './menu.ts';
-import { MECHANICAL_RIBBON_TABS, MECHANICAL_SIMPLIFIED_RIBBON_TABS } from './ribbon.ts';
+import {
+  MECHANICAL_RIBBON_TABS,
+  MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
+} from './ribbon.ts';
 
 export type MechanicalHelpKind = 'command' | 'action';
 
@@ -128,7 +132,9 @@ function collectEntries(): readonly MechanicalHelpEntry[] {
     }
   };
   for (const tab of MECHANICAL_RIBBON_TABS) visitTab(tab);
-  for (const tab of MECHANICAL_SIMPLIFIED_RIBBON_TABS) visitTab(tab);
+  for (const kind of ['part', 'assembly', 'drawing'] as const) {
+    for (const tab of MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[kind]) visitTab(tab);
+  }
   for (const tab of MECHANICAL_MENU) visitTab(tab);
   return Object.freeze(entries);
 }
