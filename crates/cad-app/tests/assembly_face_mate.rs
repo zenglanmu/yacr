@@ -304,7 +304,7 @@ fn an_edge_coincident_mate_aligns_the_edge_midpoints() {
             .iter()
             .all(|key| key
                 .as_deref()
-                .is_some_and(|key| key.starts_with("mesh:edge-index:"))),
+                .is_some_and(|key| key.starts_with("mesh:edge-vertices:"))),
         "{:?}",
         controller.session.assembly_mates[0].sub_elements
     );
@@ -422,9 +422,12 @@ fn a_face_coincident_mate_flip_reverses_the_normal_relation_and_survives_reopen(
         .drawing = Arc::new(database());
     controller.session.selection = selection(&[(100, "brep:face:0/1"), (101, "brep:face:0/0")]);
     mate(&mut controller);
-    assert!((body_min_z(&controller, 101) - 10.0).abs() < 1e-9, "B rests on A");
-    let outcome = execute(&mut controller, CommandId::MateFlip, CommandPayload::None)
-        .expect("MATEFLIP");
+    assert!(
+        (body_min_z(&controller, 101) - 10.0).abs() < 1e-9,
+        "B rests on A"
+    );
+    let outcome =
+        execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect("MATEFLIP");
     assert!(outcome
         .diagnostics
         .iter()

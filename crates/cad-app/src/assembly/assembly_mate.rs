@@ -241,21 +241,65 @@ pub(crate) fn edge_keys(entity: &cad_db::DbEntity) -> Vec<String> {
 /// A picked mesh edge is keyed by its **current world endpoints**, which move
 /// with the component. Persisting that key would make a re-solve or a reopened
 /// document look for an edge that no longer exists there. The stable spelling is
-/// the edge's index in the body's sorted unique-edge list
-/// (`mesh:edge-index:<n>`); the same index follows the body through every
-/// transform. Face keys (`brep:face:<shell>/<face>`) are already stable.
+/// the edge's two mesh **vertex indices** (`mesh:edge-vertices:<a>:<b>`, a < b):
+/// `transform_geometry` maps the display mesh vertices in place and keeps their
+/// order, so the same pair names the same edge through every placement
+/// transform. The older `mesh:edge-index:<n>` spelling (index into the sorted
+/// coordinate-key list) stays readable for already-saved documents; a fresh pick
+/// never produces it because that order changes when the body moves. Face keys
+/// (`brep:face:<shell>/<face>`) are already stable.
 pub(crate) fn canonical_sub_element(entity: &cad_db::DbEntity, key: &str) -> Option<String> {
     if key.starts_with("brep:face:") {
         return resolve_mate_ref(entity, key).map(|_| key.to_string());
+    }
+    if let Some(rest) = key.strip_prefix("mesh:edge-vertices:") {
+        let (a, b) = rest.split_once(':')?;
+        let (a, b) = (a.parse::<usize>().ok()?, b.parse::<usize>().ok()?);
+        let SemanticGeometry::Body3d(body) = &entity.geometry else {
+            return None;
+        };
+        let vertices = &body.display.mesh.vertices;
+        if a >= b || b >= vertices.len() {
+            return None;
+        }
+        let exists = body.display.mesh.triangles.iter().any(|triangle| {
+            [0usize, 1, 2].iter().any(|first| {
+                let second = (first + 1) % 3;
+                let (v0, v1) = (triangle[*first] as usize, triangle[second] as usize);
+                (v0 == a && v1 == b) || (v0 == b && v1 == a)
+            })
+        });
+        return exists.then(|| key.to_string());
     }
     if let Some(index) = key.strip_prefix("mesh:edge-index:") {
         let index = index.parse::<usize>().ok()?;
         return (index < edge_keys(entity).len()).then(|| key.to_string());
     }
-    let keys = edge_keys(entity);
-    keys.iter()
-        .position(|existing| existing == key)
-        .map(|index| format!("mesh:edge-index:{index}"))
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        return None;
+    };
+    let mesh = &body.display.mesh;
+    for triangle in &mesh.triangles {
+        for pair in [(0usize, 1usize), (1, 2), (2, 0)] {
+            let (Some(&pa), Some(&pb)) = (
+                mesh.vertices.get(triangle[pair.0] as usize),
+                mesh.vertices.get(triangle[pair.1] as usize),
+            ) else {
+                continue;
+            };
+            if cad_domain::mesh_edge_key(pa, pb) == key {
+                let first = triangle[pair.0] as usize;
+                let second = triangle[pair.1] as usize;
+                let (lo, hi) = if first < second {
+                    (first, second)
+                } else {
+                    (second, first)
+                };
+                return Some(format!("mesh:edge-vertices:{lo}:{hi}"));
+            }
+        }
+    }
+    None
 }
 /// Resolve one persisted sub-element key against the current body.
 pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<MateRef> {
@@ -287,12 +331,19 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             normal: normalized(placement.apply_direction(normal))?,
         })
     } else {
-        let edge_key = if let Some(index) = key.strip_prefix("mesh:edge-index:") {
-            edge_keys(entity).get(index.parse::<usize>().ok()?)?.clone()
+        let (start, end) = if let Some(rest) = key.strip_prefix("mesh:edge-vertices:") {
+            let (a, b) = rest.split_once(':')?;
+            let (a, b) = (a.parse::<usize>().ok()?, b.parse::<usize>().ok()?);
+            let vertices = &body.display.mesh.vertices;
+            (*vertices.get(a)?, *vertices.get(b)?)
         } else {
-            key.to_string()
+            let edge_key = if let Some(index) = key.strip_prefix("mesh:edge-index:") {
+                edge_keys(entity).get(index.parse::<usize>().ok()?)?.clone()
+            } else {
+                key.to_string()
+            };
+            decode_mesh_edge(&edge_key)?
         };
-        let (start, end) = decode_mesh_edge(&edge_key)?;
         let anchor = Point3 {
             x: (start.x + end.x) * 0.5,
             y: (start.y + end.y) * 0.5,
@@ -680,7 +731,10 @@ mod tests {
         let not_flipped = sub_element_delta(MateKind::Coincident, None, first, second, false)
             .expect("default face delta");
         let aligned = apply_direction(&not_flipped, ref_direction(second));
-        assert!((dot(aligned, ref_direction(first)) + 1.0).abs() < 1e-9, "opposed by default");
+        assert!(
+            (dot(aligned, ref_direction(first)) + 1.0).abs() < 1e-9,
+            "opposed by default"
+        );
 
         let flipped = sub_element_delta(MateKind::Coincident, None, first, second, true)
             .expect("flipped face delta");
