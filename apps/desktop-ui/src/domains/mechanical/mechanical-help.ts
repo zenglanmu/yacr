@@ -4,10 +4,10 @@
 // and menu items. The catalog adds nothing of its own: an item with no
 // dispatch token (a pending row, a standard-view row) never becomes an entry.
 // Deduplication is per dispatch token (`kind` + canonical `value`): the same
-// command or action appears once, keeping the first label/icon and using its
-// source tab/menu labelKey as the category. Categories reuse the real tab/menu
-// label keys, so the filter list mirrors the ribbon and menu rather than a
-// second taxonomy.
+// command or action appears once, keeping the first label/icon/hintKey and
+// using its source tab/menu labelKey as the category. Categories reuse the real
+// tab/menu label keys, so the filter list mirrors the ribbon and menu rather
+// than a second taxonomy.
 import type { RibbonItem, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { IconName } from '../../icons.tsx';
 import { MECHANICAL_MENU } from './menu.ts';
@@ -22,6 +22,12 @@ interface MechanicalHelpEntryBase {
   readonly labelKey: string;
   /** Glyph name shared with the source row. */
   readonly icon: IconName;
+  /**
+   * Catalog key for the item's own limit, copied from the first source row's
+   * `RibbonItem.hintKey`; `null` when that row has none. The Help Center never
+   * invents or backfills a hint from a later duplicate.
+   */
+  readonly hintKey: string | null;
   /** The source tab/menu labelKey of the first occurrence. */
   readonly category: string;
   /** Lower-cased static search text: id, label key and dispatch token. */
@@ -84,10 +90,14 @@ function collectEntries(): readonly MechanicalHelpEntry[] {
       const key = `${dispatch.kind}:${dispatch.value}`;
       if (!seen.has(key)) {
         seen.add(key);
+        const hintKey = typeof item.hintKey === 'string' && item.hintKey.trim().length > 0
+          ? item.hintKey.trim()
+          : null;
         const base = {
           id: item.id,
           labelKey: item.labelKey,
           icon: item.icon as IconName,
+          hintKey,
           category,
           search: [item.id, item.labelKey, dispatch.value].join(' ').toLowerCase(),
         };

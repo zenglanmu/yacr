@@ -66,6 +66,7 @@ function expectedEntries() {
     id: string;
     labelKey: string;
     icon: string;
+    hintKey: string | null;
     kind: string;
     value: string;
     category: string;
@@ -90,6 +91,9 @@ function expectedEntries() {
             id: item.id,
             labelKey: item.labelKey,
             icon: item.icon,
+            hintKey: typeof item.hintKey === 'string' && item.hintKey.trim().length > 0
+              ? item.hintKey.trim()
+              : null,
             kind,
             value,
             category,
@@ -112,10 +116,13 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
+  assert.equal(expected.length, 151, 'the real catalog stays at 151 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 151, 'the exported catalog keeps all 151 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,
     icon: entry.icon,
+    hintKey: entry.hintKey,
     kind: entry.kind,
     value: entry.kind === 'command' ? entry.command : entry.action,
     category: entry.category,
@@ -131,6 +138,10 @@ test('help entries are exactly the real deduplicated command and action rows', (
     assert.ok(entry.id.length > 0);
     assert.ok(entry.labelKey.length > 0);
     assert.ok(entry.icon.length > 0);
+    assert.ok(
+      entry.hintKey === null || entry.hintKey.length > 0,
+      'hintKey is either a real catalog key or null',
+    );
     assert.ok(entry.category.length > 0);
     assert.ok(entry.search.includes(entry.id.toLowerCase()), 'the row id is searchable');
     assert.ok(entry.search.includes(entry.labelKey.toLowerCase()), 'the label key is searchable');
@@ -151,6 +162,7 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(line.id, 'mechanical.line', 'the ribbon row wins over the menu row');
   assert.equal(line.labelKey, 'draw.kind.line');
   assert.equal(line.icon, 'line');
+  assert.equal(line.hintKey, null, 'a source row without hintKey yields null');
   assert.equal(line.category, 'mechanical.tab.sketch');
   assert.equal(mechanicalHelpEntryFor('action', 'line'), null, 'dispatch kinds do not cross');
   assert.equal(
@@ -165,12 +177,25 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(materials[0].id, 'mechanical.material', 'the first ribbon row wins');
   assert.equal(materials[0].icon, 'palette');
 
+  const extrude = mechanicalHelpEntryFor('command', 'EXTRUDE');
+  assert.ok(extrude, 'EXTRUDE is a real row');
+  assert.equal(extrude.id, 'mechanical.extrude');
+  assert.equal(extrude.hintKey, 'draw.kind.extrude.hint', 'the first occurrence supplies hintKey');
+  const standardView = mechanicalHelpEntryFor('command', 'DRAWVIEW STANDARD');
+  assert.ok(standardView, 'the standard three-view command is a real row');
+  assert.equal(standardView.hintKey, 'mechanical.item.standard_3_view.hint');
+  assert.ok(
+    MECHANICAL_HELP_ENTRIES.some(entry => entry.hintKey !== null),
+    'at least one real row carries its existing hint',
+  );
+
   const about = mechanicalHelpEntryFor('action', 'about');
   assert.ok(about, 'the Help menu About action is a real row');
   assert.equal(about.kind, 'action');
   assert.equal(about.kind === 'action' ? about.action : '', 'about');
   assert.equal(about.labelKey, 'file.about');
   assert.equal(about.icon, 'app');
+  assert.equal(about.hintKey, null, 'an action row without hintKey yields null');
   assert.equal(about.category, 'ribbon.file', 'first occurrence is the shared File panel row');
 
   const helpCenter = mechanicalHelpEntryFor('action', SHELL_ACTIONS.helpCenter);
@@ -179,6 +204,7 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(helpCenter.kind === 'action' ? helpCenter.action : '', 'helpCenter');
   assert.equal(helpCenter.labelKey, 'mechanical.menu.help_center');
   assert.equal(helpCenter.icon, 'info');
+  assert.equal(helpCenter.hintKey, null, 'the Help Center action has no invented hint');
   assert.equal(helpCenter.category, 'mechanical.menu.help');
 
   const helpSearch = mechanicalHelpEntryFor('action', SHELL_ACTIONS.conceptSearch);
@@ -471,6 +497,10 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
     "t('mechanical.help.results')",
     "t('mechanical.help.empty')",
     "t('mechanical.help.run')",
+    'sw-help-center__row-text',
+    'sw-help-center__row-hint',
+    'const hint = entry.hintKey === null ? null : t(entry.hintKey);',
+    'title={hint}',
     'filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, category, query, t)',
     'mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, t)',
     'categories.map',
@@ -496,6 +526,24 @@ test('the Help Center window is mounted once and gated by profile, carrier and o
   ]) {
     assert.ok(dialog.includes(marker), `the dialog carries ${marker}`);
   }
+
+  const hintStart = dialog.indexOf('{hint === null ? null : (');
+  const hintEnd = dialog.indexOf(')}', hintStart);
+  assert.ok(hintStart > 0 && hintEnd > hintStart, 'the hint renders behind its null guard');
+  const hintBranch = dialog.slice(hintStart, hintEnd);
+  assert.ok(hintBranch.includes('className="sw-help-center__row-hint"'));
+  assert.ok(hintBranch.includes('title={hint}'), 'the hint carries the same text as its title');
+  assert.ok(hintBranch.includes('{hint}'), 'the hint is the localized catalog text');
+  assert.equal(
+    (dialog.match(/sw-help-center__row-hint/g) ?? []).length,
+    1,
+    'hintless rows render no hint placeholder and hinted rows render exactly one hint',
+  );
+  assert.equal(
+    /['"][A-Za-z0-9_.]+\.hint['"]/.test(dialog),
+    false,
+    'hints are never hard-coded in the dialog; every key comes from a real source row',
+  );
 
   const runStart = dialog.indexOf('function runEntry');
   const runEnd = dialog.indexOf('return createPortal');
@@ -649,6 +697,12 @@ test('the Help Center copy is bilingual, catalog-backed and resolves every row l
     for (const entry of MECHANICAL_HELP_ENTRIES) {
       assert.equal(typeof catalog[entry.labelKey], 'string',
         `${locale} is missing ${entry.labelKey}`);
+      if (entry.hintKey !== null) {
+        assert.equal(typeof catalog[entry.hintKey], 'string',
+          `${locale} is missing the existing hint ${entry.hintKey}`);
+        assert.ok(catalog[entry.hintKey].trim().length > 0,
+          `${locale} hint ${entry.hintKey} is empty`);
+      }
     }
   }
   assert.equal(en['mechanical.help.title'], 'Help Center');
@@ -669,6 +723,19 @@ test('the Help Center stylesheet is mechanical-scoped, scrollable and keyboard-v
   assert.match(clean, /\.sw-help-center__search-input/);
   assert.match(clean, /\.sw-help-center__run:disabled/);
   assert.match(clean, /:focus-visible/);
+  assert.match(
+    clean,
+    /\.sw-help-center__row-text\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-direction:\s*column;[\s\S]*?min-width:\s*0;/,
+  );
+  assert.match(
+    clean,
+    /\.sw-help-center__row-hint\s*\{[\s\S]*?display:\s*-webkit-box;[\s\S]*?overflow:\s*hidden;[\s\S]*?color:\s*var\(--text-muted\);[\s\S]*?font-size:\s*11px;[\s\S]*?text-overflow:\s*ellipsis;[\s\S]*?-webkit-line-clamp:\s*2;/,
+  );
+  assert.match(
+    clean,
+    /\.sw-help-center__run\s*\{[\s\S]*?align-self:\s*center;/,
+    'the Run button stays vertically aligned beside a two-line label/hint column',
+  );
   assert.doesNotMatch(clean, /https?:|@import|url\(|data:image/);
   for (const match of clean.matchAll(/([^{}]+)\{/g)) {
     for (const part of match[1].split(',')) {

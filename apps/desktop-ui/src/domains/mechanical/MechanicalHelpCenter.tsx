@@ -183,12 +183,20 @@ function MechanicalHelpCenterWindow() {
               ) : rows.map(entry => {
                 const enabled = mechanicalHelpEntryEnabled(entry, shell.canCommand);
                 const token = dispatchToken(entry);
+                const hint = entry.hintKey === null ? null : t(entry.hintKey);
                 return (
                   <li key={`${entry.kind}:${token}`} className="sw-help-center__item">
                     <span className="sw-help-center__row-icon" aria-hidden="true">
                       <Icon name={entry.icon} size={15} />
                     </span>
-                    <span className="sw-help-center__row-label">{t(entry.labelKey)}</span>
+                    <span className="sw-help-center__row-text">
+                      <span className="sw-help-center__row-label">{t(entry.labelKey)}</span>
+                      {hint === null ? null : (
+                        <span className="sw-help-center__row-hint" title={hint}>
+                          {hint}
+                        </span>
+                      )}
+                    </span>
                     <code className="sw-help-center__row-token">{token}</code>
                     <button
                       type="button"
