@@ -243,9 +243,10 @@ test('the pane renders the two pending reference tabs as real disabled buttons f
   const component = await readModule(COMPONENT);
   assert.ok(component.includes('taskPanePendingEntries,'), 'the pane imports the pending helper');
   assert.ok(component.includes('const pendingEntries = taskPanePendingEntries(simplified);'));
-  const pendingAt = component.indexOf('const pendingEntries =');
-  const railAt = component.indexOf('const railEntries =');
-  assert.ok(pendingAt > 0 && railAt > pendingAt, 'pending rows derive before the real rail mapping');
+  assert.ok(
+    component.includes('const railEntries = taskPaneVisibleEntryIds(tabs.orderIds, tabs.hiddenIds, simplified)'),
+    'the real rail keeps its existing derivation',
+  );
   const pendingMapAt = component.indexOf('{pendingEntries.map(');
   const railMapAt = component.indexOf('{railEntries.map(');
   assert.ok(pendingMapAt > 0 && railMapAt > pendingMapAt, 'pending buttons render before the real entries');
