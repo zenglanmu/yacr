@@ -404,7 +404,15 @@ test('absent, throwing or getter-throwing host storage falls back safely and kee
     assert.doesNotThrow(() => setRibbonFloatLock(true));
     assert.equal(ribbonFloatSnapshot().locked, true);
     assert.doesNotThrow(() => setRibbonFloatPosition(7, 8));
-    assert.equal(ribbonFloatSnapshot().position.y, 8);
+    assert.deepEqual(
+      ribbonFloatSnapshot().position,
+      { x: 24, y: 120 },
+      'a locked band ignores position writes even when storage throws',
+    );
+    assert.doesNotThrow(() => setRibbonFloatLock(false));
+    assert.equal(ribbonFloatSnapshot().locked, false);
+    assert.doesNotThrow(() => setRibbonFloatPosition(7, 8));
+    assert.deepEqual(ribbonFloatSnapshot().position, { x: 7, y: 8 });
     assert.doesNotThrow(() => resetRibbonFloat());
     assert.deepEqual(ribbonFloatSnapshot(), DEFAULT);
   });
