@@ -1,10 +1,11 @@
-// Quick Access Toolbar placement contract (round 68).
+// Quick Access Toolbar placement contract (rounds 68/69).
 //
 // The official Quick Access Tools option moves the one QAT strip between the
-// title/menu row and the mechanical CommandManager. The store is session-only
-// presentation state; its pure rules are imported directly, while the
-// component wiring is pinned as source contracts because the Node test runner
-// has no JSX loader.
+// title/menu row and the mechanical CommandManager. The placement is
+// presentation state persisted across restarts under one versioned key owned
+// by the store (storage-level details live in `qat-location-persist.test.ts`);
+// its pure rules are imported directly, while the component wiring is pinned
+// as source contracts because the Node test runner has no JSX loader.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -15,6 +16,7 @@ import {
   qatShownInTitleBar,
   resetQatLocation,
   setQatLocation,
+  setQatLocationStorageForTests,
   subscribeQatLocation,
 } from '../src/domains/ui/qat-location-store.ts';
 
@@ -29,6 +31,12 @@ const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
 function between(source, start, end) {
@@ -50,10 +58,15 @@ function placement(overrides = {}) {
   };
 }
 
-beforeEach(() => resetQatLocation());
-afterEach(() => resetQatLocation());
+beforeEach(() => {
+  setQatLocationStorageForTests(null);
+  resetQatLocation();
+});
+afterEach(() => {
+  setQatLocationStorageForTests(null);
+});
 
-test('the store defaults to the menu bar and publishes immutable session changes', () => {
+test('the store defaults to the menu bar and publishes immutable changes', () => {
   const initial = qatLocationSnapshot();
   assert.equal(initial.location, 'menuBar', 'the existing title-row placement is the default');
   assert.equal(Object.isFrozen(initial), true);
@@ -258,9 +271,8 @@ test('the Toolbars reset restores the placement to the menu-bar default', async 
   assert.ok(resetBody.includes('if (!shell.toolbarVisible) shell.runCommand(QAT_SHOW_COMMAND);'));
 });
 
-test('the placement adds no command, IPC, storage or new window listener', async () => {
+test('the placement adds no command, IPC or new window listener; only the store owns its one key', async () => {
   const files = [
-    ['store', await readModule(STORE)],
     ['qat', await readModule(QAT)],
     ['titlebar', await readModule(TITLEBAR)],
     ['band', await readModule(BAND)],
@@ -271,9 +283,22 @@ test('the placement adds no command, IPC, storage or new window listener', async
       assert.equal(source.includes(token), false, `${label} must not add ${token}`);
     }
   }
-  const store = await readModule(STORE);
+  const store = stripComments(await readModule(STORE));
+  for (const token of ['invoke(', 'queueCadCommand', 'sessionStorage', 'indexedDB', 'cad_command', 'fetch(', '@tauri-apps']) {
+    assert.equal(store.includes(token), false, `the store must not add ${token}`);
+  }
   for (const token of ["from 'react'", 'document.', 'window.', 'addEventListener', 'runCommand']) {
     assert.equal(store.includes(token), false, `the store must not use ${token}`);
+  }
+  assert.equal(
+    store.split('localStorage').length - 1,
+    1,
+    'the store reads the host localStorage getter exactly once (the guarded fallback)',
+  );
+  assert.equal(store.split('yacr.mechanical.qatLocation').length - 1, 1, 'the store names exactly one key');
+  assert.equal(store.includes('QAT_LOCATION_STORAGE_VERSION = 1'), true);
+  for (const access of ['storage.getItem(', 'storage.setItem(', 'storage.removeItem(']) {
+    assert.equal(store.split(access).length - 1, 1, `the store has one ${access.trim()} call site`);
   }
   assert.equal((await readModule(QAT)).includes('addEventListener'), false, 'the QAT component adds no listener');
   assert.equal((await readModule(TITLEBAR)).includes('addEventListener'), false, 'TitleBar adds no listener');
