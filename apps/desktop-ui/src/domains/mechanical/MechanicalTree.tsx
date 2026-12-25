@@ -28,6 +28,7 @@ import { treeRowToneClass } from './tree-row-tone.ts';
 import type { ContextMenuItem } from '../../commands/context-menu.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feature-menu.ts';
+import { buildRowContextMenu, rowContextMenuCommand } from './row-context-menu.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
 import { FeatureContextToolbar } from './FeatureContextToolbar.tsx';
 import { FeatureDeleteConfirmDialog } from './FeatureDeleteConfirmDialog.tsx';
@@ -142,7 +143,7 @@ export function MechanicalTreeBody() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [state, setState] = useState<TreeState>({ phase: 'ready', tree: null, reason: '' });
   const [localSelectedKey, setLocalSelectedKey] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ row: MechanicalRow; x: number; y: number; rowMenu?: boolean } | null>(null);
   const [barMenu, setBarMenu] = useState<{ x: number; y: number } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<FeatureDeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -154,6 +155,7 @@ export function MechanicalTreeBody() {
   const deleteBusyRef = useRef(false);
   const rollbackDragRef = useRef<RollbackDrag | null>(null);
   const treeListRef = useRef<HTMLUListElement | null>(null);
+  const rowMenuRequestRef = useRef(0);
 
   useEffect(() => {
     const sameDocument = labelRef.current === documentLabel;
@@ -188,6 +190,11 @@ export function MechanicalTreeBody() {
     setLocalSelectedKey(null);
     setPendingDelete(null);
     setDeleteError('');
+    // A pending row-menu selection belongs to the previous document; drop it
+    // and any open shortcut menu with the document switch.
+    rowMenuRequestRef.current += 1;
+    setMenu(null);
+    setBarMenu(null);
   }, [documentLabel]);
 
   const selection = shell.status?.selection;
@@ -272,16 +279,18 @@ export function MechanicalTreeBody() {
     if (typeof key === 'string' && key !== '') setLocalSelectedKey(key);
   };
 
-  const selectRow = async (ids: readonly number[]) => {
-    if (ids.length === 0) return;
+  const selectRow = async (ids: readonly number[]): Promise<boolean> => {
+    if (ids.length === 0) return false;
     setSelectError('');
     try {
       const answer = await invoke('cad_select_entities', { entityIds: [...ids] });
       if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
         throw new Error(t('mechanical.tree.select_failed'));
       }
+      return true;
     } catch (reason: unknown) {
       setSelectError(reason instanceof Error ? reason.message : String(reason));
+      return false;
     }
   };
 
@@ -351,6 +360,42 @@ export function MechanicalTreeBody() {
     } catch (reason: unknown) {
       setEditError(reason instanceof Error ? reason.message : String(reason));
     }
+  };
+
+  const closeRowMenu = () => {
+    // Invalidate any in-flight selection request before closing: a late answer
+    // must not reopen a menu the user already dismissed.
+    rowMenuRequestRef.current += 1;
+    setMenu(null);
+  };
+
+  const openRowMenu = async (row: MechanicalRow, x: number, y: number) => {
+    rowMenuRequestRef.current += 1;
+    const request = rowMenuRequestRef.current;
+    const document = documentLabel;
+    // Close the feature/rollback menus at once: only one shortcut menu may be
+    // live, and a stale one must not sit over the row while selection runs.
+    setMenu(null);
+    setBarMenu(null);
+    if (!await selectRow([row.id])) return;
+    if (rowMenuRequestRef.current !== request) return;
+    if (document === null || labelRef.current !== document) return;
+    setMenu({ row, x, y, rowMenu: true });
+  };
+
+  const runRowMenu = (item: ContextMenuItem) => {
+    const target = menu;
+    closeRowMenu();
+    if (target === null || target.rowMenu !== true) return;
+    const command = rowContextMenuCommand(item.id, target.row, shell.canCommand);
+    if (command === null) return;
+    shell.runCommand(command);
+  };
+
+  const rowContextMenu = (event: React.MouseEvent<HTMLLIElement>, row: MechanicalRow) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void openRowMenu(row, event.clientX, event.clientY);
   };
 
   const runFeatureToolbarItem = async (item: ContextMenuItem, row: MechanicalRow) => {
@@ -641,6 +686,7 @@ export function MechanicalTreeBody() {
               role="button"
               tabIndex={0}
               onClick={() => void selectRow([row.id])}
+              onContextMenu={event => rowContextMenu(event, row)}
               onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
@@ -839,6 +885,7 @@ export function MechanicalTreeBody() {
                 tabIndex={0}
                 title={statusKey === null ? row.status : t(statusKey)}
                 onClick={() => void selectRow([row.id])}
+                onContextMenu={event => rowContextMenu(event, row)}
                 onKeyDown={event => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -872,12 +919,21 @@ export function MechanicalTreeBody() {
         />
       ) : null}
       {menu !== null ? (
-        <ContextMenu
-          menu={buildFeatureMenu(menu.row)}
-          anchor={{ x: menu.x, y: menu.y }}
-          onRun={item => { void runFeatureMenu(item); }}
-          onDismiss={() => setMenu(null)}
-        />
+        menu.rowMenu === true ? (
+          <ContextMenu
+            menu={buildRowContextMenu(menu.row, shell.canCommand) ?? { sections: [] }}
+            anchor={{ x: menu.x, y: menu.y }}
+            onRun={item => { runRowMenu(item); }}
+            onDismiss={closeRowMenu}
+          />
+        ) : (
+          <ContextMenu
+            menu={buildFeatureMenu(menu.row)}
+            anchor={{ x: menu.x, y: menu.y }}
+            onRun={item => { void runFeatureMenu(item); }}
+            onDismiss={() => setMenu(null)}
+          />
+        )
       ) : null}
       {selectedFeatureRow !== null && selectedKey !== null ? (
         <FeatureContextToolbar
