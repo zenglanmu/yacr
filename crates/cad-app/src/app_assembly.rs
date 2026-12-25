@@ -8,7 +8,7 @@
 use crate::assembly::{has_mate, AssemblyMate, AssemblyMateSpec};
 use crate::*;
 use cad_domain::assembly::MateKind;
-use cad_domain::{SelectionRef, SemanticGeometry, SpaceId};
+use cad_domain::{Point3, SelectionRef, SemanticGeometry, SpaceId, Transform3};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
 impl Application {
@@ -72,6 +72,222 @@ impl Application {
             },
         };
         self.insert_block(session, &inner)
+    }
+
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: insert linear copies of
+    /// every selected model-space `INSERT` component.
+    ///
+    /// `count` is the total instance count including the retained source
+    /// (`2..=64`); copy `i` (`1..count`) gets
+    /// `source.transform * translation(i * offset)`. Every copy is a fresh
+    /// model-space entity with the source's layer, block definition and
+    /// attribute values, appended after the current model-space draw order.
+    /// The source rows are retained; all copies commit in one transaction /
+    /// one undo step. A selection containing anything but top-level model-space
+    /// INSERTs, an out-of-range count, a non-finite/zero offset, or a produced
+    /// count above [`crate::app_drawing::MAX_ARRAY_ENTITIES`] refuses the whole
+    /// command before any write.
+    pub(crate) fn component_pattern(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::ComponentPattern(input) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "componentpattern.payload: COMPONENTPATTERN needs a ComponentPatternInput \
+                 { count, offset } payload"
+                    .into(),
+            ));
+        };
+        if !(2..=64).contains(&input.count) {
+            return Err(CadError::InvalidInput(format!(
+                "componentpattern.count: COMPONENTPATTERN count must be an integer 2..=64, got {}",
+                input.count
+            )));
+        }
+        let offset = input.offset;
+        if !offset.x.is_finite() || !offset.y.is_finite() || !offset.z.is_finite() {
+            return Err(CadError::InvalidInput(
+                "componentpattern.offset: the COMPONENTPATTERN offset must be finite".into(),
+            ));
+        }
+        if offset.x == 0.0 && offset.y == 0.0 && offset.z == 0.0 {
+            return Err(CadError::InvalidInput(
+                "componentpattern.offset: the COMPONENTPATTERN offset vector must be non-zero"
+                    .into(),
+            ));
+        }
+        let refs = session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "componentpattern.selection: COMPONENTPATTERN needs at least one selected \
+                 model-space INSERT component"
+                    .into(),
+            ));
+        }
+        let document_id = command.document;
+        let document = self
+            .workspace
+            .documents
+            .get(&document_id)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        let mut sources: Vec<cad_db::DbEntity> = Vec::new();
+        for reference in &refs {
+            if reference.document != document_id {
+                return Err(CadError::InvalidInput(
+                    "componentpattern.not_component: a pattern target belongs to another \
+                     document"
+                        .into(),
+                ));
+            }
+            if reference.sub_element.is_some() || !reference.instance.0.is_empty() {
+                return Err(CadError::InvalidInput(
+                    "componentpattern.not_component: select whole model-space INSERT components \
+                     only (no sub-element or block-instance member)"
+                        .into(),
+                ));
+            }
+            if sources.iter().any(|source| source.id == reference.entity) {
+                continue;
+            }
+            let entity = document.drawing.entity(reference.entity).ok_or_else(|| {
+                CadError::InvalidInput(format!(
+                    "componentpattern.not_component: entity {} does not exist",
+                    reference.entity.0
+                ))
+            })?;
+            if entity.space != SpaceId::Model
+                || !matches!(entity.geometry, SemanticGeometry::Insert { .. })
+            {
+                return Err(CadError::InvalidInput(
+                    "componentpattern.not_component: select model-space INSERT components only"
+                        .into(),
+                ));
+            }
+            sources.push(entity.clone());
+        }
+
+        let copies_per_source = input.count - 1;
+        let produced = copies_per_source.saturating_mul(sources.len());
+        if produced > crate::app_drawing::MAX_ARRAY_ENTITIES {
+            return Err(CadError::InvalidInput(format!(
+                "componentpattern.cap: COMPONENTPATTERN would produce {produced} copies; the cap \
+                 is {}",
+                crate::app_drawing::MAX_ARRAY_ENTITIES
+            )));
+        }
+
+        let mut candidate = document.drawing.as_ref().clone();
+        let base_order = candidate
+            .model_space()
+            .iter()
+            .map(|entity| entity.draw_order)
+            .max()
+            .map(|max| max.saturating_add(1))
+            .unwrap_or(0);
+        let mut copies: Vec<(EntityId, cad_db::DbEntity)> = Vec::with_capacity(produced);
+        let mut index = 0usize;
+        for step in 1..input.count {
+            let step_value = step as f64;
+            let delta = Point3 {
+                x: offset.x * step_value,
+                y: offset.y * step_value,
+                z: offset.z * step_value,
+            };
+            if !delta.x.is_finite() || !delta.y.is_finite() || !delta.z.is_finite() {
+                return Err(CadError::InvalidInput(format!(
+                    "componentpattern.offset: offset step {step} is not finite"
+                )));
+            }
+            let translation = Transform3::translation(delta);
+            for source in &sources {
+                let SemanticGeometry::Insert {
+                    block,
+                    transform,
+                    attributes,
+                } = &source.geometry
+                else {
+                    return Err(CadError::Invariant(
+                        "componentpattern: validated source is not an INSERT".into(),
+                    ));
+                };
+                // Declared rule: the source placement composes with the step
+                // translation on its right (`source.transform * T(step * offset)`).
+                let placed = transform.matrix_mul(&translation);
+                if !placed
+                    .matrix
+                    .iter()
+                    .flatten()
+                    .all(|value| value.is_finite())
+                {
+                    return Err(CadError::InvalidInput(format!(
+                        "componentpattern.transform: the pattern placement for entity {} is not \
+                         finite",
+                        source.id.0
+                    )));
+                }
+                let new_id = candidate.allocate_entity_id();
+                let copy = cad_db::DbEntity {
+                    object: cad_db::DbObject {
+                        id: ObjectId(new_id.0),
+                        type_key: source.object.type_key.clone(),
+                        revision: Revision(0),
+                        source_handle: None,
+                    },
+                    id: new_id,
+                    layer: source.layer,
+                    space: source.space.clone(),
+                    geometry: SemanticGeometry::Insert {
+                        block: *block,
+                        transform: placed,
+                        attributes: attributes.clone(),
+                    },
+                    draw_order: base_order + index as i64,
+                };
+                copies.push((new_id, copy));
+                index += 1;
+            }
+        }
+
+        let label = "component pattern";
+        let transaction = crate::app_drawing::next_transaction_id();
+        let change_set = {
+            let mut staged = candidate.begin_drawing_transaction(label, transaction)?;
+            for (_, copy) in &copies {
+                staged.insert_entity(copy.clone())?;
+            }
+            staged.commit()?
+        };
+        let patches = copies
+            .iter()
+            .map(|(id, copy)| drawing_patch(*id, None, Some(copy.clone())))
+            .collect();
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord::entity_only(change_set.transaction, label, patches),
+        )?;
+
+        Ok(CommandOutcome {
+            objects: copies.iter().map(|(id, _)| ObjectId(id.0)).collect(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "componentpattern.applied".into(),
+                message: format!(
+                    "COMPONENTPATTERN LINEAR: {} source(s) retained; {} copies placed at offset \
+                     ({}, {}, {}) x i, i = 1..{}",
+                    sources.len(),
+                    copies.len(),
+                    offset.x,
+                    offset.y,
+                    offset.z,
+                    copies_per_source
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
     }
 
     pub(crate) fn apply_mate(

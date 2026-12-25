@@ -103,13 +103,10 @@ pub enum CommandId {
     Switch2d3d,
     StandardView,
     /// `cad_set_view`: one absolute camera pose or a host-fitted preset.
-    /// Not a router selector (there is no `SETVIEW` text command): the typed
-    /// `cad_set_view` channel is its only entry, because a camera pose cannot be
-    /// carried by the name-only `cad_command` funnel. View-only.
+    /// Not a router selector (no `SETVIEW` text command): the typed channel is the only entry; view-only.
     SetView,
     /// `PLAN`: display the top/plan 2D view — the same observation as [`crate::StandardView::Top`], recording one `ZOOM PREVIOUS` step when it leaves a
-    /// 3D view and doing nothing while already 2D. AutoCAD's UCS/World/Current choices are **NOT IMPLEMENTED** (this build has no UCS model); any
-    /// payload is refused. View-only, so Viewer mode allows it.
+    /// 3D view and doing nothing while already 2D. AutoCAD's UCS/World/Current choices are **NOT IMPLEMENTED** (no UCS model); any payload is refused. View-only.
     PlanView,
     Orbit,
     SwitchProjection,
@@ -558,6 +555,8 @@ pub enum CommandId {
     /// `INSERT` to the named block, preserving each transform and attribute set.
     /// One transaction / one undo step; see `crate::app_assembly::replace_component`.
     ReplaceComponent,
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` (Work-only): linear copies of the selected model-space INSERT components.
+    ComponentPattern,
     /// `MATE` (Work-only): one assembly mate between two component INSERTs.
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.

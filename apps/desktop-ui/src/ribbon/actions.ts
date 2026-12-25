@@ -195,6 +195,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   replaceComponent: 'replaceComponent',
   /**
+   * Opens the mechanical Assembly Linear Component Pattern tray panel.
+   * Chrome-local like the slot panel: the panel owns count/offset and sends
+   * `COMPONENTPATTERN LINEAR …`, so the ribbon row must not fire a value-less
+   * command.
+   */
+  componentPattern: 'componentPattern',
+  /**
    * Opens the mechanical Sketch Slot tray panel. Chrome-local like the mates
    * list: the panel owns the five typed values and sends `SLOT …`, so the ribbon
    * must not fire a value-less command.

@@ -129,8 +129,8 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
-  assert.equal(expected.length, 156, 'the real catalog stays at 156 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 156, 'the exported catalog keeps all 156 rows');
+  assert.equal(expected.length, 157, 'the real catalog stays at 157 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 157, 'the exported catalog keeps all 157 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,
@@ -364,7 +364,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
   assert.equal(explicit.length, 33, '33 first rows carry their own hintKey');
-  assert.equal(candidates.length, 123, '123 first rows without a hintKey yield a naming candidate');
+  assert.equal(candidates.length, 124, '124 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 9, 'the catalog actually carries nine of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
@@ -422,10 +422,10 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
     ).length,
-    114,
-    '114 naming candidates are absent from the catalog and stay hidden',
+    115,
+    '115 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 156, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 157, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);

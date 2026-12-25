@@ -10656,5 +10656,14 @@
   "concept.model_info.components.unavailable": "Component definitions are unavailable right now.",
   "concept.model_info.components.read_only": "Read-only list from the current document.",
   "concept.model_info.components.purge": "Purge Unused",
-  "concept.model_info.components.purge_hint": "Open the Purge dialog to review and clear unused items."
+  "concept.model_info.components.purge_hint": "Open the Purge dialog to review and clear unused items.",
+  "draw.kind.componentpattern": "Linear Component Pattern",
+  "assembly.panel.pattern": "Linear Component Pattern",
+  "componentpattern.hint": "Select model-space INSERT components, then set the total instance count and the step offset (dx, dy, dz). The original components stay.",
+  "componentpattern.invalid": "Select at least one component and check the count (2-64) and a non-zero finite offset.",
+  "componentpattern.apply": "Create pattern",
+  "componentpattern.count": "Instances (including source)",
+  "componentpattern.dx": "Offset X",
+  "componentpattern.dy": "Offset Y",
+  "componentpattern.dz": "Offset Z"
 }

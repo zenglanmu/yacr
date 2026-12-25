@@ -8,6 +8,7 @@ use super::xplode::XPlodeSettings;
 use crate::grips::GripId;
 
 mod arch;
+mod component_pattern;
 mod dash_layer;
 mod datum_axis;
 mod datum_plane;
@@ -36,6 +37,7 @@ mod xclip;
 mod xref_runtime;
 
 pub use arch::*;
+pub use component_pattern::*;
 pub use dash_layer::*;
 pub use datum_axis::*;
 pub use datum_plane::*;

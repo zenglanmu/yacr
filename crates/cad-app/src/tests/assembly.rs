@@ -343,3 +343,311 @@ fn undo_restores_both_original_block_ids() {
     assert_eq!(insert_parts(&app, 2).0, BlockId(10));
     assert_eq!(undo_depth(&app), 0);
 }
+
+fn component_pattern(
+    app: &mut Application,
+    session: &mut SessionState,
+    count: usize,
+    offset: Point3,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        command(
+            CommandId::ComponentPattern,
+            CommandPayload::ComponentPattern(ComponentPatternInput { count, offset }),
+        ),
+    )
+}
+
+fn assert_pattern_refused(
+    app: &mut Application,
+    session: &mut SessionState,
+    count: usize,
+    offset: Point3,
+    code: &str,
+) {
+    let before = revision(app);
+    let depth = undo_depth(app);
+    let text = component_pattern(app, session, count, offset)
+        .expect_err("must be refused")
+        .to_string();
+    assert!(text.contains(code), "expected {code}, got {text}");
+    assert_eq!(
+        revision(app),
+        before,
+        "a refusal must not bump the revision"
+    );
+    assert_eq!(undo_depth(app), depth, "a refusal must not record undo");
+}
+
+#[test]
+fn component_pattern_linear_copies_are_fresh_ids_with_the_source_placement_composed() {
+    let (mut app, mut session) = assembly_app();
+    select(&mut session, &[1]);
+    let source_before = insert_parts(&app, 1);
+    let before_rev = revision(&app);
+    let outcome = component_pattern(
+        &mut app,
+        &mut session,
+        3,
+        Point3 {
+            x: 10.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    )
+    .expect("the linear pattern commits");
+
+    assert_eq!(outcome.objects.len(), 2, "count 3 means two copies");
+    assert_eq!(revision(&app).0, before_rev.0 + 1, "one revision bump");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert_eq!(
+        insert_parts(&app, 1),
+        source_before,
+        "the source is untouched"
+    );
+    assert_eq!(outcome.changes.expect("a change set").changes.len(), 2);
+
+    let (block, transform) = {
+        let entity = app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity(EntityId(outcome.objects[0].0))
+            .expect("the first copy");
+        let SemanticGeometry::Insert {
+            block, transform, ..
+        } = &entity.geometry
+        else {
+            panic!("a component pattern copy must be an INSERT");
+        };
+        (*block, *transform)
+    };
+    let expected_first = source_before.1.matrix_mul(&Transform3::translation(Point3 {
+        x: 10.0,
+        y: 0.0,
+        z: 0.0,
+    }));
+    let expected_second = source_before.1.matrix_mul(&Transform3::translation(Point3 {
+        x: 20.0,
+        y: 0.0,
+        z: 0.0,
+    }));
+    assert_eq!(block, BlockId(10));
+    assert_eq!(transform, expected_first);
+    let (block_second, transform_second, attrs_second) = insert_parts(&app, outcome.objects[1].0);
+    assert_eq!(block_second, BlockId(10));
+    assert_eq!(transform_second, expected_second);
+    assert_eq!(attrs_second, source_before.2);
+    let (_, _, attrs_first) = insert_parts(&app, outcome.objects[0].0);
+    assert_eq!(attrs_first, source_before.2, "the attributes are copied");
+
+    // The copies append after every existing model-space row, in step then
+    // selection order, and keep the source layer/space.
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    for (index, object) in outcome.objects.iter().enumerate() {
+        let copy = drawing.entity(EntityId(object.0)).expect("the copy");
+        assert_eq!(copy.layer, LayerId(0));
+        assert_eq!(copy.space, SpaceId::Model);
+        assert_eq!(copy.draw_order, 4 + index as i64);
+    }
+
+    undo(&mut app, &mut session);
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    for object in &outcome.objects {
+        assert!(drawing.entity(EntityId(object.0)).is_none());
+    }
+    assert_eq!(insert_parts(&app, 1), source_before);
+    assert_eq!(undo_depth(&app), 0);
+}
+
+#[test]
+fn component_pattern_linear_copies_every_selected_insert_and_keeps_attributes() {
+    let (mut app, mut session) = assembly_app();
+    select(&mut session, &[1, 2, 1]);
+    let outcome = component_pattern(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 0.0,
+            y: 5.0,
+            z: 2.0,
+        },
+    )
+    .expect("the linear pattern commits");
+    // Duplicate refs collapse to two sources; count 2 produces one copy each.
+    assert_eq!(outcome.objects.len(), 2);
+    let (_, _, attrs_one) = insert_parts(&app, outcome.objects[0].0);
+    let (_, _, attrs_two) = insert_parts(&app, outcome.objects[1].0);
+    assert_eq!(attrs_one[0].value, "A");
+    assert_eq!(attrs_two[0].value, "B");
+
+    // Source 2 is scaled by 2, so `source.transform * T(0,5,2)` moves its
+    // translation column by the scaled offset (0,10,4).
+    let (_, transform_two, _) = insert_parts(&app, outcome.objects[1].0);
+    let expected = Transform3::scale(2.0).matrix_mul(&Transform3::translation(Point3 {
+        x: 0.0,
+        y: 5.0,
+        z: 2.0,
+    }));
+    assert_eq!(transform_two, expected);
+    assert_eq!(
+        insert_parts(&app, 1).1,
+        Transform3::translation(point(1.0, 2.0))
+    );
+    assert_eq!(insert_parts(&app, 2).1, Transform3::scale(2.0));
+}
+
+#[test]
+fn component_pattern_refuses_bad_counts_offsets_and_non_component_selections() {
+    let (mut app, mut session) = assembly_app();
+    select(&mut session, &[1]);
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        1,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.count",
+    );
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        65,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.count",
+    );
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        3,
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.offset",
+    );
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        3,
+        Point3 {
+            x: f64::NAN,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.offset",
+    );
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        3,
+        Point3 {
+            x: 0.0,
+            y: f64::INFINITY,
+            z: 0.0,
+        },
+        "componentpattern.offset",
+    );
+
+    session.selection = SelectionSet::default();
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.selection",
+    );
+
+    // A model-space LINE is not a component.
+    select(&mut session, &[3]);
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.not_component",
+    );
+    // An INSERT outside model space is not a top-level component.
+    select(&mut session, &[4]);
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.not_component",
+    );
+    // One invalid member refuses the whole mixed selection before any write.
+    select(&mut session, &[1, 3]);
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.not_component",
+    );
+    // A sub-element reference is refused rather than treated as a whole INSERT.
+    let mut with_sub = ref_of(1);
+    with_sub.sub_element = Some(SubElementId {
+        source_key: "face:0".into(),
+        topology_revision: Revision(0),
+    });
+    session.selection = SelectionSet::from_refs([with_sub]);
+    assert_pattern_refused(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        "componentpattern.not_component",
+    );
+}
+
+#[test]
+fn component_pattern_is_refused_in_viewer_mode_without_change() {
+    let (mut app, mut session) = assembly_app();
+    select(&mut session, &[1]);
+    session.switch_mode(AppMode::Viewer).unwrap();
+    let before = revision(&app);
+    let depth = undo_depth(&app);
+    let error = component_pattern(
+        &mut app,
+        &mut session,
+        2,
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(error, CadError::PermissionDenied), "{error}");
+    assert_eq!(revision(&app), before);
+    assert_eq!(undo_depth(&app), depth);
+}

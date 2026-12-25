@@ -8,6 +8,7 @@ import { MechanicalTreeBody } from '../mechanical/MechanicalTree.tsx';
 import { MechanicalPropertyManager } from '../mechanical/MechanicalPropertyManager.tsx';
 import { AssemblyMatesBody } from '../assembly/MateList.tsx';
 import { ReplaceComponentPanel } from '../assembly/ReplaceComponentPanel.tsx';
+import { ComponentPatternPanel } from '../mechanical/ComponentPatternPanel.tsx';
 import { ConfigurationManagerBody } from '../mechanical/ConfigurationManager.tsx';
 import { MechanicalDisplayManager } from '../mechanical/MechanicalDisplayManager.tsx';
 import { SketchSlotPanel } from '../mechanical/SketchSlotPanel.tsx';
@@ -61,6 +62,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'mechanicalDisplay': return <MechanicalDisplayManager />;
     case 'assemblyMates': return <AssemblyMatesBody />;
     case 'assemblyReplace': return <ReplaceComponentPanel />;
+    case 'componentPattern': return <ComponentPatternPanel />;
     case 'configurations': return <ConfigurationManagerBody />;
     case 'sketchSlot': return <SketchSlotPanel />;
     case 'transform3d': return <Transform3DPanel />;

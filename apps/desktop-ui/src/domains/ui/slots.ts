@@ -104,6 +104,7 @@ export type TrayPanelKind =
   | 'mechanicalDisplay'
   | 'assemblyMates'
   | 'assemblyReplace'
+  | 'componentPattern'
   | 'configurations'
   | 'sketchSlot'
   | 'transform3d'

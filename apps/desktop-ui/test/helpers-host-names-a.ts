@@ -137,6 +137,9 @@ export const HOST_NAMES_HEAD: string[] = [
   'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT', 'BIMEXPORT', 'BIMTABLE',
   // SLOT (2026-12-14): the mechanical sketch slot's typed five-value line.
   'SLOT',
+  // COMPONENTPATTERN (2026-12-25): the assembly linear component pattern's
+  // typed `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
+  'COMPONENTPATTERN',
   // BLOCK (2026-11-01): the block **definition** command. It starts from the
   // current selection (the host begins it only with a non-empty selection), takes
   // one base-point pick, then the new block name on the same terminal text step

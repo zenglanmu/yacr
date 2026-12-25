@@ -848,4 +848,22 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // creation form of the Field dialog command. Appended last so no shipped row
   // moves; the host owns every semantic refusal.
   ...FIELD_ARGUMENT_COMMANDS,
+  /**
+   * `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear copies of the
+   * selected model-space INSERT components. `count` is the total instance count
+   * including the retained source (`2..=64`); the offset vector must be finite
+   * and non-zero. The host owns the selection/INSERT/transaction refusals.
+   * Appended last so no shipped row moves.
+   */
+  COMPONENTPATTERN: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length !== 5 || parts[0].toUpperCase() !== 'LINEAR') return false;
+      if (!/^[0-9]+$/.test(parts[1])) return false;
+      const count = Number(parts[1]);
+      if (!Number.isSafeInteger(count) || count < 2 || count > 64) return false;
+      if (!parts.slice(2).every(isSignedDecimal)) return false;
+      return parts.slice(2).some(part => Number(part) !== 0);
+    },
+  }),
 });

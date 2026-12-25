@@ -197,4 +197,8 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // dispatched by the BIM Schedules tray panel. Appended last so no shipped row
   // moves.
   { id: 'BIMTABLE', labelKey: 'draw.kind.bimtable', icon: 'table', group: 'annotate' },
+  // The mechanical Assembly linear component pattern (`COMPONENTPATTERN LINEAR
+  // <count> <dx> <dy> <dz>`), dispatched by the Component Pattern tray panel.
+  // Appended last so no shipped row moves.
+  { id: 'COMPONENTPATTERN', labelKey: 'draw.kind.componentpattern', icon: 'arrayrect', group: 'modify' },
 ]);

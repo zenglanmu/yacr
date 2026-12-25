@@ -1,12 +1,77 @@
 //! Typed `INSERTCOMPONENT`, `REPLACECOMPONENT` and `MATE` command-line forms.
 
 use cad_app::{
-    AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload, ReplaceComponentInput,
+    AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload, ComponentPatternInput,
+    ReplaceComponentInput,
 };
 use cad_domain::assembly::MateKind;
 use cad_domain::Point3;
 
+/// Parse one `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
+///
+/// `count` is a total instance count (`2..=64`), `dx`/`dy`/`dz` are finite
+/// decimals and the offset vector must be non-zero. The command layer owns the
+/// selection and transaction rules.
+pub(super) fn parse_componentpattern_argument(
+    argument: &str,
+) -> Result<ComponentPatternInput, &'static str> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() != 5 || !parts[0].eq_ignore_ascii_case("LINEAR") {
+        return Err(
+            "componentpattern.argument: COMPONENTPATTERN takes LINEAR <count> <dx> <dy> <dz>",
+        );
+    }
+    if parts[1].is_empty() || !parts[1].bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("componentpattern.count: count must be an integer 2..=64");
+    }
+    let count: usize = parts[1]
+        .parse()
+        .map_err(|_| "componentpattern.count: count must be an integer 2..=64")?;
+    if !(2..=64).contains(&count) {
+        return Err("componentpattern.count: count must be an integer 2..=64");
+    }
+    let mut values = [0.0_f64; 3];
+    for (slot, token) in values.iter_mut().zip(&parts[2..]) {
+        let value = token
+            .parse::<f64>()
+            .map_err(|_| "componentpattern.offset: dx, dy and dz must be finite numbers")?;
+        if !value.is_finite() {
+            return Err("componentpattern.offset: dx, dy and dz must be finite numbers");
+        }
+        *slot = value;
+    }
+    if values.iter().all(|value| *value == 0.0) {
+        return Err("componentpattern.offset: the offset vector must be non-zero");
+    }
+    Ok(ComponentPatternInput {
+        count,
+        offset: Point3 {
+            x: values[0],
+            y: values[1],
+            z: values[2],
+        },
+    })
+}
+
 impl super::CadSession {
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear copies of the
+    /// selected model-space INSERT components.
+    pub(super) fn componentpattern_argument(
+        &self,
+        argument: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let input = match parse_componentpattern_argument(argument) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(format!("{reason}; got {text}")),
+        };
+        self.dispatch_typed_argument(
+            "COMPONENTPATTERN",
+            CommandId::ComponentPattern,
+            CommandPayload::ComponentPattern(input),
+        )
+    }
+
     /// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
     ///
     /// The whole trimmed tail is the block name (spaces included); the host

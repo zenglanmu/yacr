@@ -268,6 +268,9 @@ impl CadSession {
             super::super::commands::REPLACECOMPONENT_SELECTOR => {
                 self.replacecomponent_argument(argument, text)
             }
+            super::super::commands::COMPONENTPATTERN_SELECTOR => {
+                self.componentpattern_argument(argument, text)
+            }
             super::super::commands::MATE_SELECTOR => self.mate_argument(argument, text),
             super::super::commands::DATUMPLANE_SELECTOR => self.datumplane_argument(argument, text),
             super::super::commands::DATUMAXIS_SELECTOR => self.datumaxis_argument(argument, text),

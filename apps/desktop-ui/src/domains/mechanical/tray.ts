@@ -49,4 +49,5 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // with their own panels; append last so no shipped tray row moves.
   { id: 'feature.ops', titleKey: 'feature.panel.ops', kind: 'featureOps' },
   { id: 'drawing.tables', titleKey: 'drawing.panel.tables', kind: 'drawingTables' },
+  { id: 'assembly.pattern', titleKey: 'assembly.panel.pattern', kind: 'componentPattern' },
 ]);

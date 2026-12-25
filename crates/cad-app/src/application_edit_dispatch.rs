@@ -123,6 +123,7 @@ impl Application {
             | CommandId::MakeUnique
             | CommandId::InsertComponent
             | CommandId::ReplaceComponent
+            | CommandId::ComponentPattern
             | CommandId::Mate
             | CommandId::DelMate
             | CommandId::DatumPlane

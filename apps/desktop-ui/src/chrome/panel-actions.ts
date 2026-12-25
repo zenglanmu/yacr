@@ -82,6 +82,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The assembly "Replace Component" row: show the tray and open the panel that
   // chooses the block; it dispatches the typed `REPLACECOMPONENT <name>`.
   replaceComponent: () => focusTrayPanel('assembly.replace'),
+  // The assembly Linear Component Pattern row: show the tray and open the
+  // panel that owns count/offset; it dispatches the typed `COMPONENTPATTERN` line.
+  componentPattern: () => focusTrayPanel('assembly.pattern'),
   // The mechanical Sketch Slot row: show the tray and open the panel that owns
   // the five typed values; it dispatches the typed `SLOT …` line.
   slot: () => focusTrayPanel('sketch.slot'),

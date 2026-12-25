@@ -10656,5 +10656,14 @@
   "concept.model_info.components.unavailable": "组件定义当前不可用。",
   "concept.model_info.components.read_only": "列表为只读内容，来自当前文档。",
   "concept.model_info.components.purge": "清除未使用项",
-  "concept.model_info.components.purge_hint": "打开清除对话框，查看并清除未使用的项目。"
+  "concept.model_info.components.purge_hint": "打开清除对话框，查看并清除未使用的项目。",
+  "draw.kind.componentpattern": "线性零部件阵列",
+  "assembly.panel.pattern": "线性零部件阵列",
+  "componentpattern.hint": "选择模型空间中的 INSERT 零部件，设置实例总数与步距 (dx, dy, dz)。源零部件保留。",
+  "componentpattern.invalid": "请选择至少一个零部件，并检查实例总数（2-64）与非零有限步距。",
+  "componentpattern.apply": "创建阵列",
+  "componentpattern.count": "实例总数（含源）",
+  "componentpattern.dx": "X 步距",
+  "componentpattern.dy": "Y 步距",
+  "componentpattern.dz": "Z 步距"
 }

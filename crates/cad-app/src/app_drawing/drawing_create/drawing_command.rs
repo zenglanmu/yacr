@@ -37,6 +37,7 @@ impl Application {
             CommandId::MakeUnique => self.make_unique(session, command),
             CommandId::InsertComponent => self.insert_component(session, command),
             CommandId::ReplaceComponent => self.replace_component(session, command),
+            CommandId::ComponentPattern => self.component_pattern(session, command),
             CommandId::Mate => self.apply_mate(session, command),
             CommandId::DelMate => self.delete_mates(session, command),
             CommandId::DatumPlane => self.datum_plane(session, command),

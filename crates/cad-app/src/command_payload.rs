@@ -115,13 +115,9 @@ pub enum CommandPayload {
     },
     /// The full MIRROR option set (`MIRRTEXT` + erase source); the typed `MIRROR TEXT`/`ERASE` lines store these session defaults.
     MirrorOptions(Box<MirrorOptions>),
-    /// Offset a single selected LINE, CIRCLE, ARC or LWPOLYLINE (straight or
-    /// bulged) by the distance and side defined by `side_point` (OFFSET, spec
-    /// F-EDIT). A polyline is offset with miter joins and its vertex
-    /// count/order preserved (see `app_drawing::offset_polyline`); an arc
-    /// segment offsets concentrically with its centre unchanged (see
-    /// `app_drawing::offset_polyline_bulge`). Exactly one source entity is
-    /// required; any other geometry kind is an explicit refusal.
+    /// Offset a single selected LINE/CIRCLE/ARC/LWPOLYLINE (straight or bulged) by the distance and side defined by `side_point` (OFFSET, spec F-EDIT).
+    /// A polyline is offset with miter joins and its vertex count/order preserved (`app_drawing::offset_polyline`); an arc segment offsets concentrically (`app_drawing::offset_polyline_bulge`).
+    /// Exactly one source entity is required; any other geometry kind is an explicit refusal.
     Offset {
         refs: Vec<SelectionRef>,
         side_point: Point3,
@@ -762,6 +758,9 @@ pub enum CommandPayload {
     SketchDimension(crate::SketchDimensionKind, f64),
     InsertComponent(crate::AssemblyInsertComponent),
     ReplaceComponent(crate::ReplaceComponentInput),
+    /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear copies of the
+    /// selected model-space INSERT components (Work-only).
+    ComponentPattern(ComponentPatternInput),
     Mate(crate::AssemblyMateSpec),
     DrawingTitle(crate::DrawingTitleInput),
     FeatureEdit(crate::FeatureEditInput),

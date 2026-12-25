@@ -155,6 +155,7 @@ impl CommandId {
                 | Self::MakeUnique
                 | Self::InsertComponent
                 | Self::ReplaceComponent
+                | Self::ComponentPattern
                 | Self::Mate
                 | Self::DelMate
                 | Self::DatumPlane

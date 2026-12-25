@@ -9,6 +9,8 @@ pub const MATE_SELECTOR: &str = "MATE";
 pub const INSERTCOMPONENT_SELECTOR: &str = "INSERTCOMPONENT";
 /// `REPLACECOMPONENT <name>`: retarget the selected components to one block.
 pub const REPLACECOMPONENT_SELECTOR: &str = "REPLACECOMPONENT";
+/// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>`: linear component copies.
+pub const COMPONENTPATTERN_SELECTOR: &str = "COMPONENTPATTERN";
 /// `DATUMPLANE <X|Y|Z> <offset> [name]`: the typed reference plane.
 pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";
 /// `DATUMAXIS <X|Y|Z> <offset> [name]`: the typed reference axis.
@@ -535,6 +537,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     MATE_SELECTOR,
     INSERTCOMPONENT_SELECTOR,
     REPLACECOMPONENT_SELECTOR,
+    COMPONENTPATTERN_SELECTOR,
     DATUMPLANE_SELECTOR,
     DATUMAXIS_SELECTOR,
     DRAFTCHECK_SELECTOR,
