@@ -445,6 +445,7 @@ impl Application {
                 };
                 let id = candidate.allocate_entity_id();
                 let mut text = label(id, layout_id, position, "A");
+                text.layer = mark_layer;
                 text.draw_order = CUTMARK_LABEL_ORDER + index as i64;
                 entities.push(text);
             }
