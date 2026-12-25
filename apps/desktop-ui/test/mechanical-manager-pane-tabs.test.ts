@@ -1,8 +1,10 @@
-// Manager Pane tab customization (round 27): four real primary manager tabs,
-// a session-only visibility store, the tab's Customize... context menu and the
+// Manager Pane tab customization (rounds 27/28): four real primary manager
+// tabs, a visibility store that persists only hidden primary ids in one
+// versioned localStorage entry, the tab's Customize... context menu and the
 // Customize Manager Pane Tabs dialog. Pure data/store tests import the modules
 // directly; the TSX wiring is a source-level contract because the Node test
-// runner has no JSX loader. No DOM, browser or host is touched.
+// runner has no JSX loader. Storage is an in-memory fake; no DOM or host is
+// touched.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -19,10 +21,15 @@ import {
   visibleManagerTabs,
 } from '../src/domains/mechanical/manager-tabs.ts';
 import {
+  MANAGER_PANE_TABS_STORAGE_KEY,
+  MANAGER_PANE_TABS_STORAGE_VERSION,
   managerTabVisible,
   managerTabsSnapshot,
+  parseManagerTabsStorage,
+  reloadManagerTabsForTests,
   resetManagerTabs,
   setManagerTabVisible,
+  setManagerTabsStorageForTests,
   subscribeManagerTabs,
   toggleManagerTab,
 } from '../src/domains/mechanical/manager-tabs-store.ts';
@@ -45,6 +52,7 @@ const IDS = [
 ];
 
 beforeEach(() => {
+  setManagerTabsStorageForTests(null);
   resetManagerTabs();
   setMechanicalManager('mechanical.tree');
 });
@@ -52,7 +60,30 @@ beforeEach(() => {
 afterEach(() => {
   resetManagerTabs();
   setMechanicalManager('mechanical.tree');
+  setManagerTabsStorageForTests(undefined);
 });
+
+function memoryStorage(initial = {}) {
+  const entries = new Map(Object.entries(initial));
+  const writes = [];
+  const removes = [];
+  return {
+    entries,
+    writes,
+    removes,
+    getItem(key) {
+      return entries.has(key) ? entries.get(key) : null;
+    },
+    setItem(key, value) {
+      writes.push({ key, value });
+      entries.set(key, value);
+    },
+    removeItem(key) {
+      removes.push(key);
+      entries.delete(key);
+    },
+  };
+}
 
 function stripComments(source) {
   return source
@@ -244,18 +275,237 @@ test('reset restores every primary manager and is a no-op at the default', () =>
   unsubscribe();
 });
 
-test('the visibility store carries no storage, DOM, IPC, command or React dependency', async () => {
+test('the visibility store owns exactly one localStorage key and no IPC, command or React path', async () => {
   const store = stripComments(await readModule(STORE));
   for (const banned of [
-    'invoke(', '@tauri-apps', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch(',
+    'invoke(', '@tauri-apps', 'sessionStorage', 'indexedDB', 'fetch(',
     "'cad_command'", '"cad_command"', "from 'react'", 'document.', 'window.',
   ]) {
     assert.equal(store.includes(banned), false, `the store must not add ${banned}`);
+  }
+  assert.equal(MANAGER_PANE_TABS_STORAGE_KEY, 'yacr.mechanical.managerPaneTabs');
+  assert.equal(MANAGER_PANE_TABS_STORAGE_VERSION, 1);
+  assert.equal(
+    (store.match(/\.localStorage/g) ?? []).length,
+    1,
+    'the only host surface is one localStorage lookup',
+  );
+  assert.doesNotMatch(store, /\blocalStorage\.(getItem|setItem|removeItem)\(/, 'the store goes through the resolved handle');
+  const keyLiterals = [...store.matchAll(/'(yacr\.[^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(keyLiterals, [MANAGER_PANE_TABS_STORAGE_KEY], 'the store names one yacr.* key');
+  assert.ok(store.includes('storage.getItem(MANAGER_PANE_TABS_STORAGE_KEY)'), 'reads go through the single key');
+  assert.ok(store.includes('storage.setItem(MANAGER_PANE_TABS_STORAGE_KEY'), 'writes go through the single key');
+  assert.ok(store.includes('storage.removeItem(MANAGER_PANE_TABS_STORAGE_KEY)'), 'reset clears the same key');
+  for (const bannedStorageCall of ['storage.clear(', 'storage.key(', 'Storage.key']) {
+    assert.equal(store.includes(bannedStorageCall), false, `the store must not call ${bannedStorageCall}`);
   }
   assert.doesNotMatch(store, /[\u4e00-\u9fff]/, 'the store carries no hard-coded Chinese copy');
   assert.match(store, /mechanicalManagerSnapshot\(\)\.active === id/, 'the active manager is read from the shared manager store');
   assert.match(store, /setMechanicalManager\(next\.id\)/, 'hiding the active manager switches through the shared manager store');
   assert.match(store, /visibleManagerTabs\(hidden\)\.length <= 1/, 'the last-visible guard counts the real visible tabs');
+});
+
+test('visibility changes persist only the hidden primary ids under one versioned key', () => {
+  const storage = memoryStorage();
+  setManagerTabsStorageForTests(storage);
+  setMechanicalManager('mechanical.configurations');
+  assert.equal(managerTabsSnapshot().hidden.size, 0);
+  assert.equal(storage.writes.length, 0, 'hydrating an empty store writes nothing');
+  assert.equal(storage.removes.length, 0);
+
+  assert.equal(setManagerTabVisible('mechanical.properties', false), true);
+  assert.equal(storage.writes.length, 1);
+  assert.equal(storage.writes[0].key, MANAGER_PANE_TABS_STORAGE_KEY);
+  const first = JSON.parse(storage.writes[0].value);
+  assert.deepEqual(Object.keys(first).sort(), ['hidden', 'version']);
+  assert.equal(first.version, 1);
+  assert.deepEqual(first.hidden, ['mechanical.properties']);
+  assert.equal(storage.writes[0].value.includes('active'), false, 'the active manager is never persisted');
+  assert.equal(storage.writes[0].value.includes('mechanical.configurations'), false, 'the active id is never stored');
+
+  assert.equal(setManagerTabVisible('mechanical.display', false), true);
+  assert.deepEqual(JSON.parse(storage.writes[1].value).hidden, [
+    'mechanical.properties',
+    'mechanical.display',
+  ], 'hidden ids are stored in registered strip order');
+  assert.deepEqual([...storage.entries.keys()], [MANAGER_PANE_TABS_STORAGE_KEY], 'only the one key exists');
+
+  assert.equal(setManagerTabVisible('mechanical.mates', false), false, 'non-primary ids stay unpersisted');
+  assert.equal(setManagerTabVisible('', false), false);
+  assert.equal(setManagerTabVisible('mechanical.properties', false), false, 'a no-op publishes and writes nothing');
+  assert.equal(storage.writes.length, 2, 'refused and no-op hides do not write storage');
+
+  assert.equal(toggleManagerTab('mechanical.display'), true);
+  assert.deepEqual(JSON.parse(storage.writes[2].value).hidden, ['mechanical.properties']);
+  assert.equal(toggleManagerTab('mechanical.tree'), true);
+  assert.deepEqual(JSON.parse(storage.writes[3].value).hidden, [
+    'mechanical.tree',
+    'mechanical.properties',
+  ]);
+  assert.equal(managerTabsSnapshot().hidden.has('mechanical.tree'), true);
+  assert.equal(mechanicalManagerSnapshot().active, 'mechanical.configurations', 'persistence does not change the active manager');
+  assert.deepEqual(storage.removes, []);
+});
+
+test('a fresh launch hydrates only real hidden primary ids from storage', () => {
+  const storage = memoryStorage({
+    [MANAGER_PANE_TABS_STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      hidden: [
+        'mechanical.properties',
+        'mechanical.mates',
+        'not-a-tab',
+        7,
+        null,
+        'mechanical.properties',
+        'mechanical.display',
+      ],
+    }),
+    'yacr.something.else': 'must not be read',
+  });
+  setManagerTabsStorageForTests(storage);
+  assert.deepEqual([...managerTabsSnapshot().hidden], [
+    'mechanical.properties',
+    'mechanical.display',
+  ], 'unknown, secondary, non-string and duplicate entries are ignored');
+  assert.equal(managerTabVisible('mechanical.properties'), false);
+  assert.equal(managerTabVisible('mechanical.display'), false);
+  assert.equal(managerTabVisible('mechanical.tree'), true);
+  assert.equal(managerTabVisible('mechanical.configurations'), true);
+  assert.equal(managerTabVisible('mechanical.mates'), false);
+  assert.equal(storage.writes.length, 0, 'hydration never writes');
+
+  reloadManagerTabsForTests();
+  assert.deepEqual([...managerTabsSnapshot().hidden], [
+    'mechanical.properties',
+    'mechanical.display',
+  ], 'reloading reads the same key again');
+  assert.equal(storage.entries.get('yacr.something.else'), 'must not be read');
+});
+
+test('unreadable or all-hiding stored payloads fall back to all four visible', () => {
+  const unusable = [
+    '',
+    'not json {',
+    'null',
+    '[]',
+    '"mechanical.tree"',
+    '{"version":2,"hidden":["mechanical.tree"]}',
+    '{"version":1}',
+    '{"version":1,"hidden":"mechanical.tree"}',
+    '{"version":1,"hidden":{"mechanical.tree":true}}',
+    JSON.stringify({
+      version: 1,
+      hidden: IDS.slice(),
+    }),
+    'x'.repeat(5000),
+  ];
+  for (const raw of unusable) {
+    const storage = memoryStorage({ [MANAGER_PANE_TABS_STORAGE_KEY]: raw });
+    setManagerTabsStorageForTests(storage);
+    const snapshot = managerTabsSnapshot();
+    assert.equal(snapshot.hidden.size, 0, `payload ${JSON.stringify(raw.slice(0, 40))} falls back to the default`);
+    for (const id of IDS) assert.equal(managerTabVisible(id), true, `${id} is visible after fallback`);
+    assert.equal(storage.writes.length, 0);
+    assert.equal(storage.removes.length, 0);
+  }
+
+  // A payload hiding every primary manager is refused rather than persisted.
+  assert.equal(parseManagerTabsStorage(JSON.stringify({ version: 1, hidden: IDS })), null);
+  assert.deepEqual(
+    [...parseManagerTabsStorage(JSON.stringify({
+      version: 1,
+      hidden: ['mechanical.mates', 'mechanical.properties'],
+    }))],
+    ['mechanical.properties'],
+  );
+});
+
+test('the last-visible guard still holds after hydration and refuses to persist', () => {
+  const storage = memoryStorage({
+    [MANAGER_PANE_TABS_STORAGE_KEY]: JSON.stringify({
+      version: 1,
+      hidden: ['mechanical.properties', 'mechanical.configurations', 'mechanical.display'],
+    }),
+  });
+  setManagerTabsStorageForTests(storage);
+  assert.deepEqual(visibleManagerTabs(managerTabsSnapshot().hidden).map(tab => tab.id), ['mechanical.tree']);
+  let calls = 0;
+  const unsubscribe = subscribeManagerTabs(() => { calls += 1; });
+  assert.equal(setManagerTabVisible('mechanical.tree', false), false);
+  assert.equal(toggleManagerTab('mechanical.tree'), false);
+  assert.equal(calls, 0, 'a refused hide publishes nothing');
+  assert.equal(storage.writes.length, 0, 'a refused hide writes nothing');
+  assert.equal(
+    JSON.parse(storage.entries.get(MANAGER_PANE_TABS_STORAGE_KEY)).hidden.length,
+    3,
+    'the stored payload keeps the three hidden tabs',
+  );
+  unsubscribe();
+});
+
+test('reset clears the stored key and every hidden set keeps at least one primary visible', () => {
+  const storage = memoryStorage();
+  setManagerTabsStorageForTests(storage);
+  setManagerTabVisible('mechanical.tree', false);
+  setManagerTabVisible('mechanical.properties', false);
+  assert.equal(storage.entries.has(MANAGER_PANE_TABS_STORAGE_KEY), true);
+  let calls = 0;
+  const unsubscribe = subscribeManagerTabs(() => { calls += 1; });
+  resetManagerTabs();
+  assert.equal(calls, 1);
+  assert.equal(storage.entries.has(MANAGER_PANE_TABS_STORAGE_KEY), false, 'reset removes the key');
+  assert.deepEqual(storage.removes, [MANAGER_PANE_TABS_STORAGE_KEY]);
+  assert.equal(managerTabsSnapshot().hidden.size, 0);
+  for (const id of IDS) assert.equal(managerTabVisible(id), true);
+  assert.equal(
+    visibleManagerTabs(managerTabsSnapshot().hidden).length,
+    IDS.length,
+    'all four primaries are visible after reset',
+  );
+  unsubscribe();
+
+  reloadManagerTabsForTests();
+  assert.equal(managerTabsSnapshot().hidden.size, 0, 'a restart after reset stays at the default');
+});
+
+test('reset at the default clears a stale entry without notifying listeners', () => {
+  const storage = memoryStorage({
+    [MANAGER_PANE_TABS_STORAGE_KEY]: '{"version":0,"hidden":["mechanical.tree"]}',
+  });
+  setManagerTabsStorageForTests(storage);
+  assert.equal(managerTabsSnapshot().hidden.size, 0);
+  let calls = 0;
+  const unsubscribe = subscribeManagerTabs(() => { calls += 1; });
+  resetManagerTabs();
+  assert.equal(calls, 0, 'nothing changed in memory, so no listener is notified');
+  assert.equal(storage.entries.has(MANAGER_PANE_TABS_STORAGE_KEY), false);
+  assert.deepEqual(storage.removes, [MANAGER_PANE_TABS_STORAGE_KEY]);
+  unsubscribe();
+});
+
+test('a blocked or throwing storage never breaks the visibility store', () => {
+  const throwing = {
+    getItem() { throw new Error('private mode'); },
+    setItem() { throw new Error('quota'); },
+    removeItem() { throw new Error('refused'); },
+  };
+  setManagerTabsStorageForTests(throwing);
+  assert.equal(managerTabsSnapshot().hidden.size, 0, 'a throwing getItem hydrates to the default');
+  assert.equal(setManagerTabVisible('mechanical.properties', false), true, 'state still changes in memory');
+  assert.equal(managerTabVisible('mechanical.properties'), false);
+  assert.equal(toggleManagerTab('mechanical.properties'), true);
+  assert.equal(managerTabVisible('mechanical.properties'), true);
+  resetManagerTabs();
+  assert.equal(setManagerTabVisible('mechanical.display', false), true);
+  assert.doesNotThrow(() => resetManagerTabs());
+  assert.equal(managerTabsSnapshot().hidden.size, 0);
+
+  setManagerTabsStorageForTests(null);
+  assert.equal(setManagerTabVisible('mechanical.configurations', false), true, 'no storage still works in memory');
+  assert.equal(managerTabVisible('mechanical.configurations'), false);
+  resetManagerTabs();
+  assert.equal(managerTabsSnapshot().hidden.size, 0);
 });
 
 test('the tray renders visible primary managers and wires the tab context menu', async () => {

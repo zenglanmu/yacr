@@ -210,6 +210,11 @@ test('the manager strip keeps four primary tabs and puts secondary managers in M
   assert.match(tray, /role="tabpanel"/);
   assert.match(tray, /aria-selected=\{entry\.id === activeId\}/);
   assert.doesNotMatch(tray, /invoke\(|cad_command|@tauri-apps/, 'the manager chrome adds no host command');
+  assert.doesNotMatch(
+    tray,
+    /localStorage|sessionStorage|indexedDB|yacr\.mechanical\.managerPaneTabs/,
+    'persistence is owned by the visibility store, not the tray chrome',
+  );
 });
 
 test('both catalogs carry the new manager-chrome keys with neutral copy', async () => {

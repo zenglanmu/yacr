@@ -4,8 +4,9 @@
 // a small checklist titled "Customize Manager Pane Tabs". This build lists the
 // four real primary managers from `manager-tabs.ts` — FeatureManager Design
 // Tree, PropertyManager, ConfigurationManager and DisplayManager — and writes
-// the same session visibility store the strip renders from. There is no
-// DimXpertManager row and no document, command, storage or IPC path.
+// the shared visibility store the strip renders from (persistence lives in
+// that store, never in this dialog). There is no DimXpertManager row and no
+// document, command or IPC path.
 //
 // Checking a box shows that manager immediately; unchecking hides it. The last
 // visible manager's checkbox is disabled because the strip must keep one real
