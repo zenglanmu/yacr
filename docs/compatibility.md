@@ -147,7 +147,7 @@ ConfigurationManager 读 `cad_param_list` 的 `configurations`，点行经
 Drawing 的 View Palette 托盘把标准视图按钮接到既有 `DRAWVIEW` 选区（无拖放定位，落位由宿主固定布局决定）；
 图纸行用既有 `LAYOUT RENAME|COPY|DELETE` 与 `NEWSHEET` 管理，删除二次确认，最后一张按
 `layout.last_layout` 拒绝；空 BOM 面板可直接 `DRAWBOM`。装配配合面板只列已实现的重合/平行/垂直/距离/角度/锁定，
-相切/同轴为显式 pending；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性；BOM 表格可用 `BOMRENUMBER`/`BOMCLEAR`/`BOMINSERT`/`BOMCOPY`/`BOMMOVEUP`/`BOMMOVEDOWN`/`BOMSORT`；工程图符号有 `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`（静态 paper 实体，非关联、无引线箭头/符号库）。四个已知域（`cad2d`/`bim`/`concept`/`mechanical`）均已接线，只有未知 token 回退 `cad2d`；未实现的
+相切/同轴为显式 pending；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性；BOM 表格可用 `BOMRENUMBER`/`BOMCLEAR`/`BOMINSERT`/`BOMCOPY`/`BOMMOVEUP`/`BOMMOVEDOWN`/`BOMSORT`；工程图符号有 `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`（静态 paper 实体，非关联、无引线箭头/符号库）。`HOLE <x> <y> <diameter> <depth|THROUGH>` 对选中的单个精确实体从顶部显示包围盒 z 沿世界 -Z 做简单竖直圆柱切除（盲孔/通孔，一次事务/一步撤销；**不是完整 Hole Wizard**，没有草图点、面法向或标准孔规格）；`COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` 复制选中的模型空间 INSERT 组件（保留源、含 Z 步距、一次事务/一步撤销）；`WELDCUTLISTEXPORT <path.csv>` 把文档派生的焊件切割清单（与纸面 `WELDCUTLIST` 同源：ITEM/SECTION/LENGTH/QTY）经 host 文件通道写成 RFC 4180 CSV，不改图纸。机械 Task Pane 新增真实的 Custom Properties 面板（读 `cad_status.documentProperties` 的摘要字段与自定义字符串属性，经既有 `DWGPROPS` 命令写入；不实现 Property Tab Builder 自定义界面）。动作型托盘面板（孔、线性零部件阵列、槽口、3D 变换、特征操作、图纸表格等）现在会由焦点请求切到对应管理器面板（此前机械托盘的一次一管理器布局不响应这类焦点请求）。四个已知域（`cad2d`/`bim`/`concept`/`mechanical`）均已接线，只有未知 token 回退 `cad2d`；未实现的
 参考工具保持显式 disabled/pending。所有域共用一棵 React 树与共享准入，视觉/真机/非 Linux 运行仍
 **NOT VERIFIED**。详见
 `docs/application-domains.md` 与 [ADR-0053](adr/0053-application-domains.md)。

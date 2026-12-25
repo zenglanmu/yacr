@@ -39,8 +39,9 @@ A new command counts only when all of these are true:
 | 5b (2026-12-14) | `FEATUREDELETE`, `FEATUREREORDER` | 2 | 0 | `crates/cad-app/src/tests/drawing/extrude_profile/{feature_delete,feature_reorder}.rs`, `feature-ops-panel.test.ts`, typed argument contracts |
 | 5c (2026-12-14) | `WELDCUTLIST`, `SHEETLIST`, `MATLIST` | 3 | 0 | `crates/cad-app/src/tests/drawing/weldcutlist.rs`, `drawing-tables-panel.test.ts`, typed argument contracts |
 | 5d (2026-12-14) | `BOMEXPORT` | 1 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/bom_export.rs`, typed argument contract |
+| 6 (2026-12-26) | `HOLE` (simple vertical cut), `COMPONENTPATTERN LINEAR`, `WELDCUTLISTEXPORT` | 3 | 0 | `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-app/src/tests/assembly.rs` (`component_pattern_*`), `crates/cad-ui-core/src/session/tests/tests_commands/{hole_arguments,weldcutlist_export}.rs`, `mechanical-hole.test.ts`, `mechanical-component-pattern.test.ts`, `weldcutlist-export.test.ts` |
 
-**Cumulative new command IDs:** 20 / 100.
+**Cumulative new command IDs:** 23 / 100.
 
 The two mate kinds are real solver/persistence capabilities but share the
 existing `MATE` command name, so they are not counted as new command IDs. If the
@@ -48,14 +49,16 @@ target is interpreted as new *capabilities*, tranche 1–4 is 15 / 100. Tranche 
 adds `SLOT` plus two converted named refusals, 5b adds two feature-history
 commands, 5c adds three paper tables and 5d adds the BOM CSV export, so the
 capability count is 24 / 100 while the new-ID count is 20 / 100; this ledger
-reports both numbers rather than inflating one.
+reports both numbers rather than inflating one. Tranche 6 (2026-12-26, round 95)
+adds `HOLE`, `COMPONENTPATTERN LINEAR` and `WELDCUTLISTEXPORT`, moving both
+counts by three: capability count 27 / 100, new-ID count 23 / 100.
 
 ## Candidate areas for the remaining 80 command IDs
 
 These are real capability areas, not yet committed names; each tranche must pass
 the counting rules above before it is listed as delivered.
 
-- Sketch: hole, rib, draft, sketch patterns, construction geometry.
+- Sketch: rib, draft, sketch patterns (ARRAYRECT/ARRAYPOLAR already exist), construction geometry; Hole Wizard advanced options (the simple vertical `HOLE` landed in tranche 6).
 - Part features: surface features, body operations (delete/move face) and
   history feature pattern/mirror.
 - Assembly: tangent/concentric mates, component patterns, mirror components,
