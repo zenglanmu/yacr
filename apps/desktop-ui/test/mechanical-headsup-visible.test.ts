@@ -15,6 +15,7 @@ import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
 import { mechanicalMenuChecked } from '../src/domains/mechanical/menu-state.ts';
 import {
+  headsupToolbarVisible,
   headsupVisibleSnapshot,
   resetHeadsUpVisibleState,
   setHeadsUpVisible,
@@ -123,6 +124,7 @@ test('the store is chrome-local: no storage, DOM, IPC, command or React', async 
   const source = await readModule(STORE);
   for (const name of [
     'headsupVisibleSnapshot',
+    'headsupToolbarVisible',
     'subscribeHeadsUpVisible',
     'setHeadsUpVisible',
     'toggleHeadsUpVisible',
@@ -150,6 +152,33 @@ test('the store is chrome-local: no storage, DOM, IPC, command or React', async 
   }
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
   assert.ok(physicalLines(source) <= 1000, 'the store stays under the code-file ceiling');
+});
+
+test('the toolbar gate selector returns a boolean, never the truthy snapshot object', () => {
+  resetHeadsUpVisibleState();
+  assert.equal(typeof headsupVisibleSnapshot(), 'object', 'the published snapshot is an object');
+  assert.equal(Boolean(headsupVisibleSnapshot()), true, 'the snapshot object is always truthy');
+  assert.equal(typeof headsupToolbarVisible(), 'boolean', 'the gate selector returns a primitive');
+  assert.equal(headsupToolbarVisible(), true, 'the selector reports visible by default');
+
+  setHeadsUpVisible(false);
+  assert.equal(
+    Boolean(headsupVisibleSnapshot()),
+    true,
+    'the hidden snapshot object would still pass a truthiness gate',
+  );
+  assert.equal(
+    headsupToolbarVisible(),
+    false,
+    'the selector reports hidden, so the toolbar gate is a real false',
+  );
+
+  toggleHeadsUpVisible();
+  assert.equal(headsupToolbarVisible(), true);
+  setHeadsUpVisible(false);
+  assert.equal(headsupToolbarVisible(), false);
+  resetHeadsUpVisibleState();
+  assert.equal(headsupToolbarVisible(), true);
 });
 
 test('SHELL_ACTIONS gains the headsupToolbar token and adds no CAD command', async () => {
@@ -258,7 +287,16 @@ test('the floating toolbar reads the store, hides only itself while hidden and k
   assert.match(source, /import React, \{[^}]*\buseSyncExternalStore\b[^}]*\} from 'react';/);
   assert.match(
     source,
-    /import \{[\s\S]*?\bheadsupVisibleSnapshot\b[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\} from '\.\/headsup-visible-store\.ts';/,
+    /import \{[\s\S]*?\bheadsupToolbarVisible\b[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\} from '\.\/headsup-visible-store\.ts';/,
+  );
+  assert.ok(
+    source.includes('headsupToolbarVisible,'),
+    'the getSnapshot selector returns a boolean, not the snapshot object',
+  );
+  assert.equal(
+    source.includes('headsupVisibleSnapshot,'),
+    false,
+    'the snapshot object is never passed as the truthy toolbar gate',
   );
   const hookAt = source.indexOf('useSyncExternalStore(');
   const shellGateAt = source.indexOf('if (!shellVisible) return null;');

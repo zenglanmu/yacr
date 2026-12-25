@@ -54,7 +54,7 @@ import {
 } from './headsup-view-settings.ts';
 import { MechanicalConfirmationCorner } from './MechanicalConfirmationCorner.tsx';
 import {
-  headsupVisibleSnapshot,
+  headsupToolbarVisible,
   subscribeHeadsUpVisible,
 } from './headsup-visible-store.ts';
 
@@ -66,8 +66,8 @@ export function MechanicalHeadsUpToolbar() {
   // unchanged, and the Confirmation Corner keeps its own gate.
   const headsUpVisible = useSyncExternalStore(
     subscribeHeadsUpVisible,
-    headsupVisibleSnapshot,
-    headsupVisibleSnapshot,
+    headsupToolbarVisible,
+    headsupToolbarVisible,
   );
   // The orientation menu is a shared `ContextMenu` portalled to body. State and
   // refs stay above the visibility gate so the hook order never depends on it.

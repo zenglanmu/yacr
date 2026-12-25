@@ -34,6 +34,19 @@ export function headsupVisibleSnapshot(): HeadsUpVisibleSnapshot {
   return snapshot;
 }
 
+/**
+ * The toolbar visibility as a bare boolean for `useSyncExternalStore`.
+ *
+ * The published snapshot is an object (`{ visible }`), so passing the snapshot
+ * itself into a truthiness gate stays true when `visible` is false. This
+ * selector returns the primitive instead; the floating toolbar reads the
+ * boolean, while the menu's checkmark still reads
+ * `headsupVisibleSnapshot().visible`.
+ */
+export function headsupToolbarVisible(): boolean {
+  return snapshot.visible;
+}
+
 /** Subscribe to heads-up toolbar visibility changes; returns the unsubscribe function. */
 export function subscribeHeadsUpVisible(listener: () => void): () => void {
   LISTENERS.add(listener);

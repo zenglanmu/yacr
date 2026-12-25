@@ -15,6 +15,7 @@ import {
   headsupEntries,
 } from '../src/domains/mechanical/headsup.ts';
 import {
+  headsupToolbarVisible,
   headsupVisibleSnapshot,
   resetHeadsUpVisibleState,
   setHeadsUpVisible,
@@ -408,6 +409,8 @@ test('the heads-up visibility store is session-only, immutable and defaults visi
   assert.deepEqual(first, { visible: true });
   assert.equal(Object.isFrozen(first), true, 'the published snapshot is frozen');
   assert.equal(headsupVisibleSnapshot(), first, 'an unchanged store keeps its snapshot');
+  assert.equal(typeof headsupToolbarVisible(), 'boolean', 'the gate selector returns a boolean');
+  assert.equal(headsupToolbarVisible(), true);
 
   let calls = 0;
   const unsubscribe = subscribeHeadsUpVisible(() => { calls += 1; });
@@ -420,15 +423,19 @@ test('the heads-up visibility store is session-only, immutable and defaults visi
   assert.equal(Object.isFrozen(hidden), true, 'the new snapshot is frozen too');
   assert.notEqual(hidden, first, 'a change publishes a fresh snapshot');
   assert.deepEqual(first, { visible: true }, 'the old snapshot is never mutated');
+  assert.equal(Boolean(hidden), true, 'the hidden snapshot object is still truthy');
+  assert.equal(headsupToolbarVisible(), false, 'the boolean selector reports hidden');
   setHeadsUpVisible(false);
   assert.equal(calls, 1, 'repeating hidden publishes nothing');
 
   toggleHeadsUpVisible();
   assert.equal(calls, 2, 'showing publishes one notification');
   assert.deepEqual(headsupVisibleSnapshot(), { visible: true });
+  assert.equal(headsupToolbarVisible(), true);
   toggleHeadsUpVisible();
   assert.equal(calls, 3, 'the next toggle hides again');
   assert.deepEqual(headsupVisibleSnapshot(), { visible: false });
+  assert.equal(headsupToolbarVisible(), false);
 
   unsubscribe();
   setHeadsUpVisible(true);
@@ -438,10 +445,12 @@ test('the heads-up visibility store is session-only, immutable and defaults visi
   resetHeadsUpVisibleState();
   assert.deepEqual(headsupVisibleSnapshot(), { visible: true }, 'reset restores the visible default');
   assert.equal(Object.isFrozen(headsupVisibleSnapshot()), true);
+  assert.equal(headsupToolbarVisible(), true);
 
   const source = await readModule(VISIBLE_STORE);
   for (const name of [
     'headsupVisibleSnapshot',
+    'headsupToolbarVisible',
     'subscribeHeadsUpVisible',
     'setHeadsUpVisible',
     'toggleHeadsUpVisible',
@@ -459,11 +468,16 @@ test('the floating toolbar reads the session store and hides only itself while h
   assert.match(source, /import React, \{[^}]*\buseSyncExternalStore\b[^}]*\} from 'react';/);
   assert.match(
     source,
-    /import \{[\s\S]*?\bheadsupVisibleSnapshot\b[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\} from '\.\/headsup-visible-store\.ts';/,
+    /import \{[\s\S]*?\bheadsupToolbarVisible\b[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\} from '\.\/headsup-visible-store\.ts';/,
   );
   assert.ok(source.includes('const headsUpVisible = useSyncExternalStore('), 'the toolbar subscribes to the store');
   assert.ok(source.includes('subscribeHeadsUpVisible,'), 'it subscribes to the heads-up visibility changes');
-  assert.ok(source.includes('headsupVisibleSnapshot,'), 'it reads the published snapshot');
+  assert.ok(source.includes('headsupToolbarVisible,'), 'the getSnapshot selector returns a boolean');
+  assert.equal(
+    source.includes('headsupVisibleSnapshot,'),
+    false,
+    'the snapshot object is never passed as the truthy toolbar gate',
+  );
   assert.ok(
     source.includes("const shellVisible = renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;"),
     'the existing domain/document visibility gate stays',
