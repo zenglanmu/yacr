@@ -265,6 +265,65 @@ test('the properties row-menu entry is chrome-local and stays enabled without a 
   }
 });
 
+test('palettesAvailable gates only the properties entry and keeps its four-item shape', () => {
+  for (const kind of ['component', 'body']) {
+    const rowValue = row({ kind });
+    const unavailable = buildRowContextMenu(rowValue, () => true, false);
+    assert.ok(unavailable !== null, `${kind} keeps its menu when palettes are unavailable`);
+    const off = itemsOf(unavailable);
+    assert.deepEqual(off.map(item => item.id), EXPECTED.map(([id]) => id), 'order is unchanged');
+    assert.deepEqual(
+      off.slice(0, 3).map(item => [item.id, item.key, item.command, item.icon, item.enabled]),
+      EXPECTED.slice(0, 3).map(([id, key, command, icon]) => [id, key, command, icon, true]),
+      'the three command items do not read palettesAvailable',
+    );
+    const properties = off.find(item => item.id === ROW_CONTEXT_MENU_ITEMS.properties);
+    assert.ok(properties !== undefined, 'the properties entry is still present');
+    assert.deepEqual(
+      [properties.key, properties.command, properties.icon, properties.enabled],
+      ['properties.panel', null, 'properties', false],
+      'an unavailable carrier keeps the entry in place but disabled',
+    );
+    assert.equal(
+      rowContextMenuCommand(ROW_CONTEXT_MENU_ITEMS.properties, rowValue, () => true),
+      null,
+      'the disabled properties entry still never yields a command',
+    );
+
+    for (const available of [true, undefined]) {
+      const menu = available === undefined
+        ? buildRowContextMenu(rowValue, () => true)
+        : buildRowContextMenu(rowValue, () => true, available);
+      const entry = itemsOf(menu).find(item => item.id === ROW_CONTEXT_MENU_ITEMS.properties);
+      assert.ok(entry !== undefined, 'the properties entry is present when palettes are available');
+      assert.equal(entry.enabled, true, `${kind} defaults to the real-host palette availability`);
+      assert.equal(entry.key, 'properties.panel');
+      assert.equal(entry.command, null);
+      assert.equal(entry.icon, 'properties');
+    }
+  }
+});
+
+test('row-menu properties checks item.enabled before closing or running the action', async () => {
+  const tree = await readModule(TREE);
+  const run = between(tree, 'const runRowMenu =', 'const rowContextMenu =');
+  const propertiesAt = run.indexOf('if (isRowContextMenuProperties(item.id))');
+  assert.ok(propertiesAt >= 0, 'the properties entry has its own action branch');
+  const guardAt = run.indexOf('if (item.enabled !== true) return;', propertiesAt);
+  assert.ok(guardAt > propertiesAt, 'the properties branch checks the rendered enabled flag');
+  const guardReturnAt = run.indexOf('return;', guardAt);
+  const closeAt = run.indexOf('closeRowMenu();', guardAt);
+  const actionAt = run.indexOf('shell.runAction(SHELL_ACTIONS.properties);', guardAt);
+  assert.ok(guardReturnAt > guardAt, 'the disabled branch returns');
+  assert.ok(closeAt > guardReturnAt, 'a disabled properties entry leaves the menu open');
+  assert.ok(actionAt > closeAt, 'an enabled properties entry closes before opening the palette');
+  assert.ok(run.indexOf('return;', actionAt) > actionAt, 'properties returns before the command path');
+  assert.ok(run.includes('const command = rowContextMenuCommand(item.id, target.row, shell.canCommand);'));
+  assert.ok(run.includes('if (command === null) return;'));
+  assert.ok(run.includes('shell.runCommand(command);'));
+  assert.doesNotMatch(run, /runCommand\([^)]*properties/);
+});
+
 test('row, feature and rollback menus are mutually exclusive and the toolbar stays hidden', async () => {
   const tree = await readModule(TREE);
 
@@ -295,9 +354,18 @@ test('row, feature and rollback menus are mutually exclusive and the toolbar sta
   // One shared ContextMenu renders the row model under the same `menu` state,
   // so a row menu and a feature/rollback menu can never be on screen together.
   assert.ok(tree.includes('menu.rowMenu === true ?'));
-  assert.equal((tree.match(/buildRowContextMenu\(menu\.row, shell\.canCommand\)/g) ?? []).length, 1);
+  assert.equal(
+    (tree.match(/buildRowContextMenu\(menu\.row, shell\.canCommand, shell\.palettesAvailable\)/g) ?? []).length,
+    1,
+    'the open row menu reads the same carrier palette flag as the selection toolbar',
+  );
+  assert.doesNotMatch(
+    tree,
+    /buildRowContextMenu\(menu\.row, shell\.canCommand\)/,
+    'the row menu never omits the real palettesAvailable flag',
+  );
   assert.equal((tree.match(/buildFeatureMenu\(menu\.row\)/g) ?? []).length, 1);
-  assert.ok(tree.includes('menu={buildRowContextMenu(menu.row, shell.canCommand) ?? { sections: [] }}'));
+  assert.ok(tree.includes('menu={buildRowContextMenu(menu.row, shell.canCommand, shell.palettesAvailable) ?? { sections: [] }}'));
   assert.ok(tree.includes('onRun={item => { runRowMenu(item); }}'));
   assert.ok(tree.includes('onDismiss={closeRowMenu}'));
   // Existing feature menu behaviour is untouched.

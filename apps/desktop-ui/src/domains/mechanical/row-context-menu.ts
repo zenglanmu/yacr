@@ -9,8 +9,10 @@
 // through `runAction`, never through `runCommand`. Every entry is always present
 // with a stable id; a command the shell refuses to admit right now is
 // `enabled: false` and the shared overlay renders it disabled. The properties
-// palette is chrome-local, so its entry stays enabled without a command gate. No
-// new command, IPC, storage key or catalog key is introduced here.
+// palette is chrome-local: it is enabled only when the carrier offers palettes
+// (`palettesAvailable`), defaults to true for the real host, and needs no
+// command gate. No new command, IPC, storage key or catalog key is introduced
+// here.
 //
 // The icon names are the same established glyphs the context toolbar uses
 // (`palette`, `eyeOff`, `fit`, `properties`); `ContextMenuItem.icon` is
@@ -44,11 +46,14 @@ export function isRowContextMenuTarget(row: MechanicalRow): boolean {
  * `enabled` comes from the shared shell admission, so the row is only
  * actionable when the same gate the ribbon and toolbar use would admit it. The
  * trailing properties entry is a chrome-local palette action: it has no router
- * command and stays enabled.
+ * command and is enabled only when the carrier offers palettes (the same
+ * `palettesAvailable` rule the selection context toolbar uses; callers that
+ * omit the flag get the real-host default, `true`).
  */
 export function buildRowContextMenu(
   row: MechanicalRow,
   canCommand: RowContextMenuAdmission,
+  palettesAvailable = true,
 ): ContextMenuModel | null {
   if (!isRowContextMenuTarget(row)) return null;
   const enabled = (command: string): boolean => canCommand(command) === true;
@@ -78,7 +83,7 @@ export function buildRowContextMenu(
       id: ROW_CONTEXT_MENU_ITEMS.properties,
       key: 'properties.panel',
       command: null,
-      enabled: true,
+      enabled: palettesAvailable === true,
       icon: 'properties',
     },
   ];

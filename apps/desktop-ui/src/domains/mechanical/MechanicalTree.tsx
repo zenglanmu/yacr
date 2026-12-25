@@ -386,15 +386,20 @@ export function MechanicalTreeBody() {
 
   const runRowMenu = (item: ContextMenuItem) => {
     const target = menu;
-    closeRowMenu();
-    if (target === null || target.rowMenu !== true) return;
     // The properties entry is chrome-local: open the existing palette through
     // the shell action lane. It has no router command and never calls
-    // `runCommand`; the host stays authoritative for what the panel shows.
+    // `runCommand`; the host stays authoritative for what the panel shows. A
+    // carrier without palettes renders the entry disabled, and a disabled item
+    // must neither close the menu nor run the action.
     if (isRowContextMenuProperties(item.id)) {
+      if (item.enabled !== true) return;
+      closeRowMenu();
+      if (target === null || target.rowMenu !== true) return;
       shell.runAction(SHELL_ACTIONS.properties);
       return;
     }
+    closeRowMenu();
+    if (target === null || target.rowMenu !== true) return;
     const command = rowContextMenuCommand(item.id, target.row, shell.canCommand);
     if (command === null) return;
     shell.runCommand(command);
@@ -929,7 +934,7 @@ export function MechanicalTreeBody() {
       {menu !== null ? (
         menu.rowMenu === true ? (
           <ContextMenu
-            menu={buildRowContextMenu(menu.row, shell.canCommand) ?? { sections: [] }}
+            menu={buildRowContextMenu(menu.row, shell.canCommand, shell.palettesAvailable) ?? { sections: [] }}
             anchor={{ x: menu.x, y: menu.y }}
             onRun={item => { runRowMenu(item); }}
             onDismiss={closeRowMenu}
