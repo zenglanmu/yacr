@@ -5355,6 +5355,7 @@
   "mechanical.taskpane.pending.unavailable": "This content is unavailable in this build",
   "mechanical.taskpane.pin": "Pin Task Pane",
   "mechanical.taskpane.recent": "Recent Files",
+  "mechanical.taskpane.recent_clear_filters": "Clear filters",
   "mechanical.taskpane.recent_clear_search": "Clear search",
   "mechanical.taskpane.recent_pinned_empty": "No pinned drawings",
   "mechanical.taskpane.recent_pinned_only": "Pinned only",

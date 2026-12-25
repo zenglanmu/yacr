@@ -31,6 +31,10 @@
 // adds no command, IPC, storage or fabricated row. The flag lives in the outer
 // body so it survives the refresh remount. When no real row is pinned it shows
 // the explicit pinned-empty copy instead of claiming the host has no recents.
+// When the local query is non-empty or the pinned-only toggle is active, a real
+// clear-filters button in the header resets both local flags through the same
+// outer setters and restores the complete real list; it adds no command, IPC,
+// storage or fabricated row and is not rendered when both flags are off.
 import { useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -151,6 +155,21 @@ function RecentFilesContent({
           <Icon name="pin" size={14} />
           <span>{t('mechanical.taskpane.recent_pinned_only')}</span>
         </button>
+        {query !== '' || pinnedOnly ? (
+          <button
+            type="button"
+            className="sw-taskpane__recent-clear-filters"
+            title={t('mechanical.taskpane.recent_clear_filters')}
+            aria-label={t('mechanical.taskpane.recent_clear_filters')}
+            disabled={searchDisabled}
+            onClick={() => {
+              onQueryChange('');
+              onPinnedOnlyChange(false);
+            }}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        ) : null}
       </div>
       {recent.openError ? (
         <p className="sw-taskpane__recent-error" role="alert">
