@@ -536,7 +536,7 @@ test('the tray renders visible primary managers and wires the tab context menu',
   assert.doesNotMatch(tray, /invoke\(|cad_command|@tauri-apps/, 'the manager-tab chrome adds no host command');
   assert.match(
     tray,
-    /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/,
+    /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \|\| layout\.tray\.some\(panel => panel\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/,
     'the active manager falls back to the first visible primary',
   );
   assert.match(tray, /<section className="sw-tray__instructor"/, 'the Instructor section stays');

@@ -559,7 +559,7 @@ test('the manager strip, slot union and tray dispatcher route mechanicalDisplay'
     false,
     'the old appearance manager id is gone from the tab data too',
   );
-  assert.match(domainTray, /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/);
+  assert.match(domainTray, /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \|\| layout\.tray\.some\(panel => panel\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/);
 });
 
 test('the UI registry accepts the mechanicalDisplay tray kind and still rejects unknown kinds', () => {

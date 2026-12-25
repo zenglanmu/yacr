@@ -444,8 +444,8 @@ test('the tray and visibility store keep the shared manager-store contract', asy
   assert.match(tray, /if \(entry\.id === '__drawing'\) return drawingPanels\.length > 0;/, 'the drawing secondary stays');
   assert.match(
     tray,
-    /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/,
-    'a hidden active still falls back to the first visible primary',
+    /const activeId = managerEntries\.some\(entry => entry\.id === manager\) \|\| layout\.tray\.some\(panel => panel\.id === manager\) \? manager : primaryManagers\[0\]\?\.id;/,
+    'a hidden active or an unknown id still falls back to the first visible primary; a named tray panel stays selectable',
   );
   assert.match(tray, /setMechanicalManager\(entry\.id\)/, 'tab clicks still go through the shared setter');
 
@@ -458,6 +458,30 @@ test('the tray and visibility store keep the shared manager-store contract', asy
   assert.match(tabsStore, /mechanicalManagerSnapshot\(\)\.active === id/, 'hiding reads the active manager');
   assert.match(tabsStore, /setMechanicalManager\(next\.id\)/, 'hiding the active primary switches through the shared setter');
   assert.doesNotMatch(tabsStore, /yacr\.mechanical\.managerActive/, 'the visibility store never touches the active entry');
+});
+
+test('a mechanical tray focus request selects the named panel and consumes it', async () => {
+  const tray = stripComments(await readModule(TRAY));
+  assert.match(
+    tray,
+    /if \(domain !== 'mechanical' \|\| side !== 'left' \|\| focusedPanel === null\) return;/,
+    'only the mechanical left tray handles the focus request',
+  );
+  assert.match(
+    tray,
+    /const panel = layout\.tray\?\.find\(entry => entry\.id === focusedPanel\);/,
+    'the request must name a registered tray panel',
+  );
+  assert.match(
+    tray,
+    /if \(focusedPanel\.startsWith\('drawing\.'\)\) \{\s*if \(manager !== '__drawing'\) setMechanicalManager\('__drawing'\);\s*return;\s*\}/,
+    'a drawing panel switches to the shared Drawing tab and lets its section consume the request',
+  );
+  assert.match(
+    tray,
+    /if \(manager !== focusedPanel\) setMechanicalManager\(focusedPanel\);\s*clearFocusedTrayPanel\(\);/,
+    'every other mechanical panel becomes the active manager and its request is consumed',
+  );
 });
 
 test('the active store adds no i18n key and no stylesheet', async () => {

@@ -506,7 +506,7 @@ test('the tray renders visible primaries in the store order and wires HTML5 drag
     '<section className="sw-tray__instructor"',
     'className="sw-tray__splitter"',
     'activeSecondary ? (',
-    'const activeId = managerEntries.some(entry => entry.id === manager) ? manager : primaryManagers[0]?.id;',
+    'const activeId = managerEntries.some(entry => entry.id === manager) || layout.tray.some(panel => panel.id === manager) ? manager : primaryManagers[0]?.id;',
     'ManagerPaneTabsDialog',
   ]) {
     assert.ok(component.includes(kept), `the tray keeps ${kept}`);

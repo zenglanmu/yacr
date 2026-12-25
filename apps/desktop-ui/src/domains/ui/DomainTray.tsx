@@ -191,6 +191,23 @@ export function DomainTray({ side }: DomainTrayProps) {
       setMechanicalManager(transition.selectManager);
     }
   }, [domain, side, activeTool, manager, featureEditActive]);
+  // A chrome action can name a registered tray panel (`focusTrayPanel`, e.g.
+  // the Component Pattern or Hole ribbon rows). The mechanical left tray shows
+  // one manager panel at a time, so the request has to select that panel (or the
+  // shared Drawing tab for a `drawing.*` panel) before the panel body can
+  // appear. Drawing sections consume the request themselves (open + scroll);
+  // every other mechanical panel is consumed here once the manager switched.
+  useEffect(() => {
+    if (domain !== 'mechanical' || side !== 'left' || focusedPanel === null) return;
+    const panel = layout.tray?.find(entry => entry.id === focusedPanel);
+    if (panel === undefined) return;
+    if (focusedPanel.startsWith('drawing.')) {
+      if (manager !== '__drawing') setMechanicalManager('__drawing');
+      return;
+    }
+    if (manager !== focusedPanel) setMechanicalManager(focusedPanel);
+    clearFocusedTrayPanel();
+  }, [domain, side, focusedPanel, layout, manager]);
   const [moreOpen, setMoreOpen] = useState(false);
   // Manager-tab shortcut menu and its Customize dialog are transient local
   // chrome: only one shortcut menu is live at a time, and opening the dialog
@@ -325,7 +342,7 @@ export function DomainTray({ side }: DomainTrayProps) {
       return layout.tray?.some(panel => panel.id === entry.id);
     });
     const managerEntries = [...primaryManagers, ...secondaryManagers];
-    const activeId = managerEntries.some(entry => entry.id === manager) ? manager : primaryManagers[0]?.id;
+    const activeId = managerEntries.some(entry => entry.id === manager) || layout.tray.some(panel => panel.id === manager) ? manager : primaryManagers[0]?.id;
     const activeSecondary = secondaryManagers.find(entry => entry.id === activeId);
     const drawingTab = activeId === '__drawing';
     const active = drawingTab
