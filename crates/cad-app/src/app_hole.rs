@@ -86,12 +86,13 @@ impl Application {
 
         let refs = session.selection.refs().to_vec();
         let target = crate::app_chamfer_edge::hole_target(self, command.document, &refs)?;
-        let (min, max) = crate::app_extrude::body_display_bounds(&target.entity).ok_or_else(|| {
-            invalid(
-                "hole.target_empty",
-                "the selected target body has no display vertices to place a hole on",
-            )
-        })?;
+        let (min, max) =
+            crate::app_extrude::body_display_bounds(&target.entity).ok_or_else(|| {
+                invalid(
+                    "hole.target_empty",
+                    "the selected target body has no display vertices to place a hole on",
+                )
+            })?;
         if input.x < min.x || input.x > max.x || input.y < min.y || input.y > max.y {
             return Err(invalid(
                 "hole.outside_body",
@@ -111,9 +112,7 @@ impl Application {
         if !(distance.is_finite() && distance > 0.0 && distance <= MAX_EXTRUDE_DISTANCE) {
             return Err(invalid(
                 "hole.distance_invalid",
-                format!(
-                    "the cut depth {distance} is outside (0, {MAX_EXTRUDE_DISTANCE}]"
-                ),
+                format!("the cut depth {distance} is outside (0, {MAX_EXTRUDE_DISTANCE}]"),
             ));
         }
         let Some(modeler) = self.solid_modeler.clone() else {
@@ -198,33 +197,32 @@ impl Application {
             },
             &|| false,
         )?;
-        let result = match subtraction.outcome {
-            SolidOutcome::Success(SolidProduct::Body {
-                brep,
-                diagnostics: extra,
-            }) => {
-                diagnostics.extend(extra);
-                brep
-            }
-            SolidOutcome::Success(SolidProduct::Mass(_)) => {
-                return Err(CadError::Invariant(
+        let result =
+            match subtraction.outcome {
+                SolidOutcome::Success(SolidProduct::Body {
+                    brep,
+                    diagnostics: extra,
+                }) => {
+                    diagnostics.extend(extra);
+                    brep
+                }
+                SolidOutcome::Success(SolidProduct::Mass(_)) => return Err(CadError::Invariant(
                     "hole.unexpected_mass: the modeler answered the subtract with mass properties"
                         .into(),
-                ))
-            }
-            SolidOutcome::Unsupported { reason } => {
-                return Err(CadError::Unsupported(format!(
-                    "{}: {}",
-                    reason.code, reason.detail
-                )))
-            }
-            SolidOutcome::Failed { diagnostics } => {
-                return Err(CadError::Unsupported(format!(
-                    "solid.kernel_failed: {}",
-                    crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-                )))
-            }
-        };
+                )),
+                SolidOutcome::Unsupported { reason } => {
+                    return Err(CadError::Unsupported(format!(
+                        "{}: {}",
+                        reason.code, reason.detail
+                    )))
+                }
+                SolidOutcome::Failed { diagnostics } => {
+                    return Err(CadError::Unsupported(format!(
+                        "solid.kernel_failed: {}",
+                        crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+                    )))
+                }
+            };
 
         let after_body =
             crate::app_drawing::solids::solid_body(result, self.solid_tessellator.as_deref())?;

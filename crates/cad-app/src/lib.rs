@@ -110,10 +110,10 @@ mod app_display;
 mod app_explode;
 mod app_extrude;
 mod app_fillet_edge;
-mod app_hole;
 mod app_flip;
 mod app_follow_me;
 mod app_guide;
+mod app_hole;
 mod app_make2d;
 mod app_materials;
 mod app_panels;
@@ -491,29 +491,29 @@ pub use command_payload::{
     DimTextEditCommand, DimensionBatchPayload, DimensionChainCommand, DisplayCommand,
     DwgPropsCommand, EdgeColorCommand, EntityPropertyWrite, FieldCreate, FilterExpression,
     FilterLogic, FilterRequest, FlipAxis, GripStretchCommand, GroupCommand, GroupEditCommand,
-    GuideCommand, HatchDrawOrder, HatchEditOption, HatchOriginCommand, HoleInput, ImageAdjustCommand,
-    ImageAttachCommand, ImageClipCommand, JoinMode, JoinOptions, JustifyTextCommand,
-    LayerSettingsWrite, LayerStateCommand, LeaderCommand, LinetypeCommand, LookAroundCommand,
-    MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment, MLeaderContentSpec,
-    MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField, MatchPropSettings,
-    MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorOptions, MlEditCommand, MlEditMode,
-    MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer, OffsetMode, OffsetOptions,
-    OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText, PeditEditCommand,
-    PeditEditOption, PeditOption, PeditVertexAction, PeditVertexCommand, PlanCircle, PlanLength,
-    PointCloudAttachCommand, PurgeTarget, QDimCommand, QDimMode, QDimSnap, QSelectRequest,
-    RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand, RevCloudStyle,
-    RevisionCloudMode, RevisionCloudOptions, Rotate3DInput, RotatedLinearDimensionCommand,
-    SceneCommand, SectionCommand, SelectSimilarSettings, SelectionApply, SelectionOperator,
-    SelectionPredicate, SelectionProperty, SelectionScope, SelectionToolPayload,
-    SetByLayerSettings, ShapeCommand, SlotInput, SolidPrimitiveCommand, StretchPolygonCommand,
-    StyleTableCommand, StyleTableKind, StyleTableOp, SysVarAssignment, SysVarDialogCommand,
-    SysVarMonitorAction, TCircleCommand, TCircleSizeMode, TCountCommand, TableCreateCommand,
-    TableEditCommand, Text3dInput, TextAlignAxis, TextAlignCommand, TextAlignEdge,
-    TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand,
-    TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
-    Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
-    WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefAttachSpec, XrefRuntimeAction,
-    XrefRuntimeCommand,
+    GuideCommand, HatchDrawOrder, HatchEditOption, HatchOriginCommand, HoleInput,
+    ImageAdjustCommand, ImageAttachCommand, ImageClipCommand, JoinMode, JoinOptions,
+    JustifyTextCommand, LayerSettingsWrite, LayerStateCommand, LeaderCommand, LinetypeCommand,
+    LookAroundCommand, MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment,
+    MLeaderContentSpec, MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField,
+    MatchPropSettings, MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorOptions,
+    MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer,
+    OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText,
+    PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction, PeditVertexCommand,
+    PlanCircle, PlanLength, PointCloudAttachCommand, PurgeTarget, QDimCommand, QDimMode, QDimSnap,
+    QSelectRequest, RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand,
+    RevCloudStyle, RevisionCloudMode, RevisionCloudOptions, Rotate3DInput,
+    RotatedLinearDimensionCommand, SceneCommand, SectionCommand, SelectSimilarSettings,
+    SelectionApply, SelectionOperator, SelectionPredicate, SelectionProperty, SelectionScope,
+    SelectionToolPayload, SetByLayerSettings, ShapeCommand, SlotInput, SolidPrimitiveCommand,
+    StretchPolygonCommand, StyleTableCommand, StyleTableKind, StyleTableOp, SysVarAssignment,
+    SysVarDialogCommand, SysVarMonitorAction, TCircleCommand, TCircleSizeMode, TCountCommand,
+    TableCreateCommand, TableEditCommand, Text3dInput, TextAlignAxis, TextAlignCommand,
+    TextAlignEdge, TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode,
+    TextFitCommand, TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand,
+    TwoLineCommand, Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand,
+    ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefAttachSpec,
+    XrefRuntimeAction, XrefRuntimeCommand,
 };
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 

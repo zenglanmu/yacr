@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readCatalog } from './helpers.ts';
 
-const HINT_COUNT = 749;
-const LABEL_COUNT = 875;
+const HINT_COUNT = 751;
+const LABEL_COUNT = 877;
 const LABEL_DIGEST = {
-  'zh-CN': 'fcd8c79d54eb06ac6fd704349d16797f765451c41f211562b45fe63ee3d309dc',
-  en: 'f11b15f7d15697a70e0667d0eadd2209a36476469775b996ea87dba5a9f57df0',
+  'zh-CN': '4e0cb4e14d717ad99555ef07706d0e669ce543e4f2348ce5b154ef3abda4e4e6',
+  en: 'a5961dc171de1fe9e7194a7acd4c4eea58ae731eabfb1c9d9f7d38f0700094c6',
 };
 
 const DEV_COPY =

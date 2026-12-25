@@ -45,14 +45,17 @@ impl HostResources for FailingFiles {
     }
 }
 
+/// One captured `(path, bytes)` write.
+type WriteLog = Rc<RefCell<Vec<(PathBuf, Vec<u8>)>>>;
+
 /// Records every write so the test can assert the exact bytes the session
 /// handed to the host file channel.
 struct CapturingFiles {
-    writes: Rc<RefCell<Vec<(PathBuf, Vec<u8>)>>>,
+    writes: WriteLog,
 }
 
 impl CapturingFiles {
-    fn new() -> (Self, Rc<RefCell<Vec<(PathBuf, Vec<u8>)>>>) {
+    fn new() -> (Self, WriteLog) {
         let writes = Rc::new(RefCell::new(Vec::new()));
         (
             Self {

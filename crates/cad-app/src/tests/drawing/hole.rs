@@ -199,7 +199,11 @@ fn hole_cuts_a_blind_vertical_cylinder_and_replaces_the_body_in_place() {
     assert_eq!(after.space, before.space);
     assert_eq!(after.draw_order, before.draw_order);
     assert_eq!(after.object.type_key, before.object.type_key);
-    assert_eq!(stored_shell_id(&app), SHIFTED_SHELL, "the subtract result was stored");
+    assert_eq!(
+        stored_shell_id(&app),
+        SHIFTED_SHELL,
+        "the subtract result was stored"
+    );
 
     let recorded = calls.lock().unwrap().clone();
     assert_eq!(recorded.len(), 2, "one extrude then one subtract");
@@ -223,13 +227,19 @@ fn hole_cuts_a_blind_vertical_cylinder_and_replaces_the_body_in_place() {
     };
     assert!((center.x - 0.5).abs() < 1e-9);
     assert!((center.y - 0.5).abs() < 1e-9);
-    assert!((center.z - 1.0).abs() < 1e-9, "the profile sits on the top bound");
+    assert!(
+        (center.z - 1.0).abs() < 1e-9,
+        "the profile sits on the top bound"
+    );
     assert!((normal.z - 1.0).abs() < 1e-9);
     assert!((u_dir.x - 1.0).abs() < 1e-9);
     assert!((radius - 0.2).abs() < 1e-9, "radius is diameter / 2");
     assert!((direction.z + 1.0).abs() < 1e-9, "the cut goes along -Z");
     assert!(direction.x.abs() < 1e-9 && direction.y.abs() < 1e-9);
-    assert!((distance - 0.5).abs() < 1e-9, "the blind depth is the distance");
+    assert!(
+        (distance - 0.5).abs() < 1e-9,
+        "the blind depth is the distance"
+    );
     let HoleCall::Subtract { left, right } = &recorded[1] else {
         panic!("the second call must be the subtract");
     };
@@ -274,7 +284,9 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
     .expect("THROUGH");
     let recorded = calls.lock().unwrap().clone();
     let HoleCall::Extrude {
-        direction, distance, ..
+        direction,
+        distance,
+        ..
     } = &recorded[0]
     else {
         panic!("the first call must be the extrusion");
@@ -313,10 +325,8 @@ fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
     assert!(calls.lock().unwrap().is_empty());
 
     // Two distinct bodies.
-    let (mut app, mut session, calls) = hole_fixture_with(vec![
-        exact_target(BODY),
-        exact_target(BODY_OTHER),
-    ]);
+    let (mut app, mut session, calls) =
+        hole_fixture_with(vec![exact_target(BODY), exact_target(BODY_OTHER)]);
     select(&mut session, vec![ref_of(BODY), ref_of(BODY_OTHER)]);
     let before = revision(&app);
     let error = run_hole(&mut app, &mut session, before_input).expect_err("two bodies");
@@ -374,14 +384,62 @@ fn hole_refuses_bad_payload_values_and_an_outside_centre_before_the_kernel() {
     assert!(refusal_text(error).starts_with("hole.invalid_payload"));
 
     for (input, code) in [
-        (HoleInput { x: f64::NAN, ..blind() }, "hole.coordinate"),
-        (HoleInput { y: f64::INFINITY, ..blind() }, "hole.coordinate"),
-        (HoleInput { diameter: 0.0, ..blind() }, "hole.diameter"),
-        (HoleInput { diameter: -1.0, ..blind() }, "hole.diameter"),
-        (HoleInput { diameter: f64::NAN, ..blind() }, "hole.diameter"),
-        (HoleInput { depth: Some(0.0), ..blind() }, "hole.depth"),
-        (HoleInput { depth: Some(-1.0), ..blind() }, "hole.depth"),
-        (HoleInput { depth: Some(f64::NAN), ..blind() }, "hole.depth"),
+        (
+            HoleInput {
+                x: f64::NAN,
+                ..blind()
+            },
+            "hole.coordinate",
+        ),
+        (
+            HoleInput {
+                y: f64::INFINITY,
+                ..blind()
+            },
+            "hole.coordinate",
+        ),
+        (
+            HoleInput {
+                diameter: 0.0,
+                ..blind()
+            },
+            "hole.diameter",
+        ),
+        (
+            HoleInput {
+                diameter: -1.0,
+                ..blind()
+            },
+            "hole.diameter",
+        ),
+        (
+            HoleInput {
+                diameter: f64::NAN,
+                ..blind()
+            },
+            "hole.diameter",
+        ),
+        (
+            HoleInput {
+                depth: Some(0.0),
+                ..blind()
+            },
+            "hole.depth",
+        ),
+        (
+            HoleInput {
+                depth: Some(-1.0),
+                ..blind()
+            },
+            "hole.depth",
+        ),
+        (
+            HoleInput {
+                depth: Some(f64::NAN),
+                ..blind()
+            },
+            "hole.depth",
+        ),
         (
             HoleInput {
                 depth: Some(cad_kernel_adapter::MAX_EXTRUDE_DISTANCE + 1.0),
