@@ -166,14 +166,27 @@ test('the scene action stores add no command, IPC or new storage surface', async
       '"cad_command"',
       "from 'react'",
     ];
-    // The manager store owns the documented active-manager entry; the other
-    // stores and every non-localStorage surface stay untouched.
-    if (path !== MANAGER_STORE) banned.push('localStorage');
+    // The manager store owns the documented active-manager entry and the
+    // DisplayManager store owns its documented display-page entry; the other
+    // store and every non-localStorage surface stay untouched.
+    if (path !== MANAGER_STORE && path !== DISPLAY_STORE) banned.push('localStorage');
     for (const token of banned) {
       assert.equal(source.includes(token), false, `${path} must not add ${token}`);
     }
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, `${path}: no hardcoded CJK`);
   }
+  const displayStore = await readModule(DISPLAY_STORE);
+  const displayKeys = [...displayStore.matchAll(/'(yacr\.[^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(
+    displayKeys,
+    ['yacr.mechanical.displayPage'],
+    'the DisplayManager store owns only its own display-page entry',
+  );
+  assert.equal(
+    displayStore.includes('managerActive'),
+    false,
+    'the DisplayManager page store never touches the active-manager entry',
+  );
 });
 
 test('the changed modules and this suite stay within the file-size gate', async () => {

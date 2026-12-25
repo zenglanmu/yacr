@@ -3,10 +3,11 @@
 // DisplayManager is one manager in the left strip with four official pages:
 // Appearances (the reused Materials body), Scenes (the reused Scenes body),
 // Shadows and Fog (the reused concept Shadows/Fog bodies).
-// The selected page is presentation state only: it is never stored, sent over
-// IPC or written to the document. The session store (`display-manager-store.ts`)
-// owns the selection; this module keeps the tab order, the default and the
-// arrow/Home/End contract testable without React or a host.
+// The selected page is presentation state only: it is never sent over IPC or
+// written to the document, and it is persisted in the UI-local storage key the
+// store owns. The store (`display-manager-store.ts`) owns the selection; this
+// module keeps the tab order, the default and the arrow/Home/End contract
+// testable without React or a host.
 
 /** The four DisplayManager pages, in strip order. */
 export type DisplayManagerTab = 'appearance' | 'scenes' | 'shadows' | 'fog';
