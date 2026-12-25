@@ -2,30 +2,38 @@
 //
 // One left-strip manager with two real pages: Appearances renders the shipped
 // Materials body and Scenes renders the shipped Scenes body. This component only
-// owns the page selection and its tablist semantics; every read, write and
+// binds the tablist semantics to the session page store; every read, write and
 // command stays inside the reused bodies (no new command, IPC call, storage or
 // document write is added here). The default page is Appearances.
-import React, { useRef, useState } from 'react';
+import React, { useRef, useSyncExternalStore } from 'react';
 import { useI18n } from '../../context.ts';
 import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { ScenesBody } from '../concept/ConceptScenesPanel.tsx';
 import {
-  DISPLAY_MANAGER_DEFAULT_TAB,
   DISPLAY_MANAGER_TABS,
   nextDisplayManagerTab,
 } from './display-manager.ts';
+import {
+  displayManagerTabSnapshot,
+  setDisplayManagerTab,
+  subscribeDisplayManagerTab,
+} from './display-manager-store.ts';
 import type { DisplayManagerTab } from './display-manager.ts';
 import './mechanical-display.css';
 
 export function MechanicalDisplayManager() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<DisplayManagerTab>(DISPLAY_MANAGER_DEFAULT_TAB);
+  const tab = useSyncExternalStore(
+    subscribeDisplayManagerTab,
+    () => displayManagerTabSnapshot().tab,
+    () => displayManagerTabSnapshot().tab,
+  );
   const tabRefs = useRef<Partial<Record<DisplayManagerTab, HTMLButtonElement | null>>>({});
   const onTabListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const next = nextDisplayManagerTab(tab, event.key);
     if (next === null) return;
     event.preventDefault();
-    setTab(next);
+    setDisplayManagerTab(next);
     tabRefs.current[next]?.focus();
   };
   return (
@@ -49,7 +57,7 @@ export function MechanicalDisplayManager() {
             className={['sw-display-manager__tab', tab === entry.id ? 'is-active' : '']
               .filter(Boolean)
               .join(' ')}
-            onClick={() => setTab(entry.id)}
+            onClick={() => setDisplayManagerTab(entry.id)}
           >
             {t(entry.labelKey)}
           </button>

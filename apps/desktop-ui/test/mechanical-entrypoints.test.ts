@@ -125,6 +125,20 @@ test('the heads-up appearance entry dispatches MATERIALS in the mechanical domai
   assert.ok(owners.length === 0 || owners.includes('mechanical'), 'MATERIALS is admitted in mechanical');
 });
 
+test('the heads-up scene entry is a chrome-local shell action that opens the DisplayManager', () => {
+  const scene = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.scene');
+  assert.ok(scene, 'the heads-up scene row exists');
+  assert.equal(scene.labelKey, 'concept.panel.scenes');
+  assert.equal(scene.icon, 'image');
+  assert.equal(scene.group, 'scene');
+  assert.equal(scene.action, SHELL_ACTIONS.sceneManager);
+  assert.equal(SHELL_ACTIONS.sceneManager, 'sceneManager');
+  assert.equal(scene.command, undefined, 'the scene row sends no CAD command');
+  assert.equal(scene.standardView, undefined);
+  assert.equal(scene.menu, undefined, 'the scene row opens no dropdown menu');
+  assert.ok(Object.values(SHELL_ACTIONS).includes(scene.action), 'the action is in the shared shell-action table');
+});
+
 test('the heads-up hide/show menu dispatches HIDEOBJECTS and SHOWOBJECTS in the mechanical domain', () => {
   const rows = headsupHideShowMenu(() => true).sections.flatMap(section => section.items);
   for (const [id, command, labelKey] of [

@@ -3,9 +3,9 @@
 // DisplayManager is one manager in the left strip with two official pages:
 // Appearances (the reused Materials body) and Scenes (the reused Scenes body).
 // The selected page is presentation state only: it is never stored, sent over
-// IPC or written to the document. The component owns the React state; this
-// module keeps the tab order, the default and the arrow/Home/End contract
-// testable without React or a host.
+// IPC or written to the document. The session store (`display-manager-store.ts`)
+// owns the selection; this module keeps the tab order, the default and the
+// arrow/Home/End contract testable without React or a host.
 
 /** The two DisplayManager pages, in strip order. */
 export type DisplayManagerTab = 'appearance' | 'scenes';

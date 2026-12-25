@@ -3,11 +3,11 @@
 // SolidWorks floats a view toolbar over the top of the graphics area, separate
 // from the CommandManager: view orientation, display style, hide/show, zoom and
 // section tools. This build has real commands for a subset of those rows, so the
-// toolbar carries exactly that subset — every button is a `cad_command` or a
-// typed standard view, disabled through the same admission as the ribbon when
-// the carrier cannot service it. Appearance is the real `MATERIALS` command; a
-// reference-only row (scene) is simply absent rather than a fake pressed
-// button.
+// toolbar carries exactly that subset — every button is a `cad_command`, a
+// typed standard view or a chrome-local shell action, disabled through the same
+// admission as the ribbon when the carrier cannot service it. Appearance is the
+// real `MATERIALS` command; Scene is a shell action that opens the left
+// DisplayManager on its Scenes page (no CAD command).
 //
 // Three buttons do not run a token on click: they open the shared `ContextMenu`
 // portalled to `document.body` so the floating toolbar cannot clip it. The
@@ -117,6 +117,8 @@ export function MechanicalHeadsUpToolbar() {
             ? headsupViewSettingsEnabled(command => shell.canCommand(command))
             : button.standardView
             ? standardViewAvailable(shell, button.standardView)
+            : button.action !== undefined
+            ? true
             : button.command !== undefined && shell.canCommand(button.command);
           return (
             <button
@@ -172,6 +174,7 @@ export function MechanicalHeadsUpToolbar() {
                 }
                 if (button.standardView) shell.runStandardView(button.standardView);
                 else if (button.command) shell.runCommand(button.command);
+                else if (button.action) shell.runAction(button.action);
               }}
             >
               <Icon name={button.icon} size={17} />

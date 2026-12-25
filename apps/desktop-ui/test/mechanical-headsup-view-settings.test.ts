@@ -21,6 +21,7 @@ import {
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { commandOwnerDomains } from '../src/commands/command-domains.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -103,7 +104,7 @@ test('each menu item id maps to its view-settings command and nothing else', () 
   assert.equal(headsupViewSettingsCommandForMenuId(''), null);
 });
 
-test('the gear button is the only view-settings menu entry and the heads-up adds no scene row', () => {
+test('the gear button is the only view-settings menu entry and scene is its own shell-action group', () => {
   assert.equal(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID, 'mechanical.headsup.view_settings');
   const gear = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === MECHANICAL_HEADSUP_VIEW_SETTINGS_ID);
   assert.ok(gear, 'the view-settings gear entry exists');
@@ -132,8 +133,16 @@ test('the gear button is the only view-settings menu entry and the heads-up adds
       ['mechanical.headsup.view_settings', 'viewSettings'],
     ],
   );
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.scene'), undefined);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13);
+  const scene = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.scene');
+  assert.ok(scene, 'the scenes row exists');
+  assert.equal(scene.labelKey, 'concept.panel.scenes');
+  assert.equal(scene.icon, 'image');
+  assert.equal(scene.group, 'scene');
+  assert.equal(scene.action, SHELL_ACTIONS.sceneManager);
+  assert.equal(scene.command, undefined);
+  assert.equal(scene.standardView, undefined);
+  assert.equal(scene.menu, undefined, 'the scenes row is not a dropdown menu');
 });
 
 test('the two rows are existing command-line capabilities admitted in mechanical', () => {

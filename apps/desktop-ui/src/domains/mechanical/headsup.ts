@@ -2,8 +2,9 @@
 //
 // Pure data so the contract test can walk the same list without a DOM. The
 // component only binds these rows to the shell (`canCommand`, `runCommand`,
-// `runStandardView`); there is no second dispatch table.
+// `runStandardView`, `runAction`); there is no second dispatch table.
 import type { IconName } from '../../icons.tsx';
+import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 /** The visible clusters of the floating view toolbar, left to right. */
 export type HeadsUpGroup =
@@ -12,6 +13,7 @@ export type HeadsUpGroup =
   | 'orientation'
   | 'hideShow'
   | 'appearance'
+  | 'scene'
   | 'viewSettings'
   | 'navigation';
 
@@ -22,6 +24,8 @@ export interface ViewButton {
   readonly group: HeadsUpGroup;
   readonly command?: string;
   readonly standardView?: 'isometric';
+  /** A chrome-local shell action (`runAction`), never a CAD command. */
+  readonly action?: string;
   /** A button that opens one of the heads-up dropdown menus instead of running. */
   readonly menu?: 'hideShow' | 'viewSettings';
 }
@@ -37,7 +41,7 @@ export const MECHANICAL_HEADSUP_VIEW_SETTINGS_ID = 'mechanical.headsup.view_sett
 
 /** The cluster order on the floating toolbar. */
 export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze([
-  'zoom', 'section', 'orientation', 'hideShow', 'appearance', 'viewSettings', 'navigation',
+  'zoom', 'section', 'orientation', 'hideShow', 'appearance', 'scene', 'viewSettings', 'navigation',
 ]);
 
 /**
@@ -47,11 +51,11 @@ export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze(
  * `isometric`/`style` are view orientation and display style, `hide_show` is
  * the single eye dropdown whose shared `ContextMenu` exposes the real session
  * visibility commands `HIDEOBJECTS`/`SHOWOBJECTS`, `appearance` is the real
- * `MATERIALS` entry, `view_settings` is the gear dropdown whose shared
- * `ContextMenu` exposes the existing grid and UCS icon commands, and the
- * navigation rows are this build's supplement and stay at the end.
- * Reference-only rows (Scene) still have no real command here and are absent
- * rather than fake buttons.
+ * `MATERIALS` entry, `scene` is the chrome-local shell action that opens the
+ * left DisplayManager on its Scenes page (no CAD command), `view_settings` is
+ * the gear dropdown whose shared `ContextMenu` exposes the existing grid and UCS
+ * icon commands, and the navigation rows are this build's supplement and stay at
+ * the end.
  */
 export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', group: 'zoom', command: 'FIT' },
@@ -61,6 +65,7 @@ export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.style', labelKey: 'draw.kind.vscurrent', icon: 'view', group: 'orientation', command: 'VSCURRENT' },
   { id: MECHANICAL_HEADSUP_HIDE_SHOW_ID, labelKey: 'toolbar.hide_show', icon: 'eye', group: 'hideShow', menu: 'hideShow' },
   { id: 'mechanical.headsup.appearance', labelKey: 'mechanical.item.appearance', icon: 'palette', group: 'appearance', command: 'MATERIALS' },
+  { id: 'mechanical.headsup.scene', labelKey: 'concept.panel.scenes', icon: 'image', group: 'scene', action: SHELL_ACTIONS.sceneManager },
   { id: MECHANICAL_HEADSUP_VIEW_SETTINGS_ID, labelKey: 'mechanical.headsup.view_settings', icon: 'settings', group: 'viewSettings', menu: 'viewSettings' },
   { id: 'mechanical.headsup.orbit', labelKey: 'view.orbit_label', icon: 'orbit', group: 'navigation', command: 'ORBIT' },
   { id: 'mechanical.headsup.pan', labelKey: 'toolbar.pan', icon: 'pan', group: 'navigation', command: 'PAN' },

@@ -11,6 +11,12 @@ import {
   DISPLAY_MANAGER_TABS,
   nextDisplayManagerTab,
 } from '../src/domains/mechanical/display-manager.ts';
+import {
+  displayManagerTabSnapshot,
+  resetDisplayManagerTab,
+  setDisplayManagerTab,
+  subscribeDisplayManagerTab,
+} from '../src/domains/mechanical/display-manager-store.ts';
 import { MECHANICAL_TASKPANE_ENTRIES } from '../src/domains/mechanical/taskpane.ts';
 import {
   registerDomainUi,
@@ -25,6 +31,7 @@ import {
 
 const COMPONENT = 'domains/mechanical/MechanicalDisplayManager.tsx';
 const MODEL = 'domains/mechanical/display-manager.ts';
+const STORE = 'domains/mechanical/display-manager-store.ts';
 const CSS = 'domains/mechanical/mechanical-display.css';
 const TRAY = 'domains/mechanical/tray.ts';
 const SLOTS = 'domains/ui/slots.ts';
@@ -59,6 +66,66 @@ test('the tab strip keyboard model wraps and ignores unrelated keys', () => {
   for (const key of ['Enter', ' ', 'Tab', 'a', 'Escape']) {
     assert.equal(nextDisplayManagerTab('appearance', key), null, `${key} leaves the selection alone`);
   }
+});
+
+test('the page selection is a session store that defaults to Appearances and survives remounts', () => {
+  resetDisplayManagerTab();
+  const initial = displayManagerTabSnapshot();
+  assert.deepEqual(initial, { tab: 'appearance' });
+  assert.equal(initial.tab, DISPLAY_MANAGER_DEFAULT_TAB);
+  assert.equal(Object.isFrozen(initial), true);
+
+  let calls = 0;
+  const unsubscribe = subscribeDisplayManagerTab(() => { calls += 1; });
+  setDisplayManagerTab('scenes');
+  assert.equal(calls, 1, 'a real page change notifies once');
+  const scenes = displayManagerTabSnapshot();
+  assert.equal(scenes.tab, 'scenes');
+  assert.notEqual(scenes, initial, 'a fresh snapshot is published');
+  assert.equal(initial.tab, 'appearance', 'the previous snapshot is not mutated');
+  assert.equal(Object.isFrozen(scenes), true);
+
+  setDisplayManagerTab('scenes');
+  assert.equal(calls, 1, 'selecting the same page does not notify');
+
+  // A remounted DisplayManager reads the same store instead of reseeding local
+  // state, so the page chosen before unmounting is still selected.
+  assert.equal(displayManagerTabSnapshot().tab, 'scenes');
+
+  setDisplayManagerTab('appearance');
+  assert.equal(calls, 2);
+  setDisplayManagerTab('not-a-page');
+  assert.equal(displayManagerTabSnapshot().tab, 'appearance', 'unknown page ids are ignored');
+  assert.equal(calls, 2);
+
+  unsubscribe();
+  setDisplayManagerTab('scenes');
+  assert.equal(calls, 2, 'unsubscribe stops notifications');
+
+  resetDisplayManagerTab();
+  assert.equal(displayManagerTabSnapshot().tab, 'appearance');
+  resetDisplayManagerTab();
+  assert.equal(calls, 2, 'reset on the default is a no-op');
+});
+
+test('the store carries no storage, DOM, IPC, command or React dependency', async () => {
+  const store = await readModule(STORE);
+  for (const banned of [
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'fetch(',
+    "'cad_command'",
+    '"cad_command"',
+    "from 'react'",
+    'document.',
+    'window.',
+  ]) {
+    assert.equal(store.includes(banned), false, `the store must not add ${banned}`);
+  }
+  assert.doesNotMatch(store, /[\u4e00-\u9fff]/, 'the store carries no hard-coded Chinese copy');
 });
 
 test('the mechanical tray replaces the raw appearance panel with the DisplayManager', () => {
@@ -123,12 +190,20 @@ test('the UI registry accepts the mechanicalDisplay tray kind and still rejects 
   }
 });
 
-test('the DisplayManager defaults to Appearances and reuses both shipped bodies', async () => {
+test('the DisplayManager reads the session store and reuses both shipped bodies', async () => {
   const component = await readModule(COMPONENT);
 
   assert.match(component, /import \{ MaterialsBody \} from '\.\.\/concept\/MaterialsPanel\.tsx';/);
   assert.match(component, /import \{ ScenesBody \} from '\.\.\/concept\/ConceptScenesPanel\.tsx';/);
-  assert.match(component, /useState<DisplayManagerTab>\(DISPLAY_MANAGER_DEFAULT_TAB\)/);
+  assert.match(component, /import\s*\{[^}]*\buseSyncExternalStore\b[^}]*\}\s*from 'react';/);
+  assert.match(component, /import\s*\{[^}]*\bdisplayManagerTabSnapshot\b[^}]*\}\s*from '\.\/display-manager-store\.ts';/);
+  assert.match(component, /import\s*\{[^}]*\bsetDisplayManagerTab\b[^}]*\}\s*from '\.\/display-manager-store\.ts';/);
+  assert.match(component, /import\s*\{[^}]*\bsubscribeDisplayManagerTab\b[^}]*\}\s*from '\.\/display-manager-store\.ts';/);
+  assert.match(component, /useSyncExternalStore\(\s*subscribeDisplayManagerTab,/);
+  assert.match(component, /displayManagerTabSnapshot\(\)\.tab/);
+  assert.match(component, /setDisplayManagerTab\(next\)/);
+  assert.match(component, /onClick=\{\(\) => setDisplayManagerTab\(entry\.id\)\}/);
+  assert.equal(component.includes('useState'), false, 'the DisplayManager has no local tab state to reset on remount');
   assert.match(component, /role="tablist"/);
   assert.match(component, /role="tab"/);
   assert.match(component, /role="tabpanel"/);
@@ -234,6 +309,7 @@ test('the DisplayManager files stay under the code-file ceiling', async () => {
   const files = [
     ['MechanicalDisplayManager.tsx', await readModule(COMPONENT)],
     ['display-manager.ts', await readModule(MODEL)],
+    ['display-manager-store.ts', await readModule(STORE)],
     ['mechanical-display.css', await readModule(CSS)],
     ['domains/mechanical/tray.ts', await readModule(TRAY)],
     ['domains/ui/DomainTray.tsx', await readModule(DOMAIN_TRAY)],

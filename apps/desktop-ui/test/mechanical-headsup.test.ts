@@ -31,6 +31,7 @@ import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts
 import { splitCommandText } from '../src/commands/command-text.ts';
 import { commandOwnerDomains } from '../src/commands/command-domains.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -50,6 +51,7 @@ const EXPECTED = [
   ['mechanical.headsup.style', 'orientation', 'command', 'VSCURRENT'],
   ['mechanical.headsup.hide_show', 'hideShow', 'menu', 'hideShow'],
   ['mechanical.headsup.appearance', 'appearance', 'command', 'MATERIALS'],
+  ['mechanical.headsup.scene', 'scene', 'action', 'sceneManager'],
   ['mechanical.headsup.view_settings', 'viewSettings', 'menu', 'viewSettings'],
   ['mechanical.headsup.orbit', 'navigation', 'command', 'ORBIT'],
   ['mechanical.headsup.pan', 'navigation', 'command', 'PAN'],
@@ -59,7 +61,7 @@ const EXPECTED = [
 
 const EXPANDED = [
   'fit', 'previous', '|', 'section', '|', 'isometric', 'style', '|',
-  'hide_show', '|', 'appearance', '|', 'view_settings', '|',
+  'hide_show', '|', 'appearance', '|', 'scene', '|', 'view_settings', '|',
   'orbit', 'pan', 'zoomin', 'zoomout',
 ];
 
@@ -100,14 +102,20 @@ function blockFor(css, selector) {
 test('the rows follow the official group order and keep each group contiguous', () => {
   assert.deepEqual(
     MECHANICAL_HEADSUP_GROUPS,
-    ['zoom', 'section', 'orientation', 'hideShow', 'appearance', 'viewSettings', 'navigation'],
+    ['zoom', 'section', 'orientation', 'hideShow', 'appearance', 'scene', 'viewSettings', 'navigation'],
   );
   assert.deepEqual(
     MECHANICAL_HEADSUP_ITEMS.map(item => [
       item.id,
       item.group,
-      item.command !== undefined ? 'command' : item.standardView !== undefined ? 'standardView' : 'menu',
-      item.command ?? item.standardView ?? item.menu,
+      item.command !== undefined
+        ? 'command'
+        : item.standardView !== undefined
+        ? 'standardView'
+        : item.menu !== undefined
+        ? 'menu'
+        : 'action',
+      item.command ?? item.standardView ?? item.menu ?? item.action,
     ]),
     EXPECTED,
   );
@@ -137,9 +145,37 @@ test('the appearance row is the real MATERIALS entry before view settings and na
   const ids = MECHANICAL_HEADSUP_ITEMS.map(item => item.id);
   assert.equal(ids.indexOf(MECHANICAL_HEADSUP_HIDE_SHOW_ID), ids.indexOf('mechanical.headsup.style') + 1);
   assert.equal(ids.indexOf('mechanical.headsup.appearance'), ids.indexOf(MECHANICAL_HEADSUP_HIDE_SHOW_ID) + 1);
-  assert.equal(ids.indexOf(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID), ids.indexOf('mechanical.headsup.appearance') + 1);
+  assert.equal(ids.indexOf('mechanical.headsup.scene'), ids.indexOf('mechanical.headsup.appearance') + 1);
+  assert.equal(ids.indexOf(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID), ids.indexOf('mechanical.headsup.scene') + 1);
   assert.equal(ids.indexOf('mechanical.headsup.orbit'), ids.indexOf(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID) + 1);
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13);
+});
+
+test('the scene row opens the left DisplayManager as a chrome-local shell action', () => {
+  const scene = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.scene');
+  assert.ok(scene, 'the scenes row exists after appearance and before view settings');
+  assert.deepEqual(
+    {
+      labelKey: scene.labelKey,
+      icon: scene.icon,
+      group: scene.group,
+      command: scene.command,
+      standardView: scene.standardView,
+      menu: scene.menu,
+      action: scene.action,
+    },
+    {
+      labelKey: 'concept.panel.scenes',
+      icon: 'image',
+      group: 'scene',
+      command: undefined,
+      standardView: undefined,
+      menu: undefined,
+      action: SHELL_ACTIONS.sceneManager,
+    },
+  );
+  assert.equal(SHELL_ACTIONS.sceneManager, 'sceneManager');
+  assert.equal(scene.action, 'sceneManager', 'the row reuses the shared shell action token');
 });
 
 test('the view-settings group is one gear menu entry with the existing GRID and UCSICON TOGGLE rows', () => {
@@ -253,6 +289,7 @@ test('the appearance, visibility, view-settings and standard-view labels resolve
   for (const catalog of [zh, en]) {
     for (const key of [
       'mechanical.item.appearance',
+      'concept.panel.scenes',
       'mechanical.headsup.view_settings',
       'view.standard_label',
       'toolbar.hide_show',
@@ -267,6 +304,8 @@ test('the appearance, visibility, view-settings and standard-view labels resolve
   }
   assert.equal(zh['view.standard_label'], '标准视图');
   assert.equal(zh['mechanical.item.appearance'], '外观');
+  assert.equal(zh['concept.panel.scenes'], '场景');
+  assert.equal(en['concept.panel.scenes'], 'Scenes');
   assert.equal(zh['mechanical.headsup.view_settings'], '视图设置');
   assert.equal(en['mechanical.headsup.view_settings'], 'View Settings');
   assert.equal(zh['overlay.grid'], '网格');
@@ -290,7 +329,7 @@ test('every row has a unique id and exactly one real activation', () => {
     assert.ok(HOST_NAMES.includes(name), `${name} is in the host vocabulary mirror`);
   }
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
-    const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null]
+    const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null, item.action ?? null]
       .filter(value => value !== null);
     assert.equal(tokens.length, 1, `${item.id} must carry exactly one activation`);
     assert.ok(item.labelKey, `${item.id} needs a label key`);
@@ -320,6 +359,14 @@ test('every row has a unique id and exactly one real activation', () => {
     }
     if (item.standardView) {
       assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown view ${item.standardView}`);
+    }
+    if (item.action) {
+      assert.ok(
+        Object.values(SHELL_ACTIONS).includes(item.action),
+        `${item.id}: unknown shell action ${item.action}`,
+      );
+      assert.equal(item.command, undefined, `${item.id}: a shell action runs no CAD command`);
+      assert.equal(item.standardView, undefined, `${item.id}: a shell action runs no standard view`);
     }
   }
 });
@@ -374,6 +421,8 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.ok(source.includes('shell.canCommand(button.command)'));
   assert.ok(source.includes('shell.runStandardView(button.standardView)'));
   assert.ok(source.includes('shell.runCommand(button.command)'));
+  assert.ok(source.includes('shell.runAction(button.action)'));
+  assert.ok(source.includes('button.action !== undefined'), 'shell actions bypass command admission');
   assert.ok(source.includes('const isHideShow = button.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID;'));
   assert.ok(source.includes('const isViewSettings = button.id === MECHANICAL_HEADSUP_VIEW_SETTINGS_ID;'));
   assert.ok(source.includes('const isMenu = isOrientation || isHideShow || isViewSettings;'));
@@ -390,6 +439,8 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.equal(source.includes('"SHOWOBJECTS"'), false, 'show uses the generic command branch, with no special case');
   assert.equal(source.includes("'MATERIALS'"), false, 'appearance uses the generic command branch, with no special case');
   assert.equal(source.includes('"MATERIALS"'), false, 'appearance uses the generic command branch, with no special case');
+  assert.equal(source.includes("'sceneManager'"), false, 'scene uses the generic action branch, with no hardcoded token');
+  assert.equal(source.includes('"sceneManager"'), false, 'scene uses the generic action branch, with no hardcoded token');
   assert.equal(source.includes("'GRID'"), false, 'grid uses the mapped command, with no hardcoded token');
   assert.equal(source.includes('"GRID"'), false, 'grid uses the mapped command, with no hardcoded token');
   assert.equal(source.includes("'UCSICON"), false, 'UCS icon uses the mapped command, with no hardcoded token');

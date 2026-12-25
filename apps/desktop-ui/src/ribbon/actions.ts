@@ -72,6 +72,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   taskPane: 'taskPane',
   /**
+   * Opens the mechanical DisplayManager on its Scenes page: the heads-up
+   * toolbar's Scenes entry. Chrome-local session state like the tray toggle:
+   * the action shows the left tray, selects the DisplayManager and its `scenes`
+   * tab, with no router command and no host payload.
+   */
+  sceneManager: 'sceneManager',
+  /**
    * Opens the concept Make2D tray panel (direction, cut coordinate, hidden-line
    * toggle) instead of firing the bare command. A bare `MAKE2D` still works from
    * a command line, but the menu must present the options surface first.

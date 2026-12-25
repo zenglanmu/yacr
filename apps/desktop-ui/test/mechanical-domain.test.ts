@@ -104,7 +104,7 @@ test('the heads-up toolbar rows carry one real view token or a shared dropdown m
   // SHOWOBJECTS is a real session command (ADR-0091) that has no display
   // catalog row yet; it is not a new command introduced by the toolbar row.
   knownCommands.add('SHOWOBJECTS');
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13);
   const hideShow = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide_show');
   assert.ok(hideShow, 'the real hide/show menu entry exists');
   assert.equal(hideShow.labelKey, 'toolbar.hide_show');
@@ -128,7 +128,16 @@ test('the heads-up toolbar rows carry one real view token or a shared dropdown m
   assert.equal(viewSettings.command, undefined);
   assert.equal(viewSettings.standardView, undefined);
   const ids = MECHANICAL_HEADSUP_ITEMS.map(item => item.id);
-  assert.equal(ids.indexOf('mechanical.headsup.view_settings'), ids.indexOf('mechanical.headsup.appearance') + 1);
+  const scene = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.scene');
+  assert.ok(scene, 'the scenes entry exists between appearance and view settings');
+  assert.equal(scene.labelKey, 'concept.panel.scenes');
+  assert.equal(scene.icon, 'image');
+  assert.equal(scene.group, 'scene');
+  assert.equal(scene.action, SHELL_ACTIONS.sceneManager);
+  assert.equal(scene.command, undefined);
+  assert.equal(scene.standardView, undefined);
+  assert.equal(ids.indexOf('mechanical.headsup.scene'), ids.indexOf('mechanical.headsup.appearance') + 1);
+  assert.equal(ids.indexOf('mechanical.headsup.view_settings'), ids.indexOf('mechanical.headsup.scene') + 1);
   assert.equal(ids.indexOf('mechanical.headsup.orbit'), ids.indexOf('mechanical.headsup.view_settings') + 1);
   const orientation = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.isometric');
   assert.ok(orientation, 'the orientation menu entry exists');
@@ -142,11 +151,12 @@ test('the heads-up toolbar rows carry one real view token or a shared dropdown m
     ],
   );
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
-    const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null]
+    const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null, item.action ?? null]
       .filter(value => value !== null);
     assert.equal(tokens.length, 1, `${item.id} must carry exactly one token`);
     if (item.command) assert.ok(knownCommands.has(item.command), `${item.id}: unknown command ${item.command}`);
     if (item.standardView) assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown view`);
+    if (item.action) assert.ok(Object.values(SHELL_ACTIONS).includes(item.action), `${item.id}: unknown action`);
   }
 });
 

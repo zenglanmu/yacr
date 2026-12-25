@@ -11,6 +11,9 @@ import { openOptionsDialog } from '../options/open-options.ts';
 import { PANEL_ACTIONS } from '../chrome/panel-actions.ts';
 import { toggleCommandManager } from '../domains/ui/ribbon-display-store.ts';
 import { toggleCollapsed } from '../domains/mechanical/taskpane-ui-store.ts';
+import { setTrayHidden } from '../domains/store.ts';
+import { setMechanicalManager } from '../domains/mechanical/manager-store.ts';
+import { setDisplayManagerTab } from '../domains/mechanical/display-manager-store.ts';
 import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';
 import { toggleHelpCenter } from '../domains/mechanical/help-center-store.ts';
 import { requestImportCancel } from '../cad/cad-status.ts';
@@ -333,6 +336,14 @@ export function buildShellValue({
       // The mechanical View menu shows/hides the Task Pane through the same
       // chrome-local session store the dock reads; no CAD command is sent.
       else if (action === 'taskPane') toggleCollapsed();
+      // The mechanical heads-up Scenes row opens the left DisplayManager on its
+      // Scenes page: select the manager, make the left tray visible and select
+      // the Scenes page. Chrome-local session state only; no CAD command is sent.
+      else if (action === 'sceneManager') {
+        setMechanicalManager('mechanical.display');
+        setTrayHidden(false);
+        setDisplayManagerTab('scenes');
+      }
       // Dialogs are in-DOM overlays (ADR 0021 D1/D2). The host still owns the
       // modal gate and admission; `existing: true` means the same dialog is
       // already open, so there is nothing to do here and it is never a failure.
