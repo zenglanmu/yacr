@@ -21,3 +21,14 @@ export function namedLengthUnitLabel(unit: unknown): string | null {
   if (typeof unit !== 'string') return null;
   return NAMED_LENGTH_UNIT_LABELS.get(unit) ?? null;
 }
+
+/**
+ * The catalog key for the mechanical status-bar editing-context word. Assembly
+ * and drawing name their own context; `part`, absent, `null` and unknown tokens
+ * keep the legacy Editing Part word (older hosts).
+ */
+export function mechanicalEditingStatusKey(documentKind: unknown): string {
+  if (documentKind === 'assembly') return 'mechanical.status.editing_assembly';
+  if (documentKind === 'drawing') return 'mechanical.status.editing_drawing';
+  return 'mechanical.status.editing_part';
+}

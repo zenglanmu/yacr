@@ -36,7 +36,7 @@ import { viewModeReadout } from '../cad/view-mode.ts';
 import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, dispatchPolarTracking, gridSnapToggle, gridToggle, hoverPreviewToggle, objectSnapToggle, orthoToggle, polarToggle, snapKindLabelKey, toolStepPromptKey, traySettingsOn } from '../cad/cad.ts';
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
-import { namedLengthUnitLabel } from '../domains/mechanical/status-facts.ts';
+import { mechanicalEditingStatusKey, namedLengthUnitLabel } from '../domains/mechanical/status-facts.ts';
 import {
   simplifiedInterfaceEnabled,
   subscribeSimplifiedInterface,
@@ -250,10 +250,16 @@ export function StatusBar() {
   const toolParameters = toolOptionsActive(tool)
     ? []
     : toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
-  // SolidWorks' status bar names the editing context ("Editing Part"), not the
-  // drafting profile's generic "Ready". The word is presentation only; the
-  // document capability stays the host's own report.
+  // SolidWorks' status bar names the editing context ("Editing Part" /
+  // "Editing Assembly" / "Editing Drawing"), not the drafting profile's generic
+  // "Ready". The word is presentation only; the document capability stays the
+  // host's own report.
   const mechanical = currentDomain(shell.status) === 'mechanical';
+  // The editing-context word follows the host-derived document kind; absent or
+  // unknown tokens keep the legacy Editing Part word.
+  const mechanicalEditingKey = mechanical
+    ? mechanicalEditingStatusKey(shell.status?.documentKind)
+    : 'status.ready';
   // The mechanical Simplified Interface is a chrome-local preference the View
   // menu row toggles. The status bar only reports it as a read-only chip.
   const simplifiedInterface = useSyncExternalStore(
@@ -297,7 +303,7 @@ export function StatusBar() {
           : scene ? scene.phase
             : shell.loading ? t('import.panel')
               : shell.documentVisible
-                ? t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')
+                ? t(mechanicalEditingKey)
                 : t('plot.no_document');
   const statusBarMenu = useStatusBarContextMenu({
     coordinates: true,

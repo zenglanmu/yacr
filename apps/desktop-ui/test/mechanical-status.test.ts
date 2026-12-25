@@ -5,7 +5,7 @@
 // inherited unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { namedLengthUnitLabel } from '../src/domains/mechanical/status-facts.ts';
+import { mechanicalEditingStatusKey, namedLengthUnitLabel } from '../src/domains/mechanical/status-facts.ts';
 import { selectionCount } from '../src/cad/selection-wire.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
@@ -177,6 +177,40 @@ test('the chips reuse existing catalog keys in both locales and only add the Sim
     [...keys].sort(),
     ['mechanical.menu.simplified_interface', 'options.field.drawingUnit', 'properties.selected_count'],
     'the mechanical chips add no catalog key beyond the Simplified Interface chip label reused from the View menu',
+  );
+});
+
+test('the editing context word follows the mechanical document kind', async () => {
+  assert.equal(mechanicalEditingStatusKey('part'), 'mechanical.status.editing_part');
+  assert.equal(mechanicalEditingStatusKey('assembly'), 'mechanical.status.editing_assembly');
+  assert.equal(mechanicalEditingStatusKey('drawing'), 'mechanical.status.editing_drawing');
+  for (const value of [undefined, null, '', 'sheet', 'PART', 'Assembly', 1, {}, []]) {
+    assert.equal(
+      mechanicalEditingStatusKey(value),
+      'mechanical.status.editing_part',
+      `${String(value)} keeps the legacy Editing Part word`,
+    );
+  }
+  assert.equal(zh['mechanical.status.editing_part'], '编辑零件');
+  assert.equal(en['mechanical.status.editing_part'], 'Editing Part');
+  assert.equal(zh['mechanical.status.editing_assembly'], '编辑装配体');
+  assert.equal(en['mechanical.status.editing_assembly'], 'Editing Assembly');
+  assert.equal(zh['mechanical.status.editing_drawing'], '编辑工程图');
+  assert.equal(en['mechanical.status.editing_drawing'], 'Editing Drawing');
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
+  const bar = await readModule('components/StatusBar.tsx');
+  assert.ok(
+    bar.includes("import { mechanicalEditingStatusKey, namedLengthUnitLabel } from '../domains/mechanical/status-facts.ts';"),
+    'the status bar reads the editing-context key from the shared fact helper',
+  );
+  assert.ok(bar.includes('const mechanicalEditingKey = mechanical'));
+  assert.ok(bar.includes('? mechanicalEditingStatusKey(shell.status?.documentKind)'));
+  assert.ok(bar.includes(": 'status.ready';"));
+  assert.ok(bar.includes('? t(mechanicalEditingKey)'));
+  assert.equal(
+    bar.includes("t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')"),
+    false,
+    'the editing context is no longer hardcoded to part',
   );
 });
 

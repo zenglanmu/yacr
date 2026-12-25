@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
+  MECHANICAL_RIBBON_TABS_BY_KIND,
   MECHANICAL_RIBBON_TABS,
   MECHANICAL_SIMPLIFIED_RIBBON_TABS,
   MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
@@ -314,6 +315,66 @@ test('each mechanical document kind selects its simplified CommandManager tab se
   assert.equal(zh['mechanical.tab.basic_drawing_tools'], '基本工程图工具');
   assert.equal(en['mechanical.tab.basic_drawing_tools'], 'Basic Drawing Tools');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'both catalogs keep the same key set');
+});
+
+test('each mechanical document kind selects its ordinary CommandManager tab set and reuses the real tabs', () => {
+  const normalById = new Map(MECHANICAL_RIBBON_TABS.map(tab => [tab.id, tab]));
+  const sets = [
+    {
+      kind: 'part' as const,
+      ids: ['mechanical.features', 'mechanical.sketch', 'mechanical.evaluate', 'mechanical.view', 'mechanical.options'],
+      absent: ['mechanical.assembly', 'mechanical.drawing'],
+    },
+    {
+      kind: 'assembly' as const,
+      ids: ['mechanical.assembly', 'mechanical.sketch', 'mechanical.evaluate', 'mechanical.view', 'mechanical.options'],
+      absent: ['mechanical.features', 'mechanical.drawing'],
+    },
+    {
+      kind: 'drawing' as const,
+      ids: ['mechanical.drawing', 'mechanical.sketch', 'mechanical.evaluate', 'mechanical.view', 'mechanical.options'],
+      absent: ['mechanical.features', 'mechanical.assembly'],
+    },
+  ];
+  assert.equal(Object.isFrozen(MECHANICAL_RIBBON_TABS_BY_KIND), true);
+  assert.deepEqual(
+    Object.keys(MECHANICAL_RIBBON_TABS_BY_KIND),
+    ['part', 'assembly', 'drawing'],
+    'only the three known document kinds have ordinary tab sets',
+  );
+  for (const { kind, ids, absent } of sets) {
+    const tabs = MECHANICAL_RIBBON_TABS_BY_KIND[kind];
+    assert.equal(Object.isFrozen(tabs), true, `${kind}: the ordinary tab list is frozen`);
+    assert.deepEqual(tabs.map(tab => tab.id), ids, `${kind}: ordinary tab order`);
+    assert.equal(tabs.length, 5, `${kind}: five ordinary tabs`);
+    assert.equal(new Set(tabs.map(tab => tab.id)).size, 5, `${kind}: distinct tab ids`);
+    assert.equal(tabs[0].accent, undefined, `${kind}: no accented File tab`);
+    assert.equal(
+      tabs.find(tab => !tab.accent)?.id,
+      ids[0],
+      `${kind}: the band opens on the document-context tab`,
+    );
+    for (const tab of tabs) {
+      const full = normalById.get(tab.id);
+      assert.ok(full, `${kind}: ${tab.id} is a registered full tab`);
+      assert.equal(tab, full, `${kind}: ${tab.id} reuses the exact registered tab object`);
+      assert.equal(tab.panels, full.panels, `${kind}: ${tab.id} keeps the registered panel references`);
+    }
+    for (const id of absent) {
+      assert.equal(tabs.some(tab => tab.id === id), false, `${kind}: ${id} is not in this ordinary set`);
+    }
+  }
+  assert.equal(
+    MECHANICAL_RIBBON_TABS.length,
+    7,
+    'the full seven-tab list stays the registration/Help Center/legacy-host set',
+  );
+  const kinds = ['part', 'assembly', 'drawing'] as const;
+  assert.deepEqual(
+    new Set(kinds.flatMap(kind => MECHANICAL_RIBBON_TABS_BY_KIND[kind].map(tab => tab.id))),
+    new Set(MECHANICAL_RIBBON_TABS.map(tab => tab.id)),
+    'the three ordinary sets together cover exactly the seven registered tabs',
+  );
 });
 
 test('Basic Modeling Tools owns one panel with the six real large text buttons', () => {
@@ -636,13 +697,14 @@ test('the simplified tabs keep the shared hidden and order semantics without res
   }
 });
 
-test('the mechanical chrome selects the simplified tabs only while the mode is on and keeps the original tabs otherwise', async () => {
+test('the mechanical chrome selects the simplified tabs only while the mode is on and the ordinary tabs by document kind', async () => {
   const chrome = await readModule(CHROME);
   assert.ok(
     chrome.includes('MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND')
+    && chrome.includes('MECHANICAL_RIBBON_TABS_BY_KIND')
     && chrome.includes('mechanicalDocumentKind')
     && chrome.includes("from './mechanical/ribbon.ts';"),
-    'the chrome imports the per-kind simplified tab sets and the kind normalizer',
+    'the chrome imports the per-kind ordinary and simplified tab sets and the kind normalizer',
   );
   assert.match(
     chrome,
@@ -659,6 +721,8 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
   assert.equal(chrome.includes('simplifiedInterfaceSnapshot'), false, 'the object snapshot is not used as a boolean');
   const hookAt = chrome.indexOf('const simplified = useSyncExternalStore(');
   const kindAt = chrome.indexOf('const simplifiedKind = mechanicalDocumentKind');
+  const hostKindAt = chrome.indexOf('const hostKind = shell.status?.documentKind;');
+  const ordinaryKindAt = chrome.indexOf('const ordinaryKind = hostKind ===');
   const viewerAt = chrome.indexOf('if (shell.viewerMode) return null;');
   const surfaceAt = chrome.indexOf("if (profile.surface === 'menu')");
   assert.ok(
@@ -670,22 +734,40 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
     'the documentKind read is unconditional and runs before the viewer/surface returns',
   );
   assert.ok(
+    hostKindAt > kindAt && hostKindAt < ordinaryKindAt && ordinaryKindAt < viewerAt,
+    'the ordinary CommandManager kind read is unconditional and runs before the viewer/surface returns',
+  );
+  assert.ok(
     chrome.includes('const simplifiedKind = mechanicalDocumentKind(shell.status?.documentKind);'),
-    'the mechanical tab kind comes from the host-derived status documentKind',
+    'the simplified tab kind comes from the host-derived status documentKind',
+  );
+  assert.ok(
+    chrome.includes('const hostKind = shell.status?.documentKind;'),
+    'the ordinary tab kind comes from the same host-derived status documentKind',
+  );
+  assert.match(
+    chrome,
+    /const ordinaryKind = hostKind === 'part' \|\| hostKind === 'assembly' \|\| hostKind === 'drawing'\s*\?\s*hostKind\s*:\s*null;/,
+    'only the three known host tokens select an ordinary per-kind set; absent/unknown kinds select none',
   );
   assert.ok(chrome.includes("const registered = domain === 'bim' && layout.ribbon"));
   assert.ok(chrome.includes('? withBimContextualTab(layout.ribbon, shell.status?.selection)'));
   assert.ok(chrome.includes(': layout.ribbon;'));
   assert.match(
     chrome,
-    /const tabs = mechanical && simplified\s*\?\s*MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND\[simplifiedKind\]\s*:\s*registered;/,
-    'mechanical+simplified selects the tab set for the document kind; every other case keeps the registered tabs',
+    /const normalTabs = mechanical && ordinaryKind !== null\s*\?\s*MECHANICAL_RIBBON_TABS_BY_KIND\[ordinaryKind\]\s*:\s*registered;/,
+    'mechanical with a known document kind selects the ordinary per-kind set; absent/unknown kinds and every other domain keep the registered seven tabs',
+  );
+  assert.match(
+    chrome,
+    /const tabs = mechanical && simplified\s*\?\s*MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND\[simplifiedKind\]\s*:\s*normalTabs;/,
+    'mechanical+simplified selects the simplified tab set for the document kind; the off state keeps the ordinary selection',
   );
   assert.ok(chrome.includes("const tabsPosition = domain === 'mechanical' ? 'below' : 'above';"));
   assert.match(
     chrome,
-    /const bandKey = domain === 'mechanical' && simplified\s*\?\s*`mechanical-simplified-\$\{simplifiedKind\}`\s*:\s*'mechanical-band';/,
-    'the band key includes the document kind so a mode or kind change remounts the mechanical band; every other case keeps the stable key',
+    /const bandKey = mechanical\s*\?\s*simplified\s*\?\s*`mechanical-simplified-\$\{simplifiedKind\}`\s*:\s*ordinaryKind !== null\s*\?\s*`mechanical-\$\{ordinaryKind\}-band`\s*:\s*'mechanical-band'\s*:\s*'mechanical-band';/,
+    'the band key includes the document kind for both simplified and ordinary mechanical modes; missing kinds and other profiles keep the stable key',
   );
   assert.ok(
     chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />'),

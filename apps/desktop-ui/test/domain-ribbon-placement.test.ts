@@ -84,8 +84,8 @@ test('only the mechanical domain asks for the below placement in the chrome wrap
   assert.ok(chrome.includes('<DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />'));
   assert.match(
     chrome,
-    /const bandKey = domain === 'mechanical' && simplified\s*\?\s*`mechanical-simplified-\$\{simplifiedKind\}`\s*:\s*'mechanical-band';/,
-    'the mechanical band key follows the Simplified Interface mode and document kind so a switch remounts the band',
+    /const bandKey = mechanical\s*\?\s*simplified\s*\?\s*`mechanical-simplified-\$\{simplifiedKind\}`\s*:\s*ordinaryKind !== null\s*\?\s*`mechanical-\$\{ordinaryKind\}-band`\s*:\s*'mechanical-band'\s*:\s*'mechanical-band';/,
+    'the mechanical band key follows the Simplified Interface mode and known document kind so a switch remounts the band; absent/unknown kinds and other domains keep the stable key',
   );
   assert.ok(chrome.includes("return <Ribbon />;"), 'the drafting Ribbon path is untouched');
   assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');

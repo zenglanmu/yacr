@@ -259,7 +259,10 @@ test('a canvas session replaces the start panel in the existing label slot', asy
   // mechanical profile names its editing context, still keyed off the same
   // `documentVisible` fact.
   const status = await readModule('components/StatusBar.tsx');
-  assert.ok(status.includes("t(mechanical ? 'mechanical.status.editing_part' : 'status.ready')"));
+  assert.ok(status.includes('const mechanicalEditingKey = mechanical'));
+  assert.ok(status.includes('? mechanicalEditingStatusKey(shell.status?.documentKind)'));
+  assert.ok(status.includes(": 'status.ready';"));
+  assert.ok(status.includes('? t(mechanicalEditingKey)'));
   assert.ok(status.includes("t('plot.no_document')"));
 });
 

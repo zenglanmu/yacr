@@ -5390,6 +5390,8 @@
   "mechanical.taskpane.resources": "Resources",
   "mechanical.taskpane.unpin": "Unpin Task Pane",
   "mechanical.status.editing_part": "Editing Part",
+  "mechanical.status.editing_assembly": "Editing Assembly",
+  "mechanical.status.editing_drawing": "Editing Drawing",
   "mechanical.panel.body_folder": "Bodies",
   "mechanical.tree.select_failed": "Selection failed.",
   "mechanical.panel.file": "File",

@@ -372,6 +372,9 @@ const EVALUATE_TAB = tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVAL
 const VIEW_TAB = tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW], 'view');
 const OPTIONS_TAB = tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY], 'settings');
 
+/** The mechanical document contexts the CommandManager switches on. */
+export type MechanicalDocumentKind = 'part' | 'assembly' | 'drawing';
+
 /** The seven fixed CommandManager tabs, in workflow order (File is on the menu bar). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   // A part opens on Features, not Sketch: the first working tab is the feature
@@ -384,6 +387,52 @@ export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   VIEW_TAB,
   OPTIONS_TAB,
 ]);
+
+// The ordinary CommandManager is document-context-sensitive too: the reference
+// band updates its tab strip for the active document. Each set reuses the exact
+// registered tab objects above (same ids, labels, panels and rows), so no
+// command, label key or pending row is added. The full seven-tab list stays the
+// registration/Help Center source and the legacy-host fallback.
+const PART_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
+  FEATURES_TAB,
+  SKETCH_TAB,
+  EVALUATE_TAB,
+  VIEW_TAB,
+  OPTIONS_TAB,
+]);
+
+const ASSEMBLY_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
+  ASSEMBLY_TAB,
+  SKETCH_TAB,
+  EVALUATE_TAB,
+  VIEW_TAB,
+  OPTIONS_TAB,
+]);
+
+const DRAWING_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
+  DRAWING_TAB,
+  SKETCH_TAB,
+  EVALUATE_TAB,
+  VIEW_TAB,
+  OPTIONS_TAB,
+]);
+
+/**
+ * The ordinary CommandManager tab set per mechanical document context.
+ *
+ * `part` leads with Features, `assembly` with Assembly and `drawing` with
+ * Drawing; Sketch, Evaluate, View and Options stay shared. The host derives the
+ * context (`cad_status.documentKind`) from the authoritative document; there is
+ * no standalone document-type switch in this build. Chrome keeps the full
+ * seven-tab registered set for an absent or unknown token (older hosts).
+ */
+export const MECHANICAL_RIBBON_TABS_BY_KIND: Readonly<
+  Record<MechanicalDocumentKind, readonly RibbonTab[]>
+> = Object.freeze({
+  part: PART_RIBBON_TABS,
+  assembly: ASSEMBLY_RIBBON_TABS,
+  drawing: DRAWING_RIBBON_TABS,
+});
 
 const BASIC_MODELING_TAB = tab(
   'mechanical.basic_modeling_tools',
@@ -433,9 +482,6 @@ const SIMPLIFIED_DRAWING_TABS: readonly RibbonTab[] = Object.freeze([
   SKETCH_TAB,
   EVALUATE_TAB,
 ]);
-
-/** The mechanical document contexts the Simplified Interface switches on. */
-export type MechanicalDocumentKind = 'part' | 'assembly' | 'drawing';
 
 /**
  * The Simplified Interface CommandManager tab set per mechanical document

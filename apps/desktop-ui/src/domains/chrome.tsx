@@ -23,6 +23,7 @@ import { withBimContextualTab } from './bim/contextual.ts';
 import { useDomainUi } from './ui/use-ui-layout.ts';
 import { useRenderedDomain } from './ui/use-domain.ts';
 import {
+  MECHANICAL_RIBBON_TABS_BY_KIND,
   MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
   mechanicalDocumentKind,
 } from './mechanical/ribbon.ts';
@@ -62,9 +63,16 @@ export function DomainRibbon() {
     mechanical ? simplifiedInterfaceEnabled : NO_SIMPLIFIED_ENABLED,
   );
   // The host derives the mechanical document context from the authoritative
-  // document (`part` / `assembly` / `drawing`); absent or unknown tokens fall
-  // back to the part tab set.
+  // document (`part` / `assembly` / `drawing`); the Simplified Interface falls
+  // back to its part set for an absent or unknown token.
   const simplifiedKind = mechanicalDocumentKind(shell.status?.documentKind);
+  // The ordinary CommandManager is context-sensitive as well, but an absent or
+  // unknown token (older host) keeps the full registered seven-tab set instead
+  // of guessing `part`; only the three known tokens select a per-kind set.
+  const hostKind = shell.status?.documentKind;
+  const ordinaryKind = hostKind === 'part' || hostKind === 'assembly' || hostKind === 'drawing'
+    ? hostKind
+    : null;
   if (shell.viewerMode) return null;
   if (profile.surface === 'menu') {
     return <><DomainMenuBar /><ConceptTopToolbar /><ConceptCustomToolbars /></>;
@@ -74,29 +82,37 @@ export function DomainRibbon() {
     // profile keeps a real menu bar (File/Edit/View/Insert/Tools/Window/Help)
     // **above** its ribbon. The menubar is the same shared renderer and the band
     // is unchanged, so this is one extra row, not a second chrome model.
-    // The BIM band appends Revit's selection-time Modify tab; every other
-    // domain-ribbon profile renders exactly its registered tabs. Only the
-    // mechanical CommandManager puts its tab strip below the panel band (its
-    // File lives on the menu bar, not in the tabs); the others keep the
-    // default `above` placement.
+    // The BIM band appends Revit's selection-time Modify tab; every
+    // non-mechanical domain-ribbon profile renders exactly its registered tabs.
+    // Only the mechanical CommandManager puts its tab strip below the panel
+    // band (its File lives on the menu bar, not in the tabs); the others keep
+    // the default `above` placement.
     const registered = domain === 'bim' && layout.ribbon
       ? withBimContextualTab(layout.ribbon, shell.status?.selection)
       : layout.ribbon;
-    // Simplified Interface swaps in the real simplified tabs only for the
-    // mechanical profile, picking the Basic tools tab set for the document
-    // context; every other profile and the off state render the registered
-    // ribbon unchanged.
+    // The mechanical CommandManager follows the document context: the ordinary
+    // band picks the per-kind tab subset, the Simplified Interface swaps in the
+    // real simplified tabs, and every other profile and the missing-kind case
+    // render the registered ribbon unchanged.
+    const normalTabs = mechanical && ordinaryKind !== null
+      ? MECHANICAL_RIBBON_TABS_BY_KIND[ordinaryKind]
+      : registered;
     const tabs = mechanical && simplified
       ? MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[simplifiedKind]
-      : registered;
+      : normalTabs;
     const tabsPosition = domain === 'mechanical' ? 'below' : 'above';
     // A mode or document-kind switch remounts the mechanical band so its local
     // activeId returns to the first non-accent tab (Basic Modeling / Basic
-    // Assembly / Basic Drawing Tools on, Features off). Every other case keeps
-    // one stable key, so other profiles never remount on a mechanical switch
-    // and their selection behaviour is unchanged.
-    const bandKey = domain === 'mechanical' && simplified
-      ? `mechanical-simplified-${simplifiedKind}`
+    // Assembly / Basic Drawing Tools on, Features / Assembly / Drawing for the
+    // ordinary per-kind sets). Every other case keeps one stable key, so other
+    // profiles never remount on a mechanical switch and their selection
+    // behaviour is unchanged.
+    const bandKey = mechanical
+      ? simplified
+        ? `mechanical-simplified-${simplifiedKind}`
+        : ordinaryKind !== null
+          ? `mechanical-${ordinaryKind}-band`
+          : 'mechanical-band'
       : 'mechanical-band';
     const band = tabs && tabs.length > 0
       ? <DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} />
