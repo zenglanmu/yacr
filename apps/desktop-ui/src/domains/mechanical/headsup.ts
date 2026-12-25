@@ -50,7 +50,8 @@ export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze(
  * `fit`/`previous` are the zoom cluster, `section` is the section-view cluster,
  * `isometric`/`style` are view orientation and display style, `hide_show` is
  * the single eye dropdown whose shared `ContextMenu` exposes the real session
- * visibility commands `HIDEOBJECTS`/`SHOWOBJECTS`, `appearance` is the real
+ * visibility commands `HIDEOBJECTS`/`SHOWOBJECTS`/`ISOLATEOBJECTS`/
+ * `UNISOLATEOBJECTS`, `appearance` is the real
  * `MATERIALS` entry, `scene` is the chrome-local shell action that opens the
  * left DisplayManager on its Scenes page (no CAD command), `view_settings` is
  * the gear dropdown whose shared `ContextMenu` exposes the existing grid and UCS

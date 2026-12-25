@@ -14,9 +14,10 @@
 // view-orientation button is labelled as the standard-view menu
 // (`view.standard_label`) and offers the seven standard views, routed through
 // `shell.runStandardView(view)` — the same typed path the ViewCube and ribbon
-// use. The single eye button (`toolbar.hide_show`) offers `HIDEOBJECTS` and
-// `SHOWOBJECTS`, routed through `shell.runCommand`; its rows keep the real
-// admission of each command and the button opens while either is admitted.
+// use. The single eye button (`toolbar.hide_show`) offers `HIDEOBJECTS`,
+// `SHOWOBJECTS`, `ISOLATEOBJECTS` and `UNISOLATEOBJECTS`, routed through
+// `shell.runCommand`; its rows keep the real admission of each command and the
+// button opens while any is admitted.
 // The gear button (`mechanical.headsup.view_settings`) offers `GRID` and
 // `UCSICON TOGGLE` through the same `shell.runCommand` path, with the same
 // per-command admission and open gate; the host status supplies each row's

@@ -143,11 +143,13 @@ test('the heads-up scene entry is a chrome-local shell action that opens the Dis
   assert.ok(Object.values(SHELL_ACTIONS).includes(scene.action), 'the action is in the shared shell-action table');
 });
 
-test('the heads-up hide/show menu dispatches HIDEOBJECTS and SHOWOBJECTS in the mechanical domain', () => {
+test('the heads-up hide/show menu dispatches the four visibility commands in the mechanical domain', () => {
   const rows = headsupHideShowMenu(() => true).sections.flatMap(section => section.items);
   for (const [id, command, labelKey] of [
     ['headsup.hideobjects', 'HIDEOBJECTS', 'draw.kind.hideobjects'],
     ['headsup.showobjects', 'SHOWOBJECTS', 'draw.kind.showobjects'],
+    ['headsup.isolateobjects', 'ISOLATEOBJECTS', 'draw.kind.isolateobjects'],
+    ['headsup.unisolateobjects', 'UNISOLATEOBJECTS', 'draw.kind.unisolateobjects'],
   ] as const) {
     const row = rows.find(entry => entry.id === id);
     assert.ok(row, `${id} exists`);

@@ -29,7 +29,9 @@ import {
 import {
   HEADSUP_HIDE_OBJECTS_ID,
   HEADSUP_HIDE_SHOW_SECTION_ID,
+  HEADSUP_ISOLATE_OBJECTS_ID,
   HEADSUP_SHOW_OBJECTS_ID,
+  HEADSUP_UNISOLATE_OBJECTS_ID,
   headsupHideShowCommandForMenuId,
   headsupHideShowMenu,
 } from '../src/domains/mechanical/headsup-hide-show.ts';
@@ -232,7 +234,7 @@ test('the view-settings group is one gear menu entry with the existing GRID and 
   assert.equal(headsupViewSettingsCommandForMenuId(MECHANICAL_HEADSUP_VIEW_SETTINGS_ID), null);
 });
 
-test('the hide/show group is one eye menu entry with the real HIDEOBJECTS and SHOWOBJECTS rows', () => {
+test('the hide/show group is one eye menu entry with the four real visibility rows', () => {
   const hideShow = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID);
   assert.ok(hideShow, 'the hide/show eye entry exists');
   assert.deepEqual(
@@ -262,18 +264,22 @@ test('the hide/show group is one eye menu entry with the real HIDEOBJECTS and SH
     [
       [HEADSUP_HIDE_OBJECTS_ID, 'draw.kind.hideobjects', 'HIDEOBJECTS', true],
       [HEADSUP_SHOW_OBJECTS_ID, 'draw.kind.showobjects', 'SHOWOBJECTS', true],
+      [HEADSUP_ISOLATE_OBJECTS_ID, 'draw.kind.isolateobjects', 'ISOLATEOBJECTS', true],
+      [HEADSUP_UNISOLATE_OBJECTS_ID, 'draw.kind.unisolateobjects', 'UNISOLATEOBJECTS', true],
     ],
   );
   assert.equal(headsupHideShowCommandForMenuId(HEADSUP_HIDE_OBJECTS_ID), 'HIDEOBJECTS');
   assert.equal(headsupHideShowCommandForMenuId(HEADSUP_SHOW_OBJECTS_ID), 'SHOWOBJECTS');
+  assert.equal(headsupHideShowCommandForMenuId(HEADSUP_ISOLATE_OBJECTS_ID), 'ISOLATEOBJECTS');
+  assert.equal(headsupHideShowCommandForMenuId(HEADSUP_UNISOLATE_OBJECTS_ID), 'UNISOLATEOBJECTS');
   assert.equal(headsupHideShowCommandForMenuId('headsup.unknown'), null);
-  for (const command of ['HIDEOBJECTS', 'SHOWOBJECTS']) {
+  for (const command of ['HIDEOBJECTS', 'SHOWOBJECTS', 'ISOLATEOBJECTS', 'UNISOLATEOBJECTS']) {
     const owners = commandOwnerDomains(command);
     assert.ok(owners.length === 0 || owners.includes('mechanical'), `${command} is admitted in mechanical`);
   }
 });
 
-test('hide and show are admitted through the shared command path in mechanical', () => {
+test('hide, show and isolate/un-isolate are admitted through the shared command path in mechanical', () => {
   assert.deepEqual(admitCommandText('HIDEOBJECTS', { status: { ...DOC_WITHOUT_SELECTION, selection: { count: 1 } }, domain: 'mechanical' }), {
     kind: 'admitted',
     command: 'HIDEOBJECTS',
@@ -287,6 +293,21 @@ test('hide and show are admitted through the shared command path in mechanical',
   assert.deepEqual(admitCommandText('SHOWOBJECTS', { status: { ...DOC_WITHOUT_SELECTION, selection: { count: 1 } }, domain: 'mechanical' }), {
     kind: 'admitted',
     command: 'SHOWOBJECTS',
+    reasonKey: null,
+  });
+  assert.deepEqual(admitCommandText('ISOLATEOBJECTS', { status: { ...DOC_WITHOUT_SELECTION, selection: { count: 1 } }, domain: 'mechanical' }), {
+    kind: 'admitted',
+    command: 'ISOLATEOBJECTS',
+    reasonKey: null,
+  });
+  assert.deepEqual(admitCommandText('ISOLATEOBJECTS', { status: DOC_WITHOUT_SELECTION, domain: 'mechanical' }), {
+    kind: 'unavailable',
+    command: 'ISOLATEOBJECTS',
+    reasonKey: 'draw.kind.isolateobjects.hint',
+  });
+  assert.deepEqual(admitCommandText('UNISOLATEOBJECTS', { status: DOC_WITHOUT_SELECTION, domain: 'mechanical' }), {
+    kind: 'admitted',
+    command: 'UNISOLATEOBJECTS',
     reasonKey: null,
   });
 });
@@ -311,6 +332,8 @@ test('the appearance, visibility, view-settings and standard-view labels resolve
       'toolbar.hide_show',
       'draw.kind.hideobjects',
       'draw.kind.showobjects',
+      'draw.kind.isolateobjects',
+      'draw.kind.unisolateobjects',
       'overlay.grid',
       'draw.kind.ucsicon',
     ]) {
@@ -334,6 +357,10 @@ test('the appearance, visibility, view-settings and standard-view labels resolve
   assert.equal(zh['draw.kind.showobjects'], '显示对象');
   assert.equal(en['draw.kind.hideobjects'], 'Hide Objects');
   assert.equal(en['draw.kind.showobjects'], 'Show Objects');
+  assert.equal(zh['draw.kind.isolateobjects'], '隔离对象');
+  assert.equal(zh['draw.kind.unisolateobjects'], '取消对象隔离');
+  assert.equal(en['draw.kind.isolateobjects'], 'Isolate Objects');
+  assert.equal(en['draw.kind.unisolateobjects'], 'Unhide All Objects');
 });
 
 test('every row has a unique id and exactly one real activation', () => {
@@ -617,6 +644,10 @@ test('the toolbar renders real separators and keeps the shared dispatch path', a
   assert.equal(source.includes('"HIDEOBJECTS"'), false, 'hide uses the generic command branch, with no special case');
   assert.equal(source.includes("'SHOWOBJECTS'"), false, 'show uses the generic command branch, with no special case');
   assert.equal(source.includes('"SHOWOBJECTS"'), false, 'show uses the generic command branch, with no special case');
+  assert.equal(source.includes("'ISOLATEOBJECTS'"), false, 'isolate uses the generic command branch, with no special case');
+  assert.equal(source.includes('"ISOLATEOBJECTS"'), false, 'isolate uses the generic command branch, with no special case');
+  assert.equal(source.includes("'UNISOLATEOBJECTS'"), false, 'un-isolate uses the generic command branch, with no special case');
+  assert.equal(source.includes('"UNISOLATEOBJECTS"'), false, 'un-isolate uses the generic command branch, with no special case');
   assert.equal(source.includes("'MATERIALS'"), false, 'appearance uses the generic command branch, with no special case');
   assert.equal(source.includes('"MATERIALS"'), false, 'appearance uses the generic command branch, with no special case');
   assert.equal(source.includes("'sceneManager'"), false, 'scene uses the generic action branch, with no hardcoded token');
