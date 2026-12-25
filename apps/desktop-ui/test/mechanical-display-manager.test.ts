@@ -44,6 +44,12 @@ function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
+function withoutComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
 test('the DisplayManager registers one left-strip manager with two ordered pages', () => {
   assert.equal(DISPLAY_MANAGER_DEFAULT_TAB, 'appearance');
   assert.deepEqual(
@@ -109,7 +115,7 @@ test('the page selection is a session store that defaults to Appearances and sur
 });
 
 test('the store carries no storage, DOM, IPC, command or React dependency', async () => {
-  const store = await readModule(STORE);
+  const store = withoutComments(await readModule(STORE));
   for (const banned of [
     'invoke(',
     '@tauri-apps',
@@ -195,7 +201,10 @@ test('the DisplayManager reads the session store and reuses both shipped bodies'
 
   assert.match(component, /import \{ MaterialsBody \} from '\.\.\/concept\/MaterialsPanel\.tsx';/);
   assert.match(component, /import \{ ScenesBody \} from '\.\.\/concept\/ConceptScenesPanel\.tsx';/);
-  assert.match(component, /import\s*\{[^}]*\buseSyncExternalStore\b[^}]*\}\s*from 'react';/);
+  assert.match(
+    component,
+    /import\s+(?:[A-Za-z_$][\w$]*\s*,\s*)?\{[^}]*\buseSyncExternalStore\b[^}]*\}\s*from 'react';/,
+  );
   assert.match(component, /import\s*\{[^}]*\bdisplayManagerTabSnapshot\b[^}]*\}\s*from '\.\/display-manager-store\.ts';/);
   assert.match(component, /import\s*\{[^}]*\bsetDisplayManagerTab\b[^}]*\}\s*from '\.\/display-manager-store\.ts';/);
   assert.match(component, /import\s*\{[^}]*\bsubscribeDisplayManagerTab\b[^}]*\}\s*from '\.\/display-manager-store\.ts';/);
