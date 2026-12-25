@@ -152,7 +152,7 @@ test('the chips add no IPC, storage, command or local state', async () => {
   assert.doesNotMatch(chips, /\brunCommand\b|\binvoke\b|\blocalStorage\b|\bsessionStorage\b|\buseState\b|\bfetch\s*\(/);
 });
 
-test('the chips reuse existing catalog keys in both locales and add no key', async () => {
+test('the chips reuse existing catalog keys in both locales and only add the Simplified Interface label', async () => {
   for (const locale of [zh, en]) {
     assert.equal(typeof locale['options.field.drawingUnit'], 'string');
     assert.ok(locale['options.field.drawingUnit'].trim().length > 0);
@@ -160,6 +160,10 @@ test('the chips reuse existing catalog keys in both locales and add no key', asy
     assert.ok(locale['properties.selected_count'].includes('{count}'));
     assert.equal(typeof locale['units.unknown'], 'string');
     assert.ok(locale['units.unknown'].trim().length > 0);
+    // The Simplified Interface chip reuses the View menu's label key instead
+    // of adding a status-bar-only key.
+    assert.equal(typeof locale['mechanical.menu.simplified_interface'], 'string');
+    assert.ok(locale['mechanical.menu.simplified_interface'].trim().length > 0);
   }
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   const bar = await readModule('components/StatusBar.tsx');
@@ -171,8 +175,8 @@ test('the chips reuse existing catalog keys in both locales and add no key', asy
   const keys = new Set([...chips.matchAll(/\bt\('([^']+)'/g)].map(match => match[1]));
   assert.deepEqual(
     [...keys].sort(),
-    ['options.field.drawingUnit', 'properties.selected_count'],
-    'the mechanical chips add no catalog key',
+    ['mechanical.menu.simplified_interface', 'options.field.drawingUnit', 'properties.selected_count'],
+    'the mechanical chips add no catalog key beyond the Simplified Interface chip label reused from the View menu',
   );
 });
 
