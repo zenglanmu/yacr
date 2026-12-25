@@ -330,6 +330,20 @@ impl HostController {
                     .collect(),
             ));
         }
+        // Drawing revision rows (minor 80): session metadata written only when
+        // the document actually holds at least one row. The revision labels and
+        // descriptions are the table rows; the inserted paper table is ordinary
+        // sheet geometry and is not duplicated here.
+        if !self.session.revisions.is_empty() {
+            tables.push((
+                cad_db::TableKind::DrawingRevisions,
+                self.session
+                    .revisions
+                    .iter()
+                    .map(crate::RevisionRow::to_json)
+                    .collect(),
+            ));
+        }
         if !self.session.bom_columns.is_empty() {
             tables.push((
                 cad_db::TableKind::DrawingBomColumns,

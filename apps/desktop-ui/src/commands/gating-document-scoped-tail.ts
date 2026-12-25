@@ -297,4 +297,8 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   // The static paper BIM schedule reads the open document's BIM components and
   // writes on its active sheet; the start page has neither.
   'BIMTABLE',
+  // The drawing revision rows and their static paper table read/write the open
+  // document; the start page has no document to edit.
+  'REVISION',
+  'REVISIONTABLE',
 ]);

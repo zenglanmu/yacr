@@ -19,7 +19,7 @@ import { parseMake2DProgress } from './make2d-progress.ts';
 import { parsePointCloudAttachProgress } from './pointcloud-progress.ts';
 import { parseRecoveryProgress } from './recovery-progress.ts';
 import type { CadImportProgress } from './open-progress.ts';
-import { isActiveSpace, isDrawingBom, isLayoutTab } from './drawing-status.ts';
+import { isActiveSpace, isDrawingBom, isLayoutTab, isRevisions } from './drawing-status.ts';
 import type {
   CadCamera, CadPendingPrompt, CadUcs, CadViewExtent, CadViewOrientation, CadViewRange, WorldPoint,
 } from './cad-status-types.ts';
@@ -765,6 +765,9 @@ export function parseCadStatus(value: unknown): CadStatus {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.drawingBom !== undefined && status.drawingBom !== null && !isDrawingBom(status.drawingBom)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  if (status.revisions !== undefined && !isRevisions(status.revisions)) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.activeSpace !== undefined && !isActiveSpace(status.activeSpace)) {

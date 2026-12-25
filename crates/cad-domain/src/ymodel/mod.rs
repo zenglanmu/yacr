@@ -362,7 +362,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// rows keep minor 37. A pre-79 reader refuses the unknown kind (and the read
 /// gate refuses a lower-minor archive that carries it) instead of silently
 /// dropping the tangent relation.
-pub const FORMAT_MINOR: u32 = 79;
+///
+/// `80` adds document-level drawing revision rows (`tables/drawing-revisions.json`):
+/// one `{ label, description }` row per revision, with labels assigned in
+/// bijective base-26 order (`A`..`Z`, `AA`, `AB`, …). The tier is raised only
+/// when the document actually has a revision row; a document without revisions
+/// keeps its lower minor. A pre-80 reader refuses the unknown table path (and
+/// the read gate refuses a lower-minor archive that carries it) instead of
+/// silently dropping the revision rows.
+pub const FORMAT_MINOR: u32 = 80;
 
 /// Stable failure markers.
 ///

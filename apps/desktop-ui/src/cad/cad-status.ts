@@ -19,6 +19,7 @@ export type {
   CadActiveSpace,
   CadBomRow,
   CadDrawingBom,
+  CadRevisionStatus,
   CadLayoutTab,
   CadStatusViewport,
   CadTitleField,

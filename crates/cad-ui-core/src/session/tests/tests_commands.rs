@@ -68,6 +68,7 @@ mod polar_arguments;
 mod publish;
 mod publish_dsd;
 mod refedit_arguments;
+mod revision_arguments;
 mod scale_list_arguments;
 mod select_filter;
 mod selection_cycling;

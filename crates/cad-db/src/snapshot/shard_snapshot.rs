@@ -183,6 +183,7 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::WeldmentSymbols => "tables/weldment-symbols.json",
         TableKind::BomTemplates => "tables/bom-templates.json",
         TableKind::Fields => "tables/fields.json",
+        TableKind::DrawingRevisions => "tables/drawing-revisions.json",
     }
 }
 /// The archive entry carrying model metadata.

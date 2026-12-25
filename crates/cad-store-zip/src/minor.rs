@@ -49,6 +49,7 @@
 //! | mate `flipped` alignment flag or `lock_rotation` kind | `77` | the flipped alignment and locked relative rotation |
 //! | mate `concentric` kind | `78` | the aligned cylindrical axes |
 //! | mate `tangent` kind | `79` | the tangent cylinder/plane relation |
+//! | drawing revision rows (`tables/drawing-revisions.json`) | `80` | the document's revision labels and descriptions |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -109,7 +110,14 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_TANGENT_MATE, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_DRAWING_REVISIONS,
+            cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_TANGENT_MATE,
+            FORMAT_MINOR_DRAWING_REVISIONS - 1
+        );
         assert_eq!(FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_TANGENT_MATE - 1);
         assert_eq!(
             FORMAT_MINOR_MATE_ALIGNMENT,
@@ -294,8 +302,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_COORDINATE_DIMENSIONS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
     FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM,
     FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
-    FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
-    FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
+    FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_DRAWING_REVISIONS,
+    FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_FEATURES,
+    FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS, FORMAT_MINOR_GROUPS,
     FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS,

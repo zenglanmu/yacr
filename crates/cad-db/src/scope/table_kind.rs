@@ -221,6 +221,11 @@ pub enum TableKind {
     /// with direct, non-nested children is modeled; field rows never carry a
     /// made-up evaluator.
     Fields,
+    /// Document-level drawing revision rows (`tables/drawing-revisions.json`):
+    /// the assigned label and description of each drawing revision. Host/
+    /// session metadata written only when the document has at least one row;
+    /// contributes the minor-80 tier.
+    DrawingRevisions,
 }
 /// The set of persisted rows one commit made stale.
 ///

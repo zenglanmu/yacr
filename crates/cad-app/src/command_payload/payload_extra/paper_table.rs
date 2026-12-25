@@ -24,4 +24,7 @@ pub enum PaperTablePayload {
     MatList(PaperTableInput),
     /// `BIMTABLE <x> <y>`: one paper BIM component schedule.
     BimTable(PaperTableInput),
+    /// `REVISIONTABLE <x> <y>`: one static paper revision table listing the
+    /// document's revision rows.
+    RevisionTable(PaperTableInput),
 }

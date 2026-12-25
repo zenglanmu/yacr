@@ -96,6 +96,7 @@ pub(crate) fn assemble_status(
         viewport: None,
         max_active_viewports: None,
         drawing_bom,
+        revisions: Vec::new(),
         // The session owns the drawing: `CadSession::snapshot` projects the
         // authoritative references onto this field (never inferred here).
         references: Vec::new(),

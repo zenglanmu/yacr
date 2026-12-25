@@ -1,8 +1,9 @@
 // The typed drawing-table write lines used by the Drawing Tables panel and its
 // tests.
 //
-// `WELDCUTLIST <x> <y>`, `SHEETLIST <x> <y>` and `MATLIST <x> <y>` place a paper
-// table at a finite sheet coordinate. This module only builds the line and
+// `WELDCUTLIST <x> <y>`, `SHEETLIST <x> <y>`, `MATLIST <x> <y>` and
+// `REVISIONTABLE <x> <y>` place a paper table at a finite sheet coordinate.
+// This module only builds the line and
 // refuses a non-finite coordinate; whether a paper sheet is active and whether
 // the drawing has rows to fill stay host decisions (`drawing.tables.*`
 // refusals), so nothing is clamped here.
@@ -13,10 +14,15 @@
 // control characters and an empty path are refused locally. Every semantic
 // refusal (no weldment rows, no filesystem, write failure) stays the host's.
 
-/** The three paper-table selectors this build writes. */
-export type PaperTableCommand = 'WELDCUTLIST' | 'SHEETLIST' | 'MATLIST';
+/** The paper-table selectors this build writes (the revision table shares the coordinate grammar). */
+export type PaperTableCommand = 'WELDCUTLIST' | 'SHEETLIST' | 'MATLIST' | 'REVISIONTABLE';
 
-const COMMANDS: readonly PaperTableCommand[] = Object.freeze(['WELDCUTLIST', 'SHEETLIST', 'MATLIST']);
+const COMMANDS: readonly PaperTableCommand[] = Object.freeze([
+  'WELDCUTLIST',
+  'SHEETLIST',
+  'MATLIST',
+  'REVISIONTABLE',
+]);
 
 function finite(value: string | number): number | null {
   if (typeof value === 'string' && value.trim() === '') return null;

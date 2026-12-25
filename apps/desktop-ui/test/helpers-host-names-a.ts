@@ -142,6 +142,9 @@ export const HOST_NAMES_HEAD: string[] = [
   'COMPONENTPATTERN',
   // HOLE: the mechanical simple vertical hole's typed four-value line.
   'HOLE',
+  // REVISION / REVISIONTABLE (2026-12-26): the document-level revision rows
+  // and the static paper revision table.
+  'REVISION', 'REVISIONTABLE',
   // BLOCK (2026-11-01): the block **definition** command. It starts from the
   // current selection (the host begins it only with a non-empty selection), takes
   // one base-point pick, then the new block name on the same terminal text step

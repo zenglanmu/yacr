@@ -94,6 +94,9 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   name, so upper-casing it would address a different (or no) row.
  * * `DWGPROPS <FIELD> <text>` / `CUSTOM <name> <value>`: summary metadata text
  *   is stored verbatim and displayed as typed, so its case is content.
+ * * `REVISION ADD <description>`: the revision description is stored verbatim
+ *   and displayed as typed, so its case is content. `DELETE`/`CLEAR` keywords
+ *   and the uppercased label are matched case-insensitively by the host parser.
  */
 const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => boolean>> = Object.freeze({
   IMAGEATTACH: () => true,
@@ -207,6 +210,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // user data and keep their typed case; the host keywords stay
   // case-insensitive.
   ADCINSERT: () => true,
+  // Drawing revision descriptions are stored verbatim; the action keyword is
+  // matched case-insensitively and the DELETE label is uppercased by the host.
+  REVISION: () => true,
 });
 
 /**

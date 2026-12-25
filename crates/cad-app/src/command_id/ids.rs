@@ -32,17 +32,13 @@ pub enum CommandId {
     Shadows,
     /// `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`: the document's distance fog (`tables/display.json`).
     Fog,
-    /// `TEXT3D <x> <y> <z> <height> <extrusion> <text>`: one extruded glyph
-    /// mesh (`AcDbSubDMesh`) from the host's outline font engine.
+    /// `TEXT3D <x> <y> <z> <height> <extrusion> <text>`: one extruded glyph mesh (`AcDbSubDMesh`).
     Text3d,
-    /// `OUTERSHELL`: union the selected closed mesh bodies into one
-    /// `AcDbSubDMesh`, keeping only the outer surface (SketchUp Outer Shell).
+    /// `OUTERSHELL`: union the selected closed mesh bodies into one outer surface.
     OuterShell,
-    /// `TRIMSOLID`: subtract the selected cutters from the first selected mesh
-    /// body, keeping the cutters (SketchUp Solid Tools Trim).
+    /// `TRIMSOLID`: subtract the selected cutters from the first selected mesh body.
     TrimSolid,
-    /// `SPLITSOLID`: split the first selected mesh body by the union of the
-    /// others into an outside and an inside piece, keeping the cutters.
+    /// `SPLITSOLID`: split the first selected mesh body by the union of the others.
     SplitSolid,
     /// `CAMERA`: place a perspective viewpoint from a captured eye point and a
     /// target point (SketchUp Position Camera). View-only.
@@ -636,6 +632,10 @@ pub enum CommandId {
     MatList,
     /// `BIMTABLE <x> <y>` (Work-only): static paper BIM component schedule from the document's BIM rows.
     BimTable,
+    /// `REVISION ADD|DELETE|CLEAR` (Work-only): document-level revision rows.
+    Revision,
+    /// `REVISIONTABLE <x> <y>` (Work-only): one static paper revision table.
+    RevisionTable,
     /// `FEATUREEDIT` (Work-only): rebuild one applied EXTRUDE at a new distance.
     FeatureEdit,
     /// `FEATURESUPPRESS` (Work-only): hide one applied feature and its target.

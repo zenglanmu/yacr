@@ -35,6 +35,7 @@ mod opening_argument;
 mod paper_table_argument;
 mod pipe_argument;
 mod ramp_argument;
+mod revision_argument;
 mod rollback_argument;
 mod room_argument;
 mod slab_argument;

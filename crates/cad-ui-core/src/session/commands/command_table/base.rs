@@ -166,6 +166,8 @@ pub(super) const ROWS: &[Row] = &[
     ("SHEETLIST", CommandId::SheetList),
     ("MATLIST", CommandId::MatList),
     ("BIMTABLE", CommandId::BimTable),
+    ("REVISION", CommandId::Revision),
+    ("REVISIONTABLE", CommandId::RevisionTable),
     ("FEATUREEDIT", CommandId::FeatureEdit),
     ("FEATURESUPPRESS", CommandId::FeatureSuppress),
     ("FEATUREUNSUPPRESS", CommandId::FeatureUnsuppress),

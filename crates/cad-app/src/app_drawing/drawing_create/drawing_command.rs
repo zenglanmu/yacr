@@ -100,6 +100,8 @@ impl Application {
             CommandId::SheetList => self.sheet_list(session, command),
             CommandId::MatList => self.material_list(session, command),
             CommandId::BimTable => self.bim_table(session, command),
+            CommandId::Revision => self.revision(session, command),
+            CommandId::RevisionTable => self.revision_table(session, command),
             CommandId::FeatureEdit => self.feature_edit(session, command),
             CommandId::FeatureDelete => self.feature_delete(session, command),
             CommandId::FeatureReorder => self.feature_reorder(session, command),

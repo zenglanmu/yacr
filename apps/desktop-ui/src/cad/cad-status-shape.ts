@@ -40,6 +40,7 @@ export {
 import type {
   CadActiveSpace,
   CadDrawingBom,
+  CadRevisionStatus,
   CadLayoutTab,
   CadStatusViewport,
 } from './drawing-status.ts';
@@ -482,6 +483,8 @@ export interface CadStatus {
   readonly maxActiveViewports?: number | null;
   /** Editable BOM rows of the active sheet, omitted when none is inserted. */
   readonly drawingBom?: CadDrawingBom | null;
+  /** Document-level drawing revision rows; absent on an older host means `[]`. */
+  readonly revisions?: readonly CadRevisionStatus[];
   /** External references of the open drawing; absent means `[]`. */
   readonly references?: readonly CadReferenceStatus[];
   /** Drawing block definitions; absent means `[]`. */

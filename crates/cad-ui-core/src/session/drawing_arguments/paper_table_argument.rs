@@ -50,6 +50,16 @@ impl super::super::CadSession {
         )
     }
 
+    /// `REVISIONTABLE <x> <y>`: one static paper revision-table placement.
+    pub(crate) fn revisiontable_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = self.paper_table_coordinates("REVISIONTABLE", argument, text)?;
+        self.dispatch_typed_argument(
+            "REVISIONTABLE",
+            CommandId::RevisionTable,
+            CommandPayload::PaperTable(PaperTablePayload::RevisionTable(input)),
+        )
+    }
+
     /// The shared two-finite-decimal coordinate grammar.
     fn paper_table_coordinates(
         &self,

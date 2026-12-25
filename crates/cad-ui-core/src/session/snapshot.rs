@@ -108,6 +108,7 @@ impl CadSession {
             .as_ref()
             .map(|database| u32::from(database.max_act_viewports()));
         let drawing_bom = projected.drawing_bom;
+        let revisions = projected.revisions;
         let view = projected.view;
         let view_range = projected.view_range;
         let ucs = projected.ucs;
@@ -398,6 +399,7 @@ impl CadSession {
         );
         status.viewport = viewport_status;
         status.max_active_viewports = max_active_viewports;
+        status.revisions = revisions;
         // The plan range is a viewport setting projected onto the additive
         // `viewRange` key; absent when no range is set (or the view is 3D).
         status.view_range = view_range.map(|range| CadViewRange {

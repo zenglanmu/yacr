@@ -506,6 +506,8 @@ pub struct CadStatus {
     /// The editable BOM rows of the active drawing sheet, or `null` when the
     /// document has no inserted BOM.
     pub drawing_bom: Option<CadDrawingBom>,
+    /// Document-level drawing revision rows in label order; always present, empty when none.
+    pub revisions: Vec<CadRevisionStatus>,
     pub pending_prompt: Option<super::super::api_prompt::CadPendingPrompt>,
     /// One row per authoritative external reference (XREF), in the drawing's
     /// stable reference-name (`BTreeMap`) order; always present, never `null`.

@@ -196,6 +196,8 @@ impl CommandId {
                 | Self::SheetList
                 | Self::MatList
                 | Self::BimTable
+                | Self::Revision
+                | Self::RevisionTable
                 | Self::FeatureEdit
                 | Self::FeatureSuppress
                 | Self::FeatureUnsuppress

@@ -11,9 +11,9 @@ use cad_db::DrawingDatabase;
 
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
-    CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadSystemVariableStatus,
-    CadTableCellFormatStatus, CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus,
-    CadUcs,
+    CadMultilineStyleStatus, CadRevisionStatus, CadRuntimeAliasStatus, CadScaleStatus,
+    CadSystemVariableStatus, CadTableCellFormatStatus, CadTableCellStatus, CadTableStyleRowStatus,
+    CadTableStyleStatus, CadUcs,
 };
 use super::super::*;
 
@@ -26,6 +26,7 @@ pub(super) struct DrawingStatus {
     pub(super) layouts: Vec<CadLayoutTab>,
     pub(super) active_space: CadActiveSpace,
     pub(super) drawing_bom: Option<CadDrawingBom>,
+    pub(super) revisions: Vec<CadRevisionStatus>,
     pub(super) view: Option<CadViewOrientation>,
     /// The active 2D viewport's plan range, or `None`.
     pub(super) view_range: Option<cad_domain::ViewRange>,
@@ -204,6 +205,15 @@ impl CadSession {
                 rollup: table.rollup,
                 sources: table.sources.len(),
             });
+        let revisions = c
+            .session
+            .revisions
+            .iter()
+            .map(|row| CadRevisionStatus {
+                label: row.label.clone(),
+                description: row.description.clone(),
+            })
+            .collect();
         // The current view's real orientation: the host's observation mode,
         // the camera's real projection and its world basis. Only a fully
         // finite basis is reported; otherwise `null` (never a fabricated
@@ -467,6 +477,7 @@ impl CadSession {
             layouts,
             active_space,
             drawing_bom,
+            revisions,
             view,
             view_range,
             ucs,

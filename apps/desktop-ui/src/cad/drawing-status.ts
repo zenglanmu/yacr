@@ -169,6 +169,24 @@ export interface CadDrawingBom {
   readonly sources: number;
 }
 
+/** One document-level drawing revision row (`cad_status.revisions[]`). */
+export interface CadRevisionStatus {
+  readonly label: string;
+  readonly description: string;
+}
+
+export function isRevisionRow(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.label === 'string' && /^[A-Z]+$/.test(row.label)
+    && typeof row.description === 'string' && row.description.trim() !== ''
+    && !/[\u0000-\u001f\u007f-\u009f]/.test(row.description);
+}
+
+export function isRevisions(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isRevisionRow);
+}
+
 function isBomRow(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;

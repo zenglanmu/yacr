@@ -115,6 +115,31 @@ impl HostController {
             }
             None => Vec::new(),
         };
+        let loaded_revisions = match snapshot.tables.get(cad_db::TableKind::DrawingRevisions) {
+            Some(rows) => {
+                let mut revisions: Vec<crate::RevisionRow> = Vec::with_capacity(rows.len());
+                let mut labels = std::collections::BTreeSet::new();
+                for row in rows {
+                    let revision =
+                        crate::RevisionRow::from_json(row).map_err(CadError::Unsupported)?;
+                    if !labels.insert(revision.label.clone()) {
+                        return Err(CadError::Unsupported(format!(
+                            "drawing.revision_duplicate: duplicate revision label {}",
+                            revision.label
+                        )));
+                    }
+                    revisions.push(revision);
+                }
+                if revisions.len() > crate::REVISION_ROW_CAP {
+                    return Err(CadError::Unsupported(format!(
+                        "drawing.revision.cap: {} revision rows exceed the budget",
+                        revisions.len()
+                    )));
+                }
+                revisions
+            }
+            None => Vec::new(),
+        };
         let mut loaded_boms = match snapshot.tables.get(cad_db::TableKind::DrawingBom) {
             Some(rows) => crate::DrawingBomTable::from_json_all(rows)
                 .map_err(|error| CadError::Unsupported(format!("drawing.bom_table: {error}")))?,
@@ -348,6 +373,7 @@ impl HostController {
         self.session.bom_columns = loaded_columns;
         self.session.bom_derived = loaded_derived;
         self.session.bom_templates = loaded_templates;
+        self.session.revisions = loaded_revisions;
         let loaded_rollback = {
             let mut marks: Vec<crate::FeatureRollbackMark> = Vec::new();
             for row in &loaded_rollback_rows {

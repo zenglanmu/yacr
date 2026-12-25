@@ -163,6 +163,8 @@ impl Application {
             | CommandId::SheetList
             | CommandId::MatList
             | CommandId::BimTable
+            | CommandId::Revision
+            | CommandId::RevisionTable
             | CommandId::FeatureEdit
             | CommandId::FeatureSuppress
             | CommandId::FeatureUnsuppress

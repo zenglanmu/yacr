@@ -195,6 +195,11 @@ pub(crate) const FORMAT_MINOR_CONCENTRIC_MATE: u32 = 78;
 /// (one cylindrical face and one planar face in a tangent relation). Rows of
 /// every other kind keep their lower minor.
 pub(crate) const FORMAT_MINOR_TANGENT_MATE: u32 = 79;
+/// A document carrying document-level drawing revision rows
+/// (`tables/drawing-revisions.json`): one `{ label, description }` row per
+/// revision. Written only when the rows are non-empty, so an ordinary document
+/// keeps its lower minor.
+pub(crate) const FORMAT_MINOR_DRAWING_REVISIONS: u32 = 80;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -231,6 +236,7 @@ const _: () = assert!(FORMAT_MINOR_LAYER_SETTINGS + 1 == FORMAT_MINOR_MATE_ALIGN
 // The concentric mate kind is the next tier after mate alignment/lock rotation.
 const _: () = assert!(FORMAT_MINOR_MATE_ALIGNMENT + 1 == FORMAT_MINOR_CONCENTRIC_MATE);
 const _: () = assert!(FORMAT_MINOR_CONCENTRIC_MATE + 1 == FORMAT_MINOR_TANGENT_MATE);
+const _: () = assert!(FORMAT_MINOR_TANGENT_MATE + 1 == FORMAT_MINOR_DRAWING_REVISIONS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -276,6 +282,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Drawing revision rows are the newest tier (80): a minor-79 reader refuses
+    // the unknown `tables/drawing-revisions.json` path instead of silently
+    // dropping the document's revision history. The writer omits an empty
+    // table, so documents without revisions keep their lower minor.
+    if snapshot.has_drawing_revisions() {
+        return FORMAT_MINOR_DRAWING_REVISIONS;
+    }
     // The tangent mate kind is the newest tier (79): a minor-78 reader refuses
     // the unknown `tangent` kind instead of silently dropping the plane/cylinder
     // relation. Ordinary, flipped/lock-rotation and concentric rows keep their

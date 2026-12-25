@@ -210,4 +210,9 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // panel (`HOLE <x> <y> <diameter> <depth|THROUGH>`). Appended last so no
   // shipped row moves.
   { id: 'HOLE', labelKey: 'draw.kind.hole', icon: 'circle', group: 'modify' },
+  // The drawing revision rows (`REVISION ADD|DELETE|CLEAR`) and their static
+  // paper table (`REVISIONTABLE <x> <y>`), dispatched by the Drawing Tables
+  // tray panel. Appended last so no shipped row moves.
+  { id: 'REVISION', labelKey: 'draw.kind.revision', icon: 'table', group: 'annotate' },
+  { id: 'REVISIONTABLE', labelKey: 'draw.kind.revisiontable', icon: 'table', group: 'annotate' },
 ]);

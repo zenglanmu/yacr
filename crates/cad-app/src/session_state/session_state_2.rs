@@ -27,6 +27,8 @@ pub struct SessionState {
     pub bom_derived: Vec<crate::BomDerivedColumn>,
     /// Named BOM templates (minor 54).
     pub bom_templates: Vec<crate::BomTemplatePreset>,
+    /// Document-level drawing revision rows (minor 80).
+    pub revisions: Vec<crate::RevisionRow>,
     /// Rollback marker (`tables/feature-rollback.json`, minor 42).
     pub feature_rollback: Vec<crate::FeatureRollbackMark>,
     /// Weldment rows (`tables/weldment*.json`).

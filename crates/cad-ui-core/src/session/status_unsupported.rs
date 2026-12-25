@@ -55,6 +55,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         viewport: None,
         max_active_viewports: None,
         drawing_bom: None,
+        revisions: Vec::new(),
         pending_prompt: None,
         // A session without a document declares no xrefs: the honest empty
         // block, never an omitted key.

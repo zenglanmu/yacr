@@ -3,12 +3,12 @@ use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_MULTILINE, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_DIM_STYLE_A1,
-    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_FIELDS,
-    FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
-    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
-    FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PLOT_DEVICE_STYLE,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
-    FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DRAWING_REVISIONS,
+    FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
+    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT,
+    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
+    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_XREF_PATH_TYPE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -242,6 +242,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but a mate row uses the `tangent` kind \
                  that only minor {FORMAT_MINOR_TANGENT_MATE} models; refusing rather than \
                  silently keeping or dropping the tangent relation",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive that carries drawing revision rows came from a
+    // writer that stamped a higher minor than it understood. Accepting it would
+    // silently drop the document's revision labels and descriptions, so refuse
+    // instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_DRAWING_REVISIONS && snapshot.has_drawing_revisions() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but it carries drawing revision rows in \
+                 tables/drawing-revisions.json that only minor {FORMAT_MINOR_DRAWING_REVISIONS} \
+                 models; refusing rather than silently keeping or dropping the revision rows",
                 manifest.format.minor
             ),
         ));
@@ -629,7 +644,7 @@ pub(crate) fn parse_tables(
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 46] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 47] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -719,4 +734,5 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 46] = [
     // Dynamic text field hosts (minor 72). Opaque rows here: the snapshot codec
     // owns the row shape, template/span strictness and the host-text check.
     (TableKind::Fields, "tables/fields.json"),
+    (TableKind::DrawingRevisions, "tables/drawing-revisions.json"),
 ];

@@ -68,9 +68,12 @@ mod status_glyph;
 pub use status_bom::{CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom};
 use status_glyph::is_zero;
 pub use status_glyph::CadConstraintGlyph;
+pub use status_revisions::CadRevisionStatus;
 pub use status_unsupported::unsupported_status;
 #[path = "status_bom.rs"]
 mod status_bom;
+#[path = "status_revisions.rs"]
+mod status_revisions;
 #[path = "status_unsupported.rs"]
 mod status_unsupported;
 

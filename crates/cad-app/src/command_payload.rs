@@ -956,11 +956,7 @@ pub enum CommandPayload {
     Tolerance(Box<ToleranceCommand>),
     /// `REFSET ADD|REMOVE`: session-only working-set edit (`None` = bare `Add`).
     RefSet(RefSetOption),
-    /// `SCALELISTEDIT` / `-SCALELISTEDIT ADD|RENAME|DELETE`: one annotation-scale
-    /// table write (Work-only; the bare selector keeps the read-only report). The
-    /// payload is the typed line's parsed operation — the grammar lives in
-    /// `cad-ui-core` (`session::scale_arguments`), so a typed line and a direct
-    /// IPC caller reach the same handler. Contract: [`crate::app_extended_scale_list`].
+    /// `SCALELISTEDIT` / `-SCALELISTEDIT ADD|RENAME|DELETE`: one annotation-scale table write (Work-only).
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
@@ -990,8 +986,10 @@ pub enum CommandPayload {
     Mirror3D(Mirror3DInput),
     /// `ROTATE3D X|Y|Z <deg>`: rotate the selection about a world axis (Work-only).
     Rotate3D(Rotate3DInput),
-    /// One static paper table placement (`WELDCUTLIST`/`SHEETLIST`/`MATLIST`/`BIMTABLE`, Work-only).
+    /// One static paper table placement (`WELDCUTLIST`/`SHEETLIST`/`MATLIST`/`BIMTABLE`/`REVISIONTABLE`, Work-only).
     PaperTable(PaperTablePayload),
+    /// `REVISION ADD|DELETE|CLEAR`: one document-level revision-row edit (Work-only).
+    Revision(RevisionInput),
     /// `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy or redefine one source block and its dependencies in the current drawing (Work-only).
     DesignCenterInsert(DesignCenterInsertCommand),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].

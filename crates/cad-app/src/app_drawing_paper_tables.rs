@@ -1,5 +1,5 @@
 //! Static paper tables derived from stored rows: `WELDCUTLIST`, `SHEETLIST`,
-//! `MATLIST` and `BIMTABLE`.
+//! `MATLIST`, `BIMTABLE` and `REVISIONTABLE`.
 //!
 //! Each command writes a grid of ordinary paper LINEs + TEXT cells at the typed
 //! bottom-left coordinate, on layer 0, in one transaction / one undo step. The
@@ -13,18 +13,24 @@
 //!   as `cad_bim_query` (`BimIndex::rows`, every component, never paged or
 //!   truncated): category, name, level, type and material, with a missing field
 //!   written as an empty cell.
+//! * `REVISIONTABLE` lists the document's revision rows (`session.revisions`):
+//!   label (`REV`) and description (`DESCRIPTION`), with the row cap of 64.
+//!   The rows are document metadata, so the table is a static snapshot and is
+//!   not refreshed when `REVISION` later edits the rows.
 //!
 //! Every entity of one command shares a single `draw_order` value
 //! ([`WELD_CUTLIST_ORDER`] 900, [`SHEET_LIST_ORDER`] 910, [`MAT_LIST_ORDER`]
-//! 920, [`BIM_TABLE_ORDER`] 930), so a re-run deletes exactly its own previous
-//! table on the active sheet and never touches the BOM band (`>= 1000`), notes
-//! (`800`) or symbols (`810`). The four bands are disjoint, so one table command
+//! 920, [`BIM_TABLE_ORDER`] 930, [`REVISION_TABLE_ORDER`] 940), so a re-run
+//! deletes exactly its own previous table on the active sheet and never touches
+//! the BOM band (`>= 1000`), notes (`800`) or symbols (`810`). The five bands
+//! are disjoint, so one table command
 //! cannot delete another.
 //!
 //! Refusals happen before the transaction: a non-paper active space
 //! (`drawing.no_sheet`), non-finite coordinates (`drawing.tables.coordinates`),
 //! an empty source (`drawing.tables.no_weldment` / `.no_sheets` /
-//! `.no_materials` / `.no_bim`), too many rows (`drawing.tables.cap`, never a
+//! `.no_materials` / `.no_bim`; `drawing.revisions_empty` for the revision
+//! table), too many rows (`drawing.tables.cap`, never a
 //! silent truncation) and a table wider than the sheet budget
 //! (`drawing.tables.width`). `BIMTABLE` is a static snapshot of the document's
 //! BIM rows: it creates no BIM row and no table object, so it does not
@@ -48,6 +54,8 @@ pub(crate) const SHEET_LIST_ORDER: i64 = 910;
 pub(crate) const MAT_LIST_ORDER: i64 = 920;
 /// The draw-order value every row of the BIM schedule table carries.
 pub(crate) const BIM_TABLE_ORDER: i64 = 930;
+/// The draw-order value every row of the revision table carries.
+pub(crate) const REVISION_TABLE_ORDER: i64 = 940;
 
 const ROW_H: f64 = 8.0;
 const TEXT_H: f64 = 3.5;
@@ -199,17 +207,22 @@ fn render_table(
 }
 
 /// Validate the shared coordinates and row/width budgets.
-fn check_table(input: crate::PaperTableInput, rows: usize, total_width: f64) -> CadResult<()> {
+fn check_table(
+    input: crate::PaperTableInput,
+    rows: usize,
+    total_width: f64,
+    max_rows: usize,
+) -> CadResult<()> {
     if !(input.x.is_finite() && input.y.is_finite()) {
         return Err(invalid(
             "drawing.tables.coordinates",
             "the paper coordinates must be finite",
         ));
     }
-    if rows > MAX_ROWS {
+    if rows > max_rows {
         return Err(invalid(
             "drawing.tables.cap",
-            format!("the table has {rows} rows; it is capped at {MAX_ROWS}"),
+            format!("the table has {rows} rows; it is capped at {max_rows}"),
         ));
     }
     if total_width > MAX_WIDTH {
@@ -235,6 +248,7 @@ fn write_table(
     input: crate::PaperTableInput,
     empty_code: &str,
     empty_detail: &str,
+    max_rows: usize,
 ) -> CadResult<CommandOutcome> {
     let SpaceId::Paper(layout) = session.active_space else {
         return Err(invalid(
@@ -246,7 +260,7 @@ fn write_table(
         return Err(invalid(empty_code, empty_detail));
     }
     let total_width: f64 = widths.iter().sum();
-    check_table(input, rows.len(), total_width)?;
+    check_table(input, rows.len(), total_width, max_rows)?;
     let document_id = command.document;
     let drawing = app.drawing(document_id)?.clone();
     let mut candidate = drawing;
@@ -350,6 +364,7 @@ impl Application {
             input,
             "drawing.tables.no_weldment",
             "the document has no weldment member to list",
+            MAX_ROWS,
         )
     }
 
@@ -392,6 +407,7 @@ impl Application {
             input,
             "drawing.tables.no_sheets",
             "the document has no paper layout to list",
+            MAX_ROWS,
         )
     }
 
@@ -434,6 +450,7 @@ impl Application {
             input,
             "drawing.tables.no_materials",
             "the document has no material row to list",
+            MAX_ROWS,
         )
     }
 
@@ -485,6 +502,48 @@ impl Application {
             input,
             "drawing.tables.no_bim",
             "the document has no BIM component to list",
+            MAX_ROWS,
+        )
+    }
+
+    /// `REVISIONTABLE <x> <y>`: one static paper revision table.
+    ///
+    /// The table is a snapshot of the document's revision rows (label +
+    /// description) and is never updated by a later `REVISION` edit, exactly
+    /// like the other static paper tables. A re-run replaces only this
+    /// command's own `REVISION_TABLE_ORDER` band on the active sheet.
+    pub(crate) fn revision_table(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::PaperTable(PaperTablePayload::RevisionTable(input)) => *input,
+            _ => {
+                return Err(invalid(
+                    "drawing.tables_payload",
+                    "REVISIONTABLE takes a PaperTableInput { x, y } payload",
+                ))
+            }
+        };
+        let rows = session
+            .revisions
+            .iter()
+            .map(|row| vec![row.label.clone(), row.description.clone()])
+            .collect::<Vec<_>>();
+        write_table(
+            self,
+            session,
+            command,
+            "REVISIONTABLE",
+            REVISION_TABLE_ORDER,
+            &[20.0, 120.0],
+            &["REV", "DESCRIPTION"],
+            &rows,
+            input,
+            "drawing.revisions_empty",
+            "the document has no revision row to list",
+            crate::REVISION_ROW_CAP,
         )
     }
 }

@@ -10754,5 +10754,20 @@
   "componentpattern.center_y": "中心 Y",
   "componentpattern.center_z": "中心 Z",
   "assembly.mate.tangent": "相切",
-  "assembly.item.mate_tangent": "相切配合"
+  "assembly.item.mate_tangent": "相切配合",
+  "drawing.revisions.title": "修订",
+  "drawing.revisions.hint": "修订行保存在文档中；修订表是写入纸面的静态快照。",
+  "drawing.revisions.description": "修订说明",
+  "drawing.revisions.add": "添加修订",
+  "drawing.revisions.delete": "删除",
+  "drawing.revisions.clear": "清空",
+  "drawing.revisions.clear_confirm": "确认清空修订？",
+  "drawing.revisions.empty": "当前文档还没有修订行",
+  "drawing.revisions.table": "写入修订表",
+  "drawing.revisions.invalid_description": "修订说明不能为空，且不能包含控制字符",
+  "drawing.revisions.invalid_label": "修订标签必须是字母",
+  "drawing.revisions.invalid_table": "修订表的 X/Y 必须是有限数字",
+  "drawing.revisions.no_sheet": "修订表只能写入图纸空间；请先切换到一张图纸",
+  "draw.kind.revision": "修订",
+  "draw.kind.revisiontable": "修订表"
 }

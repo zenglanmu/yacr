@@ -16,6 +16,7 @@ impl SessionState {
             bom_columns: Vec::new(),
             bom_derived: Vec::new(),
             bom_templates: Vec::new(),
+            revisions: Vec::new(),
             feature_rollback: Vec::new(),
             weldment_members: Vec::new(),
             weldment_caps: Vec::new(),

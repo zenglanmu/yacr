@@ -135,6 +135,8 @@ command_selector_contract! {
     SheetList => "SHEETLIST",
     MatList => "MATLIST",
     BimTable => "BIMTABLE",
+    Revision => "REVISION",
+    RevisionTable => "REVISIONTABLE",
     FeatureEdit => "FEATUREEDIT",
     FeatureSuppress => "FEATURESUPPRESS",
     FeatureUnsuppress => "FEATUREUNSUPPRESS",

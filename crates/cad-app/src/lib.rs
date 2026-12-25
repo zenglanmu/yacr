@@ -224,6 +224,10 @@ pub use api::{
 pub use app_drawing_bom_columns::BomColumnInput;
 pub use app_drawing_detail::DetailViewInput;
 pub use app_drawing_note::DrawNoteInput;
+pub use app_drawing_revisions::{
+    is_valid_revision_description, is_valid_revision_label, next_revision_label, RevisionRow,
+    REVISION_ROW_CAP,
+};
 pub use app_drawing_section::SectionViewInput;
 pub use app_drawing_view::DrawingViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
@@ -244,7 +248,7 @@ pub use command_payload::{
 pub use command_payload::{
     BalloonInput, DatumFeatureInput, DesignCenterFileError, DesignCenterFileSource,
     DesignCenterInsertCommand, FeatureOrderInput, FeatureReorderInput, GeomTolInput,
-    HoleCalloutInput, PaperTableInput, PaperTablePayload, SurfaceFinishInput,
+    HoleCalloutInput, PaperTableInput, PaperTablePayload, RevisionInput, SurfaceFinishInput,
     DESIGN_CENTER_INSERT_MAX_BYTES,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
@@ -556,6 +560,7 @@ mod app_drawing_detail;
 mod app_drawing_items;
 mod app_drawing_note;
 mod app_drawing_paper_tables;
+mod app_drawing_revisions;
 mod app_drawing_section;
 mod app_drawing_sheet;
 mod app_drawing_symbols;

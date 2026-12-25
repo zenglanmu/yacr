@@ -583,4 +583,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // the typed attach form of the Work-only point-cloud command.
     POINTCLOUDATTACH_SELECTOR,
     DASH_POINTCLOUDATTACH_SELECTOR,
+    // The drawing revision rows and their static paper table.
+    "REVISION",
+    "REVISIONTABLE",
 ];

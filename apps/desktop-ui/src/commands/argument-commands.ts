@@ -915,4 +915,38 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts[3].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[3]);
     },
   }),
+  /**
+   * `REVISION ADD <description>` / `REVISION DELETE <label>` / `REVISION CLEAR`:
+   * the drawing revision-row editor. `ADD` takes the non-empty printable
+   * remainder (inner spaces preserved); `DELETE` takes one non-empty token; a
+   * `CLEAR` takes no further words. The host owns every semantic refusal.
+   * Appended last so no shipped row moves.
+   */
+  REVISION: Object.freeze({
+    parse: (argument: string) => {
+      const trimmed = argument.trimStart();
+      const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(trimmed);
+      if (match === null) return false;
+      const action = match[1].toUpperCase();
+      const rest = (match[2] ?? '').trim();
+      if (action === 'ADD') return rest !== '' && !/[\u0000-\u001f\u007f-\u009f]/.test(rest);
+      if (action === 'DELETE') {
+        return rest !== '' && !/\s/.test(rest) && !/[\u0000-\u001f\u007f-\u009f]/.test(rest);
+      }
+      if (action === 'CLEAR') return rest === '';
+      return false;
+    },
+  }),
+  /**
+   * `REVISIONTABLE <x> <y>`: write the static paper revision table at a finite
+   * paper coordinate. Same two-coordinate shape as the other paper tables; the
+   * host owns the paper-sheet and non-empty-revision refusals. Appended last so
+   * no shipped row moves.
+   */
+  REVISIONTABLE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
 });

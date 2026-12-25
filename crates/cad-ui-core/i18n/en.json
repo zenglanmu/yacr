@@ -10754,5 +10754,20 @@
   "componentpattern.center_y": "Center Y",
   "componentpattern.center_z": "Center Z",
   "assembly.mate.tangent": "Tangent",
-  "assembly.item.mate_tangent": "Tangent Mate"
+  "assembly.item.mate_tangent": "Tangent Mate",
+  "drawing.revisions.title": "Revisions",
+  "drawing.revisions.hint": "Revision rows are stored in the document; the revision table is a static snapshot written onto the paper sheet.",
+  "drawing.revisions.description": "Revision description",
+  "drawing.revisions.add": "Add revision",
+  "drawing.revisions.delete": "Delete",
+  "drawing.revisions.clear": "Clear",
+  "drawing.revisions.clear_confirm": "Clear all revisions?",
+  "drawing.revisions.empty": "This document has no revision row yet",
+  "drawing.revisions.table": "Insert revision table",
+  "drawing.revisions.invalid_description": "A revision description must be non-empty and free of control characters",
+  "drawing.revisions.invalid_label": "A revision label must contain letters only",
+  "drawing.revisions.invalid_table": "The revision table needs finite paper coordinates",
+  "drawing.revisions.no_sheet": "The revision table writes on a paper sheet; switch to a sheet first",
+  "draw.kind.revision": "Revision",
+  "draw.kind.revisiontable": "Revision table"
 }
