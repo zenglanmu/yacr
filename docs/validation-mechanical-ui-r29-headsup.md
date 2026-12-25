@@ -3,7 +3,8 @@
 本轮按官方 `View (Heads-Up)` 整体开关语义，为机械设计域的浮动 Heads-up
 视图工具栏增加真实的显示/隐藏入口：机械 View 菜单在 Task Pane 之后新增
 “视图工具栏”复选框行，点击后翻转 chrome-local session 状态，浮动工具栏
-据此整体返回 `null`；再次点击可恢复。工具栏内部的 13 项按钮、两个下拉
+据此只隐藏视图工具栏自身（13 项按钮与其下拉菜单不渲染）；再次点击可恢复。
+Confirmation Corner 是独立功能，仍按其既有门控渲染，不随工具栏隐藏。工具栏内部的 13 项按钮、两个下拉
 菜单（隐藏/显示、视图设置）、标准视图菜单、打开菜单的点击抑制逻辑与
 Confirmation Corner 挂载都保持原样，Task Pane / CommandManager / 托盘等
 其它机械 chrome 不受影响。**不新增 CAD 命令、IPC、浏览器存储或 i18n key**；
@@ -19,9 +20,9 @@ Confirmation Corner 挂载都保持原样，Task Pane / CommandManager / 托盘�
 | `apps/desktop-ui/src/domains/mechanical/menu.ts` | `VIEW_DISPLAY` 在 `mechanical.menu.task_pane` 之后新增 `mechanical.menu.headsup_toolbar`：`labelKey: 'mechanical.headsup.label'`（复用既有 zh `视图工具栏` / en `View toolbar`）、`icon: 'view'`、`action: SHELL_ACTIONS.headsupToolbar`，无 `command`、无 `pendingKey` |
 | `apps/desktop-ui/src/domains/mechanical/menu-state.ts` | `mechanicalMenuChecked` 新增该 id 的 checked = `headsupVisibleSnapshot().visible`；其余行仍返回 `undefined`；文件头注释同步 |
 | `apps/desktop-ui/src/domains/ui/DomainMenuBar.tsx` | 为机械域名新增 `useSyncExternalStore(subscribeHeadsUpVisible, headsupVisibleSnapshot, headsupVisibleSnapshot)`（其它域沿用 `NO_MECHANICAL_SUBSCRIBE` / `NO_MECHANICAL_SNAPSHOT` no-op），使菜单打开的复选框随 store 重渲染；concept resolver/订阅不变 |
-| `apps/desktop-ui/src/domains/mechanical/HeadsUpToolbar.tsx` | 组件读取 store（`useSyncExternalStore`，在所有 hook 与 early return 之前）；`visible = headsUpVisible && renderedDomain(...) === 'mechanical' && shell.documentVisible`，`visible=false` 时仍 `if (!visible) return null;`。13 项数据模型、菜单、分隔符、按钮渲染与 Corner 挂载未改 |
-| `apps/desktop-ui/test/mechanical-headsup.test.ts` | 新增 store 默认/不可变/幂等/订阅/退订/重置断言；组件读取 store、early return 先于 13 项渲染、隐藏/恢复后 13 项顺序不变；View 行 label/icon/action/无 command/紧跟 Task Pane；i18n 复用既有 key（无新增）；无 storage/React/DOM 扫描；保留既有 13 项/分组/分隔符/菜单/Corner 相关断言 |
-| `apps/desktop-ui/test/mechanical-headsup-visible.test.ts`（新） | 本轮专项：store 语义与无 storage/DOM/IPC/命令/React；`SHELL_ACTIONS` token 唯一且非 CAD 命令/非命令选择器；`runAction` 分支位置与无命令/IPC/存储；View 面板 8 项顺序（Task Pane 后追加）、label/icon/action；`mechanicalMenuChecked` 跟随 store；组件 early return 与 13 项恢复；Task Pane/CommandManager/托盘 store 不受影响；DomainMenuBar 机械域订阅与 no-op；i18n 无新 key；改动文件 ≤1000 行 |
+| `apps/desktop-ui/src/domains/mechanical/HeadsUpToolbar.tsx` | 组件读取 store（`useSyncExternalStore`，在所有 hook 与 early return 之前）；拆成 `shellVisible = renderedDomain(...) === 'mechanical' && shell.documentVisible` 与 `toolbarVisible = headsUpVisible && shellVisible`。`!shellVisible` 仍 `return null`（沿用既有域/文档门控）；`!toolbarVisible` 不 early return，只把 `<div className="sw-headsup">` 与其三个 portal 菜单条件隐藏，`<MechanicalConfirmationCorner />` 留在 gate 之外继续渲染并按自身门控显示。13 项数据模型、菜单、分隔符、按钮渲染与 Corner 挂载未改 |
+| `apps/desktop-ui/test/mechanical-headsup.test.ts` | 新增 store 默认/不可变/幂等/订阅/退订/重置断言；组件读取 store、`toolbarVisible` 仅包住 13 项 toolbar、Corner 位于 gate 之外、隐藏/恢复后 13 项顺序不变；View 行 label/icon/action/无 command/紧跟 Task Pane；i18n 复用既有 key（无新增）；无 storage/React/DOM 扫描；保留既有 13 项/分组/分隔符/菜单/Corner 相关断言 |
+| `apps/desktop-ui/test/mechanical-headsup-visible.test.ts`（新） | 本轮专项：store 语义与无 storage/DOM/IPC/命令/React；`SHELL_ACTIONS` token 唯一且非 CAD 命令/非命令选择器；`runAction` 分支位置与无命令/IPC/存储；View 面板 8 项顺序（Task Pane 后追加）、label/icon/action；`mechanicalMenuChecked` 跟随 store；组件隐藏时只包住 13 项 toolbar、Corner 仍在 gate 外渲染、恢复 13 项；Task Pane/CommandManager/托盘 store 不受影响；DomainMenuBar 机械域订阅与 no-op；i18n 无新 key；改动文件 ≤1000 行 |
 | `apps/desktop-ui/test/mechanical-domain.test.ts` | View display 面板 8 项、末尾两项 `task_pane` → `headsup_toolbar`、label/icon/action/无 command/非 pending；Heads-up 仍 13 项 |
 | `apps/desktop-ui/test/mechanical-entrypoints.test.ts` | 新行是已登记 chrome-local shell action、无 command、非 pending |
 | `apps/desktop-ui/test/mechanical-menu-checked.test.ts` | 新增 View Toolbar checked 跟随 store（默认勾选、隐藏取消、toggle 切换、忽略 host grid、订阅通知、与 Task Pane store 独立）；near-miss id 不借用；resolver 代码扫描含 `headsupVisibleSnapshot()` 与 id；DomainMenuBar 导入/订阅/no-op 断言与 6 个 `useSyncExternalStore` hook 计数；fixture hooks 先于 early return |
@@ -40,8 +41,10 @@ headsup 13 项数据、hide/show 与 view-settings 菜单、方向菜单、Corne
 
 **Corner 说明**：Confirmation Corner 仍在 `MechanicalHeadsUpToolbar` 的同一
 fragment 中单点挂载（既有断言保留），其自身 `confirmationCornerActive` 门控
-与源文件未改；由于它沿用该组件既有 `visible` 门控，隐藏 Heads-up 工具栏时
-整个组件返回 `null`，再次显示时一并恢复。
+与源文件未改。`View (Heads-Up)` 开关只隐藏视图工具栏本体（13 项按钮与三个
+portal 下拉菜单）；`<MechanicalConfirmationCorner />` 位于 toolbar 条件之外，
+在机械域且文档可见时照常渲染并由自身门控决定是否显示。只有既有的
+`shellVisible`（非机械域 / 无文档）仍让整个组件返回 `null`，行为不变。
 
 ## 2. 主控最小验证命令（本 lane 未运行）
 
@@ -67,8 +70,8 @@ python3 scripts/check-file-size.py
 - 按本轮分工要求，本 lane **没有运行任何测试、类型检查或构建命令**，也未使用
   系统截图工具；因此上述命令输出、`tsc`、打包与真实宿主渲染均为
   **NOT RUN / NOT VERIFIED**。
-- 未在真实宿主中点击 View 菜单验证工具栏消失/恢复、复选框 aria-checked、
-  Corner 同时隐藏/恢复，以及焦点/键盘/窄宽度/移动端行为：**NOT VERIFIED**
+- 未在真实宿主中点击 View 菜单验证工具栏消失/恢复、13 项恢复、复选框
+  aria-checked、隐藏时 Corner 仍显示，以及焦点/键盘/窄宽度/移动端行为：**NOT VERIFIED**
   （仅 store 行为测试与源码契约断言）。
 - Help Center 条数变化（151→152）是依据冗余度分析得出的：新 action 仅出现于
   本菜单行、无已有同 token 去重、无目录 hint key；最终仍以主控运行

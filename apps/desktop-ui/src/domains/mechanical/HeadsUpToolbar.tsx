@@ -22,6 +22,8 @@
 // per-command admission and open gate; the host status supplies each row's
 // real checked state.
 // The shared menu owns Escape, outside-press dismissal and keyboard traversal.
+// The View menu's View (Heads-Up) switch hides only the floating toolbar; the
+// Confirmation Corner mounted beside it keeps its own gate.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../icons.tsx';
@@ -59,9 +61,9 @@ import {
 export function MechanicalHeadsUpToolbar() {
   const { t } = useI18n();
   const shell = useShell();
-  // The View menu's View (Heads-Up) switch owns this session-only flag. A
-  // hidden toolbar returns null; the 13-row list and dropdown menus stay
-  // unchanged, so showing it again restores the same toolbar.
+  // The View menu's View (Heads-Up) switch owns this session-only flag. It
+  // hides only the floating toolbar: the 13-row list and dropdown menus stay
+  // unchanged, and the Confirmation Corner keeps its own gate.
   const headsUpVisible = useSyncExternalStore(
     subscribeHeadsUpVisible,
     headsupVisibleSnapshot,
@@ -80,10 +82,12 @@ export function MechanicalHeadsUpToolbar() {
   const [viewSettingsAnchor, setViewSettingsAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const viewSettingsOpenRef = useRef(false);
   const suppressViewSettingsClickRef = useRef(false);
-  // Presentation only: the toolbar belongs to the rendered mechanical shell, is
-  // switched on by the View menu's session store, and a start page has no
-  // drawing to navigate.
-  const visible = headsUpVisible && renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;
+  // Presentation only: the floating toolbar belongs to the rendered mechanical
+  // shell and is switched on by the View menu's session store; a start page has
+  // no drawing to navigate. The Confirmation Corner keeps its own gate and stays
+  // mounted when only the toolbar is hidden.
+  const shellVisible = renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;
+  const toolbarVisible = headsUpVisible && shellVisible;
   // Synced in an effect (not during render): while a press closes the menu, the
   // toolbar's own onClick still sees that it was open and does not reopen it.
   useEffect(() => {
@@ -96,108 +100,111 @@ export function MechanicalHeadsUpToolbar() {
     viewSettingsOpenRef.current = viewSettingsAnchor !== null;
   }, [viewSettingsAnchor]);
   useEffect(() => {
-    if (!visible) {
+    if (!toolbarVisible) {
       setOrientationAnchor(null);
       setHideShowAnchor(null);
       setViewSettingsAnchor(null);
     }
-  }, [visible]);
-  if (!visible) return null;
+  }, [toolbarVisible]);
+  if (!shellVisible) return null;
   // The Confirmation Corner sits beside the view toolbar for the same rendered
-  // mechanical shell; it keeps its own domain/document/edit gate.
+  // mechanical shell; it keeps its own domain/document/edit gate and is not
+  // hidden by the View (Heads-Up) toolbar switch.
   return (
     <>
-      <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
-        {headsupEntries(MECHANICAL_HEADSUP_ITEMS).map(entry => {
-          if (entry.kind === 'separator') {
+      {toolbarVisible ? (
+        <div className="sw-headsup" role="toolbar" aria-label={t('mechanical.headsup.label')}>
+          {headsupEntries(MECHANICAL_HEADSUP_ITEMS).map(entry => {
+            if (entry.kind === 'separator') {
+              return (
+                <span
+                  key={entry.key}
+                  className="sw-headsup__separator"
+                  role="separator"
+                  aria-hidden="true"
+                />
+              );
+            }
+            const button = entry.item;
+            const isOrientation = button.id === MECHANICAL_HEADSUP_ORIENTATION_ID;
+            const isHideShow = button.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID;
+            const isViewSettings = button.id === MECHANICAL_HEADSUP_VIEW_SETTINGS_ID;
+            const isMenu = isOrientation || isHideShow || isViewSettings;
+            const menuOpen = isOrientation ? orientationAnchor !== null : isHideShow ? hideShowAnchor !== null : viewSettingsAnchor !== null;
+            const enabled = isHideShow
+              ? headsupHideShowEnabled(command => shell.canCommand(command))
+              : isViewSettings
+              ? headsupViewSettingsEnabled(command => shell.canCommand(command))
+              : button.standardView
+              ? standardViewAvailable(shell, button.standardView)
+              : button.action !== undefined
+              ? true
+              : button.command !== undefined && shell.canCommand(button.command);
             return (
-              <span
-                key={entry.key}
-                className="sw-headsup__separator"
-                role="separator"
-                aria-hidden="true"
-              />
-            );
-          }
-          const button = entry.item;
-          const isOrientation = button.id === MECHANICAL_HEADSUP_ORIENTATION_ID;
-          const isHideShow = button.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID;
-          const isViewSettings = button.id === MECHANICAL_HEADSUP_VIEW_SETTINGS_ID;
-          const isMenu = isOrientation || isHideShow || isViewSettings;
-          const menuOpen = isOrientation ? orientationAnchor !== null : isHideShow ? hideShowAnchor !== null : viewSettingsAnchor !== null;
-          const enabled = isHideShow
-            ? headsupHideShowEnabled(command => shell.canCommand(command))
-            : isViewSettings
-            ? headsupViewSettingsEnabled(command => shell.canCommand(command))
-            : button.standardView
-            ? standardViewAvailable(shell, button.standardView)
-            : button.action !== undefined
-            ? true
-            : button.command !== undefined && shell.canCommand(button.command);
-          return (
-            <button
-              key={button.id}
-              type="button"
-              className="sw-headsup__button"
-              title={t(button.labelKey)}
-              aria-label={t(button.labelKey)}
-              aria-haspopup={isMenu ? 'menu' : undefined}
-              aria-expanded={isMenu ? menuOpen : undefined}
-              disabled={!enabled}
-              onPointerDown={isOrientation ? () => {
-                // A pointer press that starts while the menu is open is the
-                // shared menu's outside-dismissal; the click that follows must
-                // not reopen it. Keyboard activation (`detail === 0`) is
-                // unaffected by the pointer flag.
-                suppressOrientationClickRef.current = orientationOpenRef.current;
-              } : isHideShow ? () => {
-                suppressHideShowClickRef.current = hideShowOpenRef.current;
-              } : isViewSettings ? () => {
-                suppressViewSettingsClickRef.current = viewSettingsOpenRef.current;
-              } : undefined}
-              onClick={event => {
-                if (isOrientation) {
-                  if (suppressOrientationClickRef.current && event.detail !== 0) {
+              <button
+                key={button.id}
+                type="button"
+                className="sw-headsup__button"
+                title={t(button.labelKey)}
+                aria-label={t(button.labelKey)}
+                aria-haspopup={isMenu ? 'menu' : undefined}
+                aria-expanded={isMenu ? menuOpen : undefined}
+                disabled={!enabled}
+                onPointerDown={isOrientation ? () => {
+                  // A pointer press that starts while the menu is open is the
+                  // shared menu's outside-dismissal; the click that follows must
+                  // not reopen it. Keyboard activation (`detail === 0`) is
+                  // unaffected by the pointer flag.
+                  suppressOrientationClickRef.current = orientationOpenRef.current;
+                } : isHideShow ? () => {
+                  suppressHideShowClickRef.current = hideShowOpenRef.current;
+                } : isViewSettings ? () => {
+                  suppressViewSettingsClickRef.current = viewSettingsOpenRef.current;
+                } : undefined}
+                onClick={event => {
+                  if (isOrientation) {
+                    if (suppressOrientationClickRef.current && event.detail !== 0) {
+                      suppressOrientationClickRef.current = false;
+                      return;
+                    }
                     suppressOrientationClickRef.current = false;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setOrientationAnchor({ x: rect.left, y: rect.bottom });
                     return;
                   }
-                  suppressOrientationClickRef.current = false;
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  setOrientationAnchor({ x: rect.left, y: rect.bottom });
-                  return;
-                }
-                if (isHideShow) {
-                  if (suppressHideShowClickRef.current && event.detail !== 0) {
+                  if (isHideShow) {
+                    if (suppressHideShowClickRef.current && event.detail !== 0) {
+                      suppressHideShowClickRef.current = false;
+                      return;
+                    }
                     suppressHideShowClickRef.current = false;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setHideShowAnchor({ x: rect.left, y: rect.bottom });
                     return;
                   }
-                  suppressHideShowClickRef.current = false;
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  setHideShowAnchor({ x: rect.left, y: rect.bottom });
-                  return;
-                }
-                if (isViewSettings) {
-                  if (suppressViewSettingsClickRef.current && event.detail !== 0) {
+                  if (isViewSettings) {
+                    if (suppressViewSettingsClickRef.current && event.detail !== 0) {
+                      suppressViewSettingsClickRef.current = false;
+                      return;
+                    }
                     suppressViewSettingsClickRef.current = false;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setViewSettingsAnchor({ x: rect.left, y: rect.bottom });
                     return;
                   }
-                  suppressViewSettingsClickRef.current = false;
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  setViewSettingsAnchor({ x: rect.left, y: rect.bottom });
-                  return;
-                }
-                if (button.standardView) shell.runStandardView(button.standardView);
-                else if (button.command) shell.runCommand(button.command);
-                else if (button.action) shell.runAction(button.action);
-              }}
-            >
-              <Icon name={button.icon} size={17} />
-            </button>
-          );
-        })}
-      </div>
+                  if (button.standardView) shell.runStandardView(button.standardView);
+                  else if (button.command) shell.runCommand(button.command);
+                  else if (button.action) shell.runAction(button.action);
+                }}
+              >
+                <Icon name={button.icon} size={17} />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       <MechanicalConfirmationCorner />
-      {orientationAnchor === null || typeof document === 'undefined'
+      {!toolbarVisible || orientationAnchor === null || typeof document === 'undefined'
         ? null
         : createPortal(
           <ContextMenu
@@ -212,7 +219,7 @@ export function MechanicalHeadsUpToolbar() {
           />,
           document.body,
         )}
-      {hideShowAnchor === null || typeof document === 'undefined'
+      {!toolbarVisible || hideShowAnchor === null || typeof document === 'undefined'
         ? null
         : createPortal(
           <ContextMenu
@@ -227,7 +234,7 @@ export function MechanicalHeadsUpToolbar() {
           />,
           document.body,
         )}
-      {viewSettingsAnchor === null || typeof document === 'undefined'
+      {!toolbarVisible || viewSettingsAnchor === null || typeof document === 'undefined'
         ? null
         : createPortal(
           <ContextMenu

@@ -3,10 +3,10 @@
 // Round 29 adds the real show/hide entry the reference keeps under
 // `View > Toolbars > View (Heads-Up)`: a chrome-local session store (default
 // visible) shared by the mechanical View menu row, its checkmark and the
-// floating toolbar. Hiding the toolbar returns null from the component without
-// touching the 13-row model, the dropdown menus or their layout; the same View
-// menu row shows it again. No CAD command, IPC payload, browser storage or new
-// i18n key is added.
+// floating toolbar. Hiding the toolbar removes only the 13-row toolbar and its
+// dropdown portals; the Confirmation Corner keeps its own gate and stays
+// mounted. The same View menu row shows the toolbar again. No CAD command, IPC
+// payload, browser storage or new i18n key is added.
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -253,7 +253,7 @@ test('mechanicalMenuChecked follows the same store the toolbar reads', () => {
   assert.equal(mechanicalMenuChecked(item), true);
 });
 
-test('the floating toolbar reads the store, returns null while hidden and restores all 13 rows', async () => {
+test('the floating toolbar reads the store, hides only itself while hidden and keeps the Corner mounted', async () => {
   const source = await readModule(TOOLBAR);
   assert.match(source, /import React, \{[^}]*\buseSyncExternalStore\b[^}]*\} from 'react';/);
   assert.match(
@@ -261,12 +261,36 @@ test('the floating toolbar reads the store, returns null while hidden and restor
     /import \{[\s\S]*?\bheadsupVisibleSnapshot\b[\s\S]*?\bsubscribeHeadsUpVisible\b[\s\S]*?\} from '\.\/headsup-visible-store\.ts';/,
   );
   const hookAt = source.indexOf('useSyncExternalStore(');
-  const gateAt = source.indexOf('if (!visible) return null;');
+  const shellGateAt = source.indexOf('if (!shellVisible) return null;');
+  const gateStart = source.indexOf('{toolbarVisible ? (');
+  const gateEnd = source.indexOf(') : null}', gateStart);
   const rowsAt = source.indexOf('headsupEntries(MECHANICAL_HEADSUP_ITEMS)');
-  assert.ok(hookAt > 0 && gateAt > hookAt && rowsAt > gateAt, 'the store gates the render after all hooks');
+  const cornerAt = source.indexOf('<MechanicalConfirmationCorner />');
+  assert.ok(hookAt > 0 && shellGateAt > hookAt, 'the store hook runs before the shell gate');
   assert.ok(
-    source.includes("const visible = headsUpVisible && renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;"),
-    'the store rides the existing mechanical/document visibility gate',
+    gateStart > shellGateAt && rowsAt > gateStart && gateEnd > rowsAt,
+    'the 13 rows live inside the toolbar-only gate and disappear while hidden',
+  );
+  assert.ok(
+    cornerAt > gateEnd,
+    'the Confirmation Corner stays mounted outside the toolbar gate while the toolbar is hidden',
+  );
+  assert.equal(
+    source.includes('if (!toolbarVisible) return null;'),
+    false,
+    'the toolbar flag never unmounts the whole component',
+  );
+  assert.ok(
+    source.includes("const shellVisible = renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;"),
+    'the existing mechanical/document gate stays',
+  );
+  assert.ok(
+    source.includes('const toolbarVisible = headsUpVisible && shellVisible;'),
+    'the store gates only the toolbar',
+  );
+  assert.ok(
+    source.includes('!toolbarVisible || orientationAnchor === null'),
+    'the dropdown portals close with the toolbar',
   );
   assert.equal(source.includes('.filter('), false, 'no row filter hides individual buttons');
 

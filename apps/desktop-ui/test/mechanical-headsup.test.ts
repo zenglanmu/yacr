@@ -454,7 +454,7 @@ test('the heads-up visibility store is session-only, immutable and defaults visi
   }
 });
 
-test('the floating toolbar reads the session store and returns null while hidden', async () => {
+test('the floating toolbar reads the session store and hides only itself while hidden', async () => {
   const source = await readModule(TOOLBAR);
   assert.match(source, /import React, \{[^}]*\buseSyncExternalStore\b[^}]*\} from 'react';/);
   assert.match(
@@ -465,16 +465,35 @@ test('the floating toolbar reads the session store and returns null while hidden
   assert.ok(source.includes('subscribeHeadsUpVisible,'), 'it subscribes to the heads-up visibility changes');
   assert.ok(source.includes('headsupVisibleSnapshot,'), 'it reads the published snapshot');
   assert.ok(
-    source.includes("const visible = headsUpVisible && renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;"),
-    'the store rides the existing domain/document visibility gate',
+    source.includes("const shellVisible = renderedDomain(shell.status) === 'mechanical' && shell.documentVisible;"),
+    'the existing domain/document visibility gate stays',
   );
-  assert.ok(source.includes('if (!visible) return null;'), 'hiding returns null');
-  const gate = source.indexOf('if (!visible) return null;');
-  const render = source.indexOf('headsupEntries(MECHANICAL_HEADSUP_ITEMS)');
-  assert.ok(gate > 0 && render > gate, 'the early return runs before any of the 13 rows are rendered');
   assert.ok(
-    source.indexOf('useSyncExternalStore(') < gate,
-    'the subscription hook runs before the visibility gate, so hook order never depends on it',
+    source.includes('const toolbarVisible = headsUpVisible && shellVisible;'),
+    'the session store switches only the toolbar gate',
+  );
+  assert.ok(source.includes('if (!shellVisible) return null;'), 'the shell gate still returns null');
+  assert.equal(
+    source.includes('if (!toolbarVisible) return null;'),
+    false,
+    'hiding the toolbar never unmounts the whole component',
+  );
+  const gateStart = source.indexOf('{toolbarVisible ? (');
+  const gateEnd = source.indexOf(') : null}', gateStart);
+  const render = source.indexOf('headsupEntries(MECHANICAL_HEADSUP_ITEMS)');
+  const corner = source.indexOf('<MechanicalConfirmationCorner />');
+  assert.ok(
+    gateStart > 0 && render > gateStart && gateEnd > render,
+    'the 13 rows live inside the toolbar-only gate and disappear with it',
+  );
+  assert.ok(corner > gateEnd, 'the Confirmation Corner stays mounted outside the toolbar gate');
+  assert.ok(
+    source.includes('!toolbarVisible || orientationAnchor === null'),
+    'the dropdown portals close with the toolbar',
+  );
+  assert.ok(
+    source.indexOf('useSyncExternalStore(') < source.indexOf('if (!shellVisible) return null;'),
+    'the subscription hook runs before the shell gate, so hook order never depends on it',
   );
   assert.equal(source.includes('.filter('), false, 'no row filter is introduced');
   assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 13, 'the toolbar model keeps all 13 rows');
