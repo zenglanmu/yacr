@@ -136,6 +136,7 @@ const WINDOW_DOCUMENT = panel('mechanical.menu.window_document', 'mechanical.sec
 ]);
 
 const HELP_APP = panel('mechanical.menu.help_app', 'mechanical.section.help', [
+  { id: 'mechanical.menu.help_center', labelKey: 'mechanical.menu.help_center', icon: 'info', action: SHELL_ACTIONS.helpCenter },
   { id: 'mechanical.menu.about', labelKey: 'file.about', icon: 'app', action: SHELL_ACTIONS.about },
 ]);
 

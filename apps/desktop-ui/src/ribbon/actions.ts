@@ -12,6 +12,13 @@ export const SHELL_ACTIONS = Object.freeze({
   commandLine: 'commandLine',
   language: 'language',
   about: 'about',
+  /**
+   * Toggles the mechanical Help Center window (a searchable command
+   * reference). Chrome-local like the palettes: the window reads the real
+   * ribbon/menu catalog and runs rows through the shared shell, so there is no
+   * router command and no host payload.
+   */
+  helpCenter: 'helpCenter',
   // Opens the Options dialog: a host-owned window like About, so it is an
   // `action` token and never a router command (`OPTIONS` has no Rust command;
   // the command line intercepts it locally).

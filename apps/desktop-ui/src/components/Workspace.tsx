@@ -62,6 +62,7 @@ import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { SelectionBreadcrumbs } from '../domains/mechanical/SelectionBreadcrumbs.tsx';
 import { MechanicalTaskPane } from '../domains/mechanical/MechanicalTaskPane.tsx';
+import { MechanicalHelpCenter } from '../domains/mechanical/MechanicalHelpCenter.tsx';
 import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { SelectionCycleList } from './SelectionCycleList.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
@@ -330,6 +331,11 @@ export function Workspace() {
           document and a non-viewer carrier; other domains render nothing, and
           the right trays below still come after it. */}
       {viewer ? null : <MechanicalTaskPane />}
+      {/* The mechanical Help Center: one portal-mounted window for the whole
+          tree. The component itself gates on the rendered mechanical profile,
+          the desktop layout, a non-viewer carrier and the session open flag,
+          so it takes no layout space and never changes the partition. */}
+      <MechanicalHelpCenter />
       {slotsDesktop && !viewer && !showStart && renderedDomainId === 'concept'
         ? <ConceptDockedTrays side="right" /> : null}
       {slotsDesktop && !viewer && !showStart && traySide === 'right' && !conceptTrayFloating

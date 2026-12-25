@@ -12,6 +12,7 @@ import { PANEL_ACTIONS } from '../chrome/panel-actions.ts';
 import { toggleCommandManager } from '../domains/ui/ribbon-display-store.ts';
 import { toggleCollapsed } from '../domains/mechanical/taskpane-ui-store.ts';
 import { focusInfoCenterSearch } from '../components/InfoCenter.tsx';
+import { toggleHelpCenter } from '../domains/mechanical/help-center-store.ts';
 import { requestImportCancel } from '../cad/cad-status.ts';
 import { submitStandardView } from '../cad/view3d.ts';
 import { submitSetView } from '../cad/set-view.ts';
@@ -336,6 +337,9 @@ export function buildShellValue({
       // modal gate and admission; `existing: true` means the same dialog is
       // already open, so there is nothing to do here and it is never a failure.
       else if (action === 'about') requestOpenPopup('about');
+      // The mechanical Help menu's Help Center window: a chrome-local session
+      // store, so the action flips it and sends no CAD command.
+      else if (action === 'helpCenter') toggleHelpCenter();
       // File > Plugins is the same dialog with one page selected.
       else if (action === 'options') openOptionsDialog(requestOpenPopup);
       else if (action === 'plugins') openOptionsDialog(requestOpenPopup, 'plugins');

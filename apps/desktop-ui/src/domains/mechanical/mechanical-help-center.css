@@ -1,0 +1,270 @@
+/* Mechanical Help Center: a searchable command/action reference over the real
+ * ribbon and menu rows.
+ *
+ * The window is a fixed overlay portaled to `document.body` while the mechanical
+ * profile owns the root, so every rule stays inside the mechanical scope. It
+ * takes no layout space and never touches the canvas, ribbon, tray or dock
+ * geometry. Every interactive row, the search field and the category list carry
+ * a visible focus ring; disabled Run buttons keep the muted mechanical text
+ * colour. */
+
+:root[data-domain="mechanical"] .sw-help-center__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 74;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+:root[data-domain="mechanical"] .sw-help-center {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 32px));
+  border: 1px solid var(--mech-rule);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+:root[data-domain="mechanical"] .sw-help-center:focus {
+  outline: none;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__titlebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--mech-divider);
+  background: var(--mech-band);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__title-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--mech-icon);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--mech-ink);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__close:hover {
+  background: var(--mech-hover);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__categories {
+  display: flex;
+  flex: 0 0 150px;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px;
+  border-right: 1px solid var(--mech-divider);
+  overflow-y: auto;
+  scrollbar-color: var(--mech-rule) transparent;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__category {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__category:hover {
+  background: var(--mech-hover);
+  border-color: var(--mech-hover-edge);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__category.is-active {
+  background: var(--mech-pressed);
+  border-color: var(--mech-hover-edge);
+  color: var(--mech-ink);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 28px;
+  margin: 10px 12px 8px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__search:focus-within {
+  border-color: var(--focus);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__search-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__search-input::placeholder {
+  color: var(--text-muted);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: var(--mech-rule) transparent;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 2px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__item:hover {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__row-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--mech-icon);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__row-token {
+  flex: 0 0 auto;
+  max-width: 42%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__run {
+  flex: 0 0 auto;
+  min-width: 48px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__run:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-help-center__run:disabled {
+  border-color: var(--mech-divider);
+  color: var(--mech-disabled);
+  cursor: default;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__empty {
+  padding: 18px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__close:focus-visible,
+:root[data-domain="mechanical"] .sw-help-center__category:focus-visible,
+:root[data-domain="mechanical"] .sw-help-center__run:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-help-center__search-input:focus-visible {
+  outline: none;
+}
