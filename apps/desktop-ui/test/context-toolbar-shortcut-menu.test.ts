@@ -48,7 +48,11 @@ test('ShellChrome passes the shared SelectionContextToolbar as the shortcut-menu
   assert.ok(cleanShell.includes('contextToolbarSnapshot,'));
   assert.ok(cleanShell.includes('subscribeContextToolbar,'));
   assert.ok(cleanShell.includes("from '../domains/mechanical/selection-toolbar-gate.ts';"));
-  assert.ok(cleanShell.includes('selectionContextToolbarActive,'));
+  assert.ok(
+    cleanShell.includes(
+      "import { selectionContextToolbarActive } from '../domains/mechanical/selection-toolbar-gate.ts';",
+    ),
+  );
   assert.match(
     cleanShell,
     /const contextToolbar = useSyncExternalStore\(\s*subscribeContextToolbar,\s*contextToolbarSnapshot,\s*contextToolbarSnapshot,?\s*\);/,
