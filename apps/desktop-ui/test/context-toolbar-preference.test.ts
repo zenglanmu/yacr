@@ -651,7 +651,8 @@ test('the touched modules add no command, IPC or network path; only the store pe
   assert.equal(quickMates.includes('invoke('), false, 'quick mates performs no host read');
   assert.ok(quickMates.includes('shell.runCommand(entry.command)'));
   assert.ok(quickMates.includes('shell.runAction(entry.action)'));
-  assert.ok(quickMates.includes('shell.canCommand(entry.command)'));
+  assert.ok(quickMates.includes('quickMateEntryEnabled(entry, shell)'));
+  assert.ok(quickMatesModel.includes('shell.canCommand(entry.command)'), 'command rows use the shared canCommand admission');
   assert.ok(!selectionToolbar.includes('PARAM_LIST_COMMAND'));
 });
 
