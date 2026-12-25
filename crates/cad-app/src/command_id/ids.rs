@@ -197,11 +197,7 @@ pub enum CommandId {
     /// than [`crate::draw_tool::MAX_TOOL_TEXT_CHARS`] characters are refusals that write nothing). An `AcDbText` draft containing a newline is refused
     /// with `textedit.newline_text`; `AcDbMText`/MULTILEADER drafts store newlines as `\P`. Work-only.
     TextEdit,
-    /// DIMLINEAR: draw a **horizontal or vertical** linear dimension through two extension-line origins and a dimension-line location (ADR 0017 decision
-    /// C, P5c). Payload is `Points([first, second, location])` in click order. The handler decides horizontal vs vertical from the location pick —
-    /// AutoCAD's rule: the location determines the direction — and refuses a non-plan (off-one-`+Z`-plane) triple, coincident origins, an ambiguous
-    /// direction and a zero measurement. The dimension is built through the shared synthesis ([`cad_domain::DimensionGeometry::synthesized`]) from the
-    /// resolved current style (`Standard`) and inserted on the active layer in one transaction / one undo step. Non-associative. Work-only.
+    /// DIMLINEAR: a **horizontal or vertical** linear dimension through two extension-line origins and a dimension-line location (ADR 0017 C, P5c); payload `Points([first, second, location])`, direction from the location, refuses non-plan/coincident/ambiguous/zero; built through the shared synthesis on the active layer in one transaction / one undo step; non-associative, Work-only.
     DimLinear,
     /// DIMALIGNED: draw a dimension whose line is **parallel** to the line joining the two extension-line origins (ADR 0017 decision C, P5c). Payload is
     /// `Points([first, second, location])`; the handler measures the true origin-to-origin distance and refuses a non-plan triple, coincident origins
@@ -561,14 +557,8 @@ pub enum CommandId {
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
     DelMate,
-    /// `MATEFLIP` (Work-only): flip the alignment of the last flippable session
-    /// mate (`PARALLEL` at the origin or on a face/edge, face/edge `COINCIDENT`),
-    /// toggle and persist its `flipped` flag and re-solve every mate in one
-    /// transaction / undo step. Takes no payload: a payload is refused as
-    /// `mateflip.takes_no_argument`; no mate is `mateflip.no_mate`; a kind
-    /// without a flipped alignment is `mateflip.unsupported_kind: <token>`.
-    /// The session mate table (including the flag) and the refusal codes are
-    /// contract: see `crate::app_assembly::flip_last_mate`.
+    /// `MATEFLIP` (Work-only): flip the alignment of the last flippable mate
+    /// (`PARALLEL` origin or face/edge, face/edge `COINCIDENT`), persist `flipped` and re-solve every mate in one transaction / undo step; no payload (`mateflip.takes_no_argument`), no mate `mateflip.no_mate`, unsupported kind `mateflip.unsupported_kind: <token>`; see `crate::app_assembly::flip_last_mate`.
     MateFlip,
     /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
     /// plane, drawn as a persisted rectangular outline.

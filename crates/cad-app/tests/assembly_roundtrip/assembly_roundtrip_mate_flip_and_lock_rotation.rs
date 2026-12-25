@@ -12,18 +12,16 @@ fn execute(
 ) -> Result<CommandOutcome, CadError> {
     let document = controller.document_id;
     let viewport = controller.viewport_id;
-    controller
-        .application
-        .execute(
-            &mut controller.session,
-            Command {
-                schema_version: 1,
-                id,
-                document,
-                viewport,
-                payload,
-            },
-        )
+    controller.application.execute(
+        &mut controller.session,
+        Command {
+            schema_version: 1,
+            id,
+            document,
+            viewport,
+            payload,
+        },
+    )
 }
 
 fn mateflip(controller: &mut HostController) -> Result<CommandOutcome, CadError> {
@@ -200,10 +198,14 @@ pub(crate) fn mateflip_refuses_without_mates_after_delmate_and_in_viewer_mode() 
     controller.session.selection = selection(&[30, 31]);
     mate(&mut controller);
     assert_eq!(controller.session.assembly_mates.len(), 1);
-    let error = execute(&mut controller, CommandId::MateFlip, CommandPayload::Mate(AssemblyMateSpec {
-        kind: MateKind::Parallel,
-        value: None,
-    }))
+    let error = execute(
+        &mut controller,
+        CommandId::MateFlip,
+        CommandPayload::Mate(AssemblyMateSpec {
+            kind: MateKind::Parallel,
+            value: None,
+        }),
+    )
     .expect_err("a payload is refused");
     assert!(
         matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.takes_no_argument")),
@@ -221,7 +223,10 @@ pub(crate) fn mateflip_refuses_without_mates_after_delmate_and_in_viewer_mode() 
 
     controller.session.selection = selection(&[30, 31]);
     mate(&mut controller);
-    controller.session.switch_mode(AppMode::Viewer).expect("viewer");
+    controller
+        .session
+        .switch_mode(AppMode::Viewer)
+        .expect("viewer");
     let error = mateflip(&mut controller).expect_err("viewer mode");
     assert!(matches!(error, CadError::PermissionDenied), "{error}");
 }
@@ -246,7 +251,11 @@ pub(crate) fn mateflip_refuses_every_kind_without_a_flipped_alignment_by_token()
             matches!(error, CadError::InvalidInput(ref message) if message.contains(&marker)),
             "{kind:?}: {error}"
         );
-        assert_eq!(controller.session.assembly_mates.len(), 1, "{kind:?} left unchanged");
+        assert_eq!(
+            controller.session.assembly_mates.len(),
+            1,
+            "{kind:?} left unchanged"
+        );
         assert!(!controller.session.assembly_mates[0].flipped, "{kind:?}");
     }
 }
@@ -314,16 +323,17 @@ pub(crate) fn lock_rotation_pulls_the_component_back_after_an_angle_mate() {
     mate_spec(&mut controller, MateKind::LockRotation, None);
     mate_spec(&mut controller, MateKind::Angle, Some(90.0));
     assert_eq!(controller.session.assembly_mates.len(), 2);
-    assert_eq!(controller.session.assembly_mates[0].kind, MateKind::LockRotation);
+    assert_eq!(
+        controller.session.assembly_mates[0].kind,
+        MateKind::LockRotation
+    );
     assert_eq!(controller.session.assembly_mates[1].kind, MateKind::Angle);
     assert!(
         (axis_angle_degrees(&controller, 31) - 30.0).abs() < 1e-6,
         "the lock-rotation mate wins over the later angle mate: {:?}",
         x_axis(&controller, 31)
     );
-    assert!(
-        (controller.session.assembly_mates[0].value.expect("angle") - 30.0).abs() < 1e-9
-    );
+    assert!((controller.session.assembly_mates[0].value.expect("angle") - 30.0).abs() < 1e-9);
 }
 
 #[test]

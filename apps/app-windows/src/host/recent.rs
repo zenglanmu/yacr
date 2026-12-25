@@ -110,9 +110,9 @@ fn open_on_main_thread(opaque: &str, display_name: &str) -> Result<(), String> {
 /// Start one explicit path open on the CAD session's own thread.
 fn open_path_on_main_thread(path: &str) -> Result<(), String> {
     CAD.with(|cad| {
-        cad.borrow().as_ref().map(|session| {
-            open_path_seam_result(session.open_path(std::path::Path::new(path)))
-        })
+        cad.borrow()
+            .as_ref()
+            .map(|session| open_path_seam_result(session.open_path(std::path::Path::new(path))))
     })
     .unwrap_or_else(|| Err(format!("unsupported-runtime: {OPEN_PATH_COMMAND}")))
 }

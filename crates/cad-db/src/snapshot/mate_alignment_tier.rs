@@ -21,8 +21,7 @@ impl DocumentSnapshot {
         self.tables.get(TableKind::Mates).is_some_and(|rows| {
             rows.iter().any(|row| {
                 row.get("flipped").and_then(serde_json::Value::as_bool) == Some(true)
-                    || row.get("kind").and_then(serde_json::Value::as_str)
-                        == Some("lock_rotation")
+                    || row.get("kind").and_then(serde_json::Value::as_str) == Some("lock_rotation")
             })
         })
     }

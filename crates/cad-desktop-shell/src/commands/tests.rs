@@ -179,7 +179,10 @@ fn a_configured_recent_seam_opens_an_explicit_path_and_refuses_blank_or_busy_req
     );
     let busy =
         cad_open_path_impl(&shared, "/work/drawings/site.dwg").expect_err("busy must surface");
-    assert_eq!(busy, "open.busy: another save or open owns the file slot; retry once it finishes");
+    assert_eq!(
+        busy,
+        "open.busy: another save or open owns the file slot; retry once it finishes"
+    );
 
     // A platform/import refusal keeps the host's own words, never an ack.
     *seam.open_path_error.lock().unwrap() = Some("import.unsupported: plan.step".to_string());

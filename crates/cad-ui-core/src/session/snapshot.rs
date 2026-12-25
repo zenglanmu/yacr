@@ -12,8 +12,8 @@ use crate::session::status::{
 };
 use cad_domain::SpaceId;
 
-mod drawing_status;
 mod document_kind;
+mod drawing_status;
 mod glyphs;
 
 impl CadSession {

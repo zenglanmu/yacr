@@ -32,7 +32,7 @@ fn drawing_fixture(with_insert: bool, with_layout: bool) -> cad_db::DrawingDatab
         builder
             .insert_entity(cad_db::DbEntity {
                 object: cad_db::DbObject {
-                    id: cad_db::ObjectId(1),
+                    id: cad_domain::ObjectId(1),
                     type_key: "AcDbBlockReference".into(),
                     revision: cad_domain::Revision(0),
                     source_handle: None,
@@ -134,7 +134,10 @@ pub(crate) fn document_kind_is_drawing_while_a_paper_layout_is_active() {
         .command("LAYOUT SET Sheet One")
         .expect("LAYOUT SET switches to the paper layout");
     let status = session.snapshot(None, None, 0);
-    assert!(matches!(status.active_space, CadActiveSpace::Paper { id: 2 }));
+    assert!(matches!(
+        status.active_space,
+        CadActiveSpace::Paper { id: 2 }
+    ));
     assert_eq!(
         status.document_kind.as_deref(),
         Some("drawing"),

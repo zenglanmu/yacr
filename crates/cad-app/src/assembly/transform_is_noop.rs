@@ -186,10 +186,9 @@ pub(crate) fn solved_mate_entities(
                         rotation
                     }
                     MateKind::LockRotation => {
-                        let Some(degrees) = mate
-                            .value
-                            .filter(|value| value.is_finite() && *value > -180.0 && *value <= 180.0)
-                        else {
+                        let Some(degrees) = mate.value.filter(|value| {
+                            value.is_finite() && *value > -180.0 && *value <= 180.0
+                        }) else {
                             continue;
                         };
                         let Some(rotation) =

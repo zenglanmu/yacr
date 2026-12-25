@@ -411,7 +411,10 @@ mod tests {
             flipped: false,
         };
         let error = MateTable::from_rows(vec![sub.clone()]).expect_err("origin only");
-        assert!(error.contains("assembly.mate.lockrotation_origin_only"), "{error}");
+        assert!(
+            error.contains("assembly.mate.lockrotation_origin_only"),
+            "{error}"
+        );
         sub.value = Some(180.5);
         sub.sub_elements = Vec::new();
         let error = MateTable::from_rows(vec![sub]).expect_err("angle range");

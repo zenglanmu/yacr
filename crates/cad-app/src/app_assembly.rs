@@ -796,14 +796,11 @@ impl Application {
             let mut patches = Vec::with_capacity(updated.len());
             let mut objects = Vec::with_capacity(updated.len());
             {
-                let mut staged = candidate
-                    .begin_drawing_transaction("flip mate alignment", transaction)?;
+                let mut staged =
+                    candidate.begin_drawing_transaction("flip mate alignment", transaction)?;
                 for after in updated {
                     let before = document.drawing.entity(after.id).cloned().ok_or_else(|| {
-                        CadError::Invariant(format!(
-                            "mateflip: component {} vanished",
-                            after.id.0
-                        ))
+                        CadError::Invariant(format!("mateflip: component {} vanished", after.id.0))
                     })?;
                     staged.update_entity(after.clone())?;
                     patches.push(drawing_patch(after.id, Some(before), Some(after.clone())));
@@ -813,11 +810,7 @@ impl Application {
                 self.publish_candidate(
                     command.document,
                     candidate,
-                    DrawingUndoRecord::entity_only(
-                        transaction,
-                        "flip mate alignment",
-                        patches,
-                    ),
+                    DrawingUndoRecord::entity_only(transaction, "flip mate alignment", patches),
                 )?;
                 CommandOutcome {
                     objects,

@@ -3792,7 +3792,7 @@
   "draw.kind.delmate": "删除配合（DELMATE）",
   "draw.kind.mate": "配合（MATE）",
   "draw.kind.mateflip": "翻转配合对齐（MATEFLIP）",
-  "draw.kind.mateflip.hint": "翻转最后一条可翻转配合的对齐并重新求解：原点平行配合绕插入点旋转 180°，面/边重合或平行配合翻转法向关系；不支持的配合种类按名拒绝。",
+  "draw.kind.mateflip.hint": "翻转最后一次添加的配合的对齐并重新求解：原点平行配合让第二个零部件绕插入点转 180°，面或边的重合/平行配合翻转法向关系；只适用于平行配合和面/边重合配合。",
   "domain.name.cad2d": "二维绘图",
   "domain.name.concept": "概念建模",
   "drawing.ribbon": "工程图",

@@ -20,10 +20,10 @@ use cad_domain::{
 mod assembly_roundtrip_a_parallel_mate_copies_the_first_components_x;
 #[path = "assembly_roundtrip/assembly_roundtrip_an_angle_mate_rotates_the_second_component.rs"]
 mod assembly_roundtrip_an_angle_mate_rotates_the_second_component;
-#[path = "assembly_roundtrip/assembly_roundtrip_member.rs"]
-mod assembly_roundtrip_member;
 #[path = "assembly_roundtrip/assembly_roundtrip_mate_flip_and_lock_rotation.rs"]
 mod assembly_roundtrip_mate_flip_and_lock_rotation;
+#[path = "assembly_roundtrip/assembly_roundtrip_member.rs"]
+mod assembly_roundtrip_member;
 #[path = "assembly_roundtrip/assembly_roundtrip_perpendicular_and_lock_mates.rs"]
 mod assembly_roundtrip_perpendicular_and_lock_mates;
 pub(crate) use assembly_roundtrip_a_parallel_mate_copies_the_first_components_x::{
@@ -34,14 +34,6 @@ pub(crate) use assembly_roundtrip_an_angle_mate_rotates_the_second_component::{
     an_angle_mate_rotates_the_second_component_and_persists,
     angle_payload_validation_bounds_the_value_to_zero_and_one_hundred_eighty,
 };
-pub(crate) use assembly_roundtrip_member::{
-    a_coincident_mate_moves_the_second_component_and_survives_install,
-    a_distance_mate_keeps_the_direction_at_the_requested_separation_and_persists,
-    a_mate_chain_re_solves_every_component_and_delmate_persists_the_removal,
-    a_repeated_mate_is_not_duplicated_and_delmate_refuses_without_a_selection, database,
-    database_with, insert, insert_component_resolves_a_named_block_or_the_first_block, insertion,
-    mate, mate_spec, member, rotated_insert, selection, x_axis,
-};
 pub(crate) use assembly_roundtrip_mate_flip_and_lock_rotation::{
     a_flipped_parallel_mate_survives_snapshot_reopen,
     flipping_an_origin_parallel_mate_turns_the_component_half_a_turn,
@@ -51,6 +43,14 @@ pub(crate) use assembly_roundtrip_mate_flip_and_lock_rotation::{
     mateflip_refuses_every_kind_without_a_flipped_alignment_by_token,
     mateflip_refuses_without_mates_after_delmate_and_in_viewer_mode,
     mateflip_undo_restores_the_geometry_but_keeps_the_session_flag,
+};
+pub(crate) use assembly_roundtrip_member::{
+    a_coincident_mate_moves_the_second_component_and_survives_install,
+    a_distance_mate_keeps_the_direction_at_the_requested_separation_and_persists,
+    a_mate_chain_re_solves_every_component_and_delmate_persists_the_removal,
+    a_repeated_mate_is_not_duplicated_and_delmate_refuses_without_a_selection, database,
+    database_with, insert, insert_component_resolves_a_named_block_or_the_first_block, insertion,
+    mate, mate_spec, member, rotated_insert, selection, x_axis,
 };
 pub(crate) use assembly_roundtrip_perpendicular_and_lock_mates::{
     a_lock_mate_records_the_row_without_moving_the_component,
