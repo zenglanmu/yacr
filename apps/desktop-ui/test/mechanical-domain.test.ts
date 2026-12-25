@@ -12,6 +12,7 @@ import { readCatalog } from './helpers.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
+import { headsupViewSettingsMenu } from '../src/domains/mechanical/headsup-view-settings.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import {
   MECHANICAL_TREE_COMMAND,
@@ -98,12 +99,12 @@ test('the seven menus and their sections follow the fixture', async () => {
   }
 });
 
-test('the heads-up toolbar rows carry one real view token or the hide/show menu entry', () => {
+test('the heads-up toolbar rows carry one real view token or a shared dropdown menu entry', () => {
   const knownCommands = new Set(COMMAND_CATALOG.map(command => command.id));
   // SHOWOBJECTS is a real session command (ADR-0091) that has no display
   // catalog row yet; it is not a new command introduced by the toolbar row.
   knownCommands.add('SHOWOBJECTS');
-  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 11);
+  assert.equal(MECHANICAL_HEADSUP_ITEMS.length, 12);
   const hideShow = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.hide_show');
   assert.ok(hideShow, 'the real hide/show menu entry exists');
   assert.equal(hideShow.labelKey, 'toolbar.hide_show');
@@ -118,9 +119,28 @@ test('the heads-up toolbar rows carry one real view token or the hide/show menu 
   assert.ok(appearance, 'the real appearance entry exists');
   assert.equal(appearance.command, 'MATERIALS');
   assert.equal(appearance.group, 'appearance');
+  const viewSettings = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.view_settings');
+  assert.ok(viewSettings, 'the view-settings menu entry exists');
+  assert.equal(viewSettings.labelKey, 'mechanical.headsup.view_settings');
+  assert.equal(viewSettings.icon, 'settings');
+  assert.equal(viewSettings.group, 'viewSettings');
+  assert.equal(viewSettings.menu, 'viewSettings');
+  assert.equal(viewSettings.command, undefined);
+  assert.equal(viewSettings.standardView, undefined);
+  const ids = MECHANICAL_HEADSUP_ITEMS.map(item => item.id);
+  assert.equal(ids.indexOf('mechanical.headsup.view_settings'), ids.indexOf('mechanical.headsup.appearance') + 1);
+  assert.equal(ids.indexOf('mechanical.headsup.orbit'), ids.indexOf('mechanical.headsup.view_settings') + 1);
   const orientation = MECHANICAL_HEADSUP_ITEMS.find(item => item.id === 'mechanical.headsup.isometric');
   assert.ok(orientation, 'the orientation menu entry exists');
   assert.equal(orientation.labelKey, 'view.standard_label');
+  const viewSettingsRows = headsupViewSettingsMenu(() => true).sections.flatMap(section => section.items);
+  assert.deepEqual(
+    viewSettingsRows.map(row => [row.id, row.key, row.command, row.icon]),
+    [
+      ['headsup.grid', 'overlay.grid', 'GRID', 'grid'],
+      ['headsup.ucsicon', 'draw.kind.ucsicon', 'UCSICON TOGGLE', 'axes'],
+    ],
+  );
   for (const item of MECHANICAL_HEADSUP_ITEMS) {
     const tokens = [item.command ?? null, item.standardView ?? null, item.menu ?? null]
       .filter(value => value !== null);

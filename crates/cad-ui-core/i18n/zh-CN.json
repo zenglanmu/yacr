@@ -5319,6 +5319,7 @@
   "mechanical.manager.instructor": "操作提示",
   "mechanical.tray.resize": "调整管理器宽度",
   "mechanical.headsup.label": "视图工具栏",
+  "mechanical.headsup.view_settings": "视图设置",
   "mechanical.breadcrumbs.label": "选择面包屑",
   "mechanical.selection_toolbar.label": "选择工具栏",
   "mechanical.taskpane.collapse": "折叠任务窗格",

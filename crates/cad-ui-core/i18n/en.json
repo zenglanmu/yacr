@@ -5319,6 +5319,7 @@
   "mechanical.manager.instructor": "Instructor",
   "mechanical.tray.resize": "Resize manager",
   "mechanical.headsup.label": "View toolbar",
+  "mechanical.headsup.view_settings": "View Settings",
   "mechanical.breadcrumbs.label": "Selection breadcrumbs",
   "mechanical.selection_toolbar.label": "Selection toolbar",
   "mechanical.taskpane.collapse": "Collapse task pane",

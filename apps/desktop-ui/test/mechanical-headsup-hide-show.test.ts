@@ -102,9 +102,11 @@ test('the eye button opens the portalled shared menu and reads real admission', 
   assert.ok(source.includes('headsupHideShowEnabled(command => shell.canCommand(command))'));
   assert.ok(source.includes('headsupHideShowMenu(command => shell.canCommand(command))'));
   assert.ok(source.includes('const isHideShow = button.id === MECHANICAL_HEADSUP_HIDE_SHOW_ID;'));
-  assert.ok(source.includes("aria-haspopup={isOrientation || isHideShow ? 'menu' : undefined}"));
-  assert.ok(source.includes('aria-expanded={isOrientation || isHideShow ? menuOpen : undefined}'));
-  assert.ok(source.includes('const menuOpen = isOrientation ? orientationAnchor !== null : hideShowAnchor !== null;'));
+  assert.ok(source.includes("aria-haspopup={isMenu ? 'menu' : undefined}"));
+  assert.ok(source.includes('aria-expanded={isMenu ? menuOpen : undefined}'));
+  assert.ok(source.includes(
+    'const menuOpen = isOrientation ? orientationAnchor !== null : isHideShow ? hideShowAnchor !== null : viewSettingsAnchor !== null;',
+  ));
   assert.ok(source.includes('setHideShowAnchor({ x: rect.left, y: rect.bottom })'));
   assert.ok(source.includes('anchor={hideShowAnchor}'));
   assert.ok(source.includes('document.body'));

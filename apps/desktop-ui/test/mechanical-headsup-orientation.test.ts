@@ -94,8 +94,8 @@ test('the orientation button opens the portalled shared menu instead of running 
   assert.ok(source.includes('getBoundingClientRect()'));
   assert.ok(source.includes('document.body'));
   assert.ok(source.includes('const isOrientation = button.id === MECHANICAL_HEADSUP_ORIENTATION_ID;'));
-  assert.ok(source.includes("aria-haspopup={isOrientation || isHideShow ? 'menu' : undefined}"));
-  assert.ok(source.includes('aria-expanded={isOrientation || isHideShow ? menuOpen : undefined}'));
+  assert.ok(source.includes("aria-haspopup={isMenu ? 'menu' : undefined}"));
+  assert.ok(source.includes('aria-expanded={isMenu ? menuOpen : undefined}'));
   assert.ok(source.includes('title={t(button.labelKey)}'));
   const data = await readModule('domains/mechanical/headsup.ts');
   assert.ok(data.includes("labelKey: 'view.standard_label'"));

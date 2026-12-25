@@ -15,6 +15,7 @@ import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { MECHANICAL_HEADSUP_ITEMS } from '../src/domains/mechanical/headsup.ts';
 import { headsupHideShowMenu } from '../src/domains/mechanical/headsup-hide-show.ts';
+import { headsupViewSettingsMenu } from '../src/domains/mechanical/headsup-view-settings.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -151,4 +152,33 @@ test('the heads-up hide/show menu dispatches HIDEOBJECTS and SHOWOBJECTS in the 
   assert.equal(item.pendingKey, undefined);
   assert.equal(MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.hide'), undefined);
   assert.equal(MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.show'), undefined);
+});
+
+test('the heads-up view-settings menu dispatches GRID and UCSICON TOGGLE in the mechanical domain', () => {
+  const rows = headsupViewSettingsMenu(() => true).sections.flatMap(section => section.items);
+  for (const [id, command, labelKey] of [
+    ['headsup.grid', 'GRID', 'overlay.grid'],
+    ['headsup.ucsicon', 'UCSICON TOGGLE', 'draw.kind.ucsicon'],
+  ] as const) {
+    const row = rows.find(entry => entry.id === id);
+    assert.ok(row, `${id} exists`);
+    assert.equal(row.command, command);
+    assert.equal(row.key, labelKey);
+    assert.equal(row.enabled, true);
+    assert.equal(row.pendingKey, undefined, `${id} is a real row, not pending`);
+    const owners = commandOwnerDomains(command);
+    assert.ok(owners.length === 0 || owners.includes('mechanical'), `${command} is admitted in mechanical`);
+    const base = command.split(/\s+/)[0];
+    const known = knownCommandNames();
+    assert.ok(known.has(command) || known.has(base), `${command} is a real known command`);
+  }
+  const item = MECHANICAL_HEADSUP_ITEMS.find(entry => entry.id === 'mechanical.headsup.view_settings');
+  assert.ok(item, 'the single view-settings menu entry exists');
+  assert.equal(item.labelKey, 'mechanical.headsup.view_settings');
+  assert.equal(item.icon, 'settings');
+  assert.equal(item.group, 'viewSettings');
+  assert.equal(item.menu, 'viewSettings');
+  assert.equal(item.command, undefined);
+  assert.equal(item.standardView, undefined);
+  assert.equal(item.pendingKey, undefined);
 });

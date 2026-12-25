@@ -6,7 +6,14 @@
 import type { IconName } from '../../icons.tsx';
 
 /** The visible clusters of the floating view toolbar, left to right. */
-export type HeadsUpGroup = 'zoom' | 'section' | 'orientation' | 'hideShow' | 'appearance' | 'navigation';
+export type HeadsUpGroup =
+  | 'zoom'
+  | 'section'
+  | 'orientation'
+  | 'hideShow'
+  | 'appearance'
+  | 'viewSettings'
+  | 'navigation';
 
 export interface ViewButton {
   readonly id: string;
@@ -16,7 +23,7 @@ export interface ViewButton {
   readonly command?: string;
   readonly standardView?: 'isometric';
   /** A button that opens one of the heads-up dropdown menus instead of running. */
-  readonly menu?: 'hideShow';
+  readonly menu?: 'hideShow' | 'viewSettings';
 }
 
 /** The orientation button's stable id; its click opens the standard-view menu. */
@@ -25,9 +32,12 @@ export const MECHANICAL_HEADSUP_ORIENTATION_ID = 'mechanical.headsup.isometric';
 /** The hide/show button's stable id; its click opens the hide/show menu. */
 export const MECHANICAL_HEADSUP_HIDE_SHOW_ID = 'mechanical.headsup.hide_show';
 
+/** The view-settings button's stable id; its click opens the view-settings menu. */
+export const MECHANICAL_HEADSUP_VIEW_SETTINGS_ID = 'mechanical.headsup.view_settings';
+
 /** The cluster order on the floating toolbar. */
 export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze([
-  'zoom', 'section', 'orientation', 'hideShow', 'appearance', 'navigation',
+  'zoom', 'section', 'orientation', 'hideShow', 'appearance', 'viewSettings', 'navigation',
 ]);
 
 /**
@@ -37,9 +47,11 @@ export const MECHANICAL_HEADSUP_GROUPS: readonly HeadsUpGroup[] = Object.freeze(
  * `isometric`/`style` are view orientation and display style, `hide_show` is
  * the single eye dropdown whose shared `ContextMenu` exposes the real session
  * visibility commands `HIDEOBJECTS`/`SHOWOBJECTS`, `appearance` is the real
- * `MATERIALS` entry, and the navigation rows are this build's supplement and
- * stay at the end. Reference-only rows (Scene/View Settings) still have no real
- * command here and are absent rather than fake buttons.
+ * `MATERIALS` entry, `view_settings` is the gear dropdown whose shared
+ * `ContextMenu` exposes the existing grid and UCS icon commands, and the
+ * navigation rows are this build's supplement and stay at the end.
+ * Reference-only rows (Scene) still have no real command here and are absent
+ * rather than fake buttons.
  */
 export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', group: 'zoom', command: 'FIT' },
@@ -49,6 +61,7 @@ export const MECHANICAL_HEADSUP_ITEMS: readonly ViewButton[] = Object.freeze([
   { id: 'mechanical.headsup.style', labelKey: 'draw.kind.vscurrent', icon: 'view', group: 'orientation', command: 'VSCURRENT' },
   { id: MECHANICAL_HEADSUP_HIDE_SHOW_ID, labelKey: 'toolbar.hide_show', icon: 'eye', group: 'hideShow', menu: 'hideShow' },
   { id: 'mechanical.headsup.appearance', labelKey: 'mechanical.item.appearance', icon: 'palette', group: 'appearance', command: 'MATERIALS' },
+  { id: MECHANICAL_HEADSUP_VIEW_SETTINGS_ID, labelKey: 'mechanical.headsup.view_settings', icon: 'settings', group: 'viewSettings', menu: 'viewSettings' },
   { id: 'mechanical.headsup.orbit', labelKey: 'view.orbit_label', icon: 'orbit', group: 'navigation', command: 'ORBIT' },
   { id: 'mechanical.headsup.pan', labelKey: 'toolbar.pan', icon: 'pan', group: 'navigation', command: 'PAN' },
   { id: 'mechanical.headsup.zoomin', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', group: 'navigation', command: 'ZOOMIN' },
