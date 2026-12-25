@@ -92,8 +92,8 @@ test('the chord only claims the key when a real tab changes', async () => {
   const source = await readModule('domains/ui/DomainRibbonBand.tsx');
   assert.equal(
     (source.match(/event\.preventDefault\(\)/g) ?? []).length,
-    4,
-    'only the chord, below-only tab context menu and two float drag pointer handlers claim events',
+    5,
+    'only the chord, below-only tab context menu, two float drag pointer handlers and the float handle keyboard handler claim events',
   );
 
   const chordStart = source.indexOf('const onKeyDown = (event: KeyboardEvent) => {');
@@ -122,7 +122,7 @@ test('the chord only claims the key when a real tab changes', async () => {
   );
 
   const dragStart = source.indexOf('const startRibbonFloatDrag');
-  const dragEnd = source.indexOf('// One tab strip', dragStart);
+  const dragEnd = source.indexOf('// Arrow keys move the focused handle', dragStart);
   assert.ok(dragStart > 0 && dragEnd > dragStart, 'the float drag handler slice is present');
   const drag = source.slice(dragStart, dragEnd);
   assert.equal(
@@ -130,6 +130,22 @@ test('the chord only claims the key when a real tab changes', async () => {
     2,
     'the float drag pointerdown and pointermove handlers each claim their pointer event',
   );
+
+  const keyStart = source.indexOf('const keyRibbonFloatMove');
+  const keyEnd = source.indexOf('// One tab strip', keyStart);
+  assert.ok(keyStart > 0 && keyEnd > keyStart, 'the float handle keyboard handler slice is present');
+  const keys = source.slice(keyStart, keyEnd);
+  assert.equal(
+    (keys.match(/event\.preventDefault\(\)/g) ?? []).length,
+    1,
+    'the float handle keyboard handler claims its handled arrow/Home key exactly once',
+  );
+  const keyGuard = keys.indexOf('if (!floating || ribbonFloat.locked) return;');
+  const keyUnhandled = keys.indexOf('if (next === null) return;');
+  const keyPrevent = keys.indexOf('event.preventDefault();');
+  assert.ok(keyGuard >= 0 && keyGuard < keyPrevent, 'the keyboard guard runs before the key is claimed');
+  assert.ok(keyUnhandled >= 0 && keyUnhandled < keyPrevent, 'unhandled keys keep their default action');
+  assert.ok(keys.indexOf('event.stopPropagation();') > keyPrevent, 'the handled key also stops bubbling to the tab chord');
   assert.ok(source.includes("visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? ''"));
 });
 
