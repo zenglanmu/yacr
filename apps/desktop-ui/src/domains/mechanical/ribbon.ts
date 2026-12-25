@@ -94,6 +94,7 @@ const SKETCH_MODIFY = panel('mechanical.sketch.modify', 'mechanical.panel.sketch
   { id: 'mechanical.erase', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
   { id: 'mechanical.sketch_mirror3d', labelKey: 'draw.kind.mirror3d', icon: 'mirror', action: SHELL_ACTIONS.transform3d },
   { id: 'mechanical.sketch_rotate3d', labelKey: 'draw.kind.rotate3d', icon: 'rotate', action: SHELL_ACTIONS.transform3d },
+  { id: 'mechanical.construction', labelKey: 'draw.kind.construction', icon: 'line', command: 'CONSTRUCTION' },
 ]);
 
 const constraintItem = (

@@ -24,6 +24,8 @@ pub enum CommandId {
     ResetView,
     /// `SOFTENEDGES [<angle>]`: SketchUp's soften-edges display write.
     SoftenEdges,
+    /// `CONSTRUCTION`: toggle sketch construction geometry on the selected 2D curves/points (Work-only display metadata).
+    Construction,
     /// `SCENE SAVE|RESTORE|LIST|DELETE`: persisted scenes (`tables/scenes.json`).
     Scene,
     /// `SECTIONPLANE [ON|OFF|TOGGLE|CLEAR|LIST|SET ...]`: the document section plane (`tables/sections.json`), clipped by the model-space scene build.

@@ -96,6 +96,7 @@ impl Application {
             CommandId::MatchPhoto => self.match_photo(session, command),
             CommandId::Overlays => self.overlays(session, command),
             CommandId::SoftenEdges => self.soften_selected_edges(session, command),
+            CommandId::Construction => self.construction_selected(session, command),
             CommandId::ViewGo => self.view_go(session, command),
             CommandId::ViewSource => self.view_source(session, command),
             CommandId::ViewRange => self.view_range(session, command),

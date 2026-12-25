@@ -10779,6 +10779,7 @@
   "drawing.revisions.invalid_label": "A revision label must contain letters only",
   "drawing.revisions.invalid_table": "The revision table needs finite paper coordinates",
   "drawing.revisions.no_sheet": "The revision table writes on a paper sheet; switch to a sheet first",
+  "draw.kind.construction": "Construction Geometry",
   "draw.kind.revision": "Revision",
   "draw.kind.revisiontable": "Revision table"
 }

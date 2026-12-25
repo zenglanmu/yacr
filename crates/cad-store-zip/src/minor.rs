@@ -50,6 +50,7 @@
 //! | mate `concentric` kind | `78` | the aligned cylindrical axes |
 //! | mate `tangent` kind | `79` | the tangent cylinder/plane relation |
 //! | drawing revision rows (`tables/drawing-revisions.json`) | `80` | the document's revision labels and descriptions |
+//! | construction geometry (`construction` in `render_attributes`) | `81` | the per-entity construction marker |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -110,9 +111,10 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
+        assert_eq!(FORMAT_MINOR_CONSTRUCTION, cad_domain::ymodel::FORMAT_MINOR);
         assert_eq!(
             FORMAT_MINOR_DRAWING_REVISIONS,
-            cad_domain::ymodel::FORMAT_MINOR
+            FORMAT_MINOR_CONSTRUCTION - 1
         );
         assert_eq!(
             FORMAT_MINOR_TANGENT_MATE,
@@ -299,6 +301,7 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS,
     FORMAT_MINOR_BLOCK_ATTRIBUTES, FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES,
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONSTRAINTS,
+    FORMAT_MINOR_CONSTRUCTION,
     FORMAT_MINOR_COORDINATE_DIMENSIONS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
     FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM,
     FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,

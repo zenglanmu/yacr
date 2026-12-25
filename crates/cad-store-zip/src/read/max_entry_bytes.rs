@@ -2,7 +2,8 @@
 use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_MULTILINE, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_DIM_STYLE_A1,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONSTRUCTION,
+    FORMAT_MINOR_DIM_STYLE_A1,
     FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DRAWING_REVISIONS,
     FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
     FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT,
@@ -242,6 +243,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but a mate row uses the `tangent` kind \
                  that only minor {FORMAT_MINOR_TANGENT_MATE} models; refusing rather than \
                  silently keeping or dropping the tangent relation",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive carrying a construction-geometry marker came from
+    // a writer that stamped a higher minor than it understood. Accepting it
+    // would silently drop the marker and treat a construction edge as a real
+    // profile edge, so refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_CONSTRUCTION && snapshot.has_construction_geometry() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but an element carries \
+                 render_attributes.construction that only minor {FORMAT_MINOR_CONSTRUCTION} \
+                 models; refusing rather than silently dropping the construction marker",
                 manifest.format.minor
             ),
         ));

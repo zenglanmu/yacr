@@ -10779,6 +10779,7 @@
   "drawing.revisions.invalid_label": "修订标签必须是字母",
   "drawing.revisions.invalid_table": "修订表的 X/Y 必须是有限数字",
   "drawing.revisions.no_sheet": "修订表只能写入图纸空间；请先切换到一张图纸",
+  "draw.kind.construction": "构造几何线",
   "draw.kind.revision": "修订",
   "draw.kind.revisiontable": "修订表"
 }

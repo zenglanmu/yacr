@@ -105,6 +105,24 @@ impl DocumentSnapshot {
                     .is_some_and(|value| !value.is_null())
             })
     }
+    /// Whether any element is marked as sketch **construction geometry** (minor 81).
+    ///
+    /// The writer omits `render_attributes.construction` unless it is true, so a
+    /// present `true` value is the only evidence of the tier; an ordinary
+    /// document never pays the minor-81 gate.
+    pub fn has_construction_geometry(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| shard.elements.iter())
+            .any(|element| {
+                element
+                    .payload
+                    .get("render_attributes")
+                    .and_then(|attributes| attributes.get("construction"))
+                    .and_then(|value| value.as_bool())
+                    == Some(true)
+            })
+    }
 }
 /// Whether an encoded expression tree carries a P1-only tag.
 ///

@@ -58,6 +58,7 @@ mod tests {
             annotative: AnnotativeAttributes::default(),
             clip: None,
             soften: Some(30.0),
+            construction: false,
         }
     }
 

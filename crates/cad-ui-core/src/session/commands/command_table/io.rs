@@ -224,6 +224,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     ("SCENE", CommandId::Scene),
     ("SOFTENEDGES", CommandId::SoftenEdges),
+    ("CONSTRUCTION", CommandId::Construction),
     ("SHADOWS", CommandId::Shadows),
     ("FOG", CommandId::Fog),
     ("SECTIONPLANE", CommandId::SectionPlane),

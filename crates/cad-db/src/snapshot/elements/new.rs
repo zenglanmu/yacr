@@ -232,6 +232,11 @@ impl Reader {
                 ),
                 None => None,
             },
+            construction: match reader.opt_take("construction") {
+                Some(Value::Bool(value)) => value,
+                Some(_) => return Err(reader.error("construction: expected a boolean")),
+                None => false,
+            },
         };
         if let Some(angle) = attributes.soften {
             if !angle.is_finite() || !(0.0..=180.0).contains(&angle) {

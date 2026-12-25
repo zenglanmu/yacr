@@ -249,6 +249,8 @@ impl<'a> ImporterBuilder<'a> {
             annotative,
             // AutoCAD has no soften model; an imported entity starts hard.
             soften: None,
+            // AutoCAD construction geometry is not modelled on import.
+            construction: false,
         };
 
         let record = DbEntity {

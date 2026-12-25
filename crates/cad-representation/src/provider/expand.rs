@@ -122,12 +122,21 @@ impl ProviderRegistry {
         // The entity's own scale (group `48`) is stored for symbolic linetypes
         // too, so `ByLayer`/`ByBlock` keep the source's factor instead of
         // rendering at the identity.
-        let (own_linetype, linetype_unresolved, linetype_scale) = resolve_linetype(
+        let (mut own_linetype, mut linetype_unresolved, linetype_scale) = resolve_linetype(
             attributes.linetype.clone(),
             attributes.linetype_scale,
             parent_linetype,
             layer_linetype.as_ref(),
         );
+        // Construction geometry is drawn dashed by the display layer, without
+        // changing the stored linetype: the resolved pattern is replaced by a
+        // fixed construction dash and the entity's resolved scale is kept. This
+        // runs for block members too (expand_instance recurses into
+        // expand_entity), so an INSERT's construction entity is dashed as well.
+        if attributes.construction {
+            own_linetype = LinetypePattern::from_elements([4.0, -2.0]);
+            linetype_unresolved = false;
+        }
         let representation = self.build_with_attributes(entity, &attributes, context)?;
         out.completeness = weaker_completeness(&out.completeness, &representation.completeness);
         out.diagnostics.extend(representation.diagnostics);

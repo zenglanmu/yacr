@@ -137,6 +137,19 @@ pub struct EntityRenderAttributes {
     /// Stored only when set (the archive key is omitted otherwise), so a
     /// document nobody softened keeps its lower format minor.
     pub soften: Option<f64>,
+    /// Sketch **construction geometry** marker (SolidWorks-style construction
+    /// lines/centerlines).
+    ///
+    /// `true` means the entity is display/sketch construction geometry: the
+    /// representation draws it dashed and feature profile/profile-path builders
+    /// skip it (it never contributes to a profile loop). It is display/sketch
+    /// metadata only — geometry, type and layer are untouched, and it travels
+    /// through `update_entity_display` so one `CONSTRUCTION` toggle is one
+    /// revision/undo step.
+    ///
+    /// Stored only when true (the archive key is omitted otherwise), so an
+    /// ordinary document keeps its lower format minor (the tier is minor 81).
+    pub construction: bool,
 }
 
 impl Default for EntityRenderAttributes {
@@ -151,6 +164,7 @@ impl Default for EntityRenderAttributes {
             annotative: AnnotativeAttributes::default(),
             clip: None,
             soften: None,
+            construction: false,
         }
     }
 }

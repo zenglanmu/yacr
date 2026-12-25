@@ -180,6 +180,13 @@ pub(crate) fn encode_render_attributes(attributes: &EntityRenderAttributes) -> V
             map.insert("soften".to_string(), json::encode_f64(angle));
         }
     }
+    // Construction is likewise written **only when true**, so an ordinary
+    // element keeps the shape a minor-80 reader accepts.
+    if attributes.construction {
+        if let Value::Object(map) = &mut row {
+            map.insert("construction".to_string(), Value::Bool(true));
+        }
+    }
     row
 }
 pub(crate) fn encode_transparency(value: EntityTransparency) -> Value {

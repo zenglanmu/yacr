@@ -335,6 +335,7 @@ mod section;
 mod select_filter;
 mod select_similar;
 mod show_objects;
+mod construction;
 mod soften;
 // SSX Express-Tool selection-filter contracts.
 mod ssx;

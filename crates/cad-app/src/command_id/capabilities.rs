@@ -242,6 +242,8 @@ impl CommandId {
                 | Self::ScaleText
                 // SOFTENEDGES writes per-entity display state (`render_attributes.soften`).
                 | Self::SoftenEdges
+                // CONSTRUCTION writes per-entity sketch metadata (`render_attributes.construction`).
+                | Self::Construction
                 | Self::Material
                 // SHADOWS/FOG write the per-document display record.
                 | Self::Shadows

@@ -324,6 +324,7 @@ command_selector_contract! {
     Scene => "SCENE",
     SectionPlane => "SECTIONPLANE",
     SoftenEdges => "SOFTENEDGES",
+    Construction => "CONSTRUCTION",
     Shadows => "SHADOWS",
     Fog => "FOG",
     Text3d => "TEXT3D",

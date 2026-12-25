@@ -24,6 +24,7 @@ mod bylayer_color;
 mod bylayer_style;
 mod bylayer_transparency;
 mod conic;
+mod construction;
 mod display_modes;
 mod dynamic_block;
 mod image;

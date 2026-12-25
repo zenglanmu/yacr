@@ -215,4 +215,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // tray panel. Appended last so no shipped row moves.
   { id: 'REVISION', labelKey: 'draw.kind.revision', icon: 'table', group: 'annotate' },
   { id: 'REVISIONTABLE', labelKey: 'draw.kind.revisiontable', icon: 'table', group: 'annotate' },
+  // CONSTRUCTION: toggle sketch construction geometry on the selected 2D curves/
+  // points (mechanical Sketch tab). Appended last so no shipped row moves.
+  { id: 'CONSTRUCTION', labelKey: 'draw.kind.construction', icon: 'line', group: 'modify' },
 ]);

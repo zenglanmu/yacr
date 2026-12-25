@@ -370,7 +370,16 @@ pub const FORMAT_WRITE: u32 = 2;
 /// keeps its lower minor. A pre-80 reader refuses the unknown table path (and
 /// the read gate refuses a lower-minor archive that carries it) instead of
 /// silently dropping the revision rows.
-pub const FORMAT_MINOR: u32 = 80;
+///
+/// `81` adds the per-entity sketch construction marker
+/// (`render_attributes.construction`): a construction line/curve is drawn
+/// dashed and skipped by feature profile/profile-path builders. The tier is
+/// raised only when an element actually carries the marker as `true`; the
+/// writer omits the key otherwise, so an ordinary document keeps its lower
+/// minor. A pre-81 reader refuses the unknown attribute key (and the read gate
+/// refuses a lower-minor archive that carries it) instead of silently turning
+/// a construction edge into a profile edge.
+pub const FORMAT_MINOR: u32 = 81;
 
 /// Stable failure markers.
 ///

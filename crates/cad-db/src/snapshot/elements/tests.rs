@@ -127,6 +127,7 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
         },
         linetype_scale: f64::NAN,
         soften: Some(12.5),
+        construction: true,
         geometry_source: GeometrySource::ProxyCache,
         annotative: AnnotativeAttributes {
             annotative: true,
@@ -172,6 +173,11 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
         json!(12.5),
         "a set soften angle is written as degrees"
     );
+    assert_eq!(
+        encoded["render_attributes"]["construction"],
+        json!(true),
+        "a construction marker is written only when true"
+    );
 
     let decoded = round_trip(&entity, Some(&attributes), false);
     let actual = decoded.attributes.expect("attributes");
@@ -186,6 +192,10 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
     assert!(
         encoded_plain["render_attributes"].get("soften").is_none(),
         "an unset soften key is omitted, never written as null"
+    );
+    assert!(
+        encoded_plain["render_attributes"].get("construction").is_none(),
+        "a false construction key is omitted, never written as false or null"
     );
 
     // Everything else is exact; compare with the NaN field neutralised.
@@ -211,6 +221,7 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
         "annotative",
         "clip",
         "soften",
+        "construction",
     ]
     .into_iter()
     .collect();

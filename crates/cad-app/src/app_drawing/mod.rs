@@ -263,6 +263,7 @@ mod trim_spline;
 // BEXTEND block-boundary commands), split out of `trim_extend` so the target
 // policy cannot drift between commands and every file stays inside the
 // code-size limit.
+mod construction;
 mod soften;
 mod trim_targets;
 

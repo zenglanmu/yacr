@@ -200,6 +200,10 @@ pub(crate) const FORMAT_MINOR_TANGENT_MATE: u32 = 79;
 /// revision. Written only when the rows are non-empty, so an ordinary document
 /// keeps its lower minor.
 pub(crate) const FORMAT_MINOR_DRAWING_REVISIONS: u32 = 80;
+/// An element's `render_attributes` carries `"construction": true`: the entity
+/// is a sketch construction line/curve. Written only when true, so an ordinary
+/// document keeps its lower minor.
+pub(crate) const FORMAT_MINOR_CONSTRUCTION: u32 = 81;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -237,6 +241,7 @@ const _: () = assert!(FORMAT_MINOR_LAYER_SETTINGS + 1 == FORMAT_MINOR_MATE_ALIGN
 const _: () = assert!(FORMAT_MINOR_MATE_ALIGNMENT + 1 == FORMAT_MINOR_CONCENTRIC_MATE);
 const _: () = assert!(FORMAT_MINOR_CONCENTRIC_MATE + 1 == FORMAT_MINOR_TANGENT_MATE);
 const _: () = assert!(FORMAT_MINOR_TANGENT_MATE + 1 == FORMAT_MINOR_DRAWING_REVISIONS);
+const _: () = assert!(FORMAT_MINOR_DRAWING_REVISIONS + 1 == FORMAT_MINOR_CONSTRUCTION);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -282,6 +287,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Construction geometry is the newest tier (81): a minor-80 reader would
+    // drop the unknown `render_attributes.construction` key and redraw the
+    // entity as an ordinary profile edge, so refuse instead. The writer omits
+    // the key unless true, so ordinary documents keep their lower minor.
+    if snapshot.has_construction_geometry() {
+        return FORMAT_MINOR_CONSTRUCTION;
+    }
     // Drawing revision rows are the newest tier (80): a minor-79 reader refuses
     // the unknown `tables/drawing-revisions.json` path instead of silently
     // dropping the document's revision history. The writer omits an empty
