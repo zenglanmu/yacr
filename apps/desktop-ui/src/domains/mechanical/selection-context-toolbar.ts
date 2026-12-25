@@ -19,13 +19,19 @@ export interface SelectionContextToolbarEntry {
 
 /**
  * The toolbar rows, left to right: edit appearance, hide, zoom to the
- * selection, open the properties palette, and erase. The appearance, hide,
- * zoom and delete rows are the real `MATERIALS`, `HIDEOBJECTS`, `ZOOM OBJECT`
- * and `ERASE` commands; properties is the chrome-local
- * `SHELL_ACTIONS.properties` action (`PROPERTIES` has no router command), so
- * it must never be sent through `runCommand`. Delete only names the existing
- * `ERASE` command: the host is authoritative for whether anything is removed,
- * and nothing clears the selection locally.
+ * selection, open the properties palette, erase, isolate the selection and
+ * unisolate. The appearance, hide, zoom and delete rows are the real
+ * `MATERIALS`, `HIDEOBJECTS`, `ZOOM OBJECT` and `ERASE` commands; properties
+ * is the chrome-local `SHELL_ACTIONS.properties` action (`PROPERTIES` has no
+ * router command), so it must never be sent through `runCommand`. Delete only
+ * names the existing `ERASE` command: the host is authoritative for whether
+ * anything is removed, and nothing clears the selection locally.
+ *
+ * The two session-visibility rows reuse the existing `ISOLATEOBJECTS` and
+ * `UNISOLATEOBJECTS` commands and their `draw.kind.*` labels/icons, appended
+ * after the reference five-row run so those rows keep their positions. Their
+ * admission is the shell's existing rule: isolate needs a selection, unisolate
+ * needs none, and a disabled row is kept rather than dropped.
  */
 export const SELECTION_CONTEXT_TOOLBAR_ENTRIES: readonly SelectionContextToolbarEntry[] = Object.freeze([
   {
@@ -57,6 +63,18 @@ export const SELECTION_CONTEXT_TOOLBAR_ENTRIES: readonly SelectionContextToolbar
     icon: 'erase',
     labelKey: 'draw.kind.erase',
     command: 'ERASE',
+  },
+  {
+    id: 'mechanical.selection_toolbar.isolate',
+    icon: 'layers',
+    labelKey: 'draw.kind.isolateobjects',
+    command: 'ISOLATEOBJECTS',
+  },
+  {
+    id: 'mechanical.selection_toolbar.unisolate',
+    icon: 'layers',
+    labelKey: 'draw.kind.unisolateobjects',
+    command: 'UNISOLATEOBJECTS',
   },
 ]);
 

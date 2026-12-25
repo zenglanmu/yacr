@@ -5,14 +5,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTranslator } from '../src/i18n.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 import {
   SELECTION_CONTEXT_TOOLBAR_ENTRIES,
   selectionContextToolbarEnabled,
 } from '../src/domains/mechanical/selection-context-toolbar.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+
+setCommandCatalog(HOST_NAMES);
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -23,6 +26,26 @@ const BREADCRUMBS = 'domains/mechanical/SelectionBreadcrumbs.tsx';
 const TOOLBAR = 'domains/mechanical/SelectionContextToolbar.tsx';
 const MODEL = 'domains/mechanical/selection-context-toolbar.ts';
 const STYLES = 'domains/mechanical/selection-breadcrumbs.css';
+
+const DOC_WITHOUT_SELECTION = {
+  documentLabel: 'untitled',
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: null,
+};
+const DOC_WITH_ONE_SELECTED = {
+  ...DOC_WITHOUT_SELECTION,
+  selection: { count: 1 },
+};
+const NO_DOCUMENT = {
+  ...DOC_WITHOUT_SELECTION,
+  documentLabel: null,
+  selection: null,
+};
 
 function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
@@ -41,7 +64,7 @@ function scopedRules(css) {
   return rules;
 }
 
-test('the five rows keep the reference order and each names one real dispatch token', () => {
+test('the seven rows keep the reference order and each names one real dispatch token', () => {
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.id),
     [
@@ -50,11 +73,13 @@ test('the five rows keep the reference order and each names one real dispatch to
       'mechanical.selection_toolbar.zoom',
       'mechanical.selection_toolbar.properties',
       'mechanical.selection_toolbar.delete',
+      'mechanical.selection_toolbar.isolate',
+      'mechanical.selection_toolbar.unisolate',
     ],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.icon),
-    ['palette', 'eyeOff', 'fit', 'properties', 'erase'],
+    ['palette', 'eyeOff', 'fit', 'properties', 'erase', 'layers', 'layers'],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.labelKey),
@@ -64,20 +89,22 @@ test('the five rows keep the reference order and each names one real dispatch to
       'toolbar.zoom_object',
       'properties.panel',
       'draw.kind.erase',
+      'draw.kind.isolateobjects',
+      'draw.kind.unisolateobjects',
     ],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.command ?? null),
-    ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT', null, 'ERASE'],
+    ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT', null, 'ERASE', 'ISOLATEOBJECTS', 'UNISOLATEOBJECTS'],
   );
   assert.deepEqual(
     SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.action ?? null),
-    [null, null, null, SHELL_ACTIONS.properties, null],
+    [null, null, null, SHELL_ACTIONS.properties, null, null, null],
   );
   assert.equal(SHELL_ACTIONS.properties, 'properties');
   assert.equal(
     new Set(SELECTION_CONTEXT_TOOLBAR_ENTRIES.map(entry => entry.id)).size,
-    5,
+    7,
     'the row ids are unique',
   );
   for (const [index, entry] of SELECTION_CONTEXT_TOOLBAR_ENTRIES.entries()) {
@@ -92,6 +119,17 @@ test('the five rows keep the reference order and each names one real dispatch to
     }
     assert.ok(index >= 0);
   }
+  // The reference five rows stay ahead of the two visibility rows in their
+  // original relative order; the row context menu reads the leading four.
+  assert.deepEqual(
+    SELECTION_CONTEXT_TOOLBAR_ENTRIES.slice(0, 4).map(entry => entry.id),
+    [
+      'mechanical.selection_toolbar.appearance',
+      'mechanical.selection_toolbar.hide',
+      'mechanical.selection_toolbar.zoom',
+      'mechanical.selection_toolbar.properties',
+    ],
+  );
 });
 
 test('the command rows are existing commands, not a new vocabulary', () => {
@@ -99,6 +137,8 @@ test('the command rows are existing commands, not a new vocabulary', () => {
   assert.ok(catalogIds.has('MATERIALS'), 'MATERIALS is a catalog command');
   assert.ok(catalogIds.has('HIDEOBJECTS'), 'HIDEOBJECTS is a catalog command');
   assert.ok(catalogIds.has('ERASE'), 'ERASE is a catalog command');
+  assert.ok(catalogIds.has('ISOLATEOBJECTS'), 'ISOLATEOBJECTS is a catalog command');
+  assert.ok(catalogIds.has('UNISOLATEOBJECTS'), 'UNISOLATEOBJECTS is a catalog command');
   // `ZOOM OBJECT` is the real argument form of the existing `ZOOM` selector.
   const zoom = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(entry => entry.command === 'ZOOM OBJECT');
   assert.ok(zoom, 'the row uses the real ZOOM OBJECT token');
@@ -127,6 +167,33 @@ test('the command rows are existing commands, not a new vocabulary', () => {
   assert.equal(erase.icon, eraseCommand.icon, 'the delete row reuses the ERASE icon');
   assert.equal(erase.labelKey, eraseCommand.labelKey, 'the delete row reuses the ERASE label');
   assert.equal(eraseCommand.labelKey, 'draw.kind.erase');
+  // The two isolation rows reuse the existing session-visibility commands,
+  // labels and icons; neither sends a chrome action.
+  for (const [rowId, command] of [
+    ['mechanical.selection_toolbar.isolate', 'ISOLATEOBJECTS'],
+    ['mechanical.selection_toolbar.unisolate', 'UNISOLATEOBJECTS'],
+  ]) {
+    const row = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(entry => entry.id === rowId);
+    assert.ok(row, `${rowId} exists`);
+    assert.equal(row.command, command, `${rowId} uses the existing ${command} command`);
+    assert.equal(row.action, undefined, `${rowId} must not dispatch a chrome action`);
+    const commandEntry = COMMAND_CATALOG.find(entry => entry.id === command);
+    assert.ok(commandEntry, `the existing ${command} catalog entry exists`);
+    assert.equal(row.icon, commandEntry.icon, `${rowId} reuses the ${command} icon`);
+    assert.equal(row.labelKey, commandEntry.labelKey, `${rowId} reuses the ${command} label`);
+  }
+  const isolate = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.isolate',
+  );
+  assert.ok(isolate, 'the isolate row exists');
+  assert.equal(isolate.icon, 'layers');
+  assert.equal(isolate.labelKey, 'draw.kind.isolateobjects');
+  const unisolate = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.unisolate',
+  );
+  assert.ok(unisolate, 'the unisolate row exists');
+  assert.equal(unisolate.icon, 'layers');
+  assert.equal(unisolate.labelKey, 'draw.kind.unisolateobjects');
 });
 
 test('the delete row runs the existing ERASE command through the shared runCommand path', async () => {
@@ -164,12 +231,21 @@ test('enabled follows canCommand for commands and palette availability for the a
       selectionContextToolbarEnabled(entry, shell),
     ]),
   );
-  assert.deepEqual(calls, ['MATERIALS', 'HIDEOBJECTS', 'ZOOM OBJECT', 'ERASE']);
+  assert.deepEqual(calls, [
+    'MATERIALS',
+    'HIDEOBJECTS',
+    'ZOOM OBJECT',
+    'ERASE',
+    'ISOLATEOBJECTS',
+    'UNISOLATEOBJECTS',
+  ]);
   assert.equal(enabled['mechanical.selection_toolbar.appearance'], false);
   assert.equal(enabled['mechanical.selection_toolbar.hide'], true);
   assert.equal(enabled['mechanical.selection_toolbar.zoom'], false);
   assert.equal(enabled['mechanical.selection_toolbar.properties'], true);
   assert.equal(enabled['mechanical.selection_toolbar.delete'], false);
+  assert.equal(enabled['mechanical.selection_toolbar.isolate'], false);
+  assert.equal(enabled['mechanical.selection_toolbar.unisolate'], false);
 
   // The action never reaches canCommand; a carrier without palettes disables it.
   const propertyCalls = [];
@@ -233,6 +309,78 @@ test('enabled follows canCommand for commands and palette availability for the a
       palettesAvailable: false,
     }),
     false,
+  );
+});
+
+test('isolate and unisolate follow the real canCommand selection admission', () => {
+  const isolate = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.isolate',
+  );
+  const unisolate = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.unisolate',
+  );
+  assert.ok(isolate, 'the isolate row exists');
+  assert.ok(unisolate, 'the unisolate row exists');
+  // The rows use the shared base commands and add no new host vocabulary.
+  assert.ok(HOST_NAMES.includes('ISOLATEOBJECTS'));
+  assert.ok(HOST_NAMES.includes('UNISOLATEOBJECTS'));
+  assert.deepEqual(
+    admitCommandText('ISOLATEOBJECTS', { status: DOC_WITH_ONE_SELECTED, domain: 'mechanical' }),
+    { kind: 'admitted', command: 'ISOLATEOBJECTS', reasonKey: null },
+  );
+  assert.deepEqual(
+    admitCommandText('ISOLATEOBJECTS', { status: DOC_WITHOUT_SELECTION, domain: 'mechanical' }),
+    {
+      kind: 'unavailable',
+      command: 'ISOLATEOBJECTS',
+      reasonKey: 'draw.kind.isolateobjects.hint',
+    },
+  );
+  assert.deepEqual(
+    admitCommandText('UNISOLATEOBJECTS', { status: DOC_WITHOUT_SELECTION, domain: 'mechanical' }),
+    { kind: 'admitted', command: 'UNISOLATEOBJECTS', reasonKey: null },
+  );
+  assert.deepEqual(
+    admitCommandText('UNISOLATEOBJECTS', { status: DOC_WITH_ONE_SELECTED, domain: 'mechanical' }),
+    { kind: 'admitted', command: 'UNISOLATEOBJECTS', reasonKey: null },
+  );
+  for (const command of ['ISOLATEOBJECTS', 'UNISOLATEOBJECTS']) {
+    assert.notEqual(
+      admitCommandText(command, { status: NO_DOCUMENT, domain: 'mechanical' }).kind,
+      'admitted',
+      `${command} needs an open drawing`,
+    );
+  }
+
+  function realShell(status) {
+    return {
+      canCommand(command) {
+        return admitCommandText(command, { status, domain: 'mechanical' }).kind === 'admitted';
+      },
+      palettesAvailable: false,
+    };
+  }
+  // With one selected object, isolate is admitted; unisolate never reads it.
+  const selected = realShell(DOC_WITH_ONE_SELECTED);
+  assert.equal(selectionContextToolbarEnabled(isolate, selected), true);
+  assert.equal(selectionContextToolbarEnabled(unisolate, selected), true);
+  // With no selection isolate disables through the existing hint; unisolate
+  // stays enabled and is not silently dropped from the row.
+  const empty = realShell(DOC_WITHOUT_SELECTION);
+  assert.equal(selectionContextToolbarEnabled(isolate, empty), false);
+  assert.equal(selectionContextToolbarEnabled(unisolate, empty), true);
+  // No drawing disables both; a permissive canCommand is not involved.
+  const noDocument = realShell(NO_DOCUMENT);
+  assert.equal(selectionContextToolbarEnabled(isolate, noDocument), false);
+  assert.equal(selectionContextToolbarEnabled(unisolate, noDocument), false);
+  // The disabled row stays in the model: admission never filters entries.
+  assert.equal(
+    SELECTION_CONTEXT_TOOLBAR_ENTRIES.filter(
+      entry =>
+        entry.id === 'mechanical.selection_toolbar.isolate' ||
+        entry.id === 'mechanical.selection_toolbar.unisolate',
+    ).length,
+    2,
   );
 });
 
@@ -335,10 +483,12 @@ test('the toolbar adds no command, IPC, storage or execution state', async () =>
   const model = await readModule(MODEL);
   assert.deepEqual(
     [...model.matchAll(/command:\s*'([^']+)'/g)].map(match => match[1]).sort(),
-    ['ERASE', 'HIDEOBJECTS', 'MATERIALS', 'ZOOM OBJECT'],
-    'the model names only the four existing commands',
+    ['ERASE', 'HIDEOBJECTS', 'ISOLATEOBJECTS', 'MATERIALS', 'UNISOLATEOBJECTS', 'ZOOM OBJECT'],
+    'the model names only the six existing commands',
   );
   assert.ok(model.includes("command: 'ERASE'"), 'delete names the existing ERASE command');
+  assert.ok(model.includes("command: 'ISOLATEOBJECTS'"), 'isolate names the existing command');
+  assert.ok(model.includes("command: 'UNISOLATEOBJECTS'"), 'unisolate names the existing command');
   assert.ok(model.includes('action: SHELL_ACTIONS.properties'));
   assert.ok(!model.includes("action: 'properties'"), 'the action comes from the shared table');
   // Pure data/helper: no React, DOM or global access.
@@ -419,6 +569,24 @@ test('the aria label is bilingual and the delete row reuses the existing ERASE k
   for (const catalog of [zh, en]) {
     assert.equal(typeof catalog['draw.kind.erase'], 'string');
     assert.ok(catalog['draw.kind.erase'].trim().length > 0);
+  }
+  // The isolation rows reuse the established `draw.kind.*` labels; no new
+  // selection-toolbar string was introduced.
+  const isolate = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.isolate',
+  );
+  assert.ok(isolate, 'the isolate row exists');
+  assert.equal(isolate.labelKey, 'draw.kind.isolateobjects');
+  const unisolate = SELECTION_CONTEXT_TOOLBAR_ENTRIES.find(
+    entry => entry.id === 'mechanical.selection_toolbar.unisolate',
+  );
+  assert.ok(unisolate, 'the unisolate row exists');
+  assert.equal(unisolate.labelKey, 'draw.kind.unisolateobjects');
+  for (const catalog of [zh, en]) {
+    for (const key of ['draw.kind.isolateobjects', 'draw.kind.unisolateobjects']) {
+      assert.equal(typeof catalog[key], 'string', `missing ${key}`);
+      assert.ok(catalog[key].trim().length > 0, `${key} is not empty`);
+    }
   }
   // The breadcrumb key family is unchanged.
   for (const catalog of [zh, en]) {
