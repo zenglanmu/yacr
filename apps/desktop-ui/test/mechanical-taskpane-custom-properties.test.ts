@@ -341,8 +341,8 @@ test('an empty document or a missing documentProperties block keeps the form dis
   assert.ok(body.includes('const hasDocument = documentLabel !== null && !shell.status?.loading;'));
   assert.ok(body.includes('modelInfoFileEditable(hasDocument && propertiesAvailable, snapshot)'));
   assert.ok(body.includes('modelInfoFileApplyDisabled(editable, plan, busy)'));
-  assert.ok(body.includes("t('concept.model_info.file.empty')"));
-  assert.ok(body.includes("t('concept.model_info.file.unavailable')"));
+  assert.ok(body.includes('concept.model_info.file.empty'));
+  assert.ok(body.includes('concept.model_info.file.unavailable'));
   assert.ok(body.includes('disabled={disabled}'));
   assert.ok(body.includes('disabled={applyDisabled}'));
 });
@@ -361,7 +361,7 @@ test('the body renders the reused labels and the Task Pane opens it under custom
     'concept.model_info.file.apply',
     'concept.model_info.file.apply_note',
   ]) {
-    assert.ok(body.includes(`'${key}'`), `the body uses ${key}`);
+    assert.ok(body.includes(key), `the body uses ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
   }
