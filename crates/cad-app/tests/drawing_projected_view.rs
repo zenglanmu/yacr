@@ -148,11 +148,7 @@ fn drawview_front_adds_a_second_viewport_and_projected_layer_and_survives_reopen
         .expect("document")
         .drawing = Arc::new(database());
     run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
-    run(
-        &mut source,
-        CommandId::DrawView,
-        drawview("FRONT", 1.0),
-    );
+    run(&mut source, CommandId::DrawView, drawview("FRONT", 1.0));
     let drawing = source.drawing().expect("drawing");
     let layout = drawing.layouts().next().expect("sheet");
     assert_eq!(layout.viewports.len(), 2, "top + front viewports");
@@ -226,11 +222,7 @@ fn a_second_projected_view_is_refused_by_name() {
         CommandId::MakeDrawing,
         CommandPayload::None,
     );
-    run(
-        &mut controller,
-        CommandId::DrawView,
-        drawview("FRONT", 1.0),
-    );
+    run(&mut controller, CommandId::DrawView, drawview("FRONT", 1.0));
     let error = controller
         .application
         .execute(
@@ -574,7 +566,11 @@ fn drawview_refuses_an_out_of_range_scale_by_name() {
     }
     // The upper bound itself is accepted.
     let mut controller = controller_with_drawing();
-    run(&mut controller, CommandId::DrawView, drawview("FRONT", 1000.0));
+    run(
+        &mut controller,
+        CommandId::DrawView,
+        drawview("FRONT", 1000.0),
+    );
     let drawing = controller.drawing().expect("drawing");
     let layout = drawing.layouts().next().expect("sheet");
     assert_eq!(layout.viewports.len(), 2, "SCALE 1000 is within range");

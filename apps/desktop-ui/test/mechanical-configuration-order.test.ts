@@ -516,7 +516,7 @@ test('manual mode seeds the order, drags rows and offers accessible move buttons
 
   // No new command/IPC path, no storage access in the component and no CJK.
   assert.deepEqual(
-    [...component.matchAll(/'cad_[a-z_]+'/g)].map(match => match[0]),
+    [...new Set([...component.matchAll(/'cad_[a-z_]+'/g)].map(match => match[0]))],
     ["'cad_command'"],
     'the panel only reaches the existing cad_command funnel',
   );

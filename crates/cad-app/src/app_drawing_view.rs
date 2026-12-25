@@ -47,9 +47,7 @@ fn view_scale(scale: f64) -> CadResult<f64> {
     if !(scale.is_finite() && scale > 0.0 && scale <= VIEW_SCALE_MAX) {
         return Err(invalid(
             "drawing.view_scale",
-            format!(
-                "the view scale must be finite, greater than 0 and at most 1000; got {scale}"
-            ),
+            format!("the view scale must be finite, greater than 0 and at most 1000; got {scale}"),
         ));
     }
     Ok(scale)
