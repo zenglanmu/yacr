@@ -396,7 +396,7 @@ test('hydration restores only real hidden ids and ignores unknown ids and duplic
     assert.equal(taskPaneTabVisible('diagnostics'), false);
     assert.equal(
       MECHANICAL_TASKPANE_ENTRIES.filter(entry => taskPaneTabVisible(entry.id)).length,
-      7,
+      8,
     );
 
     // A later real change rewrites the entry in canonical table order and drops
@@ -548,9 +548,9 @@ test('version 1 hidden-only payloads keep the default order; invalid version 2 o
     null,
     'view_palette',
     [],
-    CUSTOM_ORDER.slice(0, 8),
-    [...CUSTOM_ORDER.slice(0, 8), 'not_an_entry'],
-    [...CUSTOM_ORDER.slice(0, 8), CUSTOM_ORDER[0]],
+    CUSTOM_ORDER.slice(0, 9),
+    [...CUSTOM_ORDER.slice(0, 9), 'not_an_entry'],
+    [...CUSTOM_ORDER.slice(0, 9), CUSTOM_ORDER[0]],
     [...CUSTOM_ORDER, 'view_palette'],
   ]) {
     const bad = memoryStorage({
