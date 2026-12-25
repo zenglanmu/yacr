@@ -5,6 +5,11 @@
 // it builds the line through the pure builder in `tables.ts` and dispatches it
 // on the one `cad_command` funnel, showing the host's refusal verbatim.
 //
+// The same panel owns the cut-list CSV export (`WELDCUTLISTEXPORT <path.csv>`):
+// one typed destination plus an Export button. The path is validated locally
+// (non-empty, no control characters, `.csv`), while the weldment rows, the
+// file write and every semantic refusal stay the host's.
+//
 // Tables are insertable only on a paper sheet; in model space the buttons are
 // disabled and the panel names the missing step instead of firing a command the
 // host refuses. It reads the same `cad_status.activeSpace` field the Symbols
@@ -13,7 +18,10 @@ import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf } from '../../cad/cad-status.ts';
-import { paperTableCommand } from './tables.ts';
+import {
+  paperTableCommand,
+  weldCutListExportCommand,
+} from './tables.ts';
 import type { PaperTableCommand } from './tables.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
@@ -40,17 +48,16 @@ export function DrawingTablesPanel() {
   const canInsert = activeSpaceOf(shell.status).kind === 'paper';
   const [x, setX] = useState('35');
   const [y, setY] = useState('200');
+  const [exportPath, setExportPath] = useState('');
   const [error, setError] = useState('');
   // All three table selectors share one coordinate pair, so one probe reports
   // whether the current inputs are usable at all.
   const invalid = paperTableCommand('SHEETLIST', x, y) === null;
+  const exportInvalid =
+    exportPath.trim() !== '' && weldCutListExportCommand(exportPath) === null;
 
-  const run = async (command: string | null) => {
+  const dispatch = async (command: string) => {
     setError('');
-    if (command === null) {
-      setError(t('drawing.tables.invalid'));
-      return;
-    }
     try {
       const answer = await invoke('cad_command', { command });
       if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
@@ -59,6 +66,23 @@ export function DrawingTablesPanel() {
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
+  };
+
+  const run = async (command: string | null) => {
+    if (command === null) {
+      setError(t('drawing.tables.invalid'));
+      return;
+    }
+    await dispatch(command);
+  };
+
+  const runExport = async () => {
+    const command = weldCutListExportCommand(exportPath);
+    if (command === null) {
+      setError(t('drawing.tables.export_invalid'));
+      return;
+    }
+    await dispatch(command);
   };
 
   return (
@@ -94,6 +118,35 @@ export function DrawingTablesPanel() {
           </button>
         );
       })}
+
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.tables.export_path')}</span>
+          <input
+            type="text"
+            value={exportPath}
+            placeholder={t('drawing.tables.export_placeholder')}
+            aria-label={t('drawing.tables.export_path')}
+            onChange={event => setExportPath(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              void runExport();
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          onClick={() => void runExport()}
+        >
+          {t('drawing.tables.export')}
+        </button>
+      </div>
+      <p className="concept-panel__hint">{t('drawing.tables.export_hint')}</p>
+      {exportInvalid ? (
+        <p className="concept-panel__hint">{t('drawing.tables.export_invalid')}</p>
+      ) : null}
     </div>
   );
 }

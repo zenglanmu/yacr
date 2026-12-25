@@ -172,6 +172,10 @@ impl ExtendedCommandId {
                 // ADCINSERT copies a block definition and its dependencies into
                 // the current drawing (one transaction / one undo step).
                 | Self::AdcInsert
+                // WELDCUTLISTEXPORT derives the document's weldment cut list and
+                // writes it to a user-named file; the export contract is
+                // Work-only, so Viewer/read-only refuse it before the write.
+                | Self::WeldCutListExport
         )
     }
 }

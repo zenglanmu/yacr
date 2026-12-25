@@ -8,7 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
-import { paperTableCommand } from '../src/domains/drawing/tables.ts';
+import {
+  paperTableCommand,
+  weldCutListExportCommand,
+} from '../src/domains/drawing/tables.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -72,4 +75,19 @@ test('the panel gates the buttons on the active paper space', async () => {
   assert.match(source, /activeSpaceOf\(shell\.status\)\.kind === 'paper'/);
   assert.match(source, /drawing\.tables\.no_sheet/);
   assert.match(source, /drawing\.tables\.invalid/);
+});
+
+test('the panel also dispatches the cut-list CSV export through the same funnel', async () => {
+  assert.equal(
+    weldCutListExportCommand('/tmp/Cut List.csv'),
+    'WELDCUTLISTEXPORT /tmp/Cut List.csv',
+  );
+  assert.equal(weldCutListExportCommand('a.txt'), null);
+  assert.equal(ARGUMENT_COMMANDS.WELDCUTLISTEXPORT.parse('cut.csv'), true);
+  assert.equal(ARGUMENT_COMMANDS.WELDCUTLISTEXPORT.parse('cut.txt'), false);
+  const source = await readModule('domains/drawing/DrawingTablesPanel.tsx');
+  assert.match(source, /weldCutListExportCommand\(exportPath\)/);
+  assert.match(source, /drawing\.tables\.export_path/);
+  assert.match(source, /drawing\.tables\.export_invalid/);
+  assert.match(source, /invoke\('cad_command', \{ command \}\)/);
 });

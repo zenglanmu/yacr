@@ -248,6 +248,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     TABLESTYLE_SELECTOR,
     TABLEEXPORT_SELECTOR,
     "BOMEXPORT",
+    "WELDCUTLISTEXPORT",
     "BIMEXPORT",
     "DATAEXTRACTION",
     // `EXPORTPDF <path.pdf>`: every non-empty paper-space layout becomes one

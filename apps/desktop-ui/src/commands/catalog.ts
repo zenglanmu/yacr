@@ -182,6 +182,11 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   { id: 'SHEETLIST', labelKey: 'draw.kind.sheetlist', icon: 'table', group: 'annotate' },
   { id: 'MATLIST', labelKey: 'draw.kind.matlist', icon: 'table', group: 'annotate' },
   { id: 'BOMEXPORT', labelKey: 'draw.kind.bomexport', icon: 'table', group: 'annotate' },
+  // The weldment cut-list CSV export: the same derived rows the paper
+  // `WELDCUTLIST` table prints, written through the host file channel
+  // (`WELDCUTLISTEXPORT <path.csv>`), dispatched by the Drawing Tables tray
+  // panel. Appended last so no shipped row moves.
+  { id: 'WELDCUTLISTEXPORT', labelKey: 'draw.kind.weldcutlistexport', icon: 'table', group: 'annotate' },
   // The BIM schedule CSV export: a real read-only export through the host file
   // channel (`BIMEXPORT <path.csv>`), dispatched by the Schedules tray panel.
   { id: 'BIMEXPORT', labelKey: 'draw.kind.bimexport', icon: 'table', group: 'annotate' },

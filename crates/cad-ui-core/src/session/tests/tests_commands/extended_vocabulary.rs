@@ -190,6 +190,9 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // ADCINSERT copies a block definition and its dependencies into
                 // the current drawing (one transaction / one undo).
                 | ExtendedCommandId::AdcInsert
+                // WELDCUTLISTEXPORT is a Work-only weldment export (Viewer and
+                // read-only carriers refuse it at the transport boundary).
+                | ExtendedCommandId::WeldCutListExport
                 // FIELD creates a field-bearing MTEXT and its fields row.
                 | ExtendedCommandId::Field
         );

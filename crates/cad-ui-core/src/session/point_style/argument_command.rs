@@ -189,6 +189,7 @@ impl CadSession {
             // bytes (see `session::table_export`).
             TABLEEXPORT_SELECTOR => self.table_export_argument(argument, text),
             "BOMEXPORT" => self.bom_export_argument(argument, text),
+            "WELDCUTLISTEXPORT" => self.weldcutlist_export_argument(argument, text),
             "BIMEXPORT" => self.bim_export_argument(argument, text),
             "DATAEXTRACTION" => self.data_extraction_argument(argument, text),
             // `EXPORTPDF <path.pdf>`: every non-empty paper layout to one

@@ -72,6 +72,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   so the whole remainder is preserved.
  * * `BIMEXPORT <path.csv>`: the same opaque host-written path for the
  *   document's BIM schedule export; the whole remainder is preserved.
+ * * `WELDCUTLISTEXPORT <path.csv>`: the same opaque host-written path for the
+ *   document's weldment cut-list export; the whole remainder is preserved.
  * * `DATAEXTRACTION <path.csv>`: the same opaque host-written path for the
  *   top-level INSERT wide-table export; quote-aware and preserved verbatim.
  * * `EXPORTPDF <path.pdf>`: the same opaque host-written destination for the
@@ -102,6 +104,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   MLEADEREDIT: (argument) => /^TEXT(?:[ \t]|$)/.test(argument.trim()),
   TABLEEXPORT: () => true,
   BIMEXPORT: () => true,
+  WELDCUTLISTEXPORT: () => true,
   DATAEXTRACTION: isDataExtractionPathArgument,
   EXPORTPDF: () => true,
   PUBLISH: () => true,

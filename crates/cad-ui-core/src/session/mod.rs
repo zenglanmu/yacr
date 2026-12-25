@@ -118,6 +118,7 @@ mod ucs_arguments;
 mod util_arguments;
 pub mod vendor;
 mod view_arguments;
+mod weldcutlist_export;
 pub mod wire;
 mod wire_types;
 mod xref_arguments;

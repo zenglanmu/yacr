@@ -432,6 +432,19 @@ impl Application {
             | ExtendedCommandId::AlignSpace
             | ExtendedCommandId::VpSync
             | ExtendedCommandId::LayTrans => self.extended_w13_refusals(session, command, ext)?,
+            // `WELDCUTLISTEXPORT <path.csv>` is a typed command-line export
+            // handled by the session (`cad_ui_core::session::weldcutlist_export`);
+            // a text-less IPC invocation carries no destination path, so it
+            // refuses by name instead of fabricating one.
+            ExtendedCommandId::WeldCutListExport => {
+                crate::app_utility::require_none_payload(command, ext.selector())?;
+                return Err(CadError::Unsupported(
+                    "weldcutlistexport.needs_path: WELDCUTLISTEXPORT is a typed command-line \
+export (`WELDCUTLISTEXPORT <path.csv>`); an IPC invocation carries no destination path, so \
+nothing was written"
+                        .to_string(),
+                ));
+            }
             // `FIELD`: a real write of one MTEXT host plus its supported AcVar
             // field row (one transaction / one undo step).
             ExtendedCommandId::Field => self.create_field(session, command)?,

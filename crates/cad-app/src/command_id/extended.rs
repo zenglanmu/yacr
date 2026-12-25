@@ -714,6 +714,11 @@ pub enum ExtendedCommandId {
     /// `BOMEXPORT <path.csv>`: writes the active sheet BOM rows to a CSV file
     /// through the host file channel; the file is written, the drawing is not.
     BomExport,
+    /// `WELDCUTLISTEXPORT <path.csv>`: writes the document's derived weldment
+    /// cut-list rows (the same rows the paper `WELDCUTLIST` table prints) to a
+    /// CSV file through the host file channel; the file is written, the
+    /// drawing is not. Work-only (Viewer/read-only refuse).
+    WeldCutListExport,
     /// `BIMEXPORT <path.csv>`: writes every BIM component row of the open
     /// document to a CSV file through the host file channel; the file is
     /// written, the drawing is not.

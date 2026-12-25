@@ -90,6 +90,7 @@ mod view_arguments;
 mod view_status;
 mod vocabulary_control;
 mod vplayer_overrides_setting;
+mod weldcutlist_export;
 mod xclip;
 mod xref_status;
 mod zoom_argument;

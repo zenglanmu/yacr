@@ -745,6 +745,23 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
     },
   }),
   /**
+   * `WELDCUTLISTEXPORT <path.csv>`: export the document's derived weldment cut
+   * list (the same rows the paper `WELDCUTLIST` table prints) to a CSV file.
+   * The whole trimmed tail is the path (it may contain spaces and keeps its
+   * typed case through `CASE_PRESERVING_ARGUMENTS`); the host owns the rows, the
+   * file write and every semantic refusal. The bare selector stays admitted like
+   * `BOMEXPORT` and the host refuses the text-less IPC form by name
+   * (`weldcutlistexport.needs_path`), never a fabricated path.
+   */
+  WELDCUTLISTEXPORT: Object.freeze({
+    parse: (argument: string) => {
+      const path = argument.trim();
+      if (path === '') return false;
+      if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+      return path.toLowerCase().endsWith('.csv');
+    },
+  }),
+  /**
    * `BIMEXPORT <path.csv>`: export every BIM component of the open document to
    * a CSV file. The whole trimmed tail is the path (it may contain spaces); the
    * host owns the write.
