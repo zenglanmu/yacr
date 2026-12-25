@@ -392,8 +392,17 @@ test('the band and Customize dialog keep the shared display store and add no sim
   assert.ok(band.includes('<CommandManagerCustomizeDialog tabs={tabs} onClose={() => setCustomizeOpen(false)} />'));
   assert.equal(band.includes('simplified-interface-store'), false, 'the band reads the tabs prop and its display store only');
   const ribbon = await readModule(RIBBON);
-  assert.equal(ribbon.includes('simplified-interface-store'), false);
-  assert.equal(ribbon.includes('ribbon-display-store'), false);
+  // The source comment may name the shared store module; only real code
+  // imports/references count, so drop comments before the store check.
+  const ribbonCode = ribbon
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+  assert.equal(ribbonCode.includes('simplified-interface-store'), false);
+  assert.equal(
+    ribbonCode.includes('ribbon-display-store'),
+    false,
+    'ribbon.ts has no real import/reference to the shared display store',
+  );
 });
 
 test('the simplified subset adds no command, IPC, storage key or stylesheet and stays under the line gate', async () => {
