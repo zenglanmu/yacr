@@ -369,6 +369,126 @@ test('the recent body shows a real clear button only while the local query is no
   assert.equal(rows.length, 2, 'the clear path fabricates no extra entry');
 });
 
+test('the recent body adds a local pinned-only toggle that narrows the real supported list', async () => {
+  const body = await readModule(BODY);
+  assert.match(
+    body,
+    /export function RecentFilesBody\(\) \{[\s\S]*?const \[query, setQuery\] = useState\(''\);[\s\S]*?const \[pinnedOnly, setPinnedOnly\] = useState\(false\);[\s\S]*?\n\}/,
+    'the pinned-only flag defaults off in the outer body so the refresh remount keeps it',
+  );
+  assert.ok(body.includes('pinnedOnly={pinnedOnly}'), 'the outer body passes the local flag to the inner body');
+  assert.ok(
+    body.includes('onPinnedOnlyChange={setPinnedOnly}'),
+    'the inner body only updates the outer local flag',
+  );
+  assert.ok(body.includes('readonly pinnedOnly: boolean;'), 'the inner body takes the local flag');
+  assert.ok(
+    body.includes('readonly onPinnedOnlyChange: (value: boolean) => void;'),
+    'the inner body takes a local setter',
+  );
+  assert.ok(
+    body.includes("const matchedEntries = recent.state.kind === 'supported'"),
+    'the query still runs over the real supported list',
+  );
+  assert.ok(
+    body.includes('matchedEntries.filter(entry => entry.pinned === true)'),
+    'pinned-only checks the host boolean marker, never a fabricated flag',
+  );
+  assert.ok(
+    body.includes('const hasPinnedEntries = sortedEntries.some(entry => entry.pinned === true);'),
+    'the empty decision reads the real pinned markers',
+  );
+  assert.ok(body.includes('pinnedOnly && !hasPinnedEntries'), 'the explicit pinned-empty state is gated by the flag');
+  assert.ok(
+    body.includes("t('mechanical.taskpane.recent_pinned_empty')"),
+    'pinned-only with no pinned row shows the new explicit empty copy',
+  );
+  assert.ok(
+    body.includes("title={t('mechanical.taskpane.recent_pinned_only')}"),
+    'the toggle carries the new title label',
+  );
+  assert.ok(
+    body.includes("aria-label={t('mechanical.taskpane.recent_pinned_only')}"),
+    'the toggle has a new accessible name',
+  );
+  assert.ok(body.includes('aria-pressed={pinnedOnly}'), 'the toggle reflects the local pressed state');
+  assert.ok(body.includes('disabled={searchDisabled}'), 'the toggle follows the search supported-state rule');
+  assert.ok(body.includes('<Icon name="pin" size={14} />'), 'the toggle reuses the existing pin glyph');
+  assert.match(
+    body,
+    /<button\s*type="button"\s*className=\{pinnedOnly[\s\S]*?title=\{t\('mechanical\.taskpane\.recent_pinned_only'\)\}[\s\S]*?aria-pressed=\{pinnedOnly\}[\s\S]*?disabled=\{searchDisabled\}[\s\S]*?onClick=\{\(\) => onPinnedOnlyChange\(!pinnedOnly\)\}/,
+    'the toggle is a real button that only flips the local flag',
+  );
+  assert.match(
+    body,
+    /className="sw-taskpane__recent-refresh"[\s\S]*?<\/button>\s*<button\s*type="button"\s*className=\{pinnedOnly/,
+    'the toggle sits in the existing search/refresh header',
+  );
+  assert.equal(
+    (body.match(/onPinnedOnlyChange\(!pinnedOnly\)/g) ?? []).length,
+    1,
+    'the toggle has exactly one controlled click site',
+  );
+  for (const banned of [
+    "'cad_command'",
+    '"cad_command"',
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'fetch(',
+    'cad_recent_files',
+    'cad_open_recent',
+    'cad_set_recent_pinned',
+  ]) {
+    assert.equal(body.includes(banned), false, `the pinned toggle adds no ${banned}`);
+  }
+  assert.ok(body.includes('recent.open(entry)'), 'Open still calls the existing recent.open wrapper');
+  assert.ok(body.includes('recent.pin(entry, !entry.pinned)'), 'the pin toggle still reuses recent.pin');
+  assert.ok(body.includes("t('start.recent_no_match')"), 'a query that filters pinned rows still shows no-match');
+  assert.ok(body.includes("t('start.recent_empty')"), 'a host with no entries keeps the original empty copy');
+});
+
+test('pinned-only filtering narrows real rows and composes with the local query', () => {
+  const rows = [
+    { displayName: 'Plan-A.dwg', opaque: 'a', location: '/tmp/Plan-A.dwg', openedAtMs: 3, pinned: false },
+    { displayName: 'Section.ymodel', opaque: 'b', location: null, openedAtMs: 2, pinned: true },
+    { displayName: 'Pinned-Plan.dwg', opaque: 'c', location: '/tmp/Pinned-Plan.dwg', openedAtMs: 1, pinned: true },
+  ];
+  const pinnedOnlyFilter = (list, pinnedOnly) =>
+    pinnedOnly ? list.filter(entry => entry.pinned === true) : list;
+  assert.deepEqual(
+    pinnedOnlyFilter(rows, true).map(row => row.opaque),
+    ['b', 'c'],
+    'pinned-only keeps only rows whose host marker is true, in host order',
+  );
+  assert.equal(pinnedOnlyFilter(rows, false), rows, 'turning the filter off restores the original list');
+  assert.deepEqual(
+    filterRecentEntries(pinnedOnlyFilter(rows, true), 'plan').map(row => row.opaque),
+    ['c'],
+    'the local query composes with the pinned-only filter',
+  );
+  assert.deepEqual(
+    filterRecentEntries(pinnedOnlyFilter(rows, true), '').map(row => row.opaque),
+    ['b', 'c'],
+    'clearing the query keeps the pinned-only narrowing',
+  );
+  assert.deepEqual(
+    filterRecentEntries(pinnedOnlyFilter(rows, false), 'plan').map(row => row.opaque),
+    ['a', 'c'],
+    'turning the filter off restores the full matching list',
+  );
+  assert.deepEqual(filterRecentEntries(pinnedOnlyFilter(rows, true), 'missing'), []);
+  const noPinnedRows = rows.map(row => ({ ...row, pinned: false }));
+  assert.deepEqual(
+    pinnedOnlyFilter(noPinnedRows, true),
+    [],
+    'pinned-only with no real pinned row is an explicit empty list, not a fabricated one',
+  );
+  assert.deepEqual(rows.map(row => row.opaque), ['a', 'b', 'c'], 'filtering never mutates the host list');
+});
+
 test('the Task Pane opens the recent body under the existing content id and reuses IPC', async () => {
   const component = await readModule(COMPONENT);
   assert.ok(component.includes("import { RecentFilesBody } from './RecentFilesBody.tsx';"));
@@ -412,6 +532,10 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
   assert.equal(en['mechanical.taskpane.recent_refresh'], 'Refresh recent files');
   assert.equal(zh['mechanical.taskpane.recent_clear_search'], '清除搜索');
   assert.equal(en['mechanical.taskpane.recent_clear_search'], 'Clear search');
+  assert.equal(zh['mechanical.taskpane.recent_pinned_only'], '仅固定');
+  assert.equal(en['mechanical.taskpane.recent_pinned_only'], 'Pinned only');
+  assert.equal(zh['mechanical.taskpane.recent_pinned_empty'], '没有固定的图纸');
+  assert.equal(en['mechanical.taskpane.recent_pinned_empty'], 'No pinned drawings');
   for (const key of [
     'start.recent',
     'start.recent_empty',
@@ -437,6 +561,10 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
     en['mechanical.taskpane.recent'],
     zh['mechanical.taskpane.recent_clear_search'],
     en['mechanical.taskpane.recent_clear_search'],
+    zh['mechanical.taskpane.recent_pinned_only'],
+    en['mechanical.taskpane.recent_pinned_only'],
+    zh['mechanical.taskpane.recent_pinned_empty'],
+    en['mechanical.taskpane.recent_pinned_empty'],
   ]) {
     assert.doesNotMatch(value, /solidworks|sketchup|revit|autocad/i);
     assert.doesNotMatch(value, /未实现|pending|not implemented/i);
@@ -461,6 +589,7 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
     'sw-taskpane__recent-search-input',
     'sw-taskpane__recent-clear',
     'sw-taskpane__recent-refresh',
+    'sw-taskpane__recent-pinned-only',
     'sw-taskpane__recent-state',
     'sw-taskpane__recent-state--loading',
     'sw-taskpane__recent-state--error',
@@ -490,6 +619,13 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-clear:disabled`), 'disabled clear is styled');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-clear:focus-visible`), 'clear focus is visible');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-clear:hover:not(:disabled)`), 'clear hover is styled');
+  assert.ok(
+    clean.includes(`${SCOPE} .sw-taskpane__recent-pinned-only:hover:not(:disabled)`),
+    'pinned-only hover is styled',
+  );
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pinned-only:focus-visible`), 'pinned-only focus is visible');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pinned-only:disabled`), 'disabled pinned-only is styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-pinned-only.is-active`), 'the active filter is styled');
   assert.doesNotMatch(clean, /https?:|url\(|@import|@font-face|@keyframes|position: fixed|z-index:/);
   assert.doesNotMatch(clean, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the stylesheet carries no raw copy');
 });

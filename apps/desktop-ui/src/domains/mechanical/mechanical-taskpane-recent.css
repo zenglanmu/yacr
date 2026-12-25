@@ -13,6 +13,9 @@
  * reuses the shared field/line/focus tokens and is disabled while the list
  * state is not supported. The local clear button appears only while the query
  * is non-empty and uses the same shared tokens; it is disabled with the field.
+ * The header also hosts a local "Pinned only" toggle: a real button using the
+ * existing pin glyph, the shared tokens and the same supported-state disabled
+ * rule as the search field; its pressed state is the local filter flag only.
  */
 :root[data-domain="mechanical"] .sw-taskpane__recent {
   display: flex;
@@ -131,6 +134,46 @@
 :root[data-domain="mechanical"] .sw-taskpane__recent-refresh:disabled {
   color: var(--text-disabled);
   cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pinned-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pinned-only:hover:not(:disabled) {
+  background: var(--row-hover);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pinned-only:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pinned-only:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-pinned-only.is-active {
+  background: var(--field);
+  border-color: var(--line-soft);
+  color: var(--accent-text);
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__recent-state {

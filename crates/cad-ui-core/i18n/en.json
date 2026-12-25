@@ -5356,6 +5356,8 @@
   "mechanical.taskpane.pin": "Pin Task Pane",
   "mechanical.taskpane.recent": "Recent Files",
   "mechanical.taskpane.recent_clear_search": "Clear search",
+  "mechanical.taskpane.recent_pinned_empty": "No pinned drawings",
+  "mechanical.taskpane.recent_pinned_only": "Pinned only",
   "mechanical.taskpane.recent_refresh": "Refresh recent files",
   "mechanical.taskpane.resize": "Resize Task Pane",
   "mechanical.taskpane.resources": "Resources",

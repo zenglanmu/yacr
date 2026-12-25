@@ -26,6 +26,11 @@
 // copy instead of pretending the host has no recent files. A real clear button
 // appears beside the input only while the query is non-empty; it clears the
 // local query through the same `onQueryChange('')` path and does nothing else.
+// A local `pinnedOnly` toggle (default off) narrows the same real supported
+// list to rows whose host `pinned` marker is true, after the query filter; it
+// adds no command, IPC, storage or fabricated row. The flag lives in the outer
+// body so it survives the refresh remount. When no real row is pinned it shows
+// the explicit pinned-empty copy instead of claiming the host has no recents.
 import { useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -44,10 +49,13 @@ import './mechanical-taskpane-recent.css';
 export function RecentFilesBody() {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [query, setQuery] = useState('');
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   return (
     <RecentFilesContent
       key={refreshNonce}
       query={query}
+      pinnedOnly={pinnedOnly}
+      onPinnedOnlyChange={setPinnedOnly}
       onQueryChange={setQuery}
       onRefresh={() => setRefreshNonce(value => value + 1)}
     />
@@ -56,10 +64,14 @@ export function RecentFilesBody() {
 
 function RecentFilesContent({
   query,
+  pinnedOnly,
+  onPinnedOnlyChange,
   onQueryChange,
   onRefresh,
 }: {
   readonly query: string;
+  readonly pinnedOnly: boolean;
+  readonly onPinnedOnlyChange: (value: boolean) => void;
   readonly onQueryChange: (value: string) => void;
   readonly onRefresh: () => void;
 }) {
@@ -81,9 +93,13 @@ function RecentFilesContent({
   const sortedEntries = recent.state.kind === 'supported'
     ? sortRecentEntries(recent.state.entries).slice(0, MAX_RECENT_ENTRIES)
     : [];
-  const entries = recent.state.kind === 'supported'
+  const matchedEntries = recent.state.kind === 'supported'
     ? filterRecentEntries(sortedEntries, query)
     : [];
+  const entries = pinnedOnly
+    ? matchedEntries.filter(entry => entry.pinned === true)
+    : matchedEntries;
+  const hasPinnedEntries = sortedEntries.some(entry => entry.pinned === true);
   return (
     <section className="sw-taskpane__recent" aria-label={t('mechanical.taskpane.recent')}>
       <div className="sw-taskpane__recent-head">
@@ -121,6 +137,20 @@ function RecentFilesContent({
         >
           <Icon name="refresh" size={14} />
         </button>
+        <button
+          type="button"
+          className={pinnedOnly
+            ? 'sw-taskpane__recent-pinned-only is-active'
+            : 'sw-taskpane__recent-pinned-only'}
+          title={t('mechanical.taskpane.recent_pinned_only')}
+          aria-label={t('mechanical.taskpane.recent_pinned_only')}
+          aria-pressed={pinnedOnly}
+          disabled={searchDisabled}
+          onClick={() => onPinnedOnlyChange(!pinnedOnly)}
+        >
+          <Icon name="pin" size={14} />
+          <span>{t('mechanical.taskpane.recent_pinned_only')}</span>
+        </button>
       </div>
       {recent.openError ? (
         <p className="sw-taskpane__recent-error" role="alert">
@@ -151,6 +181,11 @@ function RecentFilesContent({
         <div className="sw-taskpane__recent-state">
           <Icon name="drawing" size={20} />
           <p>{t('start.recent_empty')}</p>
+        </div>
+      ) : pinnedOnly && !hasPinnedEntries ? (
+        <div className="sw-taskpane__recent-state">
+          <Icon name="pin" size={20} />
+          <p>{t('mechanical.taskpane.recent_pinned_empty')}</p>
         </div>
       ) : entries.length === 0 ? (
         <div className="sw-taskpane__recent-state">

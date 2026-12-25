@@ -5356,6 +5356,8 @@
   "mechanical.taskpane.pin": "固定任务窗格",
   "mechanical.taskpane.recent": "最近文件",
   "mechanical.taskpane.recent_clear_search": "清除搜索",
+  "mechanical.taskpane.recent_pinned_empty": "没有固定的图纸",
+  "mechanical.taskpane.recent_pinned_only": "仅固定",
   "mechanical.taskpane.recent_refresh": "刷新最近文件",
   "mechanical.taskpane.resize": "调整任务窗格大小",
   "mechanical.taskpane.resources": "资源",
