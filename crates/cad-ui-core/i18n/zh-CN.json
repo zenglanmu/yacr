@@ -5355,6 +5355,7 @@
   "mechanical.taskpane.pending.unavailable": "此内容在当前版本不可用",
   "mechanical.taskpane.pin": "固定任务窗格",
   "mechanical.taskpane.recent": "最近文件",
+  "mechanical.taskpane.recent_clear_search": "清除搜索",
   "mechanical.taskpane.recent_refresh": "刷新最近文件",
   "mechanical.taskpane.resize": "调整任务窗格大小",
   "mechanical.taskpane.resources": "资源",

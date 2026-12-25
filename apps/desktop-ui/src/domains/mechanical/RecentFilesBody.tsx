@@ -23,7 +23,9 @@
 // it adds no IPC, command, storage or fabricated row. The query lives in the
 // outer body so it survives the refresh remount, while clearing it restores the
 // full real list. A non-empty query with no match shows the existing no-match
-// copy instead of pretending the host has no recent files.
+// copy instead of pretending the host has no recent files. A real clear button
+// appears beside the input only while the query is non-empty; it clears the
+// local query through the same `onQueryChange('')` path and does nothing else.
 import { useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -96,6 +98,18 @@ function RecentFilesContent({
             disabled={searchDisabled}
             onChange={event => onQueryChange(event.target.value)}
           />
+          {query !== '' ? (
+            <button
+              type="button"
+              className="sw-taskpane__recent-clear"
+              title={t('mechanical.taskpane.recent_clear_search')}
+              aria-label={t('mechanical.taskpane.recent_clear_search')}
+              disabled={searchDisabled}
+              onClick={() => onQueryChange('')}
+            >
+              <Icon name="close" size={12} />
+            </button>
+          ) : null}
         </div>
         <button
           type="button"

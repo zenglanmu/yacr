@@ -11,7 +11,8 @@
  * while a real list read or pin write is in flight.
  * The header also hosts a local search field that narrows the loaded list; it
  * reuses the shared field/line/focus tokens and is disabled while the list
- * state is not supported.
+ * state is not supported. The local clear button appears only while the query
+ * is non-empty and uses the same shared tokens; it is disabled with the field.
  */
 :root[data-domain="mechanical"] .sw-taskpane__recent {
   display: flex;
@@ -69,6 +70,36 @@
 }
 
 :root[data-domain="mechanical"] .sw-taskpane__recent-search-input:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-clear:hover:not(:disabled) {
+  background: var(--row-hover);
+  color: var(--accent-text);
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-clear:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .sw-taskpane__recent-clear:disabled {
   color: var(--text-disabled);
   cursor: not-allowed;
 }

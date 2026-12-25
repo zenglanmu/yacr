@@ -312,6 +312,63 @@ test('the local search matches real displayName and location case-insensitively 
   assert.deepEqual(rows.map(row => row.opaque), ['a', 'b'], 'filtering never mutates the host list');
 });
 
+test('the recent body shows a real clear button only while the local query is non-empty', async () => {
+  const body = await readModule(BODY);
+  assert.match(
+    body,
+    /\{query !== '' \? \(\s*<button\s*type="button"\s*className="sw-taskpane__recent-clear"[\s\S]*?<\/button>\s*\) : null\}/,
+    'the clear button is rendered only for a non-empty query',
+  );
+  assert.match(
+    body,
+    /<input[\s\S]*?\/>\s*\{query !== '' \? \([\s\S]*?<\/button>\s*\) : null\}\s*<\/div>\s*<button\s*type="button"\s*className="sw-taskpane__recent-refresh"/,
+    'the clear button sits inside the search field after the input and before refresh',
+  );
+  assert.ok(body.includes('className="sw-taskpane__recent-clear"'), 'the clear button has its own class');
+  assert.ok(
+    body.includes("title={t('mechanical.taskpane.recent_clear_search')}"),
+    'the clear button carries the new title label',
+  );
+  assert.ok(
+    body.includes("aria-label={t('mechanical.taskpane.recent_clear_search')}"),
+    'the clear button has a new accessible name',
+  );
+  assert.ok(body.includes('<Icon name="close" size={12} />'), 'the clear button uses the existing close icon');
+  assert.ok(body.includes("onClick={() => onQueryChange('')}"), 'clicking only clears the local query');
+  assert.ok(body.includes('disabled={searchDisabled}'), 'the clear button follows the search supported-state rule');
+  assert.equal(
+    (body.match(/className="sw-taskpane__recent-clear"/g) ?? []).length,
+    1,
+    'the clear button appears at exactly one controlled site',
+  );
+  assert.equal(body.includes('query !== \'\' ? ('), true, 'the visibility is gated by the real query');
+  for (const banned of [
+    "'cad_command'",
+    '"cad_command"',
+    'invoke(',
+    '@tauri-apps',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'fetch(',
+    'cad_recent_files',
+    'cad_open_recent',
+    'cad_set_recent_pinned',
+  ]) {
+    assert.equal(body.includes(banned), false, `the clear button adds no ${banned}`);
+  }
+  const rows = [
+    { displayName: 'Plan-A.dwg', opaque: 'a', location: '/tmp/Plan-A.dwg', openedAtMs: 1, pinned: false },
+    { displayName: 'Section.ymodel', opaque: 'b', location: null, openedAtMs: 2, pinned: true },
+  ];
+  const narrowed = filterRecentEntries(rows, 'plan');
+  assert.deepEqual(narrowed.map(row => row.opaque), ['a'], 'a non-empty query narrows the real list');
+  const restored = filterRecentEntries(rows, '');
+  assert.equal(restored, rows, 'clearing the query restores the complete real list');
+  assert.deepEqual(restored.map(row => row.opaque), ['a', 'b'], 'the restored order is the host order');
+  assert.equal(rows.length, 2, 'the clear path fabricates no extra entry');
+});
+
 test('the Task Pane opens the recent body under the existing content id and reuses IPC', async () => {
   const component = await readModule(COMPONENT);
   assert.ok(component.includes("import { RecentFilesBody } from './RecentFilesBody.tsx';"));
@@ -353,6 +410,8 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
   assert.equal(en['mechanical.taskpane.recent'], 'Recent Files');
   assert.equal(zh['mechanical.taskpane.recent_refresh'], '刷新最近文件');
   assert.equal(en['mechanical.taskpane.recent_refresh'], 'Refresh recent files');
+  assert.equal(zh['mechanical.taskpane.recent_clear_search'], '清除搜索');
+  assert.equal(en['mechanical.taskpane.recent_clear_search'], 'Clear search');
   for (const key of [
     'start.recent',
     'start.recent_empty',
@@ -373,7 +432,12 @@ test('the recent key is in both catalogs and the reused start labels exist', () 
   assert.equal(en['start.recent_search'], 'Search');
   assert.equal(zh['start.recent_no_match'], '没有匹配的图纸');
   assert.equal(en['start.recent_no_match'], 'No matching drawings');
-  for (const value of [zh['mechanical.taskpane.recent'], en['mechanical.taskpane.recent']]) {
+  for (const value of [
+    zh['mechanical.taskpane.recent'],
+    en['mechanical.taskpane.recent'],
+    zh['mechanical.taskpane.recent_clear_search'],
+    en['mechanical.taskpane.recent_clear_search'],
+  ]) {
     assert.doesNotMatch(value, /solidworks|sketchup|revit|autocad/i);
     assert.doesNotMatch(value, /未实现|pending|not implemented/i);
   }
@@ -395,6 +459,7 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
     'sw-taskpane__recent-head',
     'sw-taskpane__recent-search',
     'sw-taskpane__recent-search-input',
+    'sw-taskpane__recent-clear',
     'sw-taskpane__recent-refresh',
     'sw-taskpane__recent-state',
     'sw-taskpane__recent-state--loading',
@@ -422,6 +487,9 @@ test('the recent stylesheet stays mechanical-scoped and styles the real states',
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-refresh:focus-visible`), 'refresh focus is visible');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-search:focus-within`), 'search focus is visible');
   assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-search-input:disabled`), 'disabled search is styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-clear:disabled`), 'disabled clear is styled');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-clear:focus-visible`), 'clear focus is visible');
+  assert.ok(clean.includes(`${SCOPE} .sw-taskpane__recent-clear:hover:not(:disabled)`), 'clear hover is styled');
   assert.doesNotMatch(clean, /https?:|url\(|@import|@font-face|@keyframes|position: fixed|z-index:/);
   assert.doesNotMatch(clean, /[\u3400-\u4dbf\u4e00-\u9fff]/, 'the stylesheet carries no raw copy');
 });
