@@ -18,15 +18,22 @@
 //     hides both mechanical context toolbars while keeping breadcrumbs,
 //     tree selection, right-click menu and More menu.
 //
-// Every edit takes effect immediately. Nothing here is a document property, a
-// CAD command, IPC or stored value, and the dialog lists only the real tabs it
-// is handed. It is portalled to `document.body` so it sits above the band and
+// A second "Commands" tab is a browser over the same real tabs the dialog
+// receives: `ribbon-command-browser.ts` collects only rows with a real
+// `command`/`action` dispatch token (pending rows never appear) and searches
+// them. Run dispatches through the shared shell — `canCommand` gates commands,
+// `runAction` runs chrome-local actions — and closes the dialog so the effect is
+// visible. No command is invented and no IPC, storage or document state is
+// added. All edits take effect immediately.
+//
+// The dialog is portalled to `document.body` so it sits above the band and
 // docked palettes; Escape, the backdrop and the close button dismiss it.
-import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { useI18n } from '../../context.ts';
+import { useI18n, useShell } from '../../context.ts';
 import { Button, IconButton } from '../../components/primitives.tsx';
-import { tabLabel } from '../../ribbon/ribbon-model.ts';
+import { Icon } from '../../icons.tsx';
+import { itemLabel, tabLabel } from '../../ribbon/ribbon-model.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import {
   resetRibbonDisplayState,
@@ -47,11 +54,24 @@ import {
   toggleRibbonTabVisibility,
 } from './ribbon-tab-visibility.ts';
 import {
+  filterRibbonCommandEntries,
+  ribbonCommandEntries,
+  ribbonCommandEntryEnabled,
+} from './ribbon-command-browser.ts';
+import type { RibbonCommandBrowserEntry } from './ribbon-command-browser.ts';
+import {
   contextToolbarSnapshot,
   setShowOnSelection,
   subscribeContextToolbar,
 } from '../mechanical/context-toolbar-store.ts';
 import './commandmanager-customize.css';
+
+const CUSTOMIZE_TABS = [
+  { id: 'commandmanager', labelKey: 'ribbon.customize_commandmanager_tab' },
+  { id: 'commands', labelKey: 'ribbon.customize_commands_tab' },
+] as const;
+
+type CustomizeTabId = typeof CUSTOMIZE_TABS[number]['id'];
 
 export interface CommandManagerCustomizeDialogProps {
   /** The mechanical CommandManager's real tabs (registration order). */
@@ -62,6 +82,9 @@ export interface CommandManagerCustomizeDialogProps {
 
 export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerCustomizeDialogProps) {
   const { t } = useI18n();
+  const shell = useShell();
+  const [activeTab, setActiveTab] = useState<CustomizeTabId>('commandmanager');
+  const [query, setQuery] = useState('');
   const snapshot = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
   const contextToolbar = useSyncExternalStore(
     subscribeContextToolbar,
@@ -78,6 +101,12 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     [realTabs, snapshot.hiddenIds],
   );
   const resetRow = ribbonResetItem(snapshot);
+  // The Commands page is built from the same tabs the dialog was handed.
+  const commandEntries = useMemo(() => ribbonCommandEntries(tabs), [tabs]);
+  const visibleCommands = useMemo(
+    () => filterRibbonCommandEntries(commandEntries, query, t),
+    [commandEntries, query, t],
+  );
 
   // Move focus into the dialog once on mount; hand it back to whatever owned
   // it before on unmount when that element is still on the page.
@@ -103,6 +132,27 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onClose]);
 
+  function runEntry(entry: RibbonCommandBrowserEntry): void {
+    if (!ribbonCommandEntryEnabled(entry, shell.canCommand)) return;
+    if (entry.kind === 'command') shell.runCommand(entry.command);
+    else shell.runAction(entry.action);
+    onClose();
+  }
+
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {
+    const lastIndex = CUSTOMIZE_TABS.length - 1;
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') nextIndex = index === lastIndex ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft') nextIndex = index === 0 ? lastIndex : index - 1;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = lastIndex;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const nextTab = CUSTOMIZE_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`cm-customize-view-tab-${nextTab.id}`)?.focus();
+  }
+
   return createPortal(
     <div
       className="cm-customize__backdrop"
@@ -121,87 +171,177 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
           <h2 id="cm-customize-title">{t(RIBBON_CUSTOMIZE_KEY)}</h2>
           <IconButton icon="close" size="xs" label={t('layers.close')} onClick={onClose} />
         </header>
+        <div className="cm-customize__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
+          {CUSTOMIZE_TABS.map((tab, index) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`cm-customize-view-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`cm-customize-view-panel-${tab.id}`}
+                tabIndex={selected ? 0 : -1}
+                className={`cm-customize__tab${selected ? ' is-selected' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={event => onTabKeyDown(event, index)}
+              >
+                {t(tab.labelKey)}
+              </button>
+            );
+          })}
+        </div>
         <div className="cm-customize__body">
-          <section className="cm-customize__section" aria-labelledby="cm-customize-tabs-title">
-            <h3 id="cm-customize-tabs-title">{t('ribbon.tabs_label')}</h3>
-            <ul className="cm-customize__list">
-              {realTabs.map((tab, index) => {
-                const row = visibilityRows[index];
-                const label = tabLabel(t, tab);
-                const checkboxId = `cm-customize-tab-${tab.id}`;
-                return (
-                  <li key={tab.id} className="cm-customize__row" data-tab-id={tab.id}>
-                    <input
-                      id={checkboxId}
-                      type="checkbox"
-                      checked={row.checked}
-                      disabled={!row.enabled}
-                      title={row.pendingKey ? t(row.pendingKey) : undefined}
-                      onChange={() => {
-                        const next = toggleRibbonTabVisibility(realTabs, snapshot.hiddenIds, tab.id);
-                        if (next !== null) setHiddenIds(next);
-                      }}
-                    />
-                    <label className="cm-customize__row-label" htmlFor={checkboxId}>{label}</label>
-                    <button
-                      type="button"
-                      className="cm-customize__move"
-                      disabled={index === 0}
-                      aria-label={`${t('layers.columns.move_up')} ${label}`}
-                      onClick={() => {
-                        const next = moveRibbonTabOrder(realTabs, snapshot.order, tab.id, 'left');
-                        if (next !== null) setTabOrder(next);
-                      }}
-                    >
-                      {t('layers.columns.move_up')}
-                    </button>
-                    <button
-                      type="button"
-                      className="cm-customize__move"
-                      disabled={index === realTabs.length - 1}
-                      aria-label={`${t('layers.columns.move_down')} ${label}`}
-                      onClick={() => {
-                        const next = moveRibbonTabOrder(realTabs, snapshot.order, tab.id, 'right');
-                        if (next !== null) setTabOrder(next);
-                      }}
-                    >
-                      {t('layers.columns.move_down')}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-          <section className="cm-customize__section" aria-labelledby="cm-customize-options-title">
-            <h3 id="cm-customize-options-title">{t('ribbon.panel_settings')}</h3>
-            <label className="cm-customize__check">
-              <input
-                type="checkbox"
-                checked={snapshot.largeButtonsWithText}
-                onChange={() => toggleLargeButtons()}
-              />
-              <span>{t(RIBBON_LARGE_BUTTONS_KEY)}</span>
-            </label>
-            <label className="cm-customize__check">
-              <input
-                type="checkbox"
-                checked={snapshot.enabled}
-                onChange={event => setCommandManagerEnabled(event.target.checked)}
-              />
-              <span>{t(RIBBON_ENABLE_COMMANDMANAGER_KEY)}</span>
-            </label>
-          </section>
-          <section className="cm-customize__section" aria-labelledby="cm-customize-context-toolbar-title">
-            <h3 id="cm-customize-context-toolbar-title">{t('mechanical.context_toolbar.section')}</h3>
-            <label className="cm-customize__check">
-              <input
-                type="checkbox"
-                checked={contextToolbar.showOnSelection}
-                onChange={event => setShowOnSelection(event.target.checked)}
-              />
-              <span>{t('mechanical.context_toolbar.show_on_selection')}</span>
-            </label>
-          </section>
+          {activeTab === 'commandmanager' ? (
+            <div
+              id="cm-customize-view-panel-commandmanager"
+              className="cm-customize__page"
+              role="tabpanel"
+              aria-labelledby="cm-customize-view-tab-commandmanager"
+            >
+              <section className="cm-customize__section" aria-labelledby="cm-customize-tabs-title">
+                <h3 id="cm-customize-tabs-title">{t('ribbon.tabs_label')}</h3>
+                <ul className="cm-customize__list">
+                  {realTabs.map((tab, index) => {
+                    const row = visibilityRows[index];
+                    const label = tabLabel(t, tab);
+                    const checkboxId = `cm-customize-tab-${tab.id}`;
+                    return (
+                      <li key={tab.id} className="cm-customize__row" data-tab-id={tab.id}>
+                        <input
+                          id={checkboxId}
+                          type="checkbox"
+                          checked={row.checked}
+                          disabled={!row.enabled}
+                          title={row.pendingKey ? t(row.pendingKey) : undefined}
+                          onChange={() => {
+                            const next = toggleRibbonTabVisibility(realTabs, snapshot.hiddenIds, tab.id);
+                            if (next !== null) setHiddenIds(next);
+                          }}
+                        />
+                        <label className="cm-customize__row-label" htmlFor={checkboxId}>{label}</label>
+                        <button
+                          type="button"
+                          className="cm-customize__move"
+                          disabled={index === 0}
+                          aria-label={`${t('layers.columns.move_up')} ${label}`}
+                          onClick={() => {
+                            const next = moveRibbonTabOrder(realTabs, snapshot.order, tab.id, 'left');
+                            if (next !== null) setTabOrder(next);
+                          }}
+                        >
+                          {t('layers.columns.move_up')}
+                        </button>
+                        <button
+                          type="button"
+                          className="cm-customize__move"
+                          disabled={index === realTabs.length - 1}
+                          aria-label={`${t('layers.columns.move_down')} ${label}`}
+                          onClick={() => {
+                            const next = moveRibbonTabOrder(realTabs, snapshot.order, tab.id, 'right');
+                            if (next !== null) setTabOrder(next);
+                          }}
+                        >
+                          {t('layers.columns.move_down')}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+              <section className="cm-customize__section" aria-labelledby="cm-customize-options-title">
+                <h3 id="cm-customize-options-title">{t('ribbon.panel_settings')}</h3>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={snapshot.largeButtonsWithText}
+                    onChange={() => toggleLargeButtons()}
+                  />
+                  <span>{t(RIBBON_LARGE_BUTTONS_KEY)}</span>
+                </label>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={snapshot.enabled}
+                    onChange={event => setCommandManagerEnabled(event.target.checked)}
+                  />
+                  <span>{t(RIBBON_ENABLE_COMMANDMANAGER_KEY)}</span>
+                </label>
+              </section>
+              <section className="cm-customize__section" aria-labelledby="cm-customize-context-toolbar-title">
+                <h3 id="cm-customize-context-toolbar-title">{t('mechanical.context_toolbar.section')}</h3>
+                <label className="cm-customize__check">
+                  <input
+                    type="checkbox"
+                    checked={contextToolbar.showOnSelection}
+                    onChange={event => setShowOnSelection(event.target.checked)}
+                  />
+                  <span>{t('mechanical.context_toolbar.show_on_selection')}</span>
+                </label>
+              </section>
+            </div>
+          ) : (
+            <div
+              id="cm-customize-view-panel-commands"
+              className="cm-customize__page"
+              role="tabpanel"
+              aria-labelledby="cm-customize-view-tab-commands"
+            >
+              <div className="cm-customize__commands">
+                <div className="cm-customize__search">
+                  <Icon name="search" size={13} />
+                  <input
+                    type="search"
+                    aria-label={t('ribbon.command_search')}
+                    placeholder={t('ribbon.command_search_placeholder')}
+                    value={query}
+                    onChange={event => setQuery(event.target.value)}
+                  />
+                </div>
+                {visibleCommands.length === 0 ? (
+                  <p className="cm-customize__empty" role="status">{t('ribbon.command_empty')}</p>
+                ) : (
+                  <ul className="cm-customize__commands-list" aria-label={t('ribbon.command_search')}>
+                    {visibleCommands.map(entry => {
+                      const label = itemLabel(t, entry);
+                      const token = entry.kind === 'command' ? entry.command : entry.action;
+                      const enabled = ribbonCommandEntryEnabled(entry, shell.canCommand);
+                      return (
+                        <li
+                          key={`${entry.kind}:${token}`}
+                          className="cm-customize__command"
+                          data-command-kind={entry.kind}
+                          data-command-token={token}
+                        >
+                          <span className="cm-customize__command-icon" aria-hidden="true">
+                            <Icon name={entry.icon} size={15} />
+                          </span>
+                          <span className="cm-customize__command-text">
+                            <span className="cm-customize__command-label">{label}</span>
+                            <span className="cm-customize__command-meta">
+                              <code className="cm-customize__command-token">{token}</code>
+                              <span className="cm-customize__command-category">{t(entry.category)}</span>
+                            </span>
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="cm-customize__run"
+                            disabled={!enabled}
+                            aria-label={`${t('ribbon.command_run')} ${label}`}
+                            onClick={() => runEntry(entry)}
+                          >
+                            {t('ribbon.command_run')}
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         <footer className="cm-customize__footer">
           <Button

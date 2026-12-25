@@ -306,11 +306,26 @@ test('the touched modules add no command, IPC, storage or network path', async (
   assert.equal(store.includes('invoke('), false);
   assert.equal(store.includes('runCommand'), false);
   assert.equal(store.includes('queueCadCommand'), false);
-  for (const source of [featureToolbar, dialog]) {
-    for (const banned of ['invoke(', 'queueCadCommand', 'runCommand', 'cad_command']) {
-      assert.equal(source.includes(banned), false, `must not add ${banned}`);
-    }
+  for (const banned of ['invoke(', 'queueCadCommand', 'runCommand', 'cad_command']) {
+    assert.equal(featureToolbar.includes(banned), false, `must not add ${banned}`);
   }
+  for (const banned of ['invoke(', 'queueCadCommand', 'cad_command']) {
+    assert.equal(dialog.includes(banned), false, `must not add ${banned}`);
+  }
+  assert.ok(
+    dialog.includes('shell.runCommand(entry.command)'),
+    'the Customize dialog dispatches only through the shared command funnel',
+  );
+  assert.equal(
+    [...dialog.matchAll(/runCommand\(/g)].length,
+    1,
+    'the dialog introduces no second command dispatch path',
+  );
+  assert.equal(
+    /[A-Za-z0-9_]runCommand/.test(dialog),
+    false,
+    'no second runCommand helper is introduced',
+  );
   // The selection toolbar's only dispatch is the pre-existing shared shell
   // branch; the row model still names only the four existing commands.
   assert.deepEqual(

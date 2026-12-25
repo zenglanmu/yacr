@@ -281,9 +281,27 @@ test('the dialog adds no command, IPC, storage or network; catalogs carry the ne
     }
   }
   const dialog = await readModule(DIALOG);
-  for (const token of ['runCommand', 'submitCommand', 'cad_']) {
+  for (const token of ['submitCommand', 'queueCadCommand', 'cad_']) {
     assert.equal(dialog.includes(token), false, `dialog must not add ${token}`);
   }
+  assert.ok(
+    dialog.includes('shell.runCommand(entry.command)'),
+    'the Commands tab reuses the shared command funnel',
+  );
+  assert.ok(
+    dialog.includes('shell.runAction(entry.action)'),
+    'the Commands tab reuses the shared action funnel',
+  );
+  assert.equal(
+    [...dialog.matchAll(/runCommand\(/g)].length,
+    1,
+    'the only command call is the shared shell.runCommand',
+  );
+  assert.equal(
+    /[A-Za-z0-9_]runCommand/.test(dialog),
+    false,
+    'no second runCommand helper is introduced',
+  );
 
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
