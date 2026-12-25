@@ -92,14 +92,44 @@ test('the chord only claims the key when a real tab changes', async () => {
   const source = await readModule('domains/ui/DomainRibbonBand.tsx');
   assert.equal(
     (source.match(/event\.preventDefault\(\)/g) ?? []).length,
-    2,
-    'the chord handler and the below-only tab context menu each claim their event',
+    4,
+    'only the chord, below-only tab context menu and two float drag pointer handlers claim events',
   );
-  const changeCheck = source.indexOf('if (!nextId || nextId === currentId) return;');
-  const prevent = source.indexOf('event.preventDefault();');
+
+  const chordStart = source.indexOf('const onKeyDown = (event: KeyboardEvent) => {');
+  const chordEnd = source.indexOf("window.addEventListener('keydown', onKeyDown);", chordStart);
+  assert.ok(chordStart > 0 && chordEnd > chordStart, 'the chord handler slice is present');
+  const chord = source.slice(chordStart, chordEnd);
+  assert.equal(
+    (chord.match(/event\.preventDefault\(\)/g) ?? []).length,
+    1,
+    'the chord handler claims its event exactly once',
+  );
+  const changeCheck = chord.indexOf('if (!nextId || nextId === currentId) return;');
+  const prevent = chord.indexOf('event.preventDefault();');
   assert.ok(changeCheck > 0 && prevent > changeCheck, 'preventDefault follows the actual-change check');
-  assert.ok(source.indexOf('setOpenMenu(null);') > prevent);
-  assert.ok(source.indexOf('setActiveId(nextId);') > prevent);
+  assert.ok(chord.indexOf('setOpenMenu(null);') > prevent);
+  assert.ok(chord.indexOf('setActiveId(nextId);') > prevent);
+
+  const menuStart = source.indexOf('onContextMenu={event => {');
+  const menuEnd = source.indexOf('}}', menuStart);
+  assert.ok(menuStart > 0 && menuEnd > menuStart, 'the below-only tab context menu slice is present');
+  const menu = source.slice(menuStart, menuEnd);
+  assert.equal(
+    (menu.match(/event\.preventDefault\(\)/g) ?? []).length,
+    1,
+    'the below-only tab context menu claims its event exactly once',
+  );
+
+  const dragStart = source.indexOf('const startRibbonFloatDrag');
+  const dragEnd = source.indexOf('// One tab strip', dragStart);
+  assert.ok(dragStart > 0 && dragEnd > dragStart, 'the float drag handler slice is present');
+  const drag = source.slice(dragStart, dragEnd);
+  assert.equal(
+    (drag.match(/event\.preventDefault\(\)/g) ?? []).length,
+    2,
+    'the float drag pointerdown and pointermove handlers each claim their pointer event',
+  );
   assert.ok(source.includes("visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? ''"));
 });
 
