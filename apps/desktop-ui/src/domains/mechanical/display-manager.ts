@@ -1,14 +1,15 @@
-// The mechanical DisplayManager's two pages and their pure keyboard model.
+// The mechanical DisplayManager's four pages and their pure keyboard model.
 //
-// DisplayManager is one manager in the left strip with two official pages:
-// Appearances (the reused Materials body) and Scenes (the reused Scenes body).
+// DisplayManager is one manager in the left strip with four official pages:
+// Appearances (the reused Materials body), Scenes (the reused Scenes body),
+// Shadows and Fog (the reused concept Shadows/Fog bodies).
 // The selected page is presentation state only: it is never stored, sent over
 // IPC or written to the document. The session store (`display-manager-store.ts`)
 // owns the selection; this module keeps the tab order, the default and the
 // arrow/Home/End contract testable without React or a host.
 
-/** The two DisplayManager pages, in strip order. */
-export type DisplayManagerTab = 'appearance' | 'scenes';
+/** The four DisplayManager pages, in strip order. */
+export type DisplayManagerTab = 'appearance' | 'scenes' | 'shadows' | 'fog';
 
 /** One tab descriptor: the stable id and the catalog key of its label. */
 export interface DisplayManagerTabDescriptor {
@@ -19,12 +20,14 @@ export interface DisplayManagerTabDescriptor {
 /** Appearance is the first page and the default. */
 export const DISPLAY_MANAGER_DEFAULT_TAB: DisplayManagerTab = 'appearance';
 
-/** The two tabs in display order. */
+/** The four tabs in display order. */
 export const DISPLAY_MANAGER_TABS: readonly DisplayManagerTabDescriptor[] = Object.freeze<
   DisplayManagerTabDescriptor[]
 >([
   { id: 'appearance', labelKey: 'mechanical.manager.appearance' },
   { id: 'scenes', labelKey: 'concept.panel.scenes' },
+  { id: 'shadows', labelKey: 'concept.panel.shadows' },
+  { id: 'fog', labelKey: 'concept.panel.fog' },
 ]);
 
 /**

@@ -1,14 +1,16 @@
 // The mechanical DisplayManager.
 //
-// One left-strip manager with two real pages: Appearances renders the shipped
-// Materials body and Scenes renders the shipped Scenes body. This component only
-// binds the tablist semantics to the session page store; every read, write and
-// command stays inside the reused bodies (no new command, IPC call, storage or
-// document write is added here). The default page is Appearances.
+// One left-strip manager with four real pages: Appearances renders the shipped
+// Materials body, Scenes renders the shipped Scenes body and Shadows/Fog render
+// the shipped concept display bodies. This component only binds the tablist
+// semantics to the session page store; every read, write and command stays
+// inside the reused bodies (no new command, IPC call, storage or document write
+// is added here). The default page is Appearances.
 import React, { useRef, useSyncExternalStore } from 'react';
 import { useI18n } from '../../context.ts';
 import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { ScenesBody } from '../concept/ConceptScenesPanel.tsx';
+import { DisplayBody } from '../ui/tray-display-bodies.tsx';
 import {
   DISPLAY_MANAGER_TABS,
   nextDisplayManagerTab,
@@ -78,8 +80,16 @@ export function MechanicalDisplayManager() {
               <MaterialsBody />
             </div>
           </div>
-        ) : (
+        ) : tab === 'scenes' ? (
           <ScenesBody />
+        ) : (
+          // The shipped Shadows/Fog bodies share the same concept-tray style
+          // scope as Materials; they stay untouched and keep their own CSS.
+          <div className="concept-tray--default sw-display-manager__display">
+            <div className="concept-tray__body">
+              {tab === 'shadows' ? <DisplayBody part="shadows" /> : <DisplayBody part="fog" />}
+            </div>
+          </div>
         )}
       </div>
     </div>

@@ -1,10 +1,11 @@
 /* The mechanical DisplayManager (left manager strip).
  *
- * One manager, two pages: the reused Appearances body and the reused Scenes
- * body. Every rule is scoped to the mechanical application domain, so shared
+ * One manager, four pages: the reused Appearances, Scenes, Shadows and Fog
+ * bodies. Every rule is scoped to the mechanical application domain, so shared
  * tray, palette and concept classes keep their existing behaviour elsewhere.
- * The strip stays readable in the narrow tray: tab labels ellipsize, long
- * content scrolls with the manager panel, and keyboard focus stays visible. */
+ * The strip stays readable in the narrow tray: the four tab labels share the
+ * row and ellipsize, long panel content scrolls with the manager panel, and
+ * keyboard focus stays visible. */
 
 :root[data-domain="mechanical"] .sw-display-manager {
   display: flex;
@@ -17,6 +18,7 @@
 :root[data-domain="mechanical"] .sw-display-manager__tabs {
   display: flex;
   align-items: stretch;
+  flex-wrap: nowrap;
   gap: 1px;
   min-height: 26px;
   border-bottom: 1px solid var(--line);
@@ -25,7 +27,7 @@
 :root[data-domain="mechanical"] .sw-display-manager__tab {
   flex: 1 1 0;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 4px;
   overflow: hidden;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -64,7 +66,8 @@
  * `.concept-tray__body`; this manager supplies those two ancestors and only
  * neutralises the concept tray column geometry so the panel fits the left
  * manager. Same approach as the mechanical Task Pane drawer. */
-:root[data-domain="mechanical"] .sw-display-manager__appearance {
+:root[data-domain="mechanical"] .sw-display-manager__appearance,
+:root[data-domain="mechanical"] .sw-display-manager__display {
   flex: 0 0 auto;
   width: auto;
   padding-right: 0;
@@ -75,7 +78,8 @@
   font-size: inherit;
 }
 
-:root[data-domain="mechanical"] .sw-display-manager__appearance .concept-tray__body {
+:root[data-domain="mechanical"] .sw-display-manager__appearance .concept-tray__body,
+:root[data-domain="mechanical"] .sw-display-manager__display .concept-tray__body {
   padding: 0;
   background: transparent;
   color: inherit;
@@ -93,6 +97,14 @@
 }
 
 :root[data-domain="mechanical"] .sw-display-manager .concept-materialsPanel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The reused Shadows/Fog bodies keep their own concept-displaypanels styles;
+ * inside the narrow left manager they must wrap instead of widening the tray.
+ * Long content still scrolls with the enclosing `.sw-tray__panel`. */
+:root[data-domain="mechanical"] .sw-display-manager .concept-displaypanels {
   min-width: 0;
   max-width: 100%;
 }

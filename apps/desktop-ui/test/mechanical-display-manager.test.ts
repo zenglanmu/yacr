@@ -1,7 +1,8 @@
-// The mechanical DisplayManager contracts (round 24): one left-strip manager
-// with Appearances and Scenes pages that reuse the shipped MaterialsBody and
-// ScenesBody. These tests import the pure tab model and read the shipped source
-// and catalogs; they do not render React or touch a host.
+// The mechanical DisplayManager contracts (round 24, extended in round 42): one
+// left-strip manager with Appearances, Scenes, Shadows and Fog pages that reuse
+// the shipped MaterialsBody, ScenesBody and DisplayBody. These tests import the
+// pure tab model and read the shipped source and catalogs; they do not render
+// React or touch a host.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -51,25 +52,31 @@ function withoutComments(source) {
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
-test('the DisplayManager registers one left-strip manager with two ordered pages', () => {
+test('the DisplayManager registers one left-strip manager with four ordered pages', () => {
   assert.equal(DISPLAY_MANAGER_DEFAULT_TAB, 'appearance');
   assert.deepEqual(
     DISPLAY_MANAGER_TABS.map(tab => [tab.id, tab.labelKey]),
     [
       ['appearance', 'mechanical.manager.appearance'],
       ['scenes', 'concept.panel.scenes'],
+      ['shadows', 'concept.panel.shadows'],
+      ['fog', 'concept.panel.fog'],
     ],
-    'the pages reuse the existing appearance and scenes labels',
+    'the pages reuse the existing appearance, scenes, shadows and fog labels',
   );
 });
 
 test('the tab strip keyboard model wraps and ignores unrelated keys', () => {
   assert.equal(nextDisplayManagerTab('appearance', 'ArrowRight'), 'scenes');
-  assert.equal(nextDisplayManagerTab('scenes', 'ArrowRight'), 'appearance');
+  assert.equal(nextDisplayManagerTab('scenes', 'ArrowRight'), 'shadows');
+  assert.equal(nextDisplayManagerTab('shadows', 'ArrowRight'), 'fog');
+  assert.equal(nextDisplayManagerTab('fog', 'ArrowRight'), 'appearance');
+  assert.equal(nextDisplayManagerTab('appearance', 'ArrowLeft'), 'fog');
+  assert.equal(nextDisplayManagerTab('fog', 'ArrowLeft'), 'shadows');
+  assert.equal(nextDisplayManagerTab('shadows', 'ArrowLeft'), 'scenes');
   assert.equal(nextDisplayManagerTab('scenes', 'ArrowLeft'), 'appearance');
-  assert.equal(nextDisplayManagerTab('appearance', 'ArrowLeft'), 'scenes');
-  assert.equal(nextDisplayManagerTab('scenes', 'Home'), 'appearance');
-  assert.equal(nextDisplayManagerTab('appearance', 'End'), 'scenes');
+  assert.equal(nextDisplayManagerTab('fog', 'Home'), 'appearance');
+  assert.equal(nextDisplayManagerTab('appearance', 'End'), 'fog');
   for (const key of ['Enter', ' ', 'Tab', 'a', 'Escape']) {
     assert.equal(nextDisplayManagerTab('appearance', key), null, `${key} leaves the selection alone`);
   }
@@ -95,24 +102,33 @@ test('the page selection is a session store that defaults to Appearances and sur
   setDisplayManagerTab('scenes');
   assert.equal(calls, 1, 'selecting the same page does not notify');
 
+  setDisplayManagerTab('shadows');
+  assert.equal(calls, 2);
+  assert.equal(displayManagerTabSnapshot().tab, 'shadows');
+  setDisplayManagerTab('fog');
+  assert.equal(calls, 3);
+  assert.equal(displayManagerTabSnapshot().tab, 'fog');
+  setDisplayManagerTab('shadows');
+  assert.equal(calls, 4);
+
   // A remounted DisplayManager reads the same store instead of reseeding local
   // state, so the page chosen before unmounting is still selected.
-  assert.equal(displayManagerTabSnapshot().tab, 'scenes');
+  assert.equal(displayManagerTabSnapshot().tab, 'shadows');
 
   setDisplayManagerTab('appearance');
-  assert.equal(calls, 2);
+  assert.equal(calls, 5);
   setDisplayManagerTab('not-a-page');
   assert.equal(displayManagerTabSnapshot().tab, 'appearance', 'unknown page ids are ignored');
-  assert.equal(calls, 2);
+  assert.equal(calls, 5);
 
   unsubscribe();
   setDisplayManagerTab('scenes');
-  assert.equal(calls, 2, 'unsubscribe stops notifications');
+  assert.equal(calls, 5, 'unsubscribe stops notifications');
 
   resetDisplayManagerTab();
   assert.equal(displayManagerTabSnapshot().tab, 'appearance');
   resetDisplayManagerTab();
-  assert.equal(calls, 2, 'reset on the default is a no-op');
+  assert.equal(calls, 5, 'reset on the default is a no-op');
 });
 
 test('the store carries no storage, DOM, IPC, command or React dependency', async () => {
@@ -206,11 +222,12 @@ test('the UI registry accepts the mechanicalDisplay tray kind and still rejects 
   }
 });
 
-test('the DisplayManager reads the session store and reuses both shipped bodies', async () => {
+test('the DisplayManager reads the session store and reuses every shipped body', async () => {
   const component = await readModule(COMPONENT);
 
   assert.match(component, /import \{ MaterialsBody \} from '\.\.\/concept\/MaterialsPanel\.tsx';/);
   assert.match(component, /import \{ ScenesBody \} from '\.\.\/concept\/ConceptScenesPanel\.tsx';/);
+  assert.match(component, /import \{ DisplayBody \} from '\.\.\/ui\/tray-display-bodies\.tsx';/);
   assert.match(
     component,
     /import\s+(?:[A-Za-z_$][\w$]*\s*,\s*)?\{[^}]*\buseSyncExternalStore\b[^}]*\}\s*from 'react';/,
@@ -231,8 +248,21 @@ test('the DisplayManager reads the session store and reuses both shipped bodies'
   assert.match(component, /aria-labelledby=\{`sw-display-manager-tab-\$\{tab\}`\}/);
   assert.match(component, /tabIndex=\{tab === entry\.id \? 0 : -1\}/);
   assert.match(component, /tab === 'appearance' \? \(/);
+  assert.match(component, /tab === 'scenes' \? \(/);
   assert.match(component, /<MaterialsBody \/>/);
   assert.match(component, /<ScenesBody \/>/);
+  assert.match(component, /<DisplayBody part="shadows" \/>/);
+  assert.match(component, /<DisplayBody part="fog" \/>/);
+  assert.match(
+    component,
+    /<div className="concept-tray--default sw-display-manager__display">\s*<div className="concept-tray__body">\s*\{tab === 'shadows' \? <DisplayBody part="shadows" \/> : <DisplayBody part="fog" \/>\}\s*<\/div>\s*<\/div>/,
+    'Shadows/Fog keep the concept tray style ancestors without changing global CSS',
+  );
+  assert.equal(
+    component.includes('export function DisplayBody'),
+    false,
+    'Shadows/Fog are the shipped DisplayBody, not a copied implementation',
+  );
   assert.doesNotMatch(component, /invoke\(|cad_command|runCommand\(|submitCommand\(/,
     'the DisplayManager adds no command or IPC call');
   assert.doesNotMatch(component, /localStorage|sessionStorage|indexedDB|fetch\(/,
@@ -263,13 +293,22 @@ test('the Task Pane appearance entry and its Materials body stay unchanged', asy
   assert.match(view, /<MaterialsBody \/>/);
 });
 
-test('SCENE is admitted in both concept and mechanical and refused elsewhere', () => {
+test('SCENE, SHADOWS and FOG are admitted in both concept and mechanical and refused elsewhere', () => {
   assert.deepEqual(commandOwnerDomains('SCENE'), ['concept', 'mechanical']);
   assert.equal(commandAllowedInDomain('SCENE', 'concept'), true);
   assert.equal(commandAllowedInDomain('SCENE', 'mechanical'), true);
   assert.equal(commandAllowedInDomain('SCENE', 'cad2d'), false);
   assert.equal(commandAllowedInDomain('SCENE', 'bim'), false);
   assert.deepEqual(commandOwnerDomains('scene rename demo'), ['concept', 'mechanical']);
+  for (const command of ['SHADOWS', 'FOG']) {
+    assert.deepEqual(commandOwnerDomains(command), ['concept', 'mechanical'], command);
+    assert.equal(commandAllowedInDomain(command, 'concept'), true, command);
+    assert.equal(commandAllowedInDomain(command, 'mechanical'), true, command);
+    assert.equal(commandAllowedInDomain(command, 'cad2d'), false, `${command} must not run in cad2d`);
+    assert.equal(commandAllowedInDomain(command, 'bim'), false, `${command} must not run in bim`);
+  }
+  assert.deepEqual(commandOwnerDomains('shadows sun 90 45'), ['concept', 'mechanical']);
+  assert.deepEqual(commandOwnerDomains('fog range 100 1000'), ['concept', 'mechanical']);
 });
 
 test('both catalogs carry the DisplayManager label and the reused page labels', async () => {
@@ -278,7 +317,12 @@ test('both catalogs carry the DisplayManager label and the reused page labels', 
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(zh['mechanical.manager.display'], '显示管理器');
   assert.equal(en['mechanical.manager.display'], 'DisplayManager');
-  for (const key of ['mechanical.manager.appearance', 'concept.panel.scenes']) {
+  for (const key of [
+    'mechanical.manager.appearance',
+    'concept.panel.scenes',
+    'concept.panel.shadows',
+    'concept.panel.fog',
+  ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
   }
@@ -314,9 +358,11 @@ test('the DisplayManager stylesheet stays mechanical-scoped and self-contained',
     '.sw-display-manager__tab:focus-visible',
     '.sw-display-manager__panel',
     '.sw-display-manager__appearance',
+    '.sw-display-manager__display',
     '.concept-tray__body',
     '.concept-scenespanel',
     '.concept-materialsPanel',
+    '.concept-displaypanels',
   ]) {
     assert.ok(stripped.includes(token), `${token} is styled`);
   }

@@ -14,7 +14,9 @@
 // profiles replace a selected component instance with a named block definition;
 // `SCENE` appears in both concept and mechanical because the concept Scenes
 // panel and the mechanical DisplayManager's Scenes page both dispatch the same
-// real scene commands; each overlap is one command, not a copy.
+// real scene commands; `SHADOWS` and `FOG` appear in both concept and mechanical
+// because the mechanical DisplayManager reuses the concept Shadows/Fog panels
+// and their real commands. Each overlap is one command, not a copy.
 //
 // This is the frontend's admission table (the user-directed scope for now); the
 // host still accepts the names it always accepted. The one funnel
@@ -84,6 +86,9 @@ const MECHANICAL_COMMANDS = set([
   // The DisplayManager's Scenes page reuses the concept scene panel and its
   // real `SCENE SAVE/RESTORE/LIST/...` commands; concept keeps its ownership.
   'SCENE',
+  // The DisplayManager's Shadows/Fog pages reuse the concept display bodies and
+  // their real `SHADOWS ...` / `FOG ...` commands; concept keeps ownership.
+  'SHADOWS', 'FOG',
   'EXTRUDECUT', 'SHELLBOX', 'DRAFTCHECK', 'INTERFERENCECHECK', 'SECTIONPROPS',
   'SLOT',
   'MAKEDRAWING', 'NEWSHEET',
