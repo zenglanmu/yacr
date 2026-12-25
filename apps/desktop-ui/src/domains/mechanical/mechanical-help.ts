@@ -24,12 +24,13 @@ interface MechanicalHelpEntryBase {
   readonly icon: IconName;
   /**
    * Catalog key for the item's own limit. The first source row's non-empty
-   * `RibbonItem.hintKey` wins; otherwise a `draw.kind.*` labelKey yields the
-   * real catalog naming candidate `labelKey + '.hint'`. A candidate may still
-   * be absent from the catalog, so visibility is resolved by
-   * `mechanicalHelpHintText`, which hides a key the catalog does not carry.
-   * The Help Center never invents an entry, adds a catalog key, or backfills a
-   * hint from a later duplicate.
+   * `RibbonItem.hintKey` wins; otherwise any labelKey yields the real catalog
+   * naming candidate `labelKey + '.hint'` (a label that already ends in
+   * `.hint` is kept as-is). A candidate may still be absent from the catalog:
+   * visibility is decided by catalog existence, which `mechanicalHelpHintText`
+   * applies in the caller by hiding a key the catalog does not carry. The Help
+   * Center never invents an entry, adds a catalog key, or backfills a hint
+   * from a later duplicate.
    */
   readonly hintKey: string | null;
   /** The source tab/menu labelKey of the first occurrence. */
@@ -243,15 +244,18 @@ export function filterMechanicalHelpEntries(
 /**
  * The hint catalog key for one source row.
  *
- * An explicit `hintKey` wins; otherwise `draw.kind.*` labels follow the real
- * catalog's `labelKey + '.hint'` naming rule. Other labels have no hint key.
+ * An explicit `hintKey` wins; otherwise every label follows the real catalog's
+ * `labelKey + '.hint'` naming rule, keeping a label that already ends in
+ * `.hint` instead of appending another suffix. The candidate is only a key
+ * guess: the caller's `mechanicalHelpHintText` hides it when the catalog does
+ * not actually carry that key.
  */
 export function mechanicalHelpHintKey(
   item: { readonly labelKey: string; readonly hintKey?: string },
 ): string | null {
   const own = typeof item.hintKey === 'string' ? item.hintKey.trim() : '';
   if (own.length > 0) return own;
-  return item.labelKey.startsWith('draw.kind.') ? `${item.labelKey}.hint` : null;
+  return item.labelKey.endsWith('.hint') ? item.labelKey : `${item.labelKey}.hint`;
 }
 
 /**

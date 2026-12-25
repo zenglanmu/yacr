@@ -5,7 +5,8 @@
 // pinned, and the window itself is source-checked because this suite runs plain
 // Node with no DOM. Run goes through the shared shell (`runCommand` behind
 // `canCommand`, `runAction` for chrome-local actions) and closes the window.
-// Round 25 adds the `draw.kind.*` hintKey naming fallback and hides a fallback
+// Round 25 added the `draw.kind.*` hintKey naming fallback; round 26 extends
+// the same `labelKey + '.hint'` candidate to every row while still hiding a
 // candidate the real catalog does not carry.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,7 +101,7 @@ function expectedEntries() {
             labelKey: item.labelKey,
             icon: item.icon,
             hintKey: explicitHint ?? (
-              item.labelKey.startsWith('draw.kind.') ? `${item.labelKey}.hint` : null
+              item.labelKey.endsWith('.hint') ? item.labelKey : `${item.labelKey}.hint`
             ),
             explicitHint: explicitHint !== null,
             kind,
@@ -209,9 +210,17 @@ test('help entries are exactly the real deduplicated command and action rows', (
   const standardView = mechanicalHelpEntryFor('command', 'DRAWVIEW STANDARD');
   assert.ok(standardView, 'the standard three-view command is a real row');
   assert.equal(standardView.hintKey, 'mechanical.item.standard_3_view.hint');
+  const filletEdge = mechanicalHelpEntryFor('command', 'FILLETEDGE');
+  assert.ok(filletEdge, 'FILLETEDGE is a real row');
+  assert.equal(filletEdge.labelKey, 'mechanical.item.filletedge');
+  assert.equal(
+    filletEdge.hintKey,
+    'draw.kind.filletedge.hint',
+    'an existing source hintKey wins over its own labelKey + .hint candidate',
+  );
   assert.ok(
-    MECHANICAL_HELP_ENTRIES.some(entry => entry.hintKey !== null),
-    'at least one real row carries its existing hint',
+    MECHANICAL_HELP_ENTRIES.every(entry => entry.hintKey !== null),
+    'every real row carries an explicit hint key or a naming candidate',
   );
 
   const about = mechanicalHelpEntryFor('action', 'about');
@@ -220,7 +229,11 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(about.kind === 'action' ? about.action : '', 'about');
   assert.equal(about.labelKey, 'file.about');
   assert.equal(about.icon, 'app');
-  assert.equal(about.hintKey, null, 'an action row without hintKey yields null');
+  assert.equal(
+    about.hintKey,
+    'file.about.hint',
+    'an action row without a source hintKey still gets the naming candidate',
+  );
   assert.equal(about.category, 'ribbon.file', 'first occurrence is the shared File panel row');
 
   const helpCenter = mechanicalHelpEntryFor('action', SHELL_ACTIONS.helpCenter);
@@ -229,7 +242,11 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(helpCenter.kind === 'action' ? helpCenter.action : '', 'helpCenter');
   assert.equal(helpCenter.labelKey, 'mechanical.menu.help_center');
   assert.equal(helpCenter.icon, 'info');
-  assert.equal(helpCenter.hintKey, null, 'the Help Center action has no invented hint');
+  assert.equal(
+    helpCenter.hintKey,
+    'mechanical.menu.help_center.hint',
+    'the Help Center action gets a naming candidate, not invented text',
+  );
   assert.equal(helpCenter.category, 'mechanical.menu.help');
 
   const helpSearch = mechanicalHelpEntryFor('action', SHELL_ACTIONS.conceptSearch);
@@ -238,6 +255,7 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(helpSearch.kind === 'action' ? helpSearch.action : '', 'conceptSearch');
   assert.equal(helpSearch.labelKey, 'infocenter.search_label');
   assert.equal(helpSearch.icon, 'search');
+  assert.equal(helpSearch.hintKey, 'infocenter.search_label.hint');
   assert.equal(helpSearch.category, 'mechanical.menu.help');
 
   assert.equal(
@@ -258,7 +276,7 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(mechanicalHelpEntryFor('action', null), null);
 });
 
-test('hint keys prefer the source row, fall back for draw.kind labels and hide missing keys', async () => {
+test('hint keys prefer the source row, fall back for every label and hide missing keys', async () => {
   assert.equal(mechanicalHelpHintKey({ labelKey: 'draw.kind.sample' }), 'draw.kind.sample.hint');
   assert.equal(
     mechanicalHelpHintKey({ labelKey: 'draw.kind.sample', hintKey: 'mechanical.item.sample.hint' }),
@@ -270,8 +288,22 @@ test('hint keys prefer the source row, fall back for draw.kind labels and hide m
     'draw.kind.sample.hint',
     'a blank source hintKey falls back',
   );
-  assert.equal(mechanicalHelpHintKey({ labelKey: 'mechanical.item.sample' }), null);
-  assert.equal(mechanicalHelpHintKey({ labelKey: 'file.about' }), null);
+  assert.equal(
+    mechanicalHelpHintKey({ labelKey: 'mechanical.item.sample' }),
+    'mechanical.item.sample.hint',
+    'non-draw.kind labels use the same naming candidate',
+  );
+  assert.equal(mechanicalHelpHintKey({ labelKey: 'file.about' }), 'file.about.hint');
+  assert.equal(
+    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample.hint' }),
+    'draw.kind.sample.hint',
+    'a label that already ends in .hint is not suffixed twice',
+  );
+  assert.equal(
+    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample.hint', hintKey: 'mechanical.item.sample.hint' }),
+    'mechanical.item.sample.hint',
+    'an explicit hintKey still wins on a .hint label',
+  );
 
   const { en, zh } = await catalogs();
   const tEn = localizer(en);
@@ -301,10 +333,16 @@ test('hint keys prefer the source row, fall back for draw.kind labels and hide m
   assert.equal(extrude.hintKey, 'draw.kind.extrude.hint');
   assert.equal(mechanicalHelpHintText(tEn, extrude), en['draw.kind.extrude.hint']);
 
-  const noHint = mechanicalHelpEntryFor('action', 'about');
-  assert.ok(noHint);
-  assert.equal(noHint.hintKey, null);
-  assert.equal(mechanicalHelpHintText(tEn, noHint), null);
+  const missingCandidate = mechanicalHelpEntryFor('action', 'about');
+  assert.ok(missingCandidate);
+  assert.equal(missingCandidate.hintKey, 'file.about.hint');
+  assert.equal(en['file.about.hint'], undefined, 'the About row has no hint text in the catalog');
+  assert.equal(
+    mechanicalHelpHintText(tEn, missingCandidate),
+    null,
+    'a missing naming candidate is hidden rather than shown raw',
+  );
+  assert.equal(mechanicalHelpHintText(tZh, missingCandidate), null);
 });
 
 test('the real catalog backs more hint rows through the naming fallback', async () => {
@@ -316,12 +354,17 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
   assert.equal(explicit.length, 33, '33 first rows carry their own hintKey');
-  assert.equal(candidates.length, 38, '38 draw.kind rows yield a naming candidate');
-  assert.equal(backed.length, 6, 'the catalog actually carries six of those candidates');
+  assert.equal(candidates.length, 118, '118 first rows without a hintKey yield a naming candidate');
+  assert.equal(backed.length, 8, 'the catalog actually carries eight of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    39,
-    'the visible hint rows grow from 33 explicit hints to 39 (33 + 6 fallback)',
+    41,
+    'the visible hint rows grow from 33 explicit hints to 41 (33 + 8 fallback)',
+  );
+  assert.equal(
+    source.filter(entry => entry.labelKey.endsWith('.hint')).length,
+    0,
+    'no real row label ends in .hint; the no-double-suffix guard is defensive',
   );
   const visibleEn = MECHANICAL_HELP_ENTRIES
     .filter(entry => mechanicalHelpHintText(tEn, entry) !== null)
@@ -330,15 +373,47 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     .filter(entry => mechanicalHelpHintText(tZh, entry) !== null)
     .map(entry => `${entry.kind}:${entry.kind === 'command' ? entry.command : entry.action}`);
   assert.deepEqual(visibleZh, visibleEn, 'both locales hide the same missing candidates');
+  assert.deepEqual(visibleEn, [
+    'command:EXTRUDE', 'command:REVOLVE', 'command:SWEEP', 'command:LOFT', 'command:THICKEN',
+    'command:BOX', 'command:CONE', 'command:CYLINDER', 'command:SPHERE', 'command:TORUS',
+    'command:WEDGE', 'command:PYRAMID', 'command:SUBTRACT', 'command:UNION',
+    'command:INTERSECT', 'command:PRESSPULL', 'command:EXTRUDECUT', 'command:CHAMFEREDGE',
+    'command:SHELLBOX', 'command:FILLETEDGE', 'command:DATUMPLANE', 'command:DATUMAXIS',
+    'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',
+    'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD', 'command:VPORTS',
+    'command:QLEADER', 'command:DRAWSMARTDIM', 'command:DRAWMODELITEMS', 'command:WELDSYMBOL',
+    'command:MASSPROP', 'command:SECTIONPROPS', 'command:MEASUREGEOM', 'command:DRAFTCHECK',
+    'command:VIEWBACK', 'command:DIMSTYLE', 'command:STATUS', 'command:RECOVER',
+    'command:DWGPROPS',
+  ], 'the exact visible hint rows under the real catalog');
+  assert.deepEqual(
+    backed.map(entry => entry.hintKey),
+    [
+      'draw.kind.xline.hint', 'draw.kind.mirror3d.hint', 'draw.kind.qleader.hint',
+      'measure.kind.measuregeom.hint', 'toolbar.zoom_previous.hint', 'draw.kind.dimstyle.hint',
+      'draw.kind.status.hint', 'draw.kind.recover.hint',
+    ],
+    'only these naming candidates are backed by the real catalog',
+  );
   assert.ok(visibleEn.includes('command:XLINE'),
     'a formerly hintless draw.kind command gains its real hint');
+  assert.ok(visibleEn.includes('command:MEASUREGEOM'),
+    'MEASUREGEOM gains its real measure.kind.measuregeom hint');
+  assert.ok(visibleEn.includes('command:VIEWBACK'),
+    'VIEWBACK gains the real toolbar.zoom_previous hint');
+  // The two new candidates outside draw.kind are genuine hint sentences for
+  // those rows (MEASUREGEOM options and the previous-view limit), not another
+  // item's label or a label collision: `measure.kind.measuregeom.hint` and
+  // `toolbar.zoom_previous.hint` are the real catalog hints for these labels.
+  assert.match(en['measure.kind.measuregeom.hint'], /DISTANCE \/ ANGLE \/ AREA \/ POLYLINE/);
+  assert.match(en['toolbar.zoom_previous.hint'], /last recorded view/);
   assert.equal(visibleEn.includes('command:LINE'), false, 'a missing candidate stays hidden');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
     ).length,
-    32,
-    '32 draw.kind candidates are absent from the catalog and stay hidden',
+    110,
+    '110 naming candidates are absent from the catalog and stay hidden',
   );
   assert.equal(MECHANICAL_HELP_ENTRIES.length, 151, 'the fallback adds no row');
 
@@ -346,6 +421,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     const text = mechanicalHelpHintText(tEn, entry);
     if (text !== null) {
       assert.notEqual(text, entry.hintKey, 'a visible hint is never the raw catalog key');
+      assert.notEqual(text, en[entry.labelKey], 'a hint sentence is not the label text again');
       assert.ok(text.trim().length > 0, `${entry.hintKey} is non-empty`);
     } else if (entry.hintKey !== null) {
       assert.equal(tEn(entry.hintKey), entry.hintKey, `${entry.hintKey} is genuinely absent`);
