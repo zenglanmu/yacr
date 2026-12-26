@@ -1,10 +1,12 @@
-// The mechanical Weldment tray panel (round 103; profile list read in round 106).
+// The mechanical Weldment tray panel (round 103; profile list read in round 106;
+// CSV cut-list export entry in round 107).
 //
-// Six already-typed host command families share one chrome-local tray panel:
+// Seven already-typed host command families share one chrome-local tray panel:
 // `STRUCTURALMEMBER <size>`, `ENDCAP <thickness>`, `GUSSET <height> <thickness>`,
-// `WELDBEAD <leg> <length>`, `ENDTRIM <angle>` and
-// `WELDPROFILE ADD|RENAME|DELETE`. The pure builders stay in `weldment.ts`; the
-// panel owns the fields and sends the line on the one `cad_command` funnel.
+// `WELDBEAD <leg> <length>`, `ENDTRIM <angle>`,
+// `WELDPROFILE ADD|RENAME|DELETE` and the read-only `WELDCUTLISTEXPORT
+// <path.csv>` export. The pure builders stay in `weldment.ts`; the panel owns
+// the fields and sends the line on the one `cad_command` funnel.
 // The host validates the document, the current selection and the numeric
 // ranges, and its refusal is shown verbatim. The profile section lists the
 // document's real catalog read from `cad_status.weldProfiles[]` (the round-106
@@ -23,6 +25,7 @@ import {
   gussetCommand,
   structuralMemberCommand,
   weldBeadCommand,
+  weldCutListExportCommand,
   weldProfileAddCommand,
   weldProfileDeleteCommand,
   weldProfileRenameCommand,
@@ -176,6 +179,24 @@ test('weld-profile rename and delete use the same single-token name rule', () =>
   assert.equal(weldProfileDeleteCommand('  T40x4  '), 'WELDPROFILE DELETE T40x4');
   for (const name of ['', ' ', 'bad name', 'bad\nname', 'bad\u0000name', 'é', 'A/B', 'A'.repeat(33)]) {
     assert.equal(weldProfileDeleteCommand(name), null, JSON.stringify(name));
+  }
+});
+
+test('weldCutListExportCommand keeps the typed path and mirrors the host .csv grammar', () => {
+  assert.equal(
+    weldCutListExportCommand('/tmp/Cut List.csv'),
+    'WELDCUTLISTEXPORT /tmp/Cut List.csv',
+  );
+  assert.equal(
+    weldCutListExportCommand('  C:\\Work\\Plan.CSV  '),
+    'WELDCUTLISTEXPORT C:\\Work\\Plan.CSV',
+  );
+  assert.equal(weldCutListExportCommand('cut.csv'), 'WELDCUTLISTEXPORT cut.csv');
+  for (const bad of [
+    '', '   ', 'cut.txt', 'cut', '.csv.bak', 'cut.csv.bak',
+    'a\nb.csv', 'a\u0000.csv', 'a.csv\u0007',
+  ]) {
+    assert.equal(weldCutListExportCommand(bad), null, JSON.stringify(bad));
   }
 });
 
@@ -338,6 +359,7 @@ test('the panel builds every line through the weldment helpers on one cad_comman
     'weldProfileAddCommand(profileName, profileKind, profileFirst, profileSecond)',
     'weldProfileRenameCommand(renameFrom, renameTo)',
     'weldProfileDeleteCommand(deleteName)',
+    'weldCutListExportCommand(exportPath)',
   ]) {
     assert.ok(source.includes(builderCall), `missing ${builderCall}`);
   }
@@ -348,6 +370,7 @@ test('the panel builds every line through the weldment helpers on one cad_comman
   ] as const) {
     assert.ok(source.includes(`run(${commandVar}, weldmentPanelInvalidKey('${field}'))`));
   }
+  assert.ok(source.includes("run(cutExport, 'weldment.panel.cutexport.invalid')"));
   assert.equal((source.match(/weldmentPanelInvalidKey\('profileName'\)/g) ?? []).length, 2);
 
   assert.ok(source.includes("const run = async (command: string | null, invalidKey = 'weldment.panel.invalid') => {"));
@@ -368,6 +391,7 @@ test('the panel builds every line through the weldment helpers on one cad_comman
     ['profileFirst', 'setProfileFirst'], ['profileSecond', 'setProfileSecond'],
     ['renameFrom', 'setRenameFrom'], ['renameTo', 'setRenameTo'],
     ['deleteName', 'setDeleteName'],
+    ['exportPath', 'setExportPath'],
   ]) {
     assert.ok(
       source.includes(`const [${state}, ${setter}] = useState('');`),
@@ -376,13 +400,13 @@ test('the panel builds every line through the weldment helpers on one cad_comman
   }
   assert.ok(source.includes("const [profileKind, setProfileKind] = useState<WeldProfileKind>('RECT');"));
   assert.ok(source.includes('const locked = !hasDocument || busy;'));
-  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 6, 'six disabled sections');
+  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 7, 'seven disabled sections');
   assert.match(source, /role="status">\{t\('weldment\.panel\.no_document'\)\}/);
 });
 
 test('the panel sections carry selection hints and switch the profile-size labels by kind', async () => {
   const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
-  for (const section of ['member', 'endcap', 'gusset', 'weld', 'trim', 'profile']) {
+  for (const section of ['member', 'endcap', 'gusset', 'weld', 'trim', 'profile', 'cutexport']) {
     assert.ok(source.includes(`<legend>{t('weldment.panel.${section}.heading')}</legend>`));
     assert.ok(source.includes(`{t('weldment.panel.${section}.hint')}`));
   }
@@ -403,6 +427,41 @@ test('the panel sections carry selection hints and switch the profile-size label
   ]) {
     assert.ok(source.includes(`{t('${key}')}`), key);
   }
+});
+
+test('the cut-list export section validates the path locally before the one command funnel', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(source.includes('const cutExport = weldCutListExportCommand(exportPath);'));
+  assert.ok(source.includes("const [exportPath, setExportPath] = useState('');"));
+  assert.ok(source.includes('<span>{t(\'weldment.panel.cutexport.path\')}</span>'));
+  assert.ok(source.includes("placeholder={t('weldment.panel.cutexport.placeholder')}"));
+  assert.ok(source.includes("aria-label={t('weldment.panel.cutexport.path')}"));
+  assert.ok(source.includes("{t('weldment.panel.cutexport.apply')}"));
+  assert.ok(source.includes("onClick={() => void run(cutExport, 'weldment.panel.cutexport.invalid')}"));
+  assert.ok(source.includes("run(cutExport, 'weldment.panel.cutexport.invalid')"));
+  const computedAt = source.indexOf('const cutExport = weldCutListExportCommand(exportPath);');
+  const guardAt = source.indexOf('if (command === null)');
+  const invokeAt = source.indexOf("invoke('cad_command'");
+  assert.ok(
+    computedAt > 0 && guardAt > computedAt && invokeAt > guardAt,
+    'path validation runs locally before the single IPC funnel',
+  );
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'the export reuses the one cad_command IPC');
+  assert.doesNotMatch(
+    source,
+    /type="file"|showOpenFilePicker|showSaveFilePicker/,
+    'no file picker is opened; the destination is a typed line',
+  );
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|@tauri-apps/);
+  assert.equal(
+    (source.match(/disabled=\{locked\}/g) ?? []).length,
+    7,
+    'the export section follows the document lock',
+  );
+
+  const model = await readModule('domains/mechanical/weldment.ts');
+  assert.equal(model.includes('invoke('), false, 'the path builder stays pure');
+  assert.equal(/[\u4e00-\u9fff]/.test(model), false, 'no hard-coded CJK in the weldment helpers');
 });
 
 test('the panel lists the status profiles, keeps no local copy and fabricates no result', async () => {
@@ -458,7 +517,7 @@ test('the panel lists real profiles with an empty state and selects a row by pre
   assert.ok(listAt > 0 && addAt > listAt, 'the profile list precedes the add form');
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'selection adds no IPC funnel');
   assert.ok(source.includes('role="alert"'));
-  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 6, 'six disabled sections');
+  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 7, 'seven disabled sections');
 });
 
 test('the weldment panel copy is bilingual, complete and adds no Help Center hint text', async () => {
@@ -517,6 +576,18 @@ test('the weldment panel copy is bilingual, complete and adds no Help Center hin
   assert.equal(zh['weldment.panel.profile.summary.rect'], '{kind} {width}×{height}');
   assert.equal(en['weldment.panel.profile.summary.tube'], '{kind} {size}×{size}×{wall}');
   assert.equal(zh['weldment.panel.profile.summary.tube'], '{kind} {size}×{size}×{wall}');
+  assert.equal(en['weldment.panel.cutexport.heading'], 'Export cut list (CSV)');
+  assert.equal(zh['weldment.panel.cutexport.heading'], '导出切割清单（CSV）');
+  assert.equal(en['weldment.panel.cutexport.apply'], 'Export cut list');
+  assert.equal(zh['weldment.panel.cutexport.apply'], '导出切割清单');
+  assert.equal(en['weldment.panel.cutexport.path'], 'CSV destination');
+  assert.equal(zh['weldment.panel.cutexport.path'], 'CSV 目标路径');
+  assert.equal(en['weldment.panel.cutexport.placeholder'], '/tmp/cutlist.csv');
+  assert.equal(zh['weldment.panel.cutexport.placeholder'], '/tmp/cutlist.csv');
+  assert.match(en['weldment.panel.cutexport.invalid'], /ending in \.csv/);
+  assert.match(zh['weldment.panel.cutexport.invalid'], /以 \.csv 结尾/);
+  assert.match(en['weldment.panel.cutexport.hint'], /WELDCUTLISTEXPORT <path\.csv>/);
+  assert.match(zh['weldment.panel.cutexport.hint'], /WELDCUTLISTEXPORT <路径\.csv>/);
 });
 
 test('the weldment panel files and touched contracts stay under the 1000-line ceiling', async () => {

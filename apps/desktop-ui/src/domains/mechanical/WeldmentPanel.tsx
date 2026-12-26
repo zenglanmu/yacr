@@ -1,9 +1,11 @@
 // The mechanical Weldment tray panel.
 //
-// Six already-typed host command families share this panel:
+// Seven already-typed host command families share this panel:
 // `STRUCTURALMEMBER <size>`, `ENDCAP <thickness>`,
 // `GUSSET <height> <thickness>`, `WELDBEAD <leg> <length>`,
-// `ENDTRIM <angle>` and `WELDPROFILE ADD|RENAME|DELETE`. The panel only builds
+// `ENDTRIM <angle>`, `WELDPROFILE ADD|RENAME|DELETE` and the read-only
+// `WELDCUTLISTEXPORT <path.csv>` CSV export (the same cut-list rows the paper
+// `WELDCUTLIST` table prints). The panel only builds
 // each line through the pure builders in `weldment.ts` and dispatches it on the
 // one `cad_command` funnel; the host validates the document, the current
 // selection and the ranges, and its refusal is shown verbatim. The profile
@@ -20,6 +22,7 @@ import {
   gussetCommand,
   structuralMemberCommand,
   weldBeadCommand,
+  weldCutListExportCommand,
   weldProfileAddCommand,
   weldProfileDeleteCommand,
   weldProfileRenameCommand,
@@ -61,6 +64,7 @@ export function WeldmentPanel() {
   const [renameFrom, setRenameFrom] = useState('');
   const [renameTo, setRenameTo] = useState('');
   const [deleteName, setDeleteName] = useState('');
+  const [exportPath, setExportPath] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -72,6 +76,7 @@ export function WeldmentPanel() {
   const profileAdd = weldProfileAddCommand(profileName, profileKind, profileFirst, profileSecond);
   const profileRename = weldProfileRenameCommand(renameFrom, renameTo);
   const profileDelete = weldProfileDeleteCommand(deleteName);
+  const cutExport = weldCutListExportCommand(exportPath);
   const profileFirstLabel = profileKind === 'RECT'
     ? 'weldment.panel.profile.width'
     : 'weldment.panel.profile.side';
@@ -368,6 +373,28 @@ export function WeldmentPanel() {
             {t('weldment.panel.profile.delete')}
           </button>
         </div>
+      </fieldset>
+
+      <fieldset className="weldment-panel__section" disabled={locked}>
+        <legend>{t('weldment.panel.cutexport.heading')}</legend>
+        <p className="concept-panel__hint">{t('weldment.panel.cutexport.hint')}</p>
+        <label className="assembly-mates__field">
+          <span>{t('weldment.panel.cutexport.path')}</span>
+          <input
+            type="text"
+            value={exportPath}
+            placeholder={t('weldment.panel.cutexport.placeholder')}
+            aria-label={t('weldment.panel.cutexport.path')}
+            onChange={event => setExportPath(event.currentTarget.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          onClick={() => void run(cutExport, 'weldment.panel.cutexport.invalid')}
+        >
+          {t('weldment.panel.cutexport.apply')}
+        </button>
       </fieldset>
 
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}

@@ -190,3 +190,11 @@ export function endTrimCommand(angle: string | number): string | null {
 // `WELDSYMBOL <kind> <length> <angle>` is shared with the Drawing Symbols
 // panel; the single builder and kind list live in the drawing symbol helpers.
 export { weldSymbolCommand } from '../drawing/symbols.ts';
+
+// `WELDCUTLISTEXPORT <path.csv>` is shared with the Drawing Tables panel; the
+// single path grammar and builder live in the drawing table helpers. The
+// mechanical Weldment panel reuses them instead of duplicating the `.csv` rule.
+export {
+  weldCutListExportCommand,
+  weldCutListExportPathValid,
+} from '../drawing/tables.ts';
