@@ -5,7 +5,7 @@
 // `MATE PARALLEL`, `MATE PERPENDICULAR`, `MATE DISTANCE <v>`, `MATE ANGLE
 // <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`, `MATE SYMMETRIC`).
 // The host owns the authoritative refusal — selection arity, geometry
-// compatibility, face/edge lock, cylindrical-face-only concentric,
+// compatibility, face/edge lock, cylindrical-or-conical-face concentric,
 // cylinder/plane-only tangent, face/plane-only symmetric — so
 // this module only names the real commands and never grows a row for a kind
 // the backend cannot execute.

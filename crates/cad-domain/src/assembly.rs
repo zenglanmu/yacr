@@ -38,19 +38,22 @@ pub enum MateKind {
     /// world Z in `(-180, 180]`). Whole components only: a face/edge
     /// lock-rotation is refused by name (`assembly.mate.lockrotation_origin_only`).
     LockRotation,
-    /// Aligns the axes of two cylindrical B-rep faces: the second axis is made
-    /// collinear with the first (direction same, or reversed when the row is
-    /// flipped) while sliding along the axis stays free. Carries no scalar and
-    /// needs two `brep:face:` sub-elements; component-origin or planar/edge
-    /// references are refused by name (`assembly.mate.concentric_reference`).
+    /// Aligns the axes of two cylindrical or conical B-rep faces: the second
+    /// axis is made collinear with the first (direction same, or reversed when
+    /// the row is flipped) while sliding along the axis stays free. Carries no
+    /// scalar and needs two `brep:face:` sub-elements; component-origin or
+    /// planar/edge references are refused by name
+    /// (`assembly.mate.concentric_reference`).
     Concentric,
-    /// Makes a cylindrical B-rep face tangent to a planar B-rep face: the
-    /// cylinder axis is rotated parallel to the plane and moved until the axis
-    /// sits one radius from the plane on the side it was on, while sliding in
-    /// the plane and along the axis stays free. Carries no scalar and needs a
-    /// cylindrical face plus a planar face in either order; component-origin,
-    /// edge, axis/axis and planar/planar references are refused by name
-    /// (`assembly.mate.tangent_reference`).
+    /// Makes a cylindrical B-rep face tangent to a planar face (either order)
+    /// or one cylindrical face externally tangent to another: the cylinder
+    /// axis is rotated parallel to the plane or the other axis and moved until
+    /// the axis sits one radius from the plane (or the axes sit `r1 + r2`
+    /// apart) on the side it was on, while sliding in the plane and along the
+    /// axis stays free. Carries no scalar and needs cylindrical face
+    /// references (a cone carries no radius and is refused); component-origin,
+    /// edge, planar/planar, conical and cone/plane references are refused by
+    /// name (`assembly.mate.tangent_reference`).
     Tangent,
     /// Mirrors two planar B-rep faces across a third planar B-rep face: the
     /// moved second face's plane is rotated and translated onto the mirror of

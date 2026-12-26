@@ -1,6 +1,7 @@
 //! Tangent mate placement delta for a cylindrical B-rep face and a planar
 //! B-rep face in either selection order, or for two cylindrical B-rep faces
-//! (external tangency).
+//! (external tangency). A conical face's axis carries no radius and is refused
+//! (`None`), like every other non-cylindrical reference.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -85,7 +86,7 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
         ) => {
             let normal = normalized(plane_normal)?;
             let direction = normalized(axis_direction)?;
-            let radius = radius.abs();
+            let radius = radius?.abs();
             let target = projected_perpendicular(direction, normal)?;
             let rotation = rotation_between(direction, target)?;
             let rotated = rotated_about(axis_anchor, &rotation);
@@ -107,7 +108,7 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
         ) => {
             let normal = normalized(plane_normal)?;
             let direction = normalized(axis_direction)?;
-            let radius = radius.abs();
+            let radius = radius?.abs();
             let target = projected_perpendicular(normal, direction)?;
             let rotation = rotation_between(normal, target)?;
             let rotated = rotated_about(plane_anchor, &rotation);
@@ -131,6 +132,8 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 radius: second_radius,
             },
         ) => {
+            let first_radius = first_radius?;
+            let second_radius = second_radius?;
             let first_direction = normalized(first_direction)?;
             let rotation = rotation_between(second_direction, first_direction)?;
             // Rotating about the second anchor keeps it fixed, so the
@@ -205,7 +208,7 @@ mod tests {
         MateRef::Axis {
             anchor,
             direction,
-            radius: 3.0,
+            radius: Some(3.0),
         }
     }
 
@@ -213,7 +216,16 @@ mod tests {
         MateRef::Axis {
             anchor,
             direction,
-            radius,
+            radius: Some(radius),
+        }
+    }
+
+    /// A conical face's axis: same axis information, but no single radius.
+    fn cone_axis(anchor: Point3, direction: Point3) -> MateRef {
+        MateRef::Axis {
+            anchor,
+            direction,
+            radius: None,
         }
     }
 
@@ -351,6 +363,7 @@ mod tests {
             direction: x,
         };
         let axis_ref = axis(p(0.0, 0.0, 0.0), x);
+        let cone_ref = cone_axis(p(0.0, 0.0, 0.0), x);
         assert!(tangent_delta(face_ref, face_ref, false).is_none());
         assert!(tangent_delta(edge_ref, edge_ref, false).is_none());
         assert!(tangent_delta(face_ref, edge_ref, false).is_none());
@@ -358,6 +371,13 @@ mod tests {
         assert!(tangent_delta(axis_ref, axis_ref, true).is_none());
         assert!(tangent_delta(edge_ref, axis_ref, false).is_none());
         assert!(tangent_delta(axis_ref, edge_ref, false).is_none());
+        // A cone has no radius, so tangent never accepts it: cone/plane,
+        // plane/cone, cone/cone and cone/cylinder (either order) are all None.
+        assert!(tangent_delta(face_ref, cone_ref, false).is_none());
+        assert!(tangent_delta(cone_ref, face_ref, false).is_none());
+        assert!(tangent_delta(cone_ref, cone_ref, false).is_none());
+        assert!(tangent_delta(axis_ref, cone_ref, false).is_none());
+        assert!(tangent_delta(cone_ref, axis_ref, false).is_none());
         assert_eq!(MateKind::Tangent.token(), "tangent");
     }
 }

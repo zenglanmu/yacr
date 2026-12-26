@@ -187,13 +187,14 @@ pub(crate) enum MateRef {
         anchor: Point3,
         direction: Point3,
     },
-    /// A cylindrical B-rep face's axis: a point on the axis, its unit
-    /// direction, and the world radius (already scaled by the B-rep
-    /// placement). Concentric and tangent mates accept this reference shape.
+    /// A cylindrical or conical B-rep face's axis: a point on the axis and its
+    /// unit direction. `radius` is `Some(r)` (the world radius, scaled by the
+    /// B-rep placement) for a cylinder and `None` for a cone. Concentric
+    /// accepts both; Tangent accepts only cylinders.
     Axis {
         anchor: Point3,
         direction: Point3,
-        radius: f64,
+        radius: Option<f64>,
     },
 }
 pub(crate) fn normalized(vector: Point3) -> Option<Point3> {
@@ -362,7 +363,14 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             } => Some(MateRef::Axis {
                 anchor: placement.apply(*origin),
                 direction: normalized(placement.apply_direction(*axis))?,
-                radius: (*radius).abs() * placement.scale.abs(),
+                radius: Some((*radius).abs() * placement.scale.abs()),
+            }),
+            // A conical face contributes only its axis (the reference-section
+            // origin and unit direction); a cone has no single radius.
+            BrepSurface::Cone { origin, axis, .. } => Some(MateRef::Axis {
+                anchor: placement.apply(*origin),
+                direction: normalized(placement.apply_direction(*axis))?,
+                radius: None,
             }),
             _ => None,
         }
@@ -663,7 +671,7 @@ mod tests {
         MateRef::Axis {
             anchor,
             direction,
-            radius: 3.0,
+            radius: Some(3.0),
         }
     }
 

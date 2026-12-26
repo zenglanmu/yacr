@@ -188,8 +188,8 @@ pub(crate) const FORMAT_MINOR_LAYER_SETTINGS: u32 = 76;
 /// signed relative angle). Rows without either keep their lower minor.
 pub(crate) const FORMAT_MINOR_MATE_ALIGNMENT: u32 = 77;
 /// A mate row in `tables/mates.json` uses the minor-78 `concentric` mate kind
-/// (two cylindrical face references whose axes are aligned). Rows of every
-/// other kind keep their lower minor.
+/// (two cylindrical or conical face references whose axes are aligned). Rows
+/// of every other kind keep their lower minor.
 pub(crate) const FORMAT_MINOR_CONCENTRIC_MATE: u32 = 78;
 /// A mate row in `tables/mates.json` uses the minor-79 `tangent` mate kind
 /// (one cylindrical face and one planar face in a tangent relation). Rows of

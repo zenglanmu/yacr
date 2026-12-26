@@ -346,9 +346,9 @@ pub const FORMAT_WRITE: u32 = 2;
 /// `lock_rotation` kind (and the read gate refuses a lower-minor archive that
 /// carries either) instead of silently dropping the stored alignment.
 ///
-/// `78` adds the `concentric` mate kind (two cylindrical B-rep faces whose axes
-/// are aligned; axial sliding stays free and `flipped` reverses the axis
-/// direction). The tier is raised only when a mates row actually has the
+/// `78` adds the `concentric` mate kind (two cylindrical or conical B-rep faces
+/// whose axes are aligned; axial sliding stays free and `flipped` reverses the
+/// axis direction). The tier is raised only when a mates row actually has the
 /// `concentric` kind; flipped/lock-rotation rows keep minor 77 and ordinary
 /// rows keep minor 37. A pre-78 reader refuses the unknown kind (and the read
 /// gate refuses a lower-minor archive that carries it) instead of silently

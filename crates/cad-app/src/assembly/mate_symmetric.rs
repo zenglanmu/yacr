@@ -202,7 +202,7 @@ mod tests {
         let axis_ref = MateRef::Axis {
             anchor: p(0.0, 0.0, 0.0),
             direction: x,
-            radius: 3.0,
+            radius: Some(3.0),
         };
         assert!(symmetric_delta(face_ref, face_ref, plane, true).is_none());
         assert!(symmetric_delta(edge_ref, face_ref, plane, false).is_none());
