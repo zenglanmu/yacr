@@ -19,8 +19,10 @@ import {
   addCommandToCustomTab,
   builtInAdditionsFor,
   builtInAdditionsTotal,
+  canMoveBuiltInCommand,
   createCustomTab,
   emptyCustomTabs,
+  moveBuiltInCommandInTab,
   removeCommandFromBuiltInTab,
   withBuiltInAdditions,
 } from '../src/domains/ui/custom-tabs.ts';
@@ -214,6 +216,113 @@ test('removeCommandFromBuiltInTab removes one token, drops an emptied key and le
   assert.equal(removeCommandFromBuiltInTab(emptyCustomTabs(), 'mechanical.sketch', 'LINE'), null);
 });
 
+test('moveBuiltInCommandInTab reorders one built-in tab immutably and refuses bad indices', () => {
+  let state = createCustomTab(emptyCustomTabs(), 'Tools');
+  state = addCommandToCustomTab(state, 'custom-1', 'LINE');
+  state = addCommandToBuiltInTab(state, 'mechanical.sketch', 'LINE');
+  state = addCommandToBuiltInTab(state, 'mechanical.sketch', 'CIRCLE');
+  state = addCommandToBuiltInTab(state, 'mechanical.sketch', 'ARC');
+  state = addCommandToBuiltInTab(state, 'mechanical.assembly', 'MATE');
+  state = addCommandToBuiltInTab(state, 'mechanical.sketch', 'NOT_IN_CATALOG');
+  assert.ok(state);
+  const beforeTabs = state.tabs;
+  const beforeAssembly = state.additions['mechanical.assembly'];
+  assert.deepEqual(
+    builtInAdditionsFor(state, 'mechanical.sketch'),
+    ['LINE', 'CIRCLE', 'ARC', 'NOT_IN_CATALOG'],
+  );
+
+  const up = moveBuiltInCommandInTab(state, 'mechanical.sketch', 1, 0);
+  assert.ok(up);
+  assert.deepEqual(
+    builtInAdditionsFor(up, 'mechanical.sketch'),
+    ['CIRCLE', 'LINE', 'ARC', 'NOT_IN_CATALOG'],
+    'moving up swaps into index 0',
+  );
+  assert.deepEqual(
+    builtInAdditionsFor(state, 'mechanical.sketch'),
+    ['LINE', 'CIRCLE', 'ARC', 'NOT_IN_CATALOG'],
+    'the input state is untouched',
+  );
+  assert.equal(Object.isFrozen(up), true);
+  assert.equal(Object.isFrozen(up.additions), true);
+  assert.equal(Object.isFrozen(up.additions['mechanical.sketch']), true);
+  assert.deepEqual(up.tabs, beforeTabs, 'custom tabs and their commands are untouched');
+  assert.deepEqual(up.additions['mechanical.assembly'], beforeAssembly, 'other built-in tabs are untouched');
+  assert.equal(builtInAdditionsTotal(up), 5, 'the total count is unchanged');
+
+  const down = moveBuiltInCommandInTab(state, 'mechanical.sketch', 0, 1);
+  assert.ok(down);
+  assert.deepEqual(
+    builtInAdditionsFor(down, 'mechanical.sketch'),
+    ['CIRCLE', 'LINE', 'ARC', 'NOT_IN_CATALOG'],
+    'moving down swaps into index 1',
+  );
+
+  const lastUp = moveBuiltInCommandInTab(state, 'mechanical.sketch', 2, 0);
+  assert.ok(lastUp);
+  assert.deepEqual(
+    builtInAdditionsFor(lastUp, 'mechanical.sketch'),
+    ['ARC', 'LINE', 'CIRCLE', 'NOT_IN_CATALOG'],
+    'an appended command can jump to the first slot',
+  );
+  const firstDown = moveBuiltInCommandInTab(state, 'mechanical.sketch', 0, 2);
+  assert.ok(firstDown);
+  assert.deepEqual(
+    builtInAdditionsFor(firstDown, 'mechanical.sketch'),
+    ['CIRCLE', 'ARC', 'LINE', 'NOT_IN_CATALOG'],
+    'the first appended command can jump to the last slot',
+  );
+
+  const unknownMoved = moveBuiltInCommandInTab(state, 'mechanical.sketch', 3, 0);
+  assert.ok(unknownMoved, 'an unknown catalog token can still be reordered');
+  assert.deepEqual(
+    builtInAdditionsFor(unknownMoved, 'mechanical.sketch'),
+    ['NOT_IN_CATALOG', 'LINE', 'CIRCLE', 'ARC'],
+  );
+
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', 1, 1), null, 'from === to is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', 4, 0), null, 'an out-of-range source is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', 0, 4), null, 'an out-of-range destination is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', -1, 0), null, 'a negative source is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', 0, -1), null, 'a negative destination is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', 0.5, 1), null, 'a fractional source is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.sketch', 0, 1.5), null, 'a fractional destination is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'mechanical.unknown', 0, 1), null, 'a tab with no additions is refused');
+  assert.equal(moveBuiltInCommandInTab(state, 'custom-1', 0, 1), null, 'a custom tab id is refused');
+  assert.equal(moveBuiltInCommandInTab(state, '', 0, 1), null, 'an empty tab id is refused');
+  assert.equal(moveBuiltInCommandInTab(emptyCustomTabs(), 'mechanical.sketch', 0, 1), null,
+    'an empty state has no additions');
+  assert.deepEqual(
+    builtInAdditionsFor(state, 'mechanical.sketch'),
+    ['LINE', 'CIRCLE', 'ARC', 'NOT_IN_CATALOG'],
+    'refusals leave the input untouched',
+  );
+});
+
+test('canMoveBuiltInCommand disables the first Move Up and last Move Down', () => {
+  let state = addCommandToBuiltInTab(emptyCustomTabs(), 'mechanical.sketch', 'LINE');
+  state = addCommandToBuiltInTab(state, 'mechanical.sketch', 'CIRCLE');
+  state = addCommandToBuiltInTab(state, 'mechanical.sketch', 'ARC');
+  assert.ok(state);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 0, 'up'), false, 'the first row cannot move up');
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 0, 'down'), true);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 1, 'up'), true);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 1, 'down'), true);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 2, 'up'), true);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 2, 'down'), false, 'the last row cannot move down');
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', -1, 'up'), false);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 3, 'down'), false);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.sketch', 0.5, 'up'), false);
+  assert.equal(canMoveBuiltInCommand(state, 'mechanical.unknown', 0, 'up'), false);
+  assert.equal(canMoveBuiltInCommand(state, 'custom-1', 0, 'down'), false);
+  assert.equal(canMoveBuiltInCommand(emptyCustomTabs(), 'mechanical.sketch', 0, 'down'), false);
+  const single = addCommandToBuiltInTab(emptyCustomTabs(), 'mechanical.sketch', 'LINE');
+  assert.ok(single);
+  assert.equal(canMoveBuiltInCommand(single, 'mechanical.sketch', 0, 'up'), false);
+  assert.equal(canMoveBuiltInCommand(single, 'mechanical.sketch', 0, 'down'), false);
+});
+
 test('withBuiltInAdditions appends one extra panel, keeps the tab id and filters unknown/duplicate/static tokens', () => {
   const tabs = builtInTabs();
   const originalSketch = tabs[0];
@@ -280,6 +389,44 @@ test('withBuiltInAdditions renders nothing when no appended token survives and i
   const customTabs = [{ id: 'custom-1', labelKey: 'test.custom', panels: [] }];
   const untouched = withBuiltInAdditions(customTabs, { 'custom-1': ['LINE'] }, CATALOG);
   assert.equal(untouched[0], customTabs[0], 'custom tab ids never receive a built-in panel');
+});
+
+test('withBuiltInAdditions follows the moved additions order for the rendered panel', () => {
+  const blankTab = {
+    id: 'mechanical.blank',
+    labelKey: 'test.tab.blank',
+    panels: [],
+  };
+  let state = emptyCustomTabs();
+  for (const token of ['LINE', 'CIRCLE', 'ARC']) {
+    const next = addCommandToBuiltInTab(state, 'mechanical.blank', token);
+    assert.ok(next);
+    state = next;
+  }
+  const reordered = moveBuiltInCommandInTab(state, 'mechanical.blank', 2, 0);
+  assert.ok(reordered);
+  assert.deepEqual(builtInAdditionsFor(reordered, 'mechanical.blank'), ['ARC', 'LINE', 'CIRCLE']);
+  const rendered = withBuiltInAdditions([blankTab], reordered.additions, CATALOG);
+  assert.equal(rendered[0].panels.length, 1);
+  assert.deepEqual(
+    rendered[0].panels[0].items.map(item => item.command),
+    ['ARC', 'LINE', 'CIRCLE'],
+    'the appended panel renders in additions order',
+  );
+  const original = withBuiltInAdditions([blankTab], state.additions, CATALOG);
+  assert.deepEqual(
+    original[0].panels[0].items.map(item => item.command),
+    ['LINE', 'CIRCLE', 'ARC'],
+    'the previous state still renders the old order',
+  );
+  const down = moveBuiltInCommandInTab(reordered, 'mechanical.blank', 0, 2);
+  assert.ok(down);
+  const renderedDown = withBuiltInAdditions([blankTab], down.additions, CATALOG);
+  assert.deepEqual(
+    renderedDown[0].panels[0].items.map(item => item.command),
+    ['LINE', 'CIRCLE', 'ARC'],
+    'moving the first appended command to the end renders it last',
+  );
 });
 
 test('the store hydrates optional additions, keeps old payloads compatible and rejects bad field types', () => {
@@ -407,12 +554,13 @@ test('the band applies built-in additions before custom tabs and the reset row c
   assert.equal(source.includes('MECHANICAL_RIBBON_TABS'), false, 'the band never hardcodes the static tab list');
 });
 
-test('the dialog targets built-in tabs, drops onto them and lists/removes their appended commands', async () => {
+test('the dialog targets built-in tabs, drops onto them and lists/reorders/removes their appended commands', async () => {
   const source = await readModule(DIALOG);
   assert.ok(source.includes("from './custom-tabs.ts';"));
   for (const name of [
     'addCommandToBuiltInTab',
     'removeCommandFromBuiltInTab',
+    'moveBuiltInCommandInTab',
     'builtInAdditionsFor',
     'builtInAdditionsTotal',
     'isCustomTabId',
@@ -456,6 +604,8 @@ test('the dialog targets built-in tabs, drops onto them and lists/removes their 
   assert.ok(source.includes('moveCommandInCustomTab'));
   assert.ok(source.includes('function moveCustomTabCommand(tabId: string, from: number, to: number): void {'));
   assert.ok(source.includes('const next = moveCommandInCustomTab(customTabs, tabId, from, to);'));
+  assert.ok(source.includes('function moveBuiltInTabCommand(tabId: string, from: number, to: number): void {'));
+  assert.ok(source.includes('const next = moveBuiltInCommandInTab(customTabs, tabId, from, to);'));
   const customSection = between(
     source,
     'className="cm-customize__custom-additions"',
@@ -480,9 +630,24 @@ test('the dialog targets built-in tabs, drops onto them and lists/removes their 
     'className="cm-customize__builtin-additions"',
     'className="cm-customize__custom-additions"',
   );
-  for (const token of ['customize_move_up', 'customize_move_down', 'moveCommandInCustomTab', 'cm-customize__reorder']) {
-    assert.equal(builtinSection.includes(token), false, `built-in additions have no reorder control: ${token}`);
-  }
+  assert.ok(builtinSection.includes('activeTargetAdditions.map((token, index) => {'));
+  assert.ok(builtinSection.includes("aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`}"));
+  assert.ok(builtinSection.includes("aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`}"));
+  assert.ok(builtinSection.includes('disabled={index === 0}'), 'the first appended row cannot move up');
+  assert.ok(builtinSection.includes('disabled={index === activeTargetAdditions.length - 1}'),
+    'the last appended row cannot move down');
+  assert.ok(builtinSection.includes('onClick={() => moveBuiltInTabCommand(activeBuiltInTargetTab.id, index, index - 1)}'));
+  assert.ok(builtinSection.includes('onClick={() => moveBuiltInTabCommand(activeBuiltInTargetTab.id, index, index + 1)}'));
+  assert.ok(builtinSection.includes('cm-customize__move cm-customize__reorder'),
+    'the built-in row reuses the move button style plus the compact reorder class');
+  assert.ok(builtinSection.includes('removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)'),
+    'each appended row keeps its remove button');
+  const builtinReorderHandler = between(source, 'function moveBuiltInTabCommand', 'function addBrowserEntryToTargetTab');
+  assert.ok(builtinReorderHandler.includes('moveBuiltInCommandInTab(customTabs, tabId, from, to)'));
+  assert.ok(builtinReorderHandler.includes('if (next === null) return;'));
+  assert.ok(builtinReorderHandler.includes('setCustomTabs(next);'));
+  assert.ok(builtinReorderHandler.includes('setAddErrorKey(null);'));
+  assert.equal(builtinReorderHandler.includes('setTargetTabId'), false, 'reordering keeps the active target');
   for (const token of ['invoke(', 'queueCadCommand', 'cad_command', 'fetch(', 'localStorage', 'sessionStorage', 'indexedDB', '@tauri-apps']) {
     assert.equal(source.includes(token), false, `dialog must not add ${token}`);
   }

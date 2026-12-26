@@ -47,9 +47,9 @@
 // added. All edits take effect immediately.
 //
 // The Commands page lists the active target's added commands (a built-in tab's
-// appended additions or a custom tab's own command list) with one Remove button
-// per row; a custom tab also gets Move Up / Move Down on every row (built-in
-// additions stay in insertion order). Removing or reordering never changes the
+// appended additions or a custom tab's own command list) with Move Up / Move
+// Down and one Remove button per row; the first row's Move Up and the last
+// row's Move Down are disabled. Removing or reordering never changes the
 // target picker.
 //
 // The dialog is portalled to `document.body` so it sits above the band and
@@ -76,6 +76,7 @@ import {
   customTabNameErrorKey,
   deleteCustomTab,
   isCustomTabId,
+  moveBuiltInCommandInTab,
   moveCommandInCustomTab,
   removeCommandFromBuiltInTab,
   removeCommandFromCustomTab,
@@ -371,6 +372,13 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
 
   function moveCustomTabCommand(tabId: string, from: number, to: number): void {
     const next = moveCommandInCustomTab(customTabs, tabId, from, to);
+    if (next === null) return;
+    setCustomTabs(next);
+    setAddErrorKey(null);
+  }
+
+  function moveBuiltInTabCommand(tabId: string, from: number, to: number): void {
+    const next = moveBuiltInCommandInTab(customTabs, tabId, from, to);
     if (next === null) return;
     setCustomTabs(next);
     setAddErrorKey(null);
@@ -698,7 +706,7 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                         className="cm-customize__list"
                         aria-label={t('ribbon.customize_builtin_commands')}
                       >
-                        {activeTargetAdditions.map(token => {
+                        {activeTargetAdditions.map((token, index) => {
                           const entry = customTabCatalogEntry(token, COMMAND_CATALOG);
                           const addedLabel = entry === null ? token : itemLabel(t, entry);
                           return (
@@ -710,6 +718,8 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                               <span className="cm-customize__row-label">
                                 {entry === null ? <code>{token}</code> : addedLabel}
                               </span>
+                              <Button variant="ghost" size="xs" className="cm-customize__move cm-customize__reorder" disabled={index === 0} aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`} onClick={() => moveBuiltInTabCommand(activeBuiltInTargetTab.id, index, index - 1)}>{t('ribbon.customize_move_up')}</Button>
+                              <Button variant="ghost" size="xs" className="cm-customize__move cm-customize__reorder" disabled={index === activeTargetAdditions.length - 1} aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`} onClick={() => moveBuiltInTabCommand(activeBuiltInTargetTab.id, index, index + 1)}>{t('ribbon.customize_move_down')}</Button>
                               <Button
                                 variant="ghost"
                                 size="xs"

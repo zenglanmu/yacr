@@ -45,7 +45,8 @@ export interface CustomTab {
  * appended to built-in tabs.
  *
  * `additions` maps a built-in tab id to its appended command tokens in
- * insertion order. Unknown ids and absent keys mean no additions. The static
+ * display order (initially insertion order; `moveBuiltInCommandInTab`
+ * reorders them). Unknown ids and absent keys mean no additions. The static
  * rows of a built-in tab are never edited: additions only append one extra
  * panel at render time (see `withBuiltInAdditions`).
  */
@@ -250,6 +251,26 @@ export function removeCommandFromCustomTab(
 export type CustomTabCommandDirection = 'up' | 'down';
 
 /**
+ * Move one array entry from `from` to `to`, where `to` is the final index of
+ * the moved entry. Refuses non-integer or out-of-range indices, `from === to`
+ * and empty arrays with `null`; the input array is never mutated.
+ */
+function movedCommand(
+  commands: readonly string[],
+  from: number,
+  to: number,
+): readonly string[] | null {
+  const length = commands.length;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+  if (from < 0 || from >= length || to < 0 || to >= length) return null;
+  if (from === to) return null;
+  const next = [...commands];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+/**
  * Whether the command at `index` can take one step in `direction`.
  *
  * Used by the dialog to disable the first row's Move Up and the last row's
@@ -286,13 +307,8 @@ export function moveCommandInCustomTab(
 ): CustomTabsState | null {
   const tab = state.tabs.find(entry => entry.id === tabId);
   if (!tab) return null;
-  const length = tab.commands.length;
-  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
-  if (from < 0 || from >= length || to < 0 || to >= length) return null;
-  if (from === to) return null;
-  const commands = [...tab.commands];
-  const [moved] = commands.splice(from, 1);
-  commands.splice(to, 0, moved);
+  const commands = movedCommand(tab.commands, from, to);
+  if (commands === null) return null;
   return freezeStateWithAdditions(state.tabs.map(entry => (
     entry.id === tabId ? { ...entry, commands } : entry
   )), state.additions);
@@ -302,6 +318,57 @@ export function moveCommandInCustomTab(
 export function builtInAdditionsFor(state: CustomTabsState, tabId: string): readonly string[] {
   const commands = state.additions?.[tabId];
   return Array.isArray(commands) && commands.length > 0 ? commands : EMPTY_COMMANDS;
+}
+
+/** Direction of one built-in-tab command step (`up` = toward index 0). */
+export type BuiltInTabCommandDirection = 'up' | 'down';
+
+/**
+ * Whether the appended command at `index` of a built-in tab can take one step
+ * in `direction`.
+ *
+ * Mirrors `canMoveCustomTabCommand` for the `additions` map: unknown or custom
+ * tab ids, non-integer or out-of-range indices and a tab with no appended
+ * commands all return `false`.
+ */
+export function canMoveBuiltInCommand(
+  state: CustomTabsState,
+  tabId: string,
+  index: number,
+  direction: BuiltInTabCommandDirection,
+): boolean {
+  if (typeof tabId !== 'string' || tabId.length === 0 || isCustomTabId(tabId)) return false;
+  const commands = builtInAdditionsFor(state, tabId);
+  if (!Number.isInteger(index) || index < 0 || index >= commands.length) return false;
+  return direction === 'up' ? index > 0 : index < commands.length - 1;
+}
+
+/**
+ * Move the appended command at `from` to `to` inside one built-in tab.
+ *
+ * Unknown or custom tab ids, a tab with no additions, non-integer indices,
+ * out-of-range indices, `from === to` and an empty list all return `null`, so
+ * the caller keeps the current state. Otherwise the token is removed from
+ * `from` and inserted at `to` (`to` is always the final index), producing a
+ * fresh frozen state; custom tabs, the other additions keys and the input
+ * state is left untouched. Tokens the current catalog does not know still
+ * move, matching the custom-tab reorder and the render-time filtering.
+ */
+export function moveBuiltInCommandInTab(
+  state: CustomTabsState,
+  tabId: string,
+  from: number,
+  to: number,
+): CustomTabsState | null {
+  if (typeof tabId !== 'string' || tabId.length === 0 || isCustomTabId(tabId)) return null;
+  const current = builtInAdditionsFor(state, tabId);
+  if (current.length === 0) return null;
+  const commands = movedCommand(current, from, to);
+  if (commands === null) return null;
+  return freezeStateWithAdditions(state.tabs, {
+    ...(state.additions ?? EMPTY_ADDITIONS),
+    [tabId]: commands,
+  });
 }
 
 /** The total number of appended commands across every built-in tab. */
