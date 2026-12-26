@@ -6,7 +6,8 @@
 // `cad_status.activeSpace`.
 //
 // Sheet management uses only the commands the host already accepts: the toolbar
-// `+` sends `NEWSHEET`, and each row can rename (`LAYOUT RENAME`), copy
+// `+` sends `NEWSHEET` for A4 or `NEWSHEET <format>` for the selected A3/A2/
+// A1/A0, and each row can rename (`LAYOUT RENAME`), copy
 // (`LAYOUT COPY`) or delete (`LAYOUT DELETE`) itself. Names are validated by
 // `sheet-actions.ts` before any IPC — the typed grammar cannot carry a name with
 // whitespace, quotes or control characters. The rows are always re-read from
@@ -20,11 +21,15 @@ import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf, layoutTabsOf } from '../../cad/cad-status.ts';
 import type { CadLayoutTab } from '../../cad/cad-status.ts';
 import {
+  DEFAULT_SHEET_FORMAT,
+  SHEET_FORMATS,
   copySheetCommand,
   deleteSheetCommand,
+  isSheetFormat,
   newSheetCommand,
   renameSheetCommand,
 } from './sheet-actions.ts';
+import type { SheetFormat } from './sheet-actions.ts';
 
 /**
  * The one row that is currently being edited.
@@ -46,6 +51,8 @@ export function DrawingSheetsBody() {
   const activeId = active.kind === 'paper' ? active.id : null;
   const [error, setError] = useState('');
   const [edit, setEdit] = useState<SheetEdit | null>(null);
+  // The format the next `+` creates; it never rewrites existing sheets.
+  const [format, setFormat] = useState<SheetFormat>(DEFAULT_SHEET_FORMAT);
 
   // A row that disappears (deleted, or a document switch) must not keep a stale
   // editor open. This is local view state; the rows themselves stay the host's.
@@ -94,7 +101,7 @@ export function DrawingSheetsBody() {
   };
 
   const create = async () => {
-    if (await run(newSheetCommand())) setEdit(null);
+    if (await run(newSheetCommand(format))) setEdit(null);
   };
 
   const beginRename = (layout: CadLayoutTab) => {
@@ -140,6 +147,19 @@ export function DrawingSheetsBody() {
     <div className="drawing-sheets">
       <div className="sw-tree__toolbar">
         <span className="sw-tree__count">{t('drawing.sheets.count', { count: layouts.length })}</span>
+        <select
+          className="drawing-sheets__format"
+          aria-label={t('drawing.sheets.format')}
+          value={format}
+          onChange={event => {
+            const next = event.currentTarget.value;
+            if (isSheetFormat(next)) setFormat(next);
+          }}
+        >
+          {SHEET_FORMATS.map(option => (
+            <option key={option} value={option}>{option}</option>
+          ))}
+        </select>
         <button
           type="button"
           className="sw-tree__refresh drawing-sheets__new"

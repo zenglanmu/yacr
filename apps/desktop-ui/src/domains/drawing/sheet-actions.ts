@@ -12,6 +12,23 @@
 /** The longest sheet name the panel will send (the host allows more). */
 export const MAX_SHEET_NAME_LENGTH = 64;
 
+/** The sheet formats the host's `NEWSHEET [<format>]` line accepts. */
+export type SheetFormat = 'A4' | 'A3' | 'A2' | 'A1' | 'A0';
+
+/** The offered formats, in paper-size order. Labels are the format itself. */
+export const SHEET_FORMATS: readonly SheetFormat[] = ['A4', 'A3', 'A2', 'A1', 'A0'];
+
+/** The format a bare `NEWSHEET` creates; also the panel's initial selection. */
+export const DEFAULT_SHEET_FORMAT: SheetFormat = 'A4';
+
+/** Runtime guard for a `<select>` value or any other untrusted string. */
+export function isSheetFormat(value: unknown): value is SheetFormat {
+  return (
+    typeof value === 'string' &&
+    (SHEET_FORMATS as readonly string[]).includes(value)
+  );
+}
+
 /**
  * Normalise one sheet name for the typed `LAYOUT` grammar.
  *
@@ -58,7 +75,26 @@ export function deleteSheetCommand(name: string): string | null {
   return token === null ? null : `LAYOUT DELETE ${token}`;
 }
 
-/** The bare command that appends a fresh sheet. */
-export function newSheetCommand(): 'NEWSHEET' {
-  return 'NEWSHEET';
+/**
+ * `NEWSHEET` for the default A4 format, `NEWSHEET <format>` otherwise, or
+ * `null` when the value is not one of `SHEET_FORMATS`.
+ *
+ * The host also accepts the format in any case, but the panel only ever sends
+ * the canonical uppercase token.
+ */
+export function sheetFormatCommand(format: string): string | null {
+  if (!isSheetFormat(format)) return null;
+  return format === DEFAULT_SHEET_FORMAT ? 'NEWSHEET' : `NEWSHEET ${format}`;
+}
+
+/**
+ * The line that appends a fresh sheet in the given format.
+ *
+ * A4 keeps the legacy bare `NEWSHEET` (the panel's old call site and its
+ * literal assertion are unchanged). A runtime value outside `SHEET_FORMATS`
+ * falls back to the default rather than sending an arbitrary token.
+ */
+export function newSheetCommand(format: SheetFormat = DEFAULT_SHEET_FORMAT): string {
+  const resolved = isSheetFormat(format) ? format : DEFAULT_SHEET_FORMAT;
+  return resolved === DEFAULT_SHEET_FORMAT ? 'NEWSHEET' : `NEWSHEET ${resolved}`;
 }

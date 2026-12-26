@@ -4,19 +4,97 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_SHEET_FORMAT,
   MAX_SHEET_NAME_LENGTH,
+  SHEET_FORMATS,
   copySheetCommand,
   deleteSheetCommand,
+  isSheetFormat,
   newSheetCommand,
   renameSheetCommand,
   safeSheetName,
+  sheetFormatCommand,
 } from '../src/domains/drawing/sheet-actions.ts';
+import { readCatalog, readModule } from './helpers.ts';
 
 test('sheet command builders produce the exact host lines', () => {
   assert.equal(renameSheetCommand('Sheet1', 'Sheet2'), 'LAYOUT RENAME Sheet1 Sheet2');
   assert.equal(copySheetCommand('Sheet1', 'Sheet2'), 'LAYOUT COPY Sheet1 Sheet2');
   assert.equal(deleteSheetCommand('Sheet1'), 'LAYOUT DELETE Sheet1');
   assert.equal(newSheetCommand(), 'NEWSHEET');
+});
+
+test('sheet format lines keep the bare NEWSHEET for A4 and append other formats', () => {
+  assert.equal(newSheetCommand('A4'), 'NEWSHEET');
+  assert.equal(newSheetCommand('A3'), 'NEWSHEET A3');
+  assert.equal(newSheetCommand('A2'), 'NEWSHEET A2');
+  assert.equal(newSheetCommand('A1'), 'NEWSHEET A1');
+  assert.equal(newSheetCommand('A0'), 'NEWSHEET A0');
+  assert.equal(sheetFormatCommand('A4'), 'NEWSHEET');
+  assert.equal(sheetFormatCommand('A3'), 'NEWSHEET A3');
+  assert.equal(sheetFormatCommand('A2'), 'NEWSHEET A2');
+  assert.equal(sheetFormatCommand('A1'), 'NEWSHEET A1');
+  assert.equal(sheetFormatCommand('A0'), 'NEWSHEET A0');
+});
+
+test('sheet formats keep paper-size order and reject unknown values', () => {
+  assert.deepEqual([...SHEET_FORMATS], ['A4', 'A3', 'A2', 'A1', 'A0']);
+  assert.equal(DEFAULT_SHEET_FORMAT, 'A4');
+  for (const format of SHEET_FORMATS) {
+    assert.equal(isSheetFormat(format), true, format);
+  }
+  for (const value of ['', 'a4', 'A5', 'B4', 'A4 ', ' A4', 'NEWSHEET', null, undefined, 42]) {
+    assert.equal(isSheetFormat(value), false, JSON.stringify(value));
+    assert.equal(sheetFormatCommand(value), null, JSON.stringify(value));
+  }
+  // The panel passes a typed SheetFormat; a runtime stray falls back to A4
+  // instead of being forwarded as an arbitrary token.
+  assert.equal(newSheetCommand('A5'), 'NEWSHEET');
+  assert.equal(newSheetCommand('a4'), 'NEWSHEET');
+});
+
+test('the Sheet List adds a sheet-format select wired to the one command funnel', async () => {
+  const source = await readModule('domains/drawing/SheetList.tsx');
+  assert.ok(source.includes("import type { SheetFormat } from './sheet-actions.ts';"));
+  assert.ok(source.includes('DEFAULT_SHEET_FORMAT'));
+  assert.ok(source.includes('SHEET_FORMATS'));
+  assert.ok(source.includes('isSheetFormat'));
+  assert.ok(source.includes('useState<SheetFormat>(DEFAULT_SHEET_FORMAT)'));
+  assert.ok(source.includes('setFormat(next)'));
+  assert.ok(source.includes('<select'));
+  assert.ok(source.includes('className="drawing-sheets__format"'));
+  assert.ok(source.includes("aria-label={t('drawing.sheets.format')}"));
+  assert.ok(source.includes('value={format}'));
+  assert.ok(source.includes('{SHEET_FORMATS.map(option => ('));
+  assert.ok(source.includes('<option key={option} value={option}>{option}</option>'));
+  assert.ok(source.includes('newSheetCommand(format)'));
+  assert.equal(source.includes('newSheetCommand()'), false, 'the panel always passes the selected format');
+  assert.equal(
+    (source.match(/invoke\(/g) ?? []).length,
+    1,
+    'the panel keeps the one cad_command call',
+  );
+  assert.equal(source.includes('fetch('), false, 'no second command channel');
+  assert.equal(source.includes('localStorage'), false, 'no new storage');
+  assert.equal(source.includes('sessionStorage'), false, 'no new storage');
+  assert.equal(/[\u4e00-\u9fff]/.test(source), false, 'no hard-coded CJK in the panel');
+  const lines = source.endsWith('\n') ? source.slice(0, -1).split('\n').length : source.split('\n').length;
+  assert.ok(lines <= 1000, `SheetList.tsx has ${lines} lines`);
+});
+
+test('both catalogs carry the sheet-format copy and the updated empty/hint sentences', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.equal(zh['drawing.sheets.format'], '图纸格式');
+  assert.equal(en['drawing.sheets.format'], 'Sheet format');
+  assert.match(zh['drawing.sheets.empty'], /图纸格式/);
+  assert.match(zh['drawing.sheets.empty'], /新建图纸/);
+  assert.match(en['drawing.sheets.empty'], /sheet format/);
+  assert.match(en['drawing.sheets.empty'], /New sheet/);
+  assert.match(zh['drawing.sheets.hint'], /A4\/A3\/A2\/A1\/A0/);
+  assert.match(en['drawing.sheets.hint'], /A4\/A3\/A2\/A1\/A0/);
+  assert.match(en['drawing.sheets.hint'], /Title-block text/);
+  assert.match(en['drawing.sheets.hint'], /view\/annotation editing/);
 });
 
 test('safeSheetName trims and accepts a bounded single token', () => {
