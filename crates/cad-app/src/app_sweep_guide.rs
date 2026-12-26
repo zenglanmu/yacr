@@ -16,6 +16,10 @@
 //! intermediate sections interpolate. This is a per-vertex guide approximation
 //! (not a solved surface constraint) and the command labels it
 //! `sweep.guide_mapped`.
+//!
+//! Construction geometry (`render_attributes.construction`) is never a profile,
+//! but a construction LINE or open chain is a legal path/guide candidate: only
+//! the profile role skips construction rows.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -74,7 +78,9 @@ pub(crate) fn plan(
     let mut seen: Vec<(EntityId, Option<String>)> = Vec::new();
     let mut profiles: Vec<Vec<Point3>> = Vec::new();
     let mut chains: Vec<(Vec<Point3>, bool)> = Vec::new();
-    let mut lines: Vec<(Point3, Point3)> = Vec::new();
+    // Each LINE row carries its construction flag: the role is decided below,
+    // once it is known whether a separate closed profile was selected.
+    let mut lines: Vec<(Point3, Point3, bool)> = Vec::new();
     for reference in refs {
         if reference.document != document {
             return Err(invalid(
@@ -108,24 +114,30 @@ pub(crate) fn plan(
                 format!("entity {} is not in model space", entity.id.0),
             ));
         }
-        // Construction geometry is skipped from SWEEP's selection roles: it is
-        // neither a profile, a path nor a guide, so a construction curve cannot
-        // silently become a sweep bound.
-        if drawing.entity_render_attributes(entity.id).construction {
-            continue;
-        }
+        // Construction geometry is never a profile, but a construction LINE or
+        // open chain may be a path or a guide. Profile-shaped construction rows
+        // are skipped below; LINE rows keep the flag until their role is known.
+        let construction = drawing.entity_render_attributes(entity.id).construction;
         if let Some(sub) = &reference.sub_element {
+            if construction {
+                continue;
+            }
             profiles.push(face_profile(entity, &sub.source_key)?);
             continue;
         }
         match &entity.geometry {
-            SemanticGeometry::Line { start, end } => lines.push((*start, *end)),
+            SemanticGeometry::Line { start, end } => lines.push((*start, *end, construction)),
             SemanticGeometry::Polyline {
                 points,
                 bulges,
                 closed,
                 ..
             } => {
+                // A closed polyline is only ever a profile candidate, and
+                // construction geometry is never a profile.
+                if *closed && construction {
+                    continue;
+                }
                 if points.len() < 2 {
                     return Err(invalid(
                         "sweep.profile_degenerate",
@@ -151,6 +163,9 @@ pub(crate) fn plan(
                 normal,
                 radius,
             } => {
+                if construction {
+                    continue;
+                }
                 if !radius.is_finite() || *radius <= 0.0 {
                     return Err(invalid(
                         "sweep.profile_degenerate",
@@ -169,6 +184,9 @@ pub(crate) fn plan(
                 chains.push((sample_curved_path(entity)?, true));
             }
             other => {
+                if construction {
+                    continue;
+                }
                 return Err(invalid(
                     "sweep.unsupported_entity",
                     format!(
@@ -214,13 +232,23 @@ pub(crate) fn plan(
                         "SWEEP needs one open path besides the closed profile",
                     ));
                 }
-                chains.push((open_line_chain(&lines).map_err(reframe)?, false));
+                let segments: Vec<(Point3, Point3)> = lines
+                    .iter()
+                    .map(|(start, end, _)| (*start, *end))
+                    .collect();
+                chains.push((open_line_chain(&segments).map_err(reframe)?, false));
                 lines.clear();
             }
             points
         }
         None => {
-            if lines.is_empty() {
+            // Construction LINE rows are path candidates, never profile edges.
+            let profile_lines: Vec<(Point3, Point3)> = lines
+                .iter()
+                .filter(|(_, _, construction)| !*construction)
+                .map(|(start, end, _)| (*start, *end))
+                .collect();
+            if profile_lines.is_empty() {
                 return Err(invalid(
                     "sweep.profile_missing",
                     "SWEEP needs one closed profile (a closed straight LWPOLYLINE, a LINE ring or \
@@ -228,12 +256,20 @@ pub(crate) fn plan(
                 ));
             }
             if chains.is_empty() {
-                return Err(invalid(
-                    "sweep.path_missing",
-                    "SWEEP needs one open path for a LINE-ring profile",
-                ));
+                let path_lines: Vec<(Point3, Point3)> = lines
+                    .iter()
+                    .filter(|(_, _, construction)| *construction)
+                    .map(|(start, end, _)| (*start, *end))
+                    .collect();
+                if path_lines.is_empty() {
+                    return Err(invalid(
+                        "sweep.path_missing",
+                        "SWEEP needs one open path for a LINE-ring profile",
+                    ));
+                }
+                chains.push((open_line_chain(&path_lines).map_err(reframe)?, false));
             }
-            close_line_ring(&lines).map_err(reframe)?
+            close_line_ring(&profile_lines).map_err(reframe)?
         }
     };
     let (path, sampled_path) = chains.remove(0);

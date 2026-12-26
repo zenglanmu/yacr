@@ -15,6 +15,11 @@ const LINE_D: u128 = 904;
 const TEXT: u128 = 910;
 const SECTION_A: u128 = 921;
 const SECTION_B: u128 = 922;
+const SWEEP_PROFILE: u128 = 930;
+const SWEEP_PATH_A: u128 = 931;
+const SWEEP_PATH_B: u128 = 932;
+const SWEEP_GUIDE: u128 = 933;
+const SWEEP_ARC: u128 = 934;
 
 fn p3(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -177,6 +182,81 @@ fn refusal_text(error: CadError) -> String {
         CadError::InvalidInput(text) | CadError::Unsupported(text) => text,
         other => panic!("expected a named refusal, got {other:?}"),
     }
+}
+
+fn open_path(id: u128, points: Vec<Point3>) -> DbEntity {
+    let count = points.len();
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbPolyline".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Polyline {
+            points,
+            bulges: vec![0.0; count],
+            closed: false,
+            width: 0.0,
+        },
+        draw_order: id as i64,
+    }
+}
+
+fn arc_entity(id: u128, sweep: f64) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbArc".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Arc {
+            center: p3(0.0, 0.0, 0.0),
+            normal: p3(0.0, 0.0, 1.0),
+            radius: 5.0,
+            start: 0.0,
+            sweep,
+        },
+        draw_order: id as i64,
+    }
+}
+
+/// Place a selection directly, without the transaction-free SELECT command.
+fn choose(session: &mut SessionState, ids: &[u128]) {
+    let refs: Vec<SelectionRef> = ids.iter().copied().map(ref_of).collect();
+    session.selection.replace(refs);
+}
+
+fn run_sweep(app: &mut Application, session: &mut SessionState) -> CadResult<CommandOutcome> {
+    let refs = session.selection.refs().to_vec();
+    app.execute(
+        session,
+        command(
+            CommandId::Extended(ExtendedCommandId::Sweep),
+            CommandPayload::SweepProfile(refs),
+        ),
+    )
+}
+
+fn undo_depth(app: &Application) -> usize {
+    app.history
+        .get(&DocumentId(1))
+        .map(|history| history.undo_depth())
+        .unwrap_or(0)
+}
+
+fn has_solid(app: &Application) -> bool {
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .any(|entity| entity.object.type_key == "AcDb3dSolid")
 }
 
 fn app_with_drawing(drawing: cad_db::DrawingDatabase) -> (Application, SessionState) {
@@ -474,4 +554,158 @@ fn construction_survives_snapshot_reload_and_still_blocks_the_profile() {
         !reloaded.closed_profile_selection(DocumentId(1), &rectangle_refs()),
         "the construction flags still exclude every edge after reload"
     );
+}
+
+#[test]
+fn a_construction_line_path_sweeps_an_ordinary_line_ring_into_one_solid() {
+    let mut entities = rectangle(0.0);
+    entities.push(line(SWEEP_PATH_A, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)));
+    entities.push(line(SWEEP_PATH_B, p3(0.0, 0.0, 5.0), p3(3.0, 3.0, 5.0)));
+    let (mut app, mut session) = app_with(entities, &[SWEEP_PATH_A, SWEEP_PATH_B]);
+    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A, SWEEP_PATH_B]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("construction LINE path");
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "sweep.applied"));
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert!(has_solid(&app));
+    assert!(
+        construction_of(&app, SWEEP_PATH_A) && construction_of(&app, SWEEP_PATH_B),
+        "the source construction path rows stay marked"
+    );
+    app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
+        .expect("undo");
+    assert!(!has_solid(&app), "one undo removes the swept solid");
+    assert_eq!(undo_depth(&app), 0);
+}
+
+#[test]
+fn a_construction_line_path_is_accepted_with_a_closed_polyline_profile() {
+    let (mut app, mut session) = app_with(
+        vec![
+            square(SWEEP_PROFILE, 2.0, 0.0),
+            line(SWEEP_PATH_A, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)),
+            line(SWEEP_PATH_B, p3(0.0, 0.0, 5.0), p3(3.0, 3.0, 5.0)),
+        ],
+        &[SWEEP_PATH_A, SWEEP_PATH_B],
+    );
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_PATH_A, SWEEP_PATH_B]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("closed profile + construction path");
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert!(has_solid(&app));
+}
+
+#[test]
+fn a_mixed_construction_and_ordinary_line_chain_is_a_sweep_path() {
+    let (mut app, mut session) = app_with(
+        vec![
+            square(SWEEP_PROFILE, 2.0, 0.0),
+            line(SWEEP_PATH_A, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 3.0)),
+            line(SWEEP_PATH_B, p3(0.0, 0.0, 3.0), p3(0.0, 0.0, 6.0)),
+        ],
+        &[SWEEP_PATH_B],
+    );
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_PATH_A, SWEEP_PATH_B]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("mixed construction path");
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert!(has_solid(&app));
+    assert!(!construction_of(&app, SWEEP_PATH_A));
+    assert!(construction_of(&app, SWEEP_PATH_B));
+}
+
+#[test]
+fn a_construction_guide_is_accepted() {
+    let guide = open_path(
+        SWEEP_GUIDE,
+        vec![
+            p3(-1.0, -1.0, 0.0),
+            p3(3.0, -1.0, 0.0),
+            p3(3.0, 4.0, 0.0),
+            p3(-1.0, 4.0, 0.0),
+        ],
+    );
+    let mut entities = rectangle(0.0);
+    entities.push(open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]));
+    entities.push(guide);
+    let (mut app, mut session) = app_with(entities, &[SWEEP_GUIDE]);
+    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A, SWEEP_GUIDE]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("construction guide");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "sweep.guide_mapped"));
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert!(has_solid(&app));
+    assert!(
+        construction_of(&app, SWEEP_GUIDE),
+        "the guide row stays marked construction"
+    );
+}
+
+#[test]
+fn a_construction_arc_path_is_still_sampled_as_a_path() {
+    let mut entities = rectangle(0.0);
+    entities.push(arc_entity(SWEEP_ARC, std::f64::consts::FRAC_PI_4));
+    let (mut app, mut session) = app_with(entities, &[SWEEP_ARC]);
+    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_ARC]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("construction arc path");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "sweep.approx_path"));
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert!(has_solid(&app));
+    assert!(construction_of(&app, SWEEP_ARC));
+}
+
+#[test]
+fn a_construction_profile_line_is_still_excluded_from_sweep() {
+    let mut entities = rectangle(0.0);
+    entities.push(open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]));
+    let (mut app, mut session) = app_with(entities, &[LINE_A]);
+    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A]);
+    let before = revision(&app);
+    let error = refusal_text(run_sweep(&mut app, &mut session).unwrap_err());
+    assert!(
+        error.contains("sweep.profile_degenerate"),
+        "the remaining LINE rows no longer close the profile: {error}"
+    );
+    assert_eq!(revision(&app), before, "a refusal writes nothing");
+    assert_eq!(undo_depth(&app), 0);
+    assert!(!has_solid(&app));
+}
+
+#[test]
+fn a_construction_only_profile_is_still_excluded_from_sweep() {
+    let entities = vec![
+        square(SWEEP_PROFILE, 2.0, 0.0),
+        open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]),
+    ];
+    let (mut app, mut session) = app_with(entities, &[SWEEP_PROFILE]);
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_PATH_A]);
+    let before = revision(&app);
+    let error = refusal_text(run_sweep(&mut app, &mut session).unwrap_err());
+    assert!(
+        error.contains("sweep.profile_missing"),
+        "a construction-only closed profile is skipped: {error}"
+    );
+    assert_eq!(revision(&app), before, "a refusal writes nothing");
+    assert_eq!(undo_depth(&app), 0);
+    assert!(!has_solid(&app));
 }
