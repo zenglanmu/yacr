@@ -55,6 +55,8 @@ const MODEL = 'domains/ui/custom-tabs.ts';
 const STORE = 'domains/ui/custom-tabs-store.ts';
 const BAND = 'domains/ui/DomainRibbonBand.tsx';
 const DIALOG = 'domains/ui/CommandManagerCustomizeDialog.tsx';
+const COMPONENT = 'domains/ui/AddedCommandsList.tsx';
+const ADDED_DRAG = 'domains/ui/added-command-drag.ts';
 const CHROME = 'domains/chrome.tsx';
 const CSS = 'domains/ui/commandmanager-customize.css';
 
@@ -717,6 +719,7 @@ test('the dialog creates, renames, deletes and fills custom tabs through the rea
 
 test('the dialog lists and removes the active custom target commands like built-in additions', async () => {
   const source = await readModule(DIALOG);
+  const component = await readModule(COMPONENT);
   assert.ok(source.includes('removeCommandFromCustomTab'));
   assert.ok(source.includes('function removeCustomCommandFromTab(tabId: string, token: string): void {'));
   assert.ok(source.includes('const index = tab.commands.indexOf(token);'));
@@ -726,12 +729,16 @@ test('the dialog lists and removes the active custom target commands like built-
   assert.ok(source.includes('activeCustomTargetTab !== null ? ('));
   assert.ok(source.includes('className="cm-customize__custom-additions"'));
   assert.ok(source.includes('activeCustomTargetTab.commands.length === 0'));
-  assert.ok(source.includes('activeCustomTargetTab.commands.map((token, index) => {'));
-  assert.ok(source.includes('const entry = customTabCatalogEntry(token, COMMAND_CATALOG);'));
-  assert.ok(source.includes('data-added-command={token}'));
-  assert.ok(source.includes('{entry === null ? <code>{token}</code> : addedLabel}'));
-  assert.ok(source.includes("aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}"));
-  assert.ok(source.includes('onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
+  assert.ok(source.includes('<AddedCommandsList'));
+  assert.ok(source.includes('commands={activeCustomTargetTab.commands}'));
+  assert.ok(source.includes('onMove={(from, to) => moveCustomTabCommand(activeCustomTargetTab.id, from, to)}'));
+  assert.ok(source.includes('onRemove={token => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
+  assert.ok(component.includes('commands.map((token, index) => {'));
+  assert.ok(component.includes('const entry = customTabCatalogEntry(token, COMMAND_CATALOG);'));
+  assert.ok(component.includes('data-added-command={token}'));
+  assert.ok(component.includes('{entry === null ? <code>{token}</code> : addedLabel}'));
+  assert.ok(component.includes("aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}"));
+  assert.ok(component.includes('onClick={() => onRemove(token)}'));
   assert.ok(source.includes("t('ribbon.customize_builtin_empty')"), 'the empty hint is reused');
   assert.ok(source.includes("t('ribbon.customize_builtin_commands')"), 'the list label is reused');
   const customSection = between(
@@ -740,8 +747,10 @@ test('the dialog lists and removes the active custom target commands like built-
     '<div className="cm-customize__search">',
   );
   assert.ok(customSection.includes('role="status"'), 'the empty hint is announced');
-  assert.ok(customSection.includes('cm-customize__remove'), 'each row carries a remove button');
+  assert.ok(customSection.includes('<AddedCommandsList'));
+  assert.ok(component.includes('className="cm-customize__remove"'), 'each row carries a remove button');
   assert.equal(customSection.includes('runCommand'), false, 'removing a custom-tab command dispatches no CAD command');
+  assert.equal(customSection.includes('setTargetTabId'), false, 'removing/reordering keeps the active target');
   // The built-in target branch keeps its own list and remove call.
   assert.ok(source.includes('className="cm-customize__builtin-additions"'));
   assert.ok(source.includes('activeBuiltInTargetTab !== null ? ('));
@@ -838,6 +847,8 @@ test('the new modules, band, dialog, stylesheet and this suite stay within the f
     ['custom-tabs-store.ts', await readModule(STORE)],
     ['DomainRibbonBand.tsx', await readModule(BAND)],
     ['CommandManagerCustomizeDialog.tsx', await readModule(DIALOG)],
+    ['AddedCommandsList.tsx', await readModule(COMPONENT)],
+    ['added-command-drag.ts', await readModule(ADDED_DRAG)],
     ['commandmanager-customize.css', await readModule(CSS)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
   ];

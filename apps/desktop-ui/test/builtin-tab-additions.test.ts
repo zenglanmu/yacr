@@ -42,6 +42,8 @@ const MODEL = 'domains/ui/custom-tabs.ts';
 const STORE = 'domains/ui/custom-tabs-store.ts';
 const BAND = 'domains/ui/DomainRibbonBand.tsx';
 const DIALOG = 'domains/ui/CommandManagerCustomizeDialog.tsx';
+const COMPONENT = 'domains/ui/AddedCommandsList.tsx';
+const ADDED_DRAG = 'domains/ui/added-command-drag.ts';
 const CSS = 'domains/ui/commandmanager-customize.css';
 
 const CATALOG = Object.freeze([
@@ -556,7 +558,10 @@ test('the band applies built-in additions before custom tabs and the reset row c
 
 test('the dialog targets built-in tabs, drops onto them and lists/reorders/removes their appended commands', async () => {
   const source = await readModule(DIALOG);
+  const component = await readModule(COMPONENT);
   assert.ok(source.includes("from './custom-tabs.ts';"));
+  assert.ok(source.includes("import { AddedCommandsList } from './AddedCommandsList.tsx';"),
+    'the dialog renders both added-command lists through the shared component');
   for (const name of [
     'addCommandToBuiltInTab',
     'removeCommandFromBuiltInTab',
@@ -580,8 +585,8 @@ test('the dialog targets built-in tabs, drops onto them and lists/reorders/remov
   assert.ok(source.includes('onDrop={event => dropCommandOnCustomTab(event, tab.id)}'));
   assert.ok(source.includes('addCommandToBuiltInTab(customTabs, tabId, token)'));
   assert.ok(source.includes('removeCommandFromBuiltInTab(customTabs, tabId, token)'));
-  assert.ok(source.includes('data-added-command={token}'));
-  assert.ok(source.includes("t('ribbon.customize_remove_from_tab')"));
+  assert.ok(component.includes('data-added-command={token}'));
+  assert.ok(component.includes("t('ribbon.customize_remove_from_tab')"));
   assert.ok(source.includes("t('ribbon.customize_builtin_panel')"));
   assert.ok(source.includes("t('ribbon.customize_builtin_tabs')"));
   assert.ok(source.includes("t('ribbon.customize_builtin_commands')"));
@@ -599,7 +604,7 @@ test('the dialog targets built-in tabs, drops onto them and lists/reorders/remov
   assert.ok(source.includes('activeCustomTargetTab !== null ? ('),
     'a custom target renders its own added-command list beside the built-in section');
   assert.ok(source.includes('removeCommandFromCustomTab(customTabs, tabId, index)'));
-  assert.ok(source.includes('onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
+  assert.ok(source.includes('onRemove={token => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
   assert.ok(source.includes('cm-customize__custom-additions'));
   assert.ok(source.includes('moveCommandInCustomTab'));
   assert.ok(source.includes('function moveCustomTabCommand(tabId: string, from: number, to: number): void {'));
@@ -611,15 +616,23 @@ test('the dialog targets built-in tabs, drops onto them and lists/reorders/remov
     'className="cm-customize__custom-additions"',
     '<div className="cm-customize__search">',
   );
-  assert.ok(customSection.includes("aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`}"));
-  assert.ok(customSection.includes("aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`}"));
-  assert.ok(customSection.includes('disabled={index === 0}'), 'the first row cannot move up');
-  assert.ok(customSection.includes('disabled={index === activeCustomTargetTab.commands.length - 1}'),
+  assert.ok(customSection.includes('<AddedCommandsList'));
+  assert.ok(customSection.includes('commands={activeCustomTargetTab.commands}'));
+  assert.ok(customSection.includes('onMove={(from, to) => moveCustomTabCommand(activeCustomTargetTab.id, from, to)}'));
+  assert.ok(customSection.includes('onRemove={token => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
+  assert.ok(customSection.includes('role="status"'), 'the empty hint is announced');
+  assert.equal(customSection.includes('setTargetTabId'), false, 'reordering/removing keeps the active target');
+  assert.ok(component.includes("aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`}"));
+  assert.ok(component.includes("aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`}"));
+  assert.ok(component.includes('disabled={index === 0}'), 'the first row cannot move up');
+  assert.ok(component.includes('disabled={index === commands.length - 1}'),
     'the last row cannot move down');
-  assert.ok(customSection.includes('onClick={() => moveCustomTabCommand(activeCustomTargetTab.id, index, index - 1)}'));
-  assert.ok(customSection.includes('onClick={() => moveCustomTabCommand(activeCustomTargetTab.id, index, index + 1)}'));
-  assert.ok(customSection.includes('cm-customize__move cm-customize__reorder'),
+  assert.ok(component.includes('onClick={() => onMove(index, index - 1)}'));
+  assert.ok(component.includes('onClick={() => onMove(index, index + 1)}'));
+  assert.ok(component.includes('cm-customize__move cm-customize__reorder'),
     'the custom row reuses the move button style plus the compact reorder class');
+  assert.ok(component.includes('className="cm-customize__remove"'));
+  assert.ok(component.includes('onClick={() => onRemove(token)}'), 'the shared row keeps its remove button');
   const reorderHandler = between(source, 'function moveCustomTabCommand', 'function addBrowserEntryToTargetTab');
   assert.ok(reorderHandler.includes('moveCommandInCustomTab(customTabs, tabId, from, to)'));
   assert.ok(reorderHandler.includes('if (next === null) return;'));
@@ -630,18 +643,13 @@ test('the dialog targets built-in tabs, drops onto them and lists/reorders/remov
     'className="cm-customize__builtin-additions"',
     'className="cm-customize__custom-additions"',
   );
-  assert.ok(builtinSection.includes('activeTargetAdditions.map((token, index) => {'));
-  assert.ok(builtinSection.includes("aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`}"));
-  assert.ok(builtinSection.includes("aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`}"));
-  assert.ok(builtinSection.includes('disabled={index === 0}'), 'the first appended row cannot move up');
-  assert.ok(builtinSection.includes('disabled={index === activeTargetAdditions.length - 1}'),
-    'the last appended row cannot move down');
-  assert.ok(builtinSection.includes('onClick={() => moveBuiltInTabCommand(activeBuiltInTargetTab.id, index, index - 1)}'));
-  assert.ok(builtinSection.includes('onClick={() => moveBuiltInTabCommand(activeBuiltInTargetTab.id, index, index + 1)}'));
-  assert.ok(builtinSection.includes('cm-customize__move cm-customize__reorder'),
-    'the built-in row reuses the move button style plus the compact reorder class');
-  assert.ok(builtinSection.includes('removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)'),
+  assert.ok(builtinSection.includes('<AddedCommandsList'));
+  assert.ok(builtinSection.includes('commands={activeTargetAdditions}'));
+  assert.ok(builtinSection.includes('onMove={(from, to) => moveBuiltInTabCommand(activeBuiltInTargetTab.id, from, to)}'));
+  assert.ok(builtinSection.includes('onRemove={token => removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)}'),
     'each appended row keeps its remove button');
+  assert.ok(builtinSection.includes('role="status"'), 'the empty hint is announced');
+  assert.equal(builtinSection.includes('setTargetTabId'), false, 'reordering/removing keeps the active target');
   const builtinReorderHandler = between(source, 'function moveBuiltInTabCommand', 'function addBrowserEntryToTargetTab');
   assert.ok(builtinReorderHandler.includes('moveBuiltInCommandInTab(customTabs, tabId, from, to)'));
   assert.ok(builtinReorderHandler.includes('if (next === null) return;'));
@@ -741,6 +749,8 @@ test('the touched modules, band, dialog, stylesheet and this suite stay within t
     ['custom-tabs-store.ts', await readModule(STORE)],
     ['DomainRibbonBand.tsx', await readModule(BAND)],
     ['CommandManagerCustomizeDialog.tsx', await readModule(DIALOG)],
+    ['AddedCommandsList.tsx', await readModule(COMPONENT)],
+    ['added-command-drag.ts', await readModule(ADDED_DRAG)],
     ['commandmanager-customize.css', await readModule(CSS)],
     ['this suite', await readFile(new URL(import.meta.url), 'utf8')],
   ];
