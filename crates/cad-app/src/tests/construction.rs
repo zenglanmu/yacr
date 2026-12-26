@@ -773,7 +773,10 @@ fn a_construction_centerline_is_ignored_when_an_open_chain_is_the_path() {
         vec![
             square(SWEEP_PROFILE, 2.0, 0.0),
             line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 9.0)),
-            open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]),
+            open_path(
+                SWEEP_PATH_A,
+                vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 3.0), p3(0.0, 0.0, 5.0)],
+            ),
         ],
         &[SWEEP_CENTER],
     );
@@ -789,8 +792,8 @@ fn a_construction_centerline_is_ignored_when_an_open_chain_is_the_path() {
     assert_eq!(undo_depth(&app), 1, "one undo step");
     assert_eq!(
         sweep_face_count(&app),
-        6,
-        "two caps + one band of four quads along the open chain"
+        10,
+        "two caps + two 4-quad bands along the two-segment open chain"
     );
     let max_z = sweep_brep_points(&app)
         .iter()
@@ -857,7 +860,11 @@ fn a_construction_centerline_is_ignored_with_a_guide_chain() {
     assert_eq!(outcome.objects.len(), 1, "one swept solid");
     assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
     assert_eq!(undo_depth(&app), 1, "one undo step");
-    assert_eq!(sweep_face_count(&app), 6, "two caps + one guided band");
+    assert_eq!(
+        sweep_face_count(&app),
+        10,
+        "two caps + four side quads split into eight triangles by the guided sweep"
+    );
     assert!(
         sweep_has_point(&app, p3(3.0, 4.0, 5.0)),
         "the second open chain is the guide and the first open chain is the path"
@@ -869,28 +876,37 @@ fn a_construction_centerline_is_ignored_with_a_guide_chain() {
 }
 
 #[test]
-fn a_single_construction_line_still_sweeps_without_open_chains() {
+fn a_construction_line_chain_still_sweeps_without_open_chains() {
     let (mut app, mut session) = app_with(
         vec![
             square(SWEEP_PROFILE, 2.0, 0.0),
-            line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)),
+            line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 2.5)),
+            line(61, p3(0.0, 0.0, 2.5), p3(0.0, 0.0, 5.0)),
         ],
-        &[SWEEP_CENTER],
+        &[SWEEP_CENTER, 61],
     );
-    choose(&mut session, &[SWEEP_PROFILE, SWEEP_CENTER]);
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_CENTER, 61]);
     let before = revision(&app);
-    let outcome = run_sweep(&mut app, &mut session).expect("construction LINE path");
+    let outcome = run_sweep(&mut app, &mut session).expect("construction LINE chain path");
     assert_eq!(outcome.objects.len(), 1, "one swept solid");
     assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
     assert_eq!(undo_depth(&app), 1, "one undo step");
     assert_eq!(
         sweep_face_count(&app),
-        6,
-        "two caps + one band of four quads"
+        10,
+        "two caps + two 4-quad bands along the two construction LINE segments"
     );
     assert!(
         sweep_has_point(&app, p3(2.0, 2.0, 5.0)),
-        "the construction LINE is still the path when no open chain is selected"
+        "construction LINEs are still the path when no open chain is selected"
+    );
+    assert!(
+        construction_of(&app, SWEEP_CENTER),
+        "the centerline stays construction"
+    );
+    assert!(
+        construction_of(&app, 61),
+        "the second segment stays construction"
     );
 }
 

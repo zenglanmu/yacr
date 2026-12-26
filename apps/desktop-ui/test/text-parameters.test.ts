@@ -316,9 +316,10 @@ test('no control is invented for the MTEXT features that are not implemented', (
   // fourth row (spacing, columns, background, direction) into the map.
   assert.deepEqual(TOOL_PARAMETERS['draw.mtext'].keys, ['textHeight', 'textRotation', 'mtextAttachment']);
   assert.deepEqual(TOOL_PARAMETERS['draw.text'].keys, ['textHeight', 'textRotation']);
-  // 65 since the typed dimensions, REVOLVE's axis/angle, SWEEP's twist,
-  // SWEEP's twist law, CIRCLE's side count and MOVE's array pair joined.
-  assert.equal(Object.keys(TOOL_PARAMETER_SPECS).length, 65);
+  // 66 since the typed dimensions, REVOLVE's axis/angle, SWEEP's twist,
+  // SWEEP's twist law, CIRCLE's side count, MOVE's array pair and EXTRUDE's
+  // symmetry flag joined.
+  assert.equal(Object.keys(TOOL_PARAMETER_SPECS).length, 66);
   // No spec names an unimplemented MTEXT feature.
   for (const key of Object.keys(TOOL_PARAMETER_SPECS)) {
     assert.doesNotMatch(

@@ -732,7 +732,7 @@ fn revision_table_a_long_approver_widens_only_the_approved_column() {
         CommandId::MakeDrawing,
         CommandPayload::None,
     );
-    let long_approved = "ReviewerReviewerReview";
+    let long_approved = "ReviewerReviewerReviewer";
     assert_eq!(long_approved.len(), 24);
     add_with(
         &mut controller,
@@ -783,7 +783,7 @@ fn revision_table_long_date_and_approver_widen_both_columns_and_rerun_and_undo_k
         CommandPayload::None,
     );
     let long_date = "202612262026122620261226";
-    let long_approved = "ReviewerReviewerReview";
+    let long_approved = "ReviewerReviewerReviewer";
     add_with(
         &mut controller,
         "Initial release",

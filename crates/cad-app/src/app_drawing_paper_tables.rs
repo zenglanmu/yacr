@@ -115,13 +115,7 @@ fn revision_detail_column_width(header: &str, value_widths: impl Iterator<Item =
         .filter(|width| *width > 0.0)
         .fold(0.0_f64, f64::max);
     let needed = header_width.max(longest + REVISION_COLUMN_PADDING);
-    if needed < REVISION_DETAIL_MIN_WIDTH {
-        REVISION_DETAIL_MIN_WIDTH
-    } else if needed > REVISION_DETAIL_MAX_WIDTH {
-        REVISION_DETAIL_MAX_WIDTH
-    } else {
-        needed
-    }
+    needed.clamp(REVISION_DETAIL_MIN_WIDTH, REVISION_DETAIL_MAX_WIDTH)
 }
 
 fn line(id: EntityId, layout: LayoutId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
