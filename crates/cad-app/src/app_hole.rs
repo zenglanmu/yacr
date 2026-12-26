@@ -1,4 +1,4 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> | CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]` and `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`: one hole cut vertically from the body's top bound (explicit/`POINT`) or along one selected planar face normal (`FACE`), with an optional counterbore/countersink.
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> | CSINK <diameter> <angle>] [THREAD <nominal>]`, `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...] [THREAD <nominal>]` and `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...] [THREAD <nominal>]`: one hole cut vertically from the body's top bound (explicit/`POINT`) or along one selected planar face normal (`FACE`), with an optional counterbore/countersink and an optional cosmetic thread decoration.
 //!
 //! Selections (every refusal happens before any kernel work or transaction):
 //! * explicit: exactly one top-level exact `Body3d` solid in model space (no sub-element, no block instance, no other body);
@@ -13,6 +13,8 @@
 //!
 //! The outer normal is the placement-mapped surface normal (negated when `face.reversed`), normalised like `resolve_mate_ref`; the cut goes along its negation (inward). A blind depth is the cylinder length along inward; `THROUGH` projects every display-mesh vertex onto inward (`max = max_i dot(v_i - centroid, inward)`) and uses `distance = max + max(max * 0.25, 1.0)`; a non-finite/non-positive `max` or a distance outside `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`. Each cutter is built in a **local** frame (circle at `(0, 0, 0)`, normal `+Z`, extruded along local `-Z`; or the countersink cone bottom at `(0, 0, -height)`), mapped by `SolidOperation::Transform` with `T = translation(centroid) * rotation_between((0, 0, -1), inward)`, and subtracted. Without a feature that is three kernel calls (`ExtrudeProfile`, `Transform`, `Boolean Subtract`); a counterbore adds a first cylinder pair and a countersink a cone pair, each mapped by the same `T` and cut before the main cylinder, for six calls in total.
 //!
+//! `THREAD <nominal>` never changes the cut. The host validates `thread_nominal` before selection or kernel work (`hole.thread` when not finite/positive or above `1_000_000`; `hole.thread_diameter` when not larger than the main hole `diameter`; the CBORE/CSINK mouth does not enter that comparison), then appends one model-space construction `CIRCLE` on the hole's top plane in the same transaction/undo step: the centre is the hole centre at the hole's top `z` (the explicit/`POINT` top display bound, or the `FACE` centroid), the radius is `nominal / 2` and the normal is world `+Z`. The success diagnostic `hole.thread` names the circle; the existing `hole.applied` message is unchanged, and the outcome objects are the replaced body plus the circle.
+//!
 //! This is **not** a full Hole Wizard: no tapped sizes or standard fastener tables, the `FACE` form takes only a planar face (with or without CBORE/CSINK), and no body-interior containment check along the cut depth is made. The command records no applied feature-history row (there is no rebuild evaluator for the hole's `x`/`y`/diameter single value). A missing modeler and a busy solid-boolean slot refuse by name.
 
 #![allow(unused_imports, unused_macros)]
@@ -21,7 +23,7 @@ use cad_db::DbEntity;
 use cad_domain::{
     BrepCurve, BrepData, BrepFace, BrepPlacement, BrepSurface, Point3, SemanticGeometry, Transform3,
 };
-use cad_history::{drawing_patch, DrawingUndoRecord};
+use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
 use cad_kernel_adapter::{
     execute_solid, BooleanOp, PrimitiveSpec, SolidModeler, SolidOperation, SolidOutcome,
     SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
@@ -29,6 +31,7 @@ use cad_kernel_adapter::{
 
 mod face_cutters;
 mod face_region;
+mod thread;
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -443,6 +446,7 @@ fn commit_hole_body(
     result: BrepData,
     mut diagnostics: Vec<Diagnostic>,
     applied_message: String,
+    decoration: Option<thread::CosmeticThread>,
 ) -> CadResult<CommandOutcome> {
     let after_body =
         crate::app_drawing::solids::solid_body(result, app.solid_tessellator.as_deref())?;
@@ -455,7 +459,7 @@ fn commit_hole_body(
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
         document.drawing.as_ref().clone()
     };
-    let (change_set, before, stored, id) = {
+    let (change_set, before, stored, id, thread_entity, thread_display) = {
         let drawing = &mut candidate;
         let before = drawing.entity(target.entity.id).cloned().ok_or_else(|| {
             invalid(
@@ -469,24 +473,60 @@ fn commit_hole_body(
         let id = before.id;
         let mut after = before.clone();
         after.geometry = SemanticGeometry::Body3d(Box::new(after_body));
+        let thread_entity = decoration.map(|decoration| thread::build_circle(drawing, decoration));
         let transaction = crate::app_drawing::next_transaction_id();
         let change_set = {
             let mut staged = drawing.begin_drawing_transaction("hole", transaction)?;
             staged.update_entity(after)?;
+            if let Some(entity) = &thread_entity {
+                staged.insert_entity(entity.clone())?;
+                staged.update_entity_display(entity.id, thread::construction_attributes())?;
+            }
             staged.commit()?
         };
         let stored = drawing.entity(id).cloned().ok_or_else(|| {
             CadError::Invariant(format!("HOLE: entity {} vanished after commit", id.0))
         })?;
-        (change_set, before, stored, id)
+        let stored_thread = thread_entity
+            .as_ref()
+            .map(|entity| {
+                drawing.entity(entity.id).cloned().ok_or_else(|| {
+                    CadError::Invariant(format!(
+                        "HOLE: entity {} vanished after commit",
+                        entity.id.0
+                    ))
+                })
+            })
+            .transpose()?;
+        let thread_display = stored_thread
+            .as_ref()
+            .map(|entity| drawing.entity_display_state(entity.id));
+        (
+            change_set,
+            before,
+            stored,
+            id,
+            stored_thread,
+            thread_display,
+        )
     };
+    let mut patches = vec![drawing_patch(id, Some(before), Some(stored))];
+    if let Some(entity) = &thread_entity {
+        patches.push(DrawingPatch {
+            id: entity.id,
+            before: None,
+            after: Some(entity.clone()),
+            before_state: None,
+            after_state: thread_display,
+        });
+    }
     app.publish_candidate(
         document_id,
         candidate,
         DrawingUndoRecord {
             transaction: change_set.transaction,
             label: "hole".into(),
-            patches: vec![drawing_patch(id, Some(before), Some(stored))],
+            patches,
             block_patches: Vec::new(),
             layer_patches: Vec::new(),
             style_patches: Vec::new(),
@@ -501,8 +541,20 @@ fn commit_hole_body(
         code: "hole.applied".into(),
         message: applied_message,
     });
+    let mut objects = vec![ObjectId(id.0)];
+    if let (Some(entity), Some(decoration)) = (&thread_entity, decoration) {
+        objects.push(ObjectId(entity.id.0));
+        diagnostics.push(Diagnostic {
+            object: Some(ObjectId(entity.id.0)),
+            code: "hole.thread".into(),
+            message: format!(
+                "cosmetic thread Ø{} (construction circle) at the hole top",
+                decoration.nominal
+            ),
+        });
+    }
     Ok(CommandOutcome {
-        objects: vec![ObjectId(id.0)],
+        objects,
         changes: Some(Arc::new(change_set)),
         diagnostics,
         measurement: None,
@@ -531,10 +583,12 @@ impl Application {
                 return Err(invalid(
                     "hole.invalid_payload",
                     "HOLE takes <x> <y> <diameter> <depth|THROUGH> \
-                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>] or \
+                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
+                     [THREAD <nominal>] or \
                      HOLE POINT <diameter> <depth|THROUGH> [...] or \
                      HOLE FACE <diameter> <depth|THROUGH> \
-                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>]",
+                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
+                     [THREAD <nominal>]",
                 ))
             }
         };
@@ -577,6 +631,7 @@ impl Application {
             }
         }
         let features = face_cutters::validate_features(input)?;
+        let thread_nominal = thread::validate_thread(input)?;
         let feature_note = match (features.counterbore, features.countersink) {
             (Some(counterbore), _) => format!(
                 " with a counterbore of diameter {} and depth {}",
@@ -673,7 +728,19 @@ impl Application {
                 face.inward.z,
                 target.entity.id.0,
             );
-            return commit_hole_body(self, command, &target, result, diagnostics, message);
+            let decoration = thread_nominal.map(|nominal| thread::CosmeticThread {
+                center: face.centroid,
+                nominal,
+            });
+            return commit_hole_body(
+                self,
+                command,
+                &target,
+                result,
+                diagnostics,
+                message,
+                decoration,
+            );
         }
         let (target, input) = if input.center_from_point {
             let (target, point) = hole_point_selection(self, command.document, &refs)?;
@@ -799,6 +866,22 @@ impl Application {
             target.entity.id.0,
             feature_note
         );
-        commit_hole_body(self, command, &target, result, diagnostics, message)
+        let decoration = thread_nominal.map(|nominal| thread::CosmeticThread {
+            center: Point3 {
+                x: input.x,
+                y: input.y,
+                z: top_z,
+            },
+            nominal,
+        });
+        commit_hole_body(
+            self,
+            command,
+            &target,
+            result,
+            diagnostics,
+            message,
+            decoration,
+        )
     }
 }

@@ -23,6 +23,7 @@ import {
   isClipArgument, isPositiveDecimal, isSignedDecimal, isXclipArgument, tokens,
 } from './argument-clip-grammar.ts';
 import { isLeaderArgument, isPyramidArgument } from './argument-3d-and-leader-grammar.ts';
+import { isHoleArgument } from './argument-hole-grammar.ts';
 import {
   isMLeaderAlignArgument, isMLeaderStyleArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
 } from './argument-mleader-grammar.ts';
@@ -902,52 +903,12 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   }),
   /**
    * `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-   * CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH>
-   * [CBORE ... | CSINK ...]` or `HOLE FACE <diameter> <depth|THROUGH>
-   * [CBORE ... | CSINK ...]`: the mechanical simple hole with an optional
-   * counterbore or countersink. Four tokens or seven tokens with the `CBORE` or
-   * `CSINK` keyword (case-insensitive) in the fifth position: finite signed
-   * decimals for x/y, a positive diameter, either a positive blind depth or the
-   * THROUGH word (case-insensitive), and positive numbers for the trailing pair.
-   * The `POINT` and `FACE` forms (case-insensitive first token) are three tokens
-   * or six tokens: no x/y, a positive diameter, depth/THROUGH, and the optional
-   * trailing pair after the keyword in the fourth position. The host owns the
-   * `(0, 180)` countersink angle range, the selection, face/plane resolution,
-   * body-bounds and cross-value counterbore/countersink refusals. Appended last
-   * so no shipped row moves.
+   * CSINK <diameter> <angle>] [THREAD <nominal>]` and its `POINT`/`FACE` forms
+   * (optional `CBORE`/`CSINK` pair followed by optional `THREAD <nominal>`):
+   * the grammar lives in `argument-hole-grammar.ts`; the host owns the
+   * cross-value refusals. Appended last so no shipped row moves.
    */
-  HOLE: Object.freeze({
-    parse: (argument: string) => {
-      const parts = tokens(argument);
-      if (parts[0]?.toUpperCase() === 'FACE' || parts[0]?.toUpperCase() === 'POINT') {
-        if (parts.length !== 3 && parts.length !== 6) return false;
-        if (
-          parts.length === 6
-          && parts[3].toUpperCase() !== 'CBORE'
-          && parts[3].toUpperCase() !== 'CSINK'
-        ) return false;
-        if (!isPositiveDecimal(parts[1])) return false;
-        if (!(parts[2].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[2]))) return false;
-        if (parts.length === 6) {
-          return isPositiveDecimal(parts[4]) && isPositiveDecimal(parts[5]);
-        }
-        return true;
-      }
-      if (parts.length !== 4 && parts.length !== 7) return false;
-      if (
-        parts.length === 7
-        && parts[4].toUpperCase() !== 'CBORE'
-        && parts[4].toUpperCase() !== 'CSINK'
-      ) return false;
-      if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
-      if (!isPositiveDecimal(parts[2])) return false;
-      if (!(parts[3].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[3]))) return false;
-      if (parts.length === 7) {
-        return isPositiveDecimal(parts[5]) && isPositiveDecimal(parts[6]);
-      }
-      return true;
-    },
-  }),
+  HOLE: Object.freeze({ parse: isHoleArgument }),
   /**
    * `REVISION ADD <description> [DATE <date>] [APPROVED <name>]` / `DELETE` /
    * `CLEAR`: the drawing revision-row editor; the grammar lives in

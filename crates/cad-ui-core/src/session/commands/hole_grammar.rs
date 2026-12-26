@@ -1,16 +1,19 @@
 //! The typed `HOLE <x> <y> <diameter> <depth|THROUGH>
-//! [CBORE <diameter> <depth> | CSINK <diameter> <angle>]` grammar, its
-//! `HOLE POINT <diameter> <depth|THROUGH> [...]` selected-sketch-point form and
-//! its `HOLE FACE <diameter> <depth|THROUGH> [...]` selected-planar-face form.
+//! [CBORE <diameter> <depth> | CSINK <diameter> <angle>] [THREAD <nominal>]`
+//! grammar, its `HOLE POINT <diameter> <depth|THROUGH> [...]
+//! [THREAD <nominal>]` selected-sketch-point form and its `HOLE FACE <diameter>
+//! <depth|THROUGH> [...] [THREAD <nominal>]` selected-planar-face form.
 //!
 //! This module only checks the token shape and the numeric bounds the seam can
 //! carry. The selection, the body's display bounds, whether the centre is
 //! inside the body, the cross-value counterbore/countersink rules (wider than
-//! the main hole, shallower than a blind hole) and the `(0, 180)` degree cone
-//! angle stay command-level named refusals in `cad-app`. The `FACE` form takes
-//! the same optional trailing pair as `POINT`; both forms are three tokens or
-//! six tokens, so a lone payload can never carry both options (a directly
-//! built payload with both stays `hole.counterbore_csink` at the host).
+//! the main hole, shallower than a blind hole), the `(0, 180)` degree cone
+//! angle and the thread-nominal-must-exceed-the-main-diameter rule stay
+//! command-level named refusals in `cad-app`. The `FACE` form takes the same
+//! optional trailing options as `POINT`: at most one `CBORE`/`CSINK` pair
+//! followed by an optional `THREAD <nominal>` pair, so a lone payload can never
+//! carry both counterbore/countersink options (a directly built payload with
+//! both stays `hole.counterbore_csink` at the host).
 
 use cad_app::{HoleCounterbore, HoleCountersink, HoleInput};
 
@@ -19,6 +22,7 @@ use super::parse_signed_decimal;
 /// The `HOLE` selector.
 pub const HOLE_SELECTOR: &str = "HOLE";
 /// Largest accepted blind depth, matching the solid seam's extrude bound.
+/// Also the largest accepted thread nominal diameter.
 pub const HOLE_MAX_DEPTH: f64 = 1_000_000.0;
 
 fn tokens(argument: &str) -> Vec<&str> {
@@ -30,11 +34,14 @@ fn invalid_payload(argument: &str, form: &str) -> String {
 }
 
 const EXPLICIT_FORM: &str = "HOLE needs <x> <y> <diameter> <depth|THROUGH> \
-                             [CBORE <diameter> <depth> | CSINK <diameter> <angle>]";
+                             [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
+                             [THREAD <nominal>]";
 const POINT_FORM: &str = "HOLE POINT needs <diameter> <depth|THROUGH> \
-                          [CBORE <diameter> <depth> | CSINK <diameter> <angle>]";
+                          [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
+                          [THREAD <nominal>]";
 const FACE_FORM: &str = "HOLE FACE needs <diameter> <depth|THROUGH> \
-                         [CBORE <diameter> <depth> | CSINK <diameter> <angle>]";
+                         [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
+                         [THREAD <nominal>]";
 
 /// Parse the optional trailing `CBORE <diameter> <depth>` or
 /// `CSINK <diameter> <angle>` pair. The caller has already matched the
@@ -98,7 +105,25 @@ fn parse_extra(
     Ok((counterbore, countersink))
 }
 
-/// Validate the diameter, depth and trailing option shared by all forms.
+/// Parse the optional trailing `THREAD <nominal>` value. The caller has already
+/// matched the keyword shape (case-insensitive).
+fn parse_thread(nominal: &str) -> Result<f64, String> {
+    let value = parse_signed_decimal(nominal)
+        .ok_or_else(|| format!("hole.thread: not a number: {nominal}"))?;
+    if !(value.is_finite() && value > 0.0) {
+        return Err(format!(
+            "hole.thread: the thread nominal diameter must be a finite positive length, got {value}"
+        ));
+    }
+    if value > HOLE_MAX_DEPTH {
+        return Err(format!(
+            "hole.thread: the thread nominal diameter must be at most {HOLE_MAX_DEPTH}, got {value}"
+        ));
+    }
+    Ok(value)
+}
+
+/// Validate the diameter, depth and trailing options shared by all forms.
 ///
 /// In the `POINT`/`FACE` forms a non-numeric diameter or depth token is a
 /// malformed payload (`hole.invalid_payload`) naming that form; a numeric but
@@ -110,6 +135,7 @@ type HoleValues = (
     Option<f64>,
     Option<HoleCounterbore>,
     Option<HoleCountersink>,
+    Option<f64>,
 );
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -134,6 +160,7 @@ fn parse_values(
     diameter: &str,
     depth: &str,
     extra: Option<(&str, &str, &str)>,
+    thread: Option<&str>,
     form: HoleForm,
 ) -> Result<HoleValues, String> {
     let diameter_value = match parse_signed_decimal(diameter) {
@@ -165,27 +192,42 @@ fn parse_values(
         Some(value)
     };
     let (counterbore, countersink) = parse_extra(extra)?;
-    Ok((diameter_value, depth_value, counterbore, countersink))
+    let thread_nominal = match thread {
+        Some(nominal) => Some(parse_thread(nominal)?),
+        None => None,
+    };
+    Ok((
+        diameter_value,
+        depth_value,
+        counterbore,
+        countersink,
+        thread_nominal,
+    ))
 }
 
 /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-/// CSINK <diameter> <angle>]`: four tokens, optionally followed by one
-/// `CBORE` or `CSINK` keyword (case-insensitive) and its two values. `x`/`y`
-/// are finite signed decimals, the main diameter is a finite positive length,
-/// and the depth is either `THROUGH` (case-insensitive) or a finite positive
-/// blind depth. A trailing counterbore takes a finite positive diameter and a
-/// finite positive depth at most `HOLE_MAX_DEPTH`; a trailing countersink
-/// takes a finite positive diameter and a finite positive angle (the
-/// `(0, 180)` range is enforced by the host).
+/// CSINK <diameter> <angle>] [THREAD <nominal>]`: four tokens, optionally
+/// followed by one `CBORE` or `CSINK` keyword (case-insensitive) and its two
+/// values, optionally followed by `THREAD` (case-insensitive) and its nominal.
+/// `x`/`y` are finite signed decimals, the main diameter is a finite positive
+/// length, and the depth is either `THROUGH` (case-insensitive) or a finite
+/// positive blind depth. A trailing counterbore takes a finite positive
+/// diameter and a finite positive depth at most `HOLE_MAX_DEPTH`; a trailing
+/// countersink takes a finite positive diameter and a finite positive angle
+/// (the `(0, 180)` range is enforced by the host). `THREAD <nominal>` takes a
+/// finite positive length at most `HOLE_MAX_DEPTH`; whether it exceeds the main
+/// diameter is enforced by the host.
 ///
-/// `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`: three
-/// tokens, optionally followed by one option pair. The centre comes from the
+/// `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]
+/// [THREAD <nominal>]`: three tokens, optionally followed by one option pair
+/// and optionally by `THREAD <nominal>`. The centre comes from the
 /// selected sketch point at command time, so `x`/`y` are `0.0` placeholders
 /// and `center_from_point` is `true`. A missing, extra or non-numeric token is
 /// `hole.invalid_payload`; the option pair keeps the same per-value codes.
 ///
-/// `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`: three
-/// tokens, optionally followed by one option pair (same shape as `POINT`). The
+/// `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]
+/// [THREAD <nominal>]`: three tokens, optionally followed by one option pair
+/// and optionally by `THREAD <nominal>` (same shape as `POINT`). The
 /// centre (the planar face centroid) and the cut direction (its inward normal)
 /// come from the selected face at command time, so `x`/`y` are `0.0`
 /// placeholders and `center_from_face` is `true`. A missing, extra or
@@ -202,19 +244,33 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
         .first()
         .is_some_and(|first| first.eq_ignore_ascii_case("FACE"));
     if point_form {
-        let (base, extra) = match &parts[1..] {
-            [diameter, depth] => ([*diameter, *depth], None),
+        let (base, extra, thread) = match &parts[1..] {
+            [diameter, depth] => ([*diameter, *depth], None, None),
             [diameter, depth, keyword, first, second]
                 if keyword.eq_ignore_ascii_case("CBORE")
                     || keyword.eq_ignore_ascii_case("CSINK") =>
             {
-                ([*diameter, *depth], Some((*keyword, *first, *second)))
+                ([*diameter, *depth], Some((*keyword, *first, *second)), None)
+            }
+            [diameter, depth, keyword, nominal] if keyword.eq_ignore_ascii_case("THREAD") => {
+                ([*diameter, *depth], None, Some(*nominal))
+            }
+            [diameter, depth, keyword, first, second, thread_keyword, nominal]
+                if (keyword.eq_ignore_ascii_case("CBORE")
+                    || keyword.eq_ignore_ascii_case("CSINK"))
+                    && thread_keyword.eq_ignore_ascii_case("THREAD") =>
+            {
+                (
+                    [*diameter, *depth],
+                    Some((*keyword, *first, *second)),
+                    Some(*nominal),
+                )
             }
             _ => return Err(invalid_payload(argument, POINT_FORM)),
         };
         let [diameter, depth] = base;
-        let (diameter, depth, counterbore, countersink) =
-            parse_values(argument, diameter, depth, extra, HoleForm::Point)?;
+        let (diameter, depth, counterbore, countersink, thread_nominal) =
+            parse_values(argument, diameter, depth, extra, thread, HoleForm::Point)?;
         return Ok(HoleInput {
             x: 0.0,
             y: 0.0,
@@ -224,22 +280,37 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
             countersink,
             center_from_point: true,
             center_from_face: false,
+            thread_nominal,
         });
     }
     if face_form {
-        let (base, extra) = match &parts[1..] {
-            [diameter, depth] => ([*diameter, *depth], None),
+        let (base, extra, thread) = match &parts[1..] {
+            [diameter, depth] => ([*diameter, *depth], None, None),
             [diameter, depth, keyword, first, second]
                 if keyword.eq_ignore_ascii_case("CBORE")
                     || keyword.eq_ignore_ascii_case("CSINK") =>
             {
-                ([*diameter, *depth], Some((*keyword, *first, *second)))
+                ([*diameter, *depth], Some((*keyword, *first, *second)), None)
+            }
+            [diameter, depth, keyword, nominal] if keyword.eq_ignore_ascii_case("THREAD") => {
+                ([*diameter, *depth], None, Some(*nominal))
+            }
+            [diameter, depth, keyword, first, second, thread_keyword, nominal]
+                if (keyword.eq_ignore_ascii_case("CBORE")
+                    || keyword.eq_ignore_ascii_case("CSINK"))
+                    && thread_keyword.eq_ignore_ascii_case("THREAD") =>
+            {
+                (
+                    [*diameter, *depth],
+                    Some((*keyword, *first, *second)),
+                    Some(*nominal),
+                )
             }
             _ => return Err(invalid_payload(argument, FACE_FORM)),
         };
         let [diameter, depth] = base;
-        let (diameter, depth, counterbore, countersink) =
-            parse_values(argument, diameter, depth, extra, HoleForm::Face)?;
+        let (diameter, depth, counterbore, countersink, thread_nominal) =
+            parse_values(argument, diameter, depth, extra, thread, HoleForm::Face)?;
         return Ok(HoleInput {
             x: 0.0,
             y: 0.0,
@@ -249,16 +320,31 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
             countersink,
             center_from_point: false,
             center_from_face: true,
+            thread_nominal,
         });
     }
-    let (base, extra) = match parts.as_slice() {
-        [x, y, diameter, depth] => ([*x, *y, *diameter, *depth], None),
+    let (base, extra, thread) = match parts.as_slice() {
+        [x, y, diameter, depth] => ([*x, *y, *diameter, *depth], None, None),
         [x, y, diameter, depth, keyword, first, second]
             if keyword.eq_ignore_ascii_case("CBORE") || keyword.eq_ignore_ascii_case("CSINK") =>
         {
             (
                 [*x, *y, *diameter, *depth],
                 Some((*keyword, *first, *second)),
+                None,
+            )
+        }
+        [x, y, diameter, depth, keyword, nominal] if keyword.eq_ignore_ascii_case("THREAD") => {
+            ([*x, *y, *diameter, *depth], None, Some(*nominal))
+        }
+        [x, y, diameter, depth, keyword, first, second, thread_keyword, nominal]
+            if (keyword.eq_ignore_ascii_case("CBORE") || keyword.eq_ignore_ascii_case("CSINK"))
+                && thread_keyword.eq_ignore_ascii_case("THREAD") =>
+        {
+            (
+                [*x, *y, *diameter, *depth],
+                Some((*keyword, *first, *second)),
+                Some(*nominal),
             )
         }
         _ => return Err(invalid_payload(argument, EXPLICIT_FORM)),
@@ -268,8 +354,8 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
         .ok_or_else(|| format!("hole.coordinate: x is not a finite number: {x}"))?;
     let y = parse_signed_decimal(y)
         .ok_or_else(|| format!("hole.coordinate: y is not a finite number: {y}"))?;
-    let (diameter, depth, counterbore, countersink) =
-        parse_values(argument, diameter, depth, extra, HoleForm::Explicit)?;
+    let (diameter, depth, counterbore, countersink, thread_nominal) =
+        parse_values(argument, diameter, depth, extra, thread, HoleForm::Explicit)?;
     Ok(HoleInput {
         x,
         y,
@@ -279,5 +365,6 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
         countersink,
         center_from_point: false,
         center_from_face: false,
+        thread_nominal,
     })
 }

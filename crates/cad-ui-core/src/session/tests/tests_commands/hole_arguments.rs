@@ -36,6 +36,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -49,6 +50,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -62,6 +64,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
 }
@@ -82,6 +85,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -98,6 +102,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -114,6 +119,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
 }
@@ -171,6 +177,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
             }),
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -187,6 +194,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
             }),
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -203,6 +211,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
             }),
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     // The grammar only requires a finite positive angle; the (0, 180) range is
@@ -239,6 +248,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             countersink: None,
             center_from_point: true,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -252,6 +262,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             countersink: None,
             center_from_point: true,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -268,6 +279,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             countersink: None,
             center_from_point: true,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -284,6 +296,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             }),
             center_from_point: true,
             center_from_face: false,
+            thread_nominal: None,
         })
     );
     // The grammar only requires a finite positive angle; the (0, 180) range is
@@ -342,6 +355,7 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             countersink: None,
             center_from_point: false,
             center_from_face: true,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -355,6 +369,7 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             countersink: None,
             center_from_point: false,
             center_from_face: true,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -368,6 +383,7 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             countersink: None,
             center_from_point: false,
             center_from_face: true,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -384,6 +400,7 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             countersink: None,
             center_from_point: false,
             center_from_face: true,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -400,6 +417,7 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             }),
             center_from_point: false,
             center_from_face: true,
+            thread_nominal: None,
         })
     );
     assert_eq!(
@@ -416,6 +434,7 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             }),
             center_from_point: false,
             center_from_face: true,
+            thread_nominal: None,
         })
     );
     // The grammar only requires a finite positive angle; the (0, 180) range is

@@ -1,11 +1,8 @@
 //! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]` command contracts. A fake modeler records the exact `ExtrudeProfile` + `Boolean Subtract` requests and answers the subtract with a distinguishable shell id, so the command layer (centre/radius/direction/depth mapping, in-place replacement, one undo) is pinned independently of the kernel; the real kernel is not linked into `cad-app` (bounded fake-modeler contract, not a real solidkernel result).
 
 use super::*;
-use cad_domain::{BodyExact, BrepCurve, BrepData, Point3, SemanticGeometry};
-use cad_kernel_adapter::{
-    BooleanOp, ModelerCapabilities, ModelerPrimitives, PrimitiveSpec, SolidModeler, SolidOperation,
-    SolidOutcome, SolidProduct, SolidRequest, SolidResult,
-};
+use cad_domain::{BodyExact, BrepCurve, SemanticGeometry};
+use cad_kernel_adapter::{BooleanOp, PrimitiveSpec};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -15,97 +12,7 @@ use super::solids::{p, unit_box};
 pub(crate) const BODY: u128 = 1301;
 const BODY_OTHER: u128 = 1302;
 const LINE_OTHER: u128 = 1303;
-const SHIFTED_SHELL: u32 = 7;
-
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum HoleCall {
-    Extrude {
-        profile: Vec<BrepCurve>,
-        direction: Point3,
-        distance: f64,
-    },
-    Primitive {
-        spec: PrimitiveSpec,
-    },
-    Subtract {
-        left: BrepData,
-        right: BrepData,
-    },
-}
-
-struct FakeHoleModeler {
-    calls: Arc<Mutex<Vec<HoleCall>>>,
-}
-
-impl SolidModeler for FakeHoleModeler {
-    fn registration(&self) -> Registration {
-        Registration {
-            type_key: "test.fake-hole".into(),
-            version: 1,
-            priority: 1,
-            entity_types: vec!["3DSOLID".into()],
-            capabilities: vec!["extrude.profile".into(), "booleans".into()],
-        }
-    }
-
-    fn capabilities(&self) -> ModelerCapabilities {
-        ModelerCapabilities {
-            primitives: ModelerPrimitives::default(),
-            booleans: true,
-            mass_properties: false,
-            chamfer: false,
-            offset_face: false,
-            extrude_profile: true,
-            revolve_profile: false,
-            fillet: false,
-            shell: false,
-            nurbs: false,
-        }
-    }
-
-    fn execute(
-        &self,
-        request: &SolidRequest<'_>,
-        _cancelled: &(dyn Fn() -> bool + Sync),
-    ) -> CadResult<SolidResult> {
-        let (call, brep) = match request.operation {
-            SolidOperation::ExtrudeProfile {
-                profile,
-                direction,
-                distance,
-            } => (
-                HoleCall::Extrude {
-                    profile: profile.to_vec(),
-                    direction,
-                    distance,
-                },
-                unit_box(),
-            ),
-            SolidOperation::Primitive { spec } => (HoleCall::Primitive { spec }, unit_box()),
-            SolidOperation::Boolean { op, left, right } => {
-                assert_eq!(op, BooleanOp::Subtract, "HOLE must subtract");
-                let mut brep = unit_box();
-                brep.shells[0].id = SHIFTED_SHELL;
-                (
-                    HoleCall::Subtract {
-                        left: left.clone(),
-                        right: right.clone(),
-                    },
-                    brep,
-                )
-            }
-            ref other => panic!("HOLE sent an unexpected operation: {other:?}"),
-        };
-        self.calls.lock().unwrap().push(call);
-        Ok(SolidResult {
-            stamp: request.stamp.clone(),
-            outcome: SolidOutcome::Success(SolidProduct::Body {
-                brep,
-                diagnostics: Vec::new(),
-            }),
-        })
-    }
-}
+pub(crate) use super::hole_fake_modeler::{FakeHoleModeler, HoleCall, SHIFTED_SHELL};
 
 fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
     let (app, session) = super::extrude_profile::app_with(entities);
@@ -148,6 +55,7 @@ fn blind() -> HoleInput {
         countersink: None,
         center_from_point: false,
         center_from_face: false,
+        thread_nominal: None,
     }
 }
 
@@ -282,6 +190,7 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         },
     )
     .expect("THROUGH");
@@ -325,6 +234,7 @@ fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         },
     )
     .expect("HOLE CBORE");
@@ -453,6 +363,7 @@ fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
             countersink: None,
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         },
     )
     .expect("THROUGH CBORE");
@@ -647,6 +558,7 @@ fn hole_cbore_refuses_bad_values_before_the_kernel_or_any_write() {
         countersink: None,
         center_from_point: false,
         center_from_face: false,
+        thread_nominal: None,
     };
 
     for (input, code) in [
@@ -784,6 +696,7 @@ fn hole_csink_cuts_the_cone_frustum_first_then_the_main_hole_in_one_undo_step() 
             }),
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         },
     )
     .expect("HOLE CSINK");
@@ -901,6 +814,7 @@ fn hole_csink_with_a_through_hole_does_not_bound_the_cone_by_body_height() {
             }),
             center_from_point: false,
             center_from_face: false,
+            thread_nominal: None,
         },
     )
     .expect("THROUGH CSINK");
@@ -939,6 +853,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
         countersink: Some(HoleCountersink { diameter, angle }),
         center_from_point: false,
         center_from_face: false,
+        thread_nominal: None,
     };
 
     for (diameter, angle, main_depth, code) in [
@@ -988,6 +903,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
         }),
         center_from_point: false,
         center_from_face: false,
+        thread_nominal: None,
     };
     let error = run_hole(&mut app, &mut session, both).expect_err("CBORE and CSINK together");
     assert!(

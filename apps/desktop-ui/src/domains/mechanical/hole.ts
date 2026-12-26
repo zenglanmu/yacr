@@ -1,7 +1,8 @@
 // The mechanical simple vertical Hole command line.
 //
 // `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-// CSINK <diameter> <angle>]` is the already-typed host command: it cuts one
+// CSINK <diameter> <angle>] [THREAD <nominal>]` is the already-typed host
+// command: it cuts one
 // vertical cylinder from the selected body's top display bound along world -Z,
 // preceded by an optional wider, shallower counterbore cylinder or a tapered
 // countersink cone. The `POINT` form (`HOLE POINT <diameter> <depth|THROUGH>
@@ -15,6 +16,10 @@
 // diameter, either a positive blind depth or the THROUGH word, positive finite
 // counterbore values when one is requested, and a positive finite countersink
 // diameter with an angle strictly between 0 and 180 degrees.
+// An optional `thread` appends ` THREAD <nominal>` after the CBORE/CSINK pair
+// (or as the only option) and requires a finite positive nominal larger than
+// the main hole diameter; an empty/absent value leaves the old line untouched.
+// `THREAD` only appends a cosmetic construction circle on the host.
 // Whether a document is open, whether a body (and for the point form, a sketch
 // point; for the face form, one planar face) is selected, whether the centre
 // is inside the body and the cross-value counterbore/countersink rules (wider
@@ -44,7 +49,9 @@ function finite(value: string | number): number | null {
  * values to be finite and positive; a non-null `countersink` appends
  * ` CSINK <diameter> <angle>` and requires a finite positive diameter and an
  * angle strictly inside `(0, 180)` degrees. Giving both appends nothing and
- * returns `null`. `null`/`undefined` leaves the old line untouched.
+ * returns `null`. An optional `thread` (empty/whitespace, `null` or `undefined`
+ * means no thread) appends ` THREAD <nominal>` after any CBORE/CSINK suffix and
+ * requires a finite positive nominal larger than the main hole diameter.
  */
 export function holeCommand(
   x: string | number,
@@ -56,6 +63,7 @@ export function holeCommand(
   countersink?: { diameter: string | number; angle: string | number } | null,
   useSelectedPoint = false,
   useSelectedFace = false,
+  thread?: string | number | null,
 ): string | null {
   const d = finite(diameter);
   if (d === null || d <= 0) return null;
@@ -83,19 +91,24 @@ export function holeCommand(
     counterbore !== undefined && counterbore !== null
     && countersink !== undefined && countersink !== null
   ) return null;
+  let suffix = '';
   if (counterbore !== undefined && counterbore !== null) {
     const cboreDiameter = finite(counterbore.diameter);
     const cboreDepth = finite(counterbore.depth);
     if (cboreDiameter === null || cboreDiameter <= 0) return null;
     if (cboreDepth === null || cboreDepth <= 0) return null;
-    return `${line} CBORE ${cboreDiameter} ${cboreDepth}`;
-  }
-  if (countersink !== undefined && countersink !== null) {
+    suffix = ` CBORE ${cboreDiameter} ${cboreDepth}`;
+  } else if (countersink !== undefined && countersink !== null) {
     const sinkDiameter = finite(countersink.diameter);
     const sinkAngle = finite(countersink.angle);
     if (sinkDiameter === null || sinkDiameter <= 0) return null;
     if (sinkAngle === null || sinkAngle <= 0 || sinkAngle >= 180) return null;
-    return `${line} CSINK ${sinkDiameter} ${sinkAngle}`;
+    suffix = ` CSINK ${sinkDiameter} ${sinkAngle}`;
   }
-  return line;
+  if (thread !== undefined && thread !== null && String(thread).trim() !== '') {
+    const nominal = finite(thread);
+    if (nominal === null || nominal <= 0 || nominal <= d) return null;
+    suffix += ` THREAD ${nominal}`;
+  }
+  return `${line}${suffix}`;
 }

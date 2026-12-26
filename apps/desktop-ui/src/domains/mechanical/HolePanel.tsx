@@ -1,11 +1,12 @@
 // The mechanical simple vertical Hole tray panel.
 //
 // `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-// CSINK <diameter> <angle>]` (or `HOLE POINT ...` when the selected sketch
+// CSINK <diameter> <angle>] [THREAD <nominal>]` (or `HOLE POINT ...` when the selected sketch
 // point supplies the centre, or `HOLE FACE ...` when the selected planar face
 // supplies the centroid and inward normal) is an already-typed host command: it
 // cuts one hole, preceded by an optional counterbore cylinder or countersink
-// cone in every form. This panel only builds the line through
+// cone in every form, and optionally appends `THREAD <nominal>` (a cosmetic
+// construction circle on the host; empty means no thread). This panel only builds the line through
 // `holeCommand` and dispatches it on the one `cad_command` funnel. A host
 // refusal is shown verbatim; an unusable input is named locally before IPC.
 // CBORE and CSINK are mutually exclusive. This slice is a simple hole, not a
@@ -42,6 +43,7 @@ export function HolePanel() {
   const [countersink, setCountersink] = useState(false);
   const [countersinkDiameter, setCountersinkDiameter] = useState('');
   const [countersinkAngle, setCountersinkAngle] = useState('');
+  const [thread, setThread] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const baseCommand = holeCommand(
@@ -57,6 +59,7 @@ export function HolePanel() {
       : null,
     useSelectedPoint,
     useSelectedFace,
+    thread,
   );
   const blank = command === null;
   const invalidKey = baseCommand === null
@@ -65,7 +68,9 @@ export function HolePanel() {
       ? 'hole.invalid.cbore'
       : countersink
         ? 'hole.invalid.csink'
-        : 'hole.invalid';
+        : thread.trim() !== ''
+          ? 'hole.thread_invalid'
+          : 'hole.invalid';
 
   const run = async () => {
     setError('');
@@ -216,6 +221,15 @@ export function HolePanel() {
           value={countersinkAngle}
           disabled={!countersink}
           onChange={event => setCountersinkAngle(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('hole.thread_label')}</span>
+        <input
+          type="number"
+          step="any"
+          value={thread}
+          onChange={event => setThread(event.currentTarget.value)}
         />
       </label>
 

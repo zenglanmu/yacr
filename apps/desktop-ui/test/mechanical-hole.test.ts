@@ -138,6 +138,52 @@ test('the hole builder refuses non-positive countersink values and angles outsid
   }
 });
 
+test('the hole builder appends an optional THREAD nominal after the base options', () => {
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, null, false, false, 12),
+    'HOLE 0 0 10 5 THREAD 12',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, null, false, false, ''),
+    'HOLE 0 0 10 5',
+    'an empty thread input writes no THREAD',
+  );
+  assert.equal(holeCommand(0, 0, 10, 5, false, null, null, false, false, null), 'HOLE 0 0 10 5');
+  assert.equal(holeCommand(0, 0, 10, 5, false, null, null, false, false, undefined), 'HOLE 0 0 10 5');
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, null, false, false, 12),
+    'HOLE 0 0 10 5 CBORE 16 2 THREAD 12',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, { diameter: 16, angle: 90 }, false, false, 12),
+    'HOLE 0 0 10 5 CSINK 16 90 THREAD 12',
+  );
+  assert.equal(
+    holeCommand(0, 0, 8, '', true, null, null, true, false, 10),
+    'HOLE POINT 8 THROUGH THREAD 10',
+  );
+  assert.equal(
+    holeCommand(0, 0, 8, 6, false, { diameter: 14, depth: 2 }, null, true, false, 10),
+    'HOLE POINT 8 6 CBORE 14 2 THREAD 10',
+  );
+  assert.equal(
+    holeCommand(0, 0, 8, 6, false, null, { diameter: 14, angle: 90 }, false, true, 10),
+    'HOLE FACE 8 6 CSINK 14 90 THREAD 10',
+  );
+  assert.equal(
+    holeCommand(0, 0, 8, 5, false, null, null, false, false, 8),
+    null,
+    'a nominal equal to the main hole diameter is refused',
+  );
+  for (const bad of [0, -1, 8, 5, NaN, Infinity, 'x']) {
+    assert.equal(
+      holeCommand(0, 0, 8, 5, false, null, null, false, false, bad),
+      null,
+      `thread ${String(bad)}`,
+    );
+  }
+});
+
 test('the hole builder uses the selected sketch point form without reading x/y', () => {
   assert.equal(
     holeCommand(0, 0, 10, 5, false, null, null, true),
@@ -263,6 +309,14 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE 8 THROUGH CSINK 14 90',
     'FaCe 0.5 THROUGH CbOrE 2 0.25',
     'FACE 8 6 CSINK 14 200',
+    '1 2 10 5 THREAD 12',
+    '0 0 4 through thread 6',
+    '1 2 20 5 CBORE 24 2 THREAD 12',
+    '1 2 20 5 CSINK 24 60 THREAD 12',
+    'POINT 8 6 THREAD 10',
+    'POINT 8 THROUGH CBORE 14 2 THREAD 10',
+    'FACE 8 6 THREAD 10',
+    'FACE 8 THROUGH CSINK 14 90 THREAD 10',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -330,6 +384,19 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE 8 0',
     'POINT 8 6 FACE 14 2',
     'FACE POINT 8 6',
+    '1 2 10 5 THREAD',
+    '1 2 10 5 THREAD 12 13',
+    '1 2 10 5 THREAD 0',
+    '1 2 10 5 THREAD -2',
+    '1 2 10 5 THREAD x',
+    '1 2 10 5 CBORE 16 2 THREAD',
+    '1 2 10 5 THREAD 12 CBORE 16 2',
+    '1 2 10 5 CBORE 16 2 CSINK 20 1 THREAD 12',
+    'POINT 8 6 THREAD',
+    'POINT 8 6 THREAD 0',
+    'FACE 8 6 THREAD x',
+    'FACE 8 6 THREAD 0',
+    'FACE 8 6 THREAD 10 CBORE 14 2',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -367,7 +434,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(
     source,
-    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore\s*\?\s*\{ diameter: counterboreDiameter, depth: counterboreDepth \}\s*:\s*null,\s*countersink\s*\?\s*\{ diameter: countersinkDiameter, angle: countersinkAngle \}\s*:\s*null,\s*useSelectedPoint,\s*useSelectedFace,\s*\);/,
+    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore\s*\?\s*\{ diameter: counterboreDiameter, depth: counterboreDepth \}\s*:\s*null,\s*countersink\s*\?\s*\{ diameter: countersinkDiameter, angle: countersinkAngle \}\s*:\s*null,\s*useSelectedPoint,\s*useSelectedFace,\s*thread,\s*\);/,
     'the panel passes each optional feature pair when ticked in every mode',
   );
   assert.match(
@@ -398,6 +465,10 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /const \[countersink, setCountersink\] = useState\(false\);/, 'countersink is off by default');
   assert.match(source, /const \[countersinkDiameter, setCountersinkDiameter\] = useState\(''\);/, 'no fabricated countersink diameter');
   assert.match(source, /const \[countersinkAngle, setCountersinkAngle\] = useState\(''\);/, 'no fabricated countersink angle');
+  assert.match(source, /const \[thread, setThread\] = useState\(''\);/, 'no thread by default');
+  assert.match(source, /t\('hole\.thread_label'\)/, 'the thread nominal label is translated');
+  assert.match(source, /value=\{thread\}/, 'the thread input is bound to its state');
+  assert.match(source, /onChange=\{event => setThread\(event\.currentTarget\.value\)\}/, 'the thread input writes its state');
   assert.match(source, /disabled=\{!counterbore\}/, 'the counterbore inputs are enabled only when ticked');
   assert.match(source, /disabled=\{!countersink\}/, 'the countersink inputs are enabled only when ticked');
   assert.match(source, /if \(checked\) setCountersink\(false\);/, 'ticking CBORE clears CSINK');
@@ -418,7 +489,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /'hole\.invalid\.csink'/, 'the countersink unusable input hint is local');
   assert.match(
     source,
-    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: 'hole\.invalid';/,
+    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: thread\.trim\(\) !== ''\s*\? 'hole\.thread_invalid'\s*: 'hole\.invalid';/,
   );
   assert.match(source, /t\(invalidKey\)/);
   assert.match(source, /disabled=\{blank \|\| busy\}/, 'the submit is gated on local validity');
@@ -459,6 +530,8 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     'hole.countersink',
     'hole.countersink_diameter',
     'hole.countersink_angle',
+    'hole.thread_label',
+    'hole.thread_invalid',
     'hole.invalid',
     'hole.invalid.cbore',
     'hole.invalid.csink',
@@ -474,6 +547,10 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
   assert.match(en['hole.face_hint'], /CSINK/, 'the English face hint mentions CSINK');
   assert.match(zh['hole.face_hint'], /CBORE/, 'the Chinese face hint mentions CBORE');
   assert.match(zh['hole.face_hint'], /CSINK/, 'the Chinese face hint mentions CSINK');
+  assert.match(en['hole.hint'], /THREAD/, 'the English hint mentions THREAD');
+  assert.match(zh['hole.hint'], /THREAD/, 'the Chinese hint mentions THREAD');
+  assert.match(en['hole.face_hint'], /THREAD/, 'the English face hint mentions THREAD');
+  assert.match(zh['hole.face_hint'], /THREAD/, 'the Chinese face hint mentions THREAD');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });
 
