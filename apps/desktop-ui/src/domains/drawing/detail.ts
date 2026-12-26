@@ -10,3 +10,29 @@ export function detailViewCommand(
   if (!Number.isFinite(r) || r <= 0) return null;
   return `DETAILVIEW ${center[0]} ${center[1]} ${r}`;
 }
+
+/** A finite model coordinate from a typed field; blank or non-numeric is unusable. */
+function modelNumber(value: string | number): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+// The axis-aligned `DETAILVIEW RECT x1 y1 x2 y2` write line: both spans must
+// increase. Numbers print like the circle line (plain JS number formatting).
+export function detailRectCommand(
+  x1: string | number,
+  y1: string | number,
+  x2: string | number,
+  y2: string | number,
+): string | null {
+  const minX = modelNumber(x1);
+  const minY = modelNumber(y1);
+  const maxX = modelNumber(x2);
+  const maxY = modelNumber(y2);
+  if (minX === null || minY === null || maxX === null || maxY === null) return null;
+  if (!(minX < maxX) || !(minY < maxY)) return null;
+  return `DETAILVIEW RECT ${minX} ${minY} ${maxX} ${maxY}`;
+}
