@@ -64,4 +64,7 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // The sketch-fillet panel: exposes the existing `SKETCHFILLET <radius>`
   // command. Appended last so no shipped tray row moves.
   { id: 'sketch.fillet', titleKey: 'sketchfillet.panel.title', kind: 'sketchFillet' },
+  // The sketch-chamfer panel: exposes the existing `SKETCHCHAMFER …` command.
+  // Appended last so no shipped tray row moves.
+  { id: 'sketch.chamfer', titleKey: 'sketchchamfer.panel.title', kind: 'sketchChamfer' },
 ]);

@@ -70,13 +70,13 @@ test('the sketch fillet ribbon row opens the tray panel through the shell action
   );
 });
 
-test('the sketch fillet tray panel is a real sketchFillet body appended last', () => {
+test('the sketch fillet tray panel is a real sketchFillet body appended before the sketch-chamfer row', () => {
   const panel = MECHANICAL_TRAY.find(entry => entry.id === 'sketch.fillet');
   assert.ok(panel, 'the sketch fillet panel is in the mechanical tray');
   assert.equal(panel.kind, 'sketchFillet');
   assert.equal(panel.titleKey, 'sketchfillet.panel.title');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 1]?.id, 'sketch.fillet');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 2]?.id, 'sketch.fillet');
 });
 
 test('the action table, tray body, slots and registry know the sketchFillet kind', async () => {

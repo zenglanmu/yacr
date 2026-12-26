@@ -96,6 +96,7 @@ const SKETCH_MODIFY = panel('mechanical.sketch.modify', 'mechanical.panel.sketch
   { id: 'mechanical.sketch_rotate3d', labelKey: 'draw.kind.rotate3d', icon: 'rotate', action: SHELL_ACTIONS.transform3d },
   { id: 'mechanical.construction', labelKey: 'draw.kind.construction', icon: 'line', command: 'CONSTRUCTION' },
   { id: 'mechanical.sketch_fillet', labelKey: 'draw.kind.sketchfillet', icon: 'fillet', action: SHELL_ACTIONS.sketchFillet },
+  { id: 'mechanical.sketch_chamfer', labelKey: 'draw.kind.sketchchamfer', icon: 'chamfer', action: SHELL_ACTIONS.sketchChamfer },
 ]);
 
 const constraintItem = (

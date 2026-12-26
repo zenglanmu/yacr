@@ -922,11 +922,9 @@ pub enum CommandPayload {
     /// post-creation table edits (Work-only). Contract: [`crate::app_drawing::table_ops`].
     Table(Box<crate::app_drawing::table_payload::TablePayload>),
     /// `SHAPE <name-or-code> <x> <y> [size] [rotation_deg]`: one real
-    /// `SemanticGeometry::Shape` glyph (Work-only). Contract:
-    /// [`crate::app_drawing::shape`].
+    /// `SemanticGeometry::Shape` glyph (Work-only). Contract: [`crate::app_drawing::shape`].
     Shape(Box<ShapeCommand>),
-    /// `MINSERT <block> <rows> <columns> <row_spacing> <column_spacing> <x> <y>`:
-    /// a rectangular array of INSERT references in one transaction (Work-only).
+    /// `MINSERT <block> <rows> <columns> <row_spacing> <column_spacing> <x> <y>`: a rectangular array of INSERT references in one transaction (Work-only).
     MInsert(Box<MInsertCommand>),
     /// `ADDSELECTED <x> <y>`: a new entity of the single selected entity's type
     /// and general properties at the typed point (Work-only).
@@ -984,6 +982,8 @@ pub enum CommandPayload {
     Slot(SlotInput),
     /// `SKETCHFILLET <radius>`: round one corner of two connected model-space LINEs (Work-only).
     SketchFillet(f64),
+    /// `SKETCHCHAMFER <distance> [<distance2>]`: cut one corner of two connected model-space LINEs (Work-only).
+    SketchChamfer(SketchChamferInput),
     /// `MIRROR3D X|Y|Z`: reflect the selection across a world plane (Work-only).
     Mirror3D(Mirror3DInput),
     /// `ROTATE3D X|Y|Z <deg>`: rotate the selection about a world axis (Work-only).

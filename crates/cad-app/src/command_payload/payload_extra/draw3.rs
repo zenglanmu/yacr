@@ -1,4 +1,5 @@
-//! Payloads for the model-space obround and the two world-axis 3D transforms.
+//! Payloads for the model-space obround, the sketch chamfer distances and the two
+//! world-axis 3D transforms.
 //!
 //! The typed command lines and API callers share these plain data shapes; the
 //! commands in `app_drawing::drawing_create` / `app_drawing::drawing_transform`
@@ -15,6 +16,15 @@ pub struct SlotInput {
     pub start: Point3,
     pub end: Point3,
     pub width: f64,
+}
+
+/// `SKETCHCHAMFER <distance> [<distance2>]`: the two cut-back distances along
+/// the first and second selected line. A single typed distance reaches the host
+/// as `second == first` (symmetric).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SketchChamferInput {
+    pub first: f64,
+    pub second: f64,
 }
 
 /// `MIRROR3D X|Y|Z`: the world plane the selection is reflected across.

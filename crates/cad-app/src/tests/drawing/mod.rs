@@ -302,6 +302,7 @@ mod circle_sides;
 mod groups;
 mod move_array;
 mod scale_axes;
+mod sketch_chamfer;
 mod sketch_fillet;
 mod slot;
 // The dynamic PSet property write path (`bim.pset.{set}.{prop}`).

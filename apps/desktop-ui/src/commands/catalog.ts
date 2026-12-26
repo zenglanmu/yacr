@@ -221,4 +221,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // SKETCHFILLET: round one corner of two connected sketch lines, dispatched by
   // the mechanical Sketch Fillet tray panel. Appended last so no shipped row moves.
   { id: 'SKETCHFILLET', labelKey: 'draw.kind.sketchfillet', icon: 'fillet', group: 'modify' },
+  // SKETCHCHAMFER: cut one corner of two connected sketch lines, dispatched by
+  // the mechanical Sketch Chamfer tray panel. Appended last so no shipped row moves.
+  { id: 'SKETCHCHAMFER', labelKey: 'draw.kind.sketchchamfer', icon: 'chamfer', group: 'modify' },
 ]);

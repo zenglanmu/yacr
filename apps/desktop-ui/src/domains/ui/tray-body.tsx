@@ -15,6 +15,7 @@ import { ConfigurationManagerBody } from '../mechanical/ConfigurationManager.tsx
 import { MechanicalDisplayManager } from '../mechanical/MechanicalDisplayManager.tsx';
 import { SketchSlotPanel } from '../mechanical/SketchSlotPanel.tsx';
 import { SketchFilletPanel } from '../mechanical/SketchFilletPanel.tsx';
+import { SketchChamferPanel } from '../mechanical/SketchChamferPanel.tsx';
 import { HolePanel } from '../mechanical/HolePanel.tsx';
 import { Transform3DPanel } from '../mechanical/Transform3DPanel.tsx';
 import { FeatureOpsPanel } from '../mechanical/FeatureOpsPanel.tsx';
@@ -72,6 +73,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'configurations': return <ConfigurationManagerBody />;
     case 'sketchSlot': return <SketchSlotPanel />;
     case 'sketchFillet': return <SketchFilletPanel />;
+    case 'sketchChamfer': return <SketchChamferPanel />;
     case 'hole': return <HolePanel />;
     case 'transform3d': return <Transform3DPanel />;
     case 'featureOps': return <FeatureOpsPanel />;

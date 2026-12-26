@@ -859,6 +859,8 @@ pub enum CommandId {
     Slot,
     /// `SKETCHFILLET <radius>` (Work-only): round one corner of two connected model-space LINEs.
     SketchFillet,
+    /// `SKETCHCHAMFER <distance> [<distance2>]` (Work-only): cut one corner of two connected model-space LINEs.
+    SketchChamfer,
     /// `SOLID` (Work-only): one filled triangle/quad face as a two-triangle `Mesh`. Contract: [`crate::command_id::draw2::SolidCommand`].
     Solid,
     /// `HELIX` (Work-only): a flat 2D spiral polyline. Contract: [`crate::command_id::draw2::HelixCommand`].
@@ -889,9 +891,7 @@ pub enum CommandId {
     View,
     /// `VIEWGO <name>`: restore a named view (the same restore path as `VIEW RESTORE`, never a second view authority).
     ViewGo,
-    /// `VIEWSOURCE <id>`: open an imported source view (RVT plan/section/drafting)
-    /// through its derived 2D camera and work plane. It is not a named view and
-    /// does not write the document.
+    /// `VIEWSOURCE <id>`: open an imported source view (RVT plan/section/drafting) through its derived 2D camera and work plane. Not a named view; writes nothing.
     ViewSource,
     /// `VIEWRANGE CUT <height>` / `VIEWRANGE OFF`: the active 2D viewport's plan cut plane. View-only session state; no document write, revision or undo.
     ViewRange,

@@ -10900,5 +10900,13 @@
   "sketchfillet.radius": "半径",
   "sketchfillet.apply": "圆角",
   "sketchfillet.invalid": "请输入一个大于 0 的半径。",
-  "sketchfillet.no_document": "请先打开或新建文档。"
+  "sketchfillet.no_document": "请先打开或新建文档。",
+  "draw.kind.sketchchamfer": "草图倒角",
+  "sketchchamfer.panel.title": "草图倒角",
+  "sketchchamfer.hint": "选中两条相连的直线，输入倒角距离后应用。",
+  "sketchchamfer.distance": "第一距离",
+  "sketchchamfer.distance2": "第二距离（可选）",
+  "sketchchamfer.apply": "倒角",
+  "sketchchamfer.invalid": "请输入大于 0 的距离。",
+  "sketchchamfer.no_document": "请先打开或新建文档。"
 }

@@ -221,6 +221,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   sketchFillet: 'sketchFillet',
   /**
+   * Opens the mechanical Sketch Chamfer tray panel. Chrome-local like the fillet
+   * panel: the panel owns the distances and sends `SKETCHCHAMFER …`, so the
+   * ribbon must not fire a value-less command.
+   */
+  sketchChamfer: 'sketchChamfer',
+  /**
    * Opens the mechanical Hole tray panel. Chrome-local like the slot panel:
    * the panel owns the typed centre/diameter/depth and sends `HOLE …`, so the
    * ribbon must not fire a value-less command.

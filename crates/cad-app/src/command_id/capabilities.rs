@@ -296,6 +296,7 @@ impl CommandId {
                 | Self::Donut
                 | Self::Slot
                 | Self::SketchFillet
+                | Self::SketchChamfer
                 | Self::Solid
                 | Self::Helix
                 | Self::Mline

@@ -505,6 +505,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // `SLOT <x1> <y1> <x2> <y2> <width>` and the two world-axis transforms.
     SLOT_SELECTOR,
     SKETCHFILLET_SELECTOR,
+    SKETCHCHAMFER_SELECTOR,
     MIRROR3D_SELECTOR,
     ROTATE3D_SELECTOR,
     // The 2026-11-12 in-place block-edit option lines: `REFSET ADD|REMOVE` and

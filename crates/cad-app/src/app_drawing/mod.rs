@@ -79,6 +79,7 @@ mod drawing_edit;
 mod drawing_transform;
 // The shared create funnel's input bundle and session-COLOUR resolution.
 mod create_inputs;
+mod sketch_chamfer;
 mod sketch_fillet;
 // The **paper layout** one-entity insert path (the model-space funnel keeps its
 // pinned model draw-order base for OFFSET copies).

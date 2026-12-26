@@ -139,6 +139,8 @@ export const HOST_NAMES_HEAD: string[] = [
   'SLOT',
   // SKETCHFILLET (2026-12-26): the mechanical 2D sketch fillet's typed radius.
   'SKETCHFILLET',
+  // SKETCHCHAMFER (2026-12-26): the mechanical 2D sketch chamfer's typed distances.
+  'SKETCHCHAMFER',
   // COMPONENTPATTERN (2026-12-25): the assembly linear component pattern's
   // typed `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
   'COMPONENTPATTERN',

@@ -227,6 +227,7 @@ impl CadSession {
             // `SLOT` and the two world-axis transforms.
             super::super::commands::SLOT_SELECTOR
             | super::super::commands::SKETCHFILLET_SELECTOR
+            | super::super::commands::SKETCHCHAMFER_SELECTOR
             | super::super::commands::MIRROR3D_SELECTOR
             | super::super::commands::ROTATE3D_SELECTOR => {
                 self.draw3_argument(selector, argument, text)

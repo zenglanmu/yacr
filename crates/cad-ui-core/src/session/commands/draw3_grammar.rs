@@ -1,14 +1,16 @@
-//! Typed grammars for `SLOT`, `SKETCHFILLET` and the two world-axis 3D transforms.
+//! Typed grammars for `SLOT`, `SKETCHFILLET`, `SKETCHCHAMFER` and the two
+//! world-axis 3D transforms.
 //!
 //! `SLOT <x1> <y1> <x2> <y2> <width>` creates one model-space obround;
 //! `SKETCHFILLET <radius>` rounds the shared corner of two selected model-space
-//! lines;
+//! lines; `SKETCHCHAMFER <distance> [<distance2>]` cuts that corner back along
+//! both lines (one distance is symmetric);
 //! `MIRROR3D X|Y|Z` reflects the selection across a world plane and
 //! `ROTATE3D X|Y|Z <deg>` rotates it about a world axis through the origin.
 //! The command layer owns every semantic refusal (the width/point rules, the
 //! empty selection); this module only accepts or rejects the typed token shape.
 
-use cad_app::{Mirror3DInput, Rotate3DInput, SlotInput};
+use cad_app::{Mirror3DInput, Rotate3DInput, SketchChamferInput, SlotInput};
 use cad_domain::{Point3, WorldAxis};
 
 use super::{parse_positive_decimal, parse_signed_decimal};
@@ -21,6 +23,8 @@ fn tokens(argument: &str) -> Vec<&str> {
 pub const SLOT_SELECTOR: &str = "SLOT";
 /// The `SKETCHFILLET` selector.
 pub const SKETCHFILLET_SELECTOR: &str = "SKETCHFILLET";
+/// The `SKETCHCHAMFER` selector.
+pub const SKETCHCHAMFER_SELECTOR: &str = "SKETCHCHAMFER";
 /// The `MIRROR3D` selector.
 pub const MIRROR3D_SELECTOR: &str = "MIRROR3D";
 /// The `ROTATE3D` selector.
@@ -72,6 +76,30 @@ pub fn parse_sketch_fillet_argument(argument: &str) -> Option<f64> {
     parse_positive_decimal(tokens[0])
 }
 
+/// `SKETCHCHAMFER <distance> [<distance2>]`: one or two finite decimals strictly
+/// greater than zero (the same positive-scalar grammar as `SKETCHFILLET`). A
+/// single token sets both distances (symmetric); the host owns the selection,
+/// plane, connectivity, corner-angle and arm-length rules (`sketchchamfer.*`),
+/// while a direct payload is still refused by the host with
+/// `sketchchamfer.distance`.
+pub fn parse_sketch_chamfer_argument(argument: &str) -> Option<SketchChamferInput> {
+    let tokens = tokens(argument);
+    match tokens.as_slice() {
+        [first] => {
+            let first = parse_positive_decimal(first)?;
+            Some(SketchChamferInput {
+                first,
+                second: first,
+            })
+        }
+        [first, second] => Some(SketchChamferInput {
+            first: parse_positive_decimal(first)?,
+            second: parse_positive_decimal(second)?,
+        }),
+        _ => None,
+    }
+}
+
 /// `MIRROR3D X|Y|Z`: exactly one world axis.
 pub fn parse_mirror3d_argument(argument: &str) -> Option<Mirror3DInput> {
     let tokens = tokens(argument);
@@ -111,6 +139,15 @@ pub fn invalid_sketch_fillet_argument_reason(text: &str) -> String {
     format!(
         "sketchfillet.argument: SKETCHFILLET needs <radius> with one finite number > 0, got \
          `{}`; nothing was written",
+        text.trim()
+    )
+}
+
+/// The stable rejection reason for a `SKETCHCHAMFER` line outside the grammar.
+pub fn invalid_sketch_chamfer_argument_reason(text: &str) -> String {
+    format!(
+        "sketchchamfer.argument: SKETCHCHAMFER needs <distance> [<distance2>] with one or two \
+         finite numbers > 0, got `{}`; nothing was written",
         text.trim()
     )
 }

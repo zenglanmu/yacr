@@ -401,6 +401,7 @@ pub(super) const ROWS: &[Row] = &[
     ("DONUT", CommandId::Donut),
     ("SLOT", CommandId::Slot),
     ("SKETCHFILLET", CommandId::SketchFillet),
+    ("SKETCHCHAMFER", CommandId::SketchChamfer),
     ("SOLID", CommandId::Solid),
     ("HELIX", CommandId::Helix),
     ("MLINE", CommandId::Mline),

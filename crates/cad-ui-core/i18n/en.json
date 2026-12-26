@@ -10900,5 +10900,13 @@
   "sketchfillet.radius": "Radius",
   "sketchfillet.apply": "Fillet",
   "sketchfillet.invalid": "Enter a radius greater than 0.",
-  "sketchfillet.no_document": "Open or create a document first."
+  "sketchfillet.no_document": "Open or create a document first.",
+  "draw.kind.sketchchamfer": "Sketch Chamfer",
+  "sketchchamfer.panel.title": "Sketch Chamfer",
+  "sketchchamfer.hint": "Select two connected lines, enter a chamfer distance, then apply.",
+  "sketchchamfer.distance": "First distance",
+  "sketchchamfer.distance2": "Second distance (optional)",
+  "sketchchamfer.apply": "Chamfer",
+  "sketchchamfer.invalid": "Enter a distance greater than 0.",
+  "sketchchamfer.no_document": "Open or create a document first."
 }

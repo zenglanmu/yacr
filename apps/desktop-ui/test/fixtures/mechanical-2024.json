@@ -117,7 +117,8 @@
     "feature.hole",
     "assembly.insert",
     "assembly.weldment",
-    "sketch.fillet"
+    "sketch.fillet",
+    "sketch.chamfer"
   ],
   "pendingTools": [
     "mechanical.pierce",

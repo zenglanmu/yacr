@@ -355,6 +355,7 @@ command_selector_contract! {
     Linetype => "LINETYPE",
     Slot => "SLOT",
     SketchFillet => "SKETCHFILLET",
+    SketchChamfer => "SKETCHCHAMFER",
     ComponentPattern => "COMPONENTPATTERN",
     // The bounded 2D in-place block-reference edit (2026-11-12): REFEDIT and
     // -REFEDIT begin a session, REFSET edits its working set and REFCLOSE saves

@@ -95,6 +95,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The mechanical Sketch Fillet row: show the tray and open the panel that owns
   // the radius; it dispatches the typed `SKETCHFILLET …` line.
   sketchFillet: () => focusTrayPanel('sketch.fillet'),
+  // The mechanical Sketch Chamfer row: show the tray and open the panel that owns
+  // the distances; it dispatches the typed `SKETCHCHAMFER …` line.
+  sketchChamfer: () => focusTrayPanel('sketch.chamfer'),
   // The mechanical Hole row: show the tray and open the panel that owns the
   // centre/diameter/depth; it dispatches the typed `HOLE …` line.
   hole: () => focusTrayPanel('feature.hole'),

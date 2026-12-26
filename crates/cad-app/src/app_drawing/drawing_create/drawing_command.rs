@@ -225,6 +225,7 @@ impl Application {
             CommandId::Donut => self.donut(session, command),
             CommandId::Slot => self.slot(session, command),
             CommandId::SketchFillet => self.sketch_fillet(session, command),
+            CommandId::SketchChamfer => self.sketch_chamfer(session, command),
             CommandId::Solid => self.solid(session, command),
             CommandId::Helix => self.helix(session, command),
             CommandId::Mline => self.mline(session, command),

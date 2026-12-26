@@ -110,6 +110,7 @@ export type TrayPanelKind =
   | 'configurations'
   | 'sketchSlot'
   | 'sketchFillet'
+  | 'sketchChamfer'
   | 'hole'
   | 'transform3d'
   | 'featureOps'

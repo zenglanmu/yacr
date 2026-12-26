@@ -976,4 +976,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.length === 1 && isPositiveDecimal(parts[0]);
     },
   }),
+  /**
+   * `SKETCHCHAMFER <distance> [<distance2>]`: cut the shared corner of two
+   * selected model-space lines. One or two plain positive decimal distances; the
+   * host owns the selection, geometry and arm-length refusals. Appended last so
+   * no shipped row moves.
+   */
+  SKETCHCHAMFER: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length < 1 || parts.length > 2) return false;
+      return parts.every(isPositiveDecimal);
+    },
+  }),
 });

@@ -329,6 +329,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // `SLOT <x1> <y1> <x2> <y2> <width>` and the world-axis transforms.
             "SLOT",
             "SKETCHFILLET",
+            "SKETCHCHAMFER",
             "MIRROR3D",
             "ROTATE3D",
             // The 2026-11-12 in-place block-edit option lines.

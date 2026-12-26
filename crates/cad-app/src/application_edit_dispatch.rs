@@ -210,6 +210,7 @@ impl Application {
             | CommandId::Donut
             | CommandId::Slot
             | CommandId::SketchFillet
+            | CommandId::SketchChamfer
             | CommandId::Solid
             | CommandId::Helix
             | CommandId::Mline
