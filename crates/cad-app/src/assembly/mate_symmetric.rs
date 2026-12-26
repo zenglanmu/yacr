@@ -204,12 +204,18 @@ mod tests {
             direction: x,
             radius: Some(3.0),
         };
+        let center_ref = MateRef::Center {
+            anchor: p(0.0, 0.0, 0.0),
+        };
         assert!(symmetric_delta(face_ref, face_ref, plane, true).is_none());
         assert!(symmetric_delta(edge_ref, face_ref, plane, false).is_none());
         assert!(symmetric_delta(face_ref, edge_ref, plane, false).is_none());
         assert!(symmetric_delta(face_ref, face_ref, edge_ref, false).is_none());
         assert!(symmetric_delta(axis_ref, face_ref, plane, false).is_none());
         assert!(symmetric_delta(face_ref, face_ref, axis_ref, false).is_none());
+        assert!(symmetric_delta(center_ref, face_ref, plane, false).is_none());
+        assert!(symmetric_delta(face_ref, center_ref, plane, false).is_none());
+        assert!(symmetric_delta(face_ref, face_ref, center_ref, false).is_none());
         assert_eq!(MateKind::Symmetric.token(), "symmetric");
     }
 }

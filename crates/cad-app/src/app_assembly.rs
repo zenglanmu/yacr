@@ -185,7 +185,7 @@ impl Application {
                     (SemanticGeometry::Body3d(_), Some(sub)) => {
                         if crate::assembly::canonical_sub_element(&entity, sub).is_none() {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical or conical face (concentric; tangent accepts cylinders) or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical, conical or spherical face (concentric accepts cylinders, cones and spheres; tangent accepts cylinders) or a linear mesh edge"
                                     .into(),
                             ));
                         }
@@ -199,7 +199,7 @@ impl Application {
                     (SemanticGeometry::Body3d(_), None) => {
                         if kind == MateKind::Concentric {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.concentric_reference: a concentric mate needs two cylindrical or conical face references"
+                                "assembly.mate.concentric_reference: a concentric mate needs two cylindrical, conical or spherical face references"
                                     .into(),
                             ));
                         }
@@ -231,7 +231,7 @@ impl Application {
                     Some(key) => Some(
                         crate::assembly::canonical_sub_element(&entity, &key).ok_or_else(|| {
                             CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical or conical face (concentric; tangent accepts cylinders) or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical, conical or spherical face (concentric accepts cylinders, cones and spheres; tangent accepts cylinders) or a linear mesh edge"
                                     .into(),
                             )
                         })?,
@@ -283,7 +283,7 @@ impl Application {
         }
         if kind == MateKind::Concentric && !sub_mode {
             return Err(CadError::InvalidInput(
-                "assembly.mate.concentric_reference: a concentric mate needs two cylindrical or conical face references"
+                "assembly.mate.concentric_reference: a concentric mate needs two cylindrical, conical or spherical face references"
                     .into(),
             ));
         }
@@ -313,6 +313,8 @@ impl Application {
             });
             let first_axis = matches!(first_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let second_axis = matches!(second_ref, Some(crate::assembly::MateRef::Axis { .. }));
+            let first_center = matches!(first_ref, Some(crate::assembly::MateRef::Center { .. }));
+            let second_center = matches!(second_ref, Some(crate::assembly::MateRef::Center { .. }));
             if kind == MateKind::Symmetric {
                 let valid = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
                     && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }))
@@ -330,9 +332,9 @@ impl Application {
                     ));
                 }
             } else if kind == MateKind::Concentric {
-                if !(first_axis && second_axis) {
+                if !((first_axis || first_center) && (second_axis || second_center)) {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: a concentric mate needs two cylindrical or conical face references"
+                        "assembly.mate.concentric_reference: a concentric mate needs two cylindrical, conical or spherical face references"
                             .into(),
                     ));
                 }
@@ -369,9 +371,9 @@ impl Application {
                     ));
                 }
             } else {
-                if first_axis || second_axis {
+                if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: a cylindrical or conical face reference is only accepted by a concentric or tangent mate"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric (or, for an axis, tangent) mate"
                             .into(),
                     ));
                 }
@@ -653,7 +655,9 @@ impl Application {
     ///
     /// Payload-free. The last row of `session.assembly_mates` must be an
     /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, a
-    /// cylindrical-or-conical-face `CONCENTRIC`, a `TANGENT` between a
+    /// cylindrical-or-conical-face `CONCENTRIC` (a `CONCENTRIC` that names a
+    /// spherical face has no direction to reverse and is refused with
+    /// `mateflip.unsupported_reference`), a `TANGENT` between a
     /// cylinder and a plane or two cylinders of different radii, an origin or
     /// face/edge `ANGLE`/`PERPENDICULAR`, or an origin `DISTANCE`; origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
@@ -663,8 +667,9 @@ impl Application {
     /// refused with `mateflip.tangent_unsupported`; an `ANGLE`/`PERPENDICULAR`/
     /// `DISTANCE` with no flipped solution (unresolvable references, a 0°/180°
     /// angle whose mirror is the same direction, or a zero distance with no
-    /// side) is refused with `mateflip.unsupported_reference`. Both checks run
-    /// before anything is toggled and write nothing. A plane/cylinder tangent
+    /// side) is refused with `mateflip.unsupported_reference`. Those checks,
+    /// and the spherical-face concentric check, run before anything is toggled
+    /// and write nothing. A plane/cylinder tangent
     /// moves to the opposite side of the plane once (the steady-state solver
     /// keeps the side it is on); two cylinders switch between external
     /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency. An angle/perpendicular
@@ -774,6 +779,36 @@ impl Application {
             }
             _ => None,
         };
+        // A concentric mate that names a spherical face (a `Center` reference)
+        // has no flipped solution: a sphere centre is a point, not a direction,
+        // so there is no axis reversal to apply. Validate before toggling the
+        // session flag so a refused flip writes nothing.
+        if last_kind == MateKind::Concentric {
+            let names_center =
+                |component: Option<&EntityId>, key: Option<&Option<String>>| -> bool {
+                    let Some(id) = component.copied() else {
+                        return false;
+                    };
+                    let Some(key) = key.and_then(|key| key.as_deref()) else {
+                        return false;
+                    };
+                    document
+                        .drawing
+                        .entity(id)
+                        .and_then(|entity| crate::assembly::resolve_mate_ref(entity, key))
+                        .is_some_and(|reference| {
+                            matches!(reference, crate::assembly::MateRef::Center { .. })
+                        })
+                };
+            if names_center(last_components.first(), last_keys.first())
+                || names_center(last_components.get(1), last_keys.get(1))
+            {
+                return Err(CadError::InvalidInput(
+                    "mateflip.unsupported_reference: the last concentric mate has no flipped solution"
+                        .into(),
+                ));
+            }
+        }
         let mut relations = session.assembly_mates.clone();
         let last_index = relations.len() - 1;
         relations[last_index].flipped = !relations[last_index].flipped;

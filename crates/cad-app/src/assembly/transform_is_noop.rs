@@ -265,9 +265,9 @@ pub(crate) fn solved_mate_entities(
                     // A lock records the relation; it never moves a component.
                     MateKind::Lock => continue,
                     // A concentric mate needs two axis (cylindrical or conical)
-                    // face references; `apply_mate` refuses an origin
-                    // selection, so the origin branch does not guess a
-                    // placement for it.
+                    // or spherical-centre face references; `apply_mate`
+                    // refuses an origin selection, so the origin branch does
+                    // not guess a placement for it.
                     // A tangent or symmetric mate needs body face references;
                     // `apply_mate` refuses every origin selection, so this
                     // branch does not guess a placement either.

@@ -41,11 +41,14 @@ pub enum MateKind {
     /// world Z in `(-180, 180]`). Whole components only: a face/edge
     /// lock-rotation is refused by name (`assembly.mate.lockrotation_origin_only`).
     LockRotation,
-    /// Aligns the axes of two cylindrical or conical B-rep faces: the second
-    /// axis is made collinear with the first (direction same, or reversed when
-    /// the row is flipped) while sliding along the axis stays free. Carries no
-    /// scalar and needs two `brep:face:` sub-elements; component-origin or
-    /// planar/edge references are refused by name
+    /// Aligns the axes of two cylindrical or conical B-rep faces, or puts a
+    /// spherical face's centre on the other sphere's centre or the other
+    /// face's axis: the second axis is made collinear with the first (direction
+    /// same, or reversed when the row is flipped) while sliding along the axis
+    /// stays free, and a spherical centre is moved by a pure translation that
+    /// ignores `flipped` (`MATEFLIP` refuses a row naming a sphere). Carries no
+    /// scalar and needs two `brep:face:` sub-elements; component-origin, planar,
+    /// edge or other non-axis/sphere references are refused by name
     /// (`assembly.mate.concentric_reference`).
     Concentric,
     /// Makes a cylindrical B-rep face tangent to a planar face (either order)
@@ -106,7 +109,8 @@ pub struct MateRow {
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
     /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical face is accepted
-    /// only by concentric and tangent mates). Absent/empty = component-origin
+    /// only by concentric and tangent mates; a spherical face only by
+    /// concentric). Absent/empty = component-origin
     /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
     /// (two faces plus the symmetry plane, whose owner is the third component).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

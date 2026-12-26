@@ -198,6 +198,13 @@ pub(crate) enum MateRef {
         direction: Point3,
         radius: Option<f64>,
     },
+    /// A spherical B-rep face's centre: the placement-mapped sphere centre. It
+    /// has no direction, so only `Concentric` accepts it (sphere–sphere
+    /// coincident centres, or sphere–axis with the sphere centre on the axis);
+    /// `MATEFLIP` refuses a concentric row that names one.
+    Center {
+        anchor: Point3,
+    },
 }
 pub(crate) fn normalized(vector: Point3) -> Option<Point3> {
     let length = vector.x.hypot(vector.y).hypot(vector.z);
@@ -215,6 +222,26 @@ pub(crate) fn cross(a: Point3, b: Point3) -> Point3 {
         x: a.y * b.z - a.z * b.y,
         y: a.z * b.x - a.x * b.z,
         z: a.x * b.y - a.y * b.x,
+    }
+}
+/// The perpendicular offset from the line through `anchor` along the unit
+/// `direction` to `point`: the component of `point - anchor` perpendicular to
+/// the direction. The coordinate along the direction is unchanged, so a point
+/// already on the line returns the zero vector. Moving the line by this offset
+/// puts the point on it; moving the point by its negative lands it on the line.
+fn point_to_line(point: Point3, anchor: Point3, direction: Point3) -> Point3 {
+    let along = dot(
+        Point3 {
+            x: point.x - anchor.x,
+            y: point.y - anchor.y,
+            z: point.z - anchor.z,
+        },
+        direction,
+    );
+    Point3 {
+        x: point.x - anchor.x - direction.x * along,
+        y: point.y - anchor.y - direction.y * along,
+        z: point.z - anchor.z - direction.z * along,
     }
 }
 pub(crate) fn decode_mesh_edge(key: &str) -> Option<(Point3, Point3)> {
@@ -374,6 +401,12 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
                 direction: normalized(placement.apply_direction(*axis))?,
                 radius: None,
             }),
+            // A spherical face contributes its centre (the placement-mapped
+            // sphere centre). It has no direction, so only `Concentric` accepts
+            // it; planar/edge/axis mates never accept this shape.
+            BrepSurface::Sphere { center, .. } => Some(MateRef::Center {
+                anchor: placement.apply(*center),
+            }),
             _ => None,
         }
     } else {
@@ -508,6 +541,68 @@ pub(crate) fn sub_element_delta(
 ) -> Option<Transform3> {
     if kind == MateKind::Tangent {
         return super::mate_tangent::tangent_delta(first, second, flipped);
+    }
+    if kind == MateKind::Concentric {
+        // A spherical face contributes only its centre: a point, not a
+        // direction. Sphere–sphere puts the second centre on the first;
+        // sphere–axis puts the sphere centre on the other reference's axis (or
+        // moves the axis so it passes through the sphere centre). The move is
+        // a pure translation that keeps the axial position, so no rotation is
+        // added; `flipped` has no meaning for a centre and is ignored here
+        // (`MATEFLIP` refuses a concentric row that names a sphere by name).
+        match (first, second) {
+            (
+                MateRef::Center {
+                    anchor: first_anchor,
+                },
+                MateRef::Center {
+                    anchor: second_anchor,
+                },
+            ) => {
+                return Some(Transform3::translation(Point3 {
+                    x: first_anchor.x - second_anchor.x,
+                    y: first_anchor.y - second_anchor.y,
+                    z: first_anchor.z - second_anchor.z,
+                }));
+            }
+            (
+                MateRef::Center { anchor: sphere },
+                MateRef::Axis {
+                    anchor: axis_anchor,
+                    direction,
+                    ..
+                },
+            ) => {
+                // The second reference (the axis) moves so the fixed sphere
+                // centre comes to lie on it.
+                let direction = normalized(direction)?;
+                return Some(Transform3::translation(point_to_line(
+                    sphere,
+                    axis_anchor,
+                    direction,
+                )));
+            }
+            (
+                MateRef::Axis {
+                    anchor: axis_anchor,
+                    direction,
+                    ..
+                },
+                MateRef::Center { anchor: sphere },
+            ) => {
+                // The second reference (the sphere) moves to the closest point
+                // on the fixed axis; its axial position relative to the axis
+                // anchor is unchanged (the move is perpendicular to the axis).
+                let direction = normalized(direction)?;
+                let offset = point_to_line(sphere, axis_anchor, direction);
+                return Some(Transform3::translation(Point3 {
+                    x: -offset.x,
+                    y: -offset.y,
+                    z: -offset.z,
+                }));
+            }
+            _ => {}
+        }
     }
     if matches!(first, MateRef::Axis { .. }) || matches!(second, MateRef::Axis { .. }) {
         let (

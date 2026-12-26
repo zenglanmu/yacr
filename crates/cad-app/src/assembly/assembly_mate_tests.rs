@@ -14,6 +14,13 @@ fn ref_direction(reference: MateRef) -> Point3 {
         MateRef::Face { normal, .. } => normal,
         MateRef::Edge { direction, .. } => direction,
         MateRef::Axis { direction, .. } => direction,
+        // A spherical face's centre has no direction; no direction test reads
+        // a centre reference through this helper.
+        MateRef::Center { .. } => Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
     }
 }
 
@@ -32,6 +39,39 @@ fn axis(anchor: Point3, direction: Point3) -> MateRef {
         direction,
         radius: Some(3.0),
     }
+}
+
+fn center(anchor: Point3) -> MateRef {
+    MateRef::Center { anchor }
+}
+
+fn is_pure_translation(transform: &Transform3) -> bool {
+    let identity = Transform3::identity().matrix;
+    (0..3).all(|row| {
+        (0..3).all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+    })
+}
+
+fn same_transform(a: &Transform3, b: &Transform3) -> bool {
+    (0..3).all(|row| {
+        (0..4).all(|column| (a.matrix[row][column] - b.matrix[row][column]).abs() < 1e-9)
+    })
+}
+
+/// The distance from `point` to the line through `anchor` along unit `axis`.
+fn line_distance(point: Point3, anchor: Point3, axis: Point3) -> f64 {
+    let delta = Point3 {
+        x: point.x - anchor.x,
+        y: point.y - anchor.y,
+        z: point.z - anchor.z,
+    };
+    let along = dot(delta, axis);
+    let off = Point3 {
+        x: delta.x - axis.x * along,
+        y: delta.y - axis.y * along,
+        z: delta.z - axis.z * along,
+    };
+    off.x.hypot(off.y).hypot(off.z)
 }
 
 fn transform_is_identity(transform: &Transform3) -> bool {
@@ -368,4 +408,211 @@ fn concentric_axis_mate_rejects_planar_and_mixed_references() {
     assert!(sub_element_delta(MateKind::Concentric, None, axis_ref, face_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Coincident, None, axis_ref, axis_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Parallel, None, axis_ref, axis_ref, false).is_none());
+}
+
+#[test]
+fn concentric_sphere_centres_coincide_and_land_on_an_axis_without_rotation() {
+    let origin = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    let axis_ref = axis(
+        Point3 {
+            x: 20.0,
+            y: 8.0,
+            z: 4.0,
+        },
+        Point3 {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        },
+    );
+    let second_center = Point3 {
+        x: 10.0,
+        y: 5.0,
+        z: 7.0,
+    };
+
+    // Sphere–sphere: the second centre lands on the first, pure translation.
+    let delta = sub_element_delta(
+        MateKind::Concentric,
+        None,
+        center(origin),
+        center(second_center),
+        false,
+    )
+    .expect("a sphere-sphere concentric delta");
+    let landed = apply_point(&delta, second_center);
+    assert!(
+        landed.x.abs() < 1e-9 && landed.y.abs() < 1e-9 && landed.z.abs() < 1e-9,
+        "the second centre lands on the first: {landed:?}"
+    );
+    assert!(
+        is_pure_translation(&delta),
+        "no rotation: {:?}",
+        delta.matrix
+    );
+    // `flipped` has no meaning for a centre: the same translation.
+    let flipped = sub_element_delta(
+        MateKind::Concentric,
+        None,
+        center(origin),
+        center(second_center),
+        true,
+    )
+    .expect("a flipped centre delta");
+    assert!(same_transform(&flipped, &delta));
+    // Re-solving the settled pair is a no-op.
+    let settled = sub_element_delta(
+        MateKind::Concentric,
+        None,
+        center(origin),
+        center(origin),
+        false,
+    )
+    .expect("a settled centre delta");
+    assert!(transform_is_identity(&settled), "{settled:?}");
+
+    // Sphere first, axis second: the second axis passes through the fixed
+    // centre while its origin keeps its axial coordinate.
+    let delta = sub_element_delta(MateKind::Concentric, None, center(origin), axis_ref, false)
+        .expect("a sphere-axis concentric delta");
+    assert!(
+        is_pure_translation(&delta),
+        "no rotation: {:?}",
+        delta.matrix
+    );
+    let moved_axis_anchor = apply_point(
+        &delta,
+        Point3 {
+            x: 20.0,
+            y: 8.0,
+            z: 4.0,
+        },
+    );
+    let axis_direction = Point3 {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    };
+    assert!(
+        line_distance(origin, moved_axis_anchor, axis_direction) < 1e-9,
+        "the sphere centre lies on the moved axis: {moved_axis_anchor:?}"
+    );
+    assert!(
+        (moved_axis_anchor.y - 8.0).abs() < 1e-9
+            && moved_axis_anchor.x.abs() < 1e-9
+            && moved_axis_anchor.z.abs() < 1e-9,
+        "the axis anchor keeps its axial slide and only moves perpendicular: {moved_axis_anchor:?}"
+    );
+    let flipped = sub_element_delta(MateKind::Concentric, None, center(origin), axis_ref, true)
+        .expect("a flipped sphere-axis delta");
+    assert!(same_transform(&flipped, &delta));
+    let settled = sub_element_delta(
+        MateKind::Concentric,
+        None,
+        center(origin),
+        axis(moved_axis_anchor, axis_direction),
+        false,
+    )
+    .expect("a settled sphere-axis delta");
+    assert!(transform_is_identity(&settled), "{settled:?}");
+
+    // Axis first, sphere second: the sphere centre moves to the closest point
+    // on the fixed axis, keeping its axial coordinate.
+    let delta = sub_element_delta(
+        MateKind::Concentric,
+        None,
+        axis_ref,
+        center(second_center),
+        false,
+    )
+    .expect("an axis-sphere concentric delta");
+    assert!(
+        is_pure_translation(&delta),
+        "no rotation: {:?}",
+        delta.matrix
+    );
+    let landed = apply_point(&delta, second_center);
+    assert!(
+        line_distance(
+            landed,
+            Point3 {
+                x: 20.0,
+                y: 8.0,
+                z: 4.0
+            },
+            axis_direction
+        ) < 1e-9,
+        "the sphere centre lands on the axis: {landed:?}"
+    );
+    assert!(
+        (landed.y - 5.0).abs() < 1e-9,
+        "the axial coordinate is kept (closest point): {landed:?}"
+    );
+    assert!(
+        (dot(
+            Point3 {
+                x: landed.x - second_center.x,
+                y: landed.y - second_center.y,
+                z: landed.z - second_center.z,
+            },
+            axis_direction
+        ))
+        .abs()
+            < 1e-9,
+        "the move is perpendicular to the axis: {landed:?}"
+    );
+    let flipped = sub_element_delta(
+        MateKind::Concentric,
+        None,
+        axis_ref,
+        center(second_center),
+        true,
+    )
+    .expect("a flipped axis-sphere delta");
+    assert!(same_transform(&flipped, &delta));
+    let settled = sub_element_delta(MateKind::Concentric, None, axis_ref, center(landed), false)
+        .expect("a settled axis-sphere delta");
+    assert!(transform_is_identity(&settled), "{settled:?}");
+}
+
+#[test]
+fn concentric_centre_mates_reject_faces_edges_and_other_kinds() {
+    let origin = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    let sphere = center(origin);
+    let face = face(Point3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    });
+    let edge_ref = edge(Point3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    });
+    let axis_ref = axis(
+        origin,
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+    );
+    assert!(sub_element_delta(MateKind::Concentric, None, sphere, face, false).is_none());
+    assert!(sub_element_delta(MateKind::Concentric, None, face, sphere, false).is_none());
+    assert!(sub_element_delta(MateKind::Concentric, None, sphere, edge_ref, false).is_none());
+    assert!(sub_element_delta(MateKind::Concentric, None, edge_ref, sphere, false).is_none());
+    assert!(sub_element_delta(MateKind::Concentric, None, sphere, sphere, false).is_some());
+    assert!(sub_element_delta(MateKind::Coincident, None, sphere, sphere, false).is_none());
+    assert!(sub_element_delta(MateKind::Parallel, None, sphere, sphere, false).is_none());
+    assert!(sub_element_delta(MateKind::Tangent, None, sphere, axis_ref, false).is_none());
+    assert!(sub_element_delta(MateKind::Tangent, None, axis_ref, sphere, false).is_none());
+    assert!(sub_element_delta(MateKind::Symmetric, None, sphere, sphere, false).is_none());
 }
