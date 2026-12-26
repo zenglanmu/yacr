@@ -438,13 +438,7 @@ fn sphere_then_cone_moves_the_cone_onto_the_outside_family() {
         (apex_before.z - cone_apex_z()).abs() < 1e-9,
         "the fixture apex is (0, 0, 6 - 4 sqrt(3)): {apex_before:?}"
     );
-    let initial = cone_sphere_geometry(
-        center_before,
-        apex_before,
-        axis_before,
-        sin_half,
-        cos_half,
-    );
+    let initial = cone_sphere_geometry(center_before, apex_before, axis_before, sin_half, cos_half);
     let expected_f = 3.0 * 3.0f64.sqrt() + 2.0;
     assert!((initial.f - expected_f).abs() < 1e-9, "{}", initial.f);
     assert!(initial.f > radius_before);
@@ -491,13 +485,8 @@ fn sphere_then_cone_moves_the_cone_onto_the_outside_family() {
         length(sub(apex_after, add(apex_before, expected_translation))) < 1e-9,
         "the apex follows the same translation: {apex_after:?}"
     );
-    let final_geometry = cone_sphere_geometry(
-        center_before,
-        apex_after,
-        axis_after,
-        sin_after,
-        cos_after,
-    );
+    let final_geometry =
+        cone_sphere_geometry(center_before, apex_after, axis_after, sin_after, cos_after);
     assert!(
         (final_geometry.f - radius_before).abs() < 1e-9,
         "f' = +r_s on the outside family: {}",
@@ -506,7 +495,10 @@ fn sphere_then_cone_moves_the_cone_onto_the_outside_family() {
     let (u_t, formula) = tangency_point_u(&controller, 100, 101, 1.0);
     assert!((u_t - formula).abs() < 1e-9, "{u_t} vs {formula}");
     assert!((u_t - (final_geometry.u + radius_before * sin_after)).abs() < 1e-9);
-    assert!(u_t >= 0.0, "the tangency point is on the positive nappe: {u_t}");
+    assert!(
+        u_t >= 0.0,
+        "the tangency point is on the positive nappe: {u_t}"
+    );
     // Re-solving the settled pair writes nothing and does not duplicate the mate.
     let again = tangent(&mut controller).expect("repeat tangent");
     assert_eq!(controller.session.assembly_mates.len(), 1);
@@ -537,13 +529,7 @@ fn cone_then_sphere_moves_the_sphere_by_the_gradient_shift() {
     let cone_before = body_placement(&controller, 101);
     let (center_before, radius_before) = sphere_face(&controller, 100);
     let (apex_before, axis_before, sin_half, cos_half) = cone_face(&controller, 101);
-    let initial = cone_sphere_geometry(
-        center_before,
-        apex_before,
-        axis_before,
-        sin_half,
-        cos_half,
-    );
+    let initial = cone_sphere_geometry(center_before, apex_before, axis_before, sin_half, cos_half);
     let t = radius_before - initial.f;
     let expected_shift = scale(initial.g, t);
     let depth_before = undo_depth(&controller);
@@ -562,7 +548,11 @@ fn cone_then_sphere_moves_the_sphere_by_the_gradient_shift() {
         "the first (cone) component stays put",
     );
     let sphere_after = body_placement(&controller, 100);
-    assert_same_matrix(&sphere_before.0, &sphere_after.0, "the sphere has no rotation");
+    assert_same_matrix(
+        &sphere_before.0,
+        &sphere_after.0,
+        "the sphere has no rotation",
+    );
     assert!(
         length(sub(sphere_after.1, expected_shift)) < 1e-9,
         "the sphere translates by t*g = {:?}: {:?}",
@@ -575,13 +565,8 @@ fn cone_then_sphere_moves_the_sphere_by_the_gradient_shift() {
         length(sub(center_after, add(center_before, expected_shift))) < 1e-9,
         "the centre follows t*g: {center_after:?}"
     );
-    let final_geometry = cone_sphere_geometry(
-        center_after,
-        apex_before,
-        axis_before,
-        sin_half,
-        cos_half,
-    );
+    let final_geometry =
+        cone_sphere_geometry(center_after, apex_before, axis_before, sin_half, cos_half);
     assert!(
         (final_geometry.f - radius_before).abs() < 1e-9,
         "f' = +r_s: {}",
@@ -593,7 +578,10 @@ fn cone_then_sphere_moves_the_sphere_by_the_gradient_shift() {
     // Re-solving the settled pair writes nothing.
     let again = tangent(&mut controller).expect("repeat tangent");
     assert_eq!(controller.session.assembly_mates.len(), 1);
-    assert!(again.objects.is_empty(), "settled cone/sphere writes nothing");
+    assert!(
+        again.objects.is_empty(),
+        "settled cone/sphere writes nothing"
+    );
     // Undo restores the sphere placement.
     execute(&mut controller, CommandId::Undo, CommandPayload::None).expect("UNDO");
     assert_same_placement(
@@ -611,15 +599,10 @@ fn an_inside_sphere_on_the_axis_is_solved_in_one_step_in_either_order() {
         let mut controller = controller_with(database([0.0, 0.0, apex_z + 3.0], 2.0));
         let sphere_before = body_placement(&controller, 100);
         let cone_before = body_placement(&controller, 101);
-        let (center_before, radius_before) = sphere_face(&controller, 100);
+        let (center_before, _radius_before) = sphere_face(&controller, 100);
         let (apex_before, axis_before, sin_half, cos_half) = cone_face(&controller, 101);
-        let initial = cone_sphere_geometry(
-            center_before,
-            apex_before,
-            axis_before,
-            sin_half,
-            cos_half,
-        );
+        let initial =
+            cone_sphere_geometry(center_before, apex_before, axis_before, sin_half, cos_half);
         assert!(
             initial.rho < 1e-9,
             "the inside fixture centre starts on the axis: {}",
@@ -668,7 +651,11 @@ fn an_inside_sphere_on_the_axis_is_solved_in_one_step_in_either_order() {
                 "the cone stays put when the sphere moves",
             );
             let sphere_after = body_placement(&controller, 100);
-            assert_same_matrix(&sphere_before.0, &sphere_after.0, "the sphere has no rotation");
+            assert_same_matrix(
+                &sphere_before.0,
+                &sphere_after.0,
+                "the sphere has no rotation",
+            );
             assert!(
                 length(sub(sphere_after.1, p(0.0, 0.0, 1.0))) < 1e-9,
                 "the sphere moves straight up the axis: {:?}",
@@ -685,15 +672,14 @@ fn an_inside_sphere_on_the_axis_is_solved_in_one_step_in_either_order() {
         // Final relative geometry: rho = 0, u = r_s / sin = 4, f' = -r_s.
         let (center_after, radius_after) = sphere_face(&controller, 100);
         let (apex_after, axis_after, sin_after, cos_after) = cone_face(&controller, 101);
-        let final_geometry = cone_sphere_geometry(
-            center_after,
-            apex_after,
-            axis_after,
-            sin_after,
-            cos_after,
-        );
+        let final_geometry =
+            cone_sphere_geometry(center_after, apex_after, axis_after, sin_after, cos_after);
         assert!(final_geometry.rho < 1e-9, "{}", final_geometry.rho);
-        assert!((final_geometry.u - 4.0).abs() < 1e-9, "{}", final_geometry.u);
+        assert!(
+            (final_geometry.u - 4.0).abs() < 1e-9,
+            "{}",
+            final_geometry.u
+        );
         assert!(
             (final_geometry.f + radius_after).abs() < 1e-9,
             "f' = -r_s: {}",
@@ -706,7 +692,10 @@ fn an_inside_sphere_on_the_axis_is_solved_in_one_step_in_either_order() {
         // The inside solve is one-shot: repeating MATE is a no-op.
         let again = tangent(&mut controller).expect("repeat tangent");
         assert_eq!(controller.session.assembly_mates.len(), 1);
-        assert!(again.objects.is_empty(), "settled inside cone/sphere writes nothing");
+        assert!(
+            again.objects.is_empty(),
+            "settled inside cone/sphere writes nothing"
+        );
         let depth_after = undo_depth(&controller);
         assert_eq!(depth_after, depth_before + 1);
     }
@@ -726,13 +715,8 @@ fn mateflip_switches_cone_sphere_between_outside_and_inside_and_back() {
         let depth_after_tangent = undo_depth(&controller);
         let (saved_center, saved_radius) = sphere_face(&controller, 100);
         let (saved_apex, saved_axis, sin_half, cos_half) = cone_face(&controller, 101);
-        let outside = cone_sphere_geometry(
-            saved_center,
-            saved_apex,
-            saved_axis,
-            sin_half,
-            cos_half,
-        );
+        let outside =
+            cone_sphere_geometry(saved_center, saved_apex, saved_axis, sin_half, cos_half);
         assert!(
             (outside.f - saved_radius).abs() < 1e-9,
             "outside family first: {}",
@@ -770,12 +754,18 @@ fn mateflip_switches_cone_sphere_between_outside_and_inside_and_back() {
             inside.f
         );
         assert!(
-            length(sub(sub(inside_center, inside_apex), sub(saved_center, saved_apex))) > 1e-3,
+            length(sub(
+                sub(inside_center, inside_apex),
+                sub(saved_center, saved_apex)
+            )) > 1e-3,
             "the flip changes the relative centre/apex placement"
         );
         let (u_t, formula) = tangency_point_u(&controller, 100, 101, -1.0);
         assert!((u_t - formula).abs() < 1e-9, "{u_t} vs {formula}");
-        assert!(u_t >= 0.0, "inside tangency point on the positive nappe: {u_t}");
+        assert!(
+            u_t >= 0.0,
+            "inside tangency point on the positive nappe: {u_t}"
+        );
         let back = mateflip(&mut controller).expect("MATEFLIP back");
         assert!(
             back.diagnostics.iter().any(|diagnostic| {
@@ -842,18 +832,9 @@ fn a_cone_sphere_tangent_survives_reopen_on_the_saved_family() {
         }
         let (saved_center, saved_radius) = sphere_face(&controller, 100);
         let (saved_apex, saved_axis, sin_half, cos_half) = cone_face(&controller, 101);
-        let expected = if flipped {
-            -saved_radius
-        } else {
-            saved_radius
-        };
-        let saved_geometry = cone_sphere_geometry(
-            saved_center,
-            saved_apex,
-            saved_axis,
-            sin_half,
-            cos_half,
-        );
+        let expected = if flipped { -saved_radius } else { saved_radius };
+        let saved_geometry =
+            cone_sphere_geometry(saved_center, saved_apex, saved_axis, sin_half, cos_half);
         assert!(
             (saved_geometry.f - expected).abs() < 1e-9,
             "saved family f = {expected}: {}",
@@ -865,7 +846,12 @@ fn a_cone_sphere_tangent_survives_reopen_on_the_saved_family() {
             .get(cad_db::TableKind::Mates)
             .expect("mates table");
         assert_eq!(rows[0]["kind"], "tangent");
-        assert_eq!(rows[0]["flipped"], serde_json::json!(flipped));
+        // An unflipped row omits `flipped` (the table writes it only when true).
+        let saved_flipped = rows[0]
+            .get("flipped")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        assert_eq!(saved_flipped, flipped);
         assert_eq!(
             rows[0]["sub_elements"],
             serde_json::json!(["brep:face:0/0", "brep:face:0/0"])
@@ -959,11 +945,9 @@ fn tangent_still_refuses_cone_cone_and_cone_edge_pairs() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     let edge = "mesh:edge-vertices:0:1";
+    #[allow(clippy::type_complexity)]
     let cases: [([(u128, Option<&str>); 2], &str); 3] = [
-        (
-            [(101, Some(FACE)), (102, Some(FACE))],
-            "cone-cone",
-        ),
+        ([(101, Some(FACE)), (102, Some(FACE))], "cone-cone"),
         ([(101, Some(FACE)), (101, Some(edge))], "cone-edge"),
         ([(101, Some(edge)), (101, Some(FACE))], "edge-cone"),
     ];

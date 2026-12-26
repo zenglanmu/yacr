@@ -1,13 +1,8 @@
-//! Concentric mates on spherical B-rep faces: a sphere contributes only its
-//! centre (a point, no direction), so sphere–sphere puts the second centre on
-//! the first and sphere–cylinder / sphere–cone puts the sphere centre on the
-//! other face's axis (either selection order), without adding any rotation.
-//! Each combination keeps its remaining freedom (sphere rotation; axial slide
-//! along an axis), is one transaction / one undo record, survives reopen, and
-//! is refused by `MATEFLIP` (a centre has no flipped solution) without writing.
-//! Spheres mixed with planes, edges, tori or whole components are refused by
-//! name under `assembly.mate.concentric_reference`; a parallel mate uses
-//! `assembly.mate.parallel_reference`. Torus faces are still not a sub-element.
+//! Concentric mates on spherical B-rep faces: sphere–sphere centres coincide;
+//! sphere–cylinder / sphere–cone puts the sphere centre on an axis (either
+//! order), no rotation, with remaining freedom kept. One transaction/undo,
+//! survives reopen, MATEFLIP refuses without writing. Spheres with planes,
+//! edges, tori or whole components refuse by name; tori stay unsupported.
 
 use std::sync::Arc;
 
@@ -908,7 +903,10 @@ fn sphere_faces_are_refused_by_other_mate_kinds_by_name() {
     // A sphere/edge tangent pair (no second face reference) is refused.
     select(
         &mut controller,
-        &[(100, Some("brep:face:0/0")), (100, Some("mesh:edge-vertices:0:1"))],
+        &[
+            (100, Some("brep:face:0/0")),
+            (100, Some("mesh:edge-vertices:0:1")),
+        ],
     );
     let error = mate(&mut controller, MateKind::Tangent).expect_err("sphere tangent");
     assert!(

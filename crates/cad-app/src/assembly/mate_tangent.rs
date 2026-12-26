@@ -1,14 +1,8 @@
-//! Tangent mate placement delta for a cylindrical, conical or spherical B-rep
-//! face and a planar B-rep face (in either selection order), a conical and a
-//! spherical face (either order), two cylindrical faces, two spherical faces,
-//! or a spherical and a cylindrical face (either order). Two cylinders and two
-//! spheres use external tangency when not flipped and internal tangency when
-//! flipped; a sphere and a cylinder are always externally tangent
-//! (`r_sphere + r_cylinder`) with no other side, so a flipped row returns
-//! `None`. A conical face is tangent to a plane along a ruling through its
-//! apex and to a sphere on its lateral surface, in either order
-//! (`mate_tangent_cone.rs`); cone/cone, cone/cylinder and cone/edge remain
-//! refused, like other unsupported pairs.
+//! Tangent mate placement delta for cylindrical, conical and spherical B-rep
+//! faces against planes, spheres and cylinders (either order): two cylinders
+//! or spheres flip between external/internal tangency; a sphere/cylinder has
+//! one external side; a cone is tangent to a plane along a ruling and to a
+//! sphere on its lateral surface (`mate_tangent_cone.rs`); other pairs refuse.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -95,8 +89,22 @@ pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool
             | (MateRef::Axis { .. }, MateRef::Face { .. })
             | (MateRef::Face { .. }, MateRef::Center { .. })
             | (MateRef::Center { .. }, MateRef::Face { .. })
-            | (MateRef::Center { .. }, MateRef::Axis { radius: None, half_angle: Some(_), .. })
-            | (MateRef::Axis { radius: None, half_angle: Some(_), .. }, MateRef::Center { .. })
+            | (
+                MateRef::Center { .. },
+                MateRef::Axis {
+                    radius: None,
+                    half_angle: Some(_),
+                    ..
+                }
+            )
+            | (
+                MateRef::Axis {
+                    radius: None,
+                    half_angle: Some(_),
+                    ..
+                },
+                MateRef::Center { .. }
+            )
     )
 }
 

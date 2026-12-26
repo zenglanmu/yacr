@@ -886,12 +886,10 @@ fn tangent_refuses_sphere_edge_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
-    let cases: [TangentRefsCase<'_>; 1] = [
-        (
-            [(100, Some("brep:face:0/0")), (100, Some(edge_key))],
-            "sphere-edge",
-        ),
-    ];
+    let cases: [TangentRefsCase<'_>; 1] = [(
+        [(100, Some("brep:face:0/0")), (100, Some(edge_key))],
+        "sphere-edge",
+    )];
     for (refs, label) in cases {
         select(&mut controller, &refs);
         let error = tangent(&mut controller).expect_err(label);

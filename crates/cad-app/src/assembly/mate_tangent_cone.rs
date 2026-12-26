@@ -319,10 +319,16 @@ pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option
                 apex,
                 ..
             }),
-        ) => {
-            sphere_cone_delta(anchor, radius, direction, Some(half_angle), apex, false, false)
-                .is_some()
-        }
+        ) => sphere_cone_delta(
+            anchor,
+            radius,
+            direction,
+            Some(half_angle),
+            apex,
+            false,
+            false,
+        )
+        .is_some(),
         (
             Some(MateRef::Axis {
                 direction,
@@ -332,10 +338,16 @@ pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option
                 ..
             }),
             Some(MateRef::Center { anchor, radius }),
-        ) => {
-            sphere_cone_delta(anchor, radius, direction, Some(half_angle), apex, false, true)
-                .is_some()
-        }
+        ) => sphere_cone_delta(
+            anchor,
+            radius,
+            direction,
+            Some(half_angle),
+            apex,
+            false,
+            true,
+        )
+        .is_some(),
         _ => false,
     }
 }
@@ -679,9 +691,8 @@ mod tests {
     fn is_pure_translation(transform: &Transform3) -> bool {
         let identity = Transform3::identity().matrix;
         (0..3).all(|row| {
-            (0..3).all(|column| {
-                (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9
-            })
+            (0..3)
+                .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
         })
     }
 
@@ -708,7 +719,10 @@ mod tests {
         let (sin, cos) = angle.sin_cos();
         let initial = lateral_distance(sphere_center, apex, direction, angle);
         assert!((initial - (10.0 * cos - 4.0 * sin)).abs() < 1e-12);
-        assert!(initial > sphere_radius, "external initial distance: {initial}");
+        assert!(
+            initial > sphere_radius,
+            "external initial distance: {initial}"
+        );
 
         // Sphere first, cone second: the cone translates, the sphere stays put.
         let delta = tangent_delta_cone(sphere, cone, false)
@@ -744,7 +758,10 @@ mod tests {
             .expect("flipped delta");
         let flipped_apex = apply_point(&flipped, apex);
         let flipped_distance = lateral_distance(sphere_center, flipped_apex, direction, angle);
-        assert!((flipped_distance + sphere_radius).abs() < 1e-9, "{flipped_distance}");
+        assert!(
+            (flipped_distance + sphere_radius).abs() < 1e-9,
+            "{flipped_distance}"
+        );
     }
 
     #[test]
@@ -773,7 +790,10 @@ mod tests {
             "the sphere follows t * g: {moved_center:?}"
         );
         let final_distance = lateral_distance(moved_center, apex, direction, angle);
-        assert!((final_distance - sphere_radius).abs() < 1e-9, "{final_distance}");
+        assert!(
+            (final_distance - sphere_radius).abs() < 1e-9,
+            "{final_distance}"
+        );
         let u_t = dot(sub(moved_center, apex), direction) + sphere_radius * sin;
         assert!(u_t >= 0.0, "{u_t}");
 
@@ -812,7 +832,10 @@ mod tests {
             "{moved_center:?}"
         );
         let final_distance = lateral_distance(moved_center, apex, direction, angle);
-        assert!((final_distance + sphere_radius).abs() < 1e-9, "{final_distance}");
+        assert!(
+            (final_distance + sphere_radius).abs() < 1e-9,
+            "{final_distance}"
+        );
         // u_T = u_c' + side r_s sin = 4 - 1 = 3.
         assert!((dot(sub(moved_center, apex), direction) - 2.0 * sin - 3.0).abs() < 1e-9);
         let again = tangent_delta_cone(cone, center(moved_center, sphere_radius), false)
@@ -833,7 +856,10 @@ mod tests {
             "{moved_apex:?}"
         );
         let final_distance = lateral_distance(on_axis, moved_apex, direction, angle);
-        assert!((final_distance + sphere_radius).abs() < 1e-9, "{final_distance}");
+        assert!(
+            (final_distance + sphere_radius).abs() < 1e-9,
+            "{final_distance}"
+        );
 
         // Off-axis inside centre C = (1, 0, 4): f = cos - 4 sin ~ -1.134; the
         // generic gradient move keeps the radial side (radial_after > 0).
@@ -843,7 +869,10 @@ mod tests {
             .expect("cone/sphere delta");
         let moved = apply_point(&delta, off_axis);
         let final_distance = lateral_distance(moved, apex, direction, angle);
-        assert!((final_distance + sphere_radius).abs() < 1e-9, "{final_distance}");
+        assert!(
+            (final_distance + sphere_radius).abs() < 1e-9,
+            "{final_distance}"
+        );
         // side = -1, so u_T = u_c' - r_s sin >= 0.
         let u_t = dot(sub(moved, apex), direction) - sphere_radius * sin;
         assert!(u_t >= 0.0 && cos > 0.0, "{u_t}");
@@ -880,7 +909,10 @@ mod tests {
                     .is_none(),
                 "{radius}"
             );
-            assert!(!tangent_pair_supported_cone(Some(bad), Some(cone)), "{radius}");
+            assert!(
+                !tangent_pair_supported_cone(Some(bad), Some(cone)),
+                "{radius}"
+            );
         }
         // A negative radius is mirrored through abs like the other sphere branches.
         let negative = center(p(10.0, 0.0, 4.0), -2.0);
