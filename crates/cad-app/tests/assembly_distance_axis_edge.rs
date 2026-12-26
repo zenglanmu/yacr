@@ -583,7 +583,7 @@ fn reverse_order_axis_edge_distance_moves_the_axis_component() {
         2.0,
         "flipped distance is still 2",
     );
-    let back = mateflip(&mut controller).expect("MATEFLIP back");
+    let _back = mateflip(&mut controller).expect("MATEFLIP back");
     assert!(!controller.session.assembly_mates[0].flipped);
     approx_point(
         body_axis(&controller, 100).0,
@@ -650,7 +650,7 @@ fn parallel_axis_edge_distance_moves_along_the_separation() {
         3.0,
         "flipped parallel separation is 3",
     );
-    let back = mateflip(&mut controller).expect("MATEFLIP back");
+    let _back = mateflip(&mut controller).expect("MATEFLIP back");
     assert!(!controller.session.assembly_mates[0].flipped);
     approx_point(
         body_edge(&controller, 201).0,
