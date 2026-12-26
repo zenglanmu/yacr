@@ -13,8 +13,8 @@
 
 use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::{
-    EntityId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, StyleId, TextAlignH,
-    TextAlignV, TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR,
+    EntityId, LayerId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, StyleId,
+    TextAlignH, TextAlignV, TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR,
 };
 
 /// One editable title-block field.
@@ -47,25 +47,37 @@ impl DrawingTitleField {
         }
     }
 
-    /// The paper-space anchor `MAKEDRAWING` writes the text at.
-    pub fn anchor(self) -> Point3 {
+    /// The paper-space anchor for a sheet frame whose paper width is
+    /// `sheet_width` millimetres. The title block is anchored to the lower-right
+    /// corner: its left edge is `sheet_width - 130` and its right edge
+    /// `sheet_width - 10`, so the A4 anchors are `(170, 33)`, `(233, 33)` and
+    /// `(170, 15)`.
+    pub fn anchor_on(self, sheet_width: f64) -> Point3 {
+        let left = sheet_width - 130.0;
         match self {
             Self::Title => Point3 {
-                x: 170.0,
+                x: left + 3.0,
                 y: 33.0,
                 z: 0.0,
             },
             Self::Sheet => Point3 {
-                x: 233.0,
+                x: left + 66.0,
                 y: 33.0,
                 z: 0.0,
             },
             Self::Scale => Point3 {
-                x: 170.0,
+                x: left + 3.0,
                 y: 15.0,
                 z: 0.0,
             },
         }
+    }
+
+    /// The A4 paper-space anchor `MAKEDRAWING` wrote before sheet formats were
+    /// selectable; layouts without a recognisable frame fall back to it.
+    #[allow(dead_code)] // retained A4 convenience; `anchor_on` is the real path
+    pub fn anchor(self) -> Point3 {
+        self.anchor_on(crate::SheetFormat::A4.width())
     }
 
     /// The default text `MAKEDRAWING` writes.
@@ -97,10 +109,11 @@ pub(crate) fn text_entity(
     id: EntityId,
     layout: LayoutId,
     field: DrawingTitleField,
+    sheet_width: f64,
     text: String,
     order: i64,
 ) -> DbEntity {
-    paper_text(id, layout, field.anchor(), text, 4.0, order)
+    paper_text(id, layout, field.anchor_on(sheet_width), text, 4.0, order)
 }
 
 /// One paper-space TEXT row at an explicit anchor.
@@ -140,8 +153,35 @@ pub(crate) fn paper_text(
     }
 }
 
-fn anchor_matches(position: &Point3, field: DrawingTitleField) -> bool {
-    let anchor = field.anchor();
+/// The paper width of one layout's frame, derived from its lower border LINE
+/// `(10, 10) -> (width - 10, 10)` on layer 0 (the longest such line wins). A
+/// layout without a drawn frame falls back to the A4 width, so hand-made
+/// layouts keep the historical anchors.
+pub(crate) fn sheet_width(drawing: &DrawingDatabase, layout: LayoutId) -> f64 {
+    let mut best: Option<f64> = None;
+    for entity in drawing.entities() {
+        if entity.space != SpaceId::Paper(layout) || entity.layer != LayerId(0) {
+            continue;
+        }
+        let SemanticGeometry::Line { start, end } = &entity.geometry else {
+            continue;
+        };
+        if (start.x - 10.0).abs() <= 1e-6
+            && (start.y - 10.0).abs() <= 1e-6
+            && (end.y - 10.0).abs() <= 1e-6
+            && end.x > 20.0
+        {
+            let width = end.x + 10.0;
+            if best.is_none_or(|current| width > current) {
+                best = Some(width);
+            }
+        }
+    }
+    best.unwrap_or(crate::SheetFormat::A4.width())
+}
+
+fn anchor_matches(position: &Point3, field: DrawingTitleField, sheet_width: f64) -> bool {
+    let anchor = field.anchor_on(sheet_width);
     (position.x - anchor.x).abs() <= 1e-6
         && (position.y - anchor.y).abs() <= 1e-6
         && position.z.abs() <= 1e-6
@@ -149,6 +189,7 @@ fn anchor_matches(position: &Point3, field: DrawingTitleField) -> bool {
 
 /// Every title field present in one layout, in `ALL` order.
 pub fn title_fields(drawing: &DrawingDatabase, layout: LayoutId) -> Vec<DrawingTitleValue> {
+    let width = sheet_width(drawing, layout);
     DrawingTitleField::ALL
         .into_iter()
         .filter_map(|field| {
@@ -157,7 +198,7 @@ pub fn title_fields(drawing: &DrawingDatabase, layout: LayoutId) -> Vec<DrawingT
                 .filter(|entity| entity.space == SpaceId::Paper(layout))
                 .find_map(|entity| match &entity.geometry {
                     SemanticGeometry::Text { text, position, .. }
-                        if anchor_matches(position, field) =>
+                        if anchor_matches(position, field, width) =>
                     {
                         Some(DrawingTitleValue {
                             field: field.token().to_string(),
@@ -176,11 +217,12 @@ pub(crate) fn field_entity(
     layout: LayoutId,
     field: DrawingTitleField,
 ) -> Option<EntityId> {
+    let width = sheet_width(drawing, layout);
     drawing
         .entities()
         .filter(|entity| entity.space == SpaceId::Paper(layout))
         .find_map(|entity| match &entity.geometry {
-            SemanticGeometry::Text { position, .. } if anchor_matches(position, field) => {
+            SemanticGeometry::Text { position, .. } if anchor_matches(position, field, width) => {
                 Some(entity.id)
             }
             _ => None,

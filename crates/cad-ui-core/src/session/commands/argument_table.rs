@@ -334,6 +334,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "SURFACEFINISH",
     "HOLECALLOUT",
     "DRAWTITLE",
+    "MAKEDRAWING",
+    "NEWSHEET",
     "DRAWDIM",
     "DRAWVIEW",
     "SECTIONVIEW",

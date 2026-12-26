@@ -210,17 +210,15 @@ impl Application {
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        crate::app_utility::require_none_payload(command, "MAKEDRAWING")?;
         self.create_sheet(session, command, "makedrawing", "MAKEDRAWING")
     }
 
-    /// `NEWSHEET`: append another A4 sheet and switch to it.
+    /// `NEWSHEET`: append another sheet (default A4) and switch to it.
     pub(crate) fn new_sheet(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        crate::app_utility::require_none_payload(command, "NEWSHEET")?;
         self.create_sheet(session, command, "newsheet", "NEWSHEET")
     }
 
@@ -232,6 +230,20 @@ impl Application {
         command_name: &str,
     ) -> CadResult<CommandOutcome> {
         let document_id = command.document;
+        let format = match &command.payload {
+            CommandPayload::None => crate::SheetFormat::A4,
+            CommandPayload::SheetFormat(format) => *format,
+            _ => {
+                return Err(invalid(
+                    "drawing.sheet_payload",
+                    format!(
+                        "{command_name} takes an optional sheet format A4, A3, A2, A1 or A0"
+                    ),
+                ))
+            }
+        };
+        let sheet_w = format.width();
+        let sheet_h = format.height();
         let drawing = self.drawing(document_id)?.clone();
         let (min, max) = model_bounds(&drawing).ok_or_else(|| {
             invalid(
@@ -354,10 +366,10 @@ impl Application {
         };
         // Sheet border and the view frame.
         for (a, b) in [
-            ((10.0, 10.0), (SHEET_W - 10.0, 10.0)),
-            ((SHEET_W - 10.0, 10.0), (SHEET_W - 10.0, SHEET_H - 10.0)),
-            ((SHEET_W - 10.0, SHEET_H - 10.0), (10.0, SHEET_H - 10.0)),
-            ((10.0, SHEET_H - 10.0), (10.0, 10.0)),
+            ((10.0, 10.0), (sheet_w - 10.0, 10.0)),
+            ((sheet_w - 10.0, 10.0), (sheet_w - 10.0, sheet_h - 10.0)),
+            ((sheet_w - 10.0, sheet_h - 10.0), (10.0, sheet_h - 10.0)),
+            ((10.0, sheet_h - 10.0), (10.0, 10.0)),
             (VIEW_MIN, (VIEW_MAX.0, VIEW_MIN.1)),
             ((VIEW_MAX.0, VIEW_MIN.1), VIEW_MAX),
             (VIEW_MAX, (VIEW_MIN.0, VIEW_MAX.1)),
@@ -366,13 +378,16 @@ impl Application {
             push(&mut candidate, a, b);
         }
         // Title block: outer box, one horizontal and one vertical subdivision.
+        // It is anchored to the lower-right corner of any paper format.
+        let title_left = sheet_w - 130.0;
+        let title_right = sheet_w - 10.0;
         for (a, b) in [
-            ((167.0, 10.0), (SHEET_W - 10.0, 10.0)),
-            ((SHEET_W - 10.0, 10.0), (SHEET_W - 10.0, 48.0)),
-            ((SHEET_W - 10.0, 48.0), (167.0, 48.0)),
-            ((167.0, 48.0), (167.0, 10.0)),
-            ((167.0, 29.0), (SHEET_W - 10.0, 29.0)),
-            ((230.0, 10.0), (230.0, 48.0)),
+            ((title_left, 10.0), (title_right, 10.0)),
+            ((title_right, 10.0), (title_right, 48.0)),
+            ((title_right, 48.0), (title_left, 48.0)),
+            ((title_left, 48.0), (title_left, 10.0)),
+            ((title_left, 29.0), (title_right, 29.0)),
+            ((title_left + 63.0, 10.0), (title_left + 63.0, 48.0)),
         ] {
             push(&mut candidate, a, b);
         }
@@ -383,6 +398,7 @@ impl Application {
                 id,
                 layout_id,
                 field,
+                sheet_w,
                 field.default_text(scale),
                 entities.len() as i64,
             ));

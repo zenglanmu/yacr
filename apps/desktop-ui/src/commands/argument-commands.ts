@@ -16,6 +16,7 @@ import { ASSEMBLY_ARGUMENT_COMMANDS } from './argument-assembly-grammar.ts';
 import { DASH_INSERT_ARGUMENT_COMMANDS } from './argument-dash-insert-grammar.ts';
 import { DASH_XREF_ARGUMENT_COMMANDS } from './argument-dash-xref-grammar.ts';
 import { DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS } from './argument-design-center-grammar.ts';
+import { DRAWING_SHEET_ARGUMENT_COMMANDS } from './argument-drawing-sheet-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import {
@@ -990,4 +991,5 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.every(isPositiveDecimal);
     },
   }),
+  ...DRAWING_SHEET_ARGUMENT_COMMANDS,
 });

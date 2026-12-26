@@ -311,3 +311,361 @@ fn drawdim_measures_the_model_distance_between_two_paper_points() {
         "{outside}"
     );
 }
+
+fn make_with_payload(
+    app: &mut Application,
+    session: &mut SessionState,
+    payload: CommandPayload,
+) -> CommandOutcome {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::MakeDrawing,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload,
+        },
+    )
+    .expect("MAKEDRAWING")
+}
+
+fn paper_line_segments(app: &Application) -> Vec<((f64, f64), (f64, f64))> {
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end }
+                if matches!(entity.space, cad_domain::SpaceId::Paper(_)) =>
+            {
+                Some(((start.x, start.y), (end.x, end.y)))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn paper_text_rows(app: &Application) -> Vec<(f64, f64, String)> {
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { position, text, .. }
+                if matches!(entity.space, cad_domain::SpaceId::Paper(_)) =>
+            {
+                Some((position.x, position.y, text.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn sheet_format_sizes_tokens_and_parse_cover_a4_through_a0() {
+    use crate::SheetFormat;
+    for (token, width, height) in [
+        ("A4", 297.0, 210.0),
+        ("A3", 420.0, 297.0),
+        ("A2", 594.0, 420.0),
+        ("A1", 841.0, 594.0),
+        ("A0", 1189.0, 841.0),
+    ] {
+        let format = SheetFormat::parse(token).expect("format token");
+        assert_eq!(format.token(), token);
+        assert_eq!(format.width(), width, "{token}");
+        assert_eq!(format.height(), height, "{token}");
+        assert_eq!(
+            SheetFormat::parse(&token.to_ascii_lowercase()),
+            Some(format),
+            "{token} is case-insensitive"
+        );
+        assert_eq!(SheetFormat::parse(&format!(" {token} ")), Some(format));
+    }
+    for refused in ["", "A", "A5", "A4 X", "4", "A03"] {
+        assert_eq!(SheetFormat::parse(refused), None, "{refused:?}");
+    }
+}
+
+#[test]
+fn makedrawing_a3_draws_its_frame_title_block_and_anchors() {
+    let (mut app, mut session) = sheet_app(rectangle(10, 0.0));
+    make_with_payload(
+        &mut app,
+        &mut session,
+        CommandPayload::SheetFormat(crate::SheetFormat::A3),
+    );
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.name, "Sheet1");
+    assert_eq!(layout.viewports.len(), 1);
+    let clip = &layout.viewports[0].clip;
+    assert_eq!(clip.len(), 4);
+    // The view region is deliberately still the A4 clip on every format.
+    assert_eq!((clip[0].x, clip[0].y), (30.0, 60.0));
+    assert_eq!((clip[1].x, clip[1].y), (277.0, 60.0));
+    assert_eq!((clip[2].x, clip[2].y), (277.0, 190.0));
+    assert_eq!((clip[3].x, clip[3].y), (30.0, 190.0));
+    let paper_center = p3((30.0 + 277.0) * 0.5, (60.0 + 190.0) * 0.5, 0.0);
+    let center = layout.viewports[0].model_to_paper.apply_point(paper_center);
+    assert!((center.x - 50.0).abs() < 1e-6, "{center:?}");
+    assert!((center.y - 30.0).abs() < 1e-6, "{center:?}");
+
+    let paper_entities = drawing
+        .entities()
+        .filter(|entity| entity.space == cad_domain::SpaceId::Paper(layout.id))
+        .count();
+    assert_eq!(paper_entities, 17, "8 frame + 6 title-block lines + 3 TEXT");
+
+    let lines = paper_line_segments(&app);
+    // A3 is 420 x 297: the outer border is 10..410 by 10..287. The view frame
+    // remains the fixed A4 region (30,60)-(277,190).
+    for (a, b) in [
+        ((10.0, 10.0), (410.0, 10.0)),
+        ((410.0, 10.0), (410.0, 287.0)),
+        ((410.0, 287.0), (10.0, 287.0)),
+        ((10.0, 287.0), (10.0, 10.0)),
+        ((30.0, 60.0), (277.0, 60.0)),
+        ((277.0, 60.0), (277.0, 190.0)),
+        ((277.0, 190.0), (30.0, 190.0)),
+        ((30.0, 190.0), (30.0, 60.0)),
+        // Title block: left = 420 - 130 = 290, right = 410; divider x = 290 + 63 = 353.
+        ((290.0, 10.0), (410.0, 10.0)),
+        ((410.0, 10.0), (410.0, 48.0)),
+        ((410.0, 48.0), (290.0, 48.0)),
+        ((290.0, 48.0), (290.0, 10.0)),
+        ((290.0, 29.0), (410.0, 29.0)),
+        ((353.0, 10.0), (353.0, 48.0)),
+    ] {
+        assert!(lines.contains(&(a, b)), "missing line {a:?}->{b:?}");
+    }
+    let texts = paper_text_rows(&app);
+    assert_eq!(texts.len(), 3);
+    assert_eq!(texts[0], (293.0, 33.0, "YACR DRAWING".to_string()));
+    assert_eq!(texts[1], (356.0, 33.0, "SHEET 1/1".to_string()));
+    assert_eq!((texts[2].0, texts[2].1), (293.0, 15.0));
+    assert!(texts[2].2.starts_with("SCALE 1:"), "{}", texts[2].2);
+}
+
+#[test]
+fn makedrawing_a0_draws_the_largest_frame_and_title_block() {
+    let (mut app, mut session) = sheet_app(rectangle(10, 0.0));
+    make_with_payload(
+        &mut app,
+        &mut session,
+        CommandPayload::SheetFormat(crate::SheetFormat::A0),
+    );
+    let lines = paper_line_segments(&app);
+    for (a, b) in [
+        ((10.0, 10.0), (1179.0, 10.0)),
+        ((1179.0, 10.0), (1179.0, 831.0)),
+        ((1179.0, 831.0), (10.0, 831.0)),
+        ((10.0, 831.0), (10.0, 10.0)),
+        // Title block: left = 1189 - 130 = 1059, right = 1179; divider x = 1122.
+        ((1059.0, 10.0), (1179.0, 10.0)),
+        ((1179.0, 10.0), (1179.0, 48.0)),
+        ((1179.0, 48.0), (1059.0, 48.0)),
+        ((1059.0, 48.0), (1059.0, 10.0)),
+        ((1059.0, 29.0), (1179.0, 29.0)),
+        ((1122.0, 10.0), (1122.0, 48.0)),
+    ] {
+        assert!(lines.contains(&(a, b)), "missing line {a:?}->{b:?}");
+    }
+    let texts = paper_text_rows(&app);
+    assert_eq!(texts.len(), 3);
+    assert_eq!(texts[0], (1062.0, 33.0, "YACR DRAWING".to_string()));
+    assert_eq!(texts[1], (1125.0, 33.0, "SHEET 1/1".to_string()));
+    assert_eq!((texts[2].0, texts[2].1), (1062.0, 15.0));
+}
+
+#[test]
+fn makedrawing_explicit_a4_matches_the_bare_default_entity_for_entity() {
+    let (mut bare_app, mut bare_session) = sheet_app(rectangle(10, 0.0));
+    make(&mut bare_app, &mut bare_session);
+    let (mut explicit_app, mut explicit_session) = sheet_app(rectangle(10, 0.0));
+    make_with_payload(
+        &mut explicit_app,
+        &mut explicit_session,
+        CommandPayload::SheetFormat(crate::SheetFormat::A4),
+    );
+    assert_eq!(
+        paper_line_segments(&bare_app),
+        paper_line_segments(&explicit_app),
+        "explicit A4 writes the same 8 frame + 6 title-block lines"
+    );
+    assert_eq!(
+        paper_text_rows(&bare_app),
+        paper_text_rows(&explicit_app),
+        "explicit A4 writes the same title text rows"
+    );
+    let bare_layout = bare_app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layouts()
+        .next()
+        .expect("sheet");
+    let explicit_layout = explicit_app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layouts()
+        .next()
+        .expect("sheet");
+    assert_eq!(bare_layout.name, explicit_layout.name);
+    assert_eq!(bare_layout.viewports.len(), explicit_layout.viewports.len());
+    let bare_clip: Vec<_> = bare_layout.viewports[0]
+        .clip
+        .iter()
+        .map(|point| (point.x, point.y))
+        .collect();
+    let explicit_clip: Vec<_> = explicit_layout.viewports[0]
+        .clip
+        .iter()
+        .map(|point| (point.x, point.y))
+        .collect();
+    assert_eq!(bare_clip, explicit_clip);
+    let texts = paper_text_rows(&bare_app);
+    assert_eq!(texts[0], (170.0, 33.0, "YACR DRAWING".to_string()));
+    assert_eq!(texts[1], (233.0, 33.0, "SHEET 1/1".to_string()));
+    assert_eq!((texts[2].0, texts[2].1), (170.0, 15.0));
+}
+
+#[test]
+fn makedrawing_refuses_a_payload_other_than_none_or_sheet_format() {
+    let (mut app, mut session) = sheet_app(rectangle(10, 0.0));
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let error = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::MakeDrawing,
+                CommandPayload::Points(vec![p3(0.0, 0.0, 0.0)]),
+            ),
+        )
+        .expect_err("wrong payload");
+    let text = format!("{error}");
+    assert!(text.contains("drawing.sheet_payload"), "{text}");
+    assert!(
+        text.contains("MAKEDRAWING takes an optional sheet format A4, A3, A2, A1 or A0"),
+        "{text}"
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before,
+        "no write on the payload refusal"
+    );
+    assert!(app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layouts()
+        .next()
+        .is_none());
+
+    let error = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::NewSheet,
+                CommandPayload::Points(vec![p3(0.0, 0.0, 0.0)]),
+            ),
+        )
+        .expect_err("wrong payload");
+    let text = format!("{error}");
+    assert!(text.contains("drawing.sheet_payload"), "{text}");
+    assert!(
+        text.contains("NEWSHEET takes an optional sheet format A4, A3, A2, A1 or A0"),
+        "{text}"
+    );
+    assert!(app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layouts()
+        .next()
+        .is_none());
+}
+
+#[test]
+fn drawtitle_rewrites_the_title_at_the_a3_frame_anchor() {
+    let (mut app, mut session) = sheet_app(rectangle(10, 0.0));
+    make_with_payload(
+        &mut app,
+        &mut session,
+        CommandPayload::SheetFormat(crate::SheetFormat::A3),
+    );
+    let layout = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .layouts()
+        .next()
+        .expect("sheet")
+        .id;
+    app.execute(
+        &mut session,
+        command(
+            CommandId::DrawTitle,
+            CommandPayload::DrawingTitle(crate::DrawingTitleInput {
+                field: "title".into(),
+                value: "A3 TITLE".into(),
+            }),
+        ),
+    )
+    .expect("DRAWTITLE on A3");
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let fields = crate::drawing_title_fields(drawing, layout);
+    assert_eq!(fields[0].value, "A3 TITLE");
+    assert_eq!(fields[1].value, "SHEET 1/1");
+    let texts = paper_text_rows(&app);
+    assert!(texts.iter().any(|(x, y, text)| {
+        (x - 293.0).abs() < 1e-6 && (y - 33.0).abs() < 1e-6 && text == "A3 TITLE"
+    }));
+    assert!(
+        !texts
+            .iter()
+            .any(|(x, y, _)| (x - 170.0).abs() < 1e-6 && (y - 33.0).abs() < 1e-6),
+        "the old A4 title anchor is not used on an A3 sheet"
+    );
+}
+
+#[test]
+fn drawtitle_falls_back_to_a4_anchors_for_a_layout_without_a_frame() {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_layout(Layout {
+        id: LayoutId(1),
+        name: "Manual".into(),
+        viewports: Vec::new(),
+    })
+    .unwrap();
+    b.insert_entity(crate::drawing_title::paper_text(
+        EntityId(5),
+        LayoutId(1),
+        p3(170.0, 33.0, 0.0),
+        "OLD".into(),
+        4.0,
+        0,
+    ))
+    .unwrap();
+    let (mut app, mut session, _) = app_from_builder(b);
+    session.active_space = SpaceId::Paper(LayoutId(1));
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    assert_eq!(
+        crate::drawing_title::sheet_width(&drawing, LayoutId(1)),
+        297.0,
+        "no frame line falls back to the A4 width"
+    );
+    app.execute(
+        &mut session,
+        command(
+            CommandId::DrawTitle,
+            CommandPayload::DrawingTitle(crate::DrawingTitleInput {
+                field: "title".into(),
+                value: "FALLBACK".into(),
+            }),
+        ),
+    )
+    .expect("DRAWTITLE fallback");
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let entity = drawing.entity(EntityId(5)).expect("title row");
+    let SemanticGeometry::Text { text, .. } = &entity.geometry else {
+        panic!("the title row must stay a TEXT entity");
+    };
+    assert_eq!(text, "FALLBACK");
+}

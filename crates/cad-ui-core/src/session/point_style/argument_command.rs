@@ -312,6 +312,18 @@ impl CadSession {
             super::super::commands::THICKEN_SELECTOR => self.thicken_argument(argument, text),
             super::super::commands::HOLE_SELECTOR => self.hole_argument(argument, text),
             "DRAWTITLE" => self.drawtitle_argument(argument, text),
+            "MAKEDRAWING" => self.sheet_format_argument(
+                "MAKEDRAWING",
+                cad_app::CommandId::MakeDrawing,
+                argument,
+                text,
+            ),
+            "NEWSHEET" => self.sheet_format_argument(
+                "NEWSHEET",
+                cad_app::CommandId::NewSheet,
+                argument,
+                text,
+            ),
             "DRAWDIM" => self.drawdim_argument(argument, text),
             "FEATUREEDIT" => self.featureedit_argument(argument, text),
             "FEATURESUPPRESS" => self.feature_suppress_argument(argument, text, true),
