@@ -5729,6 +5729,8 @@
   "mechanical.tree.filter_placeholder": "Filter",
   "mechanical.tree.filter_clear": "Clear filter",
   "mechanical.tree.filter_no_match": "No matching rows.",
+  "mechanical.tree.options": "Tree options",
+  "mechanical.tree.option.scroll_selected": "Scroll selected item into view",
   "mechanical.sketch.node": "Sketch1",
   "mechanical.tree.sketch_meta": "{entities} entities · {relations} relations",
   "mechanical.tree.menu.label": "Feature actions",

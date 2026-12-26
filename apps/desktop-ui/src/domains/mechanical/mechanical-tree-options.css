@@ -1,0 +1,99 @@
+/* Mechanical FeatureManager tree options menu.
+ *
+ * The options button sits at the right end of the tree filter row and opens a
+ * compact absolute menu over the tree. Every rule is scoped to the mechanical
+ * application domain; the check mark keeps its width when unchecked so the
+ * label never shifts. */
+
+:root[data-domain="mechanical"] .sw-tree__options {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 40;
+  min-width: 150px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-item:hover {
+  background: var(--hover);
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-item:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  color: var(--accent);
+  visibility: hidden;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-item.is-checked .sw-tree__options-check {
+  visibility: visible;
+}
+
+:root[data-domain="mechanical"] .sw-tree__options-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

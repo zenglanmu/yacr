@@ -9,7 +9,7 @@
 // `schema_only` when only a parametric definition exists (no evaluator). The
 // order/distance toolbar rebuilds one applied EXTRUDE through `FEATUREEDIT`; it
 // never fabricates a feature or a value.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -31,6 +31,7 @@ import { buildFeatureMenu, FEATURE_MENU_ITEMS, featureMenuCommand } from './feat
 import { buildRowContextMenu, isRowContextMenuProperties, rowContextMenuCommand } from './row-context-menu.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { MechanicalTreeToolbars } from './MechanicalTreeToolbars.tsx';
+import { TreeOptionsMenu } from './TreeOptionsMenu.tsx';
 import { FeatureContextToolbar } from './FeatureContextToolbar.tsx';
 import { FeatureDeleteConfirmDialog } from './FeatureDeleteConfirmDialog.tsx';
 import { featureRowForSelection } from './feature-toolbar.ts';
@@ -46,6 +47,7 @@ import {
 } from './tree-selection.ts';
 import { documentBasename } from './selection-breadcrumb.ts';
 import { beginFeatureEdit } from './feature-edit-store.ts';
+import { subscribeTreeOptions, treeOptionsSnapshot } from './tree-options-store.ts';
 import {
   buildRollbackBarMenu,
   rollbackBarAfter,
@@ -131,6 +133,7 @@ function rowFilterLabel(row: MechanicalRow, t: Translator): string {
 export function MechanicalTreeBody() {
   const { t } = useI18n();
   const shell = useShell();
+  const treeOptions = useSyncExternalStore(subscribeTreeOptions, treeOptionsSnapshot, treeOptionsSnapshot);
   const documentLabel = shell.status?.documentLabel ?? null;
   const entityCount = shell.status?.entityCount ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
@@ -259,10 +262,12 @@ export function MechanicalTreeBody() {
   }, [rows, localSelectedKey]);
 
   useEffect(() => {
-    // Bring the effective selected row into view. A row hidden by the filter
-    // has no node in the list, so nothing is scrolled. This never focuses the
-    // row and only runs when the effective key changes.
+    // Bring the effective selected row into view when the option is enabled.
+    // A row hidden by the filter has no node in the list, so nothing is
+    // scrolled. This never focuses the row; turning the option off stops the
+    // scroll, and turning it on reveals the current selection again.
     if (selectedKey === null) return;
+    if (!treeOptions.scrollSelectedIntoView) return;
     const list = treeListRef.current;
     if (list === null) return;
     for (const node of list.querySelectorAll<HTMLElement>('[data-row-key]')) {
@@ -271,7 +276,7 @@ export function MechanicalTreeBody() {
       node.scrollIntoView({ block: 'nearest' });
       break;
     }
-  }, [selectedKey]);
+  }, [selectedKey, treeOptions.scrollSelectedIntoView]);
 
   const rememberRowKey = (target: EventTarget | null) => {
     if (!(target instanceof Element)) return;
@@ -634,6 +639,7 @@ export function MechanicalTreeBody() {
         >
           <Icon name="close" size={11} />
         </button>
+        <TreeOptionsMenu />
       </div>
       <div className="sw-tree__toolbar">
         <button
