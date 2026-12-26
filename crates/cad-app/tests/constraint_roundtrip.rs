@@ -65,7 +65,8 @@ pub(crate) use constraint_roundtrip_pierce::{
     pierce_is_refused_in_viewer_mode_without_writing,
     pierce_point_onto_arc_uses_the_supporting_circle_and_keeps_the_span,
     pierce_point_onto_circle_moves_point_or_radius,
-    pierce_point_onto_line_solves_writes_back_and_persists, pierce_refuses_wrong_selections_by_name,
+    pierce_point_onto_line_solves_writes_back_and_persists,
+    pierce_refuses_wrong_selections_by_name,
 };
 pub(crate) use constraint_roundtrip_tangent::{
     delconstraint_drops_a_tangent_relation_without_moving_geometry,

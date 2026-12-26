@@ -184,7 +184,10 @@ pub(crate) fn pierce_point_onto_line_solves_writes_back_and_persists() {
         .expect("constraint table");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["kind"], "pierce");
-    assert_eq!(rows[0]["entities"], serde_json::json!([point_id.0, line_id.0]));
+    assert_eq!(
+        rows[0]["entities"],
+        serde_json::json!([point_id.0, line_id.0])
+    );
     assert!(rows[0].get("value").is_none());
     assert!(rows[0].get("fixed").is_none());
 
@@ -205,13 +208,13 @@ pub(crate) fn pierce_point_onto_line_solves_writes_back_and_persists() {
     close(signed_distance((start, end), at), 0.0);
 
     // Undo restores the geometry (the relation list is not part of the
-    // drawing undo record, so it stays session-only).
+    // drawing undo record, so it stays session-only). The idempotent repeat
+    // above is its own transaction, so it takes two undos to return to the
+    // geometry from before the first PIERCE.
+    execute(&mut source, CommandId::Undo, CommandPayload::None);
     execute(&mut source, CommandId::Undo, CommandPayload::None);
     let (start, end) = line_of(&source, line_id);
-    assert!(
-        start[0].abs() < 1e-9 && start[1].abs() < 1e-9,
-        "{start:?}"
-    );
+    assert!(start[0].abs() < 1e-9 && start[1].abs() < 1e-9, "{start:?}");
     assert!(
         (end[0] - 10.0).abs() < 1e-9 && end[1].abs() < 1e-9,
         "{end:?}"
@@ -291,7 +294,10 @@ pub(crate) fn pierce_refuses_wrong_selections_by_name() {
         (vec![], "constraint.selection_required"),
         (vec![point_id], "constraint.pierce_entities"),
         (vec![first_line], "constraint.pierce_entities"),
-        (vec![point_id, first_line, circle_id], "constraint.pierce_entities"),
+        (
+            vec![point_id, first_line, circle_id],
+            "constraint.pierce_entities",
+        ),
         (vec![first_line, second_line], "constraint.pierce_entities"),
         (vec![point_id, second_point], "constraint.pierce_entities"),
         (vec![point_id, ellipse_id], "constraint.pierce_entities"),

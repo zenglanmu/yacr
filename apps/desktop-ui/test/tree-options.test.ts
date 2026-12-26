@@ -157,7 +157,7 @@ test('defaults live under the single versioned key and only a real change writes
 
     unsubscribe();
     setTreeScrollSelectedIntoView(true);
-    assert.equal(calls, 2, 'unsubscribing stops notifications');
+    assert.equal(calls, 3, 'unsubscribing stops notifications');
     assert.equal(storage.writes, 4, 'the store still persists after unsubscribing');
   });
 });

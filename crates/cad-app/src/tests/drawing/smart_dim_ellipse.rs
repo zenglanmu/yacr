@@ -298,7 +298,9 @@ fn smart_dim_measures_the_rotated_major_axis_of_an_ellipse() {
         "Ø40.00",
     );
     assert!(
-        outcome.diagnostics[0].message.contains("major diameter 40.00"),
+        outcome.diagnostics[0]
+            .message
+            .contains("major diameter 40.00"),
         "{}",
         outcome.diagnostics[0].message
     );
@@ -565,9 +567,6 @@ fn smart_dim_refuses_an_elliptical_arc() {
             message.contains("drawsmartdim.ellipse_partial"),
             "sweep {sweep}: {message}"
         );
-        assert!(
-            message.contains("full ELLIPSE"),
-            "sweep {sweep}: {message}"
-        );
+        assert!(message.contains("full ELLIPSE"), "sweep {sweep}: {message}");
     }
 }

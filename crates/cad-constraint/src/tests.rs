@@ -883,8 +883,7 @@ fn a_point_on_circle_converges_to_the_radius() {
     );
     assert!(
         pinned.radii[0] > 0.0
-            && ((pinned.radii[0] - 5.0).abs() > 1e-3
-                || (pinned.points[0][0] - 10.0).abs() > 1e-3),
+            && ((pinned.radii[0] - 5.0).abs() > 1e-3 || (pinned.points[0][0] - 10.0).abs() > 1e-3),
         "the correction moves the radius and/or the point: {pinned:?}"
     );
 }

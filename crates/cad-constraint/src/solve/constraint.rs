@@ -119,7 +119,11 @@ pub enum Constraint {
     /// radius value is not validated here (a non-positive radius still
     /// produces `|p - c| - r`, and the caller refuses an invalid final
     /// radius when writing back).
-    PointOnCircle { point: usize, center: usize, radius: usize },
+    PointOnCircle {
+        point: usize,
+        center: usize,
+        radius: usize,
+    },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.

@@ -41,10 +41,9 @@ pub(crate) fn plan_ellipse_major_dimension(
             "the selected ELLIPSE has a non-finite centre",
         ));
     }
-    let major = (major_axis.x * major_axis.x
-        + major_axis.y * major_axis.y
-        + major_axis.z * major_axis.z)
-        .sqrt();
+    let major =
+        (major_axis.x * major_axis.x + major_axis.y * major_axis.y + major_axis.z * major_axis.z)
+            .sqrt();
     if !(major.is_finite() && major > 1e-9) {
         return Err(invalid(
             "drawsmartdim.degenerate",

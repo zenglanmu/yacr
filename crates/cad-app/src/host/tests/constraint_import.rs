@@ -236,7 +236,10 @@ fn imported_pierce_rows_solve_the_point_onto_the_line() {
     let ux = end.x - start.x;
     let uy = end.y - start.y;
     let distance = (ux * (point.y - start.y) - uy * (point.x - start.x)) / ux.hypot(uy);
-    assert!(distance.abs() < 1e-6, "the point is on the line: {distance}");
+    assert!(
+        distance.abs() < 1e-6,
+        "the point is on the line: {distance}"
+    );
     assert!(
         (point.y - 3.0).abs() > 1e-3,
         "the stamped geometry really moved onto the line: {point:?}"
