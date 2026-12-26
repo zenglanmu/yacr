@@ -5,13 +5,23 @@
 //! (`Line` contributes its start point, a full `Circle` is sampled in 64
 //! chords, a proper `Arc` in `ceil(64 * sweep / 2π)` chords, and `Unsupported`
 //! curves are refused unless they are the only content of the face), projected
-//! into an orthonormal frame of the face plane and treated as a polygon.
+//! into an orthonormal frame of the face plane and treated as a polygon for
+//! topology and fit.
+//!
+//! The **area and area centroid** of each loop are integrated exactly in
+//! closed form by Green's theorem for every supported curve (`Line`, `Circle`,
+//! `Arc`) in the same face-plane frame (`face_area`). A loop with a curve that
+//! cannot be integrated exactly falls back to the shoelace area and centroid
+//! of its sampled polygon. `Unsupported` curves are still refused by
+//! `sample_loop` before this point when the loop also contains sampled curves
+//! (the fallback is only reachable through the helper directly).
 //!
 //! Ring topology is validated before the region centroid formula (the
-//! degenerate-ring shoelace/area checks below run first):
+//! degenerate-ring area checks below run first):
 //!
 //! * every ring must sample at least three distinct points, be finite and
-//!   enclose a non-zero shoelace area; otherwise `hole.face_bounds` (the
+//!   enclose a non-zero area (exact Green integral for supported curves, the
+//!   shoelace polygon only as the fallback); otherwise `hole.face_bounds` (the
 //!   pre-existing degenerate-ring code);
 //! * every ring must be a simple polygon: non-adjacent edges may not intersect
 //!   (proper crossings, endpoint touches, T-junctions, collinear overlaps and
@@ -42,16 +52,23 @@
 //! subtracted:
 //!
 //! ```text
-//! A_out = |signed_area(outer)|,  A_in_i = |signed_area(inner_i)|
+//! A_out = |A(outer)|,  A_in_i = |A(inner_i)|
 //! C = (A_out · C_outer − Σ A_in_i · C_inner_i) / (A_out − Σ A_in_i)
 //! ```
 //!
-//! where each loop's `C_i` is the polygon centroid from the shoelace cross
-//! products. A loop's area is orientation-independent (`|A|`), so reversed
-//! loop directions (as produced by a neighbouring face) do not change the
-//! result. Curve loops therefore use the exact centroid and area of the
-//! sampled polygon, a chordal approximation of the curved region; line-only
-//! boundaries are exact.
+//! where each loop's `A` and `C` are the exact Green-theorem area and centroid
+//! for `Line`/`Circle`/`Arc` loops (the shoelace polygon formula only as the
+//! helper fallback for a loop that cannot be integrated exactly). A loop's
+//! area is orientation-independent (`|A|`), so reversed loop directions (as
+//! produced by a neighbouring face) do not change the result.
+//!
+//! **The sampled polygon stays the authority for topology and fit**: the
+//! simplicity test, the outer/inner classification and containment, and the
+//! hole-circle fit (`ensure_radius_fits`) all run on the sampled polygon.
+//! Chord sampling of `Circle`/`Arc` is conservative for the fit (the inscribed
+//! chords never reach farther than the true curve). The exact area/centroid
+//! can differ from the sampled polygon's value, which is the intended change
+//! for the `HOLE FACE` centre.
 //!
 //! The area arithmetic itself is `hole.face_bounds`: a non-finite or zero area,
 //! an inner area within `1e-9` of the outer area, or material area
@@ -68,10 +85,14 @@
 use super::*;
 use cad_domain::BrepLoop;
 
+#[path = "face_area.rs"]
+pub(crate) mod face_area;
+
 /// Full circles are sampled into this many chords; arcs use a proportional
 /// number of segments (at least one).
 const CIRCLE_SEGMENTS: usize = 64;
-/// A loop whose absolute polygon area is at most this is degenerate.
+/// A loop whose absolute area (exact for supported curves, shoelace for the
+/// fallback) is at most this is degenerate.
 const AREA_EPSILON: f64 = 1e-9;
 /// Points within this distance of a ring edge count as touching the boundary
 /// for the topology tests (strict containment and segment intersection).
@@ -144,6 +165,46 @@ fn frame_from(axis: Point3, preferred_x: Point3) -> Option<(Point3, Point3, Poin
     let x = crate::assembly::normalized(x)?;
     let y = cross(z, x);
     Some((x, y, z))
+}
+
+/// Why an arc's endpoint angles cannot be turned into a proper sweep.
+enum ArcAngleIssue {
+    NonFinite,
+    NotProper,
+}
+
+/// Endpoint angles and the positive counter-clockwise sweep of an arc in the
+/// curve's own `(u, v)` frame (about the curve `normal`): the single rule
+/// shared by chord sampling and the exact Green-theorem integrals.
+///
+/// `from` is the angle of `start`; `sweep` is the angle from `start` to `end`
+/// in `(0, 2π)`, counter-clockwise about the frame normal.
+fn arc_angles(
+    center: Point3,
+    u: Point3,
+    v: Point3,
+    start: Point3,
+    end: Point3,
+) -> Result<(f64, f64), ArcAngleIssue> {
+    let angle = |point: Point3| {
+        let d = sub(point, center);
+        dot(d, v).atan2(dot(d, u))
+    };
+    let from = angle(start);
+    let to = angle(end);
+    if !from.is_finite() || !to.is_finite() {
+        return Err(ArcAngleIssue::NonFinite);
+    }
+    let delta = to - from;
+    let sweep = if delta > 0.0 {
+        delta
+    } else {
+        delta + std::f64::consts::TAU
+    };
+    if !(sweep > 0.0 && sweep < std::f64::consts::TAU) {
+        return Err(ArcAngleIssue::NotProper);
+    }
+    Ok((from, sweep))
 }
 
 /// Drop consecutive (and wrap-around) duplicate points from a ring.
@@ -226,31 +287,22 @@ fn sample_loop(loop_: &BrepLoop) -> CadResult<Option<Vec<Point3>>> {
                         "the selected face has a degenerate arc boundary frame",
                     ));
                 };
-                let angle = |point: Point3| {
-                    let d = sub(point, *center);
-                    dot(d, v).atan2(dot(d, u))
-                };
-                let from = angle(*start);
-                let to = angle(*end);
-                if !from.is_finite() || !to.is_finite() {
-                    return Err(invalid(
-                        "hole.face_bounds",
-                        "the selected face has an arc boundary with a non-finite endpoint angle",
-                    ));
-                }
-                let delta = to - from;
-                let sweep = if delta > 0.0 {
-                    delta
-                } else {
-                    delta + std::f64::consts::TAU
-                };
-                if !(sweep > 0.0 && sweep < std::f64::consts::TAU) {
-                    return Err(invalid(
-                        "hole.face_bounds",
-                        "the selected face has an arc boundary that does not sweep a proper \
-                         part of one turn",
-                    ));
-                }
+                let (from, sweep) =
+                    match arc_angles(*center, u, v, *start, *end) {
+                        Ok(angles) => angles,
+                        Err(ArcAngleIssue::NonFinite) => {
+                            return Err(invalid(
+                                "hole.face_bounds",
+                                "the selected face has an arc boundary with a non-finite endpoint \
+                             angle",
+                            ))
+                        }
+                        Err(ArcAngleIssue::NotProper) => return Err(invalid(
+                            "hole.face_bounds",
+                            "the selected face has an arc boundary that does not sweep a proper \
+                             part of one turn",
+                        )),
+                    };
                 let segments = ((CIRCLE_SEGMENTS as f64) * sweep / std::f64::consts::TAU)
                     .ceil()
                     .max(1.0) as usize;
@@ -580,6 +632,7 @@ impl FaceRegion {
         outward: Point3,
     ) -> CadResult<(Point3, FaceRegion)> {
         let mut rings_world = Vec::new();
+        let mut sampled_loops: Vec<&BrepLoop> = Vec::new();
         for loop_ in &face.loops {
             let Some(points) = sample_loop(loop_)? else {
                 continue;
@@ -598,6 +651,7 @@ impl FaceRegion {
                 ));
             }
             rings_world.push(world);
+            sampled_loops.push(loop_);
         }
         if rings_world.is_empty() {
             return Err(invalid(
@@ -632,14 +686,22 @@ impl FaceRegion {
             .collect();
         let mut areas = Vec::with_capacity(loops.len());
         let mut centroids = Vec::with_capacity(loops.len());
-        for ring in &loops {
-            let Some((area, centroid)) = polygon_area_centroid(ring) else {
+        for (index, ring) in loops.iter().enumerate() {
+            let Some((area, centroid)) = face_area::loop_area_centroid(
+                sampled_loops[index],
+                placement,
+                origin,
+                u,
+                v,
+                outward,
+                ring,
+            ) else {
                 return Err(invalid(
                     "hole.face_bounds",
                     "the selected face has a degenerate boundary loop with no finite area",
                 ));
             };
-            areas.push(area.abs());
+            areas.push(area);
             centroids.push(centroid);
         }
         validate_ring_simplicity(&loops)?;
