@@ -4,9 +4,11 @@
 //! [THREAD <nominal>]` selected-sketch-point form and its `HOLE FACE <diameter>
 //! <depth|THROUGH> [...] [THREAD <nominal>]` selected-planar-face form.
 //! `THREAD` takes a positive numeric nominal diameter or one standard metric
-//! coarse thread name (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`, `M16`,
-//! `M20`, case-insensitive; the canonical uppercase name is stored in
-//! `thread_standard` and its nominal diameter in `thread_nominal`).
+//! coarse or fine thread name (`M3`, `M4`, `M5`, `M6`, `M6x0.75`, `M8`,
+//! `M8x1`, `M10`, `M10x1.25`, `M12`, `M12x1.25`, `M16`, `M16x1.5`, `M20`,
+//! `M20x1.5`, case-insensitive; the canonical name with an uppercase `M` and a
+//! lowercase `x` is stored in `thread_standard` and its nominal diameter in
+//! `thread_nominal`).
 //!
 //! This module only checks the token shape and the numeric bounds the seam can
 //! carry. The selection, the body's display bounds, whether the centre is
@@ -47,24 +49,30 @@ const FACE_FORM: &str = "HOLE FACE needs <diameter> <depth|THROUGH> \
                          [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
                          [THREAD <nominal>]";
 
-/// Standard metric coarse thread names and nominal diameters. The host's
-/// authoritative table (with pitch and tap-drill diameter) is
+/// Standard metric coarse and fine thread names and nominal diameters. The
+/// host's authoritative table (with pitch and tap-drill diameter) is
 /// `crates/cad-app/src/app_hole/thread.rs`; this grammar mirror only resolves
 /// the name to the nominal stored in `thread_nominal`, and the front-end
 /// `METRIC_THREADS` mirrors both tables for the panel.
-const METRIC_THREAD_NAMES: [(&str, f64); 9] = [
+const METRIC_THREAD_NAMES: [(&str, f64); 15] = [
     ("M3", 3.0),
     ("M4", 4.0),
     ("M5", 5.0),
     ("M6", 6.0),
+    ("M6x0.75", 6.0),
     ("M8", 8.0),
+    ("M8x1", 8.0),
     ("M10", 10.0),
+    ("M10x1.25", 10.0),
     ("M12", 12.0),
+    ("M12x1.25", 12.0),
     ("M16", 16.0),
+    ("M16x1.5", 16.0),
     ("M20", 20.0),
+    ("M20x1.5", 20.0),
 ];
 
-/// Resolve one standard metric coarse thread name case-insensitively.
+/// Resolve one standard metric coarse or fine thread name case-insensitively.
 fn metric_thread_name(token: &str) -> Option<(&'static str, f64)> {
     METRIC_THREAD_NAMES
         .iter()
@@ -145,7 +153,8 @@ fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
     let value = parse_signed_decimal(nominal).ok_or_else(|| {
         format!(
             "hole.thread: HOLE THREAD takes a positive finite nominal diameter or a standard \
-             metric thread M3, M4, M5, M6, M8, M10, M12, M16 or M20; got {nominal}"
+             metric thread M3, M4, M5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, \
+             M16, M16x1.5, M20 or M20x1.5; got {nominal}"
         )
     })?;
     if !(value.is_finite() && value > 0.0) {
@@ -259,9 +268,10 @@ fn parse_values(
 /// countersink takes a finite positive diameter and a finite positive angle
 /// (the `(0, 180)` range is enforced by the host). `THREAD` takes either a
 /// finite positive numeric length at most `HOLE_MAX_DEPTH` or a standard
-/// metric coarse thread name (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`,
-/// `M16`, `M20`, case-insensitive; stored uppercase in `thread_standard` with
-/// its nominal in `thread_nominal`); whether the nominal exceeds the main
+/// metric coarse or fine thread name (`M3`, `M4`, `M5`, `M6`, `M6x0.75`, `M8`,
+/// `M8x1`, `M10`, `M10x1.25`, `M12`, `M12x1.25`, `M16`, `M16x1.5`, `M20`,
+/// `M20x1.5`, case-insensitive; stored in its canonical form in
+/// `thread_standard` with its nominal in `thread_nominal`); whether the nominal exceeds the main
 /// diameter and whether the main diameter is the standard tap drill are
 /// enforced by the host.
 ///

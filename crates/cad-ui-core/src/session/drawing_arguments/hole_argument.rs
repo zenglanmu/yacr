@@ -2,9 +2,11 @@
 //! CSINK <diameter> <angle>] [THREAD <nominal|standard>]`, `HOLE POINT ...`
 //! and `HOLE FACE ...`: one simple hole cut with an optional counterbore or
 //! countersink and an optional cosmetic thread decoration. A standard metric
-//! coarse thread name (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`, `M16`,
-//! `M20`) is parsed into `thread_standard` plus its nominal diameter in
-//! `thread_nominal`; the host requires the matching tap-drill hole diameter.
+//! coarse or fine thread name (`M3`, `M4`, `M5`, `M6`, `M6x0.75`, `M8`,
+//! `M8x1`, `M10`, `M10x1.25`, `M12`, `M12x1.25`, `M16`, `M16x1.5`, `M20`,
+//! `M20x1.5`) is parsed into `thread_standard` (canonical form) plus its
+//! nominal diameter in `thread_nominal`; the host requires the matching
+//! tap-drill hole diameter.
 
 use cad_app::{CommandId, CommandPayload, ExtendedCommandId};
 

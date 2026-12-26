@@ -510,6 +510,8 @@ mod hole_face_exact;
 mod hole_thread;
 // `HOLE ... THREAD M3|...|M20`: standard metric coarse thread table and tap-drill check.
 mod hole_thread_standard;
+// `HOLE ... THREAD M6x0.75|...|M20x1.5`: standard metric fine thread table and tap-drill check.
+mod hole_thread_fine;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 // `REVOLVE`: world-axis or selected construction-line axis (fake-modeler contract).

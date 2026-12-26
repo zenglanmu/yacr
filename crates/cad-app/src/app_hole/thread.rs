@@ -13,8 +13,9 @@
 //! schema or `FORMAT_MINOR` change is needed.
 //!
 //! Validation runs before selection or any kernel work. When `thread_standard`
-//! names a standard metric coarse thread (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`,
-//! `M12`, `M16` or `M20`), the name is resolved against [`METRIC_THREADS`]
+//! names a standard metric coarse or fine thread (`M3`, `M4`, `M5`, `M6`,
+//! `M6x0.75`, `M8`, `M8x1`, `M10`, `M10x1.25`, `M12`, `M12x1.25`, `M16`,
+//! `M16x1.5`, `M20` or `M20x1.5`), the name is resolved against [`METRIC_THREADS`]
 //! (unknown or damaged strings are `hole.thread`) and the main hole `diameter`
 //! must equal that standard's tap-drill diameter within `1e-6`
 //! (`hole.thread_standard`). Only then does the existing nominal validation
@@ -34,28 +35,33 @@ use cad_domain::Revision;
 /// bound the grammar seam uses for lengths.
 pub(super) const HOLE_MAX_THREAD_NOMINAL: f64 = 1_000_000.0;
 
-/// One ISO metric coarse thread: the designation, nominal (major) diameter,
-/// coarse pitch and tap-drill diameter, in millimetres.
+/// One ISO metric thread: the designation, nominal (major) diameter, pitch
+/// (coarse for the bare `M<d>` names, fine for the `M<d>x<pitch>` names) and
+/// tap-drill diameter, in millimetres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct MetricThread {
-    /// Canonical uppercase designation (`M6`).
+    /// Canonical designation: `M` uppercase and the pitch separator `x`
+    /// lowercase (`M6`, `M8x1`).
     pub(super) name: &'static str,
     /// Nominal (major) diameter: also the cosmetic circle diameter.
     /// Documented for the table; the grammar already stores the nominal in
     /// `thread_nominal` and the host only reads `name`/`tap_drill`.
     #[allow(dead_code)]
     pub(super) nominal: f64,
-    /// ISO metric coarse pitch (documented; never enters the validation).
+    /// ISO metric pitch (documented; never enters the validation).
     #[allow(dead_code)]
     pub(super) pitch: f64,
     /// Tap-drill hole diameter required for this standard.
     pub(super) tap_drill: f64,
 }
 
-/// The supported ISO metric coarse thread table (the single Rust source; the
-/// front-end `METRIC_THREADS` in `apps/desktop-ui/src/domains/mechanical/hole.ts`
-/// mirrors it for the panel and the grammar resolves only the nominal).
-pub(super) const METRIC_THREADS: [MetricThread; 9] = [
+/// The supported ISO metric coarse and fine thread table (the single Rust
+/// source; the front-end `METRIC_THREADS` in
+/// `apps/desktop-ui/src/domains/mechanical/hole.ts` mirrors it for the panel and
+/// the grammar resolves only the nominal). The bare `M<d>` entries are the
+/// coarse threads, the `M<d>x<pitch>` entries the common fine threads; each
+/// `tap_drill` is the common metric tap-drill diameter for that designation.
+pub(super) const METRIC_THREADS: [MetricThread; 15] = [
     MetricThread {
         name: "M3",
         nominal: 3.0,
@@ -81,10 +87,22 @@ pub(super) const METRIC_THREADS: [MetricThread; 9] = [
         tap_drill: 5.0,
     },
     MetricThread {
+        name: "M6x0.75",
+        nominal: 6.0,
+        pitch: 0.75,
+        tap_drill: 5.2,
+    },
+    MetricThread {
         name: "M8",
         nominal: 8.0,
         pitch: 1.25,
         tap_drill: 6.8,
+    },
+    MetricThread {
+        name: "M8x1",
+        nominal: 8.0,
+        pitch: 1.0,
+        tap_drill: 7.0,
     },
     MetricThread {
         name: "M10",
@@ -93,10 +111,22 @@ pub(super) const METRIC_THREADS: [MetricThread; 9] = [
         tap_drill: 8.5,
     },
     MetricThread {
+        name: "M10x1.25",
+        nominal: 10.0,
+        pitch: 1.25,
+        tap_drill: 8.8,
+    },
+    MetricThread {
         name: "M12",
         nominal: 12.0,
         pitch: 1.75,
         tap_drill: 10.2,
+    },
+    MetricThread {
+        name: "M12x1.25",
+        nominal: 12.0,
+        pitch: 1.25,
+        tap_drill: 10.8,
     },
     MetricThread {
         name: "M16",
@@ -105,10 +135,22 @@ pub(super) const METRIC_THREADS: [MetricThread; 9] = [
         tap_drill: 14.0,
     },
     MetricThread {
+        name: "M16x1.5",
+        nominal: 16.0,
+        pitch: 1.5,
+        tap_drill: 14.5,
+    },
+    MetricThread {
         name: "M20",
         nominal: 20.0,
         pitch: 2.5,
         tap_drill: 17.5,
+    },
+    MetricThread {
+        name: "M20x1.5",
+        nominal: 20.0,
+        pitch: 1.5,
+        tap_drill: 18.5,
     },
 ];
 
@@ -116,8 +158,8 @@ pub(super) const METRIC_THREADS: [MetricThread; 9] = [
 /// decimals such as `6.8` compare within this tolerance.
 const TAP_DRILL_TOLERANCE: f64 = 1e-6;
 
-/// Resolve a standard designation case-insensitively (already normalised to
-/// uppercase by the grammar; the lookup is defensive about direct payloads).
+/// Resolve a standard designation case-insensitively (`M`/`m` and the `x`
+/// separator both match either case; the canonical name is returned).
 pub(super) fn metric_thread(name: &str) -> Option<&'static MetricThread> {
     METRIC_THREADS
         .iter()
@@ -145,8 +187,8 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
             invalid(
                 "hole.thread",
                 format!(
-                    "unknown standard metric thread `{name}`; expected M3, M4, M5, M6, M8, \
-                     M10, M12, M16 or M20"
+                    "unknown standard metric thread `{name}`; expected M3, M4, M5, M6, M6x0.75, \
+                     M8, M8x1, M10, M10x1.25, M12, M12x1.25, M16, M16x1.5, M20 or M20x1.5"
                 ),
             )
         })?;

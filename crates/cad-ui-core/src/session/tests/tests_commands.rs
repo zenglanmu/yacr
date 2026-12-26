@@ -43,6 +43,7 @@ mod hatchedit;
 mod hatchedit_pattern_file;
 mod header_arguments;
 mod hole_arguments;
+mod hole_thread_fine_arguments;
 mod hole_thread_arguments;
 mod ibl_environment;
 mod image_arguments;

@@ -7,7 +7,7 @@
 // cuts one hole, preceded by an optional counterbore cylinder or countersink
 // cone in every form, and optionally appends `THREAD <nominal>` (a cosmetic
 // construction circle on the host; empty means no thread). A standard metric
-// thread `<select>` (`M3`..`M20`) fills the hole diameter with that standard's
+// thread `<select>` (`M3`..`M20x1.5`, coarse and fine) fills the hole diameter with that standard's
 // tap-drill diameter and the thread field with the designation; the user may
 // still edit both freely, and the builder requires the diameter to match the
 // tap drill. This panel only builds the line through

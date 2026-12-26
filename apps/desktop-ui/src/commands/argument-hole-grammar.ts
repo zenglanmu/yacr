@@ -17,12 +17,17 @@ function isFeatureKeyword(token: string): boolean {
   return upper === 'CBORE' || upper === 'CSINK';
 }
 
-/** The standard metric coarse thread designations (mirror of Rust). */
-const METRIC_THREAD_NAMES = ['M3', 'M4', 'M5', 'M6', 'M8', 'M10', 'M12', 'M16', 'M20'];
+/** The standard metric coarse and fine thread designations (mirror of Rust). */
+const METRIC_THREAD_NAMES = [
+  'M3', 'M4', 'M5', 'M6', 'M6x0.75', 'M8', 'M8x1', 'M10', 'M10x1.25',
+  'M12', 'M12x1.25', 'M16', 'M16x1.5', 'M20', 'M20x1.5',
+];
 
 /** A `THREAD` value token: a standard designation or a positive decimal. */
 function isThreadValue(token: string): boolean {
-  return METRIC_THREAD_NAMES.includes(token.toUpperCase()) || isPositiveDecimal(token);
+  const upper = token.toUpperCase();
+  return METRIC_THREAD_NAMES.some(name => name.toUpperCase() === upper)
+    || isPositiveDecimal(token);
 }
 
 /**
@@ -31,9 +36,9 @@ function isThreadValue(token: string): boolean {
  * (`<diameter> <depth|THROUGH>`), optionally followed by one `CBORE`/`CSINK`
  * keyword and two positive values, optionally followed by
  * `THREAD <nominal|standard>` (case-insensitive keyword; a positive decimal
- * nominal or a standard metric coarse thread name M3, M4, M5, M6, M8, M10,
- * M12, M16 or M20, case-insensitive). No keyword may repeat and `THREAD` must
- * be last.
+ * nominal or a standard metric coarse or fine thread name M3, M4, M5, M6,
+ * M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M16, M16x1.5, M20 or
+ * M20x1.5, case-insensitive). No keyword may repeat and `THREAD` must be last.
  */
 export function isHoleArgument(argument: string): boolean {
   const parts = tokens(argument);

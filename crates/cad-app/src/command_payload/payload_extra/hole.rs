@@ -60,10 +60,10 @@ pub struct HoleCountersink {
 /// `thread_standard` is the additive standard-metric-thread designation
 /// (`Some("M6")` only for `THREAD M6`, case-normalised by the grammar; `None`
 /// for a numeric `THREAD <nominal>` or no thread). When present, the host
-/// resolves the ISO metric coarse table (`M3`..`M20`) and requires the main
-/// hole `diameter` to equal that standard's tap-drill diameter within `1e-6`
-/// (`hole.thread_standard` otherwise); `thread_nominal` carries the standard's
-/// nominal diameter so the cosmetic circle radius stays `nominal / 2`.
+/// resolves the ISO metric coarse and fine table (`M3`..`M20x1.5`) and requires
+/// the main hole `diameter` to equal that standard's tap-drill diameter within
+/// `1e-6` (`hole.thread_standard` otherwise); `thread_nominal` carries the
+/// standard's nominal diameter so the cosmetic circle radius stays `nominal / 2`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoleInput {
     pub x: f64,
