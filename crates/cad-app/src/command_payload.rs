@@ -122,13 +122,8 @@ pub enum CommandPayload {
         refs: Vec<SelectionRef>,
         side_point: Point3,
     },
-    /// The full OFFSET option set: distance / `Through`, `Erase`, `Layer`,
-    /// `Multiple` (one side/through point per repetition) and the
-    /// `OFFSETGAPTYPE` join (see [`crate::app_drawing::drawing_edit::offset_entities_with_options`]).
-    /// The typed `OFFSET <distance>` / `OFFSET THROUGH` / `OFFSET ERASE` /
-    /// `OFFSET LAYER ...` lines store these session defaults, and a capture that
-    /// runs with a non-default set travels through this variant instead of the
-    /// legacy [`Self::Offset`] payload. A bare `Offset` payload keeps the legacy `Through` semantics and delegates to the same option entry point.
+    /// The full OFFSET option set (distance / `Through`, `Erase`, `Layer`, `Multiple`, `OFFSETGAPTYPE`);
+    /// the typed OFFSET lines store these session defaults (see [`crate::app_drawing::drawing_edit::offset_entities_with_options`]).
     OffsetOptions(Box<OffsetOptions>),
     /// Trim one target against a list of boundary refs, keeping the side that
     /// contains `pick_point` (TRIM, spec F-EDIT). See `docs/drawing-edit.md` §3
@@ -973,6 +968,8 @@ pub enum CommandPayload {
     PressPullFace { body: SelectionRef, seed: Point3, copy: bool },
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).
     ProfileRefs(Vec<SelectionRef>),
+    /// `LOFT CLOSED`: closed loft from the current selection (no end caps); bare LOFT keeps `ProfileRefs`.
+    Loft(bool),
     /// `FOLLOWME`: profile and path rows.
     FollowMeProfile(Vec<SelectionRef>),
     SweepProfile(Vec<SelectionRef>),

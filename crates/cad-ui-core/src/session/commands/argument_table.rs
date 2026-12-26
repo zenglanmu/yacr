@@ -602,4 +602,6 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "SHEETFORMAT",
     // `MATEFLIP [<index>]`: the optional 1-based session mate index.
     "MATEFLIP",
+    // `LOFT [CLOSED]`: the optional closed-loft token (bare keeps the open tool).
+    "LOFT",
 ];

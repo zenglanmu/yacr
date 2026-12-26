@@ -13,6 +13,8 @@
 //! `loft.approx_section`. A lone open arc or partial ellipse is refused because
 //! it is not a closed profile. Both profile rows stay as drawn, and the result is
 //! one ordinary `AcDb3dSolid` in one transaction / one undo.
+//! `LOFT CLOSED` additionally joins the last section back to the first with no
+//! end caps; it needs at least three sections (`loft.closed_sections`).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -594,7 +596,45 @@ fn best_offset(bottom: &[Point3], top: &[Point3]) -> usize {
     best
 }
 
-fn loft_solid(mut sections: Vec<Section>) -> CadResult<(BrepData, Mesh, bool, bool)> {
+/// Append one side band between two aligned section rings: each corresponding
+/// edge pair becomes one planar quad, or two planar triangles when twisted.
+#[allow(clippy::too_many_arguments)]
+fn push_side_band(
+    lower: &[Point3],
+    upper: &[Point3],
+    count: usize,
+    faces: &mut Vec<BrepFace>,
+    face_id: &mut u32,
+    split_sides: &mut bool,
+    scale: &mut f64,
+) -> CadResult<()> {
+    for index in 0..count {
+        let next = (index + 1) % count;
+        let quad = [lower[index], lower[next], upper[next], upper[index]];
+        let normal = normalized(cross(sub(quad[1], quad[0]), sub(quad[2], quad[0])))
+            .ok_or_else(|| invalid("loft.degenerate", "a side quad is degenerate"))?;
+        let height = dot(sub(quad[3], quad[0]), normal).abs();
+        *scale = (*scale).max(dot(sub(quad[1], quad[0]), sub(quad[1], quad[0])).sqrt());
+        if height > PLANAR_TOLERANCE * (1.0 + *scale) {
+            // A twisted band has no planar quad; split it into two planar
+            // triangles and label the band as a faceted approximation.
+            faces.push(plane_face(*face_id, &[quad[0], quad[1], quad[2]])?);
+            *face_id += 1;
+            faces.push(plane_face(*face_id, &[quad[0], quad[2], quad[3]])?);
+            *face_id += 1;
+            *split_sides = true;
+        } else {
+            faces.push(plane_face(*face_id, &quad)?);
+            *face_id += 1;
+        }
+    }
+    Ok(())
+}
+
+fn loft_solid(
+    mut sections: Vec<Section>,
+    closed: bool,
+) -> CadResult<(BrepData, Mesh, bool, bool)> {
     if sections.len() < 2 {
         return Err(invalid(
             "loft.profile_count",
@@ -643,59 +683,63 @@ fn loft_solid(mut sections: Vec<Section>) -> CadResult<(BrepData, Mesh, bool, bo
 
     let mut split_sides = false;
     let mut scale: f64 = 0.0;
-    let mut faces = Vec::with_capacity(2 + (sections.len() - 1) * count);
-    let mut bottom = sections[0].points.clone();
-    bottom.reverse();
-    faces.push(plane_face(0, &bottom)?);
-    faces.push(plane_face(1, &sections[sections.len() - 1].points)?);
-    let mut face_id = 2u32;
-    for pair in sections.windows(2) {
-        for index in 0..count {
-            let next = (index + 1) % count;
-            let quad = [
-                pair[0].points[index],
-                pair[0].points[next],
-                pair[1].points[next],
-                pair[1].points[index],
-            ];
-            let normal = normalized(cross(sub(quad[1], quad[0]), sub(quad[2], quad[0])))
-                .ok_or_else(|| invalid("loft.degenerate", "a side quad is degenerate"))?;
-            let height = dot(sub(quad[3], quad[0]), normal).abs();
-            scale = scale.max(dot(sub(quad[1], quad[0]), sub(quad[1], quad[0])).sqrt());
-            if height > PLANAR_TOLERANCE * (1.0 + scale) {
-                // A twisted band has no planar quad; split it into two planar
-                // triangles and label the band as a faceted approximation.
-                faces.push(plane_face(face_id, &[quad[0], quad[1], quad[2]])?);
-                face_id += 1;
-                faces.push(plane_face(face_id, &[quad[0], quad[2], quad[3]])?);
-                face_id += 1;
-                split_sides = true;
-            } else {
-                faces.push(plane_face(face_id, &quad)?);
-                face_id += 1;
-            }
-        }
+    // A closed loft joins the last ring back to the first and leaves out both
+    // end caps, so every section ring is shared by two side bands.
+    let band_count = if closed {
+        sections.len()
+    } else {
+        sections.len() - 1
+    };
+    let mut faces = Vec::with_capacity(if closed {
+        band_count * count
+    } else {
+        2 + band_count * count
+    });
+    let mut face_id = 0u32;
+    if !closed {
+        let mut bottom = sections[0].points.clone();
+        bottom.reverse();
+        faces.push(plane_face(0, &bottom)?);
+        faces.push(plane_face(1, &sections[sections.len() - 1].points)?);
+        face_id = 2;
+    }
+    for band in 0..band_count {
+        let lower = &sections[band];
+        let upper = &sections[(band + 1) % sections.len()];
+        push_side_band(
+            &lower.points,
+            &upper.points,
+            count,
+            &mut faces,
+            &mut face_id,
+            &mut split_sides,
+            &mut scale,
+        )?;
     }
 
     let mut vertices = Vec::with_capacity(sections.len() * count);
     for section in &sections {
         vertices.extend(section.points.iter().copied());
     }
-    let mut triangles = Vec::with_capacity(2 * (count - 2) + 2 * count * (sections.len() - 1));
-    for index in 1..count - 1 {
-        triangles.push([0, (index + 1) as u32, index as u32]);
+    let mut triangles = Vec::with_capacity(
+        if closed { 0 } else { 2 * (count - 2) } + 2 * count * band_count,
+    );
+    if !closed {
+        for index in 1..count - 1 {
+            triangles.push([0, (index + 1) as u32, index as u32]);
+        }
+        let top_base = ((sections.len() - 1) * count) as u32;
+        for index in 1..count - 1 {
+            triangles.push([
+                top_base,
+                top_base + index as u32,
+                top_base + (index + 1) as u32,
+            ]);
+        }
     }
-    let top_base = ((sections.len() - 1) * count) as u32;
-    for index in 1..count - 1 {
-        triangles.push([
-            top_base,
-            top_base + index as u32,
-            top_base + (index + 1) as u32,
-        ]);
-    }
-    for band in 0..sections.len() - 1 {
+    for band in 0..band_count {
         let lower = (band * count) as u32;
-        let upper = ((band + 1) * count) as u32;
+        let upper = (((band + 1) % sections.len()) * count) as u32;
         for index in 0..count {
             let next = ((index + 1) % count) as u32;
             triangles.push([lower + index as u32, lower + next, upper + next]);
@@ -727,8 +771,15 @@ impl Application {
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let refs = match &command.payload {
-            CommandPayload::ProfileRefs(refs) => refs.as_slice(),
+        // `ProfileRefs` is the bare zero-point tool (open loft); `Loft(closed)`
+        // is the typed line and reads the current selection from the session.
+        let selected;
+        let (refs, closed): (&[SelectionRef], bool) = match &command.payload {
+            CommandPayload::ProfileRefs(refs) => (refs.as_slice(), false),
+            CommandPayload::Loft(closed) => {
+                selected = session.selection.refs().to_vec();
+                (selected.as_slice(), *closed)
+            }
             _ => {
                 return Err(invalid(
                     "loft.requires_payload",
@@ -739,6 +790,15 @@ impl Application {
         };
         let drawing = self.drawing(command.document)?.clone();
         let loops = loops_from_refs(&drawing, command.document, refs)?;
+        if closed && loops.len() < 3 {
+            return Err(invalid(
+                "loft.closed_sections",
+                format!(
+                    "a closed loft needs at least three sections, got {}",
+                    loops.len()
+                ),
+            ));
+        }
         let sections = loops
             .into_iter()
             .map(|(points, sampled)| section(points, sampled))
@@ -746,7 +806,7 @@ impl Application {
         let vertex_count = sections[0].points.len();
         let section_count = sections.len();
         let sampled = sections.iter().any(|section| section.sampled);
-        let (brep, mesh, split_sides, skewed) = loft_solid(sections)?;
+        let (brep, mesh, split_sides, skewed) = loft_solid(sections, closed)?;
         let body = Body3d {
             kind: BodyKind::Solid,
             exact: BodyExact::Exact(Box::new(brep)),
@@ -807,7 +867,7 @@ impl Application {
             code: "loft.applied".into(),
             message: format!(
                 "LOFT: joined {section_count} {plane} {vertex_count}-vertex profiles into a \
-                 closed solid{}",
+                 closed solid{}{closed_note}",
                 match (sampled, split_sides, skewed) {
                     (true, true, _) => {
                         " (polygonal approximation; non-planar side quads split into triangles)"
@@ -821,6 +881,11 @@ impl Application {
                     (false, false, false) => "",
                 },
                 plane = if skewed { "skewed" } else { "parallel" },
+                closed_note = if closed {
+                    "; the last section is joined back to the first with no end caps"
+                } else {
+                    ""
+                },
             ),
         });
         Ok(outcome)

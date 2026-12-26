@@ -55,6 +55,7 @@ mod layer_settings_setting;
 mod layerstate_file;
 mod layout_arguments;
 mod layout_status;
+mod loft_arguments;
 mod measure_interval;
 mod mleader_arguments;
 mod modify_arguments;

@@ -24,6 +24,7 @@ import {
 } from './argument-clip-grammar.ts';
 import { isLeaderArgument, isPyramidArgument } from './argument-3d-and-leader-grammar.ts';
 import { isHoleArgument } from './argument-hole-grammar.ts';
+import { isLoftArgument } from './argument-loft-grammar.ts';
 import {
   isMLeaderAlignArgument, isMLeaderStyleArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
 } from './argument-mleader-grammar.ts';
@@ -981,4 +982,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return path.toLowerCase().endsWith('.csv');
     },
   }),
+  /**
+   * `LOFT [CLOSED]`: bare keeps the open loft tool; the typed form takes the one
+   * case-insensitive `CLOSED` token. Selection and section-count refusals stay
+   * in the host (`loft.closed_sections`).
+   */
+  LOFT: Object.freeze({ parse: isLoftArgument }),
 });

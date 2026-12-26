@@ -283,6 +283,7 @@ impl CadSession {
             }
             super::super::commands::MATE_SELECTOR => self.mate_argument(argument, text),
             "MATEFLIP" => self.mateflip_argument(argument, text),
+            "LOFT" => self.loft_argument(argument, text),
             super::super::commands::DATUMPLANE_SELECTOR => self.datumplane_argument(argument, text),
             super::super::commands::DATUMAXIS_SELECTOR => self.datumaxis_argument(argument, text),
             super::super::commands::WALL_SELECTOR => self.wall_argument(argument, text),

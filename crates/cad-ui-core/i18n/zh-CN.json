@@ -2563,7 +2563,7 @@
   "draw.kind.sweep": "扫掠",
   "draw.kind.sweep.hint": "把所选闭合轮廓（闭合多段线/LINE 环/CIRCLE，或一个平面 B-rep 面子元素）沿一条直线开放路径或采样后的弧/样条/带 bulge 多段线路径扫掠成精确实体；`sweepTwist` 让截面扭转，`sweepTwistLaw` 选择线性/每段等分/缓入缓出分布。第二条开放链是逐顶点引导线：顶点数必须等于轮廓、与轮廓共面，每个顶点向其引导点线性映射（标注近似）。曲面/非平面/多环面、闭合或回退路径会被拒绝。",
   "draw.kind.loft": "放样",
-  "draw.kind.loft.hint": "把两条或更多顶点数相同的闭合平面轮廓放样成实体；平面可平行或倾斜（倾斜截面标注 `loft.skewed_sections`）。圆/完整椭圆与闭合 LINE/ARC/部分椭圆链采样成匹配环并标注多边形近似，非平面侧面四边形拆成两个平面三角形（`loft.approx_side`）。顶点数不一致、截面投影到同一站点、开放弧/部分椭圆按 loft.* 拒绝。",
+  "draw.kind.loft.hint": "把两条或更多顶点数相同的闭合平面轮廓放样成实体；平面可平行或倾斜（倾斜截面标注 `loft.skewed_sections`）。圆/完整椭圆与闭合 LINE/ARC/部分椭圆链采样成匹配环并标注多边形近似，非平面侧面四边形拆成两个平面三角形（`loft.approx_side`）。顶点数不一致、截面投影到同一站点、开放弧/部分椭圆按 loft.* 拒绝。选中三个或更多轮廓时键入 `LOFT CLOSED` 会把最后一节接回第一节（无端盖）；少于三节按 `loft.closed_sections` 拒绝。",
   "draw.kind.intersect": "交集",
   "draw.kind.intersect.hint": "需选中至少两个实体：INTERSECT 保留它们的公共体积；曲面体在 P2 前显式拒绝，任务完成后图纸才改变",
   "draw.kind.union": "并集",
