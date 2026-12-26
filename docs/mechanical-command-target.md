@@ -52,6 +52,7 @@ A new command counts only when all of these are true:
 | 16 (2026-12-26) | `SKETCHCHAMFER <distance> [<distance2>]` (2D line-corner sketch chamfer; new ID), `HOLE FACE <diameter> <depth|THROUGH>` planar-face normal hole, `MATE CONCENTRIC` conical faces, custom-tab command reorder | 1 | 4 | `crates/cad-app/src/tests/drawing/sketch_chamfer.rs`, `crates/cad-app/src/tests/drawing/hole_face.rs`, `crates/cad-app/tests/assembly_cone_concentric.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_arguments.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/draw3_arguments`, `mechanical-sketch-chamfer.test.ts`, `mechanical-hole.test.ts`, `custom-tabs.test.ts`, `docs/validation-mechanical-ui-r105-sketchchamfer.md` |
 | 17 (2026-12-26) | `HOLE FACE ... [CBORE …|CSINK …]`, weldment profile catalog in `cad_status.weldProfiles` + panel list/select, `EXPLODEASSEMBLY <dx> <dy> <dz>` direction form, built-in tab addition reorder | 0 | 4 | `crates/cad-app/src/tests/drawing/hole_face_features.rs`, `crates/cad-ui-core/src/session/tests/tests_weld_profiles.rs`, `crates/cad-app/src/tests/drawing/explode_assembly.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/assembly_arguments.rs`, `mechanical-hole.test.ts`, `mechanical-weldment-panel.test.ts`, `builtin-tab-additions.test.ts`, `docs/validation-mechanical-ui-r106-holefacefeat.md` |
 | 18 (2026-12-26) | `extrudeSymmetric` tool parameter (mid-plane EXTRUDE/EXTRUDECUT; `.ymodel` minor 85), adaptive revision column widths + CIRCLE `DRAWSMARTDIM`, WELDCUTLISTEXPORT entry in the Weldment panel, SWEEP construction-line precedence with an explicit open chain | 0 | 5 | `crates/cad-app/src/tests/drawing/extrude_profile/midplane.rs`, `crates/cad-store-zip/tests/extrude_symmetric_minor.rs`, `crates/cad-app/tests/drawing_revisions.rs`, `crates/cad-app/src/tests/drawing/smart_dim.rs`, `crates/cad-app/src/tests/construction.rs`, `mechanical-weldment-panel.test.ts`, `tool-parameters.test.ts`, `docs/validation-mechanical-ui-r107-extrudemidplane.md` |
+| 19 (2026-12-26) | `MIRRORCOMPONENT <X|Y|Z> [<offset>]` mirrored components + tray panel (new ID), `DRAWSMARTDIM` ARC radius callout, Customize drag-reorder of added commands, two-step weldment profile row delete | 1 | 4 | `crates/cad-app/src/tests/assembly_mirror.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/assembly_arguments.rs`, `crates/cad-app/src/tests/drawing/smart_dim.rs`, `mechanical-mirror-component.test.ts`, `added-command-drag.test.ts`, `custom-tabs.test.ts`, `builtin-tab-additions.test.ts`, `mechanical-weldment-panel.test.ts`, `docs/validation-mechanical-ui-r108-mirrorcomponent.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -108,7 +109,11 @@ Tranche 18 (2026-12-26, round 107) adds no new command ID (new-ID count stays
 revision column widths, circle smart dimension, weldment cut-list export panel
 entry, sweep construction-line precedence; capability count 62 → 67 / 100);
 `.ymodel` minor **85** (EXTRUDE/EXTRUDECUT feature-history `symmetric`).
-Round 98 also
+Tranche 19 (2026-12-26, round 108) adds one new command ID (`MIRRORCOMPONENT`;
+new-ID count 29 → 30 / 100) and four capabilities (mirrored components,
+ARC radius smart dimension, Customize drag-reorder, two-step weldment profile
+row delete; capability count 67 → 71 / 100); no `.ymodel` minor change (stays
+85). Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
