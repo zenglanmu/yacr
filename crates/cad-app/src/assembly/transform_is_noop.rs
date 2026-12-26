@@ -165,15 +165,17 @@ pub(crate) fn solved_mate_entities(
                 ) else {
                     continue;
                 };
-                // Only the plane/cylinder and plane/sphere tangent pairs are
-                // one-shot: their flipped spelling means "the other side of
-                // the plane", which is derived from the current geometry and
+                // The plane/cylinder and plane/sphere tangent pairs and the
+                // face/face distance mate are one-shot: their flipped spelling
+                // means "the other side of the plane (or of the first face
+                // normal)", which is derived from the current geometry and
                 // has no fixed point, so the steady-state solver keeps the
                 // current side and the `MATEFLIP` command performs the one-shot
                 // move. The external/internal choice of two cylinders and of
                 // two spheres, and the axis reversal of a concentric mate, stay
                 // pure functions of the flag.
                 let one_shot = matches!(mate.kind, MateKind::Angle | MateKind::Perpendicular)
+                    || mate.kind == MateKind::Distance
                     || (mate.kind == MateKind::Tangent
                         && tangent_is_plane_cylinder(first_ref, second_ref));
                 let flipped = if one_shot { false } else { mate.flipped };

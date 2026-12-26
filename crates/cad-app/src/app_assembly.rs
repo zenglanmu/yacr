@@ -293,12 +293,6 @@ impl Application {
             Vec::new()
         };
         if sub_mode {
-            if kind == MateKind::Distance {
-                return Err(CadError::InvalidInput(
-                    "assembly.mate.distance_origin_only: a distance mate is defined on whole components"
-                        .into(),
-                ));
-            }
             let first_ref = selected[0]
                 .2
                 .as_deref()
@@ -311,6 +305,16 @@ impl Application {
                 key.as_deref()
                     .and_then(|key| crate::assembly::resolve_mate_ref(entity, key))
             });
+            if kind == MateKind::Distance {
+                let face_face = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
+                    && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
+                if !face_face {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references when applied to sub-elements"
+                            .into(),
+                    ));
+                }
+            }
             let first_axis = matches!(first_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let second_axis = matches!(second_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let first_center = matches!(first_ref, Some(crate::assembly::MateRef::Center { .. }));
@@ -635,7 +639,8 @@ impl Application {
     /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder and a
     /// plane, a sphere and a plane, two cylinders of different radii, or two
     /// spheres of different radii, an
-    /// origin or face/edge `ANGLE`/`PERPENDICULAR`, or an origin `DISTANCE`;
+    /// origin or face/edge `ANGLE`/`PERPENDICULAR`, or an origin or
+    /// face/face `DISTANCE`;
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
     /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
@@ -653,8 +658,9 @@ impl Application {
     /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency (the centre line of two
     /// spheres is kept). An angle/perpendicular
     /// mate mirrors its reference to the same angle/perpendicular relation on
-    /// the other side, and an origin distance mirrors the offset to the
-    /// opposite side at the same separation; those side moves are one-shot too
+    /// the other side, and an origin distance (or a distance between two
+    /// planar faces) mirrors the offset to the opposite side at the same
+    /// separation; those side moves are one-shot too
     /// (their mirror has no fixed point, so the solver keeps the stored side).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits

@@ -802,7 +802,8 @@ fn mateflip_refuses_unresolvable_angle_and_sub_element_distance_references() {
     assert_normal(normal_after, normal_before, "unchanged");
     assert_point(anchor_after, anchor_before, "unchanged");
 
-    // A sub-element distance row is not a supported whole-component distance.
+    // A sub-element distance row whose face keys do not resolve on the
+    // INSERT components has no flipped solution.
     let mut controller = controller_with(insert_database());
     controller.session.assembly_mates = vec![AssemblyMate {
         kind: MateKind::Distance,
@@ -813,7 +814,7 @@ fn mateflip_refuses_unresolvable_angle_and_sub_element_distance_references() {
     }];
     let at_before = insertion(&controller, 31);
     let depth_before = undo_depth(&controller);
-    let error = mateflip(&mut controller).expect_err("a distance mate is origin-only");
+    let error = mateflip(&mut controller).expect_err("the face keys do not resolve");
     assert!(
         matches!(
             error,

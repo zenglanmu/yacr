@@ -3,8 +3,10 @@
 //! Components are ordinary block references (`SemanticGeometry::Insert`); this
 //! module owns the mate graph and its placement rules. A mate always moves its
 //! **second** component onto the first: coincident matches insertion points,
-//! distance preserves the current direction at a fixed separation, and parallel
-//! copies the first component's local X axis. Mates are session metadata written
+//! distance preserves the current direction (or, between two planar B-rep
+//! faces, the current side of the first face normal) at a fixed separation,
+//! and parallel copies the first component's local X axis. Mates are session
+//! metadata written
 //! to `tables/mates.json` at the snapshot boundary (minor 37), never a second
 //! copy of the drawing.
 

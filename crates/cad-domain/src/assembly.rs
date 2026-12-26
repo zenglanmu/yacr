@@ -17,8 +17,13 @@ pub const MATE_CAP: usize = 256;
 pub enum MateKind {
     /// Two component insertion points occupy the same location.
     Coincident,
-    /// The insertion points keep a fixed non-negative distance; the direction is
-    /// the current one (or the first component's local X when they coincide).
+    /// The insertion points (or, for two `brep:face:` sub-elements, the two
+    /// planar face anchors along the first face normal) keep a fixed
+    /// non-negative distance. Whole components keep the current direction (the
+    /// first component's local X when they coincide); two planar B-rep faces
+    /// align normals opposite and keep the current side of the first face
+    /// normal. A flipped row (set by `MATEFLIP`) moves to the opposite side at
+    /// the same separation; a zero separation has no side.
     Distance,
     /// The second component's local X axis matches the first's.
     Parallel,
@@ -126,8 +131,8 @@ pub struct MateRow {
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
     /// `parallel`, axis `concentric`, plane/cylinder or cylinder/cylinder
-    /// `tangent`, origin or face/edge `angle`/`perpendicular`, origin
-    /// `distance`) is aligned in its reversed orientation. For an
+    /// `tangent`, origin or face/edge `angle`/`perpendicular`, origin or
+    /// face/face `distance`) is aligned in its reversed orientation. For an
     /// angle/perpendicular/distance row the flag records the one-shot
     /// `MATEFLIP` side move and the steady-state solver keeps the stored side.
     /// Absent = `false` so a pre-77 row keeps its old meaning.

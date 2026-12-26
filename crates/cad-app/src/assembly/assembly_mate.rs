@@ -541,7 +541,8 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
         z: reference.z * cos + perpendicular.z * sin,
     })
 }
-/// The placement delta for one face/edge or axis (concentric) mate.
+/// The placement delta for one face/edge mate, one face/face distance mate or
+/// one axis (concentric) mate.
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -693,6 +694,46 @@ pub(crate) fn sub_element_delta(
         ) => (fa, fd, sa, sd),
         _ => return None,
     };
+    if kind == MateKind::Distance {
+        // A face/face distance is a side-aware signed separation: the second
+        // face's normal is aligned opposite the first face's normal (the same
+        // orientation as a coincident face mate), then the second face is
+        // moved along the first normal until its signed offset is the value on
+        // the side it currently is. `flipped` asks for the opposite side once
+        // (see `mate_flip`); a zero value has no side, so both sides coincide.
+        // Edges, axes and sphere centres have no distance solution here.
+        if !is_face {
+            return None;
+        }
+        let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
+        let target = Point3 {
+            x: -first_normal.x,
+            y: -first_normal.y,
+            z: -first_normal.z,
+        };
+        let rotation = rotation_between(second_normal, target)?;
+        let rotated = rotated_about(second_anchor, &rotation);
+        // Rotation about the second anchor keeps it fixed, so the signed
+        // separation is measured before the rotation. An offset within the
+        // tolerance below zero counts as the positive side.
+        let signed = dot(
+            Point3 {
+                x: second_anchor.x - first_anchor.x,
+                y: second_anchor.y - first_anchor.y,
+                z: second_anchor.z - first_anchor.z,
+            },
+            first_normal,
+        );
+        let side = if signed < -1e-12 { -1.0 } else { 1.0 };
+        let target_signed = if flipped { -side * value } else { side * value };
+        let shift = target_signed - signed;
+        let translation = Transform3::translation(Point3 {
+            x: first_normal.x * shift,
+            y: first_normal.y * shift,
+            z: first_normal.z * shift,
+        });
+        return Some(translation.matrix_mul(&rotated));
+    }
     let target = match kind {
         MateKind::Coincident if is_face => Point3 {
             x: -first_normal.x,
@@ -700,6 +741,8 @@ pub(crate) fn sub_element_delta(
             z: -first_normal.z,
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
+        // Distance was handled above for the face/face pair; every other
+        // distance reference shape has no solution here.
         MateKind::Distance
         | MateKind::Lock
         | MateKind::LockRotation
