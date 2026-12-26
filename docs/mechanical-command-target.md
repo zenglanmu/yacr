@@ -75,6 +75,7 @@ A new command counts only when all of these are true:
 | 39 (2026-12-27) | `HOLE FACE` exact cross-ring intersection (Line/Circle/Arc analytic) and exact outer-loop classification (sampled fallback for Unsupported); accepts sliver inner-curved rings the sampled polygons falsely rejected | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_face_cross.rs`, `crates/cad-app/src/app_hole/face_intersect.rs`, `docs/validation-mechanical-ui-r128-holefacecross.md` |
 | 40 (2026-12-27) | `HOLE FACE` exact single-ring self-intersection (Line/Circle/Arc edges, adjacent-edge shared-endpoint rule) and exact inner-loop nesting (sampled fallback for Unsupported) | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_face_topology.rs`, `crates/cad-app/src/app_hole/face_intersect.rs`, `docs/validation-mechanical-ui-r129-holefacetopology.md` |
 | 41 (2026-12-27) | `MATE TANGENT` plane–cone (axis half angle + apex; MATEFLIP flips to the mirror tangent family; DXF-independent) | 0 | 0 | `crates/cad-app/tests/assembly_tangent_cone.rs`, `crates/cad-app/src/assembly/mate_tangent_cone.rs`, `docs/validation-mechanical-ui-r130-tangentcone.md` |
+| 42 (2026-12-27) | `MATE TANGENT` cone–sphere (signed distance to the cone lateral surface; external/inscribed families with MATEFLIP; nappe constraint) | 0 | 0 | `crates/cad-app/tests/assembly_tangent_cone_sphere.rs`, `crates/cad-app/src/assembly/mate_tangent_cone.rs`, `docs/validation-mechanical-ui-r131-tangentcones.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -218,7 +219,9 @@ command ID (new-ID count stays 33 / 100) and one capability (exact HOLE FACE
 ring simplicity and inner-loop nesting; capability count 143 → 144); `.ymodel`
 minor stays **97**. Tranche 41 (2026-12-27, round 130) adds no new command ID
 (new-ID count stays 33 / 100) and one capability (plane–cone tangent mate;
-capability count 144 → 145); `.ymodel` minor stays **97**. Round 98 also
+capability count 144 → 145); `.ymodel` minor stays **97**. Tranche 42 (2026-12-27, round 131) adds no new command ID (new-ID
+count stays 33 / 100) and one capability (cone–sphere tangent mate; capability
+count 145 → 146); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
