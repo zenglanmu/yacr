@@ -63,7 +63,7 @@ fn an_off_axis_point_projects_onto_the_ellipse() {
         "the point moved onto the ellipse: {solution:?}"
     );
     assert!(
-        x >= 0.0 && x <= 10.0 && y >= 0.0 && y <= 5.0,
+        (0.0..=10.0).contains(&x) && (0.0..=5.0).contains(&y),
         "the projection stays in the ellipse's first-quadrant box: {solution:?}"
     );
 }

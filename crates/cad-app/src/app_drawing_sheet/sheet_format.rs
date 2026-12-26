@@ -122,10 +122,7 @@ fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: Shee
 ///
 /// Public so the host status snapshot can project the active sheet's format
 /// (`cad_status.sheetFormat`) from the same authoritative frame.
-pub fn current_sheet_format(
-    drawing: &DrawingDatabase,
-    layout: LayoutId,
-) -> Option<SheetFormat> {
+pub fn current_sheet_format(drawing: &DrawingDatabase, layout: LayoutId) -> Option<SheetFormat> {
     SheetFormat::ALL
         .into_iter()
         .find(|format| has_standard_border(drawing, layout, *format))

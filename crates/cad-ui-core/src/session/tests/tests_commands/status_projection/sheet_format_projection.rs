@@ -27,7 +27,10 @@ pub(crate) fn sheet_format_is_absent_without_a_document() {
     let session = CadSession::new(opts, host_platform, RenderSessionHandle::default())
         .expect("session builds");
     let status = session.snapshot(None, None, 0);
-    assert_eq!(status.sheet_format, None, "no document means no active sheet format");
+    assert_eq!(
+        status.sheet_format, None,
+        "no document means no active sheet format"
+    );
     let wire = serde_json::to_value(&status).expect("the status serializes");
     assert!(
         wire.get("sheetFormat").is_none(),
@@ -66,7 +69,10 @@ pub(crate) fn sheet_format_follows_sheetformat_between_a4_and_a3() {
     session
         .command("SHEETFORMAT A4")
         .expect("SHEETFORMAT migrates the active frame back to A4");
-    assert_eq!(session.snapshot(None, None, 0).sheet_format.as_deref(), Some("A4"));
+    assert_eq!(
+        session.snapshot(None, None, 0).sheet_format.as_deref(),
+        Some("A4")
+    );
 }
 
 #[test]
@@ -77,7 +83,10 @@ pub(crate) fn sheet_format_is_absent_in_model_space_and_without_a_standard_frame
         .expect("SPACE model switches back to model space");
     let status = session.snapshot(None, None, 0);
     assert!(matches!(status.active_space, CadActiveSpace::Model));
-    assert_eq!(status.sheet_format, None, "model space has no active sheet format");
+    assert_eq!(
+        status.sheet_format, None,
+        "model space has no active sheet format"
+    );
     let wire = serde_json::to_value(&status).expect("the status serializes");
     assert!(
         wire.get("sheetFormat").is_none(),

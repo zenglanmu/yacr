@@ -48,7 +48,7 @@ impl DocumentSnapshot {
             };
             entities
                 .iter()
-                .any(|entity| entity.as_u64().map(u128::from).is_some_and(&names_ellipse))
+                .any(|entity| entity.as_u64().map(u128::from).is_some_and(names_ellipse))
         })
     }
 }

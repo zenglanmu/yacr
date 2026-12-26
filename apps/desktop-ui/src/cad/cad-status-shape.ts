@@ -200,11 +200,7 @@ export interface CadStatus {
    * back to the part tab set), never guessed into a context.
    */
   readonly documentKind?: 'part' | 'assembly' | 'drawing' | null;
-  /**
-   * Standard paper format of the active drawing sheet (`A4`..`A0`), derived
-   * from the drawn layer-0 paper frame; absent in model space, without a
-   * standard frame or on an older host. Never a guessed default.
-   */
+  /** Active drawing sheet format (`A4`..`A0`) from the drawn frame; absent otherwise. */
   readonly sheetFormat?: string | null;
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;
@@ -981,7 +977,6 @@ export function osnapModeWithModelledBits(mode: number, checked: boolean): numbe
     ? mode | OSNAP_MODE_MODELLED_BITS
     : mode & ~OSNAP_MODE_MODELLED_BITS;
 }
-
 /** The session-only multiline style rows; an omission is an empty list. */
 export function multilineStylesOf(
   status: Partial<CadStatus> | null | undefined,
