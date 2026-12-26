@@ -65,6 +65,7 @@ mod pierce_constraint_tier;
 mod pierce_ellipse_tier;
 mod shard_snapshot;
 mod symmetric_lines_tier;
+mod symmetric_radials_tier;
 mod tangent_side_tier;
 mod xref_tier;
 pub(crate) use has_bom_rollup::uses_p1_tag;

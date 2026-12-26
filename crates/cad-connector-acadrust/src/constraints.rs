@@ -409,9 +409,14 @@ pub(crate) fn read_constraints(
                         continue;
                     }
                     // MIDPOINT is one POINT and one LINE; SYMMETRIC is either
-                    // two POINTs and one LINE (the symmetry axis) or three
-                    // LINEs (the first two mirrored about the third). A
-                    // different shape is not guessed into either relation.
+                    // two POINTs and one LINE (the symmetry axis), three LINEs
+                    // (the first two mirrored about the third), or two
+                    // CIRCLE/ARC geometry nodes and one LINE (the axis). ARC
+                    // source nodes are read as their supporting
+                    // `Geometry::Circle` (see `geometry_dependency`), so both
+                    // CIRCLE and ARC entities arrive as `Geometry::Circle`
+                    // here. A different shape is not guessed into either
+                    // relation.
                     let count = |geometry: Geometry| {
                         ids.iter().filter(|(shape, _)| *shape == geometry).count()
                     };
@@ -426,15 +431,22 @@ pub(crate) fn read_constraints(
                             && count(Geometry::Point) == 2
                             && count(Geometry::Line) == 1;
                         let three_lines = ids.len() == 3 && count(Geometry::Line) == 3;
-                        if !two_points_one_line && !three_lines {
+                        let two_radials_one_line = ids.len() == 3
+                            && count(Geometry::Circle) == 2
+                            && count(Geometry::Line) == 1;
+                        if !two_points_one_line && !three_lines && !two_radials_one_line {
                             unresolved += 1;
                             continue;
                         }
                     }
                     // Normalize the row order to the shared convention
                     // (`midpoint` = [point, line]; `symmetric` =
-                    // [point1, point2, line] or [line1, line2, axis]), keeping
-                    // the source order of the two symmetric entities.
+                    // [point1, point2, line], [line1, line2, axis] or
+                    // [radial1, radial2, axis]), keeping the source order of
+                    // the two symmetric entities. For the radial form the two
+                    // CIRCLE/ARC nodes keep their appearance order and the
+                    // unique LINE node is always the axis, matching the
+                    // application-layer normalization.
                     let mut points: Vec<u128> = ids
                         .iter()
                         .filter(|(shape, _)| *shape == Geometry::Point)
@@ -445,11 +457,18 @@ pub(crate) fn read_constraints(
                         .filter(|(shape, _)| *shape == Geometry::Line)
                         .map(|(_, id)| id.0)
                         .collect();
+                    let mut radials: Vec<u128> = ids
+                        .iter()
+                        .filter(|(shape, _)| *shape == Geometry::Circle)
+                        .map(|(_, id)| id.0)
+                        .collect();
                     let row_entities: Vec<u128> = match kind {
                         ConstraintKind::Midpoint => vec![points.remove(0), lines.remove(0)],
                         ConstraintKind::Symmetric => {
                             if lines.len() == 3 {
                                 vec![lines.remove(0), lines.remove(0), lines.remove(0)]
+                            } else if radials.len() == 2 {
+                                vec![radials.remove(0), radials.remove(0), lines.remove(0)]
                             } else {
                                 vec![points.remove(0), points.remove(0), lines.remove(0)]
                             }

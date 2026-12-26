@@ -141,6 +141,18 @@ pub(crate) fn write_constraints(
                 .count()
                 == 1;
         let three_lines = entities.len() == 3 && lines;
+        let two_radials_one_line = entities.len() == 3
+            && entities.iter().filter(|entity| needs_line(entity)).count() == 1
+            && entities
+                .iter()
+                .filter(|entity| {
+                    matches!(
+                        entity.geometry,
+                        SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+                    )
+                })
+                .count()
+                == 2;
         let geometry_ok = match row.kind {
             ConstraintKind::Length
             | ConstraintKind::Horizontal
@@ -164,10 +176,11 @@ pub(crate) fn write_constraints(
             // or two POINT entities.
             ConstraintKind::Distance => two_lines || two_points,
             // MIDPOINT is one POINT and one LINE; SYMMETRIC is either two
-            // POINTs and one LINE (the symmetry axis) or three LINEs (the
-            // first two mirrored about the third).
+            // POINTs and one LINE (the symmetry axis), three LINEs (the first
+            // two mirrored about the third), or two CIRCLE/ARC entities and
+            // one axis LINE.
             ConstraintKind::Midpoint => one_point_one_line,
-            ConstraintKind::Symmetric => two_points_one_line || three_lines,
+            ConstraintKind::Symmetric => two_points_one_line || three_lines || two_radials_one_line,
             // FIX locks one LINE, POINT, CIRCLE or ARC at its current geometry.
             ConstraintKind::Fix => one_line || one_point || one_radial,
             // PIERCE is one POINT and one LINE, CIRCLE/ARC or ELLIPSE.

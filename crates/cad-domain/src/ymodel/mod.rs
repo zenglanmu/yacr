@@ -463,7 +463,16 @@ pub const FORMAT_WRITE: u32 = 2;
 /// only as two POINTs and one LINE and refuses the three-LINE form when it
 /// rebuilds the solve model, so the read gate refuses a lower-minor archive
 /// carrying one instead of silently failing or dropping the relation.
-pub const FORMAT_MINOR: u32 = 92;
+///
+/// `93` extends the additive `symmetric` constraint kind to two CIRCLE/ARC
+/// entities mirrored about an axis LINE (centers reflected, radii equal,
+/// `[radial1, radial2, axis]`). The tier is raised only when a `symmetric` row
+/// names a CIRCLE or ARC element; the two-POINT and three-LINE forms keep
+/// minors 87 and 92. A pre-93 reader has no center/radius symmetry primitive
+/// and refuses the radial form when it rebuilds the solve model, so the read
+/// gate refuses a lower-minor archive carrying one instead of silently failing
+/// or dropping the relation.
+pub const FORMAT_MINOR: u32 = 93;
 
 /// Stable failure markers.
 ///

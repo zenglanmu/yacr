@@ -19,7 +19,7 @@ impl Application {
                 "MIDPOINT needs two selected entities (one POINT and one LINE)",
             ));
         }
-        let selected = self.selection_point_line_entities(
+        let selected = self.selection_sketch_entities(
             command.document,
             &refs,
             "constraint.midpoint_entities",
@@ -61,14 +61,20 @@ impl Application {
         self.solve_relations(session, command, relations, "MIDPOINT")
     }
 
-    /// `GEOMCONSTRAINT SYMMETRIC` on either two POINTs and one LINE (the
-    /// axis) or three LINEs (the first two mirrored about the third, the axis).
+    /// `GEOMCONSTRAINT SYMMETRIC` on two POINTs and one LINE (the axis), three
+    /// LINEs (the first two mirrored about the third, the axis), or two
+    /// CIRCLE/ARC entities and one LINE (the axis).
     ///
     /// The persisted row is normalized `[point1_id, point2_id, line_id]` for
-    /// the point form, or `[line1_id, line2_id, axis_id]` for the line form:
-    /// the axis is always last, and the two mirrored entities keep the order
-    /// in which they were selected. It stores no value. Repeating the same
-    /// pair about the same axis (in either mirrored order) is idempotent.
+    /// the point form, `[line1_id, line2_id, axis_id]` for the line form, or
+    /// `[radial1_id, radial2_id, axis_id]` for the circle/arc form: the axis
+    /// is always last, and the two mirrored entities keep the order in which
+    /// they were selected. It stores no value. Repeating the same pair about
+    /// the same axis (in either mirrored order) is idempotent.
+    ///
+    /// For the circle/arc form the selection order is semantic: the first two
+    /// selected entities must be the CIRCLE/ARC rows and the third the axis
+    /// LINE (the same third-is-axis convention as the three-LINE form).
     pub(crate) fn apply_symmetric_constraint(
         &mut self,
         session: &mut SessionState,
@@ -78,23 +84,23 @@ impl Application {
         if refs.is_empty() {
             return Err(invalid(
                 "constraint.selection_required",
-                "SYMMETRIC needs three selected entities (two POINTs and one LINE of symmetry, \
-                 or two LINEs and one axis LINE)",
+                "SYMMETRIC needs three selected entities (two POINTs and one LINE, two LINEs \
+                 and one axis LINE, or two CIRCLE/ARC entities and one axis LINE)",
             ));
         }
-        let selected = self.selection_point_line_entities(
+        let selected = self.selection_sketch_entities(
             command.document,
             &refs,
             "constraint.symmetric_entities",
-            "SYMMETRIC needs two POINT entities and one LINE, or two LINE entities and one \
-             axis LINE",
+            "SYMMETRIC needs two POINT entities and one LINE, two LINE entities and one axis \
+             LINE, or two CIRCLE/ARC entities and one axis LINE",
         )?;
         if selected.len() != 3 {
             return Err(invalid(
                 "constraint.symmetric_entities",
                 format!(
-                    "SYMMETRIC needs exactly two POINTs and one LINE, or two LINEs and one \
-                     axis LINE, got {} entities",
+                    "SYMMETRIC needs exactly two POINTs and one LINE, two LINEs and one axis \
+                     LINE, or two CIRCLE/ARC entities and one axis LINE, got {} entities",
                     selected.len()
                 ),
             ));
@@ -107,17 +113,40 @@ impl Application {
             .iter()
             .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
             .collect();
-        let point_form = points.len() == 2 && lines.len() == 1;
-        let line_form = points.is_empty() && lines.len() == 3;
-        if !point_form && !line_form {
+        let radials: Vec<&DbEntity> = selected
+            .iter()
+            .filter(|entity| {
+                matches!(
+                    entity.geometry,
+                    SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+                )
+            })
+            .collect();
+        let point_form = points.len() == 2 && lines.len() == 1 && radials.is_empty();
+        let line_form = points.is_empty() && lines.len() == 3 && radials.is_empty();
+        let radial_form = points.is_empty()
+            && radials.len() == 2
+            && lines.len() == 1
+            && matches!(
+                selected[0].geometry,
+                SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+            )
+            && matches!(
+                selected[1].geometry,
+                SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+            )
+            && matches!(selected[2].geometry, SemanticGeometry::Line { .. });
+        if !point_form && !line_form && !radial_form {
             return Err(invalid(
                 "constraint.symmetric_entities",
-                "SYMMETRIC needs two POINT entities and one LINE, or two LINE entities and one \
-                 axis LINE",
+                "SYMMETRIC needs two POINT entities and one LINE, two LINE entities and one axis \
+                 LINE, or two CIRCLE/ARC entities and one axis LINE",
             ));
         }
         let entities = if point_form {
             vec![points[0].id, points[1].id, lines[0].id]
+        } else if radial_form {
+            vec![selected[0].id, selected[1].id, selected[2].id]
         } else {
             lines.iter().map(|line| line.id).collect()
         };
@@ -141,13 +170,14 @@ impl Application {
         self.solve_relations(session, command, relations, "SYMMETRIC")
     }
 
-    /// Resolve selected refs into distinct model-space POINT/LINE rows.
+    /// Resolve selected refs into distinct model-space POINT/LINE/CIRCLE/ARC
+    /// rows.
     ///
     /// Like CONCENTRIC/TANGENT, construction markers and hidden state do not
     /// block the relation; the selection must be whole top-level rows of this
     /// document in model space. Any other geometry is refused with the
     /// caller's kind-specific code and rule sentence.
-    fn selection_point_line_entities(
+    fn selection_sketch_entities(
         &self,
         document: DocumentId,
         refs: &[SelectionRef],
@@ -172,8 +202,8 @@ impl Application {
             if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
                 return Err(invalid(
                     "constraint.not_addressable",
-                    "the relation reads whole top-level POINT/LINE rows, not block members or \
-                     sub-elements",
+                    "the relation reads whole top-level POINT/LINE/CIRCLE/ARC rows, not block \
+                     members or sub-elements",
                 ));
             }
             if entities.iter().any(|entity| entity.id == reference.entity) {
@@ -192,9 +222,10 @@ impl Application {
                 ));
             }
             match &entity.geometry {
-                SemanticGeometry::Point(_) | SemanticGeometry::Line { .. } => {
-                    entities.push(entity.clone())
-                }
+                SemanticGeometry::Point(_)
+                | SemanticGeometry::Line { .. }
+                | SemanticGeometry::Circle { .. }
+                | SemanticGeometry::Arc { .. } => entities.push(entity.clone()),
                 _ => {
                     return Err(invalid(
                         code,

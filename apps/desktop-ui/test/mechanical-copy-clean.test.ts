@@ -143,3 +143,24 @@ test('symmetric copy also names two lines mirrored about an axis line', async ()
     /two selected LINEs and one axis LINE/,
   );
 });
+
+test('symmetric copy also names two circles or arcs mirrored about an axis line', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(
+    zh['draw.kind.geomconstraint.hint'],
+    /两个 CIRCLE\/ARC 关于第三条 LINE（对称轴）/,
+  );
+  assert.match(
+    en['draw.kind.geomconstraint.hint'],
+    /two selected CIRCLE\/ARC entities mirrored about a third selected LINE/,
+  );
+  assert.match(
+    zh['ribbon.parametric.geometric.hint'],
+    /两个 CIRCLE\/ARC 和一条对称轴 LINE/,
+  );
+  assert.match(
+    en['ribbon.parametric.geometric.hint'],
+    /two selected CIRCLE\/ARC entities and one axis LINE/,
+  );
+});

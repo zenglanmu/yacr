@@ -311,13 +311,15 @@ pub(crate) fn relation_constraints(
                     b: line.end,
                 });
             }
-            // SYMMETRIC: either two POINTs mirrored about one LINE, or two
-            // LINEs mirrored about one axis LINE. The persisted row is
-            // normalized `[point1, point2, line]` for the point form or
-            // `[line1, line2, axis]` for the line form; the two mirrored
-            // entities are interchangeable, and the axis is always last. A
-            // three-LINE row has no point slots, so it becomes two
-            // reflection primitives: start-to-start and end-to-end.
+            // SYMMETRIC: two POINTs mirrored about one LINE, two LINEs
+            // mirrored about one axis LINE, or two CIRCLE/ARC entities
+            // (centers plus radii) mirrored about one axis LINE. The persisted
+            // row is normalized `[point1, point2, line]`, `[line1, line2,
+            // axis]` or `[radial1, radial2, axis]`; the two mirrored entities
+            // are interchangeable, and the axis is always last. A three-LINE
+            // row has no point slots, so it becomes two reflection primitives:
+            // start-to-start and end-to-end. A two-radial row becomes one
+            // `SymmetricRadials` primitive over the two centers and radii.
             SketchConstraint::Symmetric => {
                 let line_count = relation
                     .entities
@@ -343,6 +345,43 @@ pub(crate) fn relation_constraints(
                     });
                     continue;
                 }
+                let radial_count = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .filter(|id| radials.iter().any(|radial| radial.entity.id == *id))
+                    .count();
+                if relation.entities.len() == 3 && radial_count == 2 && line_count == 1 {
+                    let radial_ids: Vec<EntityId> = relation
+                        .entities
+                        .iter()
+                        .copied()
+                        .filter(|id| radials.iter().any(|radial| radial.entity.id == *id))
+                        .collect();
+                    let first = radial_slots(radial_ids[0])?;
+                    let second = radial_slots(radial_ids[1])?;
+                    let axis_id = relation
+                        .entities
+                        .iter()
+                        .copied()
+                        .find(|id| lines.iter().any(|line| line.entity.id == *id))
+                        .ok_or_else(|| {
+                            invalid(
+                                "constraint.symmetric_entities",
+                                "SYMMETRIC needs one axis LINE for two CIRCLE/ARC entities",
+                            )
+                        })?;
+                    let axis = slots(axis_id)?;
+                    constraints.push(Constraint::SymmetricRadials {
+                        c1: first.center,
+                        c2: second.center,
+                        r1: first.radius,
+                        r2: second.radius,
+                        a: axis.start,
+                        b: axis.end,
+                    });
+                    continue;
+                }
                 let mut point_ids = relation
                     .entities
                     .iter()
@@ -360,8 +399,8 @@ pub(crate) fn relation_constraints(
                 else {
                     return Err(invalid(
                         "constraint.symmetric_entities",
-                        "SYMMETRIC needs two POINT entities and one LINE, or two LINE entities \
-                         and one axis LINE",
+                        "SYMMETRIC needs two POINT entities and one LINE, two LINE entities and \
+                         one axis LINE, or two CIRCLE/ARC entities and one axis LINE",
                     ));
                 };
                 let first = point_slots(first_id)?;

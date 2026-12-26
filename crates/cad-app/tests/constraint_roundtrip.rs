@@ -26,6 +26,8 @@ mod constraint_roundtrip_pierce;
 mod constraint_roundtrip_pierce_ellipse;
 #[path = "constraint_roundtrip/constraint_roundtrip_symmetric_lines.rs"]
 mod constraint_roundtrip_symmetric_lines;
+#[path = "constraint_roundtrip/constraint_roundtrip_symmetric_radials.rs"]
+mod constraint_roundtrip_symmetric_radials;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
 mod constraint_roundtrip_tangent;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent_side.rs"]
@@ -91,6 +93,16 @@ pub(crate) use constraint_roundtrip_symmetric_lines::{
     symmetric_lines_mirror_two_fixed_lines_about_a_fixed_axis,
     symmetric_lines_pair_two_lines_about_the_axis_and_persist,
     symmetric_lines_refuse_wrong_selections_by_name,
+};
+pub(crate) use constraint_roundtrip_symmetric_radials::{
+    delconstraint_drops_symmetric_radials_and_frees_the_radials,
+    symmetric_radials_accept_circle_arc_and_arc_pairings_preserving_spans,
+    symmetric_radials_are_refused_in_viewer_mode_without_writing,
+    symmetric_radials_conflict_leaves_geometry_and_relations_untouched,
+    symmetric_radials_keep_selection_order_and_are_idempotent,
+    symmetric_radials_mirror_a_fixed_circle_about_a_fixed_axis,
+    symmetric_radials_pair_two_circles_about_the_axis_and_persist,
+    symmetric_radials_refuse_wrong_selections_by_name,
 };
 pub(crate) use constraint_roundtrip_tangent::{
     delconstraint_drops_a_tangent_relation_without_moving_geometry,

@@ -62,6 +62,7 @@
 //! | 2D constraint `tangent` stored side (`value` ±1 in `tables/constraints.json`) | `90` | the kept tangency side |
 //! | 2D constraint `pierce` on an ELLIPSE (`tables/constraints.json`) | `91` | the point-on-ellipse relation |
 //! | 2D constraint `symmetric` over two LINEs and an axis LINE (`tables/constraints.json`) | `92` | the mirrored-line relation |
+//! | 2D constraint `symmetric` over two CIRCLE/ARC entities and an axis LINE (`tables/constraints.json`) | `93` | the mirrored center/radius relation |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -123,8 +124,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_SYMMETRIC_LINES,
+            FORMAT_MINOR_SYMMETRIC_RADIALS,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_SYMMETRIC_LINES,
+            FORMAT_MINOR_SYMMETRIC_RADIALS - 1
         );
         assert_eq!(
             FORMAT_MINOR_PIERCE_ELLIPSE,
@@ -377,11 +382,11 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_SCENE_HIDDEN, FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED,
     FORMAT_MINOR_SCENE_TAGS, FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN,
     FORMAT_MINOR_SOURCE_SURFACES, FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_SYMMETRIC_LINES,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
-    FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE,
-    FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN,
-    FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
-    FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS,
-    FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS,
-    FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_SYMMETRIC_RADIALS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE,
+    FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR,
+    FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
+    FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
+    FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
+    FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_XREF_PATH_TYPE,
 };

@@ -53,6 +53,7 @@ fn entity(id: u128, geometry: SemanticGeometry) -> DbEntity {
             type_key: match geometry {
                 SemanticGeometry::Line { .. } => "AcDbLine",
                 SemanticGeometry::Circle { .. } => "AcDbCircle",
+                SemanticGeometry::Arc { .. } => "AcDbArc",
                 SemanticGeometry::Ellipse { .. } => "AcDbEllipse",
                 _ => "AcDbEntity",
             }
@@ -133,6 +134,12 @@ fn database() -> cad_db::DrawingDatabase {
             },
         ))
         .expect("ellipse 8");
+    builder
+        .insert_entity(arc(9, [12.0, 6.0], 4.0))
+        .expect("arc 9");
+    builder
+        .insert_entity(arc(10, [30.0, 6.0], 4.0))
+        .expect("arc 10");
     builder.finish().expect("database")
 }
 
@@ -147,6 +154,23 @@ fn circle(id: u128, center: [f64; 2], radius: f64) -> DbEntity {
                 z: 1.0,
             },
             radius,
+        },
+    )
+}
+
+fn arc(id: u128, center: [f64; 2], radius: f64) -> DbEntity {
+    entity(
+        id,
+        SemanticGeometry::Arc {
+            center: point(center),
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius,
+            start: 0.0,
+            sweep: std::f64::consts::FRAC_PI_2,
         },
     )
 }
@@ -516,6 +540,104 @@ fn a_symmetric_with_two_lines_and_a_point_is_dropped_by_name() {
     let supplied = vec![ConstraintRow {
         kind: ConstraintKind::Symmetric,
         entities: vec![1, 2, 6],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let (_, report) =
+        export_with_constraints(&request, &supplied).expect("symmetric export is reported");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    assert!(!matches!(
+        report.completeness,
+        cad_domain::Completeness::Complete
+    ));
+}
+
+#[test]
+fn symmetric_radials_round_trip_through_dxf_and_dwg() {
+    let database = database();
+    let supplied = vec![
+        ConstraintRow {
+            kind: ConstraintKind::Symmetric,
+            entities: vec![4, 5, 3],
+            value: None,
+            fixed: Vec::new(),
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Symmetric,
+            entities: vec![4, 9, 3],
+            value: None,
+            fixed: Vec::new(),
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Symmetric,
+            entities: vec![9, 10, 3],
+            value: None,
+            fixed: Vec::new(),
+        },
+    ];
+    let expected = canonical(supplied.clone());
+    for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+        let request = ExportRequest {
+            database: &database,
+            document_id: DocumentId(1),
+            space: ExportSpace::Model,
+            format,
+            limits: ExportLimits::default(),
+            units: None,
+            acis_version: AcisVersion::V7_0,
+            dxf_target: DxfTarget::R2018,
+        };
+        let (bytes, report) =
+            export_with_constraints(&request, &supplied).expect("symmetric radials export");
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.code == "export.constraint.exported"),
+            "{:?}",
+            report.notes
+        );
+        assert!(
+            !report
+                .notes
+                .iter()
+                .any(|note| note.code == "export.constraint.geometry_mismatch"),
+            "{:?}",
+            report.notes
+        );
+        let imported = import(bytes);
+        assert_eq!(
+            canonical(imported.constraint_rows),
+            expected,
+            "{format:?}: {:?}",
+            imported.report.diagnostics
+        );
+    }
+}
+
+#[test]
+fn a_symmetric_with_a_circle_point_and_line_is_dropped_by_name() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Symmetric,
+        entities: vec![4, 6, 3],
         value: None,
         fixed: Vec::new(),
     }];

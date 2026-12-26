@@ -257,6 +257,12 @@ pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE: u32 = 91;
 /// two-POINTs-and-one-LINE form keeps minor 87 and every other constraint
 /// table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_SYMMETRIC_LINES: u32 = 92;
+/// A 2D constraint row in `tables/constraints.json` is a minor-93 `symmetric`
+/// row naming two CIRCLE/ARC entities and an axis LINE. Written only when a
+/// `symmetric` row names a CIRCLE/ARC element, so the two-POINTs form keeps
+/// minor 87, the three-LINE form keeps minor 92 and every other constraint
+/// table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_SYMMETRIC_RADIALS: u32 = 93;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -308,6 +314,7 @@ const _: () = assert!(FORMAT_MINOR_FIX_CONSTRAINT + 1 == FORMAT_MINOR_PIERCE_CON
 const _: () = assert!(FORMAT_MINOR_PIERCE_CONSTRAINT + 1 == FORMAT_MINOR_TANGENT_SIDE);
 const _: () = assert!(FORMAT_MINOR_TANGENT_SIDE + 1 == FORMAT_MINOR_PIERCE_ELLIPSE);
 const _: () = assert!(FORMAT_MINOR_PIERCE_ELLIPSE + 1 == FORMAT_MINOR_SYMMETRIC_LINES);
+const _: () = assert!(FORMAT_MINOR_SYMMETRIC_LINES + 1 == FORMAT_MINOR_SYMMETRIC_RADIALS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -353,7 +360,15 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // A `symmetric` row whose three entities are LINEs is the newest tier
+    // A `symmetric` row naming a CIRCLE/ARC is the newest tier (93): a
+    // minor-92 reader maps symmetric only as two POINTs or three LINEs and
+    // would refuse or mis-solve the center/radius form instead of silently
+    // dropping the relation. The two-POINT and three-LINE forms keep minors
+    // 87 and 92.
+    if snapshot.has_symmetric_radials_constraint() {
+        return FORMAT_MINOR_SYMMETRIC_RADIALS;
+    }
+    // A `symmetric` row whose three entities are LINEs is the next tier
     // (92): a minor-91 reader maps symmetric only as two POINTs and one LINE
     // and would refuse or mis-solve the three-LINE form instead of silently
     // dropping the relation. The two-POINTs-and-one-LINE form keeps minor 87.

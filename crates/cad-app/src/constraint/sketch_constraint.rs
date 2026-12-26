@@ -48,9 +48,12 @@ pub enum SketchConstraint {
     /// One POINT entity lies at the midpoint of one LINE. The relation row is
     /// normalized `[point, line]` regardless of selection order.
     Midpoint,
-    /// Two POINT entities are mirror images about one LINE (the axis). The
-    /// relation row is normalized `[point1, point2, line]`, keeping the order
-    /// in which the two points were selected.
+    /// Two POINT entities, two LINE entities, or two CIRCLE/ARC entities are
+    /// mirror images about one LINE (the axis). The relation row is normalized
+    /// `[point1, point2, line]`, `[line1, line2, axis]` or `[radial1,
+    /// radial2, axis]`, keeping the order in which the two mirrored entities
+    /// were selected. The circle/arc form mirrors the centers and drives the
+    /// two radii equal; the arc sweep is not constrained.
     Symmetric,
     /// One LINE, POINT, CIRCLE or ARC locked at its current geometry. The
     /// target values live in [`ConstraintRelation::fixed`].

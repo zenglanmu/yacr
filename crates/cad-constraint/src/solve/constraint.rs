@@ -99,6 +99,24 @@ pub enum Constraint {
         a: usize,
         b: usize,
     },
+    /// Two CIRCLE/ARC entities are mirror images about the infinite line
+    /// `a -> b`, including their centers and radii.
+    ///
+    /// `c1`/`c2` are the center point variables and `r1`/`r2` the radius
+    /// variables. With `u = (b - a) / |b - a|` and
+    /// `m = (c1 + c2) / 2`, the three residuals are the signed distance of the
+    /// midpoint from the line `cross(u, m - a)`, the component of `c2 - c1`
+    /// along the line `dot(u, c2 - c1)` (both zero mean the centers are
+    /// reflections of each other) and `r1 - r2` (equal radii). A zero-length
+    /// axis is `SolveError::Degenerate`.
+    SymmetricRadials {
+        c1: usize,
+        c2: usize,
+        r1: usize,
+        r2: usize,
+        a: usize,
+        b: usize,
+    },
     /// One point is pinned to the target `(x, y)`.
     ///
     /// The two residuals are `p.x - x` and `p.y - y`. A `FIX` relation is
@@ -503,6 +521,23 @@ pub(crate) fn residuals(
                 let mid = [(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5];
                 rows.push(normal[0] * (mid[1] - origin[1]) - normal[1] * (mid[0] - origin[0]));
                 rows.push(normal[0] * (second[0] - first[0]) + normal[1] * (second[1] - first[1]));
+            }
+            Constraint::SymmetricRadials {
+                c1,
+                c2,
+                r1,
+                r2,
+                a,
+                b,
+            } => {
+                let normal = direction(state, a, b)?;
+                let origin = point(state, a)?;
+                let first = point(state, c1)?;
+                let second = point(state, c2)?;
+                let mid = [(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5];
+                rows.push(normal[0] * (mid[1] - origin[1]) - normal[1] * (mid[0] - origin[0]));
+                rows.push(normal[0] * (second[0] - first[0]) + normal[1] * (second[1] - first[1]));
+                rows.push(radius_value(radii, r1)? - radius_value(radii, r2)?);
             }
             Constraint::FixedPoint { point: at, x, y } => {
                 if !x.is_finite() || !y.is_finite() {
