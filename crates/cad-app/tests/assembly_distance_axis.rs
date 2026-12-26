@@ -818,6 +818,7 @@ fn distance_refuses_face_axis_axis_center_center_center_and_degenerate_axes_with
     };
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
+    #[allow(clippy::type_complexity)]
     let cases: [(&[(u128, Option<&str>)], &str); 8] = [
         (&[(100, Some(PLANE)), (101, Some(CYL))], "plane then axis"),
         (&[(101, Some(CYL)), (100, Some(PLANE))], "axis then plane"),

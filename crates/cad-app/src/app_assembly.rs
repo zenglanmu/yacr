@@ -1,9 +1,6 @@
-//! Bounded assembly commands: component insert and component-origin mates.
-//!
-//! Components are ordinary block references, so INSERTCOMPONENT reuses the
-//! existing block-table read and INSERT path. MATE solves the selected pair in
-//! one transaction and then records the session mate (persisted at the snapshot
-//! boundary).
+//! Bounded assembly commands: component insert and component-origin/sub-element mates.
+//! Components are ordinary block references (INSERTCOMPONENT reuses the block-table read and
+//! INSERT path); MATE solves the selected pair in one transaction and records the session mate.
 
 use crate::assembly::{has_mate, sub_element_delta, AssemblyMate, AssemblyMateSpec};
 use crate::*;
@@ -314,7 +311,9 @@ impl Application {
                     && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
                 let axis_pair = first_axis && second_axis;
                 let degenerate = axis_pair
-                    && sub_element_delta(kind, value, first_ref, second_ref, false).is_none();
+                    && first_ref.zip(second_ref).is_some_and(|(f, s)| {
+                        sub_element_delta(kind, value, f, s, false).is_none()
+                    });
                 if (!face_face && !axis_pair) || degenerate {
                     return Err(CadError::InvalidInput(
                         "assembly.mate.distance_reference: a distance mate needs two planar face references or two cylindrical/conical axis face references with a unique separation direction when applied to sub-elements"
