@@ -614,7 +614,7 @@ fn mateflip_moves_a_plane_cone_tangent_to_the_other_family_and_back() {
         select(&mut controller, &refs);
         tangent(&mut controller).expect("tangent mate");
         let (plane_anchor, plane_normal) = plane_face(&controller, 101, 0);
-        let (apex, axis, sin_half, _) = cone_face(&controller, 100);
+        let (apex, axis, _sin_half, _) = cone_face(&controller, 100);
         let side_before = dot(plane_normal, axis);
         assert!((side_before - 0.5).abs() < 1e-9, "{side_before}");
         assert!(signed_apex_distance(apex, plane_anchor, plane_normal).abs() < 1e-9);
@@ -767,6 +767,7 @@ fn tangent_refuses_cone_pairs_without_a_valid_plane_pair_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
+    #[allow(clippy::type_complexity)]
     let cases: [([(u128, Option<&str>); 2], &str); 8] = [
         (
             [(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],

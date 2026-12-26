@@ -177,27 +177,37 @@ fn cone_plane_delta(
 /// axis with a known half angle and apex (either selection order). A conical
 /// axis with no half angle/apex is refused; cone/cone, cone/cylinder,
 /// cone/sphere and cone/edge are not handled here.
+fn valid_cone_ref(half_angle: f64, apex: Point3) -> bool {
+    half_angle.is_finite()
+        && half_angle > 0.0
+        && half_angle <= std::f64::consts::FRAC_PI_2
+        && apex.x.is_finite()
+        && apex.y.is_finite()
+        && apex.z.is_finite()
+}
+
 pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option<MateRef>) -> bool {
-    matches!(
-        (first, second),
+    match (first, second) {
         (
             Some(MateRef::Face { .. }),
             Some(MateRef::Axis {
                 radius: None,
-                half_angle: Some(_),
-                apex: Some(_),
-                ..
-            })
-        ) | (
-            Some(MateRef::Axis {
-                radius: None,
-                half_angle: Some(_),
-                apex: Some(_),
+                half_angle: Some(half_angle),
+                apex: Some(apex),
                 ..
             }),
-            Some(MateRef::Face { .. })
         )
-    )
+        | (
+            Some(MateRef::Axis {
+                radius: None,
+                half_angle: Some(half_angle),
+                apex: Some(apex),
+                ..
+            }),
+            Some(MateRef::Face { .. }),
+        ) => valid_cone_ref(half_angle, apex),
+        _ => false,
+    }
 }
 
 /// The placement delta for a plane/cone tangent pair. Returns `None` when the
@@ -425,10 +435,9 @@ mod tests {
             half_angle: None,
             apex: Some(apex),
         };
-        assert!(tangent_delta_cone(plane, unknown, false).is_some());
-        assert!(tangent_delta_cone(plane, unknown, false)
-            .expect("handled")
-            .is_none());
+        // An axis without a half angle is not a cone: not handled here (the
+        // other tangent branches refuse a radius-less axis) and never supported.
+        assert!(tangent_delta_cone(plane, unknown, false).is_none());
         assert!(!tangent_pair_supported_cone(Some(plane), Some(unknown)));
         for half_angle in [0.0, f64::NAN, 2.0] {
             let bad = MateRef::Axis {

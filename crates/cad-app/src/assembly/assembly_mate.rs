@@ -677,13 +677,11 @@ pub(crate) fn sub_element_delta(
             MateRef::Axis {
                 anchor: first_anchor,
                 direction: first_direction,
-                radius: _,
                 ..
             },
             MateRef::Axis {
                 anchor: second_anchor,
                 direction: second_direction,
-                radius: _,
                 ..
             },
         ) = (first, second)
