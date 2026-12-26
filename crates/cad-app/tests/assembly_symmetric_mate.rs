@@ -7,9 +7,11 @@
 //! third body, sliding the first face in its own plane carries the mirrored
 //! face with it, rotating the moved face about its mirrored normal is not
 //! constrained, the row survives snapshot reopen and re-solves, and the
-//! command refuses two references, whole components/bodies, non-planar
-//! (cylindrical axis/edge) references, a symmetry plane owned by the moved
-//! second component, a scalar, `MATEFLIP` and viewer mode.
+//! command refuses two references, whole components/bodies, mixed face/linear
+//! (cylindrical axis or mesh edge) references, a symmetry plane owned by the
+//! moved second component, a scalar, `MATEFLIP` and viewer mode. (Two linear
+//! references against a symmetry plane are covered by
+//! `assembly_symmetric_linear.rs`.)
 
 use std::sync::Arc;
 

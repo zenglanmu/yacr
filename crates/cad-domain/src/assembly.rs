@@ -143,13 +143,17 @@ pub enum MateKind {
     /// apex, component-origin and edge references are refused) by name
     /// (`assembly.mate.tangent_reference`).
     Tangent,
-    /// Mirrors two planar B-rep faces across a third planar B-rep face: the
-    /// moved second face's plane is rotated and translated onto the mirror of
-    /// the first face across the symmetry plane. Carries no scalar and needs
-    /// three `brep:face:` sub-elements (two faces plus the symmetry plane),
-    /// whose owner bodies are the row's three component ids; a non-planar,
-    /// edge, axis, whole-component, mixed or missing reference is refused by
-    /// name (`assembly.mate.symmetric_reference`). `MATEFLIP` refuses it.
+    /// Mirrors two references across a third planar B-rep face: either two
+    /// planar B-rep faces (the moved second face's plane is rotated and
+    /// translated onto the mirror of the first face) or two linear references
+    /// (a mesh edge or a cylindrical/conical face axis, in any combination; the
+    /// moved second line is rotated to the nearest parallel to the mirror of
+    /// the first line and translated perpendicular onto it, free along the
+    /// line). Carries no scalar and needs three sub-elements (two references
+    /// plus the planar symmetry `brep:face:`), whose owner bodies are the row's
+    /// three component ids; a non-planar, mixed face/linear, whole-component or
+    /// missing reference is refused by name
+    /// (`assembly.mate.symmetric_reference`). `MATEFLIP` refuses it.
     Symmetric,
 }
 
@@ -195,7 +199,8 @@ pub struct MateRow {
     /// planar face or against another spherical face). Absent/empty =
     /// component-origin
     /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
-    /// (two faces plus the symmetry plane, whose owner is the third component).
+    /// (two planar faces or two linear edge/axis references plus the planar
+    /// symmetry face, whose owner is the third component).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or

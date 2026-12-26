@@ -1,11 +1,16 @@
-//! Symmetric mate placement delta: two planar B-rep faces mirrored across a
-//! third planar B-rep face.
+//! Symmetric mate placement delta: two references mirrored across a planar
+//! B-rep symmetry face.
 //!
-//! The **second** reference's component moves. Its planar face is rotated
-//! about its own anchor so its normal matches the mirror of the first face's
-//! normal, then translated so its anchor lands on the mirror of the first
-//! face's anchor. Rotating about the mirrored normal is never constrained;
-//! `flipped` is not a supported spelling and returns `None`.
+//! The **second** reference's component moves. Two planar faces are mirrored
+//! by rotating the second face about its own anchor so its normal matches the
+//! mirror of the first face's normal, then translating its anchor onto the
+//! mirror of the first face's anchor. Two linear references (a mesh edge or a
+//! cylindrical/conical axis, in any combination) are mirrored by rotating the
+//! second reference about its own anchor so its direction is parallel to the
+//! mirror of the first direction (the nearer of the two opposite directions,
+//! so a settled line is a fixed point) and translating its anchor
+//! perpendicular onto the mirrored line, leaving the position along that line
+//! free. `flipped` is not a supported spelling and returns `None`.
 
 use super::assembly_mate::{dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -38,17 +43,77 @@ fn reflect_direction(vector: Point3, normal: Point3) -> Point3 {
     sub(vector, scale(normal, 2.0 * signed))
 }
 
+/// The anchor and direction of a linear reference (a mesh edge or a
+/// cylindrical/conical face axis).
+fn line_reference(reference: MateRef) -> Option<(Point3, Point3)> {
+    match reference {
+        MateRef::Edge { anchor, direction }
+        | MateRef::Axis {
+            anchor, direction, ..
+        } => Some((anchor, direction)),
+        _ => None,
+    }
+}
+
+/// The placement delta that mirrors two linear references across a planar
+/// symmetry face.
+///
+/// `first` and `second` are edges or axes and `plane` is the planar symmetry
+/// face. The first line is mirrored about the plane:
+/// `anchor' = reflect(first.anchor)` and
+/// `direction' = normalize(reflect(first.direction))`. The second component is
+/// rotated about its own anchor so its direction is parallel to `direction'`
+/// (the nearer of `direction'` and `-direction'`, so a settled line is not
+/// rotated back), then translated by the perpendicular component of
+/// `second.anchor - anchor'` relative to the mirrored line; its position along
+/// the mirrored line is left free. Returns `None` for a non-linear reference
+/// or a non-planar plane.
+pub(crate) fn symmetric_line_delta(
+    first: MateRef,
+    second: MateRef,
+    plane: MateRef,
+) -> Option<Transform3> {
+    let (first_anchor, first_direction) = line_reference(first)?;
+    let (second_anchor, second_direction) = line_reference(second)?;
+    let MateRef::Face {
+        anchor: plane_anchor,
+        normal: plane_normal,
+    } = plane
+    else {
+        return None;
+    };
+    let plane_normal = normalized(plane_normal)?;
+    let first_direction = normalized(first_direction)?;
+    let second_direction = normalized(second_direction)?;
+    let mirror_anchor = reflect_point(first_anchor, plane_anchor, plane_normal);
+    let mirror_direction = normalized(reflect_direction(first_direction, plane_normal))?;
+    let target = if dot(second_direction, mirror_direction) >= 0.0 {
+        mirror_direction
+    } else {
+        scale(mirror_direction, -1.0)
+    };
+    let rotation = rotation_between(second_direction, target)?;
+    let rotated = rotated_about(second_anchor, &rotation);
+    let offset = sub(second_anchor, mirror_anchor);
+    let along = dot(offset, mirror_direction);
+    let perpendicular = sub(offset, scale(mirror_direction, along));
+    let translation = Transform3::translation(scale(perpendicular, -1.0));
+    Some(translation.matrix_mul(&rotated))
+}
+
 /// The placement delta for a `Symmetric` mate.
 ///
-/// `first` and `second` are the two planar faces and `plane` is the planar
-/// symmetry face. The mirror targets are computed from the fixed first face:
+/// `first` and `second` are either two planar faces or two linear references
+/// (edges/axes, in any combination) and `plane` is the planar symmetry face.
+/// For faces the mirror targets are computed from the fixed first face:
 /// `anchor' = reflect(first.anchor)` and `normal' = normalize(reflect(first.normal))`.
 /// The second component is rotated about its own anchor to point its normal at
 /// `normal'` (the deterministic 180-degree fallback in `rotation_between`
 /// handles an opposite normal), then translated by `anchor' - second.anchor`.
 /// Rotating about the second anchor keeps it fixed, so the translation can use
-/// the unrotated anchor. Returns `None` for a flipped row or for any non-planar
-/// reference.
+/// the unrotated anchor. Linear references use [`symmetric_line_delta`].
+/// Returns `None` for a flipped row, a mixed face/linear pair or for any
+/// non-planar reference.
 pub(crate) fn symmetric_delta(
     first: MateRef,
     second: MateRef,
@@ -57,6 +122,9 @@ pub(crate) fn symmetric_delta(
 ) -> Option<Transform3> {
     if flipped {
         return None;
+    }
+    if line_reference(first).is_some() && line_reference(second).is_some() {
+        return symmetric_line_delta(first, second, plane);
     }
     let (
         MateRef::Face {
@@ -188,6 +256,51 @@ mod tests {
         assert!(is_identity(
             &symmetric_delta(first, settled, plane, false).expect("settled delta")
         ));
+    }
+
+    #[test]
+    fn two_linear_references_mirror_across_the_plane() {
+        // Symmetry plane: z = 0, normal +Z.
+        let plane = face(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0));
+        let x = p(1.0, 0.0, 0.0);
+        let axis = |anchor: Point3, direction: Point3| MateRef::Axis {
+            anchor,
+            direction,
+            radius: Some(3.0),
+            half_angle: None,
+            apex: None,
+        };
+        // First axis along X through (0, 0, 6); second along Y through
+        // (3, 0, 10).
+        let first = axis(p(0.0, 0.0, 6.0), x);
+        let second = axis(p(3.0, 0.0, 10.0), p(0.0, 1.0, 0.0));
+        let delta = symmetric_delta(first, second, plane, false).expect("linear delta");
+
+        let moved_anchor = apply_point(&delta, p(3.0, 0.0, 10.0));
+        let moved_direction = apply_direction(&delta, p(0.0, 1.0, 0.0));
+        // The anchor lands on the mirrored line y = 0, z = -6 (x is free and
+        // kept); the direction aligns with the mirror of X, which is X.
+        assert!(
+            (moved_anchor.x - 3.0).abs() < 1e-9
+                && moved_anchor.y.abs() < 1e-9
+                && (moved_anchor.z + 6.0).abs() < 1e-9,
+            "{moved_anchor:?}"
+        );
+        assert!(
+            (moved_direction.x - 1.0).abs() < 1e-9
+                && moved_direction.y.abs() < 1e-9
+                && moved_direction.z.abs() < 1e-9,
+            "{moved_direction:?}"
+        );
+
+        let settled = axis(moved_anchor, moved_direction);
+        let again = symmetric_delta(first, settled, plane, false).expect("settled delta");
+        assert!(is_identity(&again), "{again:?}");
+
+        // The anti-parallel settled direction is neither rotated nor moved.
+        let reversed = axis(moved_anchor, p(-1.0, 0.0, 0.0));
+        let idle = symmetric_delta(first, reversed, plane, false).expect("reversed delta");
+        assert!(is_identity(&idle), "{idle:?}");
     }
 
     #[test]
