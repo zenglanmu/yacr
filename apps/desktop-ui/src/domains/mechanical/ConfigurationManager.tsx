@@ -37,6 +37,7 @@ import {
   PARAM_LIST_COMMAND,
   configActivationCommand,
   configDescriptionCommand,
+  configParentCommand,
   createConfigCommand,
   deleteConfigCommand,
   parseParamListAnswer,
@@ -58,6 +59,7 @@ import {
   subscribeConfigurationOrder,
 } from './configuration-order-store.ts';
 import './mechanical-configuration-order.css';
+import './mechanical-configuration-parent.css';
 
 export function ConfigurationManagerBody() {
   const { t } = useI18n();
@@ -75,6 +77,9 @@ export function ConfigurationManagerBody() {
   const [error, setError] = useState('');
   const [draftName, setDraftName] = useState('');
   const [draftParent, setDraftParent] = useState('');
+  // One write at a time: the parent selector is disabled while a line is in
+  // flight so a second change cannot race the read-back.
+  const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   // The description editor is one inline row like rename; the stored text is
@@ -214,6 +219,7 @@ export function ConfigurationManagerBody() {
       return false;
     }
     setError('');
+    setBusy(true);
     try {
       const answer = await invoke('cad_command', { command });
       if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
@@ -224,6 +230,8 @@ export function ConfigurationManagerBody() {
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
       return false;
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -246,6 +254,31 @@ export function ConfigurationManagerBody() {
       setDraftName('');
       setDraftParent('');
     }
+  };
+
+  /**
+   * Reparent one configuration through the same funnel. An empty selection
+   * clears the link (`null` → bare `NONE`); the host rejects cycles and a
+   * missing parent, and its reason is shown verbatim. Nothing is patched in
+   * place: `send` re-reads the host table on admission.
+   */
+  const changeParent = async (name: string, parent: string | null) => {
+    await send(configParentCommand(name, parent), 'configurations.parent_invalid');
+  };
+
+  /**
+   * The parent choices for one row: every other configuration plus the row's
+   * stored parent when the host lists a name this read does not carry, so the
+   * select never silently shows a different value.
+   */
+  const parentOptions = (config: ParamConfigRow): readonly string[] => {
+    const names = configs
+      .map(other => other.name)
+      .filter(name => name !== config.name);
+    if (config.parent !== null && !names.includes(config.parent)) {
+      return [...names, config.parent];
+    }
+    return names;
   };
 
   const beginRename = (name: string) => {
@@ -451,6 +484,23 @@ export function ConfigurationManagerBody() {
             </span>
           ) : null}
         </button>
+        {config !== null ? (
+          <select
+            className="configuration-manager__parent-select"
+            aria-label={t('configurations.edit_parent', { name: config.name })}
+            value={config.parent ?? ''}
+            disabled={documentLabel === null || busy}
+            onChange={event => {
+              const next = event.currentTarget.value;
+              void changeParent(config.name, next === '' ? null : next);
+            }}
+          >
+            <option value="">{t('configurations.parent_none')}</option>
+            {parentOptions(config).map(option => (
+              <option key={`parent:${config.name}:${option}`} value={option}>{option}</option>
+            ))}
+          </select>
+        ) : null}
         {manualMode && config !== null && index !== null ? (
           <>
             <button

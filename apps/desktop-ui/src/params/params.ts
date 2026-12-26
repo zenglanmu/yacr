@@ -143,6 +143,35 @@ export function createConfigCommand(name: string, parent: string | null): string
     : `${DASH_PARAMETERS_COMMAND} CONFIGNEW ${target} PARENT ${parentToken}`;
 }
 
+/**
+ * One `-PARAMETERS CONFIGPARENT <config> <parent|NONE>` line, or `null`.
+ *
+ * The host grammar reads a bare `NONE` (case-insensitive) as "clear the
+ * parent" and a double-quoted `"NONE"` as the literal configuration name
+ * `NONE`; a parent named `NONE` is therefore always quoted here and never
+ * clears the link. `parent === null` emits the bare clear form.
+ *
+ * Both operands follow the configuration token rule (trimmed; empty, a double
+ * quote or a control character refuses the line). A quoted name with spaces is
+ * passed unchanged to `paramTargetToken`; the parent name is quoted only for
+ * whitespace or the literal `NONE` spelling.
+ */
+export function configParentCommand(name: string, parent: string | null): string | null {
+  const target = paramTargetToken(name.trim());
+  if (target === null || CONTROL_CHARACTER.test(name)) return null;
+  if (parent === null) {
+    return `${DASH_PARAMETERS_COMMAND} CONFIGPARENT ${target} NONE`;
+  }
+  const parentName = parent.trim();
+  if (parentName === '' || CONTROL_CHARACTER.test(parent)) return null;
+  const parentToken = parentName.toUpperCase() === 'NONE'
+    ? `"${parentName}"`
+    : paramTargetToken(parentName);
+  return parentToken === null
+    ? null
+    : `${DASH_PARAMETERS_COMMAND} CONFIGPARENT ${target} ${parentToken}`;
+}
+
 /** One `-PARAMETERS CONFIGRENAME <name> <new-name>` line, or `null`. */
 export function renameConfigCommand(name: string, next: string): string | null {
   const target = paramTargetToken(name.trim());
