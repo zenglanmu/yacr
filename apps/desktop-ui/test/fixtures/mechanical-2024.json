@@ -122,7 +122,6 @@
     "assembly.mirrorComponent"
   ],
   "pendingTools": [
-    "mechanical.pierce",
     "mechanical.new_part"
   ]
 }

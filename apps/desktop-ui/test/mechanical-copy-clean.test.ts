@@ -2,8 +2,9 @@
 // development wording (internal hosts, ADR numbers, "not implemented" phrasing)
 // while still stating the real capability limits.
 //
-// These seven keys are the surface delivered by this round's copy cleanup. The
-// catalogs must keep their key sets identical, and no other key is touched.
+// These six keys are the surface delivered by this round's copy cleanup. The
+// catalogs must keep their key sets identical; round 114 removed the stale
+// `mechanical.pending.constraint` sentence with the real PIERCE command row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog } from './helpers.ts';
@@ -13,14 +14,13 @@ const KEYS = [
   'viewcube.standard_only',
   'drawing.view_palette.hint',
   'mechanical.item.section_props.hint',
-  'mechanical.pending.constraint',
   'mechanical.pending.assembly',
   'parameters.solver_not_modeled',
 ] as const;
 
 const DEV_COPY = /尚未实现|未实现|未建模|未接线|宿主|ADR-|ADR\b|\bstub\b|not implemented|not modelled|not modeled|\bhost\b/i;
 
-test('the seven keys exist in both catalogs and never expose development wording', async () => {
+test('the six keys exist in both catalogs and never expose development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   for (const key of KEYS) {
@@ -82,19 +82,15 @@ test('section properties copy lists the reported quantities and stays read-only'
   assert.doesNotMatch(en['mechanical.item.section_props.hint'], /not implemented/i);
 });
 
-test('constraint copy keeps the solver and pierce boundary', async () => {
+test('the stale constraint pending sentence is gone and pierce is a real command', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.match(zh['mechanical.pending.constraint'], /二维草图约束求解器/);
-  assert.match(zh['mechanical.pending.constraint'], /重合/);
-  assert.match(zh['mechanical.pending.constraint'], /驱动长度/);
-  assert.match(zh['mechanical.pending.constraint'], /穿透/);
-  assert.match(zh['mechanical.pending.constraint'], /当前不可用/);
-  assert.doesNotMatch(zh['mechanical.pending.constraint'], /没有草图约束求解器/);
-  assert.match(en['mechanical.pending.constraint'], /2D sketch constraint solver/i);
-  assert.match(en['mechanical.pending.constraint'], /driving length/i);
-  assert.match(en['mechanical.pending.constraint'], /pierce constraint is currently unavailable/i);
-  assert.doesNotMatch(en['mechanical.pending.constraint'], /no sketch constraint solver/i);
+  assert.equal(zh['mechanical.pending.constraint'], undefined);
+  assert.equal(en['mechanical.pending.constraint'], undefined);
+  assert.match(zh['draw.kind.geomconstraint.hint'], /PIERCE（穿透）/);
+  assert.match(en['draw.kind.geomconstraint.hint'], /PIERCE puts one selected POINT/);
+  assert.match(zh['ribbon.parametric.geometric.hint'], /PIERCE（穿透）/);
+  assert.match(en['ribbon.parametric.geometric.hint'], /PIERCE needs one selected POINT/);
 });
 
 test('assembly copy keeps components, mates and the missing standalone part document', async () => {

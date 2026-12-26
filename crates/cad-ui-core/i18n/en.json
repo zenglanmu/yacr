@@ -5670,7 +5670,6 @@
   "mechanical.item.material": "Material",
   "mechanical.item.appearance": "Appearance",
   "mechanical.pending.kernel": "This tool needs a 3D feature operation that this version does not support; nothing is created.",
-  "mechanical.pending.constraint": "The 2D sketch constraint solver supports coincident, horizontal, vertical, parallel, perpendicular, equal, concentric and tangent relations plus driving length; the pierce constraint is currently unavailable, and no pierce relation is added and no geometry changes.",
   "mechanical.pending.assembly": "Assemblies support adding components and mates (coincident, parallel, perpendicular, distance, angle and lock) and replacing components; a standalone part document cannot be created yet, and components are shown as block references.",
   "mechanical.pending.drawing": "This version has no drawing/sheet model; no view or sheet is created.",
   "mechanical.pending.material": "The mechanical domain has no separate mechanical appearance or material library; see the MATERIALS report and the Materials Browser for document materials and the built-in palette.",

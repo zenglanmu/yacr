@@ -135,8 +135,8 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
-  assert.equal(expected.length, 163, 'the real catalog stays at 163 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 163, 'the exported catalog keeps all 163 rows');
+  assert.equal(expected.length, 164, 'the real catalog stays at 164 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 164, 'the exported catalog keeps all 164 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,
@@ -279,13 +279,16 @@ test('help entries are exactly the real deduplicated command and action rows', (
     1,
     'a repeated action token appears once',
   );
-  for (const id of ['mechanical.pierce', 'mechanical.new_part']) {
+  for (const id of ['mechanical.new_part']) {
     assert.equal(
       MECHANICAL_HELP_ENTRIES.some(entry => entry.id === id),
       false,
       `${id} has no dispatch token and never becomes a help row`,
     );
   }
+  const pierce = mechanicalHelpEntryFor('command', 'GEOMCONSTRAINT PIERCE');
+  assert.ok(pierce, 'Pierce is a real GEOMCONSTRAINT command row');
+  assert.equal(pierce.id, 'mechanical.pierce');
   assert.equal(mechanicalHelpEntryFor('command', 'NOT_A_REAL_COMMAND'), null);
   assert.equal(mechanicalHelpEntryFor('action', 'notARealAction'), null);
   assert.equal(mechanicalHelpEntryFor('command', '   '), null);
@@ -370,7 +373,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
   assert.equal(explicit.length, 34, '34 first rows carry their own hintKey');
-  assert.equal(candidates.length, 129, '129 first rows without a hintKey yield a naming candidate');
+  assert.equal(candidates.length, 130, '130 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 9, 'the catalog actually carries nine of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
@@ -429,10 +432,10 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
     ).length,
-    120,
-    '120 naming candidates are absent from the catalog and stay hidden',
+    121,
+    '121 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 163, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 164, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);

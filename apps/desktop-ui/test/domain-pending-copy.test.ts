@@ -2,8 +2,9 @@
 //
 // The rows stay pending (they still cannot run), but their shared sentence must
 // not deny capability the kernel already has: BIM walls/doors/windows/floors/
-// roofs/rooms/family library, the 2D sketch constraint solver (pierce only is
-// pending), assembly components/mates (New Part only is pending), and exact
+// roofs/rooms/family library, the 2D sketch constraint solver (all supported
+// relations, including pierce, are real commands now), assembly components/mates
+// (New Part only is pending), and exact
 // Body3d mass properties through the injected modeler. Region boundaries and
 // the still-unavailable Add/Subtract and .mpr paths stay explicit, and the copy
 // names no reference product or release year.
@@ -13,7 +14,6 @@ import { readCatalog } from './helpers.ts';
 
 const KEYS = [
   'bim.pending.kernel',
-  'mechanical.pending.constraint',
   'mechanical.pending.assembly',
   'draw.kind.massprop.hint',
   'drawing.symbols.hint',
@@ -74,20 +74,11 @@ test('the opening hint names the wall and slab host syntaxes in both languages',
   assert.match(en['bim.item.opening.hint'], /wall, floor or roof/i);
 });
 
-test('mechanical pending copy keeps pending while naming the one missing tool', async () => {
+test('mechanical pending copy keeps the remaining assembly gap explicit', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.match(zh['mechanical.pending.constraint'], /约束求解器/);
-  assert.match(zh['mechanical.pending.constraint'], /重合.*驱动长度/);
-  assert.match(zh['mechanical.pending.constraint'], /穿透/);
-  assert.match(zh['mechanical.pending.constraint'], /当前不可用/);
-  assert.match(en['mechanical.pending.constraint'], /constraint solver/i);
-  assert.match(en['mechanical.pending.constraint'], /coincident.*driving length/i);
-  assert.match(en['mechanical.pending.constraint'], /pierce constraint is currently unavailable/i);
-  assert.doesNotMatch(en['mechanical.pending.constraint'], /no sketch constraint solver/i);
-  assert.doesNotMatch(zh['mechanical.pending.constraint'], /没有草图约束求解器/);
-  assert.doesNotMatch(zh['mechanical.pending.constraint'], /尚未实现|未实现|ADR|宿主/);
-  assert.doesNotMatch(en['mechanical.pending.constraint'], /not implemented|\bADR\b|\bhost\b/i);
+  assert.equal(zh['mechanical.pending.constraint'], undefined);
+  assert.equal(en['mechanical.pending.constraint'], undefined);
 
   assert.match(zh['mechanical.pending.assembly'], /装配/);
   assert.match(zh['mechanical.pending.assembly'], /零部件与配合/);

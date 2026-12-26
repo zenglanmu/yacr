@@ -51,7 +51,8 @@ test('application-domains records round34 Primitives, truth cleanup, conceptTags
 
 test('the domain source comments no longer list implemented tools as pending or refused', async () => {
   const mechanical = await readModule('domains/mechanical/ribbon.ts');
-  assert.match(mechanical, /only the two tools with no kernel operation left/);
+  assert.match(mechanical, /only one tool has no kernel operation left/);
+  assert.doesNotMatch(mechanical, /unsupported pierce relation/);
   assert.doesNotMatch(mechanical, /revolve\/sweep\/loft\/fillet-edge\/hole\/pattern\/shell, some sketch relations/);
   assert.doesNotMatch(mechanical, /drawing views\/annotations with no producer/);
 
@@ -77,7 +78,7 @@ test('the domain source comments no longer list implemented tools as pending or 
 
 test('the domain fixtures keep the honest pending sets after Symbols and Replace selected', async () => {
   const mechanical = JSON.parse(await read('./fixtures/mechanical-2024.json'));
-  assert.deepEqual([...mechanical.pendingTools].sort(), ['mechanical.new_part', 'mechanical.pierce']);
+  assert.deepEqual([...mechanical.pendingTools].sort(), ['mechanical.new_part']);
   assert.ok(mechanical.tray.includes('drawing.symbols'));
 
   const concept = JSON.parse(await read('./fixtures/sketchup-2024-concept.json'));

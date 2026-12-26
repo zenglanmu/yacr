@@ -5670,7 +5670,6 @@
   "mechanical.item.material": "材质",
   "mechanical.item.appearance": "外观",
   "mechanical.pending.kernel": "该工具需要当前版本不支持的三维特征操作；不会创建任何对象。",
-  "mechanical.pending.constraint": "二维草图约束求解器支持重合、水平、竖直、平行、垂直、等长、同心、相切与驱动长度；“穿透”（PIERCE）约束当前不可用，不会添加穿透关系或改动几何。",
   "mechanical.pending.assembly": "装配支持添加零部件与配合（重合/平行/垂直/距离/角度/锁定），并可替换组件；当前不能创建独立零件文档，组件以块引用呈现。",
   "mechanical.pending.drawing": "当前版本没有工程图/图纸模型；不会创建视图或图纸。",
   "mechanical.pending.material": "机械域没有独立的机械外观或材质库；文档材质与内置调色板见 MATERIALS 报告和材质浏览器。",

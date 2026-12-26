@@ -17,11 +17,9 @@
 //     typed view commands, `INSERTCOMPONENT`/`MATE`/`REPLACECOMPONENT`,
 //     `MAKEDRAWING`/`DRAWBOM`, `DRAWVIEW` and the paper annotation commands)
 //     keep their stable token and therefore pass the one shared admission;
-//   * only the two tools with no kernel operation left are
-//     `RibbonPendingItem`s with their own sentence: `mechanical.pierce` (the
-//     unsupported pierce relation) and `mechanical.new_part` (no standalone
-//     part file; assembly components are block references). They are never
-//     clickable fake buttons.
+//   * only one tool has no kernel operation left: `mechanical.new_part` (no
+//     standalone part file; assembly components are block references). It is a
+//     `RibbonPendingItem` with its own sentence, never a clickable fake button.
 //
 // No profile enables a command (ADR-0053 D5): a wired row is still disabled when
 // the document or carrier cannot service it.
@@ -55,8 +53,6 @@ function pending(
   };
 }
 
-/** The shared "no sketch constraint solver" sentence. */
-const NO_CONSTRAINT = 'mechanical.pending.constraint';
 /** The shared "no assembly model" sentence. */
 const NO_ASSEMBLY = 'mechanical.pending.assembly';
 /** The shared "no drawing/sheet model" sentence. */
@@ -106,9 +102,9 @@ const constraintItem = (
   kind: string,
 ): RibbonItem => ({ id, labelKey, icon, command: `GEOMCONSTRAINT ${kind}` });
 
-// The six geometric relations and the length relation are separate small
+// The seven geometric relations and the length relation are separate small
 // buttons so every kind is visible at once (the generic variant popover is
-// clipped by the fixed band height). All seven dispatch the one
+// clipped by the fixed band height). All eight dispatch the one
 // `GEOMCONSTRAINT <kind>` command through the shared argument grammar; the
 // `cad-constraint` solver owns the projection.
 const SKETCH_RELATIONS = panel('mechanical.sketch.relations', 'mechanical.panel.sketch_relations', [
@@ -122,7 +118,7 @@ const SKETCH_RELATIONS = panel('mechanical.sketch.relations', 'mechanical.panel.
   constraintItem('mechanical.constraint_perpendicular', 'constraint.kind.perpendicular', 'align', 'PERPENDICULAR'),
   constraintItem('mechanical.constraint_equal', 'constraint.kind.equal', 'scale', 'EQUAL'),
   constraintItem('mechanical.constraint_length', 'constraint.kind.length', 'dimlinear', 'LENGTH'),
-  pending('mechanical.pierce', 'mechanical.item.pierce', 'dot', NO_CONSTRAINT),
+  constraintItem('mechanical.pierce', 'mechanical.item.pierce', 'dot', 'PIERCE'),
 ]);
 
 // --- Features -------------------------------------------------------------
