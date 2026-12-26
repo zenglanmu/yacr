@@ -19,7 +19,10 @@
 //!
 //! Construction geometry (`render_attributes.construction`) is never a profile,
 //! but a construction LINE or open chain is a legal path/guide candidate: only
-//! the profile role skips construction rows.
+//! the profile role skips construction rows. When an explicit closed profile and
+//! an open chain are selected together, all-construction LINE rows are ignored
+//! instead of competing with the chain for the path role; any ordinary LINE row
+//! mixed with an open chain remains `sweep.ambiguous`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -79,7 +82,9 @@ pub(crate) fn plan(
     let mut profiles: Vec<Vec<Point3>> = Vec::new();
     let mut chains: Vec<(Vec<Point3>, bool)> = Vec::new();
     // Each LINE row carries its construction flag: the role is decided below,
-    // once it is known whether a separate closed profile was selected.
+    // once it is known whether a separate closed profile was selected. With an
+    // explicit profile plus an open chain, all-construction LINE rows are
+    // ignored; any ordinary LINE row keeps the historical ambiguity refusal.
     let mut lines: Vec<(Point3, Point3, bool)> = Vec::new();
     for reference in refs {
         if reference.document != document {
@@ -215,12 +220,20 @@ pub(crate) fn plan(
     }
     let profile = match profiles.pop() {
         Some(points) => {
-            if !lines.is_empty() && !chains.is_empty() {
-                return Err(invalid(
-                    "sweep.ambiguous",
-                    "the selection mixes open chains with LINE rows, so the path cannot be told \
-                     apart",
-                ));
+            if !chains.is_empty() && !lines.is_empty() {
+                // A construction LINE (for example a sketch centerline) is not
+                // a path candidate while an explicit open chain is selected:
+                // ignore it and let the chains decide path/guide. An ordinary
+                // LINE row mixed with an open chain stays ambiguous.
+                if lines.iter().all(|(_, _, construction)| *construction) {
+                    lines.clear();
+                } else {
+                    return Err(invalid(
+                        "sweep.ambiguous",
+                        "the selection mixes open chains with LINE rows, so the path cannot be \
+                         told apart",
+                    ));
+                }
             }
             if chains.is_empty() {
                 // A LINE chain can still be the path when the profile is already

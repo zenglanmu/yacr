@@ -20,6 +20,7 @@ const SWEEP_PATH_A: u128 = 931;
 const SWEEP_PATH_B: u128 = 932;
 const SWEEP_GUIDE: u128 = 933;
 const SWEEP_ARC: u128 = 934;
+const SWEEP_CENTER: u128 = 935;
 
 fn p3(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -719,6 +720,195 @@ fn a_construction_only_profile_is_still_excluded_from_sweep() {
     assert!(
         error.contains("sweep.profile_missing"),
         "a construction-only closed profile is skipped: {error}"
+    );
+    assert_eq!(revision(&app), before, "a refusal writes nothing");
+    assert_eq!(undo_depth(&app), 0);
+    assert!(!has_solid(&app));
+}
+
+fn sweep_brep_points(app: &Application) -> Vec<Point3> {
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let solid = drawing
+        .entities()
+        .find(|entity| entity.object.type_key == "AcDb3dSolid")
+        .expect("the swept solid");
+    let SemanticGeometry::Body3d(body) = &solid.geometry else {
+        panic!("not a body");
+    };
+    let mut points = Vec::new();
+    for face in &body.exact_brep().expect("exact").shells[0].faces {
+        for edge in &face.loops[0].edges {
+            if let BrepCurve::Line { start, end } = edge {
+                points.push(*start);
+                points.push(*end);
+            }
+        }
+    }
+    points
+}
+
+fn sweep_face_count(app: &Application) -> usize {
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let solid = drawing
+        .entities()
+        .find(|entity| entity.object.type_key == "AcDb3dSolid")
+        .expect("the swept solid");
+    let SemanticGeometry::Body3d(body) = &solid.geometry else {
+        panic!("not a body");
+    };
+    body.exact_brep().expect("exact").shells[0].faces.len()
+}
+
+fn sweep_has_point(app: &Application, target: Point3) -> bool {
+    sweep_brep_points(app).iter().any(|point| {
+        (point.x - target.x).abs() < 1e-9
+            && (point.y - target.y).abs() < 1e-9
+            && (point.z - target.z).abs() < 1e-9
+    })
+}
+
+#[test]
+fn a_construction_centerline_is_ignored_when_an_open_chain_is_the_path() {
+    let (mut app, mut session) = app_with(
+        vec![
+            square(SWEEP_PROFILE, 2.0, 0.0),
+            line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 9.0)),
+            open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]),
+        ],
+        &[SWEEP_CENTER],
+    );
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_CENTER, SWEEP_PATH_A]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("construction LINE is ignored");
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "sweep.applied"));
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert_eq!(
+        sweep_face_count(&app),
+        6,
+        "two caps + one band of four quads along the open chain"
+    );
+    let max_z = sweep_brep_points(&app)
+        .iter()
+        .fold(f64::NEG_INFINITY, |acc, point| acc.max(point.z));
+    assert!(
+        (max_z - 5.0).abs() < 1e-9,
+        "the path is the five-unit open chain, not the nine-unit construction LINE"
+    );
+    assert!(
+        construction_of(&app, SWEEP_CENTER),
+        "the ignored construction row stays marked"
+    );
+}
+
+#[test]
+fn an_ordinary_line_mixed_with_an_open_chain_is_still_ambiguous() {
+    let (mut app, mut session) = app_with(
+        vec![
+            square(SWEEP_PROFILE, 2.0, 0.0),
+            line(SWEEP_PATH_B, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)),
+            open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]),
+        ],
+        &[],
+    );
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_PATH_B, SWEEP_PATH_A]);
+    let before = revision(&app);
+    let error = refusal_text(run_sweep(&mut app, &mut session).unwrap_err());
+    assert!(error.starts_with("sweep.ambiguous:"), "{error}");
+    assert_eq!(revision(&app), before, "a refusal writes nothing");
+    assert_eq!(undo_depth(&app), 0);
+    assert!(!has_solid(&app));
+}
+
+#[test]
+fn a_construction_centerline_is_ignored_with_a_guide_chain() {
+    let guide = open_path(
+        SWEEP_GUIDE,
+        vec![
+            p3(-1.0, -1.0, 0.0),
+            p3(3.0, -1.0, 0.0),
+            p3(3.0, 4.0, 0.0),
+            p3(-1.0, 4.0, 0.0),
+        ],
+    );
+    let (mut app, mut session) = app_with(
+        vec![
+            square(SWEEP_PROFILE, 2.0, 0.0),
+            line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 9.0)),
+            open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]),
+            guide,
+        ],
+        &[SWEEP_CENTER],
+    );
+    choose(
+        &mut session,
+        &[SWEEP_PROFILE, SWEEP_CENTER, SWEEP_PATH_A, SWEEP_GUIDE],
+    );
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("construction LINE ignored with guide");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "sweep.guide_mapped"));
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert_eq!(sweep_face_count(&app), 6, "two caps + one guided band");
+    assert!(
+        sweep_has_point(&app, p3(3.0, 4.0, 5.0)),
+        "the second open chain is the guide and the first open chain is the path"
+    );
+    assert!(
+        !sweep_has_point(&app, p3(0.0, 0.0, 9.0)),
+        "the construction LINE is not the path"
+    );
+}
+
+#[test]
+fn a_single_construction_line_still_sweeps_without_open_chains() {
+    let (mut app, mut session) = app_with(
+        vec![
+            square(SWEEP_PROFILE, 2.0, 0.0),
+            line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)),
+        ],
+        &[SWEEP_CENTER],
+    );
+    choose(&mut session, &[SWEEP_PROFILE, SWEEP_CENTER]);
+    let before = revision(&app);
+    let outcome = run_sweep(&mut app, &mut session).expect("construction LINE path");
+    assert_eq!(outcome.objects.len(), 1, "one swept solid");
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    assert_eq!(
+        sweep_face_count(&app),
+        6,
+        "two caps + one band of four quads"
+    );
+    assert!(
+        sweep_has_point(&app, p3(2.0, 2.0, 5.0)),
+        "the construction LINE is still the path when no open chain is selected"
+    );
+}
+
+#[test]
+fn an_open_chain_without_a_closed_profile_still_refuses_profile_missing() {
+    let (mut app, mut session) = app_with(
+        vec![
+            line(SWEEP_CENTER, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)),
+            open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]),
+        ],
+        &[SWEEP_CENTER],
+    );
+    choose(&mut session, &[SWEEP_CENTER, SWEEP_PATH_A]);
+    let before = revision(&app);
+    let error = refusal_text(run_sweep(&mut app, &mut session).unwrap_err());
+    assert!(
+        error.contains("sweep.profile_missing"),
+        "without a closed profile the construction LINE is not a profile: {error}"
     );
     assert_eq!(revision(&app), before, "a refusal writes nothing");
     assert_eq!(undo_depth(&app), 0);
