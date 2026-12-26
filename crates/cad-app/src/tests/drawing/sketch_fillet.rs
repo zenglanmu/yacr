@@ -47,7 +47,7 @@ fn two_line_app(
     second: (Point3, Point3),
     orders: (i64, i64),
 ) -> (Application, SessionState) {
-    let (mut app, mut session) = build_with_layers(vec![
+    let (app, mut session) = build_with_layers(vec![
         ent(
             1,
             SemanticGeometry::Line {
