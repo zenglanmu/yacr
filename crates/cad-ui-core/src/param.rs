@@ -1,9 +1,10 @@
 //! The document-level parameter list wire (ADR-0043 P1).
 //!
 //! P1 exposes the list over the one request-carrying host-read seam
-//! ([`crate::host_read`]); there is deliberately **no React panel** and no
-//! dedicated wire command. The rows are a read-only projection of the base
-//! parameter table plus the active configuration's status — never an edit path.
+//! ([`crate::host_read`]); there is deliberately **no** dedicated wire command.
+//! The rows are a read-only projection of the base parameter table plus the
+//! active configuration's status and every configuration's effective cells —
+//! never an edit path.
 //!
 //! # Suppressed rows
 //!
@@ -29,14 +30,36 @@
 //!   ],
 //!   "rows": [
 //!     { "seq": 1, "name": "r", "kind": "length", "unit": "mm",
-//!       "value": 5.0, "status": "overridden" },
+//!       "value": 5.0, "status": "overridden",
+//!       "configs": [
+//!         { "name": "Small", "value": 5.0, "status": "overridden" }
+//!       ] },
 //!     { "seq": 2, "name": "q", "kind": "number", "unit": null,
-//!       "value": 10.0, "status": "inherited" },
+//!       "value": 10.0, "status": "inherited",
+//!       "configs": [
+//!         { "name": "Small", "value": 10.0, "status": "inherited" }
+//!       ] },
 //!     { "seq": 3, "name": "s", "kind": "length", "unit": "mm",
-//!       "value": 7.0, "status": "suppressed" }
+//!       "value": 7.0, "status": "suppressed",
+//!       "configs": [
+//!         { "name": "Small", "value": 7.0, "status": "suppressed" }
+//!       ] }
 //!   ],
 //!   "total": 3 }
 //! ```
+//!
+//! # Configuration cells
+//!
+//! `rows[].configs` is the Design Table's data source: one cell per named
+//! configuration, in the same order as `configurations`. Each cell is that
+//! configuration's **own** resolved effective value and status (resolved with
+//! its parent chain, independent of which configuration is currently active).
+//! Because `resolve_active` puts every sequence whose expression the active
+//! chain replaces into `ConfigStatus::overridden`, a child that inherits a
+//! parent's override reports `overridden` with the parent's value.
+//!
+//! An older host answer that predates this field still decodes: the missing
+//! `configs` array defaults to `[]`.
 
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +71,20 @@ pub const PARAM_LIST_KIND: &str = "paramList";
 /// Its own word, never BIM's: "this carrier has no lane" and "this document has
 /// no parameters" are different facts.
 pub const PARAM_LIST_UNSUPPORTED: &str = "unsupported-runtime: paramList";
+
+/// One named configuration's effective cell for a base parameter row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamConfigCell {
+    /// The configuration's exact stored name.
+    pub name: String,
+    /// The effective value under this configuration; for a suppressed row, the
+    /// base value (or `0.0`).
+    pub value: f64,
+    /// `inherited` | `overridden` | `suppressed` under this configuration's own
+    /// parent chain.
+    pub status: String,
+}
 
 /// One parameter row of the document-level list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -65,6 +102,10 @@ pub struct ParamListRow {
     pub value: f64,
     /// `inherited` | `overridden` | `suppressed`.
     pub status: String,
+    /// One cell per named configuration, in `configurations` order; absent in
+    /// an older host answer decodes to an empty list.
+    #[serde(default)]
+    pub configs: Vec<ParamConfigCell>,
 }
 
 /// One named configuration on the wire (the ConfigurationManager rows).
@@ -130,6 +171,15 @@ impl ParamListResponse {
                     unit: row.unit,
                     value: row.value,
                     status: row.status,
+                    configs: row
+                        .configs
+                        .into_iter()
+                        .map(|cell| ParamConfigCell {
+                            name: cell.name,
+                            value: cell.value,
+                            status: cell.status,
+                        })
+                        .collect(),
                 })
                 .collect(),
         }

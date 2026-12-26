@@ -129,6 +129,11 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
             unit: Some("mm".to_string()),
             value: 5.0,
             status: "overridden".to_string(),
+            configs: vec![crate::param::ParamConfigCell {
+                name: "mix".to_string(),
+                value: 5.0,
+                status: "overridden".to_string(),
+            }],
         }],
         total: 1,
     };
@@ -145,6 +150,10 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
         "Wall thickness variant"
     );
     assert_eq!(value["configurations"][0]["active"], true);
+    assert_eq!(value["rows"][0]["configs"][0]["name"], "mix");
+    assert_eq!(value["rows"][0]["configs"][0]["value"], 5.0);
+    assert_eq!(value["rows"][0]["configs"][0]["status"], "overridden");
+    assert!(value["rows"][0]["configs"].is_array());
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);
 
@@ -160,6 +169,23 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
         panic!("a parameter-list answer must decode as a parameter list");
     };
     assert_eq!(list.configurations[0].description, "");
+
+    // An even older host answer without the configuration-cell array still
+    // decodes: missing `configs` is an empty list, never an error.
+    let mut legacy = serde_json::to_value(&answer).expect("serialize");
+    legacy["rows"][0]
+        .as_object_mut()
+        .expect("parameter row object")
+        .remove("configs");
+    let decoded: HostReadAnswer =
+        serde_json::from_value(legacy).expect("legacy decode without configs");
+    let HostReadAnswer::ParamList(list) = decoded else {
+        panic!("a parameter-list answer must decode as a parameter list");
+    };
+    assert!(
+        list.rows[0].configs.is_empty(),
+        "a missing configs field is the empty list"
+    );
 }
 
 #[test]

@@ -7,7 +7,11 @@
 //! * its status under the active configuration — `inherited`, `overridden` or
 //!   `suppressed`;
 //! * the effective value where one exists, and the base value for a suppressed
-//!   row (or `0.0` if the base table cannot evaluate).
+//!   row (or `0.0` if the base table cannot evaluate);
+//! * one **configuration cell** per named configuration, in the configuration
+//!   table's name order: that configuration's own resolved effective value and
+//!   status for the same base row. These columns are independent of the active
+//!   selection — the Design Table's data source.
 //!
 //! No document is an explicit empty answer (`active: None`, `rows: []`,
 //! `total: 0`), never an error: the caller asked a real question and "nothing is
@@ -17,9 +21,22 @@
 //! (the same split as [`crate::BimPage`] and the BIM query response).
 
 use cad_domain::param;
-use cad_domain::CadResult;
+use cad_domain::{CadError, CadResult};
 
 use crate::HostCore;
+
+/// One named configuration's effective cell for a base parameter row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParamConfigCell {
+    /// The configuration's exact stored name.
+    pub name: String,
+    /// The effective value under this configuration; for a suppressed row, the
+    /// base value (or `0.0` when the base table cannot evaluate).
+    pub value: f64,
+    /// `inherited` | `overridden` | `suppressed` under this configuration's own
+    /// parent chain (the same `ConfigStatus` the active row reads).
+    pub status: String,
+}
 
 /// One parameter row of the document-level list.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +53,9 @@ pub struct ParamListRow {
     pub value: f64,
     /// `inherited` | `overridden` | `suppressed`.
     pub status: String,
+    /// One cell per named configuration, in the configuration table's name
+    /// order; empty when the document has no configurations.
+    pub configs: Vec<ParamConfigCell>,
 }
 
 /// One named parameter configuration (the ConfigurationManager's rows).
@@ -83,8 +103,9 @@ impl HostCore {
         let status = database.param_config_status()?;
         let effective = database.param_values()?;
         let active = database.active_configuration();
-        let configurations: Vec<ParamConfigRow> = database
-            .param_configs()
+        let config_table = database.param_configs();
+        let base_parameters = database.parameters();
+        let configurations: Vec<ParamConfigRow> = config_table
             .rows()
             .map(|config| ParamConfigRow {
                 name: config.name.clone(),
@@ -95,6 +116,30 @@ impl HostCore {
                 suppressed: config.suppressed.len(),
             })
             .collect();
+        // Every named configuration resolves on its own chain; the caller's
+        // active selection does not move these columns. A malformed chain or a
+        // failed evaluation travels out as the same `param.*` error the active
+        // path raises.
+        let columns: Vec<ConfigColumn> = config_table
+            .rows()
+            .map(|config| {
+                let (table, column_status) =
+                    param::resolve_active(base_parameters, config_table, Some(&config.name))
+                        .map_err(param_error)?;
+                let values = param::evaluate_table(&table).map_err(param_error)?;
+                let base_values = if column_status.suppressed.is_empty() {
+                    None
+                } else {
+                    param::evaluate_table(base_parameters).ok()
+                };
+                Ok(ConfigColumn {
+                    name: config.name.clone(),
+                    status: column_status,
+                    values,
+                    base_values,
+                })
+            })
+            .collect::<Result<_, CadError>>()?;
         // A suppressed row is absent from `effective`. Its base value is the
         // honest fallback; only evaluate the base table when a suppressed row
         // actually needs it.
@@ -127,6 +172,35 @@ impl HostCore {
                 .unit
                 .or_else(|| row.kind.canonical_unit())
                 .map(|unit| unit.token().to_string());
+            let configs = columns
+                .iter()
+                .map(|column| {
+                    let column_status_word = if column.status.suppressed.contains(&row.seq) {
+                        "suppressed"
+                    } else if column.status.overridden.contains(&row.seq) {
+                        "overridden"
+                    } else {
+                        "inherited"
+                    };
+                    let column_value = column
+                        .values
+                        .get(row.seq)
+                        .map(|value| value.value)
+                        .or_else(|| {
+                            column
+                                .base_values
+                                .as_ref()
+                                .and_then(|table| table.get(row.seq))
+                                .map(|value| value.value)
+                        })
+                        .unwrap_or(0.0);
+                    ParamConfigCell {
+                        name: column.name.clone(),
+                        value: column_value,
+                        status: column_status_word.to_string(),
+                    }
+                })
+                .collect();
             rows.push(ParamListRow {
                 seq: row.seq.0,
                 name: row.name.clone(),
@@ -134,6 +208,7 @@ impl HostCore {
                 unit,
                 value,
                 status: row_status.to_string(),
+                configs,
             });
         }
         Ok(ParamList {
@@ -143,4 +218,19 @@ impl HostCore {
             configurations,
         })
     }
+}
+
+/// One named configuration's resolved effective table, status and (when a
+/// suppressed row needs it) base fallback values.
+struct ConfigColumn {
+    name: String,
+    status: param::ConfigStatus,
+    values: param::ParamValues,
+    base_values: Option<param::ParamValues>,
+}
+
+/// Project a domain parameter error onto the stable `CadError` text shape the
+/// database layer uses (`<code>: <detail>`).
+fn param_error(error: param::ParamError) -> CadError {
+    CadError::InvalidInput(format!("{}: {}", error.code(), error.detail()))
 }

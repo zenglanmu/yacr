@@ -78,7 +78,8 @@ pub use mechanical::{
     MechanicalTreeResponse, MechanicalTreeRow, MECHANICAL_TREE_KIND, MECHANICAL_TREE_UNSUPPORTED,
 };
 pub use param::{
-    ParamConfigRow, ParamListResponse, ParamListRow, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED,
+    ParamConfigCell, ParamConfigRow, ParamListResponse, ParamListRow, PARAM_LIST_KIND,
+    PARAM_LIST_UNSUPPORTED,
 };
 pub use plot_style::{
     PlotStyleEntryRow, PlotStyleTableResponse, PLOT_STYLE_TABLE_KIND, PLOT_STYLE_TABLE_UNSUPPORTED,

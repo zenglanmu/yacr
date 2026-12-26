@@ -38,9 +38,12 @@ fn circle(id: u128, radius: f64) -> DbEntity {
     }
 }
 
-/// Base rows `r=20`, `q=10`, `s=7`; a circle bound to `r`; optional configs:
-/// `mix` overrides `r=5` and suppresses `s`.
-fn param_database(activate_mix: bool) -> DrawingDatabase {
+/// Base rows `r=20`, `q=10`, `s=7`; a circle bound to `r`; the given
+/// configuration table and optional active configuration.
+fn param_database_with_configs(
+    configs: ParamConfigTable,
+    active: Option<&str>,
+) -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(11));
     builder
         .insert_layer(Layer {
@@ -57,13 +60,6 @@ fn param_database(activate_mix: bool) -> DrawingDatabase {
     ])
     .expect("table");
     builder.set_parameters(table).expect("parameters");
-    let mut configs = ParamConfigTable::new();
-    let mut mix = ParamConfig::new("mix").expect("name");
-    mix.set_description("Thin variant").expect("description");
-    mix.set_override(ParamSeq(1), Expr::Num(5.0))
-        .expect("override");
-    mix.suppress(ParamSeq(3));
-    configs.insert(mix).expect("config");
     builder.set_param_configs(configs).expect("configs");
     builder
         .set_param_bindings(
@@ -73,15 +69,61 @@ fn param_database(activate_mix: bool) -> DrawingDatabase {
         )
         .expect("bindings");
     let mut database = builder.finish().expect("param database");
-    if activate_mix {
+    if let Some(name) = active {
         database
-            .set_active_configuration(Some("mix".to_string()), "test", TransactionId(1))
+            .set_active_configuration(Some(name.to_string()), "test", TransactionId(1))
             .expect("active config");
     }
     database
 }
 
-fn param_core(activate_mix: bool) -> HostCore {
+/// `mix` overrides `r=5` and suppresses `s`.
+fn mix_configs() -> ParamConfigTable {
+    let mut configs = ParamConfigTable::new();
+    let mut mix = ParamConfig::new("mix").expect("name");
+    mix.set_description("Thin variant").expect("description");
+    mix.set_override(ParamSeq(1), Expr::Num(5.0))
+        .expect("override");
+    mix.suppress(ParamSeq(3));
+    configs.insert(mix).expect("config");
+    configs
+}
+
+/// A single `small` configuration overriding `r=12`.
+fn small_configs() -> ParamConfigTable {
+    let mut configs = ParamConfigTable::new();
+    let mut small = ParamConfig::new("small").expect("name");
+    small
+        .set_override(ParamSeq(1), Expr::Num(12.0))
+        .expect("override");
+    configs.insert(small).expect("config");
+    configs
+}
+
+/// `Base` overrides `r=12`; `Child` extends `Base` and overrides `q=30`.
+fn base_child_configs() -> ParamConfigTable {
+    let mut configs = ParamConfigTable::new();
+    let mut base = ParamConfig::new("Base").expect("name");
+    base.set_override(ParamSeq(1), Expr::Num(12.0))
+        .expect("override");
+    configs.insert(base).expect("config");
+    let mut child = ParamConfig::new("Child")
+        .expect("name")
+        .with_parent("Base")
+        .expect("parent");
+    child
+        .set_override(ParamSeq(2), Expr::Num(30.0))
+        .expect("override");
+    configs.insert(child).expect("config");
+    configs
+}
+
+/// Base rows `r=20`, `q=10`, `s=7`; `mix` overrides `r=5` and suppresses `s`.
+fn param_database(activate_mix: bool) -> DrawingDatabase {
+    param_database_with_configs(mix_configs(), activate_mix.then_some("mix"))
+}
+
+fn core_for_database(database: DrawingDatabase) -> HostCore {
     let core = core();
     {
         let mut controller = core.controller.borrow_mut();
@@ -92,9 +134,13 @@ fn param_core(activate_mix: bool) -> HostCore {
             .documents
             .get_mut(&document)
             .expect("the host always has a document")
-            .drawing = Arc::new(param_database(activate_mix));
+            .drawing = Arc::new(database);
     }
     core
+}
+
+fn param_core(activate_mix: bool) -> HostCore {
+    core_for_database(param_database(activate_mix))
 }
 
 /// A production-shaped core with no document at startup.
@@ -141,6 +187,25 @@ fn the_base_table_lists_every_row_as_inherited() {
     assert_eq!(list.configurations[0].overrides, 1);
     assert_eq!(list.configurations[0].suppressed, 1);
     assert_eq!(list.configurations[0].description, "Thin variant");
+    let cells: Vec<Vec<(&str, &str, f64)>> = list
+        .rows
+        .iter()
+        .map(|row| {
+            row.configs
+                .iter()
+                .map(|cell| (cell.name.as_str(), cell.status.as_str(), cell.value))
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        cells,
+        vec![
+            vec![("mix", "overridden", 5.0)],
+            vec![("mix", "inherited", 10.0)],
+            vec![("mix", "suppressed", 7.0)],
+        ],
+        "cells are computed from the configuration's own chain, even when it is not active"
+    );
 }
 
 #[test]
@@ -170,6 +235,15 @@ fn the_active_configuration_marks_overridden_inherited_and_suppressed_rows() {
         list.rows[0].seq, 1,
         "the wire row carries the table sequence"
     );
+    for row in &list.rows {
+        let cell = &row.configs[0];
+        assert_eq!(cell.name, "mix");
+        assert_eq!(
+            (row.value, row.status.as_str()),
+            (cell.value, cell.status.as_str()),
+            "the active row agrees with its configuration cell"
+        );
+    }
 }
 
 #[test]
@@ -180,4 +254,150 @@ fn no_document_answers_an_empty_list() {
     assert_eq!(list.active, None);
     assert!(list.rows.is_empty());
     assert_eq!(list.total, 0);
+}
+
+#[test]
+fn no_configurations_list_empty_config_cells() {
+    let core = core_for_database(param_database_with_configs(ParamConfigTable::new(), None));
+    let list = core.param_list().expect("the base table lists");
+    assert!(list.configurations.is_empty());
+    assert_eq!(list.total, 3);
+    assert!(
+        list.rows.iter().all(|row| row.configs.is_empty()),
+        "a document without configurations has no config cells"
+    );
+}
+
+#[test]
+fn one_configuration_cells_project_override_and_inherited_values() {
+    let core = core_for_database(param_database_with_configs(small_configs(), None));
+    let list = core.param_list().expect("the host answers");
+    assert_eq!(list.active, None);
+    assert_eq!(list.configurations.len(), 1);
+    let cells: Vec<Vec<(&str, &str, f64)>> = list
+        .rows
+        .iter()
+        .map(|row| {
+            row.configs
+                .iter()
+                .map(|cell| (cell.name.as_str(), cell.status.as_str(), cell.value))
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        cells,
+        vec![
+            vec![("small", "overridden", 12.0)],
+            vec![("small", "inherited", 10.0)],
+            vec![("small", "inherited", 7.0)],
+        ]
+    );
+}
+
+#[test]
+fn a_child_cell_inherits_the_parent_override_with_overridden_status() {
+    let core = core_for_database(param_database_with_configs(base_child_configs(), None));
+    let list = core.param_list().expect("the host answers");
+    let names: Vec<&str> = list
+        .configurations
+        .iter()
+        .map(|config| config.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["Base", "Child"], "cells follow name order");
+    let cell = |row: usize, column: usize| {
+        let cell = &list.rows[row].configs[column];
+        (cell.name.as_str(), cell.status.as_str(), cell.value)
+    };
+    assert_eq!(cell(0, 0), ("Base", "overridden", 12.0));
+    assert_eq!(
+        cell(0, 1),
+        ("Child", "overridden", 12.0),
+        "resolve_active marks a sequence overridden when any ancestor replaces it"
+    );
+    assert_eq!(cell(1, 0), ("Base", "inherited", 10.0));
+    assert_eq!(cell(1, 1), ("Child", "overridden", 30.0));
+    assert_eq!(cell(2, 0), ("Base", "inherited", 7.0));
+    assert_eq!(cell(2, 1), ("Child", "inherited", 7.0));
+}
+
+#[test]
+fn activating_a_configuration_matches_its_cell_and_leaves_cells_unchanged() {
+    let inactive = core_for_database(param_database_with_configs(base_child_configs(), None))
+        .param_list()
+        .expect("base list");
+    let inactive_cells: Vec<Vec<crate::param::ParamConfigCell>> = inactive
+        .rows
+        .iter()
+        .map(|row| row.configs.clone())
+        .collect();
+    for name in ["Base", "Child"] {
+        let list = core_for_database(param_database_with_configs(
+            base_child_configs(),
+            Some(name),
+        ))
+        .param_list()
+        .expect("active list");
+        assert_eq!(list.active.as_deref(), Some(name));
+        let column = list
+            .configurations
+            .iter()
+            .position(|config| config.name == name)
+            .expect("the active configuration is listed");
+        for row in &list.rows {
+            let cell = &row.configs[column];
+            assert_eq!(
+                (row.value, row.status.as_str()),
+                (cell.value, cell.status.as_str()),
+                "the active row agrees with its configuration cell"
+            );
+        }
+        let cells: Vec<Vec<crate::param::ParamConfigCell>> = list
+            .rows
+            .iter()
+            .map(|row| row.configs.clone())
+            .collect();
+        assert_eq!(
+            cells, inactive_cells,
+            "activation never moves the per-configuration columns"
+        );
+    }
+}
+
+#[test]
+fn configuration_cells_follow_the_table_after_rename_and_delete() {
+    let mut configs = base_child_configs();
+    configs.rename("Base", "Alpha").expect("rename");
+    let list = core_for_database(param_database_with_configs(configs, None))
+        .param_list()
+        .expect("renamed list");
+    let names: Vec<&str> = list
+        .configurations
+        .iter()
+        .map(|config| config.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["Alpha", "Child"]);
+    let r_cells: Vec<(&str, &str, f64)> = list.rows[0]
+        .configs
+        .iter()
+        .map(|cell| (cell.name.as_str(), cell.status.as_str(), cell.value))
+        .collect();
+    assert_eq!(
+        r_cells,
+        vec![
+            ("Alpha", "overridden", 12.0),
+            ("Child", "overridden", 12.0)
+        ]
+    );
+
+    let mut configs = base_child_configs();
+    configs.remove("Child").expect("child config");
+    let list = core_for_database(param_database_with_configs(configs, None))
+        .param_list()
+        .expect("deleted list");
+    assert_eq!(list.configurations.len(), 1);
+    assert_eq!(list.configurations[0].name, "Base");
+    assert!(list
+        .rows
+        .iter()
+        .all(|row| row.configs.len() == 1 && row.configs[0].name == "Base"));
 }
