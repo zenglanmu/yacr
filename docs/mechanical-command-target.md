@@ -66,6 +66,7 @@ A new command counts only when all of these are true:
 | 30 (2026-12-26) | `GEOMCONSTRAINT PIERCE` on ELLIPSE (`.ymodel` minor 91; DXF/DWG ellipse node mapping), `HOLE FACE` ring topology validation (`hole.face_loops`), `MATE TANGENT` sphere–sphere (MATEFLIP internal tangency), `cad_status.sheetFormat` + SheetList current-format highlight | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_pierce_ellipse.rs`, `crates/cad-store-zip/tests/pierce_ellipse_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_loops.rs`, `crates/cad-app/tests/assembly_tangent_sphere_pair.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/status_projection/sheet_format_projection.rs`, `sheet-format-tray.test.ts`, `docs/validation-mechanical-ui-r119-pierceellipse.md` |
 | 31 (2026-12-26) | `MATE DISTANCE` face–face (2 sub-element distance, MATEFLIP other side), `HOLE ... THREAD M3..M20` metric coarse standards (tap-drill check, Hole panel select), `GEOMCONSTRAINT SYMMETRIC` two lines about an axis line (`.ymodel` minor 92; DXF/DWG mapping), `HOLE FACE` single-ring self-intersection (`hole.face_loops`) | 0 | 0 | `crates/cad-app/tests/assembly_distance_face.rs`, `crates/cad-app/src/tests/drawing/hole_thread_standard.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_symmetric_lines.rs`, `crates/cad-store-zip/tests/symmetric_lines_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_selfintersect.rs`, `docs/validation-mechanical-ui-r120-symmetriclines.md` |
 | 32 (2026-12-26) | `MATEFLIP [<index>]` flips a named (1-based) session mate + per-row flip button in the mates panel, `GEOMCONSTRAINT SYMMETRIC` two CIRCLE/ARC about an axis line (`.ymodel` minor 93; DXF/DWG mapping), `HOLE FACE` exact Green-theorem area/centroid for Line/Circle/Arc loops | 0 | 0 | `crates/cad-app/tests/assembly_mateflip_index.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_symmetric_radials.rs`, `crates/cad-store-zip/tests/symmetric_radials_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_exact.rs`, `crates/cad-ui-core/src/session/tests/tests_mate.rs`, `assembly-mateflip-index.test.ts`, `assembly-mates-flip.test.ts`, `docs/validation-mechanical-ui-r121-mateflipindex.md` |
+| 33 (2026-12-26) | `GEOMCONSTRAINT TANGENT` on LINE+ELLIPSE (`.ymodel` minor 94; DXF/DWG ellipse mapping), `MATE PARALLEL` over cylinder/cone axes (MATEFLIP antiparallel), `HOLE THREAD` metric fine sizes (M6x0.75, M8x1, M10x1.25, M12x1.25, M16x1.5, M20x1.5), `HOLE FACE` exact point-to-curve fit distance | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_tangent_ellipse.rs`, `crates/cad-store-zip/tests/tangent_ellipse_minor.rs`, `crates/cad-app/tests/assembly_parallel_axis.rs`, `crates/cad-app/src/tests/drawing/hole_thread_fine.rs`, `crates/cad-app/src/tests/drawing/hole_face_fit.rs`, `docs/validation-mechanical-ui-r122-tangentellipse.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -179,7 +180,11 @@ HOLE FACE single-ring self-intersection; capability count 117 → 121);
 adds no new command ID (new-ID count stays 31 / 100) and four capabilities (MATEFLIP
 index + mates-panel flip button, symmetric circles/arcs about an axis,
 HOLE FACE exact curved-loop area/centroid; capability count 121 → 125);
-`.ymodel` minor **93** (symmetric radials tier). Round 98 also
+`.ymodel` minor **93** (symmetric radials tier). Tranche 33 (2026-12-26, round 122)
+adds no new command ID (new-ID count stays 31 / 100) and four capabilities
+(tangent LINE–ELLIPSE, parallel mate over axes, metric fine thread sizes,
+HOLE FACE exact fit distance; capability count 125 → 129); `.ymodel` minor
+**94** (tangent ellipse tier). Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
