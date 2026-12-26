@@ -101,6 +101,25 @@ impl CadSession {
                 cad_app::CommandId::Param,
                 cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigDesc { name, description }),
             ),
+            DashParametersOps::ConfigSet {
+                name,
+                target,
+                expr,
+            } => (
+                cad_app::CommandId::Param,
+                cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigSet {
+                    name,
+                    seq: self.param_target_seq(target)?,
+                    expr,
+                }),
+            ),
+            DashParametersOps::ConfigUnset { name, target } => (
+                cad_app::CommandId::Param,
+                cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigUnset {
+                    name,
+                    seq: self.param_target_seq(target)?,
+                }),
+            ),
         };
         self.dispatch_typed_argument(DASH_PARAMETERS_SELECTOR, id, payload)
     }

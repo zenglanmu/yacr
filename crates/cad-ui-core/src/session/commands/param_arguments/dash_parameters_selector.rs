@@ -53,6 +53,16 @@ pub enum DashParametersOps {
     /// description) one stored configuration's free-form description. Stored
     /// metadata, not a runtime mode.
     ConfigDesc { name: String, description: String },
+    /// `CONFIGSET <config> <target> <expr>`: set one stored configuration's
+    /// override for a base parameter. Stored table data, not a runtime mode.
+    ConfigSet {
+        name: String,
+        target: ParamTarget,
+        expr: Expr,
+    },
+    /// `CONFIGUNSET <config> <target>`: remove one stored configuration's
+    /// override for a base parameter.
+    ConfigUnset { name: String, target: ParamTarget },
 }
 /// A refusal carrying one stable `param.*` marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,7 +108,7 @@ pub fn parse_dash_parameters_argument(
     if text.is_empty() {
         return Err(ParamArgumentError::invalid(
             "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE, CONFIG, \
-             CONFIGNEW, CONFIGRENAME, CONFIGDELETE or CONFIGDESC",
+             CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET or CONFIGUNSET",
         ));
     }
     let (keyword, rest) = take_token(text)
@@ -163,6 +173,8 @@ pub fn parse_dash_parameters_argument(
         }),
         "CONFIGNEW" => parse_config_create(rest),
         "CONFIGDESC" => parse_config_description(rest),
+        "CONFIGSET" => parse_config_set(rest, &resolve),
+        "CONFIGUNSET" => parse_config_unset(rest, &resolve),
         "CONFIGRENAME" => {
             let (name, rest) = take_token(rest).ok_or_else(|| {
                 ParamArgumentError::invalid("CONFIGRENAME needs a name and a new name")
@@ -201,7 +213,7 @@ pub fn parse_dash_parameters_argument(
         }
         other => Err(ParamArgumentError::invalid(format!(
             "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE, CONFIG, \
-             CONFIGNEW, CONFIGRENAME, CONFIGDELETE or CONFIGDESC)"
+             CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET or CONFIGUNSET)"
         ))),
     }
 }
@@ -256,6 +268,83 @@ fn parse_config_description(rest: &str) -> Result<DashParametersOps, ParamArgume
         description: description.to_string(),
     })
 }
+/// `CONFIGSET <config> <target> <expr>`.
+///
+/// The configuration name is one token (quote a name with spaces); the target
+/// is an exact parameter name or a positive sequence, resolved exactly like
+/// `SET`; the remaining text is one arithmetic expression parsed by the shared
+/// expression grammar.
+fn parse_config_set(
+    rest: &str,
+    resolve: &impl Fn(&str) -> Option<u64>,
+) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(
+            "CONFIGSET needs a configuration name, a parameter target and an expression",
+        )
+    })?;
+    if name.is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGSET needs a non-empty configuration name",
+        ));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGSET configuration name must not contain control characters",
+        ));
+    }
+    let (target, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(
+            "CONFIGSET needs a parameter target after the configuration name",
+        )
+    })?;
+    let expr_text = rest.trim();
+    if expr_text.is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGSET needs an expression after the parameter target",
+        ));
+    }
+    Ok(DashParametersOps::ConfigSet {
+        name,
+        target: parse_target(&target, resolve),
+        expr: parse_expression(expr_text, resolve)?,
+    })
+}
+/// `CONFIGUNSET <config> <target>`.
+fn parse_config_unset(
+    rest: &str,
+    resolve: &impl Fn(&str) -> Option<u64>,
+) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(
+            "CONFIGUNSET needs a configuration name and a parameter target",
+        )
+    })?;
+    if name.is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGUNSET needs a non-empty configuration name",
+        ));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGUNSET configuration name must not contain control characters",
+        ));
+    }
+    let (target, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(
+            "CONFIGUNSET needs a parameter target after the configuration name",
+        )
+    })?;
+    if !rest.trim().is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGUNSET takes exactly a configuration name and a parameter target",
+        ));
+    }
+    Ok(DashParametersOps::ConfigUnset {
+        name,
+        target: parse_target(&target, resolve),
+    })
+}
 /// One `CONFIGDESC` name: a bare token or a double-quoted token, plus the
 /// remainder (the description tail).
 ///
@@ -287,9 +376,10 @@ pub fn invalid_dash_parameters_argument_reason(text: &str) -> String {
         "unsupported CAD command: {} (-PARAMETERS takes ?/LIST or one option: \
          NEW <name> <length|number|angle> <expr>, SET <target> <expr>, RENAME <target> <name>, \
          DELETE <target>, CONFIG [<name>], CONFIGNEW <name> [PARENT <parent>], \
-         CONFIGRENAME <name> <new-name>, CONFIGDELETE <name> or CONFIGDESC <name> \
-         [<description...>]; <target> is an exact name or a sequence and <expr> is a number or \
-         an arithmetic expression over parameter names)",
+         CONFIGRENAME <name> <new-name>, CONFIGDELETE <name>, CONFIGDESC <name> \
+         [<description...>], CONFIGSET <config> <target> <expr> or CONFIGUNSET <config> \
+         <target>; <target> is an exact name or a sequence and <expr> is a number or an \
+         arithmetic expression over parameter names)",
         text.trim()
     )
 }

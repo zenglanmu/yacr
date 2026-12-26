@@ -251,6 +251,10 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIGDESC Thin Wall thickness variant'), true);
   assert.equal(isDashParametersArgument('configdesc "Wide wall" a note'), true);
   assert.equal(isDashParametersArgument('CONFIGDESC "Wide wall"'), true);
+  assert.equal(isDashParametersArgument('CONFIGSET Base radius 10'), true);
+  assert.equal(isDashParametersArgument('configset "Wide wall" r q * 2 + 1'), true);
+  assert.equal(isDashParametersArgument('CONFIGUNSET Base radius'), true);
+  assert.equal(isDashParametersArgument('configunset "Wide wall" 2'), true);
   // Malformed shapes are refused before IPC.
   assert.equal(isDashParametersArgument('CONFIGNEW'), false);
   assert.equal(isDashParametersArgument('CONFIGNEW Thin Base'), false);
@@ -263,6 +267,13 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIGDESC "" note'), false);
   assert.equal(isDashParametersArgument('CONFIGDESC "unterminated'), false);
   assert.equal(isDashParametersArgument('CONFIGDESC Thin two\nlines'), false);
+  assert.equal(isDashParametersArgument('CONFIGSET'), false);
+  assert.equal(isDashParametersArgument('CONFIGSET Base'), false);
+  assert.equal(isDashParametersArgument('CONFIGSET Base radius'), false);
+  assert.equal(isDashParametersArgument('CONFIGUNSET'), false);
+  assert.equal(isDashParametersArgument('CONFIGUNSET Base'), false);
+  assert.equal(isDashParametersArgument('CONFIGUNSET Base radius extra'), false);
+  assert.equal(isDashParametersArgument('CONFIGSET Base radius 10\n20'), false);
 });
 
 test('the configuration rows carry the description and old or malformed values default to empty', () => {

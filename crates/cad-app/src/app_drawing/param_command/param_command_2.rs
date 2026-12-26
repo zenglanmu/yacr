@@ -34,7 +34,9 @@ impl Application {
             crate::command_payload::ParamOp::ConfigCreate { .. }
             | crate::command_payload::ParamOp::ConfigRename { .. }
             | crate::command_payload::ParamOp::ConfigDelete { .. }
-            | crate::command_payload::ParamOp::ConfigDesc { .. } => {
+            | crate::command_payload::ParamOp::ConfigDesc { .. }
+            | crate::command_payload::ParamOp::ConfigSet { .. }
+            | crate::command_payload::ParamOp::ConfigUnset { .. } => {
                 return self.param_config_edit(document_id, drawing, op);
             }
             _ => {}
@@ -181,15 +183,18 @@ impl Application {
             point_report: None,
         })
     }
-    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE|CONFIGDESC`: stored
-    /// configuration-table edits.
+    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE|CONFIGDESC|CONFIGSET|CONFIGUNSET`:
+    /// stored configuration-table edits.
     ///
     /// The caller builds the next table from the current one; the database's
     /// [`DrawingDatabase::apply_param_config_table`] validates the whole table
-    /// and the selection before anything mutates. No derived geometry changes
-    /// because create/rename/non-active delete/description edits never change
-    /// the effective table, so the `ChangeSet` marks only
-    /// `TableKind::Configurations`.
+    /// and the selection before anything mutates. Create/rename/non-active
+    /// delete/description edits never change the effective table. Override edits
+    /// (`CONFIGSET`/`CONFIGUNSET`) change the stored overlay; the derived
+    /// geometry is re-derived by the next `PARAM CONFIG` selection (this call
+    /// marks only `TableKind::Configurations`). `CONFIGSET` validates the
+    /// override against the base row's kind and the base table's references and
+    /// cycles before the next table is committed.
     ///
     /// **Not undoable.** There is no configuration-table history patch type yet,
     /// so the candidate is published directly and no history step is pushed, the
@@ -254,6 +259,48 @@ impl Application {
                     ))
                 })?;
                 config.set_description(description).map_err(to_cad)?;
+            }
+            crate::command_payload::ParamOp::ConfigSet { name, seq, expr } => {
+                let row = drawing.parameters().get(*seq).cloned().ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: this document has no parameter {}",
+                        param::PARAM_UNKNOWN_REFERENCE,
+                        seq.0
+                    ))
+                })?;
+                let config = next.get_mut(name).ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    ))
+                })?;
+                config.set_override(*seq, expr.clone()).map_err(to_cad)?;
+                // `set_override` checks only the expression shape and
+                // `apply_param_config_table` only confirms the sequence exists.
+                // Probe the base table with the replacement row so a kind
+                // mismatch, dangling reference or cycle is refused before the
+                // table commits, with the domain's own `param.*` marker.
+                let mut probe = drawing.parameters().clone();
+                let mut replacement = row;
+                replacement.expr = expr.clone();
+                probe.insert(replacement).map_err(to_cad)?;
+                param::evaluate_table(&probe).map_err(to_cad)?;
+            }
+            crate::command_payload::ParamOp::ConfigUnset { name, seq } => {
+                if drawing.parameters().get(*seq).is_none() {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: this document has no parameter {}",
+                        param::PARAM_UNKNOWN_REFERENCE,
+                        seq.0
+                    )));
+                }
+                let config = next.get_mut(name).ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    ))
+                })?;
+                config.clear_override(*seq);
             }
             _ => {
                 return Err(CadError::Invariant(
@@ -382,6 +429,8 @@ impl crate::command_payload::ParamOp {
             Self::ConfigRename { .. } => "configrename",
             Self::ConfigDelete { .. } => "configdelete",
             Self::ConfigDesc { .. } => "configdesc",
+            Self::ConfigSet { .. } => "configset",
+            Self::ConfigUnset { .. } => "configunset",
             Self::Delete { .. } => "delete",
             Self::Rename { .. } => "rename",
             Self::Bind { .. } => "bind",
@@ -460,7 +509,9 @@ impl crate::command_payload::ParamOp {
             Self::ConfigCreate { .. }
             | Self::ConfigRename { .. }
             | Self::ConfigDelete { .. }
-            | Self::ConfigDesc { .. } => {
+            | Self::ConfigDesc { .. }
+            | Self::ConfigSet { .. }
+            | Self::ConfigUnset { .. } => {
                 return Err(CadError::Invariant(
                     "a configuration-table op is handled before the patch planner".into(),
                 ));

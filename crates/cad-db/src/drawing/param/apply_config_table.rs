@@ -3,8 +3,8 @@ use super::*;
 
 impl DrawingDatabase {
     /// Replace the whole configuration table and the active selection as **one**
-    /// revision (ADR-0043 P1; the `CONFIGNEW`/`CONFIGRENAME`/`CONFIGDELETE`
-    /// command forms).
+    /// revision (ADR-0043 P1; the `CONFIGNEW`/`CONFIGRENAME`/`CONFIGDELETE`/
+    /// `CONFIGDESC`/`CONFIGSET`/`CONFIGUNSET` command forms).
     ///
     /// The caller builds the next table from the current one (create, rename or
     /// delete) and passes the selection that must apply afterwards. Validation
@@ -22,7 +22,10 @@ impl DrawingDatabase {
     /// `tables/configurations.json` dirty and nothing else. The derived geometry
     /// is **not** touched: create (empty overlay), rename (same overlay under a
     /// new name) and deleting a non-active, childless row never change the
-    /// effective table.
+    /// effective table. Override edits (`CONFIGSET`/`CONFIGUNSET`) change the
+    /// stored overlay; the bound geometry re-derives on the next
+    /// [`DrawingDatabase::set_active_configuration`] that changes the selection
+    /// (switching away and back re-applies the same name).
     ///
     /// # Not undoable
     ///

@@ -200,14 +200,15 @@ export function isTableExportArgument(argument: string): boolean {
 
 /**
  * `-PARAMETERS ?|LIST|NEW|SET|RENAME|DELETE|CONFIG|CONFIGNEW|CONFIGRENAME|
- * CONFIGDELETE|CONFIGDESC …`: the command-line Parameter Manager's **shape**
- * only.
+ * CONFIGDELETE|CONFIGDESC|CONFIGSET|CONFIGUNSET …`: the command-line Parameter
+ * Manager's **shape** only.
  *
  * The host grammar owns the names, kinds and expressions (`NEW <name> <kind>
  * <expr>`, `SET <target> <expr>`, `RENAME <target> <name>`, `DELETE <target>`,
  * `CONFIG [<name>]`, `CONFIGNEW <name> [PARENT <parent>]`,
  * `CONFIGRENAME <name> <new-name>`, `CONFIGDELETE <name>`,
- * `CONFIGDESC <name> [<description...>]`), including every `param.*` refusal.
+ * `CONFIGDESC <name> [<description...>]`, `CONFIGSET <config> <target> <expr>`,
+ * `CONFIGUNSET <config> <target>`), including every `param.*` refusal.
  * A control character anywhere in the line is refused (the host's CONFIGDESC
  * grammar refuses it too). This predicate only refuses a line that cannot be one of
  * those forms, so a malformed line is the shared `command.unsupported` refusal
@@ -238,6 +239,9 @@ export function isDashParametersArgument(argument: string): boolean {
   }
   if (option === 'CONFIGRENAME') return parts.length === 3;
   if (option === 'CONFIGDELETE') return parts.length === 2;
+  // The expression may be several tokens; the host parses the whole tail.
+  if (option === 'CONFIGSET') return parts.length >= 4;
+  if (option === 'CONFIGUNSET') return parts.length === 3;
   return false;
 }
 

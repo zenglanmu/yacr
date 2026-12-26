@@ -36,6 +36,40 @@ fn an_override_replaces_the_expression_and_marks_the_status() {
 }
 
 #[test]
+fn clearing_an_override_removes_it_and_returns_to_the_base_value() {
+    let base = base();
+    let mut thin = config("thin");
+    assert!(!thin.clear_override(seq(1)), "no override yet: no-op");
+    thin.set_override(seq(1), Expr::num(4.0)).unwrap();
+    thin.set_override(seq(2), Expr::num(1.0)).unwrap();
+    assert!(thin.clear_override(seq(1)), "the stored override is removed");
+    assert!(!thin.clear_override(seq(1)), "a second clear is a no-op");
+    assert_eq!(thin.overrides.len(), 1);
+    assert_eq!(thin.overrides.get(&seq(2)), Some(&Expr::num(1.0)));
+
+    let mut configs = ParamConfigTable::new();
+    configs.insert(thin).unwrap();
+    let (effective, status) = resolve_active(&base, &configs, Some("thin")).unwrap();
+    assert_eq!(
+        effective.get(seq(1)).unwrap().expr,
+        Expr::num(10.0),
+        "the cleared sequence falls back to the base expression"
+    );
+    assert!(!status.overridden.contains(&seq(1)));
+    assert!(status.inherited.contains(&seq(1)));
+    assert!(status.overridden.contains(&seq(2)));
+}
+
+#[test]
+fn clearing_an_unknown_sequence_is_a_no_op() {
+    let mut thin = config("thin");
+    thin.set_override(seq(1), Expr::num(4.0)).unwrap();
+    assert!(!thin.clear_override(seq(9)));
+    assert_eq!(thin.overrides.len(), 1);
+    assert_eq!(thin.overrides.get(&seq(1)), Some(&Expr::num(4.0)));
+}
+
+#[test]
 fn a_child_wins_over_its_parent() {
     let base = base();
     let mut parent = config("parent");

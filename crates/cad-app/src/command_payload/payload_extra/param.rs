@@ -10,10 +10,11 @@
 ///
 /// One command performs exactly one op. [`ParamOp::Config`] is a runtime
 /// evaluation mode with no configuration-selection patch type, and
-/// [`ParamOp::ConfigCreate`], [`ParamOp::ConfigRename`], [`ParamOp::ConfigDelete`]
-/// and [`ParamOp::ConfigDesc`] are stored table edits with no
-/// configuration-table history patch type yet, so those five record no undo
-/// step. Every other op is one transaction and one undo step.
+/// [`ParamOp::ConfigCreate`], [`ParamOp::ConfigRename`], [`ParamOp::ConfigDelete`],
+/// [`ParamOp::ConfigDesc`], [`ParamOp::ConfigSet`] and [`ParamOp::ConfigUnset`]
+/// are stored table edits with no configuration-table history patch type yet, so
+/// those seven record no undo step. Every other op is one transaction and one
+/// undo step.
 ///
 /// [`ParamOp::SetValue`] is the table-level value/expression write: it replaces
 /// one row's expression and lets the merged write path re-derive every bound
@@ -78,6 +79,30 @@ pub enum ParamOp {
     /// described too: a description is metadata and changes no derived geometry.
     /// A stored table edit with no undo step, like [`ParamOp::ConfigCreate`].
     ConfigDesc { name: String, description: String },
+    /// Set one stored configuration's override for a base parameter
+    /// (`tables/configurations.json`).
+    ///
+    /// The configuration must exist (`param.unknown_config`) and the sequence
+    /// must name a base row (`param.unknown_reference`). The expression's shape
+    /// is checked by [`cad_domain::param::ParamConfig::set_override`]; its
+    /// dimension against the base row's kind (plus reference and cycle checks)
+    /// is enforced before the table commits. A stored table edit with no undo
+    /// step, like [`ParamOp::ConfigCreate`].
+    ConfigSet {
+        name: String,
+        seq: cad_domain::param::ParamSeq,
+        expr: cad_domain::param::Expr,
+    },
+    /// Remove one stored configuration's override for a base parameter.
+    ///
+    /// The configuration must exist (`param.unknown_config`) and the sequence
+    /// must name a base row (`param.unknown_reference`). Removing an override
+    /// the configuration does not carry is a no-op. A stored table edit with no
+    /// undo step, like [`ParamOp::ConfigCreate`].
+    ConfigUnset {
+        name: String,
+        seq: cad_domain::param::ParamSeq,
+    },
     /// Remove a row that no binding and no other expression references.
     Delete { seq: cad_domain::param::ParamSeq },
     /// Change a row's name; references address the sequence, so they keep working.

@@ -114,6 +114,16 @@ impl ParamConfig {
         Ok(())
     }
 
+    /// Remove the stored override for `seq`.
+    ///
+    /// Returns `true` when an override was removed and `false` when the
+    /// configuration carried none for that sequence (a no-op, never an error).
+    /// Whether `seq` names a base row is a table-level check
+    /// ([`ParamConfig::validate`]), not a property of this setter.
+    pub fn clear_override(&mut self, seq: ParamSeq) -> bool {
+        self.overrides.remove(&seq).is_some()
+    }
+
     pub fn suppress(&mut self, seq: ParamSeq) {
         self.suppressed.insert(seq);
     }
