@@ -34,6 +34,13 @@
 //! document carrying a `fix` row is stamped `.ymodel` minor 88. `fixed` is
 //! written on every `fix` row and omitted on every other kind, so an absent
 //! key decodes to an empty array and existing rows keep their exact JSON.
+//!
+//! `pierce` (one POINT and one LINE/CIRCLE/ARC, `[point, curve]`) is an
+//! additive `kind` value in the same row shape: the point lies on the line or
+//! on the supporting circle/arc. Because an older reader refuses the unknown
+//! token, a document carrying a `pierce` row is stamped `.ymodel` minor 89.
+//! The row stores no value: the solver derives the curve geometry on every
+//! solve.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -91,6 +98,11 @@ pub enum ConstraintKind {
     /// One LINE/POINT/CIRCLE/ARC is locked at the geometry in its `fixed`
     /// array.
     Fix,
+    /// One POINT entity lies on one LINE/CIRCLE/ARC (`[point, curve]`). A
+    /// LINE uses the infinite line through its endpoints; a CIRCLE/ARC uses
+    /// its supporting circle (the arc sweep is not clamped). No value is
+    /// stored.
+    Pierce,
 }
 
 impl ConstraintKind {
@@ -120,6 +132,7 @@ impl ConstraintKind {
             Self::Midpoint => "midpoint",
             Self::Symmetric => "symmetric",
             Self::Fix => "fix",
+            Self::Pierce => "pierce",
         }
     }
 
@@ -133,7 +146,8 @@ impl ConstraintKind {
             | Self::Concentric
             | Self::Distance
             | Self::Tangent
-            | Self::Midpoint => 2,
+            | Self::Midpoint
+            | Self::Pierce => 2,
             Self::Symmetric => 3,
             Self::Horizontal
             | Self::Vertical
@@ -661,5 +675,93 @@ mod tests {
                 "{table:?}"
             );
         }
+    }
+
+    #[test]
+    fn pierce_row_round_trips_through_json_without_a_value_or_fixed_array() {
+        let table = ConstraintTable::from_rows(vec![
+            ConstraintRow {
+                kind: ConstraintKind::Pierce,
+                entities: vec![61, 62],
+                value: None,
+                fixed: vec![],
+            },
+            ConstraintRow {
+                kind: ConstraintKind::Pierce,
+                entities: vec![71, 72],
+                value: None,
+                fixed: vec![],
+            },
+        ])
+        .expect("a pierce row needs no driving value");
+        assert_eq!(table.rows()[0].kind.token(), "pierce");
+
+        let json = table.to_json();
+        assert_eq!(json[0]["kind"], "pierce");
+        assert_eq!(json[0]["entities"], serde_json::json!([61, 62]));
+        assert!(json[0].get("value").is_none(), "{json:?}");
+        assert!(
+            json[0].get("fixed").is_none(),
+            "a pierce row carries no fixed target array: {json:?}"
+        );
+        assert_eq!(json[1]["kind"], "pierce");
+        assert_eq!(json[1]["entities"], serde_json::json!([71, 72]));
+
+        let decoded = ConstraintTable::from_json(&json).expect("the rows decode");
+        assert_eq!(decoded, table);
+        assert_eq!(decoded.rows()[0].kind, ConstraintKind::Pierce);
+        assert_eq!(decoded.rows()[1].kind, ConstraintKind::Pierce);
+    }
+
+    #[test]
+    fn pierce_rejects_a_value_and_needs_two_entities() {
+        let valued = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Pierce,
+            entities: vec![1, 2],
+            value: Some(1.0),
+            fixed: vec![],
+        }]);
+        assert!(
+            matches!(&valued, Err(error) if error.starts_with("constraint.value:")),
+            "{valued:?}"
+        );
+
+        for entities in [vec![], vec![1], vec![1, 2, 3]] {
+            let short = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind: ConstraintKind::Pierce,
+                entities,
+                value: None,
+                fixed: vec![],
+            }]);
+            assert!(
+                matches!(&short, Err(error) if error.starts_with("constraint.arity:")),
+                "{short:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn pierce_rejects_fixed_values_and_duplicate_entities() {
+        let stray = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Pierce,
+            entities: vec![1, 2],
+            value: None,
+            fixed: vec![1.0, 2.0],
+        }]);
+        assert!(
+            matches!(&stray, Err(error) if error.starts_with("constraint.fixed:")),
+            "{stray:?}"
+        );
+
+        let duplicate = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Pierce,
+            entities: vec![1, 1],
+            value: None,
+            fixed: vec![],
+        }]);
+        assert!(
+            matches!(&duplicate, Err(error) if error.starts_with("constraint.duplicate_entity:")),
+            "{duplicate:?}"
+        );
     }
 }

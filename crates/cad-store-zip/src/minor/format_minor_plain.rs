@@ -237,6 +237,10 @@ pub(crate) const FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT: u32 = 87;
 /// its additive `fixed` array. Written only when a row carries the kind, so
 /// every other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_FIX_CONSTRAINT: u32 = 88;
+/// A 2D constraint row in `tables/constraints.json` uses the minor-89 `pierce`
+/// kind (one POINT on one LINE/CIRCLE/ARC). Written only when a row carries the
+/// kind, so every other constraint table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_PIERCE_CONSTRAINT: u32 = 89;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -284,6 +288,7 @@ const _: () =
     assert!(FORMAT_MINOR_TANGENT_CONSTRAINT + 1 == FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT);
 const _: () =
     assert!(FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT + 1 == FORMAT_MINOR_FIX_CONSTRAINT);
+const _: () = assert!(FORMAT_MINOR_FIX_CONSTRAINT + 1 == FORMAT_MINOR_PIERCE_CONSTRAINT);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -329,8 +334,16 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A constraint row with the `pierce` kind (one POINT on one LINE, CIRCLE or
+    // ARC) is the newest tier (89): a minor-88 reader refuses the unknown
+    // `kind` token in `tables/constraints.json` instead of silently dropping
+    // the point-on-curve relation. Every other constraint row keeps its lower
+    // minor.
+    if snapshot.has_pierce_constraint() {
+        return FORMAT_MINOR_PIERCE_CONSTRAINT;
+    }
     // A constraint row with the `fix` kind (and its `fixed` target array) is
-    // the newest tier (88): a minor-87 reader refuses both the unknown `kind`
+    // the next tier (88): a minor-87 reader refuses both the unknown `kind`
     // token and the unknown `fixed` row key in `tables/constraints.json`
     // instead of silently dropping the locked geometry. Every other constraint
     // row keeps its lower minor.

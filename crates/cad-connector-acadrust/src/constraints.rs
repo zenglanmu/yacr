@@ -283,6 +283,7 @@ pub(crate) fn read_constraints(
                         "ACMIDPOINTCONSTRAINT" => ConstraintKind::Midpoint,
                         "ACSYMMETRICCONSTRAINT" => ConstraintKind::Symmetric,
                         "ACFIXEDCONSTRAINT" => ConstraintKind::Fix,
+                        "ACPOINTCURVECONSTRAINT" => ConstraintKind::Pierce,
                         _ => {
                             unsupported += 1;
                             continue;
@@ -313,6 +314,51 @@ pub(crate) fn read_constraints(
                                 entities: vec![ids[0].1 .0],
                                 value: None,
                                 fixed,
+                            },
+                            &mut mapped,
+                        );
+                        continue;
+                    }
+                    // PIERCE is one POINT and one LINE/CIRCLE/ARC (`ACPointCurveConstraint`
+                    // is the source class for a point on a curve). The row is
+                    // normalized point-first; a source point node attached to a
+                    // line endpoint, or any other shape, is not guessed into
+                    // the relation and stays unresolved.
+                    if kind == ConstraintKind::Pierce {
+                        let points = ids
+                            .iter()
+                            .filter(|(geometry, _)| *geometry == Geometry::Point)
+                            .count();
+                        let curves = ids
+                            .iter()
+                            .filter(|(geometry, _)| {
+                                matches!(geometry, Geometry::Line | Geometry::Circle)
+                            })
+                            .count();
+                        if ids.len() != 2 || points != 1 || curves != 1 {
+                            unresolved += 1;
+                            continue;
+                        }
+                        let point_id = ids
+                            .iter()
+                            .find(|(geometry, _)| *geometry == Geometry::Point)
+                            .map(|(_, id)| *id)
+                            .expect("one point was counted");
+                        let curve_id = ids
+                            .iter()
+                            .find(|(geometry, _)| {
+                                matches!(geometry, Geometry::Line | Geometry::Circle)
+                            })
+                            .map(|(_, id)| *id)
+                            .expect("one curve was counted");
+                        push_row(
+                            &mut rows,
+                            &mut seen,
+                            ConstraintRow {
+                                kind,
+                                entities: vec![point_id.0, curve_id.0],
+                                value: None,
+                                fixed: Vec::new(),
                             },
                             &mut mapped,
                         );

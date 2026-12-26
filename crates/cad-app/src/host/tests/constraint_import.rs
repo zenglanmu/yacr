@@ -39,7 +39,50 @@ fn entity(id: u128) -> DbEntity {
     }
 }
 
-fn imported(rows: Vec<ConstraintRow>) -> ImportedDrawing {
+fn point_entity(id: u128, x: f64, y: f64) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbPoint".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Point(Point3 { x, y, z: 0.0 }),
+        draw_order: id as i64,
+    }
+}
+
+fn line_entity(id: u128, start: (f64, f64), end: (f64, f64)) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbLine".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Line {
+            start: Point3 {
+                x: start.0,
+                y: start.1,
+                z: 0.0,
+            },
+            end: Point3 {
+                x: end.0,
+                y: end.1,
+                z: 0.0,
+            },
+        },
+        draw_order: id as i64,
+    }
+}
+
+fn imported_drawing(entities: Vec<DbEntity>, rows: Vec<ConstraintRow>) -> ImportedDrawing {
     let mut builder = DrawingDatabaseBuilder::new(cad_domain::DatabaseId(7));
     builder
         .insert_layer(Layer {
@@ -48,7 +91,9 @@ fn imported(rows: Vec<ConstraintRow>) -> ImportedDrawing {
             visible: true,
         })
         .expect("layer");
-    builder.insert_entity(entity(1)).expect("circle");
+    for entity in entities {
+        builder.insert_entity(entity).expect("entity");
+    }
     let database = builder.finish().expect("database");
     ImportedDrawing {
         database,
@@ -65,6 +110,10 @@ fn imported(rows: Vec<ConstraintRow>) -> ImportedDrawing {
         constraint_rows: rows,
         vendor_records: Vec::new(),
     }
+}
+
+fn imported(rows: Vec<ConstraintRow>) -> ImportedDrawing {
+    imported_drawing(vec![entity(1)], rows)
 }
 
 fn stamp() -> TaskStamp {
@@ -146,6 +195,51 @@ fn imported_fix_rows_install_with_their_fixed_targets() {
     assert!(
         (radius - 2.0).abs() < 1e-9,
         "the fixed radius stays 2: {radius}"
+    );
+}
+
+#[test]
+fn imported_pierce_rows_solve_the_point_onto_the_line() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let opened = controller
+        .publish_imported(
+            imported_drawing(
+                vec![
+                    point_entity(11, 5.0, 3.0),
+                    line_entity(12, (0.0, 0.0), (10.0, 0.0)),
+                ],
+                vec![ConstraintRow {
+                    kind: ConstraintKind::Pierce,
+                    entities: vec![11, 12],
+                    value: None,
+                    fixed: Vec::new(),
+                }],
+            ),
+            &stamp(),
+        )
+        .expect("publish");
+    assert_eq!(opened.entities, 2);
+    assert_eq!(controller.session.constraint_relations.len(), 1);
+    let relation = &controller.session.constraint_relations[0];
+    assert_eq!(relation.kind, crate::SketchConstraint::Pierce);
+    assert_eq!(relation.entities, vec![EntityId(11), EntityId(12)]);
+    assert_eq!(relation.value, None);
+    let drawing = controller.drawing().expect("drawing");
+    let point = match &drawing.entity(EntityId(11)).expect("point").geometry {
+        SemanticGeometry::Point(position) => *position,
+        other => panic!("not a POINT: {other:?}"),
+    };
+    let (start, end) = match &drawing.entity(EntityId(12)).expect("line").geometry {
+        SemanticGeometry::Line { start, end } => (*start, *end),
+        other => panic!("not a LINE: {other:?}"),
+    };
+    let ux = end.x - start.x;
+    let uy = end.y - start.y;
+    let distance = (ux * (point.y - start.y) - uy * (point.x - start.x)) / ux.hypot(uy);
+    assert!(distance.abs() < 1e-6, "the point is on the line: {distance}");
+    assert!(
+        (point.y - 3.0).abs() > 1e-3,
+        "the stamped geometry really moved onto the line: {point:?}"
     );
 }
 

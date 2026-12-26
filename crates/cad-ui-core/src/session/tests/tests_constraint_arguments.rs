@@ -170,11 +170,24 @@ fn geomconstraint_accepts_fix_case_insensitively() {
 }
 
 #[test]
+fn geomconstraint_accepts_pierce_case_insensitively() {
+    for text in ["PIERCE", "pierce", "Pierce", " pierce "] {
+        assert_eq!(
+            parse_geomconstraint_kind(text),
+            Ok(SketchConstraint::Pierce),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
 fn geomconstraint_refuses_an_unknown_kind_by_name() {
     for text in [
         "",
         "  ",
         "FIX 10",
+        "PIERCE 2",
+        "PIERCE X",
         "COLLINEAR",
         "TANGENT 2",
         "MIDPOINT 2",

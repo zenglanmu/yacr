@@ -260,6 +260,36 @@ impl CadSession {
                 });
                 continue;
             }
+            if relation.kind == cad_app::SketchConstraint::Pierce {
+                // A PIERCE badge sits on the POINT entity, the point that
+                // pierces the curve. The relation row is normalized
+                // `[point, curve]`, but the point is found by geometry so a
+                // legacy unordered row still anchors on the POINT.
+                let Some(position) = relation.entities.iter().find_map(|id| {
+                    let entity = drawing.entity(*id)?;
+                    match &entity.geometry {
+                        cad_domain::SemanticGeometry::Point(position) => Some(*position),
+                        _ => None,
+                    }
+                }) else {
+                    continue;
+                };
+                let Some([x, y]) = viewport.camera.world_to_screen(position, size) else {
+                    continue;
+                };
+                let fx = x / size[0];
+                let fy = y / size[1];
+                if !(0.0..=1.0).contains(&fx) || !(0.0..=1.0).contains(&fy) {
+                    continue;
+                }
+                glyphs.push(CadConstraintGlyph {
+                    kind: relation.kind.token().to_string(),
+                    x: fx,
+                    y: fy,
+                    text: None,
+                });
+                continue;
+            }
             let mut lines = Vec::new();
             for id in &relation.entities {
                 let Some(entity) = drawing.entity(*id) else {

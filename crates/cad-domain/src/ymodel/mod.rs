@@ -432,7 +432,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// pre-88 reader refuses the unknown `kind` token and the unknown `fixed` row
 /// key (and the read gate refuses a lower-minor archive that carries one)
 /// instead of silently dropping the locked geometry.
-pub const FORMAT_MINOR: u32 = 88;
+///
+/// `89` adds the additive `pierce` constraint kind (one POINT on one
+/// LINE/CIRCLE/ARC) to `tables/constraints.json`. The tier is raised only when
+/// a constraint row carries the kind; every other constraint table keeps its
+/// lower minor. A pre-89 reader refuses the unknown `kind` token (and the read
+/// gate refuses a lower-minor archive that carries one) instead of silently
+/// dropping the point-on-curve relation.
+pub const FORMAT_MINOR: u32 = 89;
 
 /// Stable failure markers.
 ///

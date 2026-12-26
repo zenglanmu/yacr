@@ -59,6 +59,7 @@ test('the Geometric panel wires the real GEOMCONSTRAINT kinds and DELCONSTRAINT'
     'GEOMCONSTRAINT TANGENT',
     'GEOMCONSTRAINT MIDPOINT',
     'GEOMCONSTRAINT SYMMETRIC',
+    'GEOMCONSTRAINT PIERCE',
     'GEOMCONSTRAINT EQUAL',
     'DELCONSTRAINT',
   ]);
@@ -79,6 +80,7 @@ test('CONCENTRIC rides the shared GEOMCONSTRAINT admission', () => {
     'GEOMCONSTRAINT MIDPOINT', 'GEOMCONSTRAINT MID',
     'GEOMCONSTRAINT SYMMETRIC', 'GEOMCONSTRAINT SYM',
     'GEOMCONSTRAINT FIX', 'GEOMCONSTRAINT FIXED',
+    'GEOMCONSTRAINT PIERCE',
   ]) {
     const admission = admitCommandText(command, { status: DOC });
     assert.deepEqual(admission, { kind: 'admitted', command, reasonKey: null }, command);
@@ -154,8 +156,10 @@ test('every Parametric label, hint and refusal key exists in both catalogs', asy
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.ok(zh[key].length > 0 && en[key].length > 0, `${key} must be non-empty`);
   }
+  assert.match(zh['ribbon.parametric.geometric.hint'], /PIERCE/);
+  assert.match(en['ribbon.parametric.geometric.hint'], /PIERCE/);
   for (const key of [
-    'constraint.kind.concentric', 'ribbon.parametric.geometric.hint',
+    'constraint.kind.concentric', 'constraint.kind.pierce', 'ribbon.parametric.geometric.hint',
     'ribbon.parametric.smart_dimension', 'ribbon.parametric.smart_dimension.hint',
     'ribbon.parametric.dimensional.pending',
   ]) {

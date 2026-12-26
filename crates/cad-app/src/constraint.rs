@@ -3,8 +3,8 @@
 //!
 //! Relations cover `LINE`/`POINT` rows plus `CIRCLE`/`ARC` radii and centers
 //! (`CONCENTRIC`, `TANGENT`, `RADIUS`/`DIAMETER`, `MIDPOINT`, `SYMMETRIC`
-//! about a LINE axis, `FIX` locking the current geometry of one
-//! LINE/POINT/CIRCLE/ARC). Each command adds a relation to
+//! about a LINE axis, `PIERCE` driving one POINT onto a LINE/CIRCLE/ARC, `FIX`
+//! locking the current geometry of one LINE/POINT/CIRCLE/ARC). Each command adds a relation to
 //! [`SessionState::constraint_relations`] and re-solves **all** relations over
 //! the union of their entities, then writes every solved point/endpoint/center/
 //! radius in one transaction/revision/undo step. Re-solving the whole set is
@@ -30,6 +30,7 @@ mod apply_sketch_constraint_with_value;
 mod fix;
 mod midpoint_symmetric;
 mod nearest_endpoints;
+mod pierce;
 mod selection_lines;
 mod sketch_constraint;
 mod tangent;

@@ -1,4 +1,4 @@
-use crate::{solve, Constraint, SolveError, SolveOptions, SolveStatus};
+use crate::{solve, solve_with_radii, Constraint, SolveError, SolveOptions, SolveStatus};
 
 fn close(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-6, "{a} != {b}");
@@ -793,4 +793,181 @@ fn a_non_finite_fixed_point_target_is_refused() {
         .expect_err("a non-finite target is not a placement");
         assert_eq!(error, SolveError::InvalidCoordinate);
     }
+}
+
+#[test]
+fn a_point_on_line_projects_onto_the_infinite_line() {
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 0.0], [8.0, 3.0]],
+        &[Constraint::PointOnLine {
+            point: 2,
+            a: 0,
+            b: 1,
+        }],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    let a = solution.points[0];
+    let b = solution.points[1];
+    let p = solution.points[2];
+    let ux = b[0] - a[0];
+    let uy = b[1] - a[1];
+    let length = ux.hypot(uy);
+    let signed_distance = (ux * (p[1] - a[1]) - uy * (p[0] - a[0])) / length;
+    close(signed_distance, 0.0);
+    assert!(
+        (p[1] - 3.0).abs() > 1e-3,
+        "the point starts off the line and must move: {p:?}"
+    );
+}
+
+#[test]
+fn a_point_on_circle_converges_to_the_radius() {
+    // Without any pinned point the projection may split the correction between
+    // the point, the center and the radius; the invariant is |p - c| == r.
+    let split = solve_with_radii(
+        &[[10.0, 0.0], [0.0, 0.0]],
+        &[5.0],
+        &[Constraint::PointOnCircle {
+            point: 0,
+            center: 1,
+            radius: 0,
+        }],
+        SolveOptions::default(),
+    )
+    .expect("the model is well formed");
+    assert!(
+        matches!(
+            split.status,
+            SolveStatus::Solved | SolveStatus::UnderConstrained
+        ),
+        "{split:?}"
+    );
+    assert!(split.residual < 1e-6, "{split:?}");
+    close(
+        (split.points[0][0] - split.points[1][0]).hypot(split.points[0][1] - split.points[1][1]),
+        split.radii[0],
+    );
+
+    // With the center pinned the radius is the solver variable the correction
+    // moves: |p - c| - r is solved by either the point or the radius moving.
+    let pinned = solve_with_radii(
+        &[[10.0, 0.0], [0.0, 0.0]],
+        &[5.0],
+        &[
+            Constraint::FixedPoint {
+                point: 1,
+                x: 0.0,
+                y: 0.0,
+            },
+            Constraint::PointOnCircle {
+                point: 0,
+                center: 1,
+                radius: 0,
+            },
+        ],
+        SolveOptions::default(),
+    )
+    .expect("the model is well formed");
+    assert!(
+        matches!(
+            pinned.status,
+            SolveStatus::Solved | SolveStatus::UnderConstrained
+        ),
+        "{pinned:?}"
+    );
+    assert!(pinned.residual < 1e-6, "{pinned:?}");
+    close(
+        (pinned.points[0][0] - pinned.points[1][0])
+            .hypot(pinned.points[0][1] - pinned.points[1][1]),
+        pinned.radii[0],
+    );
+    assert!(
+        pinned.radii[0] > 0.0
+            && ((pinned.radii[0] - 5.0).abs() > 1e-3
+                || (pinned.points[0][0] - 10.0).abs() > 1e-3),
+        "the correction moves the radius and/or the point: {pinned:?}"
+    );
+}
+
+#[test]
+fn a_zero_radius_is_still_a_residual_not_an_error() {
+    let solution = solve_with_radii(
+        &[[3.0, 4.0], [0.0, 0.0]],
+        &[0.0],
+        &[
+            Constraint::FixedPoint {
+                point: 0,
+                x: 3.0,
+                y: 4.0,
+            },
+            Constraint::FixedPoint {
+                point: 1,
+                x: 0.0,
+                y: 0.0,
+            },
+            Constraint::PointOnCircle {
+                point: 0,
+                center: 1,
+                radius: 0,
+            },
+        ],
+        SolveOptions::default(),
+    )
+    .expect("a non-positive radius is a residual, not a solve error");
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    close(solution.radii[0], 5.0);
+}
+
+#[test]
+fn point_on_line_refuses_a_degenerate_line() {
+    let error = solve(
+        &[[3.0, 4.0], [3.0, 4.0], [5.0, 0.0]],
+        &[Constraint::PointOnLine {
+            point: 2,
+            a: 0,
+            b: 1,
+        }],
+        SolveOptions::default(),
+    )
+    .expect_err("a zero-length line has no direction");
+    assert_eq!(error, SolveError::Degenerate { a: 0, b: 1 });
+}
+
+#[test]
+fn a_pinned_point_off_the_line_conflicts_with_pierce() {
+    let solution = solve(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+        &[
+            Constraint::FixedPoint {
+                point: 0,
+                x: 0.0,
+                y: 0.0,
+            },
+            Constraint::FixedPoint {
+                point: 1,
+                x: 10.0,
+                y: 0.0,
+            },
+            Constraint::FixedPoint {
+                point: 2,
+                x: 5.0,
+                y: 5.0,
+            },
+            Constraint::PointOnLine {
+                point: 2,
+                a: 0,
+                b: 1,
+            },
+        ],
+        SolveOptions::default(),
+    )
+    .expect("the model is well formed");
+    assert!(
+        matches!(
+            solution.status,
+            SolveStatus::Conflict | SolveStatus::NotConverged
+        ),
+        "{solution:?}"
+    );
+    assert!(solution.residual > 1e-6, "{solution:?}");
 }

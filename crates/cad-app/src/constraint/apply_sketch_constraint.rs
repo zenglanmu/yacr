@@ -14,7 +14,8 @@ impl Application {
                 return Err(invalid(
                     "constraint.requires_kind",
                     "GEOMCONSTRAINT takes a typed HORIZONTAL/VERTICAL/COINCIDENT/PARALLEL/\
-                     PERPENDICULAR/EQUAL/LENGTH/CONCENTRIC/TANGENT/MIDPOINT/SYMMETRIC/FIX \
+                     PERPENDICULAR/EQUAL/LENGTH/CONCENTRIC/TANGENT/MIDPOINT/SYMMETRIC/FIX/\
+                     PIERCE \
                      argument",
                 ))
             }
@@ -45,6 +46,9 @@ impl Application {
         }
         if kind == SketchConstraint::Fix {
             return self.apply_fix_constraint(session, command);
+        }
+        if kind == SketchConstraint::Pierce {
+            return self.apply_pierce_constraint(session, command);
         }
         self.apply_sketch_constraint_with_value(session, command, kind, None, kind.token())
     }

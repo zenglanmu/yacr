@@ -61,6 +61,7 @@ mod header_settings;
 mod layer_settings_tier;
 mod mate_alignment_tier;
 mod page_setup_tier;
+mod pierce_constraint_tier;
 mod shard_snapshot;
 mod xref_tier;
 pub(crate) use has_bom_rollup::uses_p1_tag;

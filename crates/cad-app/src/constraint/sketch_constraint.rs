@@ -54,6 +54,9 @@ pub enum SketchConstraint {
     /// One LINE, POINT, CIRCLE or ARC locked at its current geometry. The
     /// target values live in [`ConstraintRelation::fixed`].
     Fix,
+    /// One POINT entity lies on one LINE/CIRCLE/ARC. The relation row is
+    /// normalized `[point, curve]` regardless of selection order.
+    Pierce,
 }
 impl SketchConstraint {
     pub fn token(self) -> &'static str {
@@ -82,6 +85,7 @@ impl SketchConstraint {
             Self::Midpoint => "MIDPOINT",
             Self::Symmetric => "SYMMETRIC",
             Self::Fix => "FIX",
+            Self::Pierce => "PIERCE",
         }
     }
 
@@ -94,6 +98,7 @@ impl SketchConstraint {
                 | Self::Equal
                 | Self::Angle
                 | Self::Tangent
+                | Self::Pierce
         )
     }
 }

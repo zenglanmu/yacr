@@ -18,13 +18,14 @@ test('GEOMCONSTRAINT admits the host relation vocabulary including CONCENTRIC, T
     'MIDPOINT', 'midpoint', 'MID', 'mid',
     'SYMMETRIC', 'symmetric', 'SYM', 'sym',
     'FIX', 'fix', 'FIXED', 'fixed',
+    'PIERCE', 'pierce', 'Pierce',
     'HORIZONTAL', 'h', 'VERTICAL', 'v', 'PARALLEL', 'par',
     'PERPENDICULAR', 'perp', 'EQUAL', 'eq', 'LENGTH', 'DIMENSION', 'dim',
   ]) {
     assert.equal(parseGeom?.(value), true, value);
   }
   for (const value of [
-    '', 'COLLINEAR', 'FIX 10', 'SMOOTH', 'TANGENT 2', 'CONCENTRIC 2', 'MIDPOINT 2',
+    '', 'COLLINEAR', 'FIX 10', 'PIERCE 2', 'SMOOTH', 'TANGENT 2', 'CONCENTRIC 2', 'MIDPOINT 2',
   ]) {
     assert.equal(parseGeom?.(value), false, value);
   }

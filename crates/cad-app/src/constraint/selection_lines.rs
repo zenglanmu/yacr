@@ -401,6 +401,55 @@ pub(crate) fn relation_constraints(
                     ));
                 }
             }
+            // PIERCE: one POINT and one LINE/CIRCLE/ARC. The persisted row is
+            // normalized point-first, but either order resolves to the same
+            // pair: a LINE uses the infinite line through its endpoints and a
+            // CIRCLE/ARC uses its supporting circle (the arc sweep is not
+            // clamped). A non-point/non-curve or unresolved pair is named
+            // rather than guessed.
+            SketchConstraint::Pierce => {
+                let point_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| point_entities.iter().any(|point| point.entity.id == *id));
+                let line_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| lines.iter().any(|line| line.entity.id == *id));
+                let radial_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| radials.iter().any(|radial| radial.entity.id == *id));
+                match (point_id, line_id, radial_id) {
+                    (Some(point_id), Some(line_id), None) => {
+                        let point = point_slots(point_id)?;
+                        let line = slots(line_id)?;
+                        constraints.push(Constraint::PointOnLine {
+                            point: point.point,
+                            a: line.start,
+                            b: line.end,
+                        });
+                    }
+                    (Some(point_id), None, Some(radial_id)) => {
+                        let point = point_slots(point_id)?;
+                        let radial = radial_slots(radial_id)?;
+                        constraints.push(Constraint::PointOnCircle {
+                            point: point.point,
+                            center: radial.center,
+                            radius: radial.radius,
+                        });
+                    }
+                    _ => {
+                        return Err(invalid(
+                            "constraint.pierce_entities",
+                            "PIERCE needs one POINT and one LINE, CIRCLE or ARC",
+                        ))
+                    }
+                }
+            }
             SketchConstraint::Parallel
             | SketchConstraint::Perpendicular
             | SketchConstraint::Equal => {

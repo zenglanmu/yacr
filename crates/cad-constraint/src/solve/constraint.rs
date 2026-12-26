@@ -103,6 +103,23 @@ pub enum Constraint {
     /// and one for a CIRCLE/ARC center plus the existing `Radius` primitive
     /// for the radius.
     FixedPoint { point: usize, x: f64, y: f64 },
+    /// The point `point` lies on the infinite line through `a` and `b`.
+    ///
+    /// With `u = (b - a) / |b - a|` (the same unit direction the other
+    /// direction constraints use), the single residual is
+    /// `cross(u, p - a)` — the signed distance of the point from the line,
+    /// positive on the left of `a -> b`. A zero-length line is
+    /// `SolveError::Degenerate`.
+    PointOnLine { point: usize, a: usize, b: usize },
+    /// The point `point` lies on the circle whose center is point `center`
+    /// and whose radius variable is `radius`.
+    ///
+    /// The single residual is `|p - c| - r`. `r` is a solver variable, so the
+    /// projection may move the point, the center and/or the radius; the
+    /// radius value is not validated here (a non-positive radius still
+    /// produces `|p - c| - r`, and the caller refuses an invalid final
+    /// radius when writing back).
+    PointOnCircle { point: usize, center: usize, radius: usize },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.
@@ -450,6 +467,24 @@ pub(crate) fn residuals(
                 let current = point(state, at)?;
                 rows.push(current[0] - x);
                 rows.push(current[1] - y);
+            }
+            Constraint::PointOnLine { point: at, a, b } => {
+                let normal = direction(state, a, b)?;
+                let origin = point(state, a)?;
+                let current = point(state, at)?;
+                rows.push(
+                    normal[0] * (current[1] - origin[1]) - normal[1] * (current[0] - origin[0]),
+                );
+            }
+            Constraint::PointOnCircle {
+                point: at,
+                center,
+                radius,
+            } => {
+                let current = point(state, at)?;
+                let hub = point(state, center)?;
+                let value = radius_value(radii, radius)?;
+                rows.push((current[0] - hub[0]).hypot(current[1] - hub[1]) - value);
             }
         }
     }

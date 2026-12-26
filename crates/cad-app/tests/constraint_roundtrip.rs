@@ -20,6 +20,8 @@ mod constraint_roundtrip_controller;
 mod constraint_roundtrip_fix;
 #[path = "constraint_roundtrip/constraint_roundtrip_more.rs"]
 mod constraint_roundtrip_more;
+#[path = "constraint_roundtrip/constraint_roundtrip_pierce.rs"]
+mod constraint_roundtrip_pierce;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
 mod constraint_roundtrip_tangent;
 pub(crate) use constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap::{
@@ -56,6 +58,14 @@ pub(crate) use constraint_roundtrip_more::{
     symmetric_conflict_leaves_geometry_and_relations_untouched,
     symmetric_keeps_the_point_order_and_is_idempotent_for_the_same_pair,
     symmetric_pairs_two_points_about_the_line_axis_and_persists,
+};
+pub(crate) use constraint_roundtrip_pierce::{
+    delconstraint_drops_pierce_and_frees_the_point,
+    fixed_off_line_point_conflicts_with_pierce_without_writing,
+    pierce_is_refused_in_viewer_mode_without_writing,
+    pierce_point_onto_arc_uses_the_supporting_circle_and_keeps_the_span,
+    pierce_point_onto_circle_moves_point_or_radius,
+    pierce_point_onto_line_solves_writes_back_and_persists, pierce_refuses_wrong_selections_by_name,
 };
 pub(crate) use constraint_roundtrip_tangent::{
     delconstraint_drops_a_tangent_relation_without_moving_geometry,

@@ -287,6 +287,18 @@ fn rows() -> Vec<ConstraintRow> {
             value: None,
             fixed: vec![2.5, 3.0, 2.0],
         },
+        ConstraintRow {
+            kind: ConstraintKind::Pierce,
+            entities: vec![6, 1],
+            value: None,
+            fixed: Vec::new(),
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Pierce,
+            entities: vec![7, 4],
+            value: None,
+            fixed: Vec::new(),
+        },
     ]
 }
 

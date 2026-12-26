@@ -11,7 +11,8 @@
 //! horizontal, vertical, parallel, perpendicular, equal length, driving
 //! distance/length, two-line angle, radius/diameter, axis/coordinate drives and
 //! line-circle/arc tangency, point-on-line midpoint and point-pair symmetry
-//! about a line. Splines and 3D mates are out of scope; the application layer
+//! about a line, point-on-line/point-on-circle piercing and fixed point
+//! placement. Splines and 3D mates are out of scope; the application layer
 //! refuses them by name rather than approximating.
 //!
 //! # Status
