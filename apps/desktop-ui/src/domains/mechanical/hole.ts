@@ -19,13 +19,14 @@
 // An optional `thread` appends ` THREAD <nominal>` after the CBORE/CSINK pair
 // (or as the only option) and requires a finite positive nominal larger than
 // the main hole diameter; an empty/absent value leaves the old line untouched.
-// When `thread` names an ISO metric coarse or fine standard (`M3`, `M4`, `M5`,
-// `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`, `M10x1.25`, `M12`, `M12x1.25`, `M16`,
-// `M16x1.5`, `M20`, `M20x1.5`, case-insensitive) the builder writes the
-// canonical name (`M` uppercase, `x` lowercase) and locally requires the main
-// hole diameter to be that standard's tap-drill diameter; the host repeats the
-// check and owns the `hole.thread_standard` refusal. `THREAD` only appends a
-// cosmetic construction circle on the host.
+// When `thread` names an ISO metric coarse or fine standard (`M3`, `M3x0.35`,
+// `M4`, `M4x0.5`, `M5`, `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`,
+// `M10x1.25`, `M12`, `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`,
+// `M20`, `M20x1.5`, case-insensitive) the builder writes the canonical name
+// (`M` uppercase, `x` lowercase) and locally requires the main hole diameter
+// to be that standard's tap-drill diameter; the host repeats the check and
+// owns the `hole.thread_standard` refusal. `THREAD` only appends a cosmetic
+// construction circle on the host.
 // Whether a document is open, whether a body (and for the point form, a sketch
 // point; for the face form, one planar face) is selected, whether the centre
 // is inside the body and the cross-value counterbore/countersink rules (wider
@@ -57,8 +58,11 @@ export interface MetricThread {
  */
 export const METRIC_THREADS: readonly MetricThread[] = [
   { name: 'M3', nominal: 3, tapDrill: 2.5 },
+  { name: 'M3x0.35', nominal: 3, tapDrill: 2.7 },
   { name: 'M4', nominal: 4, tapDrill: 3.3 },
+  { name: 'M4x0.5', nominal: 4, tapDrill: 3.5 },
   { name: 'M5', nominal: 5, tapDrill: 4.2 },
+  { name: 'M5x0.5', nominal: 5, tapDrill: 4.5 },
   { name: 'M6', nominal: 6, tapDrill: 5 },
   { name: 'M6x0.75', nominal: 6, tapDrill: 5.2 },
   { name: 'M8', nominal: 8, tapDrill: 6.8 },
@@ -67,8 +71,10 @@ export const METRIC_THREADS: readonly MetricThread[] = [
   { name: 'M10x1.25', nominal: 10, tapDrill: 8.8 },
   { name: 'M12', nominal: 12, tapDrill: 10.2 },
   { name: 'M12x1.25', nominal: 12, tapDrill: 10.8 },
+  { name: 'M14x1.5', nominal: 14, tapDrill: 12.5 },
   { name: 'M16', nominal: 16, tapDrill: 14 },
   { name: 'M16x1.5', nominal: 16, tapDrill: 14.5 },
+  { name: 'M18x1.5', nominal: 18, tapDrill: 16.5 },
   { name: 'M20', nominal: 20, tapDrill: 17.5 },
   { name: 'M20x1.5', nominal: 20, tapDrill: 18.5 },
 ];

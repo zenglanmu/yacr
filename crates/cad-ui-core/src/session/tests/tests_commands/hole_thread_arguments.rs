@@ -389,8 +389,8 @@ fn hole_thread_refuses_unknown_standard_names_as_hole_thread() {
     let error = parse_hole_argument("1 2 5 12 THREAD M7").expect_err("M7");
     assert!(
         error.contains(
-            "M3, M4, M5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M16, \
-             M16x1.5, M20 or M20x1.5"
+            "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
+             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5"
         ),
         "{error}"
     );

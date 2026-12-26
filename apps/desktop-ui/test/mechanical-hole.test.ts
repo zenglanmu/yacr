@@ -189,8 +189,11 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
     METRIC_THREADS.map(thread => [thread.name, thread.nominal, thread.tapDrill]),
     [
       ['M3', 3, 2.5],
+      ['M3x0.35', 3, 2.7],
       ['M4', 4, 3.3],
+      ['M4x0.5', 4, 3.5],
       ['M5', 5, 4.2],
+      ['M5x0.5', 5, 4.5],
       ['M6', 6, 5],
       ['M6x0.75', 6, 5.2],
       ['M8', 8, 6.8],
@@ -199,8 +202,10 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
       ['M10x1.25', 10, 8.8],
       ['M12', 12, 10.2],
       ['M12x1.25', 12, 10.8],
+      ['M14x1.5', 14, 12.5],
       ['M16', 16, 14],
       ['M16x1.5', 16, 14.5],
+      ['M18x1.5', 18, 16.5],
       ['M20', 20, 17.5],
       ['M20x1.5', 20, 18.5],
     ],
@@ -212,6 +217,11 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
   assert.equal(metricThread('M8X1')?.name, 'M8x1', 'an uppercase X separator becomes lowercase x');
   assert.equal(metricThread(' m10x1.25 ')?.tapDrill, 8.8);
   assert.equal(metricThread('M20x1.5')?.nominal, 20);
+  assert.equal(metricThread('m3x0.35')?.name, 'M3x0.35', 'a lowercase new fine designation is canonicalised');
+  assert.equal(metricThread('M4X0.5')?.name, 'M4x0.5', 'the uppercase X separator on a new fine name becomes lowercase x');
+  assert.equal(metricThread(' M5x0.5 ')?.tapDrill, 4.5);
+  assert.equal(metricThread('M14x1.5')?.nominal, 14);
+  assert.equal(metricThread('m18x1.5')?.tapDrill, 16.5);
   assert.equal(metricThread('M8x1.5'), null, 'an unlisted fine pitch is not a table entry');
   assert.equal(metricThread('M7x1'), null, 'an unknown fine designation is not a table entry');
   assert.equal(metricThread('M8x'), null, 'a missing pitch is not a table entry');
@@ -255,6 +265,33 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
     holeCommand(0, 0, 6.8, 5, false, null, null, false, false, 'M8x1'),
     null,
     'a fine standard requires its own tap-drill diameter, not the coarse one',
+  );
+  assert.equal(
+    holeCommand(0, 0, 2.7, 5, false, null, null, false, false, 'm3x0.35'),
+    'HOLE 0 0 2.7 5 THREAD M3x0.35',
+    'the small new fine standard is canonicalised and written',
+  );
+  assert.equal(
+    holeCommand(0, 0, 3.5, 6, false, null, null, false, false, 'M4X0.5'),
+    'HOLE 0 0 3.5 6 THREAD M4x0.5',
+    'the uppercase X separator on a new fine name is canonicalised and written',
+  );
+  assert.equal(
+    holeCommand(0, 0, 4.5, 6, false, null, null, false, false, 'M5x0.5'),
+    'HOLE 0 0 4.5 6 THREAD M5x0.5',
+  );
+  assert.equal(
+    holeCommand(0, 0, 12.5, 6, false, null, null, false, false, 'M14x1.5'),
+    'HOLE 0 0 12.5 6 THREAD M14x1.5',
+  );
+  assert.equal(
+    holeCommand(0, 0, 16.5, 6, false, null, null, false, false, 'M18x1.5'),
+    'HOLE 0 0 16.5 6 THREAD M18x1.5',
+  );
+  assert.equal(
+    holeCommand(0, 0, 3.3, 5, false, null, null, false, false, 'M3x0.35'),
+    null,
+    'a new fine standard requires its own tap-drill diameter',
   );
   assert.equal(
     holeCommand(0, 0, 8, 5, false, null, null, false, false, 'M8x1.5'),
@@ -457,6 +494,11 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE 10.8 THROUGH CSINK 14 90 THREAD M12x1.25',
     'FACE 14.5 THROUGH THREAD M16x1.5',
     '1 2 18.5 5 THREAD M20x1.5',
+    '1 2 2.7 5 THREAD M3x0.35',
+    '0 0 3.5 through thread m4x0.5',
+    '1 2 4.5 5 CBORE 8 2 THREAD M5X0.5',
+    'POINT 12.5 6 THREAD M14x1.5',
+    'FACE 16.5 THROUGH CSINK 20 90 THREAD m18x1.5',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -724,6 +766,26 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
   assert.match(zh['hole.hint'], /M8x1/, 'the Chinese hint lists the fine threads');
   assert.match(en['hole.hint'], /M20x1\.5/, 'the English hint ends with the largest fine thread');
   assert.match(zh['hole.hint'], /M20x1\.5/, 'the Chinese hint ends with the largest fine thread');
+  assert.match(en['hole.hint'], /M3x0\.35/, 'the English hint lists the new small fine thread');
+  assert.match(zh['hole.hint'], /M3x0\.35/, 'the Chinese hint lists the new small fine thread');
+  assert.match(en['hole.hint'], /M14x1\.5/, 'the English hint lists the new M14 fine thread');
+  assert.match(zh['hole.hint'], /M14x1\.5/, 'the Chinese hint lists the new M14 fine thread');
+  assert.match(en['hole.hint'], /M18x1\.5/, 'the English hint lists the new M18 fine thread');
+  assert.match(zh['hole.hint'], /M18x1\.5/, 'the Chinese hint lists the new M18 fine thread');
+  assert.ok(
+    en['hole.hint'].includes(
+      'M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, '
+      + 'M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5',
+    ),
+    'the English hint lists all 20 standards in table order',
+  );
+  assert.ok(
+    zh['hole.hint'].includes(
+      'M3、M3x0.35、M4、M4x0.5、M5、M5x0.5、M6、M6x0.75、M8、M8x1、M10、M10x1.25、'
+      + 'M12、M12x1.25、M14x1.5、M16、M16x1.5、M18x1.5、M20、M20x1.5',
+    ),
+    'the Chinese hint lists all 20 standards in table order',
+  );
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });
 

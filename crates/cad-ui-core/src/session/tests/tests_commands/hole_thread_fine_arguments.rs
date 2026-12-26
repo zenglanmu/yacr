@@ -1,5 +1,7 @@
-//! Typed-argument contracts for the six standard metric fine `HOLE ... THREAD`
-//! designations (all three forms, case-insensitive canonicalisation).
+//! Typed-argument contracts for the standard metric fine `HOLE ... THREAD`
+//! designations (`M6x0.75`..`M20x1.5` plus the r134 `M3x0.35`, `M4x0.5`,
+//! `M5x0.5`, `M14x1.5`, `M18x1.5`; all three forms, case-insensitive
+//! canonicalisation).
 
 use super::super::super::*;
 use cad_app::{HoleCounterbore, HoleInput};
@@ -122,12 +124,52 @@ fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
     let error = parse_hole_argument("1 2 7 12 THREAD M8x1.5").expect_err("M8x1.5");
     assert!(
         error.contains(
-            "M3, M4, M5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M16, \
-             M16x1.5, M20 or M20x1.5"
+            "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
+             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5"
         ),
         "{error}"
     );
     assert!(error.contains("got M8x1.5"), "{error}");
+}
+
+#[test]
+fn hole_thread_extra_fine_parses_all_five_designations_on_all_three_forms() {
+    for (name, nominal) in [
+        ("M3x0.35", 3.0),
+        ("M4x0.5", 4.0),
+        ("M5x0.5", 5.0),
+        ("M14x1.5", 14.0),
+        ("M18x1.5", 18.0),
+    ] {
+        let lowercase = name.to_lowercase();
+        let uppercase_x = name.replace('x', "X");
+        for token in [name, lowercase.as_str(), uppercase_x.as_str()] {
+            let explicit = parse_hole_argument(&format!("1 2 4 12 THREAD {token}"))
+                .unwrap_or_else(|error| panic!("{token}: {error}"));
+            assert_eq!(explicit.thread_standard.as_deref(), Some(name), "{token}");
+            assert_eq!(explicit.thread_nominal, Some(nominal), "{token}");
+            assert_eq!(
+                explicit.counterbore, None,
+                "{token}: the explicit form keeps no counterbore"
+            );
+            assert!(!explicit.center_from_point && !explicit.center_from_face, "{token}");
+
+            let point = parse_hole_argument(&format!("POINT 4 12 THREAD {token}"))
+                .unwrap_or_else(|error| panic!("POINT {token}: {error}"));
+            assert_eq!(point.thread_standard.as_deref(), Some(name), "{token}");
+            assert_eq!(point.thread_nominal, Some(nominal), "{token}");
+            assert!(point.center_from_point, "{token}: point form");
+            assert!(!point.center_from_face, "{token}: point form");
+
+            let face = parse_hole_argument(&format!("FACE 4 THROUGH THREAD {token}"))
+                .unwrap_or_else(|error| panic!("FACE {token}: {error}"));
+            assert_eq!(face.thread_standard.as_deref(), Some(name), "{token}");
+            assert_eq!(face.thread_nominal, Some(nominal), "{token}");
+            assert!(face.center_from_face, "{token}: face form");
+            assert!(!face.center_from_point, "{token}: face form");
+            assert_eq!(face.depth, None, "{token}: THROUGH stays through");
+        }
+    }
 }
 
 #[test]

@@ -13,9 +13,10 @@
 //! schema or `FORMAT_MINOR` change is needed.
 //!
 //! Validation runs before selection or any kernel work. When `thread_standard`
-//! names a standard metric coarse or fine thread (`M3`, `M4`, `M5`, `M6`,
-//! `M6x0.75`, `M8`, `M8x1`, `M10`, `M10x1.25`, `M12`, `M12x1.25`, `M16`,
-//! `M16x1.5`, `M20` or `M20x1.5`), the name is resolved against [`METRIC_THREADS`]
+//! names a standard metric coarse or fine thread (`M3`, `M3x0.35`, `M4`,
+//! `M4x0.5`, `M5`, `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`,
+//! `M10x1.25`, `M12`, `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`,
+//! `M20` or `M20x1.5`), the name is resolved against [`METRIC_THREADS`]
 //! (unknown or damaged strings are `hole.thread`) and the main hole `diameter`
 //! must equal that standard's tap-drill diameter within `1e-6`
 //! (`hole.thread_standard`). Only then does the existing nominal validation
@@ -61,12 +62,18 @@ pub(super) struct MetricThread {
 /// the grammar resolves only the nominal). The bare `M<d>` entries are the
 /// coarse threads, the `M<d>x<pitch>` entries the common fine threads; each
 /// `tap_drill` is the common metric tap-drill diameter for that designation.
-pub(super) const METRIC_THREADS: [MetricThread; 15] = [
+pub(super) const METRIC_THREADS: [MetricThread; 20] = [
     MetricThread {
         name: "M3",
         nominal: 3.0,
         pitch: 0.5,
         tap_drill: 2.5,
+    },
+    MetricThread {
+        name: "M3x0.35",
+        nominal: 3.0,
+        pitch: 0.35,
+        tap_drill: 2.7,
     },
     MetricThread {
         name: "M4",
@@ -75,10 +82,22 @@ pub(super) const METRIC_THREADS: [MetricThread; 15] = [
         tap_drill: 3.3,
     },
     MetricThread {
+        name: "M4x0.5",
+        nominal: 4.0,
+        pitch: 0.5,
+        tap_drill: 3.5,
+    },
+    MetricThread {
         name: "M5",
         nominal: 5.0,
         pitch: 0.8,
         tap_drill: 4.2,
+    },
+    MetricThread {
+        name: "M5x0.5",
+        nominal: 5.0,
+        pitch: 0.5,
+        tap_drill: 4.5,
     },
     MetricThread {
         name: "M6",
@@ -129,6 +148,12 @@ pub(super) const METRIC_THREADS: [MetricThread; 15] = [
         tap_drill: 10.8,
     },
     MetricThread {
+        name: "M14x1.5",
+        nominal: 14.0,
+        pitch: 1.5,
+        tap_drill: 12.5,
+    },
+    MetricThread {
         name: "M16",
         nominal: 16.0,
         pitch: 2.0,
@@ -139,6 +164,12 @@ pub(super) const METRIC_THREADS: [MetricThread; 15] = [
         nominal: 16.0,
         pitch: 1.5,
         tap_drill: 14.5,
+    },
+    MetricThread {
+        name: "M18x1.5",
+        nominal: 18.0,
+        pitch: 1.5,
+        tap_drill: 16.5,
     },
     MetricThread {
         name: "M20",
@@ -187,8 +218,9 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
             invalid(
                 "hole.thread",
                 format!(
-                    "unknown standard metric thread `{name}`; expected M3, M4, M5, M6, M6x0.75, \
-                     M8, M8x1, M10, M10x1.25, M12, M12x1.25, M16, M16x1.5, M20 or M20x1.5"
+                    "unknown standard metric thread `{name}`; expected M3, M3x0.35, M4, M4x0.5, \
+                     M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M14x1.5, \
+                     M16, M16x1.5, M18x1.5, M20 or M20x1.5"
                 ),
             )
         })?;

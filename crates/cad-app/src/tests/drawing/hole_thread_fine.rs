@@ -1,5 +1,5 @@
-//! `HOLE ... THREAD M6x0.75|M8x1|M10x1.25|M12x1.25|M16x1.5|M20x1.5` standard
-//! metric fine thread contracts.
+//! `HOLE ... THREAD M3x0.35|M4x0.5|M5x0.5|M6x0.75|M8x1|M10x1.25|M12x1.25|
+//! M14x1.5|M16x1.5|M18x1.5|M20x1.5` standard metric fine thread contracts.
 //!
 //! The host resolves the fine designation against the same `METRIC_THREADS`
 //! table in `app_hole/thread.rs` as the coarse names, requires the main hole
@@ -287,4 +287,92 @@ fn hole_fine_thread_leaves_the_numeric_and_coarse_paths_unchanged() {
         assert!(calls.lock().unwrap().is_empty(), "{name}: no kernel call");
         assert!(thread_circles(&app).is_empty(), "{name}: no circle");
     }
+}
+
+#[test]
+fn hole_extra_fine_thread_accepts_all_five_new_standards_at_their_tap_drill() {
+    for (name, nominal, tap_drill) in [
+        ("M3x0.35", 3.0, 2.7),
+        ("M4x0.5", 4.0, 3.5),
+        ("M5x0.5", 5.0, 4.5),
+        ("M14x1.5", 14.0, 12.5),
+        ("M18x1.5", 18.0, 16.5),
+    ] {
+        let (mut app, mut session, calls) = hole_fixture();
+        select(&mut session, vec![ref_of(BODY)]);
+        let before_revision = revision(&app);
+        let outcome = run_hole(&mut app, &mut session, fine_hole(tap_drill, nominal, name))
+            .unwrap_or_else(|error| panic!("{name} at tap drill {tap_drill}: {error:?}"));
+        assert_eq!(
+            revision(&app).0,
+            before_revision.0 + 1,
+            "{name}: one revision"
+        );
+        assert_eq!(stored_shell_id(&app), 7, "{name}: the cut result is stored");
+        assert!(!calls.lock().unwrap().is_empty(), "{name}: kernel calls");
+        let circle_id = expect_thread_circle(&app, [0.5, 0.5, 1.0], nominal / 2.0);
+        assert_eq!(
+            outcome.objects,
+            vec![ObjectId(BODY), ObjectId(circle_id.0)],
+            "{name}: the outcome carries the replaced body and the circle"
+        );
+        let thread = outcome
+            .diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic.code == "hole.thread")
+            .unwrap_or_else(|| panic!("{name}: a hole.thread diagnostic"));
+        assert_eq!(thread.object, Some(ObjectId(circle_id.0)), "{name}");
+        assert_eq!(
+            thread.message,
+            format!("cosmetic thread Ø{nominal} (construction circle) at the hole top"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn hole_extra_fine_thread_refuses_the_wrong_tap_drill_with_zero_writes() {
+    for (diameter, name, nominal) in [
+        ("2.5", "M3x0.35", 3.0),
+        ("3.3", "M4x0.5", 4.0),
+        ("4.2", "M5x0.5", 5.0),
+        ("14", "M14x1.5", 14.0),
+        ("17.5", "M18x1.5", 18.0),
+    ] {
+        let (mut app, mut session, calls) = hole_fixture();
+        select(&mut session, vec![ref_of(BODY)]);
+        let before_revision = revision(&app);
+        let before_entities = entity_count(&app);
+        let error = run_hole(
+            &mut app,
+            &mut session,
+            fine_hole(diameter.parse().unwrap(), nominal, name),
+        )
+        .expect_err("a wrong tap-drill diameter");
+        let text = refusal_text(error);
+        assert!(
+            text.starts_with("hole.thread_standard"),
+            "{name} d={diameter}: {text}"
+        );
+        assert_eq!(revision(&app), before_revision, "{name}: no revision");
+        assert_eq!(
+            entity_count(&app),
+            before_entities,
+            "{name}: no entity written"
+        );
+        assert!(!app.can_undo(&DocumentId(1)), "{name}: no undo");
+        assert!(calls.lock().unwrap().is_empty(), "{name}: no kernel call");
+        assert!(thread_circles(&app).is_empty(), "{name}: no circle");
+    }
+
+    let (mut app, mut session, calls) = hole_fixture();
+    select(&mut session, vec![ref_of(BODY)]);
+    let error = run_hole(&mut app, &mut session, fine_hole(2.5, 3.0, "M3x0.35"))
+        .expect_err("M3x0.35 at diameter 2.5");
+    assert_eq!(
+        refusal_text(error),
+        "hole.thread_standard: M3x0.35 needs the 2.70 tap-drill hole diameter, got 2.50"
+    );
+    assert!(calls.lock().unwrap().is_empty());
+    assert!(thread_circles(&app).is_empty());
 }
