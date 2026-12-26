@@ -266,6 +266,38 @@ fn hole_point_refuses_a_point_outside_the_body_bounds_before_the_kernel() {
     assert!(calls.lock().unwrap().is_empty());
 }
 
+/// A fixture that carries one sheet layout so a paper-space POINT row is a
+/// valid database entity (the shared fixture has no layout table).
+fn paper_point_app() -> (Application, SessionState) {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(cad_db::Layout {
+            id: cad_domain::LayoutId(0),
+            name: "Sheet1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
+    builder.insert_entity(exact_target(BODY)).unwrap();
+    builder
+        .insert_entity(point_entity(
+            POINT_ID,
+            SpaceId::Paper(cad_domain::LayoutId(0)),
+            0.75,
+            0.25,
+            0.0,
+        ))
+        .unwrap();
+    let (app, session, _) = crate::tests::inquiry::app_from_builder(builder);
+    (app, session)
+}
+
 #[test]
 fn hole_point_refuses_a_selection_that_is_not_exactly_one_body_and_one_point() {
     let outside = point_entity(POINT_OTHER, SpaceId::Model, 0.5, 0.5, 0.0);
@@ -361,20 +393,6 @@ fn hole_point_refuses_a_selection_that_is_not_exactly_one_body_and_one_point() {
             ],
         ),
         (
-            "a paper-space point",
-            vec![
-                exact_target(BODY),
-                point_entity(
-                    POINT_ID,
-                    SpaceId::Paper(cad_domain::LayoutId(0)),
-                    0.75,
-                    0.25,
-                    0.0,
-                ),
-            ],
-            vec![ref_of(BODY), ref_of(POINT_ID)],
-        ),
-        (
             "a foreign-document body ref",
             vec![
                 exact_target(BODY),
@@ -394,15 +412,27 @@ fn hole_point_refuses_a_selection_that_is_not_exactly_one_body_and_one_point() {
         select(&mut session, refs);
         let before = revision(&app);
         let error = run_hole(&mut app, &mut session, point_hole(0.0, 0.0)).expect_err(label);
+        let text = refusal_text(error);
         assert!(
-            refusal_text(error).starts_with("hole.point_selection"),
-            "{label}: {}",
-            refusal_text(error)
+            text.starts_with("hole.point_selection"),
+            "{label}: {text}"
         );
         assert_eq!(revision(&app), before, "{label}: no revision");
         assert!(!app.can_undo(&DocumentId(1)), "{label}: no undo");
         assert!(calls.lock().unwrap().is_empty(), "{label}: no kernel call");
     }
+
+    // A paper-space point is not a model sketch point; the fixture carries a
+    // real sheet layout so the row itself is valid.
+    let (mut app, mut session) = paper_point_app();
+    select(&mut session, vec![ref_of(BODY), ref_of(POINT_ID)]);
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, point_hole(0.0, 0.0))
+        .expect_err("a paper-space point");
+    let text = refusal_text(error);
+    assert!(text.starts_with("hole.point_selection"), "{text}");
+    assert_eq!(revision(&app), before, "paper point: no revision");
+    assert!(!app.can_undo(&DocumentId(1)), "paper point: no undo");
 }
 
 #[test]
