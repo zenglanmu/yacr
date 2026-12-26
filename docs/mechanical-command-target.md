@@ -47,6 +47,7 @@ A new command counts only when all of these are true:
 | 11 (2026-12-26) | `CONSTRUCTION` (sketch construction geometry; `.ymodel` minor 81 `render_attributes.construction`), `HOLE ... [CBORE <d> <depth>]` counterbore, `SECTIONVIEW`/`DETAILVIEW` parent-view cut line/arrows/detail circle markers | 1 | 3 | `crates/cad-app/src/tests/construction.rs`, `crates/cad-app/src/tests/drawing/section.rs`, `crates/cad-app/src/tests/drawing/detail.rs`, `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-store-zip/tests/construction_minor.rs`, `crates/cad-representation/src/tests/construction.rs`, `mechanical-construction.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r100-construction.md` |
 | 12 (2026-12-26) | `-PARAMETERS CONFIGDESC` configuration description (`.ymodel` minor 82), `HOLE ... [CSINK <diameter> <angle>]` countersink, `INSERTCOMPONENT ... [SCALE <factor>]`, CommandManager custom tabs (New Tab/Rename/Delete/catalog command add) | 0 | 4 | `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-app/tests/assembly_roundtrip/assembly_roundtrip_insert_component.rs`, `crates/cad-store-zip/tests/config_description_minor.rs`, `crates/cad-db/src/snapshot/configurations/tests.rs`, `mechanical-configuration-description.test.ts`, `custom-tabs.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r101-configdesc.md` |
 | 13 (2026-12-26) | `MATE SYMMETRIC` (two planar faces about a third planar face; `.ymodel` minor 83), construction geometry as SWEEP path/guide, `DRAWNOTE ... [LEADER <tx> <ty>]` note leader, DisplayManager Lights page | 0 | 4 | `crates/cad-app/tests/assembly_symmetric_mate.rs`, `crates/cad-app/src/tests/construction.rs`, `crates/cad-app/src/tests/drawing/note.rs`, `crates/cad-store-zip/tests/mate_symmetric_minor.rs`, `assembly-mates-panel.test.ts`, `mechanical-selection-quick-mates.test.ts`, `drawing-note.test.ts`, `mechanical-display-lights.test.ts`, `docs/validation-mechanical-ui-r102-symmetric.md` |
+| 14 (2026-12-26) | Revision `DATE`/`APPROVED` columns (`.ymodel` minor 84), `HOLE POINT` sketch-point centre, Customize add-to-built-in-tab, Weldment tray panel | 0 | 4 | `crates/cad-app/tests/drawing_revisions.rs`, `crates/cad-app/src/tests/drawing/hole_point.rs`, `crates/cad-store-zip/tests/revision_details_minor.rs`, `apps/desktop-ui/test/drawing-revisions.test.ts`, `builtin-tab-additions.test.ts`, `mechanical-weldment-panel.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r103-revisioncols.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -82,7 +83,11 @@ insert-component uniform scale, custom CommandManager tabs; capability count
 38 → 42 / 100); `.ymodel` minor **82**. Tranche 13 (2026-12-26, round 102) adds no new command ID (new-ID count stays
 27 / 100) and four capabilities (symmetric mate, construction geometry as SWEEP
 path/guide, note leader, DisplayManager Lights page; capability count 42 →
-46 / 100); `.ymodel` minor **83**. Round 98 also added the Insert Component
+46 / 100); `.ymodel` minor **83**. Tranche 14 (2026-12-26, round 103) adds no new command ID (new-ID count stays
+27 / 100) and four capabilities (revision date/approver columns, hole at a
+selected sketch point, add-command-to-built-in-tab customization, weldment tray
+panel; capability count 46 → 50 / 100); `.ymodel` minor **84**. Round 98 also
+added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
 Round 97 also added the DisplayManager
