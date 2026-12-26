@@ -75,7 +75,7 @@ import {
 } from './ribbon-float-drag.ts';
 import { CommandManagerCustomizeDialog } from './CommandManagerCustomizeDialog.tsx';
 import { COMMAND_CATALOG } from '../../commands/catalog.ts';
-import { customTabRibbonTabs } from './custom-tabs.ts';
+import { builtInAdditionsTotal, customTabRibbonTabs, withBuiltInAdditions } from './custom-tabs.ts';
 import {
   customTabsSnapshot,
   resetCustomTabs,
@@ -184,15 +184,23 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
   // survives outside the handle's lifetime.
   const rootRef = useRef<HTMLDivElement | null>(null);
   const floatDrag = useRef<RibbonFloatDrag | null>(null);
-  // Custom tabs are appended to the **right** of the registered tabs (the
-  // official insertion order) only for the ordinary below-placed mechanical
+  // Built-in tabs first receive their appended-command panels, then custom tabs
+  // are appended to the **right** of the registered tabs (the official
+  // insertion order) only for the ordinary below-placed mechanical
   // CommandManager; other profiles and the Simplified Interface never include
-  // them. The real tabs in the saved session order follow: every
-  // rendered/cycled/menu tab list below derives from this one sequence.
+  // custom tabs or additions. Built-in tab ids stay unchanged, so the saved
+  // order, hidden set, cycling and floating store keep addressing them. The
+  // real tabs in the saved session order follow: every rendered/cycled/menu tab
+  // list below derives from this one sequence.
   const customTabStrip = below && showCustomTabs;
   const allTabs = useMemo(
-    () => (customTabStrip ? [...tabs, ...customTabRibbonTabs(customTabs.tabs, COMMAND_CATALOG)] : tabs),
-    [tabs, customTabStrip, customTabs.tabs],
+    () => (customTabStrip
+      ? [
+        ...withBuiltInAdditions(tabs, customTabs.additions, COMMAND_CATALOG),
+        ...customTabRibbonTabs(customTabs.tabs, COMMAND_CATALOG),
+      ]
+      : tabs),
+    [tabs, customTabStrip, customTabs.tabs, customTabs.additions],
   );
   const realTabs = useMemo(() => orderedRibbonTabs(allTabs, tabOrder), [allTabs, tabOrder]);
   // Hidden tabs leave the strip but stay in the Tabs menu. A layout/plugin
@@ -494,7 +502,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
               { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
               { id: 'ribbon-customize', items: [ribbonCustomizeItem()] },
-              { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)] },
+              {
+                id: 'ribbon-tab-reset',
+                items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0)],
+              },
             ], floating, ribbonFloat.locked),
           }}
           anchor={tabMenu}

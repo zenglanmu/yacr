@@ -170,7 +170,7 @@ test('the dialog edits large buttons, enable and reset through the real store he
     'enable checkbox calls setCommandManagerEnabled with the checked value',
   );
   assert.ok(
-    source.includes('const resetRow = ribbonResetItem(snapshot, customTabs.tabs.length > 0);'),
+    source.includes('customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0,'),
     'reset uses the shared reset model and also enables while custom tabs exist',
   );
   assert.ok(source.includes('disabled={!resetRow.enabled}'), 'reset is disabled at session defaults');

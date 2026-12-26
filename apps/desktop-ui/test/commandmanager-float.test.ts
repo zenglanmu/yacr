@@ -372,7 +372,7 @@ test('the band reads the float store, adds the root class and toggles from the m
   }
   assert.ok(menu.includes("{ id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] }"), 'the enable row is preserved');
   assert.ok(menu.includes("{ id: 'ribbon-customize', items: [ribbonCustomizeItem()] },"), 'the customize row is preserved');
-  assert.ok(menu.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)] },"), 'the reset row is preserved');
+  assert.ok(menu.includes('items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0)]'), 'the reset row is preserved');
 
   const run = between(source, 'onRun={item => {', 'onDismiss=');
   const branch = between(run, 'if (item.id === RIBBON_FLOAT_ITEM_ID) {', 'return;');

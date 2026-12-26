@@ -311,6 +311,7 @@ test('setCustomTabs publishes an immutable snapshot and writes the one versioned
   assert.deepEqual(persisted, {
     version: CUSTOM_TABS_STORAGE_VERSION,
     tabs: [{ id: 'custom-1', name: 'Tools', commands: ['LINE'] }],
+    additions: {},
   });
 
   storage.calls.length = 0;
@@ -513,9 +514,14 @@ test('the mechanical band subscribes to the store and appends custom tabs on the
   assert.ok(source.includes('readonly showCustomTabs?: boolean;'));
   assert.ok(source.includes('showCustomTabs = false'));
   assert.ok(source.includes('const customTabStrip = below && showCustomTabs;'));
+  assert.ok(source.includes('...withBuiltInAdditions(tabs, customTabs.additions, COMMAND_CATALOG),'),
+    'built-in tabs receive their appended-command panels before custom tabs');
+  assert.ok(source.includes('...customTabRibbonTabs(customTabs.tabs, COMMAND_CATALOG),'),
+    'custom tabs are appended to the right of the registered tabs');
   assert.ok(
-    source.includes('[...tabs, ...customTabRibbonTabs(customTabs.tabs, COMMAND_CATALOG)]'),
-    'custom tabs are appended to the right of the registered tabs',
+    source.indexOf('withBuiltInAdditions(tabs, customTabs.additions, COMMAND_CATALOG)') <
+      source.indexOf('customTabRibbonTabs(customTabs.tabs, COMMAND_CATALOG)'),
+    'built-in tabs (with additions) come first, custom tabs to the right',
   );
   assert.ok(source.includes('const realTabs = useMemo(() => orderedRibbonTabs(allTabs, tabOrder), [allTabs, tabOrder]);'));
   assert.ok(source.includes('orderedRibbonTabs(allTabs, tabOrder)'));
@@ -524,8 +530,10 @@ test('the mechanical band subscribes to the store and appends custom tabs on the
   assert.ok(source.includes('nextRibbonTabId(visibleTabs, currentId, direction)'));
   assert.ok(source.includes('{visibleTabs.map(entry => ('));
   assert.ok(source.includes('resetCustomTabs();'), 'the reset row also clears custom tabs');
-  assert.ok(source.includes('ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)'),
-    'the reset row enables while custom tabs exist');
+  assert.ok(
+    source.includes('ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0)'),
+    'the reset row enables while custom tabs or built-in additions exist',
+  );
   assert.equal(source.includes('MECHANICAL_RIBBON_TABS'), false, 'the band never hardcodes the static tab list');
   for (const token of ['localStorage', 'sessionStorage', 'indexedDB', 'invoke(', 'queueCadCommand', 'cad_command', 'fetch(', '@tauri-apps']) {
     assert.equal(source.includes(token), false, `band must not add ${token}`);
@@ -558,8 +566,8 @@ test('the dialog creates, renames, deletes and fills custom tabs through the rea
   assert.ok(source.includes('data-custom-tab-id={tab.id}'));
   assert.ok(source.includes("t('ribbon.customize_custom_tabs_boundary')"));
 
-  assert.ok(source.includes('draggable={addable}'));
-  assert.ok(source.includes('onDragStart={event => startCommandDrag(event, entry, addable)}'));
+  assert.ok(source.includes('draggable={canAdd}'));
+  assert.ok(source.includes('onDragStart={event => startCommandDrag(event, entry, canAdd)}'));
   assert.ok(source.includes('event.dataTransfer.setData(CUSTOM_TAB_DRAG_MIME, token)'));
   assert.ok(source.includes('onDragOver={dragOverCustomTab}'));
   assert.ok(source.includes('onDrop={event => dropCommandOnCustomTab(event, tab.id)}'));
@@ -568,14 +576,17 @@ test('the dialog creates, renames, deletes and fills custom tabs through the rea
   assert.ok(source.includes('onClick={() => addBrowserEntryToTargetTab(entry)}'));
   assert.ok(source.includes('addCommandToCustomTab(customTabs, tabId, token)'));
   assert.ok(source.includes("t('ribbon.customize_target_tab')"));
-  assert.ok(source.includes('disabled={customTabs.tabs.length === 0}'));
+  assert.ok(source.includes('disabled={targetTabIds.length === 0}'));
   assert.ok(source.includes("t('ribbon.customize_no_custom_tab')"));
   assert.ok(source.includes('value={activeTargetTabId}'));
-  assert.ok(source.includes('onChange={event => setTargetTabId(event.target.value)}'));
+  assert.ok(source.includes('setTargetTabId(event.target.value);'));
 
   assert.ok(source.includes('onClick={() => { resetRibbonDisplayState(); resetCustomTabs(); }}'),
     'the tab-layout reset also clears custom tabs');
-  assert.ok(source.includes('ribbonResetItem(snapshot, customTabs.tabs.length > 0)'));
+  assert.ok(
+    source.includes('customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0'),
+    'the dialog reset row also enables while built-in additions exist',
+  );
   const resetBody = between(source, 'function resetToolbarsToDefaults(): void {', 'function onTabKeyDown');
   assert.ok(resetBody.includes('resetCustomTabs();'), 'Reset to Defaults also clears custom tabs');
 
@@ -646,8 +657,8 @@ test('both catalogs carry the custom-tab keys with one shared key set', async ()
   assert.equal(en['ribbon.customize_add_to_tab'], 'Add to Tab');
   assert.equal(zh['ribbon.customize_target_tab'], '目标页签');
   assert.equal(en['ribbon.customize_target_tab'], 'Target tab');
-  assert.equal(zh['ribbon.customize_no_custom_tab'], '请先新建自定义页签。');
-  assert.equal(en['ribbon.customize_no_custom_tab'], 'Create a custom tab first.');
+  assert.equal(zh['ribbon.customize_no_custom_tab'], '没有可添加命令的页签。');
+  assert.equal(en['ribbon.customize_no_custom_tab'], 'No tabs are available for commands.');
   assert.equal(zh['ribbon.customize_tab_name'], '页签名称');
   assert.equal(en['ribbon.customize_tab_name'], 'Tab name');
   assert.equal(zh['ribbon.custom_tab_default_name'], '新建页签');

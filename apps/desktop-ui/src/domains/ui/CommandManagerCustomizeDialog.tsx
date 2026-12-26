@@ -57,14 +57,20 @@ import { itemLabel, tabLabel } from '../../ribbon/ribbon-model.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { COMMAND_CATALOG } from '../../commands/catalog.ts';
 import {
+  BUILT_IN_TAB_COMMANDS_MAX,
   CUSTOM_TAB_DEFAULT_NAME_KEY,
   CUSTOM_TAB_DRAG_MIME,
   CUSTOM_TABS_MAX_COUNT,
+  addCommandToBuiltInTab,
   addCommandToCustomTab,
+  builtInAdditionsFor,
+  builtInAdditionsTotal,
   createCustomTab,
   customTabCatalogEntry,
   customTabNameErrorKey,
   deleteCustomTab,
+  isCustomTabId,
+  removeCommandFromBuiltInTab,
   renameCustomTab,
 } from './custom-tabs.ts';
 import type { CustomTab } from './custom-tabs.ts';
@@ -144,6 +150,7 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
   const [activeTab, setActiveTab] = useState<CustomizeTabId>('commandmanager');
   const [query, setQuery] = useState('');
   const [targetTabId, setTargetTabId] = useState('');
+  const [addErrorKey, setAddErrorKey] = useState<string | null>(null);
   const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({});
   const [renameErrors, setRenameErrors] = useState<Record<string, string>>({});
   const snapshot = useSyncExternalStore(subscribeRibbonDisplay, ribbonDisplaySnapshot, ribbonDisplaySnapshot);
@@ -176,19 +183,53 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     () => ribbonTabVisibilityItems(realTabs, snapshot.hiddenIds),
     [realTabs, snapshot.hiddenIds],
   );
-  const resetRow = ribbonResetItem(snapshot, customTabs.tabs.length > 0);
+  const resetRow = ribbonResetItem(
+    snapshot,
+    customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0,
+  );
   // The Commands page is built from the same tabs the dialog was handed.
   const commandEntries = useMemo(() => ribbonCommandEntries(tabs), [tabs]);
   const visibleCommands = useMemo(
     () => filterRibbonCommandEntries(commandEntries, query, t),
     [commandEntries, query, t],
   );
-  // The target tab of the Commands page's Add buttons defaults to the first
-  // custom tab; a deleted selection falls back to the current first tab.
-  const activeTargetTabId = customTabs.tabs.some(tab => tab.id === targetTabId)
+  // Built-in targets are the real tabs the dialog was handed that are not
+  // generated custom ids. Custom tabs join the target list too; the picker
+  // defaults to the first custom tab, else the first built-in tab. Additions
+  // are stored separately and appended as a panel by the band, so the static
+  // rows of a built-in tab are never edited.
+  const builtInTargetTabs = useMemo(
+    () => tabs.filter(tab => !isCustomTabId(tab.id)),
+    [tabs],
+  );
+  const targetTabIds = useMemo(
+    () => [...customTabs.tabs.map(tab => tab.id), ...builtInTargetTabs.map(tab => tab.id)],
+    [customTabs.tabs, builtInTargetTabs],
+  );
+  const activeTargetTabId = targetTabIds.includes(targetTabId)
     ? targetTabId
-    : customTabs.tabs[0]?.id ?? '';
-  const activeTargetTab = customTabs.tabs.find(tab => tab.id === activeTargetTabId) ?? null;
+    : customTabs.tabs[0]?.id ?? builtInTargetTabs[0]?.id ?? '';
+  const activeCustomTargetTab = customTabs.tabs.find(tab => tab.id === activeTargetTabId) ?? null;
+  const activeBuiltInTargetTab = activeCustomTargetTab === null
+    ? builtInTargetTabs.find(tab => tab.id === activeTargetTabId) ?? null
+    : null;
+  const activeTargetAdditions = activeBuiltInTargetTab === null
+    ? builtInAdditionsFor(customTabs, '')
+    : builtInAdditionsFor(customTabs, activeBuiltInTargetTab.id);
+  const activeTargetCommands = useMemo(() => {
+    const tokens = new Set<string>();
+    if (activeCustomTargetTab !== null) {
+      for (const command of activeCustomTargetTab.commands) tokens.add(command);
+    } else if (activeBuiltInTargetTab !== null) {
+      for (const command of activeTargetAdditions) tokens.add(command);
+      for (const entry of ribbonCommandEntries([activeBuiltInTargetTab])) {
+        if (entry.kind === 'command') tokens.add(entry.command);
+      }
+    }
+    return tokens;
+  }, [activeCustomTargetTab, activeBuiltInTargetTab, activeTargetAdditions]);
+  const activeTargetFull = activeBuiltInTargetTab !== null
+    && activeTargetAdditions.length >= BUILT_IN_TAB_COMMANDS_MAX;
 
   // Move focus into the dialog once on mount; hand it back to whatever owned
   // it before on unmount when that element is still on the page.
@@ -293,8 +334,21 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
 
   function addCommandTokenToTab(token: string, tabId: string): void {
     if (customTabCatalogEntry(token, COMMAND_CATALOG) === null) return;
-    const next = addCommandToCustomTab(customTabs, tabId, token);
+    const next = isCustomTabId(tabId)
+      ? addCommandToCustomTab(customTabs, tabId, token)
+      : addCommandToBuiltInTab(customTabs, tabId, token);
+    if (next === null) {
+      setAddErrorKey('ribbon.customize_add_unavailable');
+      return;
+    }
+    setAddErrorKey(null);
+    setCustomTabs(next);
+  }
+
+  function removeBuiltInCommandFromTab(tabId: string, token: string): void {
+    const next = removeCommandFromBuiltInTab(customTabs, tabId, token);
     if (next !== null) setCustomTabs(next);
+    setAddErrorKey(null);
   }
 
   function addBrowserEntryToTargetTab(entry: RibbonCommandBrowserEntry): void {
@@ -560,19 +614,93 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                   <select
                     id="cm-customize-target-tab"
                     value={activeTargetTabId}
-                    disabled={customTabs.tabs.length === 0}
-                    onChange={event => setTargetTabId(event.target.value)}
+                    disabled={targetTabIds.length === 0}
+                    onChange={event => {
+                      setTargetTabId(event.target.value);
+                      setAddErrorKey(null);
+                    }}
                   >
-                    {customTabs.tabs.map(tab => (
-                      <option key={tab.id} value={tab.id}>{tab.name}</option>
-                    ))}
+                    <optgroup label={t('ribbon.customize_builtin_tabs')}>
+                      {builtInTargetTabs.map(tab => (
+                        <option key={tab.id} value={tab.id}>{tabLabel(t, tab)}</option>
+                      ))}
+                    </optgroup>
+                    {customTabs.tabs.length > 0 ? (
+                      <optgroup label={t('ribbon.custom_tabs_label')}>
+                        {customTabs.tabs.map(tab => (
+                          <option key={tab.id} value={tab.id}>{tab.name}</option>
+                        ))}
+                      </optgroup>
+                    ) : null}
                   </select>
-                  {customTabs.tabs.length === 0 ? (
+                  {targetTabIds.length === 0 ? (
                     <p className="cm-customize__hint" role="status">{t('ribbon.customize_no_custom_tab')}</p>
                   ) : (
                     <p className="cm-customize__hint">{t('ribbon.customize_drag_hint')}</p>
                   )}
+                  {addErrorKey !== null ? (
+                    <p className="cm-customize__error" role="alert">{t(addErrorKey)}</p>
+                  ) : null}
                 </div>
+                {builtInTargetTabs.length > 0 ? (
+                  <ul
+                    className="cm-customize__list cm-customize__builtin-targets"
+                    aria-label={t('ribbon.customize_builtin_tabs')}
+                  >
+                    {builtInTargetTabs.map(tab => (
+                      <li
+                        key={tab.id}
+                        className="cm-customize__row cm-customize__builtin-target"
+                        data-builtin-tab-id={tab.id}
+                        onDragOver={dragOverCustomTab}
+                        onDrop={event => dropCommandOnCustomTab(event, tab.id)}
+                      >
+                        <span className="cm-customize__row-label">{tabLabel(t, tab)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {activeBuiltInTargetTab !== null ? (
+                  <section
+                    className="cm-customize__builtin-additions"
+                    aria-label={t('ribbon.customize_builtin_commands')}
+                  >
+                    <h3>{t('ribbon.customize_builtin_panel')}</h3>
+                    {activeTargetAdditions.length === 0 ? (
+                      <p className="cm-customize__empty" role="status">{t('ribbon.customize_builtin_empty')}</p>
+                    ) : (
+                      <ul
+                        className="cm-customize__list"
+                        aria-label={t('ribbon.customize_builtin_commands')}
+                      >
+                        {activeTargetAdditions.map(token => {
+                          const entry = customTabCatalogEntry(token, COMMAND_CATALOG);
+                          const addedLabel = entry === null ? token : itemLabel(t, entry);
+                          return (
+                            <li
+                              key={token}
+                              className="cm-customize__row cm-customize__added-row"
+                              data-added-command={token}
+                            >
+                              <span className="cm-customize__row-label">
+                                {entry === null ? <code>{token}</code> : addedLabel}
+                              </span>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="cm-customize__remove"
+                                aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}
+                                onClick={() => removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)}
+                              >
+                                {t('ribbon.customize_remove_from_tab')}
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                ) : null}
                 <div className="cm-customize__search">
                   <Icon name="search" size={13} />
                   <input
@@ -593,17 +721,26 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                       const enabled = ribbonCommandEntryEnabled(entry, shell.canCommand);
                       const addable = entry.kind === 'command'
                         && customTabCatalogEntry(token, COMMAND_CATALOG) !== null;
-                      const added = addable
-                        && activeTargetTab !== null
-                        && activeTargetTab.commands.includes(token);
+                      const added = addable && activeTargetCommands.has(token);
+                      const canAdd = addable
+                        && activeTargetTabId !== ''
+                        && !added
+                        && !activeTargetFull;
+                      const addTitleKey = !addable
+                        ? 'ribbon.customize_add_unavailable'
+                        : added
+                          ? 'ribbon.customize_add_duplicate'
+                          : activeTargetFull
+                            ? 'ribbon.customize_add_full'
+                            : null;
                       return (
                         <li
                           key={`${entry.kind}:${token}`}
                           className="cm-customize__command"
                           data-command-kind={entry.kind}
                           data-command-token={token}
-                          draggable={addable}
-                          onDragStart={event => startCommandDrag(event, entry, addable)}
+                          draggable={canAdd}
+                          onDragStart={event => startCommandDrag(event, entry, canAdd)}
                         >
                           <span className="cm-customize__command-icon" aria-hidden="true">
                             <Icon name={entry.icon} size={15} />
@@ -629,8 +766,8 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                             variant="ghost"
                             size="xs"
                             className="cm-customize__add"
-                            disabled={!addable || added || activeTargetTab === null}
-                            title={!addable ? t('ribbon.customize_add_unavailable') : undefined}
+                            disabled={!canAdd}
+                            title={addTitleKey === null ? undefined : t(addTitleKey)}
                             aria-label={`${t('ribbon.customize_add_to_tab')} ${label}`}
                             onClick={() => addBrowserEntryToTargetTab(entry)}
                           >

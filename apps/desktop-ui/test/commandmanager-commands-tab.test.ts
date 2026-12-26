@@ -239,7 +239,7 @@ test('the dialog adds a CommandManager/Commands tablist with the default page un
   for (const marker of [
     'const realTabs = useMemo(() => orderedRibbonTabs(tabs, snapshot.order), [tabs, snapshot.order]);',
     '() => ribbonTabVisibilityItems(realTabs, snapshot.hiddenIds),',
-    'const resetRow = ribbonResetItem(snapshot, customTabs.tabs.length > 0);',
+    'customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0,',
     'toggleLargeButtons()',
     'setCommandManagerEnabled(event.target.checked)',
     'setHiddenIds(next)',

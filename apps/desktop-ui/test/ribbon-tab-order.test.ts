@@ -237,7 +237,7 @@ test('the context menu keeps visibility, order, button-display, commandmanager a
     'the order section is built from the right-clicked tab and the ordered list',
   );
   assert.ok(
-    source.includes("{ id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0)] }"),
+    source.includes('ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0)'),
     'the reset section is built from the whole display snapshot and follows button display',
   );
   const menu = between(source, 'menu={{', 'anchor={tabMenu}');

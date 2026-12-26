@@ -5,7 +5,10 @@
 // registered tabs. That data is chrome-local presentation state remembered
 // across restarts under one versioned key `yacr.mechanical.customTabs` holding
 // `{ "version": 1, "tabs": [ { "id": "custom-1", "name": "...",
-//    "commands": ["LINE", "..."] } ] }`.
+//    "commands": ["LINE", "..."] } ],
+//    "additions": { "mechanical.sketch": ["LINE", "..."] } }`.
+// `additions` is an additive optional field: payloads written before it existed
+// hydrate with no additions, and a payload carrying only `additions` is valid.
 // It is not a document property, not a CAD command and never sent over IPC. No
 // other storage key is read, written or removed.
 //
@@ -29,6 +32,7 @@
 // DOM, IPC, command or React is referenced here; the only host surface touched
 // is `localStorage`.
 import {
+  BUILT_IN_TAB_COMMANDS_MAX,
   CUSTOM_TAB_COMMANDS_MAX,
   CUSTOM_TABS_MAX_COUNT,
   customTabNameErrorKey,
@@ -101,6 +105,26 @@ function parseCustomTab(value: unknown): CustomTab | null {
   return Object.freeze({ id, name, commands: Object.freeze(parsedCommands) });
 }
 
+function parseBuiltInAdditions(
+  value: unknown,
+): Readonly<Record<string, readonly string[]>> | null {
+  if (value === undefined) return Object.freeze({});
+  if (!isRecord(value)) return null;
+  const result: Record<string, readonly string[]> = {};
+  for (const tabId of Object.keys(value)) {
+    if (typeof tabId !== 'string' || tabId.length === 0 || isCustomTabId(tabId)) return null;
+    const commands = value[tabId];
+    if (!Array.isArray(commands) || commands.length > BUILT_IN_TAB_COMMANDS_MAX) return null;
+    const parsed: string[] = [];
+    for (const command of commands) {
+      if (typeof command !== 'string' || !isCustomTabCommandToken(command)) return null;
+      if (!parsed.includes(command)) parsed.push(command);
+    }
+    if (parsed.length > 0) result[tabId] = Object.freeze(parsed);
+  }
+  return Object.freeze(result);
+}
+
 /**
  * Parse a raw stored payload into a real custom-tab state.
  *
@@ -129,7 +153,9 @@ export function parseCustomTabsStorage(raw: unknown): CustomTabsState | null {
     ids.add(tab.id);
     result.push(tab);
   }
-  return Object.freeze({ tabs: Object.freeze(result) });
+  const additions = parseBuiltInAdditions(parsed.additions);
+  if (additions === null) return null;
+  return Object.freeze({ tabs: Object.freeze(result), additions });
 }
 
 function readPersisted(storage: CustomTabsStorage | null): CustomTabsState | null {
@@ -142,9 +168,16 @@ function readPersisted(storage: CustomTabsStorage | null): CustomTabsState | nul
 }
 
 function serializeCustomTabs(state: CustomTabsState): string {
+  const additions: Record<string, string[]> = {};
+  for (const tabId of Object.keys(state.additions ?? {})) {
+    const commands = state.additions[tabId];
+    if (!Array.isArray(commands) || commands.length === 0) continue;
+    additions[tabId] = [...commands];
+  }
   return JSON.stringify({
     version: CUSTOM_TABS_STORAGE_VERSION,
     tabs: state.tabs.map(tab => ({ id: tab.id, name: tab.name, commands: [...tab.commands] })),
+    additions,
   });
 }
 
@@ -169,24 +202,44 @@ function clearPersistedCustomTabs(): void {
 }
 
 function copyState(state: CustomTabsState): CustomTabsState {
+  const additions: Record<string, readonly string[]> = {};
+  for (const tabId of Object.keys(state.additions ?? {})) {
+    const commands = state.additions[tabId];
+    if (!Array.isArray(commands) || commands.length === 0) continue;
+    additions[tabId] = Object.freeze([...commands]);
+  }
   return Object.freeze({
     tabs: Object.freeze(state.tabs.map(tab => Object.freeze({
       id: tab.id,
       name: tab.name,
       commands: Object.freeze([...tab.commands]),
     }))),
+    additions: Object.freeze(additions),
   });
 }
 
 function sameState(a: CustomTabsState, b: CustomTabsState): boolean {
   if (a === b) return true;
   if (a.tabs.length !== b.tabs.length) return false;
-  return a.tabs.every((tab, index) => {
+  const tabsEqual = a.tabs.every((tab, index) => {
     const other = b.tabs[index];
     return tab.id === other.id
       && tab.name === other.name
       && tab.commands.length === other.commands.length
       && tab.commands.every((command, at) => command === other.commands[at]);
+  });
+  if (!tabsEqual) return false;
+  const aAdditions = a.additions ?? {};
+  const bAdditions = b.additions ?? {};
+  const aKeys = Object.keys(aAdditions);
+  const bKeys = Object.keys(bAdditions);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every(tabId => {
+    const left = aAdditions[tabId];
+    const right = bAdditions[tabId];
+    if (!Array.isArray(left) || !Array.isArray(right)) return false;
+    return left.length === right.length
+      && left.every((command, index) => command === right[index]);
   });
 }
 
@@ -240,7 +293,7 @@ export function hydrateCustomTabs(): void {
  */
 export function resetCustomTabs(): void {
   clearPersistedCustomTabs();
-  const changed = snapshot.tabs.length > 0;
+  const changed = snapshot.tabs.length > 0 || Object.keys(snapshot.additions ?? {}).length > 0;
   snapshot = emptyCustomTabs();
   if (!changed) return;
   for (const listener of [...LISTENERS]) listener();

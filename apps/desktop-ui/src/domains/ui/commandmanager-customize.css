@@ -578,3 +578,44 @@
   cursor: not-allowed;
   opacity: .55;
 }
+
+:root[data-domain="mechanical"] .cm-customize__builtin-targets {
+  max-height: 132px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__builtin-target {
+  min-height: 22px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__builtin-additions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__builtin-additions h3 {
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .cm-customize__added-row {
+  min-height: 22px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__remove {
+  flex: 0 0 auto;
+}
+
+:root[data-domain="mechanical"] .cm-customize__remove:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-domain="mechanical"] .cm-customize__remove:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: .55;
+}

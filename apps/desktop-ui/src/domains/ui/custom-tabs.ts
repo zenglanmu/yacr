@@ -31,6 +31,7 @@
 // for a tab with no known command.
 import type { CommandCatalogEntry } from '../../commands/catalog-entry.ts';
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
+import { panelItems } from '../../ribbon/ribbon-model.ts';
 
 /** One user-defined CommandManager tab. */
 export interface CustomTab {
@@ -39,9 +40,18 @@ export interface CustomTab {
   readonly commands: readonly string[];
 }
 
-/** The published custom-tab state. */
+/**
+ * The published custom-tab state: the user's custom tabs plus the commands
+ * appended to built-in tabs.
+ *
+ * `additions` maps a built-in tab id to its appended command tokens in
+ * insertion order. Unknown ids and absent keys mean no additions. The static
+ * rows of a built-in tab are never edited: additions only append one extra
+ * panel at render time (see `withBuiltInAdditions`).
+ */
 export interface CustomTabsState {
   readonly tabs: readonly CustomTab[];
+  readonly additions: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Prefix of every generated custom tab id (`custom-<n>`). */
@@ -55,6 +65,18 @@ export const CUSTOM_TAB_NAME_MAX_LENGTH = 40;
 
 /** Maximum number of commands on one custom tab. */
 export const CUSTOM_TAB_COMMANDS_MAX = 32;
+
+/** Maximum number of appended commands on one built-in tab. */
+export const BUILT_IN_TAB_COMMANDS_MAX = 16;
+
+/** Panel title key of the appended-commands panel on a built-in tab. */
+export const BUILT_IN_ADDITIONS_PANEL_TITLE_KEY = 'ribbon.customize_builtin_panel';
+
+/** Suffix of the appended-commands panel id on a built-in tab. */
+export const BUILT_IN_ADDITIONS_PANEL_SUFFIX = '.custom_additions';
+
+/** Stable item-id prefix for a built-in tab's appended command button. */
+export const BUILT_IN_ADDITION_ITEM_ID_PREFIX = 'builtin-addition.';
 
 /** Catalog keys for the name-validation branches. */
 export const CUSTOM_TAB_NAME_REQUIRED_KEY = 'ribbon.customize_tab_name_required';
@@ -80,7 +102,12 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const CUSTOM_TAB_ID_PATTERN = /^custom-(\d+)$/;
 const MAX_COMMAND_TOKEN_LENGTH = 120;
 
-const EMPTY_STATE: CustomTabsState = Object.freeze({ tabs: Object.freeze([]) });
+const EMPTY_ADDITIONS: Readonly<Record<string, readonly string[]>> = Object.freeze({});
+const EMPTY_COMMANDS: readonly string[] = Object.freeze([]);
+const EMPTY_STATE: CustomTabsState = Object.freeze({
+  tabs: Object.freeze([]),
+  additions: EMPTY_ADDITIONS,
+});
 
 /** The empty custom-tab state (no custom tabs). */
 export function emptyCustomTabs(): CustomTabsState {
@@ -123,8 +150,28 @@ function freezeTab(tab: CustomTab): CustomTab {
   });
 }
 
-function freezeState(tabs: readonly CustomTab[]): CustomTabsState {
-  return Object.freeze({ tabs: Object.freeze(tabs.map(freezeTab)) });
+function freezeAdditions(
+  additions: Readonly<Record<string, readonly string[]>> | undefined | null,
+): Readonly<Record<string, readonly string[]>> {
+  if (additions === undefined || additions === null) return EMPTY_ADDITIONS;
+  const entries: Array<readonly [string, readonly string[]]> = [];
+  for (const tabId of Object.keys(additions)) {
+    const commands = additions[tabId];
+    if (!Array.isArray(commands) || commands.length === 0) continue;
+    entries.push([tabId, Object.freeze([...commands])]);
+  }
+  if (entries.length === 0) return EMPTY_ADDITIONS;
+  return Object.freeze(Object.fromEntries(entries));
+}
+
+function freezeStateWithAdditions(
+  tabs: readonly CustomTab[],
+  additions: Readonly<Record<string, readonly string[]>> | undefined | null,
+): CustomTabsState {
+  return Object.freeze({
+    tabs: Object.freeze(tabs.map(freezeTab)),
+    additions: freezeAdditions(additions),
+  });
 }
 
 function nextCustomTabId(tabs: readonly CustomTab[]): string {
@@ -146,20 +193,20 @@ export function createCustomTab(state: CustomTabsState, name: string): CustomTab
   if (typeof name !== 'string' || customTabNameErrorKey(name) !== null) return null;
   if (state.tabs.length >= CUSTOM_TABS_MAX_COUNT) return null;
   const tab: CustomTab = { id: nextCustomTabId(state.tabs), name, commands: [] };
-  return freezeState([...state.tabs, tab]);
+  return freezeStateWithAdditions([...state.tabs, tab], state.additions);
 }
 
 /** Rename one custom tab; unknown ids and invalid names return `null`. */
 export function renameCustomTab(state: CustomTabsState, id: string, name: string): CustomTabsState | null {
   if (typeof name !== 'string' || customTabNameErrorKey(name) !== null) return null;
   if (!state.tabs.some(tab => tab.id === id)) return null;
-  return freezeState(state.tabs.map(tab => (tab.id === id ? { ...tab, name } : tab)));
+  return freezeStateWithAdditions(state.tabs.map(tab => (tab.id === id ? { ...tab, name } : tab)), state.additions);
 }
 
 /** Delete one custom tab; an unknown id returns `null`. */
 export function deleteCustomTab(state: CustomTabsState, id: string): CustomTabsState | null {
   if (!state.tabs.some(tab => tab.id === id)) return null;
-  return freezeState(state.tabs.filter(tab => tab.id !== id));
+  return freezeStateWithAdditions(state.tabs.filter(tab => tab.id !== id), state.additions);
 }
 
 /**
@@ -179,9 +226,9 @@ export function addCommandToCustomTab(
   if (!tab) return null;
   if (tab.commands.includes(command)) return null;
   if (tab.commands.length >= CUSTOM_TAB_COMMANDS_MAX) return null;
-  return freezeState(state.tabs.map(entry => (
+  return freezeStateWithAdditions(state.tabs.map(entry => (
     entry.id === id ? { ...entry, commands: [...entry.commands, command] } : entry
-  )));
+  )), state.additions);
 }
 
 /** Remove the command at `index` from a custom tab; bad ids/indices return `null`. */
@@ -194,9 +241,71 @@ export function removeCommandFromCustomTab(
   if (!tab) return null;
   if (!Number.isInteger(index) || index < 0 || index >= tab.commands.length) return null;
   const commands = tab.commands.filter((_, at) => at !== index);
-  return freezeState(state.tabs.map(entry => (
+  return freezeStateWithAdditions(state.tabs.map(entry => (
     entry.id === id ? { ...entry, commands } : entry
-  )));
+  )), state.additions);
+}
+
+/** The appended command tokens of one built-in tab (empty when there are none). */
+export function builtInAdditionsFor(state: CustomTabsState, tabId: string): readonly string[] {
+  const commands = state.additions?.[tabId];
+  return Array.isArray(commands) && commands.length > 0 ? commands : EMPTY_COMMANDS;
+}
+
+/** The total number of appended commands across every built-in tab. */
+export function builtInAdditionsTotal(state: CustomTabsState): number {
+  let total = 0;
+  for (const tabId of Object.keys(state.additions ?? {})) {
+    total += builtInAdditionsFor(state, tabId).length;
+  }
+  return total;
+}
+
+/**
+ * Append one command token to a built-in tab.
+ *
+ * `null` for an invalid token, an empty or custom tab id, a duplicate token
+ * already appended to that tab, or the 16-command per-tab cap. The token must
+ * still exist in the current catalog to render; unknown tokens are kept in the
+ * data and filtered at render time, matching custom tabs. Never mutates the
+ * input state; every other field is carried over.
+ */
+export function addCommandToBuiltInTab(
+  state: CustomTabsState,
+  tabId: string,
+  command: string,
+): CustomTabsState | null {
+  if (!isCustomTabCommandToken(command)) return null;
+  if (typeof tabId !== 'string' || tabId.length === 0 || isCustomTabId(tabId)) return null;
+  const current = builtInAdditionsFor(state, tabId);
+  if (current.includes(command)) return null;
+  if (current.length >= BUILT_IN_TAB_COMMANDS_MAX) return null;
+  return freezeStateWithAdditions(state.tabs, {
+    ...(state.additions ?? EMPTY_ADDITIONS),
+    [tabId]: [...current, command],
+  });
+}
+
+/**
+ * Remove one command token from a built-in tab.
+ *
+ * Returns `null` when the tab has no such appended token. Removing the last
+ * token drops the tab's key from `additions`.
+ */
+export function removeCommandFromBuiltInTab(
+  state: CustomTabsState,
+  tabId: string,
+  command: string,
+): CustomTabsState | null {
+  const current = builtInAdditionsFor(state, tabId);
+  if (!current.includes(command)) return null;
+  const remaining = current.filter(entry => entry !== command);
+  const additions: Record<string, readonly string[]> = {};
+  for (const id of Object.keys(state.additions ?? {})) {
+    if (id !== tabId) additions[id] = builtInAdditionsFor(state, id);
+  }
+  if (remaining.length > 0) additions[tabId] = remaining;
+  return freezeStateWithAdditions(state.tabs, additions);
 }
 
 /** The catalog entry for one stored token, or `null` when the catalog lacks it. */
@@ -268,4 +377,86 @@ export function customTabRibbonTabs(
   catalog: readonly CommandCatalogEntry[],
 ): readonly RibbonTab[] {
   return Object.freeze(tabs.map(tab => customTabRibbonTab(tab, catalog)));
+}
+
+/**
+ * Every command token a built-in tab's static rows already dispatch, normalized
+ * like the command browser (trimmed, upper-cased, pending rows excluded).
+ */
+function builtInStaticCommandTokens(tab: RibbonTab): Set<string> {
+  const tokens = new Set<string>();
+  const visit = (item: RibbonItem): void => {
+    if (item.pendingKey === undefined && typeof item.command === 'string') {
+      const value = item.command.trim().toUpperCase();
+      if (value.length > 0) tokens.add(value);
+    }
+    for (const variant of item.variants ?? []) visit(variant);
+  };
+  for (const panel of tab.panels) {
+    for (const item of panelItems(panel)) visit(item);
+  }
+  return tokens;
+}
+
+function builtInAdditionItems(
+  tab: RibbonTab,
+  commands: readonly string[],
+  catalog: readonly CommandCatalogEntry[],
+  staticTokens: ReadonlySet<string>,
+): readonly RibbonItem[] {
+  const byId = new Map<string, CommandCatalogEntry>(catalog.map(entry => [entry.id, entry]));
+  const seen = new Set<string>();
+  const items: RibbonItem[] = [];
+  for (const token of commands) {
+    if (seen.has(token)) continue;
+    const entry = byId.get(token);
+    if (!entry) continue;
+    const normalized = entry.id.trim().toUpperCase();
+    if (staticTokens.has(normalized)) continue;
+    seen.add(token);
+    items.push(Object.freeze({
+      id: `${BUILT_IN_ADDITION_ITEM_ID_PREFIX}${tab.id}.${entry.id}`,
+      labelKey: entry.labelKey,
+      icon: entry.icon,
+      command: entry.id,
+      large: true,
+    }));
+  }
+  return Object.freeze(items);
+}
+
+/**
+ * Apply the stored built-in-tab additions to the registered ribbon tabs.
+ *
+ * Every built-in tab with at least one renderable appended command gains one
+ * extra panel at the end of `panels` (`<tabId>.custom_additions`). The tab
+ * object's other fields and its id stay unchanged, so hidden sets, saved order,
+ * keyboard cycling and the floating store keep addressing the same tab. Tokens
+ * the catalog does not know are filtered out, and a token already dispatched by
+ * the tab's static rows is skipped so a command never renders twice. Custom
+ * tabs pass through untouched. The input tabs are never mutated.
+ */
+export function withBuiltInAdditions(
+  tabs: readonly RibbonTab[],
+  additions: Readonly<Record<string, readonly string[]>> | undefined | null,
+  catalog: readonly CommandCatalogEntry[],
+): readonly RibbonTab[] {
+  if (additions === undefined || additions === null) return Object.freeze([...tabs]);
+  const next = tabs.map(tab => {
+    if (isCustomTabId(tab.id)) return tab;
+    const commands = additions[tab.id];
+    if (!Array.isArray(commands) || commands.length === 0) return tab;
+    const items = builtInAdditionItems(tab, commands, catalog, builtInStaticCommandTokens(tab));
+    if (items.length === 0) return tab;
+    const panel: RibbonPanel = Object.freeze({
+      id: `${tab.id}${BUILT_IN_ADDITIONS_PANEL_SUFFIX}`,
+      titleKey: BUILT_IN_ADDITIONS_PANEL_TITLE_KEY,
+      items,
+    });
+    return Object.freeze({
+      ...tab,
+      panels: Object.freeze([...tab.panels, panel]),
+    });
+  });
+  return Object.freeze(next);
 }
