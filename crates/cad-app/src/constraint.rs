@@ -1,12 +1,13 @@
 //! `GEOMCONSTRAINT`: project selected sketch lines with the shared
 //! `cad-constraint` solver.
 //!
-//! First slice: straight `LINE` rows only. Each command adds a relation to
+//! Relations cover `LINE` rows plus `CIRCLE`/`ARC` radii and centers (`CONCENTRIC`,
+//! `TANGENT`, `RADIUS`/`DIAMETER`). Each command adds a relation to
 //! [`SessionState::constraint_relations`] and re-solves **all** relations over
-//! the union of their lines, then writes every solved endpoint in one
-//! transaction/revision/undo step. Re-solving the whole set is what keeps a later
-//! constraint from silently breaking an earlier one; a conflicting set refuses and
-//! leaves both the geometry and the relation list unchanged.
+//! the union of their entities, then writes every solved endpoint/center/radius
+//! in one transaction/revision/undo step. Re-solving the whole set is what keeps
+//! a later constraint from silently breaking an earlier one; a conflicting set
+//! refuses and leaves both the geometry and the relation list unchanged.
 //!
 //! The relation list persists with the document (`tables/constraints.json`,
 //! format minor 33; axis/coordinate rows make it 34): `snapshot_document` writes it, `install_snapshot` decodes
@@ -26,9 +27,10 @@ mod apply_sketch_constraint_with_value;
 mod nearest_endpoints;
 mod selection_lines;
 mod sketch_constraint;
+mod tangent;
 pub(crate) use nearest_endpoints::{
     distance, invalid, loaded_constraint_residual, nearest_endpoints, relations_from_table,
-    relations_to_table, solve_imported_relations,
+    relations_to_table, signed_line_distance, solve_imported_relations,
 };
 pub(crate) use selection_lines::{build_model, line_length, relation_constraints};
 pub use sketch_constraint::{ConstraintRelation, SketchConstraint};

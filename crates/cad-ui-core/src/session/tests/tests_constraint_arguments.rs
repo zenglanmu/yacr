@@ -130,8 +130,19 @@ fn geomconstraint_accepts_concentric_case_insensitively() {
 }
 
 #[test]
+fn geomconstraint_accepts_tangent_case_insensitively() {
+    for text in ["TANGENT", "tangent", "Tangent", "TAN", "tan"] {
+        assert_eq!(
+            parse_geomconstraint_kind(text),
+            Ok(SketchConstraint::Tangent),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
 fn geomconstraint_refuses_an_unknown_kind_by_name() {
-    for text in ["", "  ", "FIXED", "TANGENT", "CONCENTRIC 2"] {
+    for text in ["", "  ", "FIXED", "COLLINEAR", "TANGENT 2"] {
         let error = parse_geomconstraint_kind(text).expect_err(text);
         assert!(
             error.starts_with("constraint.unknown_kind"),

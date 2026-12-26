@@ -232,6 +232,48 @@ pub(crate) fn relation_constraints(
                     b: second.center,
                 });
             }
+            // TANGENT: one LINE and one CIRCLE/ARC. The persisted row is
+            // line-first, but either order resolves to the same pair. The side
+            // is not stored: it is the sign of the center's signed distance
+            // from the line at the current geometry (`+1` when exactly on it),
+            // so a reload asks for the same side the last solve converged to.
+            SketchConstraint::Tangent => {
+                let line_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| lines.iter().any(|line| line.entity.id == *id));
+                let radial_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| radials.iter().any(|radial| radial.entity.id == *id));
+                let (Some(line_id), Some(radial_id)) = (line_id, radial_id) else {
+                    return Err(invalid(
+                        "constraint.tangent_entities",
+                        "TANGENT needs one LINE and one CIRCLE or ARC",
+                    ));
+                };
+                let line = slots(line_id)?;
+                let radial = radial_slots(radial_id)?;
+                let side = if signed_line_distance(
+                    points[line.start],
+                    points[line.end],
+                    points[radial.center],
+                ) < 0.0
+                {
+                    -1.0
+                } else {
+                    1.0
+                };
+                constraints.push(Constraint::Tangent {
+                    a: line.start,
+                    b: line.end,
+                    center: radial.center,
+                    radius: radial.radius,
+                    side,
+                });
+            }
             SketchConstraint::Parallel
             | SketchConstraint::Perpendicular
             | SketchConstraint::Equal => {

@@ -62,6 +62,20 @@ pub enum Constraint {
         axis: usize,
         value: f64,
     },
+    /// The segment `a -> b` is tangent to the circle/arc whose center is point
+    /// `center` and whose radius is the radius variable `radius`.
+    ///
+    /// The signed distance of the center from the infinite line `a -> b` is
+    /// `cross(b - a, center - a) / |b - a|` (positive on the left of
+    /// `a -> b`). `side` is `+1` or `-1` and picks which of the two symmetric
+    /// tangent placements the residual asks for: `distance - side * radius`.
+    Tangent {
+        a: usize,
+        b: usize,
+        center: usize,
+        radius: usize,
+        side: f64,
+    },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.
@@ -95,6 +109,8 @@ pub enum SolveError {
     InvalidRadius,
     /// An axis is not 0/1, or a driving coordinate is non-finite.
     InvalidCoordinate,
+    /// A tangent constraint's side is neither `+1` nor `-1`.
+    InvalidTangentSide,
 }
 /// The solver verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -367,6 +383,22 @@ pub(crate) fn residuals(
                     difference += std::f64::consts::TAU;
                 }
                 rows.push(difference);
+            }
+            Constraint::Tangent {
+                a,
+                b,
+                center,
+                radius,
+                side,
+            } => {
+                if !side.is_finite() || (side != 1.0 && side != -1.0) {
+                    return Err(SolveError::InvalidTangentSide);
+                }
+                let normal = direction(state, a, b)?;
+                let origin = point(state, a)?;
+                let hub = point(state, center)?;
+                let signed = normal[0] * (hub[1] - origin[1]) - normal[1] * (hub[0] - origin[0]);
+                rows.push(signed - side * radius_value(radii, radius)?);
             }
         }
     }

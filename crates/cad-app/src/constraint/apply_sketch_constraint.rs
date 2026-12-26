@@ -14,7 +14,7 @@ impl Application {
                 return Err(invalid(
                     "constraint.requires_kind",
                     "GEOMCONSTRAINT takes a typed HORIZONTAL/VERTICAL/COINCIDENT/PARALLEL/\
-                     PERPENDICULAR/EQUAL/LENGTH argument",
+                     PERPENDICULAR/EQUAL/LENGTH/CONCENTRIC/TANGENT argument",
                 ))
             }
         };
@@ -32,6 +32,9 @@ impl Application {
         }
         if kind == SketchConstraint::Concentric {
             return self.apply_concentric_constraint(session, command);
+        }
+        if kind == SketchConstraint::Tangent {
+            return self.apply_tangent_constraint(session, command);
         }
         self.apply_sketch_constraint_with_value(session, command, kind, None, kind.token())
     }

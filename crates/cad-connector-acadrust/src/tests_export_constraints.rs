@@ -231,6 +231,11 @@ fn rows() -> Vec<ConstraintRow> {
             entities: vec![6, 7],
             value: Some(5.0),
         },
+        ConstraintRow {
+            kind: ConstraintKind::Tangent,
+            entities: vec![1, 4],
+            value: None,
+        },
     ]
 }
 

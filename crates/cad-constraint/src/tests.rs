@@ -354,3 +354,150 @@ fn an_invalid_axis_or_non_finite_coordinate_is_refused() {
         assert_eq!(error, SolveError::InvalidCoordinate);
     }
 }
+
+/// Signed distance of `center` from the infinite line `a -> b`: positive on
+/// the left of the segment (the same convention as `Constraint::Tangent`).
+fn signed_line_distance(points: &[[f64; 2]], a: usize, b: usize, center: usize) -> f64 {
+    let ux = points[b][0] - points[a][0];
+    let uy = points[b][1] - points[a][1];
+    let length = ux.hypot(uy);
+    (ux * (points[center][1] - points[a][1]) - uy * (points[center][0] - points[a][0])) / length
+}
+
+#[test]
+fn tangent_drives_the_center_to_one_radius_from_the_line() {
+    let solution = crate::solve_with_radii(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+        &[2.0],
+        &[Constraint::Tangent {
+            a: 0,
+            b: 1,
+            center: 2,
+            radius: 0,
+            side: 1.0,
+        }],
+        SolveOptions::default(),
+    )
+    .expect("tangent solve");
+    assert!(
+        matches!(
+            solution.status,
+            SolveStatus::Solved | SolveStatus::UnderConstrained
+        ),
+        "{solution:?}"
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    let signed = signed_line_distance(&solution.points, 0, 1, 2);
+    close(signed, solution.radii[0]);
+    assert!(signed > 0.0, "the +side placement is kept: {signed}");
+}
+
+#[test]
+fn tangent_keeps_the_minus_side_when_the_center_is_below_the_line() {
+    let solution = crate::solve_with_radii(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, -4.0]],
+        &[1.0],
+        &[Constraint::Tangent {
+            a: 0,
+            b: 1,
+            center: 2,
+            radius: 0,
+            side: -1.0,
+        }],
+        SolveOptions::default(),
+    )
+    .expect("tangent solve");
+    assert!(
+        matches!(
+            solution.status,
+            SolveStatus::Solved | SolveStatus::UnderConstrained
+        ),
+        "{solution:?}"
+    );
+    let signed = signed_line_distance(&solution.points, 0, 1, 2);
+    close(signed, -solution.radii[0]);
+    assert!(signed < 0.0, "the -side placement is kept: {signed}");
+}
+
+#[test]
+fn tangent_converges_from_near_and_far_starts() {
+    for (center_y, side) in [(2.1, 1.0), (100.0, 1.0), (-2.1, -1.0), (-100.0, -1.0)] {
+        let solution = crate::solve_with_radii(
+            &[[0.0, 0.0], [10.0, 0.0], [5.0, center_y]],
+            &[2.0],
+            &[Constraint::Tangent {
+                a: 0,
+                b: 1,
+                center: 2,
+                radius: 0,
+                side,
+            }],
+            SolveOptions::default(),
+        )
+        .expect("tangent solve");
+        assert!(
+            matches!(
+                solution.status,
+                SolveStatus::Solved | SolveStatus::UnderConstrained
+            ),
+            "center_y {center_y}: {solution:?}"
+        );
+        let signed = signed_line_distance(&solution.points, 0, 1, 2);
+        close(signed, side * solution.radii[0]);
+    }
+}
+
+#[test]
+fn tangent_needs_a_live_line_radius_and_side() {
+    // A zero-length segment is a degenerate direction, like Parallel/Angle.
+    let error = crate::solve_with_radii(
+        &[[0.0, 0.0], [0.0, 0.0], [5.0, 5.0]],
+        &[1.0],
+        &[Constraint::Tangent {
+            a: 0,
+            b: 1,
+            center: 2,
+            radius: 0,
+            side: 1.0,
+        }],
+        SolveOptions::default(),
+    )
+    .expect_err("a degenerate line has no signed distance");
+    assert_eq!(error, SolveError::Degenerate { a: 0, b: 1 });
+
+    // The circle radius must be a supplied radius variable.
+    let error = solve(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+        &[Constraint::Tangent {
+            a: 0,
+            b: 1,
+            center: 2,
+            radius: 0,
+            side: 1.0,
+        }],
+        SolveOptions::default(),
+    )
+    .expect_err("no radius variable was supplied");
+    assert_eq!(
+        error,
+        SolveError::RadiusIndexOutOfRange { index: 0, radii: 0 }
+    );
+
+    // The side is a closed choice, never a silently accepted scalar.
+    for side in [0.0, 2.0, f64::NAN] {
+        let error = crate::solve_with_radii(
+            &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+            &[1.0],
+            &[Constraint::Tangent {
+                a: 0,
+                b: 1,
+                center: 2,
+                radius: 0,
+                side,
+            }],
+            SolveOptions::default(),
+        )
+        .expect_err("an invalid side is not a placement");
+        assert_eq!(error, SolveError::InvalidTangentSide, "{side}");
+    }
+}

@@ -409,7 +409,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// their lower minor and the writer omits the key. A pre-85 reader refuses the
 /// unknown row key (and the read gate refuses a lower-minor archive that
 /// carries it) instead of silently replaying the feature as one-sided.
-pub const FORMAT_MINOR: u32 = 85;
+///
+/// `86` adds the additive `tangent` constraint kind to
+/// `tables/constraints.json` (one LINE and one CIRCLE/ARC). The tier is raised
+/// only when a constraint row carries the kind; every other constraint table
+/// keeps its lower minor. A pre-86 reader refuses the unknown `kind` token (and
+/// the read gate refuses a lower-minor archive that carries one) instead of
+/// silently dropping the tangency relation.
+pub const FORMAT_MINOR: u32 = 86;
 
 /// Stable failure markers.
 ///

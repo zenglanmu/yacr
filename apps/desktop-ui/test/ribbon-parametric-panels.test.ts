@@ -55,6 +55,7 @@ test('the Geometric panel wires the real GEOMCONSTRAINT kinds and DELCONSTRAINT'
     'GEOMCONSTRAINT PERPENDICULAR',
     'GEOMCONSTRAINT HORIZONTAL',
     'GEOMCONSTRAINT VERTICAL',
+    'GEOMCONSTRAINT TANGENT',
     'GEOMCONSTRAINT EQUAL',
     'DELCONSTRAINT',
   ]);
@@ -69,11 +70,14 @@ test('the Geometric panel wires the real GEOMCONSTRAINT kinds and DELCONSTRAINT'
 });
 
 test('CONCENTRIC rides the shared GEOMCONSTRAINT admission', () => {
-  for (const command of ['GEOMCONSTRAINT CONCENTRIC', 'GEOMCONSTRAINT CONC']) {
+  for (const command of [
+    'GEOMCONSTRAINT CONCENTRIC', 'GEOMCONSTRAINT CONC',
+    'GEOMCONSTRAINT TANGENT', 'GEOMCONSTRAINT TAN',
+  ]) {
     const admission = admitCommandText(command, { status: DOC });
     assert.deepEqual(admission, { kind: 'admitted', command, reasonKey: null }, command);
   }
-  const refused = admitCommandText('GEOMCONSTRAINT TANGENT', { status: DOC });
+  const refused = admitCommandText('GEOMCONSTRAINT COLLINEAR', { status: DOC });
   assert.equal(refused.kind, 'unsupported', 'an unimplemented relation never reaches IPC as a live button');
   assert.equal(refused.reasonKey, 'command.unsupported');
 });

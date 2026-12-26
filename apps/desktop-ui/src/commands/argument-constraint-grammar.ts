@@ -15,6 +15,7 @@ export const CONSTRAINT_ARGUMENT_COMMANDS = Object.freeze({
       'PERPENDICULAR', 'PERP',
       'EQUAL', 'EQ',
       'CONCENTRIC', 'CONC',
+      'TANGENT', 'TAN',
       'LENGTH', 'DIMENSION', 'DIM',
     ].includes(argument.trim().toUpperCase()),
   }),

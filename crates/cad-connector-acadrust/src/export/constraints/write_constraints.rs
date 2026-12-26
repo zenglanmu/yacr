@@ -42,6 +42,7 @@ pub(crate) fn write_constraints(
             ConstraintKind::Coincident => "ACPOINTCOINCIDENCECONSTRAINT",
             ConstraintKind::Concentric => "ACCONCENTRICCONSTRAINT",
             ConstraintKind::Distance => "ACDISTANCECONSTRAINT",
+            ConstraintKind::Tangent => "ACTANGENTCONSTRAINT",
             ConstraintKind::HorizontalDistance
             | ConstraintKind::VerticalDistance
             | ConstraintKind::CoordinateX
@@ -70,6 +71,18 @@ pub(crate) fn write_constraints(
                     SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
                 )
             });
+        let one_line_one_radial = entities.iter().filter(|entity| needs_line(entity)).count() == 1
+            && entities
+                .iter()
+                .filter(|entity| {
+                    matches!(
+                        entity.geometry,
+                        SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+                    )
+                })
+                .count()
+                == 1
+            && entities.len() == 2;
         let two_points = entities.len() == 2
             && entities
                 .iter()
@@ -92,6 +105,7 @@ pub(crate) fn write_constraints(
             ConstraintKind::Radius | ConstraintKind::Diameter => one_radial,
             ConstraintKind::CoordinateXPoint | ConstraintKind::CoordinateYPoint => one_point,
             ConstraintKind::Concentric => two_radials,
+            ConstraintKind::Tangent => one_line_one_radial,
             // An aligned distance is point-anchored: two LINE nearest endpoints
             // or two POINT entities.
             ConstraintKind::Distance => two_lines || two_points,
@@ -276,7 +290,8 @@ pub(crate) fn write_constraints(
             ConstraintKind::Perpendicular
             | ConstraintKind::Equal
             | ConstraintKind::Coincident
-            | ConstraintKind::Concentric => AssocConstraintNodeData::Geometrical {
+            | ConstraintKind::Concentric
+            | ConstraintKind::Tangent => AssocConstraintNodeData::Geometrical {
                 owner_id: 0,
                 is_implied: false,
                 is_active: true,

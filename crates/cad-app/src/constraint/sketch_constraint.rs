@@ -40,6 +40,10 @@ pub enum SketchConstraint {
     /// The aligned distance between two points: the nearest endpoints of two
     /// LINEs, or two POINT entities. The value is the driving length.
     Distance,
+    /// One LINE is tangent to one CIRCLE/ARC. The relation row names the line
+    /// and the circle/arc; the solver derives the tangent side from the
+    /// current geometry.
+    Tangent,
 }
 impl SketchConstraint {
     pub fn token(self) -> &'static str {
@@ -64,13 +68,19 @@ impl SketchConstraint {
             Self::CoordinateYPoint => "COORDYPOINT",
             Self::Concentric => "CONCENTRIC",
             Self::Distance => "DISTANCE",
+            Self::Tangent => "TANGENT",
         }
     }
 
     pub(crate) fn needs_two(self) -> bool {
         matches!(
             self,
-            Self::Coincident | Self::Parallel | Self::Perpendicular | Self::Equal | Self::Angle
+            Self::Coincident
+                | Self::Parallel
+                | Self::Perpendicular
+                | Self::Equal
+                | Self::Angle
+                | Self::Tangent
         )
     }
 }

@@ -16,6 +16,8 @@ mod constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap;
 mod constraint_roundtrip_concentric_and_distance;
 #[path = "constraint_roundtrip/constraint_roundtrip_controller.rs"]
 mod constraint_roundtrip_controller;
+#[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
+mod constraint_roundtrip_tangent;
 pub(crate) use constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap::{
     axis_and_coordinate_dimensions_survive_snapshot_install,
     end_point_coordinates_survive_snapshot_install, point_coordinates_survive_snapshot_install,
@@ -32,4 +34,13 @@ pub(crate) use constraint_roundtrip_controller::{
     a_radial_dimension_survives_snapshot_install, an_angular_dimension_survives_snapshot_install,
     constrain, controller, deleting_the_dimension_persists_an_empty_table,
     erasing_a_constrained_line_drops_the_relation_before_save, execute, line, select,
+};
+pub(crate) use constraint_roundtrip_tangent::{
+    delconstraint_drops_a_tangent_relation_without_moving_geometry,
+    repeating_the_same_tangent_keeps_one_relation, tangent_accepts_an_arc_and_preserves_its_span,
+    tangent_conflict_leaves_geometry_and_relations_untouched,
+    tangent_is_refused_in_viewer_mode_without_writing,
+    tangent_keeps_the_minus_side_for_a_below_line_circle,
+    tangent_line_and_circle_solves_line_first_and_persists,
+    tangent_refuses_selections_that_are_not_one_line_and_one_arc,
 };

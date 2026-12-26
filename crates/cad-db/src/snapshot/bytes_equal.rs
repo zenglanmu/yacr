@@ -842,6 +842,20 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether the constraint table carries a `tangent` row
+    /// (`tables/constraints.json`, `.ymodel` minor 86).
+    ///
+    /// The row is the only evidence of the tier: a pre-86 reader refuses the
+    /// unknown `kind` token instead of dropping the relation, so a document
+    /// with one must be stamped 86 while every other constraint table keeps
+    /// its lower minor.
+    pub fn has_tangent_constraint(&self) -> bool {
+        self.tables.get(TableKind::Constraints).is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.get("kind").and_then(serde_json::Value::as_str) == Some("tangent"))
+        })
+    }
+
     /// Whether this document carries assembly mates (`tables/mates.json`,
     /// minor 37).
     pub fn has_mates(&self) -> bool {

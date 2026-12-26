@@ -24,6 +24,19 @@ pub(crate) fn nearest_endpoints(
 pub(crate) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
+/// Signed distance of `center` from the infinite line `a -> b`: positive when
+/// the center lies to the left of `a -> b`. A degenerate segment has no side,
+/// so the caller's default (`+1`) is returned; the solver then refuses the
+/// degenerate direction by name.
+pub(crate) fn signed_line_distance(a: [f64; 2], b: [f64; 2], center: [f64; 2]) -> f64 {
+    let ux = b[0] - a[0];
+    let uy = b[1] - a[1];
+    let length = ux.hypot(uy);
+    if length <= 1e-12 {
+        return 1.0;
+    }
+    (ux * (center[1] - a[1]) - uy * (center[0] - a[0])) / length
+}
 pub(crate) fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
@@ -73,6 +86,7 @@ pub(crate) fn relations_to_table(
                 }
                 SketchConstraint::Concentric => cad_domain::constraint::ConstraintKind::Concentric,
                 SketchConstraint::Distance => cad_domain::constraint::ConstraintKind::Distance,
+                SketchConstraint::Tangent => cad_domain::constraint::ConstraintKind::Tangent,
             },
             entities: relation.entities.iter().map(|id| id.0).collect(),
             value: relation.value,
@@ -127,6 +141,7 @@ pub(crate) fn relations_from_table(
                 }
                 cad_domain::constraint::ConstraintKind::Concentric => SketchConstraint::Concentric,
                 cad_domain::constraint::ConstraintKind::Distance => SketchConstraint::Distance,
+                cad_domain::constraint::ConstraintKind::Tangent => SketchConstraint::Tangent,
             },
             entities: row.entities.iter().map(|id| EntityId(*id)).collect(),
             value: row.value,

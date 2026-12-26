@@ -223,6 +223,10 @@ pub(crate) const FORMAT_MINOR_REVISION_DETAILS: u32 = 84;
 /// rows keep minor 38 and a document without applied features keeps its lower
 /// minor.
 pub(crate) const FORMAT_MINOR_EXTRUDE_SYMMETRIC: u32 = 85;
+/// A 2D constraint row in `tables/constraints.json` uses the minor-86 `tangent`
+/// kind (one LINE and one CIRCLE/ARC). Written only when a row carries the kind,
+/// so every other constraint table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_TANGENT_CONSTRAINT: u32 = 86;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -265,6 +269,7 @@ const _: () = assert!(FORMAT_MINOR_CONSTRUCTION + 1 == FORMAT_MINOR_CONFIG_DESCR
 const _: () = assert!(FORMAT_MINOR_CONFIG_DESCRIPTIONS + 1 == FORMAT_MINOR_MATE_SYMMETRIC);
 const _: () = assert!(FORMAT_MINOR_MATE_SYMMETRIC + 1 == FORMAT_MINOR_REVISION_DETAILS);
 const _: () = assert!(FORMAT_MINOR_REVISION_DETAILS + 1 == FORMAT_MINOR_EXTRUDE_SYMMETRIC);
+const _: () = assert!(FORMAT_MINOR_EXTRUDE_SYMMETRIC + 1 == FORMAT_MINOR_TANGENT_CONSTRAINT);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -310,6 +315,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A constraint row with the `tangent` kind is the newest tier (86): a
+    // minor-85 reader refuses the unknown `kind` token in
+    // `tables/constraints.json` instead of silently dropping the relation.
+    // Every other constraint row keeps its lower minor.
+    if snapshot.has_tangent_constraint() {
+        return FORMAT_MINOR_TANGENT_CONSTRAINT;
+    }
     // A feature-history row with `symmetric: true` is the newest tier (85): a
     // minor-84 reader refuses the unknown row key instead of silently
     // replaying the feature as one-sided. One-sided rows keep minor 38.

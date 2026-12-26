@@ -13,6 +13,12 @@
 //! aligned driving distance between two points) are additive `kind` values in
 //! the same row shape, so they keep the existing `.ymodel` minor instead of
 //! introducing a new field or table.
+//!
+//! `tangent` (one LINE and one CIRCLE/ARC) is an additive `kind` value in the
+//! same row shape, but an older reader refuses the unknown token instead of
+//! dropping the relation, so a document carrying one is stamped `.ymodel`
+//! minor 86. The row stores no side: the solver recomputes it from the current
+//! geometry on every solve.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -58,6 +64,9 @@ pub enum ConstraintKind {
     /// The aligned distance between two points: the nearest endpoints of two
     /// LINEs, or two POINT entities. The value is the driving length.
     Distance,
+    /// A LINE is tangent to a CIRCLE/ARC. The row names the line and the
+    /// circle/arc; the side is recomputed from the current geometry.
+    Tangent,
 }
 
 impl ConstraintKind {
@@ -83,6 +92,7 @@ impl ConstraintKind {
             Self::CoordinateYPoint => "coordinate_y_point",
             Self::Concentric => "concentric",
             Self::Distance => "distance",
+            Self::Tangent => "tangent",
         }
     }
 
@@ -94,7 +104,8 @@ impl ConstraintKind {
             | Self::Equal
             | Self::Angular
             | Self::Concentric
-            | Self::Distance => 2,
+            | Self::Distance
+            | Self::Tangent => 2,
             Self::Horizontal
             | Self::Vertical
             | Self::Length
@@ -341,5 +352,51 @@ mod tests {
                 "{kind:?}: {table:?}"
             );
         }
+    }
+
+    #[test]
+    fn tangent_row_round_trips_through_json_without_a_value() {
+        let table = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Tangent,
+            entities: vec![31, 32],
+            value: None,
+        }])
+        .expect("a tangent row needs no driving value");
+        assert_eq!(table.rows()[0].kind.token(), "tangent");
+
+        let json = table.to_json();
+        assert_eq!(json[0]["kind"], "tangent");
+        assert_eq!(json[0]["entities"], serde_json::json!([31, 32]));
+        assert!(
+            json[0].get("value").is_none(),
+            "the row stores no side and no value: {json:?}"
+        );
+
+        let decoded = ConstraintTable::from_json(&json).expect("the tangent row decodes");
+        assert_eq!(decoded, table);
+        assert_eq!(decoded.rows()[0].kind, ConstraintKind::Tangent);
+    }
+
+    #[test]
+    fn tangent_rejects_a_value_and_needs_two_entities() {
+        let valued = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Tangent,
+            entities: vec![1, 2],
+            value: Some(1.0),
+        }]);
+        assert!(
+            matches!(&valued, Err(error) if error.starts_with("constraint.value:")),
+            "{valued:?}"
+        );
+
+        let short = ConstraintTable::from_rows(vec![ConstraintRow {
+            kind: ConstraintKind::Tangent,
+            entities: vec![1],
+            value: None,
+        }]);
+        assert!(
+            matches!(&short, Err(error) if error.starts_with("constraint.arity:")),
+            "{short:?}"
+        );
     }
 }

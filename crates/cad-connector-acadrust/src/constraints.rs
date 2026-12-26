@@ -274,6 +274,7 @@ pub(crate) fn read_constraints(
                         "ACPOINTCOINCIDENCECONSTRAINT" => ConstraintKind::Coincident,
                         "ACEQUALLENGTHCONSTRAINT" => ConstraintKind::Equal,
                         "ACCONCENTRICCONSTRAINT" => ConstraintKind::Concentric,
+                        "ACTANGENTCONSTRAINT" => ConstraintKind::Tangent,
                         _ => {
                             unsupported += 1;
                             continue;
@@ -293,6 +294,23 @@ pub(crate) fn read_constraints(
                         && ids
                             .iter()
                             .any(|(geometry, _)| *geometry != Geometry::Circle)
+                    {
+                        unresolved += 1;
+                        continue;
+                    }
+                    // TANGENT is one LINE and one circular entity; the order
+                    // is not significant, so the row may name either first.
+                    if kind == ConstraintKind::Tangent
+                        && !(ids
+                            .iter()
+                            .filter(|(geometry, _)| *geometry == Geometry::Line)
+                            .count()
+                            == 1
+                            && ids
+                                .iter()
+                                .filter(|(geometry, _)| *geometry == Geometry::Circle)
+                                .count()
+                                == 1)
                     {
                         unresolved += 1;
                         continue;
