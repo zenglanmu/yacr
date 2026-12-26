@@ -1,13 +1,17 @@
-//! `DETAILVIEW`: one circular or rectangular detail view of the top-model
-//! geometry.
+//! `DETAILVIEW`: one circular, rectangular or polygonal detail view of the
+//! top-model geometry.
 //!
 //! `DETAILVIEW cx cy r` copies every model LINE/POLYLINE that falls inside the
 //! model-XY circle, clips it to the disc, and draws the clipped paper copies on
 //! a `DETAIL_<id>` layer with a circle border, a second/third paper viewport and
 //! a `DETAIL A` sheet label. `DETAILVIEW RECT x1 y1 x2 y2` does the same with
 //! an axis-aligned rectangular boundary: the border is four LINEs closing the
-//! rectangle. The copies persist and undo like any drawing geometry (no
-//! associative update).
+//! rectangle. `DETAILVIEW POLY x1 y1 x2 y2 ...` takes a simple closed polygon in
+//! input order: the border and marker use one LINE per polygon edge, the
+//! viewport and the paper label fit the polygon's axis-aligned bounding box,
+//! and every model segment is clipped to the polygon's interior (a concave
+//! segment may contribute several copies). The copies persist and undo like any
+//! drawing geometry (no associative update).
 //!
 //! The parent view gets the static detail marker on a separate
 //! `DETAILMARK_<n>` layer: for a circle, the boundary CIRCLE at the model center
@@ -16,9 +20,9 @@
 //! top-right corner. The marker is plain geometry and never moves with the
 //! model.
 //!
-//! Explicit boundaries: rotated, rounded and spline boundaries, associative
-//! updates, and detail views taken from a projected side/section view are not
-//! implemented.
+//! Explicit boundaries: rotated, rounded, arc, spline and self-intersecting
+//! boundaries, associative updates, and detail views taken from a projected
+//! side/section view are not implemented.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
@@ -40,14 +44,27 @@ const DETAILMARK_LABEL_ORDER: i64 = 9610;
 /// Paper offset of the `A` label outside the 45° point on the rim (mm).
 const DETAILMARK_LABEL_OFFSET: f64 = 2.0;
 
-/// A detail boundary in model XY: a circle (`cx cy r`) or an axis-aligned
-/// rectangle (`x1 y1 x2 y2`, lower-left and upper-right corners).
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// A detail boundary in model XY: a circle (`cx cy r`), an axis-aligned
+/// rectangle (`x1 y1 x2 y2`, lower-left and upper-right corners), or a simple
+/// closed polygon (`x1 y1 x2 y2 ...`, vertices in input order).
+#[derive(Debug, Clone, PartialEq)]
 pub enum DetailViewInput {
     /// Circular boundary: model center and radius.
     Circle { center: [f64; 2], radius: f64 },
     /// Axis-aligned rectangular boundary: minimum and maximum corners.
     Rect { min: [f64; 2], max: [f64; 2] },
+    /// Simple closed polygon boundary: at least three model-space vertices in
+    /// input order; the last vertex closes back to the first.
+    Poly { vertices: Vec<[f64; 2]> },
+}
+
+/// Which boundary grammar produced a detail view (messages and the diagnostic
+/// keep the historical circle/rect wording).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum DetailShape {
+    Circle,
+    Rect,
+    Poly,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -217,24 +234,31 @@ fn clip_to_rect(
 }
 
 /// The detail boundary the top-model geometry is clipped against.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 enum Boundary {
     Circle { center: (f64, f64), radius: f64 },
     Rect { min: (f64, f64), max: (f64, f64) },
+    Poly { vertices: Vec<[f64; 2]> },
 }
 
 impl Boundary {
-    /// The clipped parameter interval of one segment, or `None` when it does
-    /// not enter the boundary.
-    fn clip_segment(&self, a: (f64, f64), b: (f64, f64)) -> Option<(f64, f64)> {
+    /// The clipped parameter intervals of one segment that lie inside the
+    /// boundary. Circle and rectangle return at most one interval; a polygon
+    /// may return several (concave boundaries) or none.
+    fn clip_segment(&self, a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
         match self {
-            Boundary::Circle { center, radius } => clip_to_disc(a, b, *center, *radius),
-            Boundary::Rect { min, max } => clip_to_rect(a, b, *min, *max),
+            Boundary::Circle { center, radius } => {
+                clip_to_disc(a, b, *center, *radius).into_iter().collect()
+            }
+            Boundary::Rect { min, max } => clip_to_rect(a, b, *min, *max).into_iter().collect(),
+            Boundary::Poly { vertices } => {
+                crate::app_drawing_detail_poly::clip_to_polygon(a, b, vertices)
+            }
         }
     }
 
     /// The model-space box the detail viewport fits: the circle's bounding
-    /// square, or the rectangle's own corners.
+    /// square, the rectangle's own corners, or the polygon's AABB.
     fn fit_bounds(&self) -> ((f64, f64), (f64, f64)) {
         match self {
             Boundary::Circle { center, radius } => (
@@ -242,6 +266,7 @@ impl Boundary {
                 (center.0 + radius, center.1 + radius),
             ),
             Boundary::Rect { min, max } => (*min, *max),
+            Boundary::Poly { vertices } => crate::app_drawing_detail_poly::polygon_bounds(vertices),
         }
     }
 }
@@ -249,13 +274,13 @@ impl Boundary {
 /// Flatten one model geometry to paper XY and clip it to the detail boundary.
 /// Like the circular clip, only LINE and POLYLINE segments are copied (a
 /// POLYLINE is clipped segment by segment); points and closed curves are not.
-fn clipped(geometry: &SemanticGeometry, boundary: Boundary) -> Vec<((f64, f64), (f64, f64))> {
+fn clipped(geometry: &SemanticGeometry, boundary: &Boundary) -> Vec<((f64, f64), (f64, f64))> {
     let mut segments = Vec::new();
     match geometry {
         SemanticGeometry::Line { start, end } => {
             let a = (start.x, start.y);
             let b = (end.x, end.y);
-            if let Some((lo, hi)) = boundary.clip_segment(a, b) {
+            for (lo, hi) in boundary.clip_segment(a, b) {
                 if hi - lo > 1e-9 {
                     segments.push((point_at(a, b, lo), point_at(a, b, hi)));
                 }
@@ -265,7 +290,7 @@ fn clipped(geometry: &SemanticGeometry, boundary: Boundary) -> Vec<((f64, f64), 
             for pair in points.windows(2) {
                 let a = (pair[0].x, pair[0].y);
                 let b = (pair[1].x, pair[1].y);
-                if let Some((lo, hi)) = boundary.clip_segment(a, b) {
+                for (lo, hi) in boundary.clip_segment(a, b) {
                     if hi - lo > 1e-9 {
                         segments.push((point_at(a, b, lo), point_at(a, b, hi)));
                     }
@@ -331,19 +356,20 @@ fn own_layers(drawing: &DrawingDatabase, viewport: &PaperViewport) -> Vec<LayerI
 }
 
 impl Application {
-    /// `DETAILVIEW cx cy r` / `DETAILVIEW RECT x1 y1 x2 y2`: one circular or
-    /// rectangular detail of the top model geometry.
+    /// `DETAILVIEW cx cy r` / `DETAILVIEW RECT x1 y1 x2 y2` / `DETAILVIEW POLY
+    /// x1 y1 ...`: one circular, rectangular or polygonal detail of the top
+    /// model geometry.
     pub(crate) fn detail_view(
         &mut self,
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
-            CommandPayload::DetailView(input) => *input,
+            CommandPayload::DetailView(input) => input.clone(),
             _ => {
                 return Err(invalid(
                     "drawing.detail_payload",
-                    "DETAILVIEW takes a DetailViewInput circle or rect payload",
+                    "DETAILVIEW takes a DetailViewInput circle, rect or poly payload",
                 ))
             }
         };
@@ -353,9 +379,10 @@ impl Application {
                 "DETAILVIEW adds a view to the active paper sheet; switch to a sheet first",
             ));
         };
-        let (boundary, is_rect) = match input {
+        let (boundary, shape) = match &input {
             DetailViewInput::Circle { center, radius } => {
-                let [cx, cy] = center;
+                let [cx, cy] = *center;
+                let radius = *radius;
                 if !(cx.is_finite() && cy.is_finite()) {
                     return Err(invalid(
                         "drawing.detail_center",
@@ -373,12 +400,12 @@ impl Application {
                         center: (cx, cy),
                         radius,
                     },
-                    false,
+                    DetailShape::Circle,
                 )
             }
             DetailViewInput::Rect { min, max } => {
-                let [x1, y1] = min;
-                let [x2, y2] = max;
+                let [x1, y1] = *min;
+                let [x2, y2] = *max;
                 let finite = x1.is_finite()
                     && y1.is_finite()
                     && x2.is_finite()
@@ -396,7 +423,21 @@ impl Application {
                         min: (x1, y1),
                         max: (x2, y2),
                     },
-                    true,
+                    DetailShape::Rect,
+                )
+            }
+            DetailViewInput::Poly { vertices } => {
+                if let Err(reason) = crate::app_drawing_detail_poly::validate_polygon(vertices) {
+                    return Err(invalid(
+                        "drawing.detail_poly",
+                        format!("the detail boundary is not a simple polygon ({reason})"),
+                    ));
+                }
+                (
+                    Boundary::Poly {
+                        vertices: vertices.clone(),
+                    },
+                    DetailShape::Poly,
                 )
             }
         };
@@ -427,16 +468,17 @@ impl Application {
             .collect();
         let mut copies: Vec<((f64, f64), (f64, f64))> = Vec::new();
         for entity in &source {
-            copies.extend(clipped(&entity.geometry, boundary));
+            copies.extend(clipped(&entity.geometry, &boundary));
         }
         if copies.is_empty() {
+            let kind = match shape {
+                DetailShape::Circle => "circle",
+                DetailShape::Rect => "rectangle",
+                DetailShape::Poly => "polygon",
+            };
             return Err(invalid(
                 "drawing.detail_empty",
-                if is_rect {
-                    "the detail rectangle contains no model LINE/POLYLINE geometry"
-                } else {
-                    "the detail circle contains no model LINE/POLYLINE geometry"
-                },
+                format!("the detail {kind} contains no model LINE/POLYLINE geometry"),
             ));
         }
         let Some((model_min, model_max)) = crate::app_drawing_sheet::model_bounds(&drawing) else {
@@ -478,13 +520,13 @@ impl Application {
                 line(id, detail_layer, *a, *b, 0)
             })
             .collect();
-        match boundary {
+        match &boundary {
             Boundary::Circle {
                 center: (cx, cy),
                 radius,
             } => {
                 let circle_id = candidate.allocate_entity_id();
-                entities.push(circle(circle_id, detail_layer, (cx, cy), radius));
+                entities.push(circle(circle_id, detail_layer, (*cx, *cy), *radius));
             }
             Boundary::Rect { min, max } => {
                 let corners = [
@@ -502,6 +544,15 @@ impl Application {
                         corners[(index + 1) % 4],
                         0,
                     ));
+                }
+            }
+            Boundary::Poly { vertices } => {
+                let count = vertices.len();
+                for index in 0..count {
+                    let a = vertices[index];
+                    let b = vertices[(index + 1) % count];
+                    let id = candidate.allocate_entity_id();
+                    entities.push(line(id, detail_layer, (a[0], a[1]), (b[0], b[1]), 0));
                 }
             }
         }
@@ -549,21 +600,26 @@ impl Application {
             viewport.layer_overrides.insert(mark_layer, true);
         }
         // Parent-view detail marker: the boundary itself (CIRCLE at the model
-        // center, or four LINEs closing the rectangle) plus one paper `A` label
-        // just outside the 45° rim point (circle) or the top-right corner
-        // (rectangle), projected through the parent viewport's recomputed
+        // center, four LINEs closing the rectangle, or one LINE per polygon
+        // edge) plus one paper `A` label just outside the 45° rim point
+        // (circle), the top-right corner (rectangle) or the AABB top-right
+        // corner (polygon), projected through the parent viewport's recomputed
         // transform.
         let diagonal = std::f64::consts::FRAC_1_SQRT_2;
-        let anchor = match boundary {
+        let anchor = match &boundary {
             Boundary::Circle {
                 center: (cx, cy),
                 radius,
             } => {
-                let mut mark_circle =
-                    circle(candidate.allocate_entity_id(), mark_layer, (cx, cy), radius);
+                let mut mark_circle = circle(
+                    candidate.allocate_entity_id(),
+                    mark_layer,
+                    (*cx, *cy),
+                    *radius,
+                );
                 mark_circle.draw_order = DETAILMARK_ORDER;
                 entities.push(mark_circle);
-                (cx + radius * diagonal, cy + radius * diagonal)
+                (*cx + *radius * diagonal, *cy + *radius * diagonal)
             }
             Boundary::Rect { min, max } => {
                 let corners = [
@@ -580,6 +636,20 @@ impl Application {
                     entities.push(edge);
                 }
                 (max.0, max.1)
+            }
+            Boundary::Poly { vertices } => {
+                let count = vertices.len();
+                for index in 0..count {
+                    let a = vertices[index];
+                    let b = vertices[(index + 1) % count];
+                    let id = candidate.allocate_entity_id();
+                    let mut edge = line(id, mark_layer, (a[0], a[1]), (b[0], b[1]), 0);
+                    edge.draw_order = DETAILMARK_ORDER + index as i64;
+                    entities.push(edge);
+                }
+                let ((_, _), (max_x, max_y)) =
+                    crate::app_drawing_detail_poly::polygon_bounds(vertices);
+                (max_x, max_y)
             }
         };
         if let Some(transform) = viewports[0].model_to_paper.inverse() {
@@ -709,23 +779,30 @@ impl Application {
             diagnostics: vec![Diagnostic {
                 object: None,
                 code: "drawing.detail_created".into(),
-                message: if is_rect {
-                    format!(
+                message: match shape {
+                    DetailShape::Rect => format!(
                         "DETAILVIEW RECT: added a {layer_name} detail view ({detail_rows} rows) \
                          from the top model projected into the rectangle and a {mark_name} parent \
                          detail marker ({} rows: boundary rectangle and A label); rotated or \
                          rounded boundaries, side-view details and associative updates are NOT \
                          IMPLEMENTED",
                         entities.len() - detail_rows
-                    )
-                } else {
-                    format!(
+                    ),
+                    DetailShape::Poly => format!(
+                        "DETAILVIEW POLY: added a {layer_name} detail view ({detail_rows} rows) \
+                         from the top model projected into the polygon and a {mark_name} parent \
+                         detail marker ({} rows: boundary polygon and A label); rounded or arc \
+                         boundaries, side-view details and associative updates are NOT \
+                         IMPLEMENTED",
+                        entities.len() - detail_rows
+                    ),
+                    DetailShape::Circle => format!(
                         "DETAILVIEW: added a {layer_name} detail view ({detail_rows} rows) from the \
                          top model projected into the circle and a {mark_name} parent detail marker \
                          ({} rows: boundary circle and A label); non-circular boundaries, side-view \
                          details and associative updates are NOT IMPLEMENTED",
                         entities.len() - detail_rows
-                    )
+                    ),
                 },
             }],
             measurement: None,
