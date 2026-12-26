@@ -4,17 +4,17 @@
 //! A sheet's paper format is not a stored layout field: the drawn frame is the
 //! source of truth (`sheet_size`/`view_region`). This command recognises the
 //! active sheet's format from the four border LINE rows `create_sheet` wrote on
-//! layer 0 in paper space, replaces the old border and title-block template
-//! lines with the same template at the target format, and moves the three
-//! anchored title-block TEXT rows to the target anchors.
+//! layer 0 in paper space, replaces every old template line (border, view-region
+//! frame and title block) with the same template at the target format, and moves
+//! the three anchored title-block TEXT rows to the target anchors.
 //!
 //! Text content is preserved verbatim (a custom title, the maintained
 //! `SHEET n/N` page number, a custom scale). A field TEXT that no longer sits
 //! at its old anchor (the user moved it) is not found and is left alone; no new
-//! text is fabricated. Existing model views, paper viewports, the view-region
-//! frame lines `create_sheet` drew and every other paper entity keep their
-//! original coordinates. `view_region` for the new format only affects views
-//! created after the switch.
+//! text is fabricated. Existing model views, paper viewports and every other
+//! paper entity keep their original coordinates: only the drawn template lines
+//! migrate. `view_region` for the new format only affects views created after
+//! the switch, and the migrated view-region frame lines bound the new region.
 //!
 //! One validated transaction, one revision and one undo step.
 
@@ -129,8 +129,8 @@ pub(crate) fn current_sheet_format(
 }
 
 impl Application {
-    /// `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's frame, title
-    /// block and anchored title texts to the target paper format.
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's frame, view
+    /// frame, title block and anchored title texts to the target paper format.
     pub(crate) fn sheet_format(
         &mut self,
         session: &mut SessionState,
@@ -180,6 +180,7 @@ impl Application {
         let old_width = current.width();
         let new_width = target.width();
         let mut old_segments: Vec<PaperSegment> = border_segments(current).to_vec();
+        old_segments.extend(view_frame_segments(current));
         old_segments.extend(title_block_segments(current));
         let deleted: Vec<(EntityId, DbEntity)> = drawing
             .entities()
@@ -218,15 +219,13 @@ impl Application {
 
         let mut candidate = drawing;
         let template = template_lines(target);
-        // The template positions of the border (0-3) and title-block (8-13)
-        // lines; the view-region frame rows (4-7) are not part of the format
-        // migration and stay where they are.
-        let new_indexes = [0usize, 1, 2, 3, 8, 9, 10, 11, 12, 13];
+        // Every template line moves to the target format: border (orders 0-3),
+        // view-region frame (4-7) and title block (8-13). A missing old line
+        // simply matches nothing and is skipped; the target always writes 14.
         let mut inserted: Vec<DbEntity> = Vec::new();
-        for index in new_indexes {
+        for (index, (a, b)) in template.iter().enumerate() {
             let id = candidate.allocate_entity_id();
-            let (a, b) = template[index];
-            inserted.push(line_entity(id, layout, a, b, index as i64));
+            inserted.push(line_entity(id, layout, *a, *b, index as i64));
         }
 
         let transaction = next_transaction_id();
@@ -288,9 +287,9 @@ impl Application {
                 object: None,
                 code: "drawing.sheet_format".into(),
                 message: format!(
-                    "SHEETFORMAT: sheet format {} -> {} on layout {} ({} border and title-block \
-                     lines replaced, {} title text rows moved); existing views and viewports \
-                     keep their coordinates",
+                    "SHEETFORMAT: sheet format {} -> {} on layout {} ({} border, view-frame and \
+                     title-block lines replaced, {} title text rows moved); existing views and \
+                     viewports keep their coordinates",
                     current.token(),
                     target.token(),
                     layout.0,

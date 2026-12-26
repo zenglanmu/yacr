@@ -3,10 +3,11 @@
 //!
 //! The drawn frame is the format source of truth: the command recognises the
 //! active sheet from the four border LINE rows `create_sheet` wrote, replaces
-//! the border and title-block template lines with the target format's template
-//! in the same `draw_order` bands, and moves the anchored title-block TEXT rows
-//! to the target anchors while preserving their text. Existing views, paper
-//! viewports and the view-region frame lines keep their coordinates.
+//! every template line (border, view-region frame and title block) with the
+//! target format's template in the same `draw_order` bands, and moves the
+//! anchored title-block TEXT rows to the target anchors while preserving their
+//! text. Existing views and paper viewports keep their coordinates; only the
+//! drawn template lines migrate.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -173,6 +174,10 @@ fn a4_view_frame() -> Vec<Seg> {
     a4_template()[4..8].to_vec()
 }
 
+fn a3_view_frame() -> Vec<Seg> {
+    a3_template()[4..8].to_vec()
+}
+
 /// The A3 template (border, view frame, title block) of `create_sheet`.
 fn a3_template() -> Vec<Seg> {
     vec![
@@ -237,6 +242,12 @@ fn line_entity_at(app: &Application, layout: LayoutId, expected: Seg) -> &DbEnti
         })
         .map(|(_, entity)| entity)
         .unwrap_or_else(|| panic!("no line at {expected:?}"))
+}
+
+fn seg_eq(actual: Seg, expected: Seg) -> bool {
+    let eq = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() <= 1e-9 && (a.1 - b.1).abs() <= 1e-9;
+    (eq(actual.0, expected.0) && eq(actual.1, expected.1))
+        || (eq(actual.0, expected.1) && eq(actual.1, expected.0))
 }
 
 fn texts_of(app: &Application, layout: LayoutId) -> Vec<(f64, f64, String)> {
@@ -328,23 +339,27 @@ fn sheetformat_a4_to_a3_relocates_border_title_block_and_texts() {
         "one revision"
     );
     assert_eq!(undo_depth(&app), before_undo + 1, "one undo step");
-    // 10 new template lines (4 border + 6 title block) and 3 moved title texts.
-    assert_eq!(outcome.objects.len(), 13);
+    // 14 new template lines (4 border + 4 view frame + 6 title block) and 3
+    // moved title texts.
+    assert_eq!(outcome.objects.len(), 17);
     assert!(outcome.diagnostics.iter().any(|diagnostic| {
         diagnostic.code == "drawing.sheet_format"
             && diagnostic.message.contains("A4 -> A3")
             && diagnostic.message.contains("SHEETFORMAT")
     }));
 
-    // The old A4 border and title block are gone; the new A3 template is in.
+    // The old A4 border, view-region frame and title block are gone; the new
+    // A3 template is in.
     none_present(&app, layout, &a4_border());
+    none_present(&app, layout, &a4_view_frame());
     none_present(&app, layout, &a4_title_block());
     all_present(&app, layout, &a3_border());
+    all_present(&app, layout, &a3_view_frame());
     all_present(&app, layout, &a3_title_block());
     assert_eq!(
         segments(&app, layout).len(),
         14,
-        "the four existing view-frame lines are kept and 10 lines replaced"
+        "all 14 template lines are the target template"
     );
 
     // New lines are layer-0 paper LINE rows in the template draw_order bands.
@@ -353,6 +368,10 @@ fn sheetformat_a4_to_a3_relocates_border_title_block_and_texts() {
         (a3_border()[1], 1),
         (a3_border()[2], 2),
         (a3_border()[3], 3),
+        (a3_view_frame()[0], 4),
+        (a3_view_frame()[1], 5),
+        (a3_view_frame()[2], 6),
+        (a3_view_frame()[3], 7),
         (a3_title_block()[0], 8),
         (a3_title_block()[1], 9),
         (a3_title_block()[2], 10),
@@ -367,8 +386,8 @@ fn sheetformat_a4_to_a3_relocates_border_title_block_and_texts() {
         assert_eq!(entity.draw_order, order, "{seg:?}");
     }
 
-    // The existing A4 view-region frame lines and viewport keep their coordinates.
-    all_present(&app, layout, &a4_view_frame());
+    // The viewport record keeps its coordinates: the view itself is not
+    // rescaled or moved, only the drawn view-region frame migrates.
     let after_clip: Vec<(f64, f64)> = drawing(&app).layout(layout).unwrap().viewports[0]
         .clip
         .iter()
@@ -573,9 +592,11 @@ fn sheetformat_undo_restores_the_a4_frame_lines_and_anchor_positions() {
         "SHEETFORMAT and its undo each advance the revision"
     );
     all_present(&app, layout, &a4_border());
+    all_present(&app, layout, &a4_view_frame());
     all_present(&app, layout, &a4_title_block());
     assert_eq!(segments(&app, layout).len(), 14);
     none_present(&app, layout, &a3_border());
+    none_present(&app, layout, &a3_view_frame());
     assert_eq!(
         text_at(&app, layout, 170.0, 33.0).as_deref(),
         Some("My Part")
@@ -650,9 +671,16 @@ fn sheetformat_a3_to_a4_is_the_reverse_migration() {
     sheetformat(&mut app, &mut session, crate::SheetFormat::A4).expect("SHEETFORMAT A4");
 
     none_present(&app, layout, &a3_border());
+    none_present(&app, layout, &a3_view_frame());
     none_present(&app, layout, &a3_title_block());
     all_present(&app, layout, &a4_border());
+    all_present(&app, layout, &a4_view_frame());
     all_present(&app, layout, &a4_title_block());
+    assert_eq!(
+        segments(&app, layout).len(),
+        14,
+        "all 14 template lines are the A4 template"
+    );
     assert_eq!(
         crate::app_drawing_sheet::sheet_size(drawing(&app), layout),
         (297.0, 210.0)
@@ -695,11 +723,15 @@ fn sheetformat_changes_only_the_active_sheet_of_a_multi_sheet_drawing() {
         "the active sheet stays active"
     );
     all_present(&app, second, &a3_border());
+    all_present(&app, second, &a3_view_frame());
     all_present(&app, second, &a3_title_block());
     none_present(&app, second, &a4_border());
+    none_present(&app, second, &a4_view_frame());
     all_present(&app, first, &a4_border());
+    all_present(&app, first, &a4_view_frame());
     all_present(&app, first, &a4_title_block());
     none_present(&app, first, &a3_border());
+    none_present(&app, first, &a3_view_frame());
     assert_eq!(
         crate::app_drawing_sheet::sheet_size(drawing(&app), second),
         (420.0, 297.0)
@@ -760,8 +792,8 @@ fn sheetformat_skips_a_title_text_the_user_moved_off_its_anchor() {
     let outcome = sheetformat(&mut app, &mut session, crate::SheetFormat::A3).expect("SHEETFORMAT");
     assert_eq!(
         outcome.objects.len(),
-        12,
-        "10 new lines plus the two title texts still at their anchors"
+        16,
+        "14 new lines plus the two title texts still at their anchors"
     );
     assert_eq!(
         text_at(&app, layout, 20.0, 20.0).as_deref(),
@@ -776,4 +808,69 @@ fn sheetformat_skips_a_title_text_the_user_moved_off_its_anchor() {
     assert!(text_at(&app, layout, 293.0, 15.0)
         .as_deref()
         .is_some_and(|text| text.starts_with("SCALE 1:")));
+}
+
+#[test]
+fn sheetformat_skips_a_missing_old_view_frame_line_and_writes_the_target_frame() {
+    let (mut app, mut session) = sheet_app(rectangle(10));
+    make(&mut app, &mut session);
+    let layout = active_layout(&session);
+    // Remove one A4 view-region frame line, as a user edit would. The old frame
+    // is then incomplete for migration matching, but the border is still whole
+    // so format detection succeeds.
+    {
+        let document = app
+            .workspace
+            .documents
+            .get_mut(&DocumentId(1))
+            .expect("document");
+        let drawing = Arc::make_mut(&mut document.drawing);
+        let missing = a4_view_frame()[0];
+        let line_id = drawing
+            .entities()
+            .find_map(|entity| {
+                if entity.space != SpaceId::Paper(layout) {
+                    return None;
+                }
+                match &entity.geometry {
+                    SemanticGeometry::Line { start, end } => {
+                        seg_eq(((start.x, start.y), (end.x, end.y)), missing).then_some(entity.id)
+                    }
+                    _ => None,
+                }
+            })
+            .expect("A4 view frame line");
+        let mut staged = drawing
+            .begin_drawing_transaction("fixture remove", TransactionId(903))
+            .expect("fixture transaction");
+        staged.delete_entity(line_id).expect("fixture delete");
+        staged.commit().expect("fixture commit");
+    }
+    assert!(
+        !has_segment(&app, layout, a4_view_frame()[0]),
+        "the old view frame line is gone before SHEETFORMAT"
+    );
+
+    let outcome = sheetformat(&mut app, &mut session, crate::SheetFormat::A3).expect("SHEETFORMAT");
+
+    assert_eq!(
+        outcome.objects.len(),
+        17,
+        "the target always writes 14 lines plus the three moved title texts"
+    );
+    none_present(&app, layout, &a4_view_frame());
+    all_present(&app, layout, &a3_view_frame());
+    all_present(&app, layout, &a3_border());
+    all_present(&app, layout, &a3_title_block());
+    assert_eq!(
+        segments(&app, layout).len(),
+        14,
+        "a missing old line is skipped and the target still writes 14 lines"
+    );
+    for (seg, order) in a3_view_frame().into_iter().zip(4i64..8) {
+        let entity = line_entity_at(&app, layout, seg);
+        assert_eq!(entity.layer, LayerId(0), "{seg:?}");
+        assert_eq!(entity.space, SpaceId::Paper(layout), "{seg:?}");
+        assert_eq!(entity.draw_order, order, "{seg:?}");
+    }
 }
