@@ -31,8 +31,8 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
-mod frame;
 mod draw_title;
+mod frame;
 mod sheet_w;
 pub(crate) use frame::{
     detail_band_split, layout_view_region, sheet_size, standard_view_clips, two_band_split,

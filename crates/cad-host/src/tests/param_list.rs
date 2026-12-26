@@ -40,10 +40,7 @@ fn circle(id: u128, radius: f64) -> DbEntity {
 
 /// Base rows `r=20`, `q=10`, `s=7`; a circle bound to `r`; the given
 /// configuration table and optional active configuration.
-fn param_database_with_configs(
-    configs: ParamConfigTable,
-    active: Option<&str>,
-) -> DrawingDatabase {
+fn param_database_with_configs(configs: ParamConfigTable, active: Option<&str>) -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(11));
     builder
         .insert_layer(Layer {
@@ -351,11 +348,8 @@ fn activating_a_configuration_matches_its_cell_and_leaves_cells_unchanged() {
                 "the active row agrees with its configuration cell"
             );
         }
-        let cells: Vec<Vec<crate::param::ParamConfigCell>> = list
-            .rows
-            .iter()
-            .map(|row| row.configs.clone())
-            .collect();
+        let cells: Vec<Vec<crate::param::ParamConfigCell>> =
+            list.rows.iter().map(|row| row.configs.clone()).collect();
         assert_eq!(
             cells, inactive_cells,
             "activation never moves the per-configuration columns"
@@ -383,10 +377,7 @@ fn configuration_cells_follow_the_table_after_rename_and_delete() {
         .collect();
     assert_eq!(
         r_cells,
-        vec![
-            ("Alpha", "overridden", 12.0),
-            ("Child", "overridden", 12.0)
-        ]
+        vec![("Alpha", "overridden", 12.0), ("Child", "overridden", 12.0)]
     );
 
     let mut configs = base_child_configs();

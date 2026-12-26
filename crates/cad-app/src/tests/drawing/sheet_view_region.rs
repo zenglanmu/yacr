@@ -239,7 +239,13 @@ fn drawview_front_on_a3_uses_the_larger_two_band_region_and_keeps_a4_unchanged()
     // A3.
     let (mut app, mut session) = sheet_app(box_wireframe());
     make_sheet(&mut app, &mut session, Some(crate::SheetFormat::A3));
-    run(&mut app, &mut session, CommandId::DrawView, drawview("FRONT")).expect("DRAWVIEW A3");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::DrawView,
+        drawview("FRONT"),
+    )
+    .expect("DRAWVIEW A3");
     let layout = only_layout(&app);
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     let sheet = drawing.layout(layout).expect("sheet");
@@ -267,7 +273,10 @@ fn drawview_front_on_a3_uses_the_larger_two_band_region_and_keeps_a4_unchanged()
     };
     let mut min = (f64::INFINITY, f64::INFINITY);
     let mut max = (f64::NEG_INFINITY, f64::NEG_INFINITY);
-    for entity in drawing.entities().filter(|entity| entity.layer == front_layer.id) {
+    for entity in drawing
+        .entities()
+        .filter(|entity| entity.layer == front_layer.id)
+    {
         let SemanticGeometry::Line { start, end } = &entity.geometry else {
             continue;
         };
@@ -472,9 +481,7 @@ fn detailview_on_a3_uses_the_larger_right_column() {
     let label = drawing
         .entities()
         .find_map(|entity| match &entity.geometry {
-            SemanticGeometry::Text { text, position, .. } if text == "DETAIL A" => {
-                Some(*position)
-            }
+            SemanticGeometry::Text { text, position, .. } if text == "DETAIL A" => Some(*position),
             _ => None,
         })
         .expect("detail label");
@@ -484,7 +491,13 @@ fn detailview_on_a3_uses_the_larger_right_column() {
     // A second view keeps the larger upper band; the detail takes the lower one.
     let (mut app, mut session) = sheet_app(entities);
     make_sheet(&mut app, &mut session, Some(crate::SheetFormat::A3));
-    run(&mut app, &mut session, CommandId::DrawView, drawview("FRONT")).expect("side view A3");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::DrawView,
+        drawview("FRONT"),
+    )
+    .expect("side view A3");
     detail(&mut app, &mut session);
     let layout = only_layout(&app);
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
@@ -517,9 +530,13 @@ fn smart_dim_and_model_items_on_a3_accept_projected_lines_outside_the_a4_region(
         instance: InstancePath::default(),
         sub_element: None,
     }]);
-    let outcome =
-        run(&mut app, &mut session, CommandId::DrawSmartDim, CommandPayload::None)
-            .expect("DRAWSMARTDIM on A3");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandId::DrawSmartDim,
+        CommandPayload::None,
+    )
+    .expect("DRAWSMARTDIM on A3");
     assert_eq!(outcome.objects.len(), 4, "dimension line, two ticks, text");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     let paper_numeric = drawing
@@ -615,8 +632,13 @@ fn a_frame_less_manual_layout_falls_back_to_a4_sheet_size_and_region() {
         ((30.0, 60.0), (277.0, 190.0)),
         "and to the A4 view region"
     );
-    run(&mut app, &mut session, CommandId::DrawView, drawview("FRONT"))
-        .expect("DRAWVIEW on a frame-less layout");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::DrawView,
+        drawview("FRONT"),
+    )
+    .expect("DRAWVIEW on a frame-less layout");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     let sheet = drawing.layout(LayoutId(1)).expect("sheet");
     assert_eq!(sheet.viewports.len(), 2);

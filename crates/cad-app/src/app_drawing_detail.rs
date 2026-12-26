@@ -396,12 +396,8 @@ impl Application {
                 .collect();
             if let Some((min, max)) = bounds_of(&second_entities) {
                 viewports[1].clip = clip((right_min, second_top), (max_x, max_y));
-                viewports[1].model_to_paper = fit_transform(
-                    min,
-                    max,
-                    (right_min, second_top),
-                    (max_x, max_y),
-                );
+                viewports[1].model_to_paper =
+                    fit_transform(min, max, (right_min, second_top), (max_x, max_y));
             }
             viewports[1].layer_overrides.insert(detail_layer, true);
             ((right_min, min_y), (max_x, second_bottom))

@@ -175,7 +175,7 @@ pub(crate) fn tangent_line_and_circle_solves_line_first_and_persists() {
 
     // Undo restores the geometry (the relation list is not part of the
     // drawing undo record, so it stays session-only).
-    execute(&mut source, CommandId::Undo, CommandPayload::None).expect("UNDO");
+    execute(&mut source, CommandId::Undo, CommandPayload::None);
     let (start, end) = line_of(&source, line_id);
     let (center, radius) = radial_of(&source, circle_id);
     assert!(

@@ -354,7 +354,6 @@ mod draw2_batch;
 mod draw2_donut;
 mod drawing_sheet;
 // The sheet-format view region: viewports, projections, sections and details.
-mod sheet_view_region;
 mod ellipse;
 mod explode;
 mod explode_assembly;
@@ -364,6 +363,7 @@ mod fillet_edge;
 mod follow_me;
 mod measure;
 mod press_pull;
+mod sheet_view_region;
 // The imported-content (picture-branch DIMENSION / spline-path MULTILEADER)
 // decomposition tests, split out of `explode` so both files stay inside the
 // code-size limit.
