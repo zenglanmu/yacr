@@ -3,13 +3,17 @@
 //! Selections (every refusal happens before any kernel work or transaction):
 //! * explicit: exactly one top-level exact `Body3d` solid in model space (no sub-element, no block instance, no other body);
 //! * `POINT`: exactly two top-level model-space refs — one such exact body and one `SemanticGeometry::Point` (either order). The centre is the point's `(x, y)` (`z` ignored); payload `x`/`y` are not read. Anything else is `hole.point_selection`;
-//! * `FACE`: exactly one top-level model-space ref — one exact solid `Body3d` plus a `brep:face:<shell>/<face>` sub-element key naming a `BrepSurface::Plane` face. Anything else (whole body, edge key, several refs, instance path, foreign/paper-space ref, non-body, missing shell/face, no exact B-rep) is `hole.face_selection`; a non-planar face is `hole.face_plane`; `center_from_point` together with `center_from_face` is `hole.invalid_payload`. CBORE/CSINK take the same shared validation as the explicit form; giving both is `hole.counterbore_csink`.
+//! * `FACE`: exactly one top-level model-space ref — one exact solid `Body3d` plus a `brep:face:<shell>/<face>` sub-element key naming a `BrepSurface::Plane` face. Anything else (whole body, edge key, several refs, instance path, foreign/paper-space ref, non-body, missing shell/face, no exact B-rep) is `hole.face_selection`; a non-planar face is `hole.face_plane`; `center_from_point` together with `center_from_face` is `hole.invalid_payload`. CBORE/CSINK take the same shared validation as the explicit form; giving both is `hole.counterbore_csink`. A degenerate/non-finite face region is `hole.face_bounds`; a hole circle that does not fit entirely inside the face region is also `hole.face_bounds` (see below).
 //!
 //! Explicit and `POINT` geometry: `(x, y)` is the world centre on the body's **top** display-bounding `z` (`max.z`); the cutter is a cylinder along world `-Z`; `depth` is a positive finite blind depth or `THROUGH` cuts the body height plus `max(height * 0.25, 1.0)`. A counterbore is a wider, shallower cylinder cut first; a countersink is a cone frustum (top radius `countersink diameter / 2`, bottom radius hole radius, height `(R - r) / tan(angle / 2)`; blind holes require `height < depth`). `CBORE` and `CSINK` are mutually exclusive. The same validation and rules apply to `FACE`; there the main cut distance is the blind depth or the face-normal `THROUGH` projection (so a through hole places no depth bound relative to the body, matching the explicit through hole). Only the final B-rep is stored; the exact `Subtract` replaces the target row in place (same id/layer/space/draw order), in one transaction and one undo step.
 //!
-//! `FACE` geometry: the centre is the placement-mapped average of the face boundary samples (line/arc endpoints, circle centres; the current neutral `BrepCurve` variants are `Line`, `Circle`, `Arc`, `Unsupported`), i.e. a world-space point. It is **not** tested for containment in the face or body: for a non-convex or holed face the average of boundary samples may fall outside the face (and a blind hole is not required to stay inside the body's XY bounds). A face with no samplable boundary curve is `hole.face_empty`. The outer normal is the placement-mapped surface normal (negated when `face.reversed`), normalised like `resolve_mate_ref`; the cut goes along its negation (inward). A blind depth is the cylinder length along inward; `THROUGH` projects every display-mesh vertex onto inward (`max = max_i dot(v_i - centroid, inward)`) and uses `distance = max + max(max * 0.25, 1.0)`; a non-finite/non-positive `max` or a distance outside `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`. Each cutter is built in a **local** frame (circle at `(0, 0, 0)`, normal `+Z`, extruded along local `-Z`; or the countersink cone bottom at `(0, 0, -height)`), mapped by `SolidOperation::Transform` with `T = translation(centroid) * rotation_between((0, 0, -1), inward)`, and subtracted. Without a feature that is three kernel calls (`ExtrudeProfile`, `Transform`, `Boolean Subtract`); a counterbore adds a first cylinder pair and a countersink a cone pair, each mapped by the same `T` and cut before the main cylinder, for six calls in total.
+//! `FACE` geometry: the centre is the **area centroid** of the planar face region, not an average of boundary samples. Each boundary loop is sampled into a closed world-space polyline (`Line` start points, a full `Circle` in 64 chords, a proper `Arc` in `ceil(64 * sweep / 2π)` chords; an `Unsupported` curve is `hole.face_bounds` unless the loop has no samples at all), projected into an orthonormal frame of the face plane and treated as a polygon: every loop contributes its signed shoelace area and polygon centroid, the loop with the largest absolute area is the outer boundary and the others are inner (hole) loops subtracted from it: `C = (A_out·C_out − Σ A_in·C_in) / (A_out − Σ A_in)` with `A_i = |signed area_i|` (orientation-independent, so reversed loop directions do not matter). A curved loop therefore uses the exact centroid/area of its sampled polygon (chordal approximation); a line-only boundary is exact. The world centroid is `origin + u·x + v·y` in the world plane frame after the placement maps the boundary. A face with no boundary points is `hole.face_empty`; a zero/degenerate or non-finite area, an unsupported curve mixed with sampled geometry or a loop with fewer than three distinct points is `hole.face_bounds`.
 //!
-//! This is **not** a full Hole Wizard: no tapped sizes or standard fastener tables, the `FACE` form takes only a planar face (with or without CBORE/CSINK), and no face-boundary or body-interior containment check is made. The command records no applied feature-history row (there is no rebuild evaluator for the hole's `x`/`y`/diameter single value). A missing modeler and a busy solid-boolean slot refuse by name.
+//! The `FACE` form additionally requires the **whole hole circle** to lie in the face region. With `r = max(main radius, CBORE radius, CSINK mouth radius)` (the widest cutter of the selected feature), the area centroid must be inside the outer loop and outside every inner loop (even-odd point-in-polygon), and its distance to **every** boundary loop edge must be at least `r − 1e-9`; otherwise `hole.face_bounds: the hole (radius {r:.2}) does not fit inside the face boundary` is returned before any kernel work or transaction, writing nothing. A concave face whose area centroid falls outside its own outer loop, and a ring-shaped face whose area centroid falls inside its inner hole, are refused by the same code: the hole centre must be in material. The cut depth along the inward normal is still **not** checked against the 3D body interior (a blind hole is not required to stay inside the body's bounds).
+//!
+//! The outer normal is the placement-mapped surface normal (negated when `face.reversed`), normalised like `resolve_mate_ref`; the cut goes along its negation (inward). A blind depth is the cylinder length along inward; `THROUGH` projects every display-mesh vertex onto inward (`max = max_i dot(v_i - centroid, inward)`) and uses `distance = max + max(max * 0.25, 1.0)`; a non-finite/non-positive `max` or a distance outside `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`. Each cutter is built in a **local** frame (circle at `(0, 0, 0)`, normal `+Z`, extruded along local `-Z`; or the countersink cone bottom at `(0, 0, -height)`), mapped by `SolidOperation::Transform` with `T = translation(centroid) * rotation_between((0, 0, -1), inward)`, and subtracted. Without a feature that is three kernel calls (`ExtrudeProfile`, `Transform`, `Boolean Subtract`); a counterbore adds a first cylinder pair and a countersink a cone pair, each mapped by the same `T` and cut before the main cylinder, for six calls in total.
+//!
+//! This is **not** a full Hole Wizard: no tapped sizes or standard fastener tables, the `FACE` form takes only a planar face (with or without CBORE/CSINK), and no body-interior containment check along the cut depth is made. The command records no applied feature-history row (there is no rebuild evaluator for the hole's `x`/`y`/diameter single value). A missing modeler and a busy solid-boolean slot refuse by name.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -24,6 +28,7 @@ use cad_kernel_adapter::{
 };
 
 mod face_cutters;
+mod face_region;
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -249,11 +254,13 @@ fn hole_point_selection(
     Ok((target, position))
 }
 
-/// The resolved geometry of a `HOLE FACE` selection: the world-space average
-/// of the face boundary samples and the inward unit normal.
+/// The resolved geometry of a `HOLE FACE` selection: the world-space area
+/// centroid of the face region, the inward unit normal and the sampled region
+/// used for the hole-fit test.
 struct FaceHoleGeometry {
     centroid: Point3,
     inward: Point3,
+    region: face_region::FaceRegion,
 }
 
 fn face_selection_refusal() -> CadError {
@@ -264,59 +271,13 @@ fn face_selection_refusal() -> CadError {
     )
 }
 
-/// Average world-space sample points of a face's boundary curves.
-///
-/// `Line` and `Arc` contribute their endpoints, `Circle` its centre (so a
-/// circle-only loop averages to the circle centre); `Unsupported` contributes
-/// nothing. Returns `None` when no curve yields a sample point. The average is
-/// a convex combination of boundary samples: it is always in the supporting
-/// plane, but for a non-convex or holed face it need not lie inside the face
-/// (no point-in-face test is done).
-fn face_centroid(face: &BrepFace, placement: BrepPlacement) -> Option<Point3> {
-    let mut sum = Point3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let mut count = 0u32;
-    let mut sample = |point: Point3| {
-        let world = placement.apply(point);
-        sum.x += world.x;
-        sum.y += world.y;
-        sum.z += world.z;
-        count += 1;
-    };
-    for curve in face.loops.iter().flat_map(|loop_| loop_.edges.iter()) {
-        match curve {
-            BrepCurve::Line { start, end } => {
-                sample(*start);
-                sample(*end);
-            }
-            BrepCurve::Circle { center, .. } => sample(*center),
-            BrepCurve::Arc { start, end, .. } => {
-                sample(*start);
-                sample(*end);
-            }
-            BrepCurve::Unsupported { .. } => {}
-        }
-    }
-    if count == 0 {
-        return None;
-    }
-    let count = f64::from(count);
-    Some(Point3 {
-        x: sum.x / count,
-        y: sum.y / count,
-        z: sum.z / count,
-    })
-}
-
 /// Resolve the `HOLE FACE` selection: exactly one top-level model-space ref of
 /// this document whose entity is an exact solid `Body3d` and whose sub-element
 /// key is `brep:face:<shell>/<face>` naming a planar face.
 ///
 /// Every shape failure is `hole.face_selection`; a non-planar face is
-/// `hole.face_plane`; a face with no boundary samples is `hole.face_empty`.
+/// `hole.face_plane`; a face with no boundary points is `hole.face_empty`; a
+/// degenerate/unsupported-mixed/non-finite boundary is `hole.face_bounds`.
 /// The outward normal is the placement-mapped surface normal (negated when
 /// `face.reversed`) and renormalised, matching `resolve_mate_ref`; the cut
 /// direction is its negation (inward).
@@ -397,18 +358,7 @@ fn hole_face_selection(
         y: -outward.y,
         z: -outward.z,
     };
-    let centroid = face_centroid(face, placement).ok_or_else(|| {
-        invalid(
-            "hole.face_empty",
-            "the selected face has no boundary points to place the hole on",
-        )
-    })?;
-    if !(centroid.x.is_finite() && centroid.y.is_finite() && centroid.z.is_finite()) {
-        return Err(invalid(
-            "hole.face_empty",
-            "the selected face has no finite boundary points to place the hole on",
-        ));
-    }
+    let (centroid, region) = face_region::FaceRegion::from_face(face, placement, outward)?;
     let target = crate::app_chamfer_edge::SolidEditTarget {
         body: SelectionRef {
             document,
@@ -419,7 +369,14 @@ fn hole_face_selection(
         entity: entity.clone(),
         brep: brep.clone(),
     };
-    Ok((target, FaceHoleGeometry { centroid, inward }))
+    Ok((
+        target,
+        FaceHoleGeometry {
+            centroid,
+            inward,
+            region,
+        },
+    ))
 }
 
 /// `THROUGH` length for the face form: the farthest display-mesh vertex
@@ -635,6 +592,14 @@ impl Application {
         let refs = session.selection.refs().to_vec();
         if input.center_from_face {
             let (target, face) = hole_face_selection(self, command.document, &refs)?;
+            let mut radius = input.diameter * 0.5;
+            if let Some(counterbore) = features.counterbore {
+                radius = radius.max(counterbore.diameter * 0.5);
+            }
+            if let Some(countersink) = features.countersink {
+                radius = radius.max(countersink.diameter * 0.5);
+            }
+            face.region.ensure_radius_fits(radius)?;
             let through = input.depth.is_none();
             let distance = match input.depth {
                 Some(depth) => depth,

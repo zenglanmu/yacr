@@ -491,6 +491,8 @@ mod hole_point;
 mod hole_face;
 // `HOLE FACE` with CBORE/CSINK: the optional feature pair on a face-normal hole.
 mod hole_face_features;
+// `HOLE FACE` area centroid and face-region containment (hole circle fit).
+mod hole_face_region;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 // `REVOLVE`: world-axis or selected construction-line axis (fake-modeler contract).
