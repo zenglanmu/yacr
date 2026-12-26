@@ -204,7 +204,8 @@ fn rect_detail_clips_the_top_geometry_to_the_axis_aligned_boundary() {
     for (x1, y1, x2, y2) in &lines {
         for (x, y) in [(*x1, *y1), (*x2, *y2)] {
             assert!(
-                (20.0 - 1e-9..=60.0 + 1e-9).contains(&x) && (10.0 - 1e-9..=40.0 + 1e-9).contains(&y),
+                (20.0 - 1e-9..=60.0 + 1e-9).contains(&x)
+                    && (10.0 - 1e-9..=40.0 + 1e-9).contains(&y),
                 "clipped point outside the rectangle: ({x}, {y})"
             );
         }

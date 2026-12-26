@@ -25,6 +25,9 @@ use cad_domain::{
     SubElementId, Transform3,
 };
 
+type BodyPlacement = (u128, ([[f64; 3]; 3], Point3, f64));
+type FlippedCase<'a> = ([(u128, Option<&'a str>); 2], &'a str);
+
 fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
 }
@@ -565,7 +568,7 @@ fn assert_sphere_axis_pair(first: u128, second: u128, second_is_sphere: bool, la
     let mut controller = concentric_controller_with(first, second);
     let sphere = if second_is_sphere { second } else { first };
     let axis_body = if second_is_sphere { first } else { second };
-    let placements_before: Vec<(u128, ([[f64; 3]; 3], Point3, f64))> = [first, second]
+    let placements_before: Vec<BodyPlacement> = [first, second]
         .iter()
         .map(|id| (*id, body_placement(&controller, *id)))
         .collect();
@@ -826,7 +829,7 @@ fn concentric_refuses_sphere_plane_edge_torus_and_whole_reference_combinations()
     };
     let before = placements(&controller);
     let edge = cad_domain::mesh_edge_key(p(0.0, 0.0, 0.0), p(2.0, 0.0, 0.0));
-    let cases: [([(u128, Option<&str>); 2], &str); 5] = [
+    let cases: [FlippedCase<'_>; 5] = [
         (
             [(100, Some("brep:face:0/0")), (100, Some("brep:face:0/1"))],
             "sphere and plane",
@@ -945,7 +948,7 @@ fn mateflip_refuses_a_concentric_mate_that_names_a_sphere_without_writing() {
         let mut controller = concentric_controller_with(first, second);
         concentric(&mut controller).unwrap_or_else(|error| panic!("{label}: {error}"));
         let document = controller.document_id;
-        let before: Vec<(u128, ([[f64; 3]; 3], Point3, f64))> = [first, second]
+        let before: Vec<BodyPlacement> = [first, second]
             .iter()
             .map(|id| (*id, body_placement(&controller, *id)))
             .collect();
