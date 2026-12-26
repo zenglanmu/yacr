@@ -96,6 +96,13 @@ pub enum Constraint {
         a: usize,
         b: usize,
     },
+    /// One point is pinned to the target `(x, y)`.
+    ///
+    /// The two residuals are `p.x - x` and `p.y - y`. A `FIX` relation is
+    /// rebuilt as one `FixedPoint` per LINE endpoint, one for a POINT entity,
+    /// and one for a CIRCLE/ARC center plus the existing `Radius` primitive
+    /// for the radius.
+    FixedPoint { point: usize, x: f64, y: f64 },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.
@@ -435,6 +442,14 @@ pub(crate) fn residuals(
                 let mid = [(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5];
                 rows.push(normal[0] * (mid[1] - origin[1]) - normal[1] * (mid[0] - origin[0]));
                 rows.push(normal[0] * (second[0] - first[0]) + normal[1] * (second[1] - first[1]));
+            }
+            Constraint::FixedPoint { point: at, x, y } => {
+                if !x.is_finite() || !y.is_finite() {
+                    return Err(SolveError::InvalidCoordinate);
+                }
+                let current = point(state, at)?;
+                rows.push(current[0] - x);
+                rows.push(current[1] - y);
             }
         }
     }

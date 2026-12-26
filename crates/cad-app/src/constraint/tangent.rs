@@ -49,6 +49,7 @@ impl Application {
             kind: SketchConstraint::Tangent,
             entities: vec![line.id, radial.id],
             value: None,
+            fixed: Vec::new(),
         };
         let mut relations = session.constraint_relations.clone();
         if !relations.contains(&relation) {

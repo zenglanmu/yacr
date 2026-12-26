@@ -5,7 +5,8 @@ use crate::minor::{
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
     FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
     FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC,
-    FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
+    FORMAT_MINOR_FIELDS, FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_LAYER_SETTINGS,
+    FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
     FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC,
     FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS,
@@ -309,6 +310,22 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                  tables/feature-history.json carries `symmetric: true` that only minor \
                  {FORMAT_MINOR_EXTRUDE_SYMMETRIC} models; refusing rather than silently \
                  replaying the mid-plane feature as one-sided",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive whose constraint table carries a `fix` row came
+    // from a writer that did not model it: keeping it would accept a document
+    // no reader of that minor could have produced, and dropping it would lose
+    // the locked geometry targets. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_FIX_CONSTRAINT && snapshot.has_fix_constraint() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a constraint row in \
+                 tables/constraints.json uses the `fix` kind (and its `fixed` target array) \
+                 that only minor {FORMAT_MINOR_FIX_CONSTRAINT} models; refusing rather than \
+                 silently keeping or dropping the locked geometry",
                 manifest.format.minor
             ),
         ));

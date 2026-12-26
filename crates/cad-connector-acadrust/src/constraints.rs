@@ -89,6 +89,7 @@ pub(crate) fn read_constraints(
                                 kind: ConstraintKind::Distance,
                                 entities: ids.iter().map(|(_, id)| id.0).collect(),
                                 value: Some(value),
+                                fixed: Vec::new(),
                             },
                             &mut mapped,
                         );
@@ -128,6 +129,7 @@ pub(crate) fn read_constraints(
                             kind,
                             entities: vec![ids[0].1 .0],
                             value: Some(value),
+                            fixed: Vec::new(),
                         },
                         &mut mapped,
                     );
@@ -166,6 +168,7 @@ pub(crate) fn read_constraints(
                             kind: ConstraintKind::Angular,
                             entities: vec![ids[0].1 .0, ids[1].1 .0],
                             value: Some(degrees),
+                            fixed: Vec::new(),
                         },
                         &mut mapped,
                     );
@@ -212,6 +215,7 @@ pub(crate) fn read_constraints(
                             kind,
                             entities: vec![ids[0].1 .0],
                             value: Some(value),
+                            fixed: Vec::new(),
                         },
                         &mut mapped,
                     );
@@ -255,6 +259,7 @@ pub(crate) fn read_constraints(
                             kind,
                             entities: ids.iter().map(|(_, id)| id.0).collect(),
                             value: None,
+                            fixed: Vec::new(),
                         },
                         &mut mapped,
                     );
@@ -277,6 +282,7 @@ pub(crate) fn read_constraints(
                         "ACTANGENTCONSTRAINT" => ConstraintKind::Tangent,
                         "ACMIDPOINTCONSTRAINT" => ConstraintKind::Midpoint,
                         "ACSYMMETRICCONSTRAINT" => ConstraintKind::Symmetric,
+                        "ACFIXEDCONSTRAINT" => ConstraintKind::Fix,
                         _ => {
                             unsupported += 1;
                             continue;
@@ -286,6 +292,33 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     };
+                    // FIX references one whole geometry row; its target values
+                    // are the source entity's own geometry (`ACFixConstraint`
+                    // stores no separate value dependency).
+                    if kind == ConstraintKind::Fix {
+                        if ids.len() != 1 {
+                            unresolved += 1;
+                            continue;
+                        }
+                        let Some(fixed) =
+                            fixed_values(acad, ids[0].0, ids[0].1, entity_by_handle)
+                        else {
+                            unresolved += 1;
+                            continue;
+                        };
+                        push_row(
+                            &mut rows,
+                            &mut seen,
+                            ConstraintRow {
+                                kind,
+                                entities: vec![ids[0].1 .0],
+                                value: None,
+                                fixed,
+                            },
+                            &mut mapped,
+                        );
+                        continue;
+                    }
                     let expected = if kind == ConstraintKind::Symmetric {
                         3
                     } else {
@@ -368,6 +401,7 @@ pub(crate) fn read_constraints(
                             kind,
                             entities: row_entities,
                             value: None,
+                            fixed: Vec::new(),
                         },
                         &mut mapped,
                     );
@@ -420,11 +454,52 @@ fn push_row(
     row: ConstraintRow,
     mapped: &mut usize,
 ) {
-    let key = format!("{:?}:{:?}:{:?}", row.kind, row.entities, row.value);
+    let key = format!(
+        "{:?}:{:?}:{:?}:{:?}",
+        row.kind, row.entities, row.value, row.fixed
+    );
     if seen.insert(key) {
         rows.push(row);
         *mapped += 1;
     }
+}
+
+/// The locked target values of one `ACFIXEDCONSTRAINT` from the source
+/// geometry: LINE `[x1, y1, x2, y2]`, POINT `[x, y]`, CIRCLE/ARC
+/// `[cx, cy, r]`. `None` when the source entity is missing, not fixable or
+/// carries non-finite values.
+fn fixed_values(
+    acad: &acadrust::CadDocument,
+    geometry: Geometry,
+    id: EntityId,
+    entity_by_handle: &HashMap<u64, EntityId>,
+) -> Option<Vec<f64>> {
+    let handle = entity_by_handle
+        .iter()
+        .find(|(_, mapped)| **mapped == id)
+        .map(|(handle, _)| Handle::new(*handle))?;
+    let fixed = match (geometry, acad.get_entity(handle)?) {
+        (Geometry::Line, acadrust::EntityType::Line(line)) => {
+            vec![line.start.x, line.start.y, line.end.x, line.end.y]
+        }
+        (Geometry::Point, acadrust::EntityType::Point(point)) => {
+            vec![point.location.x, point.location.y]
+        }
+        (Geometry::Circle, acadrust::EntityType::Circle(circle)) => {
+            vec![circle.center.x, circle.center.y, circle.radius]
+        }
+        (Geometry::Circle, acadrust::EntityType::Arc(arc)) => {
+            vec![arc.center.x, arc.center.y, arc.radius]
+        }
+        _ => return None,
+    };
+    if fixed.iter().any(|value| !value.is_finite()) {
+        return None;
+    }
+    if fixed.len() == 3 && fixed[2] <= 0.0 {
+        return None;
+    }
+    Some(fixed)
 }
 
 /// The imported entities named by a constraint's directly connected geometry

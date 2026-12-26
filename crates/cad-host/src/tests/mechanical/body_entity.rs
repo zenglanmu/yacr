@@ -226,6 +226,7 @@ pub(crate) fn a_model_space_line_set_projects_one_sketch_node() {
             kind: SketchConstraint::Horizontal,
             entities: vec![EntityId(3)],
             value: None,
+            fixed: Vec::new(),
         }];
     }
     let tree = core.mechanical_tree();

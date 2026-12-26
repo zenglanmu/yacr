@@ -89,9 +89,11 @@ pub(crate) fn relations_to_table(
                 SketchConstraint::Tangent => cad_domain::constraint::ConstraintKind::Tangent,
                 SketchConstraint::Midpoint => cad_domain::constraint::ConstraintKind::Midpoint,
                 SketchConstraint::Symmetric => cad_domain::constraint::ConstraintKind::Symmetric,
+                SketchConstraint::Fix => cad_domain::constraint::ConstraintKind::Fix,
             },
             entities: relation.entities.iter().map(|id| id.0).collect(),
             value: relation.value,
+            fixed: relation.fixed.clone(),
         })
         .collect();
     cad_domain::constraint::ConstraintTable::from_rows(rows)
@@ -146,9 +148,11 @@ pub(crate) fn relations_from_table(
                 cad_domain::constraint::ConstraintKind::Tangent => SketchConstraint::Tangent,
                 cad_domain::constraint::ConstraintKind::Midpoint => SketchConstraint::Midpoint,
                 cad_domain::constraint::ConstraintKind::Symmetric => SketchConstraint::Symmetric,
+                cad_domain::constraint::ConstraintKind::Fix => SketchConstraint::Fix,
             },
             entities: row.entities.iter().map(|id| EntityId(*id)).collect(),
             value: row.value,
+            fixed: row.fixed.clone(),
         })
         .collect()
 }

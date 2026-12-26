@@ -20,7 +20,6 @@ const RIBBON_KEYS = [
   'ribbon.panel_pending',
   'ribbon.parametric.autoconstrain.pending',
   'ribbon.parametric.collinear.pending',
-  'ribbon.parametric.fix.pending',
   'ribbon.parametric.smooth.pending',
   'ribbon.parametric.dimensional.pending',
   'ribbon.parametric.convert.pending',
@@ -43,7 +42,7 @@ const DEV_COPY =
 test('the batch-6 keys exist in both catalogs and never expose development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(KEYS.length, 22);
+  assert.equal(KEYS.length, 21);
   for (const key of KEYS) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key} must exist`);
     assert.equal(typeof en[key], 'string', `en ${key} must exist`);
@@ -146,7 +145,6 @@ test('ribbon pending copy states availability and the command-line path in user 
   assert.match(en['ribbon.parametric.autoconstrain.pending'], /GEOMCONSTRAINT/);
   const relationKeys = [
     ['ribbon.parametric.collinear.pending', 'COLLINEAR'],
-    ['ribbon.parametric.fix.pending', 'FIX'],
     ['ribbon.parametric.smooth.pending', 'SMOOTH'],
   ] as const;
   for (const [key, token] of relationKeys) {

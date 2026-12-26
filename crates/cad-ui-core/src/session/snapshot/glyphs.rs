@@ -224,6 +224,47 @@ impl CadSession {
                 });
                 continue;
             }
+            if relation.kind == cad_app::SketchConstraint::Fix {
+                // A FIX badge sits on the fixed entity's anchor: the LINE
+                // midpoint, the POINT location or the CIRCLE/ARC center. No
+                // value label is shown because the target lives in the
+                // session relation, not in `value`.
+                let Some(entity) = relation
+                    .entities
+                    .first()
+                    .and_then(|id| drawing.entity(*id))
+                else {
+                    continue;
+                };
+                let anchor = match &entity.geometry {
+                    cad_domain::SemanticGeometry::Line { start, end } => {
+                        cad_domain::Point3 {
+                            x: (start.x + end.x) * 0.5,
+                            y: (start.y + end.y) * 0.5,
+                            z: (start.z + end.z) * 0.5,
+                        }
+                    }
+                    cad_domain::SemanticGeometry::Point(position) => *position,
+                    cad_domain::SemanticGeometry::Circle { center, .. }
+                    | cad_domain::SemanticGeometry::Arc { center, .. } => *center,
+                    _ => continue,
+                };
+                let Some([x, y]) = viewport.camera.world_to_screen(anchor, size) else {
+                    continue;
+                };
+                let fx = x / size[0];
+                let fy = y / size[1];
+                if !(0.0..=1.0).contains(&fx) || !(0.0..=1.0).contains(&fy) {
+                    continue;
+                }
+                glyphs.push(CadConstraintGlyph {
+                    kind: relation.kind.token().to_string(),
+                    x: fx,
+                    y: fy,
+                    text: None,
+                });
+                continue;
+            }
             let mut lines = Vec::new();
             for id in &relation.entities {
                 let Some(entity) = drawing.entity(*id) else {

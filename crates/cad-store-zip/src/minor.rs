@@ -57,6 +57,7 @@
 //! | applied feature `symmetric` flag (`tables/feature-history.json`) | `85` | the mid-plane extrusion/cut option |
 //! | 2D constraint `tangent` kind (`tables/constraints.json`) | `86` | the line-circle/arc tangency relation |
 //! | 2D constraint `midpoint`/`symmetric` kinds (`tables/constraints.json`) | `87` | the point-line midpoint and mirrored-points relations |
+//! | 2D constraint `fix` kind (`tables/constraints.json`) | `88` | the locked LINE/POINT/CIRCLE/ARC target geometry |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -118,8 +119,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT,
+            FORMAT_MINOR_FIX_CONSTRAINT,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT,
+            FORMAT_MINOR_FIX_CONSTRAINT - 1
         );
         assert_eq!(
             FORMAT_MINOR_TANGENT_CONSTRAINT,
@@ -341,6 +346,7 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
     FORMAT_MINOR_EXTRUDE_SYMMETRIC, FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
+    FORMAT_MINOR_FIX_CONSTRAINT,
     FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS,
     FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS,

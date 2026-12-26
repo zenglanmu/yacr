@@ -159,11 +159,22 @@ fn geomconstraint_accepts_midpoint_and_symmetric_case_insensitively() {
 }
 
 #[test]
+fn geomconstraint_accepts_fix_case_insensitively() {
+    for text in ["FIX", "fix", "Fix", "FIXED", "fixed"] {
+        assert_eq!(
+            parse_geomconstraint_kind(text),
+            Ok(SketchConstraint::Fix),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
 fn geomconstraint_refuses_an_unknown_kind_by_name() {
     for text in [
         "",
         "  ",
-        "FIXED",
+        "FIX 10",
         "COLLINEAR",
         "TANGENT 2",
         "MIDPOINT 2",

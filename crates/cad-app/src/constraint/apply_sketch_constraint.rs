@@ -14,7 +14,8 @@ impl Application {
                 return Err(invalid(
                     "constraint.requires_kind",
                     "GEOMCONSTRAINT takes a typed HORIZONTAL/VERTICAL/COINCIDENT/PARALLEL/\
-                     PERPENDICULAR/EQUAL/LENGTH/CONCENTRIC/TANGENT/MIDPOINT/SYMMETRIC argument",
+                     PERPENDICULAR/EQUAL/LENGTH/CONCENTRIC/TANGENT/MIDPOINT/SYMMETRIC/FIX \
+                     argument",
                 ))
             }
         };
@@ -41,6 +42,9 @@ impl Application {
         }
         if kind == SketchConstraint::Symmetric {
             return self.apply_symmetric_constraint(session, command);
+        }
+        if kind == SketchConstraint::Fix {
+            return self.apply_fix_constraint(session, command);
         }
         self.apply_sketch_constraint_with_value(session, command, kind, None, kind.token())
     }
@@ -75,6 +79,7 @@ impl Application {
             kind: SketchConstraint::Concentric,
             entities: vec![selected[0].id, selected[1].id],
             value: None,
+            fixed: Vec::new(),
         };
         let mut relations = session.constraint_relations.clone();
         if !relations.contains(&relation) {
@@ -256,6 +261,7 @@ impl Application {
             kind,
             entities: vec![id],
             value: Some(value),
+            fixed: Vec::new(),
         });
         self.solve_relations(session, command, relations, label)
     }
@@ -296,6 +302,7 @@ impl Application {
             kind,
             entities: vec![id],
             value: Some(value),
+            fixed: Vec::new(),
         });
         self.solve_relations(session, command, relations, label)
     }
@@ -387,6 +394,7 @@ impl Application {
             kind,
             entities: vec![first, second],
             value: Some(value),
+            fixed: Vec::new(),
         });
         self.solve_relations(session, command, relations, label)
     }
@@ -559,6 +567,7 @@ impl Application {
             kind,
             entities: vec![id],
             value: Some(value),
+            fixed: Vec::new(),
         });
         self.solve_relations(session, command, relations, label)
     }

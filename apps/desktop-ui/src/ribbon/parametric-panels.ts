@@ -40,7 +40,7 @@ export const PARAMETRIC_GEOMETRIC_PANEL = panel('geometric', 'ribbon.panel.geome
   geometric('COINCIDENT', 'constraint.kind.coincident', 'dot', 'COINCIDENT'),
   pendingItem('COLLINEAR', 'constraint.kind.collinear', 'align', 'ribbon.parametric.collinear.pending'),
   geometric('CONCENTRIC', 'constraint.kind.concentric', 'circle', 'CONCENTRIC'),
-  pendingItem('FIX', 'constraint.kind.fix', 'lock', 'ribbon.parametric.fix.pending'),
+  geometric('FIX', 'constraint.kind.fix', 'lock', 'FIX'),
   geometric('PARALLEL', 'constraint.kind.parallel', 'align', 'PARALLEL'),
   geometric('PERPENDICULAR', 'constraint.kind.perpendicular', 'align', 'PERPENDICULAR'),
   geometric('HORIZONTAL', 'constraint.kind.horizontal', 'align', 'HORIZONTAL'),

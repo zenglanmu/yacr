@@ -135,116 +135,157 @@ fn rows() -> Vec<ConstraintRow> {
             kind: ConstraintKind::Length,
             entities: vec![1],
             value: Some(9.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Angular,
             entities: vec![1, 2],
             value: Some(90.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Radius,
             entities: vec![4],
             value: Some(2.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Diameter,
             entities: vec![5],
             value: Some(6.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Horizontal,
             entities: vec![1],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Vertical,
             entities: vec![2],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Parallel,
             entities: vec![1, 3],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Perpendicular,
             entities: vec![1, 2],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Equal,
             entities: vec![1, 3],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Coincident,
             entities: vec![1, 3],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::HorizontalDistance,
             entities: vec![1],
             value: Some(9.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::VerticalDistance,
             entities: vec![1],
             value: Some(4.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::CoordinateX,
             entities: vec![1],
             value: Some(-2.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::CoordinateY,
             entities: vec![1],
             value: Some(3.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::CoordinateXEnd,
             entities: vec![1],
             value: Some(9.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::CoordinateYEnd,
             entities: vec![1],
             value: Some(5.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::CoordinateXPoint,
             entities: vec![6],
             value: Some(7.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::CoordinateYPoint,
             entities: vec![6],
             value: Some(-4.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Concentric,
             entities: vec![4, 5],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Distance,
             entities: vec![6, 7],
             value: Some(5.0),
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Tangent,
             entities: vec![1, 4],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Midpoint,
             entities: vec![6, 1],
             value: None,
+            fixed: Vec::new(),
         },
         ConstraintRow {
             kind: ConstraintKind::Symmetric,
             entities: vec![6, 7, 1],
             value: None,
+            fixed: Vec::new(),
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Fix,
+            entities: vec![1],
+            value: None,
+            fixed: vec![0.0, 0.0, 9.0, 0.0],
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Fix,
+            entities: vec![6],
+            value: None,
+            fixed: vec![2.0, 3.0],
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Fix,
+            entities: vec![4],
+            value: None,
+            fixed: vec![2.5, 3.0, 2.0],
         },
     ]
 }
@@ -255,15 +296,23 @@ fn canonical(mut rows: Vec<ConstraintRow>) -> Vec<String> {
             row.kind.token().to_string(),
             row.entities.clone(),
             row.value.map(|value| (value * 1e6).round() as i64),
+            row.fixed
+                .iter()
+                .map(|value| (value * 1e6).round() as i64)
+                .collect::<Vec<_>>(),
         )
     });
     rows.into_iter()
         .map(|row| {
             format!(
-                "{}:{:?}:{:?}",
+                "{}:{:?}:{:?}:{:?}",
                 row.kind.token(),
                 row.entities,
-                row.value.map(|value| (value * 1e6).round() / 1e6)
+                row.value.map(|value| (value * 1e6).round() / 1e6),
+                row.fixed
+                    .iter()
+                    .map(|value| (value * 1e6).round() / 1e6)
+                    .collect::<Vec<_>>()
             )
         })
         .collect()
@@ -340,6 +389,7 @@ fn a_constraint_naming_a_missing_entity_is_named_and_skipped() {
             kind: ConstraintKind::Horizontal,
             entities: vec![99],
             value: None,
+            fixed: Vec::new(),
         }],
     )
     .expect("export");

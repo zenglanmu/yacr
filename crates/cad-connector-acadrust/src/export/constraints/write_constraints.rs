@@ -45,6 +45,7 @@ pub(crate) fn write_constraints(
             ConstraintKind::Tangent => "ACTANGENTCONSTRAINT",
             ConstraintKind::Midpoint => "ACMIDPOINTCONSTRAINT",
             ConstraintKind::Symmetric => "ACSYMMETRICCONSTRAINT",
+            ConstraintKind::Fix => "ACFIXEDCONSTRAINT",
             ConstraintKind::HorizontalDistance
             | ConstraintKind::VerticalDistance
             | ConstraintKind::CoordinateX
@@ -137,10 +138,31 @@ pub(crate) fn write_constraints(
             // one LINE (the symmetry axis).
             ConstraintKind::Midpoint => one_point_one_line,
             ConstraintKind::Symmetric => two_points_one_line,
+            // FIX locks one LINE, POINT, CIRCLE or ARC at its current geometry.
+            ConstraintKind::Fix => one_line || one_point || one_radial,
         };
         if !geometry_ok {
             drop_constraint(report, "export.constraint.geometry_mismatch", row);
             continue;
+        }
+        if row.kind == ConstraintKind::Fix {
+            // The source geometry is the target, so the persisted `fixed`
+            // array must match the entity shape or a re-import would rebuild a
+            // different target than the row named.
+            let expected = if one_line {
+                4
+            } else if one_point {
+                2
+            } else {
+                3
+            };
+            let finite = row.fixed.iter().all(|value| value.is_finite());
+            let radius_ok =
+                expected != 3 || row.fixed.get(2).is_some_and(|radius| *radius > 0.0);
+            if row.fixed.len() != expected || !finite || !radius_ok {
+                drop_constraint(report, "export.constraint.fixed_mismatch", row);
+                continue;
+            }
         }
         if matches!(
             row.kind,
@@ -166,7 +188,8 @@ pub(crate) fn write_constraints(
         // One geometry node per entity (point nodes are created for the
         // point-anchored kinds because a shared line can be referenced from
         // several points; MIDPOINT/SYMMETRIC attach a point node only to their
-        // POINT entities and a geometry node to the LINE).
+        // POINT entities and a geometry node to the LINE; FIX attaches a point
+        // node to a fixed POINT entity and a geometry node to a LINE/CIRCLE/ARC).
         let point_anchored = matches!(
             row.kind,
             ConstraintKind::Coincident
@@ -186,7 +209,7 @@ pub(crate) fn write_constraints(
             let point_node_here = point_anchored
                 || (matches!(
                     row.kind,
-                    ConstraintKind::Midpoint | ConstraintKind::Symmetric
+                    ConstraintKind::Midpoint | ConstraintKind::Symmetric | ConstraintKind::Fix
                 ) && matches!(entity.geometry, SemanticGeometry::Point(..)));
             if point_node_here {
                 let point_id = next_node_id;
@@ -314,7 +337,8 @@ pub(crate) fn write_constraints(
             | ConstraintKind::Concentric
             | ConstraintKind::Tangent
             | ConstraintKind::Midpoint
-            | ConstraintKind::Symmetric => AssocConstraintNodeData::Geometrical {
+            | ConstraintKind::Symmetric
+            | ConstraintKind::Fix => AssocConstraintNodeData::Geometrical {
                 owner_id: 0,
                 is_implied: false,
                 is_active: true,

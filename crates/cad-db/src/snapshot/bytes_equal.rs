@@ -883,6 +883,20 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether the constraint table carries a `fix` row
+    /// (`tables/constraints.json`, `.ymodel` minor 88).
+    ///
+    /// The row is the only evidence of the tier: a pre-88 reader refuses both
+    /// the unknown `kind` token and the additive `fixed` array instead of
+    /// dropping the locked geometry, so a document with one must be stamped 88
+    /// while every other constraint table keeps its lower minor.
+    pub fn has_fix_constraint(&self) -> bool {
+        self.tables.get(TableKind::Constraints).is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.get("kind").and_then(serde_json::Value::as_str) == Some("fix"))
+        })
+    }
+
     /// Whether this document carries assembly mates (`tables/mates.json`,
     /// minor 37).
     pub fn has_mates(&self) -> bool {

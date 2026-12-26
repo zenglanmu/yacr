@@ -80,6 +80,7 @@ fn imported_radial_rows_are_installed_into_the_session() {
                 kind: ConstraintKind::Radius,
                 entities: vec![1],
                 value: Some(5.0),
+                fixed: Vec::new(),
             }]),
             &stamp(),
         )
@@ -108,6 +109,41 @@ fn imported_radial_rows_are_installed_into_the_session() {
 }
 
 #[test]
+fn imported_fix_rows_install_with_their_fixed_targets() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let opened = controller
+        .publish_imported(
+            imported(vec![ConstraintRow {
+                kind: ConstraintKind::Fix,
+                entities: vec![1],
+                value: None,
+                fixed: vec![0.0, 0.0, 2.0],
+            }]),
+            &stamp(),
+        )
+        .expect("publish");
+    assert_eq!(opened.entities, 1);
+    assert_eq!(controller.session.constraint_relations.len(), 1);
+    let relation = &controller.session.constraint_relations[0];
+    assert_eq!(relation.kind, crate::SketchConstraint::Fix);
+    assert_eq!(relation.entities, vec![EntityId(1)]);
+    assert_eq!(relation.fixed, vec![0.0, 0.0, 2.0]);
+    assert_eq!(relation.value, None);
+    let geometry = controller
+        .drawing()
+        .expect("drawing")
+        .entity(EntityId(1))
+        .expect("circle")
+        .geometry
+        .clone();
+    let SemanticGeometry::Circle { center, radius, .. } = geometry else {
+        panic!("circle");
+    };
+    assert!((center.x).abs() < 1e-9 && (center.y).abs() < 1e-9, "{center:?}");
+    assert!((radius - 2.0).abs() < 1e-9, "the fixed radius stays 2: {radius}");
+}
+
+#[test]
 fn a_conflicting_imported_graph_is_reported_and_skipped() {
     let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     controller
@@ -117,11 +153,13 @@ fn a_conflicting_imported_graph_is_reported_and_skipped() {
                     kind: ConstraintKind::Radius,
                     entities: vec![1],
                     value: Some(2.0),
+                    fixed: Vec::new(),
                 },
                 ConstraintRow {
                     kind: ConstraintKind::Radius,
                     entities: vec![1],
                     value: Some(3.0),
+                    fixed: Vec::new(),
                 },
             ]),
             &stamp(),
@@ -176,6 +214,7 @@ fn dxf_export_writes_source_constraints() {
             kind: crate::SketchConstraint::Horizontal,
             entities: vec![id],
             value: None,
+            fixed: Vec::new(),
         });
     let (bytes, report) = controller.export_dxf().expect("export");
     let text = String::from_utf8_lossy(&bytes);

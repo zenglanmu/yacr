@@ -70,12 +70,14 @@ impl Application {
                 kind,
                 entities: vec![first, second],
                 value: Some(value),
+                fixed: Vec::new(),
             }]
         } else if kind.needs_two() {
             vec![ConstraintRelation {
                 kind,
                 entities: vec![selected[0].entity.id, selected[1].entity.id],
                 value: None,
+                fixed: Vec::new(),
             }]
         } else if kind == SketchConstraint::Length {
             let current = line_length(&selected[0].entity);
@@ -99,6 +101,7 @@ impl Application {
                 kind,
                 entities: vec![selected[0].entity.id],
                 value: Some(value),
+                fixed: Vec::new(),
             }]
         } else {
             selected
@@ -107,6 +110,7 @@ impl Application {
                     kind,
                     entities: vec![line.entity.id],
                     value: None,
+                    fixed: Vec::new(),
                 })
                 .collect()
         };

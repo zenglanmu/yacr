@@ -10,20 +10,21 @@ import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 const parseGeom = ARGUMENT_COMMANDS.GEOMCONSTRAINT?.parse;
 const parse = ARGUMENT_COMMANDS.DIMCONSTRAINT?.parse;
 
-test('GEOMCONSTRAINT admits the host relation vocabulary including CONCENTRIC, TANGENT, MIDPOINT and SYMMETRIC', () => {
+test('GEOMCONSTRAINT admits the host relation vocabulary including CONCENTRIC, TANGENT, MIDPOINT, SYMMETRIC and FIX', () => {
   assert.equal(typeof parseGeom, 'function');
   for (const value of [
     'COINCIDENT', 'coincidental', 'CONCENTRIC', 'conc', ' concentric ',
     'TANGENT', 'tangent', 'TAN', 'tan',
     'MIDPOINT', 'midpoint', 'MID', 'mid',
     'SYMMETRIC', 'symmetric', 'SYM', 'sym',
+    'FIX', 'fix', 'FIXED', 'fixed',
     'HORIZONTAL', 'h', 'VERTICAL', 'v', 'PARALLEL', 'par',
     'PERPENDICULAR', 'perp', 'EQUAL', 'eq', 'LENGTH', 'DIMENSION', 'dim',
   ]) {
     assert.equal(parseGeom?.(value), true, value);
   }
   for (const value of [
-    '', 'COLLINEAR', 'FIX', 'SMOOTH', 'TANGENT 2', 'CONCENTRIC 2', 'MIDPOINT 2',
+    '', 'COLLINEAR', 'FIX 10', 'SMOOTH', 'TANGENT 2', 'CONCENTRIC 2', 'MIDPOINT 2',
   ]) {
     assert.equal(parseGeom?.(value), false, value);
   }

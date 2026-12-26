@@ -16,6 +16,8 @@ mod constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap;
 mod constraint_roundtrip_concentric_and_distance;
 #[path = "constraint_roundtrip/constraint_roundtrip_controller.rs"]
 mod constraint_roundtrip_controller;
+#[path = "constraint_roundtrip/constraint_roundtrip_fix.rs"]
+mod constraint_roundtrip_fix;
 #[path = "constraint_roundtrip/constraint_roundtrip_more.rs"]
 mod constraint_roundtrip_more;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
@@ -36,6 +38,13 @@ pub(crate) use constraint_roundtrip_controller::{
     a_radial_dimension_survives_snapshot_install, an_angular_dimension_survives_snapshot_install,
     constrain, controller, deleting_the_dimension_persists_an_empty_table,
     erasing_a_constrained_line_drops_the_relation_before_save, execute, line, select,
+};
+pub(crate) use constraint_roundtrip_fix::{
+    delconstraint_drops_fix_and_unlocks_the_entity, fix_circle_and_arc_pin_center_and_radius,
+    fix_is_refused_in_viewer_mode_without_writing, fix_line_locks_its_endpoints_and_persists,
+    fix_line_then_midpoint_stays_put, fix_point_pins_the_point,
+    fix_refuses_wrong_selections_by_name, fix_replaces_the_stored_targets_on_the_same_entity,
+    fix_rows_reject_missing_and_bad_fixed_values,
 };
 pub(crate) use constraint_roundtrip_more::{
     delconstraint_drops_midpoint_and_symmetric_relations_without_moving_geometry,

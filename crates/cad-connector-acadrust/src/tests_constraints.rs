@@ -378,11 +378,12 @@ fn assert_rows(bytes: Vec<u8>) {
     let imported = import(bytes);
     let mut rows = imported.constraint_rows.clone();
     rows.sort_by(|a, b| a.kind.token().cmp(b.kind.token()));
-    assert_eq!(rows.len(), 9, "{rows:?}");
+    assert_eq!(rows.len(), 10, "{rows:?}");
     for kind in [
         cad_domain::constraint::ConstraintKind::Angular,
         cad_domain::constraint::ConstraintKind::Coincident,
         cad_domain::constraint::ConstraintKind::Equal,
+        cad_domain::constraint::ConstraintKind::Fix,
         cad_domain::constraint::ConstraintKind::Horizontal,
         cad_domain::constraint::ConstraintKind::Length,
         cad_domain::constraint::ConstraintKind::Parallel,
@@ -413,13 +414,20 @@ fn assert_rows(bytes: Vec<u8>) {
         .expect("length row");
     assert_eq!(length.entities.len(), 1);
     assert_eq!(length.value, Some(12.0));
+    let fix = rows
+        .iter()
+        .find(|row| row.kind == cad_domain::constraint::ConstraintKind::Fix)
+        .expect("fix row");
+    assert_eq!(fix.entities.len(), 1);
+    assert_eq!(fix.value, None);
+    assert_eq!(fix.fixed, vec![0.0, 0.0, 10.0, 0.0]);
     assert!(
-        imported
+        !imported
             .report
             .diagnostics
             .iter()
             .any(|d| d.code == "import.constraint.node_unsupported"),
-        "{:?}",
+        "every node in the fixture is mapped now: {:?}",
         imported.report.diagnostics
     );
     assert!(

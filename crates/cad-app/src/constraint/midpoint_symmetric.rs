@@ -52,6 +52,7 @@ impl Application {
             kind: SketchConstraint::Midpoint,
             entities: vec![points[0].id, lines[0].id],
             value: None,
+            fixed: Vec::new(),
         };
         let mut relations = session.constraint_relations.clone();
         if !relations.contains(&relation) {
@@ -111,6 +112,7 @@ impl Application {
             kind: SketchConstraint::Symmetric,
             entities: vec![points[0].id, points[1].id, lines[0].id],
             value: None,
+            fixed: Vec::new(),
         };
         let mut relations = session.constraint_relations.clone();
         let duplicate = relations.iter().any(|existing| {

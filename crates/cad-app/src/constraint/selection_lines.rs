@@ -336,6 +336,71 @@ pub(crate) fn relation_constraints(
                     b: line.end,
                 });
             }
+            // FIX: one LINE, POINT, CIRCLE or ARC locked at the stored target
+            // values. A LINE pins both endpoints, a POINT pins its position,
+            // and a CIRCLE/ARC pins its center and radius (`Radius` drives the
+            // radius variable). The stored array must match the entity type.
+            SketchConstraint::Fix => {
+                let id = relation.entities[0];
+                let fixed = &relation.fixed;
+                let finite = fixed.iter().all(|value| value.is_finite());
+                if let Some(line) = lines.iter().find(|line| line.entity.id == id) {
+                    if fixed.len() != 4 || !finite {
+                        return Err(invalid(
+                            "constraint.fixed",
+                            "FIX LINE relation needs 4 finite values [x1, y1, x2, y2]",
+                        ));
+                    }
+                    constraints.push(Constraint::FixedPoint {
+                        point: line.start,
+                        x: fixed[0],
+                        y: fixed[1],
+                    });
+                    constraints.push(Constraint::FixedPoint {
+                        point: line.end,
+                        x: fixed[2],
+                        y: fixed[3],
+                    });
+                } else if let Some(point) =
+                    point_entities.iter().find(|point| point.entity.id == id)
+                {
+                    if fixed.len() != 2 || !finite {
+                        return Err(invalid(
+                            "constraint.fixed",
+                            "FIX POINT relation needs 2 finite values [x, y]",
+                        ));
+                    }
+                    constraints.push(Constraint::FixedPoint {
+                        point: point.point,
+                        x: fixed[0],
+                        y: fixed[1],
+                    });
+                } else if let Some(radial) = radials.iter().find(|radial| radial.entity.id == id) {
+                    if fixed.len() != 3 || !finite || fixed[2] <= 0.0 {
+                        return Err(invalid(
+                            "constraint.fixed",
+                            "FIX CIRCLE/ARC relation needs 3 finite values [cx, cy, r] with r > 0",
+                        ));
+                    }
+                    constraints.push(Constraint::FixedPoint {
+                        point: radial.center,
+                        x: fixed[0],
+                        y: fixed[1],
+                    });
+                    constraints.push(Constraint::Radius {
+                        radius: radial.radius,
+                        value: fixed[2],
+                    });
+                } else {
+                    return Err(invalid(
+                        "constraint.selection_changed",
+                        format!(
+                            "FIX relation target {} is not a LINE/POINT/CIRCLE/ARC in the solve set",
+                            id.0
+                        ),
+                    ));
+                }
+            }
             SketchConstraint::Parallel
             | SketchConstraint::Perpendicular
             | SketchConstraint::Equal => {

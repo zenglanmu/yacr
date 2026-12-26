@@ -51,6 +51,9 @@ pub enum SketchConstraint {
     /// relation row is normalized `[point1, point2, line]`, keeping the order
     /// in which the two points were selected.
     Symmetric,
+    /// One LINE, POINT, CIRCLE or ARC locked at its current geometry. The
+    /// target values live in [`ConstraintRelation::fixed`].
+    Fix,
 }
 impl SketchConstraint {
     pub fn token(self) -> &'static str {
@@ -78,6 +81,7 @@ impl SketchConstraint {
             Self::Tangent => "TANGENT",
             Self::Midpoint => "MIDPOINT",
             Self::Symmetric => "SYMMETRIC",
+            Self::Fix => "FIX",
         }
     }
 
@@ -101,6 +105,10 @@ pub struct ConstraintRelation {
     pub entities: Vec<EntityId>,
     /// The driving value for `Length`.
     pub value: Option<f64>,
+    /// The locked target geometry for `Fix`; empty for every other kind:
+    /// `[x1, y1, x2, y2]` for a LINE, `[x, y]` for a POINT and `[cx, cy, r]`
+    /// for a CIRCLE/ARC.
+    pub fixed: Vec<f64>,
 }
 /// One line and its two point slots in the current solver vector.
 pub(crate) struct SelectedLine {

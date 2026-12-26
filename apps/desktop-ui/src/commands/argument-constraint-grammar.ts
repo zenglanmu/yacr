@@ -18,6 +18,7 @@ export const CONSTRAINT_ARGUMENT_COMMANDS = Object.freeze({
       'TANGENT', 'TAN',
       'MIDPOINT', 'MID',
       'SYMMETRIC', 'SYM',
+      'FIX', 'FIXED',
       'LENGTH', 'DIMENSION', 'DIM',
     ].includes(argument.trim().toUpperCase()),
   }),

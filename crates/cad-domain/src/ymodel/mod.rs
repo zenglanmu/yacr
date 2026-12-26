@@ -424,7 +424,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// pre-87 reader refuses the unknown `kind` token (and the read gate refuses a
 /// lower-minor archive that carries one) instead of silently dropping the
 /// midpoint or symmetry relation.
-pub const FORMAT_MINOR: u32 = 87;
+///
+/// `88` adds the additive `fix` constraint kind (one LINE, POINT, CIRCLE or
+/// ARC locked at its current geometry) and the additive `fixed` target array to
+/// `tables/constraints.json`. The tier is raised only when a constraint row
+/// carries the kind; every other constraint table keeps its lower minor. A
+/// pre-88 reader refuses the unknown `kind` token and the unknown `fixed` row
+/// key (and the read gate refuses a lower-minor archive that carries one)
+/// instead of silently dropping the locked geometry.
+pub const FORMAT_MINOR: u32 = 88;
 
 /// Stable failure markers.
 ///

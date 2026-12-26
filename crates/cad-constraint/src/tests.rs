@@ -694,3 +694,103 @@ fn symmetric_needs_a_live_axis() {
     .expect_err("a zero-length axis has no reflection");
     assert_eq!(error, SolveError::Degenerate { a: 0, b: 1 });
 }
+
+#[test]
+fn fixed_point_pins_a_point_and_line_endpoints() {
+    let solution = solved(
+        &[[1.0, 1.0], [4.0, 3.0]],
+        &[
+            Constraint::FixedPoint {
+                point: 0,
+                x: 0.0,
+                y: 0.0,
+            },
+            Constraint::FixedPoint {
+                point: 1,
+                x: 4.0,
+                y: 3.0,
+            },
+        ],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    close(solution.points[0][0], 0.0);
+    close(solution.points[0][1], 0.0);
+    close(solution.points[1][0], 4.0);
+    close(solution.points[1][1], 3.0);
+    assert_eq!(solution.degrees_of_freedom(), 0);
+}
+
+#[test]
+fn a_fixed_line_conflicts_with_a_conflicting_direction() {
+    let solution = solve(
+        &[[0.0, 0.0], [4.0, 0.0]],
+        &[
+            Constraint::FixedPoint {
+                point: 0,
+                x: 0.0,
+                y: 0.0,
+            },
+            Constraint::FixedPoint {
+                point: 1,
+                x: 4.0,
+                y: 0.0,
+            },
+            Constraint::Vertical { a: 0, b: 1 },
+        ],
+        SolveOptions::default(),
+    )
+    .expect("the model is well formed");
+    assert!(
+        matches!(
+            solution.status,
+            SolveStatus::Conflict | SolveStatus::NotConverged
+        ),
+        "{solution:?}"
+    );
+    assert!(solution.residual > 1e-6);
+}
+
+#[test]
+fn fixed_point_mixes_with_midpoint() {
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+        &[
+            Constraint::FixedPoint {
+                point: 0,
+                x: 0.0,
+                y: 0.0,
+            },
+            Constraint::FixedPoint {
+                point: 1,
+                x: 10.0,
+                y: 0.0,
+            },
+            Constraint::Midpoint {
+                point: 2,
+                a: 0,
+                b: 1,
+            },
+        ],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    // The pinned endpoints stay put while the midpoint point moves to the line.
+    close(solution.points[0][0], 0.0);
+    close(solution.points[0][1], 0.0);
+    close(solution.points[1][0], 10.0);
+    close(solution.points[1][1], 0.0);
+    close(solution.points[2][0], 5.0);
+    close(solution.points[2][1], 0.0);
+}
+
+#[test]
+fn a_non_finite_fixed_point_target_is_refused() {
+    for (x, y) in [(f64::NAN, 0.0), (0.0, f64::INFINITY)] {
+        let error = solve(
+            &[[0.0, 0.0]],
+            &[Constraint::FixedPoint { point: 0, x, y }],
+            SolveOptions::default(),
+        )
+        .expect_err("a non-finite target is not a placement");
+        assert_eq!(error, SolveError::InvalidCoordinate);
+    }
+}
