@@ -314,6 +314,7 @@ mod bimtable;
 mod block_define;
 mod block_undo;
 mod bom;
+mod bom_rollup_columns;
 mod boundary;
 mod break_curve;
 mod chamfer_fillet;

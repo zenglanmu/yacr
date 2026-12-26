@@ -202,7 +202,8 @@ pub(crate) fn bomrollup_sums_every_sheet_into_one_read_only_table() {
     assert_eq!(table.rows[0].quantity, 7, "2 + 5");
     assert_eq!(table.rows[1].part, "PART_B");
     assert_eq!(table.rows[1].quantity, 2, "1 + 1 across two sheets");
-    // Aggregate-only: the roll-up does not print the document's extra column.
+    // The roll-up prints the document's extra column, but PART_A's DESCRIPTION
+    // is only filled on one source sheet, so no value is carried to the cell.
     let texts: Vec<String> = app.workspace.documents[&DocumentId(1)]
         .drawing
         .entities()
@@ -213,7 +214,7 @@ pub(crate) fn bomrollup_sums_every_sheet_into_one_read_only_table() {
         })
         .collect();
     assert!(texts.iter().any(|text| text == "7"));
-    assert!(!texts.iter().any(|text| text == "DESCRIPTION"));
+    assert!(texts.iter().any(|text| text == "DESCRIPTION"));
     assert!(!texts.iter().any(|text| text == "SHEET ONE"));
     // The roll-up table is read-only.
     for payload in [

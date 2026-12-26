@@ -134,9 +134,9 @@ pub(crate) fn rebuild_every_table(
     let mut changes: Vec<(EntityId, Option<DbEntity>)> = Vec::new();
     let mut patches: Vec<DrawingPatch> = Vec::new();
     for table in &session.drawing_bom {
-        if table.rollup {
-            continue;
-        }
+        // Roll-up tables now print the document's extra and derived columns
+        // too, so a column-definition change re-renders them like any other
+        // sheet's table (their rows stay read-only).
         let width = crate::drawing_bom::total_width(
             &table.template,
             &session.bom_columns,

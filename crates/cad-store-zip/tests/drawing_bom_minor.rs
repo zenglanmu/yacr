@@ -158,7 +158,12 @@ fn a_document_with_a_bom_rollup_is_minor_forty_three() {
         vec![serde_json::json!({
             "sheet": 2,
             "sources": [1],
-            "rows": [{ "item": 1, "part": "PART_A", "quantity": 3 }]
+            "rows": [{
+                "item": 1,
+                "part": "PART_A",
+                "quantity": 3,
+                "values": { "WEIGHT": "2.5" }
+            }]
         })],
     );
     let bytes = write_bytes(&document);
@@ -171,6 +176,9 @@ fn a_document_with_a_bom_rollup_is_minor_forty_three() {
         .get(TableKind::BomRollup)
         .expect("roll-up row")[0];
     assert_eq!(row["rows"][0]["quantity"], 3);
+    // The optional row `values` map travels through the archive unchanged; it
+    // is a table-row field (no format-minor bump beyond 43).
+    assert_eq!(row["rows"][0]["values"]["WEIGHT"], "2.5");
 }
 
 #[test]

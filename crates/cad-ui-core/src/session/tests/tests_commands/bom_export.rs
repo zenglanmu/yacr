@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cad_app::{BomRow, DrawingBomTable};
+use cad_app::{BomColumn, BomDerivedColumn, BomRow, DrawingBomTable};
 use cad_domain::{LayoutId, SpaceId};
 use cad_engine::render::RenderSessionHandle;
 use cad_host::{HostCore, HostResources};
@@ -52,6 +52,47 @@ fn session_with_bom(resources: Rc<dyn HostResources>) -> CadSession {
             )
             .expect("BOM fixture"),
         );
+    }
+    session
+}
+
+fn session_with_rollup_bom(resources: Rc<dyn HostResources>) -> CadSession {
+    let session = session_with_resources(resources);
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        controller.session.active_space = SpaceId::Paper(LayoutId(3));
+        controller.session.bom_columns.push(BomColumn {
+            key: "WEIGHT".into(),
+            header: "WEIGHT".into(),
+        });
+        controller.session.bom_derived.push(BomDerivedColumn {
+            key: "TOTAL".into(),
+            header: "TOTAL".into(),
+            source: "WEIGHT".into(),
+        });
+        let mut values = std::collections::BTreeMap::new();
+        values.insert("WEIGHT".to_string(), "2.5".to_string());
+        let mut table = DrawingBomTable::new(
+            LayoutId(3),
+            vec![
+                BomRow {
+                    item: 1,
+                    part: "A".into(),
+                    quantity: 2,
+                    values,
+                },
+                BomRow {
+                    item: 2,
+                    part: "B".into(),
+                    quantity: 1,
+                    values: Default::default(),
+                },
+            ],
+        )
+        .expect("roll-up BOM fixture");
+        table.rollup = true;
+        table.sources = vec![LayoutId(1)];
+        controller.session.drawing_bom.push(table);
     }
     session
 }
@@ -110,6 +151,23 @@ fn bomexport_writes_the_active_sheet_bom_and_does_not_touch_the_drawing() {
         .expect("the export runs");
     let text = std::fs::read_to_string(&path).expect("the file exists");
     assert_eq!(text, "ITEM,PART,QTY\r\n1,A,2\r\n");
+    assert_eq!(revision(&session), before, "no revision bump");
+}
+
+#[test]
+fn bomexport_rollup_rows_include_extra_and_derived_columns() {
+    let dir = temp_dir("rollup");
+    let path = dir.join("rollup.csv");
+    let session = session_with_rollup_bom(Rc::new(NativeFiles));
+    let before = revision(&session);
+    session
+        .command(&format!("BOMEXPORT {}", path.display()))
+        .expect("the roll-up export runs");
+    let text = std::fs::read_to_string(&path).expect("the file exists");
+    assert_eq!(
+        text,
+        "ITEM,PART,QTY,WEIGHT,TOTAL\r\n1,A,2,2.5,5.00\r\n2,B,1,,\r\n"
+    );
     assert_eq!(revision(&session), before, "no revision bump");
 }
 

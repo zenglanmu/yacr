@@ -128,7 +128,8 @@ pub struct DrawingBomTable {
     pub sheet: LayoutId,
     pub rows: Vec<BomRow>,
     pub template: BomTemplate,
-    /// A cross-sheet roll-up: read-only, aggregate-only (no extra columns).
+    /// A cross-sheet roll-up: read-only, aggregates quantities and equal
+    /// non-empty extra-column values; derived columns are computed at render.
     pub rollup: bool,
     /// The sheets a roll-up aggregated (empty for a normal table).
     pub sources: Vec<LayoutId>,

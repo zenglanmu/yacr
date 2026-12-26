@@ -8,8 +8,11 @@
 //! `unsupported-runtime: bom-export` marker instead of claiming a write.
 //!
 //! The rows are the active sheet's stored BOM rows (`session.drawing_bom`), with
-//! the document's extra columns and derived columns when the table is an
-//! ordinary (non-roll-up) table. RFC 4180 quoting is applied to every field.
+//! the document's extra columns and derived columns for ordinary tables and
+//! cross-sheet roll-ups alike. A roll-up row only carries the extra values its
+//! source rows agreed on, so a dropped cell exports empty, and derived cells
+//! follow the same `QTY x source` rule the shared renderer prints. RFC 4180
+//! quoting is applied to every field.
 //!
 //! Stable refusals (all before the write): `bomexport.path` (missing or not
 //! `.csv`), `bomexport.no_sheet` (active space is model), `bomexport.no_bom`
@@ -127,10 +130,8 @@ impl CadSession {
             table.template.headers[1].clone(),
             table.template.headers[2].clone(),
         ];
-        if !table.rollup {
-            header.extend(columns.iter().map(|column| column.header.clone()));
-            header.extend(derived.iter().map(|column| column.header.clone()));
-        }
+        header.extend(columns.iter().map(|column| column.header.clone()));
+        header.extend(derived.iter().map(|column| column.header.clone()));
         push_record(&mut out, &header);
         for row in &table.rows {
             let mut fields = vec![
@@ -138,18 +139,16 @@ impl CadSession {
                 row.part.clone(),
                 row.quantity.to_string(),
             ];
-            if !table.rollup {
-                for column in columns {
-                    fields.push(row.values.get(&column.key).cloned().unwrap_or_default());
-                }
-                for column in derived {
-                    fields.push(
-                        column
-                            .value(row)
-                            .map(|value| format!("{value:.2}"))
-                            .unwrap_or_default(),
-                    );
-                }
+            for column in columns {
+                fields.push(row.values.get(&column.key).cloned().unwrap_or_default());
+            }
+            for column in derived {
+                fields.push(
+                    column
+                        .value(row)
+                        .map(|value| format!("{value:.2}"))
+                        .unwrap_or_default(),
+                );
             }
             push_record(&mut out, &fields);
         }

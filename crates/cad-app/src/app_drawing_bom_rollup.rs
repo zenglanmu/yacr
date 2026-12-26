@@ -2,11 +2,15 @@
 //! active sheet.
 //!
 //! The aggregate sums `QTY` per part name across the non-roll-up tables and
-//! renumbers items by part name. Extra columns (DESCRIPTION/MATERIAL/…) are
-//! deliberately **not** rolled up: the resulting table is read-only and only
-//! carries ITEM/PART/QTY, documented as a pending derived-column slice. The
-//! table persists as `tables/bom-rollup.json` (minor 43) with its source sheets
-//! so a reopen keeps the provenance; re-running the command refreshes it.
+//! renumbers items by part name. Document extra columns are rolled up only when
+//! **every** source row of a part carries the same non-empty value (compared
+//! after trimming, stored trimmed); a missing, blank or conflicting value drops
+//! the key for that part, so the cell prints empty. Derived columns store no
+//! value: the shared renderer computes `QTY x source` from the rolled-up row,
+//! which equals the sum of the per-source products whenever the sources agree.
+//! The table is read-only and persists as `tables/bom-rollup.json` (minor 43)
+//! with its source sheets and each row's optional `values` map so a reopen
+//! keeps the rolled-up extra values; re-running the command refreshes it.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -18,7 +22,17 @@ fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
 
-/// One roll-up grid row on the wire (`sources` is per table).
+/// A column key that can appear in a persisted roll-up row.
+fn valid_column_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 16
+        && key
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// One roll-up grid row on the wire (`sources` is per table). A row's `values`
+/// object is omitted when empty, like [`crate::DrawingBomTable::to_json`].
 pub(crate) fn rollup_to_json(table: &crate::DrawingBomTable) -> serde_json::Value {
     serde_json::json!({
         "sheet": table.sheet.0,
@@ -26,11 +40,17 @@ pub(crate) fn rollup_to_json(table: &crate::DrawingBomTable) -> serde_json::Valu
         "rows": table
             .rows
             .iter()
-            .map(|row| serde_json::json!({
-                "item": row.item,
-                "part": row.part,
-                "quantity": row.quantity,
-            }))
+            .map(|row| {
+                let mut encoded = serde_json::json!({
+                    "item": row.item,
+                    "part": row.part,
+                    "quantity": row.quantity,
+                });
+                if !row.values.is_empty() {
+                    encoded["values"] = serde_json::json!(row.values);
+                }
+                encoded
+            })
             .collect::<Vec<_>>(),
     })
 }
@@ -75,11 +95,31 @@ pub(crate) fn rollup_from_json(row: &serde_json::Value) -> Result<crate::Drawing
             .get("quantity")
             .and_then(serde_json::Value::as_u64)
             .ok_or_else(|| format!("drawing.bom_rollup_row: row {index} has no quantity"))?;
+        let mut values = std::collections::BTreeMap::new();
+        if let Some(encoded) = entry.get("values") {
+            let encoded = encoded.as_object().ok_or_else(|| {
+                format!("drawing.bom_rollup_row: row {index} values is not an object")
+            })?;
+            for (key, value) in encoded {
+                let text = value.as_str().ok_or_else(|| {
+                    format!("drawing.bom_rollup_row: row {index} value {key:?} is not a string")
+                })?;
+                if !valid_column_key(key) || text.len() > 128 || text.chars().any(char::is_control)
+                {
+                    return Err(format!(
+                        "drawing.bom_rollup_row: row {index} value {key:?} is invalid"
+                    ));
+                }
+                if !text.is_empty() {
+                    values.insert(key.clone(), text.to_string());
+                }
+            }
+        }
         bom_rows.push(crate::BomRow {
             item,
             part,
             quantity,
-            values: Default::default(),
+            values,
         });
     }
     let mut table = crate::DrawingBomTable::new(LayoutId(sheet), bom_rows)?;
@@ -124,54 +164,93 @@ impl Application {
                 "BOMROLLUP needs at least one other sheet with an inserted BOM",
             ));
         }
-        let mut totals: std::collections::BTreeMap<String, u64> = Default::default();
+        let column_keys: Vec<String> = session
+            .bom_columns
+            .iter()
+            .map(|column| column.key.clone())
+            .collect();
+        struct PartGroup {
+            quantity: u64,
+            /// Extra-column values every source row so far agreed on (trimmed).
+            values: std::collections::BTreeMap<String, String>,
+        }
+        let mut groups: std::collections::BTreeMap<String, PartGroup> = Default::default();
         for table in session
             .drawing_bom
             .iter()
             .filter(|table| !table.rollup && table.sheet != layout)
         {
             for row in &table.rows {
-                let total = totals.entry(row.part.clone()).or_insert(0);
-                *total = total.saturating_add(row.quantity);
+                if let Some(group) = groups.get_mut(&row.part) {
+                    group.quantity = group.quantity.saturating_add(row.quantity);
+                    // Once a key is missing, blank or different on a later
+                    // source row it is dropped for this part for good.
+                    group.values.retain(|key, agreed| {
+                        row.values
+                            .get(key)
+                            .map(|text| text.trim())
+                            .is_some_and(|text| !text.is_empty() && text == agreed.as_str())
+                    });
+                } else {
+                    let mut values = std::collections::BTreeMap::new();
+                    for key in &column_keys {
+                        if let Some(text) = row.values.get(key) {
+                            let text = text.trim();
+                            if !text.is_empty() {
+                                values.insert(key.clone(), text.to_string());
+                            }
+                        }
+                    }
+                    groups.insert(
+                        row.part.clone(),
+                        PartGroup {
+                            quantity: row.quantity,
+                            values,
+                        },
+                    );
+                }
             }
         }
-        if totals.len() > crate::drawing_bom::BOM_CAP {
+        if groups.len() > crate::drawing_bom::BOM_CAP {
             return Err(invalid(
                 "drawing.bom_cap",
                 format!(
                     "the roll-up has {} parts, over the {} row budget",
-                    totals.len(),
+                    groups.len(),
                     crate::drawing_bom::BOM_CAP
                 ),
             ));
         }
-        let rows: Vec<crate::BomRow> = totals
+        let rows: Vec<crate::BomRow> = groups
             .into_iter()
             .enumerate()
-            .map(|(index, (part, quantity))| crate::BomRow {
+            .map(|(index, (part, group))| crate::BomRow {
                 item: index as u32 + 1,
                 part,
-                quantity,
-                values: Default::default(),
+                quantity: group.quantity,
+                values: group.values,
             })
             .collect();
         let mut table = crate::DrawingBomTable::new(layout, rows).map_err(CadError::Unsupported)?;
         table.rollup = true;
         table.sources = sources.clone();
         table.validate().map_err(CadError::Unsupported)?;
+        let row_count = table.rows.len();
+        let extra_count = session.bom_columns.len();
+        let derived_count = session.bom_derived.len();
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
         let mut candidate = drawing;
         let transaction = next_transaction_id();
-        // Roll-ups are aggregate-only: the document's extra columns are not
-        // applied here (derived/roll-up columns stay pending).
+        // Rolled-up rows carry only the extra values every source agreed on;
+        // derived cells are computed by the same renderer as ordinary tables.
         let entities: Vec<DbEntity> = crate::app_drawing_bom::render_rows(
             &mut candidate,
             layout,
             &table.rows,
             &table.template,
-            &[],
-            &[],
+            &session.bom_columns,
+            &session.bom_derived,
         );
         let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
             "bomrollup",
@@ -206,16 +285,13 @@ impl Application {
                 code: "drawing.bom_rollup_created".into(),
                 message: format!(
                     "BOMROLLUP: aggregated {} source sheet(s) into {} read-only rows on layout {}; \
-                     derived columns, extra-column roll-up and per-source quantities are NOT \
-                     IMPLEMENTED",
+                     {} extra column(s) rolled up where every source row agrees and {} derived \
+                     column(s) rendered",
                     sources.len(),
-                    session
-                        .drawing_bom
-                        .iter()
-                        .find(|table| table.sheet == layout)
-                        .map(|table| table.rows.len())
-                        .unwrap_or(0),
-                    layout.0
+                    row_count,
+                    layout.0,
+                    extra_count,
+                    derived_count
                 ),
             }],
             measurement: None,

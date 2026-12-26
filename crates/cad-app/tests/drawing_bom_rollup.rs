@@ -109,6 +109,24 @@ fn run(controller: &mut HostController, id: CommandId) {
         .expect("drawing command");
 }
 
+fn run_payload(controller: &mut HostController, id: CommandId, payload: CommandPayload) {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller
+        .application
+        .execute(
+            &mut controller.session,
+            Command {
+                schema_version: 1,
+                id,
+                document,
+                viewport,
+                payload,
+            },
+        )
+        .expect("drawing command");
+}
+
 #[test]
 fn a_bom_rollup_survives_save_and_reinstall_with_its_sources() {
     let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
@@ -173,4 +191,104 @@ fn a_bom_rollup_survives_save_and_reinstall_with_its_sources() {
         })
         .collect();
     assert!(texts.iter().any(|text| text == "4"));
+}
+
+#[test]
+fn a_bom_rollup_persists_its_rolled_up_extra_column_values() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing);
+    run_payload(
+        &mut source,
+        CommandId::BomColumn,
+        CommandPayload::BomColumn(cad_app::BomColumnInput {
+            action: "ADD".into(),
+            key: "WEIGHT".into(),
+            header: "WEIGHT".into(),
+        }),
+    );
+    run(&mut source, CommandId::DrawBom);
+    run_payload(
+        &mut source,
+        CommandId::BomSet,
+        CommandPayload::BomSet(cad_app::BomSetInput {
+            item: 1,
+            field: "WEIGHT".into(),
+            value: "2.5".into(),
+        }),
+    );
+    run(&mut source, CommandId::NewSheet);
+    run(&mut source, CommandId::DrawBom);
+    run_payload(
+        &mut source,
+        CommandId::BomSet,
+        CommandPayload::BomSet(cad_app::BomSetInput {
+            item: 1,
+            field: "WEIGHT".into(),
+            value: "2.5".into(),
+        }),
+    );
+    run(&mut source, CommandId::NewSheet);
+    run_payload(
+        &mut source,
+        CommandId::BomDerived,
+        CommandPayload::BomDerived(cad_app::BomDerivedInput {
+            action: "ADD".into(),
+            key: "TOTAL".into(),
+            header: "TOTAL".into(),
+            source: "WEIGHT".into(),
+        }),
+    );
+    run(&mut source, CommandId::BomRollup);
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::BomRollup)
+        .expect("roll-up rows");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["rows"][0]["part"], "PART_A");
+    assert_eq!(rows[0]["rows"][0]["quantity"], 4, "2 + 2");
+    assert_eq!(
+        rows[0]["rows"][0]["values"]["WEIGHT"], "2.5",
+        "the agreed extra value is persisted on the roll-up row"
+    );
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("rollup-values".into()),
+        )
+        .expect("install");
+    let rollup = reopened
+        .session
+        .drawing_bom
+        .iter()
+        .find(|table| table.rollup)
+        .expect("roll-up table");
+    assert_eq!(
+        rollup.rows[0].values.get("WEIGHT").map(String::as_str),
+        Some("2.5")
+    );
+    let texts: Vec<String> = reopened
+        .drawing()
+        .expect("drawing")
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.iter().any(|text| text == "WEIGHT"));
+    assert!(texts.iter().any(|text| text == "2.5"));
+    assert!(texts.iter().any(|text| text == "TOTAL"));
+    assert!(texts.iter().any(|text| text == "10.00"), "4 x 2.5");
 }
