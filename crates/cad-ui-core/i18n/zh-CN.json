@@ -4020,7 +4020,7 @@
   "drawing.item.view_back": "后视图",
   "drawing.item.view_bottom": "仰视图",
   "drawing.item.smart_dimension": "智能尺寸",
-  "drawing.item.smart_dimension.hint": "选中活动图纸视图中的一条模型 LINE，把它按视口投影自动写成一条线性尺寸（尺寸线/端标记/数值文本）；当前只支持 LINE，圆/弧半径与角度智能尺寸不可用。",
+  "drawing.item.smart_dimension.hint": "选中活动图纸视图中的一条模型 LINE 或 CIRCLE：直线按视口投影自动写成线性尺寸（尺寸线/端标记/数值文本），位于视图 XY 平面内的圆写成直径尺寸（引线与 Ø 数值文本）；圆弧与角度智能尺寸仍不可用。",
   "drawing.item.model_items": "模型项目",
   "drawing.item.model_items.hint": "按活动图纸第一个受支持的投影视图，为每条可见模型 LINE 写一个线性尺寸（尺寸线、两个端标记与数值文本各一份）；超过 64 条按 drawitem.cap 拒绝，不静默截断；注释是静态的，模型改变后不会关联更新。",
   "drawing.item.bom_rollup": "汇总材料明细表",

@@ -84,6 +84,47 @@ pub(crate) fn linear_dimension_entities(
     ));
     entities
 }
+/// Build the paper entities of one diameter dimension: one leader LINE from the
+/// projected circle's 45° point to the text anchor and the `Ø` display text.
+/// `center` and `paper_radius` are paper-space values; `diameter` is the model
+/// measurement to show.
+pub(crate) fn diameter_dimension_entities(
+    candidate: &mut DrawingDatabase,
+    layout: LayoutId,
+    center: (f64, f64),
+    paper_radius: f64,
+    diameter: f64,
+) -> Vec<DbEntity> {
+    let mut entities = Vec::new();
+    let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+    let rim = (
+        center.0 + paper_radius * diagonal,
+        center.1 + paper_radius * diagonal,
+    );
+    let anchor = (rim.0 + 4.0, rim.1 + 4.0);
+    let id = candidate.allocate_entity_id();
+    entities.push(line_entity(
+        id,
+        layout,
+        rim,
+        anchor,
+        100 + entities.len() as i64,
+    ));
+    let id = candidate.allocate_entity_id();
+    entities.push(crate::drawing_title::paper_text(
+        id,
+        layout,
+        Point3 {
+            x: anchor.0,
+            y: anchor.1,
+            z: 0.0,
+        },
+        format!("Ø{diameter:.2}"),
+        3.5,
+        100 + entities.len() as i64,
+    ));
+    entities
+}
 /// The model-space XY bounds of every drawable row this build projects.
 pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)> {
     let mut min = Point3 {

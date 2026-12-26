@@ -142,6 +142,62 @@ fn revision_texts(controller: &HostController) -> Vec<String> {
         .collect()
 }
 
+fn revision_table_entities(controller: &HostController) -> Vec<DbEntity> {
+    controller
+        .drawing()
+        .expect("drawing")
+        .entities()
+        .filter(|entity| entity.draw_order == 940)
+        .cloned()
+        .collect()
+}
+
+fn revision_grid_xs(controller: &HostController) -> Vec<f64> {
+    let mut xs: Vec<f64> = revision_table_entities(controller)
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } if (start.x - end.x).abs() < 1e-9 => {
+                Some(start.x)
+            }
+            _ => None,
+        })
+        .collect();
+    xs.sort_by(|left, right| left.partial_cmp(right).expect("finite x"));
+    xs.dedup_by(|left, right| (*left - *right).abs() < 1e-6);
+    xs
+}
+
+fn revision_column_widths(controller: &HostController) -> Vec<f64> {
+    revision_grid_xs(controller)
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .collect()
+}
+
+fn revision_text_positions(controller: &HostController) -> Vec<(String, Point3)> {
+    revision_table_entities(controller)
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { text, position, .. } => Some((text.clone(), *position)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn assert_widths(actual: &[f64], expected: &[f64]) {
+    assert_eq!(actual.len(), expected.len(), "{actual:?}");
+    for (actual, expected) in actual.iter().zip(expected.iter()) {
+        assert!(
+            (actual - expected).abs() < 1e-6,
+            "{actual:?} vs {expected:?}"
+        );
+    }
+}
+
+fn assert_x(actual: f64, expected: f64) {
+    assert!((actual - expected).abs() < 1e-6, "{actual} vs {expected}");
+}
+
 #[test]
 fn next_revision_label_follows_bijective_base_26() {
     let rows = |labels: &[&str]| {
@@ -419,6 +475,12 @@ fn revision_table_writes_rows_replaces_its_own_band_and_undo_keeps_the_rows() {
     };
     run(&mut controller, CommandId::RevisionTable, table(10.0, 10.0));
     let first = revision_texts(&controller);
+    assert_widths(&revision_column_widths(&controller), &[20.0, 120.0]);
+    let xs = revision_grid_xs(&controller);
+    assert_eq!(xs.len(), 3, "{xs:?}");
+    for (index, expected) in [10.0, 30.0, 150.0].iter().enumerate() {
+        assert_x(xs[index], *expected);
+    }
     assert!(first.iter().any(|text| text == "REV"));
     assert!(first.iter().any(|text| text == "DESCRIPTION"));
     assert!(!first.iter().any(|text| text == "DATE"));
@@ -552,4 +614,270 @@ fn revision_table_refuses_an_empty_revision_set() {
         format!("{error}").contains("drawing.revisions_empty"),
         "{error}"
     );
+}
+
+#[test]
+fn revision_table_short_details_keep_the_fixed_column_widths() {
+    let mut controller = controller_with_model_line();
+    run(
+        &mut controller,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    );
+    add_with(
+        &mut controller,
+        "Initial release",
+        Some("2026-12-26"),
+        Some("A.Reviewer"),
+    );
+    run(
+        &mut controller,
+        CommandId::RevisionTable,
+        CommandPayload::PaperTable(cad_app::PaperTablePayload::RevisionTable(
+            cad_app::PaperTableInput { x: 10.0, y: 10.0 },
+        )),
+    );
+    assert_widths(
+        &revision_column_widths(&controller),
+        &[20.0, 120.0, 24.0, 24.0],
+    );
+    let xs = revision_grid_xs(&controller);
+    assert_eq!(xs.len(), 5, "{xs:?}");
+    for (index, expected) in [10.0, 30.0, 150.0, 174.0, 198.0].iter().enumerate() {
+        assert_x(xs[index], *expected);
+    }
+    let positions = revision_text_positions(&controller);
+    let date_header = positions
+        .iter()
+        .find(|(text, _)| text == "DATE")
+        .expect("DATE header");
+    let approved_header = positions
+        .iter()
+        .find(|(text, _)| text == "APPROVED")
+        .expect("APPROVED header");
+    let date_cell = positions
+        .iter()
+        .find(|(text, _)| text == "2026-12-26")
+        .expect("date cell");
+    let approved_cell = positions
+        .iter()
+        .find(|(text, _)| text == "A.Reviewer")
+        .expect("approved cell");
+    assert_x(date_header.1.x, xs[2] + 1.2);
+    assert_x(approved_header.1.x, xs[3] + 1.2);
+    assert_x(date_cell.1.x, xs[2] + 1.2);
+    assert_x(approved_cell.1.x, xs[3] + 1.2);
+}
+
+#[test]
+fn revision_table_a_long_date_widens_only_the_date_column() {
+    let mut controller = controller_with_model_line();
+    run(
+        &mut controller,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    );
+    let long_date = "202612262026122620261226";
+    assert_eq!(long_date.len(), 24);
+    add_with(
+        &mut controller,
+        "Initial release",
+        Some(long_date),
+        Some("A.Reviewer"),
+    );
+    run(
+        &mut controller,
+        CommandId::RevisionTable,
+        CommandPayload::PaperTable(cad_app::PaperTablePayload::RevisionTable(
+            cad_app::PaperTableInput { x: 10.0, y: 10.0 },
+        )),
+    );
+    let date_width = 24.0_f64 * 3.5 * 0.6 + 2.0;
+    assert_x(date_width, 52.4);
+    assert_widths(
+        &revision_column_widths(&controller),
+        &[20.0, 120.0, date_width, 24.0],
+    );
+    let xs = revision_grid_xs(&controller);
+    assert_x(xs[3], 10.0 + 20.0 + 120.0 + date_width);
+    assert_x(xs[4], xs[3] + 24.0);
+    let positions = revision_text_positions(&controller);
+    let date_header = positions
+        .iter()
+        .find(|(text, _)| text == "DATE")
+        .expect("DATE header");
+    let approved_header = positions
+        .iter()
+        .find(|(text, _)| text == "APPROVED")
+        .expect("APPROVED header");
+    let date_cell = positions
+        .iter()
+        .find(|(text, _)| text == long_date)
+        .expect("date cell");
+    let approved_cell = positions
+        .iter()
+        .find(|(text, _)| text == "A.Reviewer")
+        .expect("approved cell");
+    assert_x(date_header.1.x, xs[2] + 1.2);
+    assert_x(approved_header.1.x, xs[3] + 1.2);
+    assert_x(date_cell.1.x, xs[2] + 1.2);
+    assert_x(approved_cell.1.x, xs[3] + 1.2);
+}
+
+#[test]
+fn revision_table_a_long_approver_widens_only_the_approved_column() {
+    let mut controller = controller_with_model_line();
+    run(
+        &mut controller,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    );
+    let long_approved = "ReviewerReviewerReview";
+    assert_eq!(long_approved.len(), 24);
+    add_with(
+        &mut controller,
+        "Initial release",
+        Some("2026-12-26"),
+        Some(long_approved),
+    );
+    run(
+        &mut controller,
+        CommandId::RevisionTable,
+        CommandPayload::PaperTable(cad_app::PaperTablePayload::RevisionTable(
+            cad_app::PaperTableInput { x: 10.0, y: 10.0 },
+        )),
+    );
+    let approved_width = 24.0_f64 * 3.5 * 0.6 + 2.0;
+    assert_x(approved_width, 52.4);
+    assert_widths(
+        &revision_column_widths(&controller),
+        &[20.0, 120.0, 24.0, approved_width],
+    );
+    let xs = revision_grid_xs(&controller);
+    assert_x(xs[3], 10.0 + 20.0 + 120.0 + 24.0);
+    assert_x(xs[4], xs[3] + approved_width);
+    let positions = revision_text_positions(&controller);
+    let date_cell = positions
+        .iter()
+        .find(|(text, _)| text == "2026-12-26")
+        .expect("date cell");
+    let approved_header = positions
+        .iter()
+        .find(|(text, _)| text == "APPROVED")
+        .expect("APPROVED header");
+    let approved_cell = positions
+        .iter()
+        .find(|(text, _)| text == long_approved)
+        .expect("approved cell");
+    assert_x(date_cell.1.x, xs[2] + 1.2);
+    assert_x(approved_header.1.x, xs[3] + 1.2);
+    assert_x(approved_cell.1.x, xs[3] + 1.2);
+}
+
+#[test]
+fn revision_table_long_date_and_approver_widen_both_columns_and_rerun_and_undo_keep_them() {
+    let mut controller = controller_with_model_line();
+    run(
+        &mut controller,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    );
+    let long_date = "202612262026122620261226";
+    let long_approved = "ReviewerReviewerReview";
+    add_with(
+        &mut controller,
+        "Initial release",
+        Some(long_date),
+        Some(long_approved),
+    );
+    let table = |x: f64, y: f64| {
+        CommandPayload::PaperTable(cad_app::PaperTablePayload::RevisionTable(
+            cad_app::PaperTableInput { x, y },
+        ))
+    };
+    run(&mut controller, CommandId::RevisionTable, table(10.0, 10.0));
+    let detail_width = 24.0_f64 * 3.5 * 0.6 + 2.0;
+    assert_widths(
+        &revision_column_widths(&controller),
+        &[20.0, 120.0, detail_width, detail_width],
+    );
+    let xs = revision_grid_xs(&controller);
+    assert_x(xs[4], 10.0 + 20.0 + 120.0 + detail_width + detail_width);
+
+    run(&mut controller, CommandId::RevisionTable, table(20.0, 20.0));
+    assert_widths(
+        &revision_column_widths(&controller),
+        &[20.0, 120.0, detail_width, detail_width],
+    );
+    let texts = revision_texts(&controller);
+    assert_eq!(texts.iter().filter(|text| *text == "DATE").count(), 1);
+    assert_eq!(
+        texts.iter().filter(|text| *text == long_date).count(),
+        1,
+        "a re-run replaces the adaptive table instead of duplicating it"
+    );
+    assert_eq!(
+        texts.iter().filter(|text| *text == long_approved).count(),
+        1
+    );
+
+    run(&mut controller, CommandId::Undo, CommandPayload::None);
+    let restored_xs = revision_grid_xs(&controller);
+    assert_x(restored_xs[0], 10.0);
+    assert_widths(
+        &revision_column_widths(&controller),
+        &[20.0, 120.0, detail_width, detail_width],
+    );
+}
+
+#[test]
+fn revision_table_clamps_long_detail_columns_at_64_mm() {
+    let table = |x: f64, y: f64| {
+        CommandPayload::PaperTable(cad_app::PaperTablePayload::RevisionTable(
+            cad_app::PaperTableInput { x, y },
+        ))
+    };
+
+    let mut below_cap = controller_with_model_line();
+    run(&mut below_cap, CommandId::MakeDrawing, CommandPayload::None);
+    let date_29 = "2".repeat(29);
+    add_with(
+        &mut below_cap,
+        "Initial release",
+        Some(&date_29),
+        Some("A.Reviewer"),
+    );
+    run(&mut below_cap, CommandId::RevisionTable, table(10.0, 10.0));
+    assert_widths(
+        &revision_column_widths(&below_cap),
+        &[20.0, 120.0, 29.0 * 3.5 * 0.6 + 2.0, 24.0],
+    );
+
+    let mut at_cap = controller_with_model_line();
+    run(&mut at_cap, CommandId::MakeDrawing, CommandPayload::None);
+    let date_30 = "2".repeat(30);
+    add_with(&mut at_cap, "Initial release", Some(&date_30), None);
+    run(&mut at_cap, CommandId::RevisionTable, table(10.0, 10.0));
+    assert_widths(&revision_column_widths(&at_cap), &[20.0, 120.0, 64.0, 24.0]);
+
+    let mut at_max = controller_with_model_line();
+    run(&mut at_max, CommandId::MakeDrawing, CommandPayload::None);
+    let date_32 = "2".repeat(32);
+    let approved_32 = "R".repeat(32);
+    add_with(
+        &mut at_max,
+        "Initial release",
+        Some(&date_32),
+        Some(&approved_32),
+    );
+    run(&mut at_max, CommandId::RevisionTable, table(10.0, 10.0));
+    assert_widths(&revision_column_widths(&at_max), &[20.0, 120.0, 64.0, 64.0]);
+    let xs = revision_grid_xs(&at_max);
+    assert_x(xs[4], 10.0 + 20.0 + 120.0 + 64.0 + 64.0);
+    let texts = revision_texts(&at_max);
+    assert!(
+        texts.iter().any(|text| text == &date_32),
+        "an over-cap detail is clamped in width, never truncated in the cell text"
+    );
+    assert!(texts.iter().any(|text| text == &approved_32));
 }

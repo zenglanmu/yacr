@@ -1,7 +1,10 @@
-//! `DRAWSMARTDIM`: auto-typed linear dimension on the selected model line.
+//! `DRAWSMARTDIM`: auto-typed linear/diameter dimension on the selected model
+//! line or circle.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
+use cad_db::{Layout, PaperViewport};
+use cad_domain::{Completeness, LayoutId, Transform3};
 
 fn rectangle(id: u128) -> Vec<DbEntity> {
     let p = |x: f64, y: f64| p3(x, y, 0.0);
@@ -61,6 +64,15 @@ fn execute(
     session: &mut SessionState,
     id: CommandId,
 ) -> CadResult<CommandOutcome> {
+    execute_with(app, session, id, CommandPayload::None)
+}
+
+fn execute_with(
+    app: &mut Application,
+    session: &mut SessionState,
+    id: CommandId,
+    payload: CommandPayload,
+) -> CadResult<CommandOutcome> {
     app.execute(
         session,
         Command {
@@ -68,7 +80,7 @@ fn execute(
             id,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::None,
+            payload,
         },
     )
 }
@@ -92,6 +104,36 @@ fn paper_texts(app: &Application) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+fn paper_viewport(
+    app: &Application,
+    session: &SessionState,
+) -> cad_representation::layout::ViewportTransform {
+    let SpaceId::Paper(layout) = session.active_space else {
+        panic!("the active space must be a paper sheet");
+    };
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let row = drawing.layout(layout).expect("layout");
+    let viewport = row.viewports.first().expect("viewport");
+    match cad_representation::layout::viewport_transform(viewport) {
+        cad_representation::layout::ViewportState::Supported(transform) => *transform,
+        cad_representation::layout::ViewportState::Unsupported(reason) => {
+            panic!("the fixture view must be supported: {}", reason.message)
+        }
+    }
+}
+
+fn circle(id: u128, center: (f64, f64), normal: (f64, f64, f64), radius: f64) -> DbEntity {
+    ent(
+        id,
+        SemanticGeometry::Circle {
+            center: p3(center.0, center.1, 0.0),
+            normal: p3(normal.0, normal.1, normal.2),
+            radius,
+        },
+        id as i64,
+    )
 }
 
 #[test]
@@ -132,14 +174,295 @@ fn smart_dim_writes_a_linear_dimension_for_the_selected_line_and_undoes() {
 }
 
 #[test]
-fn smart_dim_refuses_without_a_selection_and_for_a_non_line() {
+fn smart_dim_writes_a_diameter_dimension_for_the_selected_circle_and_undoes() {
+    let mut entities = rectangle(10);
+    entities.push(circle(20, (60.0, 35.0), (0.0, 0.0, 1.0), 20.0));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    select(&mut session, 20);
+    let viewport = paper_viewport(&app, &session);
+    let center = viewport.model_to_paper(p3(60.0, 35.0, 0.0));
+    let edge = viewport.model_to_paper(p3(80.0, 35.0, 0.0));
+    let paper_radius = (edge.x - center.x).hypot(edge.y - center.y);
+    let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+    let rim = (
+        center.x + paper_radius * diagonal,
+        center.y + paper_radius * diagonal,
+    );
+    let anchor = (rim.0 + 4.0, rim.1 + 4.0);
+    let before_revision = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let before_entities = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_count();
+
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim).expect("DRAWSMARTDIM");
+    assert_eq!(outcome.objects.len(), 2, "leader line and diameter text");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before_revision.0 + 1)
+    );
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let mut saw_text = false;
+    let mut saw_line = false;
+    for entity in drawing.entities() {
+        if !outcome.objects.iter().any(|object| object.0 == entity.id.0) {
+            continue;
+        }
+        match &entity.geometry {
+            SemanticGeometry::Text {
+                text,
+                position,
+                height,
+                ..
+            } => {
+                assert_eq!(text, "Ø40.00");
+                assert!((*height - 3.5).abs() < 1e-9);
+                assert!(
+                    (position.x - anchor.0).abs() < 1e-6,
+                    "{} vs {}",
+                    position.x,
+                    anchor.0
+                );
+                assert!((position.y - anchor.1).abs() < 1e-6);
+                assert_eq!(entity.draw_order, 101);
+                saw_text = true;
+            }
+            SemanticGeometry::Line { start, end } => {
+                assert!((start.x - rim.0).abs() < 1e-6);
+                assert!((start.y - rim.1).abs() < 1e-6);
+                assert!((end.x - anchor.0).abs() < 1e-6);
+                assert!((end.y - anchor.1).abs() < 1e-6);
+                assert_eq!(entity.draw_order, 100);
+                saw_line = true;
+            }
+            _ => panic!("unexpected dimension geometry"),
+        }
+        assert_eq!(entity.layer, LayerId(0));
+        assert!(matches!(entity.space, SpaceId::Paper(_)));
+    }
+    assert!(saw_text && saw_line);
+    let texts = paper_texts(&app);
+    assert!(texts.iter().any(|text| text == "Ø40.00"), "{texts:?}");
+    let diagnostic = &outcome.diagnostics[0];
+    assert_eq!(diagnostic.code, "drawing.smart_dimension");
+    assert!(
+        diagnostic.message.contains("diameter 40.00"),
+        "{}",
+        diagnostic.message
+    );
+
+    execute(&mut app, &mut session, CommandId::Undo).expect("undo");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity_count(),
+        before_entities
+    );
+    assert!(!paper_texts(&app).iter().any(|text| text == "Ø40.00"));
+}
+
+#[test]
+fn smart_dim_refuses_a_circle_off_the_view_plane() {
+    let mut entities = rectangle(10);
+    entities.push(circle(20, (60.0, 35.0), (1.0, 0.0, 0.0), 20.0));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("an off-plane circle does not face the view");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_in_view"),
+        "{error}"
+    );
+}
+
+#[test]
+fn smart_dim_refuses_a_degenerate_circle() {
+    for radius in [0.0, f64::NAN, f64::INFINITY] {
+        let mut entities = rectangle(10);
+        entities.push(circle(20, (60.0, 35.0), (0.0, 0.0, 1.0), radius));
+        let (mut app, mut session) = app_with(entities);
+        execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+        select(&mut session, 20);
+        let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+            .expect_err("a zero or non-finite radius is degenerate");
+        assert!(
+            format!("{error}").contains("drawsmartdim.degenerate"),
+            "radius {radius}: {error}"
+        );
+    }
+}
+
+#[test]
+fn smart_dim_refuses_a_circle_on_a_hidden_or_frozen_layer() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layer(Layer {
+            id: LayerId(1),
+            name: "HIDDEN".into(),
+            visible: false,
+        })
+        .unwrap();
+    for entity in rectangle(10) {
+        builder.insert_entity(entity).unwrap();
+    }
+    let mut hidden = circle(20, (60.0, 35.0), (0.0, 0.0, 1.0), 20.0);
+    hidden.layer = LayerId(1);
+    builder.insert_entity(hidden).unwrap();
+    let (mut app, mut session, _) = app_from_builder(builder);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("a circle on a hidden layer is not in view");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_in_view"),
+        "{error}"
+    );
+
+    let mut entities = rectangle(10);
+    entities.push(circle(20, (60.0, 35.0), (0.0, 0.0, 1.0), 20.0));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    execute_with(
+        &mut app,
+        &mut session,
+        CommandId::LayVpi,
+        CommandPayload::Layout(Box::new(crate::LayoutPayload::FreezeViewportLayersIn {
+            layers: vec!["0".into()],
+            viewport: 0,
+        })),
+    )
+    .expect("LAYVPI freezes the viewport layer");
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("a circle on a frozen viewport layer is not in view");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_in_view"),
+        "{error}"
+    );
+}
+
+#[test]
+fn smart_dim_refuses_a_circle_whose_centre_is_outside_the_view() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: vec![PaperViewport {
+                clip: vec![
+                    p3(0.0, 0.0, 0.0),
+                    p3(100.0, 0.0, 0.0),
+                    p3(100.0, 100.0, 0.0),
+                    p3(0.0, 100.0, 0.0),
+                ],
+                model_to_paper: Transform3::identity(),
+                completeness: Completeness::Complete,
+                layer_overrides: std::collections::BTreeMap::new(),
+                frame: None,
+                source_handle: None,
+                locked: false,
+                hide_plot: false,
+                off: false,
+            }],
+        })
+        .unwrap();
+    builder
+        .insert_entity(circle(20, (200.0, 200.0), (0.0, 0.0, 1.0), 10.0))
+        .unwrap();
+    let (mut app, mut session, _) = app_from_builder(builder);
+    session.active_space = SpaceId::Paper(LayoutId(1));
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("a circle whose centre projects outside the view is refused");
+    assert!(
+        format!("{error}").contains("drawsmartdim.outside_view"),
+        "{error}"
+    );
+}
+
+#[test]
+fn smart_dim_keeps_the_selection_addressability_refusals() {
+    let mut entities = rectangle(10);
+    entities.push(circle(20, (60.0, 35.0), (0.0, 0.0, 1.0), 20.0));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    let select_ref = |document: DocumentId, entity: u128| SelectionRef {
+        document,
+        entity: EntityId(entity),
+        instance: InstancePath::default(),
+        sub_element: None,
+    };
+
+    session.selection.replace(vec![
+        select_ref(DocumentId(1), 10),
+        select_ref(DocumentId(1), 20),
+    ]);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim).expect_err("two rows");
+    assert!(
+        format!("{error}").contains("drawsmartdim.one_entity"),
+        "{error}"
+    );
+
+    let mut with_sub_element = select_ref(DocumentId(1), 20);
+    with_sub_element.sub_element = Some(cad_domain::SubElementId {
+        source_key: "edge:0".into(),
+        topology_revision: Revision(0),
+    });
+    session.selection.replace(vec![with_sub_element]);
+    let error =
+        execute(&mut app, &mut session, CommandId::DrawSmartDim).expect_err("a sub-element row");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_addressable"),
+        "{error}"
+    );
+
+    let mut with_instance = select_ref(DocumentId(1), 20);
+    with_instance.instance = InstancePath(vec![EntityId(1)]);
+    session.selection.replace(vec![with_instance]);
+    let error =
+        execute(&mut app, &mut session, CommandId::DrawSmartDim).expect_err("a block member row");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_addressable"),
+        "{error}"
+    );
+
+    session
+        .selection
+        .replace(vec![select_ref(DocumentId(2), 20)]);
+    let error =
+        execute(&mut app, &mut session, CommandId::DrawSmartDim).expect_err("a foreign row");
+    assert!(
+        format!("{error}").contains("drawsmartdim.foreign_document"),
+        "{error}"
+    );
+}
+
+#[test]
+fn smart_dim_refuses_without_a_selection_and_for_other_geometry() {
     let mut entities = rectangle(10);
     entities.push(ent(
         20,
-        SemanticGeometry::Circle {
+        SemanticGeometry::Arc {
             center: p3(50.0, 30.0, 0.0),
             normal: p3(0.0, 0.0, 1.0),
             radius: 5.0,
+            start: 0.0,
+            sweep: 1.0,
         },
         20,
     ));
@@ -153,7 +476,7 @@ fn smart_dim_refuses_without_a_selection_and_for_a_non_line() {
     );
     select(&mut session, 20);
     let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("a circle is not a line");
+        .expect_err("an arc is not a line or circle");
     assert!(
         format!("{error}").contains("drawsmartdim.not_line"),
         "{error}"

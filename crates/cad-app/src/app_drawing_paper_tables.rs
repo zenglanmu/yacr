@@ -18,7 +18,13 @@
 //!   (`REV`, `DESCRIPTION`, `DATE`, `APPROVED`) when any row carries a non-empty
 //!   date or approver; a missing detail cell is an empty TEXT cell. The row cap
 //!   is 64. The rows are document metadata, so the table is a static snapshot
-//!   and is not refreshed when `REVISION` later edits the rows.
+//!   and is not refreshed when `REVISION` later edits the rows. `REV` stays
+//!   20 mm and `DESCRIPTION` stays 120 mm; each detail column (`DATE`,
+//!   `APPROVED`) widens with its text: `clamp(max(24.0, header_width,
+//!   longest_value_width + 2.0), 24.0, 64.0)` mm, where an ASCII glyph is
+//!   estimated at `0.6 × 3.5 mm` and a non-ASCII glyph at `1.0 × 3.5 mm`. Short
+//!   values therefore keep the original `[20, 120, 24, 24]` columns; long values
+//!   up to 64 mm extend the table to the right from its fixed anchor.
 //!
 //! Every entity of one command shares a single `draw_order` value
 //! ([`WELD_CUTLIST_ORDER`] 900, [`SHEET_LIST_ORDER`] 910, [`MAT_LIST_ORDER`]
@@ -66,11 +72,56 @@ const MAX_ROWS: usize = 24;
 const MAX_WIDTH: f64 = 400.0;
 const REVISION_WIDTHS: &[f64] = &[20.0, 120.0];
 const REVISION_HEADERS: &[&str] = &["REV", "DESCRIPTION"];
-const REVISION_DETAIL_WIDTHS: &[f64] = &[20.0, 120.0, 24.0, 24.0];
+const REVISION_DETAIL_MIN_WIDTH: f64 = 24.0;
+const REVISION_DETAIL_MAX_WIDTH: f64 = 64.0;
+const REVISION_COLUMN_PADDING: f64 = 2.0;
+const REVISION_ASCII_WIDTH_FACTOR: f64 = 0.6;
+const REVISION_WIDE_WIDTH_FACTOR: f64 = 1.0;
+const REVISION_DETAIL_WIDTHS: &[f64] = &[
+    20.0,
+    120.0,
+    REVISION_DETAIL_MIN_WIDTH,
+    REVISION_DETAIL_MIN_WIDTH,
+];
 const REVISION_DETAIL_HEADERS: &[&str] = &["REV", "DESCRIPTION", "DATE", "APPROVED"];
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// Estimated width of one paper-table cell in millimetres.
+///
+/// The table has no glyph metrics: ASCII takes 0.6 × [`TEXT_H`] and every
+/// non-ASCII glyph (CJK etc.) takes 1.0 × [`TEXT_H`]. This is a declared
+/// estimate, never a measured font advance.
+fn cell_text_width(value: &str) -> f64 {
+    value
+        .chars()
+        .map(|character| {
+            if character.is_ascii() {
+                TEXT_H * REVISION_ASCII_WIDTH_FACTOR
+            } else {
+                TEXT_H * REVISION_WIDE_WIDTH_FACTOR
+            }
+        })
+        .sum()
+}
+
+/// Adaptive width of one `DATE`/`APPROVED` revision column:
+/// `clamp(max(24.0, header_width, longest_non_empty_value_width + 2.0), 24.0, 64.0)`.
+fn revision_detail_column_width(header: &str, value_widths: impl Iterator<Item = f64>) -> f64 {
+    let header_width = cell_text_width(header);
+    let longest = value_widths
+        .filter(|width| *width > 0.0)
+        .fold(0.0_f64, f64::max);
+    let needed = header_width.max(longest + REVISION_COLUMN_PADDING);
+    if needed < REVISION_DETAIL_MIN_WIDTH {
+        REVISION_DETAIL_MIN_WIDTH
+    } else if needed > REVISION_DETAIL_MAX_WIDTH {
+        REVISION_DETAIL_MAX_WIDTH
+    } else {
+        needed
+    }
 }
 
 fn line(id: EntityId, layout: LayoutId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
@@ -538,10 +589,32 @@ impl Application {
             .revisions
             .iter()
             .any(|row| !row.date.is_empty() || !row.approved.is_empty());
-        let (widths, headers) = if has_details {
-            (REVISION_DETAIL_WIDTHS, REVISION_DETAIL_HEADERS)
+        let (widths, headers): (Vec<f64>, &[&str]) = if has_details {
+            let date_width = revision_detail_column_width(
+                "DATE",
+                session
+                    .revisions
+                    .iter()
+                    .map(|row| cell_text_width(&row.date)),
+            );
+            let approved_width = revision_detail_column_width(
+                "APPROVED",
+                session
+                    .revisions
+                    .iter()
+                    .map(|row| cell_text_width(&row.approved)),
+            );
+            (
+                vec![
+                    REVISION_DETAIL_WIDTHS[0],
+                    REVISION_DETAIL_WIDTHS[1],
+                    date_width,
+                    approved_width,
+                ],
+                REVISION_DETAIL_HEADERS,
+            )
         } else {
-            (REVISION_WIDTHS, REVISION_HEADERS)
+            (REVISION_WIDTHS.to_vec(), REVISION_HEADERS)
         };
         let rows = session
             .revisions
@@ -565,7 +638,7 @@ impl Application {
             command,
             "REVISIONTABLE",
             REVISION_TABLE_ORDER,
-            widths,
+            &widths,
             headers,
             &rows,
             input,

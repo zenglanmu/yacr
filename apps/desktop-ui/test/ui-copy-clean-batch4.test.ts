@@ -104,7 +104,7 @@ test('layer and Quick Select leftovers keep their real limits', async () => {
   assert.equal(en['properties.quick_select.properties_extra'], 'Other properties');
 });
 
-test('drawing copy keeps LINE-only smart dimensions, roll-up limits and unavailable features', async () => {
+test('drawing copy keeps LINE/CIRCLE smart dimensions, roll-up limits and unavailable features', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.match(zh['drawing.bom_panel.rollup_hint'], /只读汇总/);
@@ -115,14 +115,14 @@ test('drawing copy keeps LINE-only smart dimensions, roll-up limits and unavaila
   assert.match(en['drawing.bom_panel.rollup_hint'], /derived columns/);
   assert.match(en['drawing.bom_panel.rollup_hint'], /per-source quantities/);
   assert.match(en['drawing.bom_panel.rollup_hint'], /\{sources\}/);
-  assert.match(zh['drawing.item.smart_dimension.hint'], /模型 LINE/);
-  assert.match(zh['drawing.item.smart_dimension.hint'], /只支持 LINE/);
-  assert.match(zh['drawing.item.smart_dimension.hint'], /半径/);
-  assert.match(zh['drawing.item.smart_dimension.hint'], /角度/);
-  assert.match(en['drawing.item.smart_dimension.hint'], /model LINE/);
-  assert.match(en['drawing.item.smart_dimension.hint'], /Only LINE is supported/);
-  assert.match(en['drawing.item.smart_dimension.hint'], /radius/);
-  assert.match(en['drawing.item.smart_dimension.hint'], /angular/);
+  assert.match(zh['drawing.item.smart_dimension.hint'], /模型 LINE 或 CIRCLE/);
+  assert.match(zh['drawing.item.smart_dimension.hint'], /直径尺寸/);
+  assert.match(zh['drawing.item.smart_dimension.hint'], /引线与 Ø 数值文本/);
+  assert.match(zh['drawing.item.smart_dimension.hint'], /圆弧与角度智能尺寸仍不可用/);
+  assert.match(en['drawing.item.smart_dimension.hint'], /model LINE or CIRCLE/);
+  assert.match(en['drawing.item.smart_dimension.hint'], /diameter dimension/);
+  assert.match(en['drawing.item.smart_dimension.hint'], /leader and Ø value text/);
+  assert.match(en['drawing.item.smart_dimension.hint'], /Arcs and angular smart dimensions are not available/);
   assert.match(zh['drawing.pending.bom'], /BOM 表模型与视图关联/);
   assert.match(en['drawing.pending.bom'], /BOM table model or view association/);
   assert.match(zh['drawing.pending.model_items'], /模型派生尺寸\/注释/);
