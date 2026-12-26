@@ -107,6 +107,10 @@ pub(super) const ROWS: &[Row] = &[
         CommandId::Extended(ExtendedCommandId::BomExport),
     ),
     (
+        "DESIGNTABLEEXPORT",
+        CommandId::Extended(ExtendedCommandId::DesignTableExport),
+    ),
+    (
         "WELDCUTLISTEXPORT",
         CommandId::Extended(ExtendedCommandId::WeldCutListExport),
     ),

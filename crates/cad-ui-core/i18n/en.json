@@ -2629,6 +2629,7 @@
   "draw.kind.sheetformat": "Sheet format",
   "draw.kind.matlist": "Material list",
   "draw.kind.bomexport": "Export BOM (CSV)",
+  "draw.kind.designtableexport": "Export design table (CSV)",
   "draw.kind.weldcutlistexport": "Export weldment cut list (CSV)",
   "draw.kind.weldcutlistexport.hint": "WELDCUTLISTEXPORT <path.csv>: write the document's derived weldment cut list to CSV (the same rows as the paper WELDCUTLIST table: ITEM, SECTION, LENGTH, QTY; RFC 4180, CRLF, UTF-8 without BOM). The drawing is not modified; missing weldment members, a runtime without a filesystem or a failed write is refused.",
   "draw.kind.featuredelete": "Delete feature",

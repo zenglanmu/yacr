@@ -109,6 +109,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   TABLEEXPORT: () => true,
   BIMEXPORT: () => true,
   WELDCUTLISTEXPORT: () => true,
+  DESIGNTABLEEXPORT: () => true,
   DATAEXTRACTION: isDataExtractionPathArgument,
   EXPORTPDF: () => true,
   PUBLISH: () => true,

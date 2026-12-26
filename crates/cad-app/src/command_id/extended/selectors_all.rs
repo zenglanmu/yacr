@@ -317,6 +317,7 @@ impl ExtendedCommandId {
         Self::TableEdit,
         Self::TableExport,
         Self::BomExport,
+        Self::DesignTableExport,
         Self::WeldCutListExport,
         Self::BimExport,
         Self::DataExtraction,

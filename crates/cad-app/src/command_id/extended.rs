@@ -48,16 +48,13 @@ pub enum ExtendedCommandId {
     TraySettings,
     /// `TEXTSCR`: set the session `text_screen` flag ON (projected as `cad_status.textScreen`; the chrome's text-screen surface opens).
     TextScreen,
-    /// `GRAPHSCR`: set the session `text_screen` flag OFF (the text-screen
-    /// surface closes).
+    /// `GRAPHSCR`: set the session `text_screen` flag OFF (the text-screen surface closes).
     GraphScreen,
     /// `FINDINCLUDE`: toggle the session `find_include` token.
     FindInclude,
-    /// `FINDMATCH`: toggle the session `find_match_case` token read by
-    /// `-FIND`/`FIND`.
+    /// `FINDMATCH`: toggle the session `find_match_case` token read by `-FIND`/`FIND`.
     FindMatch,
-    /// `REVCLOUDPROPERTIES`: read-only report of the session revision-cloud arc
-    /// length token.
+    /// `REVCLOUDPROPERTIES`: read-only report of the session revision-cloud arc length token.
     RevCloudProperties,
 
     // -- Wave 2: read-only reports (app_extended_reports2) -------------------
@@ -67,9 +64,7 @@ pub enum ExtendedCommandId {
     SysVarDialog,
     /// `VTOPTIONS`: view-transition settings are not tracked.
     ViewTransitionOptions,
-    /// `ALIASEDIT`: read-only list of the build's canonical alias table (runtime
-    /// editing is the session `ALIASEDIT ADD|REMOVE|LIST` command line, persisted
-    /// through the host's root `commandAliases` preference).
+    /// `ALIASEDIT`: read-only list of the build's canonical alias table (runtime editing is the session `ALIASEDIT ADD|REMOVE|LIST` command line, persisted through the host's root `commandAliases` preference).
     AliasEdit,
     /// `WHOHAS`: single-document build report.
     WhoHas,
@@ -714,6 +709,10 @@ pub enum ExtendedCommandId {
     /// `BOMEXPORT <path.csv>`: writes the active sheet BOM rows to a CSV file
     /// through the host file channel; the file is written, the drawing is not.
     BomExport,
+    /// `DESIGNTABLEEXPORT <path.csv>`: writes the parameter × configuration
+    /// design table to a CSV file through the host file channel; the file is
+    /// written, the document is not.
+    DesignTableExport,
     /// `WELDCUTLISTEXPORT <path.csv>`: writes the document's derived weldment
     /// cut-list rows (the same rows the paper `WELDCUTLIST` table prints) to a
     /// CSV file through the host file channel; the file is written, the

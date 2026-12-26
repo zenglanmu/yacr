@@ -966,4 +966,19 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return value >= 1 && value <= 4294967295;
     },
   }),
+  /**
+   * `DESIGNTABLEEXPORT <path.csv>`: export the parameter × configuration design
+   * table to a CSV file. The whole trimmed tail is the path (it may contain
+   * spaces and keeps its typed case through `CASE_PRESERVING_ARGUMENTS`); the
+   * host owns the rows, the file write and every semantic refusal. Appended last
+   * so no shipped row moves.
+   */
+  DESIGNTABLEEXPORT: Object.freeze({
+    parse: (argument: string) => {
+      const path = argument.trim();
+      if (path === '') return false;
+      if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+      return path.toLowerCase().endsWith('.csv');
+    },
+  }),
 });

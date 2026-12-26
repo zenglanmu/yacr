@@ -22,6 +22,7 @@ mod command_vocabulary_inquiry;
 mod command_vocabulary_text;
 mod dash_layer_arguments;
 mod data_extraction;
+mod design_table_export;
 mod detail_arguments;
 mod detail_poly_arguments;
 mod dim_style_a2_status;

@@ -93,6 +93,7 @@ mod bim_export;
 mod bom_export;
 mod data_extraction;
 mod design_center_insert_arguments;
+mod design_table_export;
 mod exportpdf;
 mod field_arguments;
 mod paint_arguments;

@@ -318,6 +318,7 @@ impl ExtendedCommandId {
             Self::TableEdit => "TABLEDIT",
             Self::TableExport => "TABLEEXPORT",
             Self::BomExport => "BOMEXPORT",
+            Self::DesignTableExport => "DESIGNTABLEEXPORT",
             Self::WeldCutListExport => "WELDCUTLISTEXPORT",
             Self::BimExport => "BIMEXPORT",
             Self::DataExtraction => "DATAEXTRACTION",

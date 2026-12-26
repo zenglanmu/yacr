@@ -232,4 +232,9 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // format (relocates the border, title block and the anchored title texts).
   // Appended last so no shipped row moves.
   { id: 'SHEETFORMAT', labelKey: 'draw.kind.sheetformat', icon: 'table', group: 'annotate' },
+  // DESIGNTABLEEXPORT: the parameter × configuration design-table CSV
+  // (`DESIGNTABLEEXPORT <path.csv>`), dispatched by the mechanical
+  // ConfigurationManager's Design Table panel. Appended last so no shipped row
+  // moves.
+  { id: 'DESIGNTABLEEXPORT', labelKey: 'draw.kind.designtableexport', icon: 'table', group: 'annotate' },
 ]);
