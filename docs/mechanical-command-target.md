@@ -77,6 +77,7 @@ A new command counts only when all of these are true:
 | 41 (2026-12-27) | `MATE TANGENT` plane–cone (axis half angle + apex; MATEFLIP flips to the mirror tangent family; DXF-independent) | 0 | 0 | `crates/cad-app/tests/assembly_tangent_cone.rs`, `crates/cad-app/src/assembly/mate_tangent_cone.rs`, `docs/validation-mechanical-ui-r130-tangentcone.md` |
 | 42 (2026-12-27) | `MATE TANGENT` cone–sphere (signed distance to the cone lateral surface; external/inscribed families with MATEFLIP; nappe constraint) | 0 | 0 | `crates/cad-app/tests/assembly_tangent_cone_sphere.rs`, `crates/cad-app/src/assembly/mate_tangent_cone.rs`, `docs/validation-mechanical-ui-r131-tangentcones.md` |
 | 43 (2026-12-27) | `LOFT CLOSED` front-end selection gate needs three selected sections (`SELECTION_REQUIREMENTS_BY_TEXT`, full-line lookup; bare `LOFT` stays two) | 0 | 0 | `apps/desktop-ui/test/loft-closed-gating.test.ts`, `apps/desktop-ui/src/commands/gating-selection.ts`, `docs/validation-mechanical-ui-r132-loftclosedgating.md` |
+| 44 (2026-12-27) | retire stale pending copy: update `mechanical.pending.drawing` / `assembly.mates.pending` to current behaviour; remove 8 unreferenced legacy pending i18n keys (11006 → 10998 keys); AGENTS mate-kinds sentence corrected | 0 | 0 | `apps/desktop-ui/test/pending-copy.test.ts`, `crates/cad-ui-core/i18n/zh-CN.json`, `docs/validation-mechanical-ui-r133-pendingcopy.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -224,7 +225,9 @@ capability count 144 → 145); `.ymodel` minor stays **97**. Tranche 42 (2026-12
 count stays 33 / 100) and one capability (cone–sphere tangent mate; capability
 count 145 → 146); `.ymodel` minor stays **97**. Tranche 43 (2026-12-27, round 132) adds no new command ID
 (new-ID count stays 33 / 100) and one capability (LOFT CLOSED three-section
-selection gate; capability count 146 → 147); `.ymodel` minor stays **97**. Round 98 also
+selection gate; capability count 146 → 147); `.ymodel` minor stays **97**. Tranche 44 (2026-12-27, round 133) adds no new command ID
+(new-ID count stays 33 / 100) and no new CAD capability (stale pending-copy
+cleanup; capability count stays 147); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
