@@ -4,8 +4,10 @@
 // (`kind: "mate"`); this panel only lists them, selects their components through
 // the shared selection seam, flips one row through `MATEFLIP <index>` and deletes
 // one through the shared DELMATE command. The row order is the host's
-// `session.assembly_mates` order; the 1-based row position is the index the
-// host validates.
+// `session.assembly_mates` order and each projected mate row carries the
+// 0-based session mate index as its `id`; `mateSessionIndex` turns that id into
+// the 1-based session index the host validates, falling back to the list
+// position only when the row has no usable id.
 //
 // The mate-type rows come from `mate-types.ts`: exactly the nine kinds this
 // build implements, including tangent on a cylinder face plus a plane face and
@@ -16,6 +18,7 @@ import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectionCount } from '../../cad/selection-wire.ts';
 import { readMechanicalTree } from '../mechanical/tree.ts';
+import { mateSessionIndex } from './mate-index.ts';
 import { mateKindKey } from './mate-kind.ts';
 import { PENDING_MATE_KINDS, mateTypeCommands } from './mate-types.ts';
 import type { MateTypeCommand } from './mate-types.ts';
@@ -160,37 +163,40 @@ export function AssemblyMatesBody() {
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {mates.length === 0 ? <p className="concept-panel__hint">{t('assembly.mates.empty')}</p> : null}
       <ul className="sw-tree">
-        {mates.map((row, idx) => (
-          <li key={`mate:${row.id}`} className="sw-tree__row">
-            <Icon name="align" size={13} />
-            <button
-              type="button"
-              className="assembly-mates__select"
-              onClick={() => void select(row)}
-            >
-              {mateKindKey(row.token) ? t(mateKindKey(row.token) as string) : row.token}
-            </button>
-            <span className="sw-tree__meta">{row.members.map(id => `#${id}`).join(' · ')}</span>
-            <button
-              type="button"
-              className="assembly-mates__flip-button"
-              title={t('assembly.mates.flip')}
-              aria-label={t('assembly.mates.flip_row', { index: idx + 1 })}
-              onClick={() => void apply(`MATEFLIP ${idx + 1}`)}
-            >
-              {t('assembly.mates.flip')}
-            </button>
-            <button
-              type="button"
-              className="assembly-mates__delete"
-              title={t('assembly.mates.delete')}
-              aria-label={t('assembly.mates.delete')}
-              onClick={() => void remove(row)}
-            >
-              <Icon name="erase" size={12} />
-            </button>
-          </li>
-        ))}
+        {mates.map((row, idx) => {
+          const index = mateSessionIndex(row, idx);
+          return (
+            <li key={`mate:${row.id}`} className="sw-tree__row">
+              <Icon name="align" size={13} />
+              <button
+                type="button"
+                className="assembly-mates__select"
+                onClick={() => void select(row)}
+              >
+                {mateKindKey(row.token) ? t(mateKindKey(row.token) as string) : row.token}
+              </button>
+              <span className="sw-tree__meta">{row.members.map(id => `#${id}`).join(' · ')}</span>
+              <button
+                type="button"
+                className="assembly-mates__flip-button"
+                title={t('assembly.mates.flip')}
+                aria-label={t('assembly.mates.flip_row', { index })}
+                onClick={() => void apply(`MATEFLIP ${index}`)}
+              >
+                {t('assembly.mates.flip')}
+              </button>
+              <button
+                type="button"
+                className="assembly-mates__delete"
+                title={t('assembly.mates.delete')}
+                aria-label={t('assembly.mates.delete')}
+                onClick={() => void remove(row)}
+              >
+                <Icon name="erase" size={12} />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
