@@ -1,11 +1,12 @@
 // The assembly PropertyManager's mate-type selector.
 //
-// This build implements eight mate kinds: coincident, parallel, perpendicular,
-// distance, angle, lock, concentric and tangent (`MATE COINCIDENT`,
+// This build implements nine mate kinds: coincident, parallel, perpendicular,
+// distance, angle, lock, concentric, tangent and symmetric (`MATE COINCIDENT`,
 // `MATE PARALLEL`, `MATE PERPENDICULAR`, `MATE DISTANCE <v>`, `MATE ANGLE
-// <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`). The host owns the
-// authoritative refusal — selection arity, geometry compatibility, face/edge
-// lock, cylindrical-face-only concentric, cylinder/plane-only tangent — so
+// <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`, `MATE SYMMETRIC`).
+// The host owns the authoritative refusal — selection arity, geometry
+// compatibility, face/edge lock, cylindrical-face-only concentric,
+// cylinder/plane-only tangent, face/plane-only symmetric — so
 // this module only names the real commands and never grows a row for a kind
 // the backend cannot execute.
 import type { MateKindToken } from './mate-kind.ts';
@@ -20,7 +21,7 @@ export interface MateTypeCommand {
   readonly value: 'distance' | 'angle' | null;
 }
 
-/** The eight implemented mate kinds, in the panel's presentation order. */
+/** The nine implemented mate kinds, in the panel's presentation order. */
 export const MATE_TYPE_COMMANDS: readonly MateTypeCommand[] = Object.freeze([
   {
     id: 'coincident',
@@ -68,6 +69,12 @@ export const MATE_TYPE_COMMANDS: readonly MateTypeCommand[] = Object.freeze([
     id: 'tangent',
     labelKey: 'assembly.item.mate_tangent',
     command: 'MATE TANGENT',
+    value: null,
+  },
+  {
+    id: 'symmetric',
+    labelKey: 'assembly.item.mate_symmetric',
+    command: 'MATE SYMMETRIC',
     value: null,
   },
 ] as const);

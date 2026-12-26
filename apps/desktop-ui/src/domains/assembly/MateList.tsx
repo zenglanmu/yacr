@@ -4,8 +4,9 @@
 // (`kind: "mate"`); this panel only lists them, selects their components through
 // the shared selection seam and deletes them through the shared DELMATE command.
 //
-// The mate-type rows come from `mate-types.ts`: exactly the eight kinds this
-// build implements, including tangent on a cylinder face plus a plane face.
+// The mate-type rows come from `mate-types.ts`: exactly the nine kinds this
+// build implements, including tangent on a cylinder face plus a plane face and
+// symmetric on two planar faces plus a symmetry plane.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -23,10 +24,12 @@ export function AssemblyMatesBody() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
   // The same rule the shortcut menu and command admission use: a mate needs
-  // exactly two selected components/faces/edges. The host still owns the
-  // authoritative refusal; this only keeps the panel from inviting a doomed
-  // command.
+  // exactly two selected components/faces/edges; the symmetric mate needs three
+  // planar face references (two faces plus the symmetry plane). The host still
+  // owns the authoritative refusal; this only keeps the panel from inviting a
+  // doomed command.
   const ready = selectionCount(shell.status?.selection) === 2;
+  const symmetricReady = selectionCount(shell.status?.selection) === 3;
   const [mates, setMates] = useState<readonly MechanicalRow[]>([]);
   const [error, setError] = useState('');
   const [distance, setDistance] = useState('10');
@@ -138,7 +141,7 @@ export function AssemblyMatesBody() {
             <button
               type="button"
               className="assembly-mates__apply-button"
-              disabled={!ready}
+              disabled={row.id === 'symmetric' ? !symmetricReady : !ready}
               onClick={() => applyType(row)}
             >
               {t(row.labelKey)}
@@ -146,7 +149,7 @@ export function AssemblyMatesBody() {
           </React.Fragment>
         ))}
       </div>
-      {ready ? null : <p className="concept-panel__hint">{t('assembly.mates.selection_hint')}</p>}
+      {ready || symmetricReady ? null : <p className="concept-panel__hint">{t('assembly.mates.selection_hint')}</p>}
       <p className="concept-panel__hint">{t('assembly.mates.hint')}</p>
       {PENDING_MATE_KINDS.length > 0 ? (
         <p className="concept-panel__hint">{t('assembly.mates.pending')}</p>

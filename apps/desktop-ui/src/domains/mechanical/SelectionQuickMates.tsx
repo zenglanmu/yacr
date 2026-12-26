@@ -3,7 +3,8 @@
 // A launcher for the existing assembly mate commands and the existing mates
 // tray action: the rows come from `selection-quick-mates.ts`, and picking one
 // calls the shared shell (`runCommand` for `MATE COINCIDENT` /
-// `MATE CONCENTRIC` / `MATE PARALLEL` / `MATE TANGENT`, `runAction` for the
+// `MATE CONCENTRIC` / `MATE PARALLEL` / `MATE SYMMETRIC` / `MATE TANGENT`,
+// `runAction` for the
 // mates panel). After a quick mate is dispatched, the official follow-up
 // preference can show the two real
 // `MATEFLIP` / `MATE LOCKROTATION` buttons from `selection-quick-mate-options.ts`

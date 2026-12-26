@@ -209,6 +209,12 @@ impl Application {
                                     .into(),
                             ));
                         }
+                        if kind == MateKind::Symmetric {
+                            return Err(CadError::InvalidInput(
+                                "assembly.mate.symmetric_reference: a symmetric mate needs three planar face references (two faces and one symmetry plane), not a whole body"
+                                    .into(),
+                            ));
+                        }
                         return Err(CadError::InvalidInput(
                             "assembly.mate.sub_element: select a face or edge of the body, not the whole body"
                                 .into(),
@@ -235,13 +241,23 @@ impl Application {
                 selected.push((entity, reference, key));
             }
         }
-        if selected.len() != 2 {
-            return Err(CadError::InvalidInput(
+        let expected = if kind == MateKind::Symmetric { 3 } else { 2 };
+        if selected.len() != expected {
+            return Err(CadError::InvalidInput(if kind == MateKind::Symmetric {
+                "assembly.mate.symmetric_reference: a symmetric mate needs exactly three planar face references: two faces to mirror and one planar symmetry face"
+                    .into()
+            } else {
                 "assembly.mate.needs_two_components: select exactly two components, faces or edges"
+                    .into()
+            }));
+        }
+        let sub_mode = selected[0].2.is_some();
+        if kind == MateKind::Symmetric && selected.iter().any(|(_, _, key)| key.is_none()) {
+            return Err(CadError::InvalidInput(
+                "assembly.mate.symmetric_reference: a symmetric mate needs three planar face references, not whole components"
                     .into(),
             ));
         }
-        let sub_mode = selected[0].2.is_some();
         if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
             return Err(CadError::InvalidInput(
                 "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references or one cylindrical face reference and one planar face reference"
@@ -291,9 +307,29 @@ impl Application {
                 .2
                 .as_deref()
                 .and_then(|key| crate::assembly::resolve_mate_ref(&selected[1].0, key));
+            let third_ref = selected.get(2).and_then(|(entity, _, key)| {
+                key.as_deref()
+                    .and_then(|key| crate::assembly::resolve_mate_ref(entity, key))
+            });
             let first_axis = matches!(first_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let second_axis = matches!(second_ref, Some(crate::assembly::MateRef::Axis { .. }));
-            if kind == MateKind::Concentric {
+            if kind == MateKind::Symmetric {
+                let valid = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
+                    && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }))
+                    && matches!(third_ref, Some(crate::assembly::MateRef::Face { .. }));
+                if !valid {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.symmetric_reference: a symmetric mate needs two planar faces and one planar symmetry face"
+                            .into(),
+                    ));
+                }
+                if selected[2].0.id == selected[1].0.id {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.symmetric_reference: the symmetry plane must not belong to the moved second component"
+                            .into(),
+                    ));
+                }
+            } else if kind == MateKind::Concentric {
                 if !(first_axis && second_axis) {
                     return Err(CadError::InvalidInput(
                         "assembly.mate.concentric_reference: a concentric mate needs two cylindrical face references"
@@ -358,12 +394,17 @@ impl Application {
         } else {
             value
         };
-        let already = has_mate(session, kind, value, first.id, second.id, &sub_elements);
+        let components: Vec<EntityId> = if kind == MateKind::Symmetric {
+            selected.iter().map(|(entity, _, _)| entity.id).collect()
+        } else {
+            vec![first.id, second.id]
+        };
+        let already = has_mate(session, kind, value, &components, &sub_elements);
         let mut relations = session.assembly_mates.clone();
         if !already {
             relations.push(AssemblyMate {
                 kind,
-                components: vec![first.id, second.id],
+                components: components.clone(),
                 value,
                 sub_elements: sub_elements.clone(),
                 flipped: false,
@@ -601,8 +642,8 @@ impl Application {
     /// Payload-free. The last row of `session.assembly_mates` must be an
     /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, or a
     /// cylindrical-face `CONCENTRIC`; origin `COINCIDENT`, `DISTANCE`, `ANGLE`,
-    /// `PERPENDICULAR`, `LOCK`, `LOCKROTATION` and `TANGENT` are refused by
-    /// kind token (`mateflip.unsupported_kind`).
+    /// `PERPENDICULAR`, `LOCK`, `LOCKROTATION`, `TANGENT` and `SYMMETRIC` are
+    /// refused by kind token (`mateflip.unsupported_kind`).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the

@@ -387,7 +387,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// document keeps its lower minor. A pre-82 reader refuses the unknown row key
 /// (and the read gate refuses a lower-minor archive that carries it) instead of
 /// silently dropping the description.
-pub const FORMAT_MINOR: u32 = 82;
+///
+/// `83` adds the `symmetric` mate kind (`tables/mates.json`): two planar faces
+/// mirrored across a third planar symmetry face, stored as three face keys and
+/// their owner bodies. The tier is raised only when a row actually uses the
+/// kind; every other mate row keeps its lower minor. A pre-83 reader refuses
+/// the unknown kind (and the read gate refuses a lower-minor archive that
+/// carries it) instead of silently dropping the mirrored-face relation.
+pub const FORMAT_MINOR: u32 = 83;
 
 /// Stable failure markers.
 ///

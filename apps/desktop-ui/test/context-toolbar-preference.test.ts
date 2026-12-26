@@ -695,11 +695,11 @@ test('the touched modules add no command, IPC or network path; only the store pe
   assert.equal(quickConfigurations.split('invoke(').length - 1, 1);
   assert.ok(quickConfigurations.includes('shell.runCommand(command)'));
   assert.ok(quickConfigurations.includes('shell.canCommand(item.command)'));
-  // Quick Mates dispatches the four existing mate commands and the existing
+  // Quick Mates dispatches the five existing mate commands and the existing
   // mates panel action, with no host read, storage or new command vocabulary.
   assert.deepEqual(
     [...quickMatesModel.matchAll(/command:\s*'([^']+)'/g)].map(match => match[1]).sort(),
-    ['MATE COINCIDENT', 'MATE CONCENTRIC', 'MATE PARALLEL', 'MATE TANGENT'],
+    ['MATE COINCIDENT', 'MATE CONCENTRIC', 'MATE PARALLEL', 'MATE SYMMETRIC', 'MATE TANGENT'],
   );
   assert.ok(quickMatesModel.includes('action: SHELL_ACTIONS.assemblyMates'));
   assert.equal(quickMates.includes('invoke('), false, 'quick mates performs no host read');

@@ -9,8 +9,8 @@
 //
 // A parallel mate leaves an alignment that can be flipped, so Flip Alignment
 // follows only `MATE PARALLEL`. Lock Rotation follows the coincident value, the
-// concentric and the parallel quick mates. A tangent quick mate offers no
-// follow-up. Face/edge mates are not part of the Quick Mates menu.
+// concentric and the parallel quick mates. A tangent or symmetric quick mate
+// offers no follow-up. Face/edge mates are not part of the Quick Mates menu.
 //
 // The selection identity reuses the existing single-selection identity helper
 // from `selection-breadcrumb.ts` (which reads `selectionCount`); there is no
@@ -22,7 +22,7 @@ import type { BreadcrumbSelectionSlice } from './selection-breadcrumb.ts';
 import type { SelectionQuickMateEntry } from './selection-quick-mates.ts';
 
 /** The Quick Mates kinds the follow-up option table knows about. */
-export type QuickMateKind = 'coincident' | 'concentric' | 'parallel' | 'tangent';
+export type QuickMateKind = 'coincident' | 'concentric' | 'parallel' | 'symmetric' | 'tangent';
 
 /** Flip Alignment: offered only after a parallel quick mate. */
 export const QUICK_MATE_FLIP_ALIGNMENT_ENTRY: SelectionQuickMateEntry = Object.freeze({
@@ -53,11 +53,12 @@ const NO_FOLLOW_UPS: readonly SelectionQuickMateEntry[] = Object.freeze([]);
 
 /**
  * The ordered follow-up rows for the last dispatched quick mate kind:
- * Flip Alignment first (parallel only), then Lock Rotation. Tangent has none.
+ * Flip Alignment first (parallel only), then Lock Rotation. Tangent and
+ * symmetric have none.
  */
 export function quickMateFollowUps(kind: QuickMateKind): readonly SelectionQuickMateEntry[] {
   if (kind === 'parallel') return PARALLEL_FOLLOW_UPS;
-  if (kind === 'tangent') return NO_FOLLOW_UPS;
+  if (kind === 'symmetric' || kind === 'tangent') return NO_FOLLOW_UPS;
   return LOCK_ROTATION_FOLLOW_UPS;
 }
 
@@ -66,6 +67,7 @@ export function quickMateKindOfCommand(command: string): QuickMateKind | null {
   if (command === 'MATE COINCIDENT') return 'coincident';
   if (command === 'MATE CONCENTRIC') return 'concentric';
   if (command === 'MATE PARALLEL') return 'parallel';
+  if (command === 'MATE SYMMETRIC') return 'symmetric';
   if (command === 'MATE TANGENT') return 'tangent';
   return null;
 }

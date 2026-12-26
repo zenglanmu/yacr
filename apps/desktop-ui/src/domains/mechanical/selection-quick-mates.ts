@@ -2,7 +2,8 @@
 //
 // Pure data so the contract test can walk the same rows without a DOM. Every
 // command row names an existing assembly mate command: the real `MATE
-// COINCIDENT`, `MATE CONCENTRIC`, `MATE PARALLEL` and `MATE TANGENT` commands;
+// COINCIDENT`, `MATE CONCENTRIC`, `MATE PARALLEL`, `MATE SYMMETRIC` and `MATE
+// TANGENT` commands;
 // the last row is the shared `SHELL_ACTIONS.assemblyMates` chrome action that
 // focuses the existing mates tray panel. There is no second command
 // vocabulary, no fabricated mate kind (no distance/angle/perpendicular/lock
@@ -25,7 +26,7 @@ export interface SelectionQuickMateEntry {
 
 /**
  * The Quick Mates menu rows, top to bottom: coincident, concentric, parallel,
- * tangent and the existing More Mates panel action. The rows reuse the
+ * symmetric, tangent and the existing More Mates panel action. The rows reuse the
  * assembly mate labels, icons and dispatch tokens verbatim.
  */
 export const SELECTION_QUICK_MATES_ENTRIES: readonly SelectionQuickMateEntry[] = Object.freeze([
@@ -46,6 +47,12 @@ export const SELECTION_QUICK_MATES_ENTRIES: readonly SelectionQuickMateEntry[] =
     icon: 'align',
     labelKey: 'assembly.item.mate_parallel',
     command: 'MATE PARALLEL',
+  },
+  {
+    id: 'mechanical.selection_toolbar.mate_symmetric',
+    icon: 'align',
+    labelKey: 'assembly.item.mate_symmetric',
+    command: 'MATE SYMMETRIC',
   },
   {
     id: 'mechanical.selection_toolbar.mate_tangent',

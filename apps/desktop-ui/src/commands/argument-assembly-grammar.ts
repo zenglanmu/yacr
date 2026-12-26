@@ -1,6 +1,6 @@
 // `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`
 // and `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|
-// TANGENT|DISTANCE <v>|ANGLE <degrees>` local admission.
+// TANGENT|SYMMETRIC|DISTANCE <v>|ANGLE <degrees>` local admission.
 //
 // Syntax only: the Rust router owns component-block resolution and mate
 // semantics. The trailing `Z`/`ROTATE`/`SCALE` keyword pairs are optional
@@ -9,7 +9,7 @@
 // optional block name is everything before them. The positive SCALE semantics
 // live in the host (`insertcomponent.scale`), like the rotation bound. A
 // distance mate needs one finite, non-negative decimal; an angle mate one
-// finite decimal in [0, 180]; the other seven kinds take no value.
+// finite decimal in [0, 180]; the other eight kinds take no value.
 import { isPositiveDecimal } from './argument-clip-grammar.ts';
 
 function isFiniteDecimal(text: string): boolean {
@@ -30,6 +30,7 @@ export const ASSEMBLY_ARGUMENT_COMMANDS = Object.freeze({
           'LOCKROTATION',
           'CONCENTRIC',
           'TANGENT',
+          'SYMMETRIC',
         ].includes(parts[0].toUpperCase());
       }
       if (parts.length !== 2) return false;

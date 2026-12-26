@@ -16,6 +16,7 @@ use cad_domain::{BrepPlacement, BrepSurface, EntityId, Point3, SemanticGeometry,
 use crate::SessionState;
 
 mod assembly_mate;
+mod mate_symmetric;
 mod mate_tangent;
 mod transform_is_noop;
 pub(crate) use assembly_mate::{

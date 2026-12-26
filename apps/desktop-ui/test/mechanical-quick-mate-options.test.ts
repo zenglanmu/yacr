@@ -5,7 +5,8 @@
 // name the real `MATEFLIP` and `MATE LOCKROTATION` router commands and reuse the
 // shared `canCommand` admission; the model adds no IPC, storage, selection
 // state or dispatch of its own. Flip Alignment follows only parallel; Lock
-// Rotation follows coincident, concentric and parallel; tangent has neither.
+// Rotation follows coincident, concentric and parallel; tangent and symmetric
+// have neither.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -49,7 +50,7 @@ function selectorsOf(css) {
     .filter(Boolean);
 }
 
-test('Flip Alignment follows only parallel; Lock Rotation follows coincident, concentric and parallel; tangent offers none', () => {
+test('Flip Alignment follows only parallel; Lock Rotation follows coincident, concentric and parallel; tangent and symmetric offer none', () => {
   const parallel = quickMateFollowUps('parallel');
   assert.deepEqual(
     parallel.map(entry => entry.id),
@@ -100,24 +101,34 @@ test('Flip Alignment follows only parallel; Lock Rotation follows coincident, co
   );
   assert.equal(Object.isFrozen(tangent), true);
 
+  const symmetric = quickMateFollowUps('symmetric');
+  assert.deepEqual(
+    symmetric.map(entry => entry.id),
+    [],
+    'the symmetric quick mate has no follow-up option',
+  );
+  assert.equal(Object.isFrozen(symmetric), true);
+
   const ids = [
     ...quickMateFollowUps('parallel').map(entry => entry.id),
     ...quickMateFollowUps('coincident').map(entry => entry.id),
     ...quickMateFollowUps('concentric').map(entry => entry.id),
+    ...quickMateFollowUps('symmetric').map(entry => entry.id),
     ...quickMateFollowUps('tangent').map(entry => entry.id),
   ];
   assert.equal(new Set(ids).size, 2, 'the two follow-ups have distinct ids');
-  // The five-row Quick Mates menu itself does not gain the follow-ups.
+  // The six-row Quick Mates menu itself does not gain the follow-ups.
   assert.deepEqual(
     SELECTION_QUICK_MATES_ENTRIES.map(entry => entry.id),
     [
       'mechanical.selection_toolbar.mate_coincident',
       'mechanical.selection_toolbar.mate_concentric',
       'mechanical.selection_toolbar.mate_parallel',
+      'mechanical.selection_toolbar.mate_symmetric',
       'mechanical.selection_toolbar.mate_tangent',
       'mechanical.selection_toolbar.more_mates',
     ],
-    'the five-row Quick Mates menu itself does not gain the follow-ups',
+    'the six-row Quick Mates menu itself does not gain the follow-ups',
   );
 });
 
@@ -154,10 +165,11 @@ test('the follow-up rows reuse shared canCommand admission and never dispatch wh
   assert.equal(component.includes(' disabled='), false, 'disabled state uses aria-disabled, not a disabled button attribute');
 });
 
-test('quickMateKindOfCommand maps only the four real Quick Mates commands', () => {
+test('quickMateKindOfCommand maps only the five real Quick Mates commands', () => {
   assert.equal(quickMateKindOfCommand('MATE COINCIDENT'), 'coincident');
   assert.equal(quickMateKindOfCommand('MATE CONCENTRIC'), 'concentric');
   assert.equal(quickMateKindOfCommand('MATE PARALLEL'), 'parallel');
+  assert.equal(quickMateKindOfCommand('MATE SYMMETRIC'), 'symmetric');
   assert.equal(quickMateKindOfCommand('MATE TANGENT'), 'tangent');
   for (const other of ['MATE', 'MATE DISTANCE', 'MATEFLIP', 'MATE LOCKROTATION', '']) {
     assert.equal(quickMateKindOfCommand(other), null);
@@ -242,6 +254,7 @@ test('both catalogs carry the requested follow-up and preference copy and keep t
     ...quickMateFollowUps('parallel'),
     ...quickMateFollowUps('coincident'),
     ...quickMateFollowUps('concentric'),
+    ...quickMateFollowUps('symmetric'),
     ...quickMateFollowUps('tangent'),
   ]) {
     for (const catalog of [zh, en]) {

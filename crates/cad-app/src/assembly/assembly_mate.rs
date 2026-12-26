@@ -9,7 +9,8 @@ pub struct AssemblyMate {
     /// [`MateKind::Distance`], [`MateKind::Angle`] and
     /// [`MateKind::LockRotation`] carry a scalar; the other kinds do not.
     pub value: Option<f64>,
-    /// The two sub-element keys for a face/edge mate, or two `None` for a
+    /// The sub-element keys for a face/edge mate (two keys, or three for a
+    /// [`MateKind::Symmetric`] face/plane mate), or two `None` for a
     /// component-origin mate.
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate is aligned in its reversed orientation.
@@ -74,12 +75,17 @@ pub(crate) fn mates_from_table(table: &MateTable) -> Vec<AssemblyMate> {
 /// Drop mates whose components are missing or no longer INSERTs.
 pub(crate) fn retain_valid_mates(mates: &mut Vec<AssemblyMate>, drawing: &DrawingDatabase) {
     mates.retain(|mate| {
-        mate.components.len() == 2
+        let arity = if mate.kind == MateKind::Symmetric {
+            3
+        } else {
+            2
+        };
+        mate.components.len() == arity
             && mate.components.iter().enumerate().all(|(index, id)| {
                 drawing
                     .entity(*id)
                     .is_some_and(|entity| match &entity.geometry {
-                        SemanticGeometry::Insert { .. } => true,
+                        SemanticGeometry::Insert { .. } => mate.kind != MateKind::Symmetric,
                         SemanticGeometry::Body3d(_) => mate
                             .sub_elements
                             .get(index)
@@ -581,7 +587,8 @@ pub(crate) fn sub_element_delta(
         | MateKind::Lock
         | MateKind::LockRotation
         | MateKind::Concentric
-        | MateKind::Tangent => {
+        | MateKind::Tangent
+        | MateKind::Symmetric => {
             return None;
         }
         MateKind::Angle | MateKind::Perpendicular => {

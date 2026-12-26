@@ -98,7 +98,37 @@ pub(crate) fn solved_mate_entities(
             let Some(second) = placed.get(&mate.components[1]).cloned() else {
                 continue;
             };
-            let sub_delta = if mate.sub_elements.len() == 2 {
+            let delta = if mate.kind == MateKind::Symmetric && mate.sub_elements.len() == 3 {
+                let Some(plane_id) = mate.components.get(2) else {
+                    continue;
+                };
+                let Some(plane) = placed.get(plane_id) else {
+                    continue;
+                };
+                let (Some(first_key), Some(second_key), Some(plane_key)) = (
+                    mate.sub_elements[0].as_deref(),
+                    mate.sub_elements[1].as_deref(),
+                    mate.sub_elements[2].as_deref(),
+                ) else {
+                    continue;
+                };
+                let (Some(first_ref), Some(second_ref), Some(plane_ref)) = (
+                    resolve_mate_ref(first, first_key),
+                    resolve_mate_ref(&second, second_key),
+                    resolve_mate_ref(plane, plane_key),
+                ) else {
+                    continue;
+                };
+                let Some(delta) = super::mate_symmetric::symmetric_delta(
+                    first_ref,
+                    second_ref,
+                    plane_ref,
+                    mate.flipped,
+                ) else {
+                    continue;
+                };
+                delta
+            } else if mate.sub_elements.len() == 2 {
                 let (Some(first_key), Some(second_key)) = (
                     mate.sub_elements[0].as_deref(),
                     mate.sub_elements[1].as_deref(),
@@ -111,12 +141,9 @@ pub(crate) fn solved_mate_entities(
                 ) else {
                     continue;
                 };
-                sub_element_delta(mate.kind, mate.value, first_ref, second_ref, mate.flipped)
-            } else {
-                None
-            };
-            let delta = if mate.sub_elements.len() == 2 {
-                let Some(delta) = sub_delta else {
+                let Some(delta) =
+                    sub_element_delta(mate.kind, mate.value, first_ref, second_ref, mate.flipped)
+                else {
                     continue;
                 };
                 delta
@@ -203,11 +230,10 @@ pub(crate) fn solved_mate_entities(
                     // A concentric mate needs two cylindrical face references;
                     // `apply_mate` refuses an origin selection, so the origin
                     // branch does not guess a placement for it.
-                    // A tangent mate needs two cylindrical faces or one
-                    // cylindrical face and one planar face; `apply_mate`
-                    // refuses every origin selection, so this branch does not
-                    // guess a placement either.
-                    MateKind::Concentric | MateKind::Tangent => continue,
+                    // A tangent or symmetric mate needs body face references;
+                    // `apply_mate` refuses every origin selection, so this
+                    // branch does not guess a placement either.
+                    MateKind::Concentric | MateKind::Tangent | MateKind::Symmetric => continue,
                 }
             };
             if transform_is_noop(&delta) {
@@ -312,23 +338,25 @@ pub(crate) fn apply_mates_to_database(
     staged.commit()?;
     Ok(())
 }
-/// Whether a selected pair already carries this mate (order-insensitive).
+/// Whether a selected group already carries this mate (order-insensitive).
 pub(crate) fn has_mate(
     session: &SessionState,
     kind: MateKind,
     value: Option<f64>,
-    first: EntityId,
-    second: EntityId,
+    components: &[EntityId],
     sub_elements: &[Option<String>],
 ) -> bool {
+    let sorted = |ids: &[EntityId]| {
+        let mut ids = ids.to_vec();
+        ids.sort_by_key(|id| id.0);
+        ids
+    };
     session.assembly_mates.iter().any(|mate| {
         mate.kind == kind
             && mate.value.map_or(value.is_none(), |existing| {
                 value.is_some_and(|wanted| (existing - wanted).abs() < 1e-12)
             })
-            && mate.components.len() == 2
-            && mate.components.contains(&first)
-            && mate.components.contains(&second)
+            && sorted(&mate.components) == sorted(components)
             && mate.sub_elements == sub_elements
     })
 }

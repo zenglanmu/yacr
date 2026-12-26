@@ -1,10 +1,12 @@
 //! Tier predicates for the persisted mate alignment, lock-rotation,
-//! concentric and tangent fields (`.ymodel` minors 77, 78 and 79).
+//! concentric, tangent and symmetric fields (`.ymodel` minors 77, 78, 79 and
+//! 83).
 //!
 //! Kept in its own module so the large table codec files stay inside the
 //! code-size gate. The predicates answer the questions the store needs: does
 //! any `Mates` row carry `flipped == true` or the `lock_rotation` kind (77), or
-//! the `concentric` kind (78), or the `tangent` kind (79)?
+//! the `concentric` kind (78), the `tangent` kind (79) or the `symmetric` kind
+//! (83)?
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -52,6 +54,20 @@ impl DocumentSnapshot {
         self.tables.get(TableKind::Mates).is_some_and(|rows| {
             rows.iter()
                 .any(|row| row.get("kind").and_then(serde_json::Value::as_str) == Some("tangent"))
+        })
+    }
+
+    /// Whether any `tables/mates.json` row uses the `symmetric` mate kind.
+    ///
+    /// A symmetric row stores three planar face keys (two mirrored faces and
+    /// the symmetry plane) plus the owner bodies as its component ids, so the
+    /// kind token itself is the minor-83 evidence. A pre-83 reader refuses the
+    /// unknown kind (and the read gate refuses a lower-minor archive that
+    /// carries it) instead of silently dropping the symmetric relation.
+    pub fn has_mate_symmetric(&self) -> bool {
+        self.tables.get(TableKind::Mates).is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.get("kind").and_then(serde_json::Value::as_str) == Some("symmetric"))
         })
     }
 }

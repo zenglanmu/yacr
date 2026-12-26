@@ -208,6 +208,10 @@ pub(crate) const FORMAT_MINOR_CONSTRUCTION: u32 = 81;
 /// `description` string. Written only when non-empty, so an ordinary document
 /// keeps its lower minor.
 pub(crate) const FORMAT_MINOR_CONFIG_DESCRIPTIONS: u32 = 82;
+/// A mate row in `tables/mates.json` uses the minor-83 `symmetric` mate kind
+/// (two planar faces mirrored across a third planar face). Rows of every other
+/// kind keep their lower minor.
+pub(crate) const FORMAT_MINOR_MATE_SYMMETRIC: u32 = 83;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -247,6 +251,7 @@ const _: () = assert!(FORMAT_MINOR_CONCENTRIC_MATE + 1 == FORMAT_MINOR_TANGENT_M
 const _: () = assert!(FORMAT_MINOR_TANGENT_MATE + 1 == FORMAT_MINOR_DRAWING_REVISIONS);
 const _: () = assert!(FORMAT_MINOR_DRAWING_REVISIONS + 1 == FORMAT_MINOR_CONSTRUCTION);
 const _: () = assert!(FORMAT_MINOR_CONSTRUCTION + 1 == FORMAT_MINOR_CONFIG_DESCRIPTIONS);
+const _: () = assert!(FORMAT_MINOR_CONFIG_DESCRIPTIONS + 1 == FORMAT_MINOR_MATE_SYMMETRIC);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -292,6 +297,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // The symmetric mate kind is the newest tier (83): a minor-82 reader
+    // refuses the unknown `symmetric` kind instead of silently dropping the
+    // mirrored-face relation. Rows of every other kind keep their lower minor.
+    if snapshot.has_mate_symmetric() {
+        return FORMAT_MINOR_MATE_SYMMETRIC;
+    }
     // Configuration descriptions are the newest tier (82): a minor-81 reader
     // refuses the unknown `description` row key instead of silently dropping the
     // configuration's description. The writer omits the key when empty, so an

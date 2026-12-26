@@ -257,8 +257,8 @@ test('measurement and mechanical-pending copy keeps their real capability limits
   assert.doesNotMatch(zh['assembly.mates.pending'], /同轴/);
   assert.match(en['assembly.mates.pending'], /tangent/i);
   assert.doesNotMatch(en['assembly.mates.pending'], /concentric/i);
-  assert.match(zh['assembly.pending.more_mates'], /重合、平行、垂直、距离、角度、锁定、同轴心与相切/);
-  assert.match(en['assembly.pending.more_mates'], /coincident, parallel, perpendicular, distance, angle, lock, concentric and tangent/i);
+  assert.match(zh['assembly.pending.more_mates'], /重合、平行、垂直、距离、角度、锁定、同轴心、对称与相切/);
+  assert.match(en['assembly.pending.more_mates'], /coincident, parallel, perpendicular, distance, angle, lock, concentric, symmetric and tangent/i);
 });
 
 test('command menu, open notice, tool parameter and view gallery keep their boundaries', async () => {

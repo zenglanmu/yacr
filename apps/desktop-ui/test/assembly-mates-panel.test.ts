@@ -2,7 +2,8 @@
 //
 // The panel must expose exactly the mate kinds this build implements
 // (`MATE COINCIDENT`, `MATE PARALLEL`, `MATE PERPENDICULAR`, `MATE DISTANCE <v>`,
-// `MATE ANGLE <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`) and keep
+// `MATE ANGLE <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`,
+// `MATE SYMMETRIC`) and keep
 // the pending list empty. These assertions are pure: they read the
 // shared command catalog, the mate-type table and the panel source, so no
 // DOM/React rendering is needed.
@@ -22,7 +23,7 @@ test('MATE and DELMATE are catalogued commands', () => {
   assert.ok(ids.has('DELMATE'), 'DELMATE');
 });
 
-test('the mate-type selector names the eight implemented kinds in order', () => {
+test('the mate-type selector names the nine implemented kinds in order', () => {
   const rows = mateTypeCommands();
   assert.deepEqual(rows.map(row => row.id), [
     'coincident',
@@ -33,6 +34,7 @@ test('the mate-type selector names the eight implemented kinds in order', () => 
     'lock',
     'concentric',
     'tangent',
+    'symmetric',
   ]);
   assert.deepEqual(rows.map(row => row.command), [
     'MATE COINCIDENT',
@@ -43,6 +45,7 @@ test('the mate-type selector names the eight implemented kinds in order', () => 
     'MATE LOCK',
     'MATE CONCENTRIC',
     'MATE TANGENT',
+    'MATE SYMMETRIC',
   ]);
   assert.deepEqual(rows.map(row => row.labelKey), [
     'assembly.mates.apply_coincident',
@@ -53,8 +56,9 @@ test('the mate-type selector names the eight implemented kinds in order', () => 
     'assembly.mates.apply_lock',
     'assembly.item.mate_concentric',
     'assembly.item.mate_tangent',
+    'assembly.item.mate_symmetric',
   ]);
-  assert.deepEqual(rows.map(row => row.value), [null, null, null, 'distance', 'angle', null, null, null]);
+  assert.deepEqual(rows.map(row => row.value), [null, null, null, 'distance', 'angle', null, null, null, null]);
 });
 
 test('the selector is one frozen table, not a per-call rebuild', () => {
@@ -74,7 +78,7 @@ test('every implemented mate kind is a real row and no pending kind remains', ()
     assert.equal(
       row.id === 'coincident' || row.id === 'parallel' || row.id === 'perpendicular'
         || row.id === 'distance' || row.id === 'angle' || row.id === 'lock'
-        || row.id === 'concentric' || row.id === 'tangent',
+        || row.id === 'concentric' || row.id === 'tangent' || row.id === 'symmetric',
       true,
       row.id,
     );
@@ -82,6 +86,7 @@ test('every implemented mate kind is a real row and no pending kind remains', ()
   const commands = mateTypeCommands().map(row => row.command);
   assert.equal(commands.includes('MATE TANGENT'), true, 'a real MATE TANGENT row');
   assert.equal(commands.includes('MATE CONCENTRIC'), true, 'a real MATE CONCENTRIC row');
+  assert.equal(commands.includes('MATE SYMMETRIC'), true, 'a real MATE SYMMETRIC row');
 });
 
 test('the panel wires the selector, the selection rule and the conditional pending sentence', async () => {
@@ -89,9 +94,11 @@ test('the panel wires the selector, the selection rule and the conditional pendi
   // The shared selection rule (same helper the shortcut menu uses).
   assert.match(source, /import \{ selectionCount \} from '\.\.\/\.\.\/cad\/selection-wire\.ts';/);
   assert.match(source, /selectionCount\(shell\.status\?\.selection\) === 2/);
-  // Eight real apply buttons come from the table; the host keeps the verdict.
+  assert.match(source, /selectionCount\(shell\.status\?\.selection\) === 3/);
+  assert.match(source, /const symmetricReady = selectionCount/);
+  // Nine real apply buttons come from the table; the host keeps the verdict.
   assert.match(source, /mateTypeCommands\(\)\.map/);
-  assert.match(source, /disabled=\{!ready\}/);
+  assert.match(source, /disabled=\{row\.id === 'symmetric' \? !symmetricReady : !ready\}/);
   // The kind heading, the arity hint and the pending sentence render only
   // while PENDING_MATE_KINDS is non-empty (it is empty for this build).
   assert.match(source, /t\('assembly\.mates\.kind'\)/);
@@ -104,4 +111,5 @@ test('the panel wires the selector, the selection rule and the conditional pendi
   assert.match(source, /mateKindKey\(row\.token\)/);
   // The tangent row lives in the shared table, not as a hard-coded panel command.
   assert.equal(source.includes('MATE TANGENT'), false);
+  assert.equal(source.includes('MATE SYMMETRIC'), false);
 });

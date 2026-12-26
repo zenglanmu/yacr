@@ -52,6 +52,14 @@ pub enum MateKind {
     /// edge, axis/axis and planar/planar references are refused by name
     /// (`assembly.mate.tangent_reference`).
     Tangent,
+    /// Mirrors two planar B-rep faces across a third planar B-rep face: the
+    /// moved second face's plane is rotated and translated onto the mirror of
+    /// the first face across the symmetry plane. Carries no scalar and needs
+    /// three `brep:face:` sub-elements (two faces plus the symmetry plane),
+    /// whose owner bodies are the row's three component ids; a non-planar,
+    /// edge, axis, whole-component, mixed or missing reference is refused by
+    /// name (`assembly.mate.symmetric_reference`). `MATEFLIP` refuses it.
+    Symmetric,
 }
 
 impl MateKind {
@@ -66,6 +74,7 @@ impl MateKind {
             Self::LockRotation => "lock_rotation",
             Self::Concentric => "concentric",
             Self::Tangent => "tangent",
+            Self::Symmetric => "symmetric",
         }
     }
 }
@@ -88,8 +97,9 @@ pub struct MateRow {
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
     /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical face is accepted
-    /// only by a concentric mate). Absent/empty = component-origin mate;
-    /// otherwise exactly two non-empty keys.
+    /// only by concentric and tangent mates). Absent/empty = component-origin
+    /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
+    /// (two faces plus the symmetry plane, whose owner is the third component).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
@@ -136,9 +146,14 @@ impl MateTable {
             ));
         }
         for (index, row) in self.rows.iter().enumerate() {
-            if row.components.len() != 2 {
+            let arity = if row.kind == MateKind::Symmetric {
+                3
+            } else {
+                2
+            };
+            if row.components.len() != arity {
                 return Err(format!(
-                    "assembly.mate.arity: row {index} needs 2 component ids, got {}",
+                    "assembly.mate.arity: row {index} needs {arity} component ids, got {}",
                     row.components.len()
                 ));
             }
@@ -152,15 +167,25 @@ impl MateTable {
                     "assembly.mate.duplicate_entity: row {index} names the same component twice"
                 ));
             }
+            if row.kind == MateKind::Symmetric && row.components[2] == row.components[1] {
+                return Err(format!(
+                    "assembly.mate.symmetric_reference: row {index} names the moved second component as the symmetry plane owner"
+                ));
+            }
+            let keys = if row.kind == MateKind::Symmetric {
+                3
+            } else {
+                2
+            };
             if !row.sub_elements.is_empty()
-                && (row.sub_elements.len() != 2
+                && (row.sub_elements.len() != keys
                     || row.sub_elements.iter().any(|key| {
                         key.as_deref()
                             .is_none_or(|key| key.trim().is_empty() || key.len() > 256)
                     }))
             {
                 return Err(format!(
-                    "assembly.mate.sub_element: row {index} needs two non-empty sub-element keys"
+                    "assembly.mate.sub_element: row {index} needs {keys} non-empty sub-element keys"
                 ));
             }
             if row.kind == MateKind::Lock && !row.sub_elements.is_empty() {
@@ -269,6 +294,7 @@ mod tests {
         assert_eq!(MateKind::LockRotation.token(), "lock_rotation");
         assert_eq!(MateKind::Concentric.token(), "concentric");
         assert_eq!(MateKind::Tangent.token(), "tangent");
+        assert_eq!(MateKind::Symmetric.token(), "symmetric");
     }
 
     #[test]
@@ -517,5 +543,71 @@ mod tests {
             .expect_err("tangent takes no value");
         assert!(error.contains("assembly.mate.value"), "{error}");
         assert!(MateTable::from_rows(vec![row(MateKind::Tangent, None)]).is_ok());
+    }
+
+    fn symmetric_row(flipped: bool) -> MateRow {
+        MateRow {
+            kind: MateKind::Symmetric,
+            components: vec![11, 12, 13],
+            value: None,
+            sub_elements: vec![
+                Some("brep:face:0/0".into()),
+                Some("brep:face:0/1".into()),
+                Some("brep:face:0/2".into()),
+            ],
+            flipped,
+        }
+    }
+
+    #[test]
+    fn symmetric_token_and_row_round_trip_with_and_without_flip() {
+        for flipped in [false, true] {
+            let table = MateTable::from_rows(vec![symmetric_row(flipped)]).expect("symmetric row");
+            let json = table.to_json();
+            assert_eq!(json[0]["kind"], "symmetric");
+            assert_eq!(json[0]["kind"], MateKind::Symmetric.token());
+            assert!(
+                json[0].get("value").is_none(),
+                "a symmetric mate carries no scalar"
+            );
+            assert_eq!(
+                json[0]["sub_elements"],
+                serde_json::json!(["brep:face:0/0", "brep:face:0/1", "brep:face:0/2"])
+            );
+            assert_eq!(json[0]["components"], serde_json::json!([11, 12, 13]));
+            if flipped {
+                assert_eq!(json[0]["flipped"], serde_json::json!(true));
+            } else {
+                assert!(json[0].get("flipped").is_none(), "false flags are omitted");
+            }
+            assert_eq!(MateTable::from_json(&json).expect("decode"), table);
+        }
+    }
+
+    #[test]
+    fn symmetric_rejects_a_scalar_and_wrong_reference_counts() {
+        let mut valued = symmetric_row(false);
+        valued.value = Some(1.0);
+        let error = MateTable::from_rows(vec![valued]).expect_err("symmetric takes no value");
+        assert!(error.contains("assembly.mate.value"), "{error}");
+
+        let mut three = symmetric_row(false);
+        three.sub_elements.truncate(2);
+        let error = MateTable::from_rows(vec![three]).expect_err("two keys");
+        assert!(error.contains("assembly.mate.sub_element"), "{error}");
+
+        let mut two_components = symmetric_row(false);
+        two_components.components.truncate(2);
+        let error = MateTable::from_rows(vec![two_components]).expect_err("two components");
+        assert!(error.contains("assembly.mate.arity"), "{error}");
+
+        let mut plane_on_second = symmetric_row(false);
+        plane_on_second.components[2] = plane_on_second.components[1];
+        let error =
+            MateTable::from_rows(vec![plane_on_second]).expect_err("plane on the moved side");
+        assert!(
+            error.contains("assembly.mate.symmetric_reference"),
+            "{error}"
+        );
     }
 }
