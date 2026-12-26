@@ -11,6 +11,13 @@
 //! lie inside the outer loop and outside every inner loop with every boundary
 //! edge at least `radius - 1e-9` away; otherwise `hole.face_bounds` and zero
 //! writes.
+//!
+//! Ring topology is validated before the centroid arithmetic: `HOLE FACE`
+//! requires exactly one outer loop that strictly contains every other loop and
+//! pairwise-disjoint, non-nested inner loops. An illegal topology (for example
+//! an inner loop equal to the outer loop) is now `hole.face_loops` and zero
+//! writes, while a valid topology that cannot hold the hole circle stays
+//! `hole.face_bounds`. The topology contracts live in `hole_face_loops.rs`.
 
 use super::*;
 use cad_domain::{BrepCurve, BrepLoop, Point3};
@@ -141,6 +148,31 @@ fn expect_face_bounds_code(label: &str, entity: DbEntity, detail: &str) {
     let error = run_hole(&mut app, &mut session, face_hole(0.4, Some(0.5))).expect_err(label);
     let text = refusal_text(error);
     assert!(text.starts_with("hole.face_bounds"), "{label}: {text}");
+    assert!(
+        text.contains(detail),
+        "{label}: expected {detail:?} in {text:?}"
+    );
+    assert_eq!(revision(&app), before, "{label}: no revision");
+    assert!(!app.can_undo(&DocumentId(1)), "{label}: no undo");
+    assert_eq!(
+        stored_shell_id(&app),
+        0,
+        "{label}: the stored body is unchanged"
+    );
+    assert!(calls.lock().unwrap().is_empty(), "{label}: no kernel call");
+}
+
+fn expect_face_loops_code(label: &str, entity: DbEntity, detail: &str) {
+    let (mut app, mut session, calls) = face_fixture(vec![entity]);
+    select(&mut session, vec![face_of(BODY, 0, 1)]);
+    let before = revision(&app);
+    let error = run_hole(&mut app, &mut session, face_hole(0.4, Some(0.5))).expect_err(label);
+    let text = refusal_text(error);
+    assert!(text.starts_with("hole.face_loops"), "{label}: {text}");
+    assert!(
+        text.contains("the face rings are not one outer loop with holes"),
+        "{label}: {text}"
+    );
     assert!(
         text.contains(detail),
         "{label}: expected {detail:?} in {text:?}"
@@ -522,15 +554,6 @@ fn hole_face_refuses_degenerate_or_unbounded_face_areas_with_face_bounds() {
         "no finite area",
     );
 
-    // An inner loop equal to the outer loop leaves zero material area.
-    let unit = square(0.0, 0.0, 1.0, 1.0);
-    let entity = face_from_cycles(&unit, &[unit.as_slice()]);
-    expect_face_bounds_code(
-        "an inner loop equal to the outer loop",
-        entity,
-        "encloses no finite area",
-    );
-
     // An unsupported curve mixed with a sampled curve cannot be bounded.
     let mixed = BrepLoop {
         edges: vec![
@@ -547,5 +570,21 @@ fn hole_face_refuses_degenerate_or_unbounded_face_areas_with_face_bounds() {
         "an unsupported mixed boundary curve",
         top_face_with_loops(vec![mixed]),
         "unsupported boundary curve",
+    );
+}
+
+#[test]
+fn hole_face_refuses_an_inner_loop_equal_to_the_outer_loop_with_face_loops() {
+    // The pre-round-119 fixture asserted `hole.face_bounds` here because a
+    // largest-area outer loop minus an identical inner loop left zero material
+    // area. The topology check now runs first: neither identical ring strictly
+    // contains the other's vertices, so no outer loop candidate exists and the
+    // stable code is `hole.face_loops` (still zero writes / no kernel call).
+    let unit = square(0.0, 0.0, 1.0, 1.0);
+    let entity = face_from_cycles(&unit, &[unit.as_slice()]);
+    expect_face_loops_code(
+        "an inner loop equal to the outer loop",
+        entity,
+        "no ring contains the others",
     );
 }

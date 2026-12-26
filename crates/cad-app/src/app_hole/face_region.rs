@@ -5,9 +5,28 @@
 //! (`Line` contributes its start point, a full `Circle` is sampled in 64
 //! chords, a proper `Arc` in `ceil(64 * sweep / 2π)` chords, and `Unsupported`
 //! curves are refused unless they are the only content of the face), projected
-//! into an orthonormal frame of the face plane and treated as a polygon. The
-//! loop with the largest absolute signed area is the outer boundary and every
-//! other loop is subtracted:
+//! into an orthonormal frame of the face plane and treated as a polygon.
+//!
+//! Ring topology is validated before the region centroid formula (the
+//! degenerate-ring shoelace/area checks below run first):
+//!
+//! * every ring must sample at least three distinct points, be finite and
+//!   enclose a non-zero shoelace area; otherwise `hole.face_bounds` (the
+//!   pre-existing degenerate-ring code);
+//! * exactly one ring must **strictly contain** every vertex of every other
+//!   ring (`point_strictly_inside`; a vertex on the boundary does not count as
+//!   strictly inside). That ring is the outer boundary. With zero or several
+//!   such candidates the face is refused with the stable code
+//!   `hole.face_loops: the face rings are not one outer loop with holes`,
+//!   before any kernel work or transaction;
+//! * every inner ring must have all vertices strictly inside the outer ring and
+//!   no edge that intersects any outer edge (touching, shared endpoints and
+//!   collinear overlap are intersections), and two inner rings must have no
+//!   intersecting edges and must not nest (neither contains a vertex of the
+//!   other). Violations are also `hole.face_loops` with a reason attached.
+//!
+//! Once the outer/inner classification is proven, every non-outer ring is
+//! subtracted:
 //!
 //! ```text
 //! A_out = |signed_area(outer)|,  A_in_i = |signed_area(inner_i)|
@@ -20,6 +39,12 @@
 //! result. Curve loops therefore use the exact centroid and area of the
 //! sampled polygon, a chordal approximation of the curved region; line-only
 //! boundaries are exact.
+//!
+//! The area arithmetic itself is `hole.face_bounds`: a non-finite or zero area,
+//! an inner area within `1e-9` of the outer area, or material area
+//! `A_out − Σ A_in <= 1e-9` is refused. Topology is `hole.face_loops`; a
+//! geometrically valid region that cannot hold the hole circle is
+//! `hole.face_bounds` (see below).
 //!
 //! After the centroid is computed, [`FaceRegion::ensure_radius_fits`] requires
 //! the whole hole circle to lie in the face region: the centroid must be
@@ -34,7 +59,10 @@ use cad_domain::BrepLoop;
 /// number of segments (at least one).
 const CIRCLE_SEGMENTS: usize = 64;
 /// A loop whose absolute polygon area is at most this is degenerate.
-const AREA_EPSILON: f64 = 1e-15;
+const AREA_EPSILON: f64 = 1e-9;
+/// Points within this distance of a ring edge count as touching the boundary
+/// for the topology tests (strict containment and segment intersection).
+const TOPOLOGY_EPSILON: f64 = 1e-9;
 /// The centroid/edge tolerance for the fit test (`distance >= radius - eps`).
 const DISTANCE_EPSILON: f64 = 1e-9;
 
@@ -297,6 +325,153 @@ fn point_to_segment(point: [f64; 2], start: [f64; 2], end: [f64; 2]) -> f64 {
     ((point[0] - x).powi(2) + (point[1] - y).powi(2)).sqrt()
 }
 
+/// Even-odd point-in-polygon test in the face plane.
+fn polygon_contains(point: [f64; 2], ring: &[[f64; 2]]) -> bool {
+    let mut inside = false;
+    let mut previous = ring.len() - 1;
+    for index in 0..ring.len() {
+        let a = ring[index];
+        let b = ring[previous];
+        let crosses = (a[1] > point[1]) != (b[1] > point[1])
+            && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0];
+        if crosses {
+            inside = !inside;
+        }
+        previous = index;
+    }
+    inside
+}
+
+/// `true` only when `point` is inside `ring` and not within
+/// `TOPOLOGY_EPSILON` of any edge (a boundary point is not strictly inside).
+fn point_strictly_inside(point: [f64; 2], ring: &[[f64; 2]]) -> bool {
+    let count = ring.len();
+    for index in 0..count {
+        if point_to_segment(point, ring[index], ring[(index + 1) % count]) <= TOPOLOGY_EPSILON {
+            return false;
+        }
+    }
+    polygon_contains(point, ring)
+}
+
+/// Twice the signed area of the triangle `(a, b, c)`.
+fn orient(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+/// Closed-segment intersection: proper crossings, endpoint touches, collinear
+/// overlaps and near-touches within `TOPOLOGY_EPSILON` all count as
+/// intersecting (the topology test is conservative and rejects them).
+fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+    if a[0].max(b[0]) + TOPOLOGY_EPSILON < c[0].min(d[0])
+        || c[0].max(d[0]) + TOPOLOGY_EPSILON < a[0].min(b[0])
+        || a[1].max(b[1]) + TOPOLOGY_EPSILON < c[1].min(d[1])
+        || c[1].max(d[1]) + TOPOLOGY_EPSILON < a[1].min(b[1])
+    {
+        return false;
+    }
+    let o1 = orient(a, b, c);
+    let o2 = orient(a, b, d);
+    let o3 = orient(c, d, a);
+    let o4 = orient(c, d, b);
+    let straddles = |p: f64, q: f64| (p > 0.0 && q < 0.0) || (p < 0.0 && q > 0.0);
+    if straddles(o1, o2) && straddles(o3, o4) {
+        return true;
+    }
+    point_to_segment(c, a, b) <= TOPOLOGY_EPSILON
+        || point_to_segment(d, a, b) <= TOPOLOGY_EPSILON
+        || point_to_segment(a, c, d) <= TOPOLOGY_EPSILON
+        || point_to_segment(b, c, d) <= TOPOLOGY_EPSILON
+}
+
+/// Whether any edge of `first` intersects any edge of `second`.
+fn rings_intersect(first: &[[f64; 2]], second: &[[f64; 2]]) -> bool {
+    for index in 0..first.len() {
+        let a = first[index];
+        let b = first[(index + 1) % first.len()];
+        for other in 0..second.len() {
+            if segments_intersect(a, b, second[other], second[(other + 1) % second.len()]) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// The stable topology refusal for `HOLE FACE`.
+fn face_loops_refusal(reason: &str) -> CadError {
+    invalid(
+        "hole.face_loops",
+        format!("the face rings are not one outer loop with holes: {reason}"),
+    )
+}
+
+/// Classify the outer ring by strict containment and validate every inner ring.
+///
+/// A single ring is its own outer boundary. With several rings exactly one
+/// must strictly contain every vertex of every other ring; every inner ring
+/// must have all vertices strictly inside the outer ring, must not intersect
+/// any outer edge, and inner rings must be pairwise edge-disjoint and
+/// non-nested. Any violation is `hole.face_loops` with a reason.
+fn classify_outer_loop(loops: &[Vec<[f64; 2]>]) -> CadResult<usize> {
+    if loops.len() == 1 {
+        return Ok(0);
+    }
+    let mut candidates = Vec::new();
+    for candidate in 0..loops.len() {
+        let contains_all = loops.iter().enumerate().all(|(other, ring)| {
+            other == candidate
+                || ring
+                    .iter()
+                    .all(|vertex| point_strictly_inside(*vertex, &loops[candidate]))
+        });
+        if contains_all {
+            candidates.push(candidate);
+        }
+    }
+    let outer = match candidates.as_slice() {
+        [only] => *only,
+        [] => return Err(face_loops_refusal("no ring contains the others")),
+        _ => return Err(face_loops_refusal("more than one ring contains the others")),
+    };
+    for inner in 0..loops.len() {
+        if inner == outer {
+            continue;
+        }
+        if !loops[inner]
+            .iter()
+            .all(|vertex| point_strictly_inside(*vertex, &loops[outer]))
+        {
+            return Err(face_loops_refusal(
+                "an inner loop is not strictly inside the outer loop",
+            ));
+        }
+        if rings_intersect(&loops[inner], &loops[outer]) {
+            return Err(face_loops_refusal("an inner loop crosses the outer loop"));
+        }
+        for other in (inner + 1)..loops.len() {
+            if other == outer {
+                continue;
+            }
+            if rings_intersect(&loops[inner], &loops[other]) {
+                return Err(face_loops_refusal("inner loops overlap"));
+            }
+            let nested = loops[other]
+                .iter()
+                .any(|vertex| point_strictly_inside(*vertex, &loops[inner]))
+                || loops[inner]
+                    .iter()
+                    .any(|vertex| point_strictly_inside(*vertex, &loops[other]));
+            if nested {
+                return Err(face_loops_refusal(
+                    "an inner loop is nested inside another inner loop",
+                ));
+            }
+        }
+    }
+    Ok(outer)
+}
+
 impl FaceRegion {
     /// Sample `face` with its placement, project its loops into the face plane
     /// and compute the area centroid of the region.
@@ -305,8 +480,10 @@ impl FaceRegion {
     /// (placement-mapped surface normal, negated when the face is reversed).
     /// Returns the world-space centroid and the region used by the later
     /// radius fit. A face with no boundary points is `hole.face_empty`; every
-    /// degenerate, unsupported-mixed or non-finite boundary is
-    /// `hole.face_bounds`.
+    /// degenerate, unsupported-mixed or non-finite boundary (and every area
+    /// arithmetic failure) is `hole.face_bounds`; a ring topology that is not
+    /// exactly one outer loop whose vertices strictly contain pairwise
+    /// disjoint, non-nested inner loops is `hole.face_loops`.
     pub(super) fn from_face(
         face: &BrepFace,
         placement: BrepPlacement,
@@ -375,12 +552,7 @@ impl FaceRegion {
             areas.push(area.abs());
             centroids.push(centroid);
         }
-        let mut outer = 0usize;
-        for index in 1..areas.len() {
-            if areas[index] > areas[outer] {
-                outer = index;
-            }
-        }
+        let outer = classify_outer_loop(&loops)?;
         let outer_area = areas[outer];
         if outer_area <= AREA_EPSILON {
             return Err(invalid(
@@ -396,6 +568,12 @@ impl FaceRegion {
         for (index, area) in areas.iter().enumerate() {
             if index == outer {
                 continue;
+            }
+            if *area >= outer_area - AREA_EPSILON {
+                return Err(invalid(
+                    "hole.face_bounds",
+                    "the selected face boundary encloses no finite area",
+                ));
             }
             total -= *area;
             weighted[0] -= *area * centroids[index][0];
@@ -470,21 +648,7 @@ impl FaceRegion {
         Ok(())
     }
 
-    /// Even-odd point-in-polygon test in the face plane.
     fn contains_point(&self, point: [f64; 2], loop_index: usize) -> bool {
-        let ring = &self.loops[loop_index];
-        let mut inside = false;
-        let mut previous = ring.len() - 1;
-        for index in 0..ring.len() {
-            let a = ring[index];
-            let b = ring[previous];
-            let crosses = (a[1] > point[1]) != (b[1] > point[1])
-                && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0];
-            if crosses {
-                inside = !inside;
-            }
-            previous = index;
-        }
-        inside
+        polygon_contains(point, &self.loops[loop_index])
     }
 }

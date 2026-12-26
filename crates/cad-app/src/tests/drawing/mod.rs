@@ -500,6 +500,8 @@ mod hole_face;
 mod hole_face_features;
 // `HOLE FACE` area centroid and face-region containment (hole circle fit).
 mod hole_face_region;
+// `HOLE FACE` ring-topology validation (`hole.face_loops`).
+mod hole_face_loops;
 // `HOLE ... THREAD <nominal>`: cosmetic thread decoration as a construction circle.
 mod hole_thread;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
