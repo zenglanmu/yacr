@@ -502,10 +502,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
               { id: 'ribbon-button-display', items: [ribbonLargeButtonsItem(largeButtonsWithText)] },
               { id: 'ribbon-commandmanager', items: [ribbonEnableCommandManagerItem(ribbonDisplay.enabled)] },
               { id: 'ribbon-customize', items: [ribbonCustomizeItem()] },
-              {
-                id: 'ribbon-tab-reset',
-                items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0)],
-              },
+              { id: 'ribbon-tab-reset', items: [ribbonResetItem(ribbonDisplay, customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0)] },
             ], floating, ribbonFloat.locked),
           }}
           anchor={tabMenu}
