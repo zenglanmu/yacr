@@ -1,7 +1,8 @@
 //! Distance mate placement deltas for the sub-element pairs that are not
 //! face/face, axis/axis or edge/edge: a planar face with a spherical centre
-//! (either order), two spherical centres, and a planar face with a parallel
-//! axis (either order).
+//! (either order), two spherical centres, a planar face with a parallel axis
+//! (either order), and a linear reference (a cylindrical/conical face axis or
+//! a linear mesh edge) with a spherical centre (either order).
 //!
 //! A face/centre pair is a side-aware signed centre-to-plane separation: the
 //! second component translates along the plane normal to the requested value
@@ -15,8 +16,15 @@
 //! no direction yet and use `+X` deterministically, matching the sphere-sphere
 //! `MATE TANGENT` formula, and there is no other side, so a flipped solve
 //! returns `None` (the `MATEFLIP` command refuses the row without writing).
+//! A line/centre pair is the perpendicular point-to-line distance: the centre
+//! moves along the current radial direction (or the line anchor moves by the
+//! opposite shift) so the perpendicular distance is the value; `flipped`
+//! targets the other side of the line once. A centre already on the line uses
+//! the same deterministic perpendicular as the sphere/axis tangent (`cross(d,
+//! X)` unless `d` is nearly parallel to X, then `cross(d, Y)`), and a zero
+//! value puts the centre on the line.
 
-use super::assembly_mate::{dot, normalized, MateRef};
+use super::assembly_mate::{cross, dot, normalized, MateRef};
 use cad_domain::{Point3, Transform3};
 
 fn sub(a: Point3, b: Point3) -> Point3 {
@@ -25,6 +33,27 @@ fn sub(a: Point3, b: Point3) -> Point3 {
         y: a.y - b.y,
         z: a.z - b.z,
     }
+}
+
+/// A deterministic unit direction perpendicular to the unit `reference`:
+/// `cross(reference, X)` unless `reference` is nearly parallel to X, then
+/// `cross(reference, Y)`. Matches the sphere/axis tangent fallback, so a `+Z`
+/// axis yields `+Y`.
+fn perpendicular_to(reference: Point3) -> Option<Point3> {
+    let helper = if reference.x.abs() < 0.9 {
+        Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        }
+    } else {
+        Point3 {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        }
+    };
+    normalized(cross(reference, helper))
 }
 
 /// The placement delta for a planar-face/spherical-centre distance mate (both
@@ -198,4 +227,104 @@ fn center_pair_distance_delta(
         y: direction.y * shift,
         z: direction.z * shift,
     }))
+}
+
+/// The placement delta for a distance mate between a linear reference (the
+/// infinite line through `line_anchor` along `line_direction`) and a spherical
+/// centre: the perpendicular point-to-line distance is the value, only
+/// translation (no rotation). `center_moves` is `true` when the centre is the
+/// second reference (the centre's component moves) and `false` when the line is
+/// the second reference (the line component's anchor moves). A centre already
+/// on the line uses the deterministic perpendicular from `perpendicular_to`.
+/// `flipped` targets `-value` along the current radial direction once (the
+/// other side of the line), and a zero value puts the centre on the line.
+pub(crate) fn line_center_distance_delta(
+    line_anchor: Point3,
+    line_direction: Point3,
+    center_anchor: Point3,
+    value: Option<f64>,
+    center_moves: bool,
+    flipped: bool,
+) -> Option<Transform3> {
+    let d = normalized(line_direction)?;
+    let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
+    let offset = sub(center_anchor, line_anchor);
+    let along = dot(offset, d);
+    let perpendicular = Point3 {
+        x: offset.x - d.x * along,
+        y: offset.y - d.y * along,
+        z: offset.z - d.z * along,
+    };
+    let distance = perpendicular
+        .x
+        .hypot(perpendicular.y)
+        .hypot(perpendicular.z);
+    if !distance.is_finite() {
+        return None;
+    }
+    let radial = if distance > 1e-12 {
+        Point3 {
+            x: perpendicular.x / distance,
+            y: perpendicular.y / distance,
+            z: perpendicular.z / distance,
+        }
+    } else {
+        perpendicular_to(d)?
+    };
+    let target = if flipped { -value } else { value };
+    let shift = if center_moves {
+        target - distance
+    } else {
+        distance - target
+    };
+    Some(Transform3::translation(Point3 {
+        x: radial.x * shift,
+        y: radial.y * shift,
+        z: radial.z * shift,
+    }))
+}
+
+/// The placement delta for a distance mate between a linear reference (axis or
+/// edge) and a spherical centre, either order: a `Center` second reference
+/// moves the centre, an `Axis`/`Edge` second reference moves the line's
+/// component. Every other reference pair returns `None`.
+pub(crate) fn line_center_pair_distance_delta(
+    first: MateRef,
+    second: MateRef,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    match (first, second) {
+        (
+            MateRef::Center { anchor, .. },
+            MateRef::Axis {
+                anchor: line_anchor,
+                direction,
+                ..
+            },
+        ) => line_center_distance_delta(line_anchor, direction, anchor, value, false, flipped),
+        (
+            MateRef::Axis {
+                anchor: line_anchor,
+                direction,
+                ..
+            },
+            MateRef::Center { anchor, .. },
+        ) => line_center_distance_delta(line_anchor, direction, anchor, value, true, flipped),
+        (
+            MateRef::Center { anchor, .. },
+            MateRef::Edge {
+                anchor: line_anchor,
+                direction,
+            },
+        ) => line_center_distance_delta(line_anchor, direction, anchor, value, false, flipped),
+        (
+            MateRef::Edge {
+                anchor: line_anchor,
+                direction,
+            },
+            MateRef::Center { anchor, .. },
+        ) => line_center_distance_delta(line_anchor, direction, anchor, value, true, flipped),
+        _ => None,
+    }
 }

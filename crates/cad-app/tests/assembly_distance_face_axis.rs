@@ -7,9 +7,10 @@
 //! `MATEFLIP` moves the pair to the opposite side once and keeps the row's
 //! toggled flag; the steady-state solver keeps the stored side on reopen and
 //! on later solves. A zero distance puts the axis on the plane and refuses
-//! `MATEFLIP` without writing. Planar-face/sphere-centre and sphere-centre/
-//! sphere-centre distances are covered in `assembly_distance_point.rs` and
-//! `assembly_distance_center.rs`.
+//! `MATEFLIP` without writing. Planar-face/sphere-centre, sphere-centre/
+//! sphere-centre and axis-or-edge/sphere-centre distances are covered in
+//! `assembly_distance_point.rs`, `assembly_distance_center.rs` and
+//! `assembly_distance_line_center.rs`.
 
 use std::sync::Arc;
 
@@ -724,7 +725,7 @@ fn a_zero_plane_axis_distance_puts_the_axis_on_the_plane_and_refuses_mateflip() 
 }
 
 #[test]
-fn distance_refuses_a_non_parallel_axis_and_axis_center_without_writing() {
+fn distance_refuses_a_non_parallel_axis_without_writing() {
     let mut controller = controller_with(database());
     let bodies = [100u128, 101, 104, 105];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
@@ -735,11 +736,9 @@ fn distance_refuses_a_non_parallel_axis_and_axis_center_without_writing() {
     };
     let before = placements(&controller);
     let depth = undo_depth(&controller);
-    let cases: [DistanceRefsCase<'_>; 4] = [
+    let cases: [DistanceRefsCase<'_>; 2] = [
         ([(100, Some(FACE)), (104, Some(FACE))], "plane+axis"),
         ([(104, Some(FACE)), (100, Some(FACE))], "axis+plane"),
-        ([(101, Some(FACE)), (105, Some(FACE))], "axis+centre"),
-        ([(105, Some(FACE)), (101, Some(FACE))], "centre+axis"),
     ];
     for (refs, label) in cases {
         select(&mut controller, &refs);

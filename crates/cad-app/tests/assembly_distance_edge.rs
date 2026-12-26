@@ -9,9 +9,10 @@
 //! side once and keeps the row's toggled flag; the steady-state solver keeps
 //! the stored side on reopen and on later solves. A zero distance has no other
 //! side and refuses `MATEFLIP`; collinear/coincident edges have no unique
-//! separation direction and are refused without writing. Edge/face, edge/axis,
-//! edge/sphere-centre and the other mixed combinations stay refused under
-//! `assembly.mate.distance_reference`.
+//! separation direction and are refused without writing. A linear mesh edge
+//! and a spherical centre are a line/centre distance
+//! (`assembly_distance_line_center.rs`); edge/face, edge/axis and the other
+//! mixed combinations stay refused under `assembly.mate.distance_reference`.
 
 use std::sync::Arc;
 
@@ -34,7 +35,7 @@ type DistanceRefsCase<'a> = ([(u128, Option<&'a str>); 2], &'a str);
 
 /// The canonical persisted key of the mesh body's first triangle edge (0 -> 1).
 const EDGE: &str = "mesh:edge-vertices:0:1";
-/// The B-rep face key used by the plane, cylinder-axis and sphere-centre bodies.
+/// The B-rep face key used by the plane, cylinder-axis and sphere bodies.
 const FACE: &str = "brep:face:0/0";
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
@@ -237,7 +238,7 @@ fn sphere_body(id: u128, center: [f64; 3], radius: f64) -> DbEntity {
 /// - 205: mesh edge 0:1 along +X coincident with 200's segment
 /// - 210: planar face (normal +Z) for the edge/face refusal
 /// - 211: cylindrical axis (along +Z) for the edge/axis refusal
-/// - 212: spherical centre for the edge/sphere-centre refusal
+/// - 212: spherical centre (line/centre distance fixture)
 fn database() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -732,9 +733,9 @@ fn zero_edge_distance_coincides_or_intersects_and_refuses_mateflip() {
 }
 
 #[test]
-fn distance_refuses_edge_face_edge_axis_edge_center_and_degenerate_edges_without_writing() {
+fn distance_refuses_edge_face_edge_axis_and_degenerate_edges_without_writing() {
     let mut controller = controller_with(database());
-    let bodies = [200u128, 201, 203, 204, 205, 210, 211, 212];
+    let bodies = [200u128, 201, 203, 204, 205, 210, 211];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
         bodies
             .iter()
@@ -743,13 +744,11 @@ fn distance_refuses_edge_face_edge_axis_edge_center_and_degenerate_edges_without
     };
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
-    let cases: [DistanceRefsCase<'_>; 10] = [
+    let cases: [DistanceRefsCase<'_>; 8] = [
         ([(200, Some(EDGE)), (210, Some(FACE))], "edge-face"),
         ([(210, Some(FACE)), (200, Some(EDGE))], "face-edge"),
         ([(200, Some(EDGE)), (211, Some(FACE))], "edge-axis"),
         ([(211, Some(FACE)), (200, Some(EDGE))], "axis-edge"),
-        ([(200, Some(EDGE)), (212, Some(FACE))], "edge-sphere"),
-        ([(212, Some(FACE)), (200, Some(EDGE))], "sphere-edge"),
         ([(200, Some(EDGE)), (204, Some(EDGE))], "collinear edges"),
         ([(204, Some(EDGE)), (200, Some(EDGE))], "collinear reversed"),
         ([(200, Some(EDGE)), (205, Some(EDGE))], "coincident edges"),

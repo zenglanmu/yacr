@@ -6,10 +6,11 @@
 //! `MATEFLIP` moves the pair to the opposite side once and keeps the row's
 //! toggled flag; the steady-state solver keeps the stored side on reopen and
 //! on later solves. A zero distance puts the centre on the plane and refuses
-//! `MATEFLIP` without writing. Other centre pairs (axis, edge) stay refused
-//! under `assembly.mate.distance_reference`; a planar face with a parallel
-//! axis is a face/axis distance (`assembly_distance_face_axis.rs`); two
-//! spherical centres are a centre/centre distance (`assembly_distance_center.rs`).
+//! `MATEFLIP` without writing. A spherical centre with a cylindrical/conical
+//! axis or a linear mesh edge is a line/centre distance
+//! (`assembly_distance_line_center.rs`); a planar face with a parallel axis is
+//! a face/axis distance (`assembly_distance_face_axis.rs`); two spherical
+//! centres are a centre/centre distance (`assembly_distance_center.rs`).
 
 use std::sync::Arc;
 
@@ -29,7 +30,6 @@ use cad_domain::{
 type BodyPlacement = ([[f64; 3]; 3], Point3, f64);
 
 const FACE: &str = "brep:face:0/0";
-const EDGE: &str = "mesh:edge-vertices:0:1";
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -754,56 +754,6 @@ fn a_zero_plane_sphere_distance_puts_the_centre_on_the_plane_and_refuses_matefli
             settled.objects.is_empty(),
             "the centre already on the plane is a no-op"
         );
-    }
-}
-
-#[test]
-fn distance_refuses_center_axis_and_center_edge_without_writing() {
-    let mut controller = controller_with(database());
-    let bodies = [100u128, 101, 102, 103, 104];
-    let placements = |controller: &HostController| -> Vec<BodyPlacement> {
-        bodies
-            .iter()
-            .map(|id| body_placement(controller, *id))
-            .collect()
-    };
-    let before = placements(&controller);
-    let depth_before = undo_depth(&controller);
-    #[allow(clippy::type_complexity)]
-    let cases: [(&[(u128, Option<&str>)], &str); 4] = [
-        (&[(101, Some(FACE)), (103, Some(FACE))], "sphere then axis"),
-        (&[(103, Some(FACE)), (101, Some(FACE))], "axis then sphere"),
-        (&[(101, Some(FACE)), (100, Some(EDGE))], "sphere then edge"),
-        (&[(100, Some(EDGE)), (101, Some(FACE))], "edge then sphere"),
-    ];
-    for (refs, label) in cases {
-        select(&mut controller, refs);
-        let error = distance(&mut controller, 5.0).expect_err(label);
-        assert!(
-            matches!(
-                error,
-                CadError::InvalidInput(ref message)
-                    if message.contains("assembly.mate.distance_reference")
-            ),
-            "{label}: {error}"
-        );
-        assert!(
-            controller.session.assembly_mates.is_empty(),
-            "{label}: no mate row is recorded"
-        );
-        assert_eq!(
-            undo_depth(&controller),
-            depth_before,
-            "{label}: a refused distance writes no undo record"
-        );
-        let after = placements(&controller);
-        for (index, id) in bodies.iter().enumerate() {
-            assert_same_placement(
-                &before[index],
-                &after[index],
-                &format!("{label}: body {id} is untouched"),
-            );
-        }
     }
 }
 

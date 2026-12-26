@@ -7,8 +7,8 @@
 //! steady-state solver keeps the stored side on reopen and on later solves. A
 //! zero distance has no side and refuses `MATEFLIP`; parallel axes that share a
 //! line have no unique separation direction and are refused without writing.
-//! Axis/sphere-centre combinations stay refused under
-//! `assembly.mate.distance_reference`; a planar face with a parallel axis is
+//! An axis and a spherical centre are a line/centre distance
+//! (`assembly_distance_line_center.rs`); a planar face with a parallel axis is
 //! a face/axis distance (`assembly_distance_face_axis.rs`); two spherical
 //! centres are a centre/centre distance (`assembly_distance_center.rs`).
 
@@ -808,9 +808,9 @@ fn zero_axis_distance_coincides_or_intersects_and_refuses_mateflip() {
 }
 
 #[test]
-fn distance_refuses_axis_center_and_degenerate_axes_without_writing() {
+fn distance_refuses_degenerate_axes_without_writing() {
     let mut controller = controller_with(database());
-    let bodies = [100u128, 101, 102, 106, 107, 109, 110];
+    let bodies = [100u128, 101, 102, 106, 107];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
         bodies
             .iter()
@@ -820,9 +820,7 @@ fn distance_refuses_axis_center_and_degenerate_axes_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     #[allow(clippy::type_complexity)]
-    let cases: [(&[(u128, Option<&str>)], &str); 5] = [
-        (&[(100, Some(CYL)), (109, Some(CYL))], "axis then sphere"),
-        (&[(109, Some(CYL)), (100, Some(CYL))], "sphere then axis"),
+    let cases: [(&[(u128, Option<&str>)], &str); 3] = [
         (
             &[(100, Some(CYL)), (106, Some(CYL))],
             "coincident parallel axes",

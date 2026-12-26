@@ -4,9 +4,9 @@
 //! line, until the centre distance is the value (coincident centres separate
 //! along `+X` deterministically). There is no second side for a point-point
 //! distance, so `MATEFLIP` refuses the row without writing. A settled pair is
-//! a no-op and a saved row re-solves to the same distance on reopen.
-//! Axis/centre and edge/centre (and every other mixed) pairs stay refused
-//! under `assembly.mate.distance_reference`.
+//! a no-op and a saved row re-solves to the same distance on reopen. A
+//! spherical centre with a cylindrical/conical axis or a linear mesh edge is a
+//! line/centre distance (`assembly_distance_line_center.rs`).
 
 use std::sync::Arc;
 
@@ -26,7 +26,6 @@ use cad_domain::{
 type BodyPlacement = ([[f64; 3]; 3], Point3, f64);
 
 const FACE: &str = "brep:face:0/0";
-const EDGE: &str = "mesh:edge-vertices:0:1";
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -38,19 +37,6 @@ fn sub(a: Point3, b: Point3) -> Point3 {
 
 fn length(v: Point3) -> f64 {
     v.x.hypot(v.y).hypot(v.z)
-}
-
-fn unit(v: Point3) -> Point3 {
-    let len = length(v);
-    p(v.x / len, v.y / len, v.z / len)
-}
-
-fn cross(a: Point3, b: Point3) -> Point3 {
-    p(
-        a.y * b.z - a.z * b.y,
-        a.z * b.x - a.x * b.z,
-        a.x * b.y - a.y * b.x,
-    )
 }
 
 fn approx(actual: f64, expected: f64, label: &str) {
@@ -126,38 +112,6 @@ fn sphere_body(id: u128, center: [f64; 3], radius: f64) -> DbEntity {
     body(id, faces, vertices)
 }
 
-/// One solid body whose face 0 is a cylinder along `axis` (radius 3); its
-/// mesh vertices also provide the `mesh:edge-vertices:0:1` edge reference.
-fn cylinder_body(id: u128, origin: [f64; 3], axis: [f64; 3]) -> DbEntity {
-    let o = p(origin[0], origin[1], origin[2]);
-    let ax = unit(p(axis[0], axis[1], axis[2]));
-    let helper = if ax.x.abs() < 0.9 {
-        p(1.0, 0.0, 0.0)
-    } else {
-        p(0.0, 1.0, 0.0)
-    };
-    let u = unit(cross(ax, helper));
-    let faces = vec![BrepFace {
-        id: 0,
-        surface: BrepSurface::Cylinder {
-            origin: o,
-            axis: ax,
-            ref_dir: u,
-            radius: 3.0,
-        },
-        reversed: false,
-        loops: Vec::new(),
-        tolerance: None,
-        domain: None,
-    }];
-    let vertices = vec![
-        o,
-        p(o.x + ax.x * 10.0, o.y + ax.y * 10.0, o.z + ax.z * 10.0),
-        p(o.x + u.x * 5.0, o.y + u.y * 5.0, o.z + u.z * 5.0),
-    ];
-    body(id, faces, vertices)
-}
-
 /// Two sphere bodies (ids 100 and 101) at the requested centres and radii.
 fn sphere_pair_database(
     first_center: [f64; 3],
@@ -179,26 +133,6 @@ fn sphere_pair_database(
     builder
         .insert_entity(sphere_body(101, second_center, second_radius))
         .expect("sphere B");
-    builder.finish().expect("database")
-}
-
-/// Sphere A (id 100) and cylinder C (id 102): the axis/centre and
-/// edge/centre refusals leave both bodies untouched.
-fn refusal_database() -> DrawingDatabase {
-    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
-    builder
-        .insert_layer(Layer {
-            id: LayerId(0),
-            name: "0".into(),
-            visible: true,
-        })
-        .expect("layer");
-    builder
-        .insert_entity(sphere_body(100, [0.0, 0.0, 0.0], 3.0))
-        .expect("sphere A");
-    builder
-        .insert_entity(cylinder_body(102, [20.0, 8.0, 4.0], [0.0, 1.0, 0.0]))
-        .expect("cylinder C");
     builder.finish().expect("database")
 }
 
@@ -700,55 +634,7 @@ fn a_centre_distance_survives_reopen_and_is_a_no_op() {
 }
 
 #[test]
-fn distance_refuses_axis_center_edge_center_and_bad_values_without_writing() {
-    let mut controller = controller_with(refusal_database());
-    let bodies = [100u128, 102];
-    let placements = |controller: &HostController| -> Vec<BodyPlacement> {
-        bodies
-            .iter()
-            .map(|id| body_placement(controller, *id))
-            .collect()
-    };
-    let before = placements(&controller);
-    let depth_before = undo_depth(&controller);
-    #[allow(clippy::type_complexity)]
-    let cases: [(&[(u128, Option<&str>)], &str); 4] = [
-        (&[(100, Some(FACE)), (102, Some(FACE))], "sphere then axis"),
-        (&[(102, Some(FACE)), (100, Some(FACE))], "axis then sphere"),
-        (&[(100, Some(FACE)), (102, Some(EDGE))], "sphere then edge"),
-        (&[(102, Some(EDGE)), (100, Some(FACE))], "edge then sphere"),
-    ];
-    for (refs, label) in cases {
-        select(&mut controller, refs);
-        let error = distance(&mut controller, 5.0).expect_err(label);
-        assert!(
-            matches!(
-                error,
-                CadError::InvalidInput(ref message)
-                    if message.contains("assembly.mate.distance_reference")
-                        && message.contains("two spherical centre references")
-            ),
-            "{label}: {error}"
-        );
-        assert!(
-            controller.session.assembly_mates.is_empty(),
-            "{label}: no mate row is recorded"
-        );
-        assert_eq!(
-            undo_depth(&controller),
-            depth_before,
-            "{label}: a refused distance writes no undo record"
-        );
-        let after = placements(&controller);
-        for (index, id) in bodies.iter().enumerate() {
-            assert_same_placement(
-                &before[index],
-                &after[index],
-                &format!("{label}: body {id} is untouched"),
-            );
-        }
-    }
-
+fn distance_refuses_bad_values_without_writing() {
     // Two valid spherical centres with a bad value still use the existing
     // invalid-value refusal and write nothing.
     let mut controller = controller_with(sphere_pair_database(

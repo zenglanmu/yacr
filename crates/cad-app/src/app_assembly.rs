@@ -309,11 +309,13 @@ impl Application {
             let first_face = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }));
             let second_face = matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
             let face_face = first_face && second_face;
-            let edge_pair = matches!(first_ref, Some(crate::assembly::MateRef::Edge { .. }))
-                && matches!(second_ref, Some(crate::assembly::MateRef::Edge { .. }));
+            let first_edge = matches!(first_ref, Some(crate::assembly::MateRef::Edge { .. }));
+            let second_edge = matches!(second_ref, Some(crate::assembly::MateRef::Edge { .. }));
+            let edge_pair = first_edge && second_edge;
             let face_center = (first_center && second_face)
                 || (second_center && first_face)
-                || (first_center && second_center);
+                || (first_center && (second_center || second_axis || second_edge))
+                || (second_center && (first_axis || first_edge));
             let face_axis = (first_face && second_axis) || (first_axis && second_face);
             if kind == MateKind::Distance {
                 let axis_pair = first_axis && second_axis;
@@ -324,7 +326,7 @@ impl Application {
                 let valid = face_face || axis_pair || edge_pair || face_center || face_axis;
                 if !valid || degenerate {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references, a planar face reference and an axis parallel to it, a planar face reference and a spherical centre reference or two spherical centre references with a unique separation direction when applied to sub-elements"
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references, a planar face reference and an axis parallel to it, a cylindrical/conical axis or a linear edge reference and a spherical centre reference, a planar face reference and a spherical centre reference or two spherical centre references with a unique separation direction when applied to sub-elements"
                             .into(),
                     ));
                 }
@@ -364,7 +366,6 @@ impl Application {
                 && first_axis
                 && second_axis
             {
-                // Two cylindrical/conical axes are a valid pair for both mates.
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(

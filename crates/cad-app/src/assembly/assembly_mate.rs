@@ -722,12 +722,16 @@ pub(crate) fn sub_element_delta(
     }
     if matches!(first, MateRef::Axis { .. }) || matches!(second, MateRef::Axis { .. }) {
         if kind == MateKind::Distance {
-            // A planar face with a parallel axis (either order): the axis
-            // anchor's signed distance to the plane is the value on the
-            // current side; only the second component translates along the
-            // plane normal. A non-parallel axis falls through and is refused.
+            // A planar face with a parallel axis (either order), then a
+            // spherical centre with this axis: only the second component
+            // translates; a non-parallel axis or other pair falls through.
             if let Some(delta) =
                 super::mate_distance::face_axis_distance_delta(first, second, value, flipped)
+            {
+                return Some(delta);
+            }
+            if let Some(delta) =
+                super::mate_distance::line_center_pair_distance_delta(first, second, value, flipped)
             {
                 return Some(delta);
             }
@@ -854,6 +858,14 @@ pub(crate) fn sub_element_delta(
         // face/edge formulas below.
         if let Some(delta) =
             super::mate_distance::face_or_center_distance_delta(first, second, value, flipped)
+        {
+            return Some(delta);
+        }
+        // A spherical centre with a linear mesh edge (either order) is the
+        // perpendicular point-to-line distance; only the second component
+        // translates, and other centre pairs fall through.
+        if let Some(delta) =
+            super::mate_distance::line_center_pair_distance_delta(first, second, value, flipped)
         {
             return Some(delta);
         }

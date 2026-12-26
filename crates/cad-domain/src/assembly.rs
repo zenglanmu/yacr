@@ -35,8 +35,13 @@ pub enum MateKind {
     /// parallel to the plane is refused);
     /// two spherical face centres translate the second centre along the
     /// current centre line until the centre distance is the value (translated
-    /// only, no rotation; coincident centres separate along `+X`); two lines
-    /// that share a line have no unique separation direction.
+    /// only, no rotation; coincident centres separate along `+X`); a
+    /// cylindrical/conical face axis or a linear mesh edge and a spherical
+    /// face centre keep the perpendicular point-to-supporting-line distance at
+    /// the value (translated only, no rotation; a centre on the line uses a
+    /// deterministic perpendicular, and a flipped row targets the other side
+    /// of the line once); two lines that share a line have no unique
+    /// separation direction.
     /// A flipped row (set by `MATEFLIP`) moves to the opposite side at the
     /// same separation; a zero separation has no side, and two spherical
     /// centres have no other side (the flip is refused).
