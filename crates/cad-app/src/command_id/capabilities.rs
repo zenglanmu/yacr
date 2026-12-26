@@ -156,6 +156,7 @@ impl CommandId {
                 | Self::InsertComponent
                 | Self::ReplaceComponent
                 | Self::ComponentPattern
+                | Self::MirrorComponent
                 | Self::Mate
                 | Self::DelMate
                 | Self::MateFlip

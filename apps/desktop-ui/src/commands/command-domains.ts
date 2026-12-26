@@ -82,7 +82,7 @@ const CONCEPT_COMMANDS = set([
  */
 const MECHANICAL_COMMANDS = set([
   'INSERTCOMPONENT', 'REPLACECOMPONENT', 'MATE', 'DELMATE', 'MATEFLIP', 'EXPLODEASSEMBLY',
-  'COMPONENTPATTERN',
+  'COMPONENTPATTERN', 'MIRRORCOMPONENT',
   'DATUMPLANE', 'DATUMAXIS',
   // The DisplayManager's Scenes page reuses the concept scene panel and its
   // real `SCENE SAVE/RESTORE/LIST/...` commands; concept keeps its ownership.

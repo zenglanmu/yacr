@@ -58,8 +58,7 @@ pub enum CommandId {
     /// Atomically publish a nonempty batch of temporary layer overrides. Allowed in Viewer and Work; no drawing write, reparse or undo entry.
     SetLayerVisibilities,
     RestoreLayers,
-    /// `LAYERP`: pop the bounded layer-override snapshot (payload `None`). An empty history is the named `layers.previous.empty` no-op. Session state
-    /// only (Viewer-legal). Full contract: [`crate::layer_history`].
+    /// `LAYERP`: pop the bounded layer-override snapshot (payload `None`); session state only (Viewer-legal). Contract: [`crate::layer_history`].
     LayerPrevious,
     /// `LAYISO`: hide every layer the selection is not on (plus the current layer) using session visibility overrides only. Full contract:
     /// [`crate::command_id::layers::IsolateLayersCommand`].
@@ -76,8 +75,7 @@ pub enum CommandId {
     /// `SELECTSIMILAR`: add every visible active-space item matching a selected item to the selection.
     /// Payload is `None` (default type+layer+name) or the typed `SelectSimilarSettings` subset; read-only.
     SelectSimilar,
-    /// Select model-space items in a window/crossing rectangle without editing the drawing (ADR 0014 B). Allowed in Viewer and Work; requires
-    /// `CommandPayload::BoxSelect`.
+    /// Select model-space items in a window/crossing rectangle without editing the drawing (ADR 0014 B); requires `CommandPayload::BoxSelect`.
     SelectInBox,
     /// `DIST`: the interactive distance measurement. Contract: [`crate::command_id::measuregeom`].
     Measure,
@@ -551,6 +549,8 @@ pub enum CommandId {
     ReplaceComponent,
     /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or `CIRCULAR <count> <angle_deg> <cx> <cy> <cz>` (Work-only): linear or circular copies of the selected model-space INSERT components.
     ComponentPattern,
+    /// `MIRRORCOMPONENT <X|Y|Z> [<offset>]` (Work-only): mirrored copies of the selected model-space INSERT components across a world plane.
+    MirrorComponent,
     /// `MATE` (Work-only): one assembly mate between two component INSERTs or two body sub-elements; `CONCENTRIC` takes two cylindrical B-rep faces, `TANGENT` takes one cylindrical B-rep face plus one planar B-rep face in either order, and `SYMMETRIC` takes three planar B-rep faces (two faces plus one symmetry plane).
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.

@@ -738,9 +738,7 @@ pub enum CommandPayload {
     DwgProps(DwgPropsCommand), Field(crate::FieldCreate), // FIELD: typed creation payload
     Units(UnitsCommand),
     SysVarDialog(SysVarDialogCommand),
-    /// `SYSVARMONITOR ADD|REMOVE|LIST <name>`: one session-only monitor action
-    /// over the modelled `SETVAR` names; `LIST` compares against the last
-    /// snapshot. There is no background notification.
+    /// `SYSVARMONITOR ADD|REMOVE|LIST <name>`: one session-only monitor action over the modelled `SETVAR` names; no background notification.
     SysVarMonitor(SysVarMonitorAction),
     /// `SPACETRANS <distance>`: one model/paper distance conversion; an inexact one is refused, never guessed.
     SpaceTrans(f64),
@@ -760,6 +758,8 @@ pub enum CommandPayload {
     ReplaceComponent(crate::ReplaceComponentInput),
     /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or `CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear or circular copies of the selected model-space INSERT components (Work-only).
     ComponentPattern(ComponentPatternInput),
+    /// `MIRRORCOMPONENT <X|Y|Z> [<offset>]`: mirrored copies of the selected model-space INSERT components across a world plane (Work-only).
+    MirrorComponent(MirrorComponentInput),
     /// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate every selected INSERT component by a world direction (Work-only).
     Explode(ExplodeInput),
     Mate(crate::AssemblyMateSpec),

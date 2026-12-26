@@ -209,6 +209,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   componentPattern: 'componentPattern',
   /**
+   * Opens the mechanical Assembly Mirror Components tray panel. Chrome-local
+   * like the component-pattern panel: the panel owns the plane/offset choice and
+   * sends `MIRRORCOMPONENT <X|Y|Z> [<offset>]`, so the ribbon row must not fire
+   * a value-less command.
+   */
+  mirrorComponent: 'mirrorComponent',
+  /**
    * Opens the mechanical Sketch Slot tray panel. Chrome-local like the mates
    * list: the panel owns the five typed values and sends `SLOT …`, so the ribbon
    * must not fire a value-less command.

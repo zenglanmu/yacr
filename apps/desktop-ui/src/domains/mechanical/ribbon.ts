@@ -196,6 +196,7 @@ const ASSEMBLY_COMPONENTS = panel('mechanical.assembly.components', 'mechanical.
   { id: 'mechanical.block', labelKey: 'draw.kind.blockdefine', icon: 'copy', command: 'BLOCK' },
   { id: 'mechanical.replace_component', labelKey: 'draw.kind.replacecomponent', icon: 'copy', action: SHELL_ACTIONS.replaceComponent },
   { id: 'mechanical.component_pattern', labelKey: 'draw.kind.componentpattern', icon: 'arrayrect', action: SHELL_ACTIONS.componentPattern },
+  { id: 'mechanical.mirror_component', labelKey: 'draw.kind.mirrorcomponent', icon: 'mirror', action: SHELL_ACTIONS.mirrorComponent },
   pending('mechanical.new_part', 'mechanical.item.new_part', 'new', NO_ASSEMBLY),
 ]);
 

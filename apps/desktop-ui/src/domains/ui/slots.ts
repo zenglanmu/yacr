@@ -105,6 +105,7 @@ export type TrayPanelKind =
   | 'assemblyMates'
   | 'assemblyReplace'
   | 'componentPattern'
+  | 'mirrorComponent'
   | 'assemblyInsert'
   | 'weldmentPanel'
   | 'configurations'

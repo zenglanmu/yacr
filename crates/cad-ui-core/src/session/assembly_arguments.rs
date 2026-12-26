@@ -1,12 +1,13 @@
-//! Typed `INSERTCOMPONENT`, `REPLACECOMPONENT`, `EXPLODEASSEMBLY` and `MATE`
-//! command-line forms.
+//! Typed `INSERTCOMPONENT`, `REPLACECOMPONENT`, `EXPLODEASSEMBLY`, `MIRRORCOMPONENT`
+//! and `MATE` command-line forms.
 
 use cad_app::{
     AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload, ComponentPatternInput,
-    ComponentPatternMode, ExplodeInput, ExtendedCommandId, ReplaceComponentInput,
+    ComponentPatternMode, ExplodeInput, ExtendedCommandId, MirrorComponentInput,
+    ReplaceComponentInput,
 };
 use cad_domain::assembly::MateKind;
-use cad_domain::Point3;
+use cad_domain::{Point3, WorldAxis};
 
 use super::commands::parse_signed_decimal;
 
@@ -18,6 +19,8 @@ const INSERTCOMPONENT_ARGUMENT: &str = "insertcomponent.invalid: INSERTCOMPONENT
 
 const EXPLODEASSEMBLY_ARGUMENT: &str =
     "explode.argument: EXPLODEASSEMBLY takes three finite numbers dx dy dz";
+const MIRRORCOMPONENT_ARGUMENT: &str =
+    "mirrorcomponent.argument: MIRRORCOMPONENT takes X, Y or Z and an optional plane offset";
 const INSERTCOMPONENT_OPTION_VALUE: &str =
     "insertcomponent.invalid: the Z, ROTATE and SCALE options take one finite number each";
 const INSERTCOMPONENT_OPTION_REPEAT: &str =
@@ -200,7 +203,48 @@ pub(super) fn parse_componentpattern_argument(
     })
 }
 
+/// Parse `MIRRORCOMPONENT <X|Y|Z> [<offset>]`: one world axis (case-insensitive)
+/// and an optional signed finite decimal plane offset. The host owns the
+/// selection, INSERT-only and transaction rules.
+pub(super) fn parse_mirrorcomponent_argument(
+    argument: &str,
+) -> Result<MirrorComponentInput, &'static str> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.is_empty() || parts.len() > 2 {
+        return Err(MIRRORCOMPONENT_ARGUMENT);
+    }
+    let plane = match parts[0].to_ascii_uppercase().as_str() {
+        "X" => WorldAxis::X,
+        "Y" => WorldAxis::Y,
+        "Z" => WorldAxis::Z,
+        _ => return Err(MIRRORCOMPONENT_ARGUMENT),
+    };
+    let offset = match parts.get(1) {
+        Some(token) => Some(parse_signed_decimal(token).ok_or(MIRRORCOMPONENT_ARGUMENT)?),
+        None => None,
+    };
+    Ok(MirrorComponentInput { plane, offset })
+}
+
 impl super::CadSession {
+    /// `MIRRORCOMPONENT <X|Y|Z> [<offset>]`: mirrored copies of the selected
+    /// model-space INSERT components across the world plane `axis = offset`.
+    pub(super) fn mirrorcomponent_argument(
+        &self,
+        argument: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let input = match parse_mirrorcomponent_argument(argument) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(format!("{reason}; got {text}")),
+        };
+        self.dispatch_typed_argument(
+            "MIRRORCOMPONENT",
+            CommandId::MirrorComponent,
+            CommandPayload::MirrorComponent(input),
+        )
+    }
+
     /// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate the selected model-space
     /// INSERT components along an explicit world direction vector.
     pub(super) fn explodeassembly_argument(

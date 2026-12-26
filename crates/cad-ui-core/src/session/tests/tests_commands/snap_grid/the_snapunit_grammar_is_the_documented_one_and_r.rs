@@ -356,6 +356,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "INSERTCOMPONENT",
             "REPLACECOMPONENT",
             "COMPONENTPATTERN",
+            "MIRRORCOMPONENT",
             "EXPLODEASSEMBLY",
             // The mechanical reference-geometry typed lines.
             "DATUMPLANE",

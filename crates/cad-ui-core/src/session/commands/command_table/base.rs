@@ -461,4 +461,7 @@ pub(super) const ROWS: &[Row] = &[
     // <count> <dx> <dy> <dz>` / `COMPONENTPATTERN CIRCULAR <count> <angle_deg>
     // <cx> <cy> <cz>`). Work-only; the current selection is the input.
     ("COMPONENTPATTERN", CommandId::ComponentPattern),
+    // The mechanical Assembly mirror components (`MIRRORCOMPONENT <X|Y|Z>
+    // [<offset>]`). Work-only; the current selection is the input.
+    ("MIRRORCOMPONENT", CommandId::MirrorComponent),
 ];

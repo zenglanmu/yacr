@@ -12,13 +12,14 @@ use std::rc::Rc;
 use super::super::super::*;
 use super::super::test_support::*;
 use crate::session::assembly_arguments::{
-    parse_componentpattern_argument, parse_explodeassembly_argument, parse_insertcomponent_argument,
+    parse_componentpattern_argument, parse_explodeassembly_argument,
+    parse_insertcomponent_argument, parse_mirrorcomponent_argument,
 };
 use cad_app::{
     AssemblyInsertComponent, ComponentPatternInput, ComponentPatternMode, ExplodeInput,
-    ExtendedCommandId,
+    ExtendedCommandId, MirrorComponentInput,
 };
-use cad_domain::Point3;
+use cad_domain::{Point3, WorldAxis};
 
 fn blank_session() -> CadSession {
     session(Rc::new(FakeFiles {
@@ -621,5 +622,97 @@ fn the_explode_assembly_selector_and_direction_grammar_are_real() {
     assert!(
         error.contains("explode.distance_invalid"),
         "a bare selector still reaches the radial host path: {error}"
+    );
+}
+
+#[test]
+fn the_mirror_component_selector_and_plane_grammar_are_real_and_work_only() {
+    assert_eq!(
+        normalize_command("MIRRORCOMPONENT"),
+        Some(CommandId::MirrorComponent)
+    );
+    assert_eq!(
+        normalize_command("mirrorcomponent"),
+        Some(CommandId::MirrorComponent)
+    );
+    assert_eq!(
+        canonical_command_name("MIRRORCOMPONENT"),
+        Some("MIRRORCOMPONENT")
+    );
+    assert!(CommandId::MirrorComponent.requires_work_mode());
+    assert!(ARGUMENT_SELECTORS.contains(&"MIRRORCOMPONENT"));
+    // The bare selector is not a typed line; it reaches the host payload
+    // refusal instead of guessing a plane.
+    assert_eq!(typed_command_argument("MIRRORCOMPONENT"), None);
+    assert_eq!(
+        typed_command_argument("MIRRORCOMPONENT X 2.5"),
+        Some(("MIRRORCOMPONENT", "X 2.5"))
+    );
+
+    assert_eq!(
+        parse_mirrorcomponent_argument("X"),
+        Ok(MirrorComponentInput {
+            plane: WorldAxis::X,
+            offset: None
+        })
+    );
+    assert_eq!(
+        parse_mirrorcomponent_argument("x"),
+        Ok(MirrorComponentInput {
+            plane: WorldAxis::X,
+            offset: None
+        }),
+        "the plane token is case-insensitive"
+    );
+    assert_eq!(
+        parse_mirrorcomponent_argument("Z 2.5"),
+        Ok(MirrorComponentInput {
+            plane: WorldAxis::Z,
+            offset: Some(2.5)
+        })
+    );
+    assert_eq!(
+        parse_mirrorcomponent_argument("Y -3"),
+        Ok(MirrorComponentInput {
+            plane: WorldAxis::Y,
+            offset: Some(-3.0)
+        }),
+        "a negative offset is admitted"
+    );
+    assert_eq!(
+        parse_mirrorcomponent_argument("  y   +4.25 "),
+        Ok(MirrorComponentInput {
+            plane: WorldAxis::Y,
+            offset: Some(4.25)
+        })
+    );
+    for refused in [
+        "", " ", "W", "XX", "X Y", "X 1 2", "X abc", "X NaN", "X inf", "X 1e3", "X 5.", "X .5",
+    ] {
+        assert!(
+            parse_mirrorcomponent_argument(refused).is_err(),
+            "{refused:?}"
+        );
+    }
+    let too_large = format!("X {}", "9".repeat(400));
+    assert!(
+        parse_mirrorcomponent_argument(&too_large).is_err(),
+        "a magnitude that overflows to a non-finite f64 is refused"
+    );
+
+    let session = blank_session();
+    let error = session
+        .mirrorcomponent_argument("X", "MIRRORCOMPONENT X")
+        .unwrap_err();
+    assert!(
+        error.contains("mirrorcomponent.selection"),
+        "a valid line reaches the host selection gate: {error}"
+    );
+    let error = session
+        .mirrorcomponent_argument("W", "MIRRORCOMPONENT W")
+        .unwrap_err();
+    assert!(
+        error.contains("mirrorcomponent.argument"),
+        "the grammar refusal is named locally: {error}"
     );
 }

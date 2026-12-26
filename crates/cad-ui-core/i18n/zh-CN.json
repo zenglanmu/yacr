@@ -10929,5 +10929,16 @@
   "sketchchamfer.distance2": "第二距离（可选）",
   "sketchchamfer.apply": "倒角",
   "sketchchamfer.invalid": "请输入大于 0 的距离。",
-  "sketchchamfer.no_document": "请先打开或新建文档。"
+  "sketchchamfer.no_document": "请先打开或新建文档。",
+  "draw.kind.mirrorcomponent": "镜像零部件",
+  "mirrorcomponent.panel.title": "镜像零部件",
+  "mirrorcomponent.hint": "镜像选中的顶层零部件：保留原件，并生成镜像副本。选择世界 X、Y 或 Z 平面，可填写平面偏移。",
+  "mirrorcomponent.axis": "镜像平面",
+  "mirrorcomponent.axis.x": "X 平面",
+  "mirrorcomponent.axis.y": "Y 平面",
+  "mirrorcomponent.axis.z": "Z 平面",
+  "mirrorcomponent.offset": "平面偏移（可选）",
+  "mirrorcomponent.apply": "镜像零部件",
+  "mirrorcomponent.invalid": "请选择 X、Y 或 Z 平面，并填写有限的十进制偏移。",
+  "mirrorcomponent.no_document": "请先打开或新建文档。"
 }

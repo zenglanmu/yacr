@@ -82,13 +82,13 @@ test('the sketch chamfer ribbon row opens the tray panel through the shell actio
   );
 });
 
-test('the sketch chamfer tray panel is a real sketchChamfer body appended last', () => {
+test('the sketch chamfer tray panel is a real sketchChamfer body appended before the mirror-component row', () => {
   const panel = MECHANICAL_TRAY.find(entry => entry.id === 'sketch.chamfer');
   assert.ok(panel, 'the sketch chamfer panel is in the mechanical tray');
   assert.equal(panel.kind, 'sketchChamfer');
   assert.equal(panel.titleKey, 'sketchchamfer.panel.title');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 1]?.id, 'sketch.chamfer');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 2]?.id, 'sketch.chamfer');
 });
 
 test('the action table, tray body, slots and registry know the sketchChamfer kind', async () => {

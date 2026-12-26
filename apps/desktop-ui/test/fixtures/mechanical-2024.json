@@ -118,7 +118,8 @@
     "assembly.insert",
     "assembly.weldment",
     "sketch.fillet",
-    "sketch.chamfer"
+    "sketch.chamfer",
+    "assembly.mirrorComponent"
   ],
   "pendingTools": [
     "mechanical.pierce",

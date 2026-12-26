@@ -38,6 +38,7 @@ impl Application {
             CommandId::InsertComponent => self.insert_component(session, command),
             CommandId::ReplaceComponent => self.replace_component(session, command),
             CommandId::ComponentPattern => self.component_pattern(session, command),
+            CommandId::MirrorComponent => self.mirror_components(session, command),
             CommandId::Mate => self.apply_mate(session, command),
             CommandId::DelMate => self.delete_mates(session, command),
             CommandId::MateFlip => self.flip_last_mate(session, command),

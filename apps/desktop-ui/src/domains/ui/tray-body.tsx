@@ -9,6 +9,7 @@ import { MechanicalPropertyManager } from '../mechanical/MechanicalPropertyManag
 import { AssemblyMatesBody } from '../assembly/MateList.tsx';
 import { ReplaceComponentPanel } from '../assembly/ReplaceComponentPanel.tsx';
 import { ComponentPatternPanel } from '../mechanical/ComponentPatternPanel.tsx';
+import { MirrorComponentPanel } from '../mechanical/MirrorComponentPanel.tsx';
 import { InsertComponentPanel } from '../mechanical/InsertComponentPanel.tsx';
 import { WeldmentPanel } from '../mechanical/WeldmentPanel.tsx';
 import { ConfigurationManagerBody } from '../mechanical/ConfigurationManager.tsx';
@@ -68,6 +69,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'assemblyMates': return <AssemblyMatesBody />;
     case 'assemblyReplace': return <ReplaceComponentPanel />;
     case 'componentPattern': return <ComponentPatternPanel />;
+    case 'mirrorComponent': return <MirrorComponentPanel />;
     case 'assemblyInsert': return <InsertComponentPanel />;
     case 'weldmentPanel': return <WeldmentPanel />;
     case 'configurations': return <ConfigurationManagerBody />;

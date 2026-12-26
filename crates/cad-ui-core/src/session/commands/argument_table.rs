@@ -15,6 +15,8 @@ pub const REPLACECOMPONENT_SELECTOR: &str = "REPLACECOMPONENT";
 /// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear or
 /// circular component copies.
 pub const COMPONENTPATTERN_SELECTOR: &str = "COMPONENTPATTERN";
+/// `MIRRORCOMPONENT <X|Y|Z> [<offset>]`: mirrored component copies across a world plane.
+pub const MIRRORCOMPONENT_SELECTOR: &str = "MIRRORCOMPONENT";
 /// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate the selected components along an
 /// explicit world direction.
 pub const EXPLODEASSEMBLY_SELECTOR: &str = "EXPLODEASSEMBLY";
@@ -548,6 +550,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     INSERTCOMPONENT_SELECTOR,
     REPLACECOMPONENT_SELECTOR,
     COMPONENTPATTERN_SELECTOR,
+    MIRRORCOMPONENT_SELECTOR,
     EXPLODEASSEMBLY_SELECTOR,
     DATUMPLANE_SELECTOR,
     DATUMAXIS_SELECTOR,

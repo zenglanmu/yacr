@@ -144,6 +144,9 @@ export const HOST_NAMES_HEAD: string[] = [
   // COMPONENTPATTERN (2026-12-25): the assembly linear component pattern's
   // typed `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
   'COMPONENTPATTERN',
+  // MIRRORCOMPONENT (2026-12-26): the assembly mirrored-component copies across
+  // a world plane, with an optional plane offset.
+  'MIRRORCOMPONENT',
   // HOLE: the mechanical simple vertical hole's typed four-value line.
   'HOLE',
   // REVISION / REVISIONTABLE (2026-12-26): the document-level revision rows

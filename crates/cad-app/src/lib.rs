@@ -503,13 +503,13 @@ pub use command_payload::{
     JustifyTextCommand, LayerSettingsWrite, LayerStateCommand, LeaderCommand, LinetypeCommand,
     LookAroundCommand, MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment,
     MLeaderContentSpec, MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField,
-    MatchPropSettings, MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorOptions,
-    MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer,
-    OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText,
-    PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction, PeditVertexCommand,
-    PlanCircle, PlanLength, PointCloudAttachCommand, PurgeTarget, QDimCommand, QDimMode, QDimSnap,
-    QSelectRequest, RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand,
-    RevCloudStyle, RevisionCloudMode, RevisionCloudOptions, Rotate3DInput,
+    MatchPropSettings, MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorComponentInput,
+    MirrorOptions, MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType,
+    OffsetLayer, OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp,
+    PatternFileText, PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction,
+    PeditVertexCommand, PlanCircle, PlanLength, PointCloudAttachCommand, PurgeTarget, QDimCommand,
+    QDimMode, QDimSnap, QSelectRequest, RadialDimensionCommand, RefCloseOption, RefSetOption,
+    RenameCommand, RevCloudStyle, RevisionCloudMode, RevisionCloudOptions, Rotate3DInput,
     RotatedLinearDimensionCommand, SceneCommand, SectionCommand, SelectSimilarSettings,
     SelectionApply, SelectionOperator, SelectionPredicate, SelectionProperty, SelectionScope,
     SelectionToolPayload, SetByLayerSettings, ShapeCommand, SketchChamferInput, SlotInput,
@@ -551,6 +551,7 @@ mod design_center_insert;
 mod design_center_redefine;
 
 mod app_assembly;
+mod app_assembly_mirror;
 mod app_assembly_pattern;
 mod app_drawing_bom;
 mod app_drawing_bom_columns;

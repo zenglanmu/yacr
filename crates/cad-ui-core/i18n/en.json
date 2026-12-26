@@ -10929,5 +10929,16 @@
   "sketchchamfer.distance2": "Second distance (optional)",
   "sketchchamfer.apply": "Chamfer",
   "sketchchamfer.invalid": "Enter a distance greater than 0.",
-  "sketchchamfer.no_document": "Open or create a document first."
+  "sketchchamfer.no_document": "Open or create a document first.",
+  "draw.kind.mirrorcomponent": "Mirror Components",
+  "mirrorcomponent.panel.title": "Mirror Components",
+  "mirrorcomponent.hint": "Mirror the selected top-level components: the originals stay and mirrored copies are added. Choose the world X, Y or Z plane and optionally enter a plane offset.",
+  "mirrorcomponent.axis": "Mirror plane",
+  "mirrorcomponent.axis.x": "X plane",
+  "mirrorcomponent.axis.y": "Y plane",
+  "mirrorcomponent.axis.z": "Z plane",
+  "mirrorcomponent.offset": "Plane offset (optional)",
+  "mirrorcomponent.apply": "Mirror components",
+  "mirrorcomponent.invalid": "Choose the X, Y or Z plane and enter a finite decimal offset.",
+  "mirrorcomponent.no_document": "Open or create a document first."
 }

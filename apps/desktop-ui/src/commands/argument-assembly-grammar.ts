@@ -1,5 +1,5 @@
 // `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`,
-// `EXPLODEASSEMBLY <dx> <dy> <dz>` and
+// `EXPLODEASSEMBLY <dx> <dy> <dz>`, `MIRRORCOMPONENT <X|Y|Z> [<offset>]` and
 // `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|
 // TANGENT|SYMMETRIC|DISTANCE <v>|ANGLE <degrees>` local admission.
 //
@@ -81,6 +81,21 @@ export const ASSEMBLY_ARGUMENT_COMMANDS = Object.freeze({
     parse: (argument: string) => {
       const parts = argument.trim().split(/\s+/).filter(part => part !== '');
       return parts.length === 3 && parts.every(isFiniteDecimal);
+    },
+  }),
+  // `MIRRORCOMPONENT <X|Y|Z> [<offset>]`: mirrored copies of the selected
+  // top-level components across the world plane `axis = offset` (offset default
+  // 0). The axis is case-insensitive; an optional offset is one plain signed
+  // decimal and must stay finite. Other planes, extra tokens, exponents and
+  // non-decimal/non-finite offsets are refused locally.
+  MIRRORCOMPONENT: Object.freeze({
+    parse: (argument: string) => {
+      const parts = argument.trim().split(/\s+/).filter(part => part !== '');
+      if (parts.length < 1 || parts.length > 2) return false;
+      if (!['X', 'Y', 'Z'].includes(parts[0].toUpperCase())) return false;
+      if (parts.length === 1) return true;
+      if (!/^[+-]?[0-9]+(\.[0-9]+)?$/.test(parts[1])) return false;
+      return Number.isFinite(Number(parts[1]));
     },
   }),
 });

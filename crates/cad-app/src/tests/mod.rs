@@ -207,6 +207,7 @@ mod annotation_scale;
 mod area_object;
 mod assembly;
 mod assembly_circular;
+mod assembly_mirror;
 mod attribute_commands;
 mod audit;
 mod block_attribute_status;

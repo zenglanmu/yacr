@@ -67,4 +67,7 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // The sketch-chamfer panel: exposes the existing `SKETCHCHAMFER …` command.
   // Appended last so no shipped tray row moves.
   { id: 'sketch.chamfer', titleKey: 'sketchchamfer.panel.title', kind: 'sketchChamfer' },
+  // The mirror-components panel: exposes the existing `MIRRORCOMPONENT <X|Y|Z>
+  // [<offset>]` command. Appended last so no shipped tray row moves.
+  { id: 'assembly.mirrorComponent', titleKey: 'mirrorcomponent.panel.title', kind: 'mirrorComponent' },
 ]);

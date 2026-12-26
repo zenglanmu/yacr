@@ -206,6 +206,10 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // <count> <dx> <dy> <dz>`), dispatched by the Component Pattern tray panel.
   // Appended last so no shipped row moves.
   { id: 'COMPONENTPATTERN', labelKey: 'draw.kind.componentpattern', icon: 'arrayrect', group: 'modify' },
+  // The mechanical Assembly mirror components (`MIRRORCOMPONENT <X|Y|Z>
+  // [<offset>]`), dispatched by the Mirror Components tray panel. Appended
+  // last so no shipped row moves.
+  { id: 'MIRRORCOMPONENT', labelKey: 'draw.kind.mirrorcomponent', icon: 'mirror', group: 'modify' },
   // HOLE: the simple vertical hole cut dispatched by the mechanical Hole tray
   // panel (`HOLE <x> <y> <diameter> <depth|THROUGH>`). Appended last so no
   // shipped row moves.

@@ -274,6 +274,9 @@ impl CadSession {
             super::super::commands::COMPONENTPATTERN_SELECTOR => {
                 self.componentpattern_argument(argument, text)
             }
+            super::super::commands::MIRRORCOMPONENT_SELECTOR => {
+                self.mirrorcomponent_argument(argument, text)
+            }
             super::super::commands::EXPLODEASSEMBLY_SELECTOR => {
                 self.explodeassembly_argument(argument, text)
             }

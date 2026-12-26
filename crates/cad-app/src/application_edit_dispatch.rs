@@ -124,6 +124,7 @@ impl Application {
             | CommandId::InsertComponent
             | CommandId::ReplaceComponent
             | CommandId::ComponentPattern
+            | CommandId::MirrorComponent
             | CommandId::Mate
             | CommandId::DelMate
             | CommandId::MateFlip
