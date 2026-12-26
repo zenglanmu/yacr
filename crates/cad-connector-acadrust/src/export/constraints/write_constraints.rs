@@ -157,8 +157,7 @@ pub(crate) fn write_constraints(
                 3
             };
             let finite = row.fixed.iter().all(|value| value.is_finite());
-            let radius_ok =
-                expected != 3 || row.fixed.get(2).is_some_and(|radius| *radius > 0.0);
+            let radius_ok = expected != 3 || row.fixed.get(2).is_some_and(|radius| *radius > 0.0);
             if row.fixed.len() != expected || !finite || !radius_ok {
                 drop_constraint(report, "export.constraint.fixed_mismatch", row);
                 continue;

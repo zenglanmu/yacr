@@ -139,8 +139,14 @@ fn imported_fix_rows_install_with_their_fixed_targets() {
     let SemanticGeometry::Circle { center, radius, .. } = geometry else {
         panic!("circle");
     };
-    assert!((center.x).abs() < 1e-9 && (center.y).abs() < 1e-9, "{center:?}");
-    assert!((radius - 2.0).abs() < 1e-9, "the fixed radius stays 2: {radius}");
+    assert!(
+        (center.x).abs() < 1e-9 && (center.y).abs() < 1e-9,
+        "{center:?}"
+    );
+    assert!(
+        (radius - 2.0).abs() < 1e-9,
+        "the fixed radius stays 2: {radius}"
+    );
 }
 
 #[test]

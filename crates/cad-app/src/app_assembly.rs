@@ -709,11 +709,10 @@ impl Application {
         // Validate a tangent flip before toggling the session flag: the result
         // must be a real flipped solution, otherwise the command writes nothing.
         let tangent_refs = if last_kind == MateKind::Tangent {
-            let resolve =
-                |component: Option<&EntityId>,
-                 key: Option<&Option<String>>|
-                 -> Option<crate::assembly::MateRef> {
-                let id = (*component)?;
+            let resolve = |component: Option<&EntityId>,
+                           key: Option<&Option<String>>|
+             -> Option<crate::assembly::MateRef> {
+                let id = *component?;
                 let key = key?.as_deref()?;
                 document
                     .drawing
@@ -790,8 +789,10 @@ impl Application {
             }
         }
         let updated = crate::assembly::solved_mate_entities(&working, &relations)?;
-        let mut finals: std::collections::HashMap<EntityId, cad_db::DbEntity> =
-            updated.into_iter().map(|entity| (entity.id, entity)).collect();
+        let mut finals: std::collections::HashMap<EntityId, cad_db::DbEntity> = updated
+            .into_iter()
+            .map(|entity| (entity.id, entity))
+            .collect();
         for id in pre_moved {
             if let Some(entity) = working.entity(id) {
                 finals.entry(id).or_insert_with(|| entity.clone());

@@ -300,8 +300,7 @@ pub(crate) fn read_constraints(
                             unresolved += 1;
                             continue;
                         }
-                        let Some(fixed) =
-                            fixed_values(acad, ids[0].0, ids[0].1, entity_by_handle)
+                        let Some(fixed) = fixed_values(acad, ids[0].0, ids[0].1, entity_by_handle)
                         else {
                             unresolved += 1;
                             continue;

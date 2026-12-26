@@ -226,7 +226,7 @@ impl ConstraintTable {
             }
             match row.kind {
                 ConstraintKind::Fix => {
-                    if !matches!(row.fixed.len(), 2 | 3 | 4)
+                    if !matches!(row.fixed.len(), 2..=4)
                         || row.fixed.iter().any(|value| !value.is_finite())
                     {
                         return Err(format!(
@@ -647,12 +647,9 @@ mod tests {
 
     #[test]
     fn fix_keeps_one_entity_and_rejects_zero_or_duplicate_ids() {
+        // The arity check runs before the duplicate check, so a repeated id is
+        // refused as a wrong entity count for this one-entity relation.
         for entities in [vec![], vec![1, 2], vec![1, 1]] {
-            let expected = if entities.len() == 2 && entities[0] == entities[1] {
-                "constraint.duplicate_entity:"
-            } else {
-                "constraint.arity:"
-            };
             let table = ConstraintTable::from_rows(vec![ConstraintRow {
                 kind: ConstraintKind::Fix,
                 entities,
@@ -660,8 +657,8 @@ mod tests {
                 fixed: vec![1.0, 2.0],
             }]);
             assert!(
-                matches!(&table, Err(error) if error.starts_with(expected)),
-                "{expected}: {table:?}"
+                matches!(&table, Err(error) if error.starts_with("constraint.arity:")),
+                "{table:?}"
             );
         }
     }

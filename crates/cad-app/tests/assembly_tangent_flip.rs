@@ -124,7 +124,12 @@ fn box_body(id: u128, origin: [f64; 3], size: f64) -> DbEntity {
     body(id, faces, corners.to_vec(), triangles)
 }
 
-fn body(id: u128, faces: Vec<BrepFace>, vertices: Vec<Point3>, triangles: Vec<[u32; 3]>) -> DbEntity {
+fn body(
+    id: u128,
+    faces: Vec<BrepFace>,
+    vertices: Vec<Point3>,
+    triangles: Vec<[u32; 3]>,
+) -> DbEntity {
     DbEntity {
         object: DbObject {
             id: ObjectId(id),
@@ -554,15 +559,9 @@ fn a_plane_cylinder_tangent_flip_switches_sides_keeps_undo_geometry_and_the_flag
 fn a_plane_cylinder_tangent_flip_switches_sides_in_either_order() {
     let orders: [[(u128, Option<&str>); 2]; 2] = [
         // plane first, cylinder second
-        [
-            (101, Some("brep:face:0/4")),
-            (100, Some("brep:face:0/0")),
-        ],
+        [(101, Some("brep:face:0/4")), (100, Some("brep:face:0/0"))],
         // cylinder first, plane second
-        [
-            (100, Some("brep:face:0/0")),
-            (101, Some("brep:face:0/3")),
-        ],
+        [(100, Some("brep:face:0/0")), (101, Some("brep:face:0/3"))],
     ];
     for refs in orders {
         let mut controller = controller_with(database());
@@ -783,7 +782,11 @@ fn the_cylinder_flip_uses_the_radius_difference_in_the_reverse_order() {
     let external = axis_separation(first_anchor, first_direction, second_anchor);
     assert!((first_radius - 1.0).abs() < 1e-9);
     assert!((second_radius - 3.0).abs() < 1e-9);
-    assert!((length(external) - 4.0).abs() < 1e-9, "{}", length(external));
+    assert!(
+        (length(external) - 4.0).abs() < 1e-9,
+        "{}",
+        length(external)
+    );
     let radial = unit(external);
 
     mateflip(&mut controller).expect("MATEFLIP");
@@ -838,26 +841,17 @@ fn conical_and_non_tangent_references_refuse_the_flip_without_writing() {
         // cone face + box plane
         (
             vec![EntityId(100), EntityId(101)],
-            vec![
-                Some("brep:face:0/0".into()),
-                Some("brep:face:0/4".into()),
-            ],
+            vec![Some("brep:face:0/0".into()), Some("brep:face:0/4".into())],
         ),
         // cone face + cylinder face
         (
             vec![EntityId(100), EntityId(102)],
-            vec![
-                Some("brep:face:0/0".into()),
-                Some("brep:face:0/0".into()),
-            ],
+            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
         ),
         // planar box face + cone plane
         (
             vec![EntityId(101), EntityId(100)],
-            vec![
-                Some("brep:face:0/4".into()),
-                Some("brep:face:0/1".into()),
-            ],
+            vec![Some("brep:face:0/4".into()), Some("brep:face:0/1".into())],
         ),
     ];
     for (components, sub_elements) in cases {

@@ -81,8 +81,7 @@ fn side_target(target: f64, flipped: bool) -> f64 {
 pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool {
     matches!(
         (first, second),
-        (MateRef::Face { .. }, MateRef::Axis { .. })
-            | (MateRef::Axis { .. }, MateRef::Face { .. })
+        (MateRef::Face { .. }, MateRef::Axis { .. }) | (MateRef::Axis { .. }, MateRef::Face { .. })
     )
 }
 

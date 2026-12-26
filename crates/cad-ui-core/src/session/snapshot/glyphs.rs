@@ -229,21 +229,16 @@ impl CadSession {
                 // midpoint, the POINT location or the CIRCLE/ARC center. No
                 // value label is shown because the target lives in the
                 // session relation, not in `value`.
-                let Some(entity) = relation
-                    .entities
-                    .first()
-                    .and_then(|id| drawing.entity(*id))
+                let Some(entity) = relation.entities.first().and_then(|id| drawing.entity(*id))
                 else {
                     continue;
                 };
                 let anchor = match &entity.geometry {
-                    cad_domain::SemanticGeometry::Line { start, end } => {
-                        cad_domain::Point3 {
-                            x: (start.x + end.x) * 0.5,
-                            y: (start.y + end.y) * 0.5,
-                            z: (start.z + end.z) * 0.5,
-                        }
-                    }
+                    cad_domain::SemanticGeometry::Line { start, end } => cad_domain::Point3 {
+                        x: (start.x + end.x) * 0.5,
+                        y: (start.y + end.y) * 0.5,
+                        z: (start.z + end.z) * 0.5,
+                    },
                     cad_domain::SemanticGeometry::Point(position) => *position,
                     cad_domain::SemanticGeometry::Circle { center, .. }
                     | cad_domain::SemanticGeometry::Arc { center, .. } => *center,

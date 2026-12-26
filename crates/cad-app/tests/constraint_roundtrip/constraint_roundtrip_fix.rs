@@ -197,12 +197,7 @@ pub(crate) fn fix_line_locks_its_endpoints_and_persists() {
     // moving or writing anything.
     let relations_before = reopened.session.constraint_relations.clone();
     let undo_before = undo_depth(&reopened);
-    let error = dim_error(
-        &mut reopened,
-        &[line_id],
-        SketchDimensionKind::Length,
-        20.0,
-    );
+    let error = dim_error(&mut reopened, &[line_id], SketchDimensionKind::Length, 20.0);
     let message = format!("{error:?}");
     assert!(
         message.contains("constraint.conflict"),
@@ -268,12 +263,7 @@ pub(crate) fn fix_circle_and_arc_pin_center_and_radius() {
     assert_eq!(radial_of(&source, circle_id), ([5.0, 5.0], 2.0));
 
     let relations_before = source.session.constraint_relations.clone();
-    let error = dim_error(
-        &mut source,
-        &[circle_id],
-        SketchDimensionKind::Radius,
-        4.0,
-    );
+    let error = dim_error(&mut source, &[circle_id], SketchDimensionKind::Radius, 4.0);
     let message = format!("{error:?}");
     assert!(
         message.contains("constraint.conflict"),
