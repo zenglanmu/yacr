@@ -205,7 +205,7 @@ impl Application {
                         }
                         if kind == MateKind::Tangent {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, or a spherical face reference and a planar face reference"
+                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, or two spherical face references"
                                     .into(),
                             ));
                         }
@@ -260,7 +260,7 @@ impl Application {
         }
         if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
             return Err(CadError::InvalidInput(
-                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, or a spherical face reference and a planar face reference"
+                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, or two spherical face references"
                     .into(),
             ));
         }
@@ -341,14 +341,14 @@ impl Application {
             } else if kind == MateKind::Tangent {
                 if !crate::assembly::tangent_pair_supported(first_ref, second_ref) {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, or a spherical face reference and a planar face reference"
+                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, or two spherical face references"
                             .into(),
                     ));
                 }
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, or against a plane by a tangent mate"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, or by a tangent mate against a plane or another spherical face"
                             .into(),
                     ));
                 }
@@ -633,13 +633,15 @@ impl Application {
     /// cylindrical-or-conical-face `CONCENTRIC` (a `CONCENTRIC` that names a
     /// spherical face has no direction to reverse and is refused with
     /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder and a
-    /// plane, a sphere and a plane, or two cylinders of different radii, an
+    /// plane, a sphere and a plane, two cylinders of different radii, or two
+    /// spheres of different radii, an
     /// origin or face/edge `ANGLE`/`PERPENDICULAR`, or an origin `DISTANCE`;
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
     /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
-    /// solution (a conical axis with no radius, two equal-radius cylinders
-    /// whose internal tangency is degenerate, or an unresolvable reference) is
+    /// solution (a conical axis with no radius, two equal-radius cylinders or
+    /// spheres whose internal tangency is degenerate, or an unresolvable
+    /// reference) is
     /// refused with `mateflip.tangent_unsupported`; an `ANGLE`/`PERPENDICULAR`/
     /// `DISTANCE` with no flipped solution (unresolvable references, a 0°/180°
     /// angle whose mirror is the same direction, or a zero distance with no
@@ -647,8 +649,9 @@ impl Application {
     /// and the spherical-face concentric check, run before anything is toggled
     /// and write nothing. A plane/cylinder or plane/sphere tangent moves to
     /// the opposite side of the plane once (the steady-state solver keeps the
-    /// side it is on); two cylinders switch between external
-    /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency. An angle/perpendicular
+    /// side it is on); two cylinders or two spheres switch between external
+    /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency (the centre line of two
+    /// spheres is kept). An angle/perpendicular
     /// mate mirrors its reference to the same angle/perpendicular relation on
     /// the other side, and an origin distance mirrors the offset to the
     /// opposite side at the same separation; those side moves are one-shot too
@@ -722,7 +725,7 @@ impl Application {
             };
             if crate::assembly::tangent_delta(first_ref, second_ref, true).is_none() {
                 return Err(CadError::InvalidInput(
-                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder or a sphere and a plane, or two cylinders of different radii"
+                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder or a sphere and a plane, two cylinders of different radii, or two spheres of different radii"
                         .into(),
                 ));
             }
@@ -804,8 +807,8 @@ impl Application {
         // of its own: the opposite-current target the flip uses is one-shot, so
         // apply it here and let the steady-state solver (which keeps the
         // current side for this pair) settle every other mate on the result.
-        // Two cylinders use the flipped flag inside the solver (the internal
-        // radius difference).
+        // Two cylinders and two spheres use the flipped flag inside the solver
+        // (the internal radius difference).
         let original = &*document.drawing;
         let mut working = (*original).clone();
         let mut pre_moved: Vec<EntityId> = Vec::new();

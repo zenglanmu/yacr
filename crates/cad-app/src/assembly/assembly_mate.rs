@@ -203,9 +203,11 @@ pub(crate) enum MateRef {
     /// `Concentric` accepts it (sphere–sphere coincident centres, or
     /// sphere–axis with the sphere centre on the axis; the radius is ignored
     /// there) and `Tangent` accepts it against a planar face (centre-to-plane
-    /// distance = radius, in either selection order). `MATEFLIP` refuses a
-    /// concentric row that names one; a plane/sphere tangent row flips between
-    /// the two sides of the plane.
+    /// distance = radius, in either selection order) or against another sphere
+    /// centre (centre distance `r1 + r2`, or `|r1 - r2|` when the row is
+    /// flipped). `MATEFLIP` refuses a concentric row that names one; a
+    /// plane/sphere tangent row flips between the two sides of the plane and a
+    /// sphere/sphere row switches between external and internal tangency.
     Center {
         anchor: Point3,
         radius: f64,
@@ -408,8 +410,9 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             }),
             // A spherical face contributes its centre (the placement-mapped
             // sphere centre) and its placement-scaled radius. It has no
-            // direction, so only `Concentric` and a plane `Tangent` accept it;
-            // the other planar/edge/axis mates never accept this shape.
+            // direction, so only `Concentric` and `Tangent` accept it (against
+            // a plane, or against another sphere centre); the other
+            // planar/edge/axis mates never accept this shape.
             BrepSurface::Sphere { center, radius, .. } => Some(MateRef::Center {
                 anchor: placement.apply(*center),
                 radius: (*radius).abs() * placement.scale.abs(),

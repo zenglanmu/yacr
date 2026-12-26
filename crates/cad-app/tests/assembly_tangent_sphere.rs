@@ -4,10 +4,11 @@
 //! keeping the current side (the second component moves, either selection
 //! order, no rotation). `MATEFLIP` moves the second component to the other side
 //! once and keeps the row's toggled flag; the steady-state solver keeps the
-//! current side on reopen and on later solves. Sphere–sphere, sphere–cylinder,
-//! sphere–cone and sphere–edge tangent pairs are refused by name without
-//! writing, and a fabricated tangent row with no plane/sphere or cylinder
-//! solution refuses the flip without writing.
+//! current side on reopen and on later solves. Sphere–cylinder, sphere–cone
+//! and sphere–edge tangent pairs are refused by name without writing, and a
+//! fabricated tangent row with no plane/sphere or cylinder solution refuses
+//! the flip without writing. (Sphere–sphere tangency is covered by
+//! `assembly_tangent_sphere_pair`.)
 
 use std::sync::Arc;
 
@@ -800,11 +801,7 @@ fn tangent_refuses_sphere_pairs_without_a_plane_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
-    let cases: [TangentRefsCase<'_>; 4] = [
-        (
-            [(100, Some("brep:face:0/0")), (102, Some("brep:face:0/0"))],
-            "sphere-sphere",
-        ),
+    let cases: [TangentRefsCase<'_>; 3] = [
         (
             [(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],
             "sphere-cylinder",
@@ -847,12 +844,7 @@ fn tangent_refuses_sphere_pairs_without_a_plane_without_writing() {
 
 #[test]
 fn mateflip_refuses_fabricated_sphere_tangent_rows_without_writing() {
-    let cases: [FabricatedRowCase; 3] = [
-        (
-            vec![EntityId(100), EntityId(102)],
-            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
-            "sphere-sphere",
-        ),
+    let cases: [FabricatedRowCase; 2] = [
         (
             vec![EntityId(100), EntityId(103)],
             vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],

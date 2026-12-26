@@ -1,9 +1,10 @@
 //! Tangent mate placement delta for a cylindrical B-rep face and a planar
 //! B-rep face, a spherical B-rep face and a planar B-rep face (both in either
-//! selection order), or for two cylindrical B-rep faces (external tangency, or
-//! internal tangency when the row is flipped). A conical face's axis carries no
-//! radius and is refused (`None`), like every other unsupported reference
-//! pair.
+//! selection order), two cylindrical B-rep faces, or two spherical B-rep faces.
+//! Two cylinders and two spheres use external tangency when the row is not
+//! flipped and internal tangency when it is flipped. A conical face's axis
+//! carries no radius and is refused (`None`), like every other unsupported
+//! reference pair.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -78,7 +79,11 @@ fn side_target(target: f64, flipped: bool) -> f64 {
 /// either order): the pairs whose `flipped` spelling selects the other side of
 /// the plane. The steady-state solver keeps the current side for these pairs
 /// (the flip command performs the one-shot move to the opposite side), because
-/// the opposite-current rule has no fixed point on its own.
+/// the opposite-current rule has no fixed point on its own. Two cylinders and
+/// two spheres are **not** one-shot pairs: their external/internal choice is a
+/// steady pure function of `mate.flipped`, so the steady-state solver passes
+/// the stored flag through (and two sphere centres are deliberate here, not an
+/// accidental plane/sphere match).
 pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool {
     matches!(
         (first, second),
@@ -91,8 +96,9 @@ pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool
 
 /// Whether a resolved tangent reference pair is accepted by `MATE TANGENT`:
 /// two cylinder axes, a cylinder axis and a plane, or a sphere centre and a
-/// plane, in either selection order. A conical axis (no radius), two sphere
-/// centres, a centre and an axis, planes, edges and whole bodies are refused.
+/// plane or another sphere centre, in either selection order. A conical axis
+/// (no radius), a centre and an axis, planes, edges and whole bodies are
+/// refused.
 pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<MateRef>) -> bool {
     matches!(
         (first, second),
@@ -119,12 +125,14 @@ pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<Mate
             })
         ) | (Some(MateRef::Face { .. }), Some(MateRef::Center { .. }))
             | (Some(MateRef::Center { .. }), Some(MateRef::Face { .. }))
+            | (Some(MateRef::Center { .. }), Some(MateRef::Center { .. }))
     )
 }
 
 /// The placement delta for a `Tangent` mate. It accepts one planar face and one
 /// cylindrical face, one planar face and one spherical face (either order), or
-/// two cylindrical faces. The **second** reference's component moves.
+/// two cylindrical faces, or two spherical faces. The **second** reference's
+/// component moves.
 ///
 /// * A plane/cylinder or plane/sphere pair keeps the current side when
 ///   `flipped` is false and targets the opposite side when `flipped` is true
@@ -137,6 +145,12 @@ pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<Mate
 ///   and the internal distance `|r1 - r2|` when `flipped` is true. Equal
 ///   radii make internal tangency degenerate (coaxial), so `flipped` returns
 ///   `None` for `|r1 - r2| <= 1e-12`.
+/// * Two spheres also use `r1 + r2` (external) when `flipped` is false and
+///   `|r1 - r2|` (internal) when `flipped` is true, with equal radii refused
+///   for internal tangency for the same reason. The centre-to-centre direction
+///   is kept; when the centres coincide (no direction yet) a deterministic
+///   `+X` direction is used. A non-finite or non-positive radius (after taking
+///   the absolute value) returns `None`.
 pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> Option<Transform3> {
     match (first, second) {
         (
@@ -176,6 +190,57 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
             // `normal * (signed - wanted)` changes the signed
             // centre-to-plane distance from `signed` to `wanted`.
             Some(Transform3::translation(scale(normal, signed - wanted)))
+        }
+        (
+            MateRef::Center {
+                anchor: first_anchor,
+                radius: first_radius,
+            },
+            MateRef::Center {
+                anchor: second_anchor,
+                radius: second_radius,
+            },
+        ) => {
+            let first_radius = first_radius.abs();
+            let second_radius = second_radius.abs();
+            if !first_radius.is_finite()
+                || !second_radius.is_finite()
+                || first_radius <= 0.0
+                || second_radius <= 0.0
+            {
+                return None;
+            }
+            let target = if flipped {
+                let difference = (first_radius - second_radius).abs();
+                if difference <= 1e-12 {
+                    return None;
+                }
+                difference
+            } else {
+                first_radius + second_radius
+            };
+            let separation = sub(second_anchor, first_anchor);
+            let distance = separation.x.hypot(separation.y).hypot(separation.z);
+            if !distance.is_finite() {
+                return None;
+            }
+            // Coincident centres have no direction yet. Use +X deterministically
+            // so the first external tangency is solvable; every later solve
+            // keeps the direction the moved centres now have.
+            let direction = if distance <= 1e-12 {
+                Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                }
+            } else {
+                Point3 {
+                    x: separation.x / distance,
+                    y: separation.y / distance,
+                    z: separation.z / distance,
+                }
+            };
+            Some(Transform3::translation(scale(direction, target - distance)))
         }
         (
             MateRef::Face {
@@ -501,10 +566,17 @@ mod tests {
         assert!(tangent_delta(center_ref, face_ref, false).is_some());
         assert!(tangent_delta(face_ref, center_ref, true).is_some());
         assert!(tangent_delta(center_ref, face_ref, true).is_some());
-        // A sphere centre is not a direction: two centres, a centre and an
-        // axis, and a centre and an edge are refused.
-        assert!(tangent_delta(center_ref, center_ref, false).is_none());
+        // Two sphere centres are a tangent pair: external tangency on the
+        // current centre line (both orders work), internal tangency for
+        // unequal radii, and a coincident equal pair still has a deterministic
+        // external solution.
+        let other_center = center(p(10.0, 0.0, 0.0), 2.0);
+        assert!(tangent_delta(center_ref, other_center, false).is_some());
+        assert!(tangent_delta(other_center, center_ref, false).is_some());
+        assert!(tangent_delta(center_ref, center_ref, false).is_some());
+        // Equal radii have no internal sphere tangency.
         assert!(tangent_delta(center_ref, center_ref, true).is_none());
+        // A centre with an axis or an edge is refused.
         assert!(tangent_delta(center_ref, axis_ref, false).is_none());
         assert!(tangent_delta(axis_ref, center_ref, false).is_none());
         assert!(tangent_delta(center_ref, cone_ref, false).is_none());
@@ -658,5 +730,68 @@ mod tests {
             (signed + 3.0).abs() < 1e-9,
             "the flipped plane lands on the other side: {moved_flipped:?}, {signed}"
         );
+    }
+
+    #[test]
+    fn two_spheres_move_along_the_centre_line_to_sum_and_difference() {
+        let first = center(p(0.0, 0.0, 0.0), 3.0);
+        let second = center(p(10.0, 0.0, 0.0), 2.0);
+
+        let external = tangent_delta(first, second, false).expect("external delta");
+        assert!(is_pure_translation(&external));
+        let moved = apply_point(&external, p(10.0, 0.0, 0.0));
+        assert!(
+            (moved.x - 5.0).abs() < 1e-9 && moved.y.abs() < 1e-9 && moved.z.abs() < 1e-9,
+            "external tangency puts the centre at r1 + r2 on the same line: {moved:?}"
+        );
+        let settled = center(moved, 2.0);
+        assert!(is_identity(
+            &tangent_delta(first, settled, false).expect("settled external delta")
+        ));
+
+        let internal = tangent_delta(first, second, true).expect("internal delta");
+        let moved_internal = apply_point(&internal, p(10.0, 0.0, 0.0));
+        assert!(
+            (moved_internal.x - 1.0).abs() < 1e-9
+                && moved_internal.y.abs() < 1e-9
+                && moved_internal.z.abs() < 1e-9,
+            "internal tangency puts the centre at |r1 - r2|: {moved_internal:?}"
+        );
+        let settled_internal = center(moved_internal, 2.0);
+        assert!(is_identity(
+            &tangent_delta(first, settled_internal, true).expect("settled internal delta")
+        ));
+    }
+
+    #[test]
+    fn two_spheres_use_plus_x_when_their_centres_coincide() {
+        let first = center(p(0.0, 0.0, 0.0), 3.0);
+        let second = center(p(0.0, 0.0, 0.0), 2.0);
+        let external = tangent_delta(first, second, false).expect("coincident external delta");
+        let moved = apply_point(&external, p(0.0, 0.0, 0.0));
+        assert!(
+            (moved.x - 5.0).abs() < 1e-9 && moved.y.abs() < 1e-9 && moved.z.abs() < 1e-9,
+            "{moved:?}"
+        );
+        let internal = tangent_delta(first, second, true).expect("coincident internal delta");
+        let moved_internal = apply_point(&internal, p(0.0, 0.0, 0.0));
+        assert!(
+            (moved_internal.x - 1.0).abs() < 1e-9
+                && moved_internal.y.abs() < 1e-9
+                && moved_internal.z.abs() < 1e-9,
+            "{moved_internal:?}"
+        );
+    }
+
+    #[test]
+    fn two_equal_radius_spheres_have_no_internal_tangent_and_bad_radii_refuse() {
+        let first = center(p(0.0, 0.0, 0.0), 3.0);
+        let second = center(p(10.0, 0.0, 0.0), 3.0);
+        assert!(tangent_delta(first, second, false).is_some());
+        assert!(tangent_delta(first, second, true).is_none());
+        assert!(tangent_delta(first, center(p(10.0, 0.0, 0.0), 0.0), false).is_none());
+        assert!(tangent_delta(first, center(p(10.0, 0.0, 0.0), f64::NAN), false).is_none());
+        assert!(tangent_delta(center(p(0.0, 0.0, 0.0), f64::INFINITY), second, false).is_none());
+        assert!(tangent_delta(first, center(p(f64::NAN, 0.0, 0.0), 2.0), false).is_none());
     }
 }

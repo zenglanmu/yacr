@@ -52,22 +52,26 @@ pub enum MateKind {
     /// (`assembly.mate.concentric_reference`).
     Concentric,
     /// Makes a cylindrical or spherical B-rep face tangent to a planar face
-    /// (either order) or one cylindrical face externally tangent to another:
+    /// (either order), one cylindrical face externally tangent to another, or
+    /// one spherical face externally tangent to another:
     /// the cylinder axis is rotated parallel to the plane or the other axis
     /// and moved until the axis sits one radius from the plane (or the axes sit
     /// `r1 + r2` apart) on the side it was on, while sliding in the plane and
     /// along the axis stays free; a sphere has no direction, so its centre is
     /// translated (or the plane is translated) until the signed centre-to-plane
-    /// distance is the sphere radius, without rotating either component. A
+    /// distance is the sphere radius, without rotating either component; two
+    /// spheres keep their centre-to-centre line and translate until the centre
+    /// distance is `r1 + r2`, without rotating either component. A
     /// flipped plane/cylinder or plane/sphere row moves to the opposite side
     /// of the plane, and a flipped pair of cylinders becomes internally
-    /// tangent (axis distance `|r1 - r2|`; equal radii have no internal
-    /// tangency and `MATEFLIP` refuses them). Carries no scalar and needs two
-    /// cylindrical face references, a cylindrical face reference and a planar
-    /// face reference, or a spherical face reference and a planar face
-    /// reference (a cone carries no radius and is refused, as are
-    /// sphere–sphere, sphere–axis, component-origin and edge references) by
-    /// name (`assembly.mate.tangent_reference`).
+    /// tangent (axis distance `|r1 - r2|`) while a flipped pair of spheres
+    /// becomes internally tangent (centre distance `|r1 - r2|`); equal radii
+    /// have no internal tangency and `MATEFLIP` refuses them. Carries no
+    /// scalar and needs two cylindrical face references, a cylindrical face
+    /// reference and a planar face reference, a spherical face reference and a
+    /// planar face reference, or two spherical face references (a cone carries
+    /// no radius and is refused, as are sphere–axis, component-origin and edge
+    /// references) by name (`assembly.mate.tangent_reference`).
     Tangent,
     /// Mirrors two planar B-rep faces across a third planar B-rep face: the
     /// moved second face's plane is rotated and translated onto the mirror of
@@ -115,7 +119,7 @@ pub struct MateRow {
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
     /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical face is accepted
     /// only by concentric and tangent mates; a spherical face only by
-    /// concentric). Absent/empty = component-origin
+    /// concentric and tangent). Absent/empty = component-origin
     /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
     /// (two faces plus the symmetry plane, whose owner is the third component).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
