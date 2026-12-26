@@ -10,7 +10,8 @@
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
-    diameter_dimension_entities, invalid, line_entity, linear_dimension_entities, SHEET_H, SHEET_W,
+    diameter_dimension_entities, invalid, line_entity, linear_dimension_entities,
+    radius_dimension_entities, SHEET_H, SHEET_W,
 };
 use crate::*;
 use cad_db::{DbEntity, DrawingDatabase};
@@ -25,6 +26,16 @@ const DIM_OFFSET: f64 = 6.0;
 
 fn rounded(value: f64) -> i64 {
     (value * 1e6).round() as i64
+}
+
+/// Whether a curve plane normal faces the active (XY) sheet view: the unit
+/// normal is parallel to ±Z. Shared by the CIRCLE and ARC smart dimensions.
+fn normal_faces_view(normal: &Point3) -> bool {
+    let length = (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
+    length.is_finite()
+        && length > 1e-12
+        && (normal.x / length).abs() <= 1e-9
+        && (normal.y / length).abs() <= 1e-9
 }
 
 /// One planned dimension: projected paper endpoints and the model distance.
@@ -280,15 +291,18 @@ impl Application {
 }
 
 impl Application {
-    /// `DRAWSMARTDIM`: one auto-typed linear or diameter dimension on the
-    /// selected model geometry.
+    /// `DRAWSMARTDIM`: one auto-typed linear, diameter or radius dimension on
+    /// the selected model geometry.
     ///
-    /// The selected row must be a model-space `LINE` or `CIRCLE` visible in the
-    /// active sheet's first supported projected view. A `LINE` is projected by
-    /// its endpoints and reuses the `DRAWDIM` paper annotation writer; a
-    /// `CIRCLE` must lie in the view's XY plane (normal parallel to ±Z), is
-    /// projected by its centre and one radius point, and is written as a `Ø`
-    /// diameter text with one leader line on the same paper-annotation band.
+    /// The selected row must be a model-space `LINE`, `CIRCLE` or `ARC` visible
+    /// in the active sheet's first supported projected view. A `LINE` is
+    /// projected by its endpoints and reuses the `DRAWDIM` paper annotation
+    /// writer; a `CIRCLE` must lie in the view's XY plane (normal parallel to
+    /// ±Z), is projected by its centre and one radius point, and is written as
+    /// a `Ø` diameter text with one leader line on the same paper-annotation
+    /// band. An `ARC` must lie in that plane too, is projected by its midpoint
+    /// (start + sweep / 2, counter-clockwise around its normal), and is written
+    /// as an `R` radius text with one leader line.
     pub(crate) fn draw_smart_dim(
         &mut self,
         session: &SessionState,
@@ -305,13 +319,13 @@ impl Application {
         if refs.is_empty() {
             return Err(invalid(
                 "drawsmartdim.selection_required",
-                "select one model LINE or CIRCLE to dimension",
+                "select one model LINE, CIRCLE or ARC to dimension",
             ));
         }
         if refs.len() != 1 {
             return Err(invalid(
                 "drawsmartdim.one_entity",
-                "DRAWSMARTDIM dimensions one selected LINE or CIRCLE at a time",
+                "DRAWSMARTDIM dimensions one selected LINE, CIRCLE or ARC at a time",
             ));
         }
         let reference = &refs[0];
@@ -324,7 +338,7 @@ impl Application {
         if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
             return Err(invalid(
                 "drawsmartdim.not_addressable",
-                "DRAWSMARTDIM reads a whole model LINE or CIRCLE, never a block member or \
+                "DRAWSMARTDIM reads a whole model LINE, CIRCLE or ARC, never a block member or \
                  sub-element",
             ));
         }
@@ -356,11 +370,13 @@ impl Application {
         }
         if !matches!(
             &entity.geometry,
-            SemanticGeometry::Line { .. } | SemanticGeometry::Circle { .. }
+            SemanticGeometry::Line { .. }
+                | SemanticGeometry::Circle { .. }
+                | SemanticGeometry::Arc { .. }
         ) {
             return Err(invalid(
                 "drawsmartdim.not_line",
-                "DRAWSMARTDIM dimensions a LINE or CIRCLE; arcs and other geometry are not \
+                "DRAWSMARTDIM dimensions a LINE, CIRCLE or ARC; other geometry is not \
                  implemented",
             ));
         }
@@ -370,7 +386,7 @@ impl Application {
         if !layer_visible || frozen.get(&entity.layer).copied().unwrap_or(false) {
             return Err(invalid(
                 "drawsmartdim.not_in_view",
-                "the selected LINE or CIRCLE is not visible in the active view",
+                "the selected LINE, CIRCLE or ARC is not visible in the active view",
             ));
         }
         let ([min_x, min_y], [max_x, max_y]) = viewport.paper_bounds();
@@ -390,6 +406,10 @@ impl Application {
                 center: (f64, f64),
                 paper_radius: f64,
                 diameter: f64,
+            },
+            Radius {
+                mid: (f64, f64),
+                radius: f64,
             },
         }
         let planned = match &entity.geometry {
@@ -444,13 +464,7 @@ impl Application {
                         "the selected CIRCLE has a non-finite diameter",
                     ));
                 }
-                let normal_length =
-                    (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
-                let faces_view = normal_length.is_finite()
-                    && normal_length > 1e-12
-                    && (normal.x / normal_length).abs() <= 1e-9
-                    && (normal.y / normal_length).abs() <= 1e-9;
-                if !faces_view {
+                if !normal_faces_view(&normal) {
                     return Err(invalid(
                         "drawsmartdim.not_in_view",
                         "the selected CIRCLE does not face the active view",
@@ -482,6 +496,77 @@ impl Application {
                     diameter,
                 }
             }
+            SemanticGeometry::Arc {
+                center,
+                normal,
+                radius,
+                start,
+                sweep,
+            } => {
+                let center = *center;
+                let normal = *normal;
+                let radius = *radius;
+                let start = *start;
+                let sweep = *sweep;
+                if !(center.x.is_finite() && center.y.is_finite() && center.z.is_finite()) {
+                    return Err(invalid(
+                        "drawsmartdim.degenerate",
+                        "the selected ARC has a non-finite centre",
+                    ));
+                }
+                if !(radius.is_finite() && radius > 1e-9) {
+                    return Err(invalid(
+                        "drawsmartdim.degenerate",
+                        "the selected ARC has a zero or non-finite radius",
+                    ));
+                }
+                if !(start.is_finite() && sweep.is_finite() && sweep.abs() > 1e-12) {
+                    return Err(invalid(
+                        "drawsmartdim.degenerate",
+                        "the selected ARC has a zero or non-finite sweep",
+                    ));
+                }
+                let mid_angle = start + sweep / 2.0;
+                if !mid_angle.is_finite() {
+                    return Err(invalid(
+                        "drawsmartdim.degenerate",
+                        "the selected ARC has a non-finite mid angle",
+                    ));
+                }
+                if !normal_faces_view(&normal) {
+                    return Err(invalid(
+                        "drawsmartdim.not_in_view",
+                        "the selected ARC does not face the active view",
+                    ));
+                }
+                let paper_center = viewport.model_to_paper(center);
+                if !inside(&paper_center) {
+                    return Err(invalid(
+                        "drawsmartdim.outside_view",
+                        "the selected ARC centre does not project inside the active view",
+                    ));
+                }
+                let mid = crate::app_extended_w9_draw::arc_point(center, normal, radius, mid_angle);
+                let paper_mid = viewport.model_to_paper(mid);
+                if !inside(&paper_mid) {
+                    return Err(invalid(
+                        "drawsmartdim.outside_view",
+                        "the selected ARC midpoint does not project inside the active view",
+                    ));
+                }
+                let paper_radius =
+                    (paper_mid.x - paper_center.x).hypot(paper_mid.y - paper_center.y);
+                if !(paper_radius.is_finite() && paper_radius > 1e-9) {
+                    return Err(invalid(
+                        "drawsmartdim.degenerate",
+                        "the selected ARC projects to a zero or non-finite paper radius",
+                    ));
+                }
+                PlannedDim::Radius {
+                    mid: (paper_mid.x, paper_mid.y),
+                    radius,
+                }
+            }
             _ => unreachable!("the supported geometry was checked above"),
         };
 
@@ -499,7 +584,7 @@ impl Application {
                     entities,
                     format!(
                         "DRAWSMARTDIM: measured {distance:.2} model units on layout {} and wrote a \
-                         paper-space linear annotation (arc and angular smart dimensions are NOT \
+                         paper-space linear annotation (angular smart dimensions are NOT \
                          IMPLEMENTED)",
                         layout.0
                     ),
@@ -521,8 +606,20 @@ impl Application {
                     entities,
                     format!(
                         "DRAWSMARTDIM: measured diameter {diameter:.2} model units on layout {} \
-                         and wrote a paper-space diameter annotation (arc and angular smart \
+                         and wrote a paper-space diameter annotation (angular smart \
                          dimensions are NOT IMPLEMENTED)",
+                        layout.0
+                    ),
+                )
+            }
+            PlannedDim::Radius { mid, radius } => {
+                let entities = radius_dimension_entities(&mut candidate, layout, mid, radius);
+                (
+                    entities,
+                    format!(
+                        "DRAWSMARTDIM: measured radius {radius:.2} model units on layout {} and \
+                         wrote a paper-space radius annotation (angular smart dimensions are NOT \
+                         IMPLEMENTED)",
                         layout.0
                     ),
                 )

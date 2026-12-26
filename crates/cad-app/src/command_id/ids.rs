@@ -621,8 +621,9 @@ pub enum CommandId {
     /// `DRAWMODELITEMS` (Work-only): one derived linear dimension per visible
     /// model line on the active sheet's first supported viewport.
     DrawModelItems,
-    /// `DRAWSMARTDIM` (Work-only): one auto-typed linear dimension on the
-    /// selected model line in the active sheet's view.
+    /// `DRAWSMARTDIM` (Work-only): one auto-typed linear, diameter or radius
+    /// dimension on the selected model LINE, CIRCLE or ARC in the active
+    /// sheet's view.
     DrawSmartDim,
     /// `DRAWBOM` (Work-only): derived bill-of-materials table on the active sheet.
     DrawBom,

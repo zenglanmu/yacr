@@ -84,24 +84,18 @@ pub(crate) fn linear_dimension_entities(
     ));
     entities
 }
-/// Build the paper entities of one diameter dimension: one leader LINE from the
-/// projected circle's 45° point to the text anchor and the `Ø` display text.
-/// `center` and `paper_radius` are paper-space values; `diameter` is the model
-/// measurement to show.
-pub(crate) fn diameter_dimension_entities(
+/// Shared writer for radial paper dimensions: one leader LINE from `rim` to
+/// `anchor`, followed by one `{prefix}{value:.2}` text on the same annotation
+/// band. Both points are paper-space values.
+fn radial_dimension_entities(
     candidate: &mut DrawingDatabase,
     layout: LayoutId,
-    center: (f64, f64),
-    paper_radius: f64,
-    diameter: f64,
+    rim: (f64, f64),
+    anchor: (f64, f64),
+    prefix: &str,
+    value: f64,
 ) -> Vec<DbEntity> {
     let mut entities = Vec::new();
-    let diagonal = std::f64::consts::FRAC_1_SQRT_2;
-    let rim = (
-        center.0 + paper_radius * diagonal,
-        center.1 + paper_radius * diagonal,
-    );
-    let anchor = (rim.0 + 4.0, rim.1 + 4.0);
     let id = candidate.allocate_entity_id();
     entities.push(line_entity(
         id,
@@ -119,11 +113,43 @@ pub(crate) fn diameter_dimension_entities(
             y: anchor.1,
             z: 0.0,
         },
-        format!("Ø{diameter:.2}"),
+        format!("{prefix}{value:.2}"),
         3.5,
         100 + entities.len() as i64,
     ));
     entities
+}
+/// Build the paper entities of one diameter dimension: one leader LINE from the
+/// projected circle's 45° point to the text anchor and the `Ø` display text.
+/// `center` and `paper_radius` are paper-space values; `diameter` is the model
+/// measurement to show.
+pub(crate) fn diameter_dimension_entities(
+    candidate: &mut DrawingDatabase,
+    layout: LayoutId,
+    center: (f64, f64),
+    paper_radius: f64,
+    diameter: f64,
+) -> Vec<DbEntity> {
+    let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+    let rim = (
+        center.0 + paper_radius * diagonal,
+        center.1 + paper_radius * diagonal,
+    );
+    let anchor = (rim.0 + 4.0, rim.1 + 4.0);
+    radial_dimension_entities(candidate, layout, rim, anchor, "Ø", diameter)
+}
+/// Build the paper entities of one radius dimension: one leader LINE from the
+/// projected arc midpoint `mid` to the text anchor `mid + (4, 4)` and the `R`
+/// display text. `mid` is a paper-space value; `radius` is the model
+/// measurement to show.
+pub(crate) fn radius_dimension_entities(
+    candidate: &mut DrawingDatabase,
+    layout: LayoutId,
+    mid: (f64, f64),
+    radius: f64,
+) -> Vec<DbEntity> {
+    let anchor = (mid.0 + 4.0, mid.1 + 4.0);
+    radial_dimension_entities(candidate, layout, mid, anchor, "R", radius)
 }
 /// The model-space XY bounds of every drawable row this build projects.
 pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)> {

@@ -1,5 +1,5 @@
-//! `DRAWSMARTDIM`: auto-typed linear/diameter dimension on the selected model
-//! line or circle.
+//! `DRAWSMARTDIM`: auto-typed linear/diameter/radius dimension on the selected
+//! model line, circle or arc.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -136,6 +136,27 @@ fn circle(id: u128, center: (f64, f64), normal: (f64, f64, f64), radius: f64) ->
     )
 }
 
+fn arc(
+    id: u128,
+    center: (f64, f64),
+    normal: (f64, f64, f64),
+    radius: f64,
+    start: f64,
+    sweep: f64,
+) -> DbEntity {
+    ent(
+        id,
+        SemanticGeometry::Arc {
+            center: p3(center.0, center.1, 0.0),
+            normal: p3(normal.0, normal.1, normal.2),
+            radius,
+            start,
+            sweep,
+        },
+        id as i64,
+    )
+}
+
 #[test]
 fn smart_dim_writes_a_linear_dimension_for_the_selected_line_and_undoes() {
     let (mut app, mut session) = app_with(rectangle(10));
@@ -259,6 +280,316 @@ fn smart_dim_writes_a_diameter_dimension_for_the_selected_circle_and_undoes() {
         before_entities
     );
     assert!(!paper_texts(&app).iter().any(|text| text == "Ø40.00"));
+}
+
+#[test]
+fn smart_dim_writes_a_radius_dimension_for_the_selected_arc_and_undoes() {
+    let mut entities = rectangle(10);
+    entities.push(arc(
+        20,
+        (60.0, 35.0),
+        (0.0, 0.0, 1.0),
+        20.0,
+        0.0,
+        std::f64::consts::FRAC_PI_2,
+    ));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    select(&mut session, 20);
+    let viewport = paper_viewport(&app, &session);
+    // Mid angle = 0 + (π/2)/2 = π/4 for a +Z arc.
+    let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+    let mid = p3(60.0 + 20.0 * diagonal, 35.0 + 20.0 * diagonal, 0.0);
+    let paper_mid = viewport.model_to_paper(mid);
+    let anchor = (paper_mid.x + 4.0, paper_mid.y + 4.0);
+    let before_revision = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let before_entities = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_count();
+
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim).expect("DRAWSMARTDIM");
+    assert_eq!(outcome.objects.len(), 2, "leader line and radius text");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before_revision.0 + 1)
+    );
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    let mut saw_text = false;
+    let mut saw_line = false;
+    for entity in drawing.entities() {
+        if !outcome.objects.iter().any(|object| object.0 == entity.id.0) {
+            continue;
+        }
+        match &entity.geometry {
+            SemanticGeometry::Text {
+                text,
+                position,
+                height,
+                ..
+            } => {
+                assert_eq!(text, "R20.00");
+                assert!((*height - 3.5).abs() < 1e-9);
+                assert!(
+                    (position.x - anchor.0).abs() < 1e-6,
+                    "{} vs {}",
+                    position.x,
+                    anchor.0
+                );
+                assert!((position.y - anchor.1).abs() < 1e-6);
+                assert_eq!(entity.draw_order, 101);
+                saw_text = true;
+            }
+            SemanticGeometry::Line { start, end } => {
+                assert!((start.x - paper_mid.x).abs() < 1e-6);
+                assert!((start.y - paper_mid.y).abs() < 1e-6);
+                assert!((end.x - anchor.0).abs() < 1e-6);
+                assert!((end.y - anchor.1).abs() < 1e-6);
+                assert_eq!(entity.draw_order, 100);
+                saw_line = true;
+            }
+            _ => panic!("unexpected dimension geometry"),
+        }
+        assert_eq!(entity.layer, LayerId(0));
+        assert!(matches!(entity.space, SpaceId::Paper(_)));
+    }
+    assert!(saw_text && saw_line);
+    let texts = paper_texts(&app);
+    assert!(texts.iter().any(|text| text == "R20.00"), "{texts:?}");
+    let diagnostic = &outcome.diagnostics[0];
+    assert_eq!(diagnostic.code, "drawing.smart_dimension");
+    assert!(
+        diagnostic.message.contains("radius 20.00"),
+        "{}",
+        diagnostic.message
+    );
+
+    execute(&mut app, &mut session, CommandId::Undo).expect("undo");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity_count(),
+        before_entities
+    );
+    assert!(!paper_texts(&app).iter().any(|text| text == "R20.00"));
+}
+
+#[test]
+fn smart_dim_projects_arc_midpoints_for_other_sweeps_and_negative_normals() {
+    let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+    let cases: [(f64, f64, f64, f64, f64, f64); 2] = [
+        // start = π, sweep = π for +Z → mid angle 3π/2 → the bottom of the arc.
+        (
+            60.0,
+            35.0,
+            std::f64::consts::PI,
+            std::f64::consts::PI,
+            60.0,
+            35.0 - 20.0,
+        ),
+        // start = 0, sweep = π/2 for −Z: counter-clockwise around −Z mirrors X,
+        // so the mid angle π/4 lands on (−cos, +sin) of the centre.
+        (
+            60.0,
+            35.0,
+            0.0,
+            std::f64::consts::FRAC_PI_2,
+            60.0 - 20.0 * diagonal,
+            35.0 + 20.0 * diagonal,
+        ),
+    ];
+    for (index, (cx, cy, start, sweep, mid_x, mid_y)) in cases.into_iter().enumerate() {
+        let normal = if index == 0 {
+            (0.0, 0.0, 1.0)
+        } else {
+            (0.0, 0.0, -1.0)
+        };
+        let mut entities = rectangle(10);
+        entities.push(arc(20, (cx, cy), normal, 20.0, start, sweep));
+        let (mut app, mut session) = app_with(entities);
+        execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+        select(&mut session, 20);
+        let viewport = paper_viewport(&app, &session);
+        let paper_mid = viewport.model_to_paper(p3(mid_x, mid_y, 0.0));
+        let anchor = (paper_mid.x + 4.0, paper_mid.y + 4.0);
+        let outcome =
+            execute(&mut app, &mut session, CommandId::DrawSmartDim).expect("DRAWSMARTDIM");
+        assert_eq!(outcome.objects.len(), 2, "case {index}");
+        let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+        let mut saw_text = false;
+        let mut saw_line = false;
+        for entity in drawing.entities() {
+            if !outcome.objects.iter().any(|object| object.0 == entity.id.0) {
+                continue;
+            }
+            match &entity.geometry {
+                SemanticGeometry::Text { text, position, .. } => {
+                    assert_eq!(text, "R20.00", "case {index}");
+                    assert!((position.x - anchor.0).abs() < 1e-6, "case {index}");
+                    assert!((position.y - anchor.1).abs() < 1e-6, "case {index}");
+                    saw_text = true;
+                }
+                SemanticGeometry::Line { start, end } => {
+                    assert!((start.x - paper_mid.x).abs() < 1e-6, "case {index}");
+                    assert!((start.y - paper_mid.y).abs() < 1e-6, "case {index}");
+                    assert!((end.x - anchor.0).abs() < 1e-6, "case {index}");
+                    assert!((end.y - anchor.1).abs() < 1e-6, "case {index}");
+                    saw_line = true;
+                }
+                _ => panic!("unexpected dimension geometry"),
+            }
+        }
+        assert!(saw_text && saw_line, "case {index}");
+    }
+}
+
+#[test]
+fn smart_dim_refuses_an_arc_off_the_view_plane() {
+    let mut entities = rectangle(10);
+    entities.push(arc(20, (60.0, 35.0), (1.0, 0.0, 0.0), 20.0, 0.0, 1.0));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("an off-plane arc does not face the view");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_in_view"),
+        "{error}"
+    );
+}
+
+#[test]
+fn smart_dim_refuses_a_degenerate_arc() {
+    let cases = [
+        (0.0, 1.0),
+        (f64::NAN, 1.0),
+        (f64::INFINITY, 1.0),
+        (20.0, 0.0),
+        (20.0, f64::NAN),
+    ];
+    for (radius, sweep) in cases {
+        let mut entities = rectangle(10);
+        entities.push(arc(20, (60.0, 35.0), (0.0, 0.0, 1.0), radius, 0.0, sweep));
+        let (mut app, mut session) = app_with(entities);
+        execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+        select(&mut session, 20);
+        let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+            .expect_err("a zero or non-finite radius/sweep is degenerate");
+        assert!(
+            format!("{error}").contains("drawsmartdim.degenerate"),
+            "radius {radius}, sweep {sweep}: {error}"
+        );
+    }
+}
+
+#[test]
+fn smart_dim_refuses_an_arc_on_a_hidden_or_frozen_layer() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layer(Layer {
+            id: LayerId(1),
+            name: "HIDDEN".into(),
+            visible: false,
+        })
+        .unwrap();
+    for entity in rectangle(10) {
+        builder.insert_entity(entity).unwrap();
+    }
+    let mut hidden = arc(20, (60.0, 35.0), (0.0, 0.0, 1.0), 20.0, 0.0, 1.0);
+    hidden.layer = LayerId(1);
+    builder.insert_entity(hidden).unwrap();
+    let (mut app, mut session, _) = app_from_builder(builder);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("an arc on a hidden layer is not in view");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_in_view"),
+        "{error}"
+    );
+
+    let mut entities = rectangle(10);
+    entities.push(arc(20, (60.0, 35.0), (0.0, 0.0, 1.0), 20.0, 0.0, 1.0));
+    let (mut app, mut session) = app_with(entities);
+    execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
+    execute_with(
+        &mut app,
+        &mut session,
+        CommandId::LayVpi,
+        CommandPayload::Layout(Box::new(crate::LayoutPayload::FreezeViewportLayersIn {
+            layers: vec!["0".into()],
+            viewport: 0,
+        })),
+    )
+    .expect("LAYVPI freezes the viewport layer");
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("an arc on a frozen viewport layer is not in view");
+    assert!(
+        format!("{error}").contains("drawsmartdim.not_in_view"),
+        "{error}"
+    );
+}
+
+#[test]
+fn smart_dim_refuses_an_arc_whose_midpoint_is_outside_the_view() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: vec![PaperViewport {
+                clip: vec![
+                    p3(0.0, 0.0, 0.0),
+                    p3(100.0, 0.0, 0.0),
+                    p3(100.0, 100.0, 0.0),
+                    p3(0.0, 100.0, 0.0),
+                ],
+                model_to_paper: Transform3::identity(),
+                completeness: Completeness::Complete,
+                layer_overrides: std::collections::BTreeMap::new(),
+                frame: None,
+                source_handle: None,
+                locked: false,
+                hide_plot: false,
+                off: false,
+            }],
+        })
+        .unwrap();
+    // Centre (50, 95) projects inside; a half-circle starting at 0 has its
+    // midpoint at angle π/2 → (50, 105), outside the 0..100 view.
+    builder
+        .insert_entity(arc(
+            20,
+            (50.0, 95.0),
+            (0.0, 0.0, 1.0),
+            10.0,
+            0.0,
+            std::f64::consts::PI,
+        ))
+        .unwrap();
+    let (mut app, mut session, _) = app_from_builder(builder);
+    session.active_space = SpaceId::Paper(LayoutId(1));
+    select(&mut session, 20);
+    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect_err("an arc whose midpoint projects outside the view is refused");
+    assert!(
+        format!("{error}").contains("drawsmartdim.outside_view"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -457,12 +788,13 @@ fn smart_dim_refuses_without_a_selection_and_for_other_geometry() {
     let mut entities = rectangle(10);
     entities.push(ent(
         20,
-        SemanticGeometry::Arc {
+        SemanticGeometry::Ellipse {
             center: p3(50.0, 30.0, 0.0),
             normal: p3(0.0, 0.0, 1.0),
-            radius: 5.0,
+            major_axis: p3(5.0, 0.0, 0.0),
+            ratio: 0.5,
             start: 0.0,
-            sweep: 1.0,
+            sweep: std::f64::consts::PI,
         },
         20,
     ));
@@ -476,7 +808,7 @@ fn smart_dim_refuses_without_a_selection_and_for_other_geometry() {
     );
     select(&mut session, 20);
     let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("an arc is not a line or circle");
+        .expect_err("an ellipse is not a line, circle or arc");
     assert!(
         format!("{error}").contains("drawsmartdim.not_line"),
         "{error}"
