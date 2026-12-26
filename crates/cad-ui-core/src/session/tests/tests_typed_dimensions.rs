@@ -314,15 +314,27 @@ fn extrude_distance_is_projected_only_while_extrude_is_active() {
         .tool
         .expect("EXTRUDE is still active");
     assert_eq!(tool.params.extrude_distance, Some(-3.5));
+    assert_eq!(tool.params.extrude_symmetric, Some(0.0));
+    session
+        .set_tool_parameter(ToolParameter::ExtrudeSymmetric, ToolValue::Number(1.0))
+        .expect("the mid-plane flag is a legal stored value");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("EXTRUDE is still active");
+    assert_eq!(tool.params.extrude_symmetric, Some(1.0));
     let json = serde_json::to_value(&tool).expect("CadTool serializes");
     assert_eq!(json["params"]["extrudeDistance"], serde_json::json!(-3.5));
+    assert_eq!(json["params"]["extrudeSymmetric"], serde_json::json!(1.0));
 
     let line = fresh_session();
     line.command("LINE").expect("LINE is admitted");
     let tool = line.snapshot(None, None, 0).tool.expect("LINE is active");
     assert_eq!(tool.params.extrude_distance, None);
+    assert_eq!(tool.params.extrude_symmetric, None);
     let json = serde_json::to_value(&tool).expect("CadTool serializes");
     assert_eq!(json["params"]["extrudeDistance"], serde_json::Value::Null);
+    assert_eq!(json["params"]["extrudeSymmetric"], serde_json::Value::Null);
 }
 
 #[test]

@@ -348,6 +348,7 @@ pub(crate) fn applied_feature_history_projects_before_schema_features_with_appli
                 inputs: vec![EntityId(6)],
                 value: Some(5.0),
                 suppressed: false,
+                symmetric: false,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -356,6 +357,7 @@ pub(crate) fn applied_feature_history_projects_before_schema_features_with_appli
                 inputs: vec![EntityId(5)],
                 value: Some(2.0),
                 suppressed: false,
+                symmetric: false,
             },
             FeatureHistoryRow {
                 order: 2,
@@ -364,6 +366,7 @@ pub(crate) fn applied_feature_history_projects_before_schema_features_with_appli
                 inputs: Vec::new(),
                 value: None,
                 suppressed: false,
+                symmetric: false,
             },
         ];
     }

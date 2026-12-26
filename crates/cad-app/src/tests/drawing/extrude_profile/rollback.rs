@@ -16,6 +16,7 @@ fn chain_app() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
                 .collect(),
             value: Some(5.0),
             suppressed: false,
+            symmetric: false,
         },
         crate::FeatureHistoryRow {
             order: 1,
@@ -27,6 +28,7 @@ fn chain_app() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
                 .collect(),
             value: Some(2.0),
             suppressed: false,
+            symmetric: false,
         },
     ];
     (app, session, calls)
@@ -64,13 +66,13 @@ fn rollback_rebuilds_only_the_base_and_rollforward_restores_the_cut() {
     );
     let rolled = calls.lock().unwrap().clone();
     assert_eq!(rolled.len(), 1, "only the base extrude ran: {rolled:?}");
-    assert_eq!(
-        rolled[0],
-        CutCall::Extrude {
-            curves: 4,
-            direction: p3(0.0, 0.0, 1.0),
-            distance: 5.0,
-        }
+    assert!(
+        matches!(
+            &rolled[0],
+            CutCall::Extrude { curves: 4, direction, distance, .. }
+                if *direction == p3(0.0, 0.0, 1.0) && *distance == 5.0
+        ),
+        "{rolled:?}"
     );
     // ROLLFORWARD rebuilds the full chain and clears the marker.
     execute(
@@ -162,6 +164,7 @@ fn rollback_handles_two_bodies_and_refuses_a_marker_before_a_base() {
             .collect(),
         value: Some(if order.is_multiple_of(2) { 5.0 } else { 2.0 }),
         suppressed: false,
+        symmetric: false,
     };
     session.feature_history = vec![
         row(0, cad_db::FeatureOperation::Extrude, TARGET_BODY),

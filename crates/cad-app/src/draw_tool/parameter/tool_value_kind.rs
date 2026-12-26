@@ -413,4 +413,8 @@ pub enum ToolParameter {
     DynLockAngle,
     /// Drop every dynamic-input lock (`flag: true`). See [`Self::DynLockX`].
     DynLockClear,
+    /// EXTRUDE/EXTRUDECUT's mid-plane flag: `0` one side (default), `1` both
+    /// sides about the profile plane. Symmetric ignores the distance sign: the
+    /// total length is the distance magnitude and each side gets half.
+    ExtrudeSymmetric,
 }

@@ -218,6 +218,11 @@ pub(crate) const FORMAT_MINOR_MATE_SYMMETRIC: u32 = 83;
 /// non-empty, so rows without details keep minor 80 and a document without
 /// revisions keeps its lower minor.
 pub(crate) const FORMAT_MINOR_REVISION_DETAILS: u32 = 84;
+/// An applied feature-history row carries `symmetric: true` (minor 85): the
+/// EXTRUDE/EXTRUDECUT mid-plane option. Written only when true, so one-sided
+/// rows keep minor 38 and a document without applied features keeps its lower
+/// minor.
+pub(crate) const FORMAT_MINOR_EXTRUDE_SYMMETRIC: u32 = 85;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -259,6 +264,7 @@ const _: () = assert!(FORMAT_MINOR_DRAWING_REVISIONS + 1 == FORMAT_MINOR_CONSTRU
 const _: () = assert!(FORMAT_MINOR_CONSTRUCTION + 1 == FORMAT_MINOR_CONFIG_DESCRIPTIONS);
 const _: () = assert!(FORMAT_MINOR_CONFIG_DESCRIPTIONS + 1 == FORMAT_MINOR_MATE_SYMMETRIC);
 const _: () = assert!(FORMAT_MINOR_MATE_SYMMETRIC + 1 == FORMAT_MINOR_REVISION_DETAILS);
+const _: () = assert!(FORMAT_MINOR_REVISION_DETAILS + 1 == FORMAT_MINOR_EXTRUDE_SYMMETRIC);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -304,6 +310,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A feature-history row with `symmetric: true` is the newest tier (85): a
+    // minor-84 reader refuses the unknown row key instead of silently
+    // replaying the feature as one-sided. One-sided rows keep minor 38.
+    if snapshot.has_feature_extrude_symmetric() {
+        return FORMAT_MINOR_EXTRUDE_SYMMETRIC;
+    }
     // A revision row with a date or approver is the newest tier (84): a
     // minor-83 reader refuses the unknown `date`/`approved` row keys instead of
     // silently dropping them. Rows without details keep minor 80.

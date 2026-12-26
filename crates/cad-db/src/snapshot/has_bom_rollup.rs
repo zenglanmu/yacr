@@ -45,6 +45,19 @@ impl DocumentSnapshot {
             .is_some_and(|rows| !rows.is_empty())
     }
 
+    /// Whether any applied feature-history row marks a mid-plane extrusion or
+    /// cut (`symmetric: true`, minor 85). The writer omits the key unless true,
+    /// so a present `true` is the only evidence of the tier.
+    pub fn has_feature_extrude_symmetric(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureHistory)
+            .is_some_and(|rows| {
+                rows.iter().any(|row| {
+                    row.get("symmetric").and_then(serde_json::Value::as_bool) == Some(true)
+                })
+            })
+    }
+
     /// Whether this document carries construction guides (`tables/guides.json`,
     /// minor 26).
     pub fn has_guides(&self) -> bool {

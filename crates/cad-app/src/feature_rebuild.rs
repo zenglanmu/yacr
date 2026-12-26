@@ -12,7 +12,7 @@
 //! extrude/unknown row by name, and refuses a shell whose current body is no
 //! longer an axis-aligned box.
 
-use crate::app_extrude::{validate_extrude_distance, ExtrudeProfile};
+use crate::app_extrude::{translate_curves_z, validate_extrude_distance, ExtrudeProfile};
 use crate::*;
 use cad_domain::{BrepCurve, BrepData, EntityId, Point3, SelectionRef, TaskStamp};
 use cad_kernel_adapter::{
@@ -73,20 +73,38 @@ fn extrude_brep(
     stamp: &TaskStamp,
     profile: &ExtrudeProfile,
     distance: f64,
+    symmetric: bool,
 ) -> CadResult<BrepData> {
-    let direction = Point3 {
-        x: 0.0,
-        y: 0.0,
-        z: if distance > 0.0 { 1.0 } else { -1.0 },
+    let (curves, direction, magnitude) = if symmetric {
+        let total = distance.abs();
+        (
+            translate_curves_z(&profile.curves, -total * 0.5)?,
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            total,
+        )
+    } else {
+        (
+            profile.curves.clone(),
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: if distance > 0.0 { 1.0 } else { -1.0 },
+            },
+            distance.abs(),
+        )
     };
     let result = execute_solid(
         modeler,
         &SolidRequest {
             stamp: stamp.clone(),
             operation: SolidOperation::ExtrudeProfile {
-                profile: &profile.curves,
+                profile: &curves,
                 direction,
-                distance: distance.abs(),
+                distance: magnitude,
             },
         },
         &|| false,
@@ -113,6 +131,7 @@ fn cut_brep(
     body: &BrepData,
     profile: &ExtrudeProfile,
     requested: Option<f64>,
+    symmetric: bool,
 ) -> CadResult<(BrepData, f64)> {
     let (min_z, max_z) = brep_z_bounds(body).ok_or_else(|| {
         invalid(
@@ -128,13 +147,20 @@ fn cut_brep(
     })?;
     let center = (min_z + max_z) * 0.5;
     let up = z <= center;
-    let reach = if up {
-        (max_z - z).abs()
-    } else {
-        (z - min_z).abs()
-    };
     let margin = ((max_z - min_z).abs() * 0.25).max(1.0);
-    let distance = requested.unwrap_or(reach + margin);
+    let distance = if symmetric {
+        requested.unwrap_or_else(|| {
+            let reach = (max_z - z).abs().max((z - min_z).abs());
+            2.0 * (reach + margin)
+        })
+    } else {
+        let reach = if up {
+            (max_z - z).abs()
+        } else {
+            (z - min_z).abs()
+        };
+        requested.unwrap_or(reach + margin)
+    };
     if !(distance.is_finite() && distance > 0.0) {
         return Err(invalid(
             "feature.rebuild_cut",
@@ -145,7 +171,14 @@ fn cut_brep(
         modeler,
         stamp,
         profile,
-        if up { distance } else { -distance },
+        if symmetric {
+            distance
+        } else if up {
+            distance
+        } else {
+            -distance
+        },
+        symmetric,
     )?;
     let result = execute_solid(
         modeler,
@@ -227,6 +260,11 @@ impl Application {
             })?,
         };
         let base_value = validate_extrude_distance(base_value)?;
+        let base_value = if base_row.symmetric {
+            base_value.abs()
+        } else {
+            base_value
+        };
         let modeler = self.solid_modeler.clone().ok_or_else(|| {
             CadError::Unsupported(crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into())
         })?;
@@ -237,7 +275,13 @@ impl Application {
         }
         let stamp = TaskStamp::new(document, generation);
         let profile = self.profile_from_refs(document, &refs_for(document, &base_row.inputs))?;
-        let mut brep = extrude_brep(modeler.as_ref(), &stamp, &profile, base_value)?;
+        let mut brep = extrude_brep(
+            modeler.as_ref(),
+            &stamp,
+            &profile,
+            base_value,
+            base_row.symmetric,
+        )?;
         let mut values = vec![(base_row.order, Some(base_value))];
         for row in rows.iter().skip(base + 1) {
             let edited = edit
@@ -253,7 +297,7 @@ impl Application {
                 cad_db::FeatureOperation::BooleanSubtract => {
                     let profile = self.profile_from_refs(document, &refs_for(document, &row.inputs))?;
                     let (next, distance) =
-                        cut_brep(modeler.as_ref(), &stamp, &brep, &profile, edited)?;
+                        cut_brep(modeler.as_ref(), &stamp, &brep, &profile, edited, row.symmetric)?;
                     brep = next;
                     values.push((row.order, Some(distance)));
                 }

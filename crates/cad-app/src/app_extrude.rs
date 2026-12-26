@@ -51,8 +51,10 @@ use cad_kernel_adapter::{
 mod body_display_bounds;
 mod edge;
 mod extrude_cut_selected;
+mod midplane;
 pub(crate) use body_display_bounds::{body_display_bounds, profile_plane_z};
 pub(crate) use edge::Edge;
 pub(crate) use extrude_cut_selected::{
     close_chain, geometry_name, invalid, validate_extrude_distance, ExtrudeProfile,
 };
+pub(crate) use midplane::{extrude_symmetric, symmetric_extrusion, translate_curves_z};

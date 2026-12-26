@@ -30,6 +30,7 @@ impl Application {
                 .number()
                 .unwrap_or(0.0),
         )?;
+        let symmetric = extrude_symmetric(session)?;
         let profile = self.profile_from_refs(command.document, refs)?;
 
         let Some(modeler) = self.solid_modeler.clone() else {
@@ -44,7 +45,7 @@ impl Application {
                     .into(),
             ));
         }
-        let direction = if distance > 0.0 {
+        let one_sided_direction = if distance > 0.0 {
             Point3 {
                 x: 0.0,
                 y: 0.0,
@@ -57,12 +58,14 @@ impl Application {
                 z: -1.0,
             }
         };
+        let (curves, direction, extrusion_distance) =
+            symmetric_extrusion(&profile.curves, one_sided_direction, distance, symmetric)?;
         let request = SolidRequest {
             stamp: TaskStamp::new(command.document, session.generation),
             operation: SolidOperation::ExtrudeProfile {
-                profile: &profile.curves,
+                profile: &curves,
                 direction,
-                distance: distance.abs(),
+                distance: extrusion_distance,
             },
         };
         let result = execute_solid(modeler.as_ref(), &request, &|| false)?;
@@ -101,22 +104,43 @@ impl Application {
         if let Some(object) = outcome.objects.first() {
             let inputs: Vec<cad_domain::EntityId> =
                 refs.iter().map(|reference| reference.entity).collect();
-            crate::feature_history::record(
-                &mut session.feature_history,
-                cad_db::FeatureOperation::Extrude,
-                cad_domain::EntityId(object.0),
-                inputs,
-                Some(distance),
-            );
+            if symmetric {
+                crate::feature_history::record_symmetric(
+                    &mut session.feature_history,
+                    cad_db::FeatureOperation::Extrude,
+                    cad_domain::EntityId(object.0),
+                    inputs,
+                    Some(distance.abs()),
+                    true,
+                );
+            } else {
+                crate::feature_history::record(
+                    &mut session.feature_history,
+                    cad_db::FeatureOperation::Extrude,
+                    cad_domain::EntityId(object.0),
+                    inputs,
+                    Some(distance),
+                );
+            }
         }
-        outcome.diagnostics.push(Diagnostic {
-            object: outcome.objects.first().copied(),
-            code: "extrude.applied".into(),
-            message: format!(
+        let message = if symmetric {
+            format!(
+                "EXTRUDE: extruded the selected {} profile by {} symmetrically about the \
+                 profile plane along the work plane normal",
+                profile.description,
+                distance.abs()
+            )
+        } else {
+            format!(
                 "EXTRUDE: extruded the selected {} profile by {distance} along the work plane \
                  normal",
                 profile.description
-            ),
+            )
+        };
+        outcome.diagnostics.push(Diagnostic {
+            object: outcome.objects.first().copied(),
+            code: "extrude.applied".into(),
+            message,
         });
         Ok(outcome)
     }

@@ -159,3 +159,44 @@ fn set_tool_parameter_lifecycle_and_validation_for_a_general_parameter() {
         ToolValue::Number(0.0)
     );
 }
+
+#[test]
+fn extrude_symmetric_is_a_work_only_extrude_and_cut_parameter() {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    controller
+        .session
+        .set_tool_parameter(ToolParameter::ExtrudeSymmetric, ToolValue::Number(1.0))
+        .unwrap();
+    assert_eq!(
+        controller
+            .session
+            .tool_parameter(ToolParameter::ExtrudeSymmetric),
+        ToolValue::Number(1.0)
+    );
+    for bad in [-1.0, 0.5, 2.0, f64::NAN] {
+        let error = controller
+            .session
+            .set_tool_parameter(ToolParameter::ExtrudeSymmetric, ToolValue::Number(bad))
+            .unwrap_err();
+        assert!(matches!(error, CadError::InvalidInput(_)), "flag={bad}");
+        assert_eq!(
+            controller
+                .session
+                .tool_parameter(ToolParameter::ExtrudeSymmetric),
+            ToolValue::Number(1.0),
+            "a refused flag must not mutate the parameter"
+        );
+    }
+    controller.set_mode(AppMode::Viewer).unwrap();
+    let error = controller
+        .session
+        .set_tool_parameter(ToolParameter::ExtrudeSymmetric, ToolValue::Number(0.0))
+        .unwrap_err();
+    assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
+    assert_eq!(
+        controller
+            .session
+            .tool_parameter(ToolParameter::ExtrudeSymmetric),
+        ToolValue::Number(1.0)
+    );
+}

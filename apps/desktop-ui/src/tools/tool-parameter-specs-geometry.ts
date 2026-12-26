@@ -287,6 +287,19 @@ export const TOOL_PARAMETER_SPECS_GEOMETRY: ToolParameterSpecMap = Object.freeze
     labelKey: 'status.tool_parameter.extrude_distance',
     hintKey: 'status.tool_parameter.extrude_distance.hint',
   },
+  // EXTRUDE/EXTRUDECUT's mid-plane flag: a closed two-code set (`0` one side,
+  // `1` both sides), read by name. The host ignores the distance sign when the
+  // flag is `1` and uses its magnitude as the total length.
+  extrudeSymmetric: {
+    kind: 'number', statusKey: 'extrudeSymmetric', step: 1,
+    ...closedSet(0, 1),
+    choiceLabelKeys: Object.freeze({
+      0: 'status.tool_parameter.extrude_symmetric.one_side',
+      1: 'status.tool_parameter.extrude_symmetric.both_sides',
+    }),
+    labelKey: 'status.tool_parameter.extrude_symmetric',
+    hintKey: 'status.tool_parameter.extrude_symmetric.hint',
+  },
   // STRETCH's crossing-window capture mode: a **closed set of three codes** —
   // `0` rectangle (two opposite corners, AutoCAD's default), `1` polygon
   // (successive boundary clicks, closed by a click on the first vertex or Enter),

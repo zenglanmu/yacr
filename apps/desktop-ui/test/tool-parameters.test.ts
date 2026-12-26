@@ -198,6 +198,38 @@ test('EXTRUDE projects its signed distance, including negative values', () => {
   assert.deepEqual(view(extrude(2e6)), []);
 });
 
+test('EXTRUDE projects its mid-plane flag as a named closed set', () => {
+  assert.deepEqual(TOOL_PARAMETERS['draw.extrude'], {
+    command: 'EXTRUDE',
+    keys: ['extrudeDistance', 'extrudeSymmetric'],
+  });
+  const extrude = symmetric => ({
+    tool: {
+      key: 'draw.extrude', points: 0, ready: true,
+      params: { extrudeDistance: 10, extrudeSymmetric: symmetric },
+    },
+  });
+  const rows = view(extrude(1));
+  assert.deepEqual(rows.map(entry => entry.key), ['extrudeDistance', 'extrudeSymmetric']);
+  const row = rows[1];
+  assert.equal(row.kind, 'number');
+  assert.equal(row.value, 1);
+  assert.equal(row.choiceLayout, 'segments');
+  assert.deepEqual(
+    row.choices.map(choice => [choice.value, choice.labelKey, choice.selected]),
+    [
+      [0, 'status.tool_parameter.extrude_symmetric.one_side', false],
+      [1, 'status.tool_parameter.extrude_symmetric.both_sides', true],
+    ],
+  );
+  // `0` is the documented one-sided default; a code outside the closed set
+  // projects nothing rather than inventing a mode.
+  assert.equal(view(extrude(0))[1].value, 0);
+  assert.deepEqual(view(extrude(2)).map(entry => entry.key), ['extrudeDistance']);
+  assert.deepEqual(view(extrude(-1)).map(entry => entry.key), ['extrudeDistance']);
+  assert.deepEqual(view(extrude(0.5)).map(entry => entry.key), ['extrudeDistance']);
+});
+
 test('the parameter group renders only for an active tool with a projected value', () => {
   const v = first(polygon(8));
   assert.deepEqual(v, {
@@ -320,6 +352,7 @@ test('the per-tool map and the spec table stay consistent', () => {
     'chamferDistanceB', 'circleRadius', 'circleSides', 'datumAxisAxis', 'datumAxisOffset', 'datumPlaneAxis',
     'datumPlaneOffset', 'dimRotation', 'divideAlignBlock', 'divideSegments',
     'divideUseBlock', 'draftCheckAxis', 'draftCheckMinAngle', 'explodeDistance', 'extrudeDistance',
+    'extrudeSymmetric',
     'filletRadius', 'hatchAngle',
     'hatchDouble', 'hatchGradientAngle', 'hatchGradientColorA', 'hatchGradientColorB',
     'hatchGradientKind', 'hatchPattern', 'hatchPatternType', 'hatchSpacing', 'hatchStyle',

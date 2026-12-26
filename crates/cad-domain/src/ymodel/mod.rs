@@ -402,7 +402,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// reader refuses the unknown row keys (and the read gate refuses a lower-minor
 /// archive that carries them) instead of silently dropping the revision date
 /// or approver.
-pub const FORMAT_MINOR: u32 = 84;
+///
+/// `85` adds the additive `symmetric` boolean to an applied feature-history row
+/// (`tables/feature-history.json`). The tier is raised only when a row carries
+/// `symmetric: true` (a mid-plane EXTRUDE/EXTRUDECUT); one-sided rows keep
+/// their lower minor and the writer omits the key. A pre-85 reader refuses the
+/// unknown row key (and the read gate refuses a lower-minor archive that
+/// carries it) instead of silently replaying the feature as one-sided.
+pub const FORMAT_MINOR: u32 = 85;
 
 /// Stable failure markers.
 ///

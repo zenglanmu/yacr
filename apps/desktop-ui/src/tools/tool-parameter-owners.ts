@@ -53,8 +53,8 @@ export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
   'draw.offset': { command: 'OFFSET', keys: ['offsetDistance'] },
   // PRESSPULL owns the signed face-move distance.
   'draw.presspull': { command: 'PRESSPULL', keys: ['pressPullDistance'] },
-  // EXTRUDE owns the signed profile-extrusion distance.
-  'draw.extrude': { command: 'EXTRUDE', keys: ['extrudeDistance'] },
+  // EXTRUDE owns the signed profile-extrusion distance and the mid-plane flag.
+  'draw.extrude': { command: 'EXTRUDE', keys: ['extrudeDistance', 'extrudeSymmetric'] },
   'draw.polygon': { command: 'POLYGON', keys: ['polygonSides'] },
   // PLINE reads the one `polylineWidth` value when it builds the polyline, so it
   // owns the row. RECTANG does **not** consume the parameter in the host (its

@@ -31,6 +31,7 @@ mod feature_suppress;
 mod dimconstraint_angular_refuses_a_reflex_or_missin;
 mod exact_target;
 mod line_a;
+mod midplane;
 mod rebuild_chain;
 mod rollback;
 pub(crate) use dimconstraint_angular_refuses_a_reflex_or_missin::{

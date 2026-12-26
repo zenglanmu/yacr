@@ -210,9 +210,10 @@ pub(crate) fn text_rotation_and_mtext_attachment_are_appended_after_the_gradient
     // 70 once the five transient dynamic-input lock keys (`dynLockX`,
     // `dynLockY`, `dynLockDistance`, `dynLockAngle`, `dynLockClear`) were
     // appended last: they ride this one channel and are intercepted by the
-    // session before the retained parameter store.
-    assert_eq!(ToolParameter::COUNT, 70);
-    assert_eq!(ToolParameter::ALL.len(), 70);
+    // session before the retained parameter store. 71 once EXTRUDE/EXTRUDECUT's
+    // `extrudeSymmetric` mid-plane flag was appended after them.
+    assert_eq!(ToolParameter::COUNT, 71);
+    assert_eq!(ToolParameter::ALL.len(), 71);
     assert_eq!(
         ToolParameter::TextRotation.default_value(),
         ToolValue::Number(TEXT_DEFAULT_ROTATION_DEGREES)

@@ -308,6 +308,10 @@ pub(in crate::session) fn cad_tool(
                     ToolParameter::ExtrudeDistance,
                     preview.kind == DrawToolKind::Extrude,
                 ),
+                extrude_symmetric: number(
+                    ToolParameter::ExtrudeSymmetric,
+                    preview.kind == DrawToolKind::Extrude,
+                ),
             },
         }),
         ToolSnapshot::Measuring(preview) => Some(CadTool {
@@ -374,6 +378,7 @@ pub(in crate::session) fn cad_tool(
                 offset_distance: None,
                 press_pull_distance: None,
                 extrude_distance: None,
+                extrude_symmetric: None,
             },
         }),
         ToolSnapshot::Idle | ToolSnapshot::Selecting | ToolSnapshot::Panning => None,

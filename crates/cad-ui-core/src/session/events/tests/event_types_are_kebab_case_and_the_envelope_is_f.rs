@@ -121,6 +121,7 @@ pub(crate) fn cad_tool(key: &str, points: usize) -> super::super::super::status:
             offset_distance: None,
             press_pull_distance: None,
             extrude_distance: None,
+            extrude_symmetric: None,
         },
     }
 }

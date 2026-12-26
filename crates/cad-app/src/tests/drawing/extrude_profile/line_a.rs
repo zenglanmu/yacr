@@ -344,6 +344,7 @@ pub(crate) enum CutCall {
         curves: usize,
         direction: Point3,
         distance: f64,
+        profile: Vec<cad_domain::BrepCurve>,
     },
     Subtract,
 }
@@ -390,6 +391,7 @@ impl SolidModeler for FakeCutModeler {
                 curves: profile.len(),
                 direction,
                 distance,
+                profile: profile.to_vec(),
             },
             SolidOperation::Boolean { op, .. } => {
                 assert_eq!(op, BooleanOp::Subtract, "EXTRUDECUT must subtract");

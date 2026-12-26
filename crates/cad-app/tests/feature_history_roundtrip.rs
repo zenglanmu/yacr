@@ -99,6 +99,7 @@ fn history(target: u128) -> FeatureHistoryRow {
         inputs: vec![EntityId(1)],
         value: Some(5.0),
         suppressed: false,
+        symmetric: false,
     }
 }
 
@@ -171,6 +172,47 @@ fn a_feature_whose_target_is_gone_is_not_saved_and_not_installed() {
         .install_snapshot(&stale, PersistenceState::untitled(), Some("part".into()))
         .expect("install");
     assert!(reopened.session.feature_history.is_empty());
+}
+
+#[test]
+fn a_symmetric_flag_saves_and_reloads_and_one_sided_rows_omit_it() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database(false));
+    let mut row = history(2);
+    row.symmetric = true;
+    controller.session.feature_history = vec![row];
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert_eq!(rows[0]["symmetric"], serde_json::json!(true));
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("symmetric".into()),
+        )
+        .expect("install");
+    assert!(reopened.session.feature_history[0].symmetric);
+    assert_eq!(reopened.session.feature_history[0].value, Some(5.0));
+
+    controller.session.feature_history = vec![history(2)];
+    let plain = controller.snapshot_document().expect("snapshot");
+    let rows = plain
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert!(rows[0].get("symmetric").is_none());
 }
 
 #[test]

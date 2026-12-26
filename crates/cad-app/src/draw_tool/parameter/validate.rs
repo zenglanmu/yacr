@@ -201,6 +201,15 @@ impl ToolParameter {
                     cad_kernel_adapter::MAX_EXTRUDE_DISTANCE
                 )))
             }
+            // EXTRUDE/EXTRUDECUT's mid-plane flag: 0 one side (default), 1 both
+            // sides. Any other value (a fraction, a negative, a non-finite
+            // number or non-numeric kind) is refused by name, never folded.
+            (Self::ExtrudeSymmetric, ToolValue::Number(number)) => closed_choice(
+                self,
+                number,
+                &[0.0, 1.0],
+                "0 (one side) or 1 (both sides)",
+            ),
             // REVOLVE angle: degrees, strictly positive and at most one turn.
             (Self::RevolveAngle, ToolValue::Number(number))
                 if number.is_finite() && number > 0.0 && number <= 360.0 =>

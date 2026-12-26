@@ -65,6 +65,7 @@ pub(crate) fn extrudecut_extrudes_the_profile_through_the_target_and_subtracts_i
         curves,
         direction,
         distance,
+        ..
     } = calls[0]
     else {
         panic!("the first call must be the extrusion");

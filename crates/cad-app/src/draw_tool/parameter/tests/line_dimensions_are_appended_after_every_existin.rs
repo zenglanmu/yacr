@@ -107,4 +107,40 @@ pub(crate) fn line_dimensions_are_appended_after_every_existing_member() {
             ToolParameter::CircleSides.key(),
         );
     }
+    // EXTRUDE/EXTRUDECUT's mid-plane flag: appended last, `0` one side or `1`
+    // both sides. Fractions, negatives, out-of-set codes and non-numbers are
+    // refused by name, never folded.
+    assert_eq!(ToolParameter::ExtrudeSymmetric.key(), "extrudeSymmetric");
+    assert_eq!(
+        ToolParameter::from_key("extrudeSymmetric"),
+        Some(ToolParameter::ExtrudeSymmetric)
+    );
+    assert_eq!(ToolParameter::ExtrudeSymmetric.index(), 70);
+    assert_eq!(
+        ToolParameter::ExtrudeSymmetric.kind(),
+        ToolValueKind::Number
+    );
+    assert_eq!(
+        ToolParameter::ExtrudeSymmetric.default_value(),
+        ToolValue::Number(0.0)
+    );
+    for accepted in [0.0, 1.0] {
+        ToolParameter::ExtrudeSymmetric
+            .validate(ToolValue::Number(accepted))
+            .unwrap_or_else(|error| panic!("extrudeSymmetric={accepted} refused: {error}"));
+    }
+    for refused in [-1.0, 0.5, 2.0, f64::NAN, f64::INFINITY] {
+        assert_refusal_names_parameter(
+            ToolParameter::ExtrudeSymmetric
+                .validate(ToolValue::Number(refused))
+                .unwrap_err(),
+            "extrudeSymmetric",
+        );
+    }
+    assert_refusal_names_parameter(
+        ToolParameter::ExtrudeSymmetric
+            .validate(ToolValue::Flag(true))
+            .unwrap_err(),
+        "extrudeSymmetric",
+    );
 }

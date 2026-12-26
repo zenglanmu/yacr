@@ -3,7 +3,7 @@ use super::*;
 
 impl ToolParameter {
     /// Every member, in a fixed order (the key round-trip uses it).
-    pub const ALL: [ToolParameter; 70] = [
+    pub const ALL: [ToolParameter; 71] = [
         ToolParameter::PolygonSides,
         ToolParameter::FilletRadius,
         ToolParameter::ChamferDistanceA,
@@ -98,10 +98,13 @@ impl ToolParameter {
         ToolParameter::DynLockDistance,
         ToolParameter::DynLockAngle,
         ToolParameter::DynLockClear,
+        // EXTRUDE/EXTRUDECUT's mid-plane flag is appended after every
+        // pre-existing member for the same index-stability reason.
+        ToolParameter::ExtrudeSymmetric,
     ];
 
     /// Number of members (the store's fixed width).
-    pub const COUNT: usize = 70;
+    pub const COUNT: usize = 71;
 
     /// The dense index of this member in [`Self::ALL`] (the store's slot).
     pub fn index(self) -> usize {
@@ -178,6 +181,7 @@ impl ToolParameter {
             Self::DynLockDistance => 67,
             Self::DynLockAngle => 68,
             Self::DynLockClear => 69,
+            Self::ExtrudeSymmetric => 70,
         }
     }
 
@@ -258,6 +262,7 @@ impl ToolParameter {
             Self::DynLockDistance => "dynLockDistance",
             Self::DynLockAngle => "dynLockAngle",
             Self::DynLockClear => "dynLockClear",
+            Self::ExtrudeSymmetric => "extrudeSymmetric",
         }
     }
 
@@ -432,6 +437,9 @@ impl ToolParameter {
                 ToolValue::Number(0.0)
             }
             Self::DynLockClear => ToolValue::Flag(false),
+            // Zero is the documented one-sided default: the signed distance
+            // keeps its usual direction and magnitude.
+            Self::ExtrudeSymmetric => ToolValue::Number(0.0),
         }
     }
 

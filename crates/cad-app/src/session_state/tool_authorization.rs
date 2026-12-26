@@ -43,6 +43,12 @@ pub(crate) fn authorizing_commands(parameter: ToolParameter) -> &'static [Comman
         }
         // EXTRUDE's signed distance is read by the profile-extrusion command.
         ToolParameter::ExtrudeDistance => &[CommandId::Extended(crate::ExtendedCommandId::Extrude)],
+        // The mid-plane flag is read by both the profile extrusion and the
+        // through-all profile cut; both are Work-only commands.
+        ToolParameter::ExtrudeSymmetric => &[
+            CommandId::Extended(crate::ExtendedCommandId::Extrude),
+            CommandId::Extended(crate::ExtendedCommandId::ExtrudeCut),
+        ],
         ToolParameter::RevolveAngle | ToolParameter::RevolveAxis => {
             &[CommandId::Extended(crate::ExtendedCommandId::Revolve)]
         }

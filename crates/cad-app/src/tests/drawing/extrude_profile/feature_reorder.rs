@@ -22,6 +22,7 @@ fn row(
             .collect(),
         value: Some(value),
         suppressed: false,
+        symmetric: false,
     }
 }
 

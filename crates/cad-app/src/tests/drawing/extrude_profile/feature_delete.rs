@@ -17,6 +17,7 @@ fn row(order: u32, operation: cad_db::FeatureOperation, value: f64) -> crate::Fe
             .collect(),
         value: Some(value),
         suppressed: false,
+        symmetric: false,
     }
 }
 
@@ -76,13 +77,13 @@ fn deleting_a_cut_row_rebuilds_the_remaining_chain_and_undo_restores_the_body() 
     assert_eq!(session.feature_history[0].order, 0);
     let calls = calls.lock().unwrap().clone();
     assert_eq!(calls.len(), 1, "only the base extrude reran: {calls:?}");
-    assert_eq!(
-        calls[0],
-        CutCall::Extrude {
-            curves: 4,
-            direction: p3(0.0, 0.0, 1.0),
-            distance: 5.0,
-        }
+    assert!(
+        matches!(
+            &calls[0],
+            CutCall::Extrude { curves: 4, direction, distance, .. }
+                if *direction == p3(0.0, 0.0, 1.0) && *distance == 5.0
+        ),
+        "{calls:?}"
     );
     assert!(matches!(
         body_geometry(&app, body),
@@ -195,6 +196,7 @@ fn deleting_missing_orders_stale_targets_or_without_a_modeler_writes_nothing() {
         inputs: Vec::new(),
         value: Some(1.0),
         suppressed: false,
+        symmetric: false,
     });
     let stale = execute(
         &mut app,

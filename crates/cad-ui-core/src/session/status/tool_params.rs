@@ -178,4 +178,7 @@ pub struct CadToolParams {
     /// EXTRUDE's signed distance in world units, projected only while an EXTRUDE
     /// capture is active; `0` is unset (`null` otherwise).
     pub extrude_distance: Option<f64>,
+    /// EXTRUDE/EXTRUDECUT's mid-plane flag (`0` one side, `1` both sides),
+    /// projected only while an EXTRUDE capture is active; `null` otherwise.
+    pub extrude_symmetric: Option<f64>,
 }

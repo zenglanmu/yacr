@@ -37,6 +37,11 @@ pub struct FeatureHistoryRow {
     /// with their target body made fully transparent; downstream rows on the
     /// same target are filtered from the tree (and the body is hidden).
     pub suppressed: bool,
+    /// Whether this feature was built symmetrically about its profile plane
+    /// (EXTRUDE/EXTRUDECUT `extrudeSymmetric = 1`). The writer emits the
+    /// additive `symmetric: true` key only for a symmetric row (minor 85);
+    /// absent means the one-sided form every earlier archive carried.
+    pub symmetric: bool,
 }
 
 /// Append one applied feature, assigning the next order after the current rows.
@@ -46,6 +51,21 @@ pub(crate) fn record(
     target: EntityId,
     inputs: Vec<EntityId>,
     value: Option<f64>,
+) {
+    record_symmetric(rows, operation, target, inputs, value, false);
+}
+
+/// Append one applied feature with an explicit mid-plane flag.
+///
+/// Extra extrinsic features (REVOLVE/SWEEP/SHELL/LOFT) keep using [`record`],
+/// which passes `false`; only EXTRUDE/EXTRUDECUT pass their session flag here.
+pub(crate) fn record_symmetric(
+    rows: &mut Vec<FeatureHistoryRow>,
+    operation: FeatureOperation,
+    target: EntityId,
+    inputs: Vec<EntityId>,
+    value: Option<f64>,
+    symmetric: bool,
 ) {
     let order = rows
         .iter()
@@ -65,6 +85,7 @@ pub(crate) fn record(
         inputs,
         value,
         suppressed: false,
+        symmetric,
     });
 }
 
@@ -130,6 +151,7 @@ pub(crate) fn live_rows(
                 .collect(),
             value: row.value,
             suppressed: row.suppressed,
+            symmetric: row.symmetric,
         });
     }
     live.sort_by_key(|row| row.order);
@@ -153,6 +175,7 @@ pub(crate) fn to_json(rows: &[FeatureHistoryRow], drawing: &DrawingDatabase) -> 
                 .collect(),
             value: row.value,
             suppressed: row.suppressed,
+            symmetric: row.symmetric,
         })
         .collect();
     ordered.sort_by_key(|row| row.order);
@@ -172,6 +195,9 @@ pub(crate) fn to_json(rows: &[FeatureHistoryRow], drawing: &DrawingDatabase) -> 
             }
             if row.suppressed {
                 object.insert("suppressed".into(), serde_json::Value::Bool(true));
+            }
+            if row.symmetric {
+                object.insert("symmetric".into(), serde_json::Value::Bool(true));
             }
             Value::Object(object)
         })
@@ -195,7 +221,7 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
         for key in object.keys() {
             if !matches!(
                 key.as_str(),
-                "order" | "operation" | "target" | "inputs" | "value" | "suppressed"
+                "order" | "operation" | "target" | "inputs" | "value" | "suppressed" | "symmetric"
             ) {
                 return Err(format!(
                     "feature_history.row: row {index} has unknown key {key:?}"
@@ -270,6 +296,15 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             }
             None => false,
         };
+        let symmetric = match object.get("symmetric") {
+            Some(serde_json::Value::Bool(value)) => *value,
+            Some(_) => {
+                return Err(format!(
+                    "feature_history.symmetric: row {index} is not a boolean"
+                ))
+            }
+            None => false,
+        };
         decoded.push(FeatureHistoryRow {
             order,
             operation,
@@ -277,6 +312,7 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             inputs,
             value,
             suppressed,
+            symmetric,
         });
     }
     decoded.sort_by_key(|row| row.order);
@@ -409,6 +445,7 @@ mod tests {
             inputs: Vec::new(),
             value: Some(18.0),
             suppressed: false,
+            symmetric: false,
         }];
         reconcile_extrude_values(&mut rows, &drawing);
         assert_eq!(rows[0].value, Some(5.0));
