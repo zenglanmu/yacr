@@ -1,13 +1,12 @@
-//! Tangent mate placement delta for a cylindrical B-rep face and a planar
-//! B-rep face, a spherical B-rep face and a planar B-rep face (both in either
-//! selection order), two cylindrical B-rep faces, two spherical B-rep faces, or
-//! a spherical B-rep face and a cylindrical B-rep face (either selection
-//! order). Two cylinders and two spheres use external tangency when the row is
-//! not flipped and internal tangency when it is flipped. A sphere and a
-//! cylinder are always externally tangent (sphere-centre-to-axis distance
-//! `r_sphere + r_cylinder`) and have no other side, so a flipped row returns
-//! `None`. A conical face's axis carries no radius and is refused (`None`),
-//! like every other unsupported reference pair.
+//! Tangent mate placement delta for a cylindrical, conical or spherical B-rep
+//! face and a planar B-rep face (in either selection order), two cylindrical
+//! faces, two spherical faces, or a spherical and a cylindrical face (either
+//! order). Two cylinders and two spheres use external tangency when not flipped
+//! and internal tangency when flipped; a sphere and a cylinder are always
+//! externally tangent (`r_sphere + r_cylinder`) with no other side, so a flipped
+//! row returns `None`. A conical face is tangent to a plane along a ruling
+//! through its apex (`mate_tangent_cone.rs`); cone/cone, cone/cylinder,
+//! cone/sphere and cone/edge remain refused, like other unsupported pairs.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -78,17 +77,17 @@ fn side_target(target: f64, flipped: bool) -> f64 {
     }
 }
 
-/// Whether a tangent reference pair is a plane and a cylinder or a sphere (in
-/// either order): the pairs whose `flipped` spelling selects the other side of
-/// the plane. The steady-state solver keeps the current side for these pairs
-/// (the flip command performs the one-shot move to the opposite side), because
-/// the opposite-current rule has no fixed point on its own. Two cylinders and
-/// two spheres are **not** one-shot pairs: their external/internal choice is a
-/// steady pure function of `mate.flipped`, so the steady-state solver passes
-/// the stored flag through (and two sphere centres are deliberate here, not an
-/// accidental plane/sphere match). A sphere centre and a cylinder axis are
-/// not one-shot pairs either: their only solution is external (the current
-/// radial side) and a flipped row returns `None`.
+/// Whether a tangent reference pair is a plane and an axis (cylinder or cone)
+/// or a sphere centre (in either order): the pairs whose `flipped` spelling
+/// selects the other side of the plane. The steady-state solver keeps the
+/// current side (the flip command performs the one-shot move), because the
+/// opposite-current rule has no fixed point on its own; a plane/cone pair also
+/// picks its tangent family from the current `dot(normal, axis)` sign. Two
+/// cylinders and two spheres are **not** one-shot pairs: their external/
+/// internal choice is a steady pure function of `mate.flipped` (and two sphere
+/// centres are deliberate here, not an accidental plane/sphere match). A
+/// sphere centre and a cylinder axis are not one-shot either: only the current
+/// radial side exists and a flipped row returns `None`.
 pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool {
     matches!(
         (first, second),
@@ -100,11 +99,15 @@ pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool
 }
 
 /// Whether a resolved tangent reference pair is accepted by `MATE TANGENT`:
-/// two cylinder axes, a cylinder axis and a plane, a sphere centre and a
-/// plane, another sphere centre or a cylinder axis, in either selection order.
-/// A conical axis with no radius, two planes, edges and whole bodies are
+/// two cylinder axes, a cylinder axis and a plane, a conical axis with a known
+/// half angle and apex and a plane, a sphere centre and a plane, another sphere
+/// centre or a cylinder axis, in either order. An unknown/degenerate cone half
+/// angle, a cone against a non-plane, two planes, edges and whole bodies are
 /// refused.
 pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<MateRef>) -> bool {
+    if super::mate_tangent_cone::tangent_pair_supported_cone(first, second) {
+        return true;
+    }
     matches!(
         (first, second),
         (
@@ -193,13 +196,15 @@ fn sphere_axis_geometry(
 }
 
 /// The placement delta for a `Tangent` mate. It accepts one planar face and one
-/// cylindrical face, one planar face and one spherical face, one spherical face
-/// and one cylindrical face (all three in either order), or two cylindrical
-/// faces, or two spherical faces. The **second** reference's component moves.
+/// cylindrical face, one planar face and one conical face, one planar face and
+/// one spherical face (all three in either order), one spherical face and one
+/// cylindrical face (either order), or two cylindrical or two spherical faces.
+/// The **second** reference's component moves.
 ///
-/// * A plane/cylinder or plane/sphere pair keeps the current side when
+/// * A plane/cylinder, plane/cone or plane/sphere pair keeps the current side when
 ///   `flipped` is false and targets the opposite side when `flipped` is true
 ///   (`-target` of the current-side target).
+/// * A plane/cone pair is solved by `mate_tangent_cone.rs` (see that module).
 /// * A sphere has no direction: a plane/sphere pair is a pure translation of
 ///   the second component (the sphere centre or the plane anchor) along the
 ///   plane normal so the signed centre-to-plane distance is the sphere radius,
@@ -220,8 +225,11 @@ fn sphere_axis_geometry(
 ///   side, the axis direction and the axial position free, with no rotation.
 ///   When the centre lies on the axis, a deterministic perpendicular is used.
 ///   There is no other side, so `flipped` returns `None`. A non-finite or
-///   non-positive radius, or a conical axis with no radius, returns `None`.
+///   non-positive radius, or an unknown/invalid conical half angle, returns `None`.
 pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> Option<Transform3> {
+    if let Some(cone) = super::mate_tangent_cone::tangent_delta_cone(first, second, flipped) {
+        return cone;
+    }
     match (first, second) {
         (
             MateRef::Face {
@@ -321,6 +329,7 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 anchor: axis_anchor,
                 direction: axis_direction,
                 radius: cylinder_radius,
+                ..
             },
         ) => {
             if flipped {
@@ -343,6 +352,7 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 anchor: axis_anchor,
                 direction: axis_direction,
                 radius: cylinder_radius,
+                ..
             },
             MateRef::Center {
                 anchor: center_anchor,
@@ -373,6 +383,7 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 anchor: axis_anchor,
                 direction: axis_direction,
                 radius,
+                ..
             },
         ) => {
             let normal = normalized(plane_normal)?;
@@ -391,6 +402,7 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 anchor: axis_anchor,
                 direction: axis_direction,
                 radius,
+                ..
             },
             MateRef::Face {
                 anchor: plane_anchor,
@@ -416,11 +428,13 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 anchor: first_anchor,
                 direction: first_direction,
                 radius: first_radius,
+                ..
             },
             MateRef::Axis {
                 anchor: second_anchor,
                 direction: second_direction,
                 radius: second_radius,
+                ..
             },
         ) => {
             let first_radius = first_radius?;
@@ -513,11 +527,7 @@ mod tests {
     }
 
     fn axis(anchor: Point3, direction: Point3) -> MateRef {
-        MateRef::Axis {
-            anchor,
-            direction,
-            radius: Some(3.0),
-        }
+        axis_with_radius(anchor, direction, 3.0)
     }
 
     fn axis_with_radius(anchor: Point3, direction: Point3, radius: f64) -> MateRef {
@@ -525,6 +535,8 @@ mod tests {
             anchor,
             direction,
             radius: Some(radius),
+            half_angle: None,
+            apex: None,
         }
     }
 
@@ -534,6 +546,8 @@ mod tests {
             anchor,
             direction,
             radius: None,
+            half_angle: None,
+            apex: None,
         }
     }
 
@@ -720,9 +734,10 @@ mod tests {
         assert!(tangent_delta(cone_ref, center_ref, false).is_none());
         assert!(tangent_delta(center_ref, edge_ref, false).is_none());
         assert!(tangent_delta(edge_ref, center_ref, false).is_none());
-        // A cone has no radius, so tangent never accepts it: cone/plane,
+        // A conical axis with no known half angle/apex is refused: cone/plane,
         // plane/cone, cone/cone and cone/cylinder (either order) are all None,
-        // flipped or not.
+        // flipped or not. A cone with a valid half angle and apex is solved in
+        // `mate_tangent_cone`.
         assert!(tangent_delta(face_ref, cone_ref, false).is_none());
         assert!(tangent_delta(cone_ref, face_ref, false).is_none());
         assert!(tangent_delta(cone_ref, cone_ref, false).is_none());

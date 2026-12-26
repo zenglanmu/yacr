@@ -61,11 +61,18 @@ pub enum MateKind {
     /// edge or other non-axis/sphere references are refused by name
     /// (`assembly.mate.concentric_reference`).
     Concentric,
-    /// Makes a cylindrical or spherical B-rep face tangent to a planar face
-    /// (either order), one cylindrical face externally tangent to another, one
-    /// spherical face externally tangent to another, or a spherical face
-    /// externally tangent to a cylindrical face (either order): the cylinder
-    /// axis is rotated parallel to the plane or the other axis and moved until
+    /// Makes a cylindrical, conical or spherical B-rep face tangent to a
+    /// planar face (either order), one cylindrical face externally tangent to
+    /// another, one spherical face externally tangent to another, or a
+    /// spherical face externally tangent to a cylindrical face (either order):
+    /// a conical face (half angle theta in (0, 90 degrees], apex A) is tangent
+    /// to a plane along one ruling when the plane passes through A and
+    /// `dot(normal, axis) = side * sin(theta)`; the current side selects one of
+    /// the two mirror families and `flipped` selects the other, rotating the
+    /// moved cone about its apex or the moved plane about its anchor and then
+    /// translating the apex onto the plane or the plane through the apex. The
+    /// cylinder axis is rotated parallel to the plane or the other axis and
+    /// moved until
     /// the axis sits one radius from the plane (or the axes sit `r1 + r2` apart)
     /// on the side it was on, while sliding in the plane and along the axis
     /// stays free; a sphere has no direction, so its centre is translated (or
@@ -74,19 +81,20 @@ pub enum MateKind {
     /// axis distance is `r_sphere + r_cylinder`, without rotating either
     /// component; two spheres keep their centre-to-centre line and translate
     /// until the centre distance is `r1 + r2`, without rotating either
-    /// component. A flipped plane/cylinder or plane/sphere row moves to the
-    /// opposite side of the plane, and a flipped pair of cylinders becomes
+    /// component. A flipped plane/cylinder, plane/cone or plane/sphere row moves
+    /// to the opposite side of the plane, and a flipped pair of cylinders becomes
     /// internally tangent (axis distance `|r1 - r2|`) while a flipped pair of
     /// spheres becomes internally tangent (centre distance `|r1 - r2|`); equal
     /// radii have no internal tangency and `MATEFLIP` refuses them. A
     /// sphere/cylinder pair has no other side: `MATEFLIP` refuses it, and the
     /// steady-state solver keeps the current radial side. Carries no scalar and
     /// needs two cylindrical face references, a cylindrical face reference and
-    /// a planar face reference, a spherical face reference and a planar face
-    /// reference, a spherical face reference and a cylindrical face reference,
-    /// or two spherical face references (a cone carries no radius and is
-    /// refused, as are component-origin and edge references) by name
-    /// (`assembly.mate.tangent_reference`).
+    /// a planar face reference, a conical face reference and a planar face
+    /// reference, a spherical face reference and a planar face reference, a
+    /// spherical face reference and a cylindrical face reference, or two
+    /// spherical face references (a cone against a non-plane, a cone with an
+    /// unknown/degenerate half angle, component-origin and edge references are
+    /// refused) by name (`assembly.mate.tangent_reference`).
     Tangent,
     /// Mirrors two planar B-rep faces across a third planar B-rep face: the
     /// moved second face's plane is rotated and translated onto the mirror of

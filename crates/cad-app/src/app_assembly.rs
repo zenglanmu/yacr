@@ -185,7 +185,7 @@ impl Application {
                     (SemanticGeometry::Body3d(_), Some(sub)) => {
                         if crate::assembly::canonical_sub_element(&entity, sub).is_none() {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical, conical or spherical face (concentric accepts cylinders, cones and spheres; tangent accepts cylinders, spheres and planes) or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical, conical or spherical face (concentric accepts cylinders, cones and spheres; tangent accepts cylinders, cones, spheres and planes) or a linear mesh edge"
                                     .into(),
                             ));
                         }
@@ -205,7 +205,7 @@ impl Application {
                         }
                         if kind == MateKind::Tangent {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
+                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                                     .into(),
                             ));
                         }
@@ -231,7 +231,7 @@ impl Application {
                     Some(key) => Some(
                         crate::assembly::canonical_sub_element(&entity, &key).ok_or_else(|| {
                             CadError::InvalidInput(
-                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical, conical or spherical face (concentric accepts cylinders, cones and spheres; tangent accepts cylinders, spheres and planes) or a linear mesh edge"
+                                "assembly.mate.unsupported_reference: the sub-element is not a planar face, a cylindrical, conical or spherical face (concentric accepts cylinders, cones and spheres; tangent accepts cylinders, cones, spheres and planes) or a linear mesh edge"
                                     .into(),
                             )
                         })?,
@@ -260,7 +260,7 @@ impl Application {
         }
         if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
             return Err(CadError::InvalidInput(
-                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
+                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                     .into(),
             ));
         }
@@ -345,7 +345,7 @@ impl Application {
             } else if kind == MateKind::Tangent {
                 if !crate::assembly::tangent_pair_supported(first_ref, second_ref) {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
+                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                             .into(),
                     ));
                 }
@@ -354,7 +354,7 @@ impl Application {
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel mate when both references are axes, or by a tangent mate against a plane, another spherical face or a cylindrical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel mate when both references are axes, or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
                             .into(),
                     ));
                 }
@@ -638,23 +638,23 @@ impl Application {
     /// origin or face/edge/axis `PARALLEL`, a face/edge `COINCIDENT`, a
     /// cylindrical-or-conical-face `CONCENTRIC` (a `CONCENTRIC` that names a
     /// spherical face has no direction to reverse and is refused with
-    /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder and a
-    /// plane, a sphere and a plane, two cylinders of different radii, or two
+    /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder, a
+    /// cone or a sphere and a plane, two cylinders of different radii, or two
     /// spheres of different radii, an
     /// origin or face/edge `ANGLE`/`PERPENDICULAR`, or an origin or
     /// face/face `DISTANCE`;
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
     /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
-    /// solution (a conical axis with no radius, a sphere and a cylinder, two
-    /// equal-radius cylinders or spheres whose internal tangency is
-    /// degenerate, or an unresolvable reference) is
+    /// solution (a conical axis with no known half angle, a sphere and a
+    /// cylinder, two equal-radius cylinders or spheres whose internal tangency
+    /// is degenerate, or an unresolvable reference) is
     /// refused with `mateflip.tangent_unsupported`; an `ANGLE`/`PERPENDICULAR`/
     /// `DISTANCE` with no flipped solution (unresolvable references, a 0°/180°
     /// angle whose mirror is the same direction, or a zero distance with no
     /// side) is refused with `mateflip.unsupported_reference`. Those checks,
     /// and the spherical-face concentric check, run before anything is toggled
-    /// and write nothing. A plane/cylinder or plane/sphere tangent moves to
+    /// and write nothing. A plane/cylinder, plane/cone or plane/sphere tangent moves to
     /// the opposite side of the plane once (the steady-state solver keeps the
     /// side it is on); two cylinders or two spheres switch between external
     /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency (the centre line of two
@@ -742,13 +742,13 @@ impl Application {
                 resolve(last_components.get(1), last_keys.get(1)),
             ) else {
                 return Err(CadError::InvalidInput(
-                    "mateflip.tangent_unsupported: the last tangent mate has no resolvable cylinder/sphere/plane references"
+                    "mateflip.tangent_unsupported: the last tangent mate has no resolvable axis/sphere/plane references"
                         .into(),
                 ));
             };
             if crate::assembly::tangent_delta(first_ref, second_ref, true).is_none() {
                 return Err(CadError::InvalidInput(
-                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder or a sphere and a plane, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
+                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder, a cone or a sphere and a plane, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
                         .into(),
                 ));
             }
@@ -826,7 +826,7 @@ impl Application {
             .get(1)
             .map(|id| id.0)
             .unwrap_or_default();
-        // A plane/cylinder or plane/sphere tangent has no fixed "flipped" side
+        // A plane/cylinder, plane/cone or plane/sphere tangent has no fixed "flipped" side
         // of its own: the opposite-current target the flip uses is one-shot, so
         // apply it here and let the steady-state solver (which keeps the
         // current side for this pair) settle every other mate on the result.

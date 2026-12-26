@@ -203,6 +203,8 @@ mod tests {
             anchor: p(0.0, 0.0, 0.0),
             direction: x,
             radius: Some(3.0),
+            half_angle: None,
+            apex: None,
         };
         let center_ref = MateRef::Center {
             anchor: p(0.0, 0.0, 0.0),

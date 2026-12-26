@@ -38,6 +38,8 @@ fn axis(anchor: Point3, direction: Point3) -> MateRef {
         anchor,
         direction,
         radius: Some(3.0),
+        half_angle: None,
+        apex: None,
     }
 }
 
@@ -442,6 +444,8 @@ fn parallel_axis_mate_rotates_only_and_flips_to_the_antiparallel_target() {
             z: 0.0,
         },
         radius: None,
+        half_angle: None,
+        apex: None,
     };
     let delta = sub_element_delta(MateKind::Parallel, None, first, second, false)
         .expect("a parallel axis delta");
@@ -462,6 +466,8 @@ fn parallel_axis_mate_rotates_only_and_flips_to_the_antiparallel_target() {
         anchor,
         direction,
         radius: None,
+        half_angle: None,
+        apex: None,
     };
     let again = sub_element_delta(MateKind::Parallel, None, first, settled, false)
         .expect("a settled parallel delta");

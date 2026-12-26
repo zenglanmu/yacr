@@ -4,8 +4,8 @@
 //! external `r1 + r2` and internal `|r1 - r2|` tangency on the same radial
 //! side, the flipped flag persists and re-solves after reopen, undo restores
 //! the geometry but keeps the session flag, and a tangent with no flipped
-//! solution (a cone axis without radius, equal-radius cylinders, unresolvable
-//! or non-tangent references) is refused before any write.
+//! solution (a cone against a non-plane reference, equal-radius cylinders,
+//! unresolvable or non-tangent references) is refused before any write.
 
 use std::sync::Arc;
 
@@ -273,6 +273,7 @@ fn cone_database() -> DrawingDatabase {
         cone_body(100, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
         box_body(101, [0.0, 0.0, 0.0], 10.0),
         cylinder_body(102, [20.0, 8.0, 4.0], [0.0, 1.0, 0.0], 3.0),
+        cone_body(103, [5.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
     ])
 }
 
@@ -835,23 +836,23 @@ fn equal_radius_cylinders_refuse_the_internal_flip_without_writing() {
 }
 
 #[test]
-fn conical_and_non_tangent_references_refuse_the_flip_without_writing() {
+fn cone_against_a_non_plane_reference_refuses_the_flip_without_writing() {
     type TangentRefsCase = (Vec<EntityId>, Vec<Option<String>>);
     let cases: Vec<TangentRefsCase> = vec![
-        // cone face + box plane
+        // cone face + cone face
         (
-            vec![EntityId(100), EntityId(101)],
-            vec![Some("brep:face:0/0".into()), Some("brep:face:0/4".into())],
+            vec![EntityId(100), EntityId(103)],
+            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
         ),
         // cone face + cylinder face
         (
             vec![EntityId(100), EntityId(102)],
             vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
         ),
-        // planar box face + cone plane
+        // cylinder face + cone face
         (
-            vec![EntityId(101), EntityId(100)],
-            vec![Some("brep:face:0/4".into()), Some("brep:face:0/1".into())],
+            vec![EntityId(102), EntityId(100)],
+            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
         ),
     ];
     for (components, sub_elements) in cases {
@@ -864,6 +865,7 @@ fn conical_and_non_tangent_references_refuse_the_flip_without_writing() {
             flipped: false,
         }];
         let before_cone = cone_axis(&controller, 100);
+        let before_cone_second = cone_axis(&controller, 103);
         let before_box = box_plane(&controller, 101, 4);
         let before_cylinder = cylinder_axis(&controller, 102);
         let depth_before = undo_depth(&controller);
@@ -877,10 +879,13 @@ fn conical_and_non_tangent_references_refuse_the_flip_without_writing() {
         assert!(!controller.session.assembly_mates[0].flipped);
         assert_eq!(undo_depth(&controller), depth_before);
         let after_cone = cone_axis(&controller, 100);
+        let after_cone_second = cone_axis(&controller, 103);
         let after_box = box_plane(&controller, 101, 4);
         let after_cylinder = cylinder_axis(&controller, 102);
         assert!(length(sub(after_cone.0, before_cone.0)) < 1e-9);
         assert!(length(sub(after_cone.1, before_cone.1)) < 1e-9);
+        assert!(length(sub(after_cone_second.0, before_cone_second.0)) < 1e-9);
+        assert!(length(sub(after_cone_second.1, before_cone_second.1)) < 1e-9);
         assert!(length(sub(after_box.0, before_box.0)) < 1e-9);
         assert!(length(sub(after_box.1, before_box.1)) < 1e-9);
         assert!(length(sub(after_cylinder.0, before_cylinder.0)) < 1e-9);

@@ -191,12 +191,22 @@ pub(crate) enum MateRef {
     },
     /// A cylindrical or conical B-rep face's axis: a point on the axis and its
     /// unit direction. `radius` is `Some(r)` (the world radius, scaled by the
-    /// B-rep placement) for a cylinder and `None` for a cone. Concentric and
-    /// Parallel accept both; Tangent accepts only cylinders.
+    /// B-rep placement) for a cylinder and `None` for a cone. A cone with a
+    /// valid half angle (0 < theta <= 90 degrees, `sin_half_angle > 0` and
+    /// `cos_half_angle >= 0` in the B-rep record) also carries
+    /// `half_angle = Some(theta)` and `apex = Some(world apex)`, where the
+    /// placement-mapped apex is `apply(origin - axis * (radius * cos / sin))`
+    /// (the reference-section radius over the cone slope). An invalid or
+    /// unknown cone half angle leaves both `None`. Concentric and Parallel
+    /// accept any axis; Tangent accepts a cylinder (`radius: Some`) or a cone
+    /// with a known half angle and apex against a planar face, in either
+    /// order.
     Axis {
         anchor: Point3,
         direction: Point3,
         radius: Option<f64>,
+        half_angle: Option<f64>,
+        apex: Option<Point3>,
     },
     /// A spherical B-rep face's centre and world radius: the placement-mapped
     /// sphere centre plus the placement-scaled radius. It has no direction, so
@@ -403,14 +413,55 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
                 anchor: placement.apply(*origin),
                 direction: normalized(placement.apply_direction(*axis))?,
                 radius: Some((*radius).abs() * placement.scale.abs()),
+                half_angle: None,
+                apex: None,
             }),
-            // A conical face contributes only its axis (the reference-section
-            // origin and unit direction); a cone has no single radius.
-            BrepSurface::Cone { origin, axis, .. } => Some(MateRef::Axis {
-                anchor: placement.apply(*origin),
-                direction: normalized(placement.apply_direction(*axis))?,
-                radius: None,
-            }),
+            // A conical face contributes its axis (the reference-section
+            // origin and unit direction), the half angle and the world apex.
+            // A cone has no single radius, so `radius` stays `None`. The
+            // half angle is stored only when the record gives a real cone
+            // (`sin_half_angle > 0`, `cos_half_angle >= 0`, both finite); the
+            // apex is the reference-section origin moved back along the axis
+            // by `radius * cos / sin` and mapped by the placement (which also
+            // applies the scale, like the cylinder's world radius). Degenerate
+            // half angles keep Concentric/Parallel working on the axis while
+            // Tangent refuses the pair (`half_angle: None`).
+            BrepSurface::Cone {
+                origin,
+                axis,
+                radius,
+                sin_half_angle,
+                cos_half_angle,
+                ..
+            } => {
+                let valid_angle = sin_half_angle.is_finite()
+                    && cos_half_angle.is_finite()
+                    && *sin_half_angle > 0.0
+                    && *cos_half_angle >= 0.0;
+                let half_angle = valid_angle.then_some((*sin_half_angle).atan2(*cos_half_angle));
+                let apex = if valid_angle && radius.is_finite() {
+                    let offset = *radius * *cos_half_angle / *sin_half_angle;
+                    let local = Point3 {
+                        x: origin.x - axis.x * offset,
+                        y: origin.y - axis.y * offset,
+                        z: origin.z - axis.z * offset,
+                    };
+                    let world = placement.apply(local);
+                    [world.x, world.y, world.z]
+                        .iter()
+                        .all(|value| value.is_finite())
+                        .then_some(world)
+                } else {
+                    None
+                };
+                Some(MateRef::Axis {
+                    anchor: placement.apply(*origin),
+                    direction: normalized(placement.apply_direction(*axis))?,
+                    radius: None,
+                    half_angle,
+                    apex,
+                })
+            }
             // A spherical face contributes its centre (the placement-mapped
             // sphere centre) and its placement-scaled radius. It has no
             // direction, so only `Concentric` and `Tangent` accept it (against
@@ -627,11 +678,13 @@ pub(crate) fn sub_element_delta(
                 anchor: first_anchor,
                 direction: first_direction,
                 radius: _,
+                ..
             },
             MateRef::Axis {
                 anchor: second_anchor,
                 direction: second_direction,
                 radius: _,
+                ..
             },
         ) = (first, second)
         else {

@@ -2,8 +2,9 @@
 //! (the reference-section anchor and unit direction, no radius), so two cones
 //! or a cone and a cylinder become coaxial while the axial slide stays free,
 //! flip reverses the axis, the row survives reopen, one mate is one undo
-//! record, and tangent still refuses conical faces by name. Cone faces raise
-//! no new mate kind, field or snapshot minor.
+//! record, tangent accepts a conical face against a plane (covered by
+//! `assembly_tangent_cone.rs`) and still refuses the other conical pairs by
+//! name. Cone faces raise no new mate kind, field or snapshot minor.
 
 use std::sync::Arc;
 
@@ -607,12 +608,9 @@ fn a_concentric_cone_mate_is_one_undo_record() {
 }
 
 #[test]
-fn tangent_refuses_conical_faces_by_name() {
+fn tangent_refuses_cone_pairs_without_a_plane_by_name() {
     let mut controller = blank_with(database());
-    let cases: [[(u128, Option<&str>); 2]; 5] = [
-        // cone + plane, plane + cone
-        [(100, Some("brep:face:0/0")), (101, Some("brep:face:0/1"))],
-        [(101, Some("brep:face:0/1")), (100, Some("brep:face:0/0"))],
+    let cases: [[(u128, Option<&str>); 2]; 3] = [
         // cone + cone
         [(100, Some("brep:face:0/0")), (101, Some("brep:face:0/0"))],
         // cylinder + cone, cone + cylinder
