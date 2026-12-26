@@ -641,17 +641,11 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
         z: reference.z * cos + perpendicular.z * sin,
     })
 }
-/// The placement delta for one face/edge mate, one face/face distance mate,
-/// one axis/axis or edge/edge distance mate or one axis mate (`concentric`
-/// aligns the lines; `parallel` only rotates the second axis to match the
-/// first, or its negation when flipped; `perpendicular` only rotates the
-/// second axis to a direction at 90° from the first, closest to its current
-/// direction, negated when flipped; `angle` only rotates the second axis to
-/// the requested angle from the first, on the side the second axis is on,
-/// mirrored when flipped; `distance` only translates the second axis or
-/// linear mesh edge along the common perpendicular of the two directions to
-/// the requested shortest distance, on the side it is on, mirrored when
-/// flipped).
+/// The placement delta for one face/edge mate, one face/face, axis/axis,
+/// edge/edge or planar-face/sphere-centre distance mate or one axis mate
+/// (`concentric` aligns lines; `parallel`/`perpendicular`/`angle` rotate the
+/// second direction, mirrored when flipped; `distance` only translates along
+/// the separation direction, on the current side, mirrored when flipped).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -665,11 +659,8 @@ pub(crate) fn sub_element_delta(
     if kind == MateKind::Concentric {
         // A spherical face contributes only its centre: a point, not a
         // direction. Sphere–sphere puts the second centre on the first;
-        // sphere–axis puts the sphere centre on the other reference's axis (or
-        // moves the axis so it passes through the sphere centre). The move is
-        // a pure translation that keeps the axial position, so no rotation is
-        // added; `flipped` has no meaning for a centre and is ignored here
-        // (`MATEFLIP` refuses a concentric row that names a sphere by name).
+        // sphere–axis puts the centre on the axis (or moves the axis through
+        // it). Pure translation, no rotation; `flipped` is ignored here.
         match (first, second) {
             (
                 MateRef::Center {
@@ -744,10 +735,8 @@ pub(crate) fn sub_element_delta(
         };
         if kind == MateKind::Distance {
             // Two axes at the requested shortest distance: translate only the
-            // second component along the common perpendicular of the unit axes
-            // (for parallel axes, along their perpendicular separation). The
-            // axis directions never change, so the distance stays the shortest
-            // one; coincident parallel axes have no unique direction (`None`).
+            // second component along the common perpendicular (parallel axes
+            // separate along their perpendicular; coincident ones have none).
             return line_pair_distance_delta(
                 first_anchor,
                 first_direction,
@@ -758,11 +747,9 @@ pub(crate) fn sub_element_delta(
             );
         }
         if kind == MateKind::Parallel {
-            // Two axes only need to be parallel: rotate the second component
-            // about its axis anchor until its direction matches the first (or
-            // the negated first when flipped). No translation is applied, so
-            // the axes may stay offset; `rotation_between` returns the
-            // identity once the pair is settled.
+            // Two axes only need to be parallel: rotate the second about its
+            // anchor to the first direction (or its negation when flipped);
+            // no translation, so offset axes stay offset.
             let target = if flipped {
                 Point3 {
                     x: -first_direction.x,
@@ -777,13 +764,9 @@ pub(crate) fn sub_element_delta(
         }
         if kind == MateKind::Perpendicular {
             // Two axes only need to be perpendicular: rotate the second
-            // component about its axis anchor to the 90° direction closest to
-            // its current direction (the deterministic perpendicular fallback
-            // when the axes are collinear), or the negation of that direction
-            // when flipped. No translation is applied, so the axes may stay
-            // offset and do not have to intersect; `direction_at_angle` returns
-            // the current direction once the pair is already perpendicular, so
-            // the rotation is the identity and the solve is idempotent.
+            // about its anchor to the 90° direction closest to its current
+            // one (a deterministic perpendicular when collinear), negated
+            // when flipped; no translation, so offset axes stay offset.
             let target = direction_at_angle(
                 first_direction,
                 second_direction,
@@ -802,15 +785,10 @@ pub(crate) fn sub_element_delta(
             return Some(rotated_about(second_anchor, &rotation));
         }
         if kind == MateKind::Angle {
-            // Two axes at the requested angle: rotate the second component
-            // about its axis anchor to a direction at that angle from the
-            // first, keeping the side the second axis is currently on (the
-            // flipped one-shot mirrors to the other side). No translation is
-            // applied, so the axes may stay offset and do not have to
-            // intersect; `direction_at_angle` returns the current direction
-            // once the pair is already at the angle, so the solve is
-            // idempotent. A 0°/180° angle whose mirror is the same direction
-            // returns `None` when flipped.
+            // Two axes at the requested angle: rotate the second about its
+            // anchor to that angle from the first on the side it is on,
+            // mirrored when flipped; no translation, so offset axes stay
+            // offset and a settled pair is a no-op.
             return super::mate_flip::angle_side_delta(
                 kind,
                 value,
@@ -834,9 +812,8 @@ pub(crate) fn sub_element_delta(
         };
         let rotation = rotation_between(second_direction, target)?;
         let rotated = rotated_about(second_anchor, &rotation);
-        // The closest point on the first axis to the second anchor: moving the
-        // second anchor there aligns the lines but keeps its axial position, so
-        // slides along the shared axis remain free.
+        // The closest point on the first axis to the second anchor: moving
+        // there aligns the lines and keeps the axial slide free.
         let along = dot(
             Point3 {
                 x: second_anchor.x - first_anchor.x,
@@ -856,6 +833,45 @@ pub(crate) fn sub_element_delta(
             z: closest.z - second_anchor.z,
         });
         return Some(translation.matrix_mul(&rotated));
+    }
+    if kind == MateKind::Distance {
+        let pair = match (first, second) {
+            (
+                MateRef::Face {
+                    anchor: pa,
+                    normal: pn,
+                },
+                MateRef::Center { anchor: ca, .. },
+            ) => Some((pa, pn, ca, 1.0)),
+            (
+                MateRef::Center { anchor: ca, .. },
+                MateRef::Face {
+                    anchor: pa,
+                    normal: pn,
+                },
+            ) => Some((pa, pn, ca, -1.0)),
+            _ => None,
+        };
+        if let Some((pa, pn, ca, dir)) = pair {
+            let n = normalized(pn)?;
+            let v = value.filter(|v| v.is_finite() && *v >= 0.0)?;
+            let s = dot(
+                Point3 {
+                    x: ca.x - pa.x,
+                    y: ca.y - pa.y,
+                    z: ca.z - pa.z,
+                },
+                n,
+            );
+            let side = if s < -1e-12 { -1.0 } else { 1.0 };
+            let target = if flipped { -side * v } else { side * v };
+            let k = dir * (target - s);
+            return Some(Transform3::translation(Point3 {
+                x: n.x * k,
+                y: n.y * k,
+                z: n.z * k,
+            }));
+        }
     }
     let is_face = matches!(first, MateRef::Face { .. });
     let (first_anchor, first_normal, second_anchor, second_normal) = match (first, second) {
@@ -897,12 +913,10 @@ pub(crate) fn sub_element_delta(
             );
         }
         // A face/face distance is a side-aware signed separation: the second
-        // face's normal is aligned opposite the first face's normal (the same
-        // orientation as a coincident face mate), then the second face is
-        // moved along the first normal until its signed offset is the value on
-        // the side it currently is. `flipped` asks for the opposite side once
-        // (see `mate_flip`); a zero value has no side, so both sides coincide.
-        // Two axes were handled above; other shapes never reach this match.
+        // face's normal is aligned opposite the first, then the second face
+        // moves along the first normal until its signed offset is the value on
+        // the current side (`flipped` asks for the opposite side once; zero
+        // has no side, so both sides coincide). Other shapes never reach this.
         let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
         let target = Point3 {
             x: -first_normal.x,

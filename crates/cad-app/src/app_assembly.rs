@@ -310,15 +310,19 @@ impl Application {
                 && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
             let edge_pair = matches!(first_ref, Some(crate::assembly::MateRef::Edge { .. }))
                 && matches!(second_ref, Some(crate::assembly::MateRef::Edge { .. }));
+            let face_center = (first_center
+                && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. })))
+                || (second_center
+                    && matches!(first_ref, Some(crate::assembly::MateRef::Face { .. })));
             if kind == MateKind::Distance {
                 let axis_pair = first_axis && second_axis;
                 let degenerate = (axis_pair || edge_pair)
                     && first_ref.zip(second_ref).is_some_and(|(f, s)| {
                         sub_element_delta(kind, value, f, s, false).is_none()
                     });
-                if (!face_face && !axis_pair && !edge_pair) || degenerate {
+                if (!face_face && !axis_pair && !edge_pair && !face_center) || degenerate {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references or two linear edge references with a unique separation direction when applied to sub-elements"
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references or a planar face reference and a spherical centre reference with a unique separation direction when applied to sub-elements"
                             .into(),
                     ));
                 }
