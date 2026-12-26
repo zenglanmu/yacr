@@ -66,3 +66,19 @@ export function designTableCellEditSeed(cell: ParamConfigCell | null): string {
   if (cell === null) return '';
   return formatParamNumber(cell.value);
 }
+
+/**
+ * `DESIGNTABLEEXPORT <path.csv>`: export the design table to a CSV file.
+ *
+ * The host's argument parser admits one non-empty path token with no
+ * whitespace, so an empty path, a path with internal whitespace or any control
+ * character is refused locally and becomes `null`. The trimmed tail keeps its
+ * typed spelling and case; every semantic refusal (no configurations, no
+ * document, unwritable destination) stays the host's.
+ */
+export function designTableExportCommand(path: string): string | null {
+  const destination = path.trim();
+  if (destination === '') return null;
+  if (/[\s\u0000-\u001f\u007f-\u009f]/.test(destination)) return null;
+  return `DESIGNTABLEEXPORT ${destination}`;
+}

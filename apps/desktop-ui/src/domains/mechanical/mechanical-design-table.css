@@ -219,3 +219,11 @@
   outline: 1px solid var(--focus);
   outline-offset: -1px;
 }
+
+:root[data-domain="mechanical"] .design-table__export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}

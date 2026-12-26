@@ -23,6 +23,12 @@
 // parameter through the one `cad_command` funnel. A suppressed cell is not
 // editable until it is unsuppressed. Inline editing keeps its own `editing`
 // state and never changes the form's selected configuration or parameter.
+//
+// The export row below the form builds one `DESIGNTABLEEXPORT <path>` line
+// through the same funnel: the path is one whitespace-free token (validated by
+// the pure helper), the host owns the write and every semantic refusal, and a
+// successful export keeps the typed path so the same destination can be used
+// again.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -39,6 +45,7 @@ import {
   designTableCellEditSeed,
   designTableCellEditable,
   designTableCellStatusKey,
+  designTableExportCommand,
   formatDesignTableCell,
 } from './design-table.ts';
 import './mechanical-design-table.css';
@@ -79,6 +86,7 @@ export function DesignTable(props: DesignTableProps) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ config: string; param: string } | null>(null);
   const [editText, setEditText] = useState('');
+  const [exportPath, setExportPath] = useState('');
 
   const activeName = configurations.find(config => config.active)?.name ?? active;
   const defaultConfig = configurations.find(config => config.name === activeName)?.name
@@ -92,10 +100,13 @@ export function DesignTable(props: DesignTableProps) {
     : (rows[0]?.name ?? '');
   const formDisabled = disabled || busy || configName === '' || paramName === '';
 
-  const run = async (command: string | null): Promise<boolean> => {
+  const run = async (
+    command: string | null,
+    invalidKey = 'configurations.design_table.invalid',
+  ): Promise<boolean> => {
     if (disabled) return false;
     if (command === null) {
-      setError(t('configurations.design_table.invalid'));
+      setError(t(invalidKey));
       return false;
     }
     setError('');
@@ -142,6 +153,11 @@ export function DesignTable(props: DesignTableProps) {
   const cancelEdit = (): void => {
     setEditing(null);
     setEditText('');
+  };
+
+  const exportTable = async (): Promise<void> => {
+    const command = designTableExportCommand(exportPath);
+    await run(command, 'configurations.design_table.export_invalid');
   };
 
   return (
@@ -384,6 +400,29 @@ export function DesignTable(props: DesignTableProps) {
           {t('configurations.design_table.unsuppress')}
         </button>
       </fieldset>
+      <div className="design-table__export">
+        <label className="assembly-mates__field design-table__field">
+          <span>{t('configurations.design_table.export_label')}</span>
+          <input
+            type="text"
+            className="design-table__export-input"
+            aria-label={t('configurations.design_table.export_label')}
+            placeholder={t('configurations.design_table.export_placeholder')}
+            spellCheck={false}
+            value={exportPath}
+            disabled={disabled || busy}
+            onChange={event => setExportPath(event.currentTarget.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={disabled || busy}
+          onClick={() => void exportTable()}
+        >
+          {t('configurations.design_table.export_button')}
+        </button>
+      </div>
       {error === '' ? null : (
         <p className="concept-panel__hint" role="alert">{error}</p>
       )}

@@ -1,12 +1,13 @@
-// ConfigurationManager Design Table contracts (rounds 110-112).
+// ConfigurationManager Design Table contracts (rounds 110-112, 123).
 //
 // The pure pieces are imported and executed: `parseParamListAnswer` normalises
 // the host's `rows[].configs` cells, the `-PARAMETERS CONFIGSET/CONFIGUNSET/
 // CONFIGSUPPRESS/CONFIGUNSUPPRESS` builders, and the DOM-free cell/format
-// helpers. The component, its manager host, its stylesheet and the two catalogs
-// are read as text (the Node runner has no JSX loader). Cell values are edited
-// inline (or cleared/unsuppressed) only through the one `cad_command` funnel;
-// the matrix itself still comes from the parent's host read.
+// helpers plus the `DESIGNTABLEEXPORT` path builder. The component, its manager
+// host, its stylesheet and the two catalogs are read as text (the Node runner
+// has no JSX loader). Cell values are edited inline (or cleared/unsuppressed)
+// and the table is exported only through the one `cad_command` funnel; the
+// matrix itself still comes from the parent's host read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -26,6 +27,7 @@ import {
   designTableCellEditSeed,
   designTableCellEditable,
   designTableCellStatusKey,
+  designTableExportCommand,
   formatDesignTableCell,
 } from '../src/domains/mechanical/design-table.ts';
 import { isDashParametersArgument } from '../src/commands/argument-extras-grammar.ts';
@@ -353,19 +355,24 @@ test('DesignTable renders the host matrix and writes only through the one comman
   // The override form: two selects, one expression input, set/unset/suppress/
   // unsuppress buttons; no document disables the fieldset and nothing is sent;
   // local invalid and host refusals are shown (the latter verbatim) in a live
-  // alert. The second `<input` is the inline cell edit input.
+  // alert. The second `<input` is the inline cell edit input and the third is
+  // the export path input.
   assert.equal(component.includes('<fieldset className="design-table__form" disabled={formDisabled}>'), true);
   assert.ok(component.includes('const formDisabled = disabled || busy || configName === \'\' || paramName === \'\';'));
   assert.ok(component.includes('if (disabled) return false;'));
   assert.equal((component.match(/<select/g) ?? []).length, 2);
-  assert.equal((component.match(/<input/g) ?? []).length, 2, 'the form input and the inline edit input');
+  assert.equal(
+    (component.match(/<input/g) ?? []).length,
+    3,
+    'the form input, the inline edit input and the export path input',
+  );
   assert.ok(component.includes("t('configurations.design_table.expr')"));
   assert.ok(component.includes("placeholder={t('configurations.design_table.expr_placeholder')}"));
   assert.ok(component.includes("t('configurations.design_table.set')"));
   assert.ok(component.includes("t('configurations.design_table.unset')"));
   assert.ok(component.includes("t('configurations.design_table.suppress')"));
   assert.ok(component.includes("t('configurations.design_table.unsuppress')"));
-  assert.ok(component.includes("t('configurations.design_table.invalid')"));
+  assert.ok(component.includes("invalidKey = 'configurations.design_table.invalid'"));
   assert.ok(component.includes("t('configurations.design_table.refused')"));
   assert.ok(component.includes('role="alert"'));
   assert.ok(component.includes('accepted !== true'));
@@ -386,7 +393,7 @@ test('DesignTable renders the host matrix and writes only through the one comman
   const unsuppressAt = component.indexOf('void unsuppressOverride()');
   assert.ok(setAt !== -1 && clearAt !== -1 && suppressAt !== -1 && unsuppressAt !== -1);
   assert.ok(setAt < clearAt && clearAt < suppressAt && suppressAt < unsuppressAt);
-  assert.equal((component.match(/className="assembly-mates__apply-button"/g) ?? []).length, 4);
+  assert.equal((component.match(/className="assembly-mates__apply-button"/g) ?? []).length, 5);
   assert.ok(component.includes('await run(configSuppressCommand(configName, paramName));'));
   assert.ok(component.includes('await run(configUnsuppressCommand(configName, paramName));'));
 
@@ -404,8 +411,8 @@ test('DesignTable renders the host matrix and writes only through the one comman
   assert.ok(component.includes('config: config.name,'));
   assert.equal(
     component.match(/disabled=\{disabled \|\| busy\}/g)?.length,
-    6,
-    'the edit trigger, edit input, apply, cancel and both cell actions disable while busy',
+    8,
+    'the edit trigger, edit input, apply, cancel, both cell actions and the export input/button disable while busy',
   );
   assert.equal(component.match(/setSelectedConfig\(/g)?.length, 1, 'config selection only changes in the select');
   assert.equal(component.match(/setSelectedParam\(/g)?.length, 1, 'row selection only changes in the select');
@@ -417,9 +424,12 @@ test('DesignTable edits one non-suppressed cell inline through the same CONFIGSE
 
   // `run` reports whether the write was accepted (boolean), so inline editing
   // closes only on a real accepted command and keeps the input on refusal.
-  assert.ok(component.includes('const run = async (command: string | null): Promise<boolean> => {'));
+  assert.ok(component.includes('const run = async ('));
+  assert.ok(component.includes('command: string | null,'));
+  assert.ok(component.includes("invalidKey = 'configurations.design_table.invalid',"));
+  assert.ok(component.includes('): Promise<boolean> => {'));
   assert.ok(component.includes('if (disabled) return false;'));
-  assert.ok(component.includes("setError(t('configurations.design_table.invalid'));"));
+  assert.ok(component.includes('setError(t(invalidKey));'));
   assert.equal(component.match(/return true;/g)?.length, 1, 'only the accepted branch returns true');
   assert.ok(component.includes('return false;'));
   assert.ok(component.includes('setExpression(\'\');'), 'success still clears the form expression');
@@ -488,8 +498,8 @@ test('DesignTable edits one non-suppressed cell inline through the same CONFIGSE
   // suppressed cell keeps only its unsuppress action (no edit trigger).
   assert.equal(
     component.match(/disabled=\{disabled \|\| busy\}/g)?.length,
-    6,
-    'edit trigger, edit input, apply, cancel and both cell actions disable while busy',
+    8,
+    'edit trigger, edit input, apply, cancel, both cell actions and the export input/button disable while busy',
   );
   assert.ok(component.includes("cell !== null && cell.status === 'suppressed'"));
   assert.ok(component.includes("t('configurations.design_table.unsuppress')"));
@@ -503,6 +513,98 @@ test('DesignTable edits one non-suppressed cell inline through the same CONFIGSE
   assert.doesNotMatch(component, noCjk);
 });
 
+test('designTableExportCommand builds one whitespace-free DESIGNTABLEEXPORT path token', () => {
+  assert.equal(designTableExportCommand('out.csv'), 'DESIGNTABLEEXPORT out.csv');
+  assert.equal(
+    designTableExportCommand('  /tmp/out.csv  '),
+    'DESIGNTABLEEXPORT /tmp/out.csv',
+    'leading and trailing whitespace is trimmed',
+  );
+  assert.equal(
+    designTableExportCommand('MyTable.CSV'),
+    'DESIGNTABLEEXPORT MyTable.CSV',
+    'the typed spelling and case are preserved',
+  );
+  // The host argument parser admits one non-empty token with no whitespace;
+  // empty, multi-token and control-character paths are refused locally.
+  for (const path of [
+    '',
+    '   ',
+    'out.csv extra',
+    ' out csv ',
+    'a\tb.csv',
+    'a\nb.csv',
+    'a\rb.csv',
+    'a\u0000b.csv',
+    'a\u0007b.csv',
+    'a\u007fb.csv',
+    'a\u0085b.csv',
+    'a\u00a0b.csv',
+  ]) {
+    assert.equal(designTableExportCommand(path), null, JSON.stringify(path));
+  }
+});
+
+test('DesignTable adds an export row that dispatches DESIGNTABLEEXPORT through the same funnel', async () => {
+  const component = stripComments(await readModule(COMPONENT_PATH));
+
+  // The helper and the one shared funnel: local invalid paths become null and
+  // are shown with the export-specific key; accepted lines still go through the
+  // single `invoke('cad_command', …)` call in `run`.
+  assert.ok(component.includes('designTableExportCommand,'));
+  assert.ok(component.includes("const [exportPath, setExportPath] = useState('');"));
+  assert.ok(component.includes('const exportTable = async (): Promise<void> => {'));
+  const handler = component.match(/const exportTable = async \(\): Promise<void> => \{[\s\S]*?\n  \};/);
+  assert.ok(handler, 'the export handler is present');
+  assert.ok(handler[0].includes('const command = designTableExportCommand(exportPath);'));
+  assert.ok(handler[0].includes("await run(command, 'configurations.design_table.export_invalid');"));
+  assert.equal(handler[0].includes('onRefresh'), false, 'the shared funnel refreshes on success');
+  assert.equal(handler[0].includes('invoke('), false, 'the export handler reuses the one funnel');
+  assert.equal(component.match(/invoke\(/g)?.length, 1, 'export reuses the one command funnel');
+  assert.equal(
+    component.match(/await run\(command, 'configurations\.design_table\.export_invalid'\)/g)?.length,
+    1,
+  );
+  assert.equal(component.match(/setExportPath\(/g)?.length, 1, 'the path only changes in the input');
+  assert.equal(component.includes("setExportPath('')"), false, 'a successful export keeps the typed path');
+  assert.equal(component.includes('localStorage'), false);
+  assert.equal(component.includes('fetch('), false);
+  assert.doesNotMatch(component, noCjk);
+
+  // The export row sits below the form and above the shared error alert: one
+  // labelled text input (placeholder, no spell check) plus one export button.
+  const exportStart = component.indexOf('<div className="design-table__export">');
+  assert.ok(exportStart !== -1, 'the export row exists');
+  assert.ok(exportStart > component.indexOf('</fieldset>'), 'the export row follows the override form');
+  assert.ok(exportStart < component.indexOf('role="alert"'), 'the export row precedes the error alert');
+  const exportEnd = component.indexOf('</div>', exportStart);
+  const exportBlock = component.slice(exportStart, exportEnd);
+  assert.equal((exportBlock.match(/<input/g) ?? []).length, 1);
+  assert.ok(exportBlock.includes('type="text"'));
+  assert.ok(exportBlock.includes("placeholder={t('configurations.design_table.export_placeholder')}"));
+  assert.ok(exportBlock.includes("aria-label={t('configurations.design_table.export_label')}"));
+  assert.ok(exportBlock.includes('spellCheck={false}'));
+  assert.ok(exportBlock.includes('value={exportPath}'));
+  assert.ok(exportBlock.includes('onChange={event => setExportPath(event.currentTarget.value)}'));
+  assert.equal(
+    (exportBlock.match(/disabled=\{disabled \|\| busy\}/g) ?? []).length,
+    2,
+    'the export input and button disable with disabled || busy',
+  );
+  assert.ok(exportBlock.includes('className="assembly-mates__apply-button"'));
+  assert.ok(exportBlock.includes('onClick={() => void exportTable()}'));
+  assert.ok(exportBlock.includes("{t('configurations.design_table.export_button')}"));
+  assert.equal(
+    component.match(/t\('configurations\.design_table\.export_label'\)/g)?.length,
+    2,
+    'the label span and the input aria-label name the export file',
+  );
+  assert.equal(
+    component.match(/t\('configurations\.design_table\.export_button'\)/g)?.length,
+    1,
+  );
+});
+
 test('the Design Table model is DOM-free, translation-free and formats with formatParamNumber', async () => {
   const model = stripComments(await readModule(MODEL_PATH));
   assert.ok(model.includes('export function designTableCell('));
@@ -510,6 +612,7 @@ test('the Design Table model is DOM-free, translation-free and formats with form
   assert.ok(model.includes('export function designTableCellStatusKey('));
   assert.ok(model.includes('export function designTableCellEditable('));
   assert.ok(model.includes('export function designTableCellEditSeed('));
+  assert.ok(model.includes('export function designTableExportCommand('));
   assert.ok(model.includes('formatParamNumber(cell.value)'));
   assert.ok(model.includes('paramStatusKey(cell.status)'));
   for (const banned of [
@@ -579,6 +682,7 @@ test('the Design Table stylesheet is mechanical-scoped and bounded', async () =>
     '.design-table__form:disabled',
     '.design-table__field select',
     '.design-table__field input',
+    '.design-table__export',
   ]) {
     assert.ok(clean.includes(className), `stylesheet styles ${className}`);
   }
@@ -600,8 +704,8 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
   const expected = {
     'configurations.design_table.heading': ['设计表', 'Design Table'],
     'configurations.design_table.hint': [
-      '行为参数，列为命名配置；单元格是该配置下的有效值。未抑制的单元格可点击“编辑”就地修改并写回该配置的覆盖；已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。',
-      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. A non-suppressed cell can be edited inline with the Edit button, which writes an override for that configuration; overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS).',
+      '行为参数，列为命名配置；单元格是该配置下的有效值。未抑制的单元格可点击“编辑”就地修改并写回该配置的覆盖；已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。面板底部的导出行可把设计表导出为 CSV 文件（路径为不含空格的单个文件名）。',
+      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. A non-suppressed cell can be edited inline with the Edit button, which writes an override for that configuration; overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS). The export row at the bottom exports the design table to a CSV file (the path is a single file name without spaces).',
     ],
     'configurations.design_table.empty': [
       '还没有配置；先创建配置后再编辑覆盖。',
@@ -648,7 +752,15 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
       '编辑 {param} 在 {config} 的值',
       'Edit {param} in {config}',
     ],
+    'configurations.design_table.export_label': ['导出文件', 'Export file'],
+    'configurations.design_table.export_placeholder': ['文件名.csv', 'file.csv'],
+    'configurations.design_table.export_button': ['导出设计表（CSV）', 'Export design table (CSV)'],
+    'configurations.design_table.export_invalid': [
+      '导出路径无效：请输入不含空格的文件名。',
+      'The export path is invalid: enter a file name without spaces.',
+    ],
   };
+  assert.equal(Object.keys(expected).length, 27, '27 Design Table keys');
   for (const [key, [zhCopy, enCopy]] of Object.entries(expected)) {
     assert.equal(zh[key], zhCopy, `zh-CN ${key}`);
     assert.equal(en[key], enCopy, `en ${key}`);
