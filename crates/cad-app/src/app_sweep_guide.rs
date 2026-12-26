@@ -196,7 +196,7 @@ pub(crate) fn plan(
                         entity.object.type_key,
                         geometry_name(other)
                     ),
-                ))
+                ));
             }
         }
     }
@@ -232,10 +232,8 @@ pub(crate) fn plan(
                         "SWEEP needs one open path besides the closed profile",
                     ));
                 }
-                let segments: Vec<(Point3, Point3)> = lines
-                    .iter()
-                    .map(|(start, end, _)| (*start, *end))
-                    .collect();
+                let segments: Vec<(Point3, Point3)> =
+                    lines.iter().map(|(start, end, _)| (*start, *end)).collect();
                 chains.push((open_line_chain(&segments).map_err(reframe)?, false));
                 lines.clear();
             }

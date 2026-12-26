@@ -61,7 +61,12 @@ fn perpendicular_and_lock_are_value_less_typed_kinds() {
         assert!(
             error.contains("document not open")
                 || error.contains("assembly.mate.needs_two_components")
-                || error.contains("assembly.mate.missing"),
+                || error.contains("assembly.mate.missing")
+                // A symmetric mate validates its three planar-face references
+                // before the document lookup, so its no-document refusal names
+                // the reference requirement.
+                || (text.eq_ignore_ascii_case("MATE SYMMETRIC")
+                    && error.contains("assembly.mate.symmetric_reference")),
             "{text}: {error}"
         );
     }

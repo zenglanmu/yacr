@@ -562,7 +562,10 @@ fn a_construction_line_path_sweeps_an_ordinary_line_ring_into_one_solid() {
     entities.push(line(SWEEP_PATH_A, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)));
     entities.push(line(SWEEP_PATH_B, p3(0.0, 0.0, 5.0), p3(3.0, 3.0, 5.0)));
     let (mut app, mut session) = app_with(entities, &[SWEEP_PATH_A, SWEEP_PATH_B]);
-    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A, SWEEP_PATH_B]);
+    choose(
+        &mut session,
+        &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A, SWEEP_PATH_B],
+    );
     let before = revision(&app);
     let outcome = run_sweep(&mut app, &mut session).expect("construction LINE path");
     assert_eq!(outcome.objects.len(), 1, "one swept solid");
@@ -635,10 +638,16 @@ fn a_construction_guide_is_accepted() {
         ],
     );
     let mut entities = rectangle(0.0);
-    entities.push(open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]));
+    entities.push(open_path(
+        SWEEP_PATH_A,
+        vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)],
+    ));
     entities.push(guide);
     let (mut app, mut session) = app_with(entities, &[SWEEP_GUIDE]);
-    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A, SWEEP_GUIDE]);
+    choose(
+        &mut session,
+        &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A, SWEEP_GUIDE],
+    );
     let before = revision(&app);
     let outcome = run_sweep(&mut app, &mut session).expect("construction guide");
     assert!(outcome
@@ -677,9 +686,15 @@ fn a_construction_arc_path_is_still_sampled_as_a_path() {
 #[test]
 fn a_construction_profile_line_is_still_excluded_from_sweep() {
     let mut entities = rectangle(0.0);
-    entities.push(open_path(SWEEP_PATH_A, vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)]));
+    entities.push(open_path(
+        SWEEP_PATH_A,
+        vec![p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 5.0)],
+    ));
     let (mut app, mut session) = app_with(entities, &[LINE_A]);
-    choose(&mut session, &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A]);
+    choose(
+        &mut session,
+        &[LINE_A, LINE_B, LINE_C, LINE_D, SWEEP_PATH_A],
+    );
     let before = revision(&app);
     let error = refusal_text(run_sweep(&mut app, &mut session).unwrap_err());
     assert!(

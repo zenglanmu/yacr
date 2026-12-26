@@ -5448,7 +5448,7 @@
   "mechanical.lights.use_sun": "Use sun light",
   "mechanical.lights.always_on": "Always on",
   "mechanical.lights.headlight_note": "Follows the view direction and is always on; it cannot be turned off separately on the Lights page.",
-  "mechanical.lights.no_document": "Open a drawing to use lights",
+  "mechanical.lights.no_document": "Open a document to use lights",
   "mechanical.tray.resize": "Resize manager",
   "mechanical.headsup.label": "View toolbar",
   "mechanical.menu.simplified_interface": "Simplified Interface",

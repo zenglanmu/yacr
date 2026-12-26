@@ -5448,7 +5448,7 @@
   "mechanical.lights.use_sun": "使用太阳光",
   "mechanical.lights.always_on": "始终开启",
   "mechanical.lights.headlight_note": "跟随视图方向，始终开启，不能在灯光页单独关闭。",
-  "mechanical.lights.no_document": "打开图纸后才能使用灯光",
+  "mechanical.lights.no_document": "打开文档后才能使用灯光",
   "mechanical.tray.resize": "调整管理器宽度",
   "mechanical.headsup.label": "视图工具栏",
   "mechanical.menu.simplified_interface": "简化界面",
