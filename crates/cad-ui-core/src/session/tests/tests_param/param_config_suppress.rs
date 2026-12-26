@@ -27,10 +27,7 @@ fn row<'a>(list: &'a ParamListResponse, name: &str) -> &'a crate::param::ParamLi
         .expect("the row exists")
 }
 
-fn cell<'a>(
-    row: &'a crate::param::ParamListRow,
-    name: &str,
-) -> &'a crate::param::ParamConfigCell {
+fn cell<'a>(row: &'a crate::param::ParamListRow, name: &str) -> &'a crate::param::ParamConfigCell {
     row.configs
         .iter()
         .find(|cell| cell.name == name)
@@ -143,7 +140,10 @@ pub(crate) fn the_typed_configsuppress_and_configunsuppress_round_trip_and_proje
     );
     let q = row(&list, "q");
     assert_eq!(q.status, "suppressed");
-    assert_eq!(q.value, 10.0, "a suppressed row falls back to the base value");
+    assert_eq!(
+        q.value, 10.0,
+        "a suppressed row falls back to the base value"
+    );
     assert_eq!(cell(q, "mix").status, "suppressed");
     assert_eq!(cell(q, "mix").value, 10.0);
 
@@ -214,7 +214,10 @@ pub(crate) fn the_typed_configsuppress_refuses_unknown_configurations_and_parame
             "param.unknown_config",
         ),
         ("-PARAMETERS CONFIGSUPPRESS mix nope", "param.unknown_name"),
-        ("-PARAMETERS CONFIGSUPPRESS mix 9", "param.unknown_reference"),
+        (
+            "-PARAMETERS CONFIGSUPPRESS mix 9",
+            "param.unknown_reference",
+        ),
         (
             "-PARAMETERS CONFIGUNSUPPRESS missing q",
             "param.unknown_config",
@@ -273,7 +276,10 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_child_override
         r.status, "suppressed",
         "suppression wins over the same configuration's override"
     );
-    assert_eq!(r.value, 20.0, "a suppressed row falls back to its base value");
+    assert_eq!(
+        r.value, 20.0,
+        "a suppressed row falls back to its base value"
+    );
 
     // The binding keeps last-good geometry when its parameter is suppressed.
     session.command("-PARAMETERS CONFIG").expect("base table");
@@ -340,7 +346,11 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_child_override
     session
         .command("-PARAMETERS CONFIG child")
         .expect("activate the child again");
-    assert_eq!(radius_of(&session), 5.0, "geometry follows the restored value");
+    assert_eq!(
+        radius_of(&session),
+        5.0,
+        "geometry follows the restored value"
+    );
     let controller = session.core.controller.borrow();
     let drawing = controller.drawing().expect("drawing");
     let mix = drawing.param_configs().get("mix").expect("mix");

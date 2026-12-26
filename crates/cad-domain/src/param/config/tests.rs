@@ -272,10 +272,7 @@ fn unsuppressing_removes_the_row_mask_and_keeps_a_coexisting_override() {
     assert_eq!(status.suppressed, BTreeSet::from([seq(1)]));
     assert!(status.overridden.is_empty());
 
-    assert!(
-        thin.unsuppress(seq(1)),
-        "the stored suppression is removed"
-    );
+    assert!(thin.unsuppress(seq(1)), "the stored suppression is removed");
     assert!(!thin.unsuppress(seq(1)), "a second unsuppress is a no-op");
     assert_eq!(
         thin.overrides.get(&seq(1)),
