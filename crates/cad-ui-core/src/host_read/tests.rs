@@ -128,6 +128,7 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
             kind: "length".to_string(),
             unit: Some("mm".to_string()),
             value: 5.0,
+            base: 20.0,
             status: "overridden".to_string(),
             configs: vec![crate::param::ParamConfigCell {
                 name: "mix".to_string(),
@@ -144,6 +145,8 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
     assert_eq!(value["total"], 1);
     assert_eq!(value["rows"][0]["status"], "overridden");
     assert_eq!(value["rows"][0]["seq"], 1);
+    assert_eq!(value["rows"][0]["value"], 5.0);
+    assert_eq!(value["rows"][0]["base"], 20.0);
     assert_eq!(value["configurations"][0]["name"], "mix");
     assert_eq!(
         value["configurations"][0]["description"],
@@ -185,6 +188,23 @@ fn a_parameter_list_answer_round_trips_with_its_kind() {
     assert!(
         list.rows[0].configs.is_empty(),
         "a missing configs field is the empty list"
+    );
+
+    // A host answer from before the base column still decodes: a missing
+    // `base` is `0.0`, the same fallback the host uses for an unevaluated base.
+    let mut legacy = serde_json::to_value(&answer).expect("serialize");
+    legacy["rows"][0]
+        .as_object_mut()
+        .expect("parameter row object")
+        .remove("base");
+    let decoded: HostReadAnswer =
+        serde_json::from_value(legacy).expect("legacy decode without base");
+    let HostReadAnswer::ParamList(list) = decoded else {
+        panic!("a parameter-list answer must decode as a parameter list");
+    };
+    assert_eq!(
+        list.rows[0].base, 0.0,
+        "a missing base field decodes to the host's zero fallback"
     );
 }
 

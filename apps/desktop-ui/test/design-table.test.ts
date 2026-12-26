@@ -68,6 +68,7 @@ function wireRow(overrides = {}) {
     kind: 'length',
     unit: 'mm',
     value: 5,
+    base: 5,
     status: 'inherited',
     ...overrides,
   };
@@ -98,9 +99,9 @@ test('rows parse configs cells, default a missing field to [] and drop unusable 
         ],
       }),
       // An older host omits `configs`: the normalised row carries no cells.
-      wireRow({ seq: 2, name: 'q', kind: 'number', unit: null, value: 10 }),
+      wireRow({ seq: 2, name: 'q', kind: 'number', unit: null, value: 10, base: 10 }),
       // A non-array field is the same as a missing one.
-      wireRow({ seq: 3, name: 'n', kind: 'number', unit: null, value: 1, configs: 'nope' }),
+      wireRow({ seq: 3, name: 'n', kind: 'number', unit: null, value: 1, base: 1, configs: 'nope' }),
       wireRow({
         seq: 4,
         name: 's',
@@ -148,7 +149,7 @@ test('the Design Table helpers pick the cell by configuration name and format it
           { name: 'Thin', value: 6, status: 'overridden' },
         ],
       }),
-      wireRow({ seq: 2, name: 'q', kind: 'number', unit: null, value: 10 }),
+      wireRow({ seq: 2, name: 'q', kind: 'number', unit: null, value: 10, base: 10 }),
       wireRow({
         seq: 3,
         name: 's',

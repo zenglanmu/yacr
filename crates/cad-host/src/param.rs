@@ -6,8 +6,10 @@
 //! * every base row, in ascending sequence order;
 //! * its status under the active configuration — `inherited`, `overridden` or
 //!   `suppressed`;
+//! * its **base value**: the evaluation of the base parameter table alone,
+//!   independent of the active configuration and of every configuration overlay;
 //! * the effective value where one exists, and the base value for a suppressed
-//!   row (or `0.0` if the base table cannot evaluate);
+//!   row (or `0.0` when the row has no evaluable base value);
 //! * one **configuration cell** per named configuration, in the configuration
 //!   table's name order: that configuration's own resolved effective value and
 //!   status for the same base row. These columns are independent of the active
@@ -51,6 +53,10 @@ pub struct ParamListRow {
     pub unit: Option<String>,
     /// The effective value; for a suppressed row, the base value (or `0.0`).
     pub value: f64,
+    /// The base table's evaluated value for this row, independent of the active
+    /// configuration and of every configuration overlay; for a suppressed row
+    /// this is still the base value (or `0.0` when no base value exists).
+    pub base: f64,
     /// `inherited` | `overridden` | `suppressed`.
     pub status: String,
     /// One cell per named configuration, in the configuration table's name
@@ -105,6 +111,11 @@ impl HostCore {
         let active = database.active_configuration();
         let config_table = database.param_configs();
         let base_parameters = database.parameters();
+        // The base table is evaluated once, unconditionally: every row's `base`
+        // column is this evaluation, never the active effective value. A
+        // malformed base table is the same `param.*` error the active path
+        // raises, not a silent zero.
+        let base_values = param::evaluate_table(base_parameters).map_err(param_error)?;
         let configurations: Vec<ParamConfigRow> = config_table
             .rows()
             .map(|config| ParamConfigRow {
@@ -140,14 +151,6 @@ impl HostCore {
                 })
             })
             .collect::<Result<_, CadError>>()?;
-        // A suppressed row is absent from `effective`. Its base value is the
-        // honest fallback; only evaluate the base table when a suppressed row
-        // actually needs it.
-        let base = if status.suppressed.is_empty() {
-            None
-        } else {
-            param::evaluate_table(database.parameters()).ok()
-        };
         let mut rows = Vec::with_capacity(
             status.inherited.len() + status.overridden.len() + status.suppressed.len(),
         );
@@ -162,11 +165,11 @@ impl HostCore {
             let value = effective
                 .get(row.seq)
                 .map(|value| value.value)
-                .or_else(|| {
-                    base.as_ref()
-                        .and_then(|values| values.get(row.seq))
-                        .map(|value| value.value)
-                })
+                .or_else(|| base_values.get(row.seq).map(|value| value.value))
+                .unwrap_or(0.0);
+            let base = base_values
+                .get(row.seq)
+                .map(|value| value.value)
                 .unwrap_or(0.0);
             let unit = row
                 .unit
@@ -207,6 +210,7 @@ impl HostCore {
                 kind: row.kind.token().to_string(),
                 unit,
                 value,
+                base,
                 status: row_status.to_string(),
                 configs,
             });

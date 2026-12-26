@@ -115,6 +115,38 @@ fn base_child_configs() -> ParamConfigTable {
     configs
 }
 
+/// `large` overrides `r=30`; `small` overrides `r=12`.
+fn large_small_configs() -> ParamConfigTable {
+    let mut configs = ParamConfigTable::new();
+    let mut large = ParamConfig::new("large").expect("name");
+    large
+        .set_override(ParamSeq(1), Expr::Num(30.0))
+        .expect("override");
+    configs.insert(large).expect("config");
+    let mut small = ParamConfig::new("small").expect("name");
+    small
+        .set_override(ParamSeq(1), Expr::Num(12.0))
+        .expect("override");
+    configs.insert(small).expect("config");
+    configs
+}
+
+/// `small` overrides `r=12`; `child` extends `small` with no override of its own.
+fn child_of_small_configs() -> ParamConfigTable {
+    let mut configs = ParamConfigTable::new();
+    let mut small = ParamConfig::new("small").expect("name");
+    small
+        .set_override(ParamSeq(1), Expr::Num(12.0))
+        .expect("override");
+    configs.insert(small).expect("config");
+    let child = ParamConfig::new("child")
+        .expect("name")
+        .with_parent("small")
+        .expect("parent");
+    configs.insert(child).expect("config");
+    configs
+}
+
 /// Base rows `r=20`, `q=10`, `s=7`; `mix` overrides `r=5` and suppresses `s`.
 fn param_database(activate_mix: bool) -> DrawingDatabase {
     param_database_with_configs(mix_configs(), activate_mix.then_some("mix"))
@@ -391,4 +423,120 @@ fn configuration_cells_follow_the_table_after_rename_and_delete() {
         .rows
         .iter()
         .all(|row| row.configs.len() == 1 && row.configs[0].name == "Base"));
+}
+
+#[test]
+fn every_row_reports_the_base_value_independently_of_the_active_configuration() {
+    let small = core_for_database(param_database_with_configs(
+        large_small_configs(),
+        Some("small"),
+    ))
+    .param_list()
+    .expect("active small list");
+    assert_eq!(small.active.as_deref(), Some("small"));
+    let r = &small.rows[0];
+    assert_eq!(r.name, "r");
+    assert_eq!(
+        r.base, 20.0,
+        "base stays the base table value under an override"
+    );
+    assert_eq!(
+        r.value, 12.0,
+        "value is the active configuration's effective value"
+    );
+    assert_eq!(r.status, "overridden");
+    let cells: Vec<(&str, f64)> = r
+        .configs
+        .iter()
+        .map(|cell| (cell.name.as_str(), cell.value))
+        .collect();
+    assert_eq!(
+        cells,
+        vec![("large", 30.0), ("small", 12.0)],
+        "configuration cells keep their own effective values in name order"
+    );
+    assert_eq!(small.rows[1].name, "q");
+    assert_eq!(
+        (small.rows[1].base, small.rows[1].value),
+        (10.0, 10.0),
+        "a row with no override reports the same value and base"
+    );
+
+    let large = core_for_database(param_database_with_configs(
+        large_small_configs(),
+        Some("large"),
+    ))
+    .param_list()
+    .expect("active large list");
+    assert_eq!(
+        (large.rows[0].base, large.rows[0].value),
+        (20.0, 30.0),
+        "switching the active configuration moves value but never base"
+    );
+    assert_eq!(large.rows[0].status, "overridden");
+
+    let base = core_for_database(param_database_with_configs(large_small_configs(), None))
+        .param_list()
+        .expect("base list");
+    assert_eq!(base.active, None);
+    for row in &base.rows {
+        assert_eq!(
+            row.value, row.base,
+            "without an active configuration the effective value is the base value"
+        );
+    }
+    assert_eq!(base.rows[0].base, 20.0);
+    assert_eq!(base.rows[0].value, 20.0);
+}
+
+#[test]
+fn a_suppressed_row_keeps_the_base_value_in_both_columns() {
+    let list = param_core(true).param_list().expect("active mix list");
+    // `mix` overrides r=5 and suppresses s; the base rows are r=20, s=7.
+    let r = &list.rows[0];
+    assert_eq!((r.base, r.value), (20.0, 5.0));
+    let s = &list.rows[2];
+    assert_eq!(s.status, "suppressed");
+    assert_eq!(
+        (s.base, s.value),
+        (7.0, 7.0),
+        "a suppressed row falls back to the base value in value and keeps it in base"
+    );
+    let cell = &s.configs[0];
+    assert_eq!(
+        (cell.value, cell.status.as_str()),
+        (7.0, "suppressed"),
+        "the suppressed configuration cell also reports the base fallback"
+    );
+}
+
+#[test]
+fn a_child_configuration_without_its_own_override_still_reports_the_base_value() {
+    let list = core_for_database(param_database_with_configs(
+        child_of_small_configs(),
+        Some("child"),
+    ))
+    .param_list()
+    .expect("child active list");
+    assert_eq!(list.active.as_deref(), Some("child"));
+    let r = &list.rows[0];
+    assert_eq!(
+        r.base, 20.0,
+        "inheriting an override does not move the base value"
+    );
+    assert_eq!(
+        r.value, 12.0,
+        "the child inherits the parent's r=12 override"
+    );
+    assert_eq!(r.status, "overridden");
+    let child_cell = r
+        .configs
+        .iter()
+        .find(|cell| cell.name == "child")
+        .expect("child cell");
+    assert_eq!(
+        (child_cell.value, child_cell.status.as_str()),
+        (12.0, "overridden"),
+        "the inherited cell reports the parent's effective value"
+    );
 }

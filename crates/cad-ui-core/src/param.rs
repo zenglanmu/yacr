@@ -30,23 +30,32 @@
 //!   ],
 //!   "rows": [
 //!     { "seq": 1, "name": "r", "kind": "length", "unit": "mm",
-//!       "value": 5.0, "status": "overridden",
+//!       "value": 5.0, "base": 10.0, "status": "overridden",
 //!       "configs": [
 //!         { "name": "Small", "value": 5.0, "status": "overridden" }
 //!       ] },
 //!     { "seq": 2, "name": "q", "kind": "number", "unit": null,
-//!       "value": 10.0, "status": "inherited",
+//!       "value": 10.0, "base": 10.0, "status": "inherited",
 //!       "configs": [
 //!         { "name": "Small", "value": 10.0, "status": "inherited" }
 //!       ] },
 //!     { "seq": 3, "name": "s", "kind": "length", "unit": "mm",
-//!       "value": 7.0, "status": "suppressed",
+//!       "value": 7.0, "base": 7.0, "status": "suppressed",
 //!       "configs": [
 //!         { "name": "Small", "value": 7.0, "status": "suppressed" }
 //!       ] }
 //!   ],
 //!   "total": 3 }
 //! ```
+//!
+//! # Base values
+//!
+//! `rows[].base` is the **base parameter table's** evaluated value for that row,
+//! independent of the active configuration and of every configuration overlay.
+//! `rows[].value` stays the effective value under the active configuration (the
+//! base value when the row is suppressed). The Design Table's `BASE` column
+//! reads `base`; its configuration columns read `configs[].value`. An older
+//! host answer that predates `base` decodes with `base: 0.0`.
 //!
 //! # Configuration cells
 //!
@@ -100,6 +109,11 @@ pub struct ParamListRow {
     pub unit: Option<String>,
     /// The effective value; for a suppressed row, the base value (or `0.0`).
     pub value: f64,
+    /// The base table's evaluated value for this row, independent of the active
+    /// configuration and of every configuration overlay; `0.0` when the base
+    /// table has no evaluable value (or an older host answer omits `base`).
+    #[serde(default)]
+    pub base: f64,
     /// `inherited` | `overridden` | `suppressed`.
     pub status: String,
     /// One cell per named configuration, in `configurations` order; absent in
@@ -170,6 +184,7 @@ impl ParamListResponse {
                     kind: row.kind,
                     unit: row.unit,
                     value: row.value,
+                    base: row.base,
                     status: row.status,
                     configs: row
                         .configs

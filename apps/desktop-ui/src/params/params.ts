@@ -27,7 +27,7 @@
 //   "configurations": [{ "name": "Small", "parent": null, "description": "",
 //                        "active": true, "overrides": 2, "suppressed": 1 }],
 //   "rows": [{ "seq": 1, "name": "r", "kind": "length", "unit": "mm",
-//              "value": 5.0, "status": "overridden",
+//              "value": 5.0, "base": 20.0, "status": "overridden",
 //              "configs": [{ "name": "Small", "value": 6.0,
 //                            "status": "overridden" }] }],
 //   "total": 1 }
@@ -36,9 +36,11 @@
 // Nothing is fabricated: a row without a usable sequence or name is dropped (it
 // cannot be shown or addressed), a non-finite value renders as `—`, and an
 // unknown kind/status token is shown raw instead of being mapped to a claim.
-// Each row's optional `configs` carries one effective cell per named
-// configuration (same order as `configurations`); an older host that omits the
-// field normalises to `[]`, and the Design Table shows a placeholder instead of
+// Each row's `base` is the base parameter table's evaluated value, independent
+// of the active configuration; `value` stays the active effective value. Each
+// row's optional `configs` carries one effective cell per named configuration
+// (same order as `configurations`); an older host that omits the field
+// normalises to `[]`, and the Design Table shows a placeholder instead of
 // inventing a value.
 
 /** The wire read: the document-level parameter list. */
@@ -80,6 +82,8 @@ export interface ParamRow {
   readonly unit: string | null;
   /** The effective value, or `null` when the host sent no finite number. */
   readonly value: number | null;
+  /** The base table's value, independent of the active configuration. */
+  readonly base: number;
   /** `inherited` | `overridden` | `suppressed`, or the host's raw token. */
   readonly status: string;
   /** One cell per named configuration; `[]` when an older host omits `configs`. */
@@ -360,12 +364,18 @@ export function parseParamListAnswer(answer: unknown): ParamListAnswer {
     const value = typeof fields.value === 'number' && Number.isFinite(fields.value)
       ? fields.value
       : null;
+    // Older host answers predate `base`; 0 is the same fallback the host uses
+    // when a base row has no evaluable value. No component consumes it yet.
+    const base = typeof fields.base === 'number' && Number.isFinite(fields.base)
+      ? fields.base
+      : 0;
     rows.push({
       seq,
       name,
       kind: typeof fields.kind === 'string' && fields.kind !== '' ? fields.kind : 'unknown',
       unit: typeof fields.unit === 'string' && fields.unit !== '' ? fields.unit : null,
       value,
+      base,
       status: typeof fields.status === 'string' && fields.status !== '' ? fields.status : 'unknown',
       configs: parseConfigCells(fields.configs),
     });

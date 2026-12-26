@@ -10,7 +10,7 @@ use cad_db::{DrawingDatabase, DrawingDatabaseBuilder, Layer};
 use cad_domain::param::{
     Expr, ParamConfig, ParamConfigTable, ParamKind, ParamRow, ParamSeq, ParamTable,
 };
-use cad_domain::{DatabaseId, LayerId};
+use cad_domain::{DatabaseId, LayerId, TransactionId};
 use cad_engine::render::RenderSessionHandle;
 use cad_host::{HostCore, HostResources};
 use cad_platform::NamedFileError;
@@ -158,6 +158,48 @@ fn base_only_database() -> DrawingDatabase {
     builder.finish().expect("base-only database")
 }
 
+/// Base rows `r=20`, `q=10`, `w=12.5`; `large` overrides `r=30` and `w=3`;
+/// `small` overrides `r=12` and suppresses `q`; `small` is the active
+/// configuration.
+fn active_override_database() -> DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(23));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".to_string(),
+            visible: true,
+        })
+        .expect("layer");
+    let table = ParamTable::from_rows([
+        ParamRow::new(ParamSeq(1), "r", ParamKind::Length, Expr::Num(20.0)).expect("r"),
+        ParamRow::new(ParamSeq(2), "q", ParamKind::Number, Expr::Num(10.0)).expect("q"),
+        ParamRow::new(ParamSeq(3), "w", ParamKind::Length, Expr::Num(12.5)).expect("w"),
+    ])
+    .expect("table");
+    builder.set_parameters(table).expect("parameters");
+    let mut configs = ParamConfigTable::new();
+    let mut large = ParamConfig::new("large").expect("name");
+    large
+        .set_override(ParamSeq(1), Expr::Num(30.0))
+        .expect("override");
+    large
+        .set_override(ParamSeq(3), Expr::Num(3.0))
+        .expect("override");
+    configs.insert(large).expect("config");
+    let mut small = ParamConfig::new("small").expect("name");
+    small
+        .set_override(ParamSeq(1), Expr::Num(12.0))
+        .expect("override");
+    small.suppress(ParamSeq(2));
+    configs.insert(small).expect("config");
+    builder.set_param_configs(configs).expect("configs");
+    let mut database = builder.finish().expect("active design database");
+    database
+        .set_active_configuration(Some("small".to_string()), "test", TransactionId(1))
+        .expect("active config");
+    database
+}
+
 fn install_drawing(session: &CadSession, drawing: DrawingDatabase) {
     let mut controller = session.core.controller.borrow_mut();
     let document = controller.document_id;
@@ -255,6 +297,30 @@ fn designtableexport_writes_parameters_by_configuration_and_the_base_value() {
             .iter()
             .any(|entry| entry.command.as_deref() == Some("DESIGNTABLEEXPORT")),
         "the successful export records its command"
+    );
+}
+
+#[test]
+fn designtableexport_writes_the_parameter_base_value_not_the_active_effective_value() {
+    let (files, writes) = CapturingFiles::new();
+    let session = session_with_resources(Rc::new(files));
+    install_drawing(&session, active_override_database());
+    session
+        .command("DESIGNTABLEEXPORT /tmp/yacr-fixture/active-table.csv")
+        .expect("the export runs");
+
+    let captured = writes.borrow();
+    let text = std::str::from_utf8(&captured[0].1).expect("the CSV is UTF-8");
+    assert_eq!(
+        text,
+        concat!(
+            "PARAMETER,large,small,BASE\r\n",
+            "r,30,12,20\r\n",
+            "q,10,10,10\r\n",
+            "w,3,12.5,12.5\r\n",
+        ),
+        "BASE is the parameter's base value (r=20), not the active `small` override (r=12); \
+         the suppressed q cell and q's BASE both fall back to q's base value"
     );
 }
 

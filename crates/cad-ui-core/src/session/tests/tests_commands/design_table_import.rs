@@ -540,6 +540,122 @@ fn designtableimport_round_trips_the_export_and_reimports_to_the_same_table() {
 }
 
 #[test]
+fn designtableimport_round_trips_an_export_under_an_active_configuration() {
+    let (files, store) = store();
+    let session = session_with_resources(Rc::new(files));
+    install_drawing(&session, design_database());
+    session
+        .command("-PARAMETERS CONFIG small")
+        .expect("activate small");
+    assert_eq!(
+        radius(&session),
+        12.0,
+        "small overrides the bound base parameter r"
+    );
+
+    let exported = "/tmp/yacr-fixture/active-round-trip.csv";
+    session
+        .command(&format!("DESIGNTABLEEXPORT {exported}"))
+        .expect("the export runs");
+    let text = String::from_utf8(
+        store
+            .borrow()
+            .get(&PathBuf::from(exported))
+            .expect("exported bytes")
+            .clone(),
+    )
+    .expect("UTF-8");
+    assert_eq!(
+        text,
+        concat!(
+            "PARAMETER,large,small,BASE\r\n",
+            "r,30,12,20\r\n",
+            "q,10,10,10\r\n",
+            "w,3,12.5,12.5\r\n",
+        ),
+        "BASE is the base-table value (r=20), not the active effective value (r=12); \
+         the suppressed q cell still reports its base fallback"
+    );
+
+    // The export must import into the same document while `small` stays active.
+    // Before the base column fix, DESIGNTABLEEXPORT wrote r's active value 12 as
+    // BASE and this import was refused with `design-table-import.base`.
+    let original = configs(&session);
+    let before = revision(&session);
+    session
+        .command(&format!("DESIGNTABLEIMPORT {exported}"))
+        .expect("the document imports its own export");
+    assert_eq!(configs(&session), original, "an identical table is a no-op");
+    assert_eq!(
+        revision(&session),
+        before,
+        "the no-op import bumps no revision"
+    );
+    assert_eq!(radius(&session), 12.0, "the active geometry is unchanged");
+
+    // Editing the active configuration's cell and re-importing keeps the base
+    // value intact and updates the active effective value.
+    let edited = put(
+        &store,
+        "/tmp/yacr-fixture/active-edited.csv",
+        concat!(
+            "PARAMETER,large,small,BASE\r\n",
+            "r,30,15,20\r\n",
+            "q,10,10,10\r\n",
+            "w,3,12.5,12.5\r\n",
+        )
+        .as_bytes(),
+    );
+    session
+        .command(&format!("DESIGNTABLEIMPORT {}", edited.display()))
+        .expect("the edited table imports");
+    assert_eq!(
+        radius(&session),
+        15.0,
+        "the active override re-derives in the same import"
+    );
+    {
+        let drawing = session.core.controller.borrow();
+        let drawing = drawing.drawing().expect("drawing");
+        assert_eq!(
+            drawing.parameters().get_by_name("r").expect("r").expr,
+            Expr::Num(20.0),
+            "the base table is never written"
+        );
+    }
+    let list = session.param_list().expect("list");
+    let r = list.rows.iter().find(|row| row.name == "r").expect("r row");
+    assert_eq!(
+        (r.base, r.value),
+        (20.0, 15.0),
+        "base stays 20 while the active effective value becomes 15"
+    );
+
+    let reexported = "/tmp/yacr-fixture/active-reexported.csv";
+    session
+        .command(&format!("DESIGNTABLEEXPORT {reexported}"))
+        .expect("the re-export runs");
+    let text = String::from_utf8(
+        store
+            .borrow()
+            .get(&PathBuf::from(reexported))
+            .expect("reexported bytes")
+            .clone(),
+    )
+    .expect("UTF-8");
+    assert_eq!(
+        text,
+        concat!(
+            "PARAMETER,large,small,BASE\r\n",
+            "r,30,15,20\r\n",
+            "q,10,10,10\r\n",
+            "w,3,12.5,12.5\r\n",
+        ),
+        "the re-export keeps BASE at the parameter base value"
+    );
+}
+
+#[test]
 fn designtableimport_refuses_semantic_errors_with_zero_writes() {
     let cases = [
         (

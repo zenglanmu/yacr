@@ -61,6 +61,7 @@ function wireRow(overrides = {}) {
     kind: 'length',
     unit: 'mm',
     value: 20,
+    base: 20,
     status: 'inherited',
     ...overrides,
   };
@@ -91,8 +92,8 @@ test('the list answer is normalised without inventing a row or a value', () => {
   const answer = parseParamListAnswer({
     active: 'Small',
     rows: [
-      wireRow({ seq: 2, name: 'q', kind: 'number', unit: null, value: 10 }),
-      wireRow({ seq: 3, name: 's', status: 'suppressed', value: 7 }),
+      wireRow({ seq: 2, name: 'q', kind: 'number', unit: null, value: 10, base: 10 }),
+      wireRow({ seq: 3, name: 's', status: 'suppressed', value: 7, base: 7 }),
       // Dropped: no usable sequence.
       wireRow({ seq: 0, name: 'zero' }),
       // Dropped: no name (it can neither be shown nor addressed).
@@ -106,6 +107,8 @@ test('the list answer is normalised without inventing a row or a value', () => {
   assert.deepEqual(answer.rows.map(row => [row.seq, row.name]), [[2, 'q'], [3, 's']]);
   assert.equal(answer.rows[0].unit, null);
   assert.equal(answer.rows[1].status, 'suppressed');
+  assert.equal(answer.rows[0].base, 10, 'the base value is carried through');
+  assert.equal(answer.rows[1].base, 7, 'a suppressed row keeps its base value');
   assert.equal(answer.total, 3);
 });
 

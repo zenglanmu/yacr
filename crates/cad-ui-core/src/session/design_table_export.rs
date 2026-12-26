@@ -15,9 +15,11 @@
 //! The header is `PARAMETER`, then one column per named configuration in the
 //! `configurations` order, then `BASE`. Every parameter row (in the list's
 //! sequence order) writes its name, one effective cell per configuration and
-//! its base value. A configuration cell is matched to the column by name; a
-//! configuration absent from `row.configs` (an older host answer) writes an
-//! empty field. With no named configurations the header is just
+//! its **base value** (`row.base`, the base table's evaluation, independent of
+//! the active configuration and of every overlay). A configuration cell is
+//! matched to the column by name and carries that configuration's own effective
+//! value; a configuration absent from `row.configs` (an older host answer)
+//! writes an empty field. With no named configurations the header is just
 //! `PARAMETER,BASE` and each row writes `name,base` — the base table is still a
 //! real design table.
 //!
@@ -27,7 +29,8 @@
 //! status column is written: the export carries effective values and the base
 //! value, not the `inherited`/`overridden`/`suppressed` status. A suppressed
 //! row still writes the value the wire reports for it (the base value, or
-//! `0.0` when the base cannot evaluate) — never a fabricated effective value.
+//! `0.0` when the base cannot evaluate) in its configuration cells, and its
+//! `BASE` column is always the base value — never a fabricated effective value.
 //!
 //! RFC 4180 quoting is applied to every field through the same shared
 //! `push_record` helper `BOMEXPORT` uses (a field containing `,`, `"`, LF or CR
@@ -143,7 +146,7 @@ impl CadSession {
                         .unwrap_or_default(),
                 );
             }
-            fields.push(format!("{}", row.value));
+            fields.push(format!("{}", row.base));
             push_record(&mut out, &fields);
         }
         Ok(out)
