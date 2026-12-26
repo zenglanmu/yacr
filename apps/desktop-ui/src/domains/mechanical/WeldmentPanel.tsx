@@ -11,10 +11,12 @@
 // selection and the ranges, and its refusal is shown verbatim. The profile
 // section renders the real catalog read from `cad_status.weldProfiles[]` (no
 // local copy is kept); selecting a row only pre-fills the rename/delete
-// fields, and each row carries a two-step inline delete (Delete, then Confirm
-// delete) that dispatches the same `WELDPROFILE DELETE` line only on the
-// second click. No model result is fabricated after a successful dispatch.
-import React, { useState } from 'react';
+// fields, each row carries an inline rename entry (round 113: pre-fill the
+// current name, clear the new name, focus the new-name input and dispatch
+// nothing) and a two-step inline delete (Delete, then Confirm delete) that
+// dispatches the same `WELDPROFILE DELETE` line only on the second click. No
+// model result is fabricated after a successful dispatch.
+import React, { useRef, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { weldProfilesOf } from '../../cad/cad-status-shape.ts';
@@ -65,6 +67,7 @@ export function WeldmentPanel() {
   const [profileSecond, setProfileSecond] = useState('');
   const [renameFrom, setRenameFrom] = useState('');
   const [renameTo, setRenameTo] = useState('');
+  const renameToRef = useRef<HTMLInputElement | null>(null);
   const [deleteName, setDeleteName] = useState('');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [exportPath, setExportPath] = useState('');
@@ -93,6 +96,19 @@ export function WeldmentPanel() {
     setDeleteName(name);
     setPendingDelete(null);
     setError('');
+  };
+
+  // The inline rename entry pre-fills only the old name, clears the new name
+  // and moves focus to the new-name input. React state updates are batched
+  // until after the click handler returns, and the input is already mounted,
+  // so calling focus() synchronously here is safe regardless of update order.
+  // It dispatches no command and does not touch the delete name.
+  const beginRenameRow = (name: string) => {
+    setRenameFrom(name);
+    setRenameTo('');
+    setError('');
+    setPendingDelete(null);
+    renameToRef.current?.focus();
   };
 
   const run = async (command: string | null, invalidKey = 'weldment.panel.invalid') => {
@@ -277,6 +293,14 @@ export function WeldmentPanel() {
                       >
                         {t('weldment.panel.profile.select')}
                       </button>
+                      <button
+                        type="button"
+                        className="assembly-mates__apply-button weldment-panel__profile-rename"
+                        aria-label={`${t('weldment.panel.profile.rename_row')} ${profile.name}`}
+                        onClick={() => beginRenameRow(profile.name)}
+                      >
+                        {t('weldment.panel.profile.rename_row')}
+                      </button>
                       {pendingDelete === profile.name ? (
                         <>
                           <button
@@ -379,6 +403,7 @@ export function WeldmentPanel() {
             <span>{t('weldment.panel.profile.new_name')}</span>
             <input
               type="text"
+              ref={renameToRef}
               value={renameTo}
               onChange={event => setRenameTo(event.currentTarget.value)}
             />

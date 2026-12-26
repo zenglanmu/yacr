@@ -1,6 +1,6 @@
 // The mechanical Weldment tray panel (round 103; profile list read in round 106;
 // CSV cut-list export entry in round 107; two-step inline row delete in round
-// 108).
+// 108; inline row rename entry in round 113).
 //
 // Seven already-typed host command families share one chrome-local tray panel:
 // `STRUCTURALMEMBER <size>`, `ENDCAP <thickness>`, `GUSSET <height> <thickness>`,
@@ -11,8 +11,10 @@
 // The host validates the document, the current selection and the numeric
 // ranges, and its refusal is shown verbatim. The profile section lists the
 // document's real catalog read from `cad_status.weldProfiles[]` (the round-106
-// status read), selecting a row only pre-fills the rename/delete fields, and
-// each row carries a two-step inline delete that dispatches only on the second
+// status read), selecting a row only pre-fills the rename/delete fields, each
+// row carries an inline rename entry that pre-fills the current name, clears
+// the new name, focuses the new-name input and dispatches nothing, and each
+// row carries a two-step inline delete that dispatches only on the second
 // click. No model result is fabricated.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -584,8 +586,8 @@ test('each profile row arms a pending delete first and dispatches only on confir
 
   assert.equal(
     source.match(/setPendingDelete\(null\)/g)?.length ?? 0,
-    3,
-    'select, confirm and cancel each clear the armed row',
+    4,
+    'select, begin rename, confirm and cancel each clear the armed row',
   );
   const selectAt = source.indexOf('const selectProfile =');
   const runAt = source.indexOf('const run = async');
@@ -603,6 +605,57 @@ test('each profile row arms a pending delete first and dispatches only on confir
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'the inline delete reuses the one cad_command funnel');
   assert.match(source, /role="alert"/);
   assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|@tauri-apps/);
+});
+
+test('each profile row offers an inline rename entry that pre-fills the current name, clears the new name and focuses it', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(source.includes("import React, { useRef, useState } from 'react';"));
+  assert.ok(source.includes('const renameToRef = useRef<HTMLInputElement | null>(null);'));
+  assert.ok(source.includes('const beginRenameRow = (name: string) => {'));
+  const beginAt = source.indexOf('const beginRenameRow =');
+  const runAt = source.indexOf('const run = async');
+  assert.ok(beginAt > 0 && runAt > beginAt, 'beginRenameRow precedes the command funnel');
+  const beginBlock = source.slice(beginAt, runAt);
+  for (const line of [
+    'setRenameFrom(name);',
+    "setRenameTo('');",
+    "setError('');",
+    'setPendingDelete(null);',
+    'renameToRef.current?.focus();',
+  ]) {
+    assert.ok(beginBlock.includes(line), `beginRenameRow missing ${line}`);
+  }
+  assert.equal(beginBlock.includes('selectProfile('), false, 'rename entry does not reuse selectProfile');
+  assert.equal(beginBlock.includes('setDeleteName('), false, 'rename entry leaves the delete name alone');
+  assert.equal(beginBlock.includes('invoke('), false, 'rename entry dispatches no command');
+  assert.equal(beginBlock.includes('run('), false, 'rename entry never enters the command funnel');
+  assert.equal(beginBlock.includes('weldProfileRenameCommand('), false, 'the rename line is not built on click');
+
+  const selectAt = source.indexOf('onClick={() => selectProfile(profile.name)}');
+  const renameAt = source.indexOf('onClick={() => beginRenameRow(profile.name)}');
+  const deleteAt = source.indexOf("aria-label={`${t('weldment.panel.profile.delete_row')} ${profile.name}`}");
+  assert.ok(selectAt > 0 && renameAt > selectAt && deleteAt > renameAt,
+    'row action order: select, rename, delete');
+  assert.ok(source.includes('className="assembly-mates__apply-button weldment-panel__profile-rename"'));
+  assert.ok(source.includes("aria-label={`${t('weldment.panel.profile.rename_row')} ${profile.name}`}"));
+  assert.ok(source.includes("{t('weldment.panel.profile.rename_row')}"));
+
+  assert.equal(
+    source.split('ref={renameToRef}').length - 1,
+    1,
+    'the focus ref is bound to exactly one input',
+  );
+  const renameToAt = source.indexOf('value={renameTo}');
+  assert.ok(renameToAt > 0);
+  const renameInput = source.slice(source.lastIndexOf('<input', renameToAt), source.indexOf('/>', renameToAt));
+  assert.ok(
+    renameInput.includes('ref={renameToRef}'),
+    'the focus ref sits on the new-name input, not another field',
+  );
+
+  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 7,
+    'the row rename button inherits the fieldset lock without its own disabled prop');
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'the inline rename adds no IPC funnel');
 });
 
 test('the weldment panel copy is bilingual, complete and adds no Help Center hint text', async () => {
@@ -646,8 +699,10 @@ test('the weldment panel copy is bilingual, complete and adds no Help Center hin
   }
   assert.match(en['weldment.panel.profile.hint'], /lists the profiles defined/i);
   assert.match(en['weldment.panel.profile.hint'], /document status/i);
+  assert.match(en['weldment.panel.profile.hint'], /Select, Rename and Delete/);
   assert.doesNotMatch(en['weldment.panel.profile.hint'], /does not list existing profiles/i);
   assert.match(zh['weldment.panel.profile.hint'], /列出本文档已定义的型材/);
+  assert.match(zh['weldment.panel.profile.hint'], /选择、重命名、删除/);
   assert.doesNotMatch(zh['weldment.panel.profile.hint'], /不列出已有型材/);
   assert.equal(en['weldment.panel.profile.list_label'], 'Defined profiles');
   assert.equal(zh['weldment.panel.profile.list_label'], '已定义的型材');
@@ -655,8 +710,12 @@ test('the weldment panel copy is bilingual, complete and adds no Help Center hin
   assert.equal(zh['weldment.panel.profile.empty'], '还没有定义型材。');
   assert.equal(en['weldment.panel.profile.select'], 'Select');
   assert.equal(zh['weldment.panel.profile.select'], '选择');
+  assert.equal(en['weldment.panel.profile.rename_row'], 'Rename');
+  assert.equal(zh['weldment.panel.profile.rename_row'], '重命名');
   assert.match(en['weldment.panel.profile.select_hint'], /fills its name/i);
+  assert.match(en['weldment.panel.profile.select_hint'], /Rename button/);
   assert.match(zh['weldment.panel.profile.select_hint'], /填入下方/);
+  assert.match(zh['weldment.panel.profile.select_hint'], /行内“重命名”/);
   assert.equal(en['weldment.panel.profile.delete_row'], 'Delete');
   assert.equal(zh['weldment.panel.profile.delete_row'], '删除');
   assert.equal(en['weldment.panel.profile.delete_confirm'], 'Confirm delete');
