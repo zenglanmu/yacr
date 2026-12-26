@@ -80,6 +80,45 @@ fn revision_typed_form_refuses_malformed_actions_and_control_text() {
 }
 
 #[test]
+fn revision_add_keeps_trailing_date_and_approval_pairs() {
+    let session = blank_session();
+    for text in [
+        "ADD tighten tolerance DATE 2026-01-15",
+        "ADD tighten tolerance APPROVED A. Reviewer",
+        "ADD tighten tolerance DATE 2026-01-15 APPROVED A. Reviewer",
+        "ADD tighten tolerance APPROVED A. Reviewer DATE 2026-01-15",
+        "ADD tighten tolerance date 2026-01-15 approved A. Reviewer",
+    ] {
+        assert_parsed(
+            session.revision_argument(text, &format!("REVISION {text}")),
+            "drawing.revision_argument",
+        );
+    }
+    // A trailing keyword without a value is description text, not an error.
+    assert_parsed(
+        session.revision_argument("ADD MOVE DATE", "REVISION ADD MOVE DATE"),
+        "drawing.revision_argument",
+    );
+    // Stripping the only pair leaves no description: refused by name.
+    let error = session
+        .revision_argument("ADD DATE 2026-01-15", "REVISION ADD DATE 2026-01-15")
+        .unwrap_err();
+    assert!(error.contains("drawing.revision_description"), "{error}");
+    for (text, code) in [
+        ("ADD desc DATE bad\u{7}date", "drawing.revision_date"),
+        (
+            "ADD desc APPROVED bad\u{7}name",
+            "drawing.revision_approved",
+        ),
+    ] {
+        let error = session
+            .revision_argument(text, &format!("REVISION {text}"))
+            .unwrap_err();
+        assert!(error.contains(code), "{text}: {error}");
+    }
+}
+
+#[test]
 fn revisiontable_typed_form_admits_two_finite_paper_coordinates() {
     assert_eq!(
         normalize_command("REVISIONTABLE"),
@@ -123,8 +162,28 @@ fn status_revisions_project_the_added_and_deleted_rows() {
     assert_eq!(status.revisions.len(), 1);
     assert_eq!(status.revisions[0].label, "A");
     assert_eq!(status.revisions[0].description, "Initial release");
+    assert_eq!(status.revisions[0].date, "");
+    assert_eq!(status.revisions[0].approved, "");
+    session
+        .command("REVISION ADD Tightened tolerance DATE 2026-01-15 APPROVED A. Reviewer")
+        .expect("the typed ADD with details reaches the host");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.revisions[1].label, "B");
+    assert_eq!(status.revisions[1].description, "Tightened tolerance");
+    assert_eq!(status.revisions[1].date, "2026-01-15");
+    assert_eq!(status.revisions[1].approved, "A. Reviewer");
+    session
+        .command("REVISION ADD MOVE DATE")
+        .expect("a description ending in DATE stays a description");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.revisions[2].description, "MOVE DATE");
+    assert_eq!(status.revisions[2].date, "");
     session
         .command("REVISION DELETE a")
         .expect("the typed DELETE reaches the host");
+    assert_eq!(session.snapshot(None, None, 0).revisions.len(), 2);
+    session
+        .command("REVISION CLEAR")
+        .expect("the typed CLEAR reaches the host");
     assert!(session.snapshot(None, None, 0).revisions.is_empty());
 }

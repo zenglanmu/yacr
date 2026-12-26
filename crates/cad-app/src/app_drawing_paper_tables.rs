@@ -14,9 +14,11 @@
 //!   truncated): category, name, level, type and material, with a missing field
 //!   written as an empty cell.
 //! * `REVISIONTABLE` lists the document's revision rows (`session.revisions`):
-//!   label (`REV`) and description (`DESCRIPTION`), with the row cap of 64.
-//!   The rows are document metadata, so the table is a static snapshot and is
-//!   not refreshed when `REVISION` later edits the rows.
+//!   label (`REV`) and description (`DESCRIPTION`) by default, or four columns
+//!   (`REV`, `DESCRIPTION`, `DATE`, `APPROVED`) when any row carries a non-empty
+//!   date or approver; a missing detail cell is an empty TEXT cell. The row cap
+//!   is 64. The rows are document metadata, so the table is a static snapshot
+//!   and is not refreshed when `REVISION` later edits the rows.
 //!
 //! Every entity of one command shares a single `draw_order` value
 //! ([`WELD_CUTLIST_ORDER`] 900, [`SHEET_LIST_ORDER`] 910, [`MAT_LIST_ORDER`]
@@ -62,6 +64,10 @@ const TEXT_H: f64 = 3.5;
 const PAD: f64 = 1.2;
 const MAX_ROWS: usize = 24;
 const MAX_WIDTH: f64 = 400.0;
+const REVISION_WIDTHS: &[f64] = &[20.0, 120.0];
+const REVISION_HEADERS: &[&str] = &["REV", "DESCRIPTION"];
+const REVISION_DETAIL_WIDTHS: &[f64] = &[20.0, 120.0, 24.0, 24.0];
+const REVISION_DETAIL_HEADERS: &[&str] = &["REV", "DESCRIPTION", "DATE", "APPROVED"];
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -509,9 +515,11 @@ impl Application {
     /// `REVISIONTABLE <x> <y>`: one static paper revision table.
     ///
     /// The table is a snapshot of the document's revision rows (label +
-    /// description) and is never updated by a later `REVISION` edit, exactly
-    /// like the other static paper tables. A re-run replaces only this
-    /// command's own `REVISION_TABLE_ORDER` band on the active sheet.
+    /// description, plus the `DATE`/`APPROVED` columns when any row carries a
+    /// non-empty detail) and is never updated by a later `REVISION` edit,
+    /// exactly like the other static paper tables. A missing date/approver is
+    /// written as an empty TEXT cell. A re-run replaces only this command's own
+    /// `REVISION_TABLE_ORDER` band on the active sheet.
     pub(crate) fn revision_table(
         &mut self,
         session: &mut SessionState,
@@ -526,10 +534,30 @@ impl Application {
                 ))
             }
         };
+        let has_details = session
+            .revisions
+            .iter()
+            .any(|row| !row.date.is_empty() || !row.approved.is_empty());
+        let (widths, headers) = if has_details {
+            (REVISION_DETAIL_WIDTHS, REVISION_DETAIL_HEADERS)
+        } else {
+            (REVISION_WIDTHS, REVISION_HEADERS)
+        };
         let rows = session
             .revisions
             .iter()
-            .map(|row| vec![row.label.clone(), row.description.clone()])
+            .map(|row| {
+                if has_details {
+                    vec![
+                        row.label.clone(),
+                        row.description.clone(),
+                        row.date.clone(),
+                        row.approved.clone(),
+                    ]
+                } else {
+                    vec![row.label.clone(), row.description.clone()]
+                }
+            })
             .collect::<Vec<_>>();
         write_table(
             self,
@@ -537,8 +565,8 @@ impl Application {
             command,
             "REVISIONTABLE",
             REVISION_TABLE_ORDER,
-            &[20.0, 120.0],
-            &["REV", "DESCRIPTION"],
+            widths,
+            headers,
             &rows,
             input,
             "drawing.revisions_empty",

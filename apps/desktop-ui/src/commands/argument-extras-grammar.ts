@@ -356,6 +356,53 @@ export function isHoleCalloutArgument(argument: string): boolean {
   return parts.slice(2).join(' ').trim().length > 0;
 }
 
+const REVISION_CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+/**
+ * `REVISION ADD <description> [DATE <token>] [APPROVED <token>]` /
+ * `REVISION DELETE <label>` / `REVISION CLEAR`: mirrors
+ * `session/drawing_arguments/revision_argument.rs`. `ADD` strips at most one
+ * trailing `DATE <value>` pair and one `APPROVED <value>` pair (either order)
+ * from the end; only a keyword directly followed by a value token is stripped,
+ * everything else stays description text. An empty description after stripping
+ * is refused locally; the host owns token length and semantic refusals.
+ */
+export function isRevisionArgument(argument: string): boolean {
+  const trimmed = argument.trimStart();
+  const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(trimmed);
+  if (match === null) return false;
+  const action = match[1].toUpperCase();
+  const rest = (match[2] ?? '').trim();
+  if (action === 'ADD') {
+    if (REVISION_CONTROL.test(rest)) return false;
+    let body = rest;
+    let date = false;
+    let approved = false;
+    for (;;) {
+      const parts = body.split(/\s+/).filter(part => part !== '');
+      if (parts.length < 2) break;
+      const keyword = parts[parts.length - 2].toUpperCase();
+      if (keyword === 'DATE' && !date) {
+        date = true;
+        body = parts.slice(0, -2).join(' ');
+        continue;
+      }
+      if (keyword === 'APPROVED' && !approved) {
+        approved = true;
+        body = parts.slice(0, -2).join(' ');
+        continue;
+      }
+      break;
+    }
+    return body.trim() !== '';
+  }
+  if (action === 'DELETE') {
+    return rest !== '' && !/\s/.test(rest) && !REVISION_CONTROL.test(rest);
+  }
+  if (action === 'CLEAR') return rest === '';
+  return false;
+}
+
 /**
  * The decimal shape Rust's `f64` parser accepts here, without the hexadecimal
  * and whitespace forms JS `Number()` would also allow. Range is the host's.

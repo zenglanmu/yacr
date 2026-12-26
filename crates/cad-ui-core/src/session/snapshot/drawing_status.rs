@@ -212,6 +212,8 @@ impl CadSession {
             .map(|row| CadRevisionStatus {
                 label: row.label.clone(),
                 description: row.description.clone(),
+                date: row.date.clone(),
+                approved: row.approved.clone(),
             })
             .collect();
         // The current view's real orientation: the host's observation mode,

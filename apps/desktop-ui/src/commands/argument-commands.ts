@@ -27,8 +27,8 @@ import {
 } from './argument-mleader-grammar.ts';
 import {
   isBalloonArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
-  isHoleCalloutArgument, isLayoutArgument, isLinetypeArgument, isSurfaceFinishArgument,
-  isTableExportArgument, parseVportsGrid,
+  isHoleCalloutArgument, isLayoutArgument, isLinetypeArgument, isRevisionArgument,
+  isSurfaceFinishArgument, isTableExportArgument, parseVportsGrid,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
@@ -947,27 +947,12 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
     },
   }),
   /**
-   * `REVISION ADD <description>` / `REVISION DELETE <label>` / `REVISION CLEAR`:
-   * the drawing revision-row editor. `ADD` takes the non-empty printable
-   * remainder (inner spaces preserved); `DELETE` takes one non-empty token; a
-   * `CLEAR` takes no further words. The host owns every semantic refusal.
+   * `REVISION ADD <description> [DATE <date>] [APPROVED <name>]` / `DELETE` /
+   * `CLEAR`: the drawing revision-row editor; the grammar lives in
+   * `argument-extras-grammar.ts`. The host owns every semantic refusal.
    * Appended last so no shipped row moves.
    */
-  REVISION: Object.freeze({
-    parse: (argument: string) => {
-      const trimmed = argument.trimStart();
-      const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(trimmed);
-      if (match === null) return false;
-      const action = match[1].toUpperCase();
-      const rest = (match[2] ?? '').trim();
-      if (action === 'ADD') return rest !== '' && !/[\u0000-\u001f\u007f-\u009f]/.test(rest);
-      if (action === 'DELETE') {
-        return rest !== '' && !/\s/.test(rest) && !/[\u0000-\u001f\u007f-\u009f]/.test(rest);
-      }
-      if (action === 'CLEAR') return rest === '';
-      return false;
-    },
-  }),
+  REVISION: Object.freeze({ parse: isRevisionArgument }),
   /**
    * `REVISIONTABLE <x> <y>`: write the static paper revision table at a finite
    * paper coordinate. Same two-coordinate shape as the other paper tables; the

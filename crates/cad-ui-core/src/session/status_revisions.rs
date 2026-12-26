@@ -8,4 +8,8 @@ use serde::Serialize;
 pub struct CadRevisionStatus {
     pub label: String,
     pub description: String,
+    /// The stored revision date token (empty when absent).
+    pub date: String,
+    /// The stored approver token (empty when absent).
+    pub approved: String,
 }

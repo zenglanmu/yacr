@@ -173,6 +173,22 @@ export interface CadDrawingBom {
 export interface CadRevisionStatus {
   readonly label: string;
   readonly description: string;
+  /** The stored revision date token; absent on an older host (treated as empty). */
+  readonly date?: string;
+  /** The stored approver token; absent on an older host (treated as empty). */
+  readonly approved?: string;
+}
+
+// The host writes a date/approver as one token of at most 32 UTF-8 bytes with
+// no whitespace or control characters; an older host omits both keys and an
+// empty string is the stored "absent" value.
+function isRevisionDetail(raw: unknown): boolean {
+  if (raw === undefined) return true;
+  if (typeof raw !== 'string') return false;
+  if (raw === '') return true;
+  return !/[\u0000-\u001f\u007f-\u009f]/.test(raw)
+    && !/\s/.test(raw)
+    && new TextEncoder().encode(raw).length <= 32;
 }
 
 export function isRevisionRow(value: unknown): boolean {
@@ -180,7 +196,8 @@ export function isRevisionRow(value: unknown): boolean {
   const row = value as Record<string, unknown>;
   return typeof row.label === 'string' && /^[A-Z]+$/.test(row.label)
     && typeof row.description === 'string' && row.description.trim() !== ''
-    && !/[\u0000-\u001f\u007f-\u009f]/.test(row.description);
+    && !/[\u0000-\u001f\u007f-\u009f]/.test(row.description)
+    && isRevisionDetail(row.date) && isRevisionDetail(row.approved);
 }
 
 export function isRevisions(value: unknown): boolean {

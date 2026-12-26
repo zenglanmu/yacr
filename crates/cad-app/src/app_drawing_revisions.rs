@@ -1,10 +1,13 @@
 //! `REVISION ADD|DELETE|CLEAR`: the document-level drawing revision rows.
 //!
-//! A revision row is `{ label, description }`; the label is an assigned
-//! uppercase-letter code (`A`, `B`, ... `Z`, `AA`, `AB`, ...) and the description is
-//! the user's trimmed, printable text. The rows are **document** metadata (not
+//! A revision row is `{ label, description, date, approved }`; the label is an
+//! assigned uppercase-letter code (`A`, `B`, ... `Z`, `AA`, `AB`, ...), the
+//! description is the user's trimmed, printable text, and the optional date and
+//! approver are single trimmed tokens (each at most 32 UTF-8 bytes, no
+//! whitespace or control characters). The rows are **document** metadata (not
 //! per sheet) and persist in `tables/drawing-revisions.json` (`.ymodel` minor
-//! 80). The static paper table is written separately by `REVISIONTABLE`, so
+//! 80; a row with a non-empty date or approver raises the document to minor
+//! 84). The static paper table is written separately by `REVISIONTABLE`, so
 //! editing a row never rewrites an already inserted table (there is no
 //! associative update in this slice).
 //!
@@ -19,11 +22,18 @@ use crate::*;
 /// The maximum number of revision rows one document may hold.
 pub const REVISION_ROW_CAP: usize = 64;
 
+/// The maximum UTF-8 byte length of one revision date or approver token.
+pub const REVISION_DETAIL_MAX_BYTES: usize = 32;
+
 /// One document-level drawing revision row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionRow {
     pub label: String,
     pub description: String,
+    /// The optional revision date token (empty when absent).
+    pub date: String,
+    /// The optional approver token (empty when absent).
+    pub approved: String,
 }
 
 /// Whether `label` is a canonical revision code: non-empty ASCII uppercase
@@ -38,6 +48,25 @@ pub fn is_valid_revision_label(label: &str) -> bool {
 /// Whether `description` is a non-empty printable revision description.
 pub fn is_valid_revision_description(description: &str) -> bool {
     !description.trim().is_empty() && !description.chars().any(char::is_control)
+}
+
+/// Whether `value` is one canonical revision detail token: non-empty, no
+/// whitespace or control characters, and at most [`REVISION_DETAIL_MAX_BYTES`]
+/// UTF-8 bytes. Callers trim their input before asking.
+fn is_valid_revision_detail(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= REVISION_DETAIL_MAX_BYTES
+        && !value.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// Whether `date` is a canonical revision date token.
+pub fn is_valid_revision_date(date: &str) -> bool {
+    is_valid_revision_detail(date)
+}
+
+/// Whether `approved` is a canonical revision approver token.
+pub fn is_valid_revision_approved(approved: &str) -> bool {
+    is_valid_revision_detail(approved)
 }
 
 /// The next free label after the existing rows' greatest label.
@@ -74,24 +103,46 @@ fn increment_revision_label(label: &str) -> String {
 
 impl RevisionRow {
     /// The persisted `tables/drawing-revisions.json` row.
+    ///
+    /// A non-empty `date`/`approved` is written; an empty one is omitted so an
+    /// ordinary revision row keeps the minor-80 shape.
     pub fn to_json(&self) -> serde_json::Value {
-        serde_json::json!({
-            "label": self.label,
-            "description": self.description,
-        })
+        let mut object = serde_json::Map::new();
+        object.insert(
+            "label".to_string(),
+            serde_json::Value::String(self.label.clone()),
+        );
+        object.insert(
+            "description".to_string(),
+            serde_json::Value::String(self.description.clone()),
+        );
+        if !self.date.is_empty() {
+            object.insert(
+                "date".to_string(),
+                serde_json::Value::String(self.date.clone()),
+            );
+        }
+        if !self.approved.is_empty() {
+            object.insert(
+                "approved".to_string(),
+                serde_json::Value::String(self.approved.clone()),
+            );
+        }
+        serde_json::Value::Object(object)
     }
 
     /// Decode and validate one persisted row.
     ///
-    /// A malformed row (non-object, unknown key, invalid label or empty/
-    /// control-bearing description) is refused with `drawing.revision_row`
-    /// instead of being dropped or guessed.
+    /// A malformed row (non-object, unknown key, invalid label, empty/
+    /// control-bearing description, or a non-string/invalid date or approver)
+    /// is refused with `drawing.revision_row` instead of being dropped or
+    /// guessed. A missing `date`/`approved` key decodes as the empty string.
     pub fn from_json(row: &serde_json::Value) -> Result<Self, String> {
         let object = row
             .as_object()
             .ok_or_else(|| "drawing.revision_row: the row is not an object".to_string())?;
         for key in object.keys() {
-            if !matches!(key.as_str(), "label" | "description") {
+            if !matches!(key.as_str(), "label" | "description" | "date" | "approved") {
                 return Err(format!("drawing.revision_row: unknown key {key:?}"));
             }
         }
@@ -115,11 +166,39 @@ impl RevisionRow {
                 "drawing.revision_row: revision {label} needs a non-empty printable description"
             ));
         }
+        let date = revision_detail_from_json(object, label, "date", is_valid_revision_date)?;
+        let approved =
+            revision_detail_from_json(object, label, "approved", is_valid_revision_approved)?;
         Ok(Self {
             label: label.to_string(),
             description: description.to_string(),
+            date,
+            approved,
         })
     }
+}
+
+/// Decode one optional revision detail key: absent means empty; a present value
+/// must be a string (empty or valid under `is_valid`), otherwise
+/// `drawing.revision_row`.
+fn revision_detail_from_json(
+    object: &serde_json::Map<String, serde_json::Value>,
+    label: &str,
+    key: &str,
+    is_valid: fn(&str) -> bool,
+) -> Result<String, String> {
+    let Some(value) = object.get(key) else {
+        return Ok(String::new());
+    };
+    let text = value
+        .as_str()
+        .ok_or_else(|| format!("drawing.revision_row: revision {label} has a non-string {key}"))?;
+    if !text.is_empty() && !is_valid(text) {
+        return Err(format!(
+            "drawing.revision_row: revision {label} has an invalid {key} {text:?}"
+        ));
+    }
+    Ok(text.to_string())
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -169,7 +248,8 @@ fn publish_revision_edit(
 }
 
 impl Application {
-    /// `REVISION ADD <description>` / `REVISION DELETE <label>` / `REVISION CLEAR`.
+    /// `REVISION ADD <description> [DATE <date>] [APPROVED <name>]` /
+    /// `REVISION DELETE <label>` / `REVISION CLEAR`.
     pub(crate) fn revision(
         &mut self,
         session: &mut SessionState,
@@ -180,7 +260,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.revision_payload",
-                    "REVISION takes a RevisionInput { action, text } payload",
+                    "REVISION takes a RevisionInput { action, text, date, approved } payload",
                 ))
             }
         };
@@ -194,6 +274,38 @@ impl Application {
                         "REVISION ADD needs a non-empty printable description",
                     ));
                 }
+                let date = match input.date.as_deref().map(str::trim) {
+                    Some(value) if !value.is_empty() => {
+                        if !is_valid_revision_date(value) {
+                            return Err(invalid(
+                                "drawing.revision_date",
+                                format!(
+                                    "{value:?} must be one non-empty token of at most \
+                                     {REVISION_DETAIL_MAX_BYTES} UTF-8 bytes with no whitespace \
+                                     or control characters"
+                                ),
+                            ));
+                        }
+                        value.to_string()
+                    }
+                    _ => String::new(),
+                };
+                let approved = match input.approved.as_deref().map(str::trim) {
+                    Some(value) if !value.is_empty() => {
+                        if !is_valid_revision_approved(value) {
+                            return Err(invalid(
+                                "drawing.revision_approved",
+                                format!(
+                                    "{value:?} must be one non-empty token of at most \
+                                     {REVISION_DETAIL_MAX_BYTES} UTF-8 bytes with no whitespace \
+                                     or control characters"
+                                ),
+                            ));
+                        }
+                        value.to_string()
+                    }
+                    _ => String::new(),
+                };
                 if session.revisions.len() >= REVISION_ROW_CAP {
                     return Err(invalid(
                         "drawing.revision.cap",
@@ -207,6 +319,8 @@ impl Application {
                 session.revisions.push(RevisionRow {
                     label: label.clone(),
                     description: description.to_string(),
+                    date,
+                    approved,
                 });
                 publish_revision_edit(
                     self,

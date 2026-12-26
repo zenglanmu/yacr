@@ -11,9 +11,10 @@
 // file write and every semantic refusal stay the host's.
 //
 // The panel also owns the document's revision rows: add/delete rows through the
-// typed `REVISION` lines and write the static paper revision table
-// (`REVISIONTABLE <x> <y>`). The rows come from `cad_status.revisions`
-// (document-wide); the table reuses this panel's paper X/Y pair.
+// typed `REVISION` lines (with an optional date and approver) and write the
+// static paper revision table (`REVISIONTABLE <x> <y>`). The rows come from
+// `cad_status.revisions` (document-wide); the table reuses this panel's paper
+// X/Y pair.
 //
 // Tables are insertable only on a paper sheet; in model space the buttons are
 // disabled and the panel names the missing step instead of firing a command the
@@ -31,6 +32,7 @@ import {
 import type { PaperTableCommand } from './tables.ts';
 import {
   revisionAddCommand,
+  revisionAddError,
   revisionClearCommand,
   revisionDeleteCommand,
   revisionTableCommand,
@@ -63,6 +65,8 @@ export function DrawingTablesPanel() {
   const [y, setY] = useState('200');
   const [exportPath, setExportPath] = useState('');
   const [revisionDescription, setRevisionDescription] = useState('');
+  const [revisionDate, setRevisionDate] = useState('');
+  const [revisionApproved, setRevisionApproved] = useState('');
   const [confirmClearRevisions, setConfirmClearRevisions] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,6 +74,8 @@ export function DrawingTablesPanel() {
   // whether the current inputs are usable at all.
   const invalid = paperTableCommand('SHEETLIST', x, y) === null;
   const revisionTable = revisionTableCommand(x, y);
+  const revisionAdd = revisionAddCommand(revisionDescription, revisionDate, revisionApproved);
+  const revisionAddInvalid = revisionAddError(revisionDescription, revisionDate, revisionApproved);
   const exportInvalid =
     exportPath.trim() !== '' && weldCutListExportCommand(exportPath) === null;
 
@@ -108,9 +114,15 @@ export function DrawingTablesPanel() {
   };
 
   const addRevision = async () => {
-    const command = revisionAddCommand(revisionDescription);
-    if (await runRevision(command, 'drawing.revisions.invalid_description')) {
+    if (
+      await runRevision(
+        revisionAdd,
+        revisionAddInvalid ?? 'drawing.revisions.invalid_description',
+      )
+    ) {
       setRevisionDescription('');
+      setRevisionDate('');
+      setRevisionApproved('');
     }
   };
 
@@ -200,6 +212,12 @@ export function DrawingTablesPanel() {
                 <li key={row.label} className="sw-tree__row">
                   <span className="sw-tree__label">{row.label}</span>
                   <span className="sw-tree__name">{row.description}</span>
+                  {(row.date ?? '') !== '' ? (
+                    <span className="sw-tree__meta">{row.date}</span>
+                  ) : null}
+                  {(row.approved ?? '') !== '' ? (
+                    <span className="sw-tree__meta">{row.approved}</span>
+                  ) : null}
                   <button
                     type="button"
                     className="assembly-mates__delete"
@@ -229,11 +247,37 @@ export function DrawingTablesPanel() {
           <button
             type="button"
             className="assembly-mates__apply-button"
-            disabled={busy || revisionAddCommand(revisionDescription) === null}
+            disabled={busy}
             onClick={() => void addRevision()}
           >
             {t('drawing.revisions.add')}
           </button>
+        </div>
+        <div className="drawing-bom-panel__row">
+          <input
+            type="text"
+            value={revisionDate}
+            aria-label={t('drawing.revisions.date')}
+            placeholder={t('drawing.revisions.date_placeholder')}
+            onChange={event => setRevisionDate(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              void addRevision();
+            }}
+          />
+          <input
+            type="text"
+            value={revisionApproved}
+            aria-label={t('drawing.revisions.approved')}
+            placeholder={t('drawing.revisions.approved_placeholder')}
+            onChange={event => setRevisionApproved(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              void addRevision();
+            }}
+          />
         </div>
         {revisions.length > 0 ? (
           <div className="drawing-bom-panel__row">

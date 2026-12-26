@@ -330,10 +330,10 @@ impl HostController {
                     .collect(),
             ));
         }
-        // Drawing revision rows (minor 80): session metadata written only when
-        // the document actually holds at least one row. The revision labels and
-        // descriptions are the table rows; the inserted paper table is ordinary
-        // sheet geometry and is not duplicated here.
+        // Drawing revision rows (minor 80; date/approved details raise the tier
+        // to 84): session metadata written only when the document actually holds
+        // at least one row. The revision rows are the table rows; the inserted
+        // paper table is ordinary sheet geometry and is not duplicated here.
         if !self.session.revisions.is_empty() {
             tables.push((
                 cad_db::TableKind::DrawingRevisions,

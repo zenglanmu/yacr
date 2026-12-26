@@ -394,7 +394,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// kind; every other mate row keeps its lower minor. A pre-83 reader refuses
 /// the unknown kind (and the read gate refuses a lower-minor archive that
 /// carries it) instead of silently dropping the mirrored-face relation.
-pub const FORMAT_MINOR: u32 = 83;
+///
+/// `84` adds the optional revision `date` and `approved` tokens to a
+/// `tables/drawing-revisions.json` row. The tier is raised only when a row
+/// actually carries a non-empty date or approver; plain revision rows keep
+/// minor 80 and a document without revisions keeps its lower minor. A pre-84
+/// reader refuses the unknown row keys (and the read gate refuses a lower-minor
+/// archive that carries them) instead of silently dropping the revision date
+/// or approver.
+pub const FORMAT_MINOR: u32 = 84;
 
 /// Stable failure markers.
 ///

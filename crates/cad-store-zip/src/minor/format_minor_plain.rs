@@ -197,8 +197,9 @@ pub(crate) const FORMAT_MINOR_CONCENTRIC_MATE: u32 = 78;
 pub(crate) const FORMAT_MINOR_TANGENT_MATE: u32 = 79;
 /// A document carrying document-level drawing revision rows
 /// (`tables/drawing-revisions.json`): one `{ label, description }` row per
-/// revision. Written only when the rows are non-empty, so an ordinary document
-/// keeps its lower minor.
+/// revision, with optional `date`/`approved` keys at the minor-84 tier. Written
+/// only when the rows are non-empty, so an ordinary document keeps its lower
+/// minor.
 pub(crate) const FORMAT_MINOR_DRAWING_REVISIONS: u32 = 80;
 /// An element's `render_attributes` carries `"construction": true`: the entity
 /// is a sketch construction line/curve. Written only when true, so an ordinary
@@ -212,6 +213,11 @@ pub(crate) const FORMAT_MINOR_CONFIG_DESCRIPTIONS: u32 = 82;
 /// (two planar faces mirrored across a third planar face). Rows of every other
 /// kind keep their lower minor.
 pub(crate) const FORMAT_MINOR_MATE_SYMMETRIC: u32 = 83;
+/// A drawing revision row in `tables/drawing-revisions.json` carries a
+/// non-empty `date` or `approved` token (minor 84). Written only when
+/// non-empty, so rows without details keep minor 80 and a document without
+/// revisions keeps its lower minor.
+pub(crate) const FORMAT_MINOR_REVISION_DETAILS: u32 = 84;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -252,6 +258,7 @@ const _: () = assert!(FORMAT_MINOR_TANGENT_MATE + 1 == FORMAT_MINOR_DRAWING_REVI
 const _: () = assert!(FORMAT_MINOR_DRAWING_REVISIONS + 1 == FORMAT_MINOR_CONSTRUCTION);
 const _: () = assert!(FORMAT_MINOR_CONSTRUCTION + 1 == FORMAT_MINOR_CONFIG_DESCRIPTIONS);
 const _: () = assert!(FORMAT_MINOR_CONFIG_DESCRIPTIONS + 1 == FORMAT_MINOR_MATE_SYMMETRIC);
+const _: () = assert!(FORMAT_MINOR_MATE_SYMMETRIC + 1 == FORMAT_MINOR_REVISION_DETAILS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -297,6 +304,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A revision row with a date or approver is the newest tier (84): a
+    // minor-83 reader refuses the unknown `date`/`approved` row keys instead of
+    // silently dropping them. Rows without details keep minor 80.
+    if snapshot.has_revision_details() {
+        return FORMAT_MINOR_REVISION_DETAILS;
+    }
     // The symmetric mate kind is the newest tier (83): a minor-82 reader
     // refuses the unknown `symmetric` kind instead of silently dropping the
     // mirrored-face relation. Rows of every other kind keep their lower minor.
