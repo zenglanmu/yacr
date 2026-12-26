@@ -25,7 +25,12 @@ pub enum MateKind {
     /// normal. A flipped row (set by `MATEFLIP`) moves to the opposite side at
     /// the same separation; a zero separation has no side.
     Distance,
-    /// The second component's local X axis matches the first's.
+    /// The second component's local X axis matches the first's; for two
+    /// `brep:face:` sub-elements it aligns two planar face normals or two mesh
+    /// edge directions, and two cylindrical/conical face axes become parallel
+    /// (same direction, or reversed when the row is flipped) by rotating the
+    /// second component about its axis anchor only (no translation: the axes
+    /// may stay offset and the axial slide stays free).
     Parallel,
     /// The second component's local X axis sits at a fixed angle from the first's.
     /// For a face/edge mate it is the angle between the two normals/directions.

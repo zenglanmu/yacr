@@ -6,8 +6,8 @@
 //! along an axis), is one transaction / one undo record, survives reopen, and
 //! is refused by `MATEFLIP` (a centre has no flipped solution) without writing.
 //! Spheres mixed with planes, edges, tori or whole components are refused by
-//! name under `assembly.mate.concentric_reference`; torus faces are still not a
-//! mate sub-element.
+//! name under `assembly.mate.concentric_reference`; a parallel mate uses
+//! `assembly.mate.parallel_reference`. Torus faces are still not a sub-element.
 
 use std::sync::Arc;
 
@@ -890,11 +890,7 @@ fn sphere_faces_are_refused_by_other_mate_kinds_by_name() {
         &mut controller,
         &[(100, Some("brep:face:0/0")), (101, Some("brep:face:0/0"))],
     );
-    for kind in [
-        MateKind::Coincident,
-        MateKind::Parallel,
-        MateKind::Perpendicular,
-    ] {
+    for kind in [MateKind::Coincident, MateKind::Perpendicular] {
         let error = mate(&mut controller, kind).expect_err("a sphere face with an axis-less mate");
         assert!(
             matches!(error, CadError::InvalidInput(ref message) if message.contains("assembly.mate.concentric_reference")),
@@ -902,6 +898,12 @@ fn sphere_faces_are_refused_by_other_mate_kinds_by_name() {
         );
         assert!(controller.session.assembly_mates.is_empty(), "{kind:?}");
     }
+    let error = mate(&mut controller, MateKind::Parallel).expect_err("sphere parallel");
+    assert!(
+        matches!(error, CadError::InvalidInput(ref message) if message.contains("assembly.mate.parallel_reference")),
+        "{error}"
+    );
+    assert!(controller.session.assembly_mates.is_empty());
 
     // A spherical face cannot stand in for a tangent's cylinder or plane.
     select(

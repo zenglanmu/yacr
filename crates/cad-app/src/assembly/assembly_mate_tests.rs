@@ -412,7 +412,74 @@ fn concentric_axis_mate_rejects_planar_and_mixed_references() {
     assert!(sub_element_delta(MateKind::Concentric, None, edge_ref, edge_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Concentric, None, axis_ref, face_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Coincident, None, axis_ref, axis_ref, false).is_none());
-    assert!(sub_element_delta(MateKind::Parallel, None, axis_ref, axis_ref, false).is_none());
+    assert!(sub_element_delta(MateKind::Parallel, None, axis_ref, face_ref, false).is_none());
+}
+
+#[test]
+fn parallel_axis_mate_rotates_only_and_flips_to_the_antiparallel_target() {
+    let first = axis(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+    );
+    let anchor = Point3 {
+        x: 10.0,
+        y: 5.0,
+        z: 7.0,
+    };
+    let second = MateRef::Axis {
+        anchor,
+        direction: Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        radius: None,
+    };
+    let delta = sub_element_delta(MateKind::Parallel, None, first, second, false)
+        .expect("a parallel axis delta");
+    let direction = apply_direction(&delta, ref_direction(second));
+    assert!(
+        (direction.z - 1.0).abs() < 1e-9,
+        "the second axis is rotated onto the first: {direction:?}"
+    );
+    let rotated_anchor = apply_point(&delta, anchor);
+    assert!(
+        (rotated_anchor.x - anchor.x).abs() < 1e-9
+            && (rotated_anchor.y - anchor.y).abs() < 1e-9
+            && (rotated_anchor.z - anchor.z).abs() < 1e-9,
+        "parallel rotates about the second anchor without translating: {rotated_anchor:?}"
+    );
+
+    let settled = MateRef::Axis {
+        anchor,
+        direction,
+        radius: None,
+    };
+    let again = sub_element_delta(MateKind::Parallel, None, first, settled, false)
+        .expect("a settled parallel delta");
+    assert!(transform_is_identity(&again), "{again:?}");
+
+    let flipped = sub_element_delta(MateKind::Parallel, None, first, settled, true)
+        .expect("a flipped parallel delta");
+    let reversed = apply_direction(&flipped, ref_direction(settled));
+    assert!((reversed.z + 1.0).abs() < 1e-9, "{reversed:?}");
+    let flipped_anchor = apply_point(&flipped, anchor);
+    assert!(
+        (flipped_anchor.x - anchor.x).abs() < 1e-9
+            && (flipped_anchor.y - anchor.y).abs() < 1e-9
+            && (flipped_anchor.z - anchor.z).abs() < 1e-9,
+        "{flipped_anchor:?}"
+    );
+    let trace = flipped.matrix[0][0] + flipped.matrix[1][1] + flipped.matrix[2][2];
+    assert!((trace + 1.0).abs() < 1e-9, "a 180-degree rotation: {trace}");
 }
 
 #[test]

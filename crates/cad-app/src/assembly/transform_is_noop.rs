@@ -172,8 +172,9 @@ pub(crate) fn solved_mate_entities(
                 // has no fixed point, so the steady-state solver keeps the
                 // current side and the `MATEFLIP` command performs the one-shot
                 // move. The external/internal choice of two cylinders and of
-                // two spheres, and the axis reversal of a concentric mate, stay
-                // pure functions of the flag.
+                // two spheres, the axis reversal of a concentric mate and the
+                // rotated-to-parallel/anti-parallel target of a parallel axis
+                // pair stay pure functions of the flag.
                 let one_shot = matches!(mate.kind, MateKind::Angle | MateKind::Perpendicular)
                     || mate.kind == MateKind::Distance
                     || (mate.kind == MateKind::Tangent
@@ -209,6 +210,9 @@ pub(crate) fn solved_mate_entities(
                         translation
                     }
                     MateKind::Parallel => {
+                        // Whole components copy the first local X axis about
+                        // world Z; a sub-element parallel axis pair is handled
+                        // above and reaches the same `mate.flipped` sign there.
                         let mut target = local_x(first);
                         if mate.flipped {
                             target = Point3 {

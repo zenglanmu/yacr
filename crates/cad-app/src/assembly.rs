@@ -5,8 +5,9 @@
 //! **second** component onto the first: coincident matches insertion points,
 //! distance preserves the current direction (or, between two planar B-rep
 //! faces, the current side of the first face normal) at a fixed separation,
-//! and parallel copies the first component's local X axis. Mates are session
-//! metadata written
+//! and parallel copies the first component's local X axis (or keeps two
+//! face/edge/axis sub-elements parallel; two axes only rotate about the second
+//! anchor). Mates are session metadata written
 //! to `tables/mates.json` at the snapshot boundary (minor 37), never a second
 //! copy of the drawing.
 
@@ -21,6 +22,7 @@ mod assembly_mate;
 #[cfg(test)]
 mod assembly_mate_tests;
 mod mate_flip;
+mod mate_parallel;
 mod mate_symmetric;
 mod mate_tangent;
 mod transform_is_noop;
@@ -32,6 +34,7 @@ pub(crate) use assembly_mate::{
 };
 pub use assembly_mate::{AssemblyMate, AssemblyMateSpec};
 pub(crate) use mate_flip::flipped_mate_delta;
+pub(crate) use mate_parallel::require_parallel_pair;
 pub(crate) use mate_tangent::{tangent_delta, tangent_is_plane_cylinder, tangent_pair_supported};
 pub(crate) use transform_is_noop::{
     apply_mates_to_database, has_mate, insert_placement_differs, lock_rotation_angle,

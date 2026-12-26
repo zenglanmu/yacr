@@ -349,10 +349,12 @@ impl Application {
                             .into(),
                     ));
                 }
+            } else if kind == MateKind::Parallel {
+                crate::assembly::require_parallel_pair(first_ref, second_ref)?;
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, or by a tangent mate against a plane or another spherical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel mate when both references are axes, or by a tangent mate against a plane or another spherical face"
                             .into(),
                     ));
                 }
@@ -633,7 +635,7 @@ impl Application {
     /// `MATEFLIP`: flip the alignment of the last flippable session mate.
     ///
     /// Payload-free flips the last row; `CommandPayload::MateFlip(n)` flips 1-based mate `n`. The target row of `session.assembly_mates` must be an
-    /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, a
+    /// origin or face/edge/axis `PARALLEL`, a face/edge `COINCIDENT`, a
     /// cylindrical-or-conical-face `CONCENTRIC` (a `CONCENTRIC` that names a
     /// spherical face has no direction to reverse and is refused with
     /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder and a

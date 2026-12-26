@@ -191,8 +191,8 @@ pub(crate) enum MateRef {
     },
     /// A cylindrical or conical B-rep face's axis: a point on the axis and its
     /// unit direction. `radius` is `Some(r)` (the world radius, scaled by the
-    /// B-rep placement) for a cylinder and `None` for a cone. Concentric
-    /// accepts both; Tangent accepts only cylinders.
+    /// B-rep placement) for a cylinder and `None` for a cone. Concentric and
+    /// Parallel accept both; Tangent accepts only cylinders.
     Axis {
         anchor: Point3,
         direction: Point3,
@@ -390,7 +390,8 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             }
             // A cylindrical face contributes its axis: the placement-mapped
             // origin point and the unit direction of the axis. Planar/edge
-            // mates never accept this shape; only `Concentric` and `Tangent` do.
+            // mates never accept this shape; only `Concentric`, `Parallel` and
+            // `Tangent` do.
             BrepSurface::Cylinder {
                 origin,
                 axis,
@@ -542,7 +543,8 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
     })
 }
 /// The placement delta for one face/edge mate, one face/face distance mate or
-/// one axis (concentric) mate.
+/// one axis mate (`concentric` aligns the lines; `parallel` only rotates the
+/// second axis to match the first, or its negation when flipped).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -633,6 +635,24 @@ pub(crate) fn sub_element_delta(
         else {
             return None;
         };
+        if kind == MateKind::Parallel {
+            // Two axes only need to be parallel: rotate the second component
+            // about its axis anchor until its direction matches the first (or
+            // the negated first when flipped). No translation is applied, so
+            // the axes may stay offset; `rotation_between` returns the
+            // identity once the pair is settled.
+            let target = if flipped {
+                Point3 {
+                    x: -first_direction.x,
+                    y: -first_direction.y,
+                    z: -first_direction.z,
+                }
+            } else {
+                first_direction
+            };
+            let rotation = rotation_between(second_direction, target)?;
+            return Some(rotated_about(second_anchor, &rotation));
+        }
         if kind != MateKind::Concentric {
             return None;
         }
