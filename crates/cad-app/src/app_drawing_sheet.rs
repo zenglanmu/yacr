@@ -31,9 +31,14 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
+mod frame;
 mod draw_title;
 mod sheet_w;
+pub(crate) use frame::{
+    detail_band_split, layout_view_region, sheet_size, standard_view_clips, two_band_split,
+    view_region,
+};
 pub(crate) use sheet_w::{
     diameter_dimension_entities, invalid, line_entity, linear_dimension_entities, model_bounds,
-    radius_dimension_entities, SHEET_H, SHEET_W, VIEW_MAX, VIEW_MIN,
+    radius_dimension_entities,
 };

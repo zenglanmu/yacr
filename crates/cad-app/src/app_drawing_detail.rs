@@ -16,6 +16,7 @@
 //! view are not implemented.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
+use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
 use crate::*;
 
@@ -25,12 +26,6 @@ use cad_db::{
 use cad_domain::{EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
-const VIEW_MIN: (f64, f64) = (30.0, 60.0);
-const VIEW_MID: f64 = 150.0;
-const VIEW_MAX: (f64, f64) = (277.0, 190.0);
-/// The second view keeps the right-top band once a detail view takes the bottom.
-const SECOND_TOP: f64 = 128.0;
-const SECOND_BOTTOM: f64 = 120.0;
 /// Draw-order of the parent-view detail boundary CIRCLE (model space). The
 /// detail copies own `8000 + index` (unbounded), so this marker sits above the
 /// old `9500` label default instead of inside that range.
@@ -335,6 +330,9 @@ impl Application {
             ));
         };
         let plot = drawing.plot_settings(layout_id).cloned();
+        let region = layout_view_region(&drawing, layout_id);
+        let ((min_x, min_y), (max_x, max_y)) = region;
+        let (left_max, right_min) = two_band_split(region);
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let detail_layer = candidate.next_layer_id();
@@ -367,22 +365,23 @@ impl Application {
         let circle_id = candidate.allocate_entity_id();
         entities.push(circle(circle_id, detail_layer, (cx, cy), input.radius));
         let label_id = candidate.allocate_entity_id();
-        let label_pos = (VIEW_MID + 14.0, VIEW_MIN.1 - 8.0);
+        let label_pos = (left_max + 14.0, min_y - 8.0);
         entities.push(label(label_id, layout_id, label_pos, "DETAIL A"));
         for (index, entity) in entities.iter_mut().enumerate() {
             entity.draw_order = 8000 + index as i64;
         }
         let detail_rows = entities.len();
         let mut viewports = layout.viewports.clone();
-        viewports[0].clip = clip(VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
+        viewports[0].clip = clip((min_x, min_y), (left_max, max_y));
         viewports[0].model_to_paper =
-            fit_transform(model_min, model_max, VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
+            fit_transform(model_min, model_max, (min_x, min_y), (left_max, max_y));
         viewports[0].layer_overrides.insert(detail_layer, true);
         let (detail_min, detail_max) = if viewports.len() == 1 {
-            ((VIEW_MID + 10.0, VIEW_MIN.1), (VIEW_MAX.0, VIEW_MAX.1))
+            ((right_min, min_y), (max_x, max_y))
         } else {
             // The existing second view keeps the right-top band; the detail takes
             // the right-bottom band, so both stay legible.
+            let (second_bottom, second_top) = detail_band_split(region);
             let second = &viewports[1];
             let own = own_layers(&candidate, second);
             let second_entities: Vec<DbEntity> = own
@@ -396,16 +395,16 @@ impl Application {
                 })
                 .collect();
             if let Some((min, max)) = bounds_of(&second_entities) {
-                viewports[1].clip = clip((VIEW_MID + 10.0, SECOND_TOP), (VIEW_MAX.0, VIEW_MAX.1));
+                viewports[1].clip = clip((right_min, second_top), (max_x, max_y));
                 viewports[1].model_to_paper = fit_transform(
                     min,
                     max,
-                    (VIEW_MID + 10.0, SECOND_TOP),
-                    (VIEW_MAX.0, VIEW_MAX.1),
+                    (right_min, second_top),
+                    (max_x, max_y),
                 );
             }
             viewports[1].layer_overrides.insert(detail_layer, true);
-            ((VIEW_MID + 10.0, VIEW_MIN.1), (VIEW_MAX.0, SECOND_BOTTOM))
+            ((right_min, min_y), (max_x, second_bottom))
         };
         // The parent viewport keeps `mark_layer` visible (no override); every
         // existing non-parent viewport freezes it.

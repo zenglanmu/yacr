@@ -1,12 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-/// The A4 portrait paper size the sheet frame is drawn for (millimetres).
-pub(crate) const SHEET_W: f64 = 297.0;
-pub(crate) const SHEET_H: f64 = 210.0;
-/// View clip inside the sheet border.
-pub(crate) const VIEW_MIN: (f64, f64) = (30.0, 60.0);
-pub(crate) const VIEW_MAX: (f64, f64) = (277.0, 190.0);
 pub(crate) fn line_entity(
     id: EntityId,
     layout: LayoutId,
@@ -242,6 +236,7 @@ impl Application {
         };
         let sheet_w = format.width();
         let sheet_h = format.height();
+        let (view_min, view_max) = view_region(sheet_w, sheet_h);
         let drawing = self.drawing(document_id)?.clone();
         let (min, max) = model_bounds(&drawing).ok_or_else(|| {
             invalid(
@@ -271,8 +266,8 @@ impl Application {
         // accepts only one axis-aligned scale, so this is the whole view solve.
         let model_w = (max.x - min.x).max(1e-9);
         let model_h = (max.y - min.y).max(1e-9);
-        let view_w = VIEW_MAX.0 - VIEW_MIN.0;
-        let view_h = VIEW_MAX.1 - VIEW_MIN.1;
+        let view_w = view_max.0 - view_min.0;
+        let view_h = view_max.1 - view_min.1;
         let paper_per_model = (view_w / model_w).min(view_h / model_h) * 0.9;
         if !(paper_per_model.is_finite() && paper_per_model > 0.0) {
             return Err(invalid(
@@ -287,8 +282,8 @@ impl Application {
             z: 0.0,
         };
         let paper_center = Point3 {
-            x: (VIEW_MIN.0 + VIEW_MAX.0) * 0.5,
-            y: (VIEW_MIN.1 + VIEW_MAX.1) * 0.5,
+            x: (view_min.0 + view_max.0) * 0.5,
+            y: (view_min.1 + view_max.1) * 0.5,
             z: 0.0,
         };
         let mut matrix = Transform3::identity().matrix;
@@ -299,23 +294,23 @@ impl Application {
         let viewport = PaperViewport {
             clip: vec![
                 Point3 {
-                    x: VIEW_MIN.0,
-                    y: VIEW_MIN.1,
+                    x: view_min.0,
+                    y: view_min.1,
                     z: 0.0,
                 },
                 Point3 {
-                    x: VIEW_MAX.0,
-                    y: VIEW_MIN.1,
+                    x: view_max.0,
+                    y: view_min.1,
                     z: 0.0,
                 },
                 Point3 {
-                    x: VIEW_MAX.0,
-                    y: VIEW_MAX.1,
+                    x: view_max.0,
+                    y: view_max.1,
                     z: 0.0,
                 },
                 Point3 {
-                    x: VIEW_MIN.0,
-                    y: VIEW_MAX.1,
+                    x: view_min.0,
+                    y: view_max.1,
                     z: 0.0,
                 },
             ],
@@ -368,10 +363,10 @@ impl Application {
             ((sheet_w - 10.0, 10.0), (sheet_w - 10.0, sheet_h - 10.0)),
             ((sheet_w - 10.0, sheet_h - 10.0), (10.0, sheet_h - 10.0)),
             ((10.0, sheet_h - 10.0), (10.0, 10.0)),
-            (VIEW_MIN, (VIEW_MAX.0, VIEW_MIN.1)),
-            ((VIEW_MAX.0, VIEW_MIN.1), VIEW_MAX),
-            (VIEW_MAX, (VIEW_MIN.0, VIEW_MAX.1)),
-            ((VIEW_MIN.0, VIEW_MAX.1), VIEW_MIN),
+            (view_min, (view_max.0, view_min.1)),
+            ((view_max.0, view_min.1), view_max),
+            (view_max, (view_min.0, view_max.1)),
+            ((view_min.0, view_max.1), view_min),
         ] {
             push(&mut candidate, a, b);
         }

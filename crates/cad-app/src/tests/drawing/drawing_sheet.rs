@@ -400,12 +400,12 @@ fn makedrawing_a3_draws_its_frame_title_block_and_anchors() {
     assert_eq!(layout.viewports.len(), 1);
     let clip = &layout.viewports[0].clip;
     assert_eq!(clip.len(), 4);
-    // The view region is deliberately still the A4 clip on every format.
+    // The view region grows with the sheet: A3 is (30,60)-(400,277).
     assert_eq!((clip[0].x, clip[0].y), (30.0, 60.0));
-    assert_eq!((clip[1].x, clip[1].y), (277.0, 60.0));
-    assert_eq!((clip[2].x, clip[2].y), (277.0, 190.0));
-    assert_eq!((clip[3].x, clip[3].y), (30.0, 190.0));
-    let paper_center = p3((30.0 + 277.0) * 0.5, (60.0 + 190.0) * 0.5, 0.0);
+    assert_eq!((clip[1].x, clip[1].y), (400.0, 60.0));
+    assert_eq!((clip[2].x, clip[2].y), (400.0, 277.0));
+    assert_eq!((clip[3].x, clip[3].y), (30.0, 277.0));
+    let paper_center = p3((30.0 + 400.0) * 0.5, (60.0 + 277.0) * 0.5, 0.0);
     let center = layout.viewports[0].model_to_paper.apply_point(paper_center);
     assert!((center.x - 50.0).abs() < 1e-6, "{center:?}");
     assert!((center.y - 30.0).abs() < 1e-6, "{center:?}");
@@ -418,16 +418,16 @@ fn makedrawing_a3_draws_its_frame_title_block_and_anchors() {
 
     let lines = paper_line_segments(&app);
     // A3 is 420 x 297: the outer border is 10..410 by 10..287. The view frame
-    // remains the fixed A4 region (30,60)-(277,190).
+    // covers that larger sheet's region (30,60)-(400,277).
     for (a, b) in [
         ((10.0, 10.0), (410.0, 10.0)),
         ((410.0, 10.0), (410.0, 287.0)),
         ((410.0, 287.0), (10.0, 287.0)),
         ((10.0, 287.0), (10.0, 10.0)),
-        ((30.0, 60.0), (277.0, 60.0)),
-        ((277.0, 60.0), (277.0, 190.0)),
-        ((277.0, 190.0), (30.0, 190.0)),
-        ((30.0, 190.0), (30.0, 60.0)),
+        ((30.0, 60.0), (400.0, 60.0)),
+        ((400.0, 60.0), (400.0, 277.0)),
+        ((400.0, 277.0), (30.0, 277.0)),
+        ((30.0, 277.0), (30.0, 60.0)),
         // Title block: left = 420 - 130 = 290, right = 410; divider x = 290 + 63 = 353.
         ((290.0, 10.0), (410.0, 10.0)),
         ((410.0, 10.0), (410.0, 48.0)),

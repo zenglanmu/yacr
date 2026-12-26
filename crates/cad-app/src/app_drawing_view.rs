@@ -15,6 +15,7 @@
 //! editing remain explicit pending rows.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
+use crate::app_drawing_sheet::{layout_view_region, standard_view_clips, two_band_split};
 use crate::*;
 
 use cad_db::{
@@ -23,9 +24,6 @@ use cad_db::{
 use cad_domain::{EntityId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, Transform3};
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
-const VIEW_MIN: (f64, f64) = (30.0, 60.0);
-const VIEW_MID: f64 = 150.0;
-const VIEW_MAX: (f64, f64) = (277.0, 190.0);
 /// Largest accepted `DRAWVIEW ... SCALE <factor>`.
 pub(crate) const VIEW_SCALE_MAX: f64 = 1000.0;
 
@@ -374,6 +372,9 @@ impl Application {
             ));
         }
         let plot = drawing.plot_settings(layout_id).cloned();
+        let region = layout_view_region(&drawing, layout_id);
+        let ((min_x, min_y), (max_x, max_y)) = region;
+        let (left_max, right_min) = two_band_split(region);
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let top_layer = candidate.next_layer_id();
@@ -465,17 +466,17 @@ impl Application {
         // explicitly.
         top_overrides.insert(front_layer, true);
         front_overrides.insert(top_layer, true);
-        viewports[0].clip = clip(VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
+        viewports[0].clip = clip((min_x, min_y), (left_max, max_y));
         viewports[0].model_to_paper =
-            fit_transform(top_min, top_max, VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
+            fit_transform(top_min, top_max, (min_x, min_y), (left_max, max_y));
         viewports[0].layer_overrides = top_overrides;
         viewports.push(PaperViewport {
-            clip: clip((VIEW_MID + 10.0, VIEW_MIN.1), VIEW_MAX),
+            clip: clip((right_min, min_y), (max_x, max_y)),
             model_to_paper: fit_transform_scaled(
                 front_min,
                 front_max,
-                (VIEW_MID + 10.0, VIEW_MIN.1),
-                VIEW_MAX,
+                (right_min, min_y),
+                (max_x, max_y),
                 scale,
             ),
             completeness: cad_domain::Completeness::Complete,
@@ -627,6 +628,8 @@ impl Application {
             ));
         }
         let plot = drawing.plot_settings(layout_id).cloned();
+        let region = layout_view_region(&drawing, layout_id);
+        let [top_clip, front_clip, right_clip] = standard_view_clips(region);
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let top_layer = candidate.next_layer_id();
@@ -727,9 +730,6 @@ impl Application {
                 "the right projection has no drawable geometry",
             )
         })?;
-        const TOP_CLIP: ((f64, f64), (f64, f64)) = ((30.0, 118.0), (150.0, 190.0));
-        const FRONT_CLIP: ((f64, f64), (f64, f64)) = ((30.0, 60.0), (150.0, 110.0));
-        const RIGHT_CLIP: ((f64, f64), (f64, f64)) = ((160.0, 60.0), (277.0, 190.0));
         let overrides = |keep: cad_domain::LayerId, extra: [cad_domain::LayerId; 2]| {
             let mut map = std::collections::BTreeMap::new();
             for layer in candidate.layers() {
@@ -743,17 +743,17 @@ impl Application {
             map
         };
         let mut viewports = layout.viewports.clone();
-        viewports[0].clip = clip(TOP_CLIP.0, TOP_CLIP.1);
+        viewports[0].clip = clip(top_clip.0, top_clip.1);
         viewports[0].model_to_paper =
-            fit_transform_scaled(top_min, top_max, TOP_CLIP.0, TOP_CLIP.1, scale);
+            fit_transform_scaled(top_min, top_max, top_clip.0, top_clip.1, scale);
         viewports[0].layer_overrides = overrides(top_layer, [front_layer, right_layer]);
         viewports.push(PaperViewport {
-            clip: clip(FRONT_CLIP.0, FRONT_CLIP.1),
+            clip: clip(front_clip.0, front_clip.1),
             model_to_paper: fit_transform_scaled(
                 front_min,
                 front_max,
-                FRONT_CLIP.0,
-                FRONT_CLIP.1,
+                front_clip.0,
+                front_clip.1,
                 scale,
             ),
             completeness: cad_domain::Completeness::Complete,
@@ -765,12 +765,12 @@ impl Application {
             off: false,
         });
         viewports.push(PaperViewport {
-            clip: clip(RIGHT_CLIP.0, RIGHT_CLIP.1),
+            clip: clip(right_clip.0, right_clip.1),
             model_to_paper: fit_transform_scaled(
                 right_min,
                 right_max,
-                RIGHT_CLIP.0,
-                RIGHT_CLIP.1,
+                right_clip.0,
+                right_clip.1,
                 scale,
             ),
             completeness: cad_domain::Completeness::Complete,

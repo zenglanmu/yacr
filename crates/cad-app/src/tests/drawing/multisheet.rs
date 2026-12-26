@@ -515,17 +515,17 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
             _ => None,
         })
         .collect();
-    // A2 is 594 x 420: outer border 10..584 by 10..410; the view frame stays
-    // the fixed A4 clip region. Title block left = 594 - 130 = 464.
+    // A2 is 594 x 420: outer border 10..584 by 10..410; the view frame grows
+    // with the sheet to (30,60)-(574,400). Title block left = 594 - 130 = 464.
     for (a, b) in [
         ((10.0, 10.0), (584.0, 10.0)),
         ((584.0, 10.0), (584.0, 410.0)),
         ((584.0, 410.0), (10.0, 410.0)),
         ((10.0, 410.0), (10.0, 10.0)),
-        ((30.0, 60.0), (277.0, 60.0)),
-        ((277.0, 60.0), (277.0, 190.0)),
-        ((277.0, 190.0), (30.0, 190.0)),
-        ((30.0, 190.0), (30.0, 60.0)),
+        ((30.0, 60.0), (574.0, 60.0)),
+        ((574.0, 60.0), (574.0, 400.0)),
+        ((574.0, 400.0), (30.0, 400.0)),
+        ((30.0, 400.0), (30.0, 60.0)),
         ((464.0, 10.0), (584.0, 10.0)),
         ((584.0, 10.0), (584.0, 48.0)),
         ((584.0, 48.0), (464.0, 48.0)),
@@ -557,7 +557,7 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
     assert_eq!(paper_entities, 17, "frame + title block + three TEXT rows");
     let clip = &drawing.layout(sheet2).expect("A2 sheet").viewports[0].clip;
     assert_eq!((clip[0].x, clip[0].y), (30.0, 60.0));
-    assert_eq!((clip[2].x, clip[2].y), (277.0, 190.0));
+    assert_eq!((clip[2].x, clip[2].y), (574.0, 400.0));
 
     // A bare NEWSHEET keeps the historical A4 sheet.
     run(

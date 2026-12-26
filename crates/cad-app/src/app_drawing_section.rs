@@ -17,6 +17,7 @@
 //! line pattern, not a hatch object.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
+use crate::app_drawing_sheet::{layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
 use crate::*;
 
@@ -27,9 +28,6 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
-const VIEW_MIN: (f64, f64) = (30.0, 60.0);
-const VIEW_MID: f64 = 150.0;
-const VIEW_MAX: (f64, f64) = (277.0, 190.0);
 const HATCH_CAP: usize = 40;
 /// Desired extension of the cut line past each input endpoint (model units).
 /// The extension is clamped to the original model XY bounds, so a cut ending on
@@ -365,6 +363,9 @@ impl Application {
             ));
         };
         let plot = drawing.plot_settings(layout_id).cloned();
+        let region = layout_view_region(&drawing, layout_id);
+        let ((min_x, min_y), (max_x, max_y)) = region;
+        let (left_max, right_min) = two_band_split(region);
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let section_layer = candidate.next_layer_id();
@@ -399,7 +400,7 @@ impl Application {
         entities.push(label(
             label_id,
             layout_id,
-            (VIEW_MID + 14.0, VIEW_MAX.1 + 3.0),
+            (left_max + 14.0, max_y + 3.0),
             "SECTION A-A",
         ));
         for (index, entity) in entities.iter_mut().enumerate() {
@@ -409,9 +410,9 @@ impl Application {
         }
         let section_rows = entities.len();
         let mut viewports = layout.viewports.clone();
-        viewports[0].clip = clip(VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
+        viewports[0].clip = clip((min_x, min_y), (left_max, max_y));
         viewports[0].model_to_paper =
-            fit_transform(model_min, model_max, VIEW_MIN, (VIEW_MID, VIEW_MAX.1));
+            fit_transform(model_min, model_max, (min_x, min_y), (left_max, max_y));
         viewports[0].layer_overrides.insert(section_layer, true);
         // The parent viewport keeps `mark_layer` visible: it is not inserted in
         // `viewports[0].layer_overrides`. The marker is model geometry (cut line
@@ -459,7 +460,7 @@ impl Application {
         // `SECTION_<id>` rows, never the parent cut marker.
         section_overrides.insert(mark_layer, true);
         viewports.push(PaperViewport {
-            clip: clip((VIEW_MID + 10.0, VIEW_MIN.1), VIEW_MAX),
+            clip: clip((right_min, min_y), (max_x, max_y)),
             model_to_paper: fit_transform(
                 Point3 {
                     x: horizontal.0,
@@ -471,8 +472,8 @@ impl Application {
                     y: vertical.1,
                     z: 0.0,
                 },
-                (VIEW_MID + 10.0, VIEW_MIN.1),
-                VIEW_MAX,
+                (right_min, min_y),
+                (max_x, max_y),
             ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: section_overrides,

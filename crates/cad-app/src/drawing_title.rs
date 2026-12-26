@@ -153,31 +153,13 @@ pub(crate) fn paper_text(
     }
 }
 
-/// The paper width of one layout's frame, derived from its lower border LINE
+/// The paper width of one layout's frame, the compatibility wrapper around
+/// `crate::app_drawing_sheet::sheet_size`: the width is the lower border LINE
 /// `(10, 10) -> (width - 10, 10)` on layer 0 (the longest such line wins). A
-/// layout without a drawn frame falls back to the A4 width, so hand-made
+/// layout without both drawn borders falls back to the A4 width, so hand-made
 /// layouts keep the historical anchors.
 pub(crate) fn sheet_width(drawing: &DrawingDatabase, layout: LayoutId) -> f64 {
-    let mut best: Option<f64> = None;
-    for entity in drawing.entities() {
-        if entity.space != SpaceId::Paper(layout) || entity.layer != LayerId(0) {
-            continue;
-        }
-        let SemanticGeometry::Line { start, end } = &entity.geometry else {
-            continue;
-        };
-        if (start.x - 10.0).abs() <= 1e-6
-            && (start.y - 10.0).abs() <= 1e-6
-            && (end.y - 10.0).abs() <= 1e-6
-            && end.x > 20.0
-        {
-            let width = end.x + 10.0;
-            if best.is_none_or(|current| width > current) {
-                best = Some(width);
-            }
-        }
-    }
-    best.unwrap_or(crate::SheetFormat::A4.width())
+    crate::app_drawing_sheet::sheet_size(drawing, layout).0
 }
 
 fn anchor_matches(position: &Point3, field: DrawingTitleField, sheet_width: f64) -> bool {

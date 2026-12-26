@@ -353,6 +353,8 @@ mod draw2_batch;
 // MEASURE (the interval drawing command) reuses DIVIDE's curve helpers.
 mod draw2_donut;
 mod drawing_sheet;
+// The sheet-format view region: viewports, projections, sections and details.
+mod sheet_view_region;
 mod ellipse;
 mod explode;
 mod explode_assembly;

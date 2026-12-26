@@ -11,7 +11,7 @@
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
     diameter_dimension_entities, invalid, line_entity, linear_dimension_entities,
-    radius_dimension_entities, SHEET_H, SHEET_W,
+    radius_dimension_entities,
 };
 use crate::*;
 use cad_db::{DbEntity, DrawingDatabase};
@@ -299,8 +299,9 @@ impl Application {
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let mut entities: Vec<DbEntity> = Vec::new();
+        let (sheet_w, sheet_h) = crate::app_drawing_sheet::sheet_size(&candidate, layout);
         let on_sheet =
-            |x: f64, y: f64| (0.0..=SHEET_W).contains(&x) && (0.0..=SHEET_H).contains(&y);
+            |x: f64, y: f64| (0.0..=sheet_w).contains(&x) && (0.0..=sheet_h).contains(&y);
         for item in plans {
             let (ax, ay) = item.start;
             let (bx, by) = item.end;
