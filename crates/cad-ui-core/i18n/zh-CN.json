@@ -5598,6 +5598,7 @@
   "configurations.design_table.no_document": "没有打开的文档，设计表不可用。",
   "configurations.design_table.matrix": "参数与配置的有效值矩阵",
   "configurations.design_table.column.param": "参数",
+  "configurations.design_table.base_column": "基值",
   "configurations.design_table.column.config": "配置",
   "configurations.design_table.active": "（活动）",
   "configurations.design_table.expr": "表达式",

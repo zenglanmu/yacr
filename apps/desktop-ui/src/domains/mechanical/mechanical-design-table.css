@@ -58,6 +58,15 @@
   font-weight: 600;
 }
 
+:root[data-domain="mechanical"] .design-table__base-head {
+  color: var(--text-dim);
+}
+
+:root[data-domain="mechanical"] .design-table__base-cell {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 :root[data-domain="mechanical"] .design-table__param-name {
   display: block;
   color: var(--text);

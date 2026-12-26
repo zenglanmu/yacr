@@ -8,6 +8,27 @@
 import { formatParamNumber, paramStatusKey } from '../../params/params.ts';
 import type { ParamConfigCell, ParamConfigRow, ParamRow } from '../../params/params.ts';
 
+/** One matrix column in display order: parameter name, base value, configurations. */
+export type DesignTableColumn =
+  | { readonly kind: 'param' }
+  | { readonly kind: 'base' }
+  | { readonly kind: 'config'; readonly config: ParamConfigRow };
+
+/**
+ * The matrix columns in display order: the parameter label, the read-only base
+ * value, then every named configuration in host order. With no named
+ * configurations the matrix still has the parameter and base columns.
+ */
+export function designTableColumns(
+  configurations: readonly ParamConfigRow[],
+): readonly DesignTableColumn[] {
+  return [
+    { kind: 'param' },
+    { kind: 'base' },
+    ...configurations.map(config => ({ kind: 'config' as const, config })),
+  ];
+}
+
 /**
  * The cell of `row` belonging to `configuration`, or `null` when the host
  * supplied none (for example an older host that omits `configs`).
@@ -26,13 +47,32 @@ export function designTableCell(
 }
 
 /**
+ * A number with the row's unit (`6 mm`, `10`), or `—` for a non-finite value
+ * (the same placeholder `formatParamNumber` yields). No precision is invented:
+ * integer values drop their `.0` through `formatParamNumber`.
+ */
+export function formatDesignTableNumber(value: number, row: ParamRow): string {
+  const number = formatParamNumber(value);
+  if (number === '\u2014') return number;
+  return row.unit === null ? number : `${number} ${row.unit}`;
+}
+
+/**
  * The cell's effective value with the row's unit (`6 mm`, `10`), or `—` when
  * the host sent no cell. The number trims binary trailing zeros only.
  */
 export function formatDesignTableCell(cell: ParamConfigCell | null, row: ParamRow): string {
   if (cell === null) return '\u2014';
-  const value = formatParamNumber(cell.value);
-  return row.unit === null ? value : `${value} ${row.unit}`;
+  return formatDesignTableNumber(cell.value, row);
+}
+
+/**
+ * The row's read-only base value with its unit (`6 mm`, `10`), independent of
+ * the active configuration. A non-finite base renders as `—`; the parsed row's
+ * `base` is already finite (a non-finite wire value falls back to `0`).
+ */
+export function formatDesignTableBase(row: ParamRow): string {
+  return formatDesignTableNumber(row.base, row);
 }
 
 /**

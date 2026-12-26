@@ -179,6 +179,7 @@ test('both catalogs carry the same Design Table import keys and hint wording', (
     'configurations.design_table.no_document',
     'configurations.design_table.matrix',
     'configurations.design_table.column.param',
+    'configurations.design_table.base_column',
     'configurations.design_table.column.config',
     'configurations.design_table.active',
     'configurations.design_table.expr',
@@ -201,7 +202,7 @@ test('both catalogs carry the same Design Table import keys and hint wording', (
     'configurations.design_table.export_invalid',
     ...Object.keys(expected),
   ];
-  assert.equal(tableKeys.length, 31, '31 Design Table keys');
+  assert.equal(tableKeys.length, 32, '32 Design Table keys');
   for (const catalog of [zh, en]) {
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('configurations.design_table.')).sort(),

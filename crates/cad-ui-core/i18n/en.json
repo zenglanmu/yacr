@@ -5598,6 +5598,7 @@
   "configurations.design_table.no_document": "No document is open, so the Design Table is unavailable.",
   "configurations.design_table.matrix": "Effective values of parameters in configurations",
   "configurations.design_table.column.param": "Parameter",
+  "configurations.design_table.base_column": "Base",
   "configurations.design_table.column.config": "Configuration",
   "configurations.design_table.active": "(active)",
   "configurations.design_table.expr": "Expression",

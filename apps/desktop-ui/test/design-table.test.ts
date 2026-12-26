@@ -614,7 +614,7 @@ test('the Design Table model is DOM-free, translation-free and formats with form
   assert.ok(model.includes('export function designTableCellEditable('));
   assert.ok(model.includes('export function designTableCellEditSeed('));
   assert.ok(model.includes('export function designTableExportCommand('));
-  assert.ok(model.includes('formatParamNumber(cell.value)'));
+  assert.ok(model.includes('formatParamNumber(value)'));
   assert.ok(model.includes('paramStatusKey(cell.status)'));
   for (const banned of [
     'document', 'window', 'localStorage', 'sessionStorage', 'indexedDB', 'React', 'useState',
@@ -726,6 +726,7 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
       'Effective values of parameters in configurations',
     ],
     'configurations.design_table.column.param': ['参数', 'Parameter'],
+    'configurations.design_table.base_column': ['基值', 'Base'],
     'configurations.design_table.column.config': ['配置', 'Configuration'],
     'configurations.design_table.active': ['（活动）', '(active)'],
     'configurations.design_table.expr': ['表达式', 'Expression'],
@@ -769,7 +770,7 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
       'The import path is invalid: enter a file name without spaces.',
     ],
   };
-  assert.equal(Object.keys(expected).length, 31, '31 Design Table keys');
+  assert.equal(Object.keys(expected).length, 32, '32 Design Table keys');
   for (const [key, [zhCopy, enCopy]] of Object.entries(expected)) {
     assert.equal(zh[key], zhCopy, `zh-CN ${key}`);
     assert.equal(en[key], enCopy, `en ${key}`);

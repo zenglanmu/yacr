@@ -46,12 +46,14 @@ import {
 } from '../../params/params.ts';
 import type { ParamConfigRow, ParamRow } from '../../params/params.ts';
 import {
+  designTableColumns,
   designTableCell,
   designTableCellEditSeed,
   designTableCellEditable,
   designTableCellStatusKey,
   designTableExportCommand,
   designTableImportCommand,
+  formatDesignTableBase,
   formatDesignTableCell,
 } from './design-table.ts';
 import './mechanical-design-table.css';
@@ -178,161 +180,187 @@ export function DesignTable(props: DesignTableProps) {
       <p className="concept-panel__hint">{t('configurations.design_table.hint')}</p>
       {disabled ? (
         <p className="concept-panel__hint" role="status">{t('configurations.design_table.no_document')}</p>
-      ) : configurations.length === 0 ? (
-        <p className="concept-panel__hint">{t('configurations.design_table.empty')}</p>
       ) : rows.length === 0 ? (
-        <p className="concept-panel__hint">{t('configurations.design_table.empty_rows')}</p>
+        configurations.length === 0 ? (
+          <p className="concept-panel__hint">{t('configurations.design_table.empty')}</p>
+        ) : (
+          <p className="concept-panel__hint">{t('configurations.design_table.empty_rows')}</p>
+        )
       ) : (
-        <div className="design-table__scroll">
-          <table
-            className="design-table__matrix"
-            aria-label={t('configurations.design_table.matrix')}
-          >
-            <thead>
-              <tr>
-                <th scope="col">{t('configurations.design_table.column.param')}</th>
-                {configurations.map(config => (
-                  <th key={`config:${config.name}`} scope="col">
-                    <span className="design-table__config-name">{config.name}</span>
-                    {config.active || config.name === activeName ? (
-                      <span className="design-table__active">
-                        {t('configurations.design_table.active')}
-                      </span>
-                    ) : null}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(row => {
-                const kindKey = paramKindKey(row.kind);
-                return (
-                  <tr key={`param:${row.seq}`}>
-                    <th scope="row" className="design-table__param">
-                      <span className="design-table__param-name">{row.name}</span>
-                      <span className="design-table__meta">
-                        {kindKey === null ? row.kind : t(kindKey)}
-                        {row.unit === null ? '' : ` (${row.unit})`}
-                      </span>
-                    </th>
-                    {configurations.map(config => {
-                      const cell = designTableCell(row, config);
-                      const statusKey = designTableCellStatusKey(cell);
-                      const editable = designTableCellEditable(cell);
-                      const editingThis = editing !== null
-                        && editing.config === config.name
-                        && editing.param === row.name;
-                      const className = cell === null || statusKey === null
-                        ? 'design-table__cell'
-                        : `design-table__cell is-${cell.status}`;
+        <>
+          {configurations.length === 0 ? (
+            <p className="concept-panel__hint">{t('configurations.design_table.empty')}</p>
+          ) : null}
+          <div className="design-table__scroll">
+            <table
+              className="design-table__matrix"
+              aria-label={t('configurations.design_table.matrix')}
+            >
+              <thead>
+                <tr>
+                  {designTableColumns(configurations).map(column => {
+                    if (column.kind === 'param') {
                       return (
-                        <td
-                          key={`cell:${config.name}`}
-                          className={className}
-                          data-status={cell === null ? undefined : cell.status}
-                          title={statusKey === null ? undefined : t(statusKey)}
-                        >
-                          <span className="design-table__value">
-                            {formatDesignTableCell(cell, row)}
+                        <th key="column:param" scope="col">
+                          {t('configurations.design_table.column.param')}
+                        </th>
+                      );
+                    }
+                    if (column.kind === 'base') {
+                      return (
+                        <th key="column:base" scope="col" className="design-table__base-head">
+                          {t('configurations.design_table.base_column')}
+                        </th>
+                      );
+                    }
+                    const config = column.config;
+                    return (
+                      <th key={`config:${config.name}`} scope="col">
+                        <span className="design-table__config-name">{config.name}</span>
+                        {config.active || config.name === activeName ? (
+                          <span className="design-table__active">
+                            {t('configurations.design_table.active')}
                           </span>
-                          {statusKey === null ? null : (
-                            <span className="design-table__status">{t(statusKey)}</span>
-                          )}
-                          {editable && !editingThis ? (
-                            <button
-                              type="button"
-                              className="design-table__cell-edit"
-                              disabled={disabled || busy}
-                              aria-label={t('configurations.design_table.cell_edit_label', {
-                                param: row.name,
-                                config: config.name,
-                              })}
-                              onClick={() => {
-                                setEditing({ config: config.name, param: row.name });
-                                setEditText(designTableCellEditSeed(cell));
-                              }}
-                            >
-                              {t('configurations.design_table.edit')}
-                            </button>
-                          ) : null}
-                          {editingThis ? (
-                            <span className="design-table__edit-actions">
-                              <input
-                                type="text"
-                                className="design-table__edit-input"
+                        ) : null}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => {
+                  const kindKey = paramKindKey(row.kind);
+                  return (
+                    <tr key={`param:${row.seq}`}>
+                      <th scope="row" className="design-table__param">
+                        <span className="design-table__param-name">{row.name}</span>
+                        <span className="design-table__meta">
+                          {kindKey === null ? row.kind : t(kindKey)}
+                          {row.unit === null ? '' : ` (${row.unit})`}
+                        </span>
+                      </th>
+                      <td className="design-table__base-cell">
+                        <span className="design-table__value">{formatDesignTableBase(row)}</span>
+                      </td>
+                      {configurations.map(config => {
+                        const cell = designTableCell(row, config);
+                        const statusKey = designTableCellStatusKey(cell);
+                        const editable = designTableCellEditable(cell);
+                        const editingThis = editing !== null
+                          && editing.config === config.name
+                          && editing.param === row.name;
+                        const className = cell === null || statusKey === null
+                          ? 'design-table__cell'
+                          : `design-table__cell is-${cell.status}`;
+                        return (
+                          <td
+                            key={`cell:${config.name}`}
+                            className={className}
+                            data-status={cell === null ? undefined : cell.status}
+                            title={statusKey === null ? undefined : t(statusKey)}
+                          >
+                            <span className="design-table__value">
+                              {formatDesignTableCell(cell, row)}
+                            </span>
+                            {statusKey === null ? null : (
+                              <span className="design-table__status">{t(statusKey)}</span>
+                            )}
+                            {editable && !editingThis ? (
+                              <button
+                                type="button"
+                                className="design-table__cell-edit"
+                                disabled={disabled || busy}
                                 aria-label={t('configurations.design_table.cell_edit_label', {
                                   param: row.name,
                                   config: config.name,
                                 })}
-                                value={editText}
-                                disabled={disabled || busy}
-                                onChange={event => setEditText(event.currentTarget.value)}
-                                onKeyDown={event => {
-                                  if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    void applyEdit();
-                                  } else if (event.key === 'Escape') {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    cancelEdit();
-                                  }
+                                onClick={() => {
+                                  setEditing({ config: config.name, param: row.name });
+                                  setEditText(designTableCellEditSeed(cell));
                                 }}
-                              />
+                              >
+                                {t('configurations.design_table.edit')}
+                              </button>
+                            ) : null}
+                            {editingThis ? (
+                              <span className="design-table__edit-actions">
+                                <input
+                                  type="text"
+                                  className="design-table__edit-input"
+                                  aria-label={t('configurations.design_table.cell_edit_label', {
+                                    param: row.name,
+                                    config: config.name,
+                                  })}
+                                  value={editText}
+                                  disabled={disabled || busy}
+                                  onChange={event => setEditText(event.currentTarget.value)}
+                                  onKeyDown={event => {
+                                    if (event.key === 'Enter') {
+                                      event.preventDefault();
+                                      void applyEdit();
+                                    } else if (event.key === 'Escape') {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      cancelEdit();
+                                    }
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="design-table__edit-button"
+                                  disabled={disabled || busy}
+                                  onClick={() => void applyEdit()}
+                                >
+                                  {t('configurations.design_table.edit_apply')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="design-table__edit-button"
+                                  disabled={disabled || busy}
+                                  onClick={cancelEdit}
+                                >
+                                  {t('configurations.design_table.edit_cancel')}
+                                </button>
+                              </span>
+                            ) : null}
+                            {cell !== null && cell.status === 'overridden' ? (
                               <button
                                 type="button"
-                                className="design-table__edit-button"
+                                className="design-table__cell-action"
                                 disabled={disabled || busy}
-                                onClick={() => void applyEdit()}
+                                aria-label={t('configurations.design_table.cell_clear_label', {
+                                  param: row.name,
+                                  config: config.name,
+                                })}
+                                onClick={() => void run(configUnsetCommand(config.name, row.name))}
                               >
-                                {t('configurations.design_table.edit_apply')}
+                                {t('configurations.design_table.unset')}
                               </button>
+                            ) : null}
+                            {cell !== null && cell.status === 'suppressed' ? (
                               <button
                                 type="button"
-                                className="design-table__edit-button"
+                                className="design-table__cell-action"
                                 disabled={disabled || busy}
-                                onClick={cancelEdit}
+                                aria-label={t('configurations.design_table.cell_unsuppress_label', {
+                                  param: row.name,
+                                  config: config.name,
+                                })}
+                                onClick={() => void run(configUnsuppressCommand(config.name, row.name))}
                               >
-                                {t('configurations.design_table.edit_cancel')}
+                                {t('configurations.design_table.unsuppress')}
                               </button>
-                            </span>
-                          ) : null}
-                          {cell !== null && cell.status === 'overridden' ? (
-                            <button
-                              type="button"
-                              className="design-table__cell-action"
-                              disabled={disabled || busy}
-                              aria-label={t('configurations.design_table.cell_clear_label', {
-                                param: row.name,
-                                config: config.name,
-                              })}
-                              onClick={() => void run(configUnsetCommand(config.name, row.name))}
-                            >
-                              {t('configurations.design_table.unset')}
-                            </button>
-                          ) : null}
-                          {cell !== null && cell.status === 'suppressed' ? (
-                            <button
-                              type="button"
-                              className="design-table__cell-action"
-                              disabled={disabled || busy}
-                              aria-label={t('configurations.design_table.cell_unsuppress_label', {
-                                param: row.name,
-                                config: config.name,
-                              })}
-                              onClick={() => void run(configUnsuppressCommand(config.name, row.name))}
-                            >
-                              {t('configurations.design_table.unsuppress')}
-                            </button>
-                          ) : null}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                            ) : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <fieldset className="design-table__form" disabled={formDisabled}>
         <label className="assembly-mates__field design-table__field">
