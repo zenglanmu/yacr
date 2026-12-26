@@ -361,7 +361,7 @@ fn flip_refused(controller: &mut HostController, label: &str) {
         ),
         "{label}: {error}"
     );
-    assert_eq!(undo_depth(controller), depth, label);
+    assert_eq!(undo_depth(controller), depth, "{}", label);
 }
 
 /// The world anchor and unit direction of face 0's cylinder axis.
@@ -583,7 +583,7 @@ fn axis_then_center_distance_moves_the_sphere_center() {
     let settled = distance(&mut controller, 4.0).expect("settled");
     assert!(settled.objects.is_empty());
     approx(sphere_center(&controller, 101).x, -4.0, "stays x=-4");
-    let back = mateflip(&mut controller).expect("MATEFLIP back");
+    let _back = mateflip(&mut controller).expect("MATEFLIP back");
     assert!(!controller.session.assembly_mates[0].flipped);
     at(sphere_center(&controller, 101), 4.0, 0.0, 2.0, "back");
     let now = body_placement(&controller, 100);
