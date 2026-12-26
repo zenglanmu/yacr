@@ -1,11 +1,12 @@
 //! Tangent mates between one cylindrical B-rep face and one planar B-rep face
 //! in either selection order: the axis is made parallel to the plane at one
 //! radius on the current side, sliding in the plane and along the axis stays
-//! free, a re-solve is a no-op, the row survives reopen and re-solves, and the
-//! command refuses whole components/bodies, planar-planar, edge-edge,
-//! face-edge, mixed references, scalars, MATEFLIP and viewer mode. A tangent
-//! mate between two cylindrical faces is covered by
-//! `assembly_tangent_cylinder.rs`.
+//! free, a re-solve is a no-op, the row survives reopen and re-solves,
+//! `MATEFLIP` moves the cylinder to the opposite side of the plane (and back),
+//! and the command refuses whole components/bodies, planar-planar, edge-edge,
+//! face-edge, mixed references, scalars and viewer mode. A tangent mate
+//! between two cylindrical faces is covered by `assembly_tangent_cylinder.rs`
+//! and `assembly_tangent_flip.rs`.
 
 use std::sync::Arc;
 
@@ -726,22 +727,46 @@ fn tangent_uses_the_placement_scaled_cylinder_radius() {
 }
 
 #[test]
-fn mateflip_refuses_a_tangent_mate_by_token() {
+fn mateflip_moves_a_plane_cylinder_tangent_to_the_other_side_and_back() {
     let mut controller =
         tangent_controller(&[(101, Some("brep:face:0/4")), (100, Some("brep:face:0/0"))]);
     tangent(&mut controller).expect("tangent mate");
-    let before = cylinder_axis(&controller, 100);
-    let error =
-        execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect_err("MATEFLIP");
+    let (plane_anchor, plane_normal) = box_plane(&controller, 101, 4);
+    let (before_anchor, before_direction, radius) = cylinder_axis(&controller, 100);
+    let before_signed = dot(sub(before_anchor, plane_anchor), plane_normal);
+    assert!((before_signed + radius).abs() < 1e-9, "{before_signed}");
+
+    let outcome =
+        execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect("MATEFLIP");
     assert!(
-        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.unsupported_kind: tangent")),
-        "{error}"
+        outcome.diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == "mateflip.applied"
+                && diagnostic.message.contains("tangent")
+                && diagnostic.message.contains("flipped=true")
+        }),
+        "{:?}",
+        outcome.diagnostics
     );
     assert_eq!(controller.session.assembly_mates.len(), 1);
+    assert!(controller.session.assembly_mates[0].flipped);
+    let (flipped_anchor, flipped_direction, flipped_radius) = cylinder_axis(&controller, 100);
+    assert!((flipped_radius - radius).abs() < 1e-9);
+    let flipped_signed = dot(sub(flipped_anchor, plane_anchor), plane_normal);
+    assert!(
+        (flipped_signed - radius).abs() < 1e-9,
+        "the flipped tangent sits on the opposite side at distance = radius: {flipped_signed}"
+    );
+    assert!(
+        (flipped_signed + before_signed).abs() < 1e-9,
+        "the signed side reversed: {before_signed} -> {flipped_signed}"
+    );
+    assert!(length(sub(flipped_direction, before_direction)) < 1e-9);
+
+    execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect("MATEFLIP back");
     assert!(!controller.session.assembly_mates[0].flipped);
-    let after = cylinder_axis(&controller, 100);
-    assert!(length(sub(before.0, after.0)) < 1e-9);
-    assert!(length(sub(before.1, after.1)) < 1e-9);
+    let (back_anchor, _, _) = cylinder_axis(&controller, 100);
+    let back_signed = dot(sub(back_anchor, plane_anchor), plane_normal);
+    assert!((back_signed - before_signed).abs() < 1e-9, "{back_signed}");
 }
 
 #[test]

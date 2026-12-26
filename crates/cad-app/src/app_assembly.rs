@@ -652,10 +652,18 @@ impl Application {
     /// `MATEFLIP`: flip the alignment of the last flippable session mate.
     ///
     /// Payload-free. The last row of `session.assembly_mates` must be an
-    /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, or a
-    /// cylindrical-or-conical-face `CONCENTRIC`; origin `COINCIDENT`, `DISTANCE`,
-    /// `ANGLE`, `PERPENDICULAR`, `LOCK`, `LOCKROTATION`, `TANGENT` and
-    /// `SYMMETRIC` are refused by kind token (`mateflip.unsupported_kind`).
+    /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, a
+    /// cylindrical-or-conical-face `CONCENTRIC`, or a `TANGENT` between a
+    /// cylinder and a plane or two cylinders of different radii; origin
+    /// `COINCIDENT`, `DISTANCE`, `ANGLE`, `PERPENDICULAR`, `LOCK`,
+    /// `LOCKROTATION` and `SYMMETRIC` are refused by kind token
+    /// (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped solution
+    /// (a conical axis with no radius, two equal-radius cylinders whose
+    /// internal tangency is degenerate, or an unresolvable reference) is
+    /// refused with `mateflip.tangent_unsupported` before anything is toggled.
+    /// A plane/cylinder tangent moves to the opposite side of the plane once
+    /// (the steady-state solver keeps the side it is on); two cylinders switch
+    /// between external (`r1 + r2`) and internal (`|r1 - r2|`) tangency.
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the
@@ -679,7 +687,10 @@ impl Application {
         };
         let flippable = matches!(
             (last.kind, last.sub_elements.len()),
-            (MateKind::Parallel, _) | (MateKind::Coincident, 2) | (MateKind::Concentric, 2)
+            (MateKind::Parallel, _)
+                | (MateKind::Coincident, 2)
+                | (MateKind::Concentric, 2)
+                | (MateKind::Tangent, 2)
         );
         if !flippable {
             return Err(CadError::InvalidInput(format!(
@@ -687,6 +698,47 @@ impl Application {
                 last.kind.token()
             )));
         }
+        let last_kind = last.kind;
+        let last_components = last.components.clone();
+        let last_keys = last.sub_elements.clone();
+        let document = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        // Validate a tangent flip before toggling the session flag: the result
+        // must be a real flipped solution, otherwise the command writes nothing.
+        let tangent_refs = if last_kind == MateKind::Tangent {
+            let resolve =
+                |component: Option<&EntityId>,
+                 key: Option<&Option<String>>|
+                 -> Option<crate::assembly::MateRef> {
+                let id = (*component)?;
+                let key = key?.as_deref()?;
+                document
+                    .drawing
+                    .entity(id)
+                    .and_then(|entity| crate::assembly::resolve_mate_ref(entity, key))
+            };
+            let (Some(first_ref), Some(second_ref)) = (
+                resolve(last_components.first(), last_keys.first()),
+                resolve(last_components.get(1), last_keys.get(1)),
+            ) else {
+                return Err(CadError::InvalidInput(
+                    "mateflip.tangent_unsupported: the last tangent mate has no resolvable cylinder/plane references"
+                        .into(),
+                ));
+            };
+            if crate::assembly::tangent_delta(first_ref, second_ref, true).is_none() {
+                return Err(CadError::InvalidInput(
+                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder and a plane, or two cylinders of different radii"
+                        .into(),
+                ));
+            }
+            Some((first_ref, second_ref, last_components.get(1).copied()))
+        } else {
+            None
+        };
         let mut relations = session.assembly_mates.clone();
         let last_index = relations.len() - 1;
         relations[last_index].flipped = !relations[last_index].flipped;
@@ -702,24 +754,70 @@ impl Application {
             .get(1)
             .map(|id| id.0)
             .unwrap_or_default();
-        let document = self
-            .workspace
-            .documents
-            .get(&command.document)
-            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-        let updated = crate::assembly::solved_mate_entities(&document.drawing, &relations)?;
-        let mut outcome = if updated.is_empty() {
+        // A plane/cylinder tangent has no fixed "flipped" side of its own: the
+        // opposite-current target the flip uses is one-shot, so apply it here
+        // and let the steady-state solver (which keeps the current side for
+        // this pair) settle every other mate on the result. Two cylinders use
+        // the flipped flag inside the solver (the internal radius difference).
+        let original = &*document.drawing;
+        let mut working = (*original).clone();
+        let mut pre_moved: Vec<EntityId> = Vec::new();
+        if let Some((first_ref, second_ref, Some(second_component))) = tangent_refs {
+            if crate::assembly::tangent_is_plane_cylinder(first_ref, second_ref) {
+                let delta = crate::assembly::tangent_delta(first_ref, second_ref, true)
+                    .ok_or_else(|| {
+                        CadError::InvalidInput(
+                            "mateflip.tangent_unsupported: the tangent mate has no flipped solution"
+                                .into(),
+                        )
+                    })?;
+                let entity = working.entity(second_component).cloned().ok_or_else(|| {
+                    CadError::Invariant(format!(
+                        "mateflip: component {} vanished",
+                        second_component.0
+                    ))
+                })?;
+                let after = cad_db::DbEntity {
+                    geometry: cad_db::transform_geometry(&entity.geometry, &delta)?,
+                    ..entity
+                };
+                let transaction = crate::app_drawing::next_transaction_id();
+                let mut staged =
+                    working.begin_drawing_transaction("flip tangent side", transaction)?;
+                staged.update_entity(after)?;
+                staged.commit()?;
+                pre_moved.push(second_component);
+            }
+        }
+        let updated = crate::assembly::solved_mate_entities(&working, &relations)?;
+        let mut finals: std::collections::HashMap<EntityId, cad_db::DbEntity> =
+            updated.into_iter().map(|entity| (entity.id, entity)).collect();
+        for id in pre_moved {
+            if let Some(entity) = working.entity(id) {
+                finals.entry(id).or_insert_with(|| entity.clone());
+            }
+        }
+        let mut changed: Vec<cad_db::DbEntity> = finals
+            .into_values()
+            .filter(|after| {
+                original
+                    .entity(after.id)
+                    .is_some_and(|before| crate::assembly::insert_placement_differs(before, after))
+            })
+            .collect();
+        changed.sort_by_key(|entity| entity.id.0);
+        let mut outcome = if changed.is_empty() {
             CommandOutcome::none()
         } else {
-            let mut candidate = document.drawing.as_ref().clone();
+            let mut candidate = (*original).clone();
             let transaction = crate::app_drawing::next_transaction_id();
-            let mut patches = Vec::with_capacity(updated.len());
-            let mut objects = Vec::with_capacity(updated.len());
+            let mut patches = Vec::with_capacity(changed.len());
+            let mut objects = Vec::with_capacity(changed.len());
             {
                 let mut staged =
                     candidate.begin_drawing_transaction("flip mate alignment", transaction)?;
-                for after in updated {
-                    let before = document.drawing.entity(after.id).cloned().ok_or_else(|| {
+                for after in changed {
+                    let before = original.entity(after.id).cloned().ok_or_else(|| {
                         CadError::Invariant(format!("mateflip: component {} vanished", after.id.0))
                     })?;
                     staged.update_entity(after.clone())?;

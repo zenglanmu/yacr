@@ -2,8 +2,9 @@
 //! either selection order: the second axis is rotated parallel to the first,
 //! moved to the radial offset `r1 + r2` on the current side while keeping its
 //! axial position, a re-solve is a no-op, the row survives reopen and re-solves,
-//! and the command refuses whole components/bodies, axis/edge, planar/planar,
-//! face/edge, mixed references, scalars, MATEFLIP and viewer mode.
+//! `MATEFLIP` switches to the internal offset `|r1 - r2|` (and back), and the
+//! command refuses whole components/bodies, axis/edge, planar/planar,
+//! face/edge, mixed references, scalars and viewer mode.
 
 use std::sync::Arc;
 
@@ -588,24 +589,57 @@ fn a_cylinder_tangent_mate_survives_snapshot_reopen_and_re_solves() {
 }
 
 #[test]
-fn mateflip_refuses_a_cylinder_tangent_mate_by_token() {
+fn mateflip_switches_two_cylinders_between_external_and_internal_tangency() {
     let mut controller = tangent_controller(
         cylinder_database(),
         &[(100, Some("brep:face:0/0")), (110, Some("brep:face:0/0"))],
     );
     tangent(&mut controller).expect("tangent mate");
-    let before = cylinder_axis(&controller, 110);
-    let error =
-        execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect_err("MATEFLIP");
+    let (first_anchor, first_direction, first_radius) = cylinder_axis(&controller, 100);
+    let (second_anchor, _, second_radius) = cylinder_axis(&controller, 110);
+    let external_separation = axis_separation(first_anchor, first_direction, second_anchor);
     assert!(
-        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.unsupported_kind: tangent")),
-        "{error}"
+        (length(external_separation) - (first_radius + second_radius)).abs() < 1e-9,
+        "{}",
+        length(external_separation)
     );
+    let radial = unit(external_separation);
+
+    let outcome =
+        execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect("MATEFLIP");
+    assert!(outcome.diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == "mateflip.applied"
+            && diagnostic.message.contains("tangent")
+            && diagnostic.message.contains("flipped=true")
+    }));
     assert_eq!(controller.session.assembly_mates.len(), 1);
+    assert!(controller.session.assembly_mates[0].flipped);
+    let (second_anchor, second_direction, _) = cylinder_axis(&controller, 110);
+    assert!(
+        (dot(second_direction, first_direction) - 1.0).abs() < 1e-9,
+        "{second_direction:?}"
+    );
+    let internal_separation = axis_separation(first_anchor, first_direction, second_anchor);
+    assert!(
+        (length(internal_separation) - (first_radius - second_radius).abs()).abs() < 1e-9,
+        "axis distance = |r1 - r2|: {}",
+        length(internal_separation)
+    );
+    assert!(
+        (dot(unit(internal_separation), radial) - 1.0).abs() < 1e-9,
+        "the radial side is kept"
+    );
+
+    execute(&mut controller, CommandId::MateFlip, CommandPayload::None).expect("MATEFLIP back");
     assert!(!controller.session.assembly_mates[0].flipped);
-    let after = cylinder_axis(&controller, 110);
-    assert!(length(sub(before.0, after.0)) < 1e-9);
-    assert!(length(sub(before.1, after.1)) < 1e-9);
+    let (second_anchor, _, _) = cylinder_axis(&controller, 110);
+    let separation = axis_separation(first_anchor, first_direction, second_anchor);
+    assert!(
+        (length(separation) - (first_radius + second_radius)).abs() < 1e-9,
+        "{}",
+        length(separation)
+    );
+    assert!((dot(unit(separation), radial) - 1.0).abs() < 1e-9);
 }
 
 #[test]

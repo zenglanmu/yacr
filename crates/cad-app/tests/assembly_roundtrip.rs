@@ -46,7 +46,7 @@ pub(crate) use assembly_roundtrip_mate_flip_and_lock_rotation::{
     flipping_an_origin_parallel_mate_turns_the_component_half_a_turn,
     lock_rotation_pulls_the_component_back_after_an_angle_mate,
     lock_rotation_records_the_signed_relative_angle_and_reopen_is_a_no_op,
-    lock_rotation_refuses_a_scalar_payload, mateflip_refuses_a_tangent_mate_by_token,
+    lock_rotation_refuses_a_scalar_payload, mateflip_refuses_an_unresolvable_tangent_mate_without_writing,
     mateflip_refuses_every_kind_without_a_flipped_alignment_by_token,
     mateflip_refuses_without_mates_after_delmate_and_in_viewer_mode,
     mateflip_undo_restores_the_geometry_but_keeps_the_session_flag,

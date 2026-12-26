@@ -50,7 +50,10 @@ pub enum MateKind {
     /// axis is rotated parallel to the plane or the other axis and moved until
     /// the axis sits one radius from the plane (or the axes sit `r1 + r2`
     /// apart) on the side it was on, while sliding in the plane and along the
-    /// axis stays free. Carries no scalar and needs cylindrical face
+    /// axis stays free. A flipped plane/cylinder row moves to the opposite
+    /// side of the plane, and a flipped pair of cylinders becomes internally
+    /// tangent (axis distance `|r1 - r2|`; equal radii have no internal
+    /// tangency and `MATEFLIP` refuses them). Carries no scalar and needs cylindrical face
     /// references (a cone carries no radius and is refused); component-origin,
     /// edge, planar/planar, conical and cone/plane references are refused by
     /// name (`assembly.mate.tangent_reference`).
@@ -106,8 +109,9 @@ pub struct MateRow {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
-    /// `parallel`, cylindrical-face `concentric`) is aligned in its reversed
-    /// orientation. Absent = `false` so a pre-77 row keeps its old meaning.
+    /// `parallel`, axis `concentric`, plane/cylinder or cylinder/cylinder
+    /// `tangent`) is aligned in its reversed orientation. Absent = `false` so
+    /// a pre-77 row keeps its old meaning.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flipped: bool,
 }

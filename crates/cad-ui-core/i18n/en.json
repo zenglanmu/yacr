@@ -3820,7 +3820,7 @@
   "draw.kind.delmate": "Delete mates (DELMATE)",
   "draw.kind.mate": "Mate (MATE)",
   "draw.kind.mateflip": "Flip Mate Alignment (MATEFLIP)",
-  "draw.kind.mateflip.hint": "Flip the alignment of the most recently added mate and re-solve: an origin parallel mate rotates the second component 180 degrees about its insertion point, and a face or edge coincident/parallel mate reverses the normal relation; only parallel mates and face/edge coincident mates support it.",
+  "draw.kind.mateflip.hint": "Flip the alignment of the most recently added mate and re-solve: an origin parallel mate rotates the second component 180 degrees about its insertion point; a face or edge coincident/parallel mate reverses the normal relation; a concentric mate reverses the axis direction; a cylinder/plane tangent mate moves the cylinder to the other side of the plane, and a tangent mate between two cylinders switches between external and internal tangency.",
   "domain.name.cad2d": "2D drafting",
   "domain.name.concept": "Concept modelling",
   "drawing.ribbon": "Drawing",

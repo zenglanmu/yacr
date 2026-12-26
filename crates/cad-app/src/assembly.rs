@@ -26,6 +26,7 @@ pub(crate) use assembly_mate::{
     sub_element_delta, MateRef,
 };
 pub use assembly_mate::{AssemblyMate, AssemblyMateSpec};
+pub(crate) use mate_tangent::{tangent_delta, tangent_is_plane_cylinder};
 pub(crate) use transform_is_noop::{
     apply_mates_to_database, has_mate, insert_placement_differs, lock_rotation_angle,
     solved_mate_entities, transform_is_noop,

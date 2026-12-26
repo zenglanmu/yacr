@@ -141,8 +141,22 @@ pub(crate) fn solved_mate_entities(
                 ) else {
                     continue;
                 };
+                // A plane/cylinder tangent's flipped spelling means "the other
+                // side of the plane", and the target side is derived from the
+                // current geometry; that rule has no fixed point, so the
+                // steady-state solver keeps the current side and the `MATEFLIP`
+                // command performs the one-shot move to the opposite side. The
+                // external/internal choice of two cylinders is a distance and
+                // stays a pure function of the flag.
+                let flipped = if mate.kind == MateKind::Tangent
+                    && tangent_is_plane_cylinder(first_ref, second_ref)
+                {
+                    false
+                } else {
+                    mate.flipped
+                };
                 let Some(delta) =
-                    sub_element_delta(mate.kind, mate.value, first_ref, second_ref, mate.flipped)
+                    sub_element_delta(mate.kind, mate.value, first_ref, second_ref, flipped)
                 else {
                     continue;
                 };

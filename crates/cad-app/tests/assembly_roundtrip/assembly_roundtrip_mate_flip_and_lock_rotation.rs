@@ -261,7 +261,7 @@ pub(crate) fn mateflip_refuses_every_kind_without_a_flipped_alignment_by_token()
 }
 
 #[test]
-pub(crate) fn mateflip_refuses_a_tangent_mate_by_token() {
+pub(crate) fn mateflip_refuses_an_unresolvable_tangent_mate_without_writing() {
     let mut controller = controller_with(database());
     controller.session.assembly_mates = vec![cad_app::AssemblyMate {
         kind: MateKind::Tangent,
@@ -270,13 +270,36 @@ pub(crate) fn mateflip_refuses_a_tangent_mate_by_token() {
         sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/1".into())],
         flipped: false,
     }];
-    let error = mateflip(&mut controller).expect_err("tangent has no flip");
+    let document = controller.document_id;
+    let before_depth = controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0);
+    let before_insertion = insertion(&controller, 31);
+    // Whole INSERT components have no B-rep faces for the tangent references
+    // to resolve against, so the flip is refused before the flag is toggled.
+    let error = mateflip(&mut controller).expect_err("the tangent references do not resolve");
     assert!(
-        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.unsupported_kind: tangent")),
+        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.tangent_unsupported")),
         "{error}"
     );
     assert!(!controller.session.assembly_mates[0].flipped);
     assert_eq!(controller.session.assembly_mates.len(), 1);
+    let after_depth = controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0);
+    assert_eq!(after_depth, before_depth, "a refused flip writes nothing");
+    let after_insertion = insertion(&controller, 31);
+    assert!(
+        (after_insertion.x - before_insertion.x).abs() < 1e-9
+            && (after_insertion.y - before_insertion.y).abs() < 1e-9,
+        "{after_insertion:?}"
+    );
 }
 
 #[test]
