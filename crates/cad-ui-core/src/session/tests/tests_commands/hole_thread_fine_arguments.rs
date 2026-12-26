@@ -152,7 +152,10 @@ fn hole_thread_extra_fine_parses_all_five_designations_on_all_three_forms() {
                 explicit.counterbore, None,
                 "{token}: the explicit form keeps no counterbore"
             );
-            assert!(!explicit.center_from_point && !explicit.center_from_face, "{token}");
+            assert!(
+                !explicit.center_from_point && !explicit.center_from_face,
+                "{token}"
+            );
 
             let point = parse_hole_argument(&format!("POINT 4 12 THREAD {token}"))
                 .unwrap_or_else(|error| panic!("POINT {token}: {error}"));
