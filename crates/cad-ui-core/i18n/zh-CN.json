@@ -1019,6 +1019,8 @@
   "ribbon.customize_drag_hint": "将命令拖到页签，或选择目标页签后点击“添加到页签”。",
   "ribbon.customize_builtin_panel": "自定义命令",
   "ribbon.customize_remove_from_tab": "移除",
+  "ribbon.customize_move_up": "上移",
+  "ribbon.customize_move_down": "下移",
   "ribbon.customize_add_duplicate": "该页签已有此命令。",
   "ribbon.customize_add_full": "该页签的追加命令已达上限。",
   "ribbon.customize_builtin_tabs": "内置页签",

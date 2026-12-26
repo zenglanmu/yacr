@@ -48,7 +48,9 @@
 //
 // The Commands page lists the active target's added commands (a built-in tab's
 // appended additions or a custom tab's own command list) with one Remove button
-// per row; removing never changes the target picker.
+// per row; a custom tab also gets Move Up / Move Down on every row (built-in
+// additions stay in insertion order). Removing or reordering never changes the
+// target picker.
 //
 // The dialog is portalled to `document.body` so it sits above the band and
 // docked palettes; Escape, the backdrop and the close button dismiss it.
@@ -74,6 +76,7 @@ import {
   customTabNameErrorKey,
   deleteCustomTab,
   isCustomTabId,
+  moveCommandInCustomTab,
   removeCommandFromBuiltInTab,
   removeCommandFromCustomTab,
   renameCustomTab,
@@ -363,6 +366,13 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
     if (index < 0) return;
     const next = removeCommandFromCustomTab(customTabs, tabId, index);
     if (next !== null) setCustomTabs(next);
+    setAddErrorKey(null);
+  }
+
+  function moveCustomTabCommand(tabId: string, from: number, to: number): void {
+    const next = moveCommandInCustomTab(customTabs, tabId, from, to);
+    if (next === null) return;
+    setCustomTabs(next);
     setAddErrorKey(null);
   }
 
@@ -741,15 +751,9 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                               <span className="cm-customize__row-label">
                                 {entry === null ? <code>{token}</code> : addedLabel}
                               </span>
-                              <Button
-                                variant="ghost"
-                                size="xs"
-                                className="cm-customize__remove"
-                                aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}
-                                onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}
-                              >
-                                {t('ribbon.customize_remove_from_tab')}
-                              </Button>
+                              <Button variant="ghost" size="xs" className="cm-customize__move cm-customize__reorder" disabled={index === 0} aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`} onClick={() => moveCustomTabCommand(activeCustomTargetTab.id, index, index - 1)}>{t('ribbon.customize_move_up')}</Button>
+                              <Button variant="ghost" size="xs" className="cm-customize__move cm-customize__reorder" disabled={index === activeCustomTargetTab.commands.length - 1} aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`} onClick={() => moveCustomTabCommand(activeCustomTargetTab.id, index, index + 1)}>{t('ribbon.customize_move_down')}</Button>
+                              <Button variant="ghost" size="xs" className="cm-customize__remove" aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`} onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}>{t('ribbon.customize_remove_from_tab')}</Button>
                             </li>
                           );
                         })}

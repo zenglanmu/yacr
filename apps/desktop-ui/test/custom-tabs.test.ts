@@ -18,7 +18,9 @@ import {
   CUSTOM_TAB_NAME_REQUIRED_KEY,
   CUSTOM_TAB_NAME_TOO_LONG_KEY,
   CUSTOM_TABS_MAX_COUNT,
+  addCommandToBuiltInTab,
   addCommandToCustomTab,
+  canMoveCustomTabCommand,
   createCustomTab,
   customTabCatalogEntry,
   customTabCommandItems,
@@ -29,6 +31,7 @@ import {
   emptyCustomTabs,
   isCustomTabCommandToken,
   isCustomTabId,
+  moveCommandInCustomTab,
   removeCommandFromCustomTab,
   renameCustomTab,
 } from '../src/domains/ui/custom-tabs.ts';
@@ -235,6 +238,110 @@ test('add and remove commands dedupe, enforce the 32-command cap and keep unknow
   assert.equal(removeCommandFromCustomTab(emptied, 'custom-1', 0), null, 'an empty tab refuses removal');
   assert.equal(removeCommandFromCustomTab(state, 'custom-1', 2), null, 'an out-of-range index for a missing token changes nothing');
   assert.deepEqual(state.tabs[0].commands, ['LINE', 'MATE COINCIDENT'], 'the input state is untouched after every refusal');
+});
+
+test('moveCommandInCustomTab reorders one tab immutably and refuses bad indices', () => {
+  let state = createCustomTab(emptyCustomTabs(), 'Tools');
+  assert.ok(state);
+  state = addCommandToCustomTab(state, 'custom-1', 'LINE');
+  state = addCommandToCustomTab(state, 'custom-1', 'CIRCLE');
+  state = addCommandToCustomTab(state, 'custom-1', 'MATE COINCIDENT');
+  assert.ok(state);
+  const second = createCustomTab(state, 'Other');
+  assert.ok(second);
+  let withOther = addCommandToCustomTab(second, 'custom-2', 'LINE');
+  withOther = addCommandToBuiltInTab(withOther, 'mechanical.sketch', 'CIRCLE');
+  assert.ok(withOther);
+  const base = withOther;
+  const beforeSecond = base.tabs[1];
+  const beforeAdditions = base.additions;
+  assert.deepEqual(base.tabs[0].commands, ['LINE', 'CIRCLE', 'MATE COINCIDENT']);
+
+  const up = moveCommandInCustomTab(base, 'custom-1', 1, 0);
+  assert.ok(up);
+  assert.deepEqual(up.tabs[0].commands, ['CIRCLE', 'LINE', 'MATE COINCIDENT'], 'moving up swaps into index 0');
+  assert.deepEqual(base.tabs[0].commands, ['LINE', 'CIRCLE', 'MATE COINCIDENT'], 'the input state is untouched');
+  assert.equal(Object.isFrozen(up), true);
+  assert.equal(Object.isFrozen(up.tabs[0].commands), true);
+  assert.deepEqual(up.tabs[1], beforeSecond, 'other custom tabs are untouched');
+  assert.deepEqual(up.additions, beforeAdditions, 'built-in additions are untouched');
+  assert.equal(up.tabs.length, base.tabs.length);
+  assert.deepEqual(customTabCommandItems(up.tabs[0], CATALOG).map(item => item.command), [
+    'CIRCLE',
+    'LINE',
+    'MATE COINCIDENT',
+  ], 'the band renders the new command order');
+
+  const down = moveCommandInCustomTab(base, 'custom-1', 0, 1);
+  assert.ok(down);
+  assert.deepEqual(down.tabs[0].commands, ['CIRCLE', 'LINE', 'MATE COINCIDENT'], 'moving down swaps into index 1');
+
+  const lastUp = moveCommandInCustomTab(base, 'custom-1', 2, 0);
+  assert.ok(lastUp);
+  assert.deepEqual(lastUp.tabs[0].commands, ['MATE COINCIDENT', 'LINE', 'CIRCLE'], 'the last command can go to the first slot');
+  const firstDown = moveCommandInCustomTab(base, 'custom-1', 0, 2);
+  assert.ok(firstDown);
+  assert.deepEqual(firstDown.tabs[0].commands, ['CIRCLE', 'MATE COINCIDENT', 'LINE'], 'the first command can go to the last slot');
+
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', 1, 1), null, 'from === to is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', 3, 0), null, 'an out-of-range source is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', 0, 3), null, 'an out-of-range destination is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', -1, 0), null, 'a negative source is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', 0, -1), null, 'a negative destination is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', 0.5, 1), null, 'a fractional source is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-1', 0, 1.5), null, 'a fractional destination is refused');
+  assert.equal(moveCommandInCustomTab(base, 'custom-99', 0, 1), null, 'an unknown tab is refused');
+  assert.deepEqual(base.tabs[0].commands, ['LINE', 'CIRCLE', 'MATE COINCIDENT'], 'refusals leave the input untouched');
+
+  const withUnknown = addCommandToCustomTab(base, 'custom-1', 'NOT_IN_CATALOG');
+  assert.ok(withUnknown);
+  const unknownMoved = moveCommandInCustomTab(withUnknown, 'custom-1', 3, 0);
+  assert.ok(unknownMoved, 'an unknown catalog token can still be reordered');
+  assert.deepEqual(unknownMoved.tabs[0].commands, ['NOT_IN_CATALOG', 'LINE', 'CIRCLE', 'MATE COINCIDENT']);
+  assert.equal(withUnknown.tabs[0].commands[3], 'NOT_IN_CATALOG', 'the input keeps the unknown token in place');
+});
+
+test('moveCommandInCustomTab keeps the first/last removal boundaries and refuses empty lists', () => {
+  let state = createCustomTab(emptyCustomTabs(), 'Tools');
+  state = addCommandToCustomTab(state, 'custom-1', 'LINE');
+  state = addCommandToCustomTab(state, 'custom-1', 'CIRCLE');
+  assert.ok(state);
+  const moved = moveCommandInCustomTab(state, 'custom-1', 0, 1);
+  assert.ok(moved);
+  assert.deepEqual(moved.tabs[0].commands, ['CIRCLE', 'LINE']);
+  const removeFirst = removeCommandFromCustomTab(moved, 'custom-1', 0);
+  assert.ok(removeFirst);
+  assert.deepEqual(removeFirst.tabs[0].commands, ['LINE'], 'the moved last command can be removed');
+  const removeLast = removeCommandFromCustomTab(moved, 'custom-1', 1);
+  assert.ok(removeLast);
+  assert.deepEqual(removeLast.tabs[0].commands, ['CIRCLE'], 'the moved first command can be removed');
+  const emptied = removeCommandFromCustomTab(removeFirst, 'custom-1', 0);
+  assert.ok(emptied);
+  assert.equal(moveCommandInCustomTab(emptied, 'custom-1', 0, 1), null, 'an empty command list has nothing to move');
+  assert.equal(moveCommandInCustomTab(emptied, 'custom-1', 0, 0), null, 'an empty list refuses same-index moves');
+});
+
+test('canMoveCustomTabCommand disables the first Move Up and last Move Down', () => {
+  let state = createCustomTab(emptyCustomTabs(), 'Tools');
+  state = addCommandToCustomTab(state, 'custom-1', 'LINE');
+  state = addCommandToCustomTab(state, 'custom-1', 'CIRCLE');
+  state = addCommandToCustomTab(state, 'custom-1', 'MATE COINCIDENT');
+  assert.ok(state);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 0, 'up'), false, 'the first row cannot move up');
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 0, 'down'), true);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 1, 'up'), true);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 1, 'down'), true);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 2, 'up'), true);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 2, 'down'), false, 'the last row cannot move down');
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', -1, 'up'), false);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 3, 'down'), false);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-1', 0.5, 'up'), false);
+  assert.equal(canMoveCustomTabCommand(state, 'custom-99', 0, 'up'), false);
+  const single = addCommandToCustomTab(createCustomTab(emptyCustomTabs(), 'One'), 'custom-1', 'LINE');
+  assert.ok(single);
+  assert.equal(canMoveCustomTabCommand(single, 'custom-1', 0, 'up'), false);
+  assert.equal(canMoveCustomTabCommand(single, 'custom-1', 0, 'down'), false);
+  assert.equal(canMoveCustomTabCommand(emptyCustomTabs(), 'custom-1', 0, 'down'), false);
 });
 
 test('custom tabs render catalog commands as large buttons and skip unknown tokens', () => {
@@ -690,6 +797,8 @@ test('both catalogs carry the custom-tab keys with one shared key set', async ()
     'ribbon.customize_custom_tabs_boundary',
     'ribbon.customize_add_unavailable',
     'ribbon.customize_drag_hint',
+    'ribbon.customize_move_up',
+    'ribbon.customize_move_down',
   ];
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN has ${key}`);
@@ -713,6 +822,10 @@ test('both catalogs carry the custom-tab keys with one shared key set', async ()
   assert.equal(en['ribbon.customize_tab_name'], 'Tab name');
   assert.equal(zh['ribbon.custom_tab_default_name'], '新建页签');
   assert.equal(en['ribbon.custom_tab_default_name'], 'New Tab');
+  assert.equal(zh['ribbon.customize_move_up'], '上移');
+  assert.equal(en['ribbon.customize_move_up'], 'Move Up');
+  assert.equal(zh['ribbon.customize_move_down'], '下移');
+  assert.equal(en['ribbon.customize_move_down'], 'Move Down');
   assert.ok(zh['ribbon.customize_tab_name_invalid'].length > 0);
   assert.ok(en['ribbon.customize_tab_name_invalid'].length > 0);
   assert.equal(CUSTOM_TAB_DEFAULT_NAME_KEY, 'ribbon.custom_tab_default_name');

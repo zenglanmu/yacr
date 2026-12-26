@@ -122,6 +122,14 @@ function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
+function between(source, start, end) {
+  const from = source.indexOf(start);
+  assert.ok(from >= 0, `missing ${start}`);
+  const to = source.indexOf(end, from);
+  assert.ok(to > from, `missing ${end} after ${start}`);
+  return source.slice(from, to);
+}
+
 let storage = null;
 
 beforeEach(() => {
@@ -445,6 +453,35 @@ test('the dialog targets built-in tabs, drops onto them and lists/removes their 
   assert.ok(source.includes('removeCommandFromCustomTab(customTabs, tabId, index)'));
   assert.ok(source.includes('onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
   assert.ok(source.includes('cm-customize__custom-additions'));
+  assert.ok(source.includes('moveCommandInCustomTab'));
+  assert.ok(source.includes('function moveCustomTabCommand(tabId: string, from: number, to: number): void {'));
+  assert.ok(source.includes('const next = moveCommandInCustomTab(customTabs, tabId, from, to);'));
+  const customSection = between(
+    source,
+    'className="cm-customize__custom-additions"',
+    '<div className="cm-customize__search">',
+  );
+  assert.ok(customSection.includes("aria-label={`${t('ribbon.customize_move_up')} ${addedLabel}`}"));
+  assert.ok(customSection.includes("aria-label={`${t('ribbon.customize_move_down')} ${addedLabel}`}"));
+  assert.ok(customSection.includes('disabled={index === 0}'), 'the first row cannot move up');
+  assert.ok(customSection.includes('disabled={index === activeCustomTargetTab.commands.length - 1}'),
+    'the last row cannot move down');
+  assert.ok(customSection.includes('onClick={() => moveCustomTabCommand(activeCustomTargetTab.id, index, index - 1)}'));
+  assert.ok(customSection.includes('onClick={() => moveCustomTabCommand(activeCustomTargetTab.id, index, index + 1)}'));
+  assert.ok(customSection.includes('cm-customize__move cm-customize__reorder'),
+    'the custom row reuses the move button style plus the compact reorder class');
+  const reorderHandler = between(source, 'function moveCustomTabCommand', 'function addBrowserEntryToTargetTab');
+  assert.ok(reorderHandler.includes('moveCommandInCustomTab(customTabs, tabId, from, to)'));
+  assert.ok(reorderHandler.includes('if (next !== null) setCustomTabs(next);'));
+  assert.equal(reorderHandler.includes('setTargetTabId'), false, 'reordering keeps the active target');
+  const builtinSection = between(
+    source,
+    'className="cm-customize__builtin-additions"',
+    'className="cm-customize__custom-additions"',
+  );
+  for (const token of ['customize_move_up', 'customize_move_down', 'moveCommandInCustomTab', 'cm-customize__reorder']) {
+    assert.equal(builtinSection.includes(token), false, `built-in additions have no reorder control: ${token}`);
+  }
   for (const token of ['invoke(', 'queueCadCommand', 'cad_command', 'fetch(', 'localStorage', 'sessionStorage', 'indexedDB', '@tauri-apps']) {
     assert.equal(source.includes(token), false, `dialog must not add ${token}`);
   }
@@ -485,6 +522,8 @@ test('both catalogs carry the built-in addition keys and keep one shared key set
     'ribbon.customize_builtin_tabs',
     'ribbon.customize_builtin_commands',
     'ribbon.customize_builtin_empty',
+    'ribbon.customize_move_up',
+    'ribbon.customize_move_down',
   ];
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN has ${key}`);
@@ -500,6 +539,10 @@ test('both catalogs carry the built-in addition keys and keep one shared key set
   assert.equal(en['ribbon.customize_builtin_tabs'], 'Built-in Tabs');
   assert.equal(zh['ribbon.customize_no_custom_tab'], '没有可添加命令的页签。');
   assert.equal(en['ribbon.customize_no_custom_tab'], 'No tabs are available for commands.');
+  assert.equal(zh['ribbon.customize_move_up'], '上移');
+  assert.equal(en['ribbon.customize_move_up'], 'Move Up');
+  assert.equal(zh['ribbon.customize_move_down'], '下移');
+  assert.equal(en['ribbon.customize_move_down'], 'Move Down');
   assert.equal(BUILT_IN_ADDITIONS_PANEL_TITLE_KEY, 'ribbon.customize_builtin_panel');
 });
 
@@ -520,6 +563,7 @@ test('the stylesheet styles the built-in target/addition rows and stays mechanic
     '.cm-customize__custom-additions',
     '.cm-customize__added-row',
     '.cm-customize__remove',
+    '.cm-customize__reorder',
   ]) {
     assert.ok(clean.includes(selector), `the stylesheet styles ${selector}`);
   }

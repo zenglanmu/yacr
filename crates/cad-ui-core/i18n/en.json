@@ -1019,6 +1019,8 @@
   "ribbon.customize_drag_hint": "Drag a command onto a tab, or pick a target tab and use Add to Tab.",
   "ribbon.customize_builtin_panel": "Custom Commands",
   "ribbon.customize_remove_from_tab": "Remove",
+  "ribbon.customize_move_up": "Move Up",
+  "ribbon.customize_move_down": "Move Down",
   "ribbon.customize_add_duplicate": "This command is already on the tab.",
   "ribbon.customize_add_full": "The tab has reached its added-command limit.",
   "ribbon.customize_builtin_tabs": "Built-in Tabs",

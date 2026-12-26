@@ -246,6 +246,58 @@ export function removeCommandFromCustomTab(
   )), state.additions);
 }
 
+/** Direction of one custom-tab command step (`up` = toward index 0). */
+export type CustomTabCommandDirection = 'up' | 'down';
+
+/**
+ * Whether the command at `index` can take one step in `direction`.
+ *
+ * Used by the dialog to disable the first row's Move Up and the last row's
+ * Move Down. Unknown tabs, non-integer or out-of-range indices return `false`;
+ * an empty command list has no movable row.
+ */
+export function canMoveCustomTabCommand(
+  state: CustomTabsState,
+  tabId: string,
+  index: number,
+  direction: CustomTabCommandDirection,
+): boolean {
+  const tab = state.tabs.find(entry => entry.id === tabId);
+  if (!tab) return false;
+  if (!Number.isInteger(index) || index < 0 || index >= tab.commands.length) return false;
+  return direction === 'up' ? index > 0 : index < tab.commands.length - 1;
+}
+
+/**
+ * Move the command at `from` to `to` inside one custom tab.
+ *
+ * Unknown ids, non-integer indices, out-of-range indices, `from === to` and an
+ * empty command list all return `null`, so the caller keeps the current state.
+ * Otherwise the command is removed from `from` and inserted at `to`, producing
+ * a fresh frozen state; every other tab, the additions map and the input state
+ * are left untouched. The direction of the index shift does not matter: `to`
+ * is always the final index of the moved command.
+ */
+export function moveCommandInCustomTab(
+  state: CustomTabsState,
+  tabId: string,
+  from: number,
+  to: number,
+): CustomTabsState | null {
+  const tab = state.tabs.find(entry => entry.id === tabId);
+  if (!tab) return null;
+  const length = tab.commands.length;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+  if (from < 0 || from >= length || to < 0 || to >= length) return null;
+  if (from === to) return null;
+  const commands = [...tab.commands];
+  const [moved] = commands.splice(from, 1);
+  commands.splice(to, 0, moved);
+  return freezeStateWithAdditions(state.tabs.map(entry => (
+    entry.id === tabId ? { ...entry, commands } : entry
+  )), state.additions);
+}
+
 /** The appended command tokens of one built-in tab (empty when there are none). */
 export function builtInAdditionsFor(state: CustomTabsState, tabId: string): readonly string[] {
   const commands = state.additions?.[tabId];
