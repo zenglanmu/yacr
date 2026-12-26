@@ -5,7 +5,8 @@
 //! code-size gate. The row is the only evidence of the tier: a pre-91 reader
 //! models the `pierce` kind for LINE/CIRCLE/ARC only and refuses the ELLIPSE
 //! target when it rebuilds the solve model, so a document with one must be
-//! stamped 91 while a `pierce` row on LINE/CIRCLE/ARC keeps its lower minor.
+//! stamped 91 while a `pierce` row on LINE/CIRCLE keeps its lower minor (an
+//! ARC row takes minor 96).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

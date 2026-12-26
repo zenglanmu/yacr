@@ -54,13 +54,17 @@
 //!
 //! `pierce` (one POINT and one LINE/CIRCLE/ARC/ELLIPSE, `[point, curve]`) is an
 //! additive `kind` value in the same row shape: the point lies on the line, on
-//! the supporting circle/arc or on the supporting XY ellipse. Because an older
-//! reader refuses the unknown token, a document carrying a `pierce` row is
-//! stamped `.ymodel` minor 89; a `pierce` row naming an ELLIPSE takes minor 91
-//! (a pre-91 reader solves pierce only for LINE/CIRCLE/ARC). The row stores no
-//! value: the solver derives the curve geometry on every solve. A partial
-//! ellipse (`sweep < 2π`) uses its supporting ellipse, exactly like an arc's
-//! supporting circle.
+//! the supporting circle, on the **arc segment** (the sweep is clamped to the
+//! nearer endpoint outside the sweep) or on the supporting XY ellipse. Because
+//! an older reader refuses the unknown token, a document carrying a `pierce`
+//! row is stamped `.ymodel` minor 89; a `pierce` row naming an ELLIPSE takes
+//! minor 91 (a pre-91 reader solves pierce only for LINE/CIRCLE/ARC), and a
+//! `pierce` row naming an ARC takes minor 96 (a pre-96 reader solved the
+//! supporting circle without clamping the sweep, so a point outside the arc
+//! could be stored on the full circle; the arc segment is the current
+//! semantics). The row stores no value: the solver derives the curve geometry
+//! on every solve. A partial ellipse (`sweep < 2π`) still uses its supporting
+//! ellipse; only ARC clamps its sweep.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -130,10 +134,15 @@ pub enum ConstraintKind {
     /// array.
     Fix,
     /// One POINT entity lies on one LINE/CIRCLE/ARC/ELLIPSE (`[point, curve]`).
-    /// A LINE uses the infinite line through its endpoints; a CIRCLE/ARC uses
-    /// its supporting circle (the arc sweep is not clamped); an ELLIPSE uses
-    /// its supporting XY ellipse (the ellipse sweep is not clamped, and a
-    /// tilted ellipse is refused by the application). No value is stored.
+    /// A LINE uses the infinite line through its endpoints; a CIRCLE uses its
+    /// supporting circle; an ARC uses its arc segment (the sweep is clamped:
+    /// outside the signed sweep the POINT lands on the nearer arc endpoint;
+    /// minor 96, while a pre-96 reader solved the supporting circle); an
+    /// ELLIPSE uses its supporting XY ellipse (the ellipse sweep is not
+    /// clamped, and a tilted ellipse is refused by the application). No value
+    /// is stored. Generator/validator do not inspect entity geometry, so the
+    /// `.ymodel` tier (89 for LINE/CIRCLE, 91 for ELLIPSE, 96 for ARC) is
+    /// decided by the snapshot predicate.
     Pierce,
 }
 

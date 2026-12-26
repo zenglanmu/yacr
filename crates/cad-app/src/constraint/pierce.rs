@@ -7,11 +7,13 @@ impl Application {
     ///
     /// The persisted row is normalized point-first (`[point_id, curve_id]`) no
     /// matter which entity was selected first; it stores no value. The point is
-    /// driven onto the infinite line through the LINE endpoints or onto the
-    /// supporting circle of the CIRCLE/ARC (the arc sweep is not clamped) or
-    /// onto the supporting XY ellipse of the ELLIPSE (the ellipse sweep is not
-    /// clamped; the ellipse is a solver constant, never moved). Repeating the
-    /// same pair is idempotent.
+    /// driven onto the infinite line through the LINE endpoints, onto the
+    /// supporting circle of the CIRCLE, onto the **arc segment** of the ARC
+    /// (the sweep is clamped: a point whose angle lies inside the signed sweep
+    /// projects radially onto the arc, a point outside lands on the nearer arc
+    /// endpoint; `.ymodel` minor 96) or onto the supporting XY ellipse of the
+    /// ELLIPSE (the ellipse sweep is not clamped; the ellipse is a solver
+    /// constant, never moved). Repeating the same pair is idempotent.
     pub(crate) fn apply_pierce_constraint(
         &mut self,
         session: &mut SessionState,

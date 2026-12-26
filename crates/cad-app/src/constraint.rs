@@ -40,7 +40,7 @@ mod selection_lines;
 mod sketch_constraint;
 mod tangent;
 pub(crate) use ellipse_support::{ellipse_support, ellipse_support_with_code};
-pub(crate) use midpoint_symmetric::arc_midpoint_direction;
+pub(crate) use midpoint_symmetric::{arc_midpoint_direction, arc_start_sweep};
 pub(crate) use nearest_endpoints::{
     distance, invalid, loaded_constraint_residual, nearest_endpoints, relations_from_table,
     relations_to_table, signed_line_distance, solve_imported_relations,

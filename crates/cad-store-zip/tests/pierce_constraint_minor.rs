@@ -1,6 +1,6 @@
 //! The 2D pierce-constraint tier (`.ymodel` minor 89): a `pierce` row in
-//! `tables/constraints.json` (one POINT on one LINE/CIRCLE/ARC) is stamped 89
-//! and round-trips, a `fix` row stays 88, a `midpoint`/`symmetric` row stays
+//! `tables/constraints.json` (one POINT on one LINE/CIRCLE; ARC rows take
+//! minor 96) is stamped 89 and round-trips, a `fix` row stays 88, a `midpoint`/`symmetric` row stays
 //! 87, a `tangent` row stays 86, an ordinary constraint row keeps minor 33, an
 //! ordinary document keeps minor 4, and a minor-88 archive carrying a `pierce`
 //! row is refused with `unsupported_minor` instead of silently accepting or
@@ -130,7 +130,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn pierce_rows_are_minor_eighty_nine_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 95);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 96);
     let bytes = write_bytes(&snapshot(Some(vec![
         pierce_line_row(),
         pierce_circle_row(),

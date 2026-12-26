@@ -64,7 +64,10 @@ pub enum SketchConstraint {
     /// target values live in [`ConstraintRelation::fixed`].
     Fix,
     /// One POINT entity lies on one LINE/CIRCLE/ARC/ELLIPSE. The relation row
-    /// is normalized `[point, curve]` regardless of selection order.
+    /// is normalized `[point, curve]` regardless of selection order. The LINE
+    /// uses its infinite line, the CIRCLE its supporting circle, the ARC its
+    /// arc segment (minor 96: outside the signed sweep the POINT clamps to the
+    /// nearer arc endpoint) and the ELLIPSE its supporting XY ellipse.
     Pierce,
 }
 impl SketchConstraint {

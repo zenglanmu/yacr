@@ -193,6 +193,43 @@ pub enum Constraint {
         center: usize,
         radius: usize,
     },
+    /// The point `point` lies on the ARC segment whose center is point
+    /// `center`, whose radius variable is `radius`, and whose constant sweep
+    /// runs from `start` by `sweep` radians (signed; the same model-XY
+    /// angle convention as the arc tessellation, `start`/`sweep` are not
+    /// solver variables).
+    ///
+    /// The two residuals are `p - q` in X and Y, where `q` is the point of
+    /// the arc segment nearest to `p`. Let `v = p - c`, `dist = |v|`,
+    /// `phi = atan2(v.y, v.x)` and `wrap(x)` reduce an angle to `[0, 2*pi)`:
+    ///
+    /// * `dist <= 1e-12` (the point coincides with the center): the direction
+    ///   is undefined, so `q = c + r * dir(start + sweep / 2)` (the arc's
+    ///   mid-sweep direction).
+    /// * Otherwise the angle is inside the sweep when, for `sweep >= 0`,
+    ///   `wrap(phi - start) <= sweep` (a full turn `sweep = 2*pi` contains
+    ///   every angle), or, for `sweep < 0`, `wrap(start - phi) <= |sweep|`.
+    ///   Both endpoints are included (`delta == sweep` / `delta == |sweep|`).
+    ///   Inside: `q = c + r * (v / dist)` (radial projection; the residual is
+    ///   the radial vector `(dist - r) * (v / dist)`, so its component along
+    ///   the tangent is zero). Outside: with `E0 = c + r * dir(start)` and
+    ///   `E1 = c + r * dir(start + sweep)`, `q` is whichever endpoint is
+    ///   nearer to `p` (ties keep `E0`).
+    ///
+    /// `center` and `radius` are solver variables, so a free arc may move
+    /// and resize; the arc's `start`/`sweep` are preserved by the write-back.
+    /// A zero radius makes the arc degenerate to its center: every branch
+    /// then yields `q = c` and the residual is `p - c` (no special case is
+    /// needed). A non-finite `start`/`sweep`, or a non-finite radius value,
+    /// is `SolveError::InvalidArc`. A non-positive radius is not validated
+    /// here (the application refuses an invalid final radius on write-back).
+    PointOnArc {
+        point: usize,
+        center: usize,
+        radius: usize,
+        start: f64,
+        sweep: f64,
+    },
     /// The point `point` lies on the fixed ellipse with center `center`, unit
     /// major direction `e1`, unit minor direction `e2`, semi-major `a` and
     /// semi-minor `b`.
@@ -252,6 +289,8 @@ pub enum SolveError {
     InvalidEllipse,
     /// A midpoint-on-arc constraint has a non-finite direction.
     InvalidMidpointArc,
+    /// A point-on-arc constraint has a non-finite start, sweep or radius.
+    InvalidArc,
 }
 /// The solver verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -679,6 +718,62 @@ pub(crate) fn residuals(
                 let hub = point(state, center)?;
                 let value = radius_value(radii, radius)?;
                 rows.push((current[0] - hub[0]).hypot(current[1] - hub[1]) - value);
+            }
+            Constraint::PointOnArc {
+                point: at,
+                center,
+                radius,
+                start,
+                sweep,
+            } => {
+                if !start.is_finite() || !sweep.is_finite() {
+                    return Err(SolveError::InvalidArc);
+                }
+                let current = point(state, at)?;
+                let hub = point(state, center)?;
+                let value = radius_value(radii, radius)?;
+                if !value.is_finite() {
+                    return Err(SolveError::InvalidArc);
+                }
+                let v = [current[0] - hub[0], current[1] - hub[1]];
+                let dist = v[0].hypot(v[1]);
+                let tau = std::f64::consts::TAU;
+                let wrap = |angle: f64| {
+                    let mut delta = angle % tau;
+                    if delta < 0.0 {
+                        delta += tau;
+                    }
+                    delta
+                };
+                let nearest = if dist <= 1e-12 {
+                    // The point is at the center, so no radial direction is
+                    // defined: fall back to the arc's mid-sweep direction.
+                    let mid = start + sweep * 0.5;
+                    [hub[0] + value * mid.cos(), hub[1] + value * mid.sin()]
+                } else {
+                    let phi = v[1].atan2(v[0]);
+                    let inside = if sweep >= 0.0 {
+                        wrap(phi - start) <= sweep
+                    } else {
+                        wrap(start - phi) <= -sweep
+                    };
+                    if inside {
+                        [hub[0] + value * v[0] / dist, hub[1] + value * v[1] / dist]
+                    } else {
+                        let end = start + sweep;
+                        let e0 = [hub[0] + value * start.cos(), hub[1] + value * start.sin()];
+                        let e1 = [hub[0] + value * end.cos(), hub[1] + value * end.sin()];
+                        let d0 = (current[0] - e0[0]).hypot(current[1] - e0[1]);
+                        let d1 = (current[0] - e1[0]).hypot(current[1] - e1[1]);
+                        if d0 <= d1 {
+                            e0
+                        } else {
+                            e1
+                        }
+                    }
+                };
+                rows.push(current[0] - nearest[0]);
+                rows.push(current[1] - nearest[1]);
             }
             Constraint::PointOnEllipse {
                 point: at,

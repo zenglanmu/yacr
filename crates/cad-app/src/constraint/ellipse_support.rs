@@ -3,9 +3,11 @@ use super::*;
 
 /// Read the supporting XY ellipse of one `SemanticGeometry::Ellipse` row.
 ///
-/// PIERCE and TANGENT both treat a partial ellipse exactly like an arc's
-/// supporting circle: `start` and `sweep` are not clamped, so the solved
-/// geometry may land anywhere on the full support ellipse. The ellipse's plane
+/// PIERCE and TANGENT both treat a partial ellipse as a supporting curve:
+/// `start` and `sweep` are not clamped, so the solved geometry may land
+/// anywhere on the full support ellipse (unlike PIERCE on an ARC, which uses
+/// the arc segment and clamps outside the sweep to the nearer endpoint as of
+/// `.ymodel` minor 96). The ellipse's plane
 /// must be parallel to XY (`normal` parallel to ±Z) and `major_axis` must lie
 /// in that plane: the solver variable is a model XY point or line, so a tilted
 /// ellipse has no support curve this 2D slice can represent. Degenerate or

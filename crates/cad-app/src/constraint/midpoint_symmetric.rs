@@ -275,13 +275,7 @@ impl Application {
 /// `constraint.midpoint_entities`). A full-turn ARC still has a stored start
 /// and sweep, so its mid-sweep angle is defined.
 pub(crate) fn arc_midpoint_direction(entity: &DbEntity, code: &str) -> CadResult<[f64; 2]> {
-    let SemanticGeometry::Arc {
-        radius,
-        start,
-        sweep,
-        ..
-    } = &entity.geometry
-    else {
+    let SemanticGeometry::Arc { radius, .. } = &entity.geometry else {
         return Err(invalid(
             code,
             format!(
@@ -299,12 +293,7 @@ pub(crate) fn arc_midpoint_direction(entity: &DbEntity, code: &str) -> CadResult
             ),
         ));
     }
-    if !(start.is_finite() && sweep.is_finite()) {
-        return Err(invalid(
-            code,
-            format!("entity {} has a non-finite ARC start or sweep", entity.id.0),
-        ));
-    }
+    let (start, sweep) = arc_start_sweep(entity, code)?;
     if sweep.abs() <= 1e-12 {
         return Err(invalid(
             code,
@@ -316,4 +305,30 @@ pub(crate) fn arc_midpoint_direction(entity: &DbEntity, code: &str) -> CadResult
     }
     let angle = start + sweep * 0.5;
     Ok([angle.cos(), angle.sin()])
+}
+
+/// The stored `(start, sweep)` of one ARC, in radians, with the same angle
+/// convention as [`arc_midpoint_direction`] (model XY, sine-up: the arc point
+/// at angle `t` is `center + radius * (cos t, sin t)` and a negative `sweep`
+/// is clockwise).
+///
+/// Refuses a non-ARC row and a non-finite `start`/`sweep` with `code`. The
+/// radius is not inspected here (the solve model already refuses a
+/// non-positive/non-finite ARC radius); a zero sweep is a degenerate arc and
+/// is left to the caller, because PIERCE treats it as the single point at
+/// `center + radius * dir(start)` while MIDPOINT needs a non-zero sweep.
+pub(crate) fn arc_start_sweep(entity: &DbEntity, code: &str) -> CadResult<(f64, f64)> {
+    let SemanticGeometry::Arc { start, sweep, .. } = &entity.geometry else {
+        return Err(invalid(
+            code,
+            format!("entity {} is not an ARC", entity.id.0),
+        ));
+    };
+    if !(start.is_finite() && sweep.is_finite()) {
+        return Err(invalid(
+            code,
+            format!("entity {} has a non-finite ARC start or sweep", entity.id.0),
+        ));
+    }
+    Ok((*start, *sweep))
 }

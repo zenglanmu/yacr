@@ -491,7 +491,18 @@ pub const FORMAT_WRITE: u32 = 2;
 /// target when it rebuilds the solve model, so the read gate refuses a
 /// lower-minor archive carrying one instead of silently failing or dropping the
 /// relation.
-pub const FORMAT_MINOR: u32 = 95;
+///
+/// `96` changes PIERCE on an ARC from the supporting circle to the arc
+/// segment: the POINT projects radially onto the arc while its angle lies
+/// inside the stored signed sweep and clamps to the nearer arc endpoint
+/// outside it (CIRCLE keeps the supporting circle, ELLIPSE keeps the
+/// supporting ellipse). The tier is raised only when a `pierce` row names an
+/// ARC element; a `pierce` row on a LINE/CIRCLE keeps minor 89 and one on an
+/// ELLIPSE keeps 91. A pre-96 reader solves the supporting circle and can
+/// store the point off the arc segment, so the read gate refuses a
+/// lower-minor archive carrying one instead of silently re-solving the old
+/// semantics.
+pub const FORMAT_MINOR: u32 = 96;
 
 /// Stable failure markers.
 ///

@@ -254,6 +254,7 @@ mod tests {
 }
 mod max_entry_bytes;
 mod midpoint_arc_gate;
+mod pierce_arc_gate;
 mod table_kind_for_entry;
 pub(crate) use max_entry_bytes::{
     check_listed_entries, entry_names, foreign_entries, gate, open, parse, parse_classes,

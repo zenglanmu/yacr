@@ -58,13 +58,14 @@
 //! | 2D constraint `tangent` kind (`tables/constraints.json`) | `86` | the line-circle/arc tangency relation |
 //! | 2D constraint `midpoint`/`symmetric` kinds (`tables/constraints.json`) | `87` | the point-line midpoint and mirrored-points relations |
 //! | 2D constraint `fix` kind (`tables/constraints.json`) | `88` | the locked LINE/POINT/CIRCLE/ARC target geometry |
-//! | 2D constraint `pierce` kind (`tables/constraints.json`) | `89` | the point-on-LINE/CIRCLE/ARC relation |
+//! | 2D constraint `pierce` kind (`tables/constraints.json`) | `89` | the point-on-LINE/CIRCLE relation (ARC rows take 96) |
 //! | 2D constraint `tangent` stored side (`value` ±1 in `tables/constraints.json`) | `90` | the kept tangency side |
 //! | 2D constraint `pierce` on an ELLIPSE (`tables/constraints.json`) | `91` | the point-on-ellipse relation |
 //! | 2D constraint `symmetric` over two LINEs and an axis LINE (`tables/constraints.json`) | `92` | the mirrored-line relation |
 //! | 2D constraint `symmetric` over two CIRCLE/ARC entities and an axis LINE (`tables/constraints.json`) | `93` | the mirrored center/radius relation |
 //! | 2D constraint `tangent` on an ELLIPSE (`tables/constraints.json`) | `94` | the line-ellipse tangency relation |
 //! | 2D constraint `midpoint` on an ARC (`tables/constraints.json`) | `95` | the point-on-arc-midpoint relation |
+//! | 2D constraint `pierce` on an ARC (`tables/constraints.json`) | `96` | the point-on-arc-segment relation (sweep clamped) |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -125,7 +126,8 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_MIDPOINT_ARC, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_PIERCE_ARC, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_MIDPOINT_ARC, FORMAT_MINOR_PIERCE_ARC - 1);
         assert_eq!(FORMAT_MINOR_TANGENT_ELLIPSE, FORMAT_MINOR_MIDPOINT_ARC - 1);
         assert_eq!(
             FORMAT_MINOR_SYMMETRIC_RADIALS,
@@ -380,17 +382,17 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_ARC,
     FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PARAMS,
-    FORMAT_MINOR_PIERCE_CONSTRAINT, FORMAT_MINOR_PIERCE_ELLIPSE, FORMAT_MINOR_PLAIN,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_POINT_CLOUD, FORMAT_MINOR_POINT_COORDINATES,
-    FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES, FORMAT_MINOR_REVISION_DETAILS,
-    FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY, FORMAT_MINOR_SCENE_HIDDEN,
-    FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED, FORMAT_MINOR_SCENE_TAGS,
-    FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN, FORMAT_MINOR_SOURCE_SURFACES,
-    FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_SYMMETRIC_LINES, FORMAT_MINOR_SYMMETRIC_RADIALS,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
-    FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_ELLIPSE, FORMAT_MINOR_TANGENT_MATE,
-    FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR,
-    FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
+    FORMAT_MINOR_PIERCE_ARC, FORMAT_MINOR_PIERCE_CONSTRAINT, FORMAT_MINOR_PIERCE_ELLIPSE,
+    FORMAT_MINOR_PLAIN, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_POINT_CLOUD,
+    FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES,
+    FORMAT_MINOR_REVISION_DETAILS, FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY,
+    FORMAT_MINOR_SCENE_HIDDEN, FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED,
+    FORMAT_MINOR_SCENE_TAGS, FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN,
+    FORMAT_MINOR_SOURCE_SURFACES, FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_SYMMETRIC_LINES,
+    FORMAT_MINOR_SYMMETRIC_RADIALS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_ELLIPSE,
+    FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR,
+    FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
     FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
     FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
     FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_XREF_PATH_TYPE,

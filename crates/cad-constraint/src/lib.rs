@@ -14,8 +14,8 @@
 //! support curve), point-on-line/point-on-arc-midpoint midpoint, point-pair
 //! and circle/arc (center
 //! plus radius) symmetry about a line, point-on-line/point-on-circle/
-//! point-on-ellipse piercing and fixed point placement. Splines and 3D mates
-//! are out of scope; the
+//! point-on-arc-segment/point-on-ellipse piercing and fixed point placement.
+//! Splines and 3D mates are out of scope; the
 //! application layer refuses them by name rather than approximating.
 //!
 //! # Status
@@ -31,6 +31,8 @@
 
 #[cfg(test)]
 mod midpoint_arc_tests;
+#[cfg(test)]
+mod pierce_arc_tests;
 #[cfg(test)]
 mod pierce_ellipse_tests;
 mod solve;

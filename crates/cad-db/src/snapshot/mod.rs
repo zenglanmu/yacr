@@ -62,6 +62,7 @@ mod layer_settings_tier;
 mod mate_alignment_tier;
 mod midpoint_arc_tier;
 mod page_setup_tier;
+mod pierce_arc_tier;
 mod pierce_constraint_tier;
 mod pierce_ellipse_tier;
 mod shard_snapshot;

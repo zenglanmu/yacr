@@ -335,6 +335,9 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
             ),
         ));
     }
+    // A lower-minor archive whose `pierce` constraint row names an ARC is
+    // refused first, before the minor-95 midpoint gate.
+    super::pierce_arc_gate::reject_pierce_arc_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive whose `midpoint` constraint row names an ARC is
     // refused before the older tangent-ellipse gate.
     super::midpoint_arc_gate::reject_midpoint_arc_below_minor(manifest.format.minor, &snapshot)?;

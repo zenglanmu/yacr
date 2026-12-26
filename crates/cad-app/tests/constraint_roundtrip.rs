@@ -24,6 +24,8 @@ mod constraint_roundtrip_midpoint_arc;
 mod constraint_roundtrip_more;
 #[path = "constraint_roundtrip/constraint_roundtrip_pierce.rs"]
 mod constraint_roundtrip_pierce;
+#[path = "constraint_roundtrip/constraint_roundtrip_pierce_arc.rs"]
+mod constraint_roundtrip_pierce_arc;
 #[path = "constraint_roundtrip/constraint_roundtrip_pierce_ellipse.rs"]
 mod constraint_roundtrip_pierce_ellipse;
 #[path = "constraint_roundtrip/constraint_roundtrip_symmetric_lines.rs"]
@@ -84,10 +86,20 @@ pub(crate) use constraint_roundtrip_pierce::{
     delconstraint_drops_pierce_and_frees_the_point,
     fixed_off_line_point_conflicts_with_pierce_without_writing,
     pierce_is_refused_in_viewer_mode_without_writing,
-    pierce_point_onto_arc_uses_the_supporting_circle_and_keeps_the_span,
+    pierce_point_onto_arc_uses_the_arc_segment_and_keeps_the_span,
     pierce_point_onto_circle_moves_point_or_radius,
     pierce_point_onto_line_solves_writes_back_and_persists,
     pierce_refuses_wrong_selections_by_name,
+};
+pub(crate) use constraint_roundtrip_pierce_arc::{
+    delconstraint_drops_pierce_arc_and_frees_the_point,
+    pierce_arc_conflict_leaves_geometry_and_relations_untouched,
+    pierce_on_arc_is_idempotent_for_the_same_pair,
+    pierce_point_inside_fixed_arc_lands_on_the_segment,
+    pierce_point_onto_arc_in_sweep_solves_on_the_segment_and_persists,
+    pierce_point_onto_full_turn_arc_uses_the_whole_circle,
+    pierce_point_outside_arc_sweep_lands_on_the_nearest_endpoint,
+    undo_restores_point_and_arc_after_pierce_on_arc,
 };
 pub(crate) use constraint_roundtrip_pierce_ellipse::{
     delconstraint_drops_pierce_ellipse_and_frees_the_point,

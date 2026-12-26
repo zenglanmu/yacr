@@ -255,8 +255,16 @@ pub(crate) fn pierce_point_onto_circle_moves_point_or_radius() {
 }
 
 #[test]
-pub(crate) fn pierce_point_onto_arc_uses_the_supporting_circle_and_keeps_the_span() {
+pub(crate) fn pierce_point_onto_arc_uses_the_arc_segment_and_keeps_the_span() {
     let mut source = controller();
+    // Three-point ARC through (0, 0), (5, 5) and (10, 0): center (5, 0),
+    // radius 5, upper semicircle (start pi, sweep -pi). The POINT at
+    // center + 3 * radius on +X has angle 0, which is the arc's stored end
+    // point (endpoints are included), so the arc-segment solver lands it on
+    // the endpoint (10, 0). The old supporting-circle mapping would also have
+    // accepted that point, but would have accepted a point anywhere else on
+    // the full circle too — the assertion below checks the solved point
+    // actually lies inside the arc's own signed sweep.
     let arc_id = arc(&mut source, [0.0, 0.0], [5.0, 5.0], [10.0, 0.0]);
     let (center, radius) = radial_of(&source, arc_id);
     let span = arc_span(&source, arc_id);
@@ -272,10 +280,30 @@ pub(crate) fn pierce_point_onto_arc_uses_the_supporting_circle_and_keeps_the_spa
     let distance = (at[0] - solved_center[0]).hypot(at[1] - solved_center[1]);
     close(distance, solved_radius);
     assert!(solved_radius > 0.0, "{solved_radius}");
+    let (start_after, sweep_after) = arc_span(&source, arc_id);
+    let phi = (at[1] - solved_center[1]).atan2(at[0] - solved_center[0]);
+    let wrap = |angle: f64| {
+        let tau = std::f64::consts::TAU;
+        let mut delta = angle % tau;
+        if delta < 0.0 {
+            delta += tau;
+        }
+        delta
+    };
+    let inside = if sweep_after >= 0.0 {
+        wrap(phi - start_after) <= sweep_after + 1e-6
+    } else {
+        wrap(start_after - phi) <= -sweep_after + 1e-6
+    };
+    assert!(
+        inside,
+        "the point angle {phi} must lie in the solved arc sweep start {start_after} sweep \
+         {sweep_after}: {at:?}"
+    );
     assert_eq!(
         arc_span(&source, arc_id),
         span,
-        "PIERCE moves the supporting circle but preserves the arc span"
+        "PIERCE (minor 96) solves on the arc segment but preserves the arc span"
     );
 }
 

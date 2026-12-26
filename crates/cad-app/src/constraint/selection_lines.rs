@@ -552,11 +552,13 @@ pub(crate) fn relation_constraints(
             // PIERCE: one POINT and one LINE/CIRCLE/ARC/ELLIPSE. The persisted
             // row is normalized point-first, but either order resolves to the
             // same pair: a LINE uses the infinite line through its endpoints, a
-            // CIRCLE/ARC uses its supporting circle (the arc sweep is not
-            // clamped) and an ELLIPSE uses its supporting XY ellipse (the
-            // ellipse sweep is not clamped; the ellipse is a solver constant).
-            // A non-point/non-curve or unresolved pair is named rather than
-            // guessed.
+            // CIRCLE uses its supporting circle, an ARC uses its arc segment
+            // (the sweep is clamped: a point outside the sweep lands on the
+            // nearer arc endpoint, minor 96; the start/sweep are the arc's own
+            // stored constants via `arc_start_sweep`) and an ELLIPSE uses its
+            // supporting XY ellipse (the ellipse sweep is not clamped; the
+            // ellipse is a solver constant). A non-point/non-curve or
+            // unresolved pair is named rather than guessed.
             SketchConstraint::Pierce => {
                 let point_id = relation
                     .entities
@@ -568,18 +570,25 @@ pub(crate) fn relation_constraints(
                     .iter()
                     .copied()
                     .find(|id| lines.iter().any(|line| line.entity.id == *id));
-                let radial_id = relation
-                    .entities
-                    .iter()
-                    .copied()
-                    .find(|id| radials.iter().any(|radial| radial.entity.id == *id));
+                let circle_id = relation.entities.iter().copied().find(|id| {
+                    radials.iter().any(|radial| {
+                        radial.entity.id == *id
+                            && matches!(radial.entity.geometry, SemanticGeometry::Circle { .. })
+                    })
+                });
+                let arc_id = relation.entities.iter().copied().find(|id| {
+                    radials.iter().any(|radial| {
+                        radial.entity.id == *id
+                            && matches!(radial.entity.geometry, SemanticGeometry::Arc { .. })
+                    })
+                });
                 let ellipse_id = relation
                     .entities
                     .iter()
                     .copied()
                     .find(|id| ellipses.iter().any(|ellipse| ellipse.entity.id == *id));
-                match (point_id, line_id, radial_id, ellipse_id) {
-                    (Some(point_id), Some(line_id), None, None) => {
+                match (point_id, line_id, circle_id, arc_id, ellipse_id) {
+                    (Some(point_id), Some(line_id), None, None, None) => {
                         let point = point_slots(point_id)?;
                         let line = slots(line_id)?;
                         constraints.push(Constraint::PointOnLine {
@@ -588,16 +597,29 @@ pub(crate) fn relation_constraints(
                             b: line.end,
                         });
                     }
-                    (Some(point_id), None, Some(radial_id), None) => {
+                    (Some(point_id), None, Some(circle_id), None, None) => {
                         let point = point_slots(point_id)?;
-                        let radial = radial_slots(radial_id)?;
+                        let radial = radial_slots(circle_id)?;
                         constraints.push(Constraint::PointOnCircle {
                             point: point.point,
                             center: radial.center,
                             radius: radial.radius,
                         });
                     }
-                    (Some(point_id), None, None, Some(ellipse_id)) => {
+                    (Some(point_id), None, None, Some(arc_id), None) => {
+                        let point = point_slots(point_id)?;
+                        let radial = radial_slots(arc_id)?;
+                        let (start, sweep) =
+                            arc_start_sweep(&radial.entity, "constraint.pierce_entities")?;
+                        constraints.push(Constraint::PointOnArc {
+                            point: point.point,
+                            center: radial.center,
+                            radius: radial.radius,
+                            start,
+                            sweep,
+                        });
+                    }
+                    (Some(point_id), None, None, None, Some(ellipse_id)) => {
                         let point = point_slots(point_id)?;
                         let ellipse = ellipses
                             .iter()
