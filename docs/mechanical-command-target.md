@@ -58,6 +58,7 @@ A new command counts only when all of these are true:
 | 22 (2026-12-26) | `GEOMCONSTRAINT MIDPOINT`/`SYMMETRIC` solver (`.ymodel` minor 87), `-PARAMETERS CONFIGSUPPRESS/CONFIGUNSUPPRESS` config parameter suppression, Design Table suppress + cell quick actions, drawing title `SHEET n/N` maintenance across sheet commands | 0 | 5 | `crates/cad-constraint/src/tests.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_more.rs`, `crates/cad-store-zip/tests/constraint_more_minor.rs`, `crates/cad-app/tests/drawing/sheet_numbers.rs`, `crates/cad-app/src/tests/drawing/param/param_config_suppress.rs`, `crates/cad-ui-core/src/session/tests/tests_param/param_config_suppress.rs`, `design-table.test.ts`, `parameters.test.ts`, `docs/validation-mechanical-ui-r111-constraintmore.md` |
 | 23 (2026-12-26) | `GEOMCONSTRAINT FIX` locking constraint with persisted `fixed` values (`.ymodel` minor 88), `MATEFLIP` for tangent mates (plane side swap / cylinder internal tangency), Design Table inline cell editing, `-PARAMETERS CONFIGPARENT <config> <parent|NONE>` | 0 | 4 | `crates/cad-constraint/src/tests.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_fix.rs`, `crates/cad-store-zip/tests/fix_constraint_minor.rs`, `crates/cad-app/tests/assembly_tangent_flip.rs`, `crates/cad-app/src/tests/drawing/param/param_config_parent.rs`, `crates/cad-ui-core/src/session/tests/tests_param/param_config_parent.rs`, `design-table.test.ts`, `parameters.test.ts`, `docs/validation-mechanical-ui-r112-constraintfix.md` |
 | 24 (2026-12-26) | `GEOMCONSTRAINT PIERCE` point-on-line/circle/arc constraint (`.ymodel` minor 89), `DRAWSMARTDIM` ELLIPSE major-axis diameter callout, FeatureManager tree options with persisted scroll-selected preference, weldment profile row rename shortcut | 0 | 4 | `crates/cad-constraint/src/tests.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_pierce.rs`, `crates/cad-store-zip/tests/pierce_constraint_minor.rs`, `crates/cad-app/src/tests/drawing/smart_dim_ellipse.rs`, `tree-options.test.ts`, `mechanical-weldment-panel.test.ts`, `ui-copy-clean-batch4.test.ts`, `docs/validation-mechanical-ui-r113-pierceconstraint.md` |
+| 25 (2026-12-26) | `SKETCHFILLET`/`SKETCHCHAMFER` generalized to non-shared corners (extension/trim; crossing/parallel refusals), Sketch tab PIERCE row no longer pending, active-configuration table edits re-derive bound geometry in one revision, ConfigurationManager parent selects (create + per row via CONFIGPARENT) | 0 | 4 | `crates/cad-app/src/tests/drawing/fillet_general.rs`, `crates/cad-app/src/tests/drawing/param/param_config_rederive.rs`, `crates/cad-ui-core/src/session/tests/tests_param/param_config_rederive.rs`, `crates/cad-db/src/drawing/param/apply_config_table.rs`, `config-parent-ui.test.ts`, `mechanical-copy-clean.test.ts`, `mechanical-help-center.test.ts`, `docs/validation-mechanical-ui-r114-filletgeneral.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -139,7 +140,11 @@ Tranche 24 (2026-12-26, round 113) adds no new command ID (new-ID count stays
 30 / 100) and four capabilities (PIERCE point-on-curve constraint, ellipse
 smart dimension, tree scroll-selected preference, weldment row rename
 shortcut; capability count 88 → 92 / 100); `.ymodel` minor **89** (PIERCE
-constraint tier). Round 98 also
+constraint tier). Tranche 25 (2026-12-26, round 114) adds no new command ID
+(new-ID count stays 30 / 100) and four capabilities (generalized sketch
+fillet/chamfer corners, real Sketch-tab PIERCE row, active-config geometry
+re-derivation, configuration parent UI; capability count 92 → 96 / 100); no
+`.ymodel` minor change (stays 89). Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
