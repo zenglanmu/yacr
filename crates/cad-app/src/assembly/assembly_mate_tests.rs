@@ -232,6 +232,87 @@ fn an_edge_angle_mate_rotates_the_second_direction_to_the_requested_angle() {
     assert!((angle - 60.0_f64.to_radians()).abs() < 1e-9);
 }
 
+#[test]
+fn an_axis_angle_mate_rotates_about_the_anchor_and_mirrors_when_flipped() {
+    let first = axis(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+    );
+    let anchor = Point3 {
+        x: 4.0,
+        y: 5.0,
+        z: 6.0,
+    };
+    let second = axis(
+        anchor,
+        Point3 {
+            x: 0.0,
+            y: -0.6,
+            z: 0.8,
+        },
+    );
+    let delta = sub_element_delta(MateKind::Angle, Some(30.0), first, second, false)
+        .expect("an axis angle delta");
+    let rotated = apply_direction(&delta, ref_direction(second));
+    let angle = dot(rotated, ref_direction(first)).clamp(-1.0, 1.0).acos();
+    assert!((angle - 30.0_f64.to_radians()).abs() < 1e-9, "{rotated:?}");
+    let moved = apply_point(&delta, anchor);
+    assert!(
+        (moved.x - anchor.x).abs() < 1e-9
+            && (moved.y - anchor.y).abs() < 1e-9
+            && (moved.z - anchor.z).abs() < 1e-9,
+        "an axis angle mate only rotates about the second anchor: {moved:?}"
+    );
+    let settled = sub_element_delta(
+        MateKind::Angle,
+        Some(30.0),
+        first,
+        axis(anchor, rotated),
+        false,
+    )
+    .expect("a settled axis angle delta");
+    assert!(
+        transform_is_identity(&settled),
+        "an axis already at the angle is a steady fixed point"
+    );
+
+    let flipped = sub_element_delta(MateKind::Angle, Some(30.0), first, second, true)
+        .expect("a flipped axis angle delta");
+    let flipped_dir = apply_direction(&flipped, ref_direction(second));
+    let flipped_angle = dot(flipped_dir, ref_direction(first))
+        .clamp(-1.0, 1.0)
+        .acos();
+    assert!(
+        (flipped_angle - 30.0_f64.to_radians()).abs() < 1e-9,
+        "{flipped_dir:?}"
+    );
+    assert!(
+        dot(rotated, flipped_dir) < 0.99,
+        "the flipped axis mirrors to the other side of the first axis"
+    );
+    let flipped_moved = apply_point(&flipped, anchor);
+    assert!(
+        (flipped_moved.x - anchor.x).abs() < 1e-9
+            && (flipped_moved.y - anchor.y).abs() < 1e-9
+            && (flipped_moved.z - anchor.z).abs() < 1e-9,
+        "the flipped axis angle mate only rotates about the second anchor: {flipped_moved:?}"
+    );
+
+    assert!(sub_element_delta(MateKind::Angle, Some(0.0), first, second, true).is_none());
+    assert!(sub_element_delta(MateKind::Angle, Some(180.0), first, second, true).is_none());
+    assert!(sub_element_delta(MateKind::Angle, Some(180.5), first, second, false).is_none());
+    assert!(sub_element_delta(MateKind::Angle, Some(f64::NAN), first, second, false).is_none());
+    assert!(sub_element_delta(MateKind::Angle, None, first, second, false).is_none());
+}
+
 fn face(normal: Point3) -> MateRef {
     MateRef::Face {
         anchor: Point3 {

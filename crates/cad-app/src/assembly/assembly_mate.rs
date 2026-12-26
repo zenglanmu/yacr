@@ -403,7 +403,7 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             // A cylindrical face contributes its axis: the placement-mapped
             // origin point and the unit direction of the axis. Planar/edge
             // mates never accept this shape; only `Concentric`, `Parallel`,
-            // `Perpendicular` and `Tangent` do.
+            // `Perpendicular`, `Angle` and `Tangent` do.
             BrepSurface::Cylinder {
                 origin,
                 axis,
@@ -424,8 +424,8 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             // apex is the reference-section origin moved back along the axis
             // by `radius * cos / sin` and mapped by the placement (which also
             // applies the scale, like the cylinder's world radius). Degenerate
-            // half angles keep Concentric/Parallel/Perpendicular working on
-            // the axis while Tangent refuses the pair (`half_angle: None`).
+            // half angles keep Concentric/Parallel/Perpendicular/Angle working
+            // on the axis while Tangent refuses the pair (`half_angle: None`).
             BrepSurface::Cone {
                 origin,
                 axis,
@@ -599,7 +599,9 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
 /// one axis mate (`concentric` aligns the lines; `parallel` only rotates the
 /// second axis to match the first, or its negation when flipped;
 /// `perpendicular` only rotates the second axis to a direction at 90° from
-/// the first, closest to its current direction, negated when flipped).
+/// the first, closest to its current direction, negated when flipped;
+/// `angle` only rotates the second axis to the requested angle from the first,
+/// on the side the second axis is on, mirrored when flipped).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -733,6 +735,25 @@ pub(crate) fn sub_element_delta(
             };
             let rotation = rotation_between(second_direction, target)?;
             return Some(rotated_about(second_anchor, &rotation));
+        }
+        if kind == MateKind::Angle {
+            // Two axes at the requested angle: rotate the second component
+            // about its axis anchor to a direction at that angle from the
+            // first, keeping the side the second axis is currently on (the
+            // flipped one-shot mirrors to the other side). No translation is
+            // applied, so the axes may stay offset and do not have to
+            // intersect; `direction_at_angle` returns the current direction
+            // once the pair is already at the angle, so the solve is
+            // idempotent. A 0°/180° angle whose mirror is the same direction
+            // returns `None` when flipped.
+            return super::mate_flip::angle_side_delta(
+                kind,
+                value,
+                first_direction,
+                second_direction,
+                second_anchor,
+                flipped,
+            );
         }
         if kind != MateKind::Concentric {
             return None;

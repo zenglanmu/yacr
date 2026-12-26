@@ -173,7 +173,11 @@ pub(crate) fn solved_mate_entities(
                 // direction)", which is derived from the current geometry and
                 // has no fixed point, so the steady-state solver keeps the
                 // current side and the `MATEFLIP` command performs the one-shot
-                // move. A sphere centre and a cylinder axis are steady on the
+                // move. For two axes, `angle_side_delta` derives the
+                // perpendicular side from the current second direction, so an
+                // unflipped steady solve keeps whichever side the flipped move
+                // left the second axis on and is idempotent there. A sphere
+                // centre and a cylinder axis are steady on the
                 // current radial side with no flipped solution (a fabricated
                 // flipped row does nothing), so passing `mate.flipped` through
                 // is idempotent there too. The external/internal choice of two

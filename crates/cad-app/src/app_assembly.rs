@@ -351,13 +351,15 @@ impl Application {
                 }
             } else if kind == MateKind::Parallel {
                 crate::assembly::require_parallel_pair(first_ref, second_ref)?;
-            } else if kind == MateKind::Perpendicular && first_axis && second_axis {
-                // Two cylindrical/conical face axes are a valid pair; face+face
-                // and edge+edge perpendicular mates use the same-kind check below.
+            } else if matches!(kind, MateKind::Angle | MateKind::Perpendicular)
+                && first_axis
+                && second_axis
+            {
+                // Two cylindrical/conical axes are a valid pair for both mates.
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel or perpendicular mate when both references are axes, or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by an angle, parallel or perpendicular mate when both references are axes, or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
                             .into(),
                     ));
                 }
@@ -644,8 +646,8 @@ impl Application {
     /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder, a
     /// cone or a sphere and a plane, a cone and a sphere, two cylinders of
     /// different radii, or two spheres of different radii, an
-    /// origin or face/edge `ANGLE`, origin, face/edge or axis-pair `PERPENDICULAR`, or an origin or
-    /// face/face `DISTANCE`;
+    /// origin, face/edge or axis-pair `ANGLE`, origin, face/edge or axis-pair
+    /// `PERPENDICULAR`, or an origin or face/face `DISTANCE`;
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
     /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
@@ -661,12 +663,9 @@ impl Application {
     /// tangent moves to the opposite side/family once (the steady-state solver
     /// keeps the side it is on); two cylinders or two spheres switch between external
     /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency (the centre line of two
-    /// spheres is kept). An angle/perpendicular
-    /// mate mirrors its reference to the same angle/perpendicular relation on
-    /// the other side, and an origin distance (or a distance between two
-    /// planar faces) mirrors the offset to the opposite side at the same
-    /// separation; those side moves are one-shot too
-    /// (their mirror has no fixed point, so the solver keeps the stored side).
+    /// spheres is kept). An angle/perpendicular mirror and a distance's
+    /// opposite side are one-shot side moves (their mirror has no fixed point,
+    /// so the solver keeps the stored side).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the

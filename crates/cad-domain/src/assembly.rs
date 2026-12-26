@@ -34,9 +34,14 @@ pub enum MateKind {
     Parallel,
     /// The second component's local X axis sits at a fixed angle from the first's.
     /// For a face/edge mate it is the angle between the two normals/directions.
-    /// The value is in degrees and lies in `[0, 180]`. A flipped row (set by
-    /// `MATEFLIP`) mirrors the target to the same angle on the other side of
-    /// the first reference; 0° and 180° have no other side.
+    /// Two cylindrical/conical face axes become a pair at the requested angle
+    /// (the direction at that angle from the first in the plane spanned by the
+    /// two axes, on the side the second axis is currently on) by rotating the
+    /// second component about its axis anchor only (no translation: the axes
+    /// may stay offset and need not intersect). The value is in degrees and
+    /// lies in `[0, 180]`. A flipped row (set by `MATEFLIP`) mirrors the target
+    /// to the same angle on the other side of the first reference; 0° and 180°
+    /// have no other side.
     Angle,
     /// The second component's local X axis sits at 90° from the first's; for a
     /// face/edge mate it is the 90° normal/direction relation. Carries no scalar
@@ -159,18 +164,19 @@ pub struct MateRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
-    /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical face is accepted
-    /// only by concentric and tangent mates; a spherical face only by
-    /// concentric and tangent). Absent/empty = component-origin
+    /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical or conical face
+    /// is accepted by concentric, parallel, perpendicular, angle and tangent
+    /// mates; a spherical face only by concentric and tangent). Absent/empty =
+    /// component-origin
     /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
     /// (two faces plus the symmetry plane, whose owner is the third component).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
     /// `parallel`, axis `concentric`, plane/cylinder, plane/sphere,
-    /// cylinder/cylinder or sphere/sphere `tangent`, origin or face/edge
-    /// `angle`/`perpendicular`, origin or face/face `distance`) is aligned in
-    /// its reversed orientation. For an
+    /// cylinder/cylinder or sphere/sphere `tangent`, origin, face/edge or
+    /// axis-pair `angle`/`perpendicular`, origin or face/face `distance`) is
+    /// aligned in its reversed orientation. For an
     /// angle/perpendicular/distance row the flag records the one-shot
     /// `MATEFLIP` side move and the steady-state solver keeps the stored side.
     /// Absent = `false` so a pre-77 row keeps its old meaning.
