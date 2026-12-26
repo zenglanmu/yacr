@@ -1,17 +1,20 @@
-// ConfigurationManager Design Table contracts (round 110).
+// ConfigurationManager Design Table contracts (rounds 110-111).
 //
 // The pure pieces are imported and executed: `parseParamListAnswer` normalises
-// the host's `rows[].configs` cells, the two `-PARAMETERS CONFIGSET/CONFIGUNSET`
-// builders, and the DOM-free cell/format helpers. The component, its manager
-// host, its stylesheet and the two catalogs are read as text (the Node runner
-// has no JSX loader). The matrix is read-only; overrides are written only by
-// the form through the one `cad_command` funnel.
+// the host's `rows[].configs` cells, the `-PARAMETERS CONFIGSET/CONFIGUNSET/
+// CONFIGSUPPRESS/CONFIGUNSUPPRESS` builders, and the DOM-free cell/format
+// helpers. The component, its manager host, its stylesheet and the two catalogs
+// are read as text (the Node runner has no JSX loader). The matrix is read-only
+// apart from the inline clear/unsuppress action on an overridden or suppressed
+// cell; every write goes through the one `cad_command` funnel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   configSetCommand,
+  configSuppressCommand,
+  configUnsuppressCommand,
   configUnsetCommand,
   formatParamNumber,
   parseParamListAnswer,
@@ -236,6 +239,45 @@ test('configUnsetCommand spells CONFIGUNSET and refuses unbuildable lines', () =
   assert.equal(configUnsetCommand('Thin', 'bad\ttarget'), null);
 });
 
+test('configSuppressCommand and configUnsuppressCommand reuse CONFIGSET name/target rules', () => {
+  assert.equal(configSuppressCommand('Thin', 'r'), '-PARAMETERS CONFIGSUPPRESS Thin r');
+  assert.equal(
+    configSuppressCommand('Wide wall', 'My width'),
+    '-PARAMETERS CONFIGSUPPRESS "Wide wall" "My width"',
+  );
+  assert.equal(configSuppressCommand('  Thin  ', '2'), '-PARAMETERS CONFIGSUPPRESS Thin 2');
+  assert.equal(configUnsuppressCommand('Thin', 'r'), '-PARAMETERS CONFIGUNSUPPRESS Thin r');
+  assert.equal(
+    configUnsuppressCommand('Wide wall', 'My width'),
+    '-PARAMETERS CONFIGUNSUPPRESS "Wide wall" "My width"',
+  );
+  assert.equal(configUnsuppressCommand('  Thin  ', '2'), '-PARAMETERS CONFIGUNSUPPRESS Thin 2');
+
+  // The config token follows `configSetCommand` exactly: a whitespace name is
+  // quoted the same way for the pair, and the target keeps paramTargetToken's
+  // exact-name rule (never trimmed, so an exact stored name is addressed).
+  for (const verb of ['CONFIGSUPPRESS', 'CONFIGUNSUPPRESS'] as const) {
+    const build = verb === 'CONFIGSUPPRESS' ? configSuppressCommand : configUnsuppressCommand;
+    // Same spelling as CONFIGSET's config/target tokens (only the verb and the
+    // missing expression differ).
+    assert.equal(build('Wide wall', 'My width'), `-PARAMETERS ${verb} "Wide wall" "My width"`);
+    assert.equal(build('Thin', ' r '), `-PARAMETERS ${verb} Thin " r "`);
+    // A config name with surrounding whitespace is trimmed; the target is not.
+    assert.equal(build('  Thin  ', 'r'), `-PARAMETERS ${verb} Thin r`);
+    // Unbuildable: empty/whitespace config or target, a double quote the typed
+    // grammar cannot carry, or any control character.
+    assert.equal(build('', 'r'), null);
+    assert.equal(build('   ', 'r'), null);
+    assert.equal(build('Thin', ''), null);
+    assert.equal(build('Thin', '   '), null);
+    assert.equal(build('bad"config', 'r'), null);
+    assert.equal(build('Thin', 'bad"target'), null);
+    assert.equal(build('Thin', 'r\nextra'), null);
+    assert.equal(build('bad\tconfig', 'r'), null);
+    assert.equal(build('Thin', 'bad\ttarget'), null);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // The Design Table component.
 // ---------------------------------------------------------------------------
@@ -262,6 +304,8 @@ test('DesignTable renders the host matrix read-only and writes only through the 
   assert.ok(component.includes("import './mechanical-design-table.css';"));
   assert.ok(component.includes('configSetCommand(configName, paramName, expression)'));
   assert.ok(component.includes('configUnsetCommand(configName, paramName)'));
+  assert.ok(component.includes('configSuppressCommand(configName, paramName)'));
+  assert.ok(component.includes('configUnsuppressCommand(configName, paramName)'));
   assert.equal(component.includes('configActivationCommand'), false, 'never auto-activates a configuration');
 
   // The matrix is built from the parent's rows × configurations: cells come
@@ -280,9 +324,10 @@ test('DesignTable renders the host matrix read-only and writes only through the 
   assert.ok(component.includes("t('configurations.design_table.column.param')"));
   assert.ok(component.includes("t('configurations.design_table.column.config')"));
 
-  // The override form: two selects, one expression input, set/unset buttons;
-  // no document disables the fieldset and nothing is sent; local invalid and
-  // host refusals are shown (the latter verbatim) in a live alert.
+  // The override form: two selects, one expression input, set/unset/suppress/
+  // unsuppress buttons; no document disables the fieldset and nothing is sent;
+  // local invalid and host refusals are shown (the latter verbatim) in a live
+  // alert.
   assert.equal(component.includes('<fieldset className="design-table__form" disabled={formDisabled}>'), true);
   assert.ok(component.includes('const formDisabled = disabled || busy || configName === \'\' || paramName === \'\';'));
   assert.ok(component.includes('if (disabled) return;'));
@@ -292,6 +337,8 @@ test('DesignTable renders the host matrix read-only and writes only through the 
   assert.ok(component.includes("placeholder={t('configurations.design_table.expr_placeholder')}"));
   assert.ok(component.includes("t('configurations.design_table.set')"));
   assert.ok(component.includes("t('configurations.design_table.unset')"));
+  assert.ok(component.includes("t('configurations.design_table.suppress')"));
+  assert.ok(component.includes("t('configurations.design_table.unsuppress')"));
   assert.ok(component.includes("t('configurations.design_table.invalid')"));
   assert.ok(component.includes("t('configurations.design_table.refused')"));
   assert.ok(component.includes('role="alert"'));
@@ -299,6 +346,40 @@ test('DesignTable renders the host matrix read-only and writes only through the 
   assert.ok(component.includes('setExpression(\'\');'));
   assert.ok(component.includes('onRefresh();'));
   assert.ok(component.includes('if (command === null)'));
+
+  // The form's write buttons: set, clear, suppress, unsuppress, in that order,
+  // each disabled by the same fieldset state and dispatching through `run`.
+  assert.equal(
+    component.match(/disabled=\{formDisabled\}/g)?.length,
+    5,
+    'the fieldset and its four buttons share formDisabled',
+  );
+  const setAt = component.indexOf('void setOverride()');
+  const clearAt = component.indexOf('void clearOverride()');
+  const suppressAt = component.indexOf('void suppressOverride()');
+  const unsuppressAt = component.indexOf('void unsuppressOverride()');
+  assert.ok(setAt !== -1 && clearAt !== -1 && suppressAt !== -1 && unsuppressAt !== -1);
+  assert.ok(setAt < clearAt && clearAt < suppressAt && suppressAt < unsuppressAt);
+  assert.equal((component.match(/className="assembly-mates__apply-button"/g) ?? []).length, 4);
+  assert.ok(component.includes('await run(configSuppressCommand(configName, paramName));'));
+  assert.ok(component.includes('await run(configUnsuppressCommand(configName, paramName));'));
+
+  // Matrix cell actions: only an overridden cell offers clear, only a
+  // suppressed cell offers unsuppress; the handler targets that cell's own
+  // configuration and row, and the form's selection setters stay in the selects.
+  assert.equal(component.match(/design-table__cell-action/g)?.length, 2, 'one clear and one unsuppress action');
+  assert.ok(component.includes("cell !== null && cell.status === 'overridden'"));
+  assert.ok(component.includes("cell !== null && cell.status === 'suppressed'"));
+  assert.ok(component.includes('onClick={() => void run(configUnsetCommand(config.name, row.name))}'));
+  assert.ok(component.includes('onClick={() => void run(configUnsuppressCommand(config.name, row.name))}'));
+  assert.ok(component.includes("t('configurations.design_table.cell_clear_label', {"));
+  assert.ok(component.includes("t('configurations.design_table.cell_unsuppress_label', {"));
+  assert.ok(component.includes('param: row.name,'));
+  assert.ok(component.includes('config: config.name,'));
+  assert.equal(component.match(/disabled=\{disabled \|\| busy\}/g)?.length, 2, 'both cell actions disable while busy');
+  assert.equal(component.match(/setSelectedConfig\(/g)?.length, 1, 'config selection only changes in the select');
+  assert.equal(component.match(/setSelectedParam\(/g)?.length, 1, 'row selection only changes in the select');
+  assert.equal(component.match(/invoke\(/g)?.length, 1, 'cell actions reuse the one command funnel');
 });
 
 test('the Design Table model is DOM-free, translation-free and formats with formatParamNumber', async () => {
@@ -368,6 +449,7 @@ test('the Design Table stylesheet is mechanical-scoped and bounded', async () =>
     '.design-table__matrix',
     '.design-table__cell.is-overridden',
     '.design-table__cell.is-suppressed',
+    '.design-table__cell-action',
     '.design-table__form:disabled',
     '.design-table__field select',
     '.design-table__field input',
@@ -392,8 +474,8 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
   const expected = {
     'configurations.design_table.heading': ['设计表', 'Design Table'],
     'configurations.design_table.hint': [
-      '行为参数，列为命名配置；单元格是该配置下的有效值。已覆盖或已抑制的单元格带有标记。在下方表单中写入或清除覆盖（经 -PARAMETERS CONFIGSET / CONFIGUNSET）。',
-      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. Overridden or suppressed cells carry a marker. Write or clear an override in the form below (through -PARAMETERS CONFIGSET / CONFIGUNSET).',
+      '行为参数，列为命名配置；单元格是该配置下的有效值。已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。',
+      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. Overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS).',
     ],
     'configurations.design_table.empty': [
       '还没有配置；先创建配置后再编辑覆盖。',
@@ -423,6 +505,16 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
     'configurations.design_table.set': ['设置覆盖', 'Set override'],
     'configurations.design_table.unset': ['清除覆盖', 'Clear override'],
     'configurations.design_table.refused': ['参数覆盖被拒绝。', 'The parameter override was refused.'],
+    'configurations.design_table.suppress': ['抑制', 'Suppress'],
+    'configurations.design_table.unsuppress': ['取消抑制', 'Unsuppress'],
+    'configurations.design_table.cell_clear_label': [
+      '清除 {param} 在 {config} 的覆盖',
+      'Clear the override of {param} in {config}',
+    ],
+    'configurations.design_table.cell_unsuppress_label': [
+      '取消抑制 {param} 在 {config}',
+      'Unsuppress {param} in {config}',
+    ],
   };
   for (const [key, [zhCopy, enCopy]] of Object.entries(expected)) {
     assert.equal(zh[key], zhCopy, `zh-CN ${key}`);

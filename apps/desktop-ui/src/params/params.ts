@@ -208,11 +208,12 @@ export function configSetCommand(config: string, target: string, expr: string): 
 }
 
 /**
- * One `-PARAMETERS CONFIGUNSET <config> <target>` line, or `null`.
+ * One `-PARAMETERS <verb> <config> <target>` line, or `null`.
  *
- * Same name/target rules as `configSetCommand`.
+ * Same name/target rules as `configSetCommand`: the configuration name is
+ * trimmed and the target follows `paramTargetToken` exactly.
  */
-export function configUnsetCommand(config: string, target: string): string | null {
+function configTargetCommand(verb: string, config: string, target: string): string | null {
   const name = config.trim();
   if (target.trim() === '' || CONTROL_CHARACTER.test(name) || CONTROL_CHARACTER.test(target)) {
     return null;
@@ -220,7 +221,35 @@ export function configUnsetCommand(config: string, target: string): string | nul
   const configToken = paramTargetToken(name);
   const targetToken = paramTargetToken(target);
   if (configToken === null || targetToken === null) return null;
-  return `${DASH_PARAMETERS_COMMAND} CONFIGUNSET ${configToken} ${targetToken}`;
+  return `${DASH_PARAMETERS_COMMAND} ${verb} ${configToken} ${targetToken}`;
+}
+
+/**
+ * One `-PARAMETERS CONFIGUNSET <config> <target>` line, or `null`.
+ *
+ * Same name/target rules as `configSetCommand`.
+ */
+export function configUnsetCommand(config: string, target: string): string | null {
+  return configTargetCommand('CONFIGUNSET', config, target);
+}
+
+/**
+ * One `-PARAMETERS CONFIGSUPPRESS <config> <target>` line, or `null`.
+ *
+ * Same name/target rules as `configSetCommand`; the target is the parameter
+ * row whose value this configuration suppresses.
+ */
+export function configSuppressCommand(config: string, target: string): string | null {
+  return configTargetCommand('CONFIGSUPPRESS', config, target);
+}
+
+/**
+ * One `-PARAMETERS CONFIGUNSUPPRESS <config> <target>` line, or `null`.
+ *
+ * Same name/target rules as `configSetCommand`.
+ */
+export function configUnsuppressCommand(config: string, target: string): string | null {
+  return configTargetCommand('CONFIGUNSUPPRESS', config, target);
 }
 
 /** Whether typed text is the bare `PARAMETERS` selector (`parameters` included). */

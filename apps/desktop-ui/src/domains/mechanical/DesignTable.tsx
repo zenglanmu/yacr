@@ -7,16 +7,22 @@
 // value there, a missing cell is shown as a placeholder (never fabricated), and
 // overridden/suppressed cells carry a visible marker and `data-status`.
 //
-// The form dispatches one `-PARAMETERS CONFIGSET/CONFIGUNSET …` line through
-// the same `cad_command` funnel; the host owns every validation and refusal,
-// and its reason is shown verbatim. A successful write clears the expression
-// and asks the parent to re-read the host table (no local patching, no second
-// read loop and no automatic configuration activation).
+// The form dispatches one `-PARAMETERS CONFIGSET/CONFIGUNSET/CONFIGSUPPRESS/
+// CONFIGUNSUPPRESS …` line through the same `cad_command` funnel; the host owns
+// every validation and refusal, and its reason is shown verbatim. A successful
+// write clears the expression and asks the parent to re-read the host table (no
+// local patching, no second read loop and no automatic configuration
+// activation). The matrix also carries one small inline action on each
+// overridden or suppressed cell (clear the override / unsuppress) that sends the
+// same command for that cell's configuration and parameter without touching the
+// form's selected configuration or parameter.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import {
   configSetCommand,
+  configSuppressCommand,
+  configUnsuppressCommand,
   configUnsetCommand,
   paramKindKey,
 } from '../../params/params.ts';
@@ -105,6 +111,14 @@ export function DesignTable(props: DesignTableProps) {
     await run(configUnsetCommand(configName, paramName));
   };
 
+  const suppressOverride = async (): Promise<void> => {
+    await run(configSuppressCommand(configName, paramName));
+  };
+
+  const unsuppressOverride = async (): Promise<void> => {
+    await run(configUnsuppressCommand(configName, paramName));
+  };
+
   return (
     <section className="design-table" aria-label={t('configurations.design_table.heading')}>
       <h3 className="design-table__heading">{t('configurations.design_table.heading')}</h3>
@@ -167,6 +181,34 @@ export function DesignTable(props: DesignTableProps) {
                           {statusKey === null ? null : (
                             <span className="design-table__status">{t(statusKey)}</span>
                           )}
+                          {cell !== null && cell.status === 'overridden' ? (
+                            <button
+                              type="button"
+                              className="design-table__cell-action"
+                              disabled={disabled || busy}
+                              aria-label={t('configurations.design_table.cell_clear_label', {
+                                param: row.name,
+                                config: config.name,
+                              })}
+                              onClick={() => void run(configUnsetCommand(config.name, row.name))}
+                            >
+                              {t('configurations.design_table.unset')}
+                            </button>
+                          ) : null}
+                          {cell !== null && cell.status === 'suppressed' ? (
+                            <button
+                              type="button"
+                              className="design-table__cell-action"
+                              disabled={disabled || busy}
+                              aria-label={t('configurations.design_table.cell_unsuppress_label', {
+                                param: row.name,
+                                config: config.name,
+                              })}
+                              onClick={() => void run(configUnsuppressCommand(config.name, row.name))}
+                            >
+                              {t('configurations.design_table.unsuppress')}
+                            </button>
+                          ) : null}
                         </td>
                       );
                     })}
@@ -237,6 +279,22 @@ export function DesignTable(props: DesignTableProps) {
           onClick={() => void clearOverride()}
         >
           {t('configurations.design_table.unset')}
+        </button>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={formDisabled}
+          onClick={() => void suppressOverride()}
+        >
+          {t('configurations.design_table.suppress')}
+        </button>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={formDisabled}
+          onClick={() => void unsuppressOverride()}
+        >
+          {t('configurations.design_table.unsuppress')}
         </button>
       </fieldset>
       {error === '' ? null : (
