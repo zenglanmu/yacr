@@ -222,10 +222,7 @@ fn parse_records(text: &str) -> Result<Vec<Record>, String> {
                     }
                 }
             } else {
-                loop {
-                    let Some(ch) = cursor.peek() else {
-                        break;
-                    };
+                while let Some(ch) = cursor.peek() {
                     if ch == ',' || ch == '\r' || ch == '\n' {
                         break;
                     }
