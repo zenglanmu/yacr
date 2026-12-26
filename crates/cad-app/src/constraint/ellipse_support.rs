@@ -3,15 +3,24 @@ use super::*;
 
 /// Read the supporting XY ellipse of one `SemanticGeometry::Ellipse` row.
 ///
-/// PIERCE treats a partial ellipse exactly like an arc's supporting circle:
-/// `start` and `sweep` are not clamped, so the solved point may land anywhere
-/// on the full support ellipse. The ellipse's plane must be parallel to XY
-/// (`normal` parallel to ±Z) and `major_axis` must lie in that plane: the
-/// solver variable is the POINT's model XY position, so a tilted ellipse has
-/// no support curve this 2D slice can represent. Degenerate or non-finite
-/// frames are refused by name (`constraint.pierce_entities`) instead of
-/// feeding the solver a zero or NaN axis.
+/// PIERCE and TANGENT both treat a partial ellipse exactly like an arc's
+/// supporting circle: `start` and `sweep` are not clamped, so the solved
+/// geometry may land anywhere on the full support ellipse. The ellipse's plane
+/// must be parallel to XY (`normal` parallel to ±Z) and `major_axis` must lie
+/// in that plane: the solver variable is a model XY point or line, so a tilted
+/// ellipse has no support curve this 2D slice can represent. Degenerate or
+/// non-finite frames are refused by name instead of feeding the solver a zero
+/// or NaN axis; the caller picks the diagnostic code (`constraint.pierce_entities`
+/// for PIERCE, `constraint.tangent_entities` for TANGENT).
 pub(crate) fn ellipse_support(entity: &DbEntity) -> CadResult<SelectedEllipse> {
+    ellipse_support_with_code(entity, "constraint.pierce_entities")
+}
+
+/// [`ellipse_support`] with the caller's refusal code.
+pub(crate) fn ellipse_support_with_code(
+    entity: &DbEntity,
+    code: &str,
+) -> CadResult<SelectedEllipse> {
     let SemanticGeometry::Ellipse {
         center,
         normal,
@@ -21,7 +30,7 @@ pub(crate) fn ellipse_support(entity: &DbEntity) -> CadResult<SelectedEllipse> {
     } = &entity.geometry
     else {
         return Err(invalid(
-            "constraint.pierce_entities",
+            code,
             format!("entity {} is not an ELLIPSE", entity.id.0),
         ));
     };
@@ -39,7 +48,7 @@ pub(crate) fn ellipse_support(entity: &DbEntity) -> CadResult<SelectedEllipse> {
     let b = a * ratio;
     if !(finite_center && parallel_z && in_plane && healthy_ratio && b.is_finite() && b > 1e-9) {
         return Err(invalid(
-            "constraint.pierce_entities",
+            code,
             format!(
                 "entity {} needs a finite ELLIPSE in an XY-parallel plane with positive \
                  semi-axes (a={a}, b={b}), got center ({}, {}), normal ({}, {}, {}), \

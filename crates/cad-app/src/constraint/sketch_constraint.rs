@@ -40,10 +40,13 @@ pub enum SketchConstraint {
     /// The aligned distance between two points: the nearest endpoints of two
     /// LINEs, or two POINT entities. The value is the driving length.
     Distance,
-    /// One LINE is tangent to one CIRCLE/ARC. The relation row names the line
-    /// and the circle/arc; `value` stores the side (`+1`/`-1`) created from
-    /// the then-current geometry, or is `None` for a legacy row whose side the
-    /// solver derives from the current geometry.
+    /// One LINE is tangent to one CIRCLE/ARC or one ELLIPSE. The relation row
+    /// names the line and the curve (line-first); `value` stores the side
+    /// (`+1`/`-1`) created from the then-current center/line geometry, or is
+    /// `None` for a legacy row whose side the solver derives from the current
+    /// geometry. The ELLIPSE is a constant support curve, so only the line
+    /// endpoints move. Neither form constrains the tangency point along the
+    /// line.
     Tangent,
     /// One POINT entity lies at the midpoint of one LINE. The relation row is
     /// normalized `[point, line]` regardless of selection order.
@@ -113,8 +116,8 @@ pub struct ConstraintRelation {
     pub kind: SketchConstraint,
     pub entities: Vec<EntityId>,
     /// The driving value for `Length`/dimensions, or the stored side (`+1` or
-    /// `-1`) for `Tangent`; `None` for every other kind and for a legacy
-    /// `Tangent` row.
+    /// `-1`) for `Tangent` (LINE with CIRCLE/ARC/ELLIPSE); `None` for every
+    /// other kind and for a legacy `Tangent` row.
     pub value: Option<f64>,
     /// The locked target geometry for `Fix`; empty for every other kind:
     /// `[x1, y1, x2, y2]` for a LINE, `[x, y]` for a POINT and `[cx, cy, r]`
@@ -140,10 +143,11 @@ pub(crate) struct SelectedPoint {
 }
 /// One ELLIPSE entity and the supporting-ellipse constants the solver reads.
 ///
-/// The ellipse is never a solver variable: the PIERCE residual uses these
-/// constants and moves only the POINT's XY coordinates. `e1` is the unit
-/// major-axis direction projected into model XY, `e2` is the in-plane
-/// perpendicular `(-e1.y, e1.x)` and `a`/`b` are the semi-axes.
+/// The ellipse is never a solver variable: the PIERCE and tangent-ellipse
+/// residuals use these constants and move only the POINT's XY coordinates or
+/// the LINE endpoints. `e1` is the unit major-axis direction projected into
+/// model XY, `e2` is the in-plane perpendicular `(-e1.y, e1.x)` and `a`/`b`
+/// are the semi-axes.
 pub(crate) struct SelectedEllipse {
     pub(crate) entity: DbEntity,
     pub(crate) center: [f64; 2],

@@ -30,6 +30,8 @@ mod constraint_roundtrip_symmetric_lines;
 mod constraint_roundtrip_symmetric_radials;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
 mod constraint_roundtrip_tangent;
+#[path = "constraint_roundtrip/constraint_roundtrip_tangent_ellipse.rs"]
+mod constraint_roundtrip_tangent_ellipse;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent_side.rs"]
 mod constraint_roundtrip_tangent_side;
 pub(crate) use constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap::{
@@ -112,6 +114,17 @@ pub(crate) use constraint_roundtrip_tangent::{
     tangent_keeps_the_minus_side_for_a_below_line_circle,
     tangent_line_and_circle_solves_line_first_and_persists,
     tangent_refuses_selections_that_are_not_one_line_and_one_arc,
+};
+pub(crate) use constraint_roundtrip_tangent_ellipse::{
+    delconstraint_drops_tangent_ellipse_and_frees_the_line,
+    repeating_tangent_ellipse_refreshes_the_stored_side_from_current_geometry,
+    tangent_ellipse_conflict_leaves_geometry_and_relations_untouched,
+    tangent_ellipse_is_refused_in_viewer_mode_without_writing,
+    tangent_ellipse_legacy_row_without_a_side_keeps_the_current_side,
+    tangent_ellipse_partial_and_rotated_use_the_supporting_ellipse,
+    tangent_ellipse_refuses_wrong_selections_and_tilted_plane_by_name,
+    tangent_ellipse_side_minus_drives_the_other_side_and_persists,
+    tangent_line_and_ellipse_solves_line_first_and_persists,
 };
 pub(crate) use constraint_roundtrip_tangent_side::{
     conflicting_stored_side_on_pinned_geometry_refuses_the_load,

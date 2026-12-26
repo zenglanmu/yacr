@@ -775,3 +775,130 @@ fn a_tangent_side_is_not_a_dxf_field_and_imports_without_a_side() {
         "the tangent side is not a DXF field: {rows:?}"
     );
 }
+
+#[test]
+fn tangent_on_an_ellipse_round_trips_through_dxf_and_dwg() {
+    let database = database();
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Tangent,
+        entities: vec![1, 8],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let expected = canonical(supplied.clone());
+    for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+        let request = ExportRequest {
+            database: &database,
+            document_id: DocumentId(1),
+            space: ExportSpace::Model,
+            format,
+            limits: ExportLimits::default(),
+            units: None,
+            acis_version: AcisVersion::V7_0,
+            dxf_target: DxfTarget::R2018,
+        };
+        let (bytes, report) =
+            export_with_constraints(&request, &supplied).expect("tangent ellipse export");
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.code == "export.constraint.exported"),
+            "{:?}",
+            report.notes
+        );
+        assert!(
+            !report
+                .notes
+                .iter()
+                .any(|note| note.code == "export.constraint.geometry_mismatch"),
+            "{:?}",
+            report.notes
+        );
+        let imported = import(bytes);
+        let rows = canonical(imported.constraint_rows);
+        assert_eq!(rows, expected, "{:?}", imported.report.diagnostics);
+    }
+}
+
+#[test]
+fn a_tangent_ellipse_side_is_not_a_dxf_field_and_imports_without_a_side() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Tangent,
+        entities: vec![1, 8],
+        value: Some(-1.0),
+        fixed: Vec::new(),
+    }];
+    let (bytes, report) =
+        export_with_constraints(&request, &supplied).expect("tangent ellipse side export");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.exported"),
+        "{:?}",
+        report.notes
+    );
+    assert!(
+        !report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    let imported = import(bytes);
+    let rows = canonical(imported.constraint_rows);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(rows[0].starts_with("tangent:"), "{rows:?}");
+    assert!(
+        rows[0].contains(":None:"),
+        "the tangent side is not a DXF field: {rows:?}"
+    );
+}
+
+#[test]
+fn a_tangent_with_an_ellipse_and_circle_is_dropped_by_name() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Tangent,
+        entities: vec![8, 4],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let (_, report) =
+        export_with_constraints(&request, &supplied).expect("tangent export is reported");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    assert!(!matches!(
+        report.completeness,
+        cad_domain::Completeness::Complete
+    ));
+}

@@ -240,12 +240,13 @@ pub(crate) fn relation_constraints(
                     b: second.center,
                 });
             }
-            // TANGENT: one LINE and one CIRCLE/ARC. The persisted row is
-            // line-first, but either order resolves to the same pair. A row
+            // TANGENT: one LINE and one CIRCLE/ARC/ELLIPSE. The persisted row
+            // is line-first, but either order resolves to the same pair. A row
             // that stores a side in `value` (`+1` or `-1`) keeps that side; a
             // legacy row with no value passes `None`, and the solver derives
             // the side from the current geometry (the sign of the center's
-            // signed distance, `+1` when exactly on the line).
+            // signed distance, `+1` when exactly on the line). An ELLIPSE is a
+            // constant support curve: only the line endpoints move.
             SketchConstraint::Tangent => {
                 let line_id = relation
                     .entities
@@ -257,14 +258,11 @@ pub(crate) fn relation_constraints(
                     .iter()
                     .copied()
                     .find(|id| radials.iter().any(|radial| radial.entity.id == *id));
-                let (Some(line_id), Some(radial_id)) = (line_id, radial_id) else {
-                    return Err(invalid(
-                        "constraint.tangent_entities",
-                        "TANGENT needs one LINE and one CIRCLE or ARC",
-                    ));
-                };
-                let line = slots(line_id)?;
-                let radial = radial_slots(radial_id)?;
+                let ellipse_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| ellipses.iter().any(|ellipse| ellipse.entity.id == *id));
                 let side = match relation.value {
                     Some(side) if side.is_finite() && (side == 1.0 || side == -1.0) => Some(side),
                     Some(side) => {
@@ -275,13 +273,55 @@ pub(crate) fn relation_constraints(
                     }
                     None => None,
                 };
-                constraints.push(Constraint::Tangent {
-                    a: line.start,
-                    b: line.end,
-                    center: radial.center,
-                    radius: radial.radius,
-                    side,
-                });
+                let Some(line_id) = line_id else {
+                    return Err(invalid(
+                        "constraint.tangent_entities",
+                        "TANGENT needs one LINE and one CIRCLE, ARC or ELLIPSE",
+                    ));
+                };
+                let line = slots(line_id)?;
+                match (radial_id, ellipse_id) {
+                    (Some(radial_id), None) => {
+                        let radial = radial_slots(radial_id)?;
+                        constraints.push(Constraint::Tangent {
+                            a: line.start,
+                            b: line.end,
+                            center: radial.center,
+                            radius: radial.radius,
+                            side,
+                        });
+                    }
+                    (None, Some(ellipse_id)) => {
+                        let ellipse = ellipses
+                            .iter()
+                            .find(|ellipse| ellipse.entity.id == ellipse_id)
+                            .ok_or_else(|| {
+                                invalid(
+                                    "constraint.tangent_entities",
+                                    format!(
+                                        "relation target {} is not an ELLIPSE in the solve set",
+                                        ellipse_id.0
+                                    ),
+                                )
+                            })?;
+                        constraints.push(Constraint::TangentEllipse {
+                            a: line.start,
+                            b: line.end,
+                            center: ellipse.center,
+                            e1: ellipse.e1,
+                            e2: ellipse.e2,
+                            major: ellipse.a,
+                            minor: ellipse.b,
+                            side,
+                        });
+                    }
+                    _ => {
+                        return Err(invalid(
+                            "constraint.tangent_entities",
+                            "TANGENT needs one LINE and one CIRCLE, ARC or ELLIPSE",
+                        ))
+                    }
+                }
             }
             // MIDPOINT: one POINT and one LINE. The persisted row is normalized
             // point-first, but either order resolves to the same pair: the

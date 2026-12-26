@@ -79,6 +79,34 @@ pub enum Constraint {
         radius: usize,
         side: Option<f64>,
     },
+    /// The segment `a -> b` is tangent to the fixed ellipse with center
+    /// `center` (model XY), unit major direction `e1`, unit minor direction
+    /// `e2`, semi-major `major` and semi-minor `minor`.
+    ///
+    /// The ellipse is an entity constant, not a solver variable: only the line
+    /// endpoints move. With `u = (b - a) / |b - a|` and the unit left normal
+    /// `n = (-u.y, u.x)`, the signed distance of the center from the line is
+    /// `dot(n, center - a)` (positive on the left of `a -> b`, the same
+    /// convention as `Constraint::Tangent`). The support half-width of the
+    /// ellipse along `n` is
+    /// `h = sqrt((major * dot(n, e1))^2 + (minor * dot(n, e2))^2)`, always
+    /// positive. The single residual is `signed - side * h`: `Some(+1)` or
+    /// `Some(-1)` picks the tangent placement, and `None` derives the side from
+    /// the current geometry (`signed < 0` -> `-1`, otherwise `+1`). A
+    /// zero-length line is `SolveError::Degenerate`; non-finite/non-positive
+    /// semi-axes or a non-finite frame are `SolveError::InvalidEllipse`; a
+    /// side other than `+1`/`-1` is `SolveError::InvalidTangentSide`. The
+    /// tangency point along the line is not constrained.
+    TangentEllipse {
+        a: usize,
+        b: usize,
+        center: [f64; 2],
+        e1: [f64; 2],
+        e2: [f64; 2],
+        major: f64,
+        minor: f64,
+        side: Option<f64>,
+    },
     /// The POINT `point` is the midpoint of the segment `a -> b`.
     ///
     /// The two residuals are `point - (a + b) / 2` in X and Y, so no side or
@@ -505,6 +533,56 @@ pub(crate) fn residuals(
                     }
                 };
                 rows.push(signed - side * radius_value(radii, radius)?);
+            }
+            Constraint::TangentEllipse {
+                a,
+                b,
+                center,
+                e1,
+                e2,
+                major,
+                minor,
+                side,
+            } => {
+                let valid = major.is_finite()
+                    && major > 1e-9
+                    && minor.is_finite()
+                    && minor > 1e-9
+                    && center.iter().all(|value| value.is_finite())
+                    && e1.iter().all(|value| value.is_finite())
+                    && e2.iter().all(|value| value.is_finite());
+                if !valid {
+                    return Err(SolveError::InvalidEllipse);
+                }
+                let direction = direction(state, a, b)?;
+                let origin = point(state, a)?;
+                // Unit left normal of `a -> b`; `dot(normal, center - a)` is
+                // the same signed distance of the center used by `Tangent`.
+                let normal = [-direction[1], direction[0]];
+                let signed =
+                    normal[0] * (center[0] - origin[0]) + normal[1] * (center[1] - origin[1]);
+                let side = match side {
+                    Some(side) => {
+                        if !side.is_finite() || (side != 1.0 && side != -1.0) {
+                            return Err(SolveError::InvalidTangentSide);
+                        }
+                        side
+                    }
+                    None => {
+                        if signed < 0.0 {
+                            -1.0
+                        } else {
+                            1.0
+                        }
+                    }
+                };
+                // Support half-width of the ellipse along the line normal: the
+                // distance from the center to either tangent parallel to the
+                // line.
+                let along_major = normal[0] * e1[0] + normal[1] * e1[1];
+                let along_minor = normal[0] * e2[0] + normal[1] * e2[1];
+                let half_width = (major * along_major).hypot(minor * along_minor);
+                rows.push(signed - side * half_width);
             }
             Constraint::Midpoint { point: hub, a, b } => {
                 let first = point(state, a)?;

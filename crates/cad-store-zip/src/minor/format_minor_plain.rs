@@ -263,6 +263,12 @@ pub(crate) const FORMAT_MINOR_SYMMETRIC_LINES: u32 = 92;
 /// minor 87, the three-LINE form keeps minor 92 and every other constraint
 /// table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_SYMMETRIC_RADIALS: u32 = 93;
+/// A 2D constraint row in `tables/constraints.json` is a minor-94 `tangent`
+/// row naming an ELLIPSE curve (one LINE tangent to one ELLIPSE). Written only
+/// when a `tangent` row names an ELLIPSE element, so a `tangent` row on a
+/// CIRCLE/ARC keeps minors 86/90 and every other constraint table keeps its
+/// lower minor.
+pub(crate) const FORMAT_MINOR_TANGENT_ELLIPSE: u32 = 94;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -315,6 +321,7 @@ const _: () = assert!(FORMAT_MINOR_PIERCE_CONSTRAINT + 1 == FORMAT_MINOR_TANGENT
 const _: () = assert!(FORMAT_MINOR_TANGENT_SIDE + 1 == FORMAT_MINOR_PIERCE_ELLIPSE);
 const _: () = assert!(FORMAT_MINOR_PIERCE_ELLIPSE + 1 == FORMAT_MINOR_SYMMETRIC_LINES);
 const _: () = assert!(FORMAT_MINOR_SYMMETRIC_LINES + 1 == FORMAT_MINOR_SYMMETRIC_RADIALS);
+const _: () = assert!(FORMAT_MINOR_SYMMETRIC_RADIALS + 1 == FORMAT_MINOR_TANGENT_ELLIPSE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -360,7 +367,15 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // A `symmetric` row naming a CIRCLE/ARC is the newest tier (93): a
+    // A `tangent` row whose curve is an ELLIPSE is the newest tier (94): a
+    // minor-93 reader maps tangent only as a LINE with a CIRCLE/ARC and
+    // refuses the ELLIPSE target when it rebuilds the solve model instead of
+    // silently dropping the tangency. A `tangent` row on a CIRCLE/ARC keeps
+    // minors 86/90.
+    if snapshot.has_tangent_ellipse_constraint() {
+        return FORMAT_MINOR_TANGENT_ELLIPSE;
+    }
+    // A `symmetric` row naming a CIRCLE/ARC is the next tier (93): a
     // minor-92 reader maps symmetric only as two POINTs or three LINEs and
     // would refuse or mis-solve the center/radius form instead of silently
     // dropping the relation. The two-POINT and three-LINE forms keep minors

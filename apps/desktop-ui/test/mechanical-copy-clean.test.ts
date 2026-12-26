@@ -164,3 +164,24 @@ test('symmetric copy also names two circles or arcs mirrored about an axis line'
     /two selected CIRCLE\/ARC entities and one axis LINE/,
   );
 });
+
+test('tangent copy also names an ellipse curve', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(
+    zh['draw.kind.geomconstraint.hint'],
+    /一个 LINE 和一个 CIRCLE\/ARC 或 ELLIPSE 添加相切关系/,
+  );
+  assert.match(
+    en['draw.kind.geomconstraint.hint'],
+    /TANGENT to one selected LINE and one CIRCLE\/ARC or ELLIPSE/,
+  );
+  assert.match(
+    zh['ribbon.parametric.geometric.hint'],
+    /TANGENT（相切）需要选中一个 LINE 和一个 CIRCLE\/ARC 或 ELLIPSE/,
+  );
+  assert.match(
+    en['ribbon.parametric.geometric.hint'],
+    /TANGENT needs one selected LINE and one CIRCLE\/ARC or ELLIPSE/,
+  );
+});

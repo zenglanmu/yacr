@@ -87,6 +87,13 @@ pub(crate) fn write_constraints(
                 .count()
                 == 1
             && entities.len() == 2;
+        let one_line_one_ellipse = entities.len() == 2
+            && entities.iter().filter(|entity| needs_line(entity)).count() == 1
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Ellipse { .. }))
+                .count()
+                == 1;
         let two_points = entities.len() == 2
             && entities
                 .iter()
@@ -171,7 +178,8 @@ pub(crate) fn write_constraints(
             ConstraintKind::Radius | ConstraintKind::Diameter => one_radial,
             ConstraintKind::CoordinateXPoint | ConstraintKind::CoordinateYPoint => one_point,
             ConstraintKind::Concentric => two_radials,
-            ConstraintKind::Tangent => one_line_one_radial,
+            // TANGENT is one LINE and one CIRCLE/ARC/ELLIPSE curve.
+            ConstraintKind::Tangent => one_line_one_radial || one_line_one_ellipse,
             // An aligned distance is point-anchored: two LINE nearest endpoints
             // or two POINT entities.
             ConstraintKind::Distance => two_lines || two_points,

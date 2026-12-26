@@ -472,7 +472,17 @@ pub const FORMAT_WRITE: u32 = 2;
 /// and refuses the radial form when it rebuilds the solve model, so the read
 /// gate refuses a lower-minor archive carrying one instead of silently failing
 /// or dropping the relation.
-pub const FORMAT_MINOR: u32 = 93;
+///
+/// `94` extends the additive `tangent` constraint kind to an ELLIPSE curve (one
+/// LINE tangent to one ELLIPSE, `[line, ellipse]`, with the same optional
+/// stored side in `value` as the LINE + CIRCLE/ARC form). The tier is raised
+/// only when a `tangent` row names an ELLIPSE element; a `tangent` row on a
+/// CIRCLE/ARC keeps minors 86/90 and every other constraint table keeps its
+/// lower minor. A pre-94 reader maps tangent only as a LINE with a CIRCLE/ARC
+/// and refuses the ELLIPSE target when it rebuilds the solve model, so the
+/// read gate refuses a lower-minor archive carrying one instead of silently
+/// failing or dropping the relation.
+pub const FORMAT_MINOR: u32 = 94;
 
 /// Stable failure markers.
 ///

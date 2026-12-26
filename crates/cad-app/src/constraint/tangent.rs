@@ -2,14 +2,17 @@
 use super::*;
 
 impl Application {
-    /// `GEOMCONSTRAINT TANGENT` on exactly one LINE and one CIRCLE/ARC.
+    /// `GEOMCONSTRAINT TANGENT` on exactly one LINE and one CIRCLE/ARC/ELLIPSE.
     ///
-    /// The persisted row is normalized line-first (`[line_id, radial_id]`) no
+    /// The persisted row is normalized line-first (`[line_id, curve_id]`) no
     /// matter which entity was selected first; its `value` stores the side the
-    /// circle/arc center currently lies on relative to the line (`+1` on the
-    /// left of `line.start -> line.end`, `-1` on the right, a zero signed
-    /// distance counts as `+1`). Repeating the same pair refreshes the stored
-    /// side from the current geometry and keeps one relation.
+    /// circle/arc center (or the ELLIPSE center) currently lies on relative to
+    /// the line (`+1` on the left of `line.start -> line.end`, `-1` on the
+    /// right, a zero signed distance counts as `+1`). Repeating the same pair
+    /// refreshes the stored side from the current geometry and keeps one
+    /// relation. A tilted/degenerate ELLIPSE is refused by
+    /// `constraint.tangent_entities`; the ELLIPSE is a constant support curve,
+    /// so only the LINE endpoints are written back.
     pub(crate) fn apply_tangent_constraint(
         &mut self,
         session: &mut SessionState,
@@ -19,7 +22,7 @@ impl Application {
         if refs.is_empty() {
             return Err(invalid(
                 "constraint.selection_required",
-                "TANGENT needs two selected entities (one LINE and one CIRCLE or ARC)",
+                "TANGENT needs two selected entities (one LINE and one CIRCLE, ARC or ELLIPSE)",
             ));
         }
         let selected = self.selection_tangent_entities(command.document, &refs)?;
@@ -27,7 +30,8 @@ impl Application {
             return Err(invalid(
                 "constraint.tangent_entities",
                 format!(
-                    "TANGENT needs exactly two entities (one LINE and one CIRCLE or ARC), got {}",
+                    "TANGENT needs exactly two entities (one LINE and one CIRCLE, ARC or \
+                     ELLIPSE), got {}",
                     selected.len()
                 ),
             ));
@@ -35,22 +39,29 @@ impl Application {
         let line = selected
             .iter()
             .find(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }));
-        let radial = selected.iter().find(|entity| {
+        let curve = selected.iter().find(|entity| {
             matches!(
                 entity.geometry,
-                SemanticGeometry::Circle { .. } | SemanticGeometry::Arc { .. }
+                SemanticGeometry::Circle { .. }
+                    | SemanticGeometry::Arc { .. }
+                    | SemanticGeometry::Ellipse { .. }
             )
         });
-        let (Some(line), Some(radial)) = (line, radial) else {
+        let (Some(line), Some(curve)) = (line, curve) else {
             return Err(invalid(
                 "constraint.tangent_entities",
-                "TANGENT needs one LINE and one CIRCLE or ARC",
+                "TANGENT needs one LINE and one CIRCLE, ARC or ELLIPSE",
             ));
         };
+        // An ELLIPSE is accepted only as the supporting XY ellipse this 2D
+        // slice can represent; the refusal uses the tangent-specific code.
+        if matches!(curve.geometry, SemanticGeometry::Ellipse { .. }) {
+            ellipse_support_with_code(curve, "constraint.tangent_entities")?;
+        }
         let relation = ConstraintRelation {
             kind: SketchConstraint::Tangent,
-            entities: vec![line.id, radial.id],
-            value: Some(tangent_side(line, radial)?),
+            entities: vec![line.id, curve.id],
+            value: Some(tangent_side(line, curve)?),
             fixed: Vec::new(),
         };
         let mut relations = session.constraint_relations.clone();
@@ -69,7 +80,8 @@ impl Application {
         self.solve_relations(session, command, relations, "TANGENT")
     }
 
-    /// Resolve selected refs into distinct model-space LINE/CIRCLE/ARC rows.
+    /// Resolve selected refs into distinct model-space LINE/CIRCLE/ARC/ELLIPSE
+    /// rows.
     ///
     /// Like CONCENTRIC, construction markers and hidden state do not block the
     /// relation; the selection must be whole top-level rows of this document
@@ -98,8 +110,8 @@ impl Application {
             if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
                 return Err(invalid(
                     "constraint.not_addressable",
-                    "TANGENT reads whole top-level LINE/CIRCLE/ARC rows, not block members or \
-                     sub-elements",
+                    "TANGENT reads whole top-level LINE/CIRCLE/ARC/ELLIPSE rows, not block \
+                     members or sub-elements",
                 ));
             }
             if entities.iter().any(|entity| entity.id == reference.entity) {
@@ -120,12 +132,14 @@ impl Application {
             match &entity.geometry {
                 SemanticGeometry::Line { .. }
                 | SemanticGeometry::Circle { .. }
-                | SemanticGeometry::Arc { .. } => entities.push(entity.clone()),
+                | SemanticGeometry::Arc { .. }
+                | SemanticGeometry::Ellipse { .. } => entities.push(entity.clone()),
                 _ => {
                     return Err(invalid(
                         "constraint.tangent_entities",
                         format!(
-                            "entity {} is {}; TANGENT needs one LINE and one CIRCLE or ARC",
+                            "entity {} is {}; TANGENT needs one LINE and one CIRCLE, ARC or \
+                             ELLIPSE",
                             entity.id.0,
                             crate::app_extrude::geometry_name(&entity.geometry)
                         ),
@@ -137,24 +151,28 @@ impl Application {
     }
 }
 
-/// The side of the line/circle tangency at the current geometry: `+1` when the
-/// circle/arc center is on the left of `line.start -> line.end` (or exactly on
-/// the line), `-1` when it is on the right. This is the same signed-distance
-/// sign the solver uses for `Constraint::Tangent`.
-fn tangent_side(line: &DbEntity, radial: &DbEntity) -> CadResult<f64> {
+/// The side of the line/curve tangency at the current geometry: `+1` when the
+/// circle/arc/ELLIPSE center is on the left of `line.start -> line.end` (or
+/// exactly on the line), `-1` when it is on the right. This is the same
+/// signed-distance sign the solver uses for `Constraint::Tangent` and
+/// `Constraint::TangentEllipse`.
+fn tangent_side(line: &DbEntity, curve: &DbEntity) -> CadResult<f64> {
     let SemanticGeometry::Line { start, end } = &line.geometry else {
         return Err(invalid(
             "constraint.tangent_entities",
-            "TANGENT needs one LINE and one CIRCLE or ARC",
+            "TANGENT needs one LINE and one CIRCLE, ARC or ELLIPSE",
         ));
     };
-    let (SemanticGeometry::Circle { center, .. } | SemanticGeometry::Arc { center, .. }) =
-        &radial.geometry
-    else {
-        return Err(invalid(
-            "constraint.tangent_entities",
-            "TANGENT needs one LINE and one CIRCLE or ARC",
-        ));
+    let center = match &curve.geometry {
+        SemanticGeometry::Circle { center, .. }
+        | SemanticGeometry::Arc { center, .. }
+        | SemanticGeometry::Ellipse { center, .. } => center,
+        _ => {
+            return Err(invalid(
+                "constraint.tangent_entities",
+                "TANGENT needs one LINE and one CIRCLE, ARC or ELLIPSE",
+            ))
+        }
     };
     let signed = signed_line_distance([start.x, start.y], [end.x, end.y], [center.x, center.y]);
     Ok(if signed < 0.0 { -1.0 } else { 1.0 })

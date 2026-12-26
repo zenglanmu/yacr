@@ -14,14 +14,18 @@
 //! the same row shape, so they keep the existing `.ymodel` minor instead of
 //! introducing a new field or table.
 //!
-//! `tangent` (one LINE and one CIRCLE/ARC) is an additive `kind` value in the
-//! same row shape, but an older reader refuses the unknown token instead of
-//! dropping the relation, so a document carrying one is stamped `.ymodel`
-//! minor 86. Its optional `value` is the stored side (`+1.0` or `-1.0`; a
-//! `None` value is a legacy row whose side the solver derives from the current
-//! geometry on every solve). Because a pre-90 reader refuses a `value` on a
-//! non-dimensional row, a document carrying a valued `tangent` row is stamped
-//! `.ymodel` minor 90.
+//! `tangent` (one LINE and one CIRCLE/ARC, or one LINE and one ELLIPSE) is an
+//! additive `kind` value in the same row shape, but an older reader refuses
+//! the unknown token instead of dropping the relation, so a document carrying
+//! one is stamped `.ymodel` minor 86. Its optional `value` is the stored side
+//! (`+1.0` or `-1.0`; a `None` value is a legacy row whose side the solver
+//! derives from the current geometry on every solve). Because a pre-90 reader
+//! refuses a `value` on a non-dimensional row, a document carrying a valued
+//! `tangent` row is stamped `.ymodel` minor 90. A `tangent` row whose curve is
+//! an ELLIPSE takes `.ymodel` minor 94: pre-94 readers map `tangent` only as a
+//! LINE with a CIRCLE/ARC and refuse the ELLIPSE target when they rebuild the
+//! solve model. The ELLIPSE is a constant supporting curve; the tangency point
+//! along the line is not stored.
 //!
 //! `midpoint` (one POINT and one LINE, `[point, line]`) and `symmetric` (two
 //! POINTs mirrored about one LINE, `[point1, point2, line]`, two LINEs
@@ -98,9 +102,12 @@ pub enum ConstraintKind {
     /// The aligned distance between two points: the nearest endpoints of two
     /// LINEs, or two POINT entities. The value is the driving length.
     Distance,
-    /// A LINE is tangent to a CIRCLE/ARC. The row names the line and the
-    /// circle/arc; `value` stores the side (`+1.0` or `-1.0`), or is `None` for
-    /// a legacy row whose side the solver derives from the current geometry.
+    /// A LINE is tangent to a CIRCLE/ARC or an ELLIPSE. The row names the line
+    /// and the curve (line-first in the application writer); `value` stores the
+    /// side (`+1.0` or `-1.0`), or is `None` for a legacy row whose side the
+    /// solver derives from the current geometry. Generator/validator do not
+    /// inspect entity geometry, so the `.ymodel` tier (86/90 vs 94) is decided
+    /// by the snapshot predicate.
     Tangent,
     /// A POINT entity lies at the midpoint of one LINE. The row names
     /// `[point, line]`; no value is stored.

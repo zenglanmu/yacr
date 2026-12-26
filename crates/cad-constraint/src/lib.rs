@@ -9,9 +9,10 @@
 //! First slice: straight line segments (two points each) plus a radius variable
 //! for circles/arcs (see [`solve_with_radii`]). Supported constraints: coincident,
 //! horizontal, vertical, parallel, perpendicular, equal length, driving
-//! distance/length, two-line angle, radius/diameter, axis/coordinate drives and
-//! line-circle/arc tangency, point-on-line midpoint, point-pair and circle/arc
-//! (center plus radius) symmetry about a line, point-on-line/point-on-circle/
+//! distance/length, two-line angle, radius/diameter, axis/coordinate drives,
+//! line-circle/arc tangency, line-ellipse tangency (the ellipse is a constant
+//! support curve), point-on-line midpoint, point-pair and circle/arc (center
+//! plus radius) symmetry about a line, point-on-line/point-on-circle/
 //! point-on-ellipse piercing and fixed point placement. Splines and 3D mates
 //! are out of scope; the
 //! application layer refuses them by name rather than approximating.
@@ -34,6 +35,8 @@ mod solve;
 mod symmetric_lines_tests;
 #[cfg(test)]
 mod symmetric_radials_tests;
+#[cfg(test)]
+mod tangent_ellipse_tests;
 #[cfg(test)]
 mod tangent_side_tests;
 #[cfg(test)]

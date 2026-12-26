@@ -391,17 +391,24 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     }
-                    // TANGENT is one LINE and one circular entity; the order
-                    // is not significant, so the row may name either first.
+                    // TANGENT is one LINE and one CIRCLE/ARC/ELLIPSE curve; the
+                    // order is not significant, so the row may name either
+                    // first. ARC arrives as its supporting
+                    // `Geometry::Circle` and ELLIPSE as `Geometry::Ellipse`
+                    // (both source nodes are already mapped by
+                    // `geometry_dependency`).
                     if kind == ConstraintKind::Tangent
-                        && !(ids
-                            .iter()
-                            .filter(|(geometry, _)| *geometry == Geometry::Line)
-                            .count()
-                            == 1
+                        && !(ids.len() == 2
                             && ids
                                 .iter()
-                                .filter(|(geometry, _)| *geometry == Geometry::Circle)
+                                .filter(|(geometry, _)| *geometry == Geometry::Line)
+                                .count()
+                                == 1
+                            && ids
+                                .iter()
+                                .filter(|(geometry, _)| {
+                                    matches!(geometry, Geometry::Circle | Geometry::Ellipse)
+                                })
                                 .count()
                                 == 1)
                     {
