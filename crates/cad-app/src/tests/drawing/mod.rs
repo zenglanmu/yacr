@@ -490,6 +490,8 @@ mod sweep;
 mod model_items;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
+// `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).
+mod smart_dim_angle;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;

@@ -743,9 +743,10 @@ fn smart_dim_keeps_the_selection_addressability_refusals() {
         select_ref(DocumentId(1), 10),
         select_ref(DocumentId(1), 20),
     ]);
+    // Two rows now take the angle path; a LINE plus a CIRCLE is not two LINEs.
     let error = execute(&mut app, &mut session, CommandId::DrawSmartDim).expect_err("two rows");
     assert!(
-        format!("{error}").contains("drawsmartdim.one_entity"),
+        format!("{error}").contains("drawsmartdim.angle_lines"),
         "{error}"
     );
 
