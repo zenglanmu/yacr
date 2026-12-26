@@ -395,7 +395,7 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         &mut app,
         &mut session,
         CommandId::DetailView,
-        CommandPayload::DetailView(crate::DetailViewInput {
+        CommandPayload::DetailView(crate::DetailViewInput::Circle {
             center: [20.0, 20.0],
             radius: 15.0,
         }),

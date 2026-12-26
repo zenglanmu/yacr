@@ -65,7 +65,7 @@ fn detail(
             id: CommandId::DetailView,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::DetailView(crate::DetailViewInput {
+            payload: CommandPayload::DetailView(crate::DetailViewInput::Circle {
                 center: [cx, cy],
                 radius: r,
             }),

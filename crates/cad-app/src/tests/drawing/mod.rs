@@ -318,6 +318,7 @@ mod boundary;
 mod break_curve;
 mod chamfer_fillet;
 mod detail;
+mod detail_rect;
 mod make_unique;
 mod multisheet;
 // Automatic title-block page numbers (`SHEET i/N`) across sheet commands.

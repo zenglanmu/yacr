@@ -95,7 +95,7 @@ fn a_detail_view_survives_save_and_reinstall() {
     run(
         &mut source,
         CommandId::DetailView,
-        CommandPayload::DetailView(cad_app::DetailViewInput {
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
             center: [75.0, 40.0],
             radius: 18.0,
         }),

@@ -454,7 +454,7 @@ fn detailview_on_a3_uses_the_larger_right_column() {
             app,
             session,
             CommandId::DetailView,
-            CommandPayload::DetailView(crate::DetailViewInput {
+            CommandPayload::DetailView(crate::DetailViewInput::Circle {
                 center: [75.0, 40.0],
                 radius: 18.0,
             }),

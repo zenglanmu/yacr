@@ -452,26 +452,64 @@ impl super::super::CadSession {
 }
 impl super::super::CadSession {
     /// `DETAILVIEW cx cy r`: a circular detail boundary in model coordinates.
+    /// `DETAILVIEW RECT x1 y1 x2 y2`: an axis-aligned rectangular boundary
+    /// (the `RECT` keyword is case-insensitive).
     pub(crate) fn detailview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let numbers: Vec<f64> = argument
-            .split_whitespace()
-            .filter_map(|word| word.parse::<f64>().ok())
-            .collect();
-        if numbers.len() != 3 || !numbers.iter().all(|value| value.is_finite()) {
-            return self.refuse_argument(format!(
-                "drawing.detail_argument: DETAILVIEW takes three finite model values \
-                 (cx cy r); got {text}"
-            ));
-        }
+        let input = match parse_detailview_argument(argument, text) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(reason),
+        };
         self.dispatch_typed_argument(
             "DETAILVIEW",
             cad_app::CommandId::DetailView,
-            cad_app::CommandPayload::DetailView(cad_app::DetailViewInput {
-                center: [numbers[0], numbers[1]],
-                radius: numbers[2],
-            }),
+            cad_app::CommandPayload::DetailView(input),
         )
     }
+}
+
+/// Parse the typed `DETAILVIEW` argument: `cx cy r` for a circle, or
+/// `RECT x1 y1 x2 y2` for an axis-aligned rectangle. The keyword is
+/// case-insensitive; the rectangle form takes exactly four finite numbers and
+/// the circle form keeps its historical three-number grammar.
+pub(crate) fn parse_detailview_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::DetailViewInput, String> {
+    let words: Vec<&str> = argument.split_whitespace().collect();
+    if words
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("RECT"))
+    {
+        let numbers: Vec<f64> = words[1..]
+            .iter()
+            .filter_map(|word| word.parse::<f64>().ok())
+            .collect();
+        if words.len() != 5 || numbers.len() != 4 || !numbers.iter().all(|value| value.is_finite())
+        {
+            return Err(format!(
+                "drawing.detail_argument: DETAILVIEW RECT takes four finite model values \
+                 (x1 y1 x2 y2); got {text}"
+            ));
+        }
+        return Ok(cad_app::DetailViewInput::Rect {
+            min: [numbers[0], numbers[1]],
+            max: [numbers[2], numbers[3]],
+        });
+    }
+    let numbers: Vec<f64> = argument
+        .split_whitespace()
+        .filter_map(|word| word.parse::<f64>().ok())
+        .collect();
+    if numbers.len() != 3 || !numbers.iter().all(|value| value.is_finite()) {
+        return Err(format!(
+            "drawing.detail_argument: DETAILVIEW takes three finite model values \
+             (cx cy r); got {text}"
+        ));
+    }
+    Ok(cad_app::DetailViewInput::Circle {
+        center: [numbers[0], numbers[1]],
+        radius: numbers[2],
+    })
 }
 impl super::super::CadSession {
     /// `DRAWNOTE x y [LEADER <tx> <ty>] <text>`: paper coordinates plus the
