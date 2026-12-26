@@ -318,8 +318,8 @@ impl Application {
                 || (second_center && (first_axis || first_edge));
             let face_line = (first_face && (second_axis || second_edge))
                 || ((first_axis || first_edge) && second_face);
+            let line_pair = (first_axis || first_edge) && (second_axis || second_edge);
             if kind == MateKind::Distance {
-                let line_pair = (first_axis || first_edge) && (second_axis || second_edge);
                 let degenerate = (line_pair || face_line)
                     && first_ref.zip(second_ref).is_some_and(|(f, s)| {
                         sub_element_delta(kind, value, f, s, false).is_none()
@@ -332,7 +332,6 @@ impl Application {
                     ));
                 }
             } else if kind == MateKind::Symmetric {
-                let line_pair = (first_axis || first_edge) && (second_axis || second_edge);
                 let valid = matches!(third_ref, Some(crate::assembly::MateRef::Face { .. }))
                     && (face_face || line_pair);
                 if !valid {
@@ -367,10 +366,11 @@ impl Application {
                 && first_axis
                 && second_axis
             {
+            } else if kind == MateKind::Coincident && line_pair && (first_axis || second_axis) {
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by an angle, parallel or perpendicular mate when both references are axes, or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by an angle, parallel or perpendicular mate when both references are axes, by a coincident mate when both references are linear (axis/edge), or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
                             .into(),
                     ));
                 }

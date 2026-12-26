@@ -245,8 +245,10 @@ pub(crate) enum MateRef {
     /// (the reference-section radius over the cone slope). An invalid or
     /// unknown cone half angle leaves both `None`. Concentric, Parallel,
     /// Perpendicular and Distance accept any axis (Distance also accepts a
-    /// planar face against a parallel axis, in either order); Tangent accepts
-    /// a cylinder (`radius: Some`) or a cone with a known half angle and apex
+    /// planar face against a parallel axis, in either order); Coincident
+    /// accepts an axis against another axis or a linear mesh edge in either
+    /// order (making the supporting lines collinear); Tangent accepts a
+    /// cylinder (`radius: Some`) or a cone with a known half angle and apex
     /// against a planar face, in either order.
     Axis {
         anchor: Point3,
@@ -449,8 +451,10 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             }
             // A cylindrical face contributes its axis: the placement-mapped
             // origin point and the unit direction of the axis. Planar/edge
-            // mates never accept this shape; only `Concentric`, `Parallel`,
-            // `Perpendicular`, `Angle`, `Distance` and `Tangent` do.
+            // mates never accept this shape; only `Coincident` (against
+            // another linear reference), `Concentric`, `Parallel`,
+            // `Perpendicular`, `Angle`, `Distance`, `Tangent` and `Symmetric`
+            // do.
             BrepSurface::Cylinder {
                 origin,
                 axis,
@@ -736,6 +740,27 @@ pub(crate) fn sub_element_delta(
                 return Some(delta);
             }
         }
+        if kind == MateKind::Coincident {
+            // A cylindrical/conical axis against another axis or linear mesh
+            // edge (either order): make the second supporting line collinear
+            // with the first (direction aligned or reversed when flipped).
+            let line = |reference: MateRef| match reference {
+                MateRef::Axis {
+                    anchor, direction, ..
+                }
+                | MateRef::Edge { anchor, direction } => Some((anchor, direction)),
+                _ => None,
+            };
+            let (first_anchor, first_direction) = line(first)?;
+            let (second_anchor, second_direction) = line(second)?;
+            return super::mate_line::line_coincident_delta(
+                first_anchor,
+                first_direction,
+                second_anchor,
+                second_direction,
+                flipped,
+            );
+        }
         let (
             MateRef::Axis {
                 anchor: first_anchor,
@@ -819,38 +844,15 @@ pub(crate) fn sub_element_delta(
         if kind != MateKind::Concentric {
             return None;
         }
-        let target = if flipped {
-            Point3 {
-                x: -first_direction.x,
-                y: -first_direction.y,
-                z: -first_direction.z,
-            }
-        } else {
-            first_direction
-        };
-        let rotation = rotation_between(second_direction, target)?;
-        let rotated = rotated_about(second_anchor, &rotation);
-        // The closest point on the first axis to the second anchor: moving
-        // there aligns the lines and keeps the axial slide free.
-        let along = dot(
-            Point3 {
-                x: second_anchor.x - first_anchor.x,
-                y: second_anchor.y - first_anchor.y,
-                z: second_anchor.z - first_anchor.z,
-            },
+        // Two axes: the same line-collinearity solution as a linear
+        // coincident mate; the axial slide stays free.
+        return super::mate_line::line_coincident_delta(
+            first_anchor,
             first_direction,
+            second_anchor,
+            second_direction,
+            flipped,
         );
-        let closest = Point3 {
-            x: first_anchor.x + first_direction.x * along,
-            y: first_anchor.y + first_direction.y * along,
-            z: first_anchor.z + first_direction.z * along,
-        };
-        let translation = Transform3::translation(Point3 {
-            x: closest.x - second_anchor.x,
-            y: closest.y - second_anchor.y,
-            z: closest.z - second_anchor.z,
-        });
-        return Some(translation.matrix_mul(&rotated));
     }
     if kind == MateKind::Distance {
         // A planar face with a parallel linear edge (either order), a planar

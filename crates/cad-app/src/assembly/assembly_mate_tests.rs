@@ -494,7 +494,9 @@ fn concentric_axis_mate_rejects_planar_and_mixed_references() {
     assert!(sub_element_delta(MateKind::Concentric, None, face_ref, face_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Concentric, None, edge_ref, edge_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Concentric, None, axis_ref, face_ref, false).is_none());
-    assert!(sub_element_delta(MateKind::Coincident, None, axis_ref, axis_ref, false).is_none());
+    assert!(sub_element_delta(MateKind::Coincident, None, axis_ref, axis_ref, false).is_some());
+    assert!(sub_element_delta(MateKind::Coincident, None, edge_ref, axis_ref, false).is_some());
+    assert!(sub_element_delta(MateKind::Coincident, None, axis_ref, face_ref, false).is_none());
     assert!(sub_element_delta(MateKind::Parallel, None, axis_ref, face_ref, false).is_none());
 }
 

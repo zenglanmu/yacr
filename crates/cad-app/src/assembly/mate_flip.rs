@@ -93,6 +93,12 @@ pub(crate) fn distance_flip_delta(
 /// side the geometry is on (see `solved_mate_entities`). `None` means the mate
 /// has no flipped solution: an unresolvable reference, a 0°/180° angle whose
 /// mirror is the same direction, or a zero distance with no side.
+///
+/// Steady orientation mates are not in this table: a face/face or edge/edge
+/// `COINCIDENT`, a linear (axis/axis, axis/edge or edge/axis) `COINCIDENT` and
+/// an axis/axis `CONCENTRIC` reverse their second direction as a pure function
+/// of the row's `flipped` flag, so the solver applies the toggled flag directly
+/// and a settled flipped pair is a no-op.
 pub(crate) fn flipped_mate_delta(
     mate: &AssemblyMate,
     first: &cad_db::DbEntity,

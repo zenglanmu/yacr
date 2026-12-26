@@ -514,26 +514,6 @@ fn concentric_refuses_whole_components_and_non_cylindrical_references_by_name() 
         );
         assert!(controller.session.assembly_mates.is_empty());
     }
-
-    // Cylindrical faces are still refused by an axis-less coincident mate.
-    select(
-        &mut controller,
-        &[(100, Some("brep:face:0/0")), (101, Some("brep:face:0/0"))],
-    );
-    let error = execute(
-        &mut controller,
-        CommandId::Mate,
-        CommandPayload::Mate(AssemblyMateSpec {
-            kind: MateKind::Coincident,
-            value: None,
-        }),
-    )
-    .expect_err("axis with coincident");
-    assert!(
-        matches!(error, CadError::InvalidInput(ref message) if message.contains("assembly.mate.concentric_reference")),
-        "{error}"
-    );
-    assert!(controller.session.assembly_mates.is_empty());
 }
 
 #[test]

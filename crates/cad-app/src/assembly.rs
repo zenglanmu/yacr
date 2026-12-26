@@ -23,6 +23,7 @@ mod assembly_mate;
 mod assembly_mate_tests;
 mod mate_distance;
 mod mate_flip;
+mod mate_line;
 mod mate_parallel;
 mod mate_symmetric;
 mod mate_tangent;

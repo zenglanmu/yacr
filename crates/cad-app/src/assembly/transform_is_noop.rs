@@ -189,9 +189,14 @@ pub(crate) fn solved_mate_entities(
                 // flipped row does nothing), so passing `mate.flipped` through
                 // is idempotent there too. The external/internal choice of two
                 // cylinders and of two spheres, the axis reversal of a
-                // concentric mate and the rotated-to-parallel/anti-parallel
+                // concentric mate, the direction reversal of a face/face,
+                // edge/edge or linear (axis/axis, axis/edge, edge/axis)
+                // coincident mate, and the rotated-to-parallel/anti-parallel
                 // target of a parallel axis pair stay pure functions of the
-                // flag. Two spherical centres have no other side; the
+                // flag. A linear coincident mate moves the second anchor onto
+                // the first supporting line and keeps the axial slide, so a
+                // settled pair (flipped or not) writes nothing. Two spherical
+                // centres have no other side; the
                 // unflipped delta uses the current centre line (coincident
                 // centres use +X), so a settled pair writes nothing.
                 let one_shot = matches!(mate.kind, MateKind::Angle | MateKind::Perpendicular)

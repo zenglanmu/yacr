@@ -15,7 +15,14 @@ pub const MATE_CAP: usize = 256;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MateKind {
-    /// Two component insertion points occupy the same location.
+    /// Two component insertion points occupy the same location. For two
+    /// `brep:face:` sub-elements it aligns two planar faces (opposed normals by
+    /// default, same when flipped) or makes two linear references — two
+    /// cylindrical/conical face axes, two linear mesh edges, or an axis and an
+    /// edge in either order — collinear: the second supporting line's
+    /// direction is aligned with the first (reversed when the row is flipped)
+    /// and its anchor moves onto the first line, while sliding along the line
+    /// stays free. Carries no scalar.
     Coincident,
     /// The insertion points (or, for two `brep:face:` sub-elements, the two
     /// planar face anchors along the first face normal) keep a fixed
