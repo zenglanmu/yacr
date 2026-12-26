@@ -80,7 +80,8 @@ pub(crate) fn configset_and_configunset_on_the_active_configuration_rederive_in_
 }
 
 #[test]
-pub(crate) fn configsuppress_on_the_active_configuration_keeps_last_good_and_unsuppress_rederives() {
+pub(crate) fn configsuppress_on_the_active_configuration_keeps_last_good_and_unsuppress_rederives()
+{
     let (mut app, mut session) = configured_app();
     let seq = seq_of(&app, "r");
     execute(
@@ -161,10 +162,7 @@ pub(crate) fn configsuppress_on_the_active_configuration_keeps_last_good_and_uns
         "the retained override applies immediately"
     );
     assert_eq!(outcome.objects, vec![ObjectId(1)]);
-    assert!(
-        outcome.diagnostics.is_empty(),
-        "the binding resolves again"
-    );
+    assert!(outcome.diagnostics.is_empty(), "the binding resolves again");
     let changes = outcome.changes.expect("the write publishes a ChangeSet");
     assert!(changes.scope.tables.contains(&TableKind::Configurations));
     assert!(changes

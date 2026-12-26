@@ -67,7 +67,8 @@ pub(crate) fn the_active_configuration_rederives_immediately_on_configset_and_co
 }
 
 #[test]
-pub(crate) fn the_active_configuration_suppressed_binding_keeps_last_good_and_unsuppress_rederives() {
+pub(crate) fn the_active_configuration_suppressed_binding_keeps_last_good_and_unsuppress_rederives()
+{
     let session = param_session();
     assert_eq!(radius_of(&session), 5.0);
     session

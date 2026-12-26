@@ -172,10 +172,7 @@ fn fillet_handles_a_one_hundred_twenty_degree_extension_corner() {
         (start + std::f64::consts::FRAC_PI_2).abs() < 1e-9,
         "{start}"
     );
-    assert!(
-        (sweep + std::f64::consts::PI / 3.0).abs() < 1e-9,
-        "{sweep}"
-    );
+    assert!((sweep + std::f64::consts::PI / 3.0).abs() < 1e-9, "{sweep}");
 }
 
 #[test]

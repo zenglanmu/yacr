@@ -50,8 +50,8 @@
 //! `sketch_corner.rs`, shared with `SKETCHFILLET`.
 
 #![allow(unused_imports, unused_macros)]
-use super::*;
 use super::sketch_fillet::sketch_corner::{resolve_corner, CornerRefusal};
+use super::*;
 
 const SKETCH_CHAMFER_TOL: f64 = 1e-9;
 
