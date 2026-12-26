@@ -45,6 +45,7 @@ A new command counts only when all of these are true:
 | 9 (2026-12-26) | `MATE TANGENT` (cylindrical face + planar face), `DRAWVIEW ... SCALE <factor>`, `.ymodel` minor 79 (mate `tangent`) | 0 | 1 | `crates/cad-app/tests/assembly_tangent_mate.rs`, `crates/cad-app/tests/drawing_projected_view.rs`, `crates/cad-store-zip/tests/mate_tangent_minor.rs`, `assembly-mates-panel.test.ts`, `view-palette.test.ts`, `docs/validation-mechanical-ui-r98-tangent.md` |
 | 10 (2026-12-26) | `REVISION` / `REVISIONTABLE` (drawing revision rows + static revision table), `MATE TANGENT` cylinder–cylinder, `INSERTCOMPONENT ... [Z] [ROTATE]`, `.ymodel` minor 80 (drawing revisions table) | 2 | 2 | `crates/cad-app/tests/drawing_revisions.rs`, `crates/cad-app/tests/assembly_tangent_cylinder.rs`, `crates/cad-app/tests/assembly_roundtrip/assembly_roundtrip_insert_component.rs`, `crates/cad-store-zip/tests/drawing_revisions_minor.rs`, `drawing-revisions.test.ts`, `mechanical-selection-quick-mates.test.ts`, `docs/validation-mechanical-ui-r99-revisiontable.md` |
 | 11 (2026-12-26) | `CONSTRUCTION` (sketch construction geometry; `.ymodel` minor 81 `render_attributes.construction`), `HOLE ... [CBORE <d> <depth>]` counterbore, `SECTIONVIEW`/`DETAILVIEW` parent-view cut line/arrows/detail circle markers | 1 | 3 | `crates/cad-app/src/tests/construction.rs`, `crates/cad-app/src/tests/drawing/section.rs`, `crates/cad-app/src/tests/drawing/detail.rs`, `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-store-zip/tests/construction_minor.rs`, `crates/cad-representation/src/tests/construction.rs`, `mechanical-construction.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r100-construction.md` |
+| 12 (2026-12-26) | `-PARAMETERS CONFIGDESC` configuration description (`.ymodel` minor 82), `HOLE ... [CSINK <diameter> <angle>]` countersink, `INSERTCOMPONENT ... [SCALE <factor>]`, CommandManager custom tabs (New Tab/Rename/Delete/catalog command add) | 0 | 4 | `crates/cad-app/src/tests/drawing/hole.rs`, `crates/cad-app/tests/assembly_roundtrip/assembly_roundtrip_insert_component.rs`, `crates/cad-store-zip/tests/config_description_minor.rs`, `crates/cad-db/src/snapshot/configurations/tests.rs`, `mechanical-configuration-description.test.ts`, `custom-tabs.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r101-configdesc.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -74,7 +75,10 @@ Tranche 11 (2026-12-26, round 100) adds one new command ID (`CONSTRUCTION`;
 new-ID count 26 → 27 / 100) and three capabilities (construction geometry,
 counterbore hole, parent-view section/detail markers; capability count 33 →
 35 → 38 / 100) plus the weld-symbol section in the Drawing Symbols panel; `.ymodel`
-minor **81**. Round 98 also added the Insert Component
+minor **81**. Tranche 12 (2026-12-26, round 101) adds no new command ID (new-ID count stays
+27 / 100) and four capabilities (configuration description, countersink hole,
+insert-component uniform scale, custom CommandManager tabs; capability count
+38 → 42 / 100); `.ymodel` minor **82**. Round 98 also added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
 Round 97 also added the DisplayManager
