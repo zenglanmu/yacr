@@ -586,7 +586,7 @@ fn mateflip_moves_a_plane_sphere_tangent_to_the_other_side_and_undo_keeps_the_fl
     let (flipped_center, flipped_radius) = sphere_face(&controller, 100);
     let flipped_signed = signed_center_distance(flipped_center, plane_anchor, plane_normal);
     assert!(
-        (flipped_signed - radius).abs() < 1e-9,
+        (flipped_signed + radius).abs() < 1e-9,
         "distance = radius on the opposite side of the plane: {flipped_signed}"
     );
     assert!(

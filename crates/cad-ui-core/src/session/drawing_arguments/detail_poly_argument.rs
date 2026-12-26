@@ -26,9 +26,6 @@ pub(crate) fn parse_detail_poly_argument(
              model values (x1 y1 x2 y2 ...); got {text}"
         ));
     }
-    let vertices: Vec<[f64; 2]> = numbers
-        .chunks_exact(2)
-        .map(|pair| [pair[0], pair[1]])
-        .collect();
+    let vertices: Vec<[f64; 2]> = numbers.as_chunks::<2>().0.to_vec();
     Ok(cad_app::DetailViewInput::Poly { vertices })
 }
