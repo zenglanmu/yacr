@@ -491,6 +491,8 @@ mod hole;
 mod hole_fake_modeler;
 // `HOLE POINT`: the hole centre comes from one selected sketch point.
 mod hole_point;
+// `HOLE POINT` point-z top plane: a strictly inside point z becomes the hole top.
+mod hole_point_z;
 // `HOLE FACE`: the hole centre and cut direction come from one selected planar face.
 mod hole_face;
 // `HOLE FACE` with CBORE/CSINK: the optional feature pair on a face-normal hole.

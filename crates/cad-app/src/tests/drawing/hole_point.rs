@@ -2,9 +2,13 @@
 //!
 //! The same fake modeler as `hole.rs` records the cut requests, so these
 //! contracts pin that the point form resolves the centre from the selected
-//! `SemanticGeometry::Point` (its `z` and the payload `x`/`y` placeholders are
-//! ignored) and then reuses the explicit-centre cut path, one transaction and
-//! one undo step. The real kernel is not linked here.
+//! `SemanticGeometry::Point`'s `(x, y)` and ignores the payload `x`/`y`
+//! placeholders. The point `z` here is on/outside the body's z span (`99.0`
+//! or `0.0`), so the hole top stays the body top `max.z` (pre-existing
+//! behaviour); a point `z` strictly inside the body span uses its own plane
+//! and is covered by `hole_point_z`. The form then reuses the explicit-centre
+//! cut path, one transaction and one undo step. The real kernel is not linked
+//! here.
 
 use super::*;
 use cad_domain::{BrepCurve, Point3, SemanticGeometry};
@@ -104,7 +108,8 @@ fn hole_point_records_the_same_cut_as_the_explicit_centre_form_and_undoes_in_one
     let explicit_calls = calls_old.lock().unwrap().clone();
 
     // The point form, with the point selected first and NaN placeholders:
-    // neither the placeholder XY nor the point's z may leak into the cut.
+    // neither the placeholder XY nor the point's out-of-body z may leak into
+    // the cut.
     let (mut app, mut session, calls) = point_fixture();
     select(&mut session, vec![ref_of(POINT_ID), ref_of(BODY)]);
     let before_revision = revision(&app);
@@ -148,7 +153,7 @@ fn hole_point_records_the_same_cut_as_the_explicit_centre_form_and_undoes_in_one
     assert!((center.y - 0.25).abs() < 1e-9, "y comes from the point");
     assert!(
         (center.z - 1.0).abs() < 1e-9,
-        "z stays the body top bound, not the point's z"
+        "z stays the body top bound for a point z above the body"
     );
     assert!((radius - 0.2).abs() < 1e-9);
     assert!((distance - 0.5).abs() < 1e-9);

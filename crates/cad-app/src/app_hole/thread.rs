@@ -3,9 +3,10 @@
 //! The machining cut is unchanged. `THREAD <nominal>` appends one
 //! **construction `CIRCLE`** in model space on the hole's top plane: the centre
 //! is the hole centre at the hole's top `z` (the top display bound for the
-//! explicit/`POINT` forms, the selected face centroid for the `FACE` form), the
-//! radius is `nominal / 2` and the normal is world `+Z` (the circle lies in the
-//! world XY plane). It is display/sketch metadata only: the existing feature
+//! explicit form, for `POINT` the point's `z` when strictly inside the body and
+//! the body top otherwise, and the selected face centroid for the `FACE` form),
+//! the radius is `nominal / 2` and the normal is world `+Z` (the circle lies
+//! in the world XY plane). It is display/sketch metadata only: the existing feature
 //! profile builders skip `render_attributes.construction` rows, so the circle
 //! never contributes to a sketch profile, extrude, sweep or loft. The `.ymodel`
 //! format already carries `render_attributes.construction` (minor 81), so no
