@@ -506,6 +506,8 @@ mod hole_face_loops;
 mod hole_face_selfintersect;
 // `HOLE FACE` exact Line/Circle/Arc area and centroid (Green's theorem).
 mod hole_face_exact;
+// `HOLE FACE` exact point-to-curve hole-circle fit distance (Line/Circle/Arc).
+mod hole_face_fit;
 // `HOLE ... THREAD <nominal>`: cosmetic thread decoration as a construction circle.
 mod hole_thread;
 // `HOLE ... THREAD M3|...|M20`: standard metric coarse thread table and tap-drill check.

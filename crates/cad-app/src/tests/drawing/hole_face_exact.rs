@@ -5,8 +5,9 @@
 //! and show where they differ from the 64-chord sampled polygon; the
 //! end-to-end contracts pin the cutter `Transform` translation (the hole
 //! centre) for a circular inner loop, a pure semicircle, a full circle and a
-//! line+arc slot. Topology (simplicity/containment) and the hole-circle fit
-//! still use the sampled polygon.
+//! line+arc slot. Topology (simplicity/containment) still uses the sampled
+//! polygon; the hole-circle fit now measures the exact curve distance
+//! (`hole_face_fit.rs`), so the fit-only cases live there.
 
 use super::*;
 use cad_domain::{BrepCurve, BrepLoop, BrepPlacement, Point3};

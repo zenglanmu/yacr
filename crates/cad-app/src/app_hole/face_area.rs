@@ -90,7 +90,7 @@ fn determinant(matrix: &[[f64; 3]; 3]) -> f64 {
 /// the 2D angle. `None` when the mapped normal is not perpendicular to the
 /// face plane (the curve does not lie in this face) or the placement is
 /// singular, in which case the caller falls back to the sampled polygon.
-fn curve_direction_sign(
+pub(super) fn curve_direction_sign(
     normal: Point3,
     placement: BrepPlacement,
     face_normal: Point3,

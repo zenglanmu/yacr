@@ -6,7 +6,9 @@
 //! chords, a proper `Arc` in `ceil(64 * sweep / 2π)` chords, and `Unsupported`
 //! curves are refused unless they are the only content of the face), projected
 //! into an orthonormal frame of the face plane and treated as a polygon for
-//! topology and fit.
+//! topology and point containment. The hole-circle fit's distance check
+//! measures `Line`/`Circle`/`Arc` loops against the true curves
+//! (`face_distance`).
 //!
 //! The **area and area centroid** of each loop are integrated exactly in
 //! closed form by Green's theorem for every supported curve (`Line`, `Circle`,
@@ -62,13 +64,19 @@
 //! area is orientation-independent (`|A|`), so reversed loop directions (as
 //! produced by a neighbouring face) do not change the result.
 //!
-//! **The sampled polygon stays the authority for topology and fit**: the
-//! simplicity test, the outer/inner classification and containment, and the
-//! hole-circle fit (`ensure_radius_fits`) all run on the sampled polygon.
-//! Chord sampling of `Circle`/`Arc` is conservative for the fit (the inscribed
-//! chords never reach farther than the true curve). The exact area/centroid
-//! can differ from the sampled polygon's value, which is the intended change
-//! for the `HOLE FACE` centre.
+//! **The sampled polygon stays the authority for topology and point
+//! containment**: the simplicity test, the outer/inner classification and
+//! containment, and whether the hole centre belongs to the material all run on
+//! the sampled polygon. The hole-circle fit's distance check instead uses the
+//! exact point-to-curve distance for loops made of `Line`/`Circle`/`Arc` edges
+//! (`face_distance`); the chord-sampled polygon only approximates that
+//! distance (it understates the clearance to a circle from its centre and
+//! overstates the clearance from outside an inner circle). A loop with an
+//! `Unsupported` edge, or a curve whose
+//! projection is not a circle in the face plane, falls back to its sampled
+//! polygon edge distance, matching the area/centroid fallback. The exact
+//! area/centroid can differ from the sampled polygon's value, which is the
+//! intended change for the `HOLE FACE` centre.
 //!
 //! The area arithmetic itself is `hole.face_bounds`: a non-finite or zero area,
 //! an inner area within `1e-9` of the outer area, or material area
@@ -79,14 +87,19 @@
 //! After the centroid is computed, [`FaceRegion::ensure_radius_fits`] requires
 //! the whole hole circle to lie in the face region: the centroid must be
 //! inside the outer loop and outside every inner loop, and its distance to
-//! every loop edge must be at least `radius - DISTANCE_EPSILON`. Failure is
-//! always `hole.face_bounds`, before any kernel work or transaction.
+//! every loop boundary must be at least `radius - DISTANCE_EPSILON` away (the
+//! exact curve distance for `Line`/`Circle`/`Arc` loops, the sampled polygon
+//! edge distance for a fallback loop). Failure is always `hole.face_bounds`,
+//! before any kernel work or transaction.
 
 use super::*;
 use cad_domain::BrepLoop;
 
 #[path = "face_area.rs"]
 pub(crate) mod face_area;
+
+#[path = "face_distance.rs"]
+pub(crate) mod face_distance;
 
 /// Full circles are sampled into this many chords; arcs use a proportional
 /// number of segments (at least one).
@@ -101,11 +114,16 @@ const TOPOLOGY_EPSILON: f64 = 1e-9;
 const DISTANCE_EPSILON: f64 = 1e-9;
 
 /// One planar face region in its own 2D plane frame: the area centroid, the
-/// sampled boundary loops and which loop is the outer boundary.
+/// sampled boundary loops, which loop is the outer boundary and the clearance
+/// from the centroid to every loop boundary for the radius fit.
 pub(super) struct FaceRegion {
     center: [f64; 2],
     loops: Vec<Vec<[f64; 2]>>,
     outer: usize,
+    /// The distance from `center` to each loop boundary: the exact curve
+    /// distance when the loop is exactly measurable, otherwise its sampled
+    /// polygon edge distance (`face_distance::loop_clearance`).
+    clearances: Vec<f64>,
 }
 
 fn add(a: Point3, b: Point3) -> Point3 {
@@ -752,20 +770,37 @@ impl FaceRegion {
                 "the selected face boundary has no finite area centroid",
             ));
         }
+        let frame = face_distance::FaceFrame {
+            placement,
+            origin,
+            u,
+            v,
+            normal: outward,
+        };
+        let clearances: Vec<f64> = sampled_loops
+            .iter()
+            .enumerate()
+            .map(|(index, loop_)| {
+                face_distance::loop_clearance(*loop_, frame, center, &loops[index])
+            })
+            .collect();
         Ok((
             world,
             FaceRegion {
                 center,
                 loops,
                 outer,
+                clearances,
             },
         ))
     }
 
     /// Require the hole circle (`radius` in world units) to lie inside the face
     /// region: the centroid is inside the outer loop and outside every inner
-    /// loop, and its distance to every loop edge is at least
-    /// `radius - DISTANCE_EPSILON`.
+    /// loop (the sampled polygon decides membership), and its distance to every
+    /// loop boundary is at least `radius - DISTANCE_EPSILON`. The distance is
+    /// the exact point-to-curve distance for a loop of `Line`/`Circle`/`Arc`
+    /// edges and the sampled polygon edge distance for a fallback loop.
     pub(super) fn ensure_radius_fits(&self, radius: f64) -> CadResult<()> {
         if !(radius.is_finite() && radius > 0.0) {
             return Err(invalid(
@@ -788,14 +823,9 @@ impl FaceRegion {
             }
         }
         let clearance = radius - DISTANCE_EPSILON;
-        for ring in &self.loops {
-            let count = ring.len();
-            for index in 0..count {
-                let distance =
-                    point_to_segment(self.center, ring[index], ring[(index + 1) % count]);
-                if !distance.is_finite() || distance < clearance {
-                    return Err(refusal());
-                }
+        for distance in &self.clearances {
+            if !distance.is_finite() || *distance < clearance {
+                return Err(refusal());
             }
         }
         Ok(())
