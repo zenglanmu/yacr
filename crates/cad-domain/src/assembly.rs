@@ -29,9 +29,13 @@ pub enum MateKind {
     /// two axes (segment endpoints do not bound it) and are also translated
     /// only; a planar face and a spherical face's centre keep the signed
     /// centre-to-plane distance at the value (translated only, no rotation);
-    /// two lines that share a line have no unique separation direction.
+    /// two spherical face centres translate the second centre along the
+    /// current centre line until the centre distance is the value (translated
+    /// only, no rotation; coincident centres separate along `+X`); two lines
+    /// that share a line have no unique separation direction.
     /// A flipped row (set by `MATEFLIP`) moves to the opposite side at the
-    /// same separation; a zero separation has no side.
+    /// same separation; a zero separation has no side, and two spherical
+    /// centres have no other side (the flip is refused).
     Distance,
     /// The second component's local X axis matches the first's; for two
     /// `brep:face:` sub-elements it aligns two planar face normals or two mesh
@@ -176,8 +180,9 @@ pub struct MateRow {
     /// face/edge mate (a cylindrical or conical face is accepted by concentric,
     /// parallel, perpendicular, angle, distance and tangent mates; a linear
     /// mesh edge by coincident, parallel, perpendicular, angle and distance
-    /// mates; a spherical face by concentric, tangent and, against a planar
-    /// face, distance). Absent/empty = component-origin
+    /// mates; a spherical face by concentric, tangent, distance against a
+    /// planar face or against another spherical face). Absent/empty =
+    /// component-origin
     /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
     /// (two faces plus the symmetry plane, whose owner is the third component).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -186,7 +191,8 @@ pub struct MateRow {
     /// `parallel`, axis `concentric`, plane/cylinder, plane/sphere,
     /// cylinder/cylinder or sphere/sphere `tangent`, origin, face/edge or
     /// axis-pair `angle`/`perpendicular`, origin, face/face, axis/axis or
-    /// edge/edge `distance` or planar-face/sphere-centre `distance`) is
+    /// edge/edge `distance` or planar-face/sphere-centre `distance`; two
+    /// spherical centres have no other side) is
     /// aligned in its reversed orientation. For an
     /// angle/perpendicular/distance row the flag records the one-shot
     /// `MATEFLIP` side move and the steady-state solver keeps the stored side.

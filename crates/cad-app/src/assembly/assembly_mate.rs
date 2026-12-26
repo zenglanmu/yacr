@@ -510,9 +510,10 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             }
             // A spherical face contributes its centre (the placement-mapped
             // sphere centre) and its placement-scaled radius. It has no
-            // direction, so only `Concentric` and `Tangent` accept it (against
-            // a plane, or against another sphere centre); the other
-            // planar/edge/axis mates never accept this shape.
+            // direction, so `Concentric`, `Tangent` and `Distance` accept it
+            // (against a plane, a cylinder/cone axis for tangent, or another
+            // sphere centre); the planar/edge/axis mates never accept this
+            // shape.
             BrepSurface::Sphere { center, radius, .. } => Some(MateRef::Center {
                 anchor: placement.apply(*center),
                 radius: (*radius).abs() * placement.scale.abs(),
@@ -641,11 +642,11 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
         z: reference.z * cos + perpendicular.z * sin,
     })
 }
-/// The placement delta for one face/edge mate, one face/face, axis/axis,
-/// edge/edge or planar-face/sphere-centre distance mate or one axis mate
-/// (`concentric` aligns lines; `parallel`/`perpendicular`/`angle` rotate the
-/// second direction, mirrored when flipped; `distance` only translates along
-/// the separation direction, on the current side, mirrored when flipped).
+/// The placement delta for one face/edge/axis mate or one face/face,
+/// axis/axis, edge/edge, planar-face/sphere-centre or sphere-centre/sphere-
+/// centre distance mate (`concentric` aligns lines; `parallel`/`perpendicular`/
+/// `angle` rotate the second direction, mirrored when flipped; `distance`
+/// only translates along the separation direction, on the current side).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -835,42 +836,13 @@ pub(crate) fn sub_element_delta(
         return Some(translation.matrix_mul(&rotated));
     }
     if kind == MateKind::Distance {
-        let pair = match (first, second) {
-            (
-                MateRef::Face {
-                    anchor: pa,
-                    normal: pn,
-                },
-                MateRef::Center { anchor: ca, .. },
-            ) => Some((pa, pn, ca, 1.0)),
-            (
-                MateRef::Center { anchor: ca, .. },
-                MateRef::Face {
-                    anchor: pa,
-                    normal: pn,
-                },
-            ) => Some((pa, pn, ca, -1.0)),
-            _ => None,
-        };
-        if let Some((pa, pn, ca, dir)) = pair {
-            let n = normalized(pn)?;
-            let v = value.filter(|v| v.is_finite() && *v >= 0.0)?;
-            let s = dot(
-                Point3 {
-                    x: ca.x - pa.x,
-                    y: ca.y - pa.y,
-                    z: ca.z - pa.z,
-                },
-                n,
-            );
-            let side = if s < -1e-12 { -1.0 } else { 1.0 };
-            let target = if flipped { -side * v } else { side * v };
-            let k = dir * (target - s);
-            return Some(Transform3::translation(Point3 {
-                x: n.x * k,
-                y: n.y * k,
-                z: n.z * k,
-            }));
+        // Planar-face/sphere-centre (both orders) and sphere-centre/sphere-
+        // centre pairs are solved here; other pairs fall through to the
+        // face/edge formulas below.
+        if let Some(delta) =
+            super::mate_distance::face_or_center_distance_delta(first, second, value, flipped)
+        {
+            return Some(delta);
         }
     }
     let is_face = matches!(first, MateRef::Face { .. });

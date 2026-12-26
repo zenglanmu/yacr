@@ -21,6 +21,7 @@ use crate::SessionState;
 mod assembly_mate;
 #[cfg(test)]
 mod assembly_mate_tests;
+mod mate_distance;
 mod mate_flip;
 mod mate_parallel;
 mod mate_symmetric;

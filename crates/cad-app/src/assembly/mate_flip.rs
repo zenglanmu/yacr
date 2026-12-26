@@ -78,8 +78,9 @@ pub(crate) fn distance_flip_delta(
 
 /// The one-shot placement delta for the angle, perpendicular or distance mate
 /// `MATEFLIP` toggles (a whole-component distance or a distance between two
-/// planar B-rep faces, two cylindrical/conical axes, two linear mesh edges or
-/// a planar face and a spherical face centre).
+/// planar B-rep faces, two cylindrical/conical axes, two linear mesh edges, a
+/// planar face and a spherical face centre, or two spherical face centres —
+/// the last has no other side and returns `None`).
 ///
 /// The "other side" of an angle/perpendicular mate is a mirror of the current
 /// direction, and the other side of a distance mate is a mirror of the current
@@ -115,7 +116,9 @@ pub(crate) fn flipped_mate_delta(
             // current side; a zero separation has no other side (`None`), and
             // a solved pair rejects the flipped placement as a no-op below.
             // The flipped delta reverses the side of the plane normal or line
-            // direction while keeping the same separation.
+            // direction while keeping the same separation. Two spherical
+            // centres are a point-point separation along the centre line and
+            // have no other side, so the flipped solve returns `None` above.
             let value = mate.value.filter(|v| v.is_finite() && *v > 0.0)?;
             let first_ref = resolve_mate_ref(first, mate.sub_elements[0].as_deref()?)?;
             let second_ref = resolve_mate_ref(second, mate.sub_elements[1].as_deref()?)?;

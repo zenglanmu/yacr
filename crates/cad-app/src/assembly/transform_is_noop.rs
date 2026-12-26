@@ -166,8 +166,9 @@ pub(crate) fn solved_mate_entities(
                     continue;
                 };
                 // The plane/cylinder and plane/sphere tangent pairs, the
-                // face/face, axis/axis, edge/edge and face/sphere-centre
-                // distance mates and every angle/perpendicular mate
+                // face/face, axis/axis, edge/edge, face/sphere-centre and
+                // sphere-centre/sphere-centre distance mates and every
+                // angle/perpendicular mate
                 // (face/edge, whole component or two
                 // cylindrical/conical axes) are one-shot: their flipped
                 // spelling means "the other side of the plane (or of the first
@@ -187,7 +188,9 @@ pub(crate) fn solved_mate_entities(
                 // cylinders and of two spheres, the axis reversal of a
                 // concentric mate and the rotated-to-parallel/anti-parallel
                 // target of a parallel axis pair stay pure functions of the
-                // flag.
+                // flag. Two spherical centres have no other side; the
+                // unflipped delta uses the current centre line (coincident
+                // centres use +X), so a settled pair writes nothing.
                 let one_shot = matches!(mate.kind, MateKind::Angle | MateKind::Perpendicular)
                     || mate.kind == MateKind::Distance
                     || (mate.kind == MateKind::Tangent
