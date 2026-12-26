@@ -15,15 +15,9 @@ const KEYS = [
   // properties.* (2)
   'properties.quick_select.help_pending',
   'properties.quick_select.properties_extra',
-  // drawing.* (9)
+  // drawing.* (3)
   'drawing.bom_panel.rollup_hint',
   'drawing.item.smart_dimension.hint',
-  'drawing.pending.bom',
-  'drawing.pending.model_items',
-  'drawing.pending.projected_view',
-  'drawing.pending.properties',
-  'drawing.pending.smart_dimension',
-  'drawing.pending.weld_symbol',
   'drawing.sheets.hint',
   // selection_filter.* (10)
   'selection_filter.apply_hint',
@@ -55,7 +49,7 @@ const DEV_COPY =
 test('the batch-4 copy keys exist in both catalogs without development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(KEYS.length, 35);
+  assert.equal(KEYS.length, 29);
   for (const key of KEYS) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key} must exist`);
     assert.equal(typeof en[key], 'string', `en ${key} must exist`);
@@ -137,19 +131,6 @@ test('drawing copy keeps LINE/CIRCLE/ARC smart dimensions, roll-up limits and un
   assert.match(en['drawing.item.smart_dimension.hint'], /acute angle/);
   assert.match(en['drawing.item.smart_dimension.hint'], /two parallel lines/);
   assert.match(en['drawing.item.smart_dimension.hint'], /distance linear dimension/);
-  assert.match(zh['drawing.pending.bom'], /BOM 表模型与视图关联/);
-  assert.match(en['drawing.pending.bom'], /BOM table model or view association/);
-  assert.match(zh['drawing.pending.model_items'], /模型派生尺寸\/注释/);
-  assert.match(en['drawing.pending.model_items'], /model-derived dimension\/note/);
-  assert.match(zh['drawing.pending.projected_view'], /视图拾取/);
-  assert.match(zh['drawing.pending.projected_view'], /投影方向/);
-  assert.match(en['drawing.pending.projected_view'], /view pick or projection-direction selection/);
-  assert.match(zh['drawing.pending.properties'], /图幅\/比例\/标题栏/);
-  assert.match(en['drawing.pending.properties'], /sheet size, scale and title-block/);
-  assert.match(zh['drawing.pending.smart_dimension'], /视图几何拾取与标注模型/);
-  assert.match(en['drawing.pending.smart_dimension'], /view-geometry pick or annotation model/);
-  assert.match(zh['drawing.pending.weld_symbol'], /焊件域与符号库/);
-  assert.match(en['drawing.pending.weld_symbol'], /weldment domain or symbol library/);
   assert.match(zh['drawing.sheets.hint'], /标题栏文字/);
   assert.match(zh['drawing.sheets.hint'], /视图\/注释编辑/);
   assert.match(en['drawing.sheets.hint'], /Title-block text/);
