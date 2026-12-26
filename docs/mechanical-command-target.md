@@ -76,6 +76,7 @@ A new command counts only when all of these are true:
 | 40 (2026-12-27) | `HOLE FACE` exact single-ring self-intersection (Line/Circle/Arc edges, adjacent-edge shared-endpoint rule) and exact inner-loop nesting (sampled fallback for Unsupported) | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_face_topology.rs`, `crates/cad-app/src/app_hole/face_intersect.rs`, `docs/validation-mechanical-ui-r129-holefacetopology.md` |
 | 41 (2026-12-27) | `MATE TANGENT` plane–cone (axis half angle + apex; MATEFLIP flips to the mirror tangent family; DXF-independent) | 0 | 0 | `crates/cad-app/tests/assembly_tangent_cone.rs`, `crates/cad-app/src/assembly/mate_tangent_cone.rs`, `docs/validation-mechanical-ui-r130-tangentcone.md` |
 | 42 (2026-12-27) | `MATE TANGENT` cone–sphere (signed distance to the cone lateral surface; external/inscribed families with MATEFLIP; nappe constraint) | 0 | 0 | `crates/cad-app/tests/assembly_tangent_cone_sphere.rs`, `crates/cad-app/src/assembly/mate_tangent_cone.rs`, `docs/validation-mechanical-ui-r131-tangentcones.md` |
+| 43 (2026-12-27) | `LOFT CLOSED` front-end selection gate needs three selected sections (`SELECTION_REQUIREMENTS_BY_TEXT`, full-line lookup; bare `LOFT` stays two) | 0 | 0 | `apps/desktop-ui/test/loft-closed-gating.test.ts`, `apps/desktop-ui/src/commands/gating-selection.ts`, `docs/validation-mechanical-ui-r132-loftclosedgating.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -221,7 +222,9 @@ minor stays **97**. Tranche 41 (2026-12-27, round 130) adds no new command ID
 (new-ID count stays 33 / 100) and one capability (plane–cone tangent mate;
 capability count 144 → 145); `.ymodel` minor stays **97**. Tranche 42 (2026-12-27, round 131) adds no new command ID (new-ID
 count stays 33 / 100) and one capability (cone–sphere tangent mate; capability
-count 145 → 146); `.ymodel` minor stays **97**. Round 98 also
+count 145 → 146); `.ymodel` minor stays **97**. Tranche 43 (2026-12-27, round 132) adds no new command ID
+(new-ID count stays 33 / 100) and one capability (LOFT CLOSED three-section
+selection gate; capability count 146 → 147); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
