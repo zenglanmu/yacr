@@ -355,16 +355,16 @@ test('DesignTable renders the host matrix and writes only through the one comman
   // The override form: two selects, one expression input, set/unset/suppress/
   // unsuppress buttons; no document disables the fieldset and nothing is sent;
   // local invalid and host refusals are shown (the latter verbatim) in a live
-  // alert. The second `<input` is the inline cell edit input and the third is
-  // the export path input.
+  // alert. The second `<input` is the inline cell edit input, the third is the
+  // export path input and the fourth is the import path input.
   assert.equal(component.includes('<fieldset className="design-table__form" disabled={formDisabled}>'), true);
   assert.ok(component.includes('const formDisabled = disabled || busy || configName === \'\' || paramName === \'\';'));
   assert.ok(component.includes('if (disabled) return false;'));
   assert.equal((component.match(/<select/g) ?? []).length, 2);
   assert.equal(
     (component.match(/<input/g) ?? []).length,
-    3,
-    'the form input, the inline edit input and the export path input',
+    4,
+    'the form input, the inline edit input, and the export and import path inputs',
   );
   assert.ok(component.includes("t('configurations.design_table.expr')"));
   assert.ok(component.includes("placeholder={t('configurations.design_table.expr_placeholder')}"));
@@ -393,7 +393,7 @@ test('DesignTable renders the host matrix and writes only through the one comman
   const unsuppressAt = component.indexOf('void unsuppressOverride()');
   assert.ok(setAt !== -1 && clearAt !== -1 && suppressAt !== -1 && unsuppressAt !== -1);
   assert.ok(setAt < clearAt && clearAt < suppressAt && suppressAt < unsuppressAt);
-  assert.equal((component.match(/className="assembly-mates__apply-button"/g) ?? []).length, 5);
+  assert.equal((component.match(/className="assembly-mates__apply-button"/g) ?? []).length, 6);
   assert.ok(component.includes('await run(configSuppressCommand(configName, paramName));'));
   assert.ok(component.includes('await run(configUnsuppressCommand(configName, paramName));'));
 
@@ -411,8 +411,8 @@ test('DesignTable renders the host matrix and writes only through the one comman
   assert.ok(component.includes('config: config.name,'));
   assert.equal(
     component.match(/disabled=\{disabled \|\| busy\}/g)?.length,
-    8,
-    'the edit trigger, edit input, apply, cancel, both cell actions and the export input/button disable while busy',
+    10,
+    'the edit trigger, edit input, apply, cancel, both cell actions and the export/import inputs and buttons disable while busy',
   );
   assert.equal(component.match(/setSelectedConfig\(/g)?.length, 1, 'config selection only changes in the select');
   assert.equal(component.match(/setSelectedParam\(/g)?.length, 1, 'row selection only changes in the select');
@@ -498,8 +498,8 @@ test('DesignTable edits one non-suppressed cell inline through the same CONFIGSE
   // suppressed cell keeps only its unsuppress action (no edit trigger).
   assert.equal(
     component.match(/disabled=\{disabled \|\| busy\}/g)?.length,
-    8,
-    'edit trigger, edit input, apply, cancel, both cell actions and the export input/button disable while busy',
+    10,
+    'edit trigger, edit input, apply, cancel, both cell actions and the export/import inputs and buttons disable while busy',
   );
   assert.ok(component.includes("cell !== null && cell.status === 'suppressed'"));
   assert.ok(component.includes("t('configurations.design_table.unsuppress')"));
@@ -683,6 +683,7 @@ test('the Design Table stylesheet is mechanical-scoped and bounded', async () =>
     '.design-table__field select',
     '.design-table__field input',
     '.design-table__export',
+    '.design-table__import',
   ]) {
     assert.ok(clean.includes(className), `stylesheet styles ${className}`);
   }
@@ -704,8 +705,8 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
   const expected = {
     'configurations.design_table.heading': ['设计表', 'Design Table'],
     'configurations.design_table.hint': [
-      '行为参数，列为命名配置；单元格是该配置下的有效值。未抑制的单元格可点击“编辑”就地修改并写回该配置的覆盖；已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。面板底部的导出行可把设计表导出为 CSV 文件（路径为不含空格的单个文件名）。',
-      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. A non-suppressed cell can be edited inline with the Edit button, which writes an override for that configuration; overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS). The export row at the bottom exports the design table to a CSV file (the path is a single file name without spaces).',
+      '行为参数，列为命名配置；单元格是该配置下的有效值。未抑制的单元格可点击“编辑”就地修改并写回该配置的覆盖；已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。面板底部的导出行可把设计表导出为 CSV 文件（路径为不含空格的单个文件名）。导入行可把 CSV 文件导入为设计表（路径为不含空格的单个文件名）。',
+      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. A non-suppressed cell can be edited inline with the Edit button, which writes an override for that configuration; overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS). The export row at the bottom exports the design table to a CSV file (the path is a single file name without spaces). The import row imports a CSV file as the design table (the path is a single file name without spaces).',
     ],
     'configurations.design_table.empty': [
       '还没有配置；先创建配置后再编辑覆盖。',
@@ -759,8 +760,15 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
       '导出路径无效：请输入不含空格的文件名。',
       'The export path is invalid: enter a file name without spaces.',
     ],
+    'configurations.design_table.import_label': ['导入文件', 'Import file'],
+    'configurations.design_table.import_placeholder': ['文件名.csv', 'file.csv'],
+    'configurations.design_table.import_button': ['导入设计表（CSV）', 'Import design table (CSV)'],
+    'configurations.design_table.import_invalid': [
+      '导入路径无效：请输入不含空格的文件名。',
+      'The import path is invalid: enter a file name without spaces.',
+    ],
   };
-  assert.equal(Object.keys(expected).length, 27, '27 Design Table keys');
+  assert.equal(Object.keys(expected).length, 31, '31 Design Table keys');
   for (const [key, [zhCopy, enCopy]] of Object.entries(expected)) {
     assert.equal(zh[key], zhCopy, `zh-CN ${key}`);
     assert.equal(en[key], enCopy, `en ${key}`);

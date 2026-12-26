@@ -29,6 +29,11 @@
 // the pure helper), the host owns the write and every semantic refusal, and a
 // successful export keeps the typed path so the same destination can be used
 // again.
+//
+// The import row follows the export row with the same shape and builds one
+// `DESIGNTABLEIMPORT <path>` line: the path is validated by its pure helper,
+// the host owns the read and every semantic refusal, and a successful import
+// keeps the typed path.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -46,6 +51,7 @@ import {
   designTableCellEditable,
   designTableCellStatusKey,
   designTableExportCommand,
+  designTableImportCommand,
   formatDesignTableCell,
 } from './design-table.ts';
 import './mechanical-design-table.css';
@@ -87,6 +93,7 @@ export function DesignTable(props: DesignTableProps) {
   const [editing, setEditing] = useState<{ config: string; param: string } | null>(null);
   const [editText, setEditText] = useState('');
   const [exportPath, setExportPath] = useState('');
+  const [importPath, setImportPath] = useState('');
 
   const activeName = configurations.find(config => config.active)?.name ?? active;
   const defaultConfig = configurations.find(config => config.name === activeName)?.name
@@ -158,6 +165,11 @@ export function DesignTable(props: DesignTableProps) {
   const exportTable = async (): Promise<void> => {
     const command = designTableExportCommand(exportPath);
     await run(command, 'configurations.design_table.export_invalid');
+  };
+
+  const importTable = async (): Promise<void> => {
+    const command = designTableImportCommand(importPath);
+    await run(command, 'configurations.design_table.import_invalid');
   };
 
   return (
@@ -421,6 +433,29 @@ export function DesignTable(props: DesignTableProps) {
           onClick={() => void exportTable()}
         >
           {t('configurations.design_table.export_button')}
+        </button>
+      </div>
+      <div className="design-table__import">
+        <label className="assembly-mates__field design-table__field">
+          <span>{t('configurations.design_table.import_label')}</span>
+          <input
+            type="text"
+            className="design-table__import-input"
+            aria-label={t('configurations.design_table.import_label')}
+            placeholder={t('configurations.design_table.import_placeholder')}
+            spellCheck={false}
+            value={importPath}
+            disabled={disabled || busy}
+            onChange={event => setImportPath(event.currentTarget.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={disabled || busy}
+          onClick={() => void importTable()}
+        >
+          {t('configurations.design_table.import_button')}
         </button>
       </div>
       {error === '' ? null : (

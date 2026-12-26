@@ -220,7 +220,8 @@
   outline-offset: -1px;
 }
 
-:root[data-domain="mechanical"] .design-table__export {
+:root[data-domain="mechanical"] .design-table__export,
+:root[data-domain="mechanical"] .design-table__import {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;

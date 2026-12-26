@@ -82,3 +82,19 @@ export function designTableExportCommand(path: string): string | null {
   if (/[\s\u0000-\u001f\u007f-\u009f]/.test(destination)) return null;
   return `DESIGNTABLEEXPORT ${destination}`;
 }
+
+/**
+ * `DESIGNTABLEIMPORT <path.csv>`: import a design table from a CSV file.
+ *
+ * The same single-token rule as the export path: an empty path, a path with
+ * internal whitespace or any control character is refused locally and becomes
+ * `null`. The trimmed tail keeps its typed spelling and case (no `.csv` suffix
+ * is enforced here); every semantic refusal (unreadable file, malformed CSV,
+ * no document) stays the host's.
+ */
+export function designTableImportCommand(path: string): string | null {
+  const source = path.trim();
+  if (source === '') return null;
+  if (/[\s\u0000-\u001f\u007f-\u009f]/.test(source)) return null;
+  return `DESIGNTABLEIMPORT ${source}`;
+}
