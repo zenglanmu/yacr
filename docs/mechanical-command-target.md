@@ -60,6 +60,7 @@ A new command counts only when all of these are true:
 | 24 (2026-12-26) | `GEOMCONSTRAINT PIERCE` point-on-line/circle/arc constraint (`.ymodel` minor 89), `DRAWSMARTDIM` ELLIPSE major-axis diameter callout, FeatureManager tree options with persisted scroll-selected preference, weldment profile row rename shortcut | 0 | 4 | `crates/cad-constraint/src/tests.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_pierce.rs`, `crates/cad-store-zip/tests/pierce_constraint_minor.rs`, `crates/cad-app/src/tests/drawing/smart_dim_ellipse.rs`, `tree-options.test.ts`, `mechanical-weldment-panel.test.ts`, `ui-copy-clean-batch4.test.ts`, `docs/validation-mechanical-ui-r113-pierceconstraint.md` |
 | 25 (2026-12-26) | `SKETCHFILLET`/`SKETCHCHAMFER` generalized to non-shared corners (extension/trim; crossing/parallel refusals), Sketch tab PIERCE row no longer pending, active-configuration table edits re-derive bound geometry in one revision, ConfigurationManager parent selects (create + per row via CONFIGPARENT) | 0 | 4 | `crates/cad-app/src/tests/drawing/fillet_general.rs`, `crates/cad-app/src/tests/drawing/param/param_config_rederive.rs`, `crates/cad-ui-core/src/session/tests/tests_param/param_config_rederive.rs`, `crates/cad-db/src/drawing/param/apply_config_table.rs`, `config-parent-ui.test.ts`, `mechanical-copy-clean.test.ts`, `mechanical-help-center.test.ts`, `docs/validation-mechanical-ui-r114-filletgeneral.md` |
 | 26 (2026-12-26) | `SHEETFORMAT A4\|A3\|A2\|A1\|A0` (migrate the active sheet: border + title-block lines, title text anchors preserved, one undo), `MATEFLIP` for angle/perpendicular/distance mates, `DRAWSMARTDIM` parallel-line distance dimension, DisplayManager Decals page (explicit unavailable state) | 1 | 0 | `crates/cad-app/src/tests/drawing/sheet_format.rs`, `crates/cad-app/tests/assembly_mate_flip_more.rs`, `crates/cad-app/src/tests/drawing/smart_dim_parallel.rs`, `crates/cad-ui-core` sheetformat parser tests, `display-manager-decals.test.ts`, `agent-plugin.test.ts`, `docs/validation-mechanical-ui-r115-sheetformatcmd.md` |
+| 27 (2026-12-26) | TANGENT constraint persists its side (row `value` ±1; `.ymodel` minor 90), `HOLE FACE` area centroid + hole-fits-face containment (`hole.face_bounds`), `LAYOUTMERGE` sheet-number maintenance + Drawing-tray sheet-format buttons, `DETAILVIEW RECT x1 y1 x2 y2` rectangular detail | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_tangent_side.rs`, `crates/cad-store-zip/tests/tangent_side_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_region.rs`, `crates/cad-app/src/tests/drawing/layout_merge_numbers.rs`, `crates/cad-app/src/tests/drawing/detail_rect.rs`, `sheet-format-tray.test.ts`, `docs/validation-mechanical-ui-r116-tangentside.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -149,7 +150,13 @@ re-derivation, configuration parent UI; capability count 92 → 96 / 100); no
 one new command ID (`SHEETFORMAT`; new-ID count 30 → 31 / 100) and four
 capabilities (sheet format migration command, angle/perpendicular/distance
 mate flip, parallel-line distance smart dimension, Decals page; capability
-count 96 → 100 / 100); no `.ymodel` minor change (stays 89). Round 98 also
+count 96 → 100 / 100); no `.ymodel` minor change (stays 89). Tranche 27 (2026-12-26, round 116) adds no new command ID (new-ID
+count stays 31 / 100) and five capabilities (tangent side persistence,
+HOLE FACE area centroid + containment, LAYOUTMERGE sheet-number maintenance,
+Drawing-tray sheet-format buttons, rectangular DETAILVIEW; capability count
+100 → 105 — the 100-point capability scale was reached in round 115 and the
+counter continues to accumulate); `.ymodel` minor **90** (tangent side value).
+Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
