@@ -27,7 +27,9 @@ pub enum MateKind {
     /// direction) and are translated only, so the axis directions stay put;
     /// two linear mesh edges use the same shortest supporting-line distance as
     /// two axes (segment endpoints do not bound it) and are also translated
-    /// only; a planar face and a spherical face's centre keep the signed
+    /// only; a cylindrical/conical face axis and a linear mesh edge use that
+    /// same shortest supporting-line distance and are translated only; a
+    /// planar face and a spherical face's centre keep the signed
     /// centre-to-plane distance at the value (translated only, no rotation);
     /// a planar face and a cylindrical/conical face axis or a linear mesh edge
     /// keep the line anchor's signed distance to the plane at the value when
@@ -199,8 +201,9 @@ pub struct MateRow {
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
     /// `parallel`, axis `concentric`, plane/cylinder, plane/sphere,
     /// cylinder/cylinder or sphere/sphere `tangent`, origin, face/edge or
-    /// axis-pair `angle`/`perpendicular`, origin, face/face, axis/axis or
-    /// edge/edge `distance`, planar-face/parallel-axis or parallel-edge
+    /// axis-pair `angle`/`perpendicular`, origin, face/face, axis/axis,
+    /// edge/edge or axis/edge `distance`, planar-face/parallel-axis or
+    /// parallel-edge
     /// `distance` or planar-face/sphere-centre `distance`; two spherical
     /// centres have no other side) is
     /// aligned in its reversed orientation. For an

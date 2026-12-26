@@ -319,15 +319,15 @@ impl Application {
             let face_line = (first_face && (second_axis || second_edge))
                 || ((first_axis || first_edge) && second_face);
             if kind == MateKind::Distance {
-                let axis_pair = first_axis && second_axis;
-                let degenerate = (axis_pair || edge_pair || face_line)
+                let line_pair = (first_axis || first_edge) && (second_axis || second_edge);
+                let degenerate = (line_pair || face_line)
                     && first_ref.zip(second_ref).is_some_and(|(f, s)| {
                         sub_element_delta(kind, value, f, s, false).is_none()
                     });
-                let valid = face_face || axis_pair || edge_pair || face_center || face_line;
+                let valid = face_face || line_pair || face_center || face_line;
                 if !valid || degenerate {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references, a planar face reference and an axis parallel to it or a planar face reference and a linear edge reference parallel to it, a cylindrical/conical axis or a linear edge reference and a spherical centre reference, a planar face reference and a spherical centre reference or two spherical centre references with a unique separation direction when applied to sub-elements"
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references or a cylindrical/conical axis reference and a linear edge reference (two cylindrical/conical axis or linear edge references in either order), a planar face reference and an axis parallel to it or a planar face reference and a linear edge reference parallel to it, a cylindrical/conical axis or a linear edge reference and a spherical centre reference, a planar face reference and a spherical centre reference or two spherical centre references with a unique separation direction when applied to sub-elements"
                             .into(),
                     ));
                 }

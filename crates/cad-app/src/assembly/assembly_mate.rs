@@ -722,17 +722,17 @@ pub(crate) fn sub_element_delta(
     }
     if matches!(first, MateRef::Axis { .. }) || matches!(second, MateRef::Axis { .. }) {
         if kind == MateKind::Distance {
-            // A planar face with a parallel axis (either order), then a
-            // spherical centre with this axis: only the second component
-            // translates; a non-parallel axis or other pair falls through.
-            if let Some(delta) =
-                super::mate_distance::face_axis_distance_delta(first, second, value, flipped)
-            {
-                return Some(delta);
-            }
-            if let Some(delta) =
-                super::mate_distance::line_center_pair_distance_delta(first, second, value, flipped)
-            {
+            // A planar face with a parallel axis, a spherical centre with this
+            // axis, or an axis/edge line pair (either order): only the second
+            // component translates; a non-parallel or other pair falls through.
+            let deltas = [
+                super::mate_distance::face_axis_distance_delta(first, second, value, flipped),
+                super::mate_distance::line_center_pair_distance_delta(
+                    first, second, value, flipped,
+                ),
+                super::mate_distance::axis_edge_distance_delta(first, second, value, flipped),
+            ];
+            if let Some(delta) = deltas.into_iter().flatten().next() {
                 return Some(delta);
             }
         }

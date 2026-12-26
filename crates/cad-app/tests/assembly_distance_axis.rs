@@ -9,8 +9,10 @@
 //! line have no unique separation direction and are refused without writing.
 //! An axis and a spherical centre are a line/centre distance
 //! (`assembly_distance_line_center.rs`); a planar face with a parallel axis is
-//! a face/axis distance (`assembly_distance_face_axis.rs`); two spherical
-//! centres are a centre/centre distance (`assembly_distance_center.rs`).
+//! a face/axis distance (`assembly_distance_face_axis.rs`); an axis and a
+//! linear mesh edge are an axis/edge distance (`assembly_distance_axis_edge.rs`);
+//! two spherical centres are a centre/centre distance
+//! (`assembly_distance_center.rs`).
 
 use std::sync::Arc;
 

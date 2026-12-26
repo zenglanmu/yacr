@@ -4,6 +4,10 @@
 //! linear reference (a cylindrical/conical face axis or a linear mesh edge,
 //! either order), and a linear reference (a cylindrical/conical face axis or
 //! a linear mesh edge) with a spherical centre (either order).
+//! An axis/axis or edge/edge pair keeps its own shortest-supporting-line
+//! formula in `assembly_mate.rs`; an axis/edge pair reuses that same formula
+//! here (`axis_edge_distance_delta`), with the second component translating
+//! along the common perpendicular.
 //!
 //! A face/centre pair is a side-aware signed centre-to-plane separation: the
 //! second component translates along the plane normal to the requested value
@@ -26,7 +30,7 @@
 //! X)` unless `d` is nearly parallel to X, then `cross(d, Y)`), and a zero
 //! value puts the centre on the line.
 
-use super::assembly_mate::{cross, dot, normalized, MateRef};
+use super::assembly_mate::{cross, dot, line_pair_distance_delta, normalized, MateRef};
 use cad_domain::{Point3, Transform3};
 
 fn sub(a: Point3, b: Point3) -> Point3 {
@@ -365,6 +369,46 @@ pub(crate) fn line_center_pair_distance_delta(
             },
             MateRef::Center { anchor, .. },
         ) => line_center_distance_delta(line_anchor, direction, anchor, value, true, flipped),
+        _ => None,
+    }
+}
+
+/// The placement delta for a distance mate between a cylindrical/conical face
+/// axis and a linear mesh edge, either order: the same shortest
+/// supporting-line formula as axis/axis and edge/edge, so the second
+/// reference's component translates along the common perpendicular (for
+/// parallel lines, along their perpendicular separation) and the line
+/// directions stay put. A coincident/collinear pair has no unique separation
+/// direction and returns `None`; every other reference pair returns `None`.
+pub(crate) fn axis_edge_distance_delta(
+    first: MateRef,
+    second: MateRef,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    match (first, second) {
+        (
+            MateRef::Axis {
+                anchor: fa,
+                direction: fd,
+                ..
+            },
+            MateRef::Edge {
+                anchor: sa,
+                direction: sd,
+            },
+        )
+        | (
+            MateRef::Edge {
+                anchor: fa,
+                direction: fd,
+            },
+            MateRef::Axis {
+                anchor: sa,
+                direction: sd,
+                ..
+            },
+        ) => line_pair_distance_delta(fa, fd, sa, sd, value, flipped),
         _ => None,
     }
 }

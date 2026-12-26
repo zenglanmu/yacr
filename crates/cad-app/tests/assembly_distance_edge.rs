@@ -12,8 +12,9 @@
 //! separation direction and are refused without writing. A linear mesh edge
 //! and a spherical centre are a line/centre distance
 //! (`assembly_distance_line_center.rs`); a planar face and a parallel linear
-//! edge are a face/edge distance (`assembly_distance_face_edge.rs`); a planar
-//! face and a non-parallel edge, edge/axis and the other mixed combinations
+//! edge are a face/edge distance (`assembly_distance_face_edge.rs`); an axis
+//! and an edge are an axis/edge distance (`assembly_distance_axis_edge.rs`);
+//! a planar face and a non-parallel edge and the other mixed combinations
 //! stay refused under `assembly.mate.distance_reference`.
 
 use std::sync::Arc;
@@ -37,8 +38,6 @@ type DistanceRefsCase<'a> = ([(u128, Option<&'a str>); 2], &'a str);
 
 /// The canonical persisted key of the mesh body's first triangle edge (0 -> 1).
 const EDGE: &str = "mesh:edge-vertices:0:1";
-/// The B-rep face key used by the plane, cylinder-axis and sphere bodies.
-const FACE: &str = "brep:face:0/0";
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -174,36 +173,6 @@ fn plane_body(id: u128, origin: [f64; 3], normal: [f64; 3]) -> DbEntity {
     body(id, vec![planar_face(0, o, n, u)], vertices)
 }
 
-/// One solid body whose face 0 is a cylinder along `axis` and face 1 is a plane.
-fn cylinder_body(id: u128, origin: [f64; 3], axis: [f64; 3]) -> DbEntity {
-    let o = p(origin[0], origin[1], origin[2]);
-    let ax = unit(p(axis[0], axis[1], axis[2]));
-    let helper = if ax.x.abs() < 0.9 {
-        p(1.0, 0.0, 0.0)
-    } else {
-        p(0.0, 1.0, 0.0)
-    };
-    let u = unit(cross(ax, helper));
-    let faces = vec![
-        BrepFace {
-            id: 0,
-            surface: BrepSurface::Cylinder {
-                origin: o,
-                axis: ax,
-                ref_dir: u,
-                radius: 3.0,
-            },
-            reversed: false,
-            loops: Vec::new(),
-            tolerance: None,
-            domain: None,
-        },
-        planar_face(1, o, u, unit(cross(ax, u))),
-    ];
-    let vertices = vec![o, add(o, scale(ax, 10.0)), add(o, scale(u, 5.0))];
-    body(id, faces, vertices)
-}
-
 /// One solid body whose face 0 is a sphere centred at `center`.
 fn sphere_body(id: u128, center: [f64; 3], radius: f64) -> DbEntity {
     let c = p(center[0], center[1], center[2]);
@@ -240,7 +209,6 @@ fn sphere_body(id: u128, center: [f64; 3], radius: f64) -> DbEntity {
 /// - 205: mesh edge 0:1 along +X coincident with 200's segment
 /// - 210: planar face (normal +Z) parallel to edge 200's line (the face/edge
 ///   pair is covered by `assembly_distance_face_edge`)
-/// - 211: cylindrical axis (along +Z) for the edge/axis refusal
 /// - 212: spherical centre (line/centre distance fixture)
 fn database() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
@@ -258,7 +226,6 @@ fn database() -> DrawingDatabase {
         edge_body(204, p(3.0, 0.0, 0.0), p(8.0, 0.0, 0.0), p(0.0, 0.0, 1.0)),
         edge_body(205, p(0.0, 0.0, 0.0), p(10.0, 0.0, 0.0), p(0.0, 0.0, 1.0)),
         plane_body(210, [0.0, 0.0, 5.0], [0.0, 0.0, 1.0]),
-        cylinder_body(211, [20.0, 0.0, 4.0], [0.0, 0.0, 1.0]),
         sphere_body(212, [12.0, 3.0, 5.0], 2.0),
     ];
     for entity in bodies {
@@ -736,9 +703,9 @@ fn zero_edge_distance_coincides_or_intersects_and_refuses_mateflip() {
 }
 
 #[test]
-fn distance_refuses_edge_axis_and_degenerate_edges_without_writing() {
+fn distance_refuses_degenerate_edges_without_writing() {
     let mut controller = controller_with(database());
-    let bodies = [200u128, 201, 203, 204, 205, 211];
+    let bodies = [200u128, 201, 203, 204, 205];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
         bodies
             .iter()
@@ -747,9 +714,7 @@ fn distance_refuses_edge_axis_and_degenerate_edges_without_writing() {
     };
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
-    let cases: [DistanceRefsCase<'_>; 6] = [
-        ([(200, Some(EDGE)), (211, Some(FACE))], "edge-axis"),
-        ([(211, Some(FACE)), (200, Some(EDGE))], "axis-edge"),
+    let cases: [DistanceRefsCase<'_>; 4] = [
         ([(200, Some(EDGE)), (204, Some(EDGE))], "collinear edges"),
         ([(204, Some(EDGE)), (200, Some(EDGE))], "collinear reversed"),
         ([(200, Some(EDGE)), (205, Some(EDGE))], "coincident edges"),
