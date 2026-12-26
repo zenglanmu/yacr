@@ -1,16 +1,16 @@
 //! The typed `HOLE <x> <y> <diameter> <depth|THROUGH>
 //! [CBORE <diameter> <depth> | CSINK <diameter> <angle>]` grammar, its
 //! `HOLE POINT <diameter> <depth|THROUGH> [...]` selected-sketch-point form and
-//! its `HOLE FACE <diameter> <depth|THROUGH>` selected-planar-face form.
+//! its `HOLE FACE <diameter> <depth|THROUGH> [...]` selected-planar-face form.
 //!
 //! This module only checks the token shape and the numeric bounds the seam can
 //! carry. The selection, the body's display bounds, whether the centre is
 //! inside the body, the cross-value counterbore/countersink rules (wider than
 //! the main hole, shallower than a blind hole) and the `(0, 180)` degree cone
 //! angle stay command-level named refusals in `cad-app`. The `FACE` form takes
-//! no CBORE/CSINK pair: any token after the depth/THROUGH is an
-//! `hole.invalid_payload`; the host also refuses a directly built payload that
-//! carries either option as `hole.face_feature`.
+//! the same optional trailing pair as `POINT`; both forms are three tokens or
+//! six tokens, so a lone payload can never carry both options (a directly
+//! built payload with both stays `hole.counterbore_csink` at the host).
 
 use cad_app::{HoleCounterbore, HoleCountersink, HoleInput};
 
@@ -33,8 +33,8 @@ const EXPLICIT_FORM: &str = "HOLE needs <x> <y> <diameter> <depth|THROUGH> \
                              [CBORE <diameter> <depth> | CSINK <diameter> <angle>]";
 const POINT_FORM: &str = "HOLE POINT needs <diameter> <depth|THROUGH> \
                           [CBORE <diameter> <depth> | CSINK <diameter> <angle>]";
-const FACE_FORM: &str = "HOLE FACE only accepts <diameter> <depth|THROUGH>; \
-                         it does not take CBORE or CSINK";
+const FACE_FORM: &str = "HOLE FACE needs <diameter> <depth|THROUGH> \
+                         [CBORE <diameter> <depth> | CSINK <diameter> <angle>]";
 
 /// Parse the optional trailing `CBORE <diameter> <depth>` or
 /// `CSINK <diameter> <angle>` pair. The caller has already matched the
@@ -184,13 +184,13 @@ fn parse_values(
 /// and `center_from_point` is `true`. A missing, extra or non-numeric token is
 /// `hole.invalid_payload`; the option pair keeps the same per-value codes.
 ///
-/// `HOLE FACE <diameter> <depth|THROUGH>`: exactly three tokens and no option
-/// pair. The centre (the planar face centroid) and the cut direction (its
-/// inward normal) come from the selected face at command time, so `x`/`y` are
-/// `0.0` placeholders and `center_from_face` is `true`. Any extra token
-/// (including a `CBORE`/`CSINK` pair), a missing token or a non-numeric token
-/// is `hole.invalid_payload`; a numeric but out-of-range value keeps the
-/// per-value codes (`hole.diameter`, `hole.depth`).
+/// `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`: three
+/// tokens, optionally followed by one option pair (same shape as `POINT`). The
+/// centre (the planar face centroid) and the cut direction (its inward normal)
+/// come from the selected face at command time, so `x`/`y` are `0.0`
+/// placeholders and `center_from_face` is `true`. A missing, extra or
+/// non-numeric token is `hole.invalid_payload`; the option pair keeps the same
+/// per-value codes as `POINT`/explicit.
 ///
 /// The returned `Err` string is already a stable `hole.*` refusal.
 pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
@@ -227,19 +227,26 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
         });
     }
     if face_form {
-        let [diameter, depth] = match &parts[1..] {
-            [diameter, depth] => [*diameter, *depth],
+        let (base, extra) = match &parts[1..] {
+            [diameter, depth] => ([*diameter, *depth], None),
+            [diameter, depth, keyword, first, second]
+                if keyword.eq_ignore_ascii_case("CBORE")
+                    || keyword.eq_ignore_ascii_case("CSINK") =>
+            {
+                ([*diameter, *depth], Some((*keyword, *first, *second)))
+            }
             _ => return Err(invalid_payload(argument, FACE_FORM)),
         };
-        let (diameter, depth, _, _) =
-            parse_values(argument, diameter, depth, None, HoleForm::Face)?;
+        let [diameter, depth] = base;
+        let (diameter, depth, counterbore, countersink) =
+            parse_values(argument, diameter, depth, extra, HoleForm::Face)?;
         return Ok(HoleInput {
             x: 0.0,
             y: 0.0,
             diameter,
             depth,
-            counterbore: None,
-            countersink: None,
+            counterbore,
+            countersink,
             center_from_point: false,
             center_from_face: true,
         });

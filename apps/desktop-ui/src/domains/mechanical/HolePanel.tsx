@@ -5,11 +5,11 @@
 // point supplies the centre, or `HOLE FACE ...` when the selected planar face
 // supplies the centroid and inward normal) is an already-typed host command: it
 // cuts one hole, preceded by an optional counterbore cylinder or countersink
-// cone in the explicit/point forms. This panel only builds the line through
+// cone in every form. This panel only builds the line through
 // `holeCommand` and dispatches it on the one `cad_command` funnel. A host
 // refusal is shown verbatim; an unusable input is named locally before IPC.
-// CBORE and CSINK are mutually exclusive; the face form takes neither. This
-// slice is a simple hole, not a full Hole Wizard.
+// CBORE and CSINK are mutually exclusive. This slice is a simple hole, not a
+// full Hole Wizard.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -49,16 +49,12 @@ export function HolePanel() {
   );
   const command = holeCommand(
     x, y, diameter, depth, through,
-    useSelectedFace
-      ? null
-      : counterbore
-        ? { diameter: counterboreDiameter, depth: counterboreDepth }
-        : null,
-    useSelectedFace
-      ? null
-      : countersink
-        ? { diameter: countersinkDiameter, angle: countersinkAngle }
-        : null,
+    counterbore
+      ? { diameter: counterboreDiameter, depth: counterboreDepth }
+      : null,
+    countersink
+      ? { diameter: countersinkDiameter, angle: countersinkAngle }
+      : null,
     useSelectedPoint,
     useSelectedFace,
   );
@@ -116,11 +112,7 @@ export function HolePanel() {
           onChange={event => {
             const checked = event.currentTarget.checked;
             setUseSelectedFace(checked);
-            if (checked) {
-              setUseSelectedPoint(false);
-              setCounterbore(false);
-              setCountersink(false);
-            }
+            if (checked) setUseSelectedPoint(false);
           }}
         />
         <span>{t('hole.use_face')}</span>
@@ -166,7 +158,6 @@ export function HolePanel() {
         <input
           type="checkbox"
           checked={counterbore}
-          disabled={useSelectedFace}
           onChange={event => {
             const checked = event.currentTarget.checked;
             setCounterbore(checked);
@@ -199,7 +190,6 @@ export function HolePanel() {
         <input
           type="checkbox"
           checked={countersink}
-          disabled={useSelectedFace}
           onChange={event => {
             const checked = event.currentTarget.checked;
             setCountersink(checked);

@@ -30,10 +30,11 @@ pub struct HoleCountersink {
 /// countersink (never both). The `POINT` form
 /// (`HOLE POINT <diameter> <depth|THROUGH> [...]`) takes the centre from one
 /// selected sketch point instead; its `x`/`y` are placeholders and are not
-/// read by the host. The `FACE` form (`HOLE FACE <diameter> <depth|THROUGH>`)
-/// takes both the centre (the face centroid) and the cut direction (the inward
-/// face normal) from one selected planar face of one exact body; `x`/`y` are
-/// placeholders and CBORE/CSINK are refused.
+/// read by the host. The `FACE` form (`HOLE FACE <diameter> <depth|THROUGH>
+/// [CBORE ... | CSINK ...]`) takes both the centre (the face centroid) and the
+/// cut direction (the inward face normal) from one selected planar face of one
+/// exact body; `x`/`y` are placeholders and the optional counterbore/countersink
+/// is cut from the same face centroid along the inward normal first.
 ///
 /// `(x, y)` is the world-space centre on the selected body's top display
 /// bounding plane; `diameter` is the cutter diameter and `depth == None` is

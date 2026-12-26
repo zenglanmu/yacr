@@ -7,13 +7,14 @@
 // countersink cone. The `POINT` form (`HOLE POINT <diameter> <depth|THROUGH>
 // [...]`) takes the centre from the one selected sketch point and always
 // carries `HOLE POINT` instead of an explicit `(x, y)`. The `FACE` form
-// (`HOLE FACE <diameter> <depth|THROUGH>`) takes the centre (the planar face
-// centroid) and cut direction (the inward face normal) from one selected
-// planar face and takes no CBORE/CSINK. This module only builds that line and
-// refuses what the host grammar cannot carry: a finite centre when one is used,
-// a positive diameter, either a positive blind depth or the THROUGH word,
-// positive finite counterbore values when one is requested, and a positive
-// finite countersink diameter with an angle strictly between 0 and 180 degrees.
+// (`HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`) takes the
+// centre (the planar face centroid) and cut direction (the inward face normal)
+// from one selected planar face and accepts the same optional CBORE/CSINK pair
+// as the point form. This module only builds that line and refuses what the
+// host grammar cannot carry: a finite centre when one is used, a positive
+// diameter, either a positive blind depth or the THROUGH word, positive finite
+// counterbore values when one is requested, and a positive finite countersink
+// diameter with an angle strictly between 0 and 180 degrees.
 // Whether a document is open, whether a body (and for the point form, a sketch
 // point; for the face form, one planar face) is selected, whether the centre
 // is inside the body and the cross-value counterbore/countersink rules (wider
@@ -35,11 +36,11 @@ function finite(value: string | number): number | null {
  * <depth|THROUGH>`: `x` and `y` are ignored (not even parsed), so invalid
  * centre fields cannot block a point-mode command. With `useSelectedFace = true`
  * (and `useSelectedPoint = false`) the line is `HOLE FACE <diameter>
- * <depth|THROUGH>`: `x` and `y` are ignored and any `counterbore`/`countersink`
- * is ignored (neither validated nor appended), matching the host grammar that
- * refuses CBORE/CSINK on the face form. The point form wins if both flags are
- * true; the panel keeps them mutually exclusive. A non-null `counterbore`
- * appends ` CBORE <diameter> <depth>` after the base line and requires both
+ * <depth|THROUGH> [CBORE ... | CSINK ...]`: `x` and `y` are ignored, and a
+ * `counterbore`/`countersink` is validated and appended exactly like the
+ * point form. The point form wins if both flags are true; the panel keeps them
+ * mutually exclusive. A non-null `counterbore` appends ` CBORE <diameter>
+ * <depth>` after the base line and requires both
  * values to be finite and positive; a non-null `countersink` appends
  * ` CSINK <diameter> <angle>` and requires a finite positive diameter and an
  * angle strictly inside `(0, 180)` degrees. Giving both appends nothing and
@@ -78,7 +79,6 @@ export function holeCommand(
     if (z === null || z <= 0) return null;
     line = `${prefix} ${d} ${z}`;
   }
-  if (faceForm) return line;
   if (
     counterbore !== undefined && counterbore !== null
     && countersink !== undefined && countersink !== null

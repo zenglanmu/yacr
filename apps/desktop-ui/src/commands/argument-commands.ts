@@ -902,17 +902,15 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   /**
    * `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
    * CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH>
-   * [CBORE ... | CSINK ...]` or `HOLE FACE <diameter> <depth|THROUGH>`: the
-   * mechanical simple hole with an optional counterbore or countersink. Four
-   * tokens or seven tokens with the `CBORE` or `CSINK` keyword
-   * (case-insensitive) in the fifth position: finite signed decimals for x/y,
-   * a positive diameter, either a positive blind depth or the THROUGH word
-   * (case-insensitive), and positive numbers for the trailing pair. The
-   * `POINT` form (case-insensitive first token) is three tokens or six tokens:
-   * no x/y, a positive diameter, depth/THROUGH, and the optional trailing pair
-   * after the keyword in the fourth position. The `FACE` form (case-insensitive
-   * first token) is exactly three tokens: no x/y, a positive diameter and
-   * depth/THROUGH, and **no** trailing CBORE/CSINK pair. The host owns the
+   * [CBORE ... | CSINK ...]` or `HOLE FACE <diameter> <depth|THROUGH>
+   * [CBORE ... | CSINK ...]`: the mechanical simple hole with an optional
+   * counterbore or countersink. Four tokens or seven tokens with the `CBORE` or
+   * `CSINK` keyword (case-insensitive) in the fifth position: finite signed
+   * decimals for x/y, a positive diameter, either a positive blind depth or the
+   * THROUGH word (case-insensitive), and positive numbers for the trailing pair.
+   * The `POINT` and `FACE` forms (case-insensitive first token) are three tokens
+   * or six tokens: no x/y, a positive diameter, depth/THROUGH, and the optional
+   * trailing pair after the keyword in the fourth position. The host owns the
    * `(0, 180)` countersink angle range, the selection, face/plane resolution,
    * body-bounds and cross-value counterbore/countersink refusals. Appended last
    * so no shipped row moves.
@@ -920,12 +918,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   HOLE: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
-      if (parts[0]?.toUpperCase() === 'FACE') {
-        if (parts.length !== 3) return false;
-        if (!isPositiveDecimal(parts[1])) return false;
-        return parts[2].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[2]);
-      }
-      if (parts[0]?.toUpperCase() === 'POINT') {
+      if (parts[0]?.toUpperCase() === 'FACE' || parts[0]?.toUpperCase() === 'POINT') {
         if (parts.length !== 3 && parts.length !== 6) return false;
         if (
           parts.length === 6

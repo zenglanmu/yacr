@@ -370,19 +370,72 @@ fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face()
             center_from_face: true,
         })
     );
+    assert_eq!(
+        parse_hole_argument("FACE 8 6 CBORE 14 2"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: Some(6.0),
+            counterbore: Some(HoleCounterbore {
+                diameter: 14.0,
+                depth: 2.0,
+            }),
+            countersink: None,
+            center_from_point: false,
+            center_from_face: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("face 8 THROUGH csink 14 90"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: None,
+            counterbore: None,
+            countersink: Some(HoleCountersink {
+                diameter: 14.0,
+                angle: 90.0,
+            }),
+            center_from_point: false,
+            center_from_face: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("FACE 0.4 0.5 CsInK 0.8 90"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 0.4,
+            depth: Some(0.5),
+            counterbore: None,
+            countersink: Some(HoleCountersink {
+                diameter: 0.8,
+                angle: 90.0,
+            }),
+            center_from_point: false,
+            center_from_face: true,
+        })
+    );
+    // The grammar only requires a finite positive angle; the (0, 180) range is
+    // enforced by the host as `hole.countersink_angle`.
+    assert!(parse_hole_argument("FACE 8 6 CSINK 14 200").is_ok());
     assert!(parse_hole_argument("FACE 8 1000000").is_ok());
 }
 
 #[test]
-fn hole_face_form_refuses_bad_token_shapes_values_and_any_counterbore_or_countersink() {
+fn hole_face_form_refuses_bad_token_shapes_values_and_feature_values() {
     for (argument, code) in [
         ("FACE", "hole.invalid_payload"),
         ("FACE 8", "hole.invalid_payload"),
         ("FACE 8 6 7", "hole.invalid_payload"),
-        ("FACE 8 6 CBORE 14 2", "hole.invalid_payload"),
-        ("FACE 8 THROUGH CBORE 14 2", "hole.invalid_payload"),
-        ("FACE 8 6 CSINK 14 90", "hole.invalid_payload"),
-        ("FACE 8 THROUGH CSINK 14 90", "hole.invalid_payload"),
+        ("FACE 8 6 CBORE 14", "hole.invalid_payload"),
+        ("FACE 8 6 CBORE 14 2 3", "hole.invalid_payload"),
+        ("FACE 8 6 CSINK 14", "hole.invalid_payload"),
+        ("FACE 8 6 CSINK 14 90 1", "hole.invalid_payload"),
+        ("FACE 8 6 CBORE 14 2 CSINK 16 90", "hole.invalid_payload"),
+        ("FACE 8 6 CSINK 14 90 CBORE 16 2", "hole.invalid_payload"),
         ("FACE x 6", "hole.invalid_payload"),
         ("FACE 8 y", "hole.invalid_payload"),
         ("FACE 0 6", "hole.diameter"),
@@ -390,22 +443,27 @@ fn hole_face_form_refuses_bad_token_shapes_values_and_any_counterbore_or_counter
         ("FACE 8 0", "hole.depth"),
         ("FACE 8 -2", "hole.depth"),
         ("FACE 8 1000001", "hole.depth"),
+        ("FACE 8 6 CBORE x 2", "hole.counterbore_diameter"),
+        ("FACE 8 6 CBORE 0 2", "hole.counterbore_diameter"),
+        ("FACE 8 6 CBORE 14 0", "hole.counterbore_depth"),
+        ("FACE 8 6 CBORE 14 1000001", "hole.counterbore_depth"),
+        ("FACE 8 6 CSINK x 90", "hole.countersink_diameter"),
+        ("FACE 8 6 CSINK 0 90", "hole.countersink_diameter"),
+        ("FACE 8 6 CSINK 14 x", "hole.countersink_angle"),
+        ("FACE 8 6 CSINK 14 0", "hole.countersink_angle"),
         ("POINT 8 6 FACE 14 2", "hole.invalid_payload"),
         ("FACE POINT 8 6", "hole.invalid_payload"),
     ] {
         let error = parse_hole_argument(argument).expect_err(argument);
         assert!(error.starts_with(code), "{argument}: {error}");
     }
-    for argument in [
-        "FACE 8 6 CBORE 14 2",
-        "FACE 8 THROUGH CSINK 14 90",
-        "FACE 8 6 7",
-    ] {
+    for argument in ["FACE 8 6 7", "FACE 8 6 CBORE 14", "FACE 8 6 CSINK 14 90 1"] {
         let shape = parse_hole_argument(argument).expect_err(argument);
         assert!(
-            shape.contains("HOLE FACE only accepts")
-                && shape.contains("does not take CBORE or CSINK"),
-            "the face-form refusal names the form and the missing options: {shape}"
+            shape.contains("HOLE FACE needs")
+                && shape.contains("CBORE <diameter> <depth>")
+                && shape.contains("CSINK <diameter> <angle>"),
+            "the face-form refusal names the form and its options: {shape}"
         );
     }
 }

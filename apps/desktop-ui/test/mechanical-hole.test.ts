@@ -2,7 +2,8 @@
 //
 // `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
 // CSINK <diameter> <angle>]` (or `HOLE POINT ...` when the centre comes from
-// the selected sketch point) is the already-typed host command. The builder
+// the selected sketch point, or `HOLE FACE ...` when it comes from the selected
+// planar face) is the already-typed host command. The builder
 // only refuses inputs the grammar cannot carry (non-finite centre in the
 // explicit form, non-positive diameter/depth, non-positive counterbore values,
 // a non-positive countersink diameter or an angle outside (0, 180), and CBORE
@@ -178,7 +179,7 @@ test('the hole builder uses the selected sketch point form without reading x/y',
   );
 });
 
-test('the hole builder uses the selected face normal form without reading x/y or CBORE/CSINK', () => {
+test('the hole builder uses the selected face normal form and keeps CBORE/CSINK', () => {
   assert.equal(
     holeCommand(0, 0, 10, 5, false, null, null, false, true),
     'HOLE FACE 10 5',
@@ -194,18 +195,33 @@ test('the hole builder uses the selected face normal form without reading x/y or
   );
   assert.equal(
     holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, null, false, true),
-    'HOLE FACE 10 5',
-    'CBORE is not sent in face mode',
+    'HOLE FACE 10 5 CBORE 16 2',
+    'CBORE is appended in face mode',
   );
   assert.equal(
     holeCommand(0, 0, 10, 5, false, null, { diameter: 14, angle: 90 }, false, true),
-    'HOLE FACE 10 5',
-    'CSINK is not sent in face mode',
+    'HOLE FACE 10 5 CSINK 14 90',
+    'CSINK is appended in face mode',
   );
   assert.equal(
-    holeCommand(0, 0, 10, 5, false, { diameter: 0, depth: 0 }, { diameter: 0, angle: 200 }, false, true),
-    'HOLE FACE 10 5',
-    'counterbore/countersink values are ignored by local validation in face mode',
+    holeCommand('bad', 'bad', 10, '', true, null, { diameter: 14, angle: 90 }, false, true),
+    'HOLE FACE 10 THROUGH CSINK 14 90',
+    'invalid X/Y must not block a face-mode THROUGH CSINK',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, { diameter: 20, angle: 90 }, false, true),
+    null,
+    'CBORE and CSINK stay mutually exclusive in face mode',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 0, depth: 2 }, null, false, true),
+    null,
+    'counterbore values are checked in face mode',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, { diameter: 14, angle: 180 }, false, true),
+    null,
+    'countersink values are checked in face mode',
   );
   assert.equal(holeCommand(0, 0, 0, 5, false, null, null, false, true), null, 'diameter is still checked');
   assert.equal(holeCommand(0, 0, 10, 0, false, null, null, false, true), null, 'depth is still checked');
@@ -243,6 +259,10 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE 8 6',
     'face 8 through',
     'FaCe 0.5 THROUGH',
+    'FACE 8 6 CBORE 14 2',
+    'FACE 8 THROUGH CSINK 14 90',
+    'FaCe 0.5 THROUGH CbOrE 2 0.25',
+    'FACE 8 6 CSINK 14 200',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -292,10 +312,18 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE',
     'FACE 8',
     'FACE 8 6 7',
-    'FACE 8 6 CBORE 14 2',
-    'FACE 8 THROUGH CBORE 14 2',
-    'FACE 8 6 CSINK 14 90',
-    'FACE 8 THROUGH CSINK 14 90',
+    'FACE 8 6 CBORE',
+    'FACE 8 6 CBORE 14',
+    'FACE 8 6 CBORE 14 2 3',
+    'FACE 8 6 CSINK',
+    'FACE 8 6 CSINK 14',
+    'FACE 8 6 CSINK 14 90 1',
+    'FACE 8 6 CBORE 14 2 CSINK 16 90',
+    'FACE 8 6 CSINK 14 90 CBORE 16 2',
+    'FACE 8 6 CBORE 0 2',
+    'FACE 8 6 CBORE 14 0',
+    'FACE 8 6 CSINK 0 90',
+    'FACE 8 6 CSINK 14 0',
     'FACE x 6',
     'FACE 8 y',
     'FACE 0 6',
@@ -339,8 +367,8 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(
     source,
-    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*useSelectedFace\s*\? null\s*:\s*counterbore\s*\?\s*\{ diameter: counterboreDiameter, depth: counterboreDepth \}\s*:\s*null,\s*useSelectedFace\s*\? null\s*:\s*countersink\s*\?\s*\{ diameter: countersinkDiameter, angle: countersinkAngle \}\s*:\s*null,\s*useSelectedPoint,\s*useSelectedFace,\s*\);/,
-    'the panel passes each optional feature pair only when ticked and never in face mode',
+    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore\s*\?\s*\{ diameter: counterboreDiameter, depth: counterboreDepth \}\s*:\s*null,\s*countersink\s*\?\s*\{ diameter: countersinkDiameter, angle: countersinkAngle \}\s*:\s*null,\s*useSelectedPoint,\s*useSelectedFace,\s*\);/,
+    'the panel passes each optional feature pair when ticked in every mode',
   );
   assert.match(
     source,
@@ -356,8 +384,8 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /setUseSelectedPoint\(false\);/, 'ticking the face mode clears the point mode');
   assert.equal(
     (source.match(/disabled=\{useSelectedFace\}/g) ?? []).length,
-    2,
-    'the CBORE and CSINK checkboxes are disabled in face mode',
+    0,
+    'the CBORE and CSINK checkboxes stay enabled in face mode',
   );
   assert.match(
     source,
@@ -442,6 +470,10 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     assert.ok(zh[key].trim().length > 0, `zh-CN ${key} is non-empty`);
     assert.ok(en[key].trim().length > 0, `en ${key} is non-empty`);
   }
+  assert.match(en['hole.face_hint'], /CBORE/, 'the English face hint mentions CBORE');
+  assert.match(en['hole.face_hint'], /CSINK/, 'the English face hint mentions CSINK');
+  assert.match(zh['hole.face_hint'], /CBORE/, 'the Chinese face hint mentions CBORE');
+  assert.match(zh['hole.face_hint'], /CSINK/, 'the Chinese face hint mentions CSINK');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });
 

@@ -478,6 +478,8 @@ mod hole;
 mod hole_point;
 // `HOLE FACE`: the hole centre and cut direction come from one selected planar face.
 mod hole_face;
+// `HOLE FACE` with CBORE/CSINK: the optional feature pair on a face-normal hole.
+mod hole_face_features;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 // `REVOLVE`: world-axis or selected construction-line axis (fake-modeler contract).

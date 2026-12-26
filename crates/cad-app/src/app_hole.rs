@@ -1,15 +1,15 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> | CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]` and `HOLE FACE <diameter> <depth|THROUGH>`: one hole cut vertically from the body's top bound (explicit/`POINT`, with an optional counterbore/countersink) or along one selected planar face normal (`FACE`, no counterbore/countersink).
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> | CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]` and `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`: one hole cut vertically from the body's top bound (explicit/`POINT`) or along one selected planar face normal (`FACE`), with an optional counterbore/countersink.
 //!
 //! Selections (every refusal happens before any kernel work or transaction):
 //! * explicit: exactly one top-level exact `Body3d` solid in model space (no sub-element, no block instance, no other body);
 //! * `POINT`: exactly two top-level model-space refs — one such exact body and one `SemanticGeometry::Point` (either order). The centre is the point's `(x, y)` (`z` ignored); payload `x`/`y` are not read. Anything else is `hole.point_selection`;
-//! * `FACE`: exactly one top-level model-space ref — one exact solid `Body3d` plus a `brep:face:<shell>/<face>` sub-element key naming a `BrepSurface::Plane` face. Anything else (whole body, edge key, several refs, instance path, foreign/paper-space ref, non-body, missing shell/face, no exact B-rep) is `hole.face_selection`; a non-planar face is `hole.face_plane`; CBORE/CSINK is `hole.face_feature` (message `the face form of HOLE does not take CBORE or CSINK`); `center_from_point` together with `center_from_face` is `hole.invalid_payload`.
+//! * `FACE`: exactly one top-level model-space ref — one exact solid `Body3d` plus a `brep:face:<shell>/<face>` sub-element key naming a `BrepSurface::Plane` face. Anything else (whole body, edge key, several refs, instance path, foreign/paper-space ref, non-body, missing shell/face, no exact B-rep) is `hole.face_selection`; a non-planar face is `hole.face_plane`; `center_from_point` together with `center_from_face` is `hole.invalid_payload`. CBORE/CSINK take the same shared validation as the explicit form; giving both is `hole.counterbore_csink`.
 //!
-//! Explicit and `POINT` geometry: `(x, y)` is the world centre on the body's **top** display-bounding `z` (`max.z`); the cutter is a cylinder along world `-Z`; `depth` is a positive finite blind depth or `THROUGH` cuts the body height plus `max(height * 0.25, 1.0)`. A counterbore is a wider, shallower cylinder cut first; a countersink is a cone frustum (top radius `countersink diameter / 2`, bottom radius hole radius, height `(R - r) / tan(angle / 2)`; blind holes require `height < depth`). `CBORE` and `CSINK` are mutually exclusive. Only the final B-rep is stored; the exact `Subtract` replaces the target row in place (same id/layer/space/draw order), in one transaction and one undo step.
+//! Explicit and `POINT` geometry: `(x, y)` is the world centre on the body's **top** display-bounding `z` (`max.z`); the cutter is a cylinder along world `-Z`; `depth` is a positive finite blind depth or `THROUGH` cuts the body height plus `max(height * 0.25, 1.0)`. A counterbore is a wider, shallower cylinder cut first; a countersink is a cone frustum (top radius `countersink diameter / 2`, bottom radius hole radius, height `(R - r) / tan(angle / 2)`; blind holes require `height < depth`). `CBORE` and `CSINK` are mutually exclusive. The same validation and rules apply to `FACE`; there the main cut distance is the blind depth or the face-normal `THROUGH` projection (so a through hole places no depth bound relative to the body, matching the explicit through hole). Only the final B-rep is stored; the exact `Subtract` replaces the target row in place (same id/layer/space/draw order), in one transaction and one undo step.
 //!
-//! `FACE` geometry: the centre is the placement-mapped average of the face boundary samples (line/arc endpoints, circle centres; the current neutral `BrepCurve` variants are `Line`, `Circle`, `Arc`, `Unsupported`), i.e. a world-space point. It is **not** tested for containment in the face or body: for a non-convex or holed face the average of boundary samples may fall outside the face (and a blind hole is not required to stay inside the body's XY bounds). A face with no samplable boundary curve is `hole.face_empty`. The outer normal is the placement-mapped surface normal (negated when `face.reversed`), normalised like `resolve_mate_ref`; the cut goes along its negation (inward). A blind depth is the cylinder length along inward; `THROUGH` projects every display-mesh vertex onto inward (`max = max_i dot(v_i - centroid, inward)`) and uses `distance = max + max(max * 0.25, 1.0)`; a non-finite/non-positive `max` or a distance outside `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`. The cutter is built in a **local** frame (circle at `(0, 0, 0)`, normal `+Z`, extruded along local `-Z`), mapped by `SolidOperation::Transform` with `T = translation(centroid) * rotation_between((0, 0, -1), inward)`, and subtracted: three kernel calls (`ExtrudeProfile`, `Transform`, `Boolean Subtract`).
+//! `FACE` geometry: the centre is the placement-mapped average of the face boundary samples (line/arc endpoints, circle centres; the current neutral `BrepCurve` variants are `Line`, `Circle`, `Arc`, `Unsupported`), i.e. a world-space point. It is **not** tested for containment in the face or body: for a non-convex or holed face the average of boundary samples may fall outside the face (and a blind hole is not required to stay inside the body's XY bounds). A face with no samplable boundary curve is `hole.face_empty`. The outer normal is the placement-mapped surface normal (negated when `face.reversed`), normalised like `resolve_mate_ref`; the cut goes along its negation (inward). A blind depth is the cylinder length along inward; `THROUGH` projects every display-mesh vertex onto inward (`max = max_i dot(v_i - centroid, inward)`) and uses `distance = max + max(max * 0.25, 1.0)`; a non-finite/non-positive `max` or a distance outside `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`. Each cutter is built in a **local** frame (circle at `(0, 0, 0)`, normal `+Z`, extruded along local `-Z`; or the countersink cone bottom at `(0, 0, -height)`), mapped by `SolidOperation::Transform` with `T = translation(centroid) * rotation_between((0, 0, -1), inward)`, and subtracted. Without a feature that is three kernel calls (`ExtrudeProfile`, `Transform`, `Boolean Subtract`); a counterbore adds a first cylinder pair and a countersink a cone pair, each mapped by the same `T` and cut before the main cylinder, for six calls in total.
 //!
-//! This is **not** a full Hole Wizard: no tapped sizes or standard fastener tables, the `FACE` form takes only a planar face and no CBORE/CSINK, and no face-boundary or body-interior containment check is made. The command records no applied feature-history row (there is no rebuild evaluator for the hole's `x`/`y`/diameter single value). A missing modeler and a busy solid-boolean slot refuse by name.
+//! This is **not** a full Hole Wizard: no tapped sizes or standard fastener tables, the `FACE` form takes only a planar face (with or without CBORE/CSINK), and no face-boundary or body-interior containment check is made. The command records no applied feature-history row (there is no rebuild evaluator for the hole's `x`/`y`/diameter single value). A missing modeler and a busy solid-boolean slot refuse by name.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -22,6 +22,8 @@ use cad_kernel_adapter::{
     execute_solid, BooleanOp, PrimitiveSpec, SolidModeler, SolidOperation, SolidOutcome,
     SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
+
+mod face_cutters;
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -475,82 +477,6 @@ fn face_through_distance(
     Ok(distance)
 }
 
-/// Subtract one face-normal cutter from `base`: build the cylinder in a local
-/// frame (circle at the origin, normal `+Z`, extruded along local `-Z`), map
-/// it through `T = translation(centroid) * rotation_between((0, 0, -1), inward)`
-/// with `SolidOperation::Transform`, then subtract the mapped cutter.
-fn subtract_face_cutter(
-    modeler: &dyn SolidModeler,
-    stamp: &TaskStamp,
-    base: &BrepData,
-    centroid: Point3,
-    inward: Point3,
-    radius: f64,
-    distance: f64,
-) -> CadResult<(BrepData, Vec<Diagnostic>)> {
-    let profile = [BrepCurve::Circle {
-        center: Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        normal: Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: 1.0,
-        },
-        u_dir: Point3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        radius,
-    }];
-    let extrusion = execute_solid(
-        modeler,
-        &SolidRequest {
-            stamp: stamp.clone(),
-            operation: SolidOperation::ExtrudeProfile {
-                profile: &profile,
-                direction: Point3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: -1.0,
-                },
-                distance,
-            },
-        },
-        &|| false,
-    )?;
-    let (cutter_local, mut diagnostics) = body_answer(extrusion.outcome, "an extrusion")?;
-    let rotation = crate::assembly::rotation_between(
-        Point3 {
-            x: 0.0,
-            y: 0.0,
-            z: -1.0,
-        },
-        inward,
-    )
-    .ok_or_else(face_selection_refusal)?;
-    let transform = Transform3::translation(centroid).matrix_mul(&rotation);
-    let transformed = execute_solid(
-        modeler,
-        &SolidRequest {
-            stamp: stamp.clone(),
-            operation: SolidOperation::Transform {
-                brep: &cutter_local,
-                transform: &transform,
-            },
-        },
-        &|| false,
-    )?;
-    let (cutter_world, extra) = body_answer(transformed.outcome, "the transform")?;
-    diagnostics.extend(extra);
-    let (result, extra) = subtract_body(modeler, stamp, base, &cutter_world)?;
-    diagnostics.extend(extra);
-    Ok((result, diagnostics))
-}
-
 /// Replace the target body row in place with `result`, in one transaction/undo
 /// step, and append the `hole.applied` diagnostic with `applied_message`.
 fn commit_hole_body(
@@ -630,13 +556,13 @@ fn commit_hole_body(
 impl Application {
     /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
     /// CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH>
-    /// [...]` or `HOLE FACE <diameter> <depth|THROUGH>`: cut one hole. The
-    /// explicit and `POINT` forms cut a vertical cylinder from the selected
-    /// body's top display bound along world -Z, preceded by the optional
-    /// counterbore cylinder or countersink cone; the `FACE` form cuts along the
-    /// inward normal of one selected planar face starting at its centroid and
-    /// takes no CBORE/CSINK. The `POINT` form resolves the centre from the
-    /// selected sketch point.
+    /// [...]` or `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`:
+    /// cut one hole. The explicit and `POINT` forms cut a vertical cylinder
+    /// from the selected body's top display bound along world -Z, preceded by
+    /// the optional counterbore cylinder or countersink cone; the `FACE` form
+    /// cuts along the inward normal of one selected planar face starting at its
+    /// centroid, with the same optional feature pair. The `POINT` form resolves
+    /// the centre from the selected sketch point.
     pub(crate) fn hole_selected_body(
         &mut self,
         session: &mut SessionState,
@@ -650,7 +576,8 @@ impl Application {
                     "HOLE takes <x> <y> <diameter> <depth|THROUGH> \
                      [CBORE <diameter> <depth> | CSINK <diameter> <angle>] or \
                      HOLE POINT <diameter> <depth|THROUGH> [...] or \
-                     HOLE FACE <diameter> <depth|THROUGH>",
+                     HOLE FACE <diameter> <depth|THROUGH> \
+                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>]",
                 ))
             }
         };
@@ -658,12 +585,6 @@ impl Application {
             return Err(invalid(
                 "hole.invalid_payload",
                 "HOLE cannot combine the POINT and FACE forms; give at most one",
-            ));
-        }
-        if input.center_from_face && (input.counterbore.is_some() || input.countersink.is_some()) {
-            return Err(invalid(
-                "hole.face_feature",
-                "the face form of HOLE does not take CBORE or CSINK",
             ));
         }
         if !input.center_from_point
@@ -698,92 +619,17 @@ impl Application {
                 ));
             }
         }
-        if input.counterbore.is_some() && input.countersink.is_some() {
-            return Err(invalid(
-                "hole.counterbore_csink",
-                "CBORE and CSINK are mutually exclusive; give at most one",
-            ));
-        }
-        if let Some(counterbore) = input.counterbore {
-            if !(counterbore.diameter.is_finite() && counterbore.diameter > input.diameter) {
-                return Err(invalid(
-                    "hole.counterbore_diameter",
-                    format!(
-                        "the counterbore diameter must be finite and larger than the hole \
-                         diameter {}, got {}",
-                        input.diameter, counterbore.diameter
-                    ),
-                ));
-            }
-            if !(counterbore.depth.is_finite()
-                && counterbore.depth > 0.0
-                && counterbore.depth <= MAX_EXTRUDE_DISTANCE)
-            {
-                return Err(invalid(
-                    "hole.counterbore_depth",
-                    format!(
-                        "the counterbore depth must be finite, positive and at most \
-                         {MAX_EXTRUDE_DISTANCE}, got {}",
-                        counterbore.depth
-                    ),
-                ));
-            }
-            if let Some(depth) = input.depth {
-                if counterbore.depth >= depth {
-                    return Err(invalid(
-                        "hole.counterbore_depth",
-                        "the counterbore must be shallower than the blind hole",
-                    ));
-                }
-            }
-        }
-        let countersink_height = if let Some(countersink) = input.countersink {
-            if !countersink.diameter.is_finite() || countersink.diameter <= input.diameter {
-                return Err(invalid(
-                    "hole.countersink_diameter",
-                    format!(
-                        "the countersink diameter must be finite and larger than the hole \
-                         diameter {}, got {}",
-                        input.diameter, countersink.diameter
-                    ),
-                ));
-            }
-            if !countersink.angle.is_finite()
-                || countersink.angle <= 0.0
-                || countersink.angle >= 180.0
-            {
-                return Err(invalid(
-                    "hole.countersink_angle",
-                    format!(
-                        "the countersink angle must be finite and strictly between 0 and 180 \
-                         degrees, got {}",
-                        countersink.angle
-                    ),
-                ));
-            }
-            let half_angle = (countersink.angle * 0.5).to_radians();
-            let height = (countersink.diameter * 0.5 - input.diameter * 0.5) / half_angle.tan();
-            if !height.is_finite() || height <= 0.0 || height > MAX_EXTRUDE_DISTANCE {
-                return Err(invalid(
-                    "hole.countersink_depth",
-                    format!(
-                        "the countersink depth {height} must be finite, positive and at most \
-                         {MAX_EXTRUDE_DISTANCE} (check the angle {})",
-                        countersink.angle
-                    ),
-                ));
-            }
-            if let Some(depth) = input.depth {
-                if height >= depth {
-                    return Err(invalid(
-                        "hole.countersink_depth",
-                        "the countersink must be shallower than the blind hole",
-                    ));
-                }
-            }
-            Some(height)
-        } else {
-            None
+        let features = face_cutters::validate_features(input)?;
+        let feature_note = match (features.counterbore, features.countersink) {
+            (Some(counterbore), _) => format!(
+                " with a counterbore of diameter {} and depth {}",
+                counterbore.diameter, counterbore.depth
+            ),
+            (None, Some(countersink)) => format!(
+                " with a countersink of diameter {} and angle {}",
+                countersink.diameter, countersink.angle
+            ),
+            (None, None) => String::new(),
         };
 
         let refs = session.selection.refs().to_vec();
@@ -807,18 +653,51 @@ impl Application {
                 ));
             }
             let stamp = TaskStamp::new(command.document, session.generation);
-            let (result, diagnostics) = subtract_face_cutter(
+            let (mut diagnostics, base) = match (
+                features.counterbore,
+                features.countersink,
+                features.countersink_height,
+            ) {
+                (Some(counterbore), _, _) => {
+                    let (intermediate, diagnostics) = face_cutters::subtract_face_cutter(
+                        modeler.as_ref(),
+                        &stamp,
+                        &target.brep,
+                        face.centroid,
+                        face.inward,
+                        counterbore.diameter * 0.5,
+                        counterbore.depth,
+                    )?;
+                    (diagnostics, intermediate)
+                }
+                (None, Some(countersink), Some(height)) => {
+                    let (intermediate, diagnostics) = face_cutters::subtract_face_cone(
+                        modeler.as_ref(),
+                        &stamp,
+                        &target.brep,
+                        face.centroid,
+                        face.inward,
+                        input.diameter * 0.5,
+                        countersink.diameter * 0.5,
+                        height,
+                    )?;
+                    (diagnostics, intermediate)
+                }
+                _ => (Vec::new(), target.brep.clone()),
+            };
+            let (result, main_diagnostics) = face_cutters::subtract_face_cutter(
                 modeler.as_ref(),
                 &stamp,
-                &target.brep,
+                &base,
                 face.centroid,
                 face.inward,
                 input.diameter * 0.5,
                 distance,
             )?;
+            diagnostics.extend(main_diagnostics);
             let message = format!(
                 "HOLE: cut a {} face-normal hole of diameter {} at face centroid ({}, {}, {}) \
-                 along inward ({}, {}, {}) into body {} (depth {distance})",
+                 along inward ({}, {}, {}) into body {} (depth {distance}){feature_note}",
                 if through { "through" } else { "blind" },
                 input.diameter,
                 face.centroid.x,
@@ -899,37 +778,40 @@ impl Application {
         }
 
         let stamp = TaskStamp::new(command.document, session.generation);
-        let (mut diagnostics, base) =
-            match (input.counterbore, input.countersink, countersink_height) {
-                (Some(counterbore), _, _) => {
-                    let (intermediate, diagnostics) = subtract_cylinder(
-                        modeler.as_ref(),
-                        &stamp,
-                        &target.brep,
-                        input.x,
-                        input.y,
-                        top_z,
-                        counterbore.diameter * 0.5,
-                        counterbore.depth,
-                    )?;
-                    (diagnostics, intermediate)
-                }
-                (None, Some(countersink), Some(height)) => {
-                    let (intermediate, diagnostics) = subtract_cone(
-                        modeler.as_ref(),
-                        &stamp,
-                        &target.brep,
-                        input.x,
-                        input.y,
-                        top_z,
-                        input.diameter * 0.5,
-                        countersink.diameter * 0.5,
-                        height,
-                    )?;
-                    (diagnostics, intermediate)
-                }
-                _ => (Vec::new(), target.brep.clone()),
-            };
+        let (mut diagnostics, base) = match (
+            input.counterbore,
+            input.countersink,
+            features.countersink_height,
+        ) {
+            (Some(counterbore), _, _) => {
+                let (intermediate, diagnostics) = subtract_cylinder(
+                    modeler.as_ref(),
+                    &stamp,
+                    &target.brep,
+                    input.x,
+                    input.y,
+                    top_z,
+                    counterbore.diameter * 0.5,
+                    counterbore.depth,
+                )?;
+                (diagnostics, intermediate)
+            }
+            (None, Some(countersink), Some(height)) => {
+                let (intermediate, diagnostics) = subtract_cone(
+                    modeler.as_ref(),
+                    &stamp,
+                    &target.brep,
+                    input.x,
+                    input.y,
+                    top_z,
+                    input.diameter * 0.5,
+                    countersink.diameter * 0.5,
+                    height,
+                )?;
+                (diagnostics, intermediate)
+            }
+            _ => (Vec::new(), target.brep.clone()),
+        };
         let (result, main_diagnostics) = subtract_cylinder(
             modeler.as_ref(),
             &stamp,
@@ -942,17 +824,6 @@ impl Application {
         )?;
         diagnostics.extend(main_diagnostics);
 
-        let feature_note = match (input.counterbore, input.countersink) {
-            (Some(counterbore), _) => format!(
-                " with a counterbore of diameter {} and depth {}",
-                counterbore.diameter, counterbore.depth
-            ),
-            (None, Some(countersink)) => format!(
-                " with a countersink of diameter {} and angle {}",
-                countersink.diameter, countersink.angle
-            ),
-            (None, None) => String::new(),
-        };
         let message = format!(
             "HOLE: cut a {} vertical hole of diameter {} at ({}, {}) from z={top_z} along -Z \
              into body {} (depth {distance}){}",

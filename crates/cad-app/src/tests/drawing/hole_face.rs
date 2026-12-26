@@ -1,11 +1,12 @@
-//! `HOLE FACE <diameter> <depth|THROUGH>` selected-planar-face contracts.
+//! `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]`
+//! selected-planar-face contracts.
 //!
-//! A fake modeler records the `ExtrudeProfile`, `Transform` and `Boolean
-//! Subtract` requests so the face form is pinned independently of the kernel:
-//! the cutter is built in a local frame (circle at the origin, normal +Z,
-//! extruded along -Z), mapped through `translation(centroid) * rotation_between
-//! ((0, 0, -1), inward)` and subtracted from the target. The real kernel is
-//! not linked here.
+//! A fake modeler records the `ExtrudeProfile`, `Primitive`, `Transform` and
+//! `Boolean Subtract` requests so the face form is pinned independently of the
+//! kernel: each cutter is built in a local frame (circle at the origin, normal
+//! +Z, extruded along -Z; or the countersink cone bottom at `(0, 0, -height)`),
+//! mapped through `translation(centroid) * rotation_between((0, 0, -1), inward)`
+//! and subtracted from the target. The real kernel is not linked here.
 
 use super::*;
 use cad_domain::{
@@ -13,8 +14,8 @@ use cad_domain::{
     Transform3,
 };
 use cad_kernel_adapter::{
-    BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation, SolidOutcome,
-    SolidProduct, SolidRequest, SolidResult,
+    BooleanOp, ModelerCapabilities, ModelerPrimitives, PrimitiveSpec, SolidModeler, SolidOperation,
+    SolidOutcome, SolidProduct, SolidRequest, SolidResult,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,15 +24,18 @@ use super::extrude_profile::{app_with, exact_target, line, refusal_text};
 use super::hole::{hole_fixture, run_hole, select, stored_shell_id, HoleCall, BODY};
 use super::solids::{p, plane_face, unit_box};
 
-const SHIFTED_SHELL: u32 = 7;
-const TRANSFORMED_SHELL: u32 = 5;
+pub(crate) const SHIFTED_SHELL: u32 = 7;
+pub(crate) const TRANSFORMED_SHELL: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq)]
-enum FaceHoleCall {
+pub(crate) enum FaceHoleCall {
     Extrude {
         profile: Vec<BrepCurve>,
         direction: Point3,
         distance: f64,
+    },
+    Primitive {
+        spec: PrimitiveSpec,
     },
     Transform {
         brep: BrepData,
@@ -99,6 +103,13 @@ impl SolidModeler for FakeFaceHoleModeler {
                     diagnostics: Vec::new(),
                 }),
             ),
+            SolidOperation::Primitive { spec } => (
+                FaceHoleCall::Primitive { spec: spec.clone() },
+                SolidOutcome::Success(SolidProduct::Body {
+                    brep: unit_box(),
+                    diagnostics: Vec::new(),
+                }),
+            ),
             SolidOperation::Transform { brep, transform } => {
                 let call = FaceHoleCall::Transform {
                     brep: brep.clone(),
@@ -152,13 +163,13 @@ impl SolidModeler for FakeFaceHoleModeler {
     }
 }
 
-fn face_fixture(
+pub(crate) fn face_fixture(
     entities: Vec<DbEntity>,
 ) -> (Application, SessionState, Arc<Mutex<Vec<FaceHoleCall>>>) {
     face_fixture_with(entities, false)
 }
 
-fn face_fixture_with(
+pub(crate) fn face_fixture_with(
     entities: Vec<DbEntity>,
     fail_on_transform: bool,
 ) -> (Application, SessionState, Arc<Mutex<Vec<FaceHoleCall>>>) {
@@ -175,11 +186,11 @@ fn face_key(shell: u32, face: u32) -> String {
     format!("brep:face:{shell}/{face}")
 }
 
-fn face_of(id: u128, shell: u32, face: u32) -> SelectionRef {
+pub(crate) fn face_of(id: u128, shell: u32, face: u32) -> SelectionRef {
     super::chamfer_edge::face_ref(id, &face_key(shell, face))
 }
 
-fn face_hole(diameter: f64, depth: Option<f64>) -> HoleInput {
+pub(crate) fn face_hole(diameter: f64, depth: Option<f64>) -> HoleInput {
     HoleInput {
         x: 0.0,
         y: 0.0,
@@ -192,18 +203,18 @@ fn face_hole(diameter: f64, depth: Option<f64>) -> HoleInput {
     }
 }
 
-fn approx(a: f64, b: f64) -> bool {
+pub(crate) fn approx(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
 }
 
-fn expect_point(actual: Point3, x: f64, y: f64, z: f64) {
+pub(crate) fn expect_point(actual: Point3, x: f64, y: f64, z: f64) {
     assert!(
         approx(actual.x, x) && approx(actual.y, y) && approx(actual.z, z),
         "expected ({x}, {y}, {z}), got {actual:?}"
     );
 }
 
-fn transform_of(call: &FaceHoleCall) -> Transform3 {
+pub(crate) fn transform_of(call: &FaceHoleCall) -> Transform3 {
     match call {
         FaceHoleCall::Transform { transform, .. } => *transform,
         other => panic!("expected a Transform call, got {other:?}"),
@@ -213,7 +224,10 @@ fn transform_of(call: &FaceHoleCall) -> Transform3 {
 /// Replace the exact B-rep of the unit-box fixture while keeping its display
 /// mesh; the face form reads the exact face for selection and the display
 /// vertices only for a `THROUGH` projection.
-fn with_exact<R>(mut entity: DbEntity, edit: impl FnOnce(&mut BrepData) -> R) -> (DbEntity, R) {
+pub(crate) fn with_exact<R>(
+    mut entity: DbEntity,
+    edit: impl FnOnce(&mut BrepData) -> R,
+) -> (DbEntity, R) {
     let result = {
         let SemanticGeometry::Body3d(body) = &mut entity.geometry else {
             panic!("the fixture body is a Body3d");
@@ -226,7 +240,7 @@ fn with_exact<R>(mut entity: DbEntity, edit: impl FnOnce(&mut BrepData) -> R) ->
     (entity, result)
 }
 
-fn top_face_mut(brep: &mut BrepData) -> &mut cad_domain::BrepFace {
+pub(crate) fn top_face_mut(brep: &mut BrepData) -> &mut cad_domain::BrepFace {
     brep.shells[0]
         .faces
         .iter_mut()
@@ -405,7 +419,7 @@ fn hole_face_ignores_the_xy_placeholders_and_uses_a_vertical_side_face_along_min
     expect_point(transform.apply_vector(p(0.0, 0.0, -1.0)), -1.0, 0.0, 0.0);
 }
 
-fn slanted_face_body() -> DbEntity {
+pub(crate) fn slanted_face_body() -> DbEntity {
     let b = p(1.0, 0.0, 0.0);
     let e = p(1.0, 1.0, 0.0);
     let f = p(0.0, 1.0, 1.0);
@@ -627,7 +641,7 @@ fn with_display_mesh(mut entity: DbEntity, edit: impl FnOnce(&mut cad_domain::Me
 }
 
 #[test]
-fn hole_face_refuses_bad_payload_combinations_and_features_before_the_kernel() {
+fn hole_face_refuses_bad_payload_combinations_before_the_kernel() {
     let (mut app, mut session, calls) = face_fixture(vec![exact_target(BODY)]);
     select(&mut session, vec![face_of(BODY, 0, 1)]);
     let before = revision(&app);
@@ -638,26 +652,6 @@ fn hole_face_refuses_bad_payload_combinations_and_features_before_the_kernel() {
                 ..face_hole(0.4, Some(0.5))
             },
             "hole.invalid_payload",
-        ),
-        (
-            HoleInput {
-                counterbore: Some(HoleCounterbore {
-                    diameter: 0.8,
-                    depth: 0.2,
-                }),
-                ..face_hole(0.4, Some(0.5))
-            },
-            "hole.face_feature",
-        ),
-        (
-            HoleInput {
-                countersink: Some(HoleCountersink {
-                    diameter: 0.8,
-                    angle: 90.0,
-                }),
-                ..face_hole(0.4, Some(0.5))
-            },
-            "hole.face_feature",
         ),
         (face_hole(0.0, Some(0.5)), "hole.diameter"),
         (face_hole(f64::NAN, Some(0.5)), "hole.diameter"),
@@ -672,12 +666,6 @@ fn hole_face_refuses_bad_payload_combinations_and_features_before_the_kernel() {
         let error = run_hole(&mut app, &mut session, input).expect_err(code);
         let text = refusal_text(error);
         assert!(text.starts_with(code), "{text}");
-        if code == "hole.face_feature" {
-            assert_eq!(
-                text,
-                "hole.face_feature: the face form of HOLE does not take CBORE or CSINK"
-            );
-        }
     }
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
