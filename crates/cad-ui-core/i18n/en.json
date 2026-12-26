@@ -3792,6 +3792,8 @@
   "assembly.mates.count": "{count} mates",
   "assembly.mates.empty": "No mates.",
   "assembly.mates.delete": "Delete mate",
+  "assembly.mates.flip": "Flip",
+  "assembly.mates.flip_row": "Flip mate {index}",
   "assembly.mates.distance": "Distance",
   "assembly.mates.apply_distance": "Apply distance mate",
   "assembly.mates.apply_parallel": "Parallel mate",

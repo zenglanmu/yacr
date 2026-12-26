@@ -3792,6 +3792,8 @@
   "assembly.mates.count": "{count} 个配合",
   "assembly.mates.empty": "没有配合。",
   "assembly.mates.delete": "删除配合",
+  "assembly.mates.flip": "翻转",
+  "assembly.mates.flip_row": "翻转第 {index} 个配合",
   "assembly.mates.distance": "距离",
   "assembly.mates.apply_distance": "应用距离配合",
   "assembly.mates.apply_parallel": "平行配合",

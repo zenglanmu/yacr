@@ -2,7 +2,10 @@
 //
 // The rows come from the host's existing `cad_mechanical_tree` projection
 // (`kind: "mate"`); this panel only lists them, selects their components through
-// the shared selection seam and deletes them through the shared DELMATE command.
+// the shared selection seam, flips one row through `MATEFLIP <index>` and deletes
+// one through the shared DELMATE command. The row order is the host's
+// `session.assembly_mates` order; the 1-based row position is the index the
+// host validates.
 //
 // The mate-type rows come from `mate-types.ts`: exactly the nine kinds this
 // build implements, including tangent on a cylinder face plus a plane face and
@@ -157,7 +160,7 @@ export function AssemblyMatesBody() {
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {mates.length === 0 ? <p className="concept-panel__hint">{t('assembly.mates.empty')}</p> : null}
       <ul className="sw-tree">
-        {mates.map(row => (
+        {mates.map((row, idx) => (
           <li key={`mate:${row.id}`} className="sw-tree__row">
             <Icon name="align" size={13} />
             <button
@@ -168,6 +171,15 @@ export function AssemblyMatesBody() {
               {mateKindKey(row.token) ? t(mateKindKey(row.token) as string) : row.token}
             </button>
             <span className="sw-tree__meta">{row.members.map(id => `#${id}`).join(' · ')}</span>
+            <button
+              type="button"
+              className="assembly-mates__flip-button"
+              title={t('assembly.mates.flip')}
+              aria-label={t('assembly.mates.flip_row', { index: idx + 1 })}
+              onClick={() => void apply(`MATEFLIP ${idx + 1}`)}
+            >
+              {t('assembly.mates.flip')}
+            </button>
             <button
               type="button"
               className="assembly-mates__delete"

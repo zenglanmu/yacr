@@ -5333,6 +5333,7 @@ button, input, select { font: inherit; color: inherit; }
   font-weight: 600;
 }
 .assembly-mates__select,
+.assembly-mates__flip-button,
 .assembly-mates__delete {
   padding: 0;
   border: 0;
@@ -5349,6 +5350,12 @@ button, input, select { font: inherit; color: inherit; }
   margin-left: 4px;
   color: var(--text-dim);
 }
+.assembly-mates__flip-button {
+  margin-left: 4px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+.assembly-mates__flip-button:hover { color: var(--text); }
 .assembly-mates__delete:hover { color: var(--text); }
 .configuration-manager__row { padding-left: 0; }
 .configuration-manager__row.is-active { background: var(--row-hover); }
