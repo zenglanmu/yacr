@@ -228,9 +228,10 @@ pub(crate) const FORMAT_MINOR_EXTRUDE_SYMMETRIC: u32 = 85;
 /// so every other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_TANGENT_CONSTRAINT: u32 = 86;
 /// A 2D constraint row in `tables/constraints.json` uses the minor-87
-/// `midpoint` (one POINT and one LINE) or `symmetric` (two POINTs mirrored
-/// about one LINE) kind. Written only when a row carries either kind, so every
-/// other constraint table keeps its lower minor.
+/// `midpoint` (one POINT and one LINE; an ARC target is minor 95) or
+/// `symmetric` (two POINTs mirrored about one LINE) kind. Written only when a
+/// row carries either kind, so every other constraint table keeps its lower
+/// minor.
 pub(crate) const FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT: u32 = 87;
 /// A 2D constraint row in `tables/constraints.json` uses the minor-88 `fix`
 /// kind (one LINE, POINT, CIRCLE or ARC locked at its current geometry) and
@@ -269,6 +270,11 @@ pub(crate) const FORMAT_MINOR_SYMMETRIC_RADIALS: u32 = 93;
 /// CIRCLE/ARC keeps minors 86/90 and every other constraint table keeps its
 /// lower minor.
 pub(crate) const FORMAT_MINOR_TANGENT_ELLIPSE: u32 = 94;
+/// A 2D constraint row in `tables/constraints.json` is a minor-95 `midpoint`
+/// row naming an ARC element (one POINT at the ARC's mid-sweep point). Written
+/// only when a `midpoint` row names an ARC element, so a `midpoint` row on a
+/// LINE keeps minor 87 and every other constraint table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_MIDPOINT_ARC: u32 = 95;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -322,6 +328,7 @@ const _: () = assert!(FORMAT_MINOR_TANGENT_SIDE + 1 == FORMAT_MINOR_PIERCE_ELLIP
 const _: () = assert!(FORMAT_MINOR_PIERCE_ELLIPSE + 1 == FORMAT_MINOR_SYMMETRIC_LINES);
 const _: () = assert!(FORMAT_MINOR_SYMMETRIC_LINES + 1 == FORMAT_MINOR_SYMMETRIC_RADIALS);
 const _: () = assert!(FORMAT_MINOR_SYMMETRIC_RADIALS + 1 == FORMAT_MINOR_TANGENT_ELLIPSE);
+const _: () = assert!(FORMAT_MINOR_TANGENT_ELLIPSE + 1 == FORMAT_MINOR_MIDPOINT_ARC);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -367,6 +374,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A `midpoint` row whose curve is an ARC is the newest tier (95): a
+    // minor-94 reader maps midpoint only as a POINT with a LINE and refuses
+    // the ARC target when it rebuilds the solve model instead of silently
+    // dropping the relation. A `midpoint` row on a LINE keeps minor 87.
+    if snapshot.has_midpoint_arc_constraint() {
+        return FORMAT_MINOR_MIDPOINT_ARC;
+    }
     // A `tangent` row whose curve is an ELLIPSE is the newest tier (94): a
     // minor-93 reader maps tangent only as a LINE with a CIRCLE/ARC and
     // refuses the ELLIPSE target when it rebuilds the solve model instead of

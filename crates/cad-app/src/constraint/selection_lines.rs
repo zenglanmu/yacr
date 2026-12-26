@@ -323,9 +323,13 @@ pub(crate) fn relation_constraints(
                     }
                 }
             }
-            // MIDPOINT: one POINT and one LINE. The persisted row is normalized
-            // point-first, but either order resolves to the same pair: the
-            // solver drives the POINT to the segment midpoint.
+            // MIDPOINT: one POINT and one LINE or ARC. The persisted row is
+            // normalized point-first, but either order resolves to the same
+            // pair: a LINE drives the POINT to the segment midpoint; an ARC
+            // drives it to the mid-sweep point `center + radius * e`, where
+            // `e` is the constant unit direction at `start + sweep / 2`
+            // (model XY, the arc-tessellation convention). A CIRCLE has no
+            // midpoint and is refused by name.
             SketchConstraint::Midpoint => {
                 let point_id = relation
                     .entities
@@ -337,19 +341,46 @@ pub(crate) fn relation_constraints(
                     .iter()
                     .copied()
                     .find(|id| lines.iter().any(|line| line.entity.id == *id));
-                let (Some(point_id), Some(line_id)) = (point_id, line_id) else {
+                let arc_id = relation.entities.iter().copied().find(|id| {
+                    radials.iter().any(|radial| {
+                        radial.entity.id == *id
+                            && matches!(radial.entity.geometry, SemanticGeometry::Arc { .. })
+                    })
+                });
+                let Some(point_id) = point_id else {
                     return Err(invalid(
                         "constraint.midpoint_entities",
-                        "MIDPOINT needs one POINT and one LINE",
+                        "MIDPOINT needs one POINT and one LINE or ARC",
                     ));
                 };
                 let point = point_slots(point_id)?;
-                let line = slots(line_id)?;
-                constraints.push(Constraint::Midpoint {
-                    point: point.point,
-                    a: line.start,
-                    b: line.end,
-                });
+                match (line_id, arc_id) {
+                    (Some(line_id), None) => {
+                        let line = slots(line_id)?;
+                        constraints.push(Constraint::Midpoint {
+                            point: point.point,
+                            a: line.start,
+                            b: line.end,
+                        });
+                    }
+                    (None, Some(arc_id)) => {
+                        let radial = radial_slots(arc_id)?;
+                        let e =
+                            arc_midpoint_direction(&radial.entity, "constraint.midpoint_entities")?;
+                        constraints.push(Constraint::MidpointArc {
+                            point: point.point,
+                            center: radial.center,
+                            radius: radial.radius,
+                            e,
+                        });
+                    }
+                    _ => {
+                        return Err(invalid(
+                            "constraint.midpoint_entities",
+                            "MIDPOINT needs one POINT and one LINE or ARC",
+                        ))
+                    }
+                }
             }
             // SYMMETRIC: two POINTs mirrored about one LINE, two LINEs
             // mirrored about one axis LINE, or two CIRCLE/ARC entities

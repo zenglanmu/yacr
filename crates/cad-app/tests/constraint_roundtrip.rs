@@ -18,6 +18,8 @@ mod constraint_roundtrip_concentric_and_distance;
 mod constraint_roundtrip_controller;
 #[path = "constraint_roundtrip/constraint_roundtrip_fix.rs"]
 mod constraint_roundtrip_fix;
+#[path = "constraint_roundtrip/constraint_roundtrip_midpoint_arc.rs"]
+mod constraint_roundtrip_midpoint_arc;
 #[path = "constraint_roundtrip/constraint_roundtrip_more.rs"]
 mod constraint_roundtrip_more;
 #[path = "constraint_roundtrip/constraint_roundtrip_pierce.rs"]
@@ -57,6 +59,15 @@ pub(crate) use constraint_roundtrip_fix::{
     fix_line_then_midpoint_stays_put, fix_point_pins_the_point,
     fix_refuses_wrong_selections_by_name, fix_replaces_the_stored_targets_on_the_same_entity,
     fix_rows_reject_missing_and_bad_fixed_values,
+};
+pub(crate) use constraint_roundtrip_midpoint_arc::{
+    delconstraint_drops_midpoint_arc_and_frees_the_point,
+    midpoint_arc_conflict_leaves_geometry_and_relations_untouched,
+    midpoint_arc_is_refused_in_viewer_mode_without_writing,
+    midpoint_arc_refuses_wrong_selections_by_name, midpoint_on_arc_is_idempotent_for_the_same_pair,
+    midpoint_point_and_arc_normalize_point_first_and_persist,
+    midpoint_point_on_a_fixed_arc_lands_on_the_mid_sweep_point,
+    midpoint_point_on_a_rotated_reversed_arc_uses_the_mid_sweep_angle,
 };
 pub(crate) use constraint_roundtrip_more::{
     delconstraint_drops_midpoint_and_symmetric_relations_without_moving_geometry,

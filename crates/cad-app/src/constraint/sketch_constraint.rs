@@ -48,8 +48,10 @@ pub enum SketchConstraint {
     /// endpoints move. Neither form constrains the tangency point along the
     /// line.
     Tangent,
-    /// One POINT entity lies at the midpoint of one LINE. The relation row is
-    /// normalized `[point, line]` regardless of selection order.
+    /// One POINT entity lies at the midpoint of one LINE or at the mid-sweep
+    /// point of one ARC. The relation row is normalized `[point, curve]`
+    /// regardless of selection order; a CIRCLE has no midpoint and the ARC
+    /// sweep itself is not constrained.
     Midpoint,
     /// Two POINT entities, two LINE entities, or two CIRCLE/ARC entities are
     /// mirror images about one LINE (the axis). The relation row is normalized

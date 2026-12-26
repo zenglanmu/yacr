@@ -3,7 +3,8 @@
 //!
 //! Relations cover `LINE`/`POINT` rows plus `CIRCLE`/`ARC` radii and centers
 //! (`CONCENTRIC`, `TANGENT` on a LINE and a CIRCLE/ARC/ELLIPSE,
-//! `RADIUS`/`DIAMETER`, `MIDPOINT`, `SYMMETRIC` over two POINTs, two LINEs or
+//! `RADIUS`/`DIAMETER`, `MIDPOINT` over one POINT and one LINE or ARC,
+//! `SYMMETRIC` over two POINTs, two LINEs or
 //! two CIRCLE/ARC entities about a LINE axis, `PIERCE` driving one POINT onto
 //! a LINE/CIRCLE/ARC/ELLIPSE, `FIX` locking the current geometry of one
 //! LINE/POINT/CIRCLE/ARC).
@@ -39,6 +40,7 @@ mod selection_lines;
 mod sketch_constraint;
 mod tangent;
 pub(crate) use ellipse_support::{ellipse_support, ellipse_support_with_code};
+pub(crate) use midpoint_symmetric::arc_midpoint_direction;
 pub(crate) use nearest_endpoints::{
     distance, invalid, loaded_constraint_residual, nearest_endpoints, relations_from_table,
     relations_to_table, signed_line_distance, solve_imported_relations,

@@ -482,7 +482,16 @@ pub const FORMAT_WRITE: u32 = 2;
 /// and refuses the ELLIPSE target when it rebuilds the solve model, so the
 /// read gate refuses a lower-minor archive carrying one instead of silently
 /// failing or dropping the relation.
-pub const FORMAT_MINOR: u32 = 94;
+///
+/// `95` extends the additive `midpoint` constraint kind to an ARC curve (one
+/// POINT at the ARC's mid-sweep point, `[point, arc]`). The tier is raised
+/// only when a `midpoint` row names an ARC element; a `midpoint` row on a LINE
+/// keeps minor 87 and every other constraint table keeps its lower minor. A
+/// pre-95 reader maps midpoint only as a POINT with a LINE and refuses the ARC
+/// target when it rebuilds the solve model, so the read gate refuses a
+/// lower-minor archive carrying one instead of silently failing or dropping the
+/// relation.
+pub const FORMAT_MINOR: u32 = 95;
 
 /// Stable failure markers.
 ///

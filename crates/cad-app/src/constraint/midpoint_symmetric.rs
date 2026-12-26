@@ -2,11 +2,13 @@
 use super::*;
 
 impl Application {
-    /// `GEOMCONSTRAINT MIDPOINT` on exactly one POINT and one LINE.
+    /// `GEOMCONSTRAINT MIDPOINT` on exactly one POINT and one LINE or ARC.
     ///
-    /// The persisted row is normalized point-first (`[point_id, line_id]`) no
-    /// matter which entity was selected first; it stores no value. Repeating
-    /// the same pair is idempotent.
+    /// The persisted row is normalized point-first (`[point_id, curve_id]`) no
+    /// matter which entity was selected first; it stores no value. A LINE
+    /// drives the point to the segment midpoint; an ARC drives it to the arc's
+    /// mid-sweep point (`center + radius * e`, `e` from `start + sweep / 2`).
+    /// A CIRCLE has no midpoint. Repeating the same pair is idempotent.
     pub(crate) fn apply_midpoint_constraint(
         &mut self,
         session: &mut SessionState,
@@ -16,20 +18,20 @@ impl Application {
         if refs.is_empty() {
             return Err(invalid(
                 "constraint.selection_required",
-                "MIDPOINT needs two selected entities (one POINT and one LINE)",
+                "MIDPOINT needs two selected entities (one POINT and one LINE or ARC)",
             ));
         }
         let selected = self.selection_sketch_entities(
             command.document,
             &refs,
             "constraint.midpoint_entities",
-            "MIDPOINT needs one POINT and one LINE",
+            "MIDPOINT needs one POINT and one LINE or ARC",
         )?;
         if selected.len() != 2 {
             return Err(invalid(
                 "constraint.midpoint_entities",
                 format!(
-                    "MIDPOINT needs exactly one POINT and one LINE, got {} entities",
+                    "MIDPOINT needs exactly one POINT and one LINE or ARC, got {} entities",
                     selected.len()
                 ),
             ));
@@ -42,15 +44,30 @@ impl Application {
             .iter()
             .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
             .collect();
-        if points.len() != 1 || lines.len() != 1 {
+        let arcs: Vec<&DbEntity> = selected
+            .iter()
+            .filter(|entity| matches!(entity.geometry, SemanticGeometry::Arc { .. }))
+            .collect();
+        let valid = points.len() == 1
+            && ((lines.len() == 1 && arcs.is_empty()) || (lines.is_empty() && arcs.len() == 1));
+        if !valid {
             return Err(invalid(
                 "constraint.midpoint_entities",
-                "MIDPOINT needs one POINT and one LINE",
+                "MIDPOINT needs one POINT and one LINE or ARC",
             ));
         }
+        let curve = if let Some(line) = lines.first() {
+            *line
+        } else {
+            let arc = arcs[0];
+            // Refuse a degenerate ARC (bad radius/angles or zero sweep) before
+            // staging the relation; the same check repeats in the solve mapping.
+            arc_midpoint_direction(arc, "constraint.midpoint_entities")?;
+            arc
+        };
         let relation = ConstraintRelation {
             kind: SketchConstraint::Midpoint,
-            entities: vec![points[0].id, lines[0].id],
+            entities: vec![points[0].id, curve.id],
             value: None,
             fixed: Vec::new(),
         };
@@ -240,4 +257,63 @@ impl Application {
         }
         Ok(entities)
     }
+}
+
+/// Unit direction from an ARC's center to its mid-sweep point, in the model
+/// XY plane.
+///
+/// The ARC stores `start` and `sweep` in radians and its center/radius in
+/// model space. Following the existing CIRCLE/ARC constraint mapping
+/// (`build_model` reads the center/radius in model XY and keeps the plane
+/// normal opaque), the direction uses the same world-XY convention as the arc
+/// tessellation for a +Z normal:
+/// `e = (cos(start + sweep / 2), sin(start + sweep / 2))`.
+///
+/// A CIRCLE has no midpoint; an ARC whose radius is not finite/positive or
+/// whose start/sweep is not finite, or whose sweep is zero, has no mid-sweep
+/// point. Those are refused with `code` (MIDPOINT passes
+/// `constraint.midpoint_entities`). A full-turn ARC still has a stored start
+/// and sweep, so its mid-sweep angle is defined.
+pub(crate) fn arc_midpoint_direction(entity: &DbEntity, code: &str) -> CadResult<[f64; 2]> {
+    let SemanticGeometry::Arc {
+        radius,
+        start,
+        sweep,
+        ..
+    } = &entity.geometry
+    else {
+        return Err(invalid(
+            code,
+            format!(
+                "entity {} is not an ARC; MIDPOINT needs one POINT and one LINE or ARC",
+                entity.id.0
+            ),
+        ));
+    };
+    if !(radius.is_finite() && *radius > 0.0) {
+        return Err(invalid(
+            code,
+            format!(
+                "entity {} has a non-positive or non-finite ARC radius {radius}",
+                entity.id.0
+            ),
+        ));
+    }
+    if !(start.is_finite() && sweep.is_finite()) {
+        return Err(invalid(
+            code,
+            format!("entity {} has a non-finite ARC start or sweep", entity.id.0),
+        ));
+    }
+    if sweep.abs() <= 1e-12 {
+        return Err(invalid(
+            code,
+            format!(
+                "entity {} has a zero-sweep ARC with no midpoint",
+                entity.id.0
+            ),
+        ));
+    }
+    let angle = start + sweep * 0.5;
+    Ok([angle.cos(), angle.sin()])
 }

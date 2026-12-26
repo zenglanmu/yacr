@@ -112,6 +112,26 @@ pub enum Constraint {
     /// The two residuals are `point - (a + b) / 2` in X and Y, so no side or
     /// direction is stored: the point stays between the two endpoints.
     Midpoint { point: usize, a: usize, b: usize },
+    /// The POINT `point` is the mid-sweep point of the ARC whose center is
+    /// point `center`, whose radius variable is `radius` and whose unit
+    /// direction from the center to the mid-sweep point is the constant `e`
+    /// in the solver plane.
+    ///
+    /// The application computes `e = (cos(start + sweep / 2), sin(start +
+    /// sweep / 2))` from the ARC entity's stored angles (model XY, the same
+    /// convention as the arc tessellation) when it builds the constraint; the
+    /// arc sweep itself is not a solver variable. The two residuals are
+    /// `p.x - (center.x + radius * e[0])` and
+    /// `p.y - (center.y + radius * e[1])`, so the point lands on the arc's
+    /// mid-sweep point. Center and radius are solver variables: a free arc may
+    /// move and resize. A non-finite direction is
+    /// `SolveError::InvalidMidpointArc`.
+    MidpointArc {
+        point: usize,
+        center: usize,
+        radius: usize,
+        e: [f64; 2],
+    },
     /// Points `p1` and `p2` are mirror images about the infinite line `a -> b`.
     ///
     /// With `u = (b - a) / |b - a|` (the same unit direction the other
@@ -230,6 +250,8 @@ pub enum SolveError {
     /// A point-on-ellipse constraint has a non-positive/non-finite semi-axis
     /// or a non-finite axis direction.
     InvalidEllipse,
+    /// A midpoint-on-arc constraint has a non-finite direction.
+    InvalidMidpointArc,
 }
 /// The solver verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -590,6 +612,21 @@ pub(crate) fn residuals(
                 let current = point(state, hub)?;
                 rows.push(current[0] - (first[0] + second[0]) * 0.5);
                 rows.push(current[1] - (first[1] + second[1]) * 0.5);
+            }
+            Constraint::MidpointArc {
+                point: at,
+                center,
+                radius,
+                e,
+            } => {
+                if !(e[0].is_finite() && e[1].is_finite()) {
+                    return Err(SolveError::InvalidMidpointArc);
+                }
+                let current = point(state, at)?;
+                let hub = point(state, center)?;
+                let value = radius_value(radii, radius)?;
+                rows.push(current[0] - (hub[0] + value * e[0]));
+                rows.push(current[1] - (hub[1] + value * e[1]));
             }
             Constraint::SymmetricAboutLine { p1, p2, a, b } => {
                 let normal = direction(state, a, b)?;

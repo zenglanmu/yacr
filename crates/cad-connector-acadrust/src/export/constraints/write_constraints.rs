@@ -109,6 +109,17 @@ pub(crate) fn write_constraints(
                 .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
                 .count()
                 == 1;
+        let one_point_one_arc = entities.len() == 2
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Point(..)))
+                .count()
+                == 1
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Arc { .. }))
+                .count()
+                == 1;
         let one_point_one_radial = entities.len() == 2
             && entities
                 .iter()
@@ -183,11 +194,11 @@ pub(crate) fn write_constraints(
             // An aligned distance is point-anchored: two LINE nearest endpoints
             // or two POINT entities.
             ConstraintKind::Distance => two_lines || two_points,
-            // MIDPOINT is one POINT and one LINE; SYMMETRIC is either two
-            // POINTs and one LINE (the symmetry axis), three LINEs (the first
-            // two mirrored about the third), or two CIRCLE/ARC entities and
-            // one axis LINE.
-            ConstraintKind::Midpoint => one_point_one_line,
+            // MIDPOINT is one POINT and one LINE or one ARC (a CIRCLE has no
+            // midpoint); SYMMETRIC is either two POINTs and one LINE (the
+            // symmetry axis), three LINEs (the first two mirrored about the
+            // third), or two CIRCLE/ARC entities and one axis LINE.
+            ConstraintKind::Midpoint => one_point_one_line || one_point_one_arc,
             ConstraintKind::Symmetric => two_points_one_line || three_lines || two_radials_one_line,
             // FIX locks one LINE, POINT, CIRCLE or ARC at its current geometry.
             ConstraintKind::Fix => one_line || one_point || one_radial,

@@ -11,7 +11,8 @@
 //! horizontal, vertical, parallel, perpendicular, equal length, driving
 //! distance/length, two-line angle, radius/diameter, axis/coordinate drives,
 //! line-circle/arc tangency, line-ellipse tangency (the ellipse is a constant
-//! support curve), point-on-line midpoint, point-pair and circle/arc (center
+//! support curve), point-on-line/point-on-arc-midpoint midpoint, point-pair
+//! and circle/arc (center
 //! plus radius) symmetry about a line, point-on-line/point-on-circle/
 //! point-on-ellipse piercing and fixed point placement. Splines and 3D mates
 //! are out of scope; the
@@ -28,6 +29,8 @@
 //! There is no claim of global convergence: this is a local projection from the
 //! supplied starting geometry.
 
+#[cfg(test)]
+mod midpoint_arc_tests;
 #[cfg(test)]
 mod pierce_ellipse_tests;
 mod solve;

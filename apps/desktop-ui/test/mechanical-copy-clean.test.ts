@@ -185,3 +185,24 @@ test('tangent copy also names an ellipse curve', async () => {
     /TANGENT needs one selected LINE and one CIRCLE\/ARC or ELLIPSE/,
   );
 });
+
+test('midpoint copy names a line or an arc', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(
+    zh['draw.kind.geomconstraint.hint'],
+    /对一个 POINT 和一个 LINE 或 ARC 添加中点关系/,
+  );
+  assert.match(
+    en['draw.kind.geomconstraint.hint'],
+    /MIDPOINT to one selected POINT and one LINE or ARC/,
+  );
+  assert.match(
+    zh['ribbon.parametric.geometric.hint'],
+    /MIDPOINT（中点）需要选中一个 POINT 和一条 LINE 或 ARC/,
+  );
+  assert.match(
+    en['ribbon.parametric.geometric.hint'],
+    /MIDPOINT needs one selected POINT and one LINE or ARC/,
+  );
+});

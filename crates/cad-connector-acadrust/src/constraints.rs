@@ -188,7 +188,7 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     };
-                    if ids.len() != 1 || ids[0].0 != Geometry::Circle {
+                    if ids.len() != 1 || !ids[0].0.is_radial() {
                         unresolved += 1;
                         continue;
                     }
@@ -321,8 +321,8 @@ pub(crate) fn read_constraints(
                     }
                     // PIERCE is one POINT and one LINE/CIRCLE/ARC/ELLIPSE
                     // (`ACPointCurveConstraint` is the source class for a point
-                    // on a curve; ARC is read as its supporting `Geometry::Circle`
-                    // and ELLIPSE as `Geometry::Ellipse`). The row is normalized
+                    // on a curve; ARC arrives as `Geometry::Arc` and ELLIPSE as
+                    // `Geometry::Ellipse`). The row is normalized
                     // point-first; a source point node attached to a line
                     // endpoint, or any other shape, is not guessed into the
                     // relation and stays unresolved.
@@ -336,7 +336,10 @@ pub(crate) fn read_constraints(
                             .filter(|(geometry, _)| {
                                 matches!(
                                     geometry,
-                                    Geometry::Line | Geometry::Circle | Geometry::Ellipse
+                                    Geometry::Line
+                                        | Geometry::Circle
+                                        | Geometry::Arc
+                                        | Geometry::Ellipse
                                 )
                             })
                             .count();
@@ -354,7 +357,10 @@ pub(crate) fn read_constraints(
                             .find(|(geometry, _)| {
                                 matches!(
                                     geometry,
-                                    Geometry::Line | Geometry::Circle | Geometry::Ellipse
+                                    Geometry::Line
+                                        | Geometry::Circle
+                                        | Geometry::Arc
+                                        | Geometry::Ellipse
                                 )
                             })
                             .map(|(_, id)| *id)
@@ -384,19 +390,16 @@ pub(crate) fn read_constraints(
                     // CONCENTRIC only exists between two circular entities; a
                     // different geometry shape is not guessed into it.
                     if kind == ConstraintKind::Concentric
-                        && ids
-                            .iter()
-                            .any(|(geometry, _)| *geometry != Geometry::Circle)
+                        && ids.iter().any(|(geometry, _)| !geometry.is_radial())
                     {
                         unresolved += 1;
                         continue;
                     }
                     // TANGENT is one LINE and one CIRCLE/ARC/ELLIPSE curve; the
                     // order is not significant, so the row may name either
-                    // first. ARC arrives as its supporting
-                    // `Geometry::Circle` and ELLIPSE as `Geometry::Ellipse`
-                    // (both source nodes are already mapped by
-                    // `geometry_dependency`).
+                    // first. ARC arrives as `Geometry::Arc` and ELLIPSE as
+                    // `Geometry::Ellipse` (both source nodes are already mapped
+                    // by `geometry_dependency`).
                     if kind == ConstraintKind::Tangent
                         && !(ids.len() == 2
                             && ids
@@ -407,7 +410,7 @@ pub(crate) fn read_constraints(
                             && ids
                                 .iter()
                                 .filter(|(geometry, _)| {
-                                    matches!(geometry, Geometry::Circle | Geometry::Ellipse)
+                                    geometry.is_radial() || *geometry == Geometry::Ellipse
                                 })
                                 .count()
                                 == 1)
@@ -415,20 +418,21 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     }
-                    // MIDPOINT is one POINT and one LINE; SYMMETRIC is either
+                    // MIDPOINT is one POINT and one LINE or one ARC; SYMMETRIC is either
                     // two POINTs and one LINE (the symmetry axis), three LINEs
                     // (the first two mirrored about the third), or two
                     // CIRCLE/ARC geometry nodes and one LINE (the axis). ARC
-                    // source nodes are read as their supporting
-                    // `Geometry::Circle` (see `geometry_dependency`), so both
-                    // CIRCLE and ARC entities arrive as `Geometry::Circle`
-                    // here. A different shape is not guessed into either
-                    // relation.
+                    // source nodes arrive as `Geometry::Arc` (see
+                    // `geometry_dependency`), so the midpoint-on-ARC form is
+                    // distinguishable from a CIRCLE (which has no midpoint).
+                    // A different shape is not guessed into either relation.
                     let count = |geometry: Geometry| {
                         ids.iter().filter(|(shape, _)| *shape == geometry).count()
                     };
                     if kind == ConstraintKind::Midpoint
-                        && !(count(Geometry::Point) == 1 && count(Geometry::Line) == 1)
+                        && !(ids.len() == 2
+                            && count(Geometry::Point) == 1
+                            && (count(Geometry::Line) == 1 || count(Geometry::Arc) == 1))
                     {
                         unresolved += 1;
                         continue;
@@ -439,7 +443,11 @@ pub(crate) fn read_constraints(
                             && count(Geometry::Line) == 1;
                         let three_lines = ids.len() == 3 && count(Geometry::Line) == 3;
                         let two_radials_one_line = ids.len() == 3
-                            && count(Geometry::Circle) == 2
+                            && ids
+                                .iter()
+                                .filter(|(geometry, _)| geometry.is_radial())
+                                .count()
+                                == 2
                             && count(Geometry::Line) == 1;
                         if !two_points_one_line && !three_lines && !two_radials_one_line {
                             unresolved += 1;
@@ -447,7 +455,7 @@ pub(crate) fn read_constraints(
                         }
                     }
                     // Normalize the row order to the shared convention
-                    // (`midpoint` = [point, line]; `symmetric` =
+                    // (`midpoint` = [point, line or arc]; `symmetric` =
                     // [point1, point2, line], [line1, line2, axis] or
                     // [radial1, radial2, axis]), keeping the source order of
                     // the two symmetric entities. For the radial form the two
@@ -466,11 +474,18 @@ pub(crate) fn read_constraints(
                         .collect();
                     let mut radials: Vec<u128> = ids
                         .iter()
-                        .filter(|(shape, _)| *shape == Geometry::Circle)
+                        .filter(|(shape, _)| shape.is_radial())
                         .map(|(_, id)| id.0)
                         .collect();
                     let row_entities: Vec<u128> = match kind {
-                        ConstraintKind::Midpoint => vec![points.remove(0), lines.remove(0)],
+                        ConstraintKind::Midpoint => {
+                            let point = points.remove(0);
+                            if let Some(line) = lines.pop() {
+                                vec![point, line]
+                            } else {
+                                vec![point, radials.remove(0)]
+                            }
+                        }
                         ConstraintKind::Symmetric => {
                             if lines.len() == 3 {
                                 vec![lines.remove(0), lines.remove(0), lines.remove(0)]
@@ -579,6 +594,9 @@ fn fixed_values(
         (Geometry::Circle, acadrust::EntityType::Arc(arc)) => {
             vec![arc.center.x, arc.center.y, arc.radius]
         }
+        (Geometry::Arc, acadrust::EntityType::Arc(arc)) => {
+            vec![arc.center.x, arc.center.y, arc.radius]
+        }
         _ => return None,
     };
     if fixed.iter().any(|value| !value.is_finite()) {
@@ -598,8 +616,15 @@ fn fixed_values(
 enum Geometry {
     Line,
     Circle,
+    Arc,
     Ellipse,
     Point,
+}
+impl Geometry {
+    /// A CIRCLE or ARC geometry node: both drive a center/radius relation.
+    fn is_radial(self) -> bool {
+        matches!(self, Self::Circle | Self::Arc)
+    }
 }
 
 fn geometry_entities(
@@ -648,11 +673,11 @@ fn geometry_dependency(data: &AssocConstraintNodeData) -> Option<(Geometry, Hand
         AssocConstraintNodeData::Circle {
             geometry_dependency,
             ..
-        }
-        | AssocConstraintNodeData::Arc {
+        } => Some((Geometry::Circle, *geometry_dependency)),
+        AssocConstraintNodeData::Arc {
             geometry_dependency,
             ..
-        } => Some((Geometry::Circle, *geometry_dependency)),
+        } => Some((Geometry::Arc, *geometry_dependency)),
         AssocConstraintNodeData::Ellipse {
             geometry_dependency,
             ..

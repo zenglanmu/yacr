@@ -27,7 +27,7 @@
 //! solve model. The ELLIPSE is a constant supporting curve; the tangency point
 //! along the line is not stored.
 //!
-//! `midpoint` (one POINT and one LINE, `[point, line]`) and `symmetric` (two
+//! `midpoint` (one POINT and one LINE or ARC, `[point, curve]`) and `symmetric` (two
 //! POINTs mirrored about one LINE, `[point1, point2, line]`, two LINEs
 //! mirrored about an axis LINE, `[line1, line2, axis]`, or two CIRCLE/ARC
 //! entities mirrored about an axis LINE, `[radial1, radial2, axis]`, with the
@@ -38,7 +38,11 @@
 //! two-POINTs-and-one-LINE form), and a `symmetric` row naming a CIRCLE/ARC
 //! takes `.ymodel` minor 93 (pre-93 readers have no center/radius symmetry
 //! primitive). Neither row stores a value: the solver derives every anchor
-//! from the current geometry.
+//! from the current geometry. A `midpoint` row whose curve is an ARC takes
+//! `.ymodel` minor 95: a pre-95 reader solves midpoint only for a LINE and
+//! refuses the ARC target when it rebuilds the solve model. The POINT lands on
+//! the arc's mid-sweep point (`start + sweep / 2`); the arc sweep is not
+//! constrained and a CIRCLE has no midpoint.
 //!
 //! `fix` (one LINE, POINT, CIRCLE or ARC) is an additive `kind` value whose
 //! target geometry lives in the additive `fixed` array (`[x1, y1, x2, y2]` for
@@ -109,8 +113,10 @@ pub enum ConstraintKind {
     /// inspect entity geometry, so the `.ymodel` tier (86/90 vs 94) is decided
     /// by the snapshot predicate.
     Tangent,
-    /// A POINT entity lies at the midpoint of one LINE. The row names
-    /// `[point, line]`; no value is stored.
+    /// A POINT entity lies at the midpoint of one LINE or at the mid-sweep
+    /// point of one ARC. The row names `[point, curve]`; no value is stored.
+    /// Generator/validator do not inspect entity geometry, so the `.ymodel`
+    /// tier (87 for a LINE, 95 for an ARC) is decided by the snapshot predicate.
     Midpoint,
     /// Two POINT entities are mirror images about one LINE (the symmetry
     /// axis), two LINE entities are mirror images about one axis LINE, or two
