@@ -198,12 +198,17 @@ pub(crate) enum MateRef {
         direction: Point3,
         radius: Option<f64>,
     },
-    /// A spherical B-rep face's centre: the placement-mapped sphere centre. It
-    /// has no direction, so only `Concentric` accepts it (sphere–sphere
-    /// coincident centres, or sphere–axis with the sphere centre on the axis);
-    /// `MATEFLIP` refuses a concentric row that names one.
+    /// A spherical B-rep face's centre and world radius: the placement-mapped
+    /// sphere centre plus the placement-scaled radius. It has no direction, so
+    /// `Concentric` accepts it (sphere–sphere coincident centres, or
+    /// sphere–axis with the sphere centre on the axis; the radius is ignored
+    /// there) and `Tangent` accepts it against a planar face (centre-to-plane
+    /// distance = radius, in either selection order). `MATEFLIP` refuses a
+    /// concentric row that names one; a plane/sphere tangent row flips between
+    /// the two sides of the plane.
     Center {
         anchor: Point3,
+        radius: f64,
     },
 }
 pub(crate) fn normalized(vector: Point3) -> Option<Point3> {
@@ -402,10 +407,12 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
                 radius: None,
             }),
             // A spherical face contributes its centre (the placement-mapped
-            // sphere centre). It has no direction, so only `Concentric` accepts
-            // it; planar/edge/axis mates never accept this shape.
-            BrepSurface::Sphere { center, .. } => Some(MateRef::Center {
+            // sphere centre) and its placement-scaled radius. It has no
+            // direction, so only `Concentric` and a plane `Tangent` accept it;
+            // the other planar/edge/axis mates never accept this shape.
+            BrepSurface::Sphere { center, radius, .. } => Some(MateRef::Center {
                 anchor: placement.apply(*center),
+                radius: (*radius).abs() * placement.scale.abs(),
             }),
             _ => None,
         }
@@ -554,9 +561,11 @@ pub(crate) fn sub_element_delta(
             (
                 MateRef::Center {
                     anchor: first_anchor,
+                    ..
                 },
                 MateRef::Center {
                     anchor: second_anchor,
+                    ..
                 },
             ) => {
                 return Some(Transform3::translation(Point3 {
@@ -566,7 +575,7 @@ pub(crate) fn sub_element_delta(
                 }));
             }
             (
-                MateRef::Center { anchor: sphere },
+                MateRef::Center { anchor: sphere, .. },
                 MateRef::Axis {
                     anchor: axis_anchor,
                     direction,
@@ -588,7 +597,7 @@ pub(crate) fn sub_element_delta(
                     direction,
                     ..
                 },
-                MateRef::Center { anchor: sphere },
+                MateRef::Center { anchor: sphere, .. },
             ) => {
                 // The second reference (the sphere) moves to the closest point
                 // on the fixed axis; its axial position relative to the axis

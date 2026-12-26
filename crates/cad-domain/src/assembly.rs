@@ -51,17 +51,22 @@ pub enum MateKind {
     /// edge or other non-axis/sphere references are refused by name
     /// (`assembly.mate.concentric_reference`).
     Concentric,
-    /// Makes a cylindrical B-rep face tangent to a planar face (either order)
-    /// or one cylindrical face externally tangent to another: the cylinder
-    /// axis is rotated parallel to the plane or the other axis and moved until
-    /// the axis sits one radius from the plane (or the axes sit `r1 + r2`
-    /// apart) on the side it was on, while sliding in the plane and along the
-    /// axis stays free. A flipped plane/cylinder row moves to the opposite
-    /// side of the plane, and a flipped pair of cylinders becomes internally
+    /// Makes a cylindrical or spherical B-rep face tangent to a planar face
+    /// (either order) or one cylindrical face externally tangent to another:
+    /// the cylinder axis is rotated parallel to the plane or the other axis
+    /// and moved until the axis sits one radius from the plane (or the axes sit
+    /// `r1 + r2` apart) on the side it was on, while sliding in the plane and
+    /// along the axis stays free; a sphere has no direction, so its centre is
+    /// translated (or the plane is translated) until the signed centre-to-plane
+    /// distance is the sphere radius, without rotating either component. A
+    /// flipped plane/cylinder or plane/sphere row moves to the opposite side
+    /// of the plane, and a flipped pair of cylinders becomes internally
     /// tangent (axis distance `|r1 - r2|`; equal radii have no internal
-    /// tangency and `MATEFLIP` refuses them). Carries no scalar and needs cylindrical face
-    /// references (a cone carries no radius and is refused); component-origin,
-    /// edge, planar/planar, conical and cone/plane references are refused by
+    /// tangency and `MATEFLIP` refuses them). Carries no scalar and needs two
+    /// cylindrical face references, a cylindrical face reference and a planar
+    /// face reference, or a spherical face reference and a planar face
+    /// reference (a cone carries no radius and is refused, as are
+    /// sphere–sphere, sphere–axis, component-origin and edge references) by
     /// name (`assembly.mate.tangent_reference`).
     Tangent,
     /// Mirrors two planar B-rep faces across a third planar B-rep face: the

@@ -1,8 +1,9 @@
 //! Tangent mate placement delta for a cylindrical B-rep face and a planar
-//! B-rep face in either selection order, or for two cylindrical B-rep faces
-//! (external tangency, or internal tangency when the row is flipped). A
-//! conical face's axis carries no radius and is refused (`None`), like every
-//! other non-cylindrical reference.
+//! B-rep face, a spherical B-rep face and a planar B-rep face (both in either
+//! selection order), or for two cylindrical B-rep faces (external tangency, or
+//! internal tangency when the row is flipped). A conical face's axis carries no
+//! radius and is refused (`None`), like every other unsupported reference
+//! pair.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -73,31 +74,109 @@ fn side_target(target: f64, flipped: bool) -> f64 {
     }
 }
 
-/// Whether a tangent reference pair is a plane and a cylinder (in either
-/// order): the pair whose `flipped` spelling selects the other side of the
-/// plane. The steady-state solver keeps the current side for this pair (the
-/// flip command performs the one-shot move to the opposite side), because the
-/// opposite-current rule has no fixed point on its own.
+/// Whether a tangent reference pair is a plane and a cylinder or a sphere (in
+/// either order): the pairs whose `flipped` spelling selects the other side of
+/// the plane. The steady-state solver keeps the current side for these pairs
+/// (the flip command performs the one-shot move to the opposite side), because
+/// the opposite-current rule has no fixed point on its own.
 pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool {
     matches!(
         (first, second),
-        (MateRef::Face { .. }, MateRef::Axis { .. }) | (MateRef::Axis { .. }, MateRef::Face { .. })
+        (MateRef::Face { .. }, MateRef::Axis { .. })
+            | (MateRef::Axis { .. }, MateRef::Face { .. })
+            | (MateRef::Face { .. }, MateRef::Center { .. })
+            | (MateRef::Center { .. }, MateRef::Face { .. })
+    )
+}
+
+/// Whether a resolved tangent reference pair is accepted by `MATE TANGENT`:
+/// two cylinder axes, a cylinder axis and a plane, or a sphere centre and a
+/// plane, in either selection order. A conical axis (no radius), two sphere
+/// centres, a centre and an axis, planes, edges and whole bodies are refused.
+pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<MateRef>) -> bool {
+    matches!(
+        (first, second),
+        (
+            Some(MateRef::Face { .. }),
+            Some(MateRef::Axis {
+                radius: Some(_),
+                ..
+            })
+        ) | (
+            Some(MateRef::Axis {
+                radius: Some(_),
+                ..
+            }),
+            Some(MateRef::Face { .. })
+        ) | (
+            Some(MateRef::Axis {
+                radius: Some(_),
+                ..
+            }),
+            Some(MateRef::Axis {
+                radius: Some(_),
+                ..
+            })
+        ) | (Some(MateRef::Face { .. }), Some(MateRef::Center { .. }))
+            | (Some(MateRef::Center { .. }), Some(MateRef::Face { .. }))
     )
 }
 
 /// The placement delta for a `Tangent` mate. It accepts one planar face and one
-/// cylindrical face (either order) or two cylindrical faces. The **second**
-/// reference's component moves.
+/// cylindrical face, one planar face and one spherical face (either order), or
+/// two cylindrical faces. The **second** reference's component moves.
 ///
-/// * A plane/cylinder pair keeps the current side when `flipped` is false and
-///   targets the opposite side when `flipped` is true (`-target` of the
-///   current-side target).
+/// * A plane/cylinder or plane/sphere pair keeps the current side when
+///   `flipped` is false and targets the opposite side when `flipped` is true
+///   (`-target` of the current-side target).
+/// * A sphere has no direction: a plane/sphere pair is a pure translation of
+///   the second component (the sphere centre or the plane anchor) along the
+///   plane normal so the signed centre-to-plane distance is the sphere radius,
+///   with no rotation.
 /// * Two cylinders use the external distance `r1 + r2` when `flipped` is false
 ///   and the internal distance `|r1 - r2|` when `flipped` is true. Equal
 ///   radii make internal tangency degenerate (coaxial), so `flipped` returns
 ///   `None` for `|r1 - r2| <= 1e-12`.
 pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> Option<Transform3> {
     match (first, second) {
+        (
+            MateRef::Face {
+                anchor: plane_anchor,
+                normal: plane_normal,
+            },
+            MateRef::Center {
+                anchor: center_anchor,
+                radius,
+            },
+        ) => {
+            let normal = normalized(plane_normal)?;
+            let radius = radius.abs();
+            let signed = side_distance(center_anchor, plane_anchor, normal);
+            let wanted = side_target(target_distance(signed, radius), flipped);
+            // The sphere is the moved component: translating its centre along
+            // the plane normal by `wanted - signed` puts the signed
+            // centre-to-plane distance at the radius on the wanted side.
+            Some(Transform3::translation(scale(normal, wanted - signed)))
+        }
+        (
+            MateRef::Center {
+                anchor: center_anchor,
+                radius,
+            },
+            MateRef::Face {
+                anchor: plane_anchor,
+                normal: plane_normal,
+            },
+        ) => {
+            let normal = normalized(plane_normal)?;
+            let radius = radius.abs();
+            let signed = side_distance(center_anchor, plane_anchor, normal);
+            let wanted = side_target(target_distance(signed, radius), flipped);
+            // The plane is the moved component: moving its anchor by
+            // `normal * (signed - wanted)` changes the signed
+            // centre-to-plane distance from `signed` to `wanted`.
+            Some(Transform3::translation(scale(normal, signed - wanted)))
+        }
         (
             MateRef::Face {
                 anchor: plane_anchor,
@@ -234,6 +313,14 @@ mod tests {
         })
     }
 
+    fn is_pure_translation(transform: &Transform3) -> bool {
+        let identity = Transform3::identity().matrix;
+        (0..3).all(|row| {
+            (0..3)
+                .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+        })
+    }
+
     fn face(anchor: Point3, normal: Point3) -> MateRef {
         MateRef::Face { anchor, normal }
     }
@@ -261,6 +348,11 @@ mod tests {
             direction,
             radius: None,
         }
+    }
+
+    /// A spherical face's centre and world radius.
+    fn center(anchor: Point3, radius: f64) -> MateRef {
+        MateRef::Center { anchor, radius }
     }
 
     #[test]
@@ -398,11 +490,27 @@ mod tests {
         };
         let axis_ref = axis(p(0.0, 0.0, 0.0), x);
         let cone_ref = cone_axis(p(0.0, 0.0, 0.0), x);
+        let center_ref = center(p(0.0, 0.0, 5.0), 3.0);
         assert!(tangent_delta(face_ref, face_ref, false).is_none());
         assert!(tangent_delta(edge_ref, edge_ref, false).is_none());
         assert!(tangent_delta(face_ref, edge_ref, false).is_none());
         assert!(tangent_delta(edge_ref, axis_ref, false).is_none());
         assert!(tangent_delta(axis_ref, edge_ref, false).is_none());
+        // A plane and a sphere centre are a tangent pair in either order.
+        assert!(tangent_delta(face_ref, center_ref, false).is_some());
+        assert!(tangent_delta(center_ref, face_ref, false).is_some());
+        assert!(tangent_delta(face_ref, center_ref, true).is_some());
+        assert!(tangent_delta(center_ref, face_ref, true).is_some());
+        // A sphere centre is not a direction: two centres, a centre and an
+        // axis, and a centre and an edge are refused.
+        assert!(tangent_delta(center_ref, center_ref, false).is_none());
+        assert!(tangent_delta(center_ref, center_ref, true).is_none());
+        assert!(tangent_delta(center_ref, axis_ref, false).is_none());
+        assert!(tangent_delta(axis_ref, center_ref, false).is_none());
+        assert!(tangent_delta(center_ref, cone_ref, false).is_none());
+        assert!(tangent_delta(cone_ref, center_ref, false).is_none());
+        assert!(tangent_delta(center_ref, edge_ref, false).is_none());
+        assert!(tangent_delta(edge_ref, center_ref, false).is_none());
         // A cone has no radius, so tangent never accepts it: cone/plane,
         // plane/cone, cone/cone and cone/cylinder (either order) are all None,
         // flipped or not.
@@ -471,5 +579,84 @@ mod tests {
         let second = axis_with_radius(p(5.0, 0.0, 0.0), p(0.0, 0.0, 1.0), 3.0);
         assert!(tangent_delta(first, second, true).is_none());
         assert!(tangent_delta(first, second, false).is_some());
+    }
+
+    #[test]
+    fn face_then_center_moves_the_sphere_to_the_current_side_without_rotation() {
+        let plane = face(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0));
+        let sphere = center(p(2.0, 3.0, 10.0), 3.0);
+        let delta = tangent_delta(plane, sphere, false).expect("tangent delta");
+        let moved = apply_point(&delta, p(2.0, 3.0, 10.0));
+        assert!(
+            (moved.x - 2.0).abs() < 1e-9
+                && (moved.y - 3.0).abs() < 1e-9
+                && (moved.z - 3.0).abs() < 1e-9,
+            "the sphere centre lands at distance = radius on the current side: {moved:?}"
+        );
+        assert!(
+            is_pure_translation(&delta),
+            "the sphere tangent adds no rotation: {:?}",
+            delta.matrix
+        );
+        // Re-solving is a no-op and the in-plane slide stays free.
+        let settled = center(moved, 3.0);
+        assert!(is_identity(
+            &tangent_delta(plane, settled, false).expect("settled delta")
+        ));
+        let slid = center(p(7.0, -4.0, 3.0), 3.0);
+        assert!(is_identity(
+            &tangent_delta(plane, slid, false).expect("slide delta")
+        ));
+
+        // A flipped plane/sphere tangent targets the opposite side.
+        let flipped = tangent_delta(plane, sphere, true).expect("flipped delta");
+        let moved_flipped = apply_point(&flipped, p(2.0, 3.0, 10.0));
+        assert!(
+            (moved_flipped.z + 3.0).abs() < 1e-9,
+            "the flipped delta targets the opposite side: {moved_flipped:?}"
+        );
+    }
+
+    #[test]
+    fn center_then_face_moves_the_plane_to_the_current_side_without_rotation() {
+        let sphere = center(p(2.0, 3.0, 10.0), 3.0);
+        let plane = face(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0));
+        let delta = tangent_delta(sphere, plane, false).expect("tangent delta");
+        let moved_anchor = apply_point(&delta, p(0.0, 0.0, 0.0));
+        assert!(
+            moved_anchor.x.abs() < 1e-9
+                && moved_anchor.y.abs() < 1e-9
+                && (moved_anchor.z - 7.0).abs() < 1e-9,
+            "the plane moves so the centre-to-plane distance is the radius: {moved_anchor:?}"
+        );
+        let normal = apply_direction(&delta, p(0.0, 0.0, 1.0));
+        assert!((normal.z - 1.0).abs() < 1e-9, "{normal:?}");
+        let signed = dot(sub(p(2.0, 3.0, 10.0), moved_anchor), normal);
+        assert!((signed - 3.0).abs() < 1e-9, "{signed}");
+        assert!(
+            is_pure_translation(&delta),
+            "the plane tangent adds no rotation: {:?}",
+            delta.matrix
+        );
+
+        // Re-solving is a no-op and the in-plane slide stays free.
+        let settled = face(moved_anchor, normal);
+        assert!(is_identity(
+            &tangent_delta(sphere, settled, false).expect("settled delta")
+        ));
+        let slid = face(p(5.0, -6.0, 7.0), normal);
+        assert!(is_identity(
+            &tangent_delta(sphere, slid, false).expect("slide delta")
+        ));
+
+        // A flipped sphere/plane tangent moves the plane to the other side.
+        let flipped = tangent_delta(sphere, plane, true).expect("flipped delta");
+        let moved_flipped = apply_point(&flipped, p(0.0, 0.0, 0.0));
+        let normal = apply_direction(&flipped, p(0.0, 0.0, 1.0));
+        let signed = dot(sub(p(2.0, 3.0, 10.0), moved_flipped), normal);
+        assert!(
+            (signed + 3.0).abs() < 1e-9,
+            "the flipped plane lands on the other side: {moved_flipped:?}, {signed}"
+        );
     }
 }

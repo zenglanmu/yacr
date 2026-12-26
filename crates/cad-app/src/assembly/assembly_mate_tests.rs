@@ -42,7 +42,12 @@ fn axis(anchor: Point3, direction: Point3) -> MateRef {
 }
 
 fn center(anchor: Point3) -> MateRef {
-    MateRef::Center { anchor }
+    // Concentric ignores a sphere's radius; the tangent tests live in
+    // `mate_tangent.rs`.
+    MateRef::Center {
+        anchor,
+        radius: 1.0,
+    }
 }
 
 fn is_pure_translation(transform: &Transform3) -> bool {

@@ -206,6 +206,7 @@ mod tests {
         };
         let center_ref = MateRef::Center {
             anchor: p(0.0, 0.0, 0.0),
+            radius: 3.0,
         };
         assert!(symmetric_delta(face_ref, face_ref, plane, true).is_none());
         assert!(symmetric_delta(edge_ref, face_ref, plane, false).is_none());
