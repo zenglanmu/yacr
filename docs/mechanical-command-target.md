@@ -68,6 +68,7 @@ A new command counts only when all of these are true:
 | 32 (2026-12-26) | `MATEFLIP [<index>]` flips a named (1-based) session mate + per-row flip button in the mates panel, `GEOMCONSTRAINT SYMMETRIC` two CIRCLE/ARC about an axis line (`.ymodel` minor 93; DXF/DWG mapping), `HOLE FACE` exact Green-theorem area/centroid for Line/Circle/Arc loops | 0 | 0 | `crates/cad-app/tests/assembly_mateflip_index.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_symmetric_radials.rs`, `crates/cad-store-zip/tests/symmetric_radials_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_exact.rs`, `crates/cad-ui-core/src/session/tests/tests_mate.rs`, `assembly-mateflip-index.test.ts`, `assembly-mates-flip.test.ts`, `docs/validation-mechanical-ui-r121-mateflipindex.md` |
 | 33 (2026-12-26) | `GEOMCONSTRAINT TANGENT` on LINE+ELLIPSE (`.ymodel` minor 94; DXF/DWG ellipse mapping), `MATE PARALLEL` over cylinder/cone axes (MATEFLIP antiparallel), `HOLE THREAD` metric fine sizes (M6x0.75, M8x1, M10x1.25, M12x1.25, M16x1.5, M20x1.5), `HOLE FACE` exact point-to-curve fit distance | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_tangent_ellipse.rs`, `crates/cad-store-zip/tests/tangent_ellipse_minor.rs`, `crates/cad-app/tests/assembly_parallel_axis.rs`, `crates/cad-app/src/tests/drawing/hole_thread_fine.rs`, `crates/cad-app/src/tests/drawing/hole_face_fit.rs`, `docs/validation-mechanical-ui-r122-tangentellipse.md` |
 | 34 (2026-12-27) | `DESIGNTABLEEXPORT <path.csv>` new command (design table CSV via the host file channel; `ExtendedCommandId::DesignTableExport`; + Design Table panel export row), `GEOMCONSTRAINT MIDPOINT` on POINT+ARC (`.ymodel` minor 95; DXF/DWG arc node mapping), `MATE TANGENT` sphere–cylinder (external tangency), plugin ownership mirror | 1 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/design_table_export.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_midpoint_arc.rs`, `crates/cad-store-zip/tests/midpoint_arc_minor.rs`, `crates/cad-app/tests/assembly_tangent_sphere_axis.rs`, `crates/cad-ui-core/src/session/design_table_export.rs`, `design-table-export.test.ts`, `design-table.test.ts`, `docs/validation-mechanical-ui-r123-designtableexport.md` |
+| 35 (2026-12-27) | `LOFT CLOSED` closed loft (≥3 sections, no end caps; DXF-independent B-rep), `GEOMCONSTRAINT PIERCE` on ARC uses the arc segment (`.ymodel` minor 96; DXF/DWG ARC node), `HOLE FACE` exact point-in-loop hole-centre membership, mates-panel flip index from host row id | 0 | 0 | `crates/cad-app/src/tests/drawing/loft_closed.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/loft_arguments.rs`, `crates/cad-constraint/src/pierce_arc_tests.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_pierce_arc.rs`, `crates/cad-store-zip/tests/pierce_arc_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_inside.rs`, `crates/cad-connector-acadrust/src/tests_export_constraints_pierce_arc.rs`, `apps/desktop-ui/test/loft-closed-argument.test.ts`, `docs/validation-mechanical-ui-r124-piercearc.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -189,7 +190,11 @@ HOLE FACE exact fit distance; capability count 125 → 129); `.ymodel` minor
 command ID (`DESIGNTABLEEXPORT`; new-ID count 31 → 32 / 100) and four
 capabilities (design table CSV export + panel entry, MIDPOINT on point+arc,
 sphere–cylinder tangent mate; capability count 129 → 133); `.ymodel` minor
-**95** (midpoint arc tier). Round 98 also
+**95** (midpoint arc tier). Tranche 35 (2026-12-27, round 124) adds no new
+command ID (new-ID count stays 32 / 100) and three capabilities (closed loft,
+PIERCE on the arc segment, exact point-in-loop hole-centre membership, plus
+a mates-panel index bug fix; capability count 133 → 136); `.ymodel` minor
+**96** (pierce arc tier). Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
