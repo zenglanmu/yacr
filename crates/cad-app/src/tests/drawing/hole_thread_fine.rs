@@ -121,12 +121,8 @@ fn hole_fine_thread_accepts_all_six_standards_at_their_tap_drill() {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
         let before_revision = revision(&app);
-        let outcome = run_hole(
-            &mut app,
-            &mut session,
-            fine_hole(tap_drill, nominal, name),
-        )
-        .unwrap_or_else(|error| panic!("{name} at tap drill {tap_drill}: {error:?}"));
+        let outcome = run_hole(&mut app, &mut session, fine_hole(tap_drill, nominal, name))
+            .unwrap_or_else(|error| panic!("{name} at tap drill {tap_drill}: {error:?}"));
         assert_eq!(
             revision(&app).0,
             before_revision.0 + 1,
@@ -165,7 +161,6 @@ fn hole_fine_thread_refuses_the_wrong_tap_drill_with_zero_writes() {
     // `hole.thread_diameter`, but the tap-drill check runs first.
     for (diameter, name, nominal) in [
         ("6.8", "M8x1", 8.0),
-        ("7", "M8x1", 8.0),
         ("9", "M8x1", 8.0),
         ("5", "M6x0.75", 6.0),
         ("8.5", "M10x1.25", 10.0),
@@ -184,7 +179,10 @@ fn hole_fine_thread_refuses_the_wrong_tap_drill_with_zero_writes() {
         )
         .expect_err("a wrong tap-drill diameter");
         let text = refusal_text(error);
-        assert!(text.starts_with("hole.thread_standard"), "{name} d={diameter}: {text}");
+        assert!(
+            text.starts_with("hole.thread_standard"),
+            "{name} d={diameter}: {text}"
+        );
         assert_eq!(revision(&app), before_revision, "{name}: no revision");
         assert_eq!(
             entity_count(&app),
@@ -259,8 +257,7 @@ fn hole_fine_thread_leaves_the_numeric_and_coarse_paths_unchanged() {
     // A coarse standard still resolves through the same table.
     let (mut app, mut session, _calls) = hole_fixture();
     select(&mut session, vec![ref_of(BODY)]);
-    run_hole(&mut app, &mut session, fine_hole(5.0, 6.0, "M6"))
-        .expect("coarse THREAD M6");
+    run_hole(&mut app, &mut session, fine_hole(5.0, 6.0, "M6")).expect("coarse THREAD M6");
     expect_thread_circle(&app, [0.5, 0.5, 1.0], 3.0);
 
     // A numeric THREAD <nominal> keeps the old path: no tap-drill check.

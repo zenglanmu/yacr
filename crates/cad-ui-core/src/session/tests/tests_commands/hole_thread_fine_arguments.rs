@@ -31,7 +31,10 @@ fn hole_thread_fine_m8x1_parses_on_all_three_forms_with_canonical_case() {
         thread_standard: Some("M8x1".into()),
         ..base()
     };
-    assert_eq!(parse_hole_argument("1 2 7 12 THREAD M8x1"), Ok(explicit.clone()));
+    assert_eq!(
+        parse_hole_argument("1 2 7 12 THREAD M8x1"),
+        Ok(explicit.clone())
+    );
 
     let explicit_lowercase = HoleInput {
         depth: None,
@@ -91,10 +94,13 @@ fn hole_thread_fine_parses_all_six_designations() {
             .unwrap_or_else(|error| panic!("{token}: {error}"));
         assert_eq!(parsed.thread_standard.as_deref(), Some(name), "{token}");
         assert_eq!(parsed.thread_nominal, Some(nominal), "{token}");
-        assert_eq!(parsed.counterbore, Some(HoleCounterbore {
-            diameter: 30.0,
-            depth: 2.0,
-        }));
+        assert_eq!(
+            parsed.counterbore,
+            Some(HoleCounterbore {
+                diameter: 30.0,
+                depth: 2.0,
+            })
+        );
     }
 }
 

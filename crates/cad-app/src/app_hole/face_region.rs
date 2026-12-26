@@ -781,7 +781,7 @@ impl FaceRegion {
             .iter()
             .enumerate()
             .map(|(index, loop_)| {
-                face_distance::loop_clearance(*loop_, frame, center, &loops[index])
+                face_distance::loop_clearance(loop_, frame, center, &loops[index])
             })
             .collect();
         Ok((

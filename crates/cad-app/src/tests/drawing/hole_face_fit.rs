@@ -477,8 +477,8 @@ fn exact_distance_to_two_semicircular_arcs_matches_a_full_circle() {
         [5.0, 0.0],
         [10.0, 0.0],
     ] {
-        let dx = point[0] - 5.0;
-        let dy = point[1];
+        let dx: f64 = point[0] - 5.0;
+        let dy: f64 = point[1];
         let expected = ((dx * dx + dy * dy).sqrt() - 5.0).abs();
         let from_circle = exact_distance_to_loop(&circle, frame, point).expect("the full circle");
         let from_arcs = exact_distance_to_loop(&arcs, frame, point).expect("two semicircular arcs");
