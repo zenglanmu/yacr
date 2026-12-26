@@ -502,6 +502,8 @@ mod hole_face_features;
 mod hole_face_region;
 // `HOLE FACE` ring-topology validation (`hole.face_loops`).
 mod hole_face_loops;
+// `HOLE FACE` per-ring simplicity validation (`hole.face_loops`).
+mod hole_face_selfintersect;
 // `HOLE ... THREAD <nominal>`: cosmetic thread decoration as a construction circle.
 mod hole_thread;
 // `LOFT`: two parallel closed profiles joined into an exact solid.

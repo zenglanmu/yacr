@@ -13,6 +13,13 @@
 //! * every ring must sample at least three distinct points, be finite and
 //!   enclose a non-zero shoelace area; otherwise `hole.face_bounds` (the
 //!   pre-existing degenerate-ring code);
+//! * every ring must be a simple polygon: non-adjacent edges may not intersect
+//!   (proper crossings, endpoint touches, T-junctions, collinear overlaps and
+//!   near-touches within `TOPOLOGY_EPSILON` all count), and adjacent edges may
+//!   only meet at the shared vertex (no collinear overlap or fold-back). A
+//!   self-intersecting outer loop is `hole.face_loops` with
+//!   `the outer loop self-intersects`; any other self-intersecting ring is
+//!   `hole.face_loops` with `an inner loop self-intersects`;
 //! * exactly one ring must **strictly contain** every vertex of every other
 //!   ring (`point_strictly_inside`; a vertex on the boundary does not count as
 //!   strictly inside). That ring is the outer boundary. With zero or several
@@ -24,6 +31,12 @@
 //!   collinear overlap are intersections), and two inner rings must have no
 //!   intersecting edges and must not nest (neither contains a vertex of the
 //!   other). Violations are also `hole.face_loops` with a reason attached.
+//!
+//! The degenerate-ring area check runs before the per-ring simplicity check,
+//! so a symmetric bowtie whose shoelace area is zero (for example
+//! `(0,0)-(10,0)-(0,8)-(10,8)`) is still `hole.face_bounds`; a self-intersecting
+//! polygon with non-zero shoelace area is `hole.face_loops`. Cross-ring
+//! topology is checked after the per-ring simplicity check.
 //!
 //! Once the outer/inner classification is proven, every non-outer ring is
 //! subtracted:
@@ -384,6 +397,56 @@ fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> boo
         || point_to_segment(b, c, d) <= TOPOLOGY_EPSILON
 }
 
+/// `true` when two adjacent edges sharing `shared` (the edges `shared..first`
+/// and `shared..second`) overlap or fold back instead of meeting only at the
+/// shared vertex. For distinct edges this holds exactly when one of the two
+/// non-shared endpoints lies on the other edge (within `TOPOLOGY_EPSILON`):
+/// a collinear overlap in either direction, or a fold-back over the previous
+/// edge. A straight continuation (the two other endpoints on opposite sides of
+/// `shared`) does not count.
+fn adjacent_edges_overlap(shared: [f64; 2], first: [f64; 2], second: [f64; 2]) -> bool {
+    point_to_segment(second, shared, first) <= TOPOLOGY_EPSILON
+        || point_to_segment(first, shared, second) <= TOPOLOGY_EPSILON
+}
+
+/// Whether `ring` is a simple polygon: its edges meet only at consecutive
+/// shared vertices.
+///
+/// Non-adjacent edges may not intersect (the closed-segment test counts proper
+/// crossings, endpoint touches, T-junctions, collinear overlaps and
+/// near-touches within `TOPOLOGY_EPSILON`), and adjacent edges may only meet at
+/// the shared vertex (no collinear overlap or fold-back). A repeated vertex
+/// makes edges from different positions of the cycle meet, so it is refused
+/// too.
+fn ring_is_simple(ring: &[[f64; 2]]) -> bool {
+    let count = ring.len();
+    if count < 3 {
+        return false;
+    }
+    for first in 0..count {
+        let a = ring[first];
+        let b = ring[(first + 1) % count];
+        for second in (first + 1)..count {
+            let c = ring[second];
+            let d = ring[(second + 1) % count];
+            if second == first + 1 {
+                // Consecutive edges (a, b) and (b, d) share only `b`.
+                if adjacent_edges_overlap(b, a, d) {
+                    return false;
+                }
+            } else if first == 0 && second == count - 1 {
+                // The closing edge (c, a) and the first edge (a, b) share `a`.
+                if adjacent_edges_overlap(a, b, c) {
+                    return false;
+                }
+            } else if segments_intersect(a, b, c, d) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// Whether any edge of `first` intersects any edge of `second`.
 fn rings_intersect(first: &[[f64; 2]], second: &[[f64; 2]]) -> bool {
     for index in 0..first.len() {
@@ -406,8 +469,35 @@ fn face_loops_refusal(reason: &str) -> CadError {
     )
 }
 
+/// Validate that every sampled ring is a simple polygon, before the cross-ring
+/// topology test. The reason names an outer self-intersection only for the
+/// sole ring or for the ring that strictly contains every vertex of every
+/// other ring; any other offending ring is reported as an inner loop.
+fn validate_ring_simplicity(loops: &[Vec<[f64; 2]>]) -> CadResult<()> {
+    for (index, ring) in loops.iter().enumerate() {
+        if ring_is_simple(ring) {
+            continue;
+        }
+        let is_outer = loops.len() == 1
+            || loops.iter().enumerate().all(|(other, other_ring)| {
+                other == index
+                    || other_ring
+                        .iter()
+                        .all(|vertex| point_strictly_inside(*vertex, ring))
+            });
+        let reason = if is_outer {
+            "the outer loop self-intersects"
+        } else {
+            "an inner loop self-intersects"
+        };
+        return Err(face_loops_refusal(reason));
+    }
+    Ok(())
+}
+
 /// Classify the outer ring by strict containment and validate every inner ring.
 ///
+/// The caller has already validated that every ring is a simple polygon.
 /// A single ring is its own outer boundary. With several rings exactly one
 /// must strictly contain every vertex of every other ring; every inner ring
 /// must have all vertices strictly inside the outer ring, must not intersect
@@ -481,9 +571,9 @@ impl FaceRegion {
     /// Returns the world-space centroid and the region used by the later
     /// radius fit. A face with no boundary points is `hole.face_empty`; every
     /// degenerate, unsupported-mixed or non-finite boundary (and every area
-    /// arithmetic failure) is `hole.face_bounds`; a ring topology that is not
-    /// exactly one outer loop whose vertices strictly contain pairwise
-    /// disjoint, non-nested inner loops is `hole.face_loops`.
+    /// arithmetic failure) is `hole.face_bounds`; a self-intersecting ring or a
+    /// ring topology that is not exactly one outer loop whose vertices strictly
+    /// contain pairwise disjoint, non-nested inner loops is `hole.face_loops`.
     pub(super) fn from_face(
         face: &BrepFace,
         placement: BrepPlacement,
@@ -552,6 +642,7 @@ impl FaceRegion {
             areas.push(area.abs());
             centroids.push(centroid);
         }
+        validate_ring_simplicity(&loops)?;
         let outer = classify_outer_loop(&loops)?;
         let outer_area = areas[outer];
         if outer_area <= AREA_EPSILON {
