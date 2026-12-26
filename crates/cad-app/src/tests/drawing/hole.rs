@@ -1,12 +1,4 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]`
-//! command contracts.
-//!
-//! A fake modeler records the exact `ExtrudeProfile` + `Boolean Subtract`
-//! requests and answers the subtract with a distinguishable shell id, so the
-//! command layer (centre/radius/direction/depth mapping, in-place replacement,
-//! one undo) is pinned independently of the kernel. The real kernel is not
-//! linked into `cad-app`: this is a bounded fake-modeler contract, not a real
-//! solidkernel result.
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth>]` command contracts. A fake modeler records the exact `ExtrudeProfile` + `Boolean Subtract` requests and answers the subtract with a distinguishable shell id, so the command layer (centre/radius/direction/depth mapping, in-place replacement, one undo) is pinned independently of the kernel; the real kernel is not linked into `cad-app` (bounded fake-modeler contract, not a real solidkernel result).
 
 use super::*;
 use cad_domain::{BodyExact, BrepCurve, BrepData, Point3, SemanticGeometry};
@@ -155,6 +147,7 @@ fn blind() -> HoleInput {
         counterbore: None,
         countersink: None,
         center_from_point: false,
+        center_from_face: false,
     }
 }
 
@@ -288,6 +281,7 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
             counterbore: None,
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         },
     )
     .expect("THROUGH");
@@ -330,6 +324,7 @@ fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
             }),
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         },
     )
     .expect("HOLE CBORE");
@@ -457,6 +452,7 @@ fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
             }),
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         },
     )
     .expect("THROUGH CBORE");
@@ -482,8 +478,7 @@ fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
 fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
     let before_input = blind();
 
-    // No selection.
-    let (mut app, mut session, calls) = hole_fixture();
+    let (mut app, mut session, calls) = hole_fixture(); // No selection.
     let before = revision(&app);
     let error = run_hole(&mut app, &mut session, before_input).expect_err("empty selection");
     assert!(refusal_text(error).starts_with("hole.selection_required"));
@@ -651,6 +646,7 @@ fn hole_cbore_refuses_bad_values_before_the_kernel_or_any_write() {
         counterbore: Some(HoleCounterbore { diameter, depth }),
         countersink: None,
         center_from_point: false,
+        center_from_face: false,
     };
 
     for (input, code) in [
@@ -787,6 +783,7 @@ fn hole_csink_cuts_the_cone_frustum_first_then_the_main_hole_in_one_undo_step() 
                 angle: 90.0,
             }),
             center_from_point: false,
+            center_from_face: false,
         },
     )
     .expect("HOLE CSINK");
@@ -903,6 +900,7 @@ fn hole_csink_with_a_through_hole_does_not_bound_the_cone_by_body_height() {
                 angle: 20.0,
             }),
             center_from_point: false,
+            center_from_face: false,
         },
     )
     .expect("THROUGH CSINK");
@@ -940,6 +938,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
         counterbore: None,
         countersink: Some(HoleCountersink { diameter, angle }),
         center_from_point: false,
+        center_from_face: false,
     };
 
     for (diameter, angle, main_depth, code) in [
@@ -988,6 +987,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
             angle: 90.0,
         }),
         center_from_point: false,
+        center_from_face: false,
     };
     let error = run_hole(&mut app, &mut session, both).expect_err("CBORE and CSINK together");
     assert!(

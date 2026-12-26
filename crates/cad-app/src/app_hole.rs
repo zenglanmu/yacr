@@ -1,62 +1,22 @@
-//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-//! CSINK <diameter> <angle>]` and `HOLE POINT <diameter> <depth|THROUGH>
-//! [CBORE ... | CSINK ...]`: one vertical hole cut with an optional
-//! cylindrical counterbore or tapered countersink.
+//! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> | CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]` and `HOLE FACE <diameter> <depth|THROUGH>`: one hole cut vertically from the body's top bound (explicit/`POINT`, with an optional counterbore/countersink) or along one selected planar face normal (`FACE`, no counterbore/countersink).
 //!
-//! The first slice of a hole feature, kept deliberately narrow:
+//! Selections (every refusal happens before any kernel work or transaction):
+//! * explicit: exactly one top-level exact `Body3d` solid in model space (no sub-element, no block instance, no other body);
+//! * `POINT`: exactly two top-level model-space refs — one such exact body and one `SemanticGeometry::Point` (either order). The centre is the point's `(x, y)` (`z` ignored); payload `x`/`y` are not read. Anything else is `hole.point_selection`;
+//! * `FACE`: exactly one top-level model-space ref — one exact solid `Body3d` plus a `brep:face:<shell>/<face>` sub-element key naming a `BrepSurface::Plane` face. Anything else (whole body, edge key, several refs, instance path, foreign/paper-space ref, non-body, missing shell/face, no exact B-rep) is `hole.face_selection`; a non-planar face is `hole.face_plane`; CBORE/CSINK is `hole.face_feature` (message `the face form of HOLE does not take CBORE or CSINK`); `center_from_point` together with `center_from_face` is `hole.invalid_payload`.
 //!
-//! * the explicit-centre selection is **exactly one** top-level exact
-//!   `Body3d` solid in model space (no face/edge sub-element ref, no
-//!   block-instance member, no other body);
-//! * the `POINT` form takes **exactly two** top-level model-space refs: one
-//!   such exact body and one `SemanticGeometry::Point` sketch point, in either
-//!   order. The hole centre is the point's `(x, y)` (its `z` is ignored); the
-//!   payload's `x`/`y` placeholders are not read. Anything else — a wrong
-//!   count, a missing point, two points, two bodies, a sub-element, a
-//!   block-instance member, a foreign-document or paper-space ref, or a
-//!   non-body/non-point entity — refuses as `hole.point_selection` before any
-//!   kernel work;
-//! * `(x, y)` is the world-space centre on the body's **top** display-bounding
-//!   `z` (`max.z`), and the cutter is a cylinder of `diameter` extruded along
-//!   world **-Z** into the body;
-//! * `depth` is a positive finite blind depth, or `THROUGH` cuts the whole
-//!   body height plus the same through-all margin `EXTRUDECUT` uses;
-//! * an optional counterbore is a wider, shallower cylinder cut from the same
-//!   top plane **before** the main hole: `ExtrudeProfile` + `Boolean Subtract`
-//!   on the target gives an intermediate B-rep, then the main cylinder is
-//!   extruded and subtracted from that intermediate; only the final B-rep is
-//!   stored. Without a counterbore the single-cylinder call sequence is
-//!   unchanged;
-//! * an optional countersink (`CSINK <diameter> <angle>`) is a cone frustum
-//!   cut from the same top plane before the main hole: the primitive cone has
-//!   its top circle (`radius_top = countersink diameter / 2`) at the body top
-//!   `top_z`, its bottom circle (`radius_bottom = main hole radius`) at
-//!   `top_z - h`, and `h = (R_csink - r_hole) / tan(angle / 2 in radians)`;
-//!   `Primitive` + `Boolean Subtract` gives an intermediate B-rep, then the
-//!   main cylinder is cut as usual. A blind main hole requires `h < depth`;
-//!   a through main hole does not bound `h` by the body height. `CBORE` and
-//!   `CSINK` are mutually exclusive;
-//! * after the centre is resolved (explicit or from the selected point), the
-//!   diameter/depth/counterbore/countersink validation, the XY display-bounds
-//!   check, the cut sequence and the commit are the same code path; the exact
-//!   boolean `Subtract` replaces the target row in place (same
-//!   id/layer/space/draw order), in one transaction and one undo step.
+//! Explicit and `POINT` geometry: `(x, y)` is the world centre on the body's **top** display-bounding `z` (`max.z`); the cutter is a cylinder along world `-Z`; `depth` is a positive finite blind depth or `THROUGH` cuts the body height plus `max(height * 0.25, 1.0)`. A counterbore is a wider, shallower cylinder cut first; a countersink is a cone frustum (top radius `countersink diameter / 2`, bottom radius hole radius, height `(R - r) / tan(angle / 2)`; blind holes require `height < depth`). `CBORE` and `CSINK` are mutually exclusive. Only the final B-rep is stored; the exact `Subtract` replaces the target row in place (same id/layer/space/draw order), in one transaction and one undo step.
 //!
-//! This is **not** a full Hole Wizard: selected sketch points locate the
-//! centre, but face normals, tapped sizes and standard fastener tables are
-//! not modelled.
-//! The command records no applied feature-history row, because this slice has
-//! no rebuild evaluator for a hole (its `x`/`y`/diameter are not part of the
-//! history row's single value).
+//! `FACE` geometry: the centre is the placement-mapped average of the face boundary samples (line/arc endpoints, circle centres; the current neutral `BrepCurve` variants are `Line`, `Circle`, `Arc`, `Unsupported`), i.e. a world-space point. It is **not** tested for containment in the face or body: for a non-convex or holed face the average of boundary samples may fall outside the face (and a blind hole is not required to stay inside the body's XY bounds). A face with no samplable boundary curve is `hole.face_empty`. The outer normal is the placement-mapped surface normal (negated when `face.reversed`), normalised like `resolve_mate_ref`; the cut goes along its negation (inward). A blind depth is the cylinder length along inward; `THROUGH` projects every display-mesh vertex onto inward (`max = max_i dot(v_i - centroid, inward)`) and uses `distance = max + max(max * 0.25, 1.0)`; a non-finite/non-positive `max` or a distance outside `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`. The cutter is built in a **local** frame (circle at `(0, 0, 0)`, normal `+Z`, extruded along local `-Z`), mapped by `SolidOperation::Transform` with `T = translation(centroid) * rotation_between((0, 0, -1), inward)`, and subtracted: three kernel calls (`ExtrudeProfile`, `Transform`, `Boolean Subtract`).
 //!
-//! Every refusal happens before any kernel work or transaction: bad payload
-//! values, a wrong selection, a centre outside the body's XY display bounds,
-//! a missing modeler, and a busy solid-boolean slot all refuse by name.
+//! This is **not** a full Hole Wizard: no tapped sizes or standard fastener tables, the `FACE` form takes only a planar face and no CBORE/CSINK, and no face-boundary or body-interior containment check is made. The command records no applied feature-history row (there is no rebuild evaluator for the hole's `x`/`y`/diameter single value). A missing modeler and a busy solid-boolean slot refuse by name.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use cad_db::DbEntity;
-use cad_domain::{BrepCurve, BrepData, Point3, SemanticGeometry};
+use cad_domain::{
+    BrepCurve, BrepData, BrepFace, BrepPlacement, BrepSurface, Point3, SemanticGeometry, Transform3,
+};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
     execute_solid, BooleanOp, PrimitiveSpec, SolidModeler, SolidOperation, SolidOutcome,
@@ -287,12 +247,395 @@ fn hole_point_selection(
     Ok((target, position))
 }
 
+/// The resolved geometry of a `HOLE FACE` selection: the world-space average
+/// of the face boundary samples and the inward unit normal.
+struct FaceHoleGeometry {
+    centroid: Point3,
+    inward: Point3,
+}
+
+fn face_selection_refusal() -> CadError {
+    invalid(
+        "hole.face_selection",
+        "HOLE FACE needs exactly one selected planar face of one exact solid body in model \
+         space of this document (a brep:face:<shell>/<face> sub-element key)",
+    )
+}
+
+/// Average world-space sample points of a face's boundary curves.
+///
+/// `Line` and `Arc` contribute their endpoints, `Circle` its centre (so a
+/// circle-only loop averages to the circle centre); `Unsupported` contributes
+/// nothing. Returns `None` when no curve yields a sample point. The average is
+/// a convex combination of boundary samples: it is always in the supporting
+/// plane, but for a non-convex or holed face it need not lie inside the face
+/// (no point-in-face test is done).
+fn face_centroid(face: &BrepFace, placement: BrepPlacement) -> Option<Point3> {
+    let mut sum = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    let mut count = 0u32;
+    let mut sample = |point: Point3| {
+        let world = placement.apply(point);
+        sum.x += world.x;
+        sum.y += world.y;
+        sum.z += world.z;
+        count += 1;
+    };
+    for curve in face.loops.iter().flat_map(|loop_| loop_.edges.iter()) {
+        match curve {
+            BrepCurve::Line { start, end } => {
+                sample(*start);
+                sample(*end);
+            }
+            BrepCurve::Circle { center, .. } => sample(*center),
+            BrepCurve::Arc { start, end, .. } => {
+                sample(*start);
+                sample(*end);
+            }
+            BrepCurve::Unsupported { .. } => {}
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    let count = f64::from(count);
+    Some(Point3 {
+        x: sum.x / count,
+        y: sum.y / count,
+        z: sum.z / count,
+    })
+}
+
+/// Resolve the `HOLE FACE` selection: exactly one top-level model-space ref of
+/// this document whose entity is an exact solid `Body3d` and whose sub-element
+/// key is `brep:face:<shell>/<face>` naming a planar face.
+///
+/// Every shape failure is `hole.face_selection`; a non-planar face is
+/// `hole.face_plane`; a face with no boundary samples is `hole.face_empty`.
+/// The outward normal is the placement-mapped surface normal (negated when
+/// `face.reversed`) and renormalised, matching `resolve_mate_ref`; the cut
+/// direction is its negation (inward).
+fn hole_face_selection(
+    app: &Application,
+    document: DocumentId,
+    refs: &[SelectionRef],
+) -> CadResult<(crate::app_chamfer_edge::SolidEditTarget, FaceHoleGeometry)> {
+    if refs.len() != 1 {
+        return Err(face_selection_refusal());
+    }
+    let reference = &refs[0];
+    if reference.document != document || !reference.instance.0.is_empty() {
+        return Err(face_selection_refusal());
+    }
+    let Some(sub_element) = &reference.sub_element else {
+        return Err(face_selection_refusal());
+    };
+    let Some(rest) = sub_element.source_key.strip_prefix("brep:face:") else {
+        return Err(face_selection_refusal());
+    };
+    let Some((shell_id, face_id)) = rest.split_once('/') else {
+        return Err(face_selection_refusal());
+    };
+    let (Ok(shell_id), Ok(face_id)) = (shell_id.parse::<u32>(), face_id.parse::<u32>()) else {
+        return Err(face_selection_refusal());
+    };
+    let drawing = app
+        .workspace
+        .documents
+        .get(&document)
+        .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+        .drawing
+        .as_ref();
+    let entity = drawing
+        .entity(reference.entity)
+        .ok_or_else(face_selection_refusal)?;
+    if entity.space != SpaceId::Model {
+        return Err(face_selection_refusal());
+    }
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        return Err(face_selection_refusal());
+    };
+    if body.kind != BodyKind::Solid {
+        return Err(face_selection_refusal());
+    }
+    let brep = body.exact_brep().ok_or_else(face_selection_refusal)?;
+    let shell = brep
+        .shells
+        .iter()
+        .find(|shell| shell.id == shell_id)
+        .ok_or_else(face_selection_refusal)?;
+    let face = shell
+        .faces
+        .iter()
+        .find(|face| face.id == face_id)
+        .ok_or_else(face_selection_refusal)?;
+    let placement = brep.placement.unwrap_or_else(BrepPlacement::identity);
+    let BrepSurface::Plane { normal, .. } = &face.surface else {
+        return Err(invalid(
+            "hole.face_plane",
+            "the HOLE FACE selection must be a planar face",
+        ));
+    };
+    let normal = if face.reversed {
+        Point3 {
+            x: -normal.x,
+            y: -normal.y,
+            z: -normal.z,
+        }
+    } else {
+        *normal
+    };
+    let outward = crate::assembly::normalized(placement.apply_direction(normal))
+        .ok_or_else(face_selection_refusal)?;
+    let inward = Point3 {
+        x: -outward.x,
+        y: -outward.y,
+        z: -outward.z,
+    };
+    let centroid = face_centroid(face, placement).ok_or_else(|| {
+        invalid(
+            "hole.face_empty",
+            "the selected face has no boundary points to place the hole on",
+        )
+    })?;
+    if !(centroid.x.is_finite() && centroid.y.is_finite() && centroid.z.is_finite()) {
+        return Err(invalid(
+            "hole.face_empty",
+            "the selected face has no finite boundary points to place the hole on",
+        ));
+    }
+    let target = crate::app_chamfer_edge::SolidEditTarget {
+        body: SelectionRef {
+            document,
+            entity: entity.id,
+            instance: cad_domain::InstancePath::default(),
+            sub_element: None,
+        },
+        entity: entity.clone(),
+        brep: brep.clone(),
+    };
+    Ok((target, FaceHoleGeometry { centroid, inward }))
+}
+
+/// `THROUGH` length for the face form: the farthest display-mesh vertex
+/// projected onto the inward normal, plus `max(max * 0.25, 1.0)`.
+///
+/// `body.display.mesh.vertices` are world/model-space coordinates (the same
+/// coordinates `resolve_mate_ref` reads for mesh edges). A missing/non-finite
+/// projection, a non-positive farthest projection, or a distance outside
+/// `(0, MAX_EXTRUDE_DISTANCE]` is `hole.distance_invalid`.
+fn face_through_distance(
+    target: &crate::app_chamfer_edge::SolidEditTarget,
+    centroid: Point3,
+    inward: Point3,
+) -> CadResult<f64> {
+    let SemanticGeometry::Body3d(body) = &target.entity.geometry else {
+        return Err(face_selection_refusal());
+    };
+    let mut farthest: Option<f64> = None;
+    for vertex in &body.display.mesh.vertices {
+        let along = (vertex.x - centroid.x) * inward.x
+            + (vertex.y - centroid.y) * inward.y
+            + (vertex.z - centroid.z) * inward.z;
+        if !along.is_finite() {
+            continue;
+        }
+        farthest = Some(match farthest {
+            Some(current) => current.max(along),
+            None => along,
+        });
+    }
+    let Some(max) = farthest else {
+        return Err(invalid(
+            "hole.distance_invalid",
+            "the selected body has no finite display vertices to project along the inward \
+             face normal",
+        ));
+    };
+    if !(max.is_finite() && max > 0.0) {
+        return Err(invalid(
+            "hole.distance_invalid",
+            format!(
+                "the farthest projection along the inward face normal must be finite and \
+                 positive, got {max}"
+            ),
+        ));
+    }
+    let margin = (max * 0.25).max(1.0);
+    let distance = max + margin;
+    if !(distance.is_finite() && distance > 0.0 && distance <= MAX_EXTRUDE_DISTANCE) {
+        return Err(invalid(
+            "hole.distance_invalid",
+            format!("the cut depth {distance} is outside (0, {MAX_EXTRUDE_DISTANCE}]"),
+        ));
+    }
+    Ok(distance)
+}
+
+/// Subtract one face-normal cutter from `base`: build the cylinder in a local
+/// frame (circle at the origin, normal `+Z`, extruded along local `-Z`), map
+/// it through `T = translation(centroid) * rotation_between((0, 0, -1), inward)`
+/// with `SolidOperation::Transform`, then subtract the mapped cutter.
+fn subtract_face_cutter(
+    modeler: &dyn SolidModeler,
+    stamp: &TaskStamp,
+    base: &BrepData,
+    centroid: Point3,
+    inward: Point3,
+    radius: f64,
+    distance: f64,
+) -> CadResult<(BrepData, Vec<Diagnostic>)> {
+    let profile = [BrepCurve::Circle {
+        center: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        normal: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        u_dir: Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        radius,
+    }];
+    let extrusion = execute_solid(
+        modeler,
+        &SolidRequest {
+            stamp: stamp.clone(),
+            operation: SolidOperation::ExtrudeProfile {
+                profile: &profile,
+                direction: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: -1.0,
+                },
+                distance,
+            },
+        },
+        &|| false,
+    )?;
+    let (cutter_local, mut diagnostics) = body_answer(extrusion.outcome, "an extrusion")?;
+    let rotation = crate::assembly::rotation_between(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: -1.0,
+        },
+        inward,
+    )
+    .ok_or_else(face_selection_refusal)?;
+    let transform = Transform3::translation(centroid).matrix_mul(&rotation);
+    let transformed = execute_solid(
+        modeler,
+        &SolidRequest {
+            stamp: stamp.clone(),
+            operation: SolidOperation::Transform {
+                brep: &cutter_local,
+                transform: &transform,
+            },
+        },
+        &|| false,
+    )?;
+    let (cutter_world, extra) = body_answer(transformed.outcome, "the transform")?;
+    diagnostics.extend(extra);
+    let (result, extra) = subtract_body(modeler, stamp, base, &cutter_world)?;
+    diagnostics.extend(extra);
+    Ok((result, diagnostics))
+}
+
+/// Replace the target body row in place with `result`, in one transaction/undo
+/// step, and append the `hole.applied` diagnostic with `applied_message`.
+fn commit_hole_body(
+    app: &mut Application,
+    command: &Command,
+    target: &crate::app_chamfer_edge::SolidEditTarget,
+    result: BrepData,
+    mut diagnostics: Vec<Diagnostic>,
+    applied_message: String,
+) -> CadResult<CommandOutcome> {
+    let after_body =
+        crate::app_drawing::solids::solid_body(result, app.solid_tessellator.as_deref())?;
+    let document_id = command.document;
+    let mut candidate = {
+        let document = app
+            .workspace
+            .documents
+            .get(&document_id)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        document.drawing.as_ref().clone()
+    };
+    let (change_set, before, stored, id) = {
+        let drawing = &mut candidate;
+        let before = drawing.entity(target.entity.id).cloned().ok_or_else(|| {
+            invalid(
+                "hole.selection_changed",
+                format!(
+                    "entity {} vanished before the hole could be committed",
+                    target.entity.id.0
+                ),
+            )
+        })?;
+        let id = before.id;
+        let mut after = before.clone();
+        after.geometry = SemanticGeometry::Body3d(Box::new(after_body));
+        let transaction = crate::app_drawing::next_transaction_id();
+        let change_set = {
+            let mut staged = drawing.begin_drawing_transaction("hole", transaction)?;
+            staged.update_entity(after)?;
+            staged.commit()?
+        };
+        let stored = drawing.entity(id).cloned().ok_or_else(|| {
+            CadError::Invariant(format!("HOLE: entity {} vanished after commit", id.0))
+        })?;
+        (change_set, before, stored, id)
+    };
+    app.publish_candidate(
+        document_id,
+        candidate,
+        DrawingUndoRecord {
+            transaction: change_set.transaction,
+            label: "hole".into(),
+            patches: vec![drawing_patch(id, Some(before), Some(stored))],
+            block_patches: Vec::new(),
+            layer_patches: Vec::new(),
+            style_patches: Vec::new(),
+            dim_style_patches: Vec::new(),
+            mleader_style_patches: Vec::new(),
+            layout_patches: Vec::new(),
+            merge_key: None,
+        },
+    )?;
+    diagnostics.push(Diagnostic {
+        object: Some(ObjectId(id.0)),
+        code: "hole.applied".into(),
+        message: applied_message,
+    });
+    Ok(CommandOutcome {
+        objects: vec![ObjectId(id.0)],
+        changes: Some(Arc::new(change_set)),
+        diagnostics,
+        measurement: None,
+        point_report: None,
+    })
+}
+
 impl Application {
     /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-    /// CSINK <diameter> <angle>]` or `HOLE POINT <diameter> <depth|THROUGH>
-    /// [...]`: cut one vertical cylinder from the selected body's top display
-    /// bound along world -Z, preceded by the optional counterbore cylinder or
-    /// countersink cone. The `POINT` form resolves the centre from the
+    /// CSINK <diameter> <angle>]`, `HOLE POINT <diameter> <depth|THROUGH>
+    /// [...]` or `HOLE FACE <diameter> <depth|THROUGH>`: cut one hole. The
+    /// explicit and `POINT` forms cut a vertical cylinder from the selected
+    /// body's top display bound along world -Z, preceded by the optional
+    /// counterbore cylinder or countersink cone; the `FACE` form cuts along the
+    /// inward normal of one selected planar face starting at its centroid and
+    /// takes no CBORE/CSINK. The `POINT` form resolves the centre from the
     /// selected sketch point.
     pub(crate) fn hole_selected_body(
         &mut self,
@@ -306,11 +649,27 @@ impl Application {
                     "hole.invalid_payload",
                     "HOLE takes <x> <y> <diameter> <depth|THROUGH> \
                      [CBORE <diameter> <depth> | CSINK <diameter> <angle>] or \
-                     HOLE POINT <diameter> <depth|THROUGH> [...]",
+                     HOLE POINT <diameter> <depth|THROUGH> [...] or \
+                     HOLE FACE <diameter> <depth|THROUGH>",
                 ))
             }
         };
-        if !input.center_from_point && !(input.x.is_finite() && input.y.is_finite()) {
+        if input.center_from_point && input.center_from_face {
+            return Err(invalid(
+                "hole.invalid_payload",
+                "HOLE cannot combine the POINT and FACE forms; give at most one",
+            ));
+        }
+        if input.center_from_face && (input.counterbore.is_some() || input.countersink.is_some()) {
+            return Err(invalid(
+                "hole.face_feature",
+                "the face form of HOLE does not take CBORE or CSINK",
+            ));
+        }
+        if !input.center_from_point
+            && !input.center_from_face
+            && !(input.x.is_finite() && input.y.is_finite())
+        {
             return Err(invalid(
                 "hole.coordinate",
                 format!(
@@ -428,6 +787,50 @@ impl Application {
         };
 
         let refs = session.selection.refs().to_vec();
+        if input.center_from_face {
+            let (target, face) = hole_face_selection(self, command.document, &refs)?;
+            let through = input.depth.is_none();
+            let distance = match input.depth {
+                Some(depth) => depth,
+                None => face_through_distance(&target, face.centroid, face.inward)?,
+            };
+            let Some(modeler) = self.solid_modeler.clone() else {
+                return Err(CadError::Unsupported(
+                    crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
+                ));
+            };
+            if self.solid_boolean_running() {
+                return Err(CadError::Unsupported(
+                    "hole.kernel_busy: a solid boolean is running; wait for it to settle before \
+                     cutting the hole"
+                        .into(),
+                ));
+            }
+            let stamp = TaskStamp::new(command.document, session.generation);
+            let (result, diagnostics) = subtract_face_cutter(
+                modeler.as_ref(),
+                &stamp,
+                &target.brep,
+                face.centroid,
+                face.inward,
+                input.diameter * 0.5,
+                distance,
+            )?;
+            let message = format!(
+                "HOLE: cut a {} face-normal hole of diameter {} at face centroid ({}, {}, {}) \
+                 along inward ({}, {}, {}) into body {} (depth {distance})",
+                if through { "through" } else { "blind" },
+                input.diameter,
+                face.centroid.x,
+                face.centroid.y,
+                face.centroid.z,
+                face.inward.x,
+                face.inward.y,
+                face.inward.z,
+                target.entity.id.0,
+            );
+            return commit_hole_body(self, command, &target, result, diagnostics, message);
+        }
         let (target, input) = if input.center_from_point {
             let (target, point) = hole_point_selection(self, command.document, &refs)?;
             if !(point.x.is_finite() && point.y.is_finite()) {
@@ -539,59 +942,6 @@ impl Application {
         )?;
         diagnostics.extend(main_diagnostics);
 
-        let after_body =
-            crate::app_drawing::solids::solid_body(result, self.solid_tessellator.as_deref())?;
-        let document_id = command.document;
-        let mut candidate = {
-            let document = self
-                .workspace
-                .documents
-                .get(&document_id)
-                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-            document.drawing.as_ref().clone()
-        };
-        let (change_set, before, stored, id) = {
-            let drawing = &mut candidate;
-            let before = drawing.entity(target.entity.id).cloned().ok_or_else(|| {
-                invalid(
-                    "hole.selection_changed",
-                    format!(
-                        "entity {} vanished before the hole could be committed",
-                        target.entity.id.0
-                    ),
-                )
-            })?;
-            let id = before.id;
-            let mut after = before.clone();
-            after.geometry = SemanticGeometry::Body3d(Box::new(after_body));
-            let transaction = crate::app_drawing::next_transaction_id();
-            let change_set = {
-                let mut staged = drawing.begin_drawing_transaction("hole", transaction)?;
-                staged.update_entity(after)?;
-                staged.commit()?
-            };
-            let stored = drawing.entity(id).cloned().ok_or_else(|| {
-                CadError::Invariant(format!("HOLE: entity {} vanished after commit", id.0))
-            })?;
-            (change_set, before, stored, id)
-        };
-        self.publish_candidate(
-            document_id,
-            candidate,
-            DrawingUndoRecord {
-                transaction: change_set.transaction,
-                label: "hole".into(),
-                patches: vec![drawing_patch(id, Some(before), Some(stored))],
-                block_patches: Vec::new(),
-                layer_patches: Vec::new(),
-                style_patches: Vec::new(),
-                dim_style_patches: Vec::new(),
-                mleader_style_patches: Vec::new(),
-                layout_patches: Vec::new(),
-                merge_key: None,
-            },
-        )?;
-
         let feature_note = match (input.counterbore, input.countersink) {
             (Some(counterbore), _) => format!(
                 " with a counterbore of diameter {} and depth {}",
@@ -603,26 +953,16 @@ impl Application {
             ),
             (None, None) => String::new(),
         };
-        diagnostics.push(Diagnostic {
-            object: Some(ObjectId(id.0)),
-            code: "hole.applied".into(),
-            message: format!(
-                "HOLE: cut a {} vertical hole of diameter {} at ({}, {}) from z={top_z} along -Z \
-                 into body {} (depth {distance}){}",
-                if through { "through" } else { "blind" },
-                input.diameter,
-                input.x,
-                input.y,
-                id.0,
-                feature_note
-            ),
-        });
-        Ok(CommandOutcome {
-            objects: vec![ObjectId(id.0)],
-            changes: Some(Arc::new(change_set)),
-            diagnostics,
-            measurement: None,
-            point_report: None,
-        })
+        let message = format!(
+            "HOLE: cut a {} vertical hole of diameter {} at ({}, {}) from z={top_z} along -Z \
+             into body {} (depth {distance}){}",
+            if through { "through" } else { "blind" },
+            input.diameter,
+            input.x,
+            input.y,
+            target.entity.id.0,
+            feature_note
+        );
+        commit_hole_body(self, command, &target, result, diagnostics, message)
     }
 }

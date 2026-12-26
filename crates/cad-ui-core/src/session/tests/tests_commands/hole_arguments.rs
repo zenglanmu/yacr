@@ -35,6 +35,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             counterbore: None,
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -47,6 +48,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             counterbore: None,
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -59,6 +61,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             counterbore: None,
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         })
     );
 }
@@ -78,6 +81,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
             }),
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -93,6 +97,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
             }),
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -108,6 +113,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
             }),
             countersink: None,
             center_from_point: false,
+            center_from_face: false,
         })
     );
 }
@@ -164,6 +170,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
                 angle: 60.0,
             }),
             center_from_point: false,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -179,6 +186,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
                 angle: 90.0,
             }),
             center_from_point: false,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -194,6 +202,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
                 angle: 2.0,
             }),
             center_from_point: false,
+            center_from_face: false,
         })
     );
     // The grammar only requires a finite positive angle; the (0, 180) range is
@@ -229,6 +238,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             counterbore: None,
             countersink: None,
             center_from_point: true,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -241,6 +251,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             counterbore: None,
             countersink: None,
             center_from_point: true,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -256,6 +267,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
             }),
             countersink: None,
             center_from_point: true,
+            center_from_face: false,
         })
     );
     assert_eq!(
@@ -271,6 +283,7 @@ fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
                 angle: 90.0,
             }),
             center_from_point: true,
+            center_from_face: false,
         })
     );
     // The grammar only requires a finite positive angle; the (0, 180) range is
@@ -314,4 +327,85 @@ fn hole_point_form_refuses_bad_token_shapes_and_values_by_name() {
         shape.contains("HOLE POINT"),
         "the point-form payload refusal names the POINT form: {shape}"
     );
+}
+
+#[test]
+fn hole_face_form_takes_the_centre_and_direction_from_the_selected_planar_face() {
+    assert_eq!(
+        parse_hole_argument("FACE 8 6"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: Some(6.0),
+            counterbore: None,
+            countersink: None,
+            center_from_point: false,
+            center_from_face: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("face 8 through"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: None,
+            counterbore: None,
+            countersink: None,
+            center_from_point: false,
+            center_from_face: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("FaCe 0.5 THROUGH"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 0.5,
+            depth: None,
+            counterbore: None,
+            countersink: None,
+            center_from_point: false,
+            center_from_face: true,
+        })
+    );
+    assert!(parse_hole_argument("FACE 8 1000000").is_ok());
+}
+
+#[test]
+fn hole_face_form_refuses_bad_token_shapes_values_and_any_counterbore_or_countersink() {
+    for (argument, code) in [
+        ("FACE", "hole.invalid_payload"),
+        ("FACE 8", "hole.invalid_payload"),
+        ("FACE 8 6 7", "hole.invalid_payload"),
+        ("FACE 8 6 CBORE 14 2", "hole.invalid_payload"),
+        ("FACE 8 THROUGH CBORE 14 2", "hole.invalid_payload"),
+        ("FACE 8 6 CSINK 14 90", "hole.invalid_payload"),
+        ("FACE 8 THROUGH CSINK 14 90", "hole.invalid_payload"),
+        ("FACE x 6", "hole.invalid_payload"),
+        ("FACE 8 y", "hole.invalid_payload"),
+        ("FACE 0 6", "hole.diameter"),
+        ("FACE -2 6", "hole.diameter"),
+        ("FACE 8 0", "hole.depth"),
+        ("FACE 8 -2", "hole.depth"),
+        ("FACE 8 1000001", "hole.depth"),
+        ("POINT 8 6 FACE 14 2", "hole.invalid_payload"),
+        ("FACE POINT 8 6", "hole.invalid_payload"),
+    ] {
+        let error = parse_hole_argument(argument).expect_err(argument);
+        assert!(error.starts_with(code), "{argument}: {error}");
+    }
+    for argument in [
+        "FACE 8 6 CBORE 14 2",
+        "FACE 8 THROUGH CSINK 14 90",
+        "FACE 8 6 7",
+    ] {
+        let shape = parse_hole_argument(argument).expect_err(argument);
+        assert!(
+            shape.contains("HOLE FACE only accepts")
+                && shape.contains("does not take CBORE or CSINK"),
+            "the face-form refusal names the form and the missing options: {shape}"
+        );
+    }
 }

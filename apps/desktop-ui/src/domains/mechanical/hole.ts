@@ -6,17 +6,20 @@
 // preceded by an optional wider, shallower counterbore cylinder or a tapered
 // countersink cone. The `POINT` form (`HOLE POINT <diameter> <depth|THROUGH>
 // [...]`) takes the centre from the one selected sketch point and always
-// carries `HOLE POINT` instead of an explicit `(x, y)`. This module only
-// builds that line and refuses what the host grammar cannot carry: a finite
-// centre when one is used, a positive diameter, either a positive blind depth
-// or the THROUGH word, positive finite counterbore values when one is
-// requested, and a positive finite countersink diameter with an angle strictly
-// between 0 and 180 degrees. Whether a document is open, whether a body (and
-// for the point form, a sketch point) is selected, whether the centre is
-// inside the body and the cross-value counterbore/countersink rules (wider than
-// the main hole, shallower than a blind hole) stay host decisions. CBORE and
-// CSINK are mutually exclusive. This is the simple vertical hole feature, not
-// a full Hole Wizard.
+// carries `HOLE POINT` instead of an explicit `(x, y)`. The `FACE` form
+// (`HOLE FACE <diameter> <depth|THROUGH>`) takes the centre (the planar face
+// centroid) and cut direction (the inward face normal) from one selected
+// planar face and takes no CBORE/CSINK. This module only builds that line and
+// refuses what the host grammar cannot carry: a finite centre when one is used,
+// a positive diameter, either a positive blind depth or the THROUGH word,
+// positive finite counterbore values when one is requested, and a positive
+// finite countersink diameter with an angle strictly between 0 and 180 degrees.
+// Whether a document is open, whether a body (and for the point form, a sketch
+// point; for the face form, one planar face) is selected, whether the centre
+// is inside the body and the cross-value counterbore/countersink rules (wider
+// than the main hole, shallower than a blind hole) stay host decisions. CBORE
+// and CSINK are mutually exclusive. This is the simple hole feature, not a
+// full Hole Wizard.
 
 function finite(value: string | number): number | null {
   if (typeof value === 'string' && value.trim() === '') return null;
@@ -30,7 +33,12 @@ function finite(value: string | number): number | null {
  * blind depth is missing/not finite/not positive. With
  * `useSelectedPoint = true` the line is `HOLE POINT <diameter>
  * <depth|THROUGH>`: `x` and `y` are ignored (not even parsed), so invalid
- * centre fields cannot block a point-mode command. A non-null `counterbore`
+ * centre fields cannot block a point-mode command. With `useSelectedFace = true`
+ * (and `useSelectedPoint = false`) the line is `HOLE FACE <diameter>
+ * <depth|THROUGH>`: `x` and `y` are ignored and any `counterbore`/`countersink`
+ * is ignored (neither validated nor appended), matching the host grammar that
+ * refuses CBORE/CSINK on the face form. The point form wins if both flags are
+ * true; the panel keeps them mutually exclusive. A non-null `counterbore`
  * appends ` CBORE <diameter> <depth>` after the base line and requires both
  * values to be finite and positive; a non-null `countersink` appends
  * ` CSINK <diameter> <angle>` and requires a finite positive diameter and an
@@ -46,12 +54,16 @@ export function holeCommand(
   counterbore?: { diameter: string | number; depth: string | number } | null,
   countersink?: { diameter: string | number; angle: string | number } | null,
   useSelectedPoint = false,
+  useSelectedFace = false,
 ): string | null {
   const d = finite(diameter);
   if (d === null || d <= 0) return null;
   let prefix: string;
+  const faceForm = useSelectedFace && !useSelectedPoint;
   if (useSelectedPoint) {
     prefix = 'HOLE POINT';
+  } else if (faceForm) {
+    prefix = 'HOLE FACE';
   } else {
     const cx = finite(x);
     const cy = finite(y);
@@ -66,6 +78,7 @@ export function holeCommand(
     if (z === null || z <= 0) return null;
     line = `${prefix} ${d} ${z}`;
   }
+  if (faceForm) return line;
   if (
     counterbore !== undefined && counterbore !== null
     && countersink !== undefined && countersink !== null

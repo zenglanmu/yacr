@@ -30,7 +30,10 @@ pub struct HoleCountersink {
 /// countersink (never both). The `POINT` form
 /// (`HOLE POINT <diameter> <depth|THROUGH> [...]`) takes the centre from one
 /// selected sketch point instead; its `x`/`y` are placeholders and are not
-/// read by the host.
+/// read by the host. The `FACE` form (`HOLE FACE <diameter> <depth|THROUGH>`)
+/// takes both the centre (the face centroid) and the cut direction (the inward
+/// face normal) from one selected planar face of one exact body; `x`/`y` are
+/// placeholders and CBORE/CSINK are refused.
 ///
 /// `(x, y)` is the world-space centre on the selected body's top display
 /// bounding plane; `diameter` is the cutter diameter and `depth == None` is
@@ -39,8 +42,8 @@ pub struct HoleCountersink {
 /// a counterbore cuts the wider, shallower cylinder first, a countersink cuts
 /// a cone frustum (top radius `diameter/2`, bottom radius main hole radius)
 /// first, and then the main hole, all from the same top plane. This is still
-/// not a full Hole Wizard (no face normal, tapped size or standard fastener
-/// size).
+/// not a full Hole Wizard (no tapped size or standard fastener size; the FACE
+/// form only carries the planar face normal, not a standard hole size).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HoleInput {
     pub x: f64,
@@ -53,4 +56,10 @@ pub struct HoleInput {
     /// selected model-space sketch point and ignores `x`/`y` (which are `0.0`
     /// placeholders). `false` keeps the old explicit-centre form unchanged.
     pub center_from_point: bool,
+    /// `true` for `HOLE FACE ...`: the host takes the hole centre (the selected
+    /// planar face's centroid) and the cut direction (its inward normal) from
+    /// one selected face of one exact model-space body, ignores `x`/`y` (which
+    /// are `0.0` placeholders) and refuses `counterbore`/`countersink`.
+    /// Mutually exclusive with `center_from_point` (the host refuses both).
+    pub center_from_face: bool,
 }

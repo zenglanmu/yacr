@@ -2,13 +2,14 @@
 //
 // `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
 // CSINK <diameter> <angle>]` (or `HOLE POINT ...` when the selected sketch
-// point supplies the centre) is an already-typed host command: it cuts one
-// vertical cylinder from the selected body's top bound along -Z, preceded by
-// an optional counterbore cylinder or countersink cone. This panel only builds
-// the line through `holeCommand` and dispatches it on the one `cad_command`
-// funnel. A host refusal is shown verbatim; an unusable input is named locally
-// before IPC. CBORE and CSINK are mutually exclusive. This slice is a simple
-// vertical hole, not a full Hole Wizard.
+// point supplies the centre, or `HOLE FACE ...` when the selected planar face
+// supplies the centroid and inward normal) is an already-typed host command: it
+// cuts one hole, preceded by an optional counterbore cylinder or countersink
+// cone in the explicit/point forms. This panel only builds the line through
+// `holeCommand` and dispatches it on the one `cad_command` funnel. A host
+// refusal is shown verbatim; an unusable input is named locally before IPC.
+// CBORE and CSINK are mutually exclusive; the face form takes neither. This
+// slice is a simple hole, not a full Hole Wizard.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -31,6 +32,7 @@ export function HolePanel() {
   const [x, setX] = useState('0');
   const [y, setY] = useState('0');
   const [useSelectedPoint, setUseSelectedPoint] = useState(false);
+  const [useSelectedFace, setUseSelectedFace] = useState(false);
   const [diameter, setDiameter] = useState('10');
   const [depth, setDepth] = useState('10');
   const [through, setThrough] = useState(false);
@@ -42,12 +44,23 @@ export function HolePanel() {
   const [countersinkAngle, setCountersinkAngle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const baseCommand = holeCommand(x, y, diameter, depth, through, null, null, useSelectedPoint);
+  const baseCommand = holeCommand(
+    x, y, diameter, depth, through, null, null, useSelectedPoint, useSelectedFace,
+  );
   const command = holeCommand(
     x, y, diameter, depth, through,
-    counterbore ? { diameter: counterboreDiameter, depth: counterboreDepth } : null,
-    countersink ? { diameter: countersinkDiameter, angle: countersinkAngle } : null,
+    useSelectedFace
+      ? null
+      : counterbore
+        ? { diameter: counterboreDiameter, depth: counterboreDepth }
+        : null,
+    useSelectedFace
+      ? null
+      : countersink
+        ? { diameter: countersinkDiameter, angle: countersinkAngle }
+        : null,
     useSelectedPoint,
+    useSelectedFace,
   );
   const blank = command === null;
   const invalidKey = baseCommand === null
@@ -85,12 +98,35 @@ export function HolePanel() {
         <input
           type="checkbox"
           checked={useSelectedPoint}
-          onChange={event => setUseSelectedPoint(event.currentTarget.checked)}
+          onChange={event => {
+            const checked = event.currentTarget.checked;
+            setUseSelectedPoint(checked);
+            if (checked) setUseSelectedFace(false);
+          }}
         />
         <span>{t('hole.use_point')}</span>
       </label>
       {useSelectedPoint
         ? <p className="concept-panel__hint">{t('hole.point_hint')}</p>
+        : null}
+      <label className="drawing-fields__field">
+        <input
+          type="checkbox"
+          checked={useSelectedFace}
+          onChange={event => {
+            const checked = event.currentTarget.checked;
+            setUseSelectedFace(checked);
+            if (checked) {
+              setUseSelectedPoint(false);
+              setCounterbore(false);
+              setCountersink(false);
+            }
+          }}
+        />
+        <span>{t('hole.use_face')}</span>
+      </label>
+      {useSelectedFace
+        ? <p className="concept-panel__hint">{t('hole.face_hint')}</p>
         : null}
 
       <div className="drawing-fields__coords">
@@ -105,7 +141,7 @@ export function HolePanel() {
               type="number"
               step="any"
               value={value}
-              disabled={useSelectedPoint ? key === 'x' || key === 'y' : false}
+              disabled={useSelectedPoint || useSelectedFace ? key === 'x' || key === 'y' : false}
               onChange={event => setter(event.currentTarget.value)}
             />
           </label>
@@ -130,6 +166,7 @@ export function HolePanel() {
         <input
           type="checkbox"
           checked={counterbore}
+          disabled={useSelectedFace}
           onChange={event => {
             const checked = event.currentTarget.checked;
             setCounterbore(checked);
@@ -162,6 +199,7 @@ export function HolePanel() {
         <input
           type="checkbox"
           checked={countersink}
+          disabled={useSelectedFace}
           onChange={event => {
             const checked = event.currentTarget.checked;
             setCountersink(checked);

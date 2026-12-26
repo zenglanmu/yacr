@@ -178,7 +178,50 @@ test('the hole builder uses the selected sketch point form without reading x/y',
   );
 });
 
-test('the command line admits HOLE with four or seven tokens and the CBORE or CSINK keyword', () => {
+test('the hole builder uses the selected face normal form without reading x/y or CBORE/CSINK', () => {
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, null, false, true),
+    'HOLE FACE 10 5',
+  );
+  assert.equal(
+    holeCommand('x', 'y', 8, '6', false, null, null, false, true),
+    'HOLE FACE 8 6',
+    'invalid X/Y must not block a face-mode command',
+  );
+  assert.equal(
+    holeCommand(NaN, Infinity, 8, '', true, null, null, false, true),
+    'HOLE FACE 8 THROUGH',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, null, false, true),
+    'HOLE FACE 10 5',
+    'CBORE is not sent in face mode',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, { diameter: 14, angle: 90 }, false, true),
+    'HOLE FACE 10 5',
+    'CSINK is not sent in face mode',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 0, depth: 0 }, { diameter: 0, angle: 200 }, false, true),
+    'HOLE FACE 10 5',
+    'counterbore/countersink values are ignored by local validation in face mode',
+  );
+  assert.equal(holeCommand(0, 0, 0, 5, false, null, null, false, true), null, 'diameter is still checked');
+  assert.equal(holeCommand(0, 0, 10, 0, false, null, null, false, true), null, 'depth is still checked');
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, null, true, true),
+    'HOLE POINT 10 5',
+    'the point form wins when both flags are set',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, null, true, true),
+    'HOLE POINT 10 5 CBORE 16 2',
+    'the point form keeps its CBORE path',
+  );
+});
+
+test('the command line admits HOLE with four or seven tokens and the POINT and FACE forms', () => {
   const parse = ARGUMENT_COMMANDS.HOLE.parse;
   for (const admitted of [
     '1 2 10 5',
@@ -197,6 +240,9 @@ test('the command line admits HOLE with four or seven tokens and the CBORE or CS
     'POINT 8 6 CBORE 14 2',
     'POINT 8 THROUGH CSINK 14 90',
     'pOiNt 8 THROUGH cbore 14 2',
+    'FACE 8 6',
+    'face 8 through',
+    'FaCe 0.5 THROUGH',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -243,6 +289,19 @@ test('the command line admits HOLE with four or seven tokens and the CBORE or CS
     'POINT 8 6 CSINK 14',
     'POINT 8 6 CSINK 14 90 1',
     'POINT 8 6 CBORE 14 2 CSINK 16 90',
+    'FACE',
+    'FACE 8',
+    'FACE 8 6 7',
+    'FACE 8 6 CBORE 14 2',
+    'FACE 8 THROUGH CBORE 14 2',
+    'FACE 8 6 CSINK 14 90',
+    'FACE 8 THROUGH CSINK 14 90',
+    'FACE x 6',
+    'FACE 8 y',
+    'FACE 0 6',
+    'FACE 8 0',
+    'POINT 8 6 FACE 14 2',
+    'FACE POINT 8 6',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -280,20 +339,30 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(
     source,
-    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore \? \{ diameter: counterboreDiameter, depth: counterboreDepth \} : null,\s*countersink \? \{ diameter: countersinkDiameter, angle: countersinkAngle \} : null,\s*useSelectedPoint,\s*\);/,
-    'the panel passes each optional feature pair only when ticked',
+    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*useSelectedFace\s*\? null\s*:\s*counterbore\s*\?\s*\{ diameter: counterboreDiameter, depth: counterboreDepth \}\s*:\s*null,\s*useSelectedFace\s*\? null\s*:\s*countersink\s*\?\s*\{ diameter: countersinkDiameter, angle: countersinkAngle \}\s*:\s*null,\s*useSelectedPoint,\s*useSelectedFace,\s*\);/,
+    'the panel passes each optional feature pair only when ticked and never in face mode',
   );
   assert.match(
     source,
-    /const baseCommand = holeCommand\(x, y, diameter, depth, through, null, null, useSelectedPoint\);/,
+    /const baseCommand = holeCommand\(\s*x, y, diameter, depth, through, null, null, useSelectedPoint, useSelectedFace,\s*\);/,
   );
   assert.match(source, /const \[useSelectedPoint, setUseSelectedPoint\] = useState\(false\);/, 'point mode is off by default');
+  assert.match(source, /const \[useSelectedFace, setUseSelectedFace\] = useState\(false\);/, 'face mode is off by default');
   assert.match(source, /t\('hole\.use_point'\)/, 'the point-mode checkbox label is translated');
   assert.match(source, /t\('hole\.point_hint'\)/, 'the point-mode selection hint is translated');
+  assert.match(source, /t\('hole\.use_face'\)/, 'the face-mode checkbox label is translated');
+  assert.match(source, /t\('hole\.face_hint'\)/, 'the face-mode selection hint is translated');
+  assert.match(source, /if \(checked\) setUseSelectedFace\(false\);/, 'ticking the point mode clears the face mode');
+  assert.match(source, /setUseSelectedPoint\(false\);/, 'ticking the face mode clears the point mode');
+  assert.equal(
+    (source.match(/disabled=\{useSelectedFace\}/g) ?? []).length,
+    2,
+    'the CBORE and CSINK checkboxes are disabled in face mode',
+  );
   assert.match(
     source,
-    /disabled=\{useSelectedPoint \? key === 'x' \|\| key === 'y' : false\}/,
-    'X/Y are disabled while the selected sketch point supplies the centre',
+    /disabled=\{useSelectedPoint \|\| useSelectedFace \? key === 'x' \|\| key === 'y' : false\}/,
+    'X/Y are disabled while the selected sketch point or face supplies the centre',
   );
   assert.match(source, /const \[counterbore, setCounterbore\] = useState\(false\);/, 'counterbore is off by default');
   assert.match(source, /const \[counterboreDiameter, setCounterboreDiameter\] = useState\(''\);/, 'no fabricated counterbore diameter');
@@ -351,6 +420,8 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     'hole.y',
     'hole.use_point',
     'hole.point_hint',
+    'hole.use_face',
+    'hole.face_hint',
     'hole.diameter',
     'hole.depth',
     'hole.through',
