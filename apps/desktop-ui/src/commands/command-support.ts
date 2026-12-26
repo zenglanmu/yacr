@@ -4,6 +4,7 @@ import { selectionCount } from '../cad/selection-wire.ts';
 import {
   CAPABILITY_GATES, GESTURE_ONLY_COMMANDS, LOCAL_CHROME_COMMANDS, SELECTION_REQUIREMENTS,
 } from './gating.ts';
+import { SELECTION_REQUIREMENTS_BY_TEXT } from './gating-selection.ts';
 import type { CommandStatusView, SelectionRequirement } from './gating.ts';
 import { normalizeCommandText } from './command-text.ts';
 import { revCloudArgumentBuildsFromPoints } from './argument-revcloud.ts';
@@ -39,9 +40,33 @@ export function setCommandCatalog(names?: Iterable<unknown> | null): readonly st
 export function commandCatalog(): readonly string[] {
   return loadedCatalog;
 }
-/** The selection requirement of `id`, or `null` when it has none. */
+/**
+ * Canonical key for the selection tables: trimmed, upper-cased and with every
+ * internal whitespace run folded to one space. The host router tokenizes a
+ * command line on any whitespace, so `LOFT   CLOSED` is the same selector as
+ * `LOFT CLOSED`; folding here lets the tables hold one spelling per command.
+ * Multi-word keys already in `SELECTION_REQUIREMENTS` (`AREA OBJECT`,
+ * `CHAMFER POLYLINE`, …) are compared whole — there is deliberately no
+ * first-token fallback, because a whole selector such as `MEASURE AREA` is
+ * admitted without inheriting `MEASURE`'s selection row (see
+ * `area-object-layerp.test.ts`).
+ */
+function selectionLookupKey(id: unknown): string {
+  return normalizeCommandText(id).replace(/\s+/g, ' ');
+}
+
+/**
+ * The selection requirement of `id` (a bare command name **or** a full command
+ * text such as `LOFT CLOSED`), or `null` when it has none.
+ *
+ * A full-text row in `SELECTION_REQUIREMENTS_BY_TEXT` wins over the bare-name
+ * table, so argument forms can require a different count than their base
+ * command while every existing bare-name row keeps its meaning.
+ */
 export function selectionRequirement(id: unknown): SelectionRequirement | null {
-  return SELECTION_REQUIREMENTS[normalizeCommandText(id)] ?? null;
+  const key = selectionLookupKey(id);
+  if (!key) return null;
+  return SELECTION_REQUIREMENTS_BY_TEXT[key] ?? SELECTION_REQUIREMENTS[key] ?? null;
 }
 
 /**
@@ -159,7 +184,7 @@ export function unavailableReasonKey(
   // yet with fewer than two selected objects the real reason is the selection, not
   // "unsupported". With no drawing open the honest reason is the catalog's own "no
   // drawing is open" sentence — there is no selection to count.
-  const requirement = SELECTION_REQUIREMENTS[name];
+  const requirement = selectionRequirement(name);
   if (requirement && status) {
     if (status.documentLabel === null) return NO_DOCUMENT_KEY;
     if (!selectionRequirementMet(name, status)) return requirement.reasonKey;

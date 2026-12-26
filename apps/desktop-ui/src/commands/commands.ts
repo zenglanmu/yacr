@@ -23,12 +23,12 @@
 // this file; `admitCommandText` and the keyboard mapping stay here.
 import {
   ARGUMENT_COMMANDS, CAPABILITY_GATES, DOCUMENT_SCOPED_COMMANDS, LOCAL_CHROME_COMMANDS,
-  SELECTION_REQUIREMENTS,
 } from './gating.ts';
 import type { CommandStatusView } from './gating.ts';
 import {
   BUSY_KEY, NO_DOCUMENT_KEY, capabilityRefusalKey, isSupportedCommand,
-  selectionRequirementApplies, selectionRequirementMet, unavailableReasonKey,
+  selectionRequirement, selectionRequirementApplies, selectionRequirementMet,
+  unavailableReasonKey,
 } from './command-support.ts';
 import { commandTextForHost, splitCommandText } from './command-text.ts';
 import { COMMAND_DOMAIN_REFUSAL_KEY, commandAllowedInDomain } from './command-domains.ts';
@@ -251,14 +251,21 @@ export function admitCommandText(text: unknown, { status = null, pending = false
   // no drawing open there is no selection to read, and with too small a selection
   // MATCHPROP can only be refused (`matchprop.needs_two`). Either way the line is
   // answered here with the sentence that says what to do first.
-  const requirement = SELECTION_REQUIREMENTS[id];
+  // The selection row is resolved on the **full** line first, so an argument
+  // form can carry its own minimum (`LOFT CLOSED`: three sections) while the
+  // base-selector rows keep the existing argument-form behaviour (`REVCLOUD
+  // OBJECT`, `REVCLOUD RECT …`, `AREA OBJECT`). `id` is the whole selector when
+  // the host catalog knows it as one name, otherwise the first token.
+  const textRequirement = selectionRequirement(command);
+  const requirementKey = textRequirement ? command : id;
+  const requirement = textRequirement ?? selectionRequirement(id);
   if (requirement) {
     // A typed coordinate construction form relaxes the count check only; it
     // still needs an open drawing to write into.
     if (status.documentLabel === null) {
       return { kind: 'unavailable', command, reasonKey: NO_DOCUMENT_KEY };
     }
-    if (selectionRequirementApplies(id, argument) && !selectionRequirementMet(id, status)) {
+    if (selectionRequirementApplies(id, argument) && !selectionRequirementMet(requirementKey, status)) {
       return { kind: 'unavailable', command, reasonKey: requirement.reasonKey };
     }
   }

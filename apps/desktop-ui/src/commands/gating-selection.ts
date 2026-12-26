@@ -165,7 +165,9 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   THICKEN: Object.freeze({ count: 1, reasonKey: 'draw.kind.thicken.hint' }),
   // SWEEP needs one closed profile and one open straight path.
   SWEEP: Object.freeze({ count: 2, reasonKey: 'draw.kind.sweep.hint' }),
-  // LOFT needs two closed planar profiles on parallel planes.
+  // LOFT needs two closed planar profiles on parallel planes. This row is the
+  // bare/open form; the `LOFT CLOSED` argument form needs three sections and is
+  // listed in SELECTION_REQUIREMENTS_BY_TEXT below.
   LOFT: Object.freeze({ count: 2, reasonKey: 'draw.kind.loft.hint' }),
   // UNION / SUBTRACT / INTERSECT (ADR-0036 phase C2) replace at least two solid
   // bodies with one combined body, so two is the real minimum. The table states
@@ -314,3 +316,26 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // selection, so it is deliberately absent (its `SET` half is host-refused).
   MOCORO: Object.freeze({ count: 1, reasonKey: 'draw.error.selection_required' }),
 });
+
+/**
+ * Selection preconditions keyed by a **full command text** (selector plus typed
+ * argument), for argument forms whose minimum differs from the bare name's row
+ * in `SELECTION_REQUIREMENTS`.
+ *
+ * Keys are canonical command texts: `normalizeCommandText` (trim + upper-case)
+ * with every internal whitespace run folded to one space, so `LOFT CLOSED`,
+ * `loft closed`, `  LOFT   CLOSED  ` and `LOFT<TAB>CLOSED` resolve to the same
+ * row. `selectionRequirement()` in `command-support.ts` tries this table before
+ * the bare-name table; the bare-name table stays keyed by catalog command ids
+ * only, so a text key here never has to be a command id.
+ *
+ * `LOFT CLOSED` (r124/r125) is the argument form of the shared-base `LOFT`
+ * command: the host lofts **three or more** closed planar profiles into a closed
+ * solid with no end caps (`loft.closed_sections`), while bare `LOFT` still
+ * needs two. The hint is the same catalog sentence the host refusal names, so
+ * the disabled ribbon row, the menu row and the typed line word one rule.
+ */
+export const SELECTION_REQUIREMENTS_BY_TEXT: Readonly<Record<string, SelectionRequirement>> =
+  Object.freeze({
+    'LOFT CLOSED': Object.freeze({ count: 3, reasonKey: 'draw.kind.loft.hint' }),
+  });
