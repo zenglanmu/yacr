@@ -351,10 +351,13 @@ impl Application {
                 }
             } else if kind == MateKind::Parallel {
                 crate::assembly::require_parallel_pair(first_ref, second_ref)?;
+            } else if kind == MateKind::Perpendicular && first_axis && second_axis {
+                // Two cylindrical/conical face axes are a valid pair; face+face
+                // and edge+edge perpendicular mates use the same-kind check below.
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel mate when both references are axes, or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel or perpendicular mate when both references are axes, or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
                             .into(),
                     ));
                 }
@@ -641,7 +644,7 @@ impl Application {
     /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder, a
     /// cone or a sphere and a plane, a cone and a sphere, two cylinders of
     /// different radii, or two spheres of different radii, an
-    /// origin or face/edge `ANGLE`/`PERPENDICULAR`, or an origin or
+    /// origin or face/edge `ANGLE`, origin, face/edge or axis-pair `PERPENDICULAR`, or an origin or
     /// face/face `DISTANCE`;
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind

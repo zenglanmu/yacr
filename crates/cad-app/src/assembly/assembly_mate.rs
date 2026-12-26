@@ -197,8 +197,8 @@ pub(crate) enum MateRef {
     /// `half_angle = Some(theta)` and `apex = Some(world apex)`, where the
     /// placement-mapped apex is `apply(origin - axis * (radius * cos / sin))`
     /// (the reference-section radius over the cone slope). An invalid or
-    /// unknown cone half angle leaves both `None`. Concentric and Parallel
-    /// accept any axis; Tangent accepts a cylinder (`radius: Some`) or a cone
+    /// unknown cone half angle leaves both `None`. Concentric, Parallel and
+    /// Perpendicular accept any axis; Tangent accepts a cylinder (`radius: Some`) or a cone
     /// with a known half angle and apex against a planar face, in either
     /// order.
     Axis {
@@ -402,8 +402,8 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             }
             // A cylindrical face contributes its axis: the placement-mapped
             // origin point and the unit direction of the axis. Planar/edge
-            // mates never accept this shape; only `Concentric`, `Parallel` and
-            // `Tangent` do.
+            // mates never accept this shape; only `Concentric`, `Parallel`,
+            // `Perpendicular` and `Tangent` do.
             BrepSurface::Cylinder {
                 origin,
                 axis,
@@ -424,8 +424,8 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             // apex is the reference-section origin moved back along the axis
             // by `radius * cos / sin` and mapped by the placement (which also
             // applies the scale, like the cylinder's world radius). Degenerate
-            // half angles keep Concentric/Parallel working on the axis while
-            // Tangent refuses the pair (`half_angle: None`).
+            // half angles keep Concentric/Parallel/Perpendicular working on
+            // the axis while Tangent refuses the pair (`half_angle: None`).
             BrepSurface::Cone {
                 origin,
                 axis,
@@ -597,7 +597,9 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
 }
 /// The placement delta for one face/edge mate, one face/face distance mate or
 /// one axis mate (`concentric` aligns the lines; `parallel` only rotates the
-/// second axis to match the first, or its negation when flipped).
+/// second axis to match the first, or its negation when flipped;
+/// `perpendicular` only rotates the second axis to a direction at 90° from
+/// the first, closest to its current direction, negated when flipped).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -702,6 +704,32 @@ pub(crate) fn sub_element_delta(
                 }
             } else {
                 first_direction
+            };
+            let rotation = rotation_between(second_direction, target)?;
+            return Some(rotated_about(second_anchor, &rotation));
+        }
+        if kind == MateKind::Perpendicular {
+            // Two axes only need to be perpendicular: rotate the second
+            // component about its axis anchor to the 90° direction closest to
+            // its current direction (the deterministic perpendicular fallback
+            // when the axes are collinear), or the negation of that direction
+            // when flipped. No translation is applied, so the axes may stay
+            // offset and do not have to intersect; `direction_at_angle` returns
+            // the current direction once the pair is already perpendicular, so
+            // the rotation is the identity and the solve is idempotent.
+            let target = direction_at_angle(
+                first_direction,
+                second_direction,
+                std::f64::consts::FRAC_PI_2,
+            )?;
+            let target = if flipped {
+                Point3 {
+                    x: -target.x,
+                    y: -target.y,
+                    z: -target.z,
+                }
+            } else {
+                target
             };
             let rotation = rotation_between(second_direction, target)?;
             return Some(rotated_about(second_anchor, &rotation));

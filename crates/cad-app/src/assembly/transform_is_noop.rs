@@ -165,10 +165,12 @@ pub(crate) fn solved_mate_entities(
                 ) else {
                     continue;
                 };
-                // The plane/cylinder and plane/sphere tangent pairs and the
-                // face/face distance mate are one-shot: their flipped spelling
-                // means "the other side of the plane (or of the first face
-                // normal)", which is derived from the current geometry and
+                // The plane/cylinder and plane/sphere tangent pairs, the
+                // face/face distance mate and every angle/perpendicular mate
+                // (face/edge, whole component or two cylindrical/conical axes)
+                // are one-shot: their flipped spelling means "the other side of
+                // the plane (or of the first face normal, or the negated axis
+                // direction)", which is derived from the current geometry and
                 // has no fixed point, so the steady-state solver keeps the
                 // current side and the `MATEFLIP` command performs the one-shot
                 // move. A sphere centre and a cylinder axis are steady on the

@@ -489,6 +489,104 @@ fn parallel_axis_mate_rotates_only_and_flips_to_the_antiparallel_target() {
 }
 
 #[test]
+fn perpendicular_axis_mate_rotates_only_and_flips_to_the_opposite_perpendicular() {
+    let z = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 1.0,
+    };
+    let first = axis(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        z,
+    );
+    let anchor = Point3 {
+        x: 10.0,
+        y: 5.0,
+        z: 7.0,
+    };
+    let second = MateRef::Axis {
+        anchor,
+        direction: Point3 {
+            x: 0.0,
+            y: 0.6,
+            z: 0.8,
+        },
+        radius: None,
+        half_angle: None,
+        apex: None,
+    };
+    let delta = sub_element_delta(MateKind::Perpendicular, None, first, second, false)
+        .expect("a perpendicular axis delta");
+    let direction = apply_direction(&delta, ref_direction(second));
+    assert!(
+        dot(direction, z).abs() < 1e-9,
+        "the second axis is perpendicular to the first: {direction:?}"
+    );
+    assert!(
+        (direction.y - 1.0).abs() < 1e-9,
+        "the target is the in-plane perpendicular closest to the current direction: {direction:?}"
+    );
+    let rotated_anchor = apply_point(&delta, anchor);
+    assert!(
+        (rotated_anchor.x - anchor.x).abs() < 1e-9
+            && (rotated_anchor.y - anchor.y).abs() < 1e-9
+            && (rotated_anchor.z - anchor.z).abs() < 1e-9,
+        "perpendicular rotates about the second anchor without translating: {rotated_anchor:?}"
+    );
+
+    let settled = MateRef::Axis {
+        anchor,
+        direction,
+        radius: Some(3.0),
+        half_angle: None,
+        apex: None,
+    };
+    let again = sub_element_delta(MateKind::Perpendicular, None, first, settled, false)
+        .expect("a settled perpendicular delta");
+    assert!(transform_is_identity(&again), "{again:?}");
+
+    let flipped = sub_element_delta(MateKind::Perpendicular, None, first, settled, true)
+        .expect("a flipped perpendicular delta");
+    let reversed = apply_direction(&flipped, ref_direction(settled));
+    assert!(
+        (reversed.y + 1.0).abs() < 1e-9,
+        "the flipped axis is the opposite perpendicular direction: {reversed:?}"
+    );
+    assert!(
+        (dot(reversed, direction) + 1.0).abs() < 1e-9,
+        "the flipped axis reverses the settled direction: {reversed:?}"
+    );
+    assert!(
+        dot(reversed, z).abs() < 1e-9,
+        "the flipped axis stays perpendicular to the first: {reversed:?}"
+    );
+    let flipped_anchor = apply_point(&flipped, anchor);
+    assert!(
+        (flipped_anchor.x - anchor.x).abs() < 1e-9
+            && (flipped_anchor.y - anchor.y).abs() < 1e-9
+            && (flipped_anchor.z - anchor.z).abs() < 1e-9,
+        "{flipped_anchor:?}"
+    );
+
+    // Collinear axes have no in-plane direction: the deterministic
+    // perpendicular fallback yields a unit perpendicular direction.
+    let collinear = axis(anchor, z);
+    let fallback = sub_element_delta(MateKind::Perpendicular, None, first, collinear, false)
+        .expect("a collinear perpendicular fallback");
+    let fallback_direction = apply_direction(&fallback, z);
+    assert!(
+        dot(fallback_direction, z).abs() < 1e-9,
+        "{fallback_direction:?}"
+    );
+    let unit_length = dot(fallback_direction, fallback_direction).sqrt();
+    assert!((unit_length - 1.0).abs() < 1e-9, "{fallback_direction:?}");
+}
+
+#[test]
 fn concentric_sphere_centres_coincide_and_land_on_an_axis_without_rotation() {
     let origin = Point3 {
         x: 0.0,

@@ -670,19 +670,18 @@ fn concentric_refuses_non_axis_references_and_cone_faces_need_concentric_or_tang
     }
 
     // A cone face is an axis reference: axis-less sub-element mates refuse it
-    // (two cone axes are accepted by concentric and parallel).
+    // (two cone axes are accepted by concentric, parallel and perpendicular).
     select(
         &mut controller,
         &[(100, Some("brep:face:0/0")), (101, Some("brep:face:0/0"))],
     );
-    for kind in [MateKind::Coincident, MateKind::Perpendicular] {
-        let error = mate(&mut controller, kind).expect_err("cone axis with axis-less mate");
-        assert!(
-            matches!(error, CadError::InvalidInput(ref message) if message.contains("assembly.mate.concentric_reference")),
-            "{kind:?}: {error}"
-        );
-        assert!(controller.session.assembly_mates.is_empty(), "{kind:?}");
-    }
+    let error = mate(&mut controller, MateKind::Coincident)
+        .expect_err("cone axis with axis-less mate");
+    assert!(
+        matches!(error, CadError::InvalidInput(ref message) if message.contains("assembly.mate.concentric_reference")),
+        "{error}"
+    );
+    assert!(controller.session.assembly_mates.is_empty());
 
     // A conical face cannot stand in for a planar symmetric reference either.
     select(

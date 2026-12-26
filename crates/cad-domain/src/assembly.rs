@@ -40,8 +40,14 @@ pub enum MateKind {
     Angle,
     /// The second component's local X axis sits at 90° from the first's; for a
     /// face/edge mate it is the 90° normal/direction relation. Carries no scalar
-    /// and accepts the same reference shapes as [`MateKind::Angle`]. A flipped
-    /// row takes the 90° solution on the other side.
+    /// and accepts the same reference shapes as [`MateKind::Angle`], plus two
+    /// cylindrical/conical face axes: two axes become perpendicular (the
+    /// direction at 90° from the first that is closest to the second's current
+    /// direction, or the deterministic perpendicular when they are collinear)
+    /// by rotating the second component about its axis anchor only (no
+    /// translation: the axes may stay offset and need not intersect). A flipped
+    /// row takes the 90° solution on the other side, or for two axes the
+    /// negated target direction (still perpendicular).
     Perpendicular,
     /// Records the relation without moving either component. Whole components
     /// only: a face/edge lock is refused by name (`assembly.mate.lock_reference`).
