@@ -73,6 +73,7 @@ A new command counts only when all of these are true:
 | 37 (2026-12-27) | `DESIGNTABLEIMPORT <path.csv>` new command (design table CSV import with atomic config/override apply; `ExtendedCommandId::DesignTableImport`; + Design Table panel import row), plugin ownership mirror | 1 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/design_table_import.rs`, `crates/cad-ui-core/src/session/design_table_csv.rs`, `crates/cad-app/src/app_design_table_import.rs`, `apps/desktop-ui/test/design-table-import-command.test.ts`, `apps/desktop-ui/test/design-table-import.test.ts`, `docs/validation-mechanical-ui-r126-designtableimport.md` |
 | 38 (2026-12-27) | `cad_param_list` row `base` (raw parameter base value) + `DESIGNTABLEEXPORT` BASE column from it (export→import works with an active configuration), Design Table read-only base column | 0 | 0 | `crates/cad-host/src/tests/param_list.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/design_table_export.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/design_table_import.rs`, `apps/desktop-ui/test/design-table-base-column.test.ts`, `docs/validation-mechanical-ui-r127-designtablebase.md` |
 | 39 (2026-12-27) | `HOLE FACE` exact cross-ring intersection (Line/Circle/Arc analytic) and exact outer-loop classification (sampled fallback for Unsupported); accepts sliver inner-curved rings the sampled polygons falsely rejected | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_face_cross.rs`, `crates/cad-app/src/app_hole/face_intersect.rs`, `docs/validation-mechanical-ui-r128-holefacecross.md` |
+| 40 (2026-12-27) | `HOLE FACE` exact single-ring self-intersection (Line/Circle/Arc edges, adjacent-edge shared-endpoint rule) and exact inner-loop nesting (sampled fallback for Unsupported) | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_face_topology.rs`, `crates/cad-app/src/app_hole/face_intersect.rs`, `docs/validation-mechanical-ui-r129-holefacetopology.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -211,7 +212,10 @@ base column) plus the param-list `base` value / export BASE fix (capability
 count 141 → 142); Tranche 39 (2026-12-27, round 128) adds no new command ID
 (new-ID count stays 33 / 100) and one capability (exact cross-ring intersection
 and outer-loop classification in HOLE FACE; capability count 142 → 143);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 40 (2026-12-27, round 129) adds no new
+command ID (new-ID count stays 33 / 100) and one capability (exact HOLE FACE
+ring simplicity and inner-loop nesting; capability count 143 → 144); `.ymodel`
+minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
