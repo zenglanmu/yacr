@@ -83,6 +83,7 @@ A new command counts only when all of these are true:
 | 47 (2026-12-27) | `MATE ANGLE <deg>` over two cylinder/cone axes (same `angle_side_delta` helper as faces/edges; `MATEFLIP` mirrors to the other side) | 0 | 0 | `crates/cad-app/tests/assembly_angle_axis.rs`, `crates/cad-app/src/assembly/assembly_mate.rs`, `docs/validation-mechanical-ui-r136-angleaxis.md` |
 | 48 (2026-12-27) | doc/copy cleanup: `app_hole.rs` thread list note (20 standard names), drop dead `NO_DRAWING` constant and its now-unreferenced `mechanical.pending.drawing` i18n key (10998 → 10997 keys), stale mate-kinds comment update | 0 | 0 | `apps/desktop-ui/test/pending-copy.test.ts`, `apps/desktop-ui/src/domains/mechanical/ribbon.ts`, `docs/validation-mechanical-ui-r137-doccleanup.md` |
 | 49 (2026-12-27) | `MATE DISTANCE <value>` between two cylinder/cone axes (parallel or skew axes; shortest-distance separation along the common perpendicular, translate-only second axis; `MATEFLIP` other side) | 0 | 0 | `crates/cad-app/tests/assembly_distance_axis.rs`, `crates/cad-app/src/assembly/assembly_mate.rs`, `docs/validation-mechanical-ui-r138-distanceaxis.md` |
+| 50 (2026-12-27) | `MATE DISTANCE <value>` between two linear mesh edges (supporting-line distance; shared `line_pair_distance_delta` with the axis pair; translate-only second edge; `MATEFLIP` other side) | 0 | 0 | `crates/cad-app/tests/assembly_distance_edge.rs`, `crates/cad-app/src/assembly/assembly_mate.rs`, `docs/validation-mechanical-ui-r139-distanceedge.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -243,7 +244,9 @@ capability count 149 → 150); `.ymodel` minor stays **97**. Tranche 48 (2026-12
 count stays 33 / 100) and no new capability (legacy doc/dead-copy cleanup;
 capability count stays 150); `.ymodel` minor stays **97**. Tranche 49 (2026-12-27, round 138) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (distance mate between two cylinder/cone axes; capability count
-150 → 151); `.ymodel` minor stays **97**. Round 98 also
+150 → 151); `.ymodel` minor stays **97**. Tranche 50 (2026-12-27, round 139) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (distance mate between two linear edges; capability count
+151 → 152); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
