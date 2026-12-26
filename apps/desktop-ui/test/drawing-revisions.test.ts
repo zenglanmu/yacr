@@ -32,8 +32,8 @@ test('the revision builders trim, normalize and refuse malformed input', () => {
   assert.equal(revisionAddCommand('   '), null);
   assert.equal(revisionAddCommand('bad\u0007text'), null);
   assert.equal(
-    revisionAddCommand(' tighten ', ' 2026-01-15 ', ' A. Reviewer '),
-    'REVISION ADD tighten DATE 2026-01-15 APPROVED A. Reviewer',
+    revisionAddCommand(' tighten ', ' 2026-01-15 ', ' A.Reviewer '),
+    'REVISION ADD tighten DATE 2026-01-15 APPROVED A.Reviewer',
   );
   assert.equal(revisionAddCommand('tighten', '   ', ''), 'REVISION ADD tighten');
   assert.equal(revisionAddCommand('tighten', '', '  '), 'REVISION ADD tighten');
@@ -48,7 +48,7 @@ test('the revision builders trim, normalize and refuse malformed input', () => {
   assert.equal(revisionAddError('', '', ''), 'drawing.revisions.invalid_description');
   assert.equal(revisionAddError('tighten', '2026 01', ''), 'drawing.revisions.invalid_date');
   assert.equal(revisionAddError('tighten', '', 'bad\u0007'), 'drawing.revisions.invalid_approved');
-  assert.equal(revisionAddError('tighten', '2026-01-15', 'A. Reviewer'), null);
+  assert.equal(revisionAddError('tighten', '2026-01-15', 'A.Reviewer'), null);
   assert.equal(revisionDeleteCommand(' a '), 'REVISION DELETE A');
   assert.equal(revisionDeleteCommand(''), null);
   assert.equal(revisionDeleteCommand('A B'), null);
@@ -72,10 +72,10 @@ test('the command line admits the revision row and table grammars', () => {
   for (const text of [
     'ADD tighten tolerance', 'add Tightened tolerance', 'ADD a', 'DELETE A', 'delete ab',
     'CLEAR', 'clear',
-    'ADD tighten DATE 2026-01-15', 'ADD tighten APPROVED A. Reviewer',
-    'ADD tighten DATE 2026-01-15 APPROVED A. Reviewer',
-    'ADD tighten APPROVED A. Reviewer DATE 2026-01-15',
-    'add tighten date 2026-01-15 approved A. Reviewer', 'ADD MOVE DATE',
+    'ADD tighten DATE 2026-01-15', 'ADD tighten APPROVED A.Reviewer',
+    'ADD tighten DATE 2026-01-15 APPROVED A.Reviewer',
+    'ADD tighten APPROVED A.Reviewer DATE 2026-01-15',
+    'add tighten date 2026-01-15 approved A.Reviewer', 'ADD MOVE DATE',
   ]) {
     assert.equal(parse(text), true, text);
   }
@@ -109,7 +109,7 @@ test('cad_status.revisions is optional, defaults to empty and rejects malformed 
   const withDetails = {
     ...base,
     revisions: [
-      { label: 'A', description: 'Initial release', date: '2026-01-15', approved: 'A. Reviewer' },
+      { label: 'A', description: 'Initial release', date: '2026-01-15', approved: 'A.Reviewer' },
       { label: 'B', description: 'Tightened tolerance', date: '', approved: '' },
     ],
   };

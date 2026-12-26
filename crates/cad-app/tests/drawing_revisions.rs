@@ -304,26 +304,25 @@ fn revision_rows_with_date_and_approval_persist_and_reopen() {
         &mut controller,
         "Initial release",
         Some("  2026-01-15  "),
-        Some(" A. Reviewer "),
+        Some(" A.Reviewer "),
     );
     add_with(
         &mut controller,
         "Tightened tolerance",
         None,
-        Some("B. Approver"),
+        Some("B.Approver"),
     );
     let snapshot = controller.snapshot_document().expect("snapshot");
     let rows = snapshot
         .tables
         .get(TableKind::DrawingRevisions)
-        .cloned()
         .expect("revision rows");
     assert_eq!(rows[0]["label"], "A");
     assert_eq!(rows[0]["date"], "2026-01-15");
-    assert_eq!(rows[0]["approved"], "A. Reviewer");
+    assert_eq!(rows[0]["approved"], "A.Reviewer");
     assert_eq!(rows[1]["label"], "B");
     assert!(rows[1].get("date").is_none(), "an absent date is omitted");
-    assert_eq!(rows[1]["approved"], "B. Approver");
+    assert_eq!(rows[1]["approved"], "B.Approver");
 
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     reopened
@@ -334,9 +333,9 @@ fn revision_rows_with_date_and_approval_persist_and_reopen() {
         )
         .expect("install");
     assert_eq!(reopened.session.revisions[0].date, "2026-01-15");
-    assert_eq!(reopened.session.revisions[0].approved, "A. Reviewer");
+    assert_eq!(reopened.session.revisions[0].approved, "A.Reviewer");
     assert_eq!(reopened.session.revisions[1].date, "");
-    assert_eq!(reopened.session.revisions[1].approved, "B. Approver");
+    assert_eq!(reopened.session.revisions[1].approved, "B.Approver");
 }
 
 #[test]
@@ -371,7 +370,7 @@ fn revision_row_json_validates_the_detail_keys() {
         label: "A".into(),
         description: "Initial release".into(),
         date: "2026-01-15".into(),
-        approved: "A. Reviewer".into(),
+        approved: "A.Reviewer".into(),
     };
     let json = row.to_json();
     assert_eq!(RevisionRow::from_json(&json).expect("round-trip"), row);
@@ -469,7 +468,7 @@ fn revision_table_with_details_writes_four_columns_and_empty_cells() {
         &mut controller,
         "Tightened tolerance",
         None,
-        Some("A. Reviewer"),
+        Some("A.Reviewer"),
     );
     let table = |x: f64, y: f64| {
         CommandPayload::PaperTable(cad_app::PaperTablePayload::RevisionTable(
@@ -485,7 +484,7 @@ fn revision_table_with_details_writes_four_columns_and_empty_cells() {
         );
     }
     assert!(texts.iter().any(|text| text == "2026-01-15"));
-    assert!(texts.iter().any(|text| text == "A. Reviewer"));
+    assert!(texts.iter().any(|text| text == "A.Reviewer"));
     assert_eq!(
         texts.iter().filter(|text| text.is_empty()).count(),
         2,

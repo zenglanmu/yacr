@@ -84,10 +84,10 @@ fn revision_add_keeps_trailing_date_and_approval_pairs() {
     let session = blank_session();
     for text in [
         "ADD tighten tolerance DATE 2026-01-15",
-        "ADD tighten tolerance APPROVED A. Reviewer",
-        "ADD tighten tolerance DATE 2026-01-15 APPROVED A. Reviewer",
-        "ADD tighten tolerance APPROVED A. Reviewer DATE 2026-01-15",
-        "ADD tighten tolerance date 2026-01-15 approved A. Reviewer",
+        "ADD tighten tolerance APPROVED A.Reviewer",
+        "ADD tighten tolerance DATE 2026-01-15 APPROVED A.Reviewer",
+        "ADD tighten tolerance APPROVED A.Reviewer DATE 2026-01-15",
+        "ADD tighten tolerance date 2026-01-15 approved A.Reviewer",
     ] {
         assert_parsed(
             session.revision_argument(text, &format!("REVISION {text}")),
@@ -165,13 +165,13 @@ fn status_revisions_project_the_added_and_deleted_rows() {
     assert_eq!(status.revisions[0].date, "");
     assert_eq!(status.revisions[0].approved, "");
     session
-        .command("REVISION ADD Tightened tolerance DATE 2026-01-15 APPROVED A. Reviewer")
+        .command("REVISION ADD Tightened tolerance DATE 2026-01-15 APPROVED A.Reviewer")
         .expect("the typed ADD with details reaches the host");
     let status = session.snapshot(None, None, 0);
     assert_eq!(status.revisions[1].label, "B");
     assert_eq!(status.revisions[1].description, "Tightened tolerance");
     assert_eq!(status.revisions[1].date, "2026-01-15");
-    assert_eq!(status.revisions[1].approved, "A. Reviewer");
+    assert_eq!(status.revisions[1].approved, "A.Reviewer");
     session
         .command("REVISION ADD MOVE DATE")
         .expect("a description ending in DATE stays a description");

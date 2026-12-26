@@ -291,7 +291,7 @@ test('the action table, tray body and registry register the assemblyInsert kind'
   const slots = await readModule('domains/ui/slots.ts');
   assert.match(slots, /\| 'assemblyInsert'/);
   const registry = await readModule('domains/ui/registry.ts');
-  assert.match(registry, /'componentPattern', 'assemblyInsert', 'configurations'/);
+  assert.match(registry, /'componentPattern', 'assemblyInsert', 'weldmentPanel', 'configurations'/);
 });
 
 test('the panel reads the named blocks, dispatches the typed line and shows refusals verbatim', async () => {

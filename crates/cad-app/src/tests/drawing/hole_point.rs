@@ -413,10 +413,7 @@ fn hole_point_refuses_a_selection_that_is_not_exactly_one_body_and_one_point() {
         let before = revision(&app);
         let error = run_hole(&mut app, &mut session, point_hole(0.0, 0.0)).expect_err(label);
         let text = refusal_text(error);
-        assert!(
-            text.starts_with("hole.point_selection"),
-            "{label}: {text}"
-        );
+        assert!(text.starts_with("hole.point_selection"), "{label}: {text}");
         assert_eq!(revision(&app), before, "{label}: no revision");
         assert!(!app.can_undo(&DocumentId(1)), "{label}: no undo");
         assert!(calls.lock().unwrap().is_empty(), "{label}: no kernel call");
@@ -427,8 +424,8 @@ fn hole_point_refuses_a_selection_that_is_not_exactly_one_body_and_one_point() {
     let (mut app, mut session) = paper_point_app();
     select(&mut session, vec![ref_of(BODY), ref_of(POINT_ID)]);
     let before = revision(&app);
-    let error = run_hole(&mut app, &mut session, point_hole(0.0, 0.0))
-        .expect_err("a paper-space point");
+    let error =
+        run_hole(&mut app, &mut session, point_hole(0.0, 0.0)).expect_err("a paper-space point");
     let text = refusal_text(error);
     assert!(text.starts_with("hole.point_selection"), "{text}");
     assert_eq!(revision(&app), before, "paper point: no revision");

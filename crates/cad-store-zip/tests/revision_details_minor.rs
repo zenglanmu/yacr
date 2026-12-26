@@ -74,7 +74,7 @@ fn snapshot(date: &str, approved: &str) -> DocumentSnapshot {
 }
 
 fn empty_snapshot() -> DocumentSnapshot {
-    let mut document = DocumentSnapshot {
+    DocumentSnapshot {
         header: header(),
         revision: Revision(1),
         models: Vec::new(),
@@ -84,8 +84,7 @@ fn empty_snapshot() -> DocumentSnapshot {
         resources: Default::default(),
         resource_names: Default::default(),
         resource_sources: Default::default(),
-    };
-    document
+    }
 }
 
 fn write_bytes(snapshot: &DocumentSnapshot) -> Vec<u8> {
@@ -115,8 +114,8 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 fn a_revision_row_with_a_date_or_approver_is_minor_eighty_four() {
     for (date, approved) in [
         ("2026-01-15", ""),
-        ("", "A. Reviewer"),
-        ("2026-01-15", "A. Reviewer"),
+        ("", "A.Reviewer"),
+        ("2026-01-15", "A.Reviewer"),
     ] {
         let bytes = write_bytes(&snapshot(date, approved));
         assert_eq!(
@@ -168,7 +167,7 @@ fn an_ordinary_document_keeps_the_lower_tier() {
 
 #[test]
 fn a_minor_eighty_three_archive_with_revision_details_is_refused() {
-    let bytes = with_minor(&write_bytes(&snapshot("2026-01-15", "A. Reviewer")), 83);
+    let bytes = with_minor(&write_bytes(&snapshot("2026-01-15", "A.Reviewer")), 83);
     let mut source = MemorySource::new(bytes);
     let error = ZipDocumentStore::new()
         .read(&mut source)

@@ -98,21 +98,20 @@ fn parse_extra(
 /// `HOLE POINT` payload (`hole.invalid_payload`); a numeric but out-of-range
 /// value keeps the per-value codes (`hole.diameter`, `hole.depth`). The
 /// explicit-centre form keeps its original messages verbatim.
+type HoleValues = (
+    f64,
+    Option<f64>,
+    Option<HoleCounterbore>,
+    Option<HoleCountersink>,
+);
+
 fn parse_values(
     argument: &str,
     diameter: &str,
     depth: &str,
     extra: Option<(&str, &str, &str)>,
     point_form: bool,
-) -> Result<
-    (
-        f64,
-        Option<f64>,
-        Option<HoleCounterbore>,
-        Option<HoleCountersink>,
-    ),
-    String,
-> {
+) -> Result<HoleValues, String> {
     let diameter_value = match parse_signed_decimal(diameter) {
         Some(value) => value,
         None if point_form => return Err(invalid_payload(argument, POINT_FORM)),
