@@ -1,13 +1,18 @@
 //! Distance mate placement deltas for the sub-element pairs that are not
 //! face/face, axis/axis or edge/edge: a planar face with a spherical centre
-//! (either order) and two spherical centres.
+//! (either order), two spherical centres, and a planar face with a parallel
+//! axis (either order).
 //!
 //! A face/centre pair is a side-aware signed centre-to-plane separation: the
 //! second component translates along the plane normal to the requested value
 //! on the current side, and `flipped` mirrors the target to the other side. A
-//! centre/centre pair is a point-point distance along the current centre line
-//! (the second centre moves, no rotation); coincident centres have no
-//! direction yet and use `+X` deterministically, matching the sphere-sphere
+//! planar-face/axis pair uses the axis anchor's signed distance to the plane
+//! when the axis is parallel to it (an axis not parallel to the plane has no
+//! single axis-to-plane distance and returns `None`); the second component
+//! translates along the plane normal, and `flipped` mirrors the target to the
+//! other side. A centre/centre pair is a point-point distance along the current
+//! centre line (the second centre moves, no rotation); coincident centres have
+//! no direction yet and use `+X` deterministically, matching the sphere-sphere
 //! `MATE TANGENT` formula, and there is no other side, so a flipped solve
 //! returns `None` (the `MATEFLIP` command refuses the row without writing).
 
@@ -75,6 +80,74 @@ fn face_center_distance_delta(
     let n = normalized(pn)?;
     let v = value.filter(|v| v.is_finite() && *v >= 0.0)?;
     let s = dot(sub(ca, pa), n);
+    let side = if s < -1e-12 { -1.0 } else { 1.0 };
+    let target = if flipped { -side * v } else { side * v };
+    let k = dir * (target - s);
+    Some(Transform3::translation(Point3 {
+        x: n.x * k,
+        y: n.y * k,
+        z: n.z * k,
+    }))
+}
+
+/// The placement delta for a planar-face/axis distance mate (both orders): the
+/// axis anchor's signed distance to the plane along the plane normal. An axis
+/// parallel to the plane (`|dot(axis_direction, plane_normal)| <= 1e-9`) has
+/// that distance; any other axis returns `None`. Only the second component
+/// translates (no rotation), and `flipped` mirrors the target to the other
+/// side.
+pub(crate) fn face_axis_distance_delta(
+    first: MateRef,
+    second: MateRef,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    match (first, second) {
+        (
+            MateRef::Face {
+                anchor: pa,
+                normal: pn,
+            },
+            MateRef::Axis {
+                anchor: aa,
+                direction,
+                ..
+            },
+        ) => face_axis_delta(pa, pn, aa, direction, 1.0, value, flipped),
+        (
+            MateRef::Axis {
+                anchor: aa,
+                direction,
+                ..
+            },
+            MateRef::Face {
+                anchor: pa,
+                normal: pn,
+            },
+        ) => face_axis_delta(pa, pn, aa, direction, -1.0, value, flipped),
+        _ => None,
+    }
+}
+
+/// A planar face and a parallel axis: the signed axis-anchor-to-plane distance
+/// along the normal. `dir` is `+1` when the face is first (the axis component
+/// moves) and `-1` when the axis is first (the plane component moves).
+fn face_axis_delta(
+    pa: Point3,
+    pn: Point3,
+    aa: Point3,
+    direction: Point3,
+    dir: f64,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    let n = normalized(pn)?;
+    let d = normalized(direction)?;
+    if dot(d, n).abs() > 1e-9 {
+        return None;
+    }
+    let v = value.filter(|v| v.is_finite() && *v >= 0.0)?;
+    let s = dot(sub(aa, pa), n);
     let side = if s < -1e-12 { -1.0 } else { 1.0 };
     let target = if flipped { -side * v } else { side * v };
     let k = dir * (target - s);

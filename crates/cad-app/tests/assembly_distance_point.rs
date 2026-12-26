@@ -7,8 +7,9 @@
 //! toggled flag; the steady-state solver keeps the stored side on reopen and
 //! on later solves. A zero distance puts the centre on the plane and refuses
 //! `MATEFLIP` without writing. Other centre pairs (axis, edge) stay refused
-//! under `assembly.mate.distance_reference`; two spherical centres are a
-//! centre/centre distance (`assembly_distance_center.rs`).
+//! under `assembly.mate.distance_reference`; a planar face with a parallel
+//! axis is a face/axis distance (`assembly_distance_face_axis.rs`); two
+//! spherical centres are a centre/centre distance (`assembly_distance_center.rs`).
 
 use std::sync::Arc;
 
@@ -757,7 +758,7 @@ fn a_zero_plane_sphere_distance_puts_the_centre_on_the_plane_and_refuses_matefli
 }
 
 #[test]
-fn distance_refuses_axis_center_edge_center_without_writing() {
+fn distance_refuses_center_axis_and_center_edge_without_writing() {
     let mut controller = controller_with(database());
     let bodies = [100u128, 101, 102, 103, 104];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
@@ -769,9 +770,7 @@ fn distance_refuses_axis_center_edge_center_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     #[allow(clippy::type_complexity)]
-    let cases: [(&[(u128, Option<&str>)], &str); 6] = [
-        (&[(100, Some(FACE)), (103, Some(FACE))], "plane then axis"),
-        (&[(103, Some(FACE)), (100, Some(FACE))], "axis then plane"),
+    let cases: [(&[(u128, Option<&str>)], &str); 4] = [
         (&[(101, Some(FACE)), (103, Some(FACE))], "sphere then axis"),
         (&[(103, Some(FACE)), (101, Some(FACE))], "axis then sphere"),
         (&[(101, Some(FACE)), (100, Some(EDGE))], "sphere then edge"),

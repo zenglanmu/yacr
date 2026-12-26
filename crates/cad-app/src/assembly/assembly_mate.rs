@@ -244,9 +244,10 @@ pub(crate) enum MateRef {
     /// placement-mapped apex is `apply(origin - axis * (radius * cos / sin))`
     /// (the reference-section radius over the cone slope). An invalid or
     /// unknown cone half angle leaves both `None`. Concentric, Parallel,
-    /// Perpendicular and Distance accept any axis; Tangent accepts a cylinder
-    /// (`radius: Some`) or a cone with a known half angle and apex against a
-    /// planar face, in either order.
+    /// Perpendicular and Distance accept any axis (Distance also accepts a
+    /// planar face against a parallel axis, in either order); Tangent accepts
+    /// a cylinder (`radius: Some`) or a cone with a known half angle and apex
+    /// against a planar face, in either order.
     Axis {
         anchor: Point3,
         direction: Point3,
@@ -643,10 +644,11 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
     })
 }
 /// The placement delta for one face/edge/axis mate or one face/face,
-/// axis/axis, edge/edge, planar-face/sphere-centre or sphere-centre/sphere-
-/// centre distance mate (`concentric` aligns lines; `parallel`/`perpendicular`/
-/// `angle` rotate the second direction, mirrored when flipped; `distance`
-/// only translates along the separation direction, on the current side).
+/// axis/axis, edge/edge, planar-face/sphere-centre, sphere-centre/sphere-
+/// centre or planar-face/parallel-axis distance mate (`concentric` aligns
+/// lines; `parallel`/`perpendicular`/`angle` rotate the second direction,
+/// mirrored when flipped; `distance` only translates along the separation
+/// direction, on the current side).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -719,6 +721,17 @@ pub(crate) fn sub_element_delta(
         }
     }
     if matches!(first, MateRef::Axis { .. }) || matches!(second, MateRef::Axis { .. }) {
+        if kind == MateKind::Distance {
+            // A planar face with a parallel axis (either order): the axis
+            // anchor's signed distance to the plane is the value on the
+            // current side; only the second component translates along the
+            // plane normal. A non-parallel axis falls through and is refused.
+            if let Some(delta) =
+                super::mate_distance::face_axis_distance_delta(first, second, value, flipped)
+            {
+                return Some(delta);
+            }
+        }
         let (
             MateRef::Axis {
                 anchor: first_anchor,

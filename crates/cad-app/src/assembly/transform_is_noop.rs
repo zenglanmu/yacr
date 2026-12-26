@@ -166,7 +166,8 @@ pub(crate) fn solved_mate_entities(
                     continue;
                 };
                 // The plane/cylinder and plane/sphere tangent pairs, the
-                // face/face, axis/axis, edge/edge, face/sphere-centre and
+                // face/face, axis/axis, edge/edge, face/parallel-axis,
+                // face/sphere-centre and
                 // sphere-centre/sphere-centre distance mates and every
                 // angle/perpendicular mate
                 // (face/edge, whole component or two

@@ -7,9 +7,10 @@
 //! steady-state solver keeps the stored side on reopen and on later solves. A
 //! zero distance has no side and refuses `MATEFLIP`; parallel axes that share a
 //! line have no unique separation direction and are refused without writing.
-//! Face/axis and axis/sphere-centre combinations stay refused under
-//! `assembly.mate.distance_reference`; two spherical centres are a
-//! centre/centre distance (`assembly_distance_center.rs`).
+//! Axis/sphere-centre combinations stay refused under
+//! `assembly.mate.distance_reference`; a planar face with a parallel axis is
+//! a face/axis distance (`assembly_distance_face_axis.rs`); two spherical
+//! centres are a centre/centre distance (`assembly_distance_center.rs`).
 
 use std::sync::Arc;
 
@@ -31,7 +32,6 @@ type Axis = (Point3, Point3);
 
 /// Face 0 of the cylinder/cone bodies is the axis surface; face 1 is a plane.
 const CYL: &str = "brep:face:0/0";
-const PLANE: &str = "brep:face:0/1";
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -808,7 +808,7 @@ fn zero_axis_distance_coincides_or_intersects_and_refuses_mateflip() {
 }
 
 #[test]
-fn distance_refuses_face_axis_axis_center_and_degenerate_axes_without_writing() {
+fn distance_refuses_axis_center_and_degenerate_axes_without_writing() {
     let mut controller = controller_with(database());
     let bodies = [100u128, 101, 102, 106, 107, 109, 110];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
@@ -820,9 +820,7 @@ fn distance_refuses_face_axis_axis_center_and_degenerate_axes_without_writing() 
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     #[allow(clippy::type_complexity)]
-    let cases: [(&[(u128, Option<&str>)], &str); 7] = [
-        (&[(100, Some(PLANE)), (101, Some(CYL))], "plane then axis"),
-        (&[(101, Some(CYL)), (100, Some(PLANE))], "axis then plane"),
+    let cases: [(&[(u128, Option<&str>)], &str); 5] = [
         (&[(100, Some(CYL)), (109, Some(CYL))], "axis then sphere"),
         (&[(109, Some(CYL)), (100, Some(CYL))], "sphere then axis"),
         (
