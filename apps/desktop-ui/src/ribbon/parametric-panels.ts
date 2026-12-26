@@ -46,8 +46,9 @@ export const PARAMETRIC_GEOMETRIC_PANEL = panel('geometric', 'ribbon.panel.geome
   geometric('HORIZONTAL', 'constraint.kind.horizontal', 'align', 'HORIZONTAL'),
   geometric('VERTICAL', 'constraint.kind.vertical', 'align', 'VERTICAL'),
   geometric('TANGENT', 'constraint.kind.tangent', 'circle', 'TANGENT'),
+  geometric('MIDPOINT', 'constraint.kind.midpoint', 'dot', 'MIDPOINT'),
   pendingItem('SMOOTH', 'constraint.kind.smooth', 'spline', 'ribbon.parametric.smooth.pending'),
-  pendingItem('SYMMETRIC', 'constraint.kind.symmetric', 'mirror', 'ribbon.parametric.symmetric.pending'),
+  geometric('SYMMETRIC', 'constraint.kind.symmetric', 'mirror', 'SYMMETRIC'),
   geometric('EQUAL', 'constraint.kind.equal', 'scale', 'EQUAL'),
   {
     id: 'DELCONSTRAINT',

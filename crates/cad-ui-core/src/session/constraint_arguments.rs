@@ -37,10 +37,13 @@ pub(crate) fn parse_geomconstraint_kind(argument: &str) -> Result<SketchConstrai
         "LENGTH" | "DIMENSION" | "DIM" => SketchConstraint::Length,
         "CONCENTRIC" | "CONC" => SketchConstraint::Concentric,
         "TANGENT" | "TAN" => SketchConstraint::Tangent,
+        "MIDPOINT" | "MID" => SketchConstraint::Midpoint,
+        "SYMMETRIC" | "SYM" => SketchConstraint::Symmetric,
         _ => {
             return Err(
                 "constraint.unknown_kind: GEOMCONSTRAINT takes HORIZONTAL, VERTICAL, \
-                 COINCIDENT, PARALLEL, PERPENDICULAR, EQUAL, LENGTH, CONCENTRIC or TANGENT"
+                 COINCIDENT, PARALLEL, PERPENDICULAR, EQUAL, LENGTH, CONCENTRIC, TANGENT, \
+                 MIDPOINT or SYMMETRIC"
                     .to_string(),
             )
         }

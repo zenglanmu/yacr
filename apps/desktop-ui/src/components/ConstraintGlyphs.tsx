@@ -12,6 +12,8 @@ const GLYPHS: Readonly<Record<string, string>> = Object.freeze({
   COINCIDENT: '\u25cf',
   CONCENTRIC: '\u25ce',
   TANGENT: 'T',
+  MIDPOINT: 'M',
+  SYMMETRIC: 'S',
   HORIZONTAL: 'H',
   VERTICAL: 'V',
   PARALLEL: '\u2225',
@@ -36,6 +38,8 @@ function labelKey(kind: string): string {
     case 'COINCIDENT': return 'constraint.kind.coincident';
     case 'CONCENTRIC': return 'constraint.kind.concentric';
     case 'TANGENT': return 'constraint.kind.tangent';
+    case 'MIDPOINT': return 'constraint.kind.midpoint';
+    case 'SYMMETRIC': return 'constraint.kind.symmetric';
     case 'HORIZONTAL': return 'constraint.kind.horizontal';
     case 'VERTICAL': return 'constraint.kind.vertical';
     case 'PARALLEL': return 'constraint.kind.parallel';

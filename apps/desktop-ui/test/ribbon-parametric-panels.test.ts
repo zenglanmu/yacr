@@ -56,6 +56,8 @@ test('the Geometric panel wires the real GEOMCONSTRAINT kinds and DELCONSTRAINT'
     'GEOMCONSTRAINT HORIZONTAL',
     'GEOMCONSTRAINT VERTICAL',
     'GEOMCONSTRAINT TANGENT',
+    'GEOMCONSTRAINT MIDPOINT',
+    'GEOMCONSTRAINT SYMMETRIC',
     'GEOMCONSTRAINT EQUAL',
     'DELCONSTRAINT',
   ]);
@@ -73,6 +75,8 @@ test('CONCENTRIC rides the shared GEOMCONSTRAINT admission', () => {
   for (const command of [
     'GEOMCONSTRAINT CONCENTRIC', 'GEOMCONSTRAINT CONC',
     'GEOMCONSTRAINT TANGENT', 'GEOMCONSTRAINT TAN',
+    'GEOMCONSTRAINT MIDPOINT', 'GEOMCONSTRAINT MID',
+    'GEOMCONSTRAINT SYMMETRIC', 'GEOMCONSTRAINT SYM',
   ]) {
     const admission = admitCommandText(command, { status: DOC });
     assert.deepEqual(admission, { kind: 'admitted', command, reasonKey: null }, command);

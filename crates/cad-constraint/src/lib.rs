@@ -10,8 +10,9 @@
 //! for circles/arcs (see [`solve_with_radii`]). Supported constraints: coincident,
 //! horizontal, vertical, parallel, perpendicular, equal length, driving
 //! distance/length, two-line angle, radius/diameter, axis/coordinate drives and
-//! line-circle/arc tangency. Splines and 3D mates are out of scope; the
-//! application layer refuses them by name rather than approximating.
+//! line-circle/arc tangency, point-on-line midpoint and point-pair symmetry
+//! about a line. Splines and 3D mates are out of scope; the application layer
+//! refuses them by name rather than approximating.
 //!
 //! # Status
 //!

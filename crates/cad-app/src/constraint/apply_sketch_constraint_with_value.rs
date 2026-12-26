@@ -301,9 +301,11 @@ impl Application {
                     object: None,
                     code: "constraint.applied".into(),
                     message: format!(
-                        "{}: solved {} line(s) and {} radial(s) against {} relation(s), residual \
-                         {:.3e}, {} remaining DOF; the relation set is saved with the document",
+                        "{}: solved {} point(s), {} line(s) and {} radial(s) against {} \
+                         relation(s), residual {:.3e}, {} remaining DOF; the relation set is \
+                         saved with the document",
                         label,
+                        model.point_entities.len(),
                         model.lines.len(),
                         model.radials.len(),
                         session.constraint_relations.len(),

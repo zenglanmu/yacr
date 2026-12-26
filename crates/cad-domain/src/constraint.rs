@@ -19,6 +19,13 @@
 //! dropping the relation, so a document carrying one is stamped `.ymodel`
 //! minor 86. The row stores no side: the solver recomputes it from the current
 //! geometry on every solve.
+//!
+//! `midpoint` (one POINT and one LINE, `[point, line]`) and `symmetric` (two
+//! POINTs mirrored about one LINE, `[point1, point2, line]`) are additive
+//! `kind` values in the same row shape; because an older reader refuses the
+//! unknown token, a document carrying either is stamped `.ymodel` minor 87.
+//! Neither row stores a value: the solver derives every anchor from the
+//! current geometry.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -67,6 +74,12 @@ pub enum ConstraintKind {
     /// A LINE is tangent to a CIRCLE/ARC. The row names the line and the
     /// circle/arc; the side is recomputed from the current geometry.
     Tangent,
+    /// A POINT entity lies at the midpoint of one LINE. The row names
+    /// `[point, line]`; no value is stored.
+    Midpoint,
+    /// Two POINT entities are mirror images about one LINE (the symmetry
+    /// axis). The row names `[point1, point2, line]`; no value is stored.
+    Symmetric,
 }
 
 impl ConstraintKind {
@@ -93,6 +106,8 @@ impl ConstraintKind {
             Self::Concentric => "concentric",
             Self::Distance => "distance",
             Self::Tangent => "tangent",
+            Self::Midpoint => "midpoint",
+            Self::Symmetric => "symmetric",
         }
     }
 
@@ -105,7 +120,9 @@ impl ConstraintKind {
             | Self::Angular
             | Self::Concentric
             | Self::Distance
-            | Self::Tangent => 2,
+            | Self::Tangent
+            | Self::Midpoint => 2,
+            Self::Symmetric => 3,
             Self::Horizontal
             | Self::Vertical
             | Self::Length
@@ -182,10 +199,14 @@ impl ConstraintTable {
             if row.entities.contains(&0) {
                 return Err(format!("constraint.entity: row {index} names entity id 0"));
             }
-            if row.entities.len() > 1 && row.entities[0] == row.entities[1] {
-                return Err(format!(
-                    "constraint.duplicate_entity: row {index} names the same entity twice"
-                ));
+            for (position, first) in row.entities.iter().enumerate() {
+                for second in &row.entities[position + 1..] {
+                    if first == second {
+                        return Err(format!(
+                            "constraint.duplicate_entity: row {index} names the same entity twice"
+                        ));
+                    }
+                }
             }
             match (row.kind, row.value) {
                 (ConstraintKind::Length, Some(value)) if value.is_finite() && value > 0.0 => {}
@@ -398,5 +419,89 @@ mod tests {
             matches!(&short, Err(error) if error.starts_with("constraint.arity:")),
             "{short:?}"
         );
+    }
+
+    #[test]
+    fn midpoint_and_symmetric_rows_round_trip_through_json_without_a_value() {
+        let table = ConstraintTable::from_rows(vec![
+            ConstraintRow {
+                kind: ConstraintKind::Midpoint,
+                entities: vec![41, 42],
+                value: None,
+            },
+            ConstraintRow {
+                kind: ConstraintKind::Symmetric,
+                entities: vec![51, 52, 53],
+                value: None,
+            },
+        ])
+        .expect("midpoint and symmetric rows need no driving value");
+        assert_eq!(table.rows()[0].kind.token(), "midpoint");
+        assert_eq!(table.rows()[1].kind.token(), "symmetric");
+
+        let json = table.to_json();
+        assert_eq!(json[0]["kind"], "midpoint");
+        assert_eq!(json[0]["entities"], serde_json::json!([41, 42]));
+        assert!(json[0].get("value").is_none(), "{json:?}");
+        assert_eq!(json[1]["kind"], "symmetric");
+        assert_eq!(json[1]["entities"], serde_json::json!([51, 52, 53]));
+        assert!(json[1].get("value").is_none(), "{json:?}");
+
+        let decoded = ConstraintTable::from_json(&json).expect("the rows decode");
+        assert_eq!(decoded, table);
+        assert_eq!(decoded.rows()[0].kind, ConstraintKind::Midpoint);
+        assert_eq!(decoded.rows()[1].kind, ConstraintKind::Symmetric);
+    }
+
+    #[test]
+    fn midpoint_needs_two_entities_and_symmetric_needs_three_distinct_ones() {
+        for (kind, entities) in [
+            (ConstraintKind::Midpoint, vec![1]),
+            (ConstraintKind::Midpoint, vec![1, 2, 3]),
+            (ConstraintKind::Symmetric, vec![1, 2]),
+            (ConstraintKind::Symmetric, vec![1, 2, 3, 4]),
+        ] {
+            let table = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind,
+                entities,
+                value: None,
+            }]);
+            assert!(
+                matches!(&table, Err(error) if error.starts_with("constraint.arity:")),
+                "{kind:?}: {table:?}"
+            );
+        }
+
+        // A symmetric row may not name the same entity twice anywhere in its
+        // three slots (two points and the axis are three distinct rows).
+        for entities in [vec![1, 1, 2], vec![1, 2, 1], vec![2, 1, 1]] {
+            let table = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind: ConstraintKind::Symmetric,
+                entities,
+                value: None,
+            }]);
+            assert!(
+                matches!(&table, Err(error) if error.starts_with("constraint.duplicate_entity:")),
+                "{table:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn midpoint_and_symmetric_reject_a_value() {
+        for (kind, entities) in [
+            (ConstraintKind::Midpoint, vec![1, 2]),
+            (ConstraintKind::Symmetric, vec![1, 2, 3]),
+        ] {
+            let valued = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind,
+                entities,
+                value: Some(1.0),
+            }]);
+            assert!(
+                matches!(&valued, Err(error) if error.starts_with("constraint.value:")),
+                "{kind:?}: {valued:?}"
+            );
+        }
     }
 }

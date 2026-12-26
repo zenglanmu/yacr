@@ -416,7 +416,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// keeps its lower minor. A pre-86 reader refuses the unknown `kind` token (and
 /// the read gate refuses a lower-minor archive that carries one) instead of
 /// silently dropping the tangency relation.
-pub const FORMAT_MINOR: u32 = 86;
+///
+/// `87` adds the additive `midpoint` (one POINT and one LINE) and `symmetric`
+/// (two POINTs and one LINE axis) constraint kinds to
+/// `tables/constraints.json`. The tier is raised only when a constraint row
+/// carries either kind; every other constraint table keeps its lower minor. A
+/// pre-87 reader refuses the unknown `kind` token (and the read gate refuses a
+/// lower-minor archive that carries one) instead of silently dropping the
+/// midpoint or symmetry relation.
+pub const FORMAT_MINOR: u32 = 87;
 
 /// Stable failure markers.
 ///

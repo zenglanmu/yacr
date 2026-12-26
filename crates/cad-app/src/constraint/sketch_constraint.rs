@@ -44,6 +44,13 @@ pub enum SketchConstraint {
     /// and the circle/arc; the solver derives the tangent side from the
     /// current geometry.
     Tangent,
+    /// One POINT entity lies at the midpoint of one LINE. The relation row is
+    /// normalized `[point, line]` regardless of selection order.
+    Midpoint,
+    /// Two POINT entities are mirror images about one LINE (the axis). The
+    /// relation row is normalized `[point1, point2, line]`, keeping the order
+    /// in which the two points were selected.
+    Symmetric,
 }
 impl SketchConstraint {
     pub fn token(self) -> &'static str {
@@ -69,6 +76,8 @@ impl SketchConstraint {
             Self::Concentric => "CONCENTRIC",
             Self::Distance => "DISTANCE",
             Self::Tangent => "TANGENT",
+            Self::Midpoint => "MIDPOINT",
+            Self::Symmetric => "SYMMETRIC",
         }
     }
 

@@ -76,6 +76,26 @@ pub enum Constraint {
         radius: usize,
         side: f64,
     },
+    /// The POINT `point` is the midpoint of the segment `a -> b`.
+    ///
+    /// The two residuals are `point - (a + b) / 2` in X and Y, so no side or
+    /// direction is stored: the point stays between the two endpoints.
+    Midpoint { point: usize, a: usize, b: usize },
+    /// Points `p1` and `p2` are mirror images about the infinite line `a -> b`.
+    ///
+    /// With `u = (b - a) / |b - a|` (the same unit direction the other
+    /// direction constraints use) and `m = (p1 + p2) / 2`, the two residuals
+    /// are the signed distance of the midpoint from the line
+    /// `cross(u, m - a)` (positive on the left of `a -> b`) and the component
+    /// of `p2 - p1` along the line `dot(u, p2 - p1)`. Both zero mean the
+    /// midpoint lies on the axis and the pair is perpendicular to it — the
+    /// definition of a reflection. A zero-length axis is `SolveError::Degenerate`.
+    SymmetricAboutLine {
+        p1: usize,
+        p2: usize,
+        a: usize,
+        b: usize,
+    },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.
@@ -399,6 +419,22 @@ pub(crate) fn residuals(
                 let hub = point(state, center)?;
                 let signed = normal[0] * (hub[1] - origin[1]) - normal[1] * (hub[0] - origin[0]);
                 rows.push(signed - side * radius_value(radii, radius)?);
+            }
+            Constraint::Midpoint { point: hub, a, b } => {
+                let first = point(state, a)?;
+                let second = point(state, b)?;
+                let current = point(state, hub)?;
+                rows.push(current[0] - (first[0] + second[0]) * 0.5);
+                rows.push(current[1] - (first[1] + second[1]) * 0.5);
+            }
+            Constraint::SymmetricAboutLine { p1, p2, a, b } => {
+                let normal = direction(state, a, b)?;
+                let origin = point(state, a)?;
+                let first = point(state, p1)?;
+                let second = point(state, p2)?;
+                let mid = [(first[0] + second[0]) * 0.5, (first[1] + second[1]) * 0.5];
+                rows.push(normal[0] * (mid[1] - origin[1]) - normal[1] * (mid[0] - origin[0]));
+                rows.push(normal[0] * (second[0] - first[0]) + normal[1] * (second[1] - first[1]));
             }
         }
     }

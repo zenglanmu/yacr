@@ -1,10 +1,12 @@
 //! Write the session's driving constraints as an `AcDbAssoc2dConstraintGroup`.
 //!
-//! The importer maps `Distance`/`Angle`/`RadiusDiameter` and the six explicit
-//! geometric nodes this build models; this writer emits the same shape, so a
-//! DXF/DWG export followed by an import reproduces the rows it started with.
-//! Rows whose entity was not written, or whose geometry no longer matches the
-//! relation kind, are reported as dropped and never guessed.
+//! The importer maps `Distance`/`Angle`/`RadiusDiameter` and the explicit
+//! geometric nodes this build models (parallel/horizontal/vertical,
+//! perpendicular, equal, coincident, concentric, tangent, midpoint and
+//! symmetric); this writer emits the same shape, so a DXF/DWG export followed
+//! by an import reproduces the rows it started with. Rows whose entity was not
+//! written, or whose geometry no longer matches the relation kind, are reported
+//! as dropped and never guessed.
 
 #![allow(unused_imports, unused_macros)]
 use std::collections::BTreeMap;

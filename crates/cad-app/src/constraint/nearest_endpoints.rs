@@ -87,6 +87,8 @@ pub(crate) fn relations_to_table(
                 SketchConstraint::Concentric => cad_domain::constraint::ConstraintKind::Concentric,
                 SketchConstraint::Distance => cad_domain::constraint::ConstraintKind::Distance,
                 SketchConstraint::Tangent => cad_domain::constraint::ConstraintKind::Tangent,
+                SketchConstraint::Midpoint => cad_domain::constraint::ConstraintKind::Midpoint,
+                SketchConstraint::Symmetric => cad_domain::constraint::ConstraintKind::Symmetric,
             },
             entities: relation.entities.iter().map(|id| id.0).collect(),
             value: relation.value,
@@ -142,6 +144,8 @@ pub(crate) fn relations_from_table(
                 cad_domain::constraint::ConstraintKind::Concentric => SketchConstraint::Concentric,
                 cad_domain::constraint::ConstraintKind::Distance => SketchConstraint::Distance,
                 cad_domain::constraint::ConstraintKind::Tangent => SketchConstraint::Tangent,
+                cad_domain::constraint::ConstraintKind::Midpoint => SketchConstraint::Midpoint,
+                cad_domain::constraint::ConstraintKind::Symmetric => SketchConstraint::Symmetric,
             },
             entities: row.entities.iter().map(|id| EntityId(*id)).collect(),
             value: row.value,
@@ -209,6 +213,22 @@ pub(crate) fn solve_imported_relations(
                 z: end.z,
             },
         };
+        staged.update_entity(after)?;
+    }
+    for point in &model.point_entities {
+        let before = point.entity.clone();
+        let SemanticGeometry::Point(position) = &before.geometry else {
+            return Err(invalid(
+                "constraint.not_a_point",
+                format!("entity {} is no longer a POINT", before.id.0),
+            ));
+        };
+        let mut after = before.clone();
+        after.geometry = SemanticGeometry::Point(Point3 {
+            x: solution.points[point.point][0],
+            y: solution.points[point.point][1],
+            z: position.z,
+        });
         staged.update_entity(after)?;
     }
     for radial in &model.radials {

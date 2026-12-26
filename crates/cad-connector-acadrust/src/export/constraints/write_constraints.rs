@@ -43,6 +43,8 @@ pub(crate) fn write_constraints(
             ConstraintKind::Concentric => "ACCONCENTRICCONSTRAINT",
             ConstraintKind::Distance => "ACDISTANCECONSTRAINT",
             ConstraintKind::Tangent => "ACTANGENTCONSTRAINT",
+            ConstraintKind::Midpoint => "ACMIDPOINTCONSTRAINT",
+            ConstraintKind::Symmetric => "ACSYMMETRICCONSTRAINT",
             ConstraintKind::HorizontalDistance
             | ConstraintKind::VerticalDistance
             | ConstraintKind::CoordinateX
@@ -87,6 +89,28 @@ pub(crate) fn write_constraints(
             && entities
                 .iter()
                 .all(|entity| matches!(entity.geometry, SemanticGeometry::Point(..)));
+        let one_point_one_line = entities.len() == 2
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Point(..)))
+                .count()
+                == 1
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
+                .count()
+                == 1;
+        let two_points_one_line = entities.len() == 3
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Point(..)))
+                .count()
+                == 2
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
+                .count()
+                == 1;
         let geometry_ok = match row.kind {
             ConstraintKind::Length
             | ConstraintKind::Horizontal
@@ -109,6 +133,10 @@ pub(crate) fn write_constraints(
             // An aligned distance is point-anchored: two LINE nearest endpoints
             // or two POINT entities.
             ConstraintKind::Distance => two_lines || two_points,
+            // MIDPOINT is one POINT and one LINE; SYMMETRIC is two POINTs and
+            // one LINE (the symmetry axis).
+            ConstraintKind::Midpoint => one_point_one_line,
+            ConstraintKind::Symmetric => two_points_one_line,
         };
         if !geometry_ok {
             drop_constraint(report, "export.constraint.geometry_mismatch", row);
@@ -135,30 +163,36 @@ pub(crate) fn write_constraints(
             continue;
         }
 
-        // One geometry node per entity (point nodes are created per coincident
-        // row because a shared line can be referenced from several points).
+        // One geometry node per entity (point nodes are created for the
+        // point-anchored kinds because a shared line can be referenced from
+        // several points; MIDPOINT/SYMMETRIC attach a point node only to their
+        // POINT entities and a geometry node to the LINE).
+        let point_anchored = matches!(
+            row.kind,
+            ConstraintKind::Coincident
+                | ConstraintKind::CoordinateX
+                | ConstraintKind::CoordinateY
+                | ConstraintKind::CoordinateXEnd
+                | ConstraintKind::CoordinateYEnd
+                | ConstraintKind::CoordinateXPoint
+                | ConstraintKind::CoordinateYPoint
+                | ConstraintKind::Distance
+        );
         let mut row_connections: Vec<i32> = Vec::new();
-        let mut row_point_nodes: Vec<i32> = Vec::new();
-        for (index, entity) in entities.iter().enumerate() {
+        for entity in &entities {
             let Some(handle) = handles.get(&entity.id).copied() else {
                 break;
             };
-            if matches!(
-                row.kind,
-                ConstraintKind::Coincident
-                    | ConstraintKind::CoordinateX
-                    | ConstraintKind::CoordinateY
-                    | ConstraintKind::CoordinateXEnd
-                    | ConstraintKind::CoordinateYEnd
-                    | ConstraintKind::CoordinateXPoint
-                    | ConstraintKind::CoordinateYPoint
-                    | ConstraintKind::Distance
-            ) {
+            let point_node_here = point_anchored
+                || (matches!(
+                    row.kind,
+                    ConstraintKind::Midpoint | ConstraintKind::Symmetric
+                ) && matches!(entity.geometry, SemanticGeometry::Point(..)));
+            if point_node_here {
                 let point_id = next_node_id;
                 next_node_id += 1;
                 nodes.push(point_node(point_id, doc, group_handle, handle, entity));
-                row_point_nodes.push(point_id);
-                let _ = index;
+                row_connections.push(point_id);
             } else {
                 let node_id = match geometry_nodes.get(&entity.id) {
                     Some(id) => *id,
@@ -172,19 +206,6 @@ pub(crate) fn write_constraints(
                 };
                 row_connections.push(node_id);
             }
-        }
-        if matches!(
-            row.kind,
-            ConstraintKind::Coincident
-                | ConstraintKind::CoordinateX
-                | ConstraintKind::CoordinateY
-                | ConstraintKind::CoordinateXEnd
-                | ConstraintKind::CoordinateYEnd
-                | ConstraintKind::CoordinateXPoint
-                | ConstraintKind::CoordinateYPoint
-                | ConstraintKind::Distance
-        ) {
-            row_connections = row_point_nodes;
         }
         if row_connections.len() != row.entities.len() {
             drop_constraint(report, "export.constraint.entity_missing", row);
@@ -291,7 +312,9 @@ pub(crate) fn write_constraints(
             | ConstraintKind::Equal
             | ConstraintKind::Coincident
             | ConstraintKind::Concentric
-            | ConstraintKind::Tangent => AssocConstraintNodeData::Geometrical {
+            | ConstraintKind::Tangent
+            | ConstraintKind::Midpoint
+            | ConstraintKind::Symmetric => AssocConstraintNodeData::Geometrical {
                 owner_id: 0,
                 is_implied: false,
                 is_active: true,

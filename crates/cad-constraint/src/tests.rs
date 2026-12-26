@@ -501,3 +501,196 @@ fn tangent_needs_a_live_line_radius_and_side() {
         assert_eq!(error, SolveError::InvalidTangentSide, "{side}");
     }
 }
+
+/// Reflection of `source` about the infinite line through `a` and `b`.
+fn reflect_across_line(source: [f64; 2], a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    let ux = b[0] - a[0];
+    let uy = b[1] - a[1];
+    let length = ux.hypot(uy);
+    let u = [ux / length, uy / length];
+    let wx = source[0] - a[0];
+    let wy = source[1] - a[1];
+    let along = wx * u[0] + wy * u[1];
+    [
+        a[0] + 2.0 * along * u[0] - wx,
+        a[1] + 2.0 * along * u[1] - wy,
+    ]
+}
+
+/// Signed distance of a point from the infinite line `a -> b`, positive on the
+/// left (the `Tangent`/`SymmetricAboutLine` convention).
+fn signed_point_distance(points: &[[f64; 2]], a: usize, b: usize, at: usize) -> f64 {
+    let ux = points[b][0] - points[a][0];
+    let uy = points[b][1] - points[a][1];
+    (ux * (points[at][1] - points[a][1]) - uy * (points[at][0] - points[a][0])) / ux.hypot(uy)
+}
+
+#[test]
+fn midpoint_puts_the_point_at_the_line_midpoint() {
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+        &[Constraint::Midpoint {
+            point: 2,
+            a: 0,
+            b: 1,
+        }],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    close(
+        solution.points[2][0],
+        (solution.points[0][0] + solution.points[1][0]) * 0.5,
+    );
+    close(
+        solution.points[2][1],
+        (solution.points[0][1] + solution.points[1][1]) * 0.5,
+    );
+}
+
+#[test]
+fn midpoint_moves_only_the_point_when_the_line_is_pinned() {
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0]],
+        &[
+            Constraint::Coordinate {
+                point: 0,
+                axis: 0,
+                value: 0.0,
+            },
+            Constraint::Coordinate {
+                point: 0,
+                axis: 1,
+                value: 0.0,
+            },
+            Constraint::Coordinate {
+                point: 1,
+                axis: 0,
+                value: 10.0,
+            },
+            Constraint::Coordinate {
+                point: 1,
+                axis: 1,
+                value: 0.0,
+            },
+            Constraint::Midpoint {
+                point: 2,
+                a: 0,
+                b: 1,
+            },
+        ],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    close(solution.points[2][0], 5.0);
+    close(solution.points[2][1], 0.0);
+    // The pinned endpoints do not drift.
+    close(solution.points[0][0], 0.0);
+    close(solution.points[0][1], 0.0);
+    close(solution.points[1][0], 10.0);
+    close(solution.points[1][1], 0.0);
+}
+
+#[test]
+fn symmetric_about_a_horizontal_line_pairs_two_points() {
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 0.0], [2.0, 3.0], [8.0, 1.0]],
+        &[Constraint::SymmetricAboutLine {
+            p1: 2,
+            p2: 3,
+            a: 0,
+            b: 1,
+        }],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    // The midpoint sits on the axis...
+    let mid = [
+        (solution.points[2][0] + solution.points[3][0]) * 0.5,
+        (solution.points[2][1] + solution.points[3][1]) * 0.5,
+    ];
+    let origin = solution.points[0];
+    let u = [
+        solution.points[1][0] - origin[0],
+        solution.points[1][1] - origin[1],
+    ];
+    let length = u[0].hypot(u[1]);
+    let u = [u[0] / length, u[1] / length];
+    let off_line = u[0] * (mid[1] - origin[1]) - u[1] * (mid[0] - origin[0]);
+    assert!(off_line.abs() < 1e-5, "midpoint off the axis: {off_line}");
+    // ...and each point is the other's mirror image about the axis.
+    let mirrored = reflect_across_line(solution.points[2], solution.points[0], solution.points[1]);
+    close(mirrored[0], solution.points[3][0]);
+    close(mirrored[1], solution.points[3][1]);
+}
+
+#[test]
+fn symmetric_about_a_tilted_axis_pairs_two_points() {
+    // Axis y = x through (0, 0) and (10, 10).
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 10.0], [1.0, 5.0], [9.0, 1.0]],
+        &[Constraint::SymmetricAboutLine {
+            p1: 2,
+            p2: 3,
+            a: 0,
+            b: 1,
+        }],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    let mirrored = reflect_across_line(solution.points[2], solution.points[0], solution.points[1]);
+    close(mirrored[0], solution.points[3][0]);
+    close(mirrored[1], solution.points[3][1]);
+    // The pair stays equidistant from the axis.
+    let d1 = signed_point_distance(&solution.points, 0, 1, 2);
+    let d2 = signed_point_distance(&solution.points, 0, 1, 3);
+    close(d1, -d2);
+}
+
+#[test]
+fn midpoint_and_symmetry_mix_with_existing_constraints() {
+    let solution = solved(
+        &[[0.0, 0.0], [10.0, 0.0], [5.0, 5.0], [2.0, 3.0], [8.0, 1.0]],
+        &[
+            Constraint::Horizontal { a: 0, b: 1 },
+            Constraint::Midpoint {
+                point: 2,
+                a: 0,
+                b: 1,
+            },
+            Constraint::SymmetricAboutLine {
+                p1: 3,
+                p2: 4,
+                a: 0,
+                b: 1,
+            },
+        ],
+    );
+    assert!(solution.residual < 1e-6, "{solution:?}");
+    // The horizontal line keeps both endpoints at the same height.
+    close(solution.points[0][1], solution.points[1][1]);
+    // The midpoint point lies on the line's midpoint.
+    close(
+        solution.points[2][0],
+        (solution.points[0][0] + solution.points[1][0]) * 0.5,
+    );
+    close(
+        solution.points[2][1],
+        (solution.points[0][1] + solution.points[1][1]) * 0.5,
+    );
+    // The mirrored pair is symmetric about the horizontal line.
+    let mirrored = reflect_across_line(solution.points[3], solution.points[0], solution.points[1]);
+    close(mirrored[0], solution.points[4][0]);
+    close(mirrored[1], solution.points[4][1]);
+}
+
+#[test]
+fn symmetric_needs_a_live_axis() {
+    let error = solve(
+        &[[3.0, 4.0], [3.0, 4.0], [2.0, 3.0], [8.0, 1.0]],
+        &[Constraint::SymmetricAboutLine {
+            p1: 2,
+            p2: 3,
+            a: 0,
+            b: 1,
+        }],
+        SolveOptions::default(),
+    )
+    .expect_err("a zero-length axis has no reflection");
+    assert_eq!(error, SolveError::Degenerate { a: 0, b: 1 });
+}

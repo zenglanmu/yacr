@@ -7,8 +7,8 @@ use crate::minor::{
     FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC,
     FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
     FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC,
-    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS,
+    FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS,
     FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
     FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_XREF_PATH_TYPE,
 };
@@ -309,6 +309,24 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                  tables/feature-history.json carries `symmetric: true` that only minor \
                  {FORMAT_MINOR_EXTRUDE_SYMMETRIC} models; refusing rather than silently \
                  replaying the mid-plane feature as one-sided",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive whose constraint table carries a `midpoint` or
+    // `symmetric` row came from a writer that did not model it: keeping it
+    // would accept a document no reader of that minor could have produced, and
+    // dropping it would lose the relation. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT
+        && (snapshot.has_midpoint_constraint() || snapshot.has_symmetric_constraint())
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a constraint row in \
+                 tables/constraints.json uses the `midpoint` or `symmetric` kind that only \
+                 minor {FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT} models; refusing rather \
+                 than silently keeping or dropping the relation",
                 manifest.format.minor
             ),
         ));

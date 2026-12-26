@@ -236,6 +236,16 @@ fn rows() -> Vec<ConstraintRow> {
             entities: vec![1, 4],
             value: None,
         },
+        ConstraintRow {
+            kind: ConstraintKind::Midpoint,
+            entities: vec![6, 1],
+            value: None,
+        },
+        ConstraintRow {
+            kind: ConstraintKind::Symmetric,
+            entities: vec![6, 7, 1],
+            value: None,
+        },
     ]
 }
 

@@ -274,6 +274,68 @@ pub(crate) fn relation_constraints(
                     side,
                 });
             }
+            // MIDPOINT: one POINT and one LINE. The persisted row is normalized
+            // point-first, but either order resolves to the same pair: the
+            // solver drives the POINT to the segment midpoint.
+            SketchConstraint::Midpoint => {
+                let point_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| point_entities.iter().any(|point| point.entity.id == *id));
+                let line_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| lines.iter().any(|line| line.entity.id == *id));
+                let (Some(point_id), Some(line_id)) = (point_id, line_id) else {
+                    return Err(invalid(
+                        "constraint.midpoint_entities",
+                        "MIDPOINT needs one POINT and one LINE",
+                    ));
+                };
+                let point = point_slots(point_id)?;
+                let line = slots(line_id)?;
+                constraints.push(Constraint::Midpoint {
+                    point: point.point,
+                    a: line.start,
+                    b: line.end,
+                });
+            }
+            // SYMMETRIC: two POINTs mirrored about one LINE. The persisted row
+            // is normalized `[point1, point2, line]`; the two points are
+            // interchangeable, and the single LINE is the symmetry axis.
+            SketchConstraint::Symmetric => {
+                let mut point_ids = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .filter(|id| point_entities.iter().any(|point| point.entity.id == *id));
+                let first_id = point_ids.next();
+                let second_id = point_ids.next();
+                let line_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| lines.iter().any(|line| line.entity.id == *id));
+                let (Some(first_id), Some(second_id), Some(line_id)) =
+                    (first_id, second_id, line_id)
+                else {
+                    return Err(invalid(
+                        "constraint.symmetric_entities",
+                        "SYMMETRIC needs two POINTs and one LINE of symmetry",
+                    ));
+                };
+                let first = point_slots(first_id)?;
+                let second = point_slots(second_id)?;
+                let line = slots(line_id)?;
+                constraints.push(Constraint::SymmetricAboutLine {
+                    p1: first.point,
+                    p2: second.point,
+                    a: line.start,
+                    b: line.end,
+                });
+            }
             SketchConstraint::Parallel
             | SketchConstraint::Perpendicular
             | SketchConstraint::Equal => {

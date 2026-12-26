@@ -22,7 +22,6 @@ const RIBBON_KEYS = [
   'ribbon.parametric.collinear.pending',
   'ribbon.parametric.fix.pending',
   'ribbon.parametric.smooth.pending',
-  'ribbon.parametric.symmetric.pending',
   'ribbon.parametric.dimensional.pending',
   'ribbon.parametric.convert.pending',
   'ribbon.share.shared_views.pending',
@@ -44,7 +43,7 @@ const DEV_COPY =
 test('the batch-6 keys exist in both catalogs and never expose development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(KEYS.length, 23);
+  assert.equal(KEYS.length, 22);
   for (const key of KEYS) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key} must exist`);
     assert.equal(typeof en[key], 'string', `en ${key} must exist`);
@@ -149,7 +148,6 @@ test('ribbon pending copy states availability and the command-line path in user 
     ['ribbon.parametric.collinear.pending', 'COLLINEAR'],
     ['ribbon.parametric.fix.pending', 'FIX'],
     ['ribbon.parametric.smooth.pending', 'SMOOTH'],
-    ['ribbon.parametric.symmetric.pending', 'SYMMETRIC'],
   ] as const;
   for (const [key, token] of relationKeys) {
     assert.match(zh[key], new RegExp(token), `zh-CN ${key} keeps ${token}`);

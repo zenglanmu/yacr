@@ -56,6 +56,7 @@
 //! | revision `date`/`approved` details (`tables/drawing-revisions.json`) | `84` | the revision date and approver |
 //! | applied feature `symmetric` flag (`tables/feature-history.json`) | `85` | the mid-plane extrusion/cut option |
 //! | 2D constraint `tangent` kind (`tables/constraints.json`) | `86` | the line-circle/arc tangency relation |
+//! | 2D constraint `midpoint`/`symmetric` kinds (`tables/constraints.json`) | `87` | the point-line midpoint and mirrored-points relations |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -117,8 +118,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_TANGENT_CONSTRAINT,
+            FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_TANGENT_CONSTRAINT,
+            FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT - 1
         );
         assert_eq!(
             FORMAT_MINOR_EXTRUDE_SYMMETRIC,
@@ -340,7 +345,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS,
     FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS,
     FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES,
-    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC,
+    FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PARAMS,
     FORMAT_MINOR_PLAIN, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_POINT_CLOUD,
     FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES,

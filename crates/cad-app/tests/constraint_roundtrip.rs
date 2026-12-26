@@ -16,6 +16,8 @@ mod constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap;
 mod constraint_roundtrip_concentric_and_distance;
 #[path = "constraint_roundtrip/constraint_roundtrip_controller.rs"]
 mod constraint_roundtrip_controller;
+#[path = "constraint_roundtrip/constraint_roundtrip_more.rs"]
+mod constraint_roundtrip_more;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
 mod constraint_roundtrip_tangent;
 pub(crate) use constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap::{
@@ -34,6 +36,17 @@ pub(crate) use constraint_roundtrip_controller::{
     a_radial_dimension_survives_snapshot_install, an_angular_dimension_survives_snapshot_install,
     constrain, controller, deleting_the_dimension_persists_an_empty_table,
     erasing_a_constrained_line_drops_the_relation_before_save, execute, line, select,
+};
+pub(crate) use constraint_roundtrip_more::{
+    delconstraint_drops_midpoint_and_symmetric_relations_without_moving_geometry,
+    midpoint_and_symmetric_are_refused_in_viewer_mode_without_writing,
+    midpoint_and_symmetric_refuse_wrong_selections_by_name,
+    midpoint_conflict_leaves_geometry_and_relations_untouched,
+    midpoint_drives_the_point_to_the_line_midpoint_and_persists,
+    midpoint_lands_on_a_pinned_line_at_the_line_midpoint,
+    symmetric_conflict_leaves_geometry_and_relations_untouched,
+    symmetric_keeps_the_point_order_and_is_idempotent_for_the_same_pair,
+    symmetric_pairs_two_points_about_the_line_axis_and_persists,
 };
 pub(crate) use constraint_roundtrip_tangent::{
     delconstraint_drops_a_tangent_relation_without_moving_geometry,

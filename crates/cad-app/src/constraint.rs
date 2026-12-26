@@ -1,13 +1,15 @@
 //! `GEOMCONSTRAINT`: project selected sketch lines with the shared
 //! `cad-constraint` solver.
 //!
-//! Relations cover `LINE` rows plus `CIRCLE`/`ARC` radii and centers (`CONCENTRIC`,
-//! `TANGENT`, `RADIUS`/`DIAMETER`). Each command adds a relation to
+//! Relations cover `LINE`/`POINT` rows plus `CIRCLE`/`ARC` radii and centers
+//! (`CONCENTRIC`, `TANGENT`, `RADIUS`/`DIAMETER`, `MIDPOINT`, `SYMMETRIC`
+//! about a LINE axis). Each command adds a relation to
 //! [`SessionState::constraint_relations`] and re-solves **all** relations over
-//! the union of their entities, then writes every solved endpoint/center/radius
-//! in one transaction/revision/undo step. Re-solving the whole set is what keeps
-//! a later constraint from silently breaking an earlier one; a conflicting set
-//! refuses and leaves both the geometry and the relation list unchanged.
+//! the union of their entities, then writes every solved point/endpoint/center/
+//! radius in one transaction/revision/undo step. Re-solving the whole set is
+//! what keeps a later constraint from silently breaking an earlier one; a
+//! conflicting set refuses and leaves both the geometry and the relation list
+//! unchanged.
 //!
 //! The relation list persists with the document (`tables/constraints.json`,
 //! format minor 33; axis/coordinate rows make it 34): `snapshot_document` writes it, `install_snapshot` decodes
@@ -24,6 +26,7 @@ use cad_history::{drawing_patch, DrawingUndoRecord};
 
 mod apply_sketch_constraint;
 mod apply_sketch_constraint_with_value;
+mod midpoint_symmetric;
 mod nearest_endpoints;
 mod selection_lines;
 mod sketch_constraint;
