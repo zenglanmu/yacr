@@ -1,17 +1,23 @@
-//! Typed `INSERTCOMPONENT`, `REPLACECOMPONENT` and `MATE` command-line forms.
+//! Typed `INSERTCOMPONENT`, `REPLACECOMPONENT`, `EXPLODEASSEMBLY` and `MATE`
+//! command-line forms.
 
 use cad_app::{
     AssemblyInsertComponent, AssemblyMateSpec, CommandId, CommandPayload, ComponentPatternInput,
-    ComponentPatternMode, ReplaceComponentInput,
+    ComponentPatternMode, ExplodeInput, ExtendedCommandId, ReplaceComponentInput,
 };
 use cad_domain::assembly::MateKind;
 use cad_domain::Point3;
+
+use super::commands::parse_signed_decimal;
 
 const COMPONENTPATTERN_ARGUMENT: &str = "componentpattern.argument: COMPONENTPATTERN takes \
 LINEAR <count> <dx> <dy> <dz> or CIRCULAR <count> <angle_deg> <cx> <cy> <cz>";
 
 const INSERTCOMPONENT_ARGUMENT: &str = "insertcomponent.invalid: INSERTCOMPONENT takes \
     [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]";
+
+const EXPLODEASSEMBLY_ARGUMENT: &str =
+    "explode.argument: EXPLODEASSEMBLY takes three finite numbers dx dy dz";
 const INSERTCOMPONENT_OPTION_VALUE: &str =
     "insertcomponent.invalid: the Z, ROTATE and SCALE options take one finite number each";
 const INSERTCOMPONENT_OPTION_REPEAT: &str =
@@ -84,6 +90,22 @@ pub(super) fn parse_insertcomponent_argument(
         rotation_deg: rotation.unwrap_or(0.0),
         scale: scale.unwrap_or(1.0),
     })
+}
+
+/// Parse `EXPLODEASSEMBLY <dx> <dy> <dz>`: exactly three finite signed decimals.
+///
+/// The zero vector is admitted by this grammar and refused by the host with
+/// `explode.direction_invalid`; the host also owns the selection, INSERT and
+/// transaction rules.
+pub(super) fn parse_explodeassembly_argument(argument: &str) -> Result<ExplodeInput, &'static str> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() != 3 {
+        return Err(EXPLODEASSEMBLY_ARGUMENT);
+    }
+    let dx = parse_signed_decimal(parts[0]).ok_or(EXPLODEASSEMBLY_ARGUMENT)?;
+    let dy = parse_signed_decimal(parts[1]).ok_or(EXPLODEASSEMBLY_ARGUMENT)?;
+    let dz = parse_signed_decimal(parts[2]).ok_or(EXPLODEASSEMBLY_ARGUMENT)?;
+    Ok(ExplodeInput { dx, dy, dz })
 }
 
 fn parse_componentpattern_count(token: &str) -> Result<usize, &'static str> {
@@ -179,6 +201,24 @@ pub(super) fn parse_componentpattern_argument(
 }
 
 impl super::CadSession {
+    /// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate the selected model-space
+    /// INSERT components along an explicit world direction vector.
+    pub(super) fn explodeassembly_argument(
+        &self,
+        argument: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let input = match parse_explodeassembly_argument(argument) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(format!("{reason}; got {text}")),
+        };
+        self.dispatch_typed_argument(
+            "EXPLODEASSEMBLY",
+            CommandId::Extended(ExtendedCommandId::ExplodeAssembly),
+            CommandPayload::Explode(input),
+        )
+    }
+
     /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or
     /// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear
     /// or circular copies of the selected model-space INSERT components.

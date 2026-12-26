@@ -1,5 +1,6 @@
-// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`
-// and `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|
+// `INSERTCOMPONENT [<name>] <x> <y> [Z <z>] [ROTATE <deg>] [SCALE <factor>]`,
+// `EXPLODEASSEMBLY <dx> <dy> <dz>` and
+// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|
 // TANGENT|SYMMETRIC|DISTANCE <v>|ANGLE <degrees>` local admission.
 //
 // Syntax only: the Rust router owns component-block resolution and mate
@@ -72,5 +73,14 @@ export const ASSEMBLY_ARGUMENT_COMMANDS = Object.freeze({
   // name, resolves the block and owns every assembly refusal.
   REPLACECOMPONENT: Object.freeze({
     parse: (argument: string) => argument.trim().length > 0,
+  }),
+  // `EXPLODEASSEMBLY <dx> <dy> <dz>`: the explicit world-direction form of the
+  // assembly explode. Exactly three finite signed decimals; the zero vector is
+  // admitted here and refused by the host as `explode.direction_invalid`.
+  EXPLODEASSEMBLY: Object.freeze({
+    parse: (argument: string) => {
+      const parts = argument.trim().split(/\s+/).filter(part => part !== '');
+      return parts.length === 3 && parts.every(isFiniteDecimal);
+    },
   }),
 });

@@ -760,6 +760,8 @@ pub enum CommandPayload {
     ReplaceComponent(crate::ReplaceComponentInput),
     /// `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` or `CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear or circular copies of the selected model-space INSERT components (Work-only).
     ComponentPattern(ComponentPatternInput),
+    /// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate every selected INSERT component by a world direction (Work-only).
+    Explode(ExplodeInput),
     Mate(crate::AssemblyMateSpec),
     DrawingTitle(crate::DrawingTitleInput),
     FeatureEdit(crate::FeatureEditInput),
@@ -984,15 +986,13 @@ pub enum CommandPayload {
     SketchFillet(f64),
     /// `SKETCHCHAMFER <distance> [<distance2>]`: cut one corner of two connected model-space LINEs (Work-only).
     SketchChamfer(SketchChamferInput),
-    /// `MIRROR3D X|Y|Z`: reflect the selection across a world plane (Work-only).
+    /// `MIRROR3D X|Y|Z` reflects across a world plane; `ROTATE3D X|Y|Z <deg>` rotates about a world axis (Work-only).
     Mirror3D(Mirror3DInput),
-    /// `ROTATE3D X|Y|Z <deg>`: rotate the selection about a world axis (Work-only).
     Rotate3D(Rotate3DInput),
     /// One static paper table placement (`WELDCUTLIST`/`SHEETLIST`/`MATLIST`/`BIMTABLE`/`REVISIONTABLE`, Work-only).
     PaperTable(PaperTablePayload),
-    /// `REVISION ADD|DELETE|CLEAR`: one document-level revision-row edit (Work-only).
+    /// `REVISION ADD|DELETE|CLEAR` edits one document-level revision row; `ADCINSERT <path> <kind> <name> [REDEFINE]` copies or redefines one source block and its dependencies (Work-only).
     Revision(RevisionInput),
-    /// `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy or redefine one source block and its dependencies in the current drawing (Work-only).
     DesignCenterInsert(DesignCenterInsertCommand),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),

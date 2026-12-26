@@ -12,9 +12,12 @@ use std::rc::Rc;
 use super::super::super::*;
 use super::super::test_support::*;
 use crate::session::assembly_arguments::{
-    parse_componentpattern_argument, parse_insertcomponent_argument,
+    parse_componentpattern_argument, parse_explodeassembly_argument, parse_insertcomponent_argument,
 };
-use cad_app::{AssemblyInsertComponent, ComponentPatternInput, ComponentPatternMode};
+use cad_app::{
+    AssemblyInsertComponent, ComponentPatternInput, ComponentPatternMode, ExplodeInput,
+    ExtendedCommandId,
+};
 use cad_domain::Point3;
 
 fn blank_session() -> CadSession {
@@ -536,4 +539,87 @@ fn the_insert_component_session_line_admits_options_and_names_the_grammar_refusa
             "the refused scale never reaches block resolution: {text}: {error}"
         );
     }
+}
+
+#[test]
+fn the_explode_assembly_selector_and_direction_grammar_are_real() {
+    assert_eq!(
+        normalize_command("EXPLODEASSEMBLY"),
+        Some(CommandId::Extended(ExtendedCommandId::ExplodeAssembly))
+    );
+    assert_eq!(
+        normalize_command("explodeassembly"),
+        Some(CommandId::Extended(ExtendedCommandId::ExplodeAssembly))
+    );
+    assert!(ARGUMENT_SELECTORS.contains(&"EXPLODEASSEMBLY"));
+    assert_eq!(
+        typed_command_argument("EXPLODEASSEMBLY 1 2 3"),
+        Some(("EXPLODEASSEMBLY", "1 2 3"))
+    );
+    // The bare selector is not a typed line; it keeps the radial payload-free path.
+    assert_eq!(typed_command_argument("EXPLODEASSEMBLY"), None);
+
+    assert_eq!(
+        parse_explodeassembly_argument("1 2 3"),
+        Ok(ExplodeInput {
+            dx: 1.0,
+            dy: 2.0,
+            dz: 3.0
+        })
+    );
+    assert_eq!(
+        parse_explodeassembly_argument("  -1.5  2.25\t-0.5 "),
+        Ok(ExplodeInput {
+            dx: -1.5,
+            dy: 2.25,
+            dz: -0.5
+        })
+    );
+    assert_eq!(
+        parse_explodeassembly_argument("0 0 0"),
+        Ok(ExplodeInput {
+            dx: 0.0,
+            dy: 0.0,
+            dz: 0.0
+        }),
+        "the zero vector is admitted by the grammar and refused by the host"
+    );
+    for refused in [
+        "", "1", "1 2", "1 2 3 4", "1 x 3", "x 2 3", "1 2 NaN", "1 inf 3", "1 2 3e1",
+    ] {
+        assert!(
+            parse_explodeassembly_argument(refused).is_err(),
+            "{refused:?}"
+        );
+    }
+
+    let session = blank_session();
+    let error = session
+        .explodeassembly_argument("1 2 3", "EXPLODEASSEMBLY 1 2 3")
+        .unwrap_err();
+    assert!(
+        error.contains("explode.selection_required"),
+        "a valid direction reaches the host selection gate: {error}"
+    );
+    let error = session
+        .explodeassembly_argument("0 0 0", "EXPLODEASSEMBLY 0 0 0")
+        .unwrap_err();
+    assert!(
+        error.contains("explode.direction_invalid"),
+        "the zero vector is refused by the host: {error}"
+    );
+    let error = session
+        .explodeassembly_argument("1 2", "EXPLODEASSEMBLY 1 2")
+        .unwrap_err();
+    assert!(
+        error.starts_with("explode.argument:")
+            && error.contains("EXPLODEASSEMBLY takes three finite numbers dx dy dz")
+            && error.contains("got EXPLODEASSEMBLY 1 2"),
+        "the grammar names the shape and echoes the line: {error}"
+    );
+    let error = session.command("EXPLODEASSEMBLY").unwrap_err();
+    assert!(
+        error.contains("explode.distance_invalid"),
+        "a bare selector still reaches the radial host path: {error}"
+    );
 }

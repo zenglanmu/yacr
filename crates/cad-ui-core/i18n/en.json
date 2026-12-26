@@ -5621,7 +5621,7 @@
   "status.tool_parameter.weld_symbol_kind.fillet": "Fillet weld",
   "status.tool_parameter.weld_symbol_kind": "Weld kind",
   "status.tool_parameter.explode_distance": "Explode distance",
-  "mechanical.item.explode.hint": "Select one or more assembly components (INSERT block references), set explodeDistance, then run: each component moves by that distance along the direction from the selection centroid to its insertion point; coincident points fall back to +X/+Y in selection order. Only the INSERT transforms change, in one transaction / one undo step, with no new table.",
+  "mechanical.item.explode.hint": "Select one or more assembly components (INSERT block references), set explodeDistance, then run: each component moves by that distance along the direction from the selection centroid to its insertion point; coincident points fall back to +X/+Y in selection order. You can also type EXPLODEASSEMBLY <dx> <dy> <dz> to translate every selected component by an explicit world direction vector (explodeDistance is ignored and the zero vector is refused). Only the INSERT transforms change, in one transaction / one undo step, with no new table.",
   "mechanical.item.model_view": "Model View",
   "mechanical.item.projected_view": "Projected View",
   "mechanical.item.view_orientation": "View Orientation…",

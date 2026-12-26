@@ -80,6 +80,16 @@ test('the mate grammar admits the value-less kinds and rejects bad distances and
   }
 });
 
+test('the explode grammar admits three finite numbers and leaves the zero vector to the host', () => {
+  const parse = ASSEMBLY_ARGUMENT_COMMANDS.EXPLODEASSEMBLY.parse;
+  for (const text of ['1 2 3', '  -1.5 2.25 -0.5  ', '0 0 0', '10 0 0', '0.5 0.25 1']) {
+    assert.equal(parse(text), true, text);
+  }
+  for (const text of ['', '1', '1 2', '1 2 3 4', '1 x 3', 'x 2 3', '1 2 NaN', '1 inf 3', '1 2 1e3']) {
+    assert.equal(parse(text), false, text);
+  }
+});
+
 test('the mechanical tray carries the design tree, the mate list and the PropertyManager', () => {
   assert.deepEqual(
     MECHANICAL_TRAY.filter(panel => ['mechanicalTree', 'mechanicalProperty', 'assemblyMates'].includes(panel.kind))

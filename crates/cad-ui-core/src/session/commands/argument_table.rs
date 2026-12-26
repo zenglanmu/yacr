@@ -15,6 +15,9 @@ pub const REPLACECOMPONENT_SELECTOR: &str = "REPLACECOMPONENT";
 /// `COMPONENTPATTERN CIRCULAR <count> <angle_deg> <cx> <cy> <cz>`: linear or
 /// circular component copies.
 pub const COMPONENTPATTERN_SELECTOR: &str = "COMPONENTPATTERN";
+/// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate the selected components along an
+/// explicit world direction.
+pub const EXPLODEASSEMBLY_SELECTOR: &str = "EXPLODEASSEMBLY";
 /// `DATUMPLANE <X|Y|Z> <offset> [name]`: the typed reference plane.
 pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";
 /// `DATUMAXIS <X|Y|Z> <offset> [name]`: the typed reference axis.
@@ -545,6 +548,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     INSERTCOMPONENT_SELECTOR,
     REPLACECOMPONENT_SELECTOR,
     COMPONENTPATTERN_SELECTOR,
+    EXPLODEASSEMBLY_SELECTOR,
     DATUMPLANE_SELECTOR,
     DATUMAXIS_SELECTOR,
     DRAFTCHECK_SELECTOR,
