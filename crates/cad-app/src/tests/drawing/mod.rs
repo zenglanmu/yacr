@@ -416,6 +416,7 @@ mod image_clip_polygon;
 mod insert_block;
 mod join;
 mod layer_undo;
+mod layout_merge_numbers;
 mod layout_undo;
 mod lengthen;
 mod match_prop;

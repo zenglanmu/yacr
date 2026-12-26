@@ -272,19 +272,80 @@ impl Application {
                     .collect();
                 let before_row = layout_row(&drawing, source_id);
                 let transaction = next_transaction_id();
-                let mut candidate = drawing;
-                let entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = moved
+                // The moved rows in their post-move shape. The sheet-title
+                // rewrite below may have to land on one of these same entities
+                // (a moved title row), so the move and the rewrite are folded
+                // into one entity change per id.
+                let mut moved_after: Vec<cad_db::DbEntity> = moved
                     .iter()
                     .map(|before| {
                         let mut after = before.clone();
                         after.space = SpaceId::Paper(target_id);
-                        (before.id, Some(after))
+                        after
                     })
                     .collect();
+                let mut candidate = drawing;
+                // Merging deletes the source layout, so every surviving sheet's
+                // automatic `SHEET n/N` page number is stale. The rewrite is
+                // positional and resolves each sheet's title row through its
+                // `Sheet` anchor, so it is evaluated on the **post-merge** paper
+                // content: the target layout also holds the source sheet's title
+                // row now. Stage the merge on a scratch clone (same batch shape,
+                // one throwaway revision that is never published) only to read
+                // that post-merge view; the real write below is one combined
+                // batch, one revision and one undo step.
+                let remaining_layouts: Vec<LayoutId> = candidate
+                    .layouts()
+                    .filter(|layout| layout.id != source_id)
+                    .map(|layout| layout.id)
+                    .collect();
+                let mut probe = candidate.clone();
+                {
+                    let probe_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = moved_after
+                        .iter()
+                        .map(|after| (after.id, Some(after.clone())))
+                        .collect();
+                    probe.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+                        "layoutmerge",
+                        transaction,
+                        &[],
+                        probe_changes,
+                        &[],
+                        &[],
+                        &[(source_id, None)],
+                    )?;
+                }
+                let renumbered =
+                    crate::drawing_title::renumber_sheet_titles(&probe, &remaining_layouts);
+                let mut extra_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = Vec::new();
+                let mut extra_patches = Vec::new();
+                for patch in &renumbered {
+                    if let Some(after) = moved_after
+                        .iter_mut()
+                        .find(|after| after.id == patch.after.id)
+                    {
+                        // A moved row that carries the surviving sheet's title:
+                        // one entity change holds both the space and the text.
+                        *after = patch.after.clone();
+                    } else {
+                        extra_changes.push((patch.after.id, Some(patch.after.clone())));
+                        extra_patches.push(drawing_patch(
+                            patch.after.id,
+                            Some(patch.before.clone()),
+                            Some(patch.after.clone()),
+                        ));
+                    }
+                }
+                let mut entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = moved_after
+                    .iter()
+                    .map(|after| (after.id, Some(after.clone())))
+                    .collect();
+                entity_changes.extend(extra_changes);
                 // One combined write: entity spaces move and the source layout
                 // row is deleted in the same revision and `ChangeSet`; delete
                 // safety counts the post-batch entity view, so moving the last
-                // paper entity out and deleting the row is one legal batch.
+                // paper entity out and deleting the row is one legal batch. The
+                // surviving sheets' page-number rewrites ride the same batch.
                 let change_set = candidate
                     .apply_drawing_changes_with_blocks_display_layers_and_layouts(
                         "layoutmerge",
@@ -295,7 +356,7 @@ impl Application {
                         &[],
                         &[(source_id, None)],
                     )?;
-                let mut patches = Vec::with_capacity(moved.len());
+                let mut patches = Vec::with_capacity(moved.len() + extra_patches.len());
                 let mut objects = Vec::with_capacity(moved.len());
                 for before in moved {
                     let id = before.id;
@@ -305,7 +366,8 @@ impl Application {
                     patches.push(drawing_patch(id, Some(before), Some(after)));
                     objects.push(ObjectId(id.0));
                 }
-                let moved_count = patches.len();
+                patches.extend(extra_patches);
+                let moved_count = objects.len();
                 if session.active_space == SpaceId::Paper(source_id) {
                     session.active_space = SpaceId::Paper(target_id);
                 }

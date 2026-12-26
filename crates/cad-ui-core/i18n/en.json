@@ -4057,6 +4057,8 @@
   "drawing.sheets.name_invalid": "Sheet names cannot be empty or contain whitespace or quotes.",
   "drawing.sheets.delete_hint": "Press the check to delete this sheet and its paper geometry, or the cross to cancel.",
   "drawing.sheet.refused": "The sheet switch was refused.",
+  "drawing.sheet.format": "Sheet format",
+  "drawing.sheet.format_action": "Change the active sheet to {format}",
   "domain.name.mechanical": "Mechanical design",
   "domain.placeholder_body": "This application domain's interface and commands are not available yet: its ribbon and command line are hidden, and the document stays the current file.",
   "domain.placeholder_tag": "Placeholder",

@@ -8,7 +8,9 @@
 // Sheet management uses only the commands the host already accepts: the toolbar
 // `+` sends `NEWSHEET` for A4 or `NEWSHEET <format>` for the selected A3/A2/
 // A1/A0, and each row can rename (`LAYOUT RENAME`), copy
-// (`LAYOUT COPY`) or delete (`LAYOUT DELETE`) itself. Names are validated by
+// (`LAYOUT COPY`) or delete (`LAYOUT DELETE`) itself. The format row's five
+// buttons send the host's `SHEETFORMAT <format>` for the active sheet (the
+// select above only chooses the format of the next `+`). Names are validated by
 // `sheet-actions.ts` before any IPC — the typed grammar cannot carry a name with
 // whitespace, quotes or control characters. The rows are always re-read from
 // `cad_status.layouts`; nothing is patched optimistically, so a host refusal
@@ -49,6 +51,9 @@ export function DrawingSheetsBody() {
   const layouts = layoutTabsOf(shell.status);
   const active = activeSpaceOf(shell.status);
   const activeId = active.kind === 'paper' ? active.id : null;
+  // `SHEETFORMAT` rewrites the active paper sheet; with no active sheet (no
+  // document, no sheet, or model space active) the format buttons are disabled.
+  const activeSheet = layouts.find(layout => layout.id === activeId) ?? null;
   const [error, setError] = useState('');
   const [edit, setEdit] = useState<SheetEdit | null>(null);
   // The format the next `+` creates; it never rewrites existing sheets.
@@ -138,10 +143,14 @@ export function DrawingSheetsBody() {
     if (await run(deleteSheetCommand(layout.name))) setEdit(null);
   };
 
-  // The queued native carrier reports a refused layout write through
-  // `cad_status.error`; show that sentence in the panel as well as the banner.
+  // The queued native carrier reports a refused layout or sheet-format write
+  // through `cad_status.error`; show that sentence in the panel as well as the
+  // banner (`SHEETFORMAT` refusals use the `drawing.` code prefix).
   const hostError = shell.status?.error ?? '';
-  const shownHostError = error === '' && hostError.startsWith('layout.') ? hostError : '';
+  const shownHostError =
+    error === '' && (hostError.startsWith('layout.') || hostError.startsWith('drawing.'))
+      ? hostError
+      : '';
 
   return (
     <div className="drawing-sheets">
@@ -169,6 +178,25 @@ export function DrawingSheetsBody() {
         >
           <Icon name="plus" size={12} />
         </button>
+      </div>
+      <div
+        className="drawing-sheet-format"
+        role="group"
+        aria-label={t('drawing.sheet.format')}
+      >
+        <span className="drawing-sheet-format__label">{t('drawing.sheet.format')}</span>
+        {SHEET_FORMATS.map(option => (
+          <button
+            key={`sheet-format:${option}`}
+            type="button"
+            className="drawing-sheet-format__button"
+            aria-label={t('drawing.sheet.format_action', { format: option })}
+            disabled={activeSheet === null}
+            onClick={() => void run(`SHEETFORMAT ${option}`)}
+          >
+            {option}
+          </button>
+        ))}
       </div>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {shownHostError !== '' ? (

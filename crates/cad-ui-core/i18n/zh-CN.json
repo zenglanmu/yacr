@@ -4057,6 +4057,8 @@
   "drawing.sheets.name_invalid": "图纸名称不能为空，也不能包含空白或引号。",
   "drawing.sheets.delete_hint": "点勾删除该图纸及其图纸几何，点叉取消。",
   "drawing.sheet.refused": "切换图纸被拒绝。",
+  "drawing.sheet.format": "图纸格式",
+  "drawing.sheet.format_action": "将活动图纸改为 {format}",
   "domain.name.mechanical": "机械设计",
   "domain.placeholder_body": "该应用域的界面与命令暂不可用：功能区与命令行不显示，文档数据仍以当前文件为准。",
   "domain.placeholder_tag": "占位",
