@@ -653,17 +653,25 @@ impl Application {
     ///
     /// Payload-free. The last row of `session.assembly_mates` must be an
     /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, a
-    /// cylindrical-or-conical-face `CONCENTRIC`, or a `TANGENT` between a
-    /// cylinder and a plane or two cylinders of different radii; origin
-    /// `COINCIDENT`, `DISTANCE`, `ANGLE`, `PERPENDICULAR`, `LOCK`,
-    /// `LOCKROTATION` and `SYMMETRIC` are refused by kind token
-    /// (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped solution
-    /// (a conical axis with no radius, two equal-radius cylinders whose
-    /// internal tangency is degenerate, or an unresolvable reference) is
-    /// refused with `mateflip.tangent_unsupported` before anything is toggled.
-    /// A plane/cylinder tangent moves to the opposite side of the plane once
-    /// (the steady-state solver keeps the side it is on); two cylinders switch
-    /// between external (`r1 + r2`) and internal (`|r1 - r2|`) tangency.
+    /// cylindrical-or-conical-face `CONCENTRIC`, a `TANGENT` between a
+    /// cylinder and a plane or two cylinders of different radii, an origin or
+    /// face/edge `ANGLE`/`PERPENDICULAR`, or an origin `DISTANCE`; origin
+    /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
+    /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
+    /// solution (a conical axis with no radius, two equal-radius cylinders
+    /// whose internal tangency is degenerate, or an unresolvable reference) is
+    /// refused with `mateflip.tangent_unsupported`; an `ANGLE`/`PERPENDICULAR`/
+    /// `DISTANCE` with no flipped solution (unresolvable references, a 0°/180°
+    /// angle whose mirror is the same direction, or a zero distance with no
+    /// side) is refused with `mateflip.unsupported_reference`. Both checks run
+    /// before anything is toggled and write nothing. A plane/cylinder tangent
+    /// moves to the opposite side of the plane once (the steady-state solver
+    /// keeps the side it is on); two cylinders switch between external
+    /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency. An angle/perpendicular
+    /// mate mirrors its reference to the same angle/perpendicular relation on
+    /// the other side, and an origin distance mirrors the offset to the
+    /// opposite side at the same separation; those side moves are one-shot too
+    /// (their mirror has no fixed point, so the solver keeps the stored side).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the
@@ -691,6 +699,9 @@ impl Application {
                 | (MateKind::Coincident, 2)
                 | (MateKind::Concentric, 2)
                 | (MateKind::Tangent, 2)
+                | (MateKind::Angle, _)
+                | (MateKind::Perpendicular, _)
+                | (MateKind::Distance, _)
         );
         if !flippable {
             return Err(CadError::InvalidInput(format!(
@@ -738,6 +749,33 @@ impl Application {
         } else {
             None
         };
+        // An angle/perpendicular mirror and a distance's opposite side are
+        // one-shot moves: applying the flag again returns to the old side, so
+        // the steady-state solver keeps the side the geometry is on. Validate
+        // the real flipped placement before toggling the session flag; a
+        // degenerate or unresolvable reference writes nothing.
+        let side_flip = match last_kind {
+            MateKind::Angle | MateKind::Perpendicular | MateKind::Distance => {
+                let second_id = last_components.get(1).copied();
+                let delta = last_components
+                    .first()
+                    .copied()
+                    .zip(second_id)
+                    .and_then(|(first_id, second_id)| {
+                        let first = document.drawing.entity(first_id)?;
+                        let second = document.drawing.entity(second_id)?;
+                        crate::assembly::flipped_mate_delta(last, first, second)
+                    });
+                let Some((delta, second_id)) = delta.zip(second_id) else {
+                    return Err(CadError::InvalidInput(format!(
+                        "mateflip.unsupported_reference: the last {} mate has no flipped solution",
+                        last_kind.token()
+                    )));
+                };
+                Some((delta, second_id))
+            }
+            _ => None,
+        };
         let mut relations = session.assembly_mates.clone();
         let last_index = relations.len() - 1;
         relations[last_index].flipped = !relations[last_index].flipped;
@@ -761,6 +799,23 @@ impl Application {
         let original = &*document.drawing;
         let mut working = (*original).clone();
         let mut pre_moved: Vec<EntityId> = Vec::new();
+        if let Some((delta, second_component)) = &side_flip {
+            let entity = working.entity(*second_component).cloned().ok_or_else(|| {
+                CadError::Invariant(format!(
+                    "mateflip: component {} vanished",
+                    second_component.0
+                ))
+            })?;
+            let after = cad_db::DbEntity {
+                geometry: cad_db::transform_geometry(&entity.geometry, delta)?,
+                ..entity
+            };
+            let transaction = crate::app_drawing::next_transaction_id();
+            let mut staged = working.begin_drawing_transaction("flip mate side", transaction)?;
+            staged.update_entity(after)?;
+            staged.commit()?;
+            pre_moved.push(*second_component);
+        }
         if let Some((first_ref, second_ref, Some(second_component))) = tangent_refs {
             if crate::assembly::tangent_is_plane_cylinder(first_ref, second_ref) {
                 let delta = crate::assembly::tangent_delta(first_ref, second_ref, true)

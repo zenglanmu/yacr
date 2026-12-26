@@ -235,9 +235,6 @@ pub(crate) fn mateflip_refuses_without_mates_after_delmate_and_in_viewer_mode() 
 pub(crate) fn mateflip_refuses_every_kind_without_a_flipped_alignment_by_token() {
     for (kind, value) in [
         (MateKind::Coincident, None),
-        (MateKind::Distance, Some(3.0)),
-        (MateKind::Angle, Some(45.0)),
-        (MateKind::Perpendicular, None),
         (MateKind::Lock, None),
         (MateKind::LockRotation, None),
     ] {

@@ -27,6 +27,30 @@ fn local_x_angle_delta(
     }
     rotation_about(second, delta)
 }
+/// The one-shot delta an origin angle/perpendicular `MATEFLIP` applies: the
+/// same angle on the other side of the first component's local X axis around
+/// world Z. `None` when the value is out of range, the second component has no
+/// placement, the angle is 0° or 180° (no other side), or the axis already is
+/// at the flipped target.
+pub(crate) fn origin_angle_flip_delta(
+    kind: MateKind,
+    value: Option<f64>,
+    first: &cad_db::DbEntity,
+    second: &cad_db::DbEntity,
+) -> Option<Transform3> {
+    let radians = match kind {
+        MateKind::Angle => value
+            .filter(|v| v.is_finite() && (0.0..=180.0).contains(v))?
+            .to_radians(),
+        MateKind::Perpendicular => std::f64::consts::FRAC_PI_2,
+        _ => return None,
+    };
+    if radians.sin().abs() < 1e-12 {
+        return None;
+    }
+    let delta = local_x_angle_delta(first, second, -radians)?;
+    (!transform_is_noop(&delta)).then_some(delta)
+}
 /// The signed angle from the first component's local X axis to the second's,
 /// around world Z, wrapped to `(-180, 180]` degrees.
 fn local_x_relative_angle(first: &cad_db::DbEntity, second: &cad_db::DbEntity) -> f64 {
@@ -142,19 +166,18 @@ pub(crate) fn solved_mate_entities(
                     continue;
                 };
                 // A plane/cylinder tangent's flipped spelling means "the other
-                // side of the plane", and the target side is derived from the
-                // current geometry; that rule has no fixed point, so the
-                // steady-state solver keeps the current side and the `MATEFLIP`
-                // command performs the one-shot move to the opposite side. The
-                // external/internal choice of two cylinders is a distance and
-                // stays a pure function of the flag.
-                let flipped = if mate.kind == MateKind::Tangent
-                    && tangent_is_plane_cylinder(first_ref, second_ref)
-                {
-                    false
-                } else {
-                    mate.flipped
-                };
+                // side of the plane", an angle/perpendicular flip mirrors the
+                // reference to the other side, and their targets are derived
+                // from the current geometry; those rules have no fixed point,
+                // so the steady-state solver keeps the current side and the
+                // `MATEFLIP` command performs the one-shot move to the opposite
+                // side. The external/internal choice of two cylinders and the
+                // axis reversal of a concentric mate stay pure functions of
+                // the flag.
+                let one_shot = matches!(mate.kind, MateKind::Angle | MateKind::Perpendicular)
+                    || (mate.kind == MateKind::Tangent
+                        && tangent_is_plane_cylinder(first_ref, second_ref));
+                let flipped = if one_shot { false } else { mate.flipped };
                 let Some(delta) =
                     sub_element_delta(mate.kind, mate.value, first_ref, second_ref, flipped)
                 else {

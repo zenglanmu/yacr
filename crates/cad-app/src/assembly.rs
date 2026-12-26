@@ -16,18 +16,22 @@ use cad_domain::{BrepPlacement, BrepSurface, EntityId, Point3, SemanticGeometry,
 use crate::SessionState;
 
 mod assembly_mate;
+#[cfg(test)]
+mod assembly_mate_tests;
+mod mate_flip;
 mod mate_symmetric;
 mod mate_tangent;
 mod transform_is_noop;
 pub(crate) use assembly_mate::{
     canonical_sub_element, coincident_translation, component_insertion, cross, decode_mesh_edge,
-    distance_translation, dot, edge_keys, local_x, mates_from_table, mates_to_table, normalized,
-    resolve_mate_ref, retain_valid_mates, rotated_about, rotation_about, rotation_between,
-    sub_element_delta, MateRef,
+    direction_at_angle, distance_translation, dot, edge_keys, local_x, mates_from_table,
+    mates_to_table, normalized, resolve_mate_ref, retain_valid_mates, rotated_about,
+    rotation_about, rotation_between, sub_element_delta, MateRef,
 };
 pub use assembly_mate::{AssemblyMate, AssemblyMateSpec};
+pub(crate) use mate_flip::flipped_mate_delta;
 pub(crate) use mate_tangent::{tangent_delta, tangent_is_plane_cylinder};
 pub(crate) use transform_is_noop::{
     apply_mates_to_database, has_mate, insert_placement_differs, lock_rotation_angle,
-    solved_mate_entities, transform_is_noop,
+    origin_angle_flip_delta, solved_mate_entities, transform_is_noop,
 };

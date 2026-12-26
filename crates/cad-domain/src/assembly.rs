@@ -24,11 +24,14 @@ pub enum MateKind {
     Parallel,
     /// The second component's local X axis sits at a fixed angle from the first's.
     /// For a face/edge mate it is the angle between the two normals/directions.
-    /// The value is in degrees and lies in `[0, 180]`.
+    /// The value is in degrees and lies in `[0, 180]`. A flipped row (set by
+    /// `MATEFLIP`) mirrors the target to the same angle on the other side of
+    /// the first reference; 0° and 180° have no other side.
     Angle,
     /// The second component's local X axis sits at 90° from the first's; for a
     /// face/edge mate it is the 90° normal/direction relation. Carries no scalar
-    /// and accepts the same reference shapes as [`MateKind::Angle`].
+    /// and accepts the same reference shapes as [`MateKind::Angle`]. A flipped
+    /// row takes the 90° solution on the other side.
     Perpendicular,
     /// Records the relation without moving either component. Whole components
     /// only: a face/edge lock is refused by name (`assembly.mate.lock_reference`).
@@ -110,8 +113,11 @@ pub struct MateRow {
     pub sub_elements: Vec<Option<String>>,
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
     /// `parallel`, axis `concentric`, plane/cylinder or cylinder/cylinder
-    /// `tangent`) is aligned in its reversed orientation. Absent = `false` so
-    /// a pre-77 row keeps its old meaning.
+    /// `tangent`, origin or face/edge `angle`/`perpendicular`, origin
+    /// `distance`) is aligned in its reversed orientation. For an
+    /// angle/perpendicular/distance row the flag records the one-shot
+    /// `MATEFLIP` side move and the steady-state solver keeps the stored side.
+    /// Absent = `false` so a pre-77 row keeps its old meaning.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flipped: bool,
 }
