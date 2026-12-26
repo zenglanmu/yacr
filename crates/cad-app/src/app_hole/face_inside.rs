@@ -1,10 +1,11 @@
 //! Exact point-in-loop membership for the `HOLE FACE` hole centre.
 //!
-//! Ring simplicity and inner-loop nesting stay on the projected polygon, and
-//! cross-ring edge intersection is exact in `face_intersect`; outer/inner
-//! classification is answered by [`exact_point_strictly_inside_loop`] against
-//! the candidate ring's true curves (for the other ring's sampled vertices,
-//! with the sampled fallback). Only the question "does the hole centre belong
+//! Ring simplicity, inner-loop nesting and cross-ring edge intersection are
+//! exact on the true curves in `face_intersect` when the loops are made of
+//! `Line`/`Circle`/`Arc`; outer/inner classification and nesting are answered
+//! by [`exact_point_strictly_inside_loop`] against the candidate ring's true
+//! curves (for the other ring's sampled vertices, with the sampled fallback).
+//! The membership question "does the hole centre belong
 //! to the face material?" is answered exactly here for loops of
 //! `Line`/`Circle`/`Arc` edges. [`exact_point_strictly_inside_loop`]
 //! projects every edge into the same 2D face frame the sampler, the exact

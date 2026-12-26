@@ -1,13 +1,16 @@
 //! `HOLE FACE` per-ring simplicity contracts (`hole.face_loops`).
 //!
-//! Every sampled ring must be a simple polygon: non-adjacent edges may not
-//! intersect (proper crossings, endpoint touches, T-junctions, collinear
-//! overlaps and near-touches within the topology epsilon all count), and
-//! adjacent edges may only meet at the shared vertex (no collinear overlap or
-//! fold-back). A self-intersecting outer loop is `hole.face_loops` with
-//! `the outer loop self-intersects`; any other self-intersecting ring is
-//! `hole.face_loops` with `an inner loop self-intersects`. The refusal happens
-//! before the cross-ring topology test, with zero writes.
+//! Every ring must be simple: non-adjacent edges may not intersect (proper
+//! crossings, endpoint touches, T-junctions, collinear overlaps and
+//! near-touches within the topology epsilon all count), and adjacent edges may
+//! only meet at the shared vertex (no collinear overlap or fold-back). Since
+//! r129 a `Line`/`Circle`/`Arc` ring is judged on its true curves
+//! (`hole_face_topology.rs`); the line-only fixtures here exercise the same
+//! rules through the exact predicate. A self-intersecting outer loop is
+//! `hole.face_loops` with `the outer loop self-intersects`; any other
+//! self-intersecting ring is `hole.face_loops` with
+//! `an inner loop self-intersects`. The refusal happens before the cross-ring
+//! topology test, with zero writes.
 //!
 //! The pre-existing degenerate-ring area check still runs first: a symmetric
 //! zero-area bowtie stays `hole.face_bounds` (`the selected face has a

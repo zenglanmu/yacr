@@ -5,11 +5,12 @@
 //! and show where they differ from the 64-chord sampled polygon; the
 //! end-to-end contracts pin the cutter `Transform` translation (the hole
 //! centre) for a circular inner loop, a pure semicircle, a full circle and a
-//! line+arc slot. Ring topology (simplicity and outer/inner classification)
-//! still uses the sampled polygon; the hole centre's material membership is
-//! exact for `Line`/`Circle`/`Arc` loops (`hole_face_inside.rs`) and the
-//! hole-circle fit measures the exact curve distance (`hole_face_fit.rs`), so
-//! the fit-only cases live there.
+//! line+arc slot. Ring topology (simplicity, nesting and outer/inner
+//! classification) is exact on the true curves for `Line`/`Circle`/`Arc` loops
+//! since r128/r129; the hole centre's material membership is exact for
+//! `Line`/`Circle`/`Arc` loops (`hole_face_inside.rs`) and the hole-circle fit
+//! measures the exact curve distance (`hole_face_fit.rs`), so the fit-only
+//! cases live there.
 
 use super::*;
 use cad_domain::{BrepCurve, BrepLoop, BrepPlacement, Point3};

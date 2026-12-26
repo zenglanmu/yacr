@@ -6,10 +6,10 @@
 //! curves (a boundary point at most `1e-9` from the loop is not strictly
 //! inside), with a fallback to the sampled polygon only when an edge has no
 //! exact 2D description (`Unsupported`, a tilted circular edge, ...). Ring
-//! simplicity and inner-loop nesting still use the sampled polygon; r128 made
-//! outer/inner classification exact against the candidate ring's true curves
-//! (on the other ring's sampled vertices) and cross-ring edge intersection
-//! exact (`hole_face_cross.rs`).
+//! simplicity and inner-loop nesting are exact on the true curves since r129
+//! (`hole_face_topology.rs`); r128 made outer/inner classification exact
+//! against the candidate ring's true curves (on the other ring's sampled
+//! vertices) and cross-ring edge intersection exact (`hole_face_cross.rs`).
 //!
 //! The helper contracts pin the analytic membership and show the sliver
 //! between a circle and its 64-chord inscribed polygon: at the angle halfway

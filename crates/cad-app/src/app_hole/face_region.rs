@@ -25,13 +25,17 @@
 //!   enclose a non-zero area (exact Green integral for supported curves, the
 //!   shoelace polygon only as the fallback); otherwise `hole.face_bounds` (the
 //!   pre-existing degenerate-ring code);
-//! * every ring must be a simple polygon: non-adjacent edges may not intersect
-//!   (proper crossings, endpoint touches, T-junctions, collinear overlaps and
-//!   near-touches within `TOPOLOGY_EPSILON` all count), and adjacent edges may
-//!   only meet at the shared vertex (no collinear overlap or fold-back). A
-//!   self-intersecting outer loop is `hole.face_loops` with
-//!   `the outer loop self-intersects`; any other self-intersecting ring is
-//!   `hole.face_loops` with `an inner loop self-intersects`;
+//! * every ring must be simple: for a ring of `Line`/`Circle`/`Arc` edges the
+//!   true curves are tested (`face_intersect::exact_ring_self_intersects`) —
+//!   non-adjacent edges may not intersect (proper crossings, endpoint touches,
+//!   T-junctions, collinear overlaps and near-touches within `1e-9` all count),
+//!   and adjacent edges may only meet at their common endpoint(s) (no second
+//!   crossing, collinear overlap or fold-back). A ring with an edge without an
+//!   exact 2D description falls back to the sampled polygon `ring_is_simple`
+//!   (the same rules with `TOPOLOGY_EPSILON`). A self-intersecting outer loop
+//!   is `hole.face_loops` with `the outer loop self-intersects`; any other
+//!   self-intersecting ring is `hole.face_loops` with `an inner loop
+//!   self-intersects`;
 //! * exactly one ring must **strictly contain** every vertex of every other
 //!   ring: against the candidate ring's true curves
 //!   (`face_inside::exact_point_strictly_inside_loop`) when the candidate loop
@@ -49,8 +53,8 @@
 //!   sampled `rings_intersect` when either loop has an edge without an exact 2D
 //!   description. Touching, shared endpoints, T-junctions, collinear overlaps,
 //!   tangency and coincident circle arcs are intersections. Inner rings must
-//!   not nest (neither sampled vertex ring contains a vertex of the other);
-//!   that nesting test stays on the sampled polygon. Violations are also
+//!   not nest: a sampled vertex of one ring inside the other ring's true curves
+//!   (same exact-or-sampled vertex test) is refused. Violations are also
 //!   `hole.face_loops` with a reason attached.
 //!
 //! The degenerate-ring area check runs before the per-ring simplicity check,
@@ -73,14 +77,16 @@
 //! area is orientation-independent (`|A|`), so reversed loop directions (as
 //! produced by a neighbouring face) do not change the result.
 //!
-//! **Exact curves, sampled vertices**: ring simplicity and inner-loop nesting
-//! stay on the sampled polygon. Outer/inner classification tests the true
-//! candidate ring against the **sampled vertices** of every other ring (not
-//! every point of the other ring's true curve), and cross-ring edge
-//! intersection tests the true curves. A loop with an `Unsupported` (or
-//! otherwise unprojectable) edge falls back to the sampled polygon for the
-//! vertex containment and for edge intersection; this is the same fallback
-//! contract as the exact area, membership and distance.
+//! **Exact curves, sampled vertices**: ring simplicity
+//! (`face_intersect::exact_ring_self_intersects`), inner-loop nesting (the
+//! sampled vertices of one ring tested against the other ring's true curves),
+//! outer/inner classification (the true candidate ring against the **sampled
+//! vertices** of every other ring, not every point of the other ring's true
+//! curve) and cross-ring edge intersection all test the true curves when the
+//! loops are made of `Line`/`Circle`/`Arc`. A loop with an `Unsupported` (or
+//! otherwise unprojectable) edge falls back to the sampled polygon for
+//! simplicity, vertex containment and edge intersection; this is the same
+//! fallback contract as the exact area, membership and distance.
 //!
 //! The hole centre's material membership is exact for loops made of
 //! `Line`/`Circle`/`Arc` edges (`face_inside`): the centre is in the material
@@ -572,13 +578,31 @@ fn face_loops_refusal(reason: &str) -> CadError {
     )
 }
 
-/// Validate that every sampled ring is a simple polygon, before the cross-ring
-/// topology test. The reason names an outer self-intersection only for the
-/// sole ring or for the ring that strictly contains every vertex of every
-/// other ring; any other offending ring is reported as an inner loop.
-fn validate_ring_simplicity(loops: &[Vec<[f64; 2]>]) -> CadResult<()> {
+/// Validate that every ring is simple, before the cross-ring topology test.
+///
+/// A ring of `Line`/`Circle`/`Arc` edges is judged on its true curves
+/// (`face_intersect::exact_ring_self_intersects`): `Some(true)` is refused,
+/// `Some(false)` skips the sampled `ring_is_simple` check (sampling a curve
+/// loop can only add false positives), and `None` (a ring without an exact 2D
+/// description) keeps the sampled check. The degenerate-ring area check and
+/// the sample degeneracy checks in `sample_loop` are separate and still run
+/// before this function.
+///
+/// The reason names an outer self-intersection only for the sole ring or for
+/// the ring that strictly contains every vertex of every other ring; any other
+/// offending ring is reported as an inner loop. The messages are unchanged.
+fn validate_ring_simplicity(
+    loops: &[Vec<[f64; 2]>],
+    sampled_loops: &[&BrepLoop],
+    frame: face_distance::FaceFrame,
+) -> CadResult<()> {
     for (index, ring) in loops.iter().enumerate() {
-        if ring_is_simple(ring) {
+        let exact = face_intersect::exact_ring_self_intersects(sampled_loops[index], &frame);
+        let nonsimple = match exact {
+            Some(value) => value,
+            None => !ring_is_simple(ring),
+        };
+        if !nonsimple {
             continue;
         }
         let is_outer = loops.len() == 1
@@ -628,15 +652,17 @@ fn rings_intersect_exact(
 
 /// Classify the outer ring by strict containment and validate every inner ring.
 ///
-/// The caller has already validated that every ring is a simple polygon.
+/// The caller has already validated that every ring is simple.
 /// A single ring is its own outer boundary. With several rings exactly one
 /// must strictly contain every **sampled vertex** of every other ring, tested
 /// against the candidate ring's true curves when supported (`face_inside`) and
 /// the sampled polygon otherwise; every inner ring must have all vertices
 /// strictly inside the outer ring, must not intersect any outer edge, and
 /// inner rings must be pairwise edge-disjoint on the true curves
-/// (`face_intersect`, sampled `rings_intersect` fallback) and non-nested on
-/// the sampled polygon. Any violation is `hole.face_loops` with a reason.
+/// (`face_intersect`, sampled `rings_intersect` fallback) and non-nested (a
+/// vertex of one sampled ring inside the other ring's true curves, same
+/// exact-or-sampled vertex test). Any violation is `hole.face_loops` with a
+/// reason.
 fn classify_outer_loop(
     loops: &[Vec<[f64; 2]>],
     sampled_loops: &[&BrepLoop],
@@ -684,12 +710,11 @@ fn classify_outer_loop(
             if rings_intersect_exact(inner, other, loops, sampled_loops, frame) {
                 return Err(face_loops_refusal("inner loops overlap"));
             }
-            let nested = loops[other]
-                .iter()
-                .any(|vertex| point_strictly_inside(*vertex, &loops[inner]))
-                || loops[inner]
-                    .iter()
-                    .any(|vertex| point_strictly_inside(*vertex, &loops[other]));
+            let nested = loops[other].iter().any(|vertex| {
+                vertex_strictly_inside_ring(*vertex, loops, sampled_loops, inner, frame)
+            }) || loops[inner].iter().any(|vertex| {
+                vertex_strictly_inside_ring(*vertex, loops, sampled_loops, other, frame)
+            });
             if nested {
                 return Err(face_loops_refusal(
                     "an inner loop is nested inside another inner loop",
@@ -797,7 +822,7 @@ impl FaceRegion {
             areas.push(area);
             centroids.push(centroid);
         }
-        validate_ring_simplicity(&loops)?;
+        validate_ring_simplicity(&loops, &sampled_loops, frame)?;
         let outer = classify_outer_loop(&loops, &sampled_loops, frame)?;
         let outer_area = areas[outer];
         if outer_area <= AREA_EPSILON {

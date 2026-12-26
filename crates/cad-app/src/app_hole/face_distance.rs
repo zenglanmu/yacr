@@ -1,9 +1,10 @@
 //! Exact point-to-boundary distance for the `HOLE FACE` hole-circle fit.
 //!
-//! The region topology (ring simplicity, outer/inner classification and point
-//! containment) stays on the sampled polygon; only the distance from the hole
-//! centre to the boundary is refined here. For every `Line`/`Circle`/`Arc`
-//! edge the true curve distance is used:
+//! Ring simplicity, inner-loop nesting, outer/inner classification, point
+//! containment and cross-ring edge intersection are exact on the true curves
+//! in `face_intersect`/`face_inside` with a sampled-polygon fallback; the
+//! distance from the hole centre to the boundary is refined here. For every
+//! `Line`/`Circle`/`Arc` edge the true curve distance is used:
 //!
 //! * `Line { start, end }`: the exact 2D point-to-segment distance (identical
 //!   to the sampled polygon edge distance for a straight edge);
