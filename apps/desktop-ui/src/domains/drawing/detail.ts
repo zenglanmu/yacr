@@ -36,3 +36,20 @@ export function detailRectCommand(
   if (!(minX < maxX) || !(minY < maxY)) return null;
   return `DETAILVIEW RECT ${minX} ${minY} ${maxX} ${maxY}`;
 }
+
+// The polygonal `DETAILVIEW POLY x1 y1 x2 y2 …` write line: whitespace
+// separates the model-coordinate tokens, every token must be a finite number,
+// and at least three (x, y) vertices (six numbers, an even count) are required.
+// Numbers print like the circle and rectangle lines (plain JS number formatting)
+// and all whitespace collapses to single spaces.
+export function detailPolyCommand(text: string): string | null {
+  const tokens = text.split(/\s+/).filter(token => token !== '');
+  if (tokens.length < 6 || tokens.length % 2 !== 0) return null;
+  const numbers: number[] = [];
+  for (const token of tokens) {
+    const parsed = modelNumber(token);
+    if (parsed === null) return null;
+    numbers.push(parsed);
+  }
+  return `DETAILVIEW POLY ${numbers.join(' ')}`;
+}

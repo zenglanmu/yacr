@@ -1,11 +1,11 @@
-// The detail-view panel: a circular or axis-aligned rectangular boundary in
-// model coordinates, applied as a real `DETAILVIEW` command. The host clips the
-// top-model geometry to the boundary, adds a `DETAIL_` layer, a viewport and a
-// `DETAIL A` label.
+// The detail-view panel: a circular, axis-aligned rectangular or polygonal
+// boundary in model coordinates, applied as a real `DETAILVIEW` command. The
+// host clips the top-model geometry to the boundary, adds a `DETAIL_` layer, a
+// viewport and a `DETAIL A` label.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { detailRectCommand, detailViewCommand } from './detail.ts';
+import { detailPolyCommand, detailRectCommand, detailViewCommand } from './detail.ts';
 
 export function DrawingDetailBody() {
   const { t } = useI18n();
@@ -16,6 +16,7 @@ export function DrawingDetailBody() {
   const [rectY1, setRectY1] = useState('');
   const [rectX2, setRectX2] = useState('');
   const [rectY2, setRectY2] = useState('');
+  const [polyText, setPolyText] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -46,6 +47,10 @@ export function DrawingDetailBody() {
       detailRectCommand(rectX1, rectY1, rectX2, rectY2),
       t('drawing.detail_panel.rect_invalid'),
     );
+  };
+
+  const applyPoly = async () => {
+    await run(detailPolyCommand(polyText), t('drawing.detail_panel.poly_invalid'));
   };
 
   return (
@@ -110,6 +115,22 @@ export function DrawingDetailBody() {
         </div>
         <button type="button" className="assembly-mates__apply-button" onClick={() => void applyRect()}>
           {t('drawing.detail_panel.rect_button')}
+        </button>
+      </fieldset>
+      <fieldset className="drawing-detail__poly">
+        <legend>{t('drawing.detail_panel.poly_title')}</legend>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.detail_panel.poly_label')}</span>
+          <input
+            type="text"
+            value={polyText}
+            placeholder={t('drawing.detail_panel.poly_placeholder')}
+            spellCheck={false}
+            onChange={event => setPolyText(event.currentTarget.value)}
+          />
+        </label>
+        <button type="button" className="assembly-mates__apply-button" onClick={() => void applyPoly()}>
+          {t('drawing.detail_panel.poly_button')}
         </button>
       </fieldset>
     </div>

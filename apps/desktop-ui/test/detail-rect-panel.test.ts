@@ -102,7 +102,7 @@ test('the detail panel adds a rectangular section with four typed inputs and its
   for (const key of RECT_KEYS) {
     assert.ok(source.includes(`t('${key}')`), `the panel reads ${key}`);
   }
-  assert.equal((source.match(/<button\b/g) ?? []).length, 2, 'circle and rectangle buttons');
+  assert.equal((source.match(/<button\b/g) ?? []).length, 3, 'circle, rectangle and polygon buttons');
   assert.ok(source.includes('onClick={() => void apply()}'), 'the circle button is unchanged');
   assert.ok(source.includes('onClick={() => void applyRect()}'), 'the rectangle button uses its own apply');
   assert.ok(source.includes('detailRectCommand(rectX1, rectY1, rectX2, rectY2)'));
@@ -160,7 +160,9 @@ test('the rectangle section adds no IPC channel, storage or hard-coded CJK', asy
   );
   assert.ok(source.includes("import { invoke } from '../../host/invoke.ts';"));
   assert.ok(
-    source.includes("import { detailRectCommand, detailViewCommand } from './detail.ts';"),
+    source.includes(
+      "import { detailPolyCommand, detailRectCommand, detailViewCommand } from './detail.ts';",
+    ),
     'the pure helpers come from the drawing detail module',
   );
 });
