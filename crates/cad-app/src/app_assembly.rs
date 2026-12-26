@@ -306,17 +306,19 @@ impl Application {
             let second_axis = matches!(second_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let first_center = matches!(first_ref, Some(crate::assembly::MateRef::Center { .. }));
             let second_center = matches!(second_ref, Some(crate::assembly::MateRef::Center { .. }));
+            let face_face = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
+                && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
+            let edge_pair = matches!(first_ref, Some(crate::assembly::MateRef::Edge { .. }))
+                && matches!(second_ref, Some(crate::assembly::MateRef::Edge { .. }));
             if kind == MateKind::Distance {
-                let face_face = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
-                    && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
                 let axis_pair = first_axis && second_axis;
-                let degenerate = axis_pair
+                let degenerate = (axis_pair || edge_pair)
                     && first_ref.zip(second_ref).is_some_and(|(f, s)| {
                         sub_element_delta(kind, value, f, s, false).is_none()
                     });
-                if (!face_face && !axis_pair) || degenerate {
+                if (!face_face && !axis_pair && !edge_pair) || degenerate {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.distance_reference: a distance mate needs two planar face references or two cylindrical/conical axis face references with a unique separation direction when applied to sub-elements"
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references or two linear edge references with a unique separation direction when applied to sub-elements"
                             .into(),
                     ));
                 }
@@ -364,16 +366,7 @@ impl Application {
                             .into(),
                     ));
                 }
-                let same_kind = matches!(
-                    (first_ref, second_ref),
-                    (
-                        Some(crate::assembly::MateRef::Face { .. }),
-                        Some(crate::assembly::MateRef::Face { .. })
-                    ) | (
-                        Some(crate::assembly::MateRef::Edge { .. }),
-                        Some(crate::assembly::MateRef::Edge { .. })
-                    )
-                );
+                let same_kind = face_face || edge_pair;
                 if !same_kind {
                     return Err(CadError::InvalidInput(
                         "assembly.mate.reference_mix: a face mate needs two faces and an edge mate two edges"
@@ -648,7 +641,8 @@ impl Application {
     /// cone or a sphere and a plane, a cone and a sphere, two cylinders of
     /// different radii, or two spheres of different radii, an
     /// origin, face/edge or axis-pair `ANGLE`, origin, face/edge or axis-pair
-    /// `PERPENDICULAR`, or an origin or face/face `DISTANCE`;
+    /// `PERPENDICULAR`, or an origin, face/face, axis/axis or edge/edge
+    /// `DISTANCE`;
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
     /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped

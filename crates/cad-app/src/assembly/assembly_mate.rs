@@ -178,6 +178,52 @@ pub(crate) fn distance_translation(
         z: target.z - at.z,
     }))
 }
+/// The placement delta that puts the second of two infinite lines at the
+/// requested shortest distance from the first: translate the second line along
+/// the common perpendicular of the unit directions (for parallel lines, along
+/// their perpendicular separation) to the side it is currently on, mirrored
+/// once when `flipped`. Only the second component is translated, so the line
+/// directions stay put. Two lines that share one line have no unique
+/// separation direction (`None`); a zero distance has no side for `MATEFLIP`
+/// (handled by the caller). Used by the axis/axis and linear mesh-edge/edge
+/// distance mates.
+pub(crate) fn line_pair_distance_delta(
+    first_anchor: Point3,
+    first_direction: Point3,
+    second_anchor: Point3,
+    second_direction: Point3,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
+    let d1 = normalized(first_direction)?;
+    let d2 = normalized(second_direction)?;
+    let offset = Point3 {
+        x: second_anchor.x - first_anchor.x,
+        y: second_anchor.y - first_anchor.y,
+        z: second_anchor.z - first_anchor.z,
+    };
+    let n = match normalized(cross(d1, d2)) {
+        Some(unit) => unit,
+        None => {
+            let along = dot(offset, d1);
+            normalized(Point3 {
+                x: offset.x - d1.x * along,
+                y: offset.y - d1.y * along,
+                z: offset.z - d1.z * along,
+            })?
+        }
+    };
+    let signed = dot(offset, n);
+    let side = if signed < -1e-12 { -1.0 } else { 1.0 };
+    let target_signed = if flipped { -side * value } else { side * value };
+    let shift = target_signed - signed;
+    Some(Transform3::translation(Point3 {
+        x: n.x * shift,
+        y: n.y * shift,
+        z: n.z * shift,
+    }))
+}
 /// One resolved face/edge/axis reference.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum MateRef {
@@ -596,15 +642,16 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
     })
 }
 /// The placement delta for one face/edge mate, one face/face distance mate,
-/// one axis/axis distance mate or one axis mate (`concentric` aligns the
-/// lines; `parallel` only rotates the second axis to match the first, or its
-/// negation when flipped; `perpendicular` only rotates the second axis to a
-/// direction at 90° from the first, closest to its current direction, negated
-/// when flipped; `angle` only rotates the second axis to the requested angle
-/// from the first, on the side the second axis is on, mirrored when flipped;
-/// `distance` only translates the second axis along the common perpendicular
-/// of the two axes to the requested shortest distance, on the side it is on,
-/// mirrored when flipped).
+/// one axis/axis or edge/edge distance mate or one axis mate (`concentric`
+/// aligns the lines; `parallel` only rotates the second axis to match the
+/// first, or its negation when flipped; `perpendicular` only rotates the
+/// second axis to a direction at 90° from the first, closest to its current
+/// direction, negated when flipped; `angle` only rotates the second axis to
+/// the requested angle from the first, on the side the second axis is on,
+/// mirrored when flipped; `distance` only translates the second axis or
+/// linear mesh edge along the common perpendicular of the two directions to
+/// the requested shortest distance, on the side it is on, mirrored when
+/// flipped).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -698,39 +745,17 @@ pub(crate) fn sub_element_delta(
         if kind == MateKind::Distance {
             // Two axes at the requested shortest distance: translate only the
             // second component along the common perpendicular of the unit axes
-            // (for parallel axes, along their perpendicular separation) until
-            // the signed offset is the value on the side it currently is.
-            // `flipped` asks for the opposite side once (see `mate_flip`); the
+            // (for parallel axes, along their perpendicular separation). The
             // axis directions never change, so the distance stays the shortest
-            // one. Coincident parallel axes have no unique direction (`None`).
-            let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
-            let d1 = normalized(first_direction)?;
-            let d2 = normalized(second_direction)?;
-            let offset = Point3 {
-                x: second_anchor.x - first_anchor.x,
-                y: second_anchor.y - first_anchor.y,
-                z: second_anchor.z - first_anchor.z,
-            };
-            let n = match normalized(cross(d1, d2)) {
-                Some(unit) => unit,
-                None => {
-                    let along = dot(offset, d1);
-                    normalized(Point3 {
-                        x: offset.x - d1.x * along,
-                        y: offset.y - d1.y * along,
-                        z: offset.z - d1.z * along,
-                    })?
-                }
-            };
-            let signed = dot(offset, n);
-            let side = if signed < -1e-12 { -1.0 } else { 1.0 };
-            let target_signed = if flipped { -side * value } else { side * value };
-            let shift = target_signed - signed;
-            return Some(Transform3::translation(Point3 {
-                x: n.x * shift,
-                y: n.y * shift,
-                z: n.z * shift,
-            }));
+            // one; coincident parallel axes have no unique direction (`None`).
+            return line_pair_distance_delta(
+                first_anchor,
+                first_direction,
+                second_anchor,
+                second_direction,
+                value,
+                flipped,
+            );
         }
         if kind == MateKind::Parallel {
             // Two axes only need to be parallel: rotate the second component
@@ -857,17 +882,27 @@ pub(crate) fn sub_element_delta(
         _ => return None,
     };
     if kind == MateKind::Distance {
+        if !is_face {
+            // Two linear mesh edges: the same infinite supporting-line formula
+            // as two axes (the segment endpoints do not bound the distance),
+            // so the second component only translates along the common
+            // perpendicular and the edge directions stay put.
+            return line_pair_distance_delta(
+                first_anchor,
+                first_normal,
+                second_anchor,
+                second_normal,
+                value,
+                flipped,
+            );
+        }
         // A face/face distance is a side-aware signed separation: the second
         // face's normal is aligned opposite the first face's normal (the same
         // orientation as a coincident face mate), then the second face is
         // moved along the first normal until its signed offset is the value on
         // the side it currently is. `flipped` asks for the opposite side once
         // (see `mate_flip`); a zero value has no side, so both sides coincide.
-        // Edges and sphere centres have no distance solution here; two axes
-        // are handled above.
-        if !is_face {
-            return None;
-        }
+        // Two axes were handled above; other shapes never reach this match.
         let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
         let target = Point3 {
             x: -first_normal.x,

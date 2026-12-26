@@ -24,9 +24,12 @@ pub enum MateKind {
     /// align normals opposite and keep the current side of the first face
     /// normal; two cylindrical/conical face axes keep the current side of the
     /// common perpendicular (for parallel axes, the perpendicular separation
-    /// direction) and are translated only, so the axis directions stay put. A
-    /// flipped row (set by `MATEFLIP`) moves to the opposite side at the same
-    /// separation; a zero separation has no side.
+    /// direction) and are translated only, so the axis directions stay put;
+    /// two linear mesh edges use the same shortest supporting-line distance as
+    /// two axes (segment endpoints do not bound it) and are also translated
+    /// only; two lines that share a line have no unique separation direction.
+    /// A flipped row (set by `MATEFLIP`) moves to the opposite side at the
+    /// same separation; a zero separation has no side.
     Distance,
     /// The second component's local X axis matches the first's; for two
     /// `brep:face:` sub-elements it aligns two planar face normals or two mesh
@@ -167,8 +170,10 @@ pub struct MateRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
     /// Optional sub-element keys (`brep:face:<shell>/<face>` or
-    /// `mesh:edge:<bits>`) for a face/edge mate (a cylindrical or conical face
-    /// is accepted by concentric, parallel, perpendicular, angle and tangent
+    /// `mesh:edge:<bits>`, persisted as `mesh:edge-vertices:<a>:<b>`) for a
+    /// face/edge mate (a cylindrical or conical face is accepted by concentric,
+    /// parallel, perpendicular, angle, distance and tangent mates; a linear
+    /// mesh edge by coincident, parallel, perpendicular, angle and distance
     /// mates; a spherical face only by concentric and tangent). Absent/empty =
     /// component-origin
     /// mate; otherwise two non-empty keys, or three for [`MateKind::Symmetric`]
@@ -178,8 +183,8 @@ pub struct MateRow {
     /// Whether a flippable mate (origin `parallel`, face/edge `coincident` or
     /// `parallel`, axis `concentric`, plane/cylinder, plane/sphere,
     /// cylinder/cylinder or sphere/sphere `tangent`, origin, face/edge or
-    /// axis-pair `angle`/`perpendicular`, origin or face/face `distance`) is
-    /// aligned in its reversed orientation. For an
+    /// axis-pair `angle`/`perpendicular`, origin, face/face, axis/axis or
+    /// edge/edge `distance`) is aligned in its reversed orientation. For an
     /// angle/perpendicular/distance row the flag records the one-shot
     /// `MATEFLIP` side move and the steady-state solver keeps the stored side.
     /// Absent = `false` so a pre-77 row keeps its old meaning.
