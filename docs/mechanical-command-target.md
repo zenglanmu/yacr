@@ -85,6 +85,7 @@ A new command counts only when all of these are true:
 | 49 (2026-12-27) | `MATE DISTANCE <value>` between two cylinder/cone axes (parallel or skew axes; shortest-distance separation along the common perpendicular, translate-only second axis; `MATEFLIP` other side) | 0 | 0 | `crates/cad-app/tests/assembly_distance_axis.rs`, `crates/cad-app/src/assembly/assembly_mate.rs`, `docs/validation-mechanical-ui-r138-distanceaxis.md` |
 | 50 (2026-12-27) | `MATE DISTANCE <value>` between two linear mesh edges (supporting-line distance; shared `line_pair_distance_delta` with the axis pair; translate-only second edge; `MATEFLIP` other side) | 0 | 0 | `crates/cad-app/tests/assembly_distance_edge.rs`, `crates/cad-app/src/assembly/assembly_mate.rs`, `docs/validation-mechanical-ui-r139-distanceedge.md` |
 | 51 (2026-12-27) | `MATE DISTANCE <value>` between a planar face and a spherical centre (translate-only both orders; `MATEFLIP` other side) | 0 | 0 | `crates/cad-app/tests/assembly_distance_point.rs`, `crates/cad-app/src/assembly/assembly_mate.rs`, `docs/validation-mechanical-ui-r140-distancepoint.md` |
+| 52 (2026-12-27) | `MATE DISTANCE <value>` between two spherical centres (translate-only along the centre line; coincident centres use +X; no flip side, `MATEFLIP` refuses) | 0 | 0 | `crates/cad-app/tests/assembly_distance_center.rs`, `crates/cad-app/src/assembly/mate_distance.rs`, `docs/validation-mechanical-ui-r141-distancecenter.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -249,7 +250,9 @@ and one capability (distance mate between two cylinder/cone axes; capability cou
 and one capability (distance mate between two linear edges; capability count
 151 → 152); `.ymodel` minor stays **97**. Tranche 51 (2026-12-27, round 140) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (distance mate between a planar face and a spherical centre;
-capability count 152 → 153); `.ymodel` minor stays **97**. Round 98 also
+capability count 152 → 153); `.ymodel` minor stays **97**. Tranche 52 (2026-12-27, round 141) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (distance mate between two spherical centres; capability count
+153 → 154); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
