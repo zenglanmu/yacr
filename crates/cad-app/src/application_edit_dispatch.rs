@@ -209,6 +209,7 @@ impl Application {
             // The 2026-11-07 draw/modify batch.
             | CommandId::Donut
             | CommandId::Slot
+            | CommandId::SketchFillet
             | CommandId::Solid
             | CommandId::Helix
             | CommandId::Mline

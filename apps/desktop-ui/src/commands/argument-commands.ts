@@ -965,4 +965,15 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.length === 2 && parts.every(isSignedDecimal);
     },
   }),
+  /**
+   * `SKETCHFILLET <radius>`: round the shared corner of two selected model-space
+   * lines. One plain positive decimal radius; the host owns the selection,
+   * geometry and tangent-length refusals. Appended last so no shipped row moves.
+   */
+  SKETCHFILLET: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 1 && isPositiveDecimal(parts[0]);
+    },
+  }),
 });

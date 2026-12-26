@@ -857,6 +857,8 @@ pub enum CommandId {
     Donut,
     /// `SLOT <x1> <y1> <x2> <y2> <width>` (Work-only): one model-space obround. Contract: [`crate::command_id::draw2::SlotCommand`].
     Slot,
+    /// `SKETCHFILLET <radius>` (Work-only): round one corner of two connected model-space LINEs.
+    SketchFillet,
     /// `SOLID` (Work-only): one filled triangle/quad face as a two-triangle `Mesh`. Contract: [`crate::command_id::draw2::SolidCommand`].
     Solid,
     /// `HELIX` (Work-only): a flat 2D spiral polyline. Contract: [`crate::command_id::draw2::HelixCommand`].
@@ -891,15 +893,13 @@ pub enum CommandId {
     /// through its derived 2D camera and work plane. It is not a named view and
     /// does not write the document.
     ViewSource,
-    /// `VIEWRANGE CUT <height>` / `VIEWRANGE OFF`: the active 2D viewport's plan
-    /// cut plane. View-only session state; no document write, revision or undo.
+    /// `VIEWRANGE CUT <height>` / `VIEWRANGE OFF`: the active 2D viewport's plan cut plane. View-only session state; no document write, revision or undo.
     ViewRange,
     /// `VIEWBACK`: restore the previous discrete view from the per-viewport `ZOOM PREVIOUS` history; an empty history is a named no-op diagnostic.
     ViewBack,
     /// `VIEWFORWARD`: move forward through the bounded forward stack recorded when a back step pops; an empty forward stack is a named no-op.
     ViewForward,
-    /// `VPOINT <x> <y> <z>` or `TOP|BOTTOM|FRONT|BACK|LEFT|RIGHT`: set the camera viewing direction. A zero or non-finite vector is refused; the command
-    /// never changes the model.
+    /// `VPOINT <x> <y> <z>` or `TOP|BOTTOM|FRONT|BACK|LEFT|RIGHT`: set the camera viewing direction; a zero or non-finite vector is refused and the model never changes.
     VPoint,
     /// `LAYOUT LIST|NEW|RENAME|DELETE|SET`: read/list the layout table and switch the active space. Creation/rename/delete are named refusals because
     /// `cad-db` has no post-import layout write API. Contract: [`crate::command_id::layout`].

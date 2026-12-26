@@ -109,6 +109,7 @@ export type TrayPanelKind =
   | 'weldmentPanel'
   | 'configurations'
   | 'sketchSlot'
+  | 'sketchFillet'
   | 'hole'
   | 'transform3d'
   | 'featureOps'

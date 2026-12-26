@@ -10891,5 +10891,12 @@
   "weldment.panel.profile.delete_name": "Profile name",
   "weldment.panel.profile.delete": "Delete profile",
   "weldment.panel.invalid.profile": "Enter a profile name and two positive sizes: rectangle width and height, or tube side length and a wall thickness less than half the side.",
-  "weldment.panel.invalid.profile_name": "A profile name needs 1 to 32 letters, digits, underscore, dash or dot, with no spaces."
+  "weldment.panel.invalid.profile_name": "A profile name needs 1 to 32 letters, digits, underscore, dash or dot, with no spaces.",
+  "draw.kind.sketchfillet": "Sketch Fillet",
+  "sketchfillet.panel.title": "Sketch Fillet",
+  "sketchfillet.hint": "Select two connected lines, enter a fillet radius, then apply.",
+  "sketchfillet.radius": "Radius",
+  "sketchfillet.apply": "Fillet",
+  "sketchfillet.invalid": "Enter a radius greater than 0.",
+  "sketchfillet.no_document": "Open or create a document first."
 }

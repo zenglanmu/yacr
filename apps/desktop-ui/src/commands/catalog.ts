@@ -218,4 +218,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // CONSTRUCTION: toggle sketch construction geometry on the selected 2D curves/
   // points (mechanical Sketch tab). Appended last so no shipped row moves.
   { id: 'CONSTRUCTION', labelKey: 'draw.kind.construction', icon: 'line', group: 'modify' },
+  // SKETCHFILLET: round one corner of two connected sketch lines, dispatched by
+  // the mechanical Sketch Fillet tray panel. Appended last so no shipped row moves.
+  { id: 'SKETCHFILLET', labelKey: 'draw.kind.sketchfillet', icon: 'fillet', group: 'modify' },
 ]);

@@ -400,6 +400,7 @@ pub(super) const ROWS: &[Row] = &[
     // The 2026-11-07 draw/modify batch (`-OVERKILL` aliases the same path).
     ("DONUT", CommandId::Donut),
     ("SLOT", CommandId::Slot),
+    ("SKETCHFILLET", CommandId::SketchFillet),
     ("SOLID", CommandId::Solid),
     ("HELIX", CommandId::Helix),
     ("MLINE", CommandId::Mline),

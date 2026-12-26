@@ -61,4 +61,7 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // WELDBEAD/ENDTRIM/WELDPROFILE commands. Appended last so no shipped tray
   // row moves.
   { id: 'assembly.weldment', titleKey: 'weldment.panel.title', kind: 'weldmentPanel' },
+  // The sketch-fillet panel: exposes the existing `SKETCHFILLET <radius>`
+  // command. Appended last so no shipped tray row moves.
+  { id: 'sketch.fillet', titleKey: 'sketchfillet.panel.title', kind: 'sketchFillet' },
 ]);

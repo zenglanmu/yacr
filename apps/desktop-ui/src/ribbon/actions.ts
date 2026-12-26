@@ -215,6 +215,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   slot: 'slot',
   /**
+   * Opens the mechanical Sketch Fillet tray panel. Chrome-local like the slot
+   * panel: the panel owns the radius and sends `SKETCHFILLET <radius>`, so the
+   * ribbon must not fire a value-less command.
+   */
+  sketchFillet: 'sketchFillet',
+  /**
    * Opens the mechanical Hole tray panel. Chrome-local like the slot panel:
    * the panel owns the typed centre/diameter/depth and sends `HOLE …`, so the
    * ribbon must not fire a value-less command.

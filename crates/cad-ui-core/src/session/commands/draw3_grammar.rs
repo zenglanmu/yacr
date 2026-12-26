@@ -1,6 +1,8 @@
-//! Typed grammars for `SLOT` and the two world-axis 3D transforms.
+//! Typed grammars for `SLOT`, `SKETCHFILLET` and the two world-axis 3D transforms.
 //!
 //! `SLOT <x1> <y1> <x2> <y2> <width>` creates one model-space obround;
+//! `SKETCHFILLET <radius>` rounds the shared corner of two selected model-space
+//! lines;
 //! `MIRROR3D X|Y|Z` reflects the selection across a world plane and
 //! `ROTATE3D X|Y|Z <deg>` rotates it about a world axis through the origin.
 //! The command layer owns every semantic refusal (the width/point rules, the
@@ -9,7 +11,7 @@
 use cad_app::{Mirror3DInput, Rotate3DInput, SlotInput};
 use cad_domain::{Point3, WorldAxis};
 
-use super::parse_signed_decimal;
+use super::{parse_positive_decimal, parse_signed_decimal};
 
 fn tokens(argument: &str) -> Vec<&str> {
     argument.split_whitespace().collect()
@@ -17,6 +19,8 @@ fn tokens(argument: &str) -> Vec<&str> {
 
 /// The `SLOT` selector.
 pub const SLOT_SELECTOR: &str = "SLOT";
+/// The `SKETCHFILLET` selector.
+pub const SKETCHFILLET_SELECTOR: &str = "SKETCHFILLET";
 /// The `MIRROR3D` selector.
 pub const MIRROR3D_SELECTOR: &str = "MIRROR3D";
 /// The `ROTATE3D` selector.
@@ -54,6 +58,20 @@ pub fn parse_slot_argument(argument: &str) -> Option<SlotInput> {
     (width > 0.0).then_some(SlotInput { start, end, width })
 }
 
+/// `SKETCHFILLET <radius>`: exactly one finite decimal radius strictly greater
+/// than zero (`digits[.digits]`, no sign or exponent, the same grammar as the
+/// other positive scalars). The host owns the selection, plane, connectivity,
+/// angle and tangent-length rules; a non-positive, signed or non-finite value is
+/// outside this typed grammar (`sketchfillet.argument`), while a direct payload
+/// is still refused by the host with `sketchfillet.radius`.
+pub fn parse_sketch_fillet_argument(argument: &str) -> Option<f64> {
+    let tokens = tokens(argument);
+    if tokens.len() != 1 {
+        return None;
+    }
+    parse_positive_decimal(tokens[0])
+}
+
 /// `MIRROR3D X|Y|Z`: exactly one world axis.
 pub fn parse_mirror3d_argument(argument: &str) -> Option<Mirror3DInput> {
     let tokens = tokens(argument);
@@ -84,6 +102,15 @@ pub fn invalid_slot_argument_reason(text: &str) -> String {
     format!(
         "slot.argument: SLOT needs <x1> <y1> <x2> <y2> <width> with five finite numbers and \
          width > 0, got `{}`; nothing was written",
+        text.trim()
+    )
+}
+
+/// The stable rejection reason for a `SKETCHFILLET` line outside the grammar.
+pub fn invalid_sketch_fillet_argument_reason(text: &str) -> String {
+    format!(
+        "sketchfillet.argument: SKETCHFILLET needs <radius> with one finite number > 0, got \
+         `{}`; nothing was written",
         text.trim()
     )
 }

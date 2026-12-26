@@ -137,6 +137,8 @@ export const HOST_NAMES_HEAD: string[] = [
   'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT', 'WELDCUTLISTEXPORT', 'BIMEXPORT', 'BIMTABLE',
   // SLOT (2026-12-14): the mechanical sketch slot's typed five-value line.
   'SLOT',
+  // SKETCHFILLET (2026-12-26): the mechanical 2D sketch fillet's typed radius.
+  'SKETCHFILLET',
   // COMPONENTPATTERN (2026-12-25): the assembly linear component pattern's
   // typed `COMPONENTPATTERN LINEAR <count> <dx> <dy> <dz>` line.
   'COMPONENTPATTERN',

@@ -1,22 +1,63 @@
-//! Typed-argument contracts for `SLOT`, `MIRROR3D` and `ROTATE3D`.
+//! Typed-argument contracts for `SLOT`, `SKETCHFILLET`, `MIRROR3D` and
+//! `ROTATE3D`.
 
 use super::super::super::*;
 use cad_app::{Mirror3DInput, Rotate3DInput, SlotInput};
 use cad_domain::WorldAxis;
 
 use crate::session::commands::{
-    parse_mirror3d_argument, parse_rotate3d_argument, parse_slot_argument, ARGUMENT_SELECTORS,
-    MIRROR3D_SELECTOR, ROTATE3D_SELECTOR, SLOT_SELECTOR,
+    parse_mirror3d_argument, parse_rotate3d_argument, parse_sketch_fillet_argument,
+    parse_slot_argument, ARGUMENT_SELECTORS, MIRROR3D_SELECTOR, ROTATE3D_SELECTOR,
+    SKETCHFILLET_SELECTOR, SLOT_SELECTOR,
 };
 
 #[test]
 fn the_draw3_selectors_are_admitted_argument_forms() {
-    for selector in [SLOT_SELECTOR, MIRROR3D_SELECTOR, ROTATE3D_SELECTOR] {
+    for selector in [
+        SLOT_SELECTOR,
+        SKETCHFILLET_SELECTOR,
+        MIRROR3D_SELECTOR,
+        ROTATE3D_SELECTOR,
+    ] {
         assert!(
             ARGUMENT_SELECTORS.contains(&selector),
             "{selector} must be an argument selector"
         );
     }
+}
+
+#[test]
+fn sketch_fillet_argument_is_one_positive_finite_radius() {
+    assert_eq!(parse_sketch_fillet_argument("2"), Some(2.0));
+    assert_eq!(parse_sketch_fillet_argument(" 0.5 "), Some(0.5));
+    for refused in [
+        "", "2 3", "0", "-1", "+2", "NaN", "inf", "x", "1e3", "2 3 4", "2.", ".5",
+    ] {
+        assert_eq!(parse_sketch_fillet_argument(refused), None, "{refused:?}");
+    }
+}
+
+#[test]
+fn sketch_fillet_typed_line_reaches_the_host_selection_gate() {
+    use super::super::test_support::*;
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let error = session.command("SKETCHFILLET 2").unwrap_err();
+    assert!(
+        error.contains("sketchfillet.selection"),
+        "the typed line reaches the host selection gate: {error}"
+    );
+    let error = session.command("SKETCHFILLET 2 3").unwrap_err();
+    assert!(
+        error.contains("sketchfillet.argument"),
+        "extra tokens are refused by the typed grammar: {error}"
+    );
+    let error = session.command("SKETCHFILLET -1").unwrap_err();
+    assert!(
+        error.contains("sketchfillet.argument"),
+        "a non-positive radius is outside the typed grammar: {error}"
+    );
 }
 
 #[test]

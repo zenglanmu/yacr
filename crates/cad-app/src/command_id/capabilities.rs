@@ -295,6 +295,7 @@ impl CommandId {
                 // entities except MLSTYLE, whose store is session state only.
                 | Self::Donut
                 | Self::Slot
+                | Self::SketchFillet
                 | Self::Solid
                 | Self::Helix
                 | Self::Mline

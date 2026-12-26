@@ -982,6 +982,8 @@ pub enum CommandPayload {
     PaintMaterial(String),
     /// `SLOT <x1> <y1> <x2> <y2> <width>`: one model-space obround (Work-only).
     Slot(SlotInput),
+    /// `SKETCHFILLET <radius>`: round one corner of two connected model-space LINEs (Work-only).
+    SketchFillet(f64),
     /// `MIRROR3D X|Y|Z`: reflect the selection across a world plane (Work-only).
     Mirror3D(Mirror3DInput),
     /// `ROTATE3D X|Y|Z <deg>`: rotate the selection about a world axis (Work-only).

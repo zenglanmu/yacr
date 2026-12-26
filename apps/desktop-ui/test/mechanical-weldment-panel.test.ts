@@ -183,13 +183,13 @@ test('the panel invalid-key mapping names each builder family', () => {
   assert.equal(weldmentPanelInvalidKey('profileName'), 'weldment.panel.invalid.profile_name');
 });
 
-test('the weldment tray panel is a real weldmentPanel body appended last', () => {
+test('the weldment tray panel is a real weldmentPanel body appended before the sketch-fillet row', () => {
   const panel = MECHANICAL_TRAY.find(entry => entry.id === 'assembly.weldment');
   assert.ok(panel, 'the weldment panel is in the mechanical tray');
   assert.equal(panel.kind, 'weldmentPanel');
   assert.equal(panel.titleKey, 'weldment.panel.title');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 1]?.id, 'assembly.weldment');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 2]?.id, 'assembly.weldment');
 });
 
 test('the Features row opens the weldment panel through the shell action', () => {

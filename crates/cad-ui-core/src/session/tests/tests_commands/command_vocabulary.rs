@@ -354,6 +354,7 @@ command_selector_contract! {
     ViewRes => "VIEWRES", VisualStyle => "VSCURRENT", Ibl => "IBL", WipeoutFrame => "WIPEOUTFRAME",
     Linetype => "LINETYPE",
     Slot => "SLOT",
+    SketchFillet => "SKETCHFILLET",
     ComponentPattern => "COMPONENTPATTERN",
     // The bounded 2D in-place block-reference edit (2026-11-12): REFEDIT and
     // -REFEDIT begin a session, REFSET edits its working set and REFCLOSE saves
