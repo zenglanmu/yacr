@@ -97,7 +97,7 @@ impl Application {
                 }
                 let before = layout_row(&drawing, id);
                 let transaction = next_transaction_id();
-                let linked_frames: Vec<EntityId> = drawing
+                let linked_frames: std::collections::BTreeSet<EntityId> = drawing
                     .layout(id)
                     .map(|layout| {
                         layout
@@ -107,74 +107,72 @@ impl Application {
                             .collect()
                     })
                     .unwrap_or_default();
-                let paper_entities: Vec<EntityId> = drawing
+                let paper_entities: Vec<cad_db::DbEntity> = drawing
                     .entities()
                     .filter(|entity| entity.space == SpaceId::Paper(id))
-                    .map(|entity| entity.id)
+                    .cloned()
                     .collect();
-                let frames_are_the_only_paper_entities = !linked_frames.is_empty()
-                    && paper_entities.len() == linked_frames.len()
-                    && paper_entities.iter().all(|id| linked_frames.contains(id));
-                let remaining_paper_layout = drawing
+                let removed_paper_entities = paper_entities
+                    .iter()
+                    .filter(|entity| !linked_frames.contains(&entity.id))
+                    .count();
+                let remaining_layouts: Vec<LayoutId> = drawing
                     .layouts()
                     .filter(|layout| layout.id != id)
                     .map(|layout| layout.id)
-                    .next();
+                    .collect();
+                let remaining_paper_layout = remaining_layouts.first().copied();
                 let mut candidate = drawing.clone();
-                let change_set = if frames_are_the_only_paper_entities {
-                    // The layout's paper entities are exactly the frames its
-                    // viewport rows own: delete both together in one batch so
-                    // the frames do not outlive the layout (or vice versa).
-                    let mut patches = Vec::new();
-                    let mut entity_changes = Vec::new();
-                    for frame in &linked_frames {
-                        let before = candidate.entity(*frame).cloned().ok_or_else(|| {
-                            CadError::Invariant(format!(
-                                "LAYOUT DELETE: frame entity {} vanished",
-                                frame.0
-                            ))
-                        })?;
-                        entity_changes.push((*frame, None));
-                        patches.push(drawing_patch(*frame, Some(before), None));
-                    }
-                    let applied = candidate
-                        .apply_drawing_changes_with_blocks_display_layers_and_layouts(
-                            "delete layout",
-                            transaction,
-                            &[],
-                            entity_changes,
-                            &[],
-                            &[],
-                            &[(id, None)],
-                        )?;
-                    self.publish_candidate(
-                        document_id,
-                        candidate,
-                        DrawingUndoRecord {
-                            transaction,
-                            label: "layout-delete".to_string(),
-                            patches,
-                            block_patches: Vec::new(),
-                            layer_patches: Vec::new(),
-                            layout_patches: vec![layout_patch(id, before, None)],
-                            style_patches: Vec::new(),
-                            dim_style_patches: Vec::new(),
-                            mleader_style_patches: Vec::new(),
-                            merge_key: None,
-                        },
-                    )?;
-                    applied
-                } else {
-                    let applied = candidate.delete_layout(id, transaction, "delete layout")?;
-                    self.publish_layout_record(
-                        document_id,
-                        candidate,
+                let renumbered =
+                    crate::drawing_title::renumber_sheet_titles(&candidate, &remaining_layouts);
+                // Deleting a layout removes everything on its sheet — border,
+                // title block, paper annotations, viewport frames and any other
+                // paper-space content — in the same validated batch as the row,
+                // so no entity outlives its layout and no frame aliases a dead
+                // layout. The remaining sheets' automatic page numbers are
+                // rewritten for the new total in that same batch: one revision
+                // and one undo step.
+                let mut entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> =
+                    Vec::with_capacity(paper_entities.len() + renumbered.len());
+                let mut patches = Vec::with_capacity(paper_entities.len() + renumbered.len());
+                for entity in &paper_entities {
+                    entity_changes.push((entity.id, None));
+                    patches.push(drawing_patch(entity.id, Some(entity.clone()), None));
+                }
+                for patch in &renumbered {
+                    entity_changes.push((patch.after.id, Some(patch.after.clone())));
+                    patches.push(drawing_patch(
+                        patch.after.id,
+                        Some(patch.before.clone()),
+                        Some(patch.after.clone()),
+                    ));
+                }
+                let change_set = candidate
+                    .apply_drawing_changes_with_blocks_display_layers_and_layouts(
+                        "delete layout",
                         transaction,
-                        "layout-delete",
-                        vec![layout_patch(id, before, None)],
+                        &[],
+                        entity_changes,
+                        &[],
+                        &[],
+                        &[(id, None)],
                     )?;
-                    applied
-                };
+                self.publish_candidate(
+                    document_id,
+                    candidate,
+                    DrawingUndoRecord {
+                        transaction,
+                        label: "layout-delete".to_string(),
+                        patches,
+                        block_patches: Vec::new(),
+                        layer_patches: Vec::new(),
+                        style_patches: Vec::new(),
+                        dim_style_patches: Vec::new(),
+                        mleader_style_patches: Vec::new(),
+                        layout_patches: vec![layout_patch(id, before, None)],
+                        merge_key: None,
+                    },
+                )?;
                 // The session may not stay on a space the delete removed. The
                 // first remaining paper layout (id order is tab order) is the
                 // fallback; model space is the fallback when none remains.
@@ -208,6 +206,16 @@ impl Application {
                         id.0, resolved
                     ),
                 }];
+                if removed_paper_entities > 0 {
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "layout.delete.paper_entities".into(),
+                        message: format!(
+                            "LAYOUT DELETE: removed {removed_paper_entities} paper-space \
+                             entity/entities with the deleted layout"
+                        ),
+                    });
+                }
                 if let Some(target) = switch_target {
                     let previous = session.active_space.clone();
                     if self.switch_space_command(session, command, target).is_err() {

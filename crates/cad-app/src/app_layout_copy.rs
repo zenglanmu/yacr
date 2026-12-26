@@ -17,6 +17,7 @@
 //! and uses the same layout patches as the other layout writes.
 
 use super::*;
+use cad_history::DrawingPatch;
 
 impl Application {
     /// `LAYOUT COPY <source> <new>`: duplicate one layout in one undo step.
@@ -84,8 +85,6 @@ impl Application {
             .filter(|entity| entity.space == SpaceId::Paper(source_id))
             .cloned()
             .collect();
-        let mut entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> =
-            Vec::with_capacity(sources.len());
         let mut inserted: Vec<cad_db::DbEntity> = Vec::with_capacity(sources.len());
         let mut skipped_viewport_frames = 0usize;
         for before in sources {
@@ -104,8 +103,7 @@ impl Application {
             if after.object.type_key == "AcDbViewport" {
                 cloned_frames.insert(source_entity_id, new_id);
             }
-            inserted.push(after.clone());
-            entity_changes.push((new_id, Some(after)));
+            inserted.push(after);
         }
         for viewport in &mut viewports {
             if let Some(frame) = viewport.frame {
@@ -118,6 +116,50 @@ impl Application {
                 })?);
             }
         }
+        // The copy takes the next monotonic id, so the layout table sorts it
+        // last. Its cloned title block still carries the source's page number;
+        // the page number of every sheet is recomputed for the new total in the
+        // same validated batch (custom titles are kept verbatim). The new sheet
+        // has no rows in the database yet, so its Sheet anchor is resolved on
+        // the pending copied entities with the source frame's width.
+        let mut sheet_layouts: Vec<LayoutId> =
+            candidate.layouts().map(|layout| layout.id).collect();
+        sheet_layouts.push(id);
+        let total_sheets = sheet_layouts.len();
+        let source_width = crate::drawing_title::sheet_width(&candidate, source_id);
+        let new_sheet_text = crate::drawing_title::sheet_number_text(total_sheets, total_sheets);
+        let mut new_title_seen = false;
+        for entity in &mut inserted {
+            if new_title_seen {
+                break;
+            }
+            let SemanticGeometry::Text { text, position, .. } = &mut entity.geometry else {
+                continue;
+            };
+            if !crate::drawing_title::anchor_matches(
+                position,
+                crate::drawing_title::DrawingTitleField::Sheet,
+                source_width,
+            ) {
+                continue;
+            }
+            new_title_seen = true;
+            if crate::drawing_title::is_default_sheet_number(text.as_str())
+                && *text != new_sheet_text
+            {
+                *text = new_sheet_text.clone();
+            }
+        }
+        let renumbered = crate::drawing_title::renumber_sheet_titles(&candidate, &sheet_layouts);
+        let mut entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = inserted
+            .iter()
+            .map(|entity| (entity.id, Some(entity.clone())))
+            .collect();
+        entity_changes.extend(
+            renumbered
+                .iter()
+                .map(|patch| (patch.after.id, Some(patch.after.clone()))),
+        );
         let viewport_count = viewports.len();
         let row = cad_db::LayoutRow {
             layout: cad_db::Layout {
@@ -144,11 +186,20 @@ impl Application {
             .map(|entity| ObjectId(entity.id.0))
             .collect();
         // Every copied entity is an **insertion** with a fresh id, so its undo
-        // patch has no before state; the layout row is an insertion too.
-        let patches = inserted
-            .into_iter()
-            .map(|after| drawing_patch(after.id, None, Some(after)))
+        // patch has no before state; the layout row is an insertion too. The
+        // sheet-number rewrites of the old sheets keep both states so undo
+        // restores their previous page numbers.
+        let mut patches: Vec<DrawingPatch> = inserted
+            .iter()
+            .map(|after| drawing_patch(after.id, None, Some(after.clone())))
             .collect();
+        patches.extend(renumbered.iter().map(|patch| {
+            drawing_patch(
+                patch.after.id,
+                Some(patch.before.clone()),
+                Some(patch.after.clone()),
+            )
+        }));
         self.publish_candidate(
             document_id,
             candidate,

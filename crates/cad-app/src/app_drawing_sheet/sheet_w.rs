@@ -352,6 +352,13 @@ impl Application {
 
         let mut candidate = drawing;
         let transaction = next_transaction_id();
+        // The new layout takes the next monotonic id, so the layout table
+        // sorts it last: its automatic page number is its 1-based position and
+        // the total includes every existing layout.
+        let mut sheet_layouts: Vec<LayoutId> =
+            candidate.layouts().map(|layout| layout.id).collect();
+        let total_sheets = sheet_layouts.len() + 1;
+        sheet_layouts.push(layout_id);
         let mut entities = Vec::new();
         let mut push = |candidate: &mut DrawingDatabase, a: (f64, f64), b: (f64, f64)| {
             let id = candidate.allocate_entity_id();
@@ -387,12 +394,18 @@ impl Application {
         let scale = 1.0 / paper_per_model;
         for field in crate::drawing_title::DrawingTitleField::ALL {
             let id = candidate.allocate_entity_id();
+            let text = match field {
+                crate::drawing_title::DrawingTitleField::Sheet => {
+                    crate::drawing_title::sheet_number_text(total_sheets, total_sheets)
+                }
+                _ => field.default_text(scale),
+            };
             entities.push(crate::drawing_title::text_entity(
                 id,
                 layout_id,
                 field,
                 sheet_w,
-                field.default_text(scale),
+                text,
                 entities.len() as i64,
             ));
         }
@@ -414,10 +427,20 @@ impl Application {
             Vec::new()
         };
         let style_after = style_changes.first().and_then(|(_, row)| row.clone());
-        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
+        // Renumber the existing sheets' automatic page numbers in the same
+        // validated batch so one NEWSHEET/MAKEDRAWING write is one revision and
+        // one undo step; the new sheet's own title text was written above with
+        // its position.
+        let renumbered = crate::drawing_title::renumber_sheet_titles(&candidate, &sheet_layouts);
+        let mut entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
             .iter()
             .map(|entity| (entity.id, Some(entity.clone())))
             .collect();
+        entity_changes.extend(
+            renumbered
+                .iter()
+                .map(|patch| (patch.after.id, Some(patch.after.clone()))),
+        );
         let mut change_set = candidate
             .apply_drawing_changes_with_blocks_display_layers_and_layouts_and_styles(
                 change_label,
@@ -437,10 +460,17 @@ impl Application {
         // dirty and must be rewritten or a reopened document would reuse them.
         change_set.scope.header();
         let after_row = layout_row(&candidate, layout_id);
-        let patches: Vec<DrawingPatch> = entities
+        let mut patches: Vec<DrawingPatch> = entities
             .iter()
             .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
             .collect();
+        patches.extend(renumbered.iter().map(|patch| {
+            drawing_patch(
+                patch.after.id,
+                Some(patch.before.clone()),
+                Some(patch.after.clone()),
+            )
+        }));
         self.publish_candidate(
             document_id,
             candidate,

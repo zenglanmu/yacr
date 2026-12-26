@@ -317,8 +317,10 @@ mod chamfer_fillet;
 mod detail;
 mod make_unique;
 mod multisheet;
+// Automatic title-block page numbers (`SHEET i/N`) across sheet commands.
 mod note;
 mod section;
+mod sheet_numbers;
 mod symbols;
 mod weldcutlist;
 mod weldment;

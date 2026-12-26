@@ -547,7 +547,7 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
         .collect();
     assert_eq!(texts.len(), 3);
     assert_eq!(texts[0], (467.0, 33.0, "YACR DRAWING".to_string()));
-    assert_eq!(texts[1], (530.0, 33.0, "SHEET 1/1".to_string()));
+    assert_eq!(texts[1], (530.0, 33.0, "SHEET 2/2".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (467.0, 15.0));
     assert!(texts[2].2.starts_with("SCALE 1:"), "{}", texts[2].2);
     let paper_entities = drawing

@@ -84,10 +84,40 @@ impl DrawingTitleField {
     pub fn default_text(self, scale: f64) -> String {
         match self {
             Self::Title => "YACR DRAWING".to_string(),
-            Self::Sheet => "SHEET 1/1".to_string(),
+            Self::Sheet => sheet_number_text(1, 1),
             Self::Scale => format!("SCALE 1:{scale:.2}"),
         }
     }
+}
+
+/// The automatic page-number text of a title block at 1-based `index` of
+/// `total` sheets: `SHEET 2/3`.
+pub(crate) fn sheet_number_text(index: usize, total: usize) -> String {
+    format!("SHEET {index}/{total}")
+}
+
+/// Parse the automatic page-number shape `SHEET <d>/<d>` exactly: the
+/// upper-case `SHEET ` prefix, ASCII digits only, one `/`, no other characters
+/// or whitespace. Returns `None` for every user-defined title (for example
+/// `SHEET A/B` or `SHEET 1/2 EXTRA`), which the automatic renumbering keeps
+/// verbatim.
+pub(crate) fn parse_sheet_number(text: &str) -> Option<(usize, usize)> {
+    let rest = text.strip_prefix("SHEET ")?;
+    let (index, total) = rest.split_once('/')?;
+    if index.is_empty()
+        || total.is_empty()
+        || !index.bytes().all(|byte| byte.is_ascii_digit())
+        || !total.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return None;
+    }
+    Some((index.parse().ok()?, total.parse().ok()?))
+}
+
+/// Whether `text` uses the default page-number shape (`SHEET <d>/<d>`) and is
+/// therefore owned by the automatic renumbering.
+pub(crate) fn is_default_sheet_number(text: &str) -> bool {
+    parse_sheet_number(text).is_some()
 }
 
 /// The payload of one `DRAWTITLE` write.
@@ -162,7 +192,13 @@ pub(crate) fn sheet_width(drawing: &DrawingDatabase, layout: LayoutId) -> f64 {
     crate::app_drawing_sheet::sheet_size(drawing, layout).0
 }
 
-fn anchor_matches(position: &Point3, field: DrawingTitleField, sheet_width: f64) -> bool {
+/// Whether `position` is the paper-space anchor of `field` on a frame of
+/// `sheet_width` millimetres (the same `1e-6` tolerance `DRAWTITLE` uses).
+pub(crate) fn anchor_matches(
+    position: &Point3,
+    field: DrawingTitleField,
+    sheet_width: f64,
+) -> bool {
     let anchor = field.anchor_on(sheet_width);
     (position.x - anchor.x).abs() <= 1e-6
         && (position.y - anchor.y).abs() <= 1e-6
@@ -209,4 +245,52 @@ pub(crate) fn field_entity(
             }
             _ => None,
         })
+}
+
+/// One title-block `SHEET a/b` TEXT row rewritten by the automatic page
+/// numbering, with the row before and after the rewrite.
+#[derive(Debug, Clone)]
+pub(crate) struct SheetNumberPatch {
+    pub before: DbEntity,
+    pub after: DbEntity,
+}
+
+/// Rewrite every sheet's default page number (`SHEET a/b`) to its 1-based
+/// position in `layouts` (`SHEET i/total`).
+///
+/// The sheet is located with the same anchor rule `DRAWTITLE` uses
+/// ([`field_entity`]): the first TEXT row in the layout's own paper space at the
+/// `Sheet` anchor for that layout's drawn frame width (`sheet_size`, A4
+/// fallback). A layout whose title block is missing or whose page text is not
+/// the default shape (the user wrote a custom title) is skipped without an
+/// error. The helper only computes the replacements; the caller stages them in
+/// the same validated batch and undo record as its own write.
+pub(crate) fn renumber_sheet_titles(
+    drawing: &DrawingDatabase,
+    layouts: &[LayoutId],
+) -> Vec<SheetNumberPatch> {
+    let total = layouts.len();
+    let mut patches = Vec::new();
+    for (position, layout) in layouts.iter().enumerate() {
+        let expected = sheet_number_text(position + 1, total);
+        let Some(id) = field_entity(drawing, *layout, DrawingTitleField::Sheet) else {
+            continue;
+        };
+        let Some(before) = drawing.entity(id).cloned() else {
+            continue;
+        };
+        let SemanticGeometry::Text { text, .. } = &before.geometry else {
+            continue;
+        };
+        if !is_default_sheet_number(text) || *text == expected {
+            continue;
+        }
+        let mut after = before.clone();
+        let SemanticGeometry::Text { text, .. } = &mut after.geometry else {
+            continue;
+        };
+        *text = expected;
+        patches.push(SheetNumberPatch { before, after });
+    }
+    patches
 }
