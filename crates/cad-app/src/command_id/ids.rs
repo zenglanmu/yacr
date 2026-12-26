@@ -554,8 +554,8 @@ pub enum CommandId {
     Mate,
     /// `DELMATE` (Work-only): delete mates touching the selected components.
     DelMate,
-    /// `MATEFLIP` (Work-only): flip the alignment of the last flippable mate
-    /// (`PARALLEL` origin or face/edge, face/edge `COINCIDENT`, cylindrical-face `CONCENTRIC`; `TANGENT` and `SYMMETRIC` are refused), persist `flipped` and re-solve every mate in one transaction / undo step; no payload (`mateflip.takes_no_argument`), no mate `mateflip.no_mate`, unsupported kind `mateflip.unsupported_kind: <token>`; see `crate::app_assembly::flip_last_mate`.
+    /// `MATEFLIP [<index>]` (Work-only): flip the alignment of the last flippable mate, or 1-based mate `<index>`
+    /// (`PARALLEL` origin or face/edge, face/edge `COINCIDENT`, cylindrical-face `CONCENTRIC`; `TANGENT` and `SYMMETRIC` are refused), persist `flipped` and re-solve every mate in one transaction / undo step; optional `CommandPayload::MateFlip(n)` (bad payload `mateflip.invalid_payload`, out of range `mateflip.unknown_mate`), no mate `mateflip.no_mate`, unsupported kind `mateflip.unsupported_kind: <token>`; see `crate::app_assembly::flip_last_mate`.
     MateFlip,
     /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
     /// plane, drawn as a persisted rectangular outline.

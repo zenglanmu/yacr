@@ -953,4 +953,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
     },
   }),
   ...DRAWING_SHEET_ARGUMENT_COMMANDS,
+  /**
+   * `MATEFLIP [<index>]`: bare flips the last session mate; the typed form takes
+   * one 1-based positive integer mate index. Range/empty-session refusals stay
+   * in the host (`mateflip.unknown_mate` / `mateflip.no_mate`).
+   */
+  MATEFLIP: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length !== 1 || !/^[0-9]+$/.test(parts[0])) return false;
+      const value = Number(parts[0]);
+      return value >= 1 && value <= 4294967295;
+    },
+  }),
 });

@@ -632,7 +632,7 @@ impl Application {
 impl Application {
     /// `MATEFLIP`: flip the alignment of the last flippable session mate.
     ///
-    /// Payload-free. The last row of `session.assembly_mates` must be an
+    /// Payload-free flips the last row; `CommandPayload::MateFlip(n)` flips 1-based mate `n`. The target row of `session.assembly_mates` must be an
     /// origin or face/edge `PARALLEL`, a face/edge `COINCIDENT`, a
     /// cylindrical-or-conical-face `CONCENTRIC` (a `CONCENTRIC` that names a
     /// spherical face has no direction to reverse and is refused with
@@ -672,17 +672,32 @@ impl Application {
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        if !matches!(command.payload, CommandPayload::None) {
-            return Err(CadError::InvalidInput(
-                "mateflip.takes_no_argument: MATEFLIP flips the last mate and takes no argument"
-                    .into(),
-            ));
-        }
-        let Some(last) = session.assembly_mates.last() else {
-            return Err(CadError::InvalidInput(
-                "mateflip.no_mate: there is no session mate to flip".into(),
-            ));
+        let total = session.assembly_mates.len();
+        let requested = match &command.payload {
+            CommandPayload::None => {
+                if total == 0 {
+                    return Err(CadError::InvalidInput(
+                        "mateflip.no_mate: there is no session mate to flip".into(),
+                    ));
+                }
+                None
+            }
+            CommandPayload::MateFlip(number) => {
+                if *number == 0 || *number as usize > total {
+                    return Err(CadError::InvalidInput(format!(
+                        "mateflip.unknown_mate: MATEFLIP has no mate {number} (the session has {total} mate(s))"
+                    )));
+                }
+                Some(*number)
+            }
+            _ => {
+                return Err(CadError::InvalidInput(
+                    "mateflip.invalid_payload: MATEFLIP takes no payload or one mate number".into(),
+                ));
+            }
         };
+        let index = requested.map_or(total - 1, |number| number as usize - 1);
+        let last = &session.assembly_mates[index];
         let flippable = matches!(
             (last.kind, last.sub_elements.len()),
             (MateKind::Parallel, _)
@@ -795,7 +810,7 @@ impl Application {
             }
         }
         let mut relations = session.assembly_mates.clone();
-        let last_index = relations.len() - 1;
+        let last_index = index;
         relations[last_index].flipped = !relations[last_index].flipped;
         let flipped = relations[last_index].flipped;
         let kind = relations[last_index].kind;
@@ -918,14 +933,16 @@ impl Application {
         outcome.diagnostics.push(Diagnostic {
             object: None,
             code: "mateflip.applied".into(),
-            message: format!(
-                "MATEFLIP set the last mate ({} between components {} and {}) to flipped={} ({} session mate(s))",
-                kind.token(),
-                first_id,
-                second_id,
-                flipped,
-                session.assembly_mates.len()
-            ),
+            message: match requested {
+                Some(number) => format!(
+                    "MATEFLIP set mate {number} of {total} ({} between components {} and {}) to flipped={} ({} session mate(s))",
+                    kind.token(), first_id, second_id, flipped, session.assembly_mates.len()
+                ),
+                None => format!(
+                    "MATEFLIP set the last mate ({} between components {} and {}) to flipped={} ({} session mate(s))",
+                    kind.token(), first_id, second_id, flipped, session.assembly_mates.len()
+                ),
+            },
         });
         Ok(outcome)
     }

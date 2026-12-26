@@ -599,4 +599,6 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "REVISIONTABLE",
     // `SHEETFORMAT <A4|A3|A2|A1|A0>`: the required-format sheet migration.
     "SHEETFORMAT",
+    // `MATEFLIP [<index>]`: the optional 1-based session mate index.
+    "MATEFLIP",
 ];

@@ -21,6 +21,8 @@ const EXPLODEASSEMBLY_ARGUMENT: &str =
     "explode.argument: EXPLODEASSEMBLY takes three finite numbers dx dy dz";
 const MIRRORCOMPONENT_ARGUMENT: &str =
     "mirrorcomponent.argument: MIRRORCOMPONENT takes X, Y or Z and an optional plane offset";
+const MATEFLIP_ARGUMENT: &str =
+    "mateflip.argument: MATEFLIP takes no argument or one mate number starting at 1";
 const INSERTCOMPONENT_OPTION_VALUE: &str =
     "insertcomponent.invalid: the Z, ROTATE and SCALE options take one finite number each";
 const INSERTCOMPONENT_OPTION_REPEAT: &str =
@@ -226,6 +228,27 @@ pub(super) fn parse_mirrorcomponent_argument(
     Ok(MirrorComponentInput { plane, offset })
 }
 
+/// Parse the optional single 1-based mate index of `MATEFLIP <index>`: one
+/// all-digit token that fits a `u32` and is at least 1. Zero, negative,
+/// decimal, non-numeric and multi-token arguments are outside the grammar; an
+/// index above the session mate count is the command layer's
+/// `mateflip.unknown_mate`.
+pub(super) fn parse_mateflip_argument(argument: &str) -> Result<u32, &'static str> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() != 1 {
+        return Err(MATEFLIP_ARGUMENT);
+    }
+    let token = parts[0];
+    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(MATEFLIP_ARGUMENT);
+    }
+    let index: u32 = token.parse().map_err(|_| MATEFLIP_ARGUMENT)?;
+    if index == 0 {
+        return Err(MATEFLIP_ARGUMENT);
+    }
+    Ok(index)
+}
+
 impl super::CadSession {
     /// `MIRRORCOMPONENT <X|Y|Z> [<offset>]`: mirrored copies of the selected
     /// model-space INSERT components across the world plane `axis = offset`.
@@ -420,5 +443,19 @@ impl super::CadSession {
             }
         };
         self.dispatch_typed_argument("MATE", CommandId::Mate, CommandPayload::Mate(spec))
+    }
+
+    /// `MATEFLIP <index>`: flip the 1-based session mate `index` (bare
+    /// `MATEFLIP` keeps the name-only path that flips the last mate).
+    pub(super) fn mateflip_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let index = match parse_mateflip_argument(argument) {
+            Ok(index) => index,
+            Err(reason) => return self.refuse_argument(format!("{reason}; got {text}")),
+        };
+        self.dispatch_typed_argument(
+            "MATEFLIP",
+            CommandId::MateFlip,
+            CommandPayload::MateFlip(index),
+        )
     }
 }

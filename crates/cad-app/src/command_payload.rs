@@ -761,6 +761,8 @@ pub enum CommandPayload {
     /// `EXPLODEASSEMBLY <dx> <dy> <dz>`: translate every selected INSERT component by a world direction (Work-only).
     Explode(ExplodeInput),
     Mate(crate::AssemblyMateSpec),
+    /// `MATEFLIP [<index>]`: flip the 1-based session mate (bare `None` flips the last).
+    MateFlip(u32),
     DrawingTitle(crate::DrawingTitleInput),
     FeatureEdit(crate::FeatureEditInput),
     FeatureToggle {
@@ -946,9 +948,7 @@ pub enum CommandPayload {
     /// MULTILEADERs (Work-only). The current selection is the object input.
     /// Contract: [`crate::app_drawing::mleader_edit`].
     MLeaderAlign(Box<MLeaderAlignCommand>),
-    /// `MLEADEREDIT ADD <x> <y>` / `MLEADEREDIT REMOVE <index>`: add or remove a
-    /// leader line on every selected MULTILEADER (Work-only). Contract:
-    /// [`crate::app_drawing::mleader_edit`].
+    /// `MLEADEREDIT ADD <x> <y>` / `MLEADEREDIT REMOVE <index>`: add or remove a leader line on every selected MULTILEADER (Work-only). Contract: [`crate::app_drawing::mleader_edit`].
     MLeaderEdit(Box<MLeaderEditCommand>),
     /// `TOLERANCE <x> <y> <text>`: one feature-control frame (Work-only); no `AcDbFcf`.
     Tolerance(Box<ToleranceCommand>),

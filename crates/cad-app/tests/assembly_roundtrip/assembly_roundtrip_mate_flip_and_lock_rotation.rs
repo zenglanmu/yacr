@@ -208,7 +208,7 @@ pub(crate) fn mateflip_refuses_without_mates_after_delmate_and_in_viewer_mode() 
     )
     .expect_err("a payload is refused");
     assert!(
-        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.takes_no_argument")),
+        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.invalid_payload")),
         "{error}"
     );
 

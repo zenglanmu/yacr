@@ -106,34 +106,89 @@ fn a_well_formed_angle_line_reaches_the_command_layer() {
 }
 
 #[test]
-fn mateflip_is_a_work_only_bare_command() {
+fn mateflip_is_a_work_only_command_with_an_optional_mate_index() {
+    use crate::session::assembly_arguments::parse_mateflip_argument;
+
     assert_eq!(normalize_command("MATEFLIP"), Some(CommandId::MateFlip));
     assert_eq!(normalize_command("mateflip"), Some(CommandId::MateFlip));
     assert_eq!(canonical_command_name("MATEFLIP"), Some("MATEFLIP"));
     assert!(CommandId::MateFlip.requires_work_mode());
+    assert!(ARGUMENT_SELECTORS.contains(&"MATEFLIP"));
     assert_eq!(typed_command_argument("MATEFLIP"), None);
+    assert_eq!(
+        typed_command_argument("MATEFLIP 2"),
+        Some(("MATEFLIP", "2"))
+    );
+    assert_eq!(
+        typed_command_argument("  mateflip\t1 "),
+        Some(("MATEFLIP", "1"))
+    );
+    for token in ["1", "2", " 7 ", "01"] {
+        assert!(parse_mateflip_argument(token).is_ok(), "{token:?}");
+    }
+    for refused in ["", "0", "-1", "+1", "1.5", "abc", "1 2", "4294967296"] {
+        let reason = parse_mateflip_argument(refused).expect_err(refused);
+        assert!(
+            reason.starts_with(
+                "mateflip.argument: MATEFLIP takes no argument or one mate number starting at 1"
+            ),
+            "{refused:?}: {reason}"
+        );
+    }
 
-    // A bare command has no local argument grammar: trailing text is not a
-    // typed form of MATEFLIP.
+    // The typed form takes one 1-based mate number; every other tail is refused
+    // by the argument parser before any dispatch.
     let session = fresh_session();
-    let text = match session.command("MATEFLIP NOW") {
-        Err(text) => text,
-        Ok(()) => panic!("MATEFLIP takes no argument"),
-    };
+    for refused in [
+        "MATEFLIP NOW",
+        "MATEFLIP 0",
+        "MATEFLIP -1",
+        "MATEFLIP abc",
+        "MATEFLIP 1 2",
+    ] {
+        let text = match session.command(refused) {
+            Err(text) => text,
+            Ok(()) => panic!("{refused} must be refused"),
+        };
+        assert!(
+            text.starts_with(
+                "mateflip.argument: MATEFLIP takes no argument or one mate number starting at 1"
+            ),
+            "{refused}: {text}"
+        );
+        assert!(
+            text.ends_with(&format!("got {refused}")),
+            "{refused}: {text}"
+        );
+    }
+    // The bare line and the indexed line both reach the host, which refuses on
+    // the empty session.
+    for (line, code) in [
+        ("MATEFLIP", "mateflip.no_mate"),
+        ("MATEFLIP 1", "mateflip.unknown_mate"),
+    ] {
+        let text = match session.command(line) {
+            Err(text) => text,
+            Ok(()) => panic!("no document should refuse {line}"),
+        };
+        assert!(
+            text.contains("document not open") || text.contains(code),
+            "{line}: {text}"
+        );
+        assert!(!text.contains("unsupported CAD command"), "{line}: {text}");
+    }
+    // With a real (blank) document the indexed line reaches the mate table:
+    // no mate exists yet, so the stable unknown-mate refusal names the target.
+    session.command("NEW").expect("NEW is admitted");
+    let text = session
+        .command("MATEFLIP 2")
+        .expect_err("the blank document has no mate 2");
     assert!(
-        text.contains("unknown") || text.contains("unsupported") || text.contains("mateflip."),
+        text.contains("mateflip.unknown_mate: MATEFLIP has no mate 2 (the session has 0 mate(s))"),
         "{text}"
     );
-    // The bare line reaches the host (which refuses on the empty session), so
-    // the selector itself is admitted.
-    let text = match session.command("MATEFLIP") {
-        Err(text) => text,
-        Ok(()) => panic!("no document should refuse MATEFLIP"),
-    };
-    assert!(
-        text.contains("document not open")
-            || text.contains("mateflip.no_mate")
-            || text.contains("mateflip."),
-        "{text}"
-    );
+    let text = session
+        .command("MATEFLIP")
+        .expect_err("the blank document has no mate");
+    assert!(text.contains("mateflip.no_mate"), "{text}");
 }
