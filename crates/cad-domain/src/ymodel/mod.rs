@@ -439,7 +439,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// lower minor. A pre-89 reader refuses the unknown `kind` token (and the read
 /// gate refuses a lower-minor archive that carries one) instead of silently
 /// dropping the point-on-curve relation.
-pub const FORMAT_MINOR: u32 = 89;
+///
+/// `90` stores the tangent side in the existing `value` field of a `tangent`
+/// constraint row (`+1.0` or `-1.0`; `None` stays a legacy row whose side the
+/// solver derives from the current geometry). The tier is raised only when a
+/// `tangent` row carries a side; a legacy `tangent` row without one keeps
+/// minor 86. A pre-90 reader refuses a `value` on a non-dimensional row (and
+/// the read gate refuses a lower-minor archive that carries one) instead of
+/// silently allowing the rejected value or dropping the side.
+pub const FORMAT_MINOR: u32 = 90;
 
 /// Stable failure markers.
 ///

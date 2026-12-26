@@ -59,6 +59,7 @@
 //! | 2D constraint `midpoint`/`symmetric` kinds (`tables/constraints.json`) | `87` | the point-line midpoint and mirrored-points relations |
 //! | 2D constraint `fix` kind (`tables/constraints.json`) | `88` | the locked LINE/POINT/CIRCLE/ARC target geometry |
 //! | 2D constraint `pierce` kind (`tables/constraints.json`) | `89` | the point-on-LINE/CIRCLE/ARC relation |
+//! | 2D constraint `tangent` stored side (`value` ±1 in `tables/constraints.json`) | `90` | the kept tangency side |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -119,9 +120,10 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
+        assert_eq!(FORMAT_MINOR_TANGENT_SIDE, cad_domain::ymodel::FORMAT_MINOR);
         assert_eq!(
             FORMAT_MINOR_PIERCE_CONSTRAINT,
-            cad_domain::ymodel::FORMAT_MINOR
+            FORMAT_MINOR_TANGENT_SIDE - 1
         );
         assert_eq!(
             FORMAT_MINOR_FIX_CONSTRAINT,
@@ -366,9 +368,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN, FORMAT_MINOR_SOURCE_SURFACES,
     FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
     FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE,
-    FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN,
-    FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
-    FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS,
-    FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS,
-    FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR,
+    FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
+    FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
+    FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
+    FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_XREF_PATH_TYPE,
 };

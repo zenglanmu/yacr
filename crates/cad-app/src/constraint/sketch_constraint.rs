@@ -41,8 +41,9 @@ pub enum SketchConstraint {
     /// LINEs, or two POINT entities. The value is the driving length.
     Distance,
     /// One LINE is tangent to one CIRCLE/ARC. The relation row names the line
-    /// and the circle/arc; the solver derives the tangent side from the
-    /// current geometry.
+    /// and the circle/arc; `value` stores the side (`+1`/`-1`) created from
+    /// the then-current geometry, or is `None` for a legacy row whose side the
+    /// solver derives from the current geometry.
     Tangent,
     /// One POINT entity lies at the midpoint of one LINE. The relation row is
     /// normalized `[point, line]` regardless of selection order.
@@ -108,7 +109,9 @@ impl SketchConstraint {
 pub struct ConstraintRelation {
     pub kind: SketchConstraint,
     pub entities: Vec<EntityId>,
-    /// The driving value for `Length`.
+    /// The driving value for `Length`/dimensions, or the stored side (`+1` or
+    /// `-1`) for `Tangent`; `None` for every other kind and for a legacy
+    /// `Tangent` row.
     pub value: Option<f64>,
     /// The locked target geometry for `Fix`; empty for every other kind:
     /// `[x1, y1, x2, y2]` for a LINE, `[x, y]` for a POINT and `[cx, cy, r]`

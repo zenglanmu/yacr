@@ -241,6 +241,11 @@ pub(crate) const FORMAT_MINOR_FIX_CONSTRAINT: u32 = 88;
 /// kind (one POINT on one LINE/CIRCLE/ARC). Written only when a row carries the
 /// kind, so every other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_PIERCE_CONSTRAINT: u32 = 89;
+/// A 2D constraint row in `tables/constraints.json` is a minor-90 `tangent`
+/// row that stores its side in `value` (`+1.0` or `-1.0`). Written only when a
+/// `tangent` row carries a side, so a legacy tangent row without one keeps
+/// minor 86 and every other constraint table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_TANGENT_SIDE: u32 = 90;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -289,6 +294,7 @@ const _: () =
 const _: () =
     assert!(FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT + 1 == FORMAT_MINOR_FIX_CONSTRAINT);
 const _: () = assert!(FORMAT_MINOR_FIX_CONSTRAINT + 1 == FORMAT_MINOR_PIERCE_CONSTRAINT);
+const _: () = assert!(FORMAT_MINOR_PIERCE_CONSTRAINT + 1 == FORMAT_MINOR_TANGENT_SIDE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -334,6 +340,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A `tangent` row with a stored side in `value` is the newest tier (90):
+    // a minor-89 reader refuses a `value` on a non-dimensional row in
+    // `tables/constraints.json` instead of silently ignoring or dropping the
+    // side. A legacy tangent row without a side keeps minor 86.
+    if snapshot.has_tangent_side() {
+        return FORMAT_MINOR_TANGENT_SIDE;
+    }
     // A constraint row with the `pierce` kind (one POINT on one LINE, CIRCLE or
     // ARC) is the newest tier (89): a minor-88 reader refuses the unknown
     // `kind` token in `tables/constraints.json` instead of silently dropping

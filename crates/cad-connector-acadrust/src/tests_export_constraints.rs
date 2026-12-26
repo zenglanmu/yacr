@@ -418,3 +418,50 @@ fn a_constraint_naming_a_missing_entity_is_named_and_skipped() {
         cad_domain::Completeness::Complete
     ));
 }
+
+#[test]
+fn a_tangent_side_is_not_a_dxf_field_and_imports_without_a_side() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Tangent,
+        entities: vec![1, 4],
+        value: Some(1.0),
+        fixed: Vec::new(),
+    }];
+    let (bytes, report) =
+        export_with_constraints(&request, &supplied).expect("tangent constraint export");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.exported"),
+        "{:?}",
+        report.notes
+    );
+    assert!(
+        !report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    let imported = import(bytes);
+    let rows = canonical(imported.constraint_rows);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(rows[0].starts_with("tangent:"), "{rows:?}");
+    assert!(
+        rows[0].contains(":None:"),
+        "the tangent side is not a DXF field: {rows:?}"
+    );
+}

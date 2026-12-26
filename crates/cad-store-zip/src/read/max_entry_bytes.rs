@@ -11,7 +11,8 @@ use crate::minor::{
     FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
     FORMAT_MINOR_PIERCE_CONSTRAINT, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS,
     FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
-    FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE,
+    FORMAT_MINOR_XREF_PATH_TYPE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -310,6 +311,23 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                  tables/feature-history.json carries `symmetric: true` that only minor \
                  {FORMAT_MINOR_EXTRUDE_SYMMETRIC} models; refusing rather than silently \
                  replaying the mid-plane feature as one-sided",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive whose `tangent` constraint row stores a side in
+    // `value` came from a writer that did not model it: keeping it would accept
+    // a document no reader of that minor could have produced (the pre-90 domain
+    // validation refuses a `value` on a non-dimensional row), and dropping the
+    // value would silently reset the side. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_TANGENT_SIDE && snapshot.has_tangent_side() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a `tangent` constraint row in \
+                 tables/constraints.json stores its side in `value` that only minor \
+                 {FORMAT_MINOR_TANGENT_SIDE} models; refusing rather than silently \
+                 keeping or dropping the tangency side",
                 manifest.format.minor
             ),
         ));

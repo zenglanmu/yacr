@@ -24,6 +24,8 @@ mod constraint_roundtrip_more;
 mod constraint_roundtrip_pierce;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
 mod constraint_roundtrip_tangent;
+#[path = "constraint_roundtrip/constraint_roundtrip_tangent_side.rs"]
+mod constraint_roundtrip_tangent_side;
 pub(crate) use constraint_roundtrip_axis_and_coordinate_dimensions_survive_snap::{
     axis_and_coordinate_dimensions_survive_snapshot_install,
     end_point_coordinates_survive_snapshot_install, point_coordinates_survive_snapshot_install,
@@ -76,4 +78,12 @@ pub(crate) use constraint_roundtrip_tangent::{
     tangent_keeps_the_minus_side_for_a_below_line_circle,
     tangent_line_and_circle_solves_line_first_and_persists,
     tangent_refuses_selections_that_are_not_one_line_and_one_arc,
+};
+pub(crate) use constraint_roundtrip_tangent_side::{
+    conflicting_stored_side_on_pinned_geometry_refuses_the_load,
+    repeating_tangent_refreshes_the_stored_side_from_current_geometry,
+    stored_side_is_used_when_the_loaded_graph_is_solved_again,
+    tangent_legacy_row_without_a_side_loads_and_keeps_the_current_side,
+    tangent_side_survives_snapshot_install_and_keeps_the_side,
+    tangent_stores_the_current_side_in_the_relation_and_the_row,
 };

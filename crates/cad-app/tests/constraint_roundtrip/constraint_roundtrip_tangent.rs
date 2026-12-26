@@ -128,7 +128,11 @@ pub(crate) fn tangent_line_and_circle_solves_line_first_and_persists() {
     let relation = &source.session.constraint_relations[0];
     assert_eq!(relation.kind, SketchConstraint::Tangent);
     assert_eq!(relation.entities, vec![line_id, circle_id]);
-    assert_eq!(relation.value, None);
+    assert_eq!(
+        relation.value,
+        Some(1.0),
+        "the circle above the line stores the +side"
+    );
 
     let (center, radius) = radial_of(&source, circle_id);
     let distance = signed_distance(line_of(&source, line_id), center);
@@ -151,7 +155,10 @@ pub(crate) fn tangent_line_and_circle_solves_line_first_and_persists() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["kind"], "tangent");
     assert_eq!(rows[0]["entities"].as_array().map(Vec::len), Some(2));
-    assert!(rows[0].get("value").is_none());
+    assert_eq!(
+        rows[0]["value"], 1.0,
+        "the tangent row persists the stored side"
+    );
 
     let mut reopened = controller();
     reopened
@@ -211,6 +218,11 @@ pub(crate) fn tangent_keeps_the_minus_side_for_a_below_line_circle() {
         (distance + radius).abs() < 1e-6,
         "signed distance {distance} must equal -radius {radius}"
     );
+    assert_eq!(
+        source.session.constraint_relations[0].value,
+        Some(-1.0),
+        "the circle below the line stores the -side"
+    );
 }
 
 #[test]
@@ -227,6 +239,11 @@ pub(crate) fn tangent_accepts_an_arc_and_preserves_its_span() {
     let relation = &source.session.constraint_relations[0];
     assert_eq!(relation.kind, SketchConstraint::Tangent);
     assert_eq!(relation.entities, vec![line_id, arc_id]);
+    assert_eq!(
+        relation.value,
+        Some(1.0),
+        "the arc center above the line stores the +side"
+    );
 
     let (center, radius) = radial_of(&source, arc_id);
     let distance = signed_distance(line_of(&source, line_id), center);
@@ -356,6 +373,11 @@ pub(crate) fn repeating_the_same_tangent_keeps_one_relation() {
     assert_eq!(
         source.session.constraint_relations[0].entities,
         vec![line_id, circle_id]
+    );
+    assert_eq!(
+        source.session.constraint_relations[0].value,
+        Some(1.0),
+        "repeating the same pair keeps one relation with its side"
     );
 }
 

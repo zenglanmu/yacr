@@ -233,10 +233,11 @@ pub(crate) fn relation_constraints(
                 });
             }
             // TANGENT: one LINE and one CIRCLE/ARC. The persisted row is
-            // line-first, but either order resolves to the same pair. The side
-            // is not stored: it is the sign of the center's signed distance
-            // from the line at the current geometry (`+1` when exactly on it),
-            // so a reload asks for the same side the last solve converged to.
+            // line-first, but either order resolves to the same pair. A row
+            // that stores a side in `value` (`+1` or `-1`) keeps that side; a
+            // legacy row with no value passes `None`, and the solver derives
+            // the side from the current geometry (the sign of the center's
+            // signed distance, `+1` when exactly on the line).
             SketchConstraint::Tangent => {
                 let line_id = relation
                     .entities
@@ -256,15 +257,15 @@ pub(crate) fn relation_constraints(
                 };
                 let line = slots(line_id)?;
                 let radial = radial_slots(radial_id)?;
-                let side = if signed_line_distance(
-                    points[line.start],
-                    points[line.end],
-                    points[radial.center],
-                ) < 0.0
-                {
-                    -1.0
-                } else {
-                    1.0
+                let side = match relation.value {
+                    Some(side) if side.is_finite() && (side == 1.0 || side == -1.0) => Some(side),
+                    Some(side) => {
+                        return Err(invalid(
+                            "constraint.tangent_side",
+                            format!("TANGENT side must be +1 or -1, got {side}"),
+                        ))
+                    }
+                    None => None,
                 };
                 constraints.push(Constraint::Tangent {
                     a: line.start,

@@ -374,7 +374,7 @@ fn tangent_drives_the_center_to_one_radius_from_the_line() {
             b: 1,
             center: 2,
             radius: 0,
-            side: 1.0,
+            side: Some(1.0),
         }],
         SolveOptions::default(),
     )
@@ -402,7 +402,7 @@ fn tangent_keeps_the_minus_side_when_the_center_is_below_the_line() {
             b: 1,
             center: 2,
             radius: 0,
-            side: -1.0,
+            side: Some(-1.0),
         }],
         SolveOptions::default(),
     )
@@ -430,7 +430,7 @@ fn tangent_converges_from_near_and_far_starts() {
                 b: 1,
                 center: 2,
                 radius: 0,
-                side,
+                side: Some(side),
             }],
             SolveOptions::default(),
         )
@@ -458,7 +458,7 @@ fn tangent_needs_a_live_line_radius_and_side() {
             b: 1,
             center: 2,
             radius: 0,
-            side: 1.0,
+            side: Some(1.0),
         }],
         SolveOptions::default(),
     )
@@ -473,7 +473,7 @@ fn tangent_needs_a_live_line_radius_and_side() {
             b: 1,
             center: 2,
             radius: 0,
-            side: 1.0,
+            side: Some(1.0),
         }],
         SolveOptions::default(),
     )
@@ -493,7 +493,7 @@ fn tangent_needs_a_live_line_radius_and_side() {
                 b: 1,
                 center: 2,
                 radius: 0,
-                side,
+                side: Some(side),
             }],
             SolveOptions::default(),
         )

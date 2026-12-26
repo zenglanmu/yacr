@@ -63,6 +63,7 @@ mod mate_alignment_tier;
 mod page_setup_tier;
 mod pierce_constraint_tier;
 mod shard_snapshot;
+mod tangent_side_tier;
 mod xref_tier;
 pub(crate) use has_bom_rollup::uses_p1_tag;
 pub use has_bom_rollup::SnapshotError;

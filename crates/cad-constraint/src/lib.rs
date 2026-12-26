@@ -28,6 +28,8 @@
 
 mod solve;
 #[cfg(test)]
+mod tangent_side_tests;
+#[cfg(test)]
 mod tests;
 
 pub use solve::{

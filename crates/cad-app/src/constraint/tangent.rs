@@ -5,9 +5,11 @@ impl Application {
     /// `GEOMCONSTRAINT TANGENT` on exactly one LINE and one CIRCLE/ARC.
     ///
     /// The persisted row is normalized line-first (`[line_id, radial_id]`) no
-    /// matter which entity was selected first; it stores no side or value, so
-    /// the solver recomputes the tangent side from the current geometry on
-    /// every solve. Repeating the same pair is idempotent.
+    /// matter which entity was selected first; its `value` stores the side the
+    /// circle/arc center currently lies on relative to the line (`+1` on the
+    /// left of `line.start -> line.end`, `-1` on the right, a zero signed
+    /// distance counts as `+1`). Repeating the same pair refreshes the stored
+    /// side from the current geometry and keeps one relation.
     pub(crate) fn apply_tangent_constraint(
         &mut self,
         session: &mut SessionState,
@@ -48,13 +50,22 @@ impl Application {
         let relation = ConstraintRelation {
             kind: SketchConstraint::Tangent,
             entities: vec![line.id, radial.id],
-            value: None,
+            value: Some(tangent_side(line, radial)?),
             fixed: Vec::new(),
         };
         let mut relations = session.constraint_relations.clone();
-        if !relations.contains(&relation) {
-            relations.push(relation);
-        }
+        // One tangent relation per unordered line/radial pair: re-applying
+        // replaces the stored side with the current geometry's side instead of
+        // adding a second conflicting row.
+        relations.retain(|existing| {
+            !(existing.kind == SketchConstraint::Tangent
+                && existing.entities.len() == 2
+                && relation
+                    .entities
+                    .iter()
+                    .all(|id| existing.entities.contains(id)))
+        });
+        relations.push(relation);
         self.solve_relations(session, command, relations, "TANGENT")
     }
 
@@ -124,4 +135,27 @@ impl Application {
         }
         Ok(entities)
     }
+}
+
+/// The side of the line/circle tangency at the current geometry: `+1` when the
+/// circle/arc center is on the left of `line.start -> line.end` (or exactly on
+/// the line), `-1` when it is on the right. This is the same signed-distance
+/// sign the solver uses for `Constraint::Tangent`.
+fn tangent_side(line: &DbEntity, radial: &DbEntity) -> CadResult<f64> {
+    let SemanticGeometry::Line { start, end } = &line.geometry else {
+        return Err(invalid(
+            "constraint.tangent_entities",
+            "TANGENT needs one LINE and one CIRCLE or ARC",
+        ));
+    };
+    let (SemanticGeometry::Circle { center, .. } | SemanticGeometry::Arc { center, .. }) =
+        &radial.geometry
+    else {
+        return Err(invalid(
+            "constraint.tangent_entities",
+            "TANGENT needs one LINE and one CIRCLE or ARC",
+        ));
+    };
+    let signed = signed_line_distance([start.x, start.y], [end.x, end.y], [center.x, center.y]);
+    Ok(if signed < 0.0 { -1.0 } else { 1.0 })
 }

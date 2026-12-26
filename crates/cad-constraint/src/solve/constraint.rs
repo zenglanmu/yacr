@@ -67,14 +67,17 @@ pub enum Constraint {
     ///
     /// The signed distance of the center from the infinite line `a -> b` is
     /// `cross(b - a, center - a) / |b - a|` (positive on the left of
-    /// `a -> b`). `side` is `+1` or `-1` and picks which of the two symmetric
-    /// tangent placements the residual asks for: `distance - side * radius`.
+    /// `a -> b`). `side` is `Some(+1)` or `Some(-1)` and picks which of the two
+    /// symmetric tangent placements the residual asks for:
+    /// `signed_distance - side * radius`. `None` is the legacy form: the side
+    /// is derived from the current geometry (`signed_distance < 0` → `-1`,
+    /// otherwise `+1`) so the center stays on the side it currently occupies.
     Tangent {
         a: usize,
         b: usize,
         center: usize,
         radius: usize,
-        side: f64,
+        side: Option<f64>,
     },
     /// The POINT `point` is the midpoint of the segment `a -> b`.
     ///
@@ -439,13 +442,28 @@ pub(crate) fn residuals(
                 radius,
                 side,
             } => {
-                if !side.is_finite() || (side != 1.0 && side != -1.0) {
-                    return Err(SolveError::InvalidTangentSide);
-                }
                 let normal = direction(state, a, b)?;
                 let origin = point(state, a)?;
                 let hub = point(state, center)?;
                 let signed = normal[0] * (hub[1] - origin[1]) - normal[1] * (hub[0] - origin[0]);
+                let side = match side {
+                    Some(side) => {
+                        if !side.is_finite() || (side != 1.0 && side != -1.0) {
+                            return Err(SolveError::InvalidTangentSide);
+                        }
+                        side
+                    }
+                    // A legacy row (no stored side) keeps the current side:
+                    // the same sign rule the application layer used before the
+                    // side was persisted, with `0.0` treated as `+1`.
+                    None => {
+                        if signed < 0.0 {
+                            -1.0
+                        } else {
+                            1.0
+                        }
+                    }
+                };
                 rows.push(signed - side * radius_value(radii, radius)?);
             }
             Constraint::Midpoint { point: hub, a, b } => {

@@ -17,8 +17,11 @@
 //! `tangent` (one LINE and one CIRCLE/ARC) is an additive `kind` value in the
 //! same row shape, but an older reader refuses the unknown token instead of
 //! dropping the relation, so a document carrying one is stamped `.ymodel`
-//! minor 86. The row stores no side: the solver recomputes it from the current
-//! geometry on every solve.
+//! minor 86. Its optional `value` is the stored side (`+1.0` or `-1.0`; a
+//! `None` value is a legacy row whose side the solver derives from the current
+//! geometry on every solve). Because a pre-90 reader refuses a `value` on a
+//! non-dimensional row, a document carrying a valued `tangent` row is stamped
+//! `.ymodel` minor 90.
 //!
 //! `midpoint` (one POINT and one LINE, `[point, line]`) and `symmetric` (two
 //! POINTs mirrored about one LINE, `[point1, point2, line]`) are additive
@@ -87,7 +90,8 @@ pub enum ConstraintKind {
     /// LINEs, or two POINT entities. The value is the driving length.
     Distance,
     /// A LINE is tangent to a CIRCLE/ARC. The row names the line and the
-    /// circle/arc; the side is recomputed from the current geometry.
+    /// circle/arc; `value` stores the side (`+1.0` or `-1.0`), or is `None` for
+    /// a legacy row whose side the solver derives from the current geometry.
     Tangent,
     /// A POINT entity lies at the midpoint of one LINE. The row names
     /// `[point, line]`; no value is stored.
@@ -318,6 +322,17 @@ impl ConstraintTable {
                         "constraint.value: COORDINATE row {index} needs a finite value"
                     ))
                 }
+                // TANGENT reuses `value` for the side: `+1.0` or `-1.0` when
+                // stored, absent for a legacy row (the solver derives the
+                // current side). Every other non-dimensional kind still
+                // rejects any value below.
+                (ConstraintKind::Tangent, Some(value))
+                    if value.is_finite() && (value == 1.0 || value == -1.0) => {}
+                (ConstraintKind::Tangent, Some(value)) => {
+                    return Err(format!(
+                        "constraint.value: TANGENT row {index} stores the side as +1 or -1, got {value}"
+                    ))
+                }
                 (_, Some(_)) => {
                     return Err(format!(
                         "constraint.value: row {index} ({}) is not dimensional",
@@ -448,7 +463,7 @@ mod tests {
         assert_eq!(json[0]["entities"], serde_json::json!([31, 32]));
         assert!(
             json[0].get("value").is_none(),
-            "the row stores no side and no value: {json:?}"
+            "a legacy row stores no side: {json:?}"
         );
 
         let decoded = ConstraintTable::from_json(&json).expect("the tangent row decodes");
@@ -457,18 +472,42 @@ mod tests {
     }
 
     #[test]
-    fn tangent_rejects_a_value_and_needs_two_entities() {
-        let valued = ConstraintTable::from_rows(vec![ConstraintRow {
-            kind: ConstraintKind::Tangent,
-            entities: vec![1, 2],
-            value: Some(1.0),
-            fixed: vec![],
-        }]);
-        assert!(
-            matches!(&valued, Err(error) if error.starts_with("constraint.value:")),
-            "{valued:?}"
-        );
+    fn tangent_stores_either_side_and_round_trips_through_json() {
+        for side in [1.0, -1.0] {
+            let table = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind: ConstraintKind::Tangent,
+                entities: vec![31, 32],
+                value: Some(side),
+                fixed: vec![],
+            }])
+            .expect("a tangent row stores +1 or -1 as its side");
+            let json = table.to_json();
+            assert_eq!(json[0]["kind"], "tangent");
+            assert_eq!(json[0]["value"], serde_json::json!(side));
+            let decoded = ConstraintTable::from_json(&json).expect("the side row decodes");
+            assert_eq!(decoded, table);
+            assert_eq!(decoded.rows()[0].value, Some(side));
+        }
+    }
 
+    #[test]
+    fn tangent_rejects_a_side_other_than_plus_or_minus_one() {
+        for value in [0.0, 2.0, -2.0, 0.5, f64::NAN, f64::INFINITY] {
+            let table = ConstraintTable::from_rows(vec![ConstraintRow {
+                kind: ConstraintKind::Tangent,
+                entities: vec![1, 2],
+                value: Some(value),
+                fixed: vec![],
+            }]);
+            assert!(
+                matches!(&table, Err(error) if error.starts_with("constraint.value:")),
+                "{value:?}: {table:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn tangent_needs_two_entities() {
         let short = ConstraintTable::from_rows(vec![ConstraintRow {
             kind: ConstraintKind::Tangent,
             entities: vec![1],
