@@ -456,12 +456,14 @@ fn smart_dim_angle_takes_the_acute_sector_when_the_line_directions_are_obtuse() 
 }
 
 #[test]
-fn smart_dim_angle_refuses_parallel_and_collinear_lines() {
+fn smart_dim_angle_refuses_collinear_lines() {
+    // Offset parallel lines now take the distance path (see
+    // `smart_dim_parallel.rs`); collinear lines still refuse with zero writes.
     let cases: [(DbEntity, DbEntity); 2] = [
-        // Same direction, offset.
+        // Overlapping collinear lines in the same direction.
         (
             model_line(30, (10.0, 10.0), (70.0, 10.0)),
-            model_line(31, (10.0, 20.0), (70.0, 20.0)),
+            model_line(31, (20.0, 10.0), (80.0, 10.0)),
         ),
         // Reversed collinear lines: |dot| = 1 as well.
         (
@@ -481,9 +483,13 @@ fn smart_dim_angle_refuses_parallel_and_collinear_lines() {
             .drawing
             .entity_count();
         let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-            .expect_err("parallel lines have no angle to dimension");
+            .expect_err("collinear lines have zero distance to dimension");
         assert!(
-            format!("{error}").contains("drawsmartdim.parallel"),
+            format!("{error}").contains("drawsmartdim.degenerate"),
+            "case {index}: {error}"
+        );
+        assert!(
+            format!("{error}").contains("collinear"),
             "case {index}: {error}"
         );
         assert_eq!(

@@ -11,8 +11,8 @@
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
     diameter_dimension_entities, ellipse_major_dimension_entities, invalid, line_entity,
-    linear_dimension_entities, plan_ellipse_major_dimension, radius_dimension_entities,
-    EllipseMajorPlanned,
+    linear_dimension_entities, plan_ellipse_major_dimension, plan_parallel_line_dimension,
+    radius_dimension_entities, EllipseMajorPlanned, ParallelLinesPlanned,
 };
 use crate::*;
 use cad_db::{DbEntity, DrawingDatabase};
@@ -417,7 +417,8 @@ impl Application {
 impl Application {
     /// `DRAWSMARTDIM`: one auto-typed linear, diameter or radius dimension on
     /// the selected model geometry, or an acute angle dimension on two
-    /// selected model lines.
+    /// selected model lines (a distance dimension when the two lines are
+    /// parallel).
     ///
     /// The selected row must be a model-space `LINE`, `CIRCLE`, `ARC` or
     /// `ELLIPSE` visible in the active sheet's first supported projected view.
@@ -833,8 +834,8 @@ impl Application {
     /// `DRAWSMARTDIM` on two selected model `LINE`s: validate both rows exactly
     /// like the single-entity path (addressability, existence, model space,
     /// LINE geometry, layer visibility, view bounds, non-degenerate paper
-    /// length), then write one paper-space ARC + acute angle TEXT in one
-    /// transaction / one undo step.
+    /// length), then write one paper-space ARC + acute angle TEXT, or a linear
+    /// distance dimension when the lines are parallel; one transaction/undo step.
     fn draw_smart_angle_dim(
         &mut self,
         _session: &SessionState,
@@ -864,6 +865,7 @@ impl Application {
                 && point.y <= max_y + 1e-9
         };
         let mut lines: Vec<((f64, f64), (f64, f64))> = Vec::with_capacity(2);
+        let mut model_lines: Vec<(Point3, Point3)> = Vec::with_capacity(2);
         for reference in refs {
             if reference.document != command.document {
                 return Err(invalid(
@@ -920,6 +922,12 @@ impl Application {
                 ));
             }
             lines.push(((a.x, a.y), (b.x, b.y)));
+            model_lines.push((*start, *end));
+        }
+        let parallel: Option<ParallelLinesPlanned> =
+            plan_parallel_line_dimension(model_lines[0], model_lines[1], viewport.as_ref())?;
+        if let Some(planned) = parallel {
+            return self.draw_smart_parallel_dim(command, layout, planned);
         }
         let planned = paper_angle(lines[0], lines[1])?;
         let mut candidate = drawing;

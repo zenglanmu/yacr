@@ -501,6 +501,8 @@ mod smart_dim;
 mod smart_dim_angle;
 // `DRAWSMARTDIM`: the full-ellipse major-axis diameter dimension.
 mod smart_dim_ellipse;
+// `DRAWSMARTDIM`: the two-line distance dimension (parallel model LINEs).
+mod smart_dim_parallel;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;

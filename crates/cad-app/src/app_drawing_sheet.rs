@@ -34,6 +34,7 @@ use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 mod draw_title;
 mod ellipse_dimension;
 mod frame;
+mod parallel_dimension;
 mod sheet_w;
 pub(crate) use ellipse_dimension::{
     ellipse_major_dimension_entities, plan_ellipse_major_dimension, EllipseMajorPlanned,
@@ -42,6 +43,7 @@ pub(crate) use frame::{
     detail_band_split, layout_view_region, sheet_size, standard_view_clips, two_band_split,
     view_region,
 };
+pub(crate) use parallel_dimension::{plan_parallel_line_dimension, ParallelLinesPlanned};
 pub(crate) use sheet_w::{
     diameter_dimension_entities, invalid, line_entity, linear_dimension_entities, model_bounds,
     radius_dimension_entities,

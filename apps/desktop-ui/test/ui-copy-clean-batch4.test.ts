@@ -124,6 +124,8 @@ test('drawing copy keeps LINE/CIRCLE/ARC smart dimensions, roll-up limits and un
   assert.match(zh['drawing.item.smart_dimension.hint'], /完整椭圆/);
   assert.match(zh['drawing.item.smart_dimension.hint'], /两条直线夹角（锐角）/);
   assert.match(zh['drawing.item.smart_dimension.hint'], /圆弧与角度数值文本/);
+  assert.match(zh['drawing.item.smart_dimension.hint'], /两平行线（距离）/);
+  assert.match(zh['drawing.item.smart_dimension.hint'], /平行写成两平行线/);
   assert.match(en['drawing.item.smart_dimension.hint'], /model LINE, CIRCLE, ARC or ELLIPSE/);
   assert.match(en['drawing.item.smart_dimension.hint'], /diameter dimension/);
   assert.match(en['drawing.item.smart_dimension.hint'], /leader and Ø value text/);
@@ -133,6 +135,8 @@ test('drawing copy keeps LINE/CIRCLE/ARC smart dimensions, roll-up limits and un
   assert.match(en['drawing.item.smart_dimension.hint'], /full ELLIPSE/);
   assert.match(en['drawing.item.smart_dimension.hint'], /two lines angle/);
   assert.match(en['drawing.item.smart_dimension.hint'], /acute angle/);
+  assert.match(en['drawing.item.smart_dimension.hint'], /two parallel lines/);
+  assert.match(en['drawing.item.smart_dimension.hint'], /distance linear dimension/);
   assert.match(zh['drawing.pending.bom'], /BOM 表模型与视图关联/);
   assert.match(en['drawing.pending.bom'], /BOM table model or view association/);
   assert.match(zh['drawing.pending.model_items'], /模型派生尺寸\/注释/);
