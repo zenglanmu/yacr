@@ -50,6 +50,7 @@ A new command counts only when all of these are true:
 | 14 (2026-12-26) | Revision `DATE`/`APPROVED` columns (`.ymodel` minor 84), `HOLE POINT` sketch-point centre, Customize add-to-built-in-tab, Weldment tray panel | 0 | 4 | `crates/cad-app/tests/drawing_revisions.rs`, `crates/cad-app/src/tests/drawing/hole_point.rs`, `crates/cad-store-zip/tests/revision_details_minor.rs`, `apps/desktop-ui/test/drawing-revisions.test.ts`, `builtin-tab-additions.test.ts`, `mechanical-weldment-panel.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r103-revisioncols.md` |
 | 15 (2026-12-26) | `SKETCHFILLET <radius>` (2D line-corner sketch fillet; new ID), `REVOLVE` about a selected construction line, `WELDSYMBOL ... [LEADER <x> <y>]`, Customize remove added command from custom tab | 1 | 4 | `crates/cad-app/src/tests/drawing/sketch_fillet.rs`, `crates/cad-app/src/tests/drawing/revolve.rs`, `crates/cad-app/src/tests/drawing/weldment/structuralmember_welds_axis_aligned_x_and_y_line.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/weldsymbol_leader_arguments.rs`, `mechanical-sketch-fillet.test.ts`, `drawing-symbols-panel.test.ts`, `custom-tabs.test.ts`, `docs/validation-mechanical-ui-r104-sketchfillet.md` |
 | 16 (2026-12-26) | `SKETCHCHAMFER <distance> [<distance2>]` (2D line-corner sketch chamfer; new ID), `HOLE FACE <diameter> <depth|THROUGH>` planar-face normal hole, `MATE CONCENTRIC` conical faces, custom-tab command reorder | 1 | 4 | `crates/cad-app/src/tests/drawing/sketch_chamfer.rs`, `crates/cad-app/src/tests/drawing/hole_face.rs`, `crates/cad-app/tests/assembly_cone_concentric.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_arguments.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/draw3_arguments`, `mechanical-sketch-chamfer.test.ts`, `mechanical-hole.test.ts`, `custom-tabs.test.ts`, `docs/validation-mechanical-ui-r105-sketchchamfer.md` |
+| 17 (2026-12-26) | `HOLE FACE ... [CBORE …|CSINK …]`, weldment profile catalog in `cad_status.weldProfiles` + panel list/select, `EXPLODEASSEMBLY <dx> <dy> <dz>` direction form, built-in tab addition reorder | 0 | 4 | `crates/cad-app/src/tests/drawing/hole_face_features.rs`, `crates/cad-ui-core/src/session/tests/tests_weld_profiles.rs`, `crates/cad-app/src/tests/drawing/explode_assembly.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/assembly_arguments.rs`, `mechanical-hole.test.ts`, `mechanical-weldment-panel.test.ts`, `builtin-tab-additions.test.ts`, `docs/validation-mechanical-ui-r106-holefacefeat.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -96,7 +97,12 @@ capability count 50 → 54 / 100); no `.ymodel` minor change (stays 84). Tranche
 (2026-12-26, round 105) adds one new command ID (`SKETCHCHAMFER`; new-ID count
 28 → 29 / 100) and four capabilities (2D sketch chamfer, planar-face normal hole,
 conical-face concentric mate, custom-tab command reorder; capability count 54 →
-58 / 100); no `.ymodel` minor change (stays 84). Round 98 also
+58 / 100); no `.ymodel` minor change (stays 84). Tranche 17
+(2026-12-26, round 106) adds no new command ID (new-ID count stays 29 / 100)
+and four capabilities (face-normal hole with counterbore/countersink, weldment
+profile catalog read + panel list, directional explode, built-in-tab addition
+reorder; capability count 58 → 62 / 100); no `.ymodel` minor change (stays 84).
+Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
