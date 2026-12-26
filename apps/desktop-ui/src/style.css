@@ -5507,6 +5507,17 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="mechanical"] .drawing-sheet-format__button:hover:not(:disabled) { border-color: var(--focus); }
 :root[data-domain="mechanical"] .drawing-sheet-format__button:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 :root[data-domain="mechanical"] .drawing-sheet-format__button:disabled { opacity: 0.5; cursor: default; }
+:root[data-domain="mechanical"] .drawing-sheet-format__button.is-active {
+  border-color: var(--focus);
+  background: var(--field);
+  color: var(--text);
+  font-weight: 600;
+}
+:root[data-domain="mechanical"] .drawing-sheet-format__current {
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
 .drawing-fields { display: flex; flex-direction: column; gap: 5px; }
 .drawing-fields__field { display: flex; flex-direction: column; gap: 2px; color: var(--text-muted); font-size: 10.5px; }
 .drawing-fields__row { display: flex; gap: 4px; }

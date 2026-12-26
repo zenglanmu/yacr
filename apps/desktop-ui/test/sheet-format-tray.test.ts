@@ -24,9 +24,17 @@ test('the Drawing tray offers the five A-series format buttons for the active sh
   );
   assert.ok(source.includes('{SHEET_FORMATS.map(option => ('), 'the buttons derive from the format list');
   assert.equal(
-    (source.match(/className="drawing-sheet-format__button"/g) ?? []).length,
+    source.split("className={`drawing-sheet-format__button${currentFormat === option ? ' is-active' : ''}`}").length - 1,
     1,
-    'one button template rendered for each offered format',
+    'one button template rendered for each offered format, highlighted only when it matches',
+  );
+  assert.ok(
+    source.includes('const currentFormat = shell.status?.sheetFormat ?? null;'),
+    'the current format is read from the host status, never guessed locally',
+  );
+  assert.ok(
+    source.includes('aria-pressed={currentFormat === option}'),
+    'the matching format button exposes its pressed state',
   );
   assert.ok(
     source.includes("aria-label={t('drawing.sheet.format_action', { format: option })}"),
@@ -43,6 +51,14 @@ test('the Drawing tray offers the five A-series format buttons for the active sh
   assert.ok(
     source.includes('>{option}</button>') || source.includes('{option}\n          </button>'),
     'the button text is the format token itself',
+  );
+  assert.ok(
+    source.includes('{currentFormat !== null ? ('),
+    'the current format is rendered only when the host reports one',
+  );
+  assert.ok(
+    source.includes("t('drawing.sheet.format_current', { format: currentFormat })"),
+    'the current format sentence uses the host-reported format, never a local guess',
   );
   assert.equal(
     (source.match(/`SHEETFORMAT \$\{option\}`/g) ?? []).length,
@@ -73,6 +89,8 @@ test('the format-row copy exists in both catalogs with the {format} placeholder'
   assert.equal(en['drawing.sheet.format'], 'Sheet format');
   assert.equal(zh['drawing.sheet.format_action'], '将活动图纸改为 {format}');
   assert.equal(en['drawing.sheet.format_action'], 'Change the active sheet to {format}');
+  assert.equal(zh['drawing.sheet.format_current'], '当前：{format}');
+  assert.equal(en['drawing.sheet.format_current'], 'Current: {format}');
 });
 
 test('the format-row CSS is present and scoped to the mechanical profile', async () => {
@@ -88,5 +106,13 @@ test('the format-row CSS is present and scoped to the mechanical profile', async
   assert.ok(
     css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__button:focus-visible'),
     'keyboard focus stays visible',
+  );
+  assert.ok(
+    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__button.is-active {'),
+    'the active format button has its own highlighted style',
+  );
+  assert.ok(
+    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__current {'),
+    'the current-format sentence has its own style',
   );
 });

@@ -11,6 +11,7 @@ mod document_kind_projection;
 mod dyn_input_projection;
 mod grip_session_projection;
 mod grips_projection;
+mod sheet_format_projection;
 pub(crate) use advertised_capabilities::{
     a_recovery_snapshot_offer_reaches_the_user_but_ordinary_status_does_not,
     advertised_capabilities, blank_status_reports_no_document_capabilities,
@@ -49,4 +50,10 @@ pub(crate) use grips_projection::{
     a_locked_layer_selected_object_projects_the_locked_count_only,
     an_over_limit_selection_projects_the_additive_block_and_omits_it_when_clear,
     the_effective_grip_size_is_projected_verbatim_and_follows_a_write,
+};
+pub(crate) use sheet_format_projection::{
+    sheet_format_follows_sheetformat_between_a4_and_a3,
+    sheet_format_is_absent_in_model_space_and_without_a_standard_frame,
+    sheet_format_is_absent_without_a_document,
+    sheet_format_is_the_drawn_standard_frame_of_the_active_sheet,
 };

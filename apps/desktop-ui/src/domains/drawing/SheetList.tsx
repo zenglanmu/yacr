@@ -54,6 +54,10 @@ export function DrawingSheetsBody() {
   // `SHEETFORMAT` rewrites the active paper sheet; with no active sheet (no
   // document, no sheet, or model space active) the format buttons are disabled.
   const activeSheet = layouts.find(layout => layout.id === activeId) ?? null;
+  // The host reports the active sheet's standard paper format from the drawn
+  // frame (`cad_status.sheetFormat`). An older host omits it, so nothing is
+  // highlighted and no current-value sentence is rendered.
+  const currentFormat = shell.status?.sheetFormat ?? null;
   const [error, setError] = useState('');
   const [edit, setEdit] = useState<SheetEdit | null>(null);
   // The format the next `+` creates; it never rewrites existing sheets.
@@ -189,14 +193,20 @@ export function DrawingSheetsBody() {
           <button
             key={`sheet-format:${option}`}
             type="button"
-            className="drawing-sheet-format__button"
+            className={`drawing-sheet-format__button${currentFormat === option ? ' is-active' : ''}`}
             aria-label={t('drawing.sheet.format_action', { format: option })}
+            aria-pressed={currentFormat === option}
             disabled={activeSheet === null}
             onClick={() => void run(`SHEETFORMAT ${option}`)}
           >
             {option}
           </button>
         ))}
+        {currentFormat !== null ? (
+          <span className="drawing-sheet-format__current">
+            {t('drawing.sheet.format_current', { format: currentFormat })}
+          </span>
+        ) : null}
       </div>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {shownHostError !== '' ? (

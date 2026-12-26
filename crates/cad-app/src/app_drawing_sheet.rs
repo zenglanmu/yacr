@@ -45,6 +45,7 @@ pub(crate) use frame::{
     view_region,
 };
 pub(crate) use parallel_dimension::{plan_parallel_line_dimension, ParallelLinesPlanned};
+pub use sheet_format::current_sheet_format;
 pub(crate) use sheet_w::{
     diameter_dimension_entities, invalid, line_entity, linear_dimension_entities, model_bounds,
     radius_dimension_entities,

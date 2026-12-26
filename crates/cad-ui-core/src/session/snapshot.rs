@@ -16,6 +16,7 @@ use cad_domain::SpaceId;
 mod document_kind;
 mod drawing_status;
 mod glyphs;
+mod sheet_format;
 
 impl CadSession {
     /// Build the frontend status snapshot from the current authoritative state.
@@ -88,6 +89,10 @@ impl CadSession {
         // from the authoritative drawing and the active space before `drawing`
         // is moved into the rest of the projection below.
         let document_kind = document_kind::project(drawing.as_deref(), &active_space);
+        // The active paper layout's standard format (A4..A0), recognized from
+        // the drawn layer-0 paper frame; absent without a document, in model
+        // space or when the layout carries no standard frame.
+        let sheet_format = sheet_format::project(drawing.as_deref(), &active_space);
         // The active paper layout's current layout viewport (`CVPORT` marker in
         // the session) and the drawing header's `$MAXACTVP` value. Both are
         // additive optional blocks: no document/layout/viewport means absent,
@@ -384,6 +389,7 @@ impl CadSession {
             layouts,
             active_space,
             document_kind,
+            sheet_format,
             drawing_bom,
             theme,
             view,

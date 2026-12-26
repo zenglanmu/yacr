@@ -198,6 +198,8 @@ pub(crate) fn the_status_carries_the_grip_drag_flag_on_the_wire_in_both_states()
         CadActiveSpace::Model,
         // No mechanical document context is supplied by this hand-built status.
         None,
+        // No active paper sheet format is supplied either.
+        None,
         None,
         "dark".into(),
         None,

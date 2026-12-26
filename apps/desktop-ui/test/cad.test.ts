@@ -67,6 +67,23 @@ test('status validates explicit empty document and rejects unknown or malformed 
       `documentKind ${JSON.stringify(value)}`,
     );
   }
+  // The active sheet's standard paper format is a string or `null` when
+  // present, and absent on an older host. An unknown token stays tolerated
+  // (the panel matches none of its buttons), while a non-string is a contract
+  // violation, never a guessed highlight.
+  const sheetFormat = { ...empty, sheetFormat: 'A3' };
+  assert.equal(parseCadStatus(sheetFormat), sheetFormat);
+  const unknownSheetFormat = { ...empty, sheetFormat: 'A9' };
+  assert.equal(parseCadStatus(unknownSheetFormat), unknownSheetFormat);
+  const sheetFormatNull = { ...empty, sheetFormat: null };
+  assert.equal(parseCadStatus(sheetFormatNull), sheetFormatNull);
+  for (const value of [1, {}, [], true]) {
+    assert.throws(
+      () => parseCadStatus({ ...empty, sheetFormat: value }),
+      /CAD_STATUS_INVALID/,
+      `sheetFormat ${JSON.stringify(value)}`,
+    );
+  }
   // The cursor's world coordinate is required and strictly shaped: `null` or
   // exactly three finite numbers. A malformed point is rejected outright, never
   // rendered as a drawing coordinate the host did not compute.

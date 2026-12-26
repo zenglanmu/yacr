@@ -119,7 +119,10 @@ fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: Shee
 /// on this layout's layer-0 paper space, or `None` when no standard frame is
 /// found. A sheet carrying more than one standard frame reports the first in
 /// `SheetFormat::ALL` order.
-pub(crate) fn current_sheet_format(
+///
+/// Public so the host status snapshot can project the active sheet's format
+/// (`cad_status.sheetFormat`) from the same authoritative frame.
+pub fn current_sheet_format(
     drawing: &DrawingDatabase,
     layout: LayoutId,
 ) -> Option<SheetFormat> {

@@ -414,18 +414,18 @@ pub struct CadStatus {
     /// else → `cad2d`). It is an interface token, not a claim about the import
     /// format; `openedSource` stays the provenance key.
     pub application_domain: Option<String>,
-    /// Mechanical document context derived from the authoritative document:
-    /// `"drawing"` while a paper layout is active, `"assembly"` when the model
-    /// space holds INSERT components, `"part"` otherwise; absent without a document.
+    /// Mechanical document context (`drawing`/`assembly`/`part`); absent without a document.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub document_kind: Option<String>,
+    /// Standard paper format of the active drawing sheet (`A4`..`A0`), recognized
+    /// from the drawn layer-0 frame; absent without one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sheet_format: Option<String>,
     /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or
-    /// absent without a document. Session state only (no document field): it is
-    /// the value `VSCURRENT` stores and the Styles tray highlights.
+    /// absent without a document; session state only, and the Styles tray highlights it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visual_style: Option<String>,
-    /// The persisted canvas anti-aliasing token (`view.msaa.mode`): `"off"`,
-    /// `"2x"` or `"4x"`; absent on an older host or a session-less snapshot.
+    /// Canvas anti-aliasing token (`off`/`2x`/`4x`); absent without one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub msaa_mode: Option<String>,
     /// The document's construction-guide style (`tables/guides.json` style

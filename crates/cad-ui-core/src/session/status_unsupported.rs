@@ -26,6 +26,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         application_domain: None,
         // No document means no mechanical document context either.
         document_kind: None,
+        // No document means no active drawing sheet and no paper format.
+        sheet_format: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

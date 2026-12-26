@@ -41,6 +41,7 @@ pub(crate) fn assemble_status(
     layouts: Vec<CadLayoutTab>,
     active_space: CadActiveSpace,
     document_kind: Option<String>,
+    sheet_format: Option<String>,
     drawing_bom: Option<CadDrawingBom>,
     theme: String,
     view: Option<CadViewOrientation>,
@@ -72,6 +73,10 @@ pub(crate) fn assemble_status(
         // the assembler carries the caller's honest value (None when there is
         // no document or document context to derive from).
         document_kind,
+        // Derived by `CadSession::snapshot` from the active sheet's drawn
+        // standard frame; `None` without a document, in model space or when
+        // the active layout carries no standard frame.
+        sheet_format,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

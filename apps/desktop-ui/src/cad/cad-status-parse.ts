@@ -626,6 +626,15 @@ export function parseCadStatus(value: unknown): CadStatus {
     && typeof status.documentKind !== 'string') {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The active drawing sheet's standard paper format is optional for older
+  // hosts and omitted when no standard frame is active. A present value must
+  // be a string; an unknown token is tolerated (the panel simply matches none
+  // of its offered formats), never a guessed highlight.
+  if (status.sheetFormat !== undefined
+    && status.sheetFormat !== null
+    && typeof status.sheetFormat !== 'string') {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The canvas anti-aliasing token is optional for older hosts, but a present
   // value must be one of the three real schema tokens: a guess would show a
   // wrong anti-aliasing state in Model Info.

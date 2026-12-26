@@ -139,6 +139,8 @@ pub(crate) fn blank_status_reports_no_document_capabilities() {
         CadActiveSpace::Model,
         // No document: no mechanical document context.
         None,
+        // No document: no active sheet format either.
+        None,
         None,
         "dark".into(),
         None,
@@ -320,6 +322,8 @@ pub(crate) fn document_status_reports_counts_and_camera() {
         CadActiveSpace::Model,
         // The context is carried verbatim, never derived by the assembler.
         Some("assembly".into()),
+        // No paper sheet is active in this hand-built status.
+        None,
         None,
         "dark".into(),
         None,

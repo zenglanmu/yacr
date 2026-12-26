@@ -200,6 +200,12 @@ export interface CadStatus {
    * back to the part tab set), never guessed into a context.
    */
   readonly documentKind?: 'part' | 'assembly' | 'drawing' | null;
+  /**
+   * Standard paper format of the active drawing sheet (`A4`..`A0`), derived
+   * from the drawn layer-0 paper frame; absent in model space, without a
+   * standard frame or on an older host. Never a guessed default.
+   */
+  readonly sheetFormat?: string | null;
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */

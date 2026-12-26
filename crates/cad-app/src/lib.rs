@@ -531,6 +531,7 @@ pub use app_drawing::table_payload::{
     TableRowStyleCommand, TableStyleCommand, TableStyleEdge, TableStyleRowScope,
 };
 pub use app_drawing::OverkillSettings;
+pub use app_drawing_sheet::current_sheet_format;
 pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};
 
 mod app_arch;
