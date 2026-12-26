@@ -1,22 +1,17 @@
 //! Exact point-in-loop membership for the `HOLE FACE` hole centre.
 //!
-//! The region topology (ring simplicity, outer/inner classification) and the
-//! sampled fallback stay on the projected polygon; only the question "does the
-//! hole centre belong to the face material?" is answered exactly here for
-//! loops of `Line`/`Circle`/`Arc` edges. [`exact_point_strictly_inside_loop`]
+//! Ring simplicity and inner-loop nesting stay on the projected polygon, and
+//! cross-ring edge intersection is exact in `face_intersect`; outer/inner
+//! classification is answered by [`exact_point_strictly_inside_loop`] against
+//! the candidate ring's true curves (for the other ring's sampled vertices,
+//! with the sampled fallback). Only the question "does the hole centre belong
+//! to the face material?" is answered exactly here for loops of
+//! `Line`/`Circle`/`Arc` edges. [`exact_point_strictly_inside_loop`]
 //! projects every edge into the same 2D face frame the sampler, the exact
-//! area/centroid and the exact boundary distance use:
-//!
-//! * `Line { start, end }` → the two 2D endpoints;
-//! * `Circle { center, normal, radius, .. }` → the 2D centre and the scaled
-//!   radius (`radius × placement.scale`); the mapped normal must be aligned
-//!   with the face normal (otherwise the projection is not a circle and the
-//!   loop has no exact membership);
-//! * `Arc { center, normal, u_dir, radius, start, end }` → the 2D centre,
-//!   radius and the arc's 2D start angle plus its signed sweep in the 2D
-//!   traversal direction, built from [`super::arc_angles`] and
-//!   [`super::face_area::curve_direction_sign`] exactly like `face_area` and
-//!   `face_distance`.
+//! area/centroid, the exact boundary distance and the exact cross-ring
+//! intersection use, through the shared `Edge2d` conversion in
+//! [`super::face_intersect`] (Line segment, full circle, arc with start angle
+//! and 2D traversal direction).
 //!
 //! The point is first measured against the true boundary
 //! (`face_distance::exact_distance_to_loop`): a point at most `1e-9` from the
@@ -59,11 +54,10 @@
 //! An odd crossing count is `Some(true)`; an even count is `Some(false)`.
 //! The cost is `O(edges)` per candidate direction.
 
-use cad_domain::{BrepCurve, BrepLoop};
+use cad_domain::BrepLoop;
 
-use super::face_area::curve_direction_sign;
-use super::face_distance::{exact_distance_to_loop, map_point, map_radius, FaceFrame};
-use super::{arc_angles, frame_from};
+use super::face_distance::{exact_distance_to_loop, FaceFrame};
+use super::face_intersect::{edge_to_2d, Edge2d};
 
 /// A point at most this close to the loop boundary is not strictly inside.
 const BOUNDARY_EPSILON: f64 = 1e-9;
@@ -77,105 +71,6 @@ const RAY_ANGLES: [f64; 5] = [0.0, 0.1234567, 0.371, 0.613, 0.947];
 
 fn finite2(point: [f64; 2]) -> bool {
     point[0].is_finite() && point[1].is_finite()
-}
-
-/// One loop edge in the 2D face frame.
-enum Edge2d {
-    Line {
-        start: [f64; 2],
-        end: [f64; 2],
-    },
-    FullCircle {
-        center: [f64; 2],
-        radius: f64,
-    },
-    Arc {
-        center: [f64; 2],
-        radius: f64,
-        /// 2D angle of the arc start point about `center`.
-        start_angle: f64,
-        /// `+1` for counter-clockwise 2D traversal, `−1` clockwise.
-        direction: f64,
-        /// Positive sweep in `(0, 2π)`.
-        sweep: f64,
-        start: [f64; 2],
-        end: [f64; 2],
-    },
-}
-
-/// Project one loop edge into the 2D face frame, sharing the exact-area and
-/// exact-distance conventions. `None` when the edge has no exact 2D line,
-/// circle or arc description in this face (`Unsupported`, a mapped normal not
-/// aligned with the face normal, a degenerate frame/radius/arc, non-finite
-/// coordinates).
-fn edge_to_2d(curve: &BrepCurve, frame: FaceFrame) -> Option<Edge2d> {
-    match curve {
-        BrepCurve::Line { start, end } => {
-            let start = map_point(*start, frame);
-            let end = map_point(*end, frame);
-            if !finite2(start) || !finite2(end) {
-                return None;
-            }
-            Some(Edge2d::Line { start, end })
-        }
-        BrepCurve::Circle {
-            center,
-            normal,
-            radius,
-            ..
-        } => {
-            let radius_2d = map_radius(*radius, frame)?;
-            // The projected point set is a circle only when the curve plane
-            // matches the face plane; otherwise fall back (same rule as the
-            // exact area integral and the exact distance).
-            curve_direction_sign(*normal, frame.placement, frame.normal)?;
-            let center_2d = map_point(*center, frame);
-            if !finite2(center_2d) {
-                return None;
-            }
-            Some(Edge2d::FullCircle {
-                center: center_2d,
-                radius: radius_2d,
-            })
-        }
-        BrepCurve::Arc {
-            center,
-            normal,
-            u_dir,
-            radius,
-            start,
-            end,
-        } => {
-            let radius_2d = map_radius(*radius, frame)?;
-            let (u_c, v_c, _) = frame_from(*normal, *u_dir)?;
-            // Same sweep rule as chord sampling, the exact area integral and
-            // the exact distance.
-            let Ok((_from, sweep)) = arc_angles(*center, u_c, v_c, *start, *end) else {
-                return None;
-            };
-            let sign = curve_direction_sign(*normal, frame.placement, frame.normal)?;
-            let center_2d = map_point(*center, frame);
-            let start_2d = map_point(*start, frame);
-            let end_2d = map_point(*end, frame);
-            if !finite2(center_2d) || !finite2(start_2d) || !finite2(end_2d) {
-                return None;
-            }
-            let theta0 = (start_2d[1] - center_2d[1]).atan2(start_2d[0] - center_2d[0]);
-            if !theta0.is_finite() {
-                return None;
-            }
-            Some(Edge2d::Arc {
-                center: center_2d,
-                radius: radius_2d,
-                start_angle: theta0,
-                direction: sign,
-                sweep,
-                start: start_2d,
-                end: end_2d,
-            })
-        }
-        BrepCurve::Unsupported { .. } => None,
-    }
 }
 
 /// Rotate `point` by `−angle` about `origin` (the test point): the ray in

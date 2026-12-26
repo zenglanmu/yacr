@@ -511,6 +511,8 @@ mod hole_face_exact;
 mod hole_face_fit;
 // `HOLE FACE` exact point-in-loop hole-centre material membership (Line/Circle/Arc).
 mod hole_face_inside;
+// `HOLE FACE` exact cross-ring Line/Circle/Arc intersection (sampled fallback).
+mod hole_face_cross;
 // `HOLE ... THREAD <nominal>`: cosmetic thread decoration as a construction circle.
 mod hole_thread;
 // `HOLE ... THREAD M3|...|M20`: standard metric coarse thread table and tap-drill check.
