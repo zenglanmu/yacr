@@ -61,12 +61,14 @@ impl Application {
         self.solve_relations(session, command, relations, "MIDPOINT")
     }
 
-    /// `GEOMCONSTRAINT SYMMETRIC` on exactly two POINTs and one LINE (the axis).
+    /// `GEOMCONSTRAINT SYMMETRIC` on either two POINTs and one LINE (the
+    /// axis) or three LINEs (the first two mirrored about the third, the axis).
     ///
-    /// The persisted row is normalized `[point1_id, point2_id, line_id]`: the
-    /// axis is always last, and the two points keep the order in which they
-    /// were selected. It stores no value. Repeating the same pair about the
-    /// same axis (in either point order) is idempotent.
+    /// The persisted row is normalized `[point1_id, point2_id, line_id]` for
+    /// the point form, or `[line1_id, line2_id, axis_id]` for the line form:
+    /// the axis is always last, and the two mirrored entities keep the order
+    /// in which they were selected. It stores no value. Repeating the same
+    /// pair about the same axis (in either mirrored order) is idempotent.
     pub(crate) fn apply_symmetric_constraint(
         &mut self,
         session: &mut SessionState,
@@ -76,20 +78,23 @@ impl Application {
         if refs.is_empty() {
             return Err(invalid(
                 "constraint.selection_required",
-                "SYMMETRIC needs three selected entities (two POINTs and one LINE of symmetry)",
+                "SYMMETRIC needs three selected entities (two POINTs and one LINE of symmetry, \
+                 or two LINEs and one axis LINE)",
             ));
         }
         let selected = self.selection_point_line_entities(
             command.document,
             &refs,
             "constraint.symmetric_entities",
-            "SYMMETRIC needs two POINTs and one LINE of symmetry",
+            "SYMMETRIC needs two POINT entities and one LINE, or two LINE entities and one \
+             axis LINE",
         )?;
         if selected.len() != 3 {
             return Err(invalid(
                 "constraint.symmetric_entities",
                 format!(
-                    "SYMMETRIC needs exactly two POINTs and one LINE of symmetry, got {} entities",
+                    "SYMMETRIC needs exactly two POINTs and one LINE, or two LINEs and one \
+                     axis LINE, got {} entities",
                     selected.len()
                 ),
             ));
@@ -102,15 +107,23 @@ impl Application {
             .iter()
             .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
             .collect();
-        if points.len() != 2 || lines.len() != 1 {
+        let point_form = points.len() == 2 && lines.len() == 1;
+        let line_form = points.is_empty() && lines.len() == 3;
+        if !point_form && !line_form {
             return Err(invalid(
                 "constraint.symmetric_entities",
-                "SYMMETRIC needs two POINTs and one LINE of symmetry",
+                "SYMMETRIC needs two POINT entities and one LINE, or two LINE entities and one \
+                 axis LINE",
             ));
         }
+        let entities = if point_form {
+            vec![points[0].id, points[1].id, lines[0].id]
+        } else {
+            lines.iter().map(|line| line.id).collect()
+        };
         let relation = ConstraintRelation {
             kind: SketchConstraint::Symmetric,
-            entities: vec![points[0].id, points[1].id, lines[0].id],
+            entities,
             value: None,
             fixed: Vec::new(),
         };
@@ -118,9 +131,9 @@ impl Application {
         let duplicate = relations.iter().any(|existing| {
             existing.kind == SketchConstraint::Symmetric
                 && existing.entities.len() == 3
-                && existing.entities[2] == lines[0].id
-                && existing.entities[..2].contains(&points[0].id)
-                && existing.entities[..2].contains(&points[1].id)
+                && existing.entities[2] == relation.entities[2]
+                && existing.entities[..2].contains(&relation.entities[0])
+                && existing.entities[..2].contains(&relation.entities[1])
         });
         if !duplicate {
             relations.push(relation);

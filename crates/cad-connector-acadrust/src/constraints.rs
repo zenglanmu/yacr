@@ -408,9 +408,10 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     }
-                    // MIDPOINT is one POINT and one LINE; SYMMETRIC is two
-                    // POINTs and one LINE (the symmetry axis). A different
-                    // shape is not guessed into either relation.
+                    // MIDPOINT is one POINT and one LINE; SYMMETRIC is either
+                    // two POINTs and one LINE (the symmetry axis) or three
+                    // LINEs (the first two mirrored about the third). A
+                    // different shape is not guessed into either relation.
                     let count = |geometry: Geometry| {
                         ids.iter().filter(|(shape, _)| *shape == geometry).count()
                     };
@@ -420,16 +421,20 @@ pub(crate) fn read_constraints(
                         unresolved += 1;
                         continue;
                     }
-                    if kind == ConstraintKind::Symmetric
-                        && !(count(Geometry::Point) == 2 && count(Geometry::Line) == 1)
-                    {
-                        unresolved += 1;
-                        continue;
+                    if kind == ConstraintKind::Symmetric {
+                        let two_points_one_line = ids.len() == 3
+                            && count(Geometry::Point) == 2
+                            && count(Geometry::Line) == 1;
+                        let three_lines = ids.len() == 3 && count(Geometry::Line) == 3;
+                        if !two_points_one_line && !three_lines {
+                            unresolved += 1;
+                            continue;
+                        }
                     }
                     // Normalize the row order to the shared convention
                     // (`midpoint` = [point, line]; `symmetric` =
-                    // [point1, point2, line]), keeping the source order of the
-                    // two symmetric points.
+                    // [point1, point2, line] or [line1, line2, axis]), keeping
+                    // the source order of the two symmetric entities.
                     let mut points: Vec<u128> = ids
                         .iter()
                         .filter(|(shape, _)| *shape == Geometry::Point)
@@ -443,7 +448,11 @@ pub(crate) fn read_constraints(
                     let row_entities: Vec<u128> = match kind {
                         ConstraintKind::Midpoint => vec![points.remove(0), lines.remove(0)],
                         ConstraintKind::Symmetric => {
-                            vec![points.remove(0), points.remove(0), lines.remove(0)]
+                            if lines.len() == 3 {
+                                vec![lines.remove(0), lines.remove(0), lines.remove(0)]
+                            } else {
+                                vec![points.remove(0), points.remove(0), lines.remove(0)]
+                            }
                         }
                         _ => ids.iter().map(|(_, id)| id.0).collect(),
                     };

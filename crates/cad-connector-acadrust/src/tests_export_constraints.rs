@@ -452,6 +452,90 @@ fn pierce_on_an_ellipse_round_trips_as_a_point_curve_constraint() {
 }
 
 #[test]
+fn symmetric_lines_round_trip_through_dxf_and_dwg() {
+    let database = database();
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Symmetric,
+        entities: vec![1, 2, 3],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let expected = canonical(supplied.clone());
+    for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+        let request = ExportRequest {
+            database: &database,
+            document_id: DocumentId(1),
+            space: ExportSpace::Model,
+            format,
+            limits: ExportLimits::default(),
+            units: None,
+            acis_version: AcisVersion::V7_0,
+            dxf_target: DxfTarget::R2018,
+        };
+        let (bytes, report) =
+            export_with_constraints(&request, &supplied).expect("symmetric lines export");
+        assert!(
+            report
+                .notes
+                .iter()
+                .any(|note| note.code == "export.constraint.exported"),
+            "{:?}",
+            report.notes
+        );
+        assert!(
+            !report
+                .notes
+                .iter()
+                .any(|note| note.code == "export.constraint.geometry_mismatch"),
+            "{:?}",
+            report.notes
+        );
+        let imported = import(bytes);
+        assert_eq!(
+            canonical(imported.constraint_rows),
+            expected,
+            "{format:?}: {:?}",
+            imported.report.diagnostics
+        );
+    }
+}
+
+#[test]
+fn a_symmetric_with_two_lines_and_a_point_is_dropped_by_name() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Symmetric,
+        entities: vec![1, 2, 6],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let (_, report) =
+        export_with_constraints(&request, &supplied).expect("symmetric export is reported");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    assert!(!matches!(
+        report.completeness,
+        cad_domain::Completeness::Complete
+    ));
+}
+
+#[test]
 fn a_pierce_between_two_point_entities_is_dropped_by_name() {
     let database = database();
     let request = ExportRequest {

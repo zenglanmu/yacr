@@ -251,6 +251,12 @@ pub(crate) const FORMAT_MINOR_TANGENT_SIDE: u32 = 90;
 /// ELLIPSE geometry, so a `pierce` row on LINE/CIRCLE/ARC keeps minor 89 and
 /// every other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE: u32 = 91;
+/// A 2D constraint row in `tables/constraints.json` is a minor-92 `symmetric`
+/// row whose three entities are LINEs (two mirrored LINEs and one axis LINE).
+/// Written only when a `symmetric` row names three LINE elements, so the
+/// two-POINTs-and-one-LINE form keeps minor 87 and every other constraint
+/// table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_SYMMETRIC_LINES: u32 = 92;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -301,6 +307,7 @@ const _: () =
 const _: () = assert!(FORMAT_MINOR_FIX_CONSTRAINT + 1 == FORMAT_MINOR_PIERCE_CONSTRAINT);
 const _: () = assert!(FORMAT_MINOR_PIERCE_CONSTRAINT + 1 == FORMAT_MINOR_TANGENT_SIDE);
 const _: () = assert!(FORMAT_MINOR_TANGENT_SIDE + 1 == FORMAT_MINOR_PIERCE_ELLIPSE);
+const _: () = assert!(FORMAT_MINOR_PIERCE_ELLIPSE + 1 == FORMAT_MINOR_SYMMETRIC_LINES);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -346,7 +353,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // A `pierce` row whose curve is an ELLIPSE is the newest tier (91): a
+    // A `symmetric` row whose three entities are LINEs is the newest tier
+    // (92): a minor-91 reader maps symmetric only as two POINTs and one LINE
+    // and would refuse or mis-solve the three-LINE form instead of silently
+    // dropping the relation. The two-POINTs-and-one-LINE form keeps minor 87.
+    if snapshot.has_symmetric_lines_constraint() {
+        return FORMAT_MINOR_SYMMETRIC_LINES;
+    }
+    // A `pierce` row whose curve is an ELLIPSE is the newest tier below (91): a
     // minor-90 reader models pierce only for LINE/CIRCLE/ARC and refuses the
     // ellipse target when it rebuilds the solve model instead of silently
     // dropping the point-on-ellipse relation. A `pierce` row on LINE, CIRCLE

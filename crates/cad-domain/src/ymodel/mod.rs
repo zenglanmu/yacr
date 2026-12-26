@@ -455,7 +455,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// reader models pierce only for LINE/CIRCLE/ARC, so the read gate refuses a
 /// lower-minor archive carrying one instead of silently failing or dropping
 /// the relation.
-pub const FORMAT_MINOR: u32 = 91;
+///
+/// `92` extends the additive `symmetric` constraint kind to three LINEs (two
+/// LINEs mirrored about an axis LINE, `[line1, line2, axis]`). The tier is
+/// raised only when a `symmetric` row names three LINE elements; the
+/// two-POINTs-and-one-LINE form keeps minor 87. A pre-92 reader maps symmetric
+/// only as two POINTs and one LINE and refuses the three-LINE form when it
+/// rebuilds the solve model, so the read gate refuses a lower-minor archive
+/// carrying one instead of silently failing or dropping the relation.
+pub const FORMAT_MINOR: u32 = 92;
 
 /// Stable failure markers.
 ///

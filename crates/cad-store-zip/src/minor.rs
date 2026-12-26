@@ -61,6 +61,7 @@
 //! | 2D constraint `pierce` kind (`tables/constraints.json`) | `89` | the point-on-LINE/CIRCLE/ARC relation |
 //! | 2D constraint `tangent` stored side (`value` ±1 in `tables/constraints.json`) | `90` | the kept tangency side |
 //! | 2D constraint `pierce` on an ELLIPSE (`tables/constraints.json`) | `91` | the point-on-ellipse relation |
+//! | 2D constraint `symmetric` over two LINEs and an axis LINE (`tables/constraints.json`) | `92` | the mirrored-line relation |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -122,8 +123,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_PIERCE_ELLIPSE,
+            FORMAT_MINOR_SYMMETRIC_LINES,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_PIERCE_ELLIPSE,
+            FORMAT_MINOR_SYMMETRIC_LINES - 1
         );
         assert_eq!(FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_PIERCE_ELLIPSE - 1);
         assert_eq!(
@@ -371,7 +376,7 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_REVISION_DETAILS, FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY,
     FORMAT_MINOR_SCENE_HIDDEN, FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED,
     FORMAT_MINOR_SCENE_TAGS, FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN,
-    FORMAT_MINOR_SOURCE_SURFACES, FORMAT_MINOR_SOURCE_VIEW_CAMERAS,
+    FORMAT_MINOR_SOURCE_SURFACES, FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_SYMMETRIC_LINES,
     FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
     FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE,
     FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN,

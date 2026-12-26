@@ -311,10 +311,38 @@ pub(crate) fn relation_constraints(
                     b: line.end,
                 });
             }
-            // SYMMETRIC: two POINTs mirrored about one LINE. The persisted row
-            // is normalized `[point1, point2, line]`; the two points are
-            // interchangeable, and the single LINE is the symmetry axis.
+            // SYMMETRIC: either two POINTs mirrored about one LINE, or two
+            // LINEs mirrored about one axis LINE. The persisted row is
+            // normalized `[point1, point2, line]` for the point form or
+            // `[line1, line2, axis]` for the line form; the two mirrored
+            // entities are interchangeable, and the axis is always last. A
+            // three-LINE row has no point slots, so it becomes two
+            // reflection primitives: start-to-start and end-to-end.
             SketchConstraint::Symmetric => {
+                let line_count = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .filter(|id| lines.iter().any(|line| line.entity.id == *id))
+                    .count();
+                if relation.entities.len() == 3 && line_count == 3 {
+                    let first = slots(relation.entities[0])?;
+                    let second = slots(relation.entities[1])?;
+                    let axis = slots(relation.entities[2])?;
+                    constraints.push(Constraint::SymmetricAboutLine {
+                        p1: first.start,
+                        p2: second.start,
+                        a: axis.start,
+                        b: axis.end,
+                    });
+                    constraints.push(Constraint::SymmetricAboutLine {
+                        p1: first.end,
+                        p2: second.end,
+                        a: axis.start,
+                        b: axis.end,
+                    });
+                    continue;
+                }
                 let mut point_ids = relation
                     .entities
                     .iter()
@@ -332,7 +360,8 @@ pub(crate) fn relation_constraints(
                 else {
                     return Err(invalid(
                         "constraint.symmetric_entities",
-                        "SYMMETRIC needs two POINTs and one LINE of symmetry",
+                        "SYMMETRIC needs two POINT entities and one LINE, or two LINE entities \
+                         and one axis LINE",
                     ));
                 };
                 let first = point_slots(first_id)?;

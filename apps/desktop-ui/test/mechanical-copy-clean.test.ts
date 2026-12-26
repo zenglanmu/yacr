@@ -122,3 +122,24 @@ test('parameter manager copy limits itself to the user parameter table', async (
   assert.match(en['parameters.solver_not_modeled'], /only the user-parameter table is managed here/i);
   assert.doesNotMatch(en['parameters.solver_not_modeled'], /not modeled|not modelled|this build/i);
 });
+
+test('symmetric copy also names two lines mirrored about an axis line', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(
+    zh['draw.kind.geomconstraint.hint'],
+    /两条 LINE 关于第三条 LINE（对称轴）/,
+  );
+  assert.match(
+    en['draw.kind.geomconstraint.hint'],
+    /two selected LINEs mirrored about a third selected LINE/,
+  );
+  assert.match(
+    zh['ribbon.parametric.geometric.hint'],
+    /两条 LINE 和一条对称轴 LINE/,
+  );
+  assert.match(
+    en['ribbon.parametric.geometric.hint'],
+    /two selected LINEs and one axis LINE/,
+  );
+});

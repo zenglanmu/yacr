@@ -24,11 +24,13 @@
 //! `.ymodel` minor 90.
 //!
 //! `midpoint` (one POINT and one LINE, `[point, line]`) and `symmetric` (two
-//! POINTs mirrored about one LINE, `[point1, point2, line]`) are additive
-//! `kind` values in the same row shape; because an older reader refuses the
-//! unknown token, a document carrying either is stamped `.ymodel` minor 87.
-//! Neither row stores a value: the solver derives every anchor from the
-//! current geometry.
+//! POINTs mirrored about one LINE, `[point1, point2, line]`, or two LINEs
+//! mirrored about an axis LINE, `[line1, line2, axis]`) are additive `kind`
+//! values in the same row shape; because an older reader refuses the unknown
+//! token, a document carrying either is stamped `.ymodel` minor 87. A
+//! `symmetric` row over three LINEs takes `.ymodel` minor 92 (pre-92 readers
+//! only map the two-POINTs-and-one-LINE form). Neither row stores a value: the
+//! solver derives every anchor from the current geometry.
 //!
 //! `fix` (one LINE, POINT, CIRCLE or ARC) is an additive `kind` value whose
 //! target geometry lives in the additive `fixed` array (`[x1, y1, x2, y2]` for
@@ -100,7 +102,10 @@ pub enum ConstraintKind {
     /// `[point, line]`; no value is stored.
     Midpoint,
     /// Two POINT entities are mirror images about one LINE (the symmetry
-    /// axis). The row names `[point1, point2, line]`; no value is stored.
+    /// axis), or two LINE entities are mirror images about one axis LINE. The
+    /// row names `[point1, point2, line]` or `[line1, line2, axis]`; no value
+    /// is stored. Generator/validator do not inspect entity geometry, so the
+    /// `.ymodel` tier (87 vs 92) is decided by the snapshot predicate.
     Symmetric,
     /// One LINE/POINT/CIRCLE/ARC is locked at the geometry in its `fixed`
     /// array.

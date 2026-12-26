@@ -30,6 +30,8 @@
 mod pierce_ellipse_tests;
 mod solve;
 #[cfg(test)]
+mod symmetric_lines_tests;
+#[cfg(test)]
 mod tangent_side_tests;
 #[cfg(test)]
 mod tests;
