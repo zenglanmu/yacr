@@ -115,7 +115,8 @@
     "drawing.tables",
     "assembly.pattern",
     "feature.hole",
-    "assembly.insert"
+    "assembly.insert",
+    "assembly.weldment"
   ],
   "pendingTools": [
     "mechanical.pierce",

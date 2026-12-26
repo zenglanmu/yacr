@@ -106,6 +106,7 @@ export type TrayPanelKind =
   | 'assemblyReplace'
   | 'componentPattern'
   | 'assemblyInsert'
+  | 'weldmentPanel'
   | 'configurations'
   | 'sketchSlot'
   | 'hole'

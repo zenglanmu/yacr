@@ -95,6 +95,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The mechanical Hole row: show the tray and open the panel that owns the
   // centre/diameter/depth; it dispatches the typed `HOLE …` line.
   hole: () => focusTrayPanel('feature.hole'),
+  // The mechanical Weldment row: show the tray and open the panel that owns the
+  // structural-member, end-cap, gusset, weld-bead, end-trim and profile-catalog
+  // values; it dispatches their typed lines.
+  weldmentPanel: () => focusTrayPanel('assembly.weldment'),
   // The mechanical MIRROR3D/ROTATE3D rows: show the tray and open the panel that
   // owns the axis/angle choice; it dispatches the typed transform line.
   transform3d: () => focusTrayPanel('modify.transform3d'),

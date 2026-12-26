@@ -57,4 +57,8 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // definitions and sends the typed `INSERTCOMPONENT <name> <x> <y>` line.
   // Appended last so no shipped tray row moves.
   { id: 'assembly.insert', titleKey: 'assembly.panel.insert', kind: 'assemblyInsert' },
+  // The weldment panel: exposes the existing STRUCTURALMEMBER/ENDCAP/GUSSET/
+  // WELDBEAD/ENDTRIM/WELDPROFILE commands. Appended last so no shipped tray
+  // row moves.
+  { id: 'assembly.weldment', titleKey: 'weldment.panel.title', kind: 'weldmentPanel' },
 ]);

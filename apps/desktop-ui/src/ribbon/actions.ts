@@ -221,6 +221,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   hole: 'hole',
   /**
+   * Opens the mechanical Weldment tray panel. Chrome-local like the slot panel:
+   * the panel owns the typed structural-member, end-cap, gusset, weld-bead,
+   * end-trim and profile-catalog values and sends their lines, so the ribbon
+   * must not fire a value-less command.
+   */
+  weldmentPanel: 'weldmentPanel',
+  /**
    * Opens the mechanical 3D Transform tray panel. Chrome-local like the slot
    * panel: the panel owns the axis/angle choice and sends `MIRROR3D`/`ROTATE3D`,
    * so the ribbon rows must not fire a value-less command.

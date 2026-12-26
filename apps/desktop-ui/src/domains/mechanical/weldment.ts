@@ -1,20 +1,51 @@
-// The weldment structural-member write line used by the FeatureManager and its
-// tests. The host owns the geometry: only vertical selected lines are welded and
-// the command refuses anything else by name.
+// Weldment write lines shared by the FeatureManager strips and the Weldment
+// tray panel. The syntax layer (`rollback_argument.rs`, `weldment_*_argument`)
+// checks finite positive numbers; the document host
+// (`crates/cad-app/src/app_weldment`) owns selection and the numeric bounds and
+// refuses anything else by name. Where an existing FeatureManager strip already
+// pinned a narrower host bound (member size, end-cap, gusset, weld leg, profile
+// sizes), the builder keeps that bound; `ENDTRIM` leaves its 1..=60 range to
+// the host so the host's own refusal is shown verbatim.
+
+/** The tray panel's local validation keys (one per builder family). */
+const WELDMENT_PANEL_INVALID_KEYS = {
+  member: 'weldment.panel.invalid.member',
+  endCap: 'weldment.panel.invalid.endcap',
+  gusset: 'weldment.panel.invalid.gusset',
+  weldBead: 'weldment.panel.invalid.weld',
+  endTrim: 'weldment.panel.invalid.trim',
+  profileAdd: 'weldment.panel.invalid.profile',
+  profileName: 'weldment.panel.invalid.profile_name',
+} as const;
+
+export type WeldmentPanelField = keyof typeof WELDMENT_PANEL_INVALID_KEYS;
+
+/** The catalog key naming the unusable input for one panel operation. */
+export function weldmentPanelInvalidKey(field: WeldmentPanelField): string {
+  return WELDMENT_PANEL_INVALID_KEYS[field];
+}
+
+/** `STRUCTURALMEMBER <size>`; the host accepts 1..=200 model units. */
 export function structuralMemberCommand(size: string | number): string | null {
   const parsed = typeof size === 'number' ? size : Number(size);
   if (!Number.isFinite(parsed) || parsed < 1 || parsed > 200) return null;
   return `STRUCTURALMEMBER ${parsed}`;
 }
 
-/** The end-cap write line: closes the selected structural members. */
+/**
+ * `ENDCAP <thickness>`; the host accepts 0.5..=50 model units and closes the
+ * selected structural members.
+ */
 export function endCapCommand(thickness: string | number): string | null {
   const parsed = typeof thickness === 'number' ? thickness : Number(thickness);
   if (!Number.isFinite(parsed) || parsed < 0.5 || parsed > 50) return null;
   return `ENDCAP ${parsed}`;
 }
 
-/** The gusset write line: a triangular plate between two selected members. */
+/**
+ * `GUSSET <height> <thickness>`: a triangular plate between two selected
+ * members; the host accepts height 1..=500 and thickness 0.5..=50.
+ */
 export function gussetCommand(
   height: string | number,
   thickness: string | number,
@@ -26,7 +57,10 @@ export function gussetCommand(
   return `GUSSET ${h} ${t}`;
 }
 
-/** The weld-bead write line: a fillet bead between two selected members. */
+/**
+ * `WELDBEAD <leg> <length>`: a fillet bead between two selected members; the
+ * host accepts leg 1..=50 and bounds the length by the member span.
+ */
 export function weldBeadCommand(
   leg: string | number,
   length: string | number,
@@ -38,6 +72,9 @@ export function weldBeadCommand(
   return `WELDBEAD ${l} ${n}`;
 }
 
+// `WeldProfile::validate` in `app_weldment/weldment_member.rs` owns the name
+// rule: 1..=32 ASCII letters/digits/`_`/`-`/`.`, trimmed and with no whitespace
+// or control characters (`weldment.profile_name`).
 function profileName(name: string): string | null {
   const token = name.trim();
   return /^[A-Za-z0-9_.-]{1,32}$/.test(token) ? token : null;
@@ -65,6 +102,28 @@ export function weldProfileAddTubeCommand(name: string, size: string | number, w
   return `WELDPROFILE ADD ${token} TUBE ${s} ${t}`;
 }
 
+/**
+ * `WELDPROFILE ADD <name> RECT <width> <height>` or
+ * `WELDPROFILE ADD <name> TUBE <size> <wall>`, or `null`.
+ *
+ * `kind` is matched case-insensitively and normalized to `RECT`/`TUBE`; any
+ * other token is refused before IPC. Section sizes follow the host's
+ * `WeldProfile::validate` bounds (1..=500, with a tube wall less than half the
+ * side).
+ */
+export function weldProfileAddCommand(
+  name: string,
+  kind: string,
+  first: string | number,
+  second: string | number,
+): string | null {
+  switch (kind.trim().toUpperCase()) {
+    case 'RECT': return weldProfileAddRectCommand(name, first, second);
+    case 'TUBE': return weldProfileAddTubeCommand(name, first, second);
+    default: return null;
+  }
+}
+
 export function weldProfileRenameCommand(from: string, to: string): string | null {
   const oldName = profileName(from);
   const newName = profileName(to);
@@ -83,10 +142,17 @@ export function structuralMemberProfileCommand(name: string): string | null {
   return token === null ? null : `STRUCTURALMEMBER PROFILE ${token}`;
 }
 
-/** `ENDTRIM <angle>`: fixed-angle cut on the selected square members. */
+/**
+ * `ENDTRIM <angle>`: fixed-angle cut on the selected square members.
+ *
+ * The syntax layer (`rollback_argument.rs::endtrim_argument`) checks only a
+ * finite positive angle; `app_weldment/end_trim.rs` owns the 1..=60 degree
+ * bound and refuses anything else with `weldment.trim_angle`. The builder
+ * therefore leaves the range to the host so its refusal is shown verbatim.
+ */
 export function endTrimCommand(angle: string | number): string | null {
   const parsed = typeof angle === 'number' ? angle : Number(angle);
-  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 60) return null;
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return `ENDTRIM ${parsed}`;
 }
 

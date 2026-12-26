@@ -710,11 +710,15 @@ test('a cut-list row keeps its section token, quantity and length', () => {
   assert.equal(parsed.rows[0].value, 160);
 });
 
-test('weldment end-trim write line is exact and bounded', () => {
+test('weldment end-trim write line follows the typed syntax; the host owns the angle range', () => {
   assert.equal(endTrimCommand(20), 'ENDTRIM 20');
   assert.equal(endTrimCommand('1'), 'ENDTRIM 1');
+  assert.equal(endTrimCommand('0.5'), 'ENDTRIM 0.5');
+  assert.equal(endTrimCommand(61), 'ENDTRIM 61');
   assert.equal(endTrimCommand(0), null);
-  assert.equal(endTrimCommand(61), null);
+  assert.equal(endTrimCommand(-1), null);
+  assert.equal(endTrimCommand(NaN), null);
+  assert.equal(endTrimCommand(Infinity), null);
   assert.equal(endTrimCommand('x'), null);
 });
 

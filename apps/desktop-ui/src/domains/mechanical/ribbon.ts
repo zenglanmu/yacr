@@ -161,6 +161,9 @@ const FEATURE_FILLET = panel('mechanical.feature.fillet', 'mechanical.panel.feat
   { id: 'mechanical.chamferedge', labelKey: 'draw.kind.chamferedge', icon: 'chamfer', command: 'CHAMFEREDGE', hintKey: 'draw.kind.chamferedge.hint', large: true },
   { id: 'mechanical.shell', labelKey: 'draw.kind.shell', icon: 'offset', command: 'SHELLBOX', hintKey: 'draw.kind.shell.hint', large: true },
   { id: 'mechanical.filletedge', labelKey: 'mechanical.item.filletedge', icon: 'fillet', command: 'FILLETEDGE', hintKey: 'draw.kind.filletedge.hint', large: true },
+  // The weldment panel: the row opens the tray panel, which owns the typed
+  // structural-member/end-cap/gusset/weld-bead/end-trim/profile values.
+  { id: 'mechanical.weldment', labelKey: 'weldment.item.tab', icon: 'hatch', action: SHELL_ACTIONS.weldmentPanel },
 ]);
 
 const FEATURE_PATTERN = panel('mechanical.feature.pattern', 'mechanical.panel.feature_pattern', [

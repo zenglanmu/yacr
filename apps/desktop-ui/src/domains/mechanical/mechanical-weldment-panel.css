@@ -1,0 +1,58 @@
+/* The mechanical Weldment tray panel.
+ *
+ * Every rule is scoped to the mechanical application domain, so the shared
+ * `assembly-mates` classes and `concept-panel__hint` copy keep their existing
+ * behaviour in the other domains. The native `fieldset` disabled state carries
+ * the no-document and busy gates for every input and button in a section. */
+
+:root[data-domain="mechanical"] .weldment-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-domain="mechanical"] .weldment-panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 6px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .weldment-panel__section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+:root[data-domain="mechanical"] .weldment-panel__section > legend {
+  padding: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .weldment-panel__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+:root[data-domain="mechanical"] .weldment-panel__section select {
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+:root[data-domain="mechanical"] .weldment-panel__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
