@@ -496,6 +496,8 @@ mod model_items;
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).
 mod smart_dim_angle;
+// `DRAWSMARTDIM`: the full-ellipse major-axis diameter dimension.
+mod smart_dim_ellipse;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;

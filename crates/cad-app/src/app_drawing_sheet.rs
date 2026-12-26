@@ -32,8 +32,12 @@ use cad_domain::{
 use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
 mod draw_title;
+mod ellipse_dimension;
 mod frame;
 mod sheet_w;
+pub(crate) use ellipse_dimension::{
+    ellipse_major_dimension_entities, plan_ellipse_major_dimension, EllipseMajorPlanned,
+};
 pub(crate) use frame::{
     detail_band_split, layout_view_region, sheet_size, standard_view_clips, two_band_split,
     view_region,

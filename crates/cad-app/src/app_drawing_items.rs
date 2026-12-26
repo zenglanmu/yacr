@@ -10,8 +10,9 @@
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
-    diameter_dimension_entities, invalid, line_entity, linear_dimension_entities,
-    radius_dimension_entities,
+    diameter_dimension_entities, ellipse_major_dimension_entities, invalid, line_entity,
+    linear_dimension_entities, plan_ellipse_major_dimension, radius_dimension_entities,
+    EllipseMajorPlanned,
 };
 use crate::*;
 use cad_db::{DbEntity, DrawingDatabase};
@@ -29,8 +30,9 @@ fn rounded(value: f64) -> i64 {
 }
 
 /// Whether a curve plane normal faces the active (XY) sheet view: the unit
-/// normal is parallel to ±Z. Shared by the CIRCLE and ARC smart dimensions.
-fn normal_faces_view(normal: &Point3) -> bool {
+/// normal is parallel to ±Z. Shared by the CIRCLE, ARC and ELLIPSE smart
+/// dimensions.
+pub(crate) fn normal_faces_view(normal: &Point3) -> bool {
     let length = (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
     length.is_finite()
         && length > 1e-12
@@ -417,8 +419,9 @@ impl Application {
     /// the selected model geometry, or an acute angle dimension on two
     /// selected model lines.
     ///
-    /// The selected row must be a model-space `LINE`, `CIRCLE` or `ARC` visible
-    /// in the active sheet's first supported projected view. A `LINE` is
+    /// The selected row must be a model-space `LINE`, `CIRCLE`, `ARC` or
+    /// `ELLIPSE` visible in the active sheet's first supported projected view.
+    /// A `LINE` is
     /// projected by its endpoints and reuses the `DRAWDIM` paper annotation
     /// writer; a `CIRCLE` must lie in the view's XY plane (normal parallel to
     /// ±Z), is projected by its centre and one radius point, and is written as
@@ -428,7 +431,8 @@ impl Application {
     /// as an `R` radius text with one leader line. Two selected model `LINE`s
     /// are projected by their endpoints, intersect on paper, and write one
     /// paper-space ARC (radius 12 mm, centered at the intersection) plus an
-    /// acute `{angle:.2}°` value text.
+    /// acute `{angle:.2}°` value text. A full `ELLIPSE` on that plane is
+    /// written as a major-axis diameter `Ø` text with one leader line.
     pub(crate) fn draw_smart_dim(
         &mut self,
         session: &SessionState,
@@ -502,11 +506,12 @@ impl Application {
             SemanticGeometry::Line { .. }
                 | SemanticGeometry::Circle { .. }
                 | SemanticGeometry::Arc { .. }
+                | SemanticGeometry::Ellipse { .. }
         ) {
             return Err(invalid(
                 "drawsmartdim.not_line",
-                "DRAWSMARTDIM dimensions a LINE, CIRCLE or ARC; other geometry is not \
-                 implemented",
+                "DRAWSMARTDIM dimensions a LINE, CIRCLE, ARC or ELLIPSE, or two model LINEs \
+                 for an angle; other geometry is not implemented",
             ));
         }
         let layer_visible = drawing
@@ -540,6 +545,7 @@ impl Application {
                 mid: (f64, f64),
                 radius: f64,
             },
+            Ellipse(Box<EllipseMajorPlanned>),
         }
         let planned = match &entity.geometry {
             SemanticGeometry::Line { start, end } => {
@@ -696,6 +702,22 @@ impl Application {
                     radius,
                 }
             }
+            SemanticGeometry::Ellipse {
+                center,
+                normal,
+                major_axis,
+                ratio,
+                start,
+                sweep,
+            } => PlannedDim::Ellipse(Box::new(plan_ellipse_major_dimension(
+                center,
+                normal,
+                major_axis,
+                *ratio,
+                *start,
+                *sweep,
+                viewport.as_ref(),
+            )?)),
             _ => unreachable!("the supported geometry was checked above"),
         };
 
@@ -752,6 +774,9 @@ impl Application {
                         layout.0
                     ),
                 )
+            }
+            PlannedDim::Ellipse(planned) => {
+                ellipse_major_dimension_entities(&mut candidate, layout, &planned)
             }
         };
         let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities

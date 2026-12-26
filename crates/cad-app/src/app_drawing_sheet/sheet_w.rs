@@ -81,7 +81,7 @@ pub(crate) fn linear_dimension_entities(
 /// Shared writer for radial paper dimensions: one leader LINE from `rim` to
 /// `anchor`, followed by one `{prefix}{value:.2}` text on the same annotation
 /// band. Both points are paper-space values.
-fn radial_dimension_entities(
+pub(super) fn radial_dimension_entities(
     candidate: &mut DrawingDatabase,
     layout: LayoutId,
     rim: (f64, f64),

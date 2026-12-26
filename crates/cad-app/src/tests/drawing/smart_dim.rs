@@ -787,18 +787,7 @@ fn smart_dim_keeps_the_selection_addressability_refusals() {
 #[test]
 fn smart_dim_refuses_without_a_selection_and_for_other_geometry() {
     let mut entities = rectangle(10);
-    entities.push(ent(
-        20,
-        SemanticGeometry::Ellipse {
-            center: p3(50.0, 30.0, 0.0),
-            normal: p3(0.0, 0.0, 1.0),
-            major_axis: p3(5.0, 0.0, 0.0),
-            ratio: 0.5,
-            start: 0.0,
-            sweep: std::f64::consts::PI,
-        },
-        20,
-    ));
+    entities.push(ent(20, SemanticGeometry::Point(p3(50.0, 30.0, 0.0)), 20));
     let (mut app, mut session) = app_with(entities);
     execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
     session.selection.replace(Vec::new());
@@ -809,7 +798,7 @@ fn smart_dim_refuses_without_a_selection_and_for_other_geometry() {
     );
     select(&mut session, 20);
     let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("an ellipse is not a line, circle or arc");
+        .expect_err("a point is not a line, circle, arc or ellipse");
     assert!(
         format!("{error}").contains("drawsmartdim.not_line"),
         "{error}"
