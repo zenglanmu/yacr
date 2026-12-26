@@ -74,6 +74,7 @@ fn point_hole(x: f64, y: f64) -> HoleInput {
         center_from_point: true,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     }
 }
 
@@ -102,6 +103,7 @@ fn hole_point_records_the_same_cut_as_the_explicit_centre_form_and_undoes_in_one
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("explicit HOLE");
@@ -195,6 +197,7 @@ fn hole_point_combines_with_countersink_and_counterbore() {
             center_from_point: true,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("HOLE POINT CSINK");
@@ -247,6 +250,7 @@ fn hole_point_combines_with_countersink_and_counterbore() {
             center_from_point: true,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("HOLE POINT CBORE");

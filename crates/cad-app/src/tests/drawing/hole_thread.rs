@@ -37,6 +37,7 @@ fn blind(thread_nominal: Option<f64>) -> HoleInput {
         center_from_point: false,
         center_from_face: false,
         thread_nominal,
+        thread_standard: None,
     }
 }
 
@@ -185,6 +186,7 @@ fn hole_thread_through_form_places_the_circle_at_the_top_plane() {
         HoleInput {
             depth: None,
             thread_nominal: Some(0.6),
+            thread_standard: None,
             ..blind(None)
         },
     )
@@ -214,6 +216,7 @@ fn hole_point_thread_takes_the_circle_centre_from_the_selected_point_xy_and_the_
             center_from_point: true,
             center_from_face: false,
             thread_nominal: Some(0.8),
+            thread_standard: None,
         },
     )
     .expect("HOLE POINT THREAD");
@@ -242,6 +245,7 @@ fn hole_face_thread_places_the_circle_at_the_face_centroid() {
         &mut session,
         HoleInput {
             thread_nominal: Some(0.8),
+            thread_standard: None,
             ..face_hole(0.4, Some(0.5))
         },
     )
@@ -267,6 +271,7 @@ fn hole_thread_combines_with_counterbore_and_countersink_and_only_compares_the_m
                 depth: 0.2,
             }),
             thread_nominal: Some(0.6),
+            thread_standard: None,
             ..blind(None)
         },
     )
@@ -287,6 +292,7 @@ fn hole_thread_combines_with_counterbore_and_countersink_and_only_compares_the_m
                 angle: 90.0,
             }),
             thread_nominal: Some(0.6),
+            thread_standard: None,
             ..blind(None)
         },
     )
@@ -306,6 +312,7 @@ fn hole_thread_combines_with_counterbore_and_countersink_and_only_compares_the_m
                 depth: 0.2,
             }),
             thread_nominal: Some(0.6),
+            thread_standard: None,
             ..face_hole(0.4, Some(0.5))
         },
     )
@@ -364,6 +371,7 @@ fn hole_thread_refuses_bad_nominals_before_the_kernel_or_any_write() {
                 depth: 0.2,
             }),
             thread_nominal: Some(0.3),
+            thread_standard: None,
             ..blind(None)
         },
     )

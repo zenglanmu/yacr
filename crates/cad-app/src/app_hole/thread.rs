@@ -12,12 +12,19 @@
 //! format already carries `render_attributes.construction` (minor 81), so no
 //! schema or `FORMAT_MINOR` change is needed.
 //!
-//! Validation runs before selection or any kernel work: a non-finite or
-//! non-positive nominal (or one above [`HOLE_MAX_THREAD_NOMINAL`]) is
-//! `hole.thread`; a nominal not larger than the main hole diameter is
-//! `hole.thread_diameter`. The counterbore/countersink mouth diameter is not the
-//! main hole diameter and does not enter that comparison: only
-//! `thread_nominal > hole diameter` is required.
+//! Validation runs before selection or any kernel work. When `thread_standard`
+//! names a standard metric coarse thread (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`,
+//! `M12`, `M16` or `M20`), the name is resolved against [`METRIC_THREADS`]
+//! (unknown or damaged strings are `hole.thread`) and the main hole `diameter`
+//! must equal that standard's tap-drill diameter within `1e-6`
+//! (`hole.thread_standard`). Only then does the existing nominal validation
+//! run: a non-finite or non-positive nominal (or one above
+//! [`HOLE_MAX_THREAD_NOMINAL`]) is `hole.thread`; a nominal not larger than the
+//! main hole diameter is `hole.thread_diameter`. The counterbore/countersink
+//! mouth diameter is not the main hole diameter and does not enter that
+//! comparison: only `thread_nominal > hole diameter` is required. A numeric
+//! `THREAD <nominal>` has `thread_standard == None` and keeps the old checks
+//! (no tap-drill validation).
 
 use super::*;
 use cad_db::{DbEntity, DbObject, EntityRenderAttributes};
@@ -26,6 +33,96 @@ use cad_domain::Revision;
 /// Largest accepted thread nominal diameter; matches the `HOLE_MAX_DEPTH`
 /// bound the grammar seam uses for lengths.
 pub(super) const HOLE_MAX_THREAD_NOMINAL: f64 = 1_000_000.0;
+
+/// One ISO metric coarse thread: the designation, nominal (major) diameter,
+/// coarse pitch and tap-drill diameter, in millimetres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct MetricThread {
+    /// Canonical uppercase designation (`M6`).
+    pub(super) name: &'static str,
+    /// Nominal (major) diameter: also the cosmetic circle diameter.
+    /// Documented for the table; the grammar already stores the nominal in
+    /// `thread_nominal` and the host only reads `name`/`tap_drill`.
+    #[allow(dead_code)]
+    pub(super) nominal: f64,
+    /// ISO metric coarse pitch (documented; never enters the validation).
+    #[allow(dead_code)]
+    pub(super) pitch: f64,
+    /// Tap-drill hole diameter required for this standard.
+    pub(super) tap_drill: f64,
+}
+
+/// The supported ISO metric coarse thread table (the single Rust source; the
+/// front-end `METRIC_THREADS` in `apps/desktop-ui/src/domains/mechanical/hole.ts`
+/// mirrors it for the panel and the grammar resolves only the nominal).
+pub(super) const METRIC_THREADS: [MetricThread; 9] = [
+    MetricThread {
+        name: "M3",
+        nominal: 3.0,
+        pitch: 0.5,
+        tap_drill: 2.5,
+    },
+    MetricThread {
+        name: "M4",
+        nominal: 4.0,
+        pitch: 0.7,
+        tap_drill: 3.3,
+    },
+    MetricThread {
+        name: "M5",
+        nominal: 5.0,
+        pitch: 0.8,
+        tap_drill: 4.2,
+    },
+    MetricThread {
+        name: "M6",
+        nominal: 6.0,
+        pitch: 1.0,
+        tap_drill: 5.0,
+    },
+    MetricThread {
+        name: "M8",
+        nominal: 8.0,
+        pitch: 1.25,
+        tap_drill: 6.8,
+    },
+    MetricThread {
+        name: "M10",
+        nominal: 10.0,
+        pitch: 1.5,
+        tap_drill: 8.5,
+    },
+    MetricThread {
+        name: "M12",
+        nominal: 12.0,
+        pitch: 1.75,
+        tap_drill: 10.2,
+    },
+    MetricThread {
+        name: "M16",
+        nominal: 16.0,
+        pitch: 2.0,
+        tap_drill: 14.0,
+    },
+    MetricThread {
+        name: "M20",
+        nominal: 20.0,
+        pitch: 2.5,
+        tap_drill: 17.5,
+    },
+];
+
+/// Largest accepted tap-drill diameter difference: `5` vs `5.0` and parsed
+/// decimals such as `6.8` compare within this tolerance.
+const TAP_DRILL_TOLERANCE: f64 = 1e-6;
+
+/// Resolve a standard designation case-insensitively (already normalised to
+/// uppercase by the grammar; the lookup is defensive about direct payloads).
+pub(super) fn metric_thread(name: &str) -> Option<&'static MetricThread> {
+    METRIC_THREADS
+        .iter()
+        .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
+}
 
 /// The cosmetic thread circle appended to the hole transaction.
 #[derive(Debug, Clone, Copy)]
@@ -37,11 +134,32 @@ pub(super) struct CosmeticThread {
     pub(super) nominal: f64,
 }
 
-/// Validate the optional `thread_nominal` before selection or kernel work.
+/// Validate the optional `thread_standard` and `thread_nominal` before
+/// selection or kernel work.
 ///
 /// Returns the nominal when present so the caller can build the circle on the
 /// resolved hole top plane.
-pub(super) fn validate_thread(input: HoleInput) -> CadResult<Option<f64>> {
+pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
+    if let Some(name) = input.thread_standard.as_deref() {
+        let standard = metric_thread(name).ok_or_else(|| {
+            invalid(
+                "hole.thread",
+                format!(
+                    "unknown standard metric thread `{name}`; expected M3, M4, M5, M6, M8, \
+                     M10, M12, M16 or M20"
+                ),
+            )
+        })?;
+        if (input.diameter - standard.tap_drill).abs() > TAP_DRILL_TOLERANCE {
+            return Err(invalid(
+                "hole.thread_standard",
+                format!(
+                    "{} needs the {:.2} tap-drill hole diameter, got {:.2}",
+                    standard.name, standard.tap_drill, input.diameter
+                ),
+            ));
+        }
+    }
     let Some(nominal) = input.thread_nominal else {
         return Ok(None);
     };

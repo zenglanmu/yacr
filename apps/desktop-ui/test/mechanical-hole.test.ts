@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
-import { holeCommand } from '../src/domains/mechanical/hole.ts';
+import { holeCommand, METRIC_THREADS, metricThread } from '../src/domains/mechanical/hole.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -184,6 +184,94 @@ test('the hole builder appends an optional THREAD nominal after the base options
   }
 });
 
+test('the standard metric thread table mirrors the host and fills the tap-drill diameter', () => {
+  assert.deepEqual(
+    METRIC_THREADS.map(thread => [thread.name, thread.nominal, thread.tapDrill]),
+    [
+      ['M3', 3, 2.5],
+      ['M4', 4, 3.3],
+      ['M5', 5, 4.2],
+      ['M6', 6, 5],
+      ['M8', 8, 6.8],
+      ['M10', 10, 8.5],
+      ['M12', 12, 10.2],
+      ['M16', 16, 14],
+      ['M20', 20, 17.5],
+    ],
+    'the panel mirror matches the Rust host table',
+  );
+  assert.equal(metricThread('m6')?.name, 'M6', 'the lookup is case-insensitive');
+  assert.equal(metricThread(' M20 ')?.tapDrill, 17.5);
+  assert.equal(metricThread('M7'), null, 'an unknown standard is not a table entry');
+
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, null, null, false, false, 'M6'),
+    'HOLE 0 0 5 5 THREAD M6',
+    'a standard name is written uppercase',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, null, null, false, false, ' m6 '),
+    'HOLE 0 0 5 5 THREAD M6',
+    'a lowercase standard name is canonicalised',
+  );
+  assert.equal(
+    holeCommand(0, 0, 6.8, 5, false, null, null, false, false, 'M8'),
+    'HOLE 0 0 6.8 5 THREAD M8',
+  );
+  assert.equal(
+    holeCommand(0, 0, 17.5, 5, false, null, null, false, false, 'M20'),
+    'HOLE 0 0 17.5 5 THREAD M20',
+    'the largest standard is accepted with its tap drill',
+  );
+  assert.equal(
+    holeCommand(0, 0, 4.5, 5, false, null, null, false, false, 'M6'),
+    null,
+    'a standard thread requires its tap-drill diameter',
+  );
+  assert.equal(
+    holeCommand(0, 0, 8, 5, false, null, null, false, false, 'M8'),
+    null,
+    'the nominal diameter alone is not the tap drill',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, { diameter: 8, depth: 2 }, null, false, false, 'M6'),
+    'HOLE 0 0 5 5 CBORE 8 2 THREAD M6',
+    'a counterbore does not replace the main hole tap-drill check',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 4, false, null, { diameter: 8, angle: 90 }, false, false, 'M6'),
+    'HOLE 0 0 5 4 CSINK 8 90 THREAD M6',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, '', true, null, null, true, false, 'M6'),
+    'HOLE POINT 5 THROUGH THREAD M6',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 4, false, null, null, false, true, 'M6'),
+    'HOLE FACE 5 4 THREAD M6',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, null, null, false, false, 'M7'),
+    null,
+    'an unknown standard name is refused locally',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, null, null, false, false, 'M6x1'),
+    null,
+    'a pitch suffix is not a bare standard name',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, null, null, false, false, '6'),
+    'HOLE 0 0 5 5 THREAD 6',
+    'the numeric thread path is unchanged (no tap-drill check)',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5, 5, false, null, null, false, false, ' 5 '),
+    null,
+    'a numeric nominal not larger than the main hole is still refused',
+  );
+});
+
 test('the hole builder uses the selected sketch point form without reading x/y', () => {
   assert.equal(
     holeCommand(0, 0, 10, 5, false, null, null, true),
@@ -317,6 +405,12 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'POINT 8 THROUGH CBORE 14 2 THREAD 10',
     'FACE 8 6 THREAD 10',
     'FACE 8 THROUGH CSINK 14 90 THREAD 10',
+    '1 2 5 5 THREAD M6',
+    '0 0 4 through thread m6',
+    '1 2 6.8 5 THREAD m8',
+    '1 2 5 5 CBORE 8 2 THREAD M6',
+    'POINT 5 6 THREAD M8',
+    'FACE 5 THROUGH CSINK 8 90 THREAD M20',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -397,6 +491,12 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE 8 6 THREAD x',
     'FACE 8 6 THREAD 0',
     'FACE 8 6 THREAD 10 CBORE 14 2',
+    '1 2 5 5 THREAD M7',
+    '1 2 5 5 THREAD M6x1',
+    '1 2 5 5 THREAD M0',
+    '1 2 5 5 THREAD M6 7',
+    'POINT 5 6 THREAD M7',
+    'FACE 5 6 THREAD xyz',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -466,7 +566,20 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /const \[countersinkDiameter, setCountersinkDiameter\] = useState\(''\);/, 'no fabricated countersink diameter');
   assert.match(source, /const \[countersinkAngle, setCountersinkAngle\] = useState\(''\);/, 'no fabricated countersink angle');
   assert.match(source, /const \[thread, setThread\] = useState\(''\);/, 'no thread by default');
+  assert.match(source, /const \[standardThread, setStandardThread\] = useState\(''\);/, 'custom thread by default');
   assert.match(source, /t\('hole\.thread_label'\)/, 'the thread nominal label is translated');
+  assert.match(source, /t\('hole\.standard_thread_label'\)/, 'the standard thread label is translated');
+  assert.match(source, /t\('hole\.standard_thread_custom'\)/, 'the custom option is translated');
+  assert.match(source, /<select/, 'the standard thread selector is a select');
+  assert.match(source, /METRIC_THREADS\.map\(entry =>/, 'the options come from the mirrored table');
+  assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
+  assert.match(source, /setStandardThread\(value\);/, 'the selector writes its own state');
+  assert.match(source, /setThread\(standard\.name\);/, 'choosing a standard fills the thread field');
+  assert.match(source, /setDiameter\(String\(standard\.tapDrill\)\);/, 'choosing a standard fills the tap-drill diameter');
+  assert.match(source, /if \(value === ''\) \{\s*setThread\(''\);/, 'clearing the selector clears the thread field');
+  assert.match(source, /metricThread\(thread\) !== null/, 'a standard-name failure picks the standard invalid hint');
+  assert.match(source, /'hole\.thread_standard_invalid'/, 'the standard thread invalid hint is local');
+  assert.match(source, /type="text"/, 'the thread field accepts a standard designation as well as a number');
   assert.match(source, /value=\{thread\}/, 'the thread input is bound to its state');
   assert.match(source, /onChange=\{event => setThread\(event\.currentTarget\.value\)\}/, 'the thread input writes its state');
   assert.match(source, /disabled=\{!counterbore\}/, 'the counterbore inputs are enabled only when ticked');
@@ -489,7 +602,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /'hole\.invalid\.csink'/, 'the countersink unusable input hint is local');
   assert.match(
     source,
-    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: thread\.trim\(\) !== ''\s*\? 'hole\.thread_invalid'\s*: 'hole\.invalid';/,
+    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: thread\.trim\(\) !== ''\s*\? metricThread\(thread\) !== null\s*\? 'hole\.thread_standard_invalid'\s*: 'hole\.thread_invalid'\s*: 'hole\.invalid';/,
   );
   assert.match(source, /t\(invalidKey\)/);
   assert.match(source, /disabled=\{blank \|\| busy\}/, 'the submit is gated on local validity');
@@ -532,6 +645,9 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     'hole.countersink_angle',
     'hole.thread_label',
     'hole.thread_invalid',
+    'hole.standard_thread_label',
+    'hole.standard_thread_custom',
+    'hole.thread_standard_invalid',
     'hole.invalid',
     'hole.invalid.cbore',
     'hole.invalid.csink',
@@ -551,6 +667,8 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
   assert.match(zh['hole.hint'], /THREAD/, 'the Chinese hint mentions THREAD');
   assert.match(en['hole.face_hint'], /THREAD/, 'the English face hint mentions THREAD');
   assert.match(zh['hole.face_hint'], /THREAD/, 'the Chinese face hint mentions THREAD');
+  assert.match(en['hole.hint'], /M20/, 'the English hint lists the standard threads');
+  assert.match(zh['hole.hint'], /M20/, 'the Chinese hint lists the standard threads');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });
 

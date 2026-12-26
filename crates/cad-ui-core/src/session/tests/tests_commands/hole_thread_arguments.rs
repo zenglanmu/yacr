@@ -17,6 +17,7 @@ fn base() -> HoleInput {
         center_from_point: false,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     }
 }
 
@@ -26,6 +27,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         x: 1.0,
         y: 2.0,
         thread_nominal: Some(12.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(parse_hole_argument("1 2 10 5 THREAD 12"), Ok(explicit));
@@ -36,6 +38,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         diameter: 4.0,
         depth: None,
         thread_nominal: Some(6.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -51,6 +54,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
             depth: 2.0,
         }),
         thread_nominal: Some(12.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -66,6 +70,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
             angle: 60.0,
         }),
         thread_nominal: Some(12.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -78,6 +83,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         depth: Some(6.0),
         center_from_point: true,
         thread_nominal: Some(10.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(parse_hole_argument("POINT 8 6 THREAD 10"), Ok(point));
@@ -91,6 +97,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         }),
         center_from_point: true,
         thread_nominal: Some(10.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -107,6 +114,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         }),
         center_from_point: true,
         thread_nominal: Some(10.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -119,6 +127,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         depth: Some(6.0),
         center_from_face: true,
         thread_nominal: Some(10.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(parse_hole_argument("FACE 8 6 THREAD 10"), Ok(face));
@@ -132,6 +141,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         }),
         center_from_face: true,
         thread_nominal: Some(10.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -148,6 +158,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
         }),
         center_from_face: true,
         thread_nominal: Some(10.0),
+        thread_standard: None,
         ..base()
     };
     assert_eq!(
@@ -162,6 +173,7 @@ fn hole_thread_parses_on_the_explicit_point_and_face_forms() {
             x: 1.0,
             y: 2.0,
             thread_nominal: None,
+            thread_standard: None,
             ..base()
         })
     );
@@ -230,6 +242,171 @@ fn hole_thread_refuses_missing_non_numeric_and_out_of_range_nominals_by_name() {
         ("FACE 8 6 CBORE 14 2 THREAD 0", "hole.thread"),
         ("FACE 8 6 CSINK 14 90 THREAD", "hole.invalid_payload"),
         ("FACE 8 6 THREAD 10 CBORE 14 2", "hole.invalid_payload"),
+    ] {
+        let error = parse_hole_argument(argument).expect_err(argument);
+        assert!(error.starts_with(code), "{argument}: {error}");
+    }
+}
+
+#[test]
+fn hole_thread_parses_standard_metric_threads_on_all_three_forms() {
+    let explicit = HoleInput {
+        x: 1.0,
+        y: 2.0,
+        diameter: 5.0,
+        depth: Some(12.0),
+        thread_nominal: Some(6.0),
+        thread_standard: Some("M6".into()),
+        ..base()
+    };
+    assert_eq!(parse_hole_argument("1 2 5 12 THREAD M6"), Ok(explicit));
+
+    let explicit_through_lowercase = HoleInput {
+        x: 0.0,
+        y: 0.0,
+        diameter: 5.0,
+        depth: None,
+        thread_nominal: Some(6.0),
+        thread_standard: Some("M6".into()),
+        ..base()
+    };
+    assert_eq!(
+        parse_hole_argument("0 0 5 through thread m6"),
+        Ok(explicit_through_lowercase),
+        "a lowercase standard name is canonicalised to M6"
+    );
+
+    let point = HoleInput {
+        diameter: 5.0,
+        depth: Some(12.0),
+        center_from_point: true,
+        thread_nominal: Some(6.0),
+        thread_standard: Some("M6".into()),
+        ..base()
+    };
+    assert_eq!(parse_hole_argument("POINT 5 12 THREAD m6"), Ok(point));
+
+    let face = HoleInput {
+        diameter: 5.0,
+        depth: None,
+        center_from_face: true,
+        thread_nominal: Some(6.0),
+        thread_standard: Some("M6".into()),
+        ..base()
+    };
+    assert_eq!(parse_hole_argument("FACE 5 THROUGH THREAD M6"), Ok(face));
+
+    let explicit_cbore = HoleInput {
+        x: 1.0,
+        y: 2.0,
+        diameter: 5.0,
+        depth: Some(12.0),
+        counterbore: Some(HoleCounterbore {
+            diameter: 8.0,
+            depth: 2.0,
+        }),
+        thread_nominal: Some(6.0),
+        thread_standard: Some("M6".into()),
+        ..base()
+    };
+    assert_eq!(
+        parse_hole_argument("1 2 5 12 CBORE 8 2 THREAD M6"),
+        Ok(explicit_cbore)
+    );
+
+    let point_csink = HoleInput {
+        diameter: 6.8,
+        depth: Some(10.0),
+        center_from_point: true,
+        countersink: Some(HoleCountersink {
+            diameter: 10.0,
+            angle: 90.0,
+        }),
+        thread_nominal: Some(8.0),
+        thread_standard: Some("M8".into()),
+        ..base()
+    };
+    assert_eq!(
+        parse_hole_argument("POINT 6.8 10 CSINK 10 90 THREAD M8"),
+        Ok(point_csink)
+    );
+
+    let face_cbore = HoleInput {
+        diameter: 17.5,
+        depth: None,
+        center_from_face: true,
+        counterbore: Some(HoleCounterbore {
+            diameter: 24.0,
+            depth: 3.0,
+        }),
+        thread_nominal: Some(20.0),
+        thread_standard: Some("M20".into()),
+        ..base()
+    };
+    assert_eq!(
+        parse_hole_argument("FACE 17.5 THROUGH CBORE 24 3 THREAD M20"),
+        Ok(face_cbore),
+        "M20 is the largest supported standard"
+    );
+}
+
+#[test]
+fn hole_thread_numeric_value_still_has_no_thread_standard() {
+    let numeric = HoleInput {
+        x: 1.0,
+        y: 2.0,
+        diameter: 5.0,
+        depth: Some(12.0),
+        thread_nominal: Some(6.0),
+        thread_standard: None,
+        ..base()
+    };
+    let parsed = parse_hole_argument("1 2 5 12 THREAD 6").expect("numeric THREAD 6");
+    assert_eq!(parsed, numeric);
+    assert_eq!(parsed.thread_standard, None);
+    assert_eq!(
+        parse_hole_argument("FACE 5 THROUGH THREAD 6")
+            .expect("FACE numeric THREAD 6")
+            .thread_standard,
+        None
+    );
+}
+
+#[test]
+fn hole_thread_refuses_unknown_standard_names_as_hole_thread() {
+    for argument in [
+        "1 2 5 12 THREAD M7",
+        "1 2 5 12 THREAD M0",
+        "1 2 5 12 THREAD M6x1",
+        "1 2 5 12 THREAD xyz",
+        "POINT 5 12 THREAD M7",
+        "FACE 5 THROUGH THREAD m7",
+        "1 2 5 12 CBORE 8 2 THREAD M6x1",
+    ] {
+        let error = parse_hole_argument(argument).expect_err(argument);
+        assert!(error.starts_with("hole.thread"), "{argument}: {error}");
+    }
+    let error = parse_hole_argument("1 2 5 12 THREAD M7").expect_err("M7");
+    assert!(
+        error.contains("M3, M4, M5, M6, M8, M10, M12, M16 or M20"),
+        "{error}"
+    );
+    assert!(error.contains("got M7"), "{error}");
+}
+
+#[test]
+fn hole_thread_standard_keeps_the_position_and_token_count_rules() {
+    for (argument, code) in [
+        ("1 2 5 12 THREAD", "hole.invalid_payload"),
+        ("1 2 5 12 THREAD M6 7", "hole.invalid_payload"),
+        ("1 2 5 12 THREAD M6 CBORE 8 2", "hole.invalid_payload"),
+        ("POINT 5 12 THREAD", "hole.invalid_payload"),
+        ("POINT 5 12 THREAD M6 7", "hole.invalid_payload"),
+        ("FACE 5 THROUGH THREAD", "hole.invalid_payload"),
+        (
+            "1 2 5 12 CBORE 8 2 CSINK 9 90 THREAD M6",
+            "hole.invalid_payload",
+        ),
     ] {
         let error = parse_hole_argument(argument).expect_err(argument);
         assert!(error.starts_with(code), "{argument}: {error}");

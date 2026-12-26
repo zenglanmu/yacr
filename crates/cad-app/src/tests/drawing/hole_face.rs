@@ -201,6 +201,7 @@ pub(crate) fn face_hole(diameter: f64, depth: Option<f64>) -> HoleInput {
         center_from_point: false,
         center_from_face: true,
         thread_nominal: None,
+        thread_standard: None,
     }
 }
 
@@ -267,6 +268,7 @@ fn hole_face_on_the_top_face_matches_the_explicit_centre_cut() {
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("explicit HOLE");

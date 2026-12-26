@@ -3,6 +3,10 @@
 //! grammar, its `HOLE POINT <diameter> <depth|THROUGH> [...]
 //! [THREAD <nominal>]` selected-sketch-point form and its `HOLE FACE <diameter>
 //! <depth|THROUGH> [...] [THREAD <nominal>]` selected-planar-face form.
+//! `THREAD` takes a positive numeric nominal diameter or one standard metric
+//! coarse thread name (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`, `M16`,
+//! `M20`, case-insensitive; the canonical uppercase name is stored in
+//! `thread_standard` and its nominal diameter in `thread_nominal`).
 //!
 //! This module only checks the token shape and the numeric bounds the seam can
 //! carry. The selection, the body's display bounds, whether the centre is
@@ -42,6 +46,31 @@ const POINT_FORM: &str = "HOLE POINT needs <diameter> <depth|THROUGH> \
 const FACE_FORM: &str = "HOLE FACE needs <diameter> <depth|THROUGH> \
                          [CBORE <diameter> <depth> | CSINK <diameter> <angle>] \
                          [THREAD <nominal>]";
+
+/// Standard metric coarse thread names and nominal diameters. The host's
+/// authoritative table (with pitch and tap-drill diameter) is
+/// `crates/cad-app/src/app_hole/thread.rs`; this grammar mirror only resolves
+/// the name to the nominal stored in `thread_nominal`, and the front-end
+/// `METRIC_THREADS` mirrors both tables for the panel.
+const METRIC_THREAD_NAMES: [(&str, f64); 9] = [
+    ("M3", 3.0),
+    ("M4", 4.0),
+    ("M5", 5.0),
+    ("M6", 6.0),
+    ("M8", 8.0),
+    ("M10", 10.0),
+    ("M12", 12.0),
+    ("M16", 16.0),
+    ("M20", 20.0),
+];
+
+/// Resolve one standard metric coarse thread name case-insensitively.
+fn metric_thread_name(token: &str) -> Option<(&'static str, f64)> {
+    METRIC_THREAD_NAMES
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(token))
+        .copied()
+}
 
 /// Parse the optional trailing `CBORE <diameter> <depth>` or
 /// `CSINK <diameter> <angle>` pair. The caller has already matched the
@@ -105,11 +134,20 @@ fn parse_extra(
     Ok((counterbore, countersink))
 }
 
-/// Parse the optional trailing `THREAD <nominal>` value. The caller has already
-/// matched the keyword shape (case-insensitive).
-fn parse_thread(nominal: &str) -> Result<f64, String> {
-    let value = parse_signed_decimal(nominal)
-        .ok_or_else(|| format!("hole.thread: not a number: {nominal}"))?;
+/// Parse the optional trailing `THREAD <nominal|standard>` value. The caller
+/// has already matched the keyword shape (case-insensitive). A standard name
+/// returns its canonical uppercase name and nominal diameter; a numeric token
+/// keeps the old numeric path with `thread_standard = None`.
+fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
+    if let Some((name, value)) = metric_thread_name(nominal) {
+        return Ok((value, Some(name.to_string())));
+    }
+    let value = parse_signed_decimal(nominal).ok_or_else(|| {
+        format!(
+            "hole.thread: HOLE THREAD takes a positive finite nominal diameter or a standard \
+             metric thread M3, M4, M5, M6, M8, M10, M12, M16 or M20; got {nominal}"
+        )
+    })?;
     if !(value.is_finite() && value > 0.0) {
         return Err(format!(
             "hole.thread: the thread nominal diameter must be a finite positive length, got {value}"
@@ -120,7 +158,7 @@ fn parse_thread(nominal: &str) -> Result<f64, String> {
             "hole.thread: the thread nominal diameter must be at most {HOLE_MAX_DEPTH}, got {value}"
         ));
     }
-    Ok(value)
+    Ok((value, None))
 }
 
 /// Validate the diameter, depth and trailing options shared by all forms.
@@ -136,6 +174,7 @@ type HoleValues = (
     Option<HoleCounterbore>,
     Option<HoleCountersink>,
     Option<f64>,
+    Option<String>,
 );
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -192,9 +231,12 @@ fn parse_values(
         Some(value)
     };
     let (counterbore, countersink) = parse_extra(extra)?;
-    let thread_nominal = match thread {
-        Some(nominal) => Some(parse_thread(nominal)?),
-        None => None,
+    let (thread_nominal, thread_standard) = match thread {
+        Some(nominal) => {
+            let (value, standard) = parse_thread(nominal)?;
+            (Some(value), standard)
+        }
+        None => (None, None),
     };
     Ok((
         diameter_value,
@@ -202,6 +244,7 @@ fn parse_values(
         counterbore,
         countersink,
         thread_nominal,
+        thread_standard,
     ))
 }
 
@@ -214,20 +257,24 @@ fn parse_values(
 /// positive blind depth. A trailing counterbore takes a finite positive
 /// diameter and a finite positive depth at most `HOLE_MAX_DEPTH`; a trailing
 /// countersink takes a finite positive diameter and a finite positive angle
-/// (the `(0, 180)` range is enforced by the host). `THREAD <nominal>` takes a
-/// finite positive length at most `HOLE_MAX_DEPTH`; whether it exceeds the main
-/// diameter is enforced by the host.
+/// (the `(0, 180)` range is enforced by the host). `THREAD` takes either a
+/// finite positive numeric length at most `HOLE_MAX_DEPTH` or a standard
+/// metric coarse thread name (`M3`, `M4`, `M5`, `M6`, `M8`, `M10`, `M12`,
+/// `M16`, `M20`, case-insensitive; stored uppercase in `thread_standard` with
+/// its nominal in `thread_nominal`); whether the nominal exceeds the main
+/// diameter and whether the main diameter is the standard tap drill are
+/// enforced by the host.
 ///
 /// `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]
-/// [THREAD <nominal>]`: three tokens, optionally followed by one option pair
-/// and optionally by `THREAD <nominal>`. The centre comes from the
+/// [THREAD <nominal|standard>]`: three tokens, optionally followed by one
+/// option pair and optionally by `THREAD <nominal|standard>`. The centre comes from the
 /// selected sketch point at command time, so `x`/`y` are `0.0` placeholders
 /// and `center_from_point` is `true`. A missing, extra or non-numeric token is
 /// `hole.invalid_payload`; the option pair keeps the same per-value codes.
 ///
 /// `HOLE FACE <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]
-/// [THREAD <nominal>]`: three tokens, optionally followed by one option pair
-/// and optionally by `THREAD <nominal>` (same shape as `POINT`). The
+/// [THREAD <nominal|standard>]`: three tokens, optionally followed by one
+/// option pair and optionally by `THREAD <nominal|standard>` (same shape as `POINT`). The
 /// centre (the planar face centroid) and the cut direction (its inward normal)
 /// come from the selected face at command time, so `x`/`y` are `0.0`
 /// placeholders and `center_from_face` is `true`. A missing, extra or
@@ -269,7 +316,7 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
             _ => return Err(invalid_payload(argument, POINT_FORM)),
         };
         let [diameter, depth] = base;
-        let (diameter, depth, counterbore, countersink, thread_nominal) =
+        let (diameter, depth, counterbore, countersink, thread_nominal, thread_standard) =
             parse_values(argument, diameter, depth, extra, thread, HoleForm::Point)?;
         return Ok(HoleInput {
             x: 0.0,
@@ -281,6 +328,7 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
             center_from_point: true,
             center_from_face: false,
             thread_nominal,
+            thread_standard,
         });
     }
     if face_form {
@@ -309,7 +357,7 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
             _ => return Err(invalid_payload(argument, FACE_FORM)),
         };
         let [diameter, depth] = base;
-        let (diameter, depth, counterbore, countersink, thread_nominal) =
+        let (diameter, depth, counterbore, countersink, thread_nominal, thread_standard) =
             parse_values(argument, diameter, depth, extra, thread, HoleForm::Face)?;
         return Ok(HoleInput {
             x: 0.0,
@@ -321,6 +369,7 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
             center_from_point: false,
             center_from_face: true,
             thread_nominal,
+            thread_standard,
         });
     }
     let (base, extra, thread) = match parts.as_slice() {
@@ -354,7 +403,7 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
         .ok_or_else(|| format!("hole.coordinate: x is not a finite number: {x}"))?;
     let y = parse_signed_decimal(y)
         .ok_or_else(|| format!("hole.coordinate: y is not a finite number: {y}"))?;
-    let (diameter, depth, counterbore, countersink, thread_nominal) =
+    let (diameter, depth, counterbore, countersink, thread_nominal, thread_standard) =
         parse_values(argument, diameter, depth, extra, thread, HoleForm::Explicit)?;
     Ok(HoleInput {
         x,
@@ -366,5 +415,6 @@ pub fn parse_hole_argument(argument: &str) -> Result<HoleInput, String> {
         center_from_point: false,
         center_from_face: false,
         thread_nominal,
+        thread_standard,
     })
 }

@@ -506,6 +506,8 @@ mod hole_face_loops;
 mod hole_face_selfintersect;
 // `HOLE ... THREAD <nominal>`: cosmetic thread decoration as a construction circle.
 mod hole_thread;
+// `HOLE ... THREAD M3|...|M20`: standard metric coarse thread table and tap-drill check.
+mod hole_thread_standard;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 // `REVOLVE`: world-axis or selected construction-line axis (fake-modeler contract).

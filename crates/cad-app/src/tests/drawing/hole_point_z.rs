@@ -109,6 +109,7 @@ fn point_hole() -> HoleInput {
         center_from_point: true,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     }
 }
 
@@ -333,6 +334,7 @@ fn hole_point_inside_z_thread_circle_is_centred_on_the_point_plane() {
         &mut session,
         HoleInput {
             thread_nominal: Some(6.0),
+            thread_standard: None,
             ..point_hole()
         },
     )
@@ -415,6 +417,7 @@ fn hole_point_on_or_outside_the_z_bounds_keeps_the_body_top() {
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("explicit HOLE");

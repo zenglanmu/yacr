@@ -56,6 +56,7 @@ fn blind() -> HoleInput {
         center_from_point: false,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     }
 }
 
@@ -191,6 +192,7 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("THROUGH");
@@ -235,6 +237,7 @@ fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("HOLE CBORE");
@@ -364,6 +367,7 @@ fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("THROUGH CBORE");
@@ -391,7 +395,8 @@ fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
 
     let (mut app, mut session, calls) = hole_fixture(); // No selection.
     let before = revision(&app);
-    let error = run_hole(&mut app, &mut session, before_input).expect_err("empty selection");
+    let error =
+        run_hole(&mut app, &mut session, before_input.clone()).expect_err("empty selection");
     assert!(refusal_text(error).starts_with("hole.selection_required"));
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
@@ -404,7 +409,7 @@ fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
     ]);
     select(&mut session, vec![ref_of(LINE_OTHER)]);
     let before = revision(&app);
-    let error = run_hole(&mut app, &mut session, before_input).expect_err("a LINE");
+    let error = run_hole(&mut app, &mut session, before_input.clone()).expect_err("a LINE");
     assert!(refusal_text(error).starts_with("hole.not_a_solid"));
     assert_eq!(revision(&app), before);
     assert!(calls.lock().unwrap().is_empty());
@@ -414,7 +419,7 @@ fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
         hole_fixture_with(vec![exact_target(BODY), exact_target(BODY_OTHER)]);
     select(&mut session, vec![ref_of(BODY), ref_of(BODY_OTHER)]);
     let before = revision(&app);
-    let error = run_hole(&mut app, &mut session, before_input).expect_err("two bodies");
+    let error = run_hole(&mut app, &mut session, before_input.clone()).expect_err("two bodies");
     assert!(refusal_text(error).starts_with("hole.selection_multiple"));
     assert_eq!(revision(&app), before);
     assert!(calls.lock().unwrap().is_empty());
@@ -559,6 +564,7 @@ fn hole_cbore_refuses_bad_values_before_the_kernel_or_any_write() {
         center_from_point: false,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     };
 
     for (input, code) in [
@@ -697,6 +703,7 @@ fn hole_csink_cuts_the_cone_frustum_first_then_the_main_hole_in_one_undo_step() 
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("HOLE CSINK");
@@ -815,6 +822,7 @@ fn hole_csink_with_a_through_hole_does_not_bound_the_cone_by_body_height() {
             center_from_point: false,
             center_from_face: false,
             thread_nominal: None,
+            thread_standard: None,
         },
     )
     .expect("THROUGH CSINK");
@@ -854,6 +862,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
         center_from_point: false,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     };
 
     for (diameter, angle, main_depth, code) in [
@@ -904,6 +913,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
         center_from_point: false,
         center_from_face: false,
         thread_nominal: None,
+        thread_standard: None,
     };
     let error = run_hole(&mut app, &mut session, both).expect_err("CBORE and CSINK together");
     assert!(

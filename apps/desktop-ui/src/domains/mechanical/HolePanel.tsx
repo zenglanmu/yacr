@@ -6,7 +6,11 @@
 // supplies the centroid and inward normal) is an already-typed host command: it
 // cuts one hole, preceded by an optional counterbore cylinder or countersink
 // cone in every form, and optionally appends `THREAD <nominal>` (a cosmetic
-// construction circle on the host; empty means no thread). This panel only builds the line through
+// construction circle on the host; empty means no thread). A standard metric
+// thread `<select>` (`M3`..`M20`) fills the hole diameter with that standard's
+// tap-drill diameter and the thread field with the designation; the user may
+// still edit both freely, and the builder requires the diameter to match the
+// tap drill. This panel only builds the line through
 // `holeCommand` and dispatches it on the one `cad_command` funnel. A host
 // refusal is shown verbatim; an unusable input is named locally before IPC.
 // CBORE and CSINK are mutually exclusive. This slice is a simple hole, not a
@@ -14,7 +18,7 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { holeCommand } from './hole.ts';
+import { holeCommand, METRIC_THREADS, metricThread } from './hole.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
 function refusalText(answer: unknown, command: string): string {
@@ -44,6 +48,7 @@ export function HolePanel() {
   const [countersinkDiameter, setCountersinkDiameter] = useState('');
   const [countersinkAngle, setCountersinkAngle] = useState('');
   const [thread, setThread] = useState('');
+  const [standardThread, setStandardThread] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const baseCommand = holeCommand(
@@ -69,7 +74,9 @@ export function HolePanel() {
       : countersink
         ? 'hole.invalid.csink'
         : thread.trim() !== ''
-          ? 'hole.thread_invalid'
+          ? metricThread(thread) !== null
+            ? 'hole.thread_standard_invalid'
+            : 'hole.thread_invalid'
           : 'hole.invalid';
 
   const run = async () => {
@@ -224,10 +231,32 @@ export function HolePanel() {
         />
       </label>
       <label className="drawing-fields__field">
+        <span>{t('hole.standard_thread_label')}</span>
+        <select
+          value={standardThread}
+          onChange={event => {
+            const value = event.currentTarget.value;
+            setStandardThread(value);
+            if (value === '') {
+              setThread('');
+              return;
+            }
+            const standard = metricThread(value);
+            if (standard === null) return;
+            setThread(standard.name);
+            setDiameter(String(standard.tapDrill));
+          }}
+        >
+          <option value="">{t('hole.standard_thread_custom')}</option>
+          {METRIC_THREADS.map(entry => (
+            <option key={entry.name} value={entry.name}>{entry.name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="drawing-fields__field">
         <span>{t('hole.thread_label')}</span>
         <input
-          type="number"
-          step="any"
+          type="text"
           value={thread}
           onChange={event => setThread(event.currentTarget.value)}
         />

@@ -45,8 +45,10 @@ pub struct HoleCountersink {
 /// a counterbore cuts the wider, shallower cylinder first, a countersink cuts
 /// a cone frustum (top radius `diameter/2`, bottom radius main hole radius)
 /// first, and then the main hole, all from the same top plane. This is still
-/// not a full Hole Wizard (no tapped size or standard fastener size; the FACE
-/// form only carries the planar face normal, not a standard hole size).
+/// not a full Hole Wizard: a standard thread name only validates the
+/// tap-drill diameter and nominal decoration (no standard hole body, no thread
+/// depth or pitch geometry); the FACE form only carries the planar face
+/// normal, not a standard hole size.
 ///
 /// `thread_nominal` (`Some` only for `THREAD <nominal>`) is a **cosmetic**
 /// thread callout: the cut is unchanged and the host appends one construction
@@ -54,7 +56,15 @@ pub struct HoleCountersink {
 /// to a sketch profile. The nominal must be finite, positive, at most
 /// `1_000_000` and strictly larger than the main hole `diameter` (the
 /// counterbore/countersink mouth does not enter that check).
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// `thread_standard` is the additive standard-metric-thread designation
+/// (`Some("M6")` only for `THREAD M6`, case-normalised by the grammar; `None`
+/// for a numeric `THREAD <nominal>` or no thread). When present, the host
+/// resolves the ISO metric coarse table (`M3`..`M20`) and requires the main
+/// hole `diameter` to equal that standard's tap-drill diameter within `1e-6`
+/// (`hole.thread_standard` otherwise); `thread_nominal` carries the standard's
+/// nominal diameter so the cosmetic circle radius stays `nominal / 2`.
+#[derive(Debug, Clone, PartialEq)]
 pub struct HoleInput {
     pub x: f64,
     pub y: f64,
@@ -75,4 +85,8 @@ pub struct HoleInput {
     /// `THREAD <nominal>`: the optional cosmetic thread nominal (major)
     /// diameter; `None` leaves the old cut untouched and creates no decoration.
     pub thread_nominal: Option<f64>,
+    /// `THREAD M3|M4|M5|M6|M8|M10|M12|M16|M20`: the optional standard metric
+    /// coarse thread designation (uppercase canonical name); `None` for a
+    /// numeric `THREAD <nominal>` or no thread.
+    pub thread_standard: Option<String>,
 }
