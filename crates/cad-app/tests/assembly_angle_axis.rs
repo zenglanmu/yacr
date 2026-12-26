@@ -752,7 +752,10 @@ fn a_flipped_axis_angle_mate_survives_reopen_and_keeps_its_angle_and_side() {
     mateflip(&mut controller).expect("MATEFLIP");
     let (anchor_before, dir_before) = body_axis(&controller, 101);
     assert!(
-        length(sub(add(dir_before, unflipped), scale(z, 2.0 * requested.cos()))) < 1e-6,
+        length(sub(
+            add(dir_before, unflipped),
+            scale(z, 2.0 * requested.cos())
+        )) < 1e-6,
         "the stored side is the mirrored one: {dir_before:?} vs {unflipped:?}"
     );
     assert!(controller.session.assembly_mates[0].flipped);
