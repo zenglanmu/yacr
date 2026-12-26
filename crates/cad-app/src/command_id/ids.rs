@@ -509,8 +509,7 @@ pub enum CommandId {
     /// table-level value/expression write); `Delete` refuses a parameter a
     /// binding or another expression still references (`param.referenced`);
     /// nothing cascades. An op that changes nothing reports `param.unchanged`
-    /// and records no history.
-    /// Contract: [`crate::app_drawing::param_command`].
+    /// and records no history. Contract: [`crate::app_drawing::param_command`].
     Param,
     /// `-PARAMETERS` (read-only, Viewer-legal): the command-line Parameter
     /// Manager list.

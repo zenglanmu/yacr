@@ -214,6 +214,7 @@ fn model_insert_ids(app: &Application) -> Vec<u128> {
     let mut ids: Vec<u128> = app.workspace.documents[&DocumentId(1)]
         .drawing
         .model_space()
+        .into_iter()
         .filter(|entity| matches!(entity.geometry, SemanticGeometry::Insert { .. }))
         .map(|entity| entity.id.0)
         .collect();
@@ -252,8 +253,9 @@ fn mirror_component_copies_one_insert_across_the_world_x_plane() {
     let (copy_block, placed, copy_attributes) = insert_parts(&app, copy_id);
     assert_eq!(copy_block, source_before.0);
     assert_eq!(copy_attributes, source_before.2);
-    // Reflection across x = 0 maps (4, 2, 3) to (-4, 2, 3); a source-local
-    // point (1, 2, 3) maps to (-1, 2, 3).
+    // Reflection across x = 0 maps the source placement (4, 2, 3) to
+    // (-4, 2, 3); a source-local point (1, 2, 3) is world (5, 4, 6) after the
+    // source placement and lands at (-5, 4, 6) in the mirrored copy.
     assert_eq!(placed.matrix[0][3], -4.0);
     assert_eq!(placed.matrix[1][3], 2.0);
     assert_eq!(placed.matrix[2][3], 3.0);
@@ -267,9 +269,9 @@ fn mirror_component_copies_one_insert_across_the_world_x_plane() {
             z: 3.0,
         }),
         Point3 {
-            x: -1.0,
-            y: 2.0,
-            z: 3.0,
+            x: -5.0,
+            y: 4.0,
+            z: 6.0,
         }
     );
     assert_eq!(
@@ -294,15 +296,18 @@ fn mirror_component_offset_reflects_across_axis_equals_k() {
     let (mut app, mut session) = mirror_app();
     select(&mut session, &[1]);
 
-    // x = 5: (4, 2, 3) -> (6, 2, 3), and every point of the plane stays fixed.
+    // Inputs are source-local: the source placement puts the local origin at
+    // world (4, 2, 3). Across x = 5 that world point mirrors to (6, 2, 3), and
+    // the world point (5, 7, -1) (local (1, 5, -4)) on the mirror plane stays
+    // fixed.
     let outcome = mirror(&mut app, &mut session, WorldAxis::X, Some(5.0)).expect("X = 5 mirror");
     let copy_id = outcome.objects[0].0;
     let (_, placed, _) = insert_parts(&app, copy_id);
     assert_eq!(
         placed.apply_point(Point3 {
-            x: 4.0,
-            y: 2.0,
-            z: 3.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
         }),
         Point3 {
             x: 6.0,
@@ -312,9 +317,9 @@ fn mirror_component_offset_reflects_across_axis_equals_k() {
     );
     assert_eq!(
         placed.apply_point(Point3 {
-            x: 5.0,
-            y: 7.0,
-            z: -1.0,
+            x: 1.0,
+            y: 5.0,
+            z: -4.0,
         }),
         Point3 {
             x: 5.0,
@@ -324,15 +329,15 @@ fn mirror_component_offset_reflects_across_axis_equals_k() {
         "the points of the mirror plane are fixed"
     );
 
-    // Negative offset x = -3: (4, 2, 3) -> (-10, 2, 3).
+    // Negative offset x = -3: world (4, 2, 3) -> (-10, 2, 3).
     let outcome = mirror(&mut app, &mut session, WorldAxis::X, Some(-3.0)).expect("X = -3 mirror");
     let copy_id = outcome.objects[0].0;
     let (_, placed, _) = insert_parts(&app, copy_id);
     assert_eq!(
         placed.apply_point(Point3 {
-            x: 4.0,
-            y: 2.0,
-            z: 3.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
         }),
         Point3 {
             x: -10.0,
@@ -341,15 +346,15 @@ fn mirror_component_offset_reflects_across_axis_equals_k() {
         }
     );
 
-    // y = 0: (4, 2, 3) -> (4, -2, 3).
+    // y = 0: world (4, 2, 3) -> (4, -2, 3).
     let outcome = mirror(&mut app, &mut session, WorldAxis::Y, None).expect("Y = 0 mirror");
     let copy_id = outcome.objects[0].0;
     let (_, placed, _) = insert_parts(&app, copy_id);
     assert_eq!(
         placed.apply_point(Point3 {
-            x: 4.0,
-            y: 2.0,
-            z: 3.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
         }),
         Point3 {
             x: 4.0,
@@ -358,15 +363,15 @@ fn mirror_component_offset_reflects_across_axis_equals_k() {
         }
     );
 
-    // z = 2: (4, 2, 3) -> (4, 2, 1).
+    // z = 2: world (4, 2, 3) -> (4, 2, 1).
     let outcome = mirror(&mut app, &mut session, WorldAxis::Z, Some(2.0)).expect("Z = 2 mirror");
     let copy_id = outcome.objects[0].0;
     let (_, placed, _) = insert_parts(&app, copy_id);
     assert_eq!(
         placed.apply_point(Point3 {
-            x: 4.0,
-            y: 2.0,
-            z: 3.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
         }),
         Point3 {
             x: 4.0,
