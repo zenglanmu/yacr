@@ -35,9 +35,9 @@ mod midpoint_arc_tests;
 #[cfg(test)]
 mod pierce_arc_tests;
 #[cfg(test)]
-mod pierce_ellipse_tests;
-#[cfg(test)]
 mod pierce_ellipse_arc_tests;
+#[cfg(test)]
+mod pierce_ellipse_tests;
 mod solve;
 #[cfg(test)]
 mod symmetric_lines_tests;

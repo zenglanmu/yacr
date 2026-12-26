@@ -240,9 +240,7 @@ pub(crate) fn bomrollup_drops_missing_blank_and_conflicting_extra_values() {
             .expect("sheet table");
         let row_a = &mut session.drawing_bom[index].rows[0];
         assert_eq!(row_a.part, "PART_A");
-        row_a
-            .values
-            .insert("DESCRIPTION".into(), " Common ".into());
+        row_a.values.insert("DESCRIPTION".into(), " Common ".into());
         row_a.values.insert("WEIGHT".into(), "  ".into());
         let row_b = &mut session.drawing_bom[index].rows[1];
         assert_eq!(row_b.part, "PART_B");

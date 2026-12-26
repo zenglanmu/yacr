@@ -28,15 +28,7 @@ fn create_ellipse(
     start: f64,
     sweep: f64,
 ) -> EntityId {
-    create_ellipse_with_normal_z(
-        controller,
-        center,
-        major_axis,
-        ratio,
-        start,
-        sweep,
-        1.0,
-    )
+    create_ellipse_with_normal_z(controller, center, major_axis, ratio, start, sweep, 1.0)
 }
 
 /// Author an ELLIPSE with an explicit `normal = (0, 0, normal_z)`.
@@ -503,7 +495,8 @@ pub(crate) fn pierce_point_onto_full_ellipse_keeps_the_supporting_ellipse_result
 }
 
 #[test]
-pub(crate) fn pierce_quarter_ellipse_with_negative_z_normal_uses_cross_normal_major_for_minor_axis() {
+pub(crate) fn pierce_quarter_ellipse_with_negative_z_normal_uses_cross_normal_major_for_minor_axis()
+{
     let mut source = controller();
     // normal = -Z: minor = cross(normal, major) = cross(-Z, +X) = -Y, so the
     // quarter arc (start 0, sweep pi/2) runs from (5, 0) down to (0, -3). A
