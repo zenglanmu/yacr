@@ -69,6 +69,14 @@ pub enum DashParametersOps {
     /// `CONFIGUNSUPPRESS <config> <target>`: remove one stored configuration's
     /// suppression of a base parameter.
     ConfigUnsuppress { name: String, target: ParamTarget },
+    /// `CONFIGPARENT <config> <parent|NONE>`: reset one stored configuration's
+    /// parent link. A bare `NONE` (case-insensitive) clears the parent; a
+    /// quoted `"NONE"` is a literal configuration name. Stored table data, not
+    /// a runtime mode.
+    ConfigParent {
+        name: String,
+        parent: Option<String>,
+    },
 }
 /// A refusal carrying one stable `param.*` marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,7 +123,7 @@ pub fn parse_dash_parameters_argument(
         return Err(ParamArgumentError::invalid(
             "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE, CONFIG, \
              CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET, CONFIGUNSET, \
-             CONFIGSUPPRESS or CONFIGUNSUPPRESS",
+             CONFIGSUPPRESS, CONFIGUNSUPPRESS or CONFIGPARENT",
         ));
     }
     let (keyword, rest) = take_token(text)
@@ -184,6 +192,7 @@ pub fn parse_dash_parameters_argument(
         "CONFIGUNSET" => parse_config_unset(rest, &resolve),
         "CONFIGSUPPRESS" => parse_config_suppress(rest, &resolve),
         "CONFIGUNSUPPRESS" => parse_config_unsuppress(rest, &resolve),
+        "CONFIGPARENT" => parse_config_parent(rest),
         "CONFIGRENAME" => {
             let (name, rest) = take_token(rest).ok_or_else(|| {
                 ParamArgumentError::invalid("CONFIGRENAME needs a name and a new name")
@@ -223,7 +232,7 @@ pub fn parse_dash_parameters_argument(
         other => Err(ParamArgumentError::invalid(format!(
             "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE, CONFIG, \
              CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET, CONFIGUNSET, \
-             CONFIGSUPPRESS or CONFIGUNSUPPRESS)"
+             CONFIGSUPPRESS, CONFIGUNSUPPRESS or CONFIGPARENT)"
         ))),
     }
 }
@@ -353,6 +362,64 @@ fn parse_config_unsuppress(
         target: parse_target(&target, resolve),
     })
 }
+/// `CONFIGPARENT <config> <parent|NONE>`.
+///
+/// Both operands are one token each (quote a name with spaces). A bare operand
+/// equal to `NONE` (case-insensitive) clears the configuration's parent; a
+/// double-quoted `"NONE"` is the literal configuration name `NONE`, matching
+/// the host's stored-name rule. The configuration name follows the same
+/// non-empty/control-character rules as the other configuration forms; the
+/// parent operand is held to the same rules. Whether the names exist and
+/// whether the link closes a cycle stay the table/database call, exactly like
+/// `CONFIGNEW ... PARENT`.
+fn parse_config_parent(rest: &str) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(
+            "CONFIGPARENT needs a configuration name and a parent name or NONE",
+        )
+    })?;
+    if name.is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGPARENT needs a non-empty configuration name",
+        ));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGPARENT configuration name must not contain control characters",
+        ));
+    }
+    let tail = rest.trim_start();
+    if tail.is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGPARENT needs a parent name or NONE after the configuration name",
+        ));
+    }
+    let quoted = tail.starts_with('"');
+    let (parent_token, rest) = take_token(tail).ok_or_else(|| {
+        ParamArgumentError::invalid("CONFIGPARENT has an unterminated quoted parent name")
+    })?;
+    if !rest.trim().is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGPARENT takes exactly a configuration name and a parent name or NONE",
+        ));
+    }
+    if parent_token.is_empty() {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGPARENT needs a non-empty parent name",
+        ));
+    }
+    if parent_token.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(
+            "CONFIGPARENT parent name must not contain control characters",
+        ));
+    }
+    let parent = if !quoted && parent_token.eq_ignore_ascii_case("NONE") {
+        None
+    } else {
+        Some(parent_token)
+    };
+    Ok(DashParametersOps::ConfigParent { name, parent })
+}
 /// Exactly `<config> <target>` for the two-operand configuration forms.
 ///
 /// The configuration name is one token (quote a name with spaces); the target
@@ -423,7 +490,8 @@ pub fn invalid_dash_parameters_argument_reason(text: &str) -> String {
          DELETE <target>, CONFIG [<name>], CONFIGNEW <name> [PARENT <parent>], \
          CONFIGRENAME <name> <new-name>, CONFIGDELETE <name>, CONFIGDESC <name> \
          [<description...>], CONFIGSET <config> <target> <expr>, CONFIGUNSET <config> \
-         <target>, CONFIGSUPPRESS <config> <target> or CONFIGUNSUPPRESS <config> <target>; \
+         <target>, CONFIGSUPPRESS <config> <target>, CONFIGUNSUPPRESS <config> <target> \
+         or CONFIGPARENT <config> <parent|NONE>; \
          <target> is an exact name or a sequence and <expr> is a number or an arithmetic \
          expression over parameter names)",
         text.trim()

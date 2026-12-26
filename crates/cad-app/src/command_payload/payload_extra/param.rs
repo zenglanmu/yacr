@@ -12,10 +12,10 @@
 /// evaluation mode with no configuration-selection patch type, and
 /// [`ParamOp::ConfigCreate`], [`ParamOp::ConfigRename`], [`ParamOp::ConfigDelete`],
 /// [`ParamOp::ConfigDesc`], [`ParamOp::ConfigSet`], [`ParamOp::ConfigUnset`],
-/// [`ParamOp::ConfigSuppress`] and [`ParamOp::ConfigUnsuppress`] are stored
-/// table edits with no configuration-table history patch type yet, so those
-/// nine record no undo step. Every other op is one transaction and one undo
-/// step.
+/// [`ParamOp::ConfigSuppress`], [`ParamOp::ConfigUnsuppress`] and
+/// [`ParamOp::ConfigParent`] are stored table edits with no configuration-table
+/// history patch type yet, so those ten record no undo step. Every other op is
+/// one transaction and one undo step.
 ///
 /// [`ParamOp::SetValue`] is the table-level value/expression write: it replaces
 /// one row's expression and lets the merged write path re-derive every bound
@@ -128,6 +128,22 @@ pub enum ParamOp {
     ConfigUnsuppress {
         name: String,
         seq: cad_domain::param::ParamSeq,
+    },
+    /// Reset one stored configuration's parent link; `None` clears it
+    /// (`tables/configurations.json`).
+    ///
+    /// The configuration must exist (`param.unknown_config`); a parent name
+    /// must name another configuration in the same table
+    /// (`param.unknown_config`). The new link must not close a parent cycle,
+    /// including naming the configuration itself (`param.config_cycle`), so the
+    /// call is refused before the table commits. Setting the parent the row
+    /// already carries, or clearing an absent parent, is a no-op. Overrides,
+    /// suppression and the active selection are untouched; the derived geometry
+    /// is re-derived by the next `PARAM CONFIG` selection. A stored table edit
+    /// with no undo step, like [`ParamOp::ConfigCreate`].
+    ConfigParent {
+        name: String,
+        parent: Option<String>,
     },
     /// Remove a row that no binding and no other expression references.
     Delete { seq: cad_domain::param::ParamSeq },

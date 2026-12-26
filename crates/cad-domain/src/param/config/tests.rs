@@ -412,3 +412,100 @@ fn validate_refuses_a_description_assigned_past_the_setter() {
         PARAM_CONFIG_DESCRIPTION
     );
 }
+
+#[test]
+fn set_parent_sets_and_clears_the_parent_link() {
+    let mut child = config("child");
+    assert_eq!(child.parent, None);
+    child.set_parent(Some("parent".to_string())).unwrap();
+    assert_eq!(child.parent.as_deref(), Some("parent"));
+    // Setting the same parent again is admitted and leaves the link intact.
+    child.set_parent(Some("parent".to_string())).unwrap();
+    assert_eq!(child.parent.as_deref(), Some("parent"));
+    child.set_parent(None).unwrap();
+    assert_eq!(child.parent, None, "None clears the parent link");
+    child.set_parent(None).unwrap();
+    assert_eq!(child.parent, None, "clearing an absent parent is a no-op");
+}
+
+#[test]
+fn set_parent_validates_the_parent_name_and_keeps_the_old_link_on_refusal() {
+    let mut child = config("child");
+    child.set_parent(Some("parent".to_string())).unwrap();
+    let over = "x".repeat(super::super::PARAM_MAX_NAME_BYTES + 1);
+    for bad in [String::new(), "   ".to_string(), over] {
+        let error = child.set_parent(Some(bad.clone())).unwrap_err();
+        assert_eq!(error.code(), super::super::PARAM_INVALID_VALUE, "{bad:?}");
+        assert_eq!(
+            child.parent.as_deref(),
+            Some("parent"),
+            "a refused parent name leaves the stored link unchanged"
+        );
+    }
+}
+
+#[test]
+fn set_parent_refuses_a_self_reference() {
+    let mut looped = config("looped");
+    let error = looped.set_parent(Some("looped".to_string())).unwrap_err();
+    assert_eq!(error.code(), PARAM_CONFIG_CYCLE);
+    assert_eq!(looped.parent, None, "a refused self-parent writes nothing");
+}
+
+#[test]
+fn a_three_level_parent_chain_resolves_grandparent_then_parent_then_child() {
+    let base = base();
+    let mut grandparent = config("grandparent");
+    grandparent.set_override(seq(1), Expr::num(30.0)).unwrap();
+    let mut parent = config("parent");
+    parent.set_parent(Some("grandparent".to_string())).unwrap();
+    parent.set_override(seq(2), Expr::num(4.0)).unwrap();
+    let mut child = config("child");
+    child.set_parent(Some("parent".to_string())).unwrap();
+    let mut configs = ParamConfigTable::new();
+    configs.insert(grandparent).unwrap();
+    configs.insert(parent).unwrap();
+    configs.insert(child).unwrap();
+    configs.validate(&base).expect("the chain is acyclic");
+
+    let (effective, status) = resolve_active(&base, &configs, Some("child")).unwrap();
+    assert_eq!(
+        effective.get(seq(1)).unwrap().expr,
+        Expr::num(30.0),
+        "the grandparent override reaches the child"
+    );
+    assert_eq!(
+        effective.get(seq(2)).unwrap().expr,
+        Expr::num(4.0),
+        "the parent override reaches the child"
+    );
+    assert_eq!(
+        status.overridden,
+        BTreeSet::from([seq(1), seq(2)]),
+        "both inherited overrides are reported"
+    );
+}
+
+#[test]
+fn a_cycle_built_through_set_parent_is_refused_by_validate() {
+    let base = base();
+    let mut a = config("a");
+    // The setter cannot see the other row, so it admits the link; the table is
+    // the authority that refuses the closed loop.
+    a.set_parent(Some("b".to_string())).unwrap();
+    let mut b = config("b");
+    b.set_parent(Some("a".to_string())).unwrap();
+    let mut configs = ParamConfigTable::new();
+    configs.insert(a).unwrap();
+    configs.insert(b).unwrap();
+    assert_eq!(
+        configs.validate(&base).unwrap_err().code(),
+        PARAM_CONFIG_CYCLE
+    );
+    assert_eq!(
+        resolve_active(&base, &configs, Some("a"))
+            .unwrap_err()
+            .code(),
+        PARAM_CONFIG_CYCLE
+    );
+}

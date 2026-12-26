@@ -87,6 +87,32 @@ impl ParamConfig {
         Ok(self)
     }
 
+    /// Replace this configuration's parent link; `None` clears it.
+    ///
+    /// The parent name follows the same token rules as
+    /// [`ParamConfig::with_parent`] (non-empty, within the byte budget,
+    /// `param.invalid_value` otherwise). Naming the configuration itself is
+    /// refused with [`PARAM_CONFIG_CYCLE`]: the link would make the row its own
+    /// ancestor, which the table's validation would reject anyway. Whether the
+    /// parent exists and whether a longer parent chain closes a loop are
+    /// table-level checks ([`ParamConfigTable::validate`]); this setter never
+    /// inspects other rows.
+    ///
+    /// On a refusal the stored parent is left untouched.
+    pub fn set_parent(&mut self, parent: Option<String>) -> Result<(), ParamError> {
+        if let Some(parent) = &parent {
+            validate_name(parent)?;
+            if parent == &self.name {
+                return Err(ParamError::new(
+                    PARAM_CONFIG_CYCLE,
+                    format!("configuration {:?} is part of a parent cycle", self.name),
+                ));
+            }
+        }
+        self.parent = parent;
+        Ok(())
+    }
+
     /// Replace the stored description; surrounding whitespace is trimmed and an
     /// empty text clears it.
     ///

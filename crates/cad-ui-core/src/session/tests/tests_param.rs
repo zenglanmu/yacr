@@ -28,6 +28,7 @@ use super::super::commands::{
 };
 
 mod circle;
+mod param_config_parent;
 mod param_config_suppress;
 mod typed_parameter_writes_round_trip_through_the_se;
 pub(crate) use circle::{
@@ -42,6 +43,15 @@ pub(crate) use circle::{
     the_session_lists_the_active_configuration_statuses,
     the_typed_config_line_switches_the_active_configuration_and_the_base_table,
     the_unknown_option_reason_lists_the_configuration_forms,
+};
+pub(crate) use param_config_parent::{
+    the_configparent_grammar_parses_names_parents_and_bare_none,
+    the_configparent_grammar_refuses_missing_extra_and_empty_operands,
+    the_typed_configparent_builds_a_three_level_chain,
+    the_typed_configparent_keeps_quoted_names_and_a_literal_none_configuration,
+    the_typed_configparent_links_inherits_and_none_clears_the_parent,
+    the_typed_configparent_refuses_unknown_names_self_references_and_cycles,
+    the_unknown_option_reason_lists_the_configparent_form,
 };
 pub(crate) use param_config_suppress::{
     configuration_suppression_wins_over_an_override_and_child_override_re_enables_it,

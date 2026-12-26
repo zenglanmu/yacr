@@ -259,6 +259,10 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('configsuppress "Wide wall" 2'), true);
   assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS Base radius'), true);
   assert.equal(isDashParametersArgument('configunsuppress "Wide wall" 2'), true);
+  assert.equal(isDashParametersArgument('CONFIGPARENT Child Base'), true);
+  assert.equal(isDashParametersArgument('configparent "Wide wall" "Base wall"'), true);
+  assert.equal(isDashParametersArgument('CONFIGPARENT Child NONE'), true);
+  assert.equal(isDashParametersArgument('CONFIGPARENT Child "NONE"'), true);
   // Malformed shapes are refused before IPC.
   assert.equal(isDashParametersArgument('CONFIGNEW'), false);
   assert.equal(isDashParametersArgument('CONFIGNEW Thin Base'), false);
@@ -283,6 +287,10 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS'), false);
   assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS Base'), false);
   assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS Base radius extra'), false);
+  assert.equal(isDashParametersArgument('CONFIGPARENT'), false);
+  assert.equal(isDashParametersArgument('CONFIGPARENT Child'), false);
+  assert.equal(isDashParametersArgument('CONFIGPARENT Child Base Extra'), false);
+  assert.equal(isDashParametersArgument('CONFIGPARENT Child NONE Extra'), false);
   assert.equal(isDashParametersArgument('CONFIGSET Base radius 10\n20'), false);
 });
 

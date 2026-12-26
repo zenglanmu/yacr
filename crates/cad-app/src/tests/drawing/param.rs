@@ -15,6 +15,7 @@ use cad_domain::param::{
 };
 
 mod circle;
+mod param_config_parent;
 mod param_config_set;
 mod param_config_suppress;
 mod param_config_switches_the_overlay_without_an_und;
@@ -25,6 +26,10 @@ pub(crate) use circle::{
     create, create_and_bind_drive_the_circle_radius_in_one_revision_each, geometry, insert_app,
     lock_layer, param_app, radius, redo, seq_of, set_property, stored_drawing, text, undo,
     undo_depth, value_edit_through_the_property_command_rewrites_the_radius, wide_polyline,
+};
+pub(crate) use param_config_parent::{
+    configuration_parent_refuses_unknown_self_and_cycle_without_writes,
+    configuration_parent_writes_the_link_without_an_undo_step,
 };
 pub(crate) use param_config_set::{
     a_child_override_wins_over_the_parent_and_unset_returns_to_inheritance,

@@ -38,7 +38,8 @@ impl Application {
             | crate::command_payload::ParamOp::ConfigSet { .. }
             | crate::command_payload::ParamOp::ConfigUnset { .. }
             | crate::command_payload::ParamOp::ConfigSuppress { .. }
-            | crate::command_payload::ParamOp::ConfigUnsuppress { .. } => {
+            | crate::command_payload::ParamOp::ConfigUnsuppress { .. }
+            | crate::command_payload::ParamOp::ConfigParent { .. } => {
                 return self.param_config_edit(document_id, drawing, op);
             }
             _ => {}
@@ -186,16 +187,21 @@ impl Application {
         })
     }
     /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE|CONFIGDESC|CONFIGSET|CONFIGUNSET|
-    /// CONFIGSUPPRESS|CONFIGUNSUPPRESS`: stored configuration-table edits.
+    /// CONFIGSUPPRESS|CONFIGUNSUPPRESS|CONFIGPARENT`: stored configuration-table
+    /// edits.
     ///
     /// The caller builds the next table from the current one; the database's
     /// [`DrawingDatabase::apply_param_config_table`] validates the whole table
     /// and the selection before anything mutates. Create/rename/non-active
     /// delete/description edits never change the effective table. Override edits
-    /// (`CONFIGSET`/`CONFIGUNSET`) and suppression edits
-    /// (`CONFIGSUPPRESS`/`CONFIGUNSUPPRESS`) change the stored overlay; the
-    /// derived geometry is re-derived by the next `PARAM CONFIG` selection (this
-    /// call marks only `TableKind::Configurations`). `CONFIGSET` validates the
+    /// (`CONFIGSET`/`CONFIGUNSET`), suppression edits
+    /// (`CONFIGSUPPRESS`/`CONFIGUNSUPPRESS`) and parent-link edits
+    /// (`CONFIGPARENT`) change the stored overlay; the derived geometry is
+    /// re-derived by the next `PARAM CONFIG` selection (this call marks only
+    /// `TableKind::Configurations`). `CONFIGPARENT` validates that the new
+    /// parent exists (`param.unknown_config`) and that the link would not close
+    /// a parent cycle (`param.config_cycle`) before anything is committed.
+    /// `CONFIGSET` validates the
     /// override against the base row's kind and the base table's references and
     /// cycles before the next table is committed. Suppression and unsuppression
     /// keep any override stored for the same sequence; suppression wins over a
@@ -342,6 +348,51 @@ impl Application {
                 })?;
                 config.unsuppress(*seq);
             }
+            crate::command_payload::ParamOp::ConfigParent { name, parent } => {
+                if next.get(name).is_none() {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    )));
+                }
+                if let Some(parent_name) = parent {
+                    if next.get(parent_name).is_none() {
+                        return Err(CadError::InvalidInput(format!(
+                            "{}: configuration {name:?} names unknown parent {parent_name:?}",
+                            param::PARAM_UNKNOWN_CONFIG
+                        )));
+                    }
+                    // A new cycle must pass through the configuration being
+                    // edited (the stored table is already acyclic): walk the
+                    // new parent's own parent chain and refuse when it reaches
+                    // `name`. The refusal carries the same marker and message
+                    // shape as `ParamConfigTable::validate`, and nothing is
+                    // written because the check runs before `set_parent`.
+                    let mut cursor = Some(parent_name.as_str());
+                    let mut seen = std::collections::BTreeSet::new();
+                    while let Some(current) = cursor {
+                        if current == name.as_str() {
+                            return Err(CadError::InvalidInput(format!(
+                                "{}: configuration {name:?} is part of a parent cycle",
+                                param::PARAM_CONFIG_CYCLE
+                            )));
+                        }
+                        if !seen.insert(current) {
+                            break;
+                        }
+                        cursor = next
+                            .get(current)
+                            .and_then(|config| config.parent.as_deref());
+                    }
+                }
+                let config = next.get_mut(name).ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    ))
+                })?;
+                config.set_parent(parent.clone()).map_err(to_cad)?;
+            }
             _ => {
                 return Err(CadError::Invariant(
                     "only configuration-table ops reach param_config_edit".into(),
@@ -473,6 +524,7 @@ impl crate::command_payload::ParamOp {
             Self::ConfigUnset { .. } => "configunset",
             Self::ConfigSuppress { .. } => "configsuppress",
             Self::ConfigUnsuppress { .. } => "configunsuppress",
+            Self::ConfigParent { .. } => "configparent",
             Self::Delete { .. } => "delete",
             Self::Rename { .. } => "rename",
             Self::Bind { .. } => "bind",
@@ -555,7 +607,8 @@ impl crate::command_payload::ParamOp {
             | Self::ConfigSet { .. }
             | Self::ConfigUnset { .. }
             | Self::ConfigSuppress { .. }
-            | Self::ConfigUnsuppress { .. } => {
+            | Self::ConfigUnsuppress { .. }
+            | Self::ConfigParent { .. } => {
                 return Err(CadError::Invariant(
                     "a configuration-table op is handled before the patch planner".into(),
                 ));

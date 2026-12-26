@@ -130,6 +130,10 @@ impl CadSession {
                     seq: self.param_target_seq(target)?,
                 }),
             ),
+            DashParametersOps::ConfigParent { name, parent } => (
+                cad_app::CommandId::Param,
+                cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigParent { name, parent }),
+            ),
         };
         self.dispatch_typed_argument(DASH_PARAMETERS_SELECTOR, id, payload)
     }
