@@ -223,6 +223,18 @@ test('add and remove commands dedupe, enforce the 32-command cap and keep unknow
   assert.equal(removeCommandFromCustomTab(state, 'custom-1', -1), null);
   assert.equal(removeCommandFromCustomTab(state, 'custom-1', 0.5), null);
   assert.equal(removeCommandFromCustomTab(state, 'custom-99', 0), null);
+
+  const emptied = removeCommandFromCustomTab(removed, 'custom-1', 0);
+  assert.ok(emptied, 'the last command can be removed');
+  assert.deepEqual(emptied.tabs[0].commands, []);
+  assert.equal(emptied.tabs.length, 1, 'the tab survives removing its last command');
+  assert.equal(emptied.tabs[0].id, 'custom-1');
+  assert.equal(emptied.tabs[0].name, 'Tools');
+  assert.equal(Object.isFrozen(emptied.tabs[0].commands), true);
+  assert.deepEqual(removed.tabs[0].commands, ['LINE'], 'the previous state is untouched');
+  assert.equal(removeCommandFromCustomTab(emptied, 'custom-1', 0), null, 'an empty tab refuses removal');
+  assert.equal(removeCommandFromCustomTab(state, 'custom-1', 2), null, 'an out-of-range index for a missing token changes nothing');
+  assert.deepEqual(state.tabs[0].commands, ['LINE', 'MATE COINCIDENT'], 'the input state is untouched after every refusal');
 });
 
 test('custom tabs render catalog commands as large buttons and skip unknown tokens', () => {
@@ -594,6 +606,44 @@ test('the dialog creates, renames, deletes and fills custom tabs through the rea
     assert.equal(source.includes(token), false, `dialog must not add ${token}`);
   }
   assert.equal([...source.matchAll(/runCommand\(/g)].length, 3, 'no new command dispatch sites');
+});
+
+test('the dialog lists and removes the active custom target commands like built-in additions', async () => {
+  const source = await readModule(DIALOG);
+  assert.ok(source.includes('removeCommandFromCustomTab'));
+  assert.ok(source.includes('function removeCustomCommandFromTab(tabId: string, token: string): void {'));
+  assert.ok(source.includes('const index = tab.commands.indexOf(token);'));
+  assert.ok(source.includes('const next = removeCommandFromCustomTab(customTabs, tabId, index);'));
+  assert.ok(source.includes('if (next !== null) setCustomTabs(next);'));
+  assert.ok(source.includes('if (index < 0) return;'), 'a token the tab no longer holds is refused');
+  assert.ok(source.includes('activeCustomTargetTab !== null ? ('));
+  assert.ok(source.includes('className="cm-customize__custom-additions"'));
+  assert.ok(source.includes('activeCustomTargetTab.commands.length === 0'));
+  assert.ok(source.includes('activeCustomTargetTab.commands.map((token, index) => {'));
+  assert.ok(source.includes('const entry = customTabCatalogEntry(token, COMMAND_CATALOG);'));
+  assert.ok(source.includes('data-added-command={token}'));
+  assert.ok(source.includes('{entry === null ? <code>{token}</code> : addedLabel}'));
+  assert.ok(source.includes("aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}"));
+  assert.ok(source.includes('onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
+  assert.ok(source.includes("t('ribbon.customize_builtin_empty')"), 'the empty hint is reused');
+  assert.ok(source.includes("t('ribbon.customize_builtin_commands')"), 'the list label is reused');
+  const customSection = between(
+    source,
+    'className="cm-customize__custom-additions"',
+    '<div className="cm-customize__search">',
+  );
+  assert.ok(customSection.includes('role="status"'), 'the empty hint is announced');
+  assert.ok(customSection.includes('cm-customize__remove'), 'each row carries a remove button');
+  assert.equal(customSection.includes('runCommand'), false, 'removing a custom-tab command dispatches no CAD command');
+  // The built-in target branch keeps its own list and remove call.
+  assert.ok(source.includes('className="cm-customize__builtin-additions"'));
+  assert.ok(source.includes('activeBuiltInTargetTab !== null ? ('));
+  assert.ok(source.includes('removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)'));
+  // Removing a command never resets the target picker: the tab stays selected.
+  const handler = between(source, 'function removeCustomCommandFromTab', 'function addBrowserEntryToTargetTab');
+  assert.equal(handler.includes('setTargetTabId'), false, 'the active target stays on the custom tab');
+  assert.equal(handler.includes('removeCommandFromCustomTab(customTabs, tabId, token)'), false,
+    'the model removes by index, not by token');
 });
 
 test('the new customize controls stay mechanical-scoped', async () => {

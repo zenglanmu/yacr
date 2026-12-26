@@ -46,6 +46,10 @@
 // visible. No command is invented and no IPC, storage or document state is
 // added. All edits take effect immediately.
 //
+// The Commands page lists the active target's added commands (a built-in tab's
+// appended additions or a custom tab's own command list) with one Remove button
+// per row; removing never changes the target picker.
+//
 // The dialog is portalled to `document.body` so it sits above the band and
 // docked palettes; Escape, the backdrop and the close button dismiss it.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -71,6 +75,7 @@ import {
   deleteCustomTab,
   isCustomTabId,
   removeCommandFromBuiltInTab,
+  removeCommandFromCustomTab,
   renameCustomTab,
 } from './custom-tabs.ts';
 import type { CustomTab } from './custom-tabs.ts';
@@ -347,6 +352,16 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
 
   function removeBuiltInCommandFromTab(tabId: string, token: string): void {
     const next = removeCommandFromBuiltInTab(customTabs, tabId, token);
+    if (next !== null) setCustomTabs(next);
+    setAddErrorKey(null);
+  }
+
+  function removeCustomCommandFromTab(tabId: string, token: string): void {
+    const tab = customTabs.tabs.find(entry => entry.id === tabId);
+    if (tab === undefined) return;
+    const index = tab.commands.indexOf(token);
+    if (index < 0) return;
+    const next = removeCommandFromCustomTab(customTabs, tabId, index);
     if (next !== null) setCustomTabs(next);
     setAddErrorKey(null);
   }
@@ -691,6 +706,47 @@ export function CommandManagerCustomizeDialog({ tabs, onClose }: CommandManagerC
                                 className="cm-customize__remove"
                                 aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}
                                 onClick={() => removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)}
+                              >
+                                {t('ribbon.customize_remove_from_tab')}
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                ) : null}
+                {activeCustomTargetTab !== null ? (
+                  <section
+                    className="cm-customize__custom-additions"
+                    aria-label={t('ribbon.customize_builtin_commands')}
+                  >
+                    <h3>{t('ribbon.customize_builtin_commands')}</h3>
+                    {activeCustomTargetTab.commands.length === 0 ? (
+                      <p className="cm-customize__empty" role="status">{t('ribbon.customize_builtin_empty')}</p>
+                    ) : (
+                      <ul
+                        className="cm-customize__list"
+                        aria-label={t('ribbon.customize_builtin_commands')}
+                      >
+                        {activeCustomTargetTab.commands.map((token, index) => {
+                          const entry = customTabCatalogEntry(token, COMMAND_CATALOG);
+                          const addedLabel = entry === null ? token : itemLabel(t, entry);
+                          return (
+                            <li
+                              key={`${token}:${index}`}
+                              className="cm-customize__row cm-customize__added-row"
+                              data-added-command={token}
+                            >
+                              <span className="cm-customize__row-label">
+                                {entry === null ? <code>{token}</code> : addedLabel}
+                              </span>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="cm-customize__remove"
+                                aria-label={`${t('ribbon.customize_remove_from_tab')} ${addedLabel}`}
+                                onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}
                               >
                                 {t('ribbon.customize_remove_from_tab')}
                               </Button>

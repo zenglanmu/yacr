@@ -440,6 +440,11 @@ test('the dialog targets built-in tabs, drops onto them and lists/removes their 
   assert.ok(source.includes("role=\"alert\">{t(addErrorKey)}"));
   assert.ok(source.includes('customTabs.tabs.length > 0 || builtInAdditionsTotal(customTabs) > 0,'));
   assert.ok(source.includes('removeBuiltInCommandFromTab(activeBuiltInTargetTab.id, token)'));
+  assert.ok(source.includes('activeCustomTargetTab !== null ? ('),
+    'a custom target renders its own added-command list beside the built-in section');
+  assert.ok(source.includes('removeCommandFromCustomTab(customTabs, tabId, index)'));
+  assert.ok(source.includes('onClick={() => removeCustomCommandFromTab(activeCustomTargetTab.id, token)}'));
+  assert.ok(source.includes('cm-customize__custom-additions'));
   for (const token of ['invoke(', 'queueCadCommand', 'cad_command', 'fetch(', 'localStorage', 'sessionStorage', 'indexedDB', '@tauri-apps']) {
     assert.equal(source.includes(token), false, `dialog must not add ${token}`);
   }
@@ -512,6 +517,7 @@ test('the stylesheet styles the built-in target/addition rows and stays mechanic
     '.cm-customize__builtin-targets',
     '.cm-customize__builtin-target',
     '.cm-customize__builtin-additions',
+    '.cm-customize__custom-additions',
     '.cm-customize__added-row',
     '.cm-customize__remove',
   ]) {

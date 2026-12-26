@@ -587,13 +587,15 @@
   min-height: 22px;
 }
 
-:root[data-domain="mechanical"] .cm-customize__builtin-additions {
+:root[data-domain="mechanical"] .cm-customize__builtin-additions,
+:root[data-domain="mechanical"] .cm-customize__custom-additions {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-:root[data-domain="mechanical"] .cm-customize__builtin-additions h3 {
+:root[data-domain="mechanical"] .cm-customize__builtin-additions h3,
+:root[data-domain="mechanical"] .cm-customize__custom-additions h3 {
   margin: 0;
   color: var(--text-dim);
   font-family: var(--font-ui);
