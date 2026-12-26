@@ -466,7 +466,6 @@ fn smart_dim_parallel_refuses_collinear_lines_with_zero_writes() {
         );
         assert_eq!(paper_texts(&app), before_texts, "case {index}");
     }
-
 }
 
 #[test]

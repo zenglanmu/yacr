@@ -37,8 +37,7 @@ fn axis(anchor: Point3, direction: Point3) -> MateRef {
 fn transform_is_identity(transform: &Transform3) -> bool {
     let identity = Transform3::identity().matrix;
     (0..3).all(|row| {
-        (0..4)
-            .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+        (0..4).all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
     })
 }
 
@@ -267,10 +266,11 @@ fn flipping_an_angle_or_perpendicular_mirrors_the_second_direction() {
         z: 0.0,
     });
     let second = first;
-    for (kind, value, degrees) in [
+    let cases: [(MateKind, Option<f64>, f64); 2] = [
         (MateKind::Angle, Some(45.0), 45.0),
         (MateKind::Perpendicular, None, 90.0),
-    ] {
+    ];
+    for (kind, value, degrees) in cases {
         let plain = sub_element_delta(kind, value, first, second, false).expect("plain");
         let flipped = sub_element_delta(kind, value, first, second, true).expect("flipped");
         let plain_dir = apply_direction(&plain, ref_direction(second));

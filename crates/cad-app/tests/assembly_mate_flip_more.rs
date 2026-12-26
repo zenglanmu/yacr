@@ -17,10 +17,10 @@ use cad_app::{
 use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer};
 use cad_domain::assembly::MateKind;
 use cad_domain::{
-    BlockId, Body3d, BodyDisplay, BodyExact, BodyKind, BrepData, BrepFace, BrepPlacement, BrepShell,
-    BrepSurface, CadError, Completeness, DatabaseId, EntityId, InstancePath, LayerId, Mesh,
-    ObjectId, Point3, Precision, Revision, SelectionRef, SemanticGeometry, SpaceId, SubElementId,
-    Transform3,
+    BlockId, Body3d, BodyDisplay, BodyExact, BodyKind, BrepData, BrepFace, BrepPlacement,
+    BrepShell, BrepSurface, CadError, Completeness, DatabaseId, EntityId, InstancePath, LayerId,
+    Mesh, ObjectId, Point3, Precision, Revision, SelectionRef, SemanticGeometry, SpaceId,
+    SubElementId, Transform3,
 };
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
@@ -220,10 +220,7 @@ fn insert_database() -> DrawingDatabase {
             visible: true,
         })
         .expect("layer");
-    for (block, name, member_id) in [
-        (BlockId(10), "COMP_A", 20),
-        (BlockId(11), "COMP_B", 21),
-    ] {
+    for (block, name, member_id) in [(BlockId(10), "COMP_A", 20), (BlockId(11), "COMP_B", 21)] {
         builder
             .insert_block(BlockDefinition {
                 id: block,
@@ -291,13 +288,12 @@ fn select(controller: &mut HostController, refs: &[(u128, Option<&str>)]) {
 
 fn select_components(controller: &mut HostController, ids: &[u128]) {
     let document = controller.document_id;
-    controller.session.selection =
-        SelectionSet::from_refs(ids.iter().map(|id| SelectionRef {
-            document,
-            entity: EntityId(*id),
-            instance: InstancePath::default(),
-            sub_element: None,
-        }));
+    controller.session.selection = SelectionSet::from_refs(ids.iter().map(|id| SelectionRef {
+        document,
+        entity: EntityId(*id),
+        instance: InstancePath::default(),
+        sub_element: None,
+    }));
 }
 
 fn execute(
@@ -443,7 +439,11 @@ fn flipping_a_face_angle_mate_mirrors_the_second_normal_and_survives_reopen() {
     let (_, first_normal) = box_plane(&controller, 100, 3);
     assert_normal(first_normal, p(1.0, 0.0, 0.0), "first normal");
     let (anchor, normal) = box_plane(&controller, 101, 3);
-    assert_normal(normal, q60(), "the initial 60 degree solve lands on one side");
+    assert_normal(
+        normal,
+        q60(),
+        "the initial 60 degree solve lands on one side",
+    );
     let depth_before = undo_depth(&controller);
 
     let outcome = mateflip(&mut controller).expect("MATEFLIP");
@@ -538,7 +538,10 @@ fn flipping_a_face_perpendicular_mate_takes_the_other_ninety_degree_side() {
     let (_, first_normal) = box_plane(&controller, 100, 3);
     let (anchor, normal) = box_plane(&controller, 101, 3);
     assert_normal(normal, p(0.0, 0.0, 1.0), "the initial perpendicular solve");
-    assert!(dot(first_normal, normal).abs() < 1e-9, "still perpendicular");
+    assert!(
+        dot(first_normal, normal).abs() < 1e-9,
+        "still perpendicular"
+    );
 
     let outcome = mateflip(&mut controller).expect("MATEFLIP");
     let (_, flipped) = box_plane(&controller, 101, 3);
@@ -613,7 +616,11 @@ fn flipping_an_origin_perpendicular_mate_mirrors_the_local_x_axis() {
     select_components(&mut controller, &[30, 31]);
     mate_spec(&mut controller, MateKind::Perpendicular, None).expect("MATE PERPENDICULAR");
     let axis = x_axis(&controller, 31);
-    assert_point(axis, p(0.0, 1.0, 0.0), "the initial origin perpendicular solve");
+    assert_point(
+        axis,
+        p(0.0, 1.0, 0.0),
+        "the initial origin perpendicular solve",
+    );
     let depth_before = undo_depth(&controller);
 
     let outcome = mateflip(&mut controller).expect("MATEFLIP");
@@ -752,8 +759,16 @@ fn mateflip_refuses_degenerate_origin_angles_and_zero_distance_without_writing()
         assert!(!controller.session.assembly_mates[0].flipped);
         assert_eq!(controller.session.assembly_mates.len(), 1);
         assert_eq!(undo_depth(&controller), depth_before, "zero writes");
-        assert_point(insertion(&controller, 31), at_before, "the insertion is unchanged");
-        assert_point(x_axis(&controller, 31), axis_before, "the axis is unchanged");
+        assert_point(
+            insertion(&controller, 31),
+            at_before,
+            "the insertion is unchanged",
+        );
+        assert_point(
+            x_axis(&controller, 31),
+            axis_before,
+            "the axis is unchanged",
+        );
     }
 }
 

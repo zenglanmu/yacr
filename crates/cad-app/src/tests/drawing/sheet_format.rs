@@ -115,8 +115,8 @@ fn undo_depth(app: &Application) -> usize {
 }
 
 fn active_layout(session: &SessionState) -> LayoutId {
-    match session.active_space {
-        SpaceId::Paper(layout) => layout,
+    match &session.active_space {
+        SpaceId::Paper(layout) => *layout,
         other => panic!("expected an active paper sheet, got {other:?}"),
     }
 }
@@ -567,7 +567,11 @@ fn sheetformat_undo_restores_the_a4_frame_lines_and_anchor_positions() {
     )
     .expect("undo");
 
-    assert_eq!(revision(&app), before_revision);
+    assert_eq!(
+        revision(&app),
+        Revision(before_revision.0 + 2),
+        "SHEETFORMAT and its undo each advance the revision"
+    );
     all_present(&app, layout, &a4_border());
     all_present(&app, layout, &a4_title_block());
     assert_eq!(segments(&app, layout).len(), 14);

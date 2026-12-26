@@ -757,15 +757,13 @@ impl Application {
         let side_flip = match last_kind {
             MateKind::Angle | MateKind::Perpendicular | MateKind::Distance => {
                 let second_id = last_components.get(1).copied();
-                let delta = last_components
-                    .first()
-                    .copied()
-                    .zip(second_id)
-                    .and_then(|(first_id, second_id)| {
+                let delta = last_components.first().copied().zip(second_id).and_then(
+                    |(first_id, second_id)| {
                         let first = document.drawing.entity(first_id)?;
                         let second = document.drawing.entity(second_id)?;
                         crate::assembly::flipped_mate_delta(last, first, second)
-                    });
+                    },
+                );
                 let Some((delta, second_id)) = delta.zip(second_id) else {
                     return Err(CadError::InvalidInput(format!(
                         "mateflip.unsupported_reference: the last {} mate has no flipped solution",
