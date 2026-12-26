@@ -214,7 +214,10 @@ pub struct ElevationInput {
     pub direction: String,
 }
 
-/// `WELDSYMBOL <kind> <length> <angle>`: one weld symbol row's inputs.
+/// `WELDSYMBOL <kind> <length> <angle> [LEADER <x> <y>]`: one weld symbol
+/// row's inputs. `leader` is a paper-space target for the optional leader
+/// line and V arrowhead; it drives only the paper geometry of this write and
+/// is not stored in `tables/weldment-symbols.json`.
 ///
 /// Lives here (with the other typed payload structs) so `CommandPayload` stays
 /// one line shorter than an inline struct variant would need.
@@ -223,6 +226,8 @@ pub struct WeldSymbolInput {
     pub kind: String,
     pub length: f64,
     pub angle: f64,
+    /// Optional paper-space leader target `[x, y]`; `None` writes no leader.
+    pub leader: Option<[f64; 2]>,
 }
 
 /// One typed `VIEWRANGE` edit.

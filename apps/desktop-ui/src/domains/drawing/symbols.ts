@@ -8,12 +8,14 @@
 // the text stays the last (free-form) token. The byte caps mirror the host:
 // GEOMTOL and HOLECALLOUT take up to 128 UTF-8 bytes, SURFACEFINISH up to 64.
 //
-// `WELDSYMBOL <kind> <length> <angle>` is the one symbol write that takes no
-// paper coordinates: the host attaches the symbol to the single selected weld
-// bead and prints it on the first drawing sheet. Its kind list mirrors
-// `WeldSymbol::KINDS` in `crates/cad-app/src/app_weldment/weldment_member.rs`
-// (order and spelling), and its bounds mirror `WeldSymbol::validate`:
-// 0 < length <= 1000 and 0 <= angle <= 90.
+// `WELDSYMBOL <kind> <length> <angle> [LEADER <x> <y>]` is the one symbol
+// write that takes no paper coordinates for the symbol itself: the host
+// attaches the symbol to the single selected weld bead and prints it on the
+// first drawing sheet. An optional paper-space leader target adds the
+// `LEADER <x> <y>` tail. Its kind list mirrors `WeldSymbol::KINDS` in
+// `crates/cad-app/src/app_weldment/weldment_member.rs` (order and spelling),
+// and its bounds mirror `WeldSymbol::validate`: 0 < length <= 1000 and
+// 0 <= angle <= 90.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function coordinate(value: string | number): number | null {
@@ -127,14 +129,18 @@ export function holeCalloutCommand(
 export const WELD_SYMBOL_KINDS = ['FILLET', 'SQUARE', 'V', 'BEVEL', 'U', 'J'] as const;
 
 /**
- * `WELDSYMBOL <kind> <length> <angle>` for the selected weld bead: one of the
- * six kinds (input case is normalised to upper case), a plain decimal length
- * in `(0, 1000]` and a plain decimal angle in `[0, 90]`.
+ * `WELDSYMBOL <kind> <length> <angle> [LEADER <x> <y>]` for the selected weld
+ * bead: one of the six kinds (input case is normalised to upper case), a plain
+ * decimal length in `(0, 1000]` and a plain decimal angle in `[0, 90]`.
+ * Both leader targets empty leaves the old three-token form; filling only one
+ * or a non-finite/non-decimal target returns `null`.
  */
 export function weldSymbolCommand(
   kind: string,
   lengthText: string | number,
   angleText: string | number,
+  leaderX: string | number = '',
+  leaderY: string | number = '',
 ): string | null {
   const token = kind.trim().toUpperCase();
   if (!(WELD_SYMBOL_KINDS as readonly string[]).includes(token)) return null;
@@ -142,5 +148,13 @@ export function weldSymbolCommand(
   if (length === null || length <= 0 || length > 1000) return null;
   const angle = decimal(angleText);
   if (angle === null || angle < 0 || angle > 90) return null;
-  return `WELDSYMBOL ${token} ${length} ${angle}`;
+  const base = `WELDSYMBOL ${token} ${length} ${angle}`;
+  const hasLeaderX = !(typeof leaderX === 'string' && leaderX.trim() === '');
+  const hasLeaderY = !(typeof leaderY === 'string' && leaderY.trim() === '');
+  if (!hasLeaderX && !hasLeaderY) return base;
+  if (!hasLeaderX || !hasLeaderY) return null;
+  const targetX = decimal(leaderX);
+  const targetY = decimal(leaderY);
+  if (targetX === null || targetY === null) return null;
+  return `${base} LEADER ${targetX} ${targetY}`;
 }

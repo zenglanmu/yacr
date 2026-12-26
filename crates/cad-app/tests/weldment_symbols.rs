@@ -96,12 +96,19 @@ fn weld_symbols_survive_save_and_reinstall() {
         angle: 45.0,
     }];
     let snapshot = source.snapshot_document().expect("snapshot");
-    assert_eq!(
-        snapshot
-            .tables
-            .get(cad_db::TableKind::WeldmentSymbols)
-            .expect("symbol rows")[0]["kind"],
-        "FILLET"
+    let row = &snapshot
+        .tables
+        .get(cad_db::TableKind::WeldmentSymbols)
+        .expect("symbol rows")[0];
+    assert_eq!(row["kind"], "FILLET");
+    let object = row.as_object().expect("a symbol row is an object");
+    assert_eq!(object.len(), 4, "minor 53 row keeps its four fields: {row}");
+    for key in ["member", "kind", "length", "angle"] {
+        assert!(object.contains_key(key), "{row} carries {key}");
+    }
+    assert!(
+        !object.contains_key("leader"),
+        "the optional leader is paper geometry, not a persisted row field: {row}"
     );
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     reopened

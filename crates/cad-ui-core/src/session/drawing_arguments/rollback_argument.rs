@@ -283,12 +283,12 @@ impl super::super::CadSession {
     }
 }
 impl super::super::CadSession {
-    /// `WELDSYMBOL <kind> <length> <angle>`.
+    /// `WELDSYMBOL <kind> <length> <angle> [LEADER <x> <y>]`.
     pub(crate) fn weldsymbol_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
-        if parts.len() != 3 {
+        if parts.len() != 3 && parts.len() != 6 {
             return self.refuse_argument(format!(
-                "weldment.payload: WELDSYMBOL takes <kind> <length> <angle>; got {text}"
+                "weldment.payload: WELDSYMBOL takes <kind> <length> <angle> [LEADER <x> <y>]; got {text}"
             ));
         }
         let kind = parts[0].to_ascii_uppercase();
@@ -298,6 +298,33 @@ impl super::super::CadSession {
         let angle = parts[2]
             .parse::<f64>()
             .map_err(|_| format!("weldment.symbol_angle: not a number: {}", parts[2]))?;
+        let leader = if parts.len() == 6 {
+            if !parts[3].eq_ignore_ascii_case("LEADER") {
+                return self.refuse_argument(format!(
+                    "weldment.payload: WELDSYMBOL takes <kind> <length> <angle> [LEADER <x> <y>]; got {text}"
+                ));
+            }
+            let x = parts[4].parse::<f64>().map_err(|_| {
+                format!(
+                    "weldment.payload: WELDSYMBOL leader <x> must be a finite number: {}",
+                    parts[4]
+                )
+            })?;
+            let y = parts[5].parse::<f64>().map_err(|_| {
+                format!(
+                    "weldment.payload: WELDSYMBOL leader <y> must be a finite number: {}",
+                    parts[5]
+                )
+            })?;
+            if !(x.is_finite() && y.is_finite()) {
+                return self.refuse_argument(format!(
+                    "weldment.payload: WELDSYMBOL leader <x> <y> must be finite; got {text}"
+                ));
+            }
+            Some([x, y])
+        } else {
+            None
+        };
         self.dispatch_typed_argument(
             "WELDSYMBOL",
             cad_app::CommandId::WeldSymbol,
@@ -305,6 +332,7 @@ impl super::super::CadSession {
                 kind,
                 length,
                 angle,
+                leader,
             }),
         )
     }

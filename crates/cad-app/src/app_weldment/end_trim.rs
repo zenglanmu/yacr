@@ -1,6 +1,54 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// Paper `draw_order` of the optional weld-symbol leader line: below the
+/// symbol TEXT (`900`) and every sheet table band, above notes (`800`) and the
+/// paper-symbol band (`810`).
+const WELD_SYMBOL_LEADER_ORDER: i64 = 890;
+/// First paper `draw_order` of the two V arrowhead legs (891 then 892).
+const WELD_SYMBOL_ARROW_ORDER: i64 = 891;
+/// Length of each arrowhead leg on paper (millimetres).
+const WELD_SYMBOL_ARROW_LENGTH: f64 = 3.0;
+/// Half of the V arrowhead opening (15°, so the two legs span 30°).
+const WELD_SYMBOL_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
+/// Smallest symbol-to-leader-target distance (paper millimetres) that counts
+/// as distinct; a target within this radius of the symbol anchor is refused.
+const WELD_SYMBOL_LEADER_MIN_DISTANCE: f64 = 0.5;
+
+/// One paper-space LINE on layer 0 (z = 0) with its own draw order.
+fn symbol_paper_line(
+    id: EntityId,
+    layout: cad_domain::LayoutId,
+    start: (f64, f64),
+    end: (f64, f64),
+    order: i64,
+) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbLine".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Line {
+            start: Point3 {
+                x: start.0,
+                y: start.1,
+                z: 0.0,
+            },
+            end: Point3 {
+                x: end.0,
+                y: end.1,
+                z: 0.0,
+            },
+        },
+        draw_order: order,
+    }
+}
+
 impl Application {
     /// `ENDTRIM <angle>`: cut the far end of selected square members at an angle.
     pub(crate) fn end_trim(
@@ -242,20 +290,25 @@ impl Application {
     }
 }
 impl Application {
-    /// `WELDSYMBOL <kind> <length> <angle>`: typed symbol + paper annotation.
+    /// `WELDSYMBOL <kind> <length> <angle> [LEADER <x> <y>]`: typed symbol +
+    /// paper annotation and, with a leader, its paper LINE and V arrowhead.
     pub(crate) fn weld_symbol(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let (kind, length, angle) = match &command.payload {
-            CommandPayload::WeldSymbol(input) => {
-                (input.kind.to_ascii_uppercase(), input.length, input.angle)
-            }
+        let (kind, length, angle, leader) = match &command.payload {
+            CommandPayload::WeldSymbol(input) => (
+                input.kind.to_ascii_uppercase(),
+                input.length,
+                input.angle,
+                input.leader,
+            ),
             // The interactive WELDSYMBOL tool sends no payload: the kind, length
             // and angle are the session typed channel, exactly like REVOLVE's
-            // axis/angle. The typed command line still carries an explicit
-            // payload and takes the arm above.
+            // axis/angle. That channel has no leader target, so the interactive
+            // form only writes the symbol and its TEXT. The typed command line
+            // still carries an explicit payload and takes the arm above.
             CommandPayload::None => {
                 let index = session
                     .tool_parameter(ToolParameter::WeldSymbolKind)
@@ -285,7 +338,7 @@ impl Application {
                     .ok_or_else(|| {
                         invalid("weldment.symbol_angle", "the weld-symbol angle is not set")
                     })?;
-                (kind.to_string(), length, angle)
+                (kind.to_string(), length, angle, None)
             }
             _ => {
                 return Err(invalid(
@@ -329,6 +382,21 @@ impl Application {
                 format!("weld {} already carries a symbol", member.0),
             ));
         }
+        let anchor = 170.0 - 8.0 * (session.weld_symbols.len().min(10) as f64);
+        if let Some([lx, ly]) = leader {
+            if !(lx.is_finite() && ly.is_finite()) {
+                return Err(invalid(
+                    "weldment.symbol_leader",
+                    "WELDSYMBOL leader coordinates must be finite",
+                ));
+            }
+            if (35.0 - lx).hypot(anchor - ly) <= WELD_SYMBOL_LEADER_MIN_DISTANCE {
+                return Err(invalid(
+                    "weldment.symbol_leader",
+                    "the leader target must differ from the symbol position",
+                ));
+            }
+        }
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
         let layout = drawing
@@ -344,8 +412,8 @@ impl Application {
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let id = candidate.allocate_entity_id();
-        let anchor = 170.0 - 8.0 * (session.weld_symbols.len().min(10) as f64);
-        let entity = DbEntity {
+        let mut entities = Vec::new();
+        entities.push(DbEntity {
             object: cad_db::DbObject {
                 id: ObjectId(id.0),
                 type_key: "AcDbText".into(),
@@ -374,37 +442,81 @@ impl Application {
                 mirrored: false,
             },
             draw_order: 900,
-        };
+        });
+        if let Some([lx, ly]) = leader {
+            entities.push(symbol_paper_line(
+                candidate.allocate_entity_id(),
+                layout,
+                (35.0, anchor),
+                (lx, ly),
+                WELD_SYMBOL_LEADER_ORDER,
+            ));
+            // Direction from the target back toward the symbol anchor; both
+            // legs leave the target at ±15° around it, so the V opens toward
+            // the symbol and its tip sits on the target (same rule as DRAWNOTE).
+            let distance = (35.0 - lx).hypot(anchor - ly);
+            let direction = ((35.0 - lx) / distance, (anchor - ly) / distance);
+            let (sin, cos) = WELD_SYMBOL_ARROW_HALF_ANGLE.sin_cos();
+            for (index, sign) in [1.0_f64, -1.0_f64].into_iter().enumerate() {
+                let s = sign * sin;
+                let vx = direction.0 * cos - direction.1 * s;
+                let vy = direction.0 * s + direction.1 * cos;
+                entities.push(symbol_paper_line(
+                    candidate.allocate_entity_id(),
+                    layout,
+                    (lx, ly),
+                    (
+                        lx + WELD_SYMBOL_ARROW_LENGTH * vx,
+                        ly + WELD_SYMBOL_ARROW_LENGTH * vy,
+                    ),
+                    WELD_SYMBOL_ARROW_ORDER + index as i64,
+                ));
+            }
+        }
+        let label = "weldsymbol";
+        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
+            .iter()
+            .map(|entity| (entity.id, Some(entity.clone())))
+            .collect();
         let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
-            "weldsymbol",
+            label,
             transaction,
             &[],
-            vec![(id, Some(entity.clone()))],
+            entity_changes,
             &[],
             &[],
             &[],
         )?;
+        let patches = entities
+            .iter()
+            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
+            .collect();
         self.publish_candidate(
             document_id,
             candidate,
-            DrawingUndoRecord::entity_only(
-                transaction,
-                "weldsymbol",
-                vec![drawing_patch(id, None, Some(entity))],
-            ),
+            DrawingUndoRecord::entity_only(transaction, label, patches),
         )?;
         session.weld_symbols.push(symbol.clone());
+        let objects: Vec<ObjectId> = entities
+            .iter()
+            .map(|entity| ObjectId(entity.id.0))
+            .collect();
+        let leader_detail = match leader {
+            Some([lx, ly]) => format!(" with a leader line and V arrow to ({lx} , {ly})"),
+            None => String::new(),
+        };
         Ok(CommandOutcome {
-            objects: vec![ObjectId(id.0)],
+            objects,
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![Diagnostic {
                 object: Some(ObjectId(id.0)),
                 code: "weldment.symbol_created".into(),
                 message: format!(
-                    "WELDSYMBOL: attached a {} symbol to weld {} and printed \"{}\" on the sheet;                      leaders, arrow placement and symbol libraries are NOT IMPLEMENTED",
+                    "WELDSYMBOL: attached a {} symbol to weld {} and printed \"{}\" on the sheet{}; an interactive arrow-placement editor is NOT IMPLEMENTED",
                     symbol.kind,
                     member.0,
-                    symbol.text()
+                    symbol.text(),
+                    leader_detail
                 ),
             }],
             measurement: None,

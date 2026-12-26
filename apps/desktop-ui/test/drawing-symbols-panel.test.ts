@@ -122,6 +122,57 @@ test('a weld-symbol line normalises one of the six kinds and bounded length/angl
   }
 });
 
+test('a weld-symbol line keeps the old form when both leader targets are empty', () => {
+  assert.equal(weldSymbolCommand('FILLET', 40, 45, '', ''), 'WELDSYMBOL FILLET 40 45');
+  assert.equal(weldSymbolCommand('FILLET', 40, 45, '   ', '  '), 'WELDSYMBOL FILLET 40 45');
+});
+
+test('a weld-symbol line appends LEADER x y when both leader targets are finite decimals', () => {
+  assert.equal(
+    weldSymbolCommand('FILLET', 40, 45, 80, 220),
+    'WELDSYMBOL FILLET 40 45 LEADER 80 220',
+  );
+  assert.equal(
+    weldSymbolCommand('fillet', '40', '45', '80', '220'),
+    'WELDSYMBOL FILLET 40 45 LEADER 80 220',
+  );
+  assert.equal(
+    weldSymbolCommand(' v ', ' 010.50 ', ' 045 ', ' 80.50 ', ' -12.25 '),
+    'WELDSYMBOL V 10.5 45 LEADER 80.5 -12.25',
+  );
+  assert.equal(
+    weldSymbolCommand('J', '.5', '0', 0, -0),
+    'WELDSYMBOL J 0.5 0 LEADER 0 0',
+  );
+});
+
+test('a weld-symbol line refuses half-filled or non-finite leader targets', () => {
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'y'],
+    ['80', 'NaN'],
+    ['Infinity', '220'],
+    [NaN, 220],
+    [80, Infinity],
+    ['1e2', '2.5'],
+    ['0x10', '2.5'],
+  ] as const) {
+    assert.equal(
+      weldSymbolCommand('FILLET', 40, 45, leaderX, leaderY),
+      null,
+      `${String(leaderX)} / ${String(leaderY)}`,
+    );
+  }
+  assert.equal(
+    weldSymbolCommand('FILLET', 40, 45, '80', '220') === null,
+    false,
+    'a valid leader does not change the old validation',
+  );
+});
+
 test('a weld-symbol line rejects a non-kind, bad length and bad angle', () => {
   for (const kind of ['', '  ', 'BAD', 'FILLETX', 'V-FILLET', '0'] as const) {
     assert.equal(weldSymbolCommand(kind, 40, 45), null, `kind ${JSON.stringify(kind)}`);
@@ -200,6 +251,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.weld_kind',
     'drawing.symbols.weld_length',
     'drawing.symbols.weld_angle',
+    'drawing.symbols.weld_leader_x',
+    'drawing.symbols.weld_leader_y',
     'drawing.symbols.weld',
     'drawing.symbols.weld_invalid',
   ]) {
@@ -221,9 +274,13 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
   assert.match(source, /const \[weldKind, setWeldKind\] = useState<string>\(WELD_SYMBOL_KINDS\[0\]\)/);
   assert.match(source, /const \[weldLength, setWeldLength\] = useState\('40'\)/);
   assert.match(source, /const \[weldAngle, setWeldAngle\] = useState\('45'\)/);
+  assert.match(source, /const \[weldLeaderX, setWeldLeaderX\] = useState\(''\);/);
+  assert.match(source, /const \[weldLeaderY, setWeldLeaderY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{weldLeaderX\}/);
+  assert.match(source, /type="number" step="any" value=\{weldLeaderY\}/);
   assert.match(
     source,
-    /weldSymbolCommand\(weldKind, weldLength, weldAngle\),\s*'drawing\.symbols\.weld_invalid'/,
+    /weldSymbolCommand\(weldKind, weldLength, weldAngle, weldLeaderX, weldLeaderY\),\s*'drawing\.symbols\.weld_invalid'/,
     'the weld section reports its own invalid key instead of the paper-coordinate one',
   );
   assert.doesNotMatch(source, /localStorage/);
@@ -277,6 +334,8 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.weld_kind',
     'drawing.symbols.weld_length',
     'drawing.symbols.weld_angle',
+    'drawing.symbols.weld_leader_x',
+    'drawing.symbols.weld_leader_y',
     'drawing.symbols.weld',
     'drawing.symbols.weld_invalid',
   ];
@@ -294,16 +353,20 @@ test('the symbols copy is bilingual and describes the real static underline and 
   assert.match(en['drawing.symbols.hint'], /HOLECALLOUT adds one short 12 x 8 mm leader/);
   assert.doesNotMatch(en['drawing.symbols.hint'], /no leader/i);
   assert.match(en['drawing.symbols.hint'], /Weld symbols offer six kinds \(FILLET\/SQUARE\/V\/BEVEL\/U\/J\)/);
+  assert.match(en['drawing.symbols.hint'], /optional paper leader target X\/Y/);
   assert.doesNotMatch(en['drawing.symbols.hint'], /have no symbol library/);
   assert.match(zh['drawing.symbols.hint'], /SURFACEFINISH 带 8 mm 下划线/);
   assert.match(zh['drawing.symbols.hint'], /HOLECALLOUT 带一条 12 x 8 mm 短引线/);
   assert.doesNotMatch(zh['drawing.symbols.hint'], /没有引线/);
   assert.match(zh['drawing.symbols.hint'], /焊缝符号提供六种类型（FILLET\/SQUARE\/V\/BEVEL\/U\/J）/);
+  assert.match(zh['drawing.symbols.hint'], /可选的 paper 引线目标 X\/Y/);
   assert.doesNotMatch(zh['drawing.symbols.hint'], /也没有符号库/);
   assert.match(en['drawing.symbols.weld_hint'], /single currently selected weld bead/);
   assert.match(en['drawing.symbols.weld_hint'], /no paper coordinates/);
+  assert.match(en['drawing.symbols.weld_hint'], /optional leader target X\/Y adds a leader line and V arrowhead/);
   assert.match(zh['drawing.symbols.weld_hint'], /当前选中的一条焊缝/);
   assert.match(zh['drawing.symbols.weld_hint'], /不需要 paper 坐标/);
+  assert.match(zh['drawing.symbols.weld_hint'], /可选填引线目标 X\/Y/);
 });
 
 test('both catalogs carry the same drawing.symbols key set including the weld keys', async () => {
@@ -331,7 +394,19 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.weld_hint',
     'drawing.symbols.weld_invalid',
     'drawing.symbols.weld_kind',
+    'drawing.symbols.weld_leader_x',
+    'drawing.symbols.weld_leader_y',
     'drawing.symbols.weld_length',
     'drawing.symbols.weld_title',
   ]);
+});
+
+test('the weld symbols panel and builder stay within the 1000-line budget', async () => {
+  for (const path of ['domains/drawing/SymbolsPanel.tsx', 'domains/drawing/symbols.ts']) {
+    const source = await readModule(path);
+    const lines = source.endsWith('\n')
+      ? source.slice(0, -1).split('\n').length
+      : source.split('\n').length;
+    assert.ok(lines <= 1000, `${path} has ${lines} lines`);
+  }
 });

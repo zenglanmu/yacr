@@ -3,12 +3,13 @@
 // Five already-implemented typed commands place static paper annotations:
 // `BALLOON <item> <x> <y>`, `DATUMFEATURE <letter> <x> <y>`,
 // `GEOMTOL <x> <y> <text>`, `SURFACEFINISH <x> <y> <text>` and
-// `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>`,
-// attaches one of the six real weld-symbol kinds to the single selected weld
-// bead and prints it on the first drawing sheet; unlike the other five it takes
-// no paper coordinates. This panel is only a writer: it builds the line through
-// the pure builders in `symbols.ts` and dispatches it on the one `cad_command`
-// funnel, showing the host's refusal verbatim.
+// `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>
+// [LEADER <x> <y>]`, attaches one of the six real weld-symbol kinds to the
+// single selected weld bead and prints it on the first drawing sheet; unlike
+// the other five its symbol placement takes no paper coordinates, though an
+// optional paper leader target may be supplied. This panel is only a writer:
+// it builds the line through the pure builders in `symbols.ts` and dispatches
+// it on the one `cad_command` funnel, showing the host's refusal verbatim.
 //
 // Symbols are insertable only on a paper sheet; in model space the insert
 // buttons are disabled and the panel names the missing step instead of firing a
@@ -56,6 +57,8 @@ export function SymbolsPanelBody() {
   const [weldKind, setWeldKind] = useState<string>(WELD_SYMBOL_KINDS[0]);
   const [weldLength, setWeldLength] = useState('40');
   const [weldAngle, setWeldAngle] = useState('45');
+  const [weldLeaderX, setWeldLeaderX] = useState('');
+  const [weldLeaderY, setWeldLeaderY] = useState('');
   const [error, setError] = useState('');
 
   const run = async (command: string | null, invalidKey = 'drawing.symbols.invalid') => {
@@ -216,12 +219,22 @@ export function SymbolsPanelBody() {
           onChange={event => setWeldAngle(event.currentTarget.value)}
         />
       </label>
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.weld_leader_x')}</span>
+          <input type="number" step="any" value={weldLeaderX} onChange={event => setWeldLeaderX(event.currentTarget.value)} />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.weld_leader_y')}</span>
+          <input type="number" step="any" value={weldLeaderY} onChange={event => setWeldLeaderY(event.currentTarget.value)} />
+        </label>
+      </div>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
         onClick={() => void run(
-          weldSymbolCommand(weldKind, weldLength, weldAngle),
+          weldSymbolCommand(weldKind, weldLength, weldAngle, weldLeaderX, weldLeaderY),
           'drawing.symbols.weld_invalid',
         )}
       >
