@@ -205,7 +205,7 @@ impl Application {
                         }
                         if kind == MateKind::Tangent {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, or two spherical face references"
+                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                                     .into(),
                             ));
                         }
@@ -260,7 +260,7 @@ impl Application {
         }
         if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
             return Err(CadError::InvalidInput(
-                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, or two spherical face references"
+                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                     .into(),
             ));
         }
@@ -345,7 +345,7 @@ impl Application {
             } else if kind == MateKind::Tangent {
                 if !crate::assembly::tangent_pair_supported(first_ref, second_ref) {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, or two spherical face references"
+                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                             .into(),
                     ));
                 }
@@ -354,7 +354,7 @@ impl Application {
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel mate when both references are axes, or by a tangent mate against a plane or another spherical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by a parallel mate when both references are axes, or by a tangent mate against a plane, another spherical face or a cylindrical face"
                             .into(),
                     ));
                 }
@@ -646,9 +646,9 @@ impl Application {
     /// origin
     /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
     /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
-    /// solution (a conical axis with no radius, two equal-radius cylinders or
-    /// spheres whose internal tangency is degenerate, or an unresolvable
-    /// reference) is
+    /// solution (a conical axis with no radius, a sphere and a cylinder, two
+    /// equal-radius cylinders or spheres whose internal tangency is
+    /// degenerate, or an unresolvable reference) is
     /// refused with `mateflip.tangent_unsupported`; an `ANGLE`/`PERPENDICULAR`/
     /// `DISTANCE` with no flipped solution (unresolvable references, a 0°/180°
     /// angle whose mirror is the same direction, or a zero distance with no
@@ -748,7 +748,7 @@ impl Application {
             };
             if crate::assembly::tangent_delta(first_ref, second_ref, true).is_none() {
                 return Err(CadError::InvalidInput(
-                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder or a sphere and a plane, two cylinders of different radii, or two spheres of different radii"
+                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder or a sphere and a plane, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
                         .into(),
                 ));
             }

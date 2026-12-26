@@ -905,10 +905,10 @@ fn sphere_faces_are_refused_by_other_mate_kinds_by_name() {
     );
     assert!(controller.session.assembly_mates.is_empty());
 
-    // A spherical face cannot stand in for a tangent's cylinder or plane.
+    // A sphere/cone tangent pair has no cylinder radius, so it is refused.
     select(
         &mut controller,
-        &[(100, Some("brep:face:0/0")), (102, Some("brep:face:0/0"))],
+        &[(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],
     );
     let error = mate(&mut controller, MateKind::Tangent).expect_err("sphere tangent");
     assert!(

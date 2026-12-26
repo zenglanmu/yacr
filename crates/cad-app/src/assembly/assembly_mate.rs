@@ -203,9 +203,11 @@ pub(crate) enum MateRef {
     /// `Concentric` accepts it (sphere–sphere coincident centres, or
     /// sphere–axis with the sphere centre on the axis; the radius is ignored
     /// there) and `Tangent` accepts it against a planar face (centre-to-plane
-    /// distance = radius, in either selection order) or against another sphere
-    /// centre (centre distance `r1 + r2`, or `|r1 - r2|` when the row is
-    /// flipped). `MATEFLIP` refuses a concentric row that names one; a
+    /// distance = radius, in either selection order), against a cylinder axis
+    /// (centre-to-axis distance `r_sphere + r_cylinder`, either order, no
+    /// flipped side) or against another sphere centre (centre distance
+    /// `r1 + r2`, or `|r1 - r2|` when the row is flipped). `MATEFLIP` refuses
+    /// a concentric row that names one and a sphere/cylinder tangent row; a
     /// plane/sphere tangent row flips between the two sides of the plane and a
     /// sphere/sphere row switches between external and internal tangency.
     Center {

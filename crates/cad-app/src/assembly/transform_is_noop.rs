@@ -171,10 +171,14 @@ pub(crate) fn solved_mate_entities(
                 // normal)", which is derived from the current geometry and
                 // has no fixed point, so the steady-state solver keeps the
                 // current side and the `MATEFLIP` command performs the one-shot
-                // move. The external/internal choice of two cylinders and of
-                // two spheres, the axis reversal of a concentric mate and the
-                // rotated-to-parallel/anti-parallel target of a parallel axis
-                // pair stay pure functions of the flag.
+                // move. A sphere centre and a cylinder axis are steady on the
+                // current radial side with no flipped solution (a fabricated
+                // flipped row does nothing), so passing `mate.flipped` through
+                // is idempotent there too. The external/internal choice of two
+                // cylinders and of two spheres, the axis reversal of a
+                // concentric mate and the rotated-to-parallel/anti-parallel
+                // target of a parallel axis pair stay pure functions of the
+                // flag.
                 let one_shot = matches!(mate.kind, MateKind::Angle | MateKind::Perpendicular)
                     || mate.kind == MateKind::Distance
                     || (mate.kind == MateKind::Tangent

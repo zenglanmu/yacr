@@ -5,8 +5,8 @@
 //! coincide), without rotating either component. `MATEFLIP` switches the row to
 //! internal tangency `|r1 - r2|` (equal radii are refused without writing) and
 //! back. The steady-state solver keeps the stored flag, so a saved internal row
-//! survives reopen. Sphere–cylinder, sphere–cone and sphere–edge tangent pairs
-//! are still refused by name without writing.
+//! survives reopen. Sphere–cone and sphere–edge tangent pairs are still refused
+//! by name without writing.
 
 use std::sync::Arc;
 
@@ -199,7 +199,8 @@ fn sphere_pair_database(
     builder.finish().expect("database")
 }
 
-/// Sphere A, cylinder C and cone E for the refused sphere pairs.
+/// Sphere A, cylinder C and cone E; the refused sphere/cone and sphere/edge
+/// pairs leave all three bodies untouched.
 fn refusal_database() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -686,15 +687,7 @@ fn tangent_refuses_sphere_pairs_without_a_second_sphere_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
-    let cases: [TangentRefsCase<'_>; 5] = [
-        (
-            [(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],
-            "sphere-cylinder",
-        ),
-        (
-            [(103, Some("brep:face:0/0")), (100, Some("brep:face:0/0"))],
-            "cylinder-sphere",
-        ),
+    let cases: [TangentRefsCase<'_>; 3] = [
         (
             [(100, Some("brep:face:0/0")), (104, Some("brep:face:0/0"))],
             "sphere-cone",

@@ -1,10 +1,13 @@
 //! Tangent mate placement delta for a cylindrical B-rep face and a planar
 //! B-rep face, a spherical B-rep face and a planar B-rep face (both in either
-//! selection order), two cylindrical B-rep faces, or two spherical B-rep faces.
-//! Two cylinders and two spheres use external tangency when the row is not
-//! flipped and internal tangency when it is flipped. A conical face's axis
-//! carries no radius and is refused (`None`), like every other unsupported
-//! reference pair.
+//! selection order), two cylindrical B-rep faces, two spherical B-rep faces, or
+//! a spherical B-rep face and a cylindrical B-rep face (either selection
+//! order). Two cylinders and two spheres use external tangency when the row is
+//! not flipped and internal tangency when it is flipped. A sphere and a
+//! cylinder are always externally tangent (sphere-centre-to-axis distance
+//! `r_sphere + r_cylinder`) and have no other side, so a flipped row returns
+//! `None`. A conical face's axis carries no radius and is refused (`None`),
+//! like every other unsupported reference pair.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -83,7 +86,9 @@ fn side_target(target: f64, flipped: bool) -> f64 {
 /// two spheres are **not** one-shot pairs: their external/internal choice is a
 /// steady pure function of `mate.flipped`, so the steady-state solver passes
 /// the stored flag through (and two sphere centres are deliberate here, not an
-/// accidental plane/sphere match).
+/// accidental plane/sphere match). A sphere centre and a cylinder axis are
+/// not one-shot pairs either: their only solution is external (the current
+/// radial side) and a flipped row returns `None`.
 pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool {
     matches!(
         (first, second),
@@ -95,9 +100,9 @@ pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool
 }
 
 /// Whether a resolved tangent reference pair is accepted by `MATE TANGENT`:
-/// two cylinder axes, a cylinder axis and a plane, or a sphere centre and a
-/// plane or another sphere centre, in either selection order. A conical axis
-/// (no radius), a centre and an axis, planes, edges and whole bodies are
+/// two cylinder axes, a cylinder axis and a plane, a sphere centre and a
+/// plane, another sphere centre or a cylinder axis, in either selection order.
+/// A conical axis with no radius, two planes, edges and whole bodies are
 /// refused.
 pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<MateRef>) -> bool {
     matches!(
@@ -126,13 +131,71 @@ pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<Mate
         ) | (Some(MateRef::Face { .. }), Some(MateRef::Center { .. }))
             | (Some(MateRef::Center { .. }), Some(MateRef::Face { .. }))
             | (Some(MateRef::Center { .. }), Some(MateRef::Center { .. }))
+            | (
+                Some(MateRef::Center { .. }),
+                Some(MateRef::Axis {
+                    radius: Some(_),
+                    ..
+                })
+            )
+            | (
+                Some(MateRef::Axis {
+                    radius: Some(_),
+                    ..
+                }),
+                Some(MateRef::Center { .. })
+            )
     )
 }
 
+/// The current outward radial direction from a cylinder axis to a sphere centre,
+/// the current centre-to-axis distance, and the external tangency target
+/// `r_sphere + r_cylinder`. `None` for a conical axis (no radius), a
+/// non-finite or non-positive radius, or a degenerate axis direction. When the
+/// sphere centre lies on the axis, a deterministic perpendicular is used as
+/// the radial direction.
+fn sphere_axis_geometry(
+    sphere_anchor: Point3,
+    sphere_radius: f64,
+    axis_anchor: Point3,
+    axis_direction: Point3,
+    cylinder_radius: Option<f64>,
+) -> Option<(Point3, f64, f64)> {
+    let sphere_radius = sphere_radius.abs();
+    let cylinder_radius = cylinder_radius?.abs();
+    if !sphere_radius.is_finite()
+        || !cylinder_radius.is_finite()
+        || sphere_radius <= 0.0
+        || cylinder_radius <= 0.0
+    {
+        return None;
+    }
+    let direction = normalized(axis_direction)?;
+    let separation = sub(sphere_anchor, axis_anchor);
+    let along = dot(separation, direction);
+    let radial_vector = sub(separation, scale(direction, along));
+    let distance = radial_vector
+        .x
+        .hypot(radial_vector.y)
+        .hypot(radial_vector.z);
+    if !distance.is_finite() {
+        return None;
+    }
+    let radial = if distance > 1e-12 {
+        scale(radial_vector, 1.0 / distance)
+    } else {
+        // The sphere centre lies on the axis: start on a deterministic
+        // perpendicular so the first tangency is solvable; every later solve
+        // keeps the side the moved component now has.
+        perpendicular_to(direction)?
+    };
+    Some((radial, distance, sphere_radius + cylinder_radius))
+}
+
 /// The placement delta for a `Tangent` mate. It accepts one planar face and one
-/// cylindrical face, one planar face and one spherical face (either order), or
-/// two cylindrical faces, or two spherical faces. The **second** reference's
-/// component moves.
+/// cylindrical face, one planar face and one spherical face, one spherical face
+/// and one cylindrical face (all three in either order), or two cylindrical
+/// faces, or two spherical faces. The **second** reference's component moves.
 ///
 /// * A plane/cylinder or plane/sphere pair keeps the current side when
 ///   `flipped` is false and targets the opposite side when `flipped` is true
@@ -151,6 +214,13 @@ pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<Mate
 ///   is kept; when the centres coincide (no direction yet) a deterministic
 ///   `+X` direction is used. A non-finite or non-positive radius (after taking
 ///   the absolute value) returns `None`.
+/// * A sphere and a cylinder are externally tangent at the centre-to-axis
+///   distance `r_sphere + r_cylinder`: the second component moves along the
+///   radial direction from the axis to the sphere centre, keeping that radial
+///   side, the axis direction and the axial position free, with no rotation.
+///   When the centre lies on the axis, a deterministic perpendicular is used.
+///   There is no other side, so `flipped` returns `None`. A non-finite or
+///   non-positive radius, or a conical axis with no radius, returns `None`.
 pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> Option<Transform3> {
     match (first, second) {
         (
@@ -241,6 +311,58 @@ pub(crate) fn tangent_delta(first: MateRef, second: MateRef, flipped: bool) -> O
                 }
             };
             Some(Transform3::translation(scale(direction, target - distance)))
+        }
+        (
+            MateRef::Center {
+                anchor: center_anchor,
+                radius: sphere_radius,
+            },
+            MateRef::Axis {
+                anchor: axis_anchor,
+                direction: axis_direction,
+                radius: cylinder_radius,
+            },
+        ) => {
+            if flipped {
+                return None;
+            }
+            let (radial, distance, target) = sphere_axis_geometry(
+                center_anchor,
+                sphere_radius,
+                axis_anchor,
+                axis_direction,
+                cylinder_radius,
+            )?;
+            // The second reference (the cylinder axis) moves: translating its
+            // anchor by `radial * (distance - target)` changes the centre-to-
+            // axis distance from `distance` to `target` on the same side.
+            Some(Transform3::translation(scale(radial, distance - target)))
+        }
+        (
+            MateRef::Axis {
+                anchor: axis_anchor,
+                direction: axis_direction,
+                radius: cylinder_radius,
+            },
+            MateRef::Center {
+                anchor: center_anchor,
+                radius: sphere_radius,
+            },
+        ) => {
+            if flipped {
+                return None;
+            }
+            let (radial, distance, target) = sphere_axis_geometry(
+                center_anchor,
+                sphere_radius,
+                axis_anchor,
+                axis_direction,
+                cylinder_radius,
+            )?;
+            // The second reference (the sphere centre) moves: translating it
+            // by `radial * (target - distance)` puts it at distance `target`
+            // from the unmoved axis on the same radial side.
+            Some(Transform3::translation(scale(radial, target - distance)))
         }
         (
             MateRef::Face {
@@ -576,9 +698,24 @@ mod tests {
         assert!(tangent_delta(center_ref, center_ref, false).is_some());
         // Equal radii have no internal sphere tangency.
         assert!(tangent_delta(center_ref, center_ref, true).is_none());
-        // A centre with an axis or an edge is refused.
-        assert!(tangent_delta(center_ref, axis_ref, false).is_none());
-        assert!(tangent_delta(axis_ref, center_ref, false).is_none());
+        // A sphere centre and a cylinder axis are externally tangent in
+        // either order on the current radial side; a flipped spelling has no
+        // other side and is refused. A conical axis has no radius, and a
+        // centre with an edge is refused.
+        assert!(tangent_delta(center_ref, axis_ref, false).is_some());
+        assert!(tangent_delta(axis_ref, center_ref, false).is_some());
+        assert!(tangent_delta(center_ref, axis_ref, true).is_none());
+        assert!(tangent_delta(axis_ref, center_ref, true).is_none());
+        assert!(tangent_pair_supported(Some(center_ref), Some(axis_ref)));
+        assert!(tangent_pair_supported(Some(axis_ref), Some(center_ref)));
+        assert!(tangent_delta(center(p(0.0, 0.0, 5.0), 0.0), axis_ref, false).is_none());
+        assert!(tangent_delta(center(p(0.0, 0.0, 5.0), f64::NAN), axis_ref, false).is_none());
+        assert!(tangent_delta(
+            center(p(0.0, 0.0, 5.0), 2.0),
+            axis_with_radius(p(0.0, 0.0, 0.0), x, 0.0),
+            false
+        )
+        .is_none());
         assert!(tangent_delta(center_ref, cone_ref, false).is_none());
         assert!(tangent_delta(cone_ref, center_ref, false).is_none());
         assert!(tangent_delta(center_ref, edge_ref, false).is_none());
@@ -793,5 +930,54 @@ mod tests {
         assert!(tangent_delta(first, center(p(10.0, 0.0, 0.0), f64::NAN), false).is_none());
         assert!(tangent_delta(center(p(0.0, 0.0, 0.0), f64::INFINITY), second, false).is_none());
         assert!(tangent_delta(first, center(p(f64::NAN, 0.0, 0.0), 2.0), false).is_none());
+    }
+
+    #[test]
+    fn sphere_axis_tangent_moves_to_the_radius_sum_on_the_current_side() {
+        let sphere = center(p(10.0, 0.0, 5.0), 2.0);
+        let cylinder = axis_with_radius(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0), 3.0);
+
+        // Sphere first: the cylinder axis moves to x = 5 (distance 5, +X side).
+        let moved_axis = tangent_delta(sphere, cylinder, false).expect("sphere/axis delta");
+        assert!(is_pure_translation(&moved_axis));
+        let moved = apply_point(&moved_axis, p(0.0, 0.0, 0.0));
+        assert!(
+            (moved.x - 5.0).abs() < 1e-9 && moved.y.abs() < 1e-9 && moved.z.abs() < 1e-9,
+            "{moved:?}"
+        );
+        // Re-solving is a no-op and the axial slide stays free.
+        let settled = axis_with_radius(moved, p(0.0, 0.0, 1.0), 3.0);
+        assert!(is_identity(
+            &tangent_delta(sphere, settled, false).expect("settled delta")
+        ));
+        let slid = axis_with_radius(p(5.0, 0.0, 12.0), p(0.0, 0.0, 1.0), 3.0);
+        assert!(is_identity(
+            &tangent_delta(sphere, slid, false).expect("slide delta")
+        ));
+
+        // Axis first: the sphere centre moves to x = 5 at the same z.
+        let moved_center = tangent_delta(cylinder, sphere, false).expect("axis/sphere delta");
+        assert!(is_pure_translation(&moved_center));
+        let moved = apply_point(&moved_center, p(10.0, 0.0, 5.0));
+        assert!(
+            (moved.x - 5.0).abs() < 1e-9 && moved.y.abs() < 1e-9 && (moved.z - 5.0).abs() < 1e-9,
+            "{moved:?}"
+        );
+
+        // A centre on the axis uses perpendicular_to(+Z) = +Y deterministically.
+        let on_axis = center(p(0.0, 0.0, 5.0), 2.0);
+        let moved_axis = tangent_delta(on_axis, cylinder, false).expect("degenerate delta");
+        let moved = apply_point(&moved_axis, p(0.0, 0.0, 0.0));
+        assert!(
+            moved.x.abs() < 1e-9 && (moved.y + 5.0).abs() < 1e-9 && moved.z.abs() < 1e-9,
+            "{moved:?}"
+        );
+        let moved_center =
+            tangent_delta(cylinder, on_axis, false).expect("degenerate reverse delta");
+        let moved = apply_point(&moved_center, p(0.0, 0.0, 5.0));
+        assert!(
+            moved.x.abs() < 1e-9 && (moved.y - 5.0).abs() < 1e-9 && (moved.z - 5.0).abs() < 1e-9,
+            "{moved:?}"
+        );
     }
 }
