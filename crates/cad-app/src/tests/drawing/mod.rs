@@ -323,6 +323,8 @@ mod multisheet;
 // Automatic title-block page numbers (`SHEET i/N`) across sheet commands.
 mod note;
 mod section;
+// `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.
+mod sheet_format;
 mod sheet_numbers;
 mod symbols;
 mod weldcutlist;

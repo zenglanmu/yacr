@@ -364,31 +364,10 @@ impl Application {
             let id = candidate.allocate_entity_id();
             entities.push(line_entity(id, layout_id, a, b, entities.len() as i64));
         };
-        // Sheet border and the view frame.
-        for (a, b) in [
-            ((10.0, 10.0), (sheet_w - 10.0, 10.0)),
-            ((sheet_w - 10.0, 10.0), (sheet_w - 10.0, sheet_h - 10.0)),
-            ((sheet_w - 10.0, sheet_h - 10.0), (10.0, sheet_h - 10.0)),
-            ((10.0, sheet_h - 10.0), (10.0, 10.0)),
-            (view_min, (view_max.0, view_min.1)),
-            ((view_max.0, view_min.1), view_max),
-            (view_max, (view_min.0, view_max.1)),
-            ((view_min.0, view_max.1), view_min),
-        ] {
-            push(&mut candidate, a, b);
-        }
-        // Title block: outer box, one horizontal and one vertical subdivision.
-        // It is anchored to the lower-right corner of any paper format.
-        let title_left = sheet_w - 130.0;
-        let title_right = sheet_w - 10.0;
-        for (a, b) in [
-            ((title_left, 10.0), (title_right, 10.0)),
-            ((title_right, 10.0), (title_right, 48.0)),
-            ((title_right, 48.0), (title_left, 48.0)),
-            ((title_left, 48.0), (title_left, 10.0)),
-            ((title_left, 29.0), (title_right, 29.0)),
-            ((title_left + 63.0, 10.0), (title_left + 63.0, 48.0)),
-        ] {
+        // The 14 template lines: sheet border, view frame and title block. The
+        // template lives on `sheet_format` so `SHEETFORMAT` migrates the exact
+        // same geometry in the same `draw_order` bands.
+        for (a, b) in super::sheet_format::template_lines(format) {
             push(&mut candidate, a, b);
         }
         let scale = 1.0 / paper_per_model;

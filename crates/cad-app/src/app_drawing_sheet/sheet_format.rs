@@ -1,0 +1,305 @@
+//! `SHEETFORMAT <A4|A3|A2|A1|A0>`: change the paper format of the active
+//! drawing sheet.
+//!
+//! A sheet's paper format is not a stored layout field: the drawn frame is the
+//! source of truth (`sheet_size`/`view_region`). This command recognises the
+//! active sheet's format from the four border LINE rows `create_sheet` wrote on
+//! layer 0 in paper space, replaces the old border and title-block template
+//! lines with the same template at the target format, and moves the three
+//! anchored title-block TEXT rows to the target anchors.
+//!
+//! Text content is preserved verbatim (a custom title, the maintained
+//! `SHEET n/N` page number, a custom scale). A field TEXT that no longer sits
+//! at its old anchor (the user moved it) is not found and is left alone; no new
+//! text is fabricated. Existing model views, paper viewports, the view-region
+//! frame lines `create_sheet` drew and every other paper entity keep their
+//! original coordinates. `view_region` for the new format only affects views
+//! created after the switch.
+//!
+//! One validated transaction, one revision and one undo step.
+
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+use crate::drawing_title::{anchor_matches, DrawingTitleField};
+use crate::SheetFormat;
+use cad_domain::{EntityId, LayoutId, ObjectId, SemanticGeometry, SpaceId};
+use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
+
+/// A paper-space line segment as `(start, end)`.
+pub(crate) type PaperSegment = ((f64, f64), (f64, f64));
+
+/// The tolerance of every exact template match. `create_sheet` writes integer
+/// millimetre coordinates, so this only absorbs floating-point noise.
+const TEMPLATE_EPSILON: f64 = 1e-9;
+
+/// The four sheet-border lines for `format`, in the order `create_sheet` writes
+/// them: bottom, right, top, left.
+pub(crate) fn border_segments(format: SheetFormat) -> [PaperSegment; 4] {
+    let (w, h) = (format.width(), format.height());
+    [
+        ((10.0, 10.0), (w - 10.0, 10.0)),
+        ((w - 10.0, 10.0), (w - 10.0, h - 10.0)),
+        ((w - 10.0, h - 10.0), (10.0, h - 10.0)),
+        ((10.0, h - 10.0), (10.0, 10.0)),
+    ]
+}
+
+/// The four view-region frame lines for `format` (the `view_region` rectangle).
+pub(crate) fn view_frame_segments(format: SheetFormat) -> [PaperSegment; 4] {
+    let (view_min, view_max) = view_region(format.width(), format.height());
+    [
+        (view_min, (view_max.0, view_min.1)),
+        ((view_max.0, view_min.1), view_max),
+        (view_max, (view_min.0, view_max.1)),
+        ((view_min.0, view_max.1), view_min),
+    ]
+}
+
+/// The six title-block lines for `format`: outer box, one horizontal and one
+/// vertical subdivision, anchored to the lower-right corner of the sheet.
+pub(crate) fn title_block_segments(format: SheetFormat) -> [PaperSegment; 6] {
+    let w = format.width();
+    let title_left = w - 130.0;
+    let title_right = w - 10.0;
+    [
+        ((title_left, 10.0), (title_right, 10.0)),
+        ((title_right, 10.0), (title_right, 48.0)),
+        ((title_right, 48.0), (title_left, 48.0)),
+        ((title_left, 48.0), (title_left, 10.0)),
+        ((title_left, 29.0), (title_right, 29.0)),
+        ((title_left + 63.0, 10.0), (title_left + 63.0, 48.0)),
+    ]
+}
+
+/// Every template line `create_sheet` writes for `format`, in `draw_order`
+/// order: 4 border lines (orders 0-3), 4 view-region frame lines (4-7) and 6
+/// title-block lines (8-13).
+pub(crate) fn template_lines(format: SheetFormat) -> [PaperSegment; 14] {
+    let mut lines = [((0.0, 0.0), (0.0, 0.0)); 14];
+    lines[0..4].copy_from_slice(&border_segments(format));
+    lines[4..8].copy_from_slice(&view_frame_segments(format));
+    lines[8..14].copy_from_slice(&title_block_segments(format));
+    lines
+}
+
+/// The paper-space line of one entity when it is a layer-0 LINE in the
+/// layout's paper space (the only rows the standard frame is recognised from).
+fn paper_line(entity: &DbEntity, layout: LayoutId) -> Option<PaperSegment> {
+    if entity.space != SpaceId::Paper(layout) || entity.layer != cad_domain::LayerId(0) {
+        return None;
+    }
+    match &entity.geometry {
+        SemanticGeometry::Line { start, end } => Some(((start.x, start.y), (end.x, end.y))),
+        _ => None,
+    }
+}
+
+fn same_point(actual: (f64, f64), expected: (f64, f64)) -> bool {
+    (actual.0 - expected.0).abs() <= TEMPLATE_EPSILON
+        && (actual.1 - expected.1).abs() <= TEMPLATE_EPSILON
+}
+
+/// Whether a drawn paper line is `expected` in either direction.
+fn same_segment(actual: PaperSegment, expected: PaperSegment) -> bool {
+    (same_point(actual.0, expected.0) && same_point(actual.1, expected.1))
+        || (same_point(actual.0, expected.1) && same_point(actual.1, expected.0))
+}
+
+fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: SheetFormat) -> bool {
+    border_segments(format).iter().all(|expected| {
+        drawing
+            .entities()
+            .filter_map(|entity| paper_line(entity, layout))
+            .any(|actual| same_segment(actual, *expected))
+    })
+}
+
+/// The first standard format (A4..A0 order) whose four border lines are drawn
+/// on this layout's layer-0 paper space, or `None` when no standard frame is
+/// found. A sheet carrying more than one standard frame reports the first in
+/// `SheetFormat::ALL` order.
+pub(crate) fn current_sheet_format(
+    drawing: &DrawingDatabase,
+    layout: LayoutId,
+) -> Option<SheetFormat> {
+    SheetFormat::ALL
+        .into_iter()
+        .find(|format| has_standard_border(drawing, layout, *format))
+}
+
+impl Application {
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's frame, title
+    /// block and anchored title texts to the target paper format.
+    pub(crate) fn sheet_format(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let target = match &command.payload {
+            CommandPayload::SheetFormat(format) => *format,
+            _ => {
+                return Err(invalid(
+                    "drawing.sheet_format_payload",
+                    "SHEETFORMAT takes a required sheet format A4, A3, A2, A1 or A0",
+                ))
+            }
+        };
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "SHEETFORMAT changes the active paper sheet; switch to a sheet first",
+            ));
+        };
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        let Some(current) = current_sheet_format(&drawing, layout) else {
+            return Err(invalid(
+                "drawing.sheet_frame_missing",
+                "the active sheet has no standard frame",
+            ));
+        };
+        if current == target {
+            return Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: None,
+                diagnostics: vec![Diagnostic {
+                    object: None,
+                    code: "drawing.sheet_format_unchanged".into(),
+                    message: format!(
+                        "SHEETFORMAT: layout {} is already {}",
+                        layout.0,
+                        target.token()
+                    ),
+                }],
+                measurement: None,
+                point_report: None,
+            });
+        }
+
+        let old_width = current.width();
+        let new_width = target.width();
+        let mut old_segments: Vec<PaperSegment> = border_segments(current).to_vec();
+        old_segments.extend(title_block_segments(current));
+        let deleted: Vec<(EntityId, DbEntity)> = drawing
+            .entities()
+            .filter_map(|entity| {
+                let actual = paper_line(entity, layout)?;
+                old_segments
+                    .iter()
+                    .any(|expected| same_segment(actual, *expected))
+                    .then(|| (entity.id, entity.clone()))
+            })
+            .collect();
+
+        // The field identity is the anchor (see `drawing_title`): a title row
+        // the user dragged off its anchor is no longer found and is skipped.
+        let mut moved: Vec<(EntityId, DbEntity, DbEntity)> = Vec::new();
+        for field in DrawingTitleField::ALL {
+            let Some(before) = drawing
+                .entities()
+                .filter(|entity| entity.space == SpaceId::Paper(layout))
+                .find(|entity| match &entity.geometry {
+                    SemanticGeometry::Text { position, .. } => {
+                        anchor_matches(position, field, old_width)
+                    }
+                    _ => false,
+                })
+                .cloned()
+            else {
+                continue;
+            };
+            let mut after = before.clone();
+            if let SemanticGeometry::Text { position, .. } = &mut after.geometry {
+                *position = field.anchor_on(new_width);
+            }
+            moved.push((before.id, before, after));
+        }
+
+        let mut candidate = drawing;
+        let template = template_lines(target);
+        // The template positions of the border (0-3) and title-block (8-13)
+        // lines; the view-region frame rows (4-7) are not part of the format
+        // migration and stay where they are.
+        let new_indexes = [0usize, 1, 2, 3, 8, 9, 10, 11, 12, 13];
+        let mut inserted: Vec<DbEntity> = Vec::new();
+        for index in new_indexes {
+            let id = candidate.allocate_entity_id();
+            let (a, b) = template[index];
+            inserted.push(line_entity(id, layout, a, b, index as i64));
+        }
+
+        let transaction = next_transaction_id();
+        let mut change_set = {
+            let mut staged = candidate.begin_drawing_transaction("sheetformat", transaction)?;
+            for (id, _) in &deleted {
+                staged.delete_entity(*id)?;
+            }
+            for (_, _, after) in &moved {
+                staged.update_entity(after.clone())?;
+            }
+            for entity in &inserted {
+                staged.insert_entity(entity.clone())?;
+            }
+            staged.commit()?
+        };
+        // The new ids were allocated before the staged batch, so the database's
+        // watermark diff cannot see them; the header (id counters) is dirty and
+        // must be rewritten or a reopened document would reuse them.
+        change_set.scope.header();
+
+        let mut patches: Vec<DrawingPatch> = deleted
+            .iter()
+            .map(|(id, before)| drawing_patch(*id, Some(before.clone()), None))
+            .collect();
+        patches.extend(moved.iter().map(|(id, before, after)| {
+            drawing_patch(*id, Some(before.clone()), Some(after.clone()))
+        }));
+        patches.extend(
+            inserted
+                .iter()
+                .map(|entity| drawing_patch(entity.id, None, Some(entity.clone()))),
+        );
+        let mut objects: Vec<ObjectId> = inserted
+            .iter()
+            .map(|entity| ObjectId(entity.id.0))
+            .collect();
+        objects.extend(moved.iter().map(|(id, _, _)| ObjectId(id.0)));
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction,
+                label: "sheetformat".into(),
+                patches,
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+        )?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.sheet_format".into(),
+                message: format!(
+                    "SHEETFORMAT: sheet format {} -> {} on layout {} ({} border and title-block \
+                     lines replaced, {} title text rows moved); existing views and viewports \
+                     keep their coordinates",
+                    current.token(),
+                    target.token(),
+                    layout.0,
+                    inserted.len(),
+                    moved.len()
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+}

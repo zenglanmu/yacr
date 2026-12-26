@@ -995,6 +995,6 @@ pub enum CommandPayload {
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),
     LayerSettings(LayerSettingsWrite), // one stored-only Layer Settings drawing value write
-    /// `MAKEDRAWING [A4|A3|A2|A1|A0]` / `NEWSHEET [A4|A3|A2|A1|A0]`: optional paper format.
+    /// `MAKEDRAWING [A4|A3|A2|A1|A0]` / `NEWSHEET [A4|A3|A2|A1|A0]`: optional paper format; `SHEETFORMAT <A4|A3|A2|A1|A0>`: required paper format.
     SheetFormat(crate::SheetFormat),
 }

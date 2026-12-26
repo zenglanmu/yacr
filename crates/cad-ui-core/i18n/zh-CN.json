@@ -2626,6 +2626,7 @@
   "draw.kind.slot": "槽",
   "draw.kind.weldcutlist": "焊件切割清单",
   "draw.kind.sheetlist": "图纸清单",
+  "draw.kind.sheetformat": "图纸格式",
   "draw.kind.matlist": "材料清单",
   "draw.kind.bomexport": "导出 BOM（CSV）",
   "draw.kind.weldcutlistexport": "导出焊件切割清单（CSV）",

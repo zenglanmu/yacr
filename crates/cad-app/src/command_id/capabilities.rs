@@ -214,6 +214,7 @@ impl CommandId {
                 | Self::SurfaceFinish
                 | Self::HoleCallout
                 | Self::NewSheet
+                | Self::SheetFormat
                 | Self::BomColumn
                 | Self::Rollback
                 | Self::RollForward

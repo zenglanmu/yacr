@@ -9,7 +9,9 @@ use super::super::super::*;
 use super::super::test_support::*;
 use cad_app::{CommandId, SheetFormat};
 
-use crate::session::drawing_arguments::parse_sheet_format_argument;
+use crate::session::drawing_arguments::{
+    parse_required_sheet_format_argument, parse_sheet_format_argument,
+};
 
 fn blank_session() -> CadSession {
     session(Rc::new(FakeFiles {
@@ -113,4 +115,94 @@ fn sheet_format_accepts_a_format_without_a_parse_refusal() {
             );
         }
     }
+}
+
+#[test]
+fn sheetformat_requires_exactly_one_sheet_format_token() {
+    assert_eq!(
+        normalize_command("SHEETFORMAT"),
+        Some(CommandId::SheetFormat)
+    );
+    assert!(ARGUMENT_SELECTORS.contains(&"SHEETFORMAT"));
+    assert_eq!(
+        typed_command_argument("SHEETFORMAT A3"),
+        Some(("SHEETFORMAT", "A3"))
+    );
+    assert_eq!(
+        typed_command_argument("sheetformat a0"),
+        Some(("SHEETFORMAT", "a0"))
+    );
+    // A bare line stays name-only and never reaches the argument parser; the
+    // host refuses the missing format payload (`drawing.sheet_format_payload`).
+    assert_eq!(typed_command_argument("SHEETFORMAT"), None);
+
+    for (token, expected) in [
+        ("A4", SheetFormat::A4),
+        ("a4", SheetFormat::A4),
+        ("A3", SheetFormat::A3),
+        ("a2", SheetFormat::A2),
+        ("A1", SheetFormat::A1),
+        ("a0", SheetFormat::A0),
+        (" A3 ", SheetFormat::A3),
+    ] {
+        let text = format!("SHEETFORMAT {token}");
+        assert_eq!(
+            parse_required_sheet_format_argument("SHEETFORMAT", token, &text),
+            Ok(expected),
+            "{text}"
+        );
+    }
+    for argument in ["", "A5", "A4 X", "A", "A40", "A4,A3", "a4 a3"] {
+        let text = if argument.is_empty() {
+            "SHEETFORMAT".to_string()
+        } else {
+            format!("SHEETFORMAT {argument}")
+        };
+        let error = match parse_required_sheet_format_argument("SHEETFORMAT", argument, &text) {
+            Ok(_) => panic!("{text} must be refused"),
+            Err(reason) => reason,
+        };
+        assert!(
+            error.starts_with("drawing.sheet_format:"),
+            "unexpected code: {error}"
+        );
+        assert!(
+            error.contains("SHEETFORMAT takes a sheet format A4, A3, A2, A1 or A0;"),
+            "{error}"
+        );
+        assert!(
+            !error.contains("optional"),
+            "SHEETFORMAT's format is required: {error}"
+        );
+        assert!(error.ends_with(&format!("got {text}")), "{error}");
+    }
+}
+
+#[test]
+fn sheetformat_session_argument_dispatches_the_required_format() {
+    let session = blank_session();
+    for token in ["A4", "a3", "A2", "A1", "a0"] {
+        let text = format!("SHEETFORMAT {token}");
+        if let Err(error) = session.required_sheet_format_argument(
+            "SHEETFORMAT",
+            CommandId::SheetFormat,
+            token,
+            &text,
+        ) {
+            assert!(
+                !error.contains("drawing.sheet_format")
+                    && !error.contains("unsupported CAD command"),
+                "{text} was refused before dispatch: {error}"
+            );
+        }
+    }
+    let error = session
+        .required_sheet_format_argument(
+            "SHEETFORMAT",
+            CommandId::SheetFormat,
+            "A9",
+            "SHEETFORMAT A9",
+        )
+        .expect_err("A9 must be refused");
+    assert!(error.starts_with("drawing.sheet_format:"), "{error}");
 }

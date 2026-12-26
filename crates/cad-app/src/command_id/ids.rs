@@ -620,9 +620,7 @@ pub enum CommandId {
     /// `DRAWMODELITEMS` (Work-only): one derived linear dimension per visible
     /// model line on the active sheet's first supported viewport.
     DrawModelItems,
-    /// `DRAWSMARTDIM` (Work-only): one auto-typed linear, diameter or radius
-    /// dimension on the selected model LINE, CIRCLE or ARC in the active
-    /// sheet's view.
+    /// `DRAWSMARTDIM` (Work-only): one auto-typed linear, diameter or radius dimension on the selected model LINE, CIRCLE or ARC in the active sheet's view.
     DrawSmartDim,
     /// `DRAWBOM` (Work-only): derived bill-of-materials table on the active sheet.
     DrawBom,
@@ -675,6 +673,8 @@ pub enum CommandId {
     HoleCallout,
     /// `NEWSHEET` (Work-only): append another paper sheet and switch to it.
     NewSheet,
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0>` (Work-only): change the active drawing sheet's paper format.
+    SheetFormat,
     /// `BOMCOLUMN` (Work-only): define/delete an extra BOM column.
     BomColumn,
     /// `ROLLBACK` (Work-only): cap the applied feature history at an order.

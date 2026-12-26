@@ -321,6 +321,12 @@ impl CadSession {
             "NEWSHEET" => {
                 self.sheet_format_argument("NEWSHEET", cad_app::CommandId::NewSheet, argument, text)
             }
+            "SHEETFORMAT" => self.required_sheet_format_argument(
+                "SHEETFORMAT",
+                cad_app::CommandId::SheetFormat,
+                argument,
+                text,
+            ),
             "DRAWDIM" => self.drawdim_argument(argument, text),
             "FEATUREEDIT" => self.featureedit_argument(argument, text),
             "FEATURESUPPRESS" => self.feature_suppress_argument(argument, text, true),

@@ -92,6 +92,7 @@ impl Application {
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),
+            CommandId::SheetFormat => self.sheet_format(session, command),
             CommandId::DrawTitle => self.draw_title(session, command),
             CommandId::DrawDim => self.draw_dim(session, command),
             CommandId::DrawModelItems => self.draw_model_items(session, command),

@@ -1,6 +1,9 @@
-//! Paper formats accepted by `MAKEDRAWING` and `NEWSHEET` (Work-only drawing
-//! sheet creation). The format only selects the paper frame and title-block
-//! position; it does not scale the projected view region.
+//! Paper formats accepted by `MAKEDRAWING`/`NEWSHEET` (Work-only drawing sheet
+//! creation) and the required format of `SHEETFORMAT` (moving the active
+//! sheet's frame, title block and anchored title texts). The format only
+//! selects the paper frame and title-block position; it does not scale existing
+//! views or viewports. `view_region` for views created afterwards follows the
+//! format.
 
 /// One paper format of the ISO A series (dimensions in millimetres).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

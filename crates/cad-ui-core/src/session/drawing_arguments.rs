@@ -50,5 +50,7 @@ pub(crate) use footing_argument::parse_footing_argument;
 pub(crate) use opening_argument::parse_opening_argument;
 pub(crate) use pipe_argument::parse_pipe_argument;
 pub(crate) use ramp_argument::parse_ramp_argument;
-pub(crate) use sheet_format_argument::parse_sheet_format_argument;
+pub(crate) use sheet_format_argument::{
+    parse_required_sheet_format_argument, parse_sheet_format_argument,
+};
 pub(crate) use stair_argument::parse_stair_argument;

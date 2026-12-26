@@ -157,6 +157,7 @@ pub(super) const ROWS: &[Row] = &[
     ("MAKEDRAWING", CommandId::MakeDrawing),
     ("MAKE2D", CommandId::Make2D),
     ("NEWSHEET", CommandId::NewSheet),
+    ("SHEETFORMAT", CommandId::SheetFormat),
     ("DRAWTITLE", CommandId::DrawTitle),
     ("DRAWDIM", CommandId::DrawDim),
     ("DRAWMODELITEMS", CommandId::DrawModelItems),

@@ -2626,6 +2626,7 @@
   "draw.kind.slot": "Slot",
   "draw.kind.weldcutlist": "Weldment cut list",
   "draw.kind.sheetlist": "Sheet list",
+  "draw.kind.sheetformat": "Sheet format",
   "draw.kind.matlist": "Material list",
   "draw.kind.bomexport": "Export BOM (CSV)",
   "draw.kind.weldcutlistexport": "Export weldment cut list (CSV)",

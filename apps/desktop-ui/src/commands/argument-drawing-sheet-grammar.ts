@@ -1,8 +1,10 @@
 // `MAKEDRAWING [A4|A3|A2|A1|A0]` / `NEWSHEET [A4|A3|A2|A1|A0]`: optional single
-// sheet-format token. Syntax only; the host owns sheet creation, the frame and
-// title-block geometry, and the `drawing.sheet_payload` refusal. A bare line
-// stays the name-only command (default A4), so neither row sets
-// `requiresArgument`.
+// sheet-format token. `SHEETFORMAT <A4|A3|A2|A1|A0>`: the same token, required
+// by the host command (its bare spelling stays the name-only funnel and the
+// host refuses the missing payload with `drawing.sheet_format_payload`).
+// Syntax only; the host owns sheet creation, the frame and title-block
+// geometry, the format migration and the `drawing.sheet_payload` /
+// `drawing.sheet_format_payload` refusals. Neither row sets `requiresArgument`.
 const SHEET_FORMATS = ['A4', 'A3', 'A2', 'A1', 'A0'];
 
 function isSheetFormatArgument(argument: string): boolean {
@@ -13,4 +15,5 @@ function isSheetFormatArgument(argument: string): boolean {
 export const DRAWING_SHEET_ARGUMENT_COMMANDS = Object.freeze({
   MAKEDRAWING: Object.freeze({ parse: isSheetFormatArgument }),
   NEWSHEET: Object.freeze({ parse: isSheetFormatArgument }),
+  SHEETFORMAT: Object.freeze({ parse: isSheetFormatArgument }),
 });

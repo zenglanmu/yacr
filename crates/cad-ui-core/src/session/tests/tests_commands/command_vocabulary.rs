@@ -152,6 +152,7 @@ command_selector_contract! {
     SurfaceFinish => "SURFACEFINISH",
     HoleCallout => "HOLECALLOUT",
     NewSheet => "NEWSHEET",
+    SheetFormat => "SHEETFORMAT",
     BomColumn => "BOMCOLUMN",
     Rollback => "ROLLBACK",
     RollForward => "ROLLFORWARD",

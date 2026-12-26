@@ -181,6 +181,7 @@ impl Application {
             | CommandId::SurfaceFinish
             | CommandId::HoleCallout
             | CommandId::NewSheet
+            | CommandId::SheetFormat
             | CommandId::BomColumn
             | CommandId::Rollback
             | CommandId::RollForward

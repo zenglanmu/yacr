@@ -35,6 +35,7 @@ mod draw_title;
 mod ellipse_dimension;
 mod frame;
 mod parallel_dimension;
+mod sheet_format;
 mod sheet_w;
 pub(crate) use ellipse_dimension::{
     ellipse_major_dimension_entities, plan_ellipse_major_dimension, EllipseMajorPlanned,
