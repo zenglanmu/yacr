@@ -10,8 +10,10 @@
 // one `cad_command` funnel; the host validates the document, the current
 // selection and the ranges, and its refusal is shown verbatim. The profile
 // section renders the real catalog read from `cad_status.weldProfiles[]` (no
-// local copy is kept), and selecting a row only pre-fills the rename/delete
-// fields. No model result is fabricated after a successful dispatch.
+// local copy is kept); selecting a row only pre-fills the rename/delete
+// fields, and each row carries a two-step inline delete (Delete, then Confirm
+// delete) that dispatches the same `WELDPROFILE DELETE` line only on the
+// second click. No model result is fabricated after a successful dispatch.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -64,6 +66,7 @@ export function WeldmentPanel() {
   const [renameFrom, setRenameFrom] = useState('');
   const [renameTo, setRenameTo] = useState('');
   const [deleteName, setDeleteName] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [exportPath, setExportPath] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,6 +91,7 @@ export function WeldmentPanel() {
   const selectProfile = (name: string) => {
     setRenameFrom(name);
     setDeleteName(name);
+    setPendingDelete(null);
     setError('');
   };
 
@@ -273,6 +277,38 @@ export function WeldmentPanel() {
                       >
                         {t('weldment.panel.profile.select')}
                       </button>
+                      {pendingDelete === profile.name ? (
+                        <>
+                          <button
+                            type="button"
+                            className="assembly-mates__apply-button"
+                            aria-label={`${t('weldment.panel.profile.delete_confirm')} ${profile.name}`}
+                            onClick={() => {
+                              setPendingDelete(null);
+                              void run(weldProfileDeleteCommand(profile.name), weldmentPanelInvalidKey('profileName'));
+                            }}
+                          >
+                            {t('weldment.panel.profile.delete_confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            className="assembly-mates__apply-button"
+                            aria-label={`${t('weldment.panel.profile.delete_cancel')} ${profile.name}`}
+                            onClick={() => setPendingDelete(null)}
+                          >
+                            {t('weldment.panel.profile.delete_cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="assembly-mates__apply-button"
+                          aria-label={`${t('weldment.panel.profile.delete_row')} ${profile.name}`}
+                          onClick={() => setPendingDelete(profile.name)}
+                        >
+                          {t('weldment.panel.profile.delete_row')}
+                        </button>
+                      )}
                     </li>
                   );
                 })}

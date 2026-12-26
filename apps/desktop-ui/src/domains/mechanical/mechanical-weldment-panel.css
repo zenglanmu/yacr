@@ -73,6 +73,10 @@
   min-inline-size: 0;
 }
 
+:root[data-domain="mechanical"] .weldment-panel__profile-row > button {
+  flex: 0 0 auto;
+}
+
 :root[data-domain="mechanical"] .weldment-panel__profile-name {
   flex: 1 1 auto;
   overflow: hidden;

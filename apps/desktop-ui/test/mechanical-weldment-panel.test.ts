@@ -1,5 +1,6 @@
 // The mechanical Weldment tray panel (round 103; profile list read in round 106;
-// CSV cut-list export entry in round 107).
+// CSV cut-list export entry in round 107; two-step inline row delete in round
+// 108).
 //
 // Seven already-typed host command families share one chrome-local tray panel:
 // `STRUCTURALMEMBER <size>`, `ENDCAP <thickness>`, `GUSSET <height> <thickness>`,
@@ -11,7 +12,8 @@
 // ranges, and its refusal is shown verbatim. The profile section lists the
 // document's real catalog read from `cad_status.weldProfiles[]` (the round-106
 // status read), selecting a row only pre-fills the rename/delete fields, and
-// no model result is fabricated.
+// each row carries a two-step inline delete that dispatches only on the second
+// click. No model result is fabricated.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -359,11 +361,12 @@ test('the panel builds every line through the weldment helpers on one cad_comman
     'weldProfileAddCommand(profileName, profileKind, profileFirst, profileSecond)',
     'weldProfileRenameCommand(renameFrom, renameTo)',
     'weldProfileDeleteCommand(deleteName)',
+    'weldProfileDeleteCommand(profile.name)',
     'weldCutListExportCommand(exportPath)',
   ]) {
     assert.ok(source.includes(builderCall), `missing ${builderCall}`);
   }
-  assert.equal((source.match(/weldmentPanelInvalidKey\(/g) ?? []).length, 8);
+  assert.equal((source.match(/weldmentPanelInvalidKey\(/g) ?? []).length, 9);
   for (const [commandVar, field] of [
     ['member', 'member'], ['cap', 'endCap'], ['gusset', 'gusset'], ['weld', 'weldBead'],
     ['trim', 'endTrim'], ['profileAdd', 'profileAdd'],
@@ -371,7 +374,11 @@ test('the panel builds every line through the weldment helpers on one cad_comman
     assert.ok(source.includes(`run(${commandVar}, weldmentPanelInvalidKey('${field}'))`));
   }
   assert.ok(source.includes("run(cutExport, 'weldment.panel.cutexport.invalid')"));
-  assert.equal((source.match(/weldmentPanelInvalidKey\('profileName'\)/g) ?? []).length, 2);
+  assert.equal(
+    (source.match(/weldmentPanelInvalidKey\('profileName'\)/g) ?? []).length,
+    3,
+    'rename, the delete form and the inline row confirm share the same key',
+  );
 
   assert.ok(source.includes("const run = async (command: string | null, invalidKey = 'weldment.panel.invalid') => {"));
   assert.ok(source.includes('if (!hasDocument) {'));
@@ -520,6 +527,84 @@ test('the panel lists real profiles with an empty state and selects a row by pre
   assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 7, 'seven disabled sections');
 });
 
+test('each profile row arms a pending delete first and dispatches only on confirm', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(
+    source.includes('const [pendingDelete, setPendingDelete] = useState<string | null>(null);'),
+    'the pending row starts empty so no row is pre-armed',
+  );
+  assert.ok(
+    source.includes('pendingDelete === profile.name ? ('),
+    'only the armed row renders the confirm pair',
+  );
+  assert.equal(
+    source.split('onClick={() => setPendingDelete(profile.name)}').length - 1,
+    1,
+    'the first click only arms the row',
+  );
+  const armAt = source.indexOf('onClick={() => setPendingDelete(profile.name)}');
+  const armBlock = source.slice(
+    source.lastIndexOf('<button', armAt),
+    source.indexOf('</button>', armAt),
+  );
+  assert.equal(armBlock.includes('run('), false, 'arming the row dispatches no command');
+  assert.equal(armBlock.includes('invoke('), false, 'arming the row makes no IPC');
+  assert.ok(
+    source.includes("void run(weldProfileDeleteCommand(profile.name), weldmentPanelInvalidKey('profileName'));"),
+    'confirmation dispatches the real WELDPROFILE DELETE line on the one funnel',
+  );
+  const armedAt = source.indexOf('pendingDelete === profile.name');
+  const confirmAt = source.indexOf("{t('weldment.panel.profile.delete_confirm')}", armedAt);
+  assert.ok(armedAt > 0 && confirmAt > armedAt);
+  const confirmBlock = source.slice(
+    source.lastIndexOf('<button', confirmAt),
+    source.indexOf('</button>', confirmAt),
+  );
+  assert.ok(confirmBlock.includes('setPendingDelete(null);'), 'confirm clears the armed row immediately');
+  assert.ok(
+    confirmBlock.includes("void run(weldProfileDeleteCommand(profile.name), weldmentPanelInvalidKey('profileName'));"),
+    'confirm goes through the shared run funnel',
+  );
+  const cancelAt = source.indexOf("{t('weldment.panel.profile.delete_cancel')}", armedAt);
+  assert.ok(cancelAt > armedAt);
+  const cancelBlock = source.slice(
+    source.lastIndexOf('<button', cancelAt),
+    source.indexOf('</button>', cancelAt),
+  );
+  assert.ok(cancelBlock.includes('onClick={() => setPendingDelete(null)}'));
+  assert.equal(cancelBlock.includes('run('), false, 'cancelling dispatches nothing');
+  assert.equal(cancelBlock.includes('invoke('), false, 'cancelling makes no IPC');
+
+  assert.ok(source.includes("{t('weldment.panel.profile.delete_row')}"));
+  assert.ok(source.includes("{t('weldment.panel.profile.delete_confirm')}"));
+  assert.ok(source.includes("{t('weldment.panel.profile.delete_cancel')}"));
+  assert.ok(source.includes("aria-label={`${t('weldment.panel.profile.delete_row')} ${profile.name}`}"));
+  assert.ok(source.includes("aria-label={`${t('weldment.panel.profile.delete_confirm')} ${profile.name}`}"));
+  assert.ok(source.includes("aria-label={`${t('weldment.panel.profile.delete_cancel')} ${profile.name}`}"));
+
+  assert.equal(
+    source.match(/setPendingDelete\(null\)/g)?.length ?? 0,
+    3,
+    'select, confirm and cancel each clear the armed row',
+  );
+  const selectAt = source.indexOf('const selectProfile =');
+  const runAt = source.indexOf('const run = async');
+  assert.ok(selectAt > 0 && runAt > selectAt);
+  assert.ok(
+    source.slice(selectAt, runAt).includes('setPendingDelete(null);'),
+    'selecting a row clears any armed delete',
+  );
+
+  assert.doesNotMatch(
+    source,
+    /window\.confirm|\bconfirm\(|\bsetTimeout\b|\bsetInterval\b/,
+    'no modal dialog or timer confirms the delete',
+  );
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'the inline delete reuses the one cad_command funnel');
+  assert.match(source, /role="alert"/);
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|@tauri-apps/);
+});
+
 test('the weldment panel copy is bilingual, complete and adds no Help Center hint text', async () => {
   const en = await readCatalog('en') as Record<string, string>;
   const zh = await readCatalog('zh-CN') as Record<string, string>;
@@ -572,6 +657,12 @@ test('the weldment panel copy is bilingual, complete and adds no Help Center hin
   assert.equal(zh['weldment.panel.profile.select'], '选择');
   assert.match(en['weldment.panel.profile.select_hint'], /fills its name/i);
   assert.match(zh['weldment.panel.profile.select_hint'], /填入下方/);
+  assert.equal(en['weldment.panel.profile.delete_row'], 'Delete');
+  assert.equal(zh['weldment.panel.profile.delete_row'], '删除');
+  assert.equal(en['weldment.panel.profile.delete_confirm'], 'Confirm delete');
+  assert.equal(zh['weldment.panel.profile.delete_confirm'], '确认删除');
+  assert.equal(en['weldment.panel.profile.delete_cancel'], 'Cancel');
+  assert.equal(zh['weldment.panel.profile.delete_cancel'], '取消');
   assert.equal(en['weldment.panel.profile.summary.rect'], '{kind} {width}×{height}');
   assert.equal(zh['weldment.panel.profile.summary.rect'], '{kind} {width}×{height}');
   assert.equal(en['weldment.panel.profile.summary.tube'], '{kind} {size}×{size}×{wall}');
