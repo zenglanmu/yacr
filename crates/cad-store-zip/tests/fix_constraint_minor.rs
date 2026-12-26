@@ -138,7 +138,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn fix_rows_are_minor_eighty_eight_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 90);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 91);
     let bytes = write_bytes(&snapshot(Some(vec![
         fix_line_row(),
         fix_point_row(),

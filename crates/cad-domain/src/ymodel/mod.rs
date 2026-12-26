@@ -447,7 +447,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// minor 86. A pre-90 reader refuses a `value` on a non-dimensional row (and
 /// the read gate refuses a lower-minor archive that carries one) instead of
 /// silently allowing the rejected value or dropping the side.
-pub const FORMAT_MINOR: u32 = 90;
+///
+/// `91` extends the additive `pierce` constraint kind to an ELLIPSE target
+/// (one POINT on one ELLIPSE, `[point, ellipse]`; a partial ellipse uses its
+/// supporting XY ellipse). The tier is raised only when a `pierce` row names
+/// an ELLIPSE; a `pierce` row on LINE/CIRCLE/ARC keeps minor 89. A pre-91
+/// reader models pierce only for LINE/CIRCLE/ARC, so the read gate refuses a
+/// lower-minor archive carrying one instead of silently failing or dropping
+/// the relation.
+pub const FORMAT_MINOR: u32 = 91;
 
 /// Stable failure markers.
 ///

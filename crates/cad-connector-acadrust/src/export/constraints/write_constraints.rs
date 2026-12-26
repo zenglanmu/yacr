@@ -118,6 +118,17 @@ pub(crate) fn write_constraints(
                 })
                 .count()
                 == 1;
+        let one_point_one_ellipse = entities.len() == 2
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Point(..)))
+                .count()
+                == 1
+            && entities
+                .iter()
+                .filter(|entity| matches!(entity.geometry, SemanticGeometry::Ellipse { .. }))
+                .count()
+                == 1;
         let two_points_one_line = entities.len() == 3
             && entities
                 .iter()
@@ -157,8 +168,10 @@ pub(crate) fn write_constraints(
             ConstraintKind::Symmetric => two_points_one_line,
             // FIX locks one LINE, POINT, CIRCLE or ARC at its current geometry.
             ConstraintKind::Fix => one_line || one_point || one_radial,
-            // PIERCE is one POINT and one LINE or CIRCLE/ARC.
-            ConstraintKind::Pierce => one_point_one_line || one_point_one_radial,
+            // PIERCE is one POINT and one LINE, CIRCLE/ARC or ELLIPSE.
+            ConstraintKind::Pierce => {
+                one_point_one_line || one_point_one_radial || one_point_one_ellipse
+            }
         };
         if !geometry_ok {
             drop_constraint(report, "export.constraint.geometry_mismatch", row);
@@ -209,7 +222,7 @@ pub(crate) fn write_constraints(
         // POINT entities and a geometry node to the LINE; FIX attaches a point
         // node to a fixed POINT entity and a geometry node to a LINE/CIRCLE/ARC;
         // PIERCE attaches a point node only to its POINT entity and a geometry
-        // node to its LINE/CIRCLE/ARC).
+        // node to its LINE/CIRCLE/ARC/ELLIPSE).
         let point_anchored = matches!(
             row.kind,
             ConstraintKind::Coincident
@@ -505,6 +518,18 @@ pub(crate) fn geometry_node(
                 end_point: point(end_angle),
             }
         }
+        SemanticGeometry::Ellipse {
+            center,
+            major_axis,
+            ratio,
+            ..
+        } => AssocConstraintNodeData::Ellipse {
+            geometry_dependency: dependency,
+            geometry_node_id: 0,
+            center: vector(*center),
+            major_axis: vector(*major_axis),
+            axis_ratio: *ratio,
+        },
         _ => unreachable!("geometry_ok checked the kind"),
     };
     AssocConstraintNode {
@@ -515,6 +540,7 @@ pub(crate) fn geometry_node(
             SemanticGeometry::Line { .. } => "ACCONSTRAINEDLINE",
             SemanticGeometry::Circle { .. } => "ACCONSTRAINEDCIRCLE",
             SemanticGeometry::Arc { .. } => "ACCONSTRAINEDARC",
+            SemanticGeometry::Ellipse { .. } => "ACCONSTRAINEDELLIPSE",
             _ => "ACCONSTRAINEDLINE",
         }
         .into(),

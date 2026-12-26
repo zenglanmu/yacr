@@ -2,13 +2,16 @@
 use super::*;
 
 impl Application {
-    /// `GEOMCONSTRAINT PIERCE` on exactly one POINT and one LINE/CIRCLE/ARC.
+    /// `GEOMCONSTRAINT PIERCE` on exactly one POINT and one
+    /// LINE/CIRCLE/ARC/ELLIPSE.
     ///
     /// The persisted row is normalized point-first (`[point_id, curve_id]`) no
     /// matter which entity was selected first; it stores no value. The point is
     /// driven onto the infinite line through the LINE endpoints or onto the
-    /// supporting circle of the CIRCLE/ARC (the arc sweep is not clamped).
-    /// Repeating the same pair is idempotent.
+    /// supporting circle of the CIRCLE/ARC (the arc sweep is not clamped) or
+    /// onto the supporting XY ellipse of the ELLIPSE (the ellipse sweep is not
+    /// clamped; the ellipse is a solver constant, never moved). Repeating the
+    /// same pair is idempotent.
     pub(crate) fn apply_pierce_constraint(
         &mut self,
         session: &mut SessionState,
@@ -18,7 +21,8 @@ impl Application {
         if refs.is_empty() {
             return Err(invalid(
                 "constraint.selection_required",
-                "PIERCE needs two selected entities (one POINT and one LINE, CIRCLE or ARC)",
+                "PIERCE needs two selected entities (one POINT and one LINE, CIRCLE, ARC or \
+                 ELLIPSE)",
             ));
         }
         let selected = self.selection_pierce_entities(command.document, &refs)?;
@@ -26,7 +30,8 @@ impl Application {
             return Err(invalid(
                 "constraint.pierce_entities",
                 format!(
-                    "PIERCE needs exactly one POINT and one LINE, CIRCLE or ARC, got {} entities",
+                    "PIERCE needs exactly one POINT and one LINE, CIRCLE, ARC or ELLIPSE, got \
+                     {} entities",
                     selected.len()
                 ),
             ));
@@ -43,13 +48,14 @@ impl Application {
                     SemanticGeometry::Line { .. }
                         | SemanticGeometry::Circle { .. }
                         | SemanticGeometry::Arc { .. }
+                        | SemanticGeometry::Ellipse { .. }
                 )
             })
             .collect();
         if points.len() != 1 || curves.len() != 1 {
             return Err(invalid(
                 "constraint.pierce_entities",
-                "PIERCE needs one POINT and one LINE, CIRCLE or ARC",
+                "PIERCE needs one POINT and one LINE, CIRCLE, ARC or ELLIPSE",
             ));
         }
         let relation = ConstraintRelation {
@@ -65,8 +71,8 @@ impl Application {
         self.solve_relations(session, command, relations, "PIERCE")
     }
 
-    /// Resolve selected refs into distinct model-space POINT/LINE/CIRCLE/ARC
-    /// rows.
+    /// Resolve selected refs into distinct model-space
+    /// POINT/LINE/CIRCLE/ARC/ELLIPSE rows.
     ///
     /// Like CONCENTRIC/TANGENT/MIDPOINT/SYMMETRIC, construction markers and
     /// hidden state do not block the relation; the selection must be whole
@@ -96,8 +102,8 @@ impl Application {
             if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
                 return Err(invalid(
                     "constraint.not_addressable",
-                    "PIERCE reads whole top-level POINT/LINE/CIRCLE/ARC rows, not block \
-                     members or sub-elements",
+                    "PIERCE reads whole top-level POINT/LINE/CIRCLE/ARC/ELLIPSE rows, not \
+                     block members or sub-elements",
                 ));
             }
             if entities.iter().any(|entity| entity.id == reference.entity) {
@@ -120,11 +126,19 @@ impl Application {
                 | SemanticGeometry::Line { .. }
                 | SemanticGeometry::Circle { .. }
                 | SemanticGeometry::Arc { .. } => entities.push(entity.clone()),
+                SemanticGeometry::Ellipse { .. } => {
+                    // Refuse a tilted or degenerate supporting ellipse at
+                    // selection time (before any relation is staged); the
+                    // solver model build repeats this check for loaded rows.
+                    ellipse_support(entity)?;
+                    entities.push(entity.clone());
+                }
                 _ => {
                     return Err(invalid(
                         "constraint.pierce_entities",
                         format!(
-                            "entity {} is {}; PIERCE needs one POINT and one LINE, CIRCLE or ARC",
+                            "entity {} is {}; PIERCE needs one POINT and one LINE, CIRCLE, ARC \
+                             or ELLIPSE",
                             entity.id.0,
                             crate::app_extrude::geometry_name(&entity.geometry)
                         ),

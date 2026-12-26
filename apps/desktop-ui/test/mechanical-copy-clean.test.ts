@@ -88,9 +88,13 @@ test('the stale constraint pending sentence is gone and pierce is a real command
   assert.equal(zh['mechanical.pending.constraint'], undefined);
   assert.equal(en['mechanical.pending.constraint'], undefined);
   assert.match(zh['draw.kind.geomconstraint.hint'], /PIERCE（穿透）/);
+  assert.match(zh['draw.kind.geomconstraint.hint'], /LINE、CIRCLE、ARC 或 ELLIPSE/);
   assert.match(en['draw.kind.geomconstraint.hint'], /PIERCE puts one selected POINT/);
+  assert.match(en['draw.kind.geomconstraint.hint'], /LINE, CIRCLE, ARC or ELLIPSE/);
   assert.match(zh['ribbon.parametric.geometric.hint'], /PIERCE（穿透）/);
+  assert.match(zh['ribbon.parametric.geometric.hint'], /LINE、CIRCLE、ARC 或 ELLIPSE/);
   assert.match(en['ribbon.parametric.geometric.hint'], /PIERCE needs one selected POINT/);
+  assert.match(en['ribbon.parametric.geometric.hint'], /LINE, CIRCLE, ARC or ELLIPSE/);
 });
 
 test('assembly copy keeps components, mates and the missing standalone part document', async () => {

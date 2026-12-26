@@ -3,8 +3,9 @@
 //!
 //! Relations cover `LINE`/`POINT` rows plus `CIRCLE`/`ARC` radii and centers
 //! (`CONCENTRIC`, `TANGENT`, `RADIUS`/`DIAMETER`, `MIDPOINT`, `SYMMETRIC`
-//! about a LINE axis, `PIERCE` driving one POINT onto a LINE/CIRCLE/ARC, `FIX`
-//! locking the current geometry of one LINE/POINT/CIRCLE/ARC). Each command adds a relation to
+//! about a LINE axis, `PIERCE` driving one POINT onto a LINE/CIRCLE/ARC/
+//! ELLIPSE, `FIX` locking the current geometry of one LINE/POINT/CIRCLE/ARC).
+//! Each command adds a relation to
 //! [`SessionState::constraint_relations`] and re-solves **all** relations over
 //! the union of their entities, then writes every solved point/endpoint/center/
 //! radius in one transaction/revision/undo step. Re-solving the whole set is
@@ -27,6 +28,7 @@ use cad_history::{drawing_patch, DrawingUndoRecord};
 
 mod apply_sketch_constraint;
 mod apply_sketch_constraint_with_value;
+mod ellipse_support;
 mod fix;
 mod midpoint_symmetric;
 mod nearest_endpoints;
@@ -34,10 +36,13 @@ mod pierce;
 mod selection_lines;
 mod sketch_constraint;
 mod tangent;
+pub(crate) use ellipse_support::ellipse_support;
 pub(crate) use nearest_endpoints::{
     distance, invalid, loaded_constraint_residual, nearest_endpoints, relations_from_table,
     relations_to_table, signed_line_distance, solve_imported_relations,
 };
 pub(crate) use selection_lines::{build_model, line_length, relation_constraints};
 pub use sketch_constraint::{ConstraintRelation, SketchConstraint};
-pub(crate) use sketch_constraint::{SelectedLine, SelectedPoint, SelectedRadial, SolveModel};
+pub(crate) use sketch_constraint::{
+    SelectedEllipse, SelectedLine, SelectedPoint, SelectedRadial, SolveModel,
+};

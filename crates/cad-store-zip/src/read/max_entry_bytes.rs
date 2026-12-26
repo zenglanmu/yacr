@@ -9,10 +9,10 @@ use crate::minor::{
     FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT,
     FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT,
     FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
-    FORMAT_MINOR_PIERCE_CONSTRAINT, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
-    FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE,
-    FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_PIERCE_CONSTRAINT, FORMAT_MINOR_PIERCE_ELLIPSE, FORMAT_MINOR_PLOT_DEVICE_STYLE,
+    FORMAT_MINOR_REVISION_DETAILS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_MATE,
+    FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_XREF_PATH_TYPE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -311,6 +311,25 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                  tables/feature-history.json carries `symmetric: true` that only minor \
                  {FORMAT_MINOR_EXTRUDE_SYMMETRIC} models; refusing rather than silently \
                  replaying the mid-plane feature as one-sided",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive whose `pierce` constraint row targets an ELLIPSE
+    // came from a writer that did not model point-on-ellipse: keeping it would
+    // let a pre-91 reader hit the relation's ELLIPSE target when the graph is
+    // re-solved, and dropping the row would silently lose the relation. Refuse
+    // instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_PIERCE_ELLIPSE
+        && snapshot.has_pierce_ellipse_constraint()
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a `pierce` constraint row in \
+                 tables/constraints.json targets an ELLIPSE that only minor \
+                 {FORMAT_MINOR_PIERCE_ELLIPSE} models; refusing rather than silently keeping \
+                 or dropping the point-on-ellipse relation",
                 manifest.format.minor
             ),
         ));

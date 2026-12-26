@@ -53,6 +53,7 @@ fn entity(id: u128, geometry: SemanticGeometry) -> DbEntity {
             type_key: match geometry {
                 SemanticGeometry::Line { .. } => "AcDbLine",
                 SemanticGeometry::Circle { .. } => "AcDbCircle",
+                SemanticGeometry::Ellipse { .. } => "AcDbEllipse",
                 _ => "AcDbEntity",
             }
             .into(),
@@ -111,6 +112,27 @@ fn database() -> cad_db::DrawingDatabase {
             }),
         ))
         .expect("point 7");
+    builder
+        .insert_entity(entity(
+            8,
+            SemanticGeometry::Ellipse {
+                center: point([0.0, 0.0]),
+                normal: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                },
+                major_axis: Point3 {
+                    x: 4.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                ratio: 0.5,
+                start: 0.0,
+                sweep: std::f64::consts::TAU,
+            },
+        ))
+        .expect("ellipse 8");
     builder.finish().expect("database")
 }
 
@@ -299,6 +321,12 @@ fn rows() -> Vec<ConstraintRow> {
             value: None,
             fixed: Vec::new(),
         },
+        ConstraintRow {
+            kind: ConstraintKind::Pierce,
+            entities: vec![6, 8],
+            value: None,
+            fixed: Vec::new(),
+        },
     ]
 }
 
@@ -380,6 +408,82 @@ fn constraint_rows_round_trip_through_dwg_export() {
         "{:?}",
         imported.report.diagnostics
     );
+}
+
+#[test]
+fn pierce_on_an_ellipse_round_trips_as_a_point_curve_constraint() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Pierce,
+        entities: vec![6, 8],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let (bytes, report) =
+        export_with_constraints(&request, &supplied).expect("pierce-on-ellipse export");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.exported"),
+        "{:?}",
+        report.notes
+    );
+    assert!(
+        !report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    let imported = import(bytes);
+    assert_eq!(canonical(imported.constraint_rows), canonical(supplied));
+}
+
+#[test]
+fn a_pierce_between_two_point_entities_is_dropped_by_name() {
+    let database = database();
+    let request = ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format: ExportFormat::DxfText,
+        limits: ExportLimits::default(),
+        units: None,
+        acis_version: AcisVersion::V7_0,
+        dxf_target: DxfTarget::R2018,
+    };
+    let supplied = vec![ConstraintRow {
+        kind: ConstraintKind::Pierce,
+        entities: vec![6, 7],
+        value: None,
+        fixed: Vec::new(),
+    }];
+    let (_, report) =
+        export_with_constraints(&request, &supplied).expect("pierce export is reported");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.constraint.geometry_mismatch"),
+        "{:?}",
+        report.notes
+    );
+    assert!(!matches!(
+        report.completeness,
+        cad_domain::Completeness::Complete
+    ));
 }
 
 #[test]

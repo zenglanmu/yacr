@@ -22,6 +22,8 @@ mod constraint_roundtrip_fix;
 mod constraint_roundtrip_more;
 #[path = "constraint_roundtrip/constraint_roundtrip_pierce.rs"]
 mod constraint_roundtrip_pierce;
+#[path = "constraint_roundtrip/constraint_roundtrip_pierce_ellipse.rs"]
+mod constraint_roundtrip_pierce_ellipse;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent.rs"]
 mod constraint_roundtrip_tangent;
 #[path = "constraint_roundtrip/constraint_roundtrip_tangent_side.rs"]
@@ -69,6 +71,15 @@ pub(crate) use constraint_roundtrip_pierce::{
     pierce_point_onto_circle_moves_point_or_radius,
     pierce_point_onto_line_solves_writes_back_and_persists,
     pierce_refuses_wrong_selections_by_name,
+};
+pub(crate) use constraint_roundtrip_pierce_ellipse::{
+    delconstraint_drops_pierce_ellipse_and_frees_the_point,
+    fixed_off_ellipse_point_conflicts_with_pierce_without_writing,
+    pierce_ellipse_is_refused_in_viewer_mode_without_writing,
+    pierce_ellipse_refuses_wrong_selections_and_tilted_plane_by_name,
+    pierce_point_onto_ellipse_solves_writes_back_and_persists,
+    pierce_point_onto_partial_ellipse_uses_the_supporting_ellipse,
+    pierce_point_onto_rotated_ellipse_keeps_the_axis_direction,
 };
 pub(crate) use constraint_roundtrip_tangent::{
     delconstraint_drops_a_tangent_relation_without_moving_geometry,

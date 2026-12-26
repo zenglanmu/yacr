@@ -288,6 +288,7 @@ pub(crate) fn pierce_refuses_wrong_selections_by_name() {
     let point_id = point(&mut source, [1.0, 1.0]);
     let second_point = point(&mut source, [2.0, 2.0]);
     let ellipse_id = ellipse(&mut source);
+    let second_ellipse = ellipse(&mut source);
     let before_undo = undo_depth(&source);
 
     for (ids, expected) in [
@@ -300,7 +301,10 @@ pub(crate) fn pierce_refuses_wrong_selections_by_name() {
         ),
         (vec![first_line, second_line], "constraint.pierce_entities"),
         (vec![point_id, second_point], "constraint.pierce_entities"),
-        (vec![point_id, ellipse_id], "constraint.pierce_entities"),
+        (
+            vec![ellipse_id, second_ellipse],
+            "constraint.pierce_entities",
+        ),
     ] {
         let error = pierce_error(&mut source, &ids);
         let text = format!("{error:?}");

@@ -38,12 +38,15 @@
 //! written on every `fix` row and omitted on every other kind, so an absent
 //! key decodes to an empty array and existing rows keep their exact JSON.
 //!
-//! `pierce` (one POINT and one LINE/CIRCLE/ARC, `[point, curve]`) is an
-//! additive `kind` value in the same row shape: the point lies on the line or
-//! on the supporting circle/arc. Because an older reader refuses the unknown
-//! token, a document carrying a `pierce` row is stamped `.ymodel` minor 89.
-//! The row stores no value: the solver derives the curve geometry on every
-//! solve.
+//! `pierce` (one POINT and one LINE/CIRCLE/ARC/ELLIPSE, `[point, curve]`) is an
+//! additive `kind` value in the same row shape: the point lies on the line, on
+//! the supporting circle/arc or on the supporting XY ellipse. Because an older
+//! reader refuses the unknown token, a document carrying a `pierce` row is
+//! stamped `.ymodel` minor 89; a `pierce` row naming an ELLIPSE takes minor 91
+//! (a pre-91 reader solves pierce only for LINE/CIRCLE/ARC). The row stores no
+//! value: the solver derives the curve geometry on every solve. A partial
+//! ellipse (`sweep < 2π`) uses its supporting ellipse, exactly like an arc's
+//! supporting circle.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -102,10 +105,11 @@ pub enum ConstraintKind {
     /// One LINE/POINT/CIRCLE/ARC is locked at the geometry in its `fixed`
     /// array.
     Fix,
-    /// One POINT entity lies on one LINE/CIRCLE/ARC (`[point, curve]`). A
-    /// LINE uses the infinite line through its endpoints; a CIRCLE/ARC uses
-    /// its supporting circle (the arc sweep is not clamped). No value is
-    /// stored.
+    /// One POINT entity lies on one LINE/CIRCLE/ARC/ELLIPSE (`[point, curve]`).
+    /// A LINE uses the infinite line through its endpoints; a CIRCLE/ARC uses
+    /// its supporting circle (the arc sweep is not clamped); an ELLIPSE uses
+    /// its supporting XY ellipse (the ellipse sweep is not clamped, and a
+    /// tilted ellipse is refused by the application). No value is stored.
     Pierce,
 }
 

@@ -11,9 +11,9 @@
 //! horizontal, vertical, parallel, perpendicular, equal length, driving
 //! distance/length, two-line angle, radius/diameter, axis/coordinate drives and
 //! line-circle/arc tangency, point-on-line midpoint and point-pair symmetry
-//! about a line, point-on-line/point-on-circle piercing and fixed point
-//! placement. Splines and 3D mates are out of scope; the application layer
-//! refuses them by name rather than approximating.
+//! about a line, point-on-line/point-on-circle/point-on-ellipse piercing and
+//! fixed point placement. Splines and 3D mates are out of scope; the
+//! application layer refuses them by name rather than approximating.
 //!
 //! # Status
 //!
@@ -26,6 +26,8 @@
 //! There is no claim of global convergence: this is a local projection from the
 //! supplied starting geometry.
 
+#[cfg(test)]
+mod pierce_ellipse_tests;
 mod solve;
 #[cfg(test)]
 mod tangent_side_tests;

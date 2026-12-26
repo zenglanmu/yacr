@@ -88,6 +88,7 @@ pub(crate) fn build_model(drawing: &DrawingDatabase, ids: &[EntityId]) -> CadRes
         lines: Vec::with_capacity(ids.len()),
         radials: Vec::with_capacity(ids.len()),
         point_entities: Vec::with_capacity(ids.len()),
+        ellipses: Vec::with_capacity(ids.len()),
     };
     for id in ids {
         let entity = drawing.entity(*id).ok_or_else(|| {
@@ -140,6 +141,12 @@ pub(crate) fn build_model(drawing: &DrawingDatabase, ids: &[EntityId]) -> CadRes
                     radius: radius_index,
                 });
             }
+            SemanticGeometry::Ellipse { .. } => {
+                // ELLIPSE is a constant support curve for PIERCE: it adds no
+                // point/radius solver variables, and a tilted or degenerate
+                // frame is refused here (and at selection time) by name.
+                model.ellipses.push(ellipse_support(entity)?);
+            }
             _ => {
                 return Err(invalid(
                     "constraint.not_a_line_or_circle",
@@ -163,6 +170,7 @@ pub(crate) fn relation_constraints(
     let lines = &model.lines;
     let radials = &model.radials;
     let point_entities = &model.point_entities;
+    let ellipses = &model.ellipses;
     let mut constraints = Vec::new();
     for relation in relations {
         let slots = |id: EntityId| -> CadResult<&SelectedLine> {
@@ -402,12 +410,14 @@ pub(crate) fn relation_constraints(
                     ));
                 }
             }
-            // PIERCE: one POINT and one LINE/CIRCLE/ARC. The persisted row is
-            // normalized point-first, but either order resolves to the same
-            // pair: a LINE uses the infinite line through its endpoints and a
+            // PIERCE: one POINT and one LINE/CIRCLE/ARC/ELLIPSE. The persisted
+            // row is normalized point-first, but either order resolves to the
+            // same pair: a LINE uses the infinite line through its endpoints, a
             // CIRCLE/ARC uses its supporting circle (the arc sweep is not
-            // clamped). A non-point/non-curve or unresolved pair is named
-            // rather than guessed.
+            // clamped) and an ELLIPSE uses its supporting XY ellipse (the
+            // ellipse sweep is not clamped; the ellipse is a solver constant).
+            // A non-point/non-curve or unresolved pair is named rather than
+            // guessed.
             SketchConstraint::Pierce => {
                 let point_id = relation
                     .entities
@@ -424,8 +434,13 @@ pub(crate) fn relation_constraints(
                     .iter()
                     .copied()
                     .find(|id| radials.iter().any(|radial| radial.entity.id == *id));
-                match (point_id, line_id, radial_id) {
-                    (Some(point_id), Some(line_id), None) => {
+                let ellipse_id = relation
+                    .entities
+                    .iter()
+                    .copied()
+                    .find(|id| ellipses.iter().any(|ellipse| ellipse.entity.id == *id));
+                match (point_id, line_id, radial_id, ellipse_id) {
+                    (Some(point_id), Some(line_id), None, None) => {
                         let point = point_slots(point_id)?;
                         let line = slots(line_id)?;
                         constraints.push(Constraint::PointOnLine {
@@ -434,7 +449,7 @@ pub(crate) fn relation_constraints(
                             b: line.end,
                         });
                     }
-                    (Some(point_id), None, Some(radial_id)) => {
+                    (Some(point_id), None, Some(radial_id), None) => {
                         let point = point_slots(point_id)?;
                         let radial = radial_slots(radial_id)?;
                         constraints.push(Constraint::PointOnCircle {
@@ -443,10 +458,33 @@ pub(crate) fn relation_constraints(
                             radius: radial.radius,
                         });
                     }
+                    (Some(point_id), None, None, Some(ellipse_id)) => {
+                        let point = point_slots(point_id)?;
+                        let ellipse = ellipses
+                            .iter()
+                            .find(|ellipse| ellipse.entity.id == ellipse_id)
+                            .ok_or_else(|| {
+                                invalid(
+                                    "constraint.pierce_entities",
+                                    format!(
+                                        "relation target {} is not an ELLIPSE in the solve set",
+                                        ellipse_id.0
+                                    ),
+                                )
+                            })?;
+                        constraints.push(Constraint::PointOnEllipse {
+                            point: point.point,
+                            center: ellipse.center,
+                            e1: ellipse.e1,
+                            e2: ellipse.e2,
+                            a: ellipse.a,
+                            b: ellipse.b,
+                        });
+                    }
                     _ => {
                         return Err(invalid(
                             "constraint.pierce_entities",
-                            "PIERCE needs one POINT and one LINE, CIRCLE or ARC",
+                            "PIERCE needs one POINT and one LINE, CIRCLE, ARC or ELLIPSE",
                         ))
                     }
                 }

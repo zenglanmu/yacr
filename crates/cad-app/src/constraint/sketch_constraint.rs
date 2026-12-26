@@ -55,8 +55,8 @@ pub enum SketchConstraint {
     /// One LINE, POINT, CIRCLE or ARC locked at its current geometry. The
     /// target values live in [`ConstraintRelation::fixed`].
     Fix,
-    /// One POINT entity lies on one LINE/CIRCLE/ARC. The relation row is
-    /// normalized `[point, curve]` regardless of selection order.
+    /// One POINT entity lies on one LINE/CIRCLE/ARC/ELLIPSE. The relation row
+    /// is normalized `[point, curve]` regardless of selection order.
     Pierce,
 }
 impl SketchConstraint {
@@ -135,6 +135,20 @@ pub(crate) struct SelectedPoint {
     pub(crate) entity: DbEntity,
     pub(crate) point: usize,
 }
+/// One ELLIPSE entity and the supporting-ellipse constants the solver reads.
+///
+/// The ellipse is never a solver variable: the PIERCE residual uses these
+/// constants and moves only the POINT's XY coordinates. `e1` is the unit
+/// major-axis direction projected into model XY, `e2` is the in-plane
+/// perpendicular `(-e1.y, e1.x)` and `a`/`b` are the semi-axes.
+pub(crate) struct SelectedEllipse {
+    pub(crate) entity: DbEntity,
+    pub(crate) center: [f64; 2],
+    pub(crate) e1: [f64; 2],
+    pub(crate) e2: [f64; 2],
+    pub(crate) a: f64,
+    pub(crate) b: f64,
+}
 /// The point/radius model one relation set is solved over.
 pub(crate) struct SolveModel {
     pub(crate) points: Vec<[f64; 2]>,
@@ -142,4 +156,5 @@ pub(crate) struct SolveModel {
     pub(crate) lines: Vec<SelectedLine>,
     pub(crate) radials: Vec<SelectedRadial>,
     pub(crate) point_entities: Vec<SelectedPoint>,
+    pub(crate) ellipses: Vec<SelectedEllipse>,
 }

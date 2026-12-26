@@ -246,6 +246,11 @@ pub(crate) const FORMAT_MINOR_PIERCE_CONSTRAINT: u32 = 89;
 /// `tangent` row carries a side, so a legacy tangent row without one keeps
 /// minor 86 and every other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_TANGENT_SIDE: u32 = 90;
+/// A 2D constraint row in `tables/constraints.json` is a minor-91 `pierce`
+/// row whose curve is an ELLIPSE. Written only when a `pierce` row names an
+/// ELLIPSE geometry, so a `pierce` row on LINE/CIRCLE/ARC keeps minor 89 and
+/// every other constraint table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE: u32 = 91;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -295,6 +300,7 @@ const _: () =
     assert!(FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT + 1 == FORMAT_MINOR_FIX_CONSTRAINT);
 const _: () = assert!(FORMAT_MINOR_FIX_CONSTRAINT + 1 == FORMAT_MINOR_PIERCE_CONSTRAINT);
 const _: () = assert!(FORMAT_MINOR_PIERCE_CONSTRAINT + 1 == FORMAT_MINOR_TANGENT_SIDE);
+const _: () = assert!(FORMAT_MINOR_TANGENT_SIDE + 1 == FORMAT_MINOR_PIERCE_ELLIPSE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -340,6 +346,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A `pierce` row whose curve is an ELLIPSE is the newest tier (91): a
+    // minor-90 reader models pierce only for LINE/CIRCLE/ARC and refuses the
+    // ellipse target when it rebuilds the solve model instead of silently
+    // dropping the point-on-ellipse relation. A `pierce` row on LINE, CIRCLE
+    // or ARC keeps minor 89.
+    if snapshot.has_pierce_ellipse_constraint() {
+        return FORMAT_MINOR_PIERCE_ELLIPSE;
+    }
     // A `tangent` row with a stored side in `value` is the newest tier (90):
     // a minor-89 reader refuses a `value` on a non-dimensional row in
     // `tables/constraints.json` instead of silently ignoring or dropping the

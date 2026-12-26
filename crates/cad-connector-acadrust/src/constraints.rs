@@ -319,11 +319,13 @@ pub(crate) fn read_constraints(
                         );
                         continue;
                     }
-                    // PIERCE is one POINT and one LINE/CIRCLE/ARC (`ACPointCurveConstraint`
-                    // is the source class for a point on a curve). The row is
-                    // normalized point-first; a source point node attached to a
-                    // line endpoint, or any other shape, is not guessed into
-                    // the relation and stays unresolved.
+                    // PIERCE is one POINT and one LINE/CIRCLE/ARC/ELLIPSE
+                    // (`ACPointCurveConstraint` is the source class for a point
+                    // on a curve; ARC is read as its supporting `Geometry::Circle`
+                    // and ELLIPSE as `Geometry::Ellipse`). The row is normalized
+                    // point-first; a source point node attached to a line
+                    // endpoint, or any other shape, is not guessed into the
+                    // relation and stays unresolved.
                     if kind == ConstraintKind::Pierce {
                         let points = ids
                             .iter()
@@ -332,7 +334,10 @@ pub(crate) fn read_constraints(
                         let curves = ids
                             .iter()
                             .filter(|(geometry, _)| {
-                                matches!(geometry, Geometry::Line | Geometry::Circle)
+                                matches!(
+                                    geometry,
+                                    Geometry::Line | Geometry::Circle | Geometry::Ellipse
+                                )
                             })
                             .count();
                         if ids.len() != 2 || points != 1 || curves != 1 {
@@ -347,7 +352,10 @@ pub(crate) fn read_constraints(
                         let curve_id = ids
                             .iter()
                             .find(|(geometry, _)| {
-                                matches!(geometry, Geometry::Line | Geometry::Circle)
+                                matches!(
+                                    geometry,
+                                    Geometry::Line | Geometry::Circle | Geometry::Ellipse
+                                )
                             })
                             .map(|(_, id)| *id)
                             .expect("one curve was counted");
@@ -555,6 +563,7 @@ fn fixed_values(
 enum Geometry {
     Line,
     Circle,
+    Ellipse,
     Point,
 }
 
@@ -609,6 +618,14 @@ fn geometry_dependency(data: &AssocConstraintNodeData) -> Option<(Geometry, Hand
             geometry_dependency,
             ..
         } => Some((Geometry::Circle, *geometry_dependency)),
+        AssocConstraintNodeData::Ellipse {
+            geometry_dependency,
+            ..
+        }
+        | AssocConstraintNodeData::BoundedEllipse {
+            geometry_dependency,
+            ..
+        } => Some((Geometry::Ellipse, *geometry_dependency)),
         AssocConstraintNodeData::Point {
             geometry_dependency,
             ..

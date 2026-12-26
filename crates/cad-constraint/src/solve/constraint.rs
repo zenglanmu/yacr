@@ -127,6 +127,25 @@ pub enum Constraint {
         center: usize,
         radius: usize,
     },
+    /// The point `point` lies on the fixed ellipse with center `center`, unit
+    /// major direction `e1`, unit minor direction `e2`, semi-major `a` and
+    /// semi-minor `b`.
+    ///
+    /// The ellipse is an entity constant, not a solver variable: only the
+    /// POINT's XY coordinates move. With `d = p - center`, the single residual
+    /// is `(dot(d, e1) / a)^2 + (dot(d, e2) / b)^2 - 1`; it is zero on the
+    /// supporting ellipse. `a`/`b` must be finite and greater than `1e-9` and
+    /// `e1`/`e2` finite, otherwise the solve fails with
+    /// `SolveError::InvalidEllipse` (the application refuses a degenerate or
+    /// non-XY-parallel ellipse before building the constraint).
+    PointOnEllipse {
+        point: usize,
+        center: [f64; 2],
+        e1: [f64; 2],
+        e2: [f64; 2],
+        a: f64,
+        b: f64,
+    },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.
@@ -162,6 +181,9 @@ pub enum SolveError {
     InvalidCoordinate,
     /// A tangent constraint's side is neither `+1` nor `-1`.
     InvalidTangentSide,
+    /// A point-on-ellipse constraint has a non-positive/non-finite semi-axis
+    /// or a non-finite axis direction.
+    InvalidEllipse,
 }
 /// The solver verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -507,6 +529,29 @@ pub(crate) fn residuals(
                 let hub = point(state, center)?;
                 let value = radius_value(radii, radius)?;
                 rows.push((current[0] - hub[0]).hypot(current[1] - hub[1]) - value);
+            }
+            Constraint::PointOnEllipse {
+                point: at,
+                center,
+                e1,
+                e2,
+                a,
+                b,
+            } => {
+                let valid = a.is_finite()
+                    && a > 1e-9
+                    && b.is_finite()
+                    && b > 1e-9
+                    && e1.iter().all(|value| value.is_finite())
+                    && e2.iter().all(|value| value.is_finite());
+                if !valid {
+                    return Err(SolveError::InvalidEllipse);
+                }
+                let current = point(state, at)?;
+                let d = [current[0] - center[0], current[1] - center[1]];
+                let u = (d[0] * e1[0] + d[1] * e1[1]) / a;
+                let v = (d[0] * e2[0] + d[1] * e2[1]) / b;
+                rows.push(u * u + v * v - 1.0);
             }
         }
     }
