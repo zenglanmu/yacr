@@ -28,6 +28,8 @@ mod constraint_roundtrip_pierce;
 mod constraint_roundtrip_pierce_arc;
 #[path = "constraint_roundtrip/constraint_roundtrip_pierce_ellipse.rs"]
 mod constraint_roundtrip_pierce_ellipse;
+#[path = "constraint_roundtrip/constraint_roundtrip_pierce_ellipse_arc.rs"]
+mod constraint_roundtrip_pierce_ellipse_arc;
 #[path = "constraint_roundtrip/constraint_roundtrip_symmetric_lines.rs"]
 mod constraint_roundtrip_symmetric_lines;
 #[path = "constraint_roundtrip/constraint_roundtrip_symmetric_radials.rs"]
@@ -107,8 +109,21 @@ pub(crate) use constraint_roundtrip_pierce_ellipse::{
     pierce_ellipse_is_refused_in_viewer_mode_without_writing,
     pierce_ellipse_refuses_wrong_selections_and_tilted_plane_by_name,
     pierce_point_onto_ellipse_solves_writes_back_and_persists,
-    pierce_point_onto_partial_ellipse_uses_the_supporting_ellipse,
+    pierce_point_onto_partial_ellipse_uses_the_ellipse_segment,
     pierce_point_onto_rotated_ellipse_keeps_the_axis_direction,
+};
+pub(crate) use constraint_roundtrip_pierce_ellipse_arc::{
+    delconstraint_drops_pierce_ellipse_arc_and_frees_the_point,
+    pierce_ellipse_arc_conflict_leaves_geometry_and_relations_untouched,
+    pierce_ellipse_arc_is_refused_in_viewer_mode_without_writing,
+    pierce_on_ellipse_arc_is_idempotent_for_the_same_pair,
+    pierce_point_inside_quarter_ellipse_projects_onto_the_arc,
+    pierce_point_outside_quarter_ellipse_lands_on_the_nearest_endpoint_and_persists,
+    pierce_point_onto_full_ellipse_keeps_the_supporting_ellipse_result,
+    pierce_quarter_ellipse_with_negative_z_normal_uses_cross_normal_major_for_minor_axis,
+    pierce_reverse_sweep_quarter_ellipse_uses_the_same_segment,
+    pierce_tiny_sweep_ellipse_lands_on_its_endpoint,
+    undo_restores_point_after_pierce_on_ellipse_arc,
 };
 pub(crate) use constraint_roundtrip_symmetric_lines::{
     delconstraint_drops_symmetric_lines_and_frees_the_lines,

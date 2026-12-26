@@ -142,9 +142,11 @@ pub(crate) fn build_model(drawing: &DrawingDatabase, ids: &[EntityId]) -> CadRes
                 });
             }
             SemanticGeometry::Ellipse { .. } => {
-                // ELLIPSE is a constant support curve for PIERCE: it adds no
+                // ELLIPSE is a constant curve for PIERCE: it adds no
                 // point/radius solver variables, and a tilted or degenerate
-                // frame is refused here (and at selection time) by name.
+                // frame is refused here (and at selection time) by name. The
+                // stored start/sweep travel with the frame so PIERCE solves
+                // on the ellipse arc segment.
                 model.ellipses.push(ellipse_support(entity)?);
             }
             _ => {
@@ -556,9 +558,10 @@ pub(crate) fn relation_constraints(
             // (the sweep is clamped: a point outside the sweep lands on the
             // nearer arc endpoint, minor 96; the start/sweep are the arc's own
             // stored constants via `arc_start_sweep`) and an ELLIPSE uses its
-            // supporting XY ellipse (the ellipse sweep is not clamped; the
-            // ellipse is a solver constant). A non-point/non-curve or
-            // unresolved pair is named rather than guessed.
+            // XY ellipse arc segment (the stored start/sweep are clamped like
+            // the ARC segment; the ellipse is a solver constant). A
+            // non-point/non-curve or unresolved pair is named rather than
+            // guessed.
             SketchConstraint::Pierce => {
                 let point_id = relation
                     .entities
@@ -633,13 +636,15 @@ pub(crate) fn relation_constraints(
                                     ),
                                 )
                             })?;
-                        constraints.push(Constraint::PointOnEllipse {
+                        constraints.push(Constraint::PointOnEllipseArc {
                             point: point.point,
                             center: ellipse.center,
                             e1: ellipse.e1,
                             e2: ellipse.e2,
-                            a: ellipse.a,
-                            b: ellipse.b,
+                            major: ellipse.a,
+                            minor: ellipse.b,
+                            start: ellipse.start,
+                            sweep: ellipse.sweep,
                         });
                     }
                     _ => {

@@ -66,8 +66,9 @@ pub enum SketchConstraint {
     /// One POINT entity lies on one LINE/CIRCLE/ARC/ELLIPSE. The relation row
     /// is normalized `[point, curve]` regardless of selection order. The LINE
     /// uses its infinite line, the CIRCLE its supporting circle, the ARC its
-    /// arc segment (minor 96: outside the signed sweep the POINT clamps to the
-    /// nearer arc endpoint) and the ELLIPSE its supporting XY ellipse.
+    /// arc segment (minor 96) and the ELLIPSE its XY ellipse arc segment
+    /// (minor 97: outside the signed sweep the POINT clamps to the nearer
+    /// ellipse arc endpoint).
     Pierce,
 }
 impl SketchConstraint {
@@ -146,13 +147,14 @@ pub(crate) struct SelectedPoint {
     pub(crate) entity: DbEntity,
     pub(crate) point: usize,
 }
-/// One ELLIPSE entity and the supporting-ellipse constants the solver reads.
+/// One ELLIPSE entity and the ellipse constants the solver reads.
 ///
 /// The ellipse is never a solver variable: the PIERCE and tangent-ellipse
 /// residuals use these constants and move only the POINT's XY coordinates or
 /// the LINE endpoints. `e1` is the unit major-axis direction projected into
-/// model XY, `e2` is the in-plane perpendicular `(-e1.y, e1.x)` and `a`/`b`
-/// are the semi-axes.
+/// model XY, `e2` is `cross(normal, e1)` projected into model XY (so a `-Z`
+/// normal flips the sign), `a`/`b` are the semi-axes and `start`/`sweep` are
+/// the entity's stored ellipse-arc angles in the same `e1`/`e2` frame.
 pub(crate) struct SelectedEllipse {
     pub(crate) entity: DbEntity,
     pub(crate) center: [f64; 2],
@@ -160,6 +162,8 @@ pub(crate) struct SelectedEllipse {
     pub(crate) e2: [f64; 2],
     pub(crate) a: f64,
     pub(crate) b: f64,
+    pub(crate) start: f64,
+    pub(crate) sweep: f64,
 }
 /// The point/radius model one relation set is solved over.
 pub(crate) struct SolveModel {

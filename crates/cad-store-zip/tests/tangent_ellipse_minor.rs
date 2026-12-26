@@ -1,7 +1,7 @@
 //! The 2D tangent-on-ELLIPSE tier (`.ymodel` minor 94): a `tangent` row in
 //! `tables/constraints.json` naming an ELLIPSE element is stamped 94 and
 //! round-trips, the symmetric-over-CIRCLE/ARC form stays 93, the symmetric
-//! three-LINE form stays 92, a `pierce` row on an ELLIPSE stays 91, a `tangent`
+//! three-LINE form stays 92, a `pierce` row on an ELLIPSE takes 97, a `tangent`
 //! side stays 90, a `pierce` row stays 89, a `fix` row stays 88, the
 //! symmetric two-POINT form stays 87, a `tangent` row on a CIRCLE/ARC stays
 //! 86, an ordinary constraint row keeps minor 33, an ordinary document keeps
@@ -256,7 +256,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn tangent_ellipse_rows_are_minor_ninety_four_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 96);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 97);
     let bytes = write_bytes(&snapshot(Some(vec![
         tangent_ellipse_row(),
         symmetric_radials_row(),
@@ -316,7 +316,7 @@ fn lower_tiers_keep_their_own_minors() {
     for (row, minor, predicate) in [
         (symmetric_radials_row(), 93, "symmetric_radials"),
         (symmetric_lines_row(), 92, "symmetric_lines"),
-        (pierce_ellipse_row(), 91, "pierce_ellipse"),
+        (pierce_ellipse_row(), 97, "pierce_ellipse"),
         (tangent_side_row(), 90, "tangent_side"),
         (pierce_row(), 89, "pierce"),
         (fix_row(), 88, "fix"),

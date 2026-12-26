@@ -1,11 +1,12 @@
-//! The 2D pierce-on-ellipse tier (`.ymodel` minor 91): a `pierce` row in
-//! `tables/constraints.json` whose curve is an ELLIPSE is stamped 91 and
-//! round-trips, a `pierce` row on a LINE/CIRCLE stays 89, a `tangent` row with
-//! a stored side stays 90, a `fix` row stays 88, a `midpoint`/`symmetric` row
-//! stays 87, a `tangent` row stays 86, an ordinary constraint row keeps minor
-//! 33, an ordinary document keeps minor 4, and a lower-minor archive carrying
-//! a pierce-on-ellipse row is refused with `unsupported_minor` instead of
-//! silently accepting or dropping the relation.
+//! The 2D pierce-on-ellipse tier (`.ymodel` minor 97): a `pierce` row in
+//! `tables/constraints.json` whose curve is an ELLIPSE uses the ellipse arc
+//! segment, is stamped 97 and round-trips, a `pierce` row on a LINE/CIRCLE
+//! stays 89, a `tangent` row with a stored side stays 90, a `fix` row stays
+//! 88, a `midpoint`/`symmetric` row stays 87, a `tangent` row stays 86, an
+//! ordinary constraint row keeps minor 33, an ordinary document keeps minor 4,
+//! and a lower-minor archive (91..96 included) carrying a pierce-on-ellipse
+//! row is refused with `unsupported_minor` instead of silently re-solving the
+//! old supporting-ellipse semantics or dropping the relation.
 
 mod common;
 
@@ -193,14 +194,14 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 }
 
 #[test]
-fn pierce_ellipse_rows_are_minor_ninety_one_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 96);
+fn pierce_ellipse_rows_are_minor_ninety_seven_and_round_trip() {
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 97);
     let bytes = write_bytes(&snapshot(Some(vec![
         pierce_ellipse_row(),
         pierce_line_row(),
         serde_json::json!({ "kind": "horizontal", "entities": [9] }),
     ])));
-    assert_eq!(manifest(&bytes)["format"]["minor"], 91);
+    assert_eq!(manifest(&bytes)["format"]["minor"], 97);
 
     let mut source = MemorySource::new(bytes);
     let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
@@ -220,9 +221,9 @@ fn pierce_ellipse_rows_are_minor_ninety_one_and_round_trip() {
     assert_eq!(rows[1]["entities"], serde_json::json!([7, 9]));
     assert_eq!(rows[2]["kind"], "horizontal");
 
-    // Writing the read-back snapshot again keeps the 91 tier.
+    // Writing the read-back snapshot again keeps the 97 tier.
     let rewritten = write_bytes(&loaded.snapshot);
-    assert_eq!(manifest(&rewritten)["format"]["minor"], 91);
+    assert_eq!(manifest(&rewritten)["format"]["minor"], 97);
 }
 
 #[test]
@@ -235,7 +236,7 @@ fn a_pierce_row_on_a_line_or_circle_stays_minor_eighty_nine() {
         assert!(loaded.snapshot.has_pierce_constraint());
         assert!(
             !loaded.snapshot.has_pierce_ellipse_constraint(),
-            "a LINE/CIRCLE pierce row is not the minor-91 tier"
+            "a LINE/CIRCLE pierce row is not the minor-97 tier"
         );
     }
 }
@@ -302,7 +303,7 @@ fn an_ordinary_document_keeps_minor_four() {
 #[test]
 fn lower_minor_archives_with_a_pierce_ellipse_row_are_refused() {
     let bytes = write_bytes(&snapshot(Some(vec![pierce_ellipse_row()])));
-    for minor in [90u64, 89] {
+    for minor in [96u64, 95, 94, 93, 92, 91, 90, 89] {
         let mut source = MemorySource::new(with_minor(&bytes, minor));
         let error = ZipDocumentStore::new()
             .read(&mut source)

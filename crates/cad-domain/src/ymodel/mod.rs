@@ -451,10 +451,13 @@ pub const FORMAT_WRITE: u32 = 2;
 /// `91` extends the additive `pierce` constraint kind to an ELLIPSE target
 /// (one POINT on one ELLIPSE, `[point, ellipse]`; a partial ellipse uses its
 /// supporting XY ellipse). The tier is raised only when a `pierce` row names
-/// an ELLIPSE; a `pierce` row on LINE/CIRCLE/ARC keeps minor 89. A pre-91
-/// reader models pierce only for LINE/CIRCLE/ARC, so the read gate refuses a
+/// an ELLIPSE; a `pierce` row on LINE/CIRCLE keeps minor 89 (an ARC row takes
+/// minor 96). A pre-91 reader models pierce only for LINE/CIRCLE/ARC, so the
+/// read gate refuses a
 /// lower-minor archive carrying one instead of silently failing or dropping
-/// the relation.
+/// the relation. This supporting-ellipse tier is superseded by `97` (the
+/// ellipse arc segment); the constant stays in the tier chain for archives
+/// written before `97`.
 ///
 /// `92` extends the additive `symmetric` constraint kind to three LINEs (two
 /// LINEs mirrored about an axis LINE, `[line1, line2, axis]`). The tier is
@@ -496,13 +499,24 @@ pub const FORMAT_WRITE: u32 = 2;
 /// segment: the POINT projects radially onto the arc while its angle lies
 /// inside the stored signed sweep and clamps to the nearer arc endpoint
 /// outside it (CIRCLE keeps the supporting circle, ELLIPSE keeps the
-/// supporting ellipse). The tier is raised only when a `pierce` row names an
-/// ARC element; a `pierce` row on a LINE/CIRCLE keeps minor 89 and one on an
-/// ELLIPSE keeps 91. A pre-96 reader solves the supporting circle and can
-/// store the point off the arc segment, so the read gate refuses a
+/// supporting ellipse until minor 97). The tier is raised only when a `pierce`
+/// row names an ARC element; a `pierce` row on a LINE/CIRCLE keeps minor 89 and
+/// one on an ELLIPSE takes minor 97. A pre-96 reader solves the supporting
+/// circle and can store the point off the arc segment, so the read gate refuses a
 /// lower-minor archive carrying one instead of silently re-solving the old
 /// semantics.
-pub const FORMAT_MINOR: u32 = 96;
+///
+/// `97` changes PIERCE on an ELLIPSE from the supporting ellipse to the
+/// ellipse arc segment: the stored `start`/`sweep` are clamped, so a point
+/// whose nearest stationary point lies outside the sweep lands on the nearer
+/// ellipse arc endpoint (a full ellipse, `|sweep| = 2π`, gives the same
+/// result as the old supporting ellipse). The tier is raised whenever a
+/// `pierce` row names an ELLIPSE element; a `pierce` row on a LINE/CIRCLE
+/// keeps minor 89 and one on an ARC takes 96. A pre-97 reader solves the
+/// supporting ellipse and can store the point outside the ellipse sweep, so
+/// the read gate refuses a lower-minor archive carrying one instead of
+/// silently re-solving the old semantics.
+pub const FORMAT_MINOR: u32 = 97;
 
 /// Stable failure markers.
 ///

@@ -257,7 +257,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn midpoint_arc_rows_are_minor_ninety_five_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 96);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 97);
     let bytes = write_bytes(&snapshot(Some(vec![
         midpoint_arc_row(),
         midpoint_line_row(),
@@ -312,7 +312,7 @@ fn lower_tiers_keep_their_own_minors() {
         (tangent_ellipse_row(), 94, "tangent_ellipse"),
         (symmetric_radials_row(), 93, "symmetric_radials"),
         (symmetric_lines_row(), 92, "symmetric_lines"),
-        (pierce_ellipse_row(), 91, "pierce_ellipse"),
+        (pierce_ellipse_row(), 97, "pierce_ellipse"),
         (tangent_side_row(), 90, "tangent_side"),
         (pierce_row(), 89, "pierce"),
         (fix_row(), 88, "fix"),

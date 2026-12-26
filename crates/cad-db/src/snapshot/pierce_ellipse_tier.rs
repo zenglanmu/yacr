@@ -1,19 +1,21 @@
 //! Tier predicate for a persisted 2D pierce constraint on an ELLIPSE
-//! (`.ymodel` minor 91).
+//! (`.ymodel` minor 91, reused by the minor-97 ellipse-arc tier).
 //!
 //! Kept in its own module so the other snapshot files stay inside the
 //! code-size gate. The row is the only evidence of the tier: a pre-91 reader
 //! models the `pierce` kind for LINE/CIRCLE/ARC only and refuses the ELLIPSE
 //! target when it rebuilds the solve model, so a document with one must be
-//! stamped 91 while a `pierce` row on LINE/CIRCLE keeps its lower minor (an
-//! ARC row takes minor 96).
+//! stamped 91 (since minor 97 the writer stamps the ellipse arc-segment tier
+//! instead; this predicate is reused for that gate) while a `pierce` row on
+//! LINE/CIRCLE keeps its lower minor (an ARC row takes minor 96).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
 impl DocumentSnapshot {
     /// Whether the constraint table carries a `pierce` row naming an ELLIPSE
-    /// (`tables/constraints.json`, `.ymodel` minor 91).
+    /// (`tables/constraints.json`, `.ymodel` minor 91; reused for minor 97's
+    /// ellipse arc-segment tier and read gate).
     ///
     /// The writer normalizes a pierce row to `[point, curve]`, so the curve is
     /// `entities[1]`; every id a `pierce` row names is matched against the

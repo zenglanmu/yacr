@@ -11,9 +11,11 @@ impl Application {
     /// supporting circle of the CIRCLE, onto the **arc segment** of the ARC
     /// (the sweep is clamped: a point whose angle lies inside the signed sweep
     /// projects radially onto the arc, a point outside lands on the nearer arc
-    /// endpoint; `.ymodel` minor 96) or onto the supporting XY ellipse of the
-    /// ELLIPSE (the ellipse sweep is not clamped; the ellipse is a solver
-    /// constant, never moved). Repeating the same pair is idempotent.
+    /// endpoint; `.ymodel` minor 96) or onto the **ELLIPSE ARC SEGMENT** of the
+    /// ELLIPSE (the stored `start`/`sweep` are clamped: a point whose nearest
+    /// stationary point lies outside the sweep lands on the nearer ellipse arc
+    /// endpoint; `.ymodel` minor 97). The ellipse is a solver constant, never
+    /// moved. Repeating the same pair is idempotent.
     pub(crate) fn apply_pierce_constraint(
         &mut self,
         session: &mut SessionState,
@@ -129,9 +131,10 @@ impl Application {
                 | SemanticGeometry::Circle { .. }
                 | SemanticGeometry::Arc { .. } => entities.push(entity.clone()),
                 SemanticGeometry::Ellipse { .. } => {
-                    // Refuse a tilted or degenerate supporting ellipse at
-                    // selection time (before any relation is staged); the
-                    // solver model build repeats this check for loaded rows.
+                    // Refuse a tilted or degenerate ellipse (including a
+                    // non-finite start/sweep) at selection time (before any
+                    // relation is staged); the solver model build repeats this
+                    // check for loaded rows.
                     ellipse_support(entity)?;
                     entities.push(entity.clone());
                 }

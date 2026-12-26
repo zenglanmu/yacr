@@ -249,6 +249,35 @@ pub enum Constraint {
         a: f64,
         b: f64,
     },
+    /// The point `point` lies on the ELLIPSE ARC segment of the fixed ellipse
+    /// (`center`, unit `e1`/`e2`, semi-axes `major`/`minor`), where
+    /// `E(theta) = center + major*cos(theta)*e1 + minor*sin(theta)*e2` covers
+    /// the closed interval between `start` and `start + sweep` (the sign of
+    /// `sweep` only orders the endpoints; `|sweep| >= 2*pi` is the whole
+    /// ellipse). The ellipse and its sweep are constants; only the POINT XY
+    /// moves.
+    ///
+    /// The two residuals are `p - q`, `q = E(theta*)` nearest to `p`. With
+    /// `px = dot(p - center, e1)`, `py = dot(p - center, e2)`, the stationary
+    /// equation is `f(theta) = (major^2 - minor^2)*sin(theta)*cos(theta) -
+    /// major*px*sin(theta) + minor*py*cos(theta) = 0` (`f = -g'/2`). The
+    /// solver scans 32 equal subintervals, bisects 40 times on sign changes,
+    /// treats a sampled `|f| <= 1e-9` as a root, and picks the nearest of the
+    /// roots and endpoints `E(lo)`/`E(hi)` (ties keep the earlier candidate:
+    /// roots in angle order, then `lo`, then `hi`). A tiny/zero sweep reduces
+    /// to its endpoint(s); `major == minor` uses the `PointOnArc` circle rule.
+    /// Non-finite frame/angle/semi-axis or a non-positive semi-axis is
+    /// `SolveError::InvalidEllipse`.
+    PointOnEllipseArc {
+        point: usize,
+        center: [f64; 2],
+        e1: [f64; 2],
+        e2: [f64; 2],
+        major: f64,
+        minor: f64,
+        start: f64,
+        sweep: f64,
+    },
 }
 /// Solver limits. The defaults are small on purpose: a sketch edit must not
 /// become an unbounded background job.
@@ -284,8 +313,8 @@ pub enum SolveError {
     InvalidCoordinate,
     /// A tangent constraint's side is neither `+1` nor `-1`.
     InvalidTangentSide,
-    /// A point-on-ellipse constraint has a non-positive/non-finite semi-axis
-    /// or a non-finite axis direction.
+    /// A point-on-ellipse (arc) constraint has a non-positive/non-finite
+    /// semi-axis, a non-finite axis direction or a non-finite start/sweep.
     InvalidEllipse,
     /// A midpoint-on-arc constraint has a non-finite direction.
     InvalidMidpointArc,
@@ -797,6 +826,151 @@ pub(crate) fn residuals(
                 let u = (d[0] * e1[0] + d[1] * e1[1]) / a;
                 let v = (d[0] * e2[0] + d[1] * e2[1]) / b;
                 rows.push(u * u + v * v - 1.0);
+            }
+            Constraint::PointOnEllipseArc {
+                point: at,
+                center,
+                e1,
+                e2,
+                major,
+                minor,
+                start,
+                sweep,
+            } => {
+                let valid = major.is_finite()
+                    && major > 1e-9
+                    && minor.is_finite()
+                    && minor > 1e-9
+                    && center.iter().all(|value| value.is_finite())
+                    && e1.iter().all(|value| value.is_finite())
+                    && e2.iter().all(|value| value.is_finite())
+                    && start.is_finite()
+                    && sweep.is_finite();
+                if !valid {
+                    return Err(SolveError::InvalidEllipse);
+                }
+                let current = point(state, at)?;
+                let d = [current[0] - center[0], current[1] - center[1]];
+                let px = d[0] * e1[0] + d[1] * e1[1];
+                let py = d[0] * e2[0] + d[1] * e2[1];
+                let tau = std::f64::consts::TAU;
+                let eval = |theta: f64| -> [f64; 2] {
+                    let cos = theta.cos();
+                    let sin = theta.sin();
+                    [
+                        center[0] + major * cos * e1[0] + minor * sin * e2[0],
+                        center[1] + major * cos * e1[1] + minor * sin * e2[1],
+                    ]
+                };
+                let wrap = |angle: f64| {
+                    let mut delta = angle % tau;
+                    if delta < 0.0 {
+                        delta += tau;
+                    }
+                    delta
+                };
+                if (major - minor).abs() <= 1e-12 * major.max(minor) {
+                    // A circular ellipse uses the same nearest-point rule as
+                    // `PointOnArc`; the angle is measured in the e1/e2 frame.
+                    let dist = px.hypot(py);
+                    let nearest = if dist <= 1e-12 {
+                        eval(start + sweep * 0.5)
+                    } else {
+                        let phi = py.atan2(px);
+                        let inside = if sweep >= 0.0 {
+                            wrap(phi - start) <= sweep
+                        } else {
+                            wrap(start - phi) <= -sweep
+                        };
+                        if inside {
+                            [
+                                center[0] + major * d[0] / dist,
+                                center[1] + major * d[1] / dist,
+                            ]
+                        } else {
+                            let first = eval(start);
+                            let last = eval(start + sweep);
+                            let d0 = (current[0] - first[0]).hypot(current[1] - first[1]);
+                            let d1 = (current[0] - last[0]).hypot(current[1] - last[1]);
+                            if d0 <= d1 {
+                                first
+                            } else {
+                                last
+                            }
+                        }
+                    };
+                    rows.push(current[0] - nearest[0]);
+                    rows.push(current[1] - nearest[1]);
+                } else {
+                    // The covered angle set is the closed interval between
+                    // `start` and `start + sweep`; a full turn is the whole
+                    // period when `|sweep| >= 2*pi`.
+                    let (lo, hi) = if sweep.abs() >= tau - 1e-12 {
+                        (0.0, tau)
+                    } else {
+                        let end = start + sweep;
+                        (start.min(end), start.max(end))
+                    };
+                    let stationarity = |theta: f64| -> f64 {
+                        let (sin, cos) = theta.sin_cos();
+                        (major * major - minor * minor) * sin * cos - major * px * sin
+                            + minor * py * cos
+                    };
+                    let steps = 32usize;
+                    let zero = 1e-9;
+                    let mut roots: Vec<f64> = Vec::new();
+                    let mut previous_theta = lo;
+                    let mut previous = stationarity(lo);
+                    if previous.abs() <= zero {
+                        roots.push(lo);
+                    }
+                    for step in 1..=steps {
+                        let theta = lo + (hi - lo) * (step as f64) / (steps as f64);
+                        let value = stationarity(theta);
+                        if value.abs() <= zero {
+                            roots.push(theta);
+                        } else if previous * value < 0.0 {
+                            let (mut a, mut b) = (previous_theta, theta);
+                            let mut fa = previous;
+                            for _ in 0..40 {
+                                let mid = 0.5 * (a + b);
+                                let fm = stationarity(mid);
+                                if fm == 0.0 {
+                                    a = mid;
+                                    b = mid;
+                                    break;
+                                }
+                                if fa * fm <= 0.0 {
+                                    b = mid;
+                                } else {
+                                    a = mid;
+                                    fa = fm;
+                                }
+                            }
+                            roots.push(0.5 * (a + b));
+                        }
+                        previous_theta = theta;
+                        previous = value;
+                    }
+                    // Candidates are the stationary roots in ascending angle
+                    // order followed by the two arc endpoints. Keeping only a
+                    // strictly smaller squared distance makes ties
+                    // deterministic (earlier candidate wins).
+                    let mut best = [0.0; 2];
+                    let mut best_sq = f64::INFINITY;
+                    for theta in roots.into_iter().chain([lo, hi]) {
+                        let candidate = eval(theta);
+                        let dx = current[0] - candidate[0];
+                        let dy = current[1] - candidate[1];
+                        let sq = dx * dx + dy * dy;
+                        if sq < best_sq {
+                            best = candidate;
+                            best_sq = sq;
+                        }
+                    }
+                    rows.push(current[0] - best[0]);
+                    rows.push(current[1] - best[1]);
+                }
             }
         }
     }

@@ -1,8 +1,8 @@
 //! The 2D pierce-on-ARC tier (`.ymodel` minor 96): a `pierce` row in
 //! `tables/constraints.json` naming an ARC element is stamped 96 and
 //! round-trips (the point is solved on the arc segment, sweep clamped), a
-//! `pierce` row on a LINE/CIRCLE stays 89, a `pierce` row on an ELLIPSE stays
-//! 91, a `midpoint` row on an ARC stays 95, the lower constraint tiers keep
+//! `pierce` row on a LINE/CIRCLE stays 89, a `pierce` row on an ELLIPSE takes
+//! 97, a `midpoint` row on an ARC stays 95, the lower constraint tiers keep
 //! their own minors, an ordinary constraint row keeps minor 33, an ordinary
 //! document keeps minor 4, and a lower-minor archive carrying a pierce-on-ARC
 //! row is refused with `unsupported_minor` instead of silently keeping the old
@@ -180,10 +180,6 @@ fn pierce_circle_row() -> Value {
     serde_json::json!({ "kind": "pierce", "entities": [7, 12] })
 }
 
-fn pierce_ellipse_row() -> Value {
-    serde_json::json!({ "kind": "pierce", "entities": [7, 13] })
-}
-
 fn midpoint_arc_row() -> Value {
     serde_json::json!({ "kind": "midpoint", "entities": [7, 14] })
 }
@@ -256,12 +252,11 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn pierce_arc_rows_are_minor_ninety_six_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 96);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 97);
     let bytes = write_bytes(&snapshot(Some(vec![
         pierce_arc_row(),
         midpoint_arc_row(),
         pierce_line_row(),
-        pierce_ellipse_row(),
         serde_json::json!({ "kind": "horizontal", "entities": [9] }),
     ])));
     assert_eq!(manifest(&bytes)["format"]["minor"], 96);
@@ -271,21 +266,19 @@ fn pierce_arc_rows_are_minor_ninety_six_and_round_trip() {
     assert!(loaded.snapshot.has_pierce_arc_constraint());
     assert!(loaded.snapshot.has_pierce_constraint());
     assert!(loaded.snapshot.has_midpoint_arc_constraint());
-    assert!(loaded.snapshot.has_pierce_ellipse_constraint());
     let rows = loaded
         .snapshot
         .tables
         .get(TableKind::Constraints)
         .expect("constraint rows");
-    assert_eq!(rows.len(), 5);
+    assert_eq!(rows.len(), 4);
     assert_eq!(rows[0]["kind"], "pierce");
     assert_eq!(rows[0]["entities"], serde_json::json!([7, 14]));
     assert!(rows[0].get("value").is_none());
     assert!(rows[0].get("fixed").is_none());
     assert_eq!(rows[1]["kind"], "midpoint");
     assert_eq!(rows[2]["kind"], "pierce");
-    assert_eq!(rows[3]["kind"], "pierce");
-    assert_eq!(rows[4]["kind"], "horizontal");
+    assert_eq!(rows[3]["kind"], "horizontal");
 
     // Writing the read-back snapshot again keeps the 96 tier.
     let rewritten = write_bytes(&loaded.snapshot);
@@ -313,7 +306,6 @@ fn lower_tiers_keep_their_own_minors() {
         (tangent_ellipse_row(), 94, "tangent_ellipse"),
         (symmetric_radials_row(), 93, "symmetric_radials"),
         (symmetric_lines_row(), 92, "symmetric_lines"),
-        (pierce_ellipse_row(), 91, "pierce_ellipse"),
         (tangent_side_row(), 90, "tangent_side"),
         (pierce_line_row(), 89, "pierce_line"),
         (pierce_circle_row(), 89, "pierce_circle"),
@@ -339,7 +331,6 @@ fn lower_tiers_keep_their_own_minors() {
             "tangent_ellipse" => assert!(loaded.snapshot.has_tangent_ellipse_constraint()),
             "symmetric_radials" => assert!(loaded.snapshot.has_symmetric_radials_constraint()),
             "symmetric_lines" => assert!(loaded.snapshot.has_symmetric_lines_constraint()),
-            "pierce_ellipse" => assert!(loaded.snapshot.has_pierce_ellipse_constraint()),
             "tangent_side" => assert!(loaded.snapshot.has_tangent_side()),
             "pierce_line" | "pierce_circle" => {
                 assert!(loaded.snapshot.has_pierce_constraint())

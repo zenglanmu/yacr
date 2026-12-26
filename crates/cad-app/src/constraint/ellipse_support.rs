@@ -1,19 +1,28 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-/// Read the supporting XY ellipse of one `SemanticGeometry::Ellipse` row.
+/// Read the XY ellipse frame of one `SemanticGeometry::Ellipse` row.
 ///
-/// PIERCE and TANGENT both treat a partial ellipse as a supporting curve:
-/// `start` and `sweep` are not clamped, so the solved geometry may land
-/// anywhere on the full support ellipse (unlike PIERCE on an ARC, which uses
-/// the arc segment and clamps outside the sweep to the nearer endpoint as of
-/// `.ymodel` minor 96). The ellipse's plane
-/// must be parallel to XY (`normal` parallel to ±Z) and `major_axis` must lie
-/// in that plane: the solver variable is a model XY point or line, so a tilted
-/// ellipse has no support curve this 2D slice can represent. Degenerate or
-/// non-finite frames are refused by name instead of feeding the solver a zero
-/// or NaN axis; the caller picks the diagnostic code (`constraint.pierce_entities`
-/// for PIERCE, `constraint.tangent_entities` for TANGENT).
+/// TANGENT uses the supporting ellipse (the sweep is not clamped); PIERCE
+/// uses the ellipse **arc segment** and clamps a point outside the signed
+/// sweep to the nearer arc endpoint (`.ymodel` minor 97), so `start` and
+/// `sweep` are carried through unchanged. The ellipse's plane must be
+/// parallel to XY (`normal` parallel to ±Z) and `major_axis` must lie in that
+/// plane: the solver variable is a model XY point or line, so a tilted
+/// ellipse has no support curve this 2D slice can represent.
+///
+/// `e1` is the unit major direction in model XY; `e2` is the in-plane
+/// `+90°` rotation `cross(normal, e1)` projected onto XY, i.e.
+/// `(-e1.y, e1.x)` for a `+Z` normal and `(e1.y, -e1.x)` for a `-Z` normal.
+/// That matches the entity parameterization `E(theta) = center + major *
+/// cos(theta) * e1 + major * ratio * sin(theta) * e2` used by the ellipse
+/// tessellation (the minor axis is `cross(normal, major_axis)`), so a partial
+/// ellipse's `start`/`sweep` angle is measured in the same frame.
+///
+/// Degenerate or non-finite frames (including a non-finite `start`/`sweep`)
+/// are refused by name instead of feeding the solver a zero or NaN axis; the
+/// caller picks the diagnostic code (`constraint.pierce_entities` for PIERCE,
+/// `constraint.tangent_entities` for TANGENT).
 pub(crate) fn ellipse_support(entity: &DbEntity) -> CadResult<SelectedEllipse> {
     ellipse_support_with_code(entity, "constraint.pierce_entities")
 }
@@ -28,7 +37,8 @@ pub(crate) fn ellipse_support_with_code(
         normal,
         major_axis,
         ratio,
-        ..
+        start,
+        sweep,
     } = &entity.geometry
     else {
         return Err(invalid(
@@ -47,14 +57,23 @@ pub(crate) fn ellipse_support_with_code(
     let a = major_axis.x.hypot(major_axis.y).hypot(major_axis.z);
     let in_plane = a.is_finite() && a > 1e-9 && major_axis.z.abs() <= 1e-9 * a;
     let healthy_ratio = ratio.is_finite() && *ratio > 0.0;
+    let healthy_angles = start.is_finite() && sweep.is_finite();
     let b = a * ratio;
-    if !(finite_center && parallel_z && in_plane && healthy_ratio && b.is_finite() && b > 1e-9) {
+    if !(finite_center
+        && parallel_z
+        && in_plane
+        && healthy_ratio
+        && healthy_angles
+        && b.is_finite()
+        && b > 1e-9)
+    {
         return Err(invalid(
             code,
             format!(
                 "entity {} needs a finite ELLIPSE in an XY-parallel plane with positive \
-                 semi-axes (a={a}, b={b}), got center ({}, {}), normal ({}, {}, {}), \
-                 major axis ({}, {}, {}) and ratio {ratio}",
+                 semi-axes (a={a}, b={b}) and finite start/sweep, got center ({}, {}), \
+                 normal ({}, {}, {}), major axis ({}, {}, {}), ratio {ratio} and start/sweep \
+                 ({start}, {sweep})",
                 entity.id.0,
                 center.x,
                 center.y,
@@ -68,7 +87,10 @@ pub(crate) fn ellipse_support_with_code(
         ));
     }
     let e1 = [major_axis.x / a, major_axis.y / a];
-    let e2 = [-e1[1], e1[0]];
+    // The minor axis is `cross(normal, major)`; the sign of the normal's Z
+    // component therefore flips which in-plane perpendicular is `theta = pi/2`.
+    let sign = if normal.z >= 0.0 { 1.0 } else { -1.0 };
+    let e2 = [-e1[1] * sign, e1[0] * sign];
     Ok(SelectedEllipse {
         entity: entity.clone(),
         center: [center.x, center.y],
@@ -76,5 +98,7 @@ pub(crate) fn ellipse_support_with_code(
         e2,
         a,
         b,
+        start: *start,
+        sweep: *sweep,
     })
 }

@@ -1,7 +1,7 @@
 //! The 2D symmetric-over-CIRCLE/ARC tier (`.ymodel` minor 93): a `symmetric`
 //! row in `tables/constraints.json` naming a CIRCLE or ARC element is stamped
 //! 93 and round-trips, the three-LINE form stays 92, the two-POINT form stays
-//! 87, a `pierce` row on an ELLIPSE stays 91, a `tangent` side stays 90, a
+//! 87, a `pierce` row on an ELLIPSE takes 97, a `tangent` side stays 90, a
 //! `pierce` row stays 89, a `fix` row stays 88, a `tangent` row stays 86, an
 //! ordinary constraint row keeps minor 33, an ordinary document keeps minor
 //! 4, and a lower-minor archive carrying a symmetric-over-CIRCLE/ARC row is
@@ -251,7 +251,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn symmetric_radials_rows_are_minor_ninety_three_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 96);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 97);
     let bytes = write_bytes(&snapshot(Some(vec![
         symmetric_circle_arc_row(),
         symmetric_lines_row(),
@@ -325,9 +325,9 @@ fn the_two_point_symmetric_form_stays_minor_eighty_seven() {
 }
 
 #[test]
-fn a_pierce_ellipse_row_still_takes_minor_ninety_one() {
+fn a_pierce_ellipse_row_takes_minor_ninety_seven() {
     let bytes = write_bytes(&snapshot(Some(vec![pierce_ellipse_row()])));
-    assert_eq!(manifest(&bytes)["format"]["minor"], 91);
+    assert_eq!(manifest(&bytes)["format"]["minor"], 97);
     let mut source = MemorySource::new(bytes);
     let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
     assert!(loaded.snapshot.has_pierce_ellipse_constraint());

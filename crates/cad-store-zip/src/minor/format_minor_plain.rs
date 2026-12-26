@@ -240,7 +240,7 @@ pub(crate) const FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT: u32 = 87;
 pub(crate) const FORMAT_MINOR_FIX_CONSTRAINT: u32 = 88;
 /// A 2D constraint row in `tables/constraints.json` uses the minor-89 `pierce`
 /// kind (one POINT on one LINE/CIRCLE; ARC rows take minor 96 and ELLIPSE rows
-/// take 91). Written only when a row carries the kind, so every other
+/// take 97). Written only when a row carries the kind, so every other
 /// constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_PIERCE_CONSTRAINT: u32 = 89;
 /// A 2D constraint row in `tables/constraints.json` is a minor-90 `tangent`
@@ -251,7 +251,9 @@ pub(crate) const FORMAT_MINOR_TANGENT_SIDE: u32 = 90;
 /// A 2D constraint row in `tables/constraints.json` is a minor-91 `pierce`
 /// row whose curve is an ELLIPSE. Written only when a `pierce` row names an
 /// ELLIPSE geometry, so a `pierce` row on LINE/CIRCLE keeps minor 89 (an ARC
-/// row takes minor 96) and every other constraint table keeps its lower minor.
+/// row takes minor 96). Superseded by [`FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT`]
+/// (97: the ellipse arc segment); the constant stays in the tier chain for
+/// archives written before 97.
 pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE: u32 = 91;
 /// A 2D constraint row in `tables/constraints.json` is a minor-92 `symmetric`
 /// row whose three entities are LINEs (two mirrored LINEs and one axis LINE).
@@ -279,9 +281,15 @@ pub(crate) const FORMAT_MINOR_MIDPOINT_ARC: u32 = 95;
 /// A 2D constraint row in `tables/constraints.json` is a minor-96 `pierce`
 /// row naming an ARC element (one POINT on the ARC segment, sweep clamped).
 /// Written only when a `pierce` row names an ARC element, so a `pierce` row on
-/// a LINE/CIRCLE keeps minor 89, one on an ELLIPSE keeps minor 91 and every
+/// a LINE/CIRCLE keeps minor 89, one on an ELLIPSE takes minor 97 and every
 /// other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_PIERCE_ARC: u32 = 96;
+/// A 2D constraint row in `tables/constraints.json` is a minor-97 `pierce`
+/// row naming an ELLIPSE element (one POINT on the ELLIPSE arc segment, the
+/// stored start/sweep clamped). Written only when a `pierce` row names an
+/// ELLIPSE element, so a `pierce` row on a LINE/CIRCLE keeps minor 89, one on
+/// an ARC takes 96 and every other constraint table keeps its lower minor.
+pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT: u32 = 97;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -337,6 +345,8 @@ const _: () = assert!(FORMAT_MINOR_SYMMETRIC_LINES + 1 == FORMAT_MINOR_SYMMETRIC
 const _: () = assert!(FORMAT_MINOR_SYMMETRIC_RADIALS + 1 == FORMAT_MINOR_TANGENT_ELLIPSE);
 const _: () = assert!(FORMAT_MINOR_TANGENT_ELLIPSE + 1 == FORMAT_MINOR_MIDPOINT_ARC);
 const _: () = assert!(FORMAT_MINOR_MIDPOINT_ARC + 1 == FORMAT_MINOR_PIERCE_ARC);
+const _: () =
+    assert!(FORMAT_MINOR_PIERCE_ARC + 1 == FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -382,10 +392,17 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // A `pierce` row whose curve is an ARC is the newest tier (96): a pre-96
+    // A `pierce` row whose curve is an ELLIPSE is the newest tier (97): a
+    // pre-97 reader solves the supporting XY ellipse without clamping the
+    // sweep and can store the point off the ellipse arc segment. A `pierce`
+    // row on LINE/CIRCLE keeps minor 89 and one on ARC takes minor 96.
+    if snapshot.has_pierce_ellipse_constraint() {
+        return FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT;
+    }
+    // A `pierce` row whose curve is an ARC is the newest tier below (96): a pre-96
     // reader solves the ARC's supporting circle without clamping the sweep and
     // can store the point off the arc segment. A `pierce` row on LINE/CIRCLE
-    // keeps minor 89 and one on ELLIPSE keeps minor 91.
+    // keeps minor 89 and one on ELLIPSE takes minor 97.
     if snapshot.has_pierce_arc_constraint() {
         return FORMAT_MINOR_PIERCE_ARC;
     }
@@ -419,14 +436,6 @@ pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
     if snapshot.has_symmetric_lines_constraint() {
         return FORMAT_MINOR_SYMMETRIC_LINES;
     }
-    // A `pierce` row whose curve is an ELLIPSE is the newest tier below (91): a
-    // minor-90 reader models pierce only for LINE/CIRCLE/ARC and refuses the
-    // ellipse target when it rebuilds the solve model instead of silently
-    // dropping the point-on-ellipse relation. A `pierce` row on LINE, CIRCLE
-    // or ARC keeps minor 89.
-    if snapshot.has_pierce_ellipse_constraint() {
-        return FORMAT_MINOR_PIERCE_ELLIPSE;
-    }
     // A `tangent` row with a stored side in `value` is the newest tier (90):
     // a minor-89 reader refuses a `value` on a non-dimensional row in
     // `tables/constraints.json` instead of silently ignoring or dropping the
@@ -435,7 +444,7 @@ pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
         return FORMAT_MINOR_TANGENT_SIDE;
     }
     // A constraint row with the `pierce` kind (one POINT on one LINE, CIRCLE or
-    // ARC; ARC rows take 96, ELLIPSE rows 91) is the newest tier (89): a
+    // ARC; ARC rows take 96, ELLIPSE rows 97) is the newest tier (89): a
     // minor-88 reader refuses the unknown
     // `kind` token in `tables/constraints.json` instead of silently dropping
     // the point-on-curve relation. Every other constraint row keeps its lower

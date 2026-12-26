@@ -294,10 +294,15 @@ pub(crate) fn pierce_point_onto_ellipse_solves_writes_back_and_persists() {
 }
 
 #[test]
-pub(crate) fn pierce_point_onto_partial_ellipse_uses_the_supporting_ellipse() {
+pub(crate) fn pierce_point_onto_partial_ellipse_uses_the_ellipse_segment() {
     let mut source = controller();
-    // A half ellipse (sweep = pi) on the upper side; the support ellipse
-    // still includes the lower half, exactly like an ARC's supporting circle.
+    // A half ellipse (sweep = pi) on the upper side. PIERCE uses the ellipse
+    // arc segment (minor 97), so the lower half is NOT part of the curve any
+    // more: the endpoints are (10, 0) and (-10, 0), and the point (0, -8) is
+    // equidistant from them (sqrt(164)) and farther from every interior arc
+    // point ((0, 5) is 13 away), so it clamps to the nearer endpoint. The old
+    // supporting-ellipse semantics would have landed it at (0, -5) on the
+    // lower half.
     let ellipse_id = create_ellipse(
         &mut source,
         [0.0, 0.0],
@@ -315,13 +320,13 @@ pub(crate) fn pierce_point_onto_partial_ellipse_uses_the_supporting_ellipse() {
     assert_eq!(relation.kind, SketchConstraint::Pierce);
     assert_eq!(relation.entities, vec![point_id, ellipse_id]);
     let at = point_of(&source, point_id);
-    close(at[0], 0.0);
-    close(at[1], -5.0);
+    close(at[0], 10.0);
+    close(at[1], 0.0);
     assert!(ellipse_residual(&source, point_id, ellipse_id).abs() < 1e-6);
     assert_eq!(
         ellipse_frame(&source, ellipse_id),
         frame_before,
-        "the ellipse sweep is not clamped and the ellipse is not rewritten"
+        "the ellipse sweep is clamped to the arc segment and the ellipse is not rewritten"
     );
 }
 

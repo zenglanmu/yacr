@@ -481,6 +481,8 @@ mod tests_export_constraints;
 #[cfg(test)]
 mod tests_export_constraints_pierce_arc;
 #[cfg(test)]
+mod tests_export_constraints_pierce_ellipse_arc;
+#[cfg(test)]
 mod tests_layer_settings;
 
 #[cfg(test)]
