@@ -70,9 +70,9 @@ test('the Sheet List adds a sheet-format select wired to the one command funnel'
   assert.ok(source.includes('newSheetCommand(format)'));
   assert.equal(source.includes('newSheetCommand()'), false, 'the panel always passes the selected format');
   assert.equal(
-    (source.match(/invoke\(/g) ?? []).length,
-    1,
-    'the panel keeps the one cad_command call',
+    (source.match(/invoke\('cad_command'/g) ?? []).length,
+    2,
+    'the panel keeps the SPACE switch and the one command funnel',
   );
   assert.equal(source.includes('fetch('), false, 'no second command channel');
   assert.equal(source.includes('localStorage'), false, 'no new storage');

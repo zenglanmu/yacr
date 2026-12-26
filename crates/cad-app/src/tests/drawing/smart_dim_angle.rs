@@ -139,7 +139,7 @@ fn app_with_identity_view(entities: Vec<DbEntity>) -> (Application, SessionState
     for entity in entities {
         builder.insert_entity(entity).unwrap();
     }
-    let (mut app, mut session, _) = app_from_builder(builder);
+    let (app, mut session, _) = app_from_builder(builder);
     session.active_space = SpaceId::Paper(LayoutId(1));
     (app, session)
 }
@@ -193,7 +193,7 @@ fn select_refs(session: &mut SessionState, entities: &[u128]) {
         entities
             .iter()
             .map(|entity| select_ref(DocumentId(1), *entity))
-            .collect(),
+            .collect::<Vec<_>>(),
     );
 }
 

@@ -309,6 +309,7 @@ pub(crate) fn configuration_set_refuses_unknown_names_and_invalid_expressions_wi
     create(&mut app, &mut session, "ang", ParamKind::Angle, 1.0);
     let ang = seq_of(&app, "ang");
     let before = revision(&app);
+    let before_undo = undo_depth(&app);
     let error = execute(
         &mut app,
         &mut session,
@@ -372,5 +373,9 @@ pub(crate) fn configuration_set_refuses_unknown_names_and_invalid_expressions_wi
         Some(&Expr::Num(5.0)),
         "the original override is untouched"
     );
-    assert_eq!(undo_depth(&app), 0);
+    assert_eq!(
+        undo_depth(&app),
+        before_undo,
+        "the refusals add no undo step"
+    );
 }

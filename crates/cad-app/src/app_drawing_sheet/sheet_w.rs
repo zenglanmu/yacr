@@ -236,9 +236,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.sheet_payload",
-                    format!(
-                        "{command_name} takes an optional sheet format A4, A3, A2, A1 or A0"
-                    ),
+                    format!("{command_name} takes an optional sheet format A4, A3, A2, A1 or A0"),
                 ))
             }
         };

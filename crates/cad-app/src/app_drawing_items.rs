@@ -811,7 +811,7 @@ impl Application {
     /// transaction / one undo step.
     fn draw_smart_angle_dim(
         &mut self,
-        session: &SessionState,
+        _session: &SessionState,
         command: &Command,
         refs: &[SelectionRef],
         layout: cad_domain::LayoutId,
