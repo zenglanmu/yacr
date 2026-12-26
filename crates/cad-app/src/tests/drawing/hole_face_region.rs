@@ -37,7 +37,7 @@ fn square(x: f64, y: f64, size: f64, z: f64) -> Vec<Point3> {
 /// inner loops, keeping the display mesh and face id 1.
 fn face_from_cycles(outer: &[Point3], holes: &[&[Point3]]) -> DbEntity {
     let outer_face = plane_face(1, outer);
-    let hole_faces: Vec<_> = holes.iter().map(|cycle| plane_face(0, *cycle)).collect();
+    let hole_faces: Vec<_> = holes.iter().map(|cycle| plane_face(0, cycle)).collect();
     let (entity, _) = with_exact(exact_target(BODY), move |brep| {
         let face = top_face_mut(brep);
         face.surface = outer_face.surface.clone();
