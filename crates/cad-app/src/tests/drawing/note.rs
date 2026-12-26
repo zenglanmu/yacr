@@ -197,7 +197,7 @@ fn drawnote_leader_adds_a_paper_line_and_v_arrowhead_in_one_undo_step() {
     );
     // The anchor runs from the target back toward the note; both 3 mm legs
     // leave the target at ±15° around it.
-    let dx = 35.0 - 80.0;
+    let dx = 35.0_f64 - 80.0;
     let dy = 200.0 - 220.0;
     let distance = dx.hypot(dy);
     let (ux, uy) = (dx / distance, dy / distance);

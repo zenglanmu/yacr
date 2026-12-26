@@ -129,9 +129,25 @@ fn paper_notes_survive_save_and_reinstall() {
             },
         )
         .expect("sheet");
+    let paper_lines = |drawing: &cad_db::DrawingDatabase| {
+        drawing
+            .entities()
+            .filter(|entity| {
+                matches!(entity.space, SpaceId::Paper(_))
+                    && matches!(&entity.geometry, SemanticGeometry::Line { .. })
+            })
+            .count()
+    };
+    let lines_before = paper_lines(&source.drawing().expect("drawing"));
     note(&mut source, 35.0, 200.0, "ROUGH MACHINED FINISH");
     note(&mut source, 35.0, 195.0, "TOLERANCE ISO 2768-m");
     note_with_leader(&mut source, 35.0, 190.0, "SEE DETAIL", 80.0, 160.0);
+    let lines_after = paper_lines(&source.drawing().expect("drawing"));
+    assert_eq!(
+        lines_after,
+        lines_before + 3,
+        "the leader note adds one leader line and two arrow legs"
+    );
     let snapshot = source.snapshot_document().expect("snapshot");
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     reopened
@@ -153,14 +169,11 @@ fn paper_notes_survive_save_and_reinstall() {
     assert!(texts.iter().any(|text| text == "ROUGH MACHINED FINISH"));
     assert!(texts.iter().any(|text| text == "TOLERANCE ISO 2768-m"));
     assert!(texts.iter().any(|text| text == "SEE DETAIL"));
-    let leader_rows = reopened
-        .drawing()
-        .expect("drawing")
-        .entities()
-        .filter(|entity| {
-            matches!(&entity.geometry, SemanticGeometry::Line { .. })
-                && (790..=792).contains(&entity.draw_order)
-        })
-        .count();
-    assert_eq!(leader_rows, 3, "leader line and two arrow legs persist");
+    // `draw_order` is a runtime value (the snapshot decode does not carry it),
+    // so the persisted leader is counted by its paper LINE geometry instead.
+    assert_eq!(
+        paper_lines(&reopened.drawing().expect("drawing")),
+        lines_after,
+        "leader line and two arrow legs persist"
+    );
 }
