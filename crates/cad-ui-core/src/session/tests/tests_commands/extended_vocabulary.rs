@@ -60,6 +60,8 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::DashHatchEdit
                 | ExtendedCommandId::ExOffset
                 | ExtendedCommandId::LayerStateSave
+                // DESIGNTABLEIMPORT rewrites the configuration table/overrides.
+                | ExtendedCommandId::DesignTableImport
                 | ExtendedCommandId::MView
                 | ExtendedCommandId::PageSetup
                 | ExtendedCommandId::DashPageSetup

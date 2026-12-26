@@ -38,6 +38,8 @@ impl ExtendedCommandId {
                 | Self::DashHatchEdit
                 | Self::ExOffset
                 | Self::LayerStateSave
+                // DESIGNTABLEIMPORT rewrites the configuration table/overrides.
+                | Self::DesignTableImport
                 | Self::MView
                 | Self::PageSetup
                 | Self::DashPageSetup

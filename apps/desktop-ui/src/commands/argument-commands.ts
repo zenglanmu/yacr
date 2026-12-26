@@ -31,7 +31,7 @@ import {
 import {
   isBalloonArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
   isHoleCalloutArgument, isLayoutArgument, isLinetypeArgument, isRevisionArgument,
-  isSurfaceFinishArgument, isTableExportArgument, parseVportsGrid,
+  isSurfaceFinishArgument, isTableExportArgument, isDesignTablePathArgument, parseVportsGrid,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
@@ -967,25 +967,15 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return value >= 1 && value <= 4294967295;
     },
   }),
-  /**
-   * `DESIGNTABLEEXPORT <path.csv>`: export the parameter × configuration design
-   * table to a CSV file. The whole trimmed tail is the path (it may contain
-   * spaces and keeps its typed case through `CASE_PRESERVING_ARGUMENTS`); the
-   * host owns the rows, the file write and every semantic refusal. Appended last
-   * so no shipped row moves.
-   */
-  DESIGNTABLEEXPORT: Object.freeze({
-    parse: (argument: string) => {
-      const path = argument.trim();
-      if (path === '') return false;
-      if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
-      return path.toLowerCase().endsWith('.csv');
-    },
-  }),
+  // `DESIGNTABLEEXPORT <path.csv>`: export the design table as CSV; the whole
+  // trimmed tail is the path (may contain spaces, case preserved).
+  DESIGNTABLEEXPORT: Object.freeze({ parse: isDesignTablePathArgument }),
   /**
    * `LOFT [CLOSED]`: bare keeps the open loft tool; the typed form takes the one
    * case-insensitive `CLOSED` token. Selection and section-count refusals stay
    * in the host (`loft.closed_sections`).
    */
   LOFT: Object.freeze({ parse: isLoftArgument }),
+  // `DESIGNTABLEIMPORT <path.csv>`: import a design-table CSV; same path tail.
+  DESIGNTABLEIMPORT: Object.freeze({ parse: isDesignTablePathArgument }),
 });

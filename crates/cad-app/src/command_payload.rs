@@ -652,6 +652,8 @@ pub enum CommandPayload {
     },
     /// `PARAM {op: ...}`: structural parameter edit (ADR-0043 D9); see [`ParamOp`].
     Param(ParamOp),
+    /// `DESIGNTABLEIMPORT <path.csv>`: the parsed design-table CSV import.
+    DesignTableImport(crate::DesignTableImportCommand),
     Attribute(AttributeCommand),
     /// `GRIPSTRETCH`: move one handle of one entity to a world point (the
     /// payload of a pointer gesture; the gesture lives in `cad-host`).

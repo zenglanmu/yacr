@@ -248,9 +248,9 @@ pub use command_payload::{
 };
 pub use command_payload::{
     BalloonInput, DatumFeatureInput, DesignCenterFileError, DesignCenterFileSource,
-    DesignCenterInsertCommand, FeatureOrderInput, FeatureReorderInput, GeomTolInput,
-    HoleCalloutInput, PaperTableInput, PaperTablePayload, RevisionInput, SurfaceFinishInput,
-    DESIGN_CENTER_INSERT_MAX_BYTES,
+    DesignCenterInsertCommand, DesignTableImportCommand, DesignTableImportRow, FeatureOrderInput,
+    FeatureReorderInput, GeomTolInput, HoleCalloutInput, PaperTableInput, PaperTablePayload,
+    RevisionInput, SurfaceFinishInput, DESIGN_CENTER_INSERT_MAX_BYTES,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
@@ -536,6 +536,7 @@ pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};
 
 mod app_arch;
 mod app_datum;
+mod app_design_table_import;
 mod app_draft_check;
 mod app_drawing;
 mod app_interference;

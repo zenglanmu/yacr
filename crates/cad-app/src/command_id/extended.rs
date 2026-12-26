@@ -709,10 +709,10 @@ pub enum ExtendedCommandId {
     /// `BOMEXPORT <path.csv>`: writes the active sheet BOM rows to a CSV file
     /// through the host file channel; the file is written, the drawing is not.
     BomExport,
-    /// `DESIGNTABLEEXPORT <path.csv>`: writes the parameter × configuration
-    /// design table to a CSV file through the host file channel; the file is
-    /// written, the document is not.
+    /// `DESIGNTABLEEXPORT <path.csv>`: write the parameter × configuration design table as CSV (no document write).
     DesignTableExport,
+    /// `DESIGNTABLEIMPORT <path.csv>`: import a design-table CSV into configurations/overrides (Work-only).
+    DesignTableImport,
     /// `WELDCUTLISTEXPORT <path.csv>`: writes the document's derived weldment
     /// cut-list rows (the same rows the paper `WELDCUTLIST` table prints) to a
     /// CSV file through the host file channel; the file is written, the

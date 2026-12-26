@@ -8,10 +8,10 @@ import { createHash } from 'node:crypto';
 import { readCatalog } from './helpers.ts';
 
 const HINT_COUNT = 752;
-const LABEL_COUNT = 886;
+const LABEL_COUNT = 887;
 const LABEL_DIGEST = {
-  'zh-CN': 'faba161bab1108136ab229ca6f96627615f5c45c19cbbedf4ab397af1fbbd694',
-  en: 'd91e844b9831515bf082ef791c2de0638742294dfc5bd9fa33f3134cb8544c91',
+  'zh-CN': '9e27f77541e8e1019767b8052687aad648e0216235a12d9a3b0f8748e1c521ed',
+  en: '820716afe908ea898467cc7564bb084d5e1db8cfeb372a008125032da41d6956',
 };
 
 const DEV_COPY =

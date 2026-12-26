@@ -237,4 +237,9 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // ConfigurationManager's Design Table panel. Appended last so no shipped row
   // moves.
   { id: 'DESIGNTABLEEXPORT', labelKey: 'draw.kind.designtableexport', icon: 'table', group: 'annotate' },
+  // DESIGNTABLEIMPORT: import a design-table CSV
+  // (`DESIGNTABLEIMPORT <path.csv>`), dispatched by the mechanical
+  // ConfigurationManager's Design Table panel. Appended last so no shipped row
+  // moves.
+  { id: 'DESIGNTABLEIMPORT', labelKey: 'draw.kind.designtableimport', icon: 'table', group: 'modify' },
 ]);

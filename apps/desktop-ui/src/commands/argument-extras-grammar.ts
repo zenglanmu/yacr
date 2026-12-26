@@ -423,3 +423,16 @@ function isFiniteDecimal(text: string): boolean {
   return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(text)
     && Number.isFinite(Number(text));
 }
+
+/**
+ * The single design-table CSV path tail shared by `DESIGNTABLEEXPORT` and
+ * `DESIGNTABLEIMPORT`: the whole trimmed argument, non-empty, without control
+ * characters and ending in `.csv` (case-insensitive). Paths may contain spaces
+ * and keep their typed case through `CASE_PRESERVING_ARGUMENTS`.
+ */
+export function isDesignTablePathArgument(argument: string): boolean {
+  const path = argument.trim();
+  if (path === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+  return path.toLowerCase().endsWith('.csv');
+}

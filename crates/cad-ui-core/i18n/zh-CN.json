@@ -2630,6 +2630,7 @@
   "draw.kind.matlist": "材料清单",
   "draw.kind.bomexport": "导出 BOM（CSV）",
   "draw.kind.designtableexport": "导出设计表（CSV）",
+  "draw.kind.designtableimport": "导入设计表（CSV）",
   "draw.kind.weldcutlistexport": "导出焊件切割清单（CSV）",
   "draw.kind.weldcutlistexport.hint": "WELDCUTLISTEXPORT <路径.csv>：把文档派生的焊件切割清单写成 CSV（与纸面 WELDCUTLIST 表同源：ITEM、SECTION、LENGTH、QTY；RFC 4180、CRLF、UTF-8 无 BOM）。不改动图纸；缺少焊件成员、当前环境没有文件系统或写入失败会被拒绝。",
   "draw.kind.featuredelete": "删除特征",

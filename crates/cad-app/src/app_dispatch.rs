@@ -416,6 +416,9 @@ impl Application {
             // `ADCINSERT <path> <kind> <name>`: copy one source block and its
             // dependencies into the current drawing (one transaction / undo).
             ExtendedCommandId::AdcInsert => self.design_center_insert(session, command)?,
+            // `DESIGNTABLEIMPORT <path.csv>`: apply the parsed table to the
+            // configuration/override table in one atomic write.
+            ExtendedCommandId::DesignTableImport => self.design_table_import(session, command)?,
             ExtendedCommandId::PlotStyleList
             | ExtendedCommandId::DashPlotStyleList
             | ExtendedCommandId::ConvertPlotStyles
