@@ -301,7 +301,7 @@ pub use self::status::{
     CadTableStyleBorderStatus, CadTableStyleBordersStatus, CadTableStyleColorStatus,
     CadTableStyleRowStatus, CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool,
     CadToolParams, CadUcs, CadUnits, CadViewCameraStatus, CadViewCrop, CadViewOrientation,
-    CadViewRange, CadViewStatus, CadViewWorkPlaneStatus, OpenedSource,
+    CadViewRange, CadViewStatus, CadViewWorkPlaneStatus, CadWeldProfileStatus, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

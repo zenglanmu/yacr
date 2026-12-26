@@ -30,6 +30,7 @@ import { parseViewportStatusBlocks } from './cad-status-parse-viewport.ts';
 import { parseStatusFonts } from './cad-status-parse-fonts.ts';
 import { parseUiConfigBlock } from './quick-properties-config.ts';
 import { isViewStatus } from './cad-status-parse-views.ts';
+import { isWeldProfiles } from './cad-status-parse-weld-profile.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -782,6 +783,12 @@ export function parseCadStatus(value: unknown): CadStatus {
   }
   if (status.blocks !== undefined
     && (!Array.isArray(status.blocks) || !status.blocks.every(isBlockStatus))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // Additive: the document weldment profile catalog is omitted while empty
+  // (and by an older host); a present block is strictly validated so a
+  // malformed row never becomes a listed profile.
+  if (status.weldProfiles !== undefined && !isWeldProfiles(status.weldProfiles)) {
     throw Error('CAD_STATUS_INVALID');
   }
   // Additive: omitted without a document (and by an older host). A present

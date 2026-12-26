@@ -7,6 +7,9 @@
 // sizes), the builder keeps that bound; `ENDTRIM` leaves its 1..=60 range to
 // the host so the host's own refusal is shown verbatim.
 
+import type { CadWeldProfileStatus } from '../../cad/cad-status-types.ts';
+import type { Translator } from '../../i18n.ts';
+
 /** The tray panel's local validation keys (one per builder family). */
 const WELDMENT_PANEL_INVALID_KEYS = {
   member: 'weldment.panel.invalid.member',
@@ -134,6 +137,34 @@ export function weldProfileRenameCommand(from: string, to: string): string | nul
 export function weldProfileDeleteCommand(name: string): string | null {
   const token = profileName(name);
   return token === null ? null : `WELDPROFILE DELETE ${token}`;
+}
+
+/**
+ * The read-only summary of one document weldment profile row
+ * (`cad_status.weldProfiles[]`, round 106): the localized section-kind label
+ * plus the row's real stored dimensions, e.g. `Rectangle (RECT) 40×60` or
+ * `Square tube (TUBE) 40×40×3`.
+ *
+ * A tube's `width` is its side length (`width == height == size`); a solid
+ * rectangle's width and height are reported as stored. A tube row without a
+ * wall (which `parseCadStatus` rejects, so this can only come from a hand-built
+ * fixture) falls back to the size pair without inventing a wall thickness.
+ */
+export function weldProfileSummary(profile: CadWeldProfileStatus, t: Translator): string {
+  if (profile.kind === 'tube') {
+    const kind = t('weldment.panel.profile.kind.tube');
+    const size = profile.width;
+    const wall = profile.wall;
+    if (typeof wall === 'number') {
+      return t('weldment.panel.profile.summary.tube', { kind, size, wall });
+    }
+    return t('weldment.panel.profile.summary.rect', { kind, width: size, height: size });
+  }
+  return t('weldment.panel.profile.summary.rect', {
+    kind: t('weldment.panel.profile.kind.rect'),
+    width: profile.width,
+    height: profile.height,
+  });
 }
 
 /** `STRUCTURALMEMBER PROFILE <name>` or `null`. */

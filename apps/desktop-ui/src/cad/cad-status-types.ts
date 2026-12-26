@@ -344,3 +344,21 @@ export interface CadCurrentProperties {
    */
   readonly viewExtent?: CadViewExtent;
 }
+
+/**
+ * One document weldment profile (`cad_status.weldProfiles[]`), read from the
+ * document catalog. `kind` is `tube` for a square tube (`width == height ==
+ * size`, `wall` present) and `rect` for a solid rectangle (`wall` absent).
+ */
+export interface CadWeldProfileStatus {
+  /** The stored catalog name. */
+  readonly name: string;
+  /** `rect` | `tube`. */
+  readonly kind: 'rect' | 'tube';
+  /** Stored width (the side length for a tube). */
+  readonly width: number;
+  /** Stored height (the side length for a tube). */
+  readonly height: number;
+  /** Wall thickness for a tube; absent (or `null`) for a solid rectangle. */
+  readonly wall?: number | null;
+}

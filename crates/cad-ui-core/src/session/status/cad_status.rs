@@ -517,6 +517,11 @@ pub struct CadStatus {
     pub references: Vec<CadReferenceStatus>,
     /// One row per authoritative block definition; always present, never `null`.
     pub blocks: Vec<CadBlockStatus>,
+    /// One row per document weldment profile (`tables/weldment-profiles.json`),
+    /// in catalog insertion order; omitted when empty (older hosts omit it),
+    /// which the chrome reads as an empty list. Additive status read only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub weld_profiles: Vec<CadWeldProfileStatus>,
     /// The drawing's block-attribute read model (definitions per block plus the
     /// selected `INSERT`'s values), or **absent** without a document.
     ///
@@ -792,16 +797,10 @@ pub struct CadStatus {
     /// Grip display suppression for the current selection, or **absent** when
     /// every selected object draws its grips.
     ///
-    /// Additive optional block: older hosts omit it and no selection (or a
-    /// selection below the limit with no locked-layer objects) is simply absent
-    /// rather than a fabricated "nothing suppressed" zero object. It carries the
-    /// readable half of the two display rules — the effective `GRIPOBJLIMIT`,
-    /// how many objects the limit counted, whether the selection-wide rule hid
-    /// every grip, and how many of those objects lost theirs to a locked layer —
-    /// so a status viewer can explain missing handles instead of leaving a
-    /// silent blank. The decision itself stays in
-    /// [`cad_host::HostCore::grip_suppression`]; this is a projection, never a
-    /// second rule.
+    /// Additive optional block: older hosts omit it, and a selection with no
+    /// suppressed grip is absent rather than a fabricated zero object. It
+    /// projects the host's `GRIPOBJLIMIT`/locked-layer rules (see
+    /// [`cad_host::HostCore::grip_suppression`]), never a second rule.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grip_suppression: Option<CadGripSuppression>,
     /// The effective grip square size (`GRIPSIZE`, see [`CadGripSize`]), or

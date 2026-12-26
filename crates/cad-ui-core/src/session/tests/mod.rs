@@ -71,6 +71,7 @@ mod tests_tools_routing;
 mod tests_trimsolid;
 mod tests_typed_dimensions;
 mod tests_walk;
+mod tests_weld_profiles;
 mod tests_wire;
 mod tests_xref_arguments;
 mod tests_xref_attach_info;

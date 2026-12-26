@@ -38,6 +38,7 @@ mod tool;
 mod tool_params;
 mod units;
 mod view_status;
+mod weld_profile_status;
 pub use self::block_attributes::{
     CadBlockAttributeBlockStatus, CadBlockAttributeDefinitionStatus, CadBlockAttributeFlags,
     CadBlockAttributes, CadInsertAttributePropertiesStatus, CadInsertAttributeTextStatus,
@@ -60,6 +61,7 @@ pub(in crate::session) use self::tool::cad_tool;
 pub use self::tool_params::{CadHatchPick, CadToolParams};
 pub use self::units::CadUnits;
 pub use self::view_status::{CadViewCameraStatus, CadViewStatus, CadViewWorkPlaneStatus};
+pub use self::weld_profile_status::CadWeldProfileStatus;
 
 pub use super::status_view::{CadNavigation, CadViewCrop, CadViewOrientation, CadViewRange};
 

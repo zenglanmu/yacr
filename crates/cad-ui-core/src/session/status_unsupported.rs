@@ -61,6 +61,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // block, never an omitted key.
         references: Vec::new(),
         blocks: Vec::new(),
+        weld_profiles: Vec::new(),
         // No session means no block table: absent, never an empty claim that
         // the drawing stores no attribute definitions.
         block_attributes: None,

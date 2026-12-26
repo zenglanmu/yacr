@@ -1,4 +1,4 @@
-// The mechanical Weldment tray panel (round 103).
+// The mechanical Weldment tray panel (round 103; profile list read in round 106).
 //
 // Six already-typed host command families share one chrome-local tray panel:
 // `STRUCTURALMEMBER <size>`, `ENDCAP <thickness>`, `GUSSET <height> <thickness>`,
@@ -6,12 +6,17 @@
 // `WELDPROFILE ADD|RENAME|DELETE`. The pure builders stay in `weldment.ts`; the
 // panel owns the fields and sends the line on the one `cad_command` funnel.
 // The host validates the document, the current selection and the numeric
-// ranges, and its refusal is shown verbatim. The panel never lists existing
-// profiles (no read channel) and never fabricates a model result.
+// ranges, and its refusal is shown verbatim. The profile section lists the
+// document's real catalog read from `cad_status.weldProfiles[]` (the round-106
+// status read), selecting a row only pre-fills the rename/delete fields, and
+// no model result is fabricated.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
+import { createTranslator } from '../src/i18n.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
+import { weldProfilesOf } from '../src/cad/cad-status-shape.ts';
 import {
   endCapCommand,
   endTrimCommand,
@@ -21,6 +26,7 @@ import {
   weldProfileAddCommand,
   weldProfileDeleteCommand,
   weldProfileRenameCommand,
+  weldProfileSummary,
   weldmentPanelInvalidKey,
 } from '../src/domains/mechanical/weldment.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
@@ -173,6 +179,81 @@ test('weld-profile rename and delete use the same single-token name rule', () =>
   }
 });
 
+test('cad_status.weldProfiles is optional, defaults to empty and rejects malformed rows', () => {
+  const base = {
+    documentLabel: null, entityCount: null, loading: false, importProgress: null,
+    error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+    snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: false, canPlot: false,
+    canFit: false, backend: null, adapter: null, camera: null, importCount: 0,
+    frameCount: 0, cursorWorld: null,
+    selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+  };
+  const older = { ...base };
+  assert.equal(parseCadStatus(older), older, 'an older host payload parses unchanged');
+  assert.deepEqual(weldProfilesOf(parseCadStatus(older)), []);
+  assert.deepEqual(weldProfilesOf(null), []);
+  assert.deepEqual(weldProfilesOf(undefined), []);
+
+  const rows = [
+    { name: 'R40x60', kind: 'rect', width: 40, height: 60 },
+    { name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 },
+  ];
+  const withRows = { ...base, weldProfiles: rows };
+  assert.deepEqual(parseCadStatus(withRows).weldProfiles, rows);
+  assert.deepEqual(weldProfilesOf(parseCadStatus(withRows)), rows);
+
+  for (const bad of [
+    {},
+    { name: '', kind: 'rect', width: 10, height: 10 },
+    { name: 'X', kind: 'circle', width: 10, height: 10 },
+    { name: 'X', kind: 'rect', width: 0, height: 10 },
+    { name: 'X', kind: 'rect', width: 10, height: -1 },
+    { name: 'X', kind: 'rect', width: '10', height: 10 },
+    { name: 'X', kind: 'tube', width: 10, height: 10 },
+    { name: 'X', kind: 'tube', width: 10, height: 20, wall: 2 },
+    { name: 'X', kind: 'tube', width: 10, height: 10, wall: 0 },
+    { name: 'X', kind: 'rect', width: 10, height: 10, wall: -2 },
+  ]) {
+    assert.throws(
+      () => parseCadStatus({ ...base, weldProfiles: [bad] }),
+      /CAD_STATUS_INVALID/,
+      JSON.stringify(bad),
+    );
+  }
+  assert.throws(
+    () => parseCadStatus({ ...base, weldProfiles: 'none' }),
+    /CAD_STATUS_INVALID/,
+  );
+});
+
+test('weldProfileSummary renders the stored kind and real dimensions from the catalogs', async () => {
+  const en = await readCatalog('en') as Record<string, string>;
+  const zh = await readCatalog('zh-CN') as Record<string, string>;
+  const tEn = createTranslator({ en }, 'en');
+  const tZh = createTranslator({ 'zh-CN': zh, en }, 'zh-CN');
+  assert.equal(
+    weldProfileSummary({ name: 'R40x60', kind: 'rect', width: 40, height: 60 }, tEn),
+    'Rectangle (RECT) 40×60',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 }, tEn),
+    'Square tube (TUBE) 40×40×3',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'R40x60', kind: 'rect', width: 40, height: 60 }, tZh),
+    '矩形（RECT） 40×60',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 }, tZh),
+    '方管（TUBE） 40×40×3',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'T40', kind: 'tube', width: 40, height: 40, wall: null }, tEn),
+    'Square tube (TUBE) 40×40',
+    'a hand-built tube row without a wall invents no thickness',
+  );
+});
+
 test('the panel invalid-key mapping names each builder family', () => {
   assert.equal(weldmentPanelInvalidKey('member'), 'weldment.panel.invalid.member');
   assert.equal(weldmentPanelInvalidKey('endCap'), 'weldment.panel.invalid.endcap');
@@ -237,6 +318,9 @@ test('the panel builds every line through the weldment helpers on one cad_comman
   assert.ok(source.includes('useI18n'));
   assert.ok(source.includes('useShell'));
   assert.ok(source.includes('const hasDocument = (shell.status?.documentLabel ?? null) !== null;'));
+  assert.ok(source.includes("import { weldProfilesOf } from '../../cad/cad-status-shape.ts';"));
+  assert.ok(source.includes('const profiles = weldProfilesOf(shell.status);'));
+  assert.ok(source.includes('weldProfileSummary,'));
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one cad_command IPC');
   assert.match(source, /invoke\('cad_command', \{ command \}\)/);
   assert.match(source, /\.accepted !== true/);
@@ -321,11 +405,16 @@ test('the panel sections carry selection hints and switch the profile-size label
   }
 });
 
-test('the panel never lists fabricated profiles, never stores data and adds no fake result', async () => {
+test('the panel lists the status profiles, keeps no local copy and fabricates no result', async () => {
   const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
-  assert.equal(source.includes('<ul'), false, 'no profile list is rendered');
-  assert.equal(source.includes('profiles.map'), false);
-  assert.equal(source.includes('setProfiles'), false);
+  assert.ok(source.includes('<ul className="weldment-panel__profile-list">'));
+  assert.ok(source.includes('profiles.map(profile => {'));
+  assert.ok(source.includes('<li key={profile.name} className="weldment-panel__profile-row">'));
+  assert.ok(source.includes('const summary = weldProfileSummary(profile, t);'));
+  assert.ok(source.includes('title={profile.name}'));
+  assert.ok(source.includes('title={summary}'));
+  assert.equal((source.match(/weldProfilesOf\(/g) ?? []).length, 1, 'one real status read');
+  assert.equal(source.includes('setProfiles'), false, 'no local list state mirrors the catalog');
   assert.equal(source.includes('setResult'), false);
   assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|@tauri-apps/);
   assert.doesNotMatch(source, /<style/);
@@ -342,6 +431,34 @@ test('the panel never lists fabricated profiles, never stores data and adds no f
       );
     }
   }
+});
+
+test('the panel lists real profiles with an empty state and selects a row by pre-filling the name fields', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(source.includes('{hasDocument ? ('));
+  assert.ok(source.includes('profiles.length === 0 ? ('));
+  assert.ok(source.includes("{t('weldment.panel.profile.empty')}"));
+  assert.ok(source.includes("{t('weldment.panel.profile.list_label')}"));
+  assert.ok(source.includes("{t('weldment.panel.profile.select')}"));
+  assert.ok(source.includes("{t('weldment.panel.profile.select_hint')}"));
+  assert.ok(source.includes('const selectProfile = (name: string) => {'));
+  assert.ok(source.includes('setRenameFrom(name);'));
+  assert.ok(source.includes('setDeleteName(name);'));
+  assert.ok(source.includes('onClick={() => selectProfile(profile.name)}'));
+  const selectAt = source.indexOf('const selectProfile =');
+  const runAt = source.indexOf('const run = async');
+  assert.ok(selectAt > 0 && runAt > selectAt);
+  assert.equal(
+    source.slice(selectAt, runAt).includes('invoke('),
+    false,
+    'selecting a row only pre-fills local fields and dispatches nothing',
+  );
+  const listAt = source.indexOf('<ul className="weldment-panel__profile-list">');
+  const addAt = source.indexOf("{t('weldment.panel.profile.add')}");
+  assert.ok(listAt > 0 && addAt > listAt, 'the profile list precedes the add form');
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'selection adds no IPC funnel');
+  assert.ok(source.includes('role="alert"'));
+  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 6, 'six disabled sections');
 });
 
 test('the weldment panel copy is bilingual, complete and adds no Help Center hint text', async () => {
@@ -383,10 +500,23 @@ test('the weldment panel copy is bilingual, complete and adds no Help Center hin
     assert.match(en[`weldment.panel.${section}.hint`], /Select/);
     assert.match(zh[`weldment.panel.${section}.hint`], /请先选择/);
   }
-  assert.match(en['weldment.panel.profile.hint'], /does not list existing profiles/i);
-  assert.match(en['weldment.panel.profile.hint'], /no read channel/i);
-  assert.match(zh['weldment.panel.profile.hint'], /不列出已有型材/);
-  assert.match(zh['weldment.panel.profile.hint'], /没有读取通道/);
+  assert.match(en['weldment.panel.profile.hint'], /lists the profiles defined/i);
+  assert.match(en['weldment.panel.profile.hint'], /document status/i);
+  assert.doesNotMatch(en['weldment.panel.profile.hint'], /does not list existing profiles/i);
+  assert.match(zh['weldment.panel.profile.hint'], /列出本文档已定义的型材/);
+  assert.doesNotMatch(zh['weldment.panel.profile.hint'], /不列出已有型材/);
+  assert.equal(en['weldment.panel.profile.list_label'], 'Defined profiles');
+  assert.equal(zh['weldment.panel.profile.list_label'], '已定义的型材');
+  assert.equal(en['weldment.panel.profile.empty'], 'No profiles are defined yet.');
+  assert.equal(zh['weldment.panel.profile.empty'], '还没有定义型材。');
+  assert.equal(en['weldment.panel.profile.select'], 'Select');
+  assert.equal(zh['weldment.panel.profile.select'], '选择');
+  assert.match(en['weldment.panel.profile.select_hint'], /fills its name/i);
+  assert.match(zh['weldment.panel.profile.select_hint'], /填入下方/);
+  assert.equal(en['weldment.panel.profile.summary.rect'], '{kind} {width}×{height}');
+  assert.equal(zh['weldment.panel.profile.summary.rect'], '{kind} {width}×{height}');
+  assert.equal(en['weldment.panel.profile.summary.tube'], '{kind} {size}×{size}×{wall}');
+  assert.equal(zh['weldment.panel.profile.summary.tube'], '{kind} {size}×{size}×{wall}');
 });
 
 test('the weldment panel files and touched contracts stay under the 1000-line ceiling', async () => {

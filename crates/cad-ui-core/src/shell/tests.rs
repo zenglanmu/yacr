@@ -112,6 +112,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         revisions: Vec::new(),
         references: Vec::new(),
         blocks: Vec::new(),
+        weld_profiles: Vec::new(),
         block_attributes: None,
         hatch_edit: None,
         groups: Vec::new(),

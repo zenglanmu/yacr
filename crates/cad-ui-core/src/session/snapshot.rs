@@ -9,6 +9,7 @@ use crate::session::status::{
     CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize, CadGripSuppression,
     CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadQuickPropertiesConfig,
     CadSelectionCycleCandidate, CadSelectionCycling, CadSourceSurfaceStatus, CadUiConfig,
+    CadWeldProfileStatus,
 };
 use cad_domain::SpaceId;
 
@@ -884,6 +885,21 @@ impl CadSession {
         status.levels = levels;
         status.bim_families = bim_families;
         status.images = images;
+        // The document weldment profile catalog (`tables/weldment-profiles.json`),
+        // projected from the session in insertion order; empty (and omitted from
+        // the wire) without a document or a defined profile.
+        status.weld_profiles = if has_document {
+            self.core
+                .controller
+                .borrow()
+                .session
+                .weld_profiles
+                .iter()
+                .map(CadWeldProfileStatus::from_profile)
+                .collect()
+        } else {
+            Vec::new()
+        };
         // The real bounded command echo (observational only). Cleared by the host
         // on a verified document replacement, so this never mixes drawings.
         status.command_log = self

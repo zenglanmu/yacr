@@ -6,12 +6,14 @@
 // `ENDTRIM <angle>` and `WELDPROFILE ADD|RENAME|DELETE`. The panel only builds
 // each line through the pure builders in `weldment.ts` and dispatches it on the
 // one `cad_command` funnel; the host validates the document, the current
-// selection and the ranges, and its refusal is shown verbatim. No existing
-// profile is listed (there is no read channel for the catalog here) and no
-// model result is fabricated after a successful dispatch.
+// selection and the ranges, and its refusal is shown verbatim. The profile
+// section renders the real catalog read from `cad_status.weldProfiles[]` (no
+// local copy is kept), and selecting a row only pre-fills the rename/delete
+// fields. No model result is fabricated after a successful dispatch.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
+import { weldProfilesOf } from '../../cad/cad-status-shape.ts';
 import {
   endCapCommand,
   endTrimCommand,
@@ -21,6 +23,7 @@ import {
   weldProfileAddCommand,
   weldProfileDeleteCommand,
   weldProfileRenameCommand,
+  weldProfileSummary,
   weldmentPanelInvalidKey,
 } from './weldment.ts';
 import './mechanical-weldment-panel.css';
@@ -43,6 +46,7 @@ export function WeldmentPanel() {
   const { t } = useI18n();
   const shell = useShell();
   const hasDocument = (shell.status?.documentLabel ?? null) !== null;
+  const profiles = weldProfilesOf(shell.status);
   const [memberSize, setMemberSize] = useState('');
   const [capThickness, setCapThickness] = useState('');
   const [gussetHeight, setGussetHeight] = useState('');
@@ -75,6 +79,12 @@ export function WeldmentPanel() {
     ? 'weldment.panel.profile.height'
     : 'weldment.panel.profile.wall';
   const locked = !hasDocument || busy;
+
+  const selectProfile = (name: string) => {
+    setRenameFrom(name);
+    setDeleteName(name);
+    setError('');
+  };
 
   const run = async (command: string | null, invalidKey = 'weldment.panel.invalid') => {
     setError('');
@@ -237,6 +247,35 @@ export function WeldmentPanel() {
       <fieldset className="weldment-panel__section" disabled={locked}>
         <legend>{t('weldment.panel.profile.heading')}</legend>
         <p className="concept-panel__hint">{t('weldment.panel.profile.hint')}</p>
+
+        {hasDocument ? (
+          profiles.length === 0 ? (
+            <p className="concept-panel__hint">{t('weldment.panel.profile.empty')}</p>
+          ) : (
+            <div className="weldment-panel__group">
+              <p className="concept-panel__hint">{t('weldment.panel.profile.list_label')}</p>
+              <ul className="weldment-panel__profile-list">
+                {profiles.map(profile => {
+                  const summary = weldProfileSummary(profile, t);
+                  return (
+                    <li key={profile.name} className="weldment-panel__profile-row">
+                      <span className="weldment-panel__profile-name" title={profile.name}>{profile.name}</span>
+                      <span className="weldment-panel__profile-summary" title={summary}>{summary}</span>
+                      <button
+                        type="button"
+                        className="assembly-mates__apply-button"
+                        onClick={() => selectProfile(profile.name)}
+                      >
+                        {t('weldment.panel.profile.select')}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="concept-panel__hint">{t('weldment.panel.profile.select_hint')}</p>
+            </div>
+          )
+        ) : null}
 
         <label className="assembly-mates__field">
           <span>{t('weldment.panel.profile.name')}</span>

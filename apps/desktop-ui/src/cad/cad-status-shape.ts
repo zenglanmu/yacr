@@ -24,6 +24,7 @@ import type {
   CadViewExtent,
   CadViewOrientation,
   CadViewRange,
+  CadWeldProfileStatus,
   WorldPoint,
 } from './cad-status-types.ts';
 import {
@@ -489,6 +490,8 @@ export interface CadStatus {
   readonly references?: readonly CadReferenceStatus[];
   /** Drawing block definitions; absent means `[]`. */
   readonly blocks?: readonly CadBlockStatus[];
+  /** Document weldment profiles (`tables/weldment-profiles.json`); absent means `[]`. */
+  readonly weldProfiles?: readonly CadWeldProfileStatus[];
   /**
    * The block-attribute read model (definitions per block + the selected
    * `INSERT`'s values); absent without a document or on an older host.
@@ -555,6 +558,13 @@ export function referencesOf(status: Partial<CadStatus> | null | undefined): rea
 /** The drawing's block definitions; an omission is an empty list. */
 export function blocksOf(status: Partial<CadStatus> | null | undefined): readonly CadBlockStatus[] {
   return status?.blocks ?? [];
+}
+
+/** The document's weldment profiles; an omission is an empty list. */
+export function weldProfilesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadWeldProfileStatus[] {
+  return status?.weldProfiles ?? [];
 }
 
 /**
