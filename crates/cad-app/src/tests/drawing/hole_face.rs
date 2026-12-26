@@ -795,10 +795,8 @@ fn hole_face_kernel_failure_maps_to_the_stable_refusal_and_writes_nothing() {
     let before = revision(&app);
     let error = run_hole(&mut app, &mut session, face_hole(0.4, Some(0.5)))
         .expect_err("the transform fails");
-    assert!(
-        refusal_text(error).starts_with("solid.kernel_failed"),
-        "{error:?}"
-    );
+    let text = refusal_text(error);
+    assert!(text.starts_with("solid.kernel_failed"), "{text}");
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
     assert_eq!(stored_shell_id(&app), 0, "no result was committed");

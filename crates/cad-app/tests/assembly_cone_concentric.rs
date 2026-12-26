@@ -568,11 +568,21 @@ fn a_concentric_cone_mate_is_one_undo_record() {
         length(sub(before_anchor, p(10.0, 5.0, 7.0))) < 1e-9,
         "{before_anchor:?}"
     );
-    let before_undo = controller.application.history[&document].undo_depth();
+    let before_undo = controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0);
     let outcome = concentric(&mut controller).expect("concentric mate");
     assert!(!outcome.objects.is_empty(), "the second cone is moved");
     assert_eq!(
-        controller.application.history[&document].undo_depth(),
+        controller
+            .application
+            .history
+            .get(&document)
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
         before_undo + 1,
         "one mate is one transaction / one undo entry"
     );

@@ -472,7 +472,8 @@ test('the dialog targets built-in tabs, drops onto them and lists/removes their 
     'the custom row reuses the move button style plus the compact reorder class');
   const reorderHandler = between(source, 'function moveCustomTabCommand', 'function addBrowserEntryToTargetTab');
   assert.ok(reorderHandler.includes('moveCommandInCustomTab(customTabs, tabId, from, to)'));
-  assert.ok(reorderHandler.includes('if (next !== null) setCustomTabs(next);'));
+  assert.ok(reorderHandler.includes('if (next === null) return;'));
+  assert.ok(reorderHandler.includes('setCustomTabs(next);'));
   assert.equal(reorderHandler.includes('setTargetTabId'), false, 'reordering keeps the active target');
   const builtinSection = between(
     source,
