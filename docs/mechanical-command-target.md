@@ -63,6 +63,7 @@ A new command counts only when all of these are true:
 | 27 (2026-12-26) | TANGENT constraint persists its side (row `value` ±1; `.ymodel` minor 90), `HOLE FACE` area centroid + hole-fits-face containment (`hole.face_bounds`), `LAYOUTMERGE` sheet-number maintenance + Drawing-tray sheet-format buttons, `DETAILVIEW RECT x1 y1 x2 y2` rectangular detail | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_tangent_side.rs`, `crates/cad-store-zip/tests/tangent_side_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_region.rs`, `crates/cad-app/src/tests/drawing/layout_merge_numbers.rs`, `crates/cad-app/src/tests/drawing/detail_rect.rs`, `sheet-format-tray.test.ts`, `docs/validation-mechanical-ui-r116-tangentside.md` |
 | 28 (2026-12-26) | `HOLE ... THREAD <nominal>` cosmetic thread construction circle (all three forms + Hole panel input), `MATE CONCENTRIC` for spherical B-Rep faces (sphere–sphere / sphere–axis), `SHEETFORMAT` also migrates the view-region frame lines, Drawing detail panel rectangular inputs | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread.rs`, `crates/cad-app/tests/assembly_sphere_concentric.rs`, `crates/cad-app/src/tests/drawing/sheet_format.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_thread_arguments.rs`, `detail-rect-panel.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r117-holethread.md` |
 | 29 (2026-12-26) | `DETAILVIEW POLY x1 y1 …` simple-polygon detail boundary + polygonal input in the detail panel, `HOLE POINT` honors a strictly-inside point z as the hole top, `MATE TANGENT` plane–sphere (radius-bearing sphere ref; MATEFLIP other side) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_poly.rs`, `crates/cad-app/src/tests/drawing/hole_point_z.rs`, `crates/cad-app/tests/assembly_tangent_sphere.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/detail_poly_arguments.rs`, `detail-poly-panel.test.ts`, `docs/validation-mechanical-ui-r118-detailpoly.md` |
+| 30 (2026-12-26) | `GEOMCONSTRAINT PIERCE` on ELLIPSE (`.ymodel` minor 91; DXF/DWG ellipse node mapping), `HOLE FACE` ring topology validation (`hole.face_loops`), `MATE TANGENT` sphere–sphere (MATEFLIP internal tangency), `cad_status.sheetFormat` + SheetList current-format highlight | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_pierce_ellipse.rs`, `crates/cad-store-zip/tests/pierce_ellipse_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_loops.rs`, `crates/cad-app/tests/assembly_tangent_sphere_pair.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/status_projection/sheet_format_projection.rs`, `sheet-format-tray.test.ts`, `docs/validation-mechanical-ui-r119-pierceellipse.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -164,8 +165,11 @@ view-frame migration, rectangular detail panel inputs; capability count
 105 → 109); no `.ymodel` minor change (stays 90). Tranche 29 (2026-12-26, round 118) adds no
 new command ID (new-ID count stays 31 / 100) and four capabilities (polygonal
 DETAILVIEW boundary + panel input, HOLE POINT z top, sphere–plane tangent
-mate; capability count 109 → 113); no `.ymodel` minor change (stays 90).
-Round 98 also
+mate; capability count 109 → 113). Tranche 30 (2026-12-26, round 119) adds no new
+command ID (new-ID count stays 31 / 100) and four capabilities (PIERCE on
+ellipse, HOLE FACE ring topology, sphere–sphere tangent mate, sheet-format
+status + tray highlight; capability count 113 → 117); `.ymodel` minor **91**
+(PIERCE on ellipse tier). Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
