@@ -197,10 +197,10 @@ pub(crate) enum MateRef {
     /// `half_angle = Some(theta)` and `apex = Some(world apex)`, where the
     /// placement-mapped apex is `apply(origin - axis * (radius * cos / sin))`
     /// (the reference-section radius over the cone slope). An invalid or
-    /// unknown cone half angle leaves both `None`. Concentric, Parallel and
-    /// Perpendicular accept any axis; Tangent accepts a cylinder (`radius: Some`) or a cone
-    /// with a known half angle and apex against a planar face, in either
-    /// order.
+    /// unknown cone half angle leaves both `None`. Concentric, Parallel,
+    /// Perpendicular and Distance accept any axis; Tangent accepts a cylinder
+    /// (`radius: Some`) or a cone with a known half angle and apex against a
+    /// planar face, in either order.
     Axis {
         anchor: Point3,
         direction: Point3,
@@ -403,7 +403,7 @@ pub(crate) fn resolve_mate_ref(entity: &cad_db::DbEntity, key: &str) -> Option<M
             // A cylindrical face contributes its axis: the placement-mapped
             // origin point and the unit direction of the axis. Planar/edge
             // mates never accept this shape; only `Concentric`, `Parallel`,
-            // `Perpendicular`, `Angle` and `Tangent` do.
+            // `Perpendicular`, `Angle`, `Distance` and `Tangent` do.
             BrepSurface::Cylinder {
                 origin,
                 axis,
@@ -595,13 +595,16 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
         z: reference.z * cos + perpendicular.z * sin,
     })
 }
-/// The placement delta for one face/edge mate, one face/face distance mate or
-/// one axis mate (`concentric` aligns the lines; `parallel` only rotates the
-/// second axis to match the first, or its negation when flipped;
-/// `perpendicular` only rotates the second axis to a direction at 90° from
-/// the first, closest to its current direction, negated when flipped;
-/// `angle` only rotates the second axis to the requested angle from the first,
-/// on the side the second axis is on, mirrored when flipped).
+/// The placement delta for one face/edge mate, one face/face distance mate,
+/// one axis/axis distance mate or one axis mate (`concentric` aligns the
+/// lines; `parallel` only rotates the second axis to match the first, or its
+/// negation when flipped; `perpendicular` only rotates the second axis to a
+/// direction at 90° from the first, closest to its current direction, negated
+/// when flipped; `angle` only rotates the second axis to the requested angle
+/// from the first, on the side the second axis is on, mirrored when flipped;
+/// `distance` only translates the second axis along the common perpendicular
+/// of the two axes to the requested shortest distance, on the side it is on,
+/// mirrored when flipped).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -692,6 +695,43 @@ pub(crate) fn sub_element_delta(
         else {
             return None;
         };
+        if kind == MateKind::Distance {
+            // Two axes at the requested shortest distance: translate only the
+            // second component along the common perpendicular of the unit axes
+            // (for parallel axes, along their perpendicular separation) until
+            // the signed offset is the value on the side it currently is.
+            // `flipped` asks for the opposite side once (see `mate_flip`); the
+            // axis directions never change, so the distance stays the shortest
+            // one. Coincident parallel axes have no unique direction (`None`).
+            let value = value.filter(|v| v.is_finite() && *v >= 0.0)?;
+            let d1 = normalized(first_direction)?;
+            let d2 = normalized(second_direction)?;
+            let offset = Point3 {
+                x: second_anchor.x - first_anchor.x,
+                y: second_anchor.y - first_anchor.y,
+                z: second_anchor.z - first_anchor.z,
+            };
+            let n = match normalized(cross(d1, d2)) {
+                Some(unit) => unit,
+                None => {
+                    let along = dot(offset, d1);
+                    normalized(Point3 {
+                        x: offset.x - d1.x * along,
+                        y: offset.y - d1.y * along,
+                        z: offset.z - d1.z * along,
+                    })?
+                }
+            };
+            let signed = dot(offset, n);
+            let side = if signed < -1e-12 { -1.0 } else { 1.0 };
+            let target_signed = if flipped { -side * value } else { side * value };
+            let shift = target_signed - signed;
+            return Some(Transform3::translation(Point3 {
+                x: n.x * shift,
+                y: n.y * shift,
+                z: n.z * shift,
+            }));
+        }
         if kind == MateKind::Parallel {
             // Two axes only need to be parallel: rotate the second component
             // about its axis anchor until its direction matches the first (or
@@ -823,7 +863,8 @@ pub(crate) fn sub_element_delta(
         // moved along the first normal until its signed offset is the value on
         // the side it currently is. `flipped` asks for the opposite side once
         // (see `mate_flip`); a zero value has no side, so both sides coincide.
-        // Edges, axes and sphere centres have no distance solution here.
+        // Edges and sphere centres have no distance solution here; two axes
+        // are handled above.
         if !is_face {
             return None;
         }
@@ -863,8 +904,8 @@ pub(crate) fn sub_element_delta(
             z: -first_normal.z,
         },
         MateKind::Coincident | MateKind::Parallel => first_normal,
-        // Distance was handled above for the face/face pair; every other
-        // distance reference shape has no solution here.
+        // Distance was handled above for the face/face and axis/axis pairs;
+        // every other distance reference shape has no solution here.
         MateKind::Distance
         | MateKind::Lock
         | MateKind::LockRotation

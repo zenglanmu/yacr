@@ -5,7 +5,7 @@
 //! one transaction and then records the session mate (persisted at the snapshot
 //! boundary).
 
-use crate::assembly::{has_mate, AssemblyMate, AssemblyMateSpec};
+use crate::assembly::{has_mate, sub_element_delta, AssemblyMate, AssemblyMateSpec};
 use crate::*;
 use cad_domain::assembly::MateKind;
 use cad_domain::{Point3, SelectionRef, SemanticGeometry, SpaceId, Transform3, WorldAxis};
@@ -305,21 +305,23 @@ impl Application {
                 key.as_deref()
                     .and_then(|key| crate::assembly::resolve_mate_ref(entity, key))
             });
-            if kind == MateKind::Distance {
-                let face_face = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
-                    && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
-                if !face_face {
-                    return Err(CadError::InvalidInput(
-                        "assembly.mate.distance_reference: a distance mate needs two planar face references when applied to sub-elements"
-                            .into(),
-                    ));
-                }
-            }
             let first_axis = matches!(first_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let second_axis = matches!(second_ref, Some(crate::assembly::MateRef::Axis { .. }));
             let first_center = matches!(first_ref, Some(crate::assembly::MateRef::Center { .. }));
             let second_center = matches!(second_ref, Some(crate::assembly::MateRef::Center { .. }));
-            if kind == MateKind::Symmetric {
+            if kind == MateKind::Distance {
+                let face_face = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
+                    && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }));
+                let axis_pair = first_axis && second_axis;
+                let degenerate = axis_pair
+                    && sub_element_delta(kind, value, first_ref, second_ref, false).is_none();
+                if (!face_face && !axis_pair) || degenerate {
+                    return Err(CadError::InvalidInput(
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references or two cylindrical/conical axis face references with a unique separation direction when applied to sub-elements"
+                            .into(),
+                    ));
+                }
+            } else if kind == MateKind::Symmetric {
                 let valid = matches!(first_ref, Some(crate::assembly::MateRef::Face { .. }))
                     && matches!(second_ref, Some(crate::assembly::MateRef::Face { .. }))
                     && matches!(third_ref, Some(crate::assembly::MateRef::Face { .. }));

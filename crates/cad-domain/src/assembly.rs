@@ -22,8 +22,11 @@ pub enum MateKind {
     /// non-negative distance. Whole components keep the current direction (the
     /// first component's local X when they coincide); two planar B-rep faces
     /// align normals opposite and keep the current side of the first face
-    /// normal. A flipped row (set by `MATEFLIP`) moves to the opposite side at
-    /// the same separation; a zero separation has no side.
+    /// normal; two cylindrical/conical face axes keep the current side of the
+    /// common perpendicular (for parallel axes, the perpendicular separation
+    /// direction) and are translated only, so the axis directions stay put. A
+    /// flipped row (set by `MATEFLIP`) moves to the opposite side at the same
+    /// separation; a zero separation has no side.
     Distance,
     /// The second component's local X axis matches the first's; for two
     /// `brep:face:` sub-elements it aligns two planar face normals or two mesh
