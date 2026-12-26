@@ -511,9 +511,7 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
         .entities()
         .filter(|entity| entity.space == SpaceId::Paper(sheet2))
         .filter_map(|entity| match &entity.geometry {
-            SemanticGeometry::Line { start, end } => {
-                Some(((start.x, start.y), (end.x, end.y)))
-            }
+            SemanticGeometry::Line { start, end } => Some(((start.x, start.y), (end.x, end.y))),
             _ => None,
         })
         .collect();
@@ -578,9 +576,7 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
         .entities()
         .filter(|entity| entity.space == SpaceId::Paper(sheet3))
         .filter_map(|entity| match &entity.geometry {
-            SemanticGeometry::Line { start, end } => {
-                Some(((start.x, start.y), (end.x, end.y)))
-            }
+            SemanticGeometry::Line { start, end } => Some(((start.x, start.y), (end.x, end.y))),
             _ => None,
         })
         .collect();
@@ -592,7 +588,10 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
         ((167.0, 10.0), (287.0, 10.0)),
         ((230.0, 10.0), (230.0, 48.0)),
     ] {
-        assert!(a4_segments.contains(&(a, b)), "missing A4 line {a:?}->{b:?}");
+        assert!(
+            a4_segments.contains(&(a, b)),
+            "missing A4 line {a:?}->{b:?}"
+        );
     }
 }
 

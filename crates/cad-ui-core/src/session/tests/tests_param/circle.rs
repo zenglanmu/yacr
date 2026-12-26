@@ -714,9 +714,7 @@ pub(crate) fn a_configuration_override_child_inherits_parent_and_unset_returns_t
         .command("-PARAMETERS CONFIGSET child r 9")
         .expect("child override");
     // Derived geometry re-derives on activation; switch away and back.
-    session
-        .command("-PARAMETERS CONFIG")
-        .expect("base table");
+    session.command("-PARAMETERS CONFIG").expect("base table");
     session
         .command("-PARAMETERS CONFIG child")
         .expect("activate the child again");
@@ -729,9 +727,7 @@ pub(crate) fn a_configuration_override_child_inherits_parent_and_unset_returns_t
     session
         .command("-PARAMETERS CONFIGUNSET child r")
         .expect("unset the child override");
-    session
-        .command("-PARAMETERS CONFIG")
-        .expect("base table");
+    session.command("-PARAMETERS CONFIG").expect("base table");
     session
         .command("-PARAMETERS CONFIG child")
         .expect("activate the child again");

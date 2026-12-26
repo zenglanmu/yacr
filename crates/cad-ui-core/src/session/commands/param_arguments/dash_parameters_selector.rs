@@ -316,9 +316,7 @@ fn parse_config_unset(
     resolve: &impl Fn(&str) -> Option<u64>,
 ) -> Result<DashParametersOps, ParamArgumentError> {
     let (name, rest) = take_token(rest).ok_or_else(|| {
-        ParamArgumentError::invalid(
-            "CONFIGUNSET needs a configuration name and a parameter target",
-        )
+        ParamArgumentError::invalid("CONFIGUNSET needs a configuration name and a parameter target")
     })?;
     if name.is_empty() {
         return Err(ParamArgumentError::invalid(

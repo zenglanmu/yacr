@@ -19,7 +19,10 @@ fn blank_session() -> CadSession {
 
 #[test]
 fn sheet_format_is_an_optional_argument_on_both_sheet_commands() {
-    assert_eq!(normalize_command("MAKEDRAWING"), Some(CommandId::MakeDrawing));
+    assert_eq!(
+        normalize_command("MAKEDRAWING"),
+        Some(CommandId::MakeDrawing)
+    );
     assert_eq!(normalize_command("NEWSHEET"), Some(CommandId::NewSheet));
     assert!(ARGUMENT_SELECTORS.contains(&"MAKEDRAWING"));
     assert!(ARGUMENT_SELECTORS.contains(&"NEWSHEET"));

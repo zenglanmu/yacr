@@ -42,7 +42,10 @@ fn clearing_an_override_removes_it_and_returns_to_the_base_value() {
     assert!(!thin.clear_override(seq(1)), "no override yet: no-op");
     thin.set_override(seq(1), Expr::num(4.0)).unwrap();
     thin.set_override(seq(2), Expr::num(1.0)).unwrap();
-    assert!(thin.clear_override(seq(1)), "the stored override is removed");
+    assert!(
+        thin.clear_override(seq(1)),
+        "the stored override is removed"
+    );
     assert!(!thin.clear_override(seq(1)), "a second clear is a no-op");
     assert_eq!(thin.overrides.len(), 1);
     assert_eq!(thin.overrides.get(&seq(2)), Some(&Expr::num(1.0)));

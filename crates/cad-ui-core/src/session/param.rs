@@ -101,11 +101,7 @@ impl CadSession {
                 cad_app::CommandId::Param,
                 cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigDesc { name, description }),
             ),
-            DashParametersOps::ConfigSet {
-                name,
-                target,
-                expr,
-            } => (
+            DashParametersOps::ConfigSet { name, target, expr } => (
                 cad_app::CommandId::Param,
                 cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigSet {
                     name,
