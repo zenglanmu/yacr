@@ -1,7 +1,8 @@
 // The mechanical DisplayManager.
 //
-// One left-strip manager with five real pages: Appearances renders the shipped
-// Materials body, Cameras renders the document's saved named views, Scenes
+// One left-strip manager with six real pages: Appearances renders the shipped
+// Materials body, Lights renders the document's real directional light and
+// camera headlight, Cameras renders the document's saved named views, Scenes
 // renders the shipped Scenes body and Shadows/Fog render the shipped concept
 // display bodies. This component only binds the tablist
 // semantics to the page store; the store owns the single versioned browser
@@ -16,6 +17,7 @@ import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { ScenesBody } from '../concept/ConceptScenesPanel.tsx';
 import { DisplayBody } from '../ui/tray-display-bodies.tsx';
 import { DisplayCamerasBody } from './DisplayCamerasBody.tsx';
+import { DisplayLightsBody } from './DisplayLightsBody.tsx';
 import {
   DISPLAY_MANAGER_TABS,
   nextDisplayManagerTab,
@@ -83,6 +85,14 @@ export function MechanicalDisplayManager() {
           <div className="concept-tray--default sw-display-manager__appearance">
             <div className="concept-tray__body">
               <MaterialsBody />
+            </div>
+          </div>
+        ) : tab === 'lights' ? (
+          // The Lights body uses the shared concept-displaypanels styles; the
+          // same ancestors as Materials/Shadows/Fog provide their scope.
+          <div className="concept-tray--default sw-display-manager__lights">
+            <div className="concept-tray__body">
+              <DisplayLightsBody />
             </div>
           </div>
         ) : tab === 'cameras' ? (

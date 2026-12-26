@@ -57,7 +57,7 @@ test('namedViewNameErrorKey rejects empty, control-character and quoted names', 
 test('the Cameras page is one DisplayManager tab rendered with the reused body', async () => {
   assert.deepEqual(
     DISPLAY_MANAGER_TABS.map(tab => tab.id),
-    ['appearance', 'cameras', 'scenes', 'shadows', 'fog'],
+    ['appearance', 'lights', 'cameras', 'scenes', 'shadows', 'fog'],
   );
   assert.equal(
     DISPLAY_MANAGER_TABS.find(tab => tab.id === 'cameras')?.labelKey,

@@ -1,17 +1,18 @@
-// The mechanical DisplayManager's five pages and their pure keyboard model.
+// The mechanical DisplayManager's six pages and their pure keyboard model.
 //
-// DisplayManager is one manager in the left strip with five official pages:
-// Appearances (the reused Materials body), Cameras (the document's real saved
-// named views), Scenes (the reused Scenes body), Shadows and Fog (the reused
-// concept Shadows/Fog bodies).
+// DisplayManager is one manager in the left strip with six official pages:
+// Appearances (the reused Materials body), Lights (the real directional light
+// and camera headlight read from the document's display record), Cameras (the
+// document's real saved named views), Scenes (the reused Scenes body), Shadows
+// and Fog (the reused concept Shadows/Fog bodies).
 // The selected page is presentation state only: it is never sent over IPC or
 // written to the document, and it is persisted in the UI-local storage key the
 // store owns. The store (`display-manager-store.ts`) owns the selection; this
 // module keeps the tab order, the default and the arrow/Home/End contract
 // testable without React or a host.
 
-/** The five DisplayManager pages, in strip order. */
-export type DisplayManagerTab = 'appearance' | 'cameras' | 'scenes' | 'shadows' | 'fog';
+/** The six DisplayManager pages, in strip order. */
+export type DisplayManagerTab = 'appearance' | 'lights' | 'cameras' | 'scenes' | 'shadows' | 'fog';
 
 /** One tab descriptor: the stable id and the catalog key of its label. */
 export interface DisplayManagerTabDescriptor {
@@ -22,11 +23,12 @@ export interface DisplayManagerTabDescriptor {
 /** Appearance is the first page and the default. */
 export const DISPLAY_MANAGER_DEFAULT_TAB: DisplayManagerTab = 'appearance';
 
-/** The five tabs in display order. */
+/** The six tabs in display order. */
 export const DISPLAY_MANAGER_TABS: readonly DisplayManagerTabDescriptor[] = Object.freeze<
   DisplayManagerTabDescriptor[]
 >([
   { id: 'appearance', labelKey: 'mechanical.manager.appearance' },
+  { id: 'lights', labelKey: 'mechanical.manager.lights' },
   { id: 'cameras', labelKey: 'mechanical.manager.cameras' },
   { id: 'scenes', labelKey: 'concept.panel.scenes' },
   { id: 'shadows', labelKey: 'concept.panel.shadows' },

@@ -1,8 +1,8 @@
 // The mechanical DisplayManager contracts (round 24, extended in round 42,
-// display-page persistence in round 45, Cameras in round 97): one left-strip
-// manager with Appearances, Cameras, Scenes, Shadows and Fog pages that reuse
-// the shipped MaterialsBody, ScenesBody, DisplayBody and the real saved-view
-// Cameras body. These tests import the pure tab
+// display-page persistence in round 45, Cameras in round 97, Lights in round
+// 102): one left-strip manager with Appearances, Lights, Cameras, Scenes,
+// Shadows and Fog pages that reuse the shipped MaterialsBody, ScenesBody,
+// DisplayBody and the real Lights and saved-view Cameras bodies. These tests import the pure tab
 // model and the page store (with injected storage fakes) and read the shipped
 // source and catalogs; they do not render React or touch a host.
 import test, { afterEach } from 'node:test';
@@ -48,6 +48,7 @@ import {
 
 const COMPONENT = 'domains/mechanical/MechanicalDisplayManager.tsx';
 const CAMERAS_COMPONENT = 'domains/mechanical/DisplayCamerasBody.tsx';
+const LIGHTS_COMPONENT = 'domains/mechanical/DisplayLightsBody.tsx';
 const MODEL = 'domains/mechanical/display-manager.ts';
 const STORE = 'domains/mechanical/display-manager-store.ts';
 const CSS = 'domains/mechanical/mechanical-display.css';
@@ -100,23 +101,25 @@ function withoutComments(source) {
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
-test('the DisplayManager registers one left-strip manager with five ordered pages', () => {
+test('the DisplayManager registers one left-strip manager with six ordered pages', () => {
   assert.equal(DISPLAY_MANAGER_DEFAULT_TAB, 'appearance');
   assert.deepEqual(
     DISPLAY_MANAGER_TABS.map(tab => [tab.id, tab.labelKey]),
     [
       ['appearance', 'mechanical.manager.appearance'],
+      ['lights', 'mechanical.manager.lights'],
       ['cameras', 'mechanical.manager.cameras'],
       ['scenes', 'concept.panel.scenes'],
       ['shadows', 'concept.panel.shadows'],
       ['fog', 'concept.panel.fog'],
     ],
-    'Cameras follows Appearances; the remaining pages reuse their existing labels',
+    'Lights follows Appearances and precedes Cameras; the remaining pages reuse their existing labels',
   );
 });
 
 test('the tab strip keyboard model wraps and ignores unrelated keys', () => {
-  assert.equal(nextDisplayManagerTab('appearance', 'ArrowRight'), 'cameras');
+  assert.equal(nextDisplayManagerTab('appearance', 'ArrowRight'), 'lights');
+  assert.equal(nextDisplayManagerTab('lights', 'ArrowRight'), 'cameras');
   assert.equal(nextDisplayManagerTab('cameras', 'ArrowRight'), 'scenes');
   assert.equal(nextDisplayManagerTab('scenes', 'ArrowRight'), 'shadows');
   assert.equal(nextDisplayManagerTab('shadows', 'ArrowRight'), 'fog');
@@ -125,7 +128,8 @@ test('the tab strip keyboard model wraps and ignores unrelated keys', () => {
   assert.equal(nextDisplayManagerTab('fog', 'ArrowLeft'), 'shadows');
   assert.equal(nextDisplayManagerTab('shadows', 'ArrowLeft'), 'scenes');
   assert.equal(nextDisplayManagerTab('scenes', 'ArrowLeft'), 'cameras');
-  assert.equal(nextDisplayManagerTab('cameras', 'ArrowLeft'), 'appearance');
+  assert.equal(nextDisplayManagerTab('cameras', 'ArrowLeft'), 'lights');
+  assert.equal(nextDisplayManagerTab('lights', 'ArrowLeft'), 'appearance');
   assert.equal(nextDisplayManagerTab('fog', 'Home'), 'appearance');
   assert.equal(nextDisplayManagerTab('appearance', 'End'), 'fog');
   assert.equal(nextDisplayManagerTab('cameras', 'End'), 'fog');
@@ -225,7 +229,7 @@ test('the store owns exactly one localStorage key and no DOM, IPC, command or Re
   assert.doesNotMatch(store, /[\u4e00-\u9fff]/, 'the store carries no hard-coded Chinese copy');
 });
 
-test('the page store defaults to Appearances and hydrates all five declared tabs', () => {
+test('the page store defaults to Appearances and hydrates all six declared tabs', () => {
   setDisplayManagerTabStorageForTests(null);
   resetDisplayManagerTab();
   assert.deepEqual(displayManagerTabSnapshot(), { tab: 'appearance' });
@@ -596,6 +600,7 @@ test('the DisplayManager reads the session store and reuses every shipped body',
   assert.match(component, /import \{ ScenesBody \} from '\.\.\/concept\/ConceptScenesPanel\.tsx';/);
   assert.match(component, /import \{ DisplayBody \} from '\.\.\/ui\/tray-display-bodies\.tsx';/);
   assert.match(component, /import \{ DisplayCamerasBody \} from '\.\/DisplayCamerasBody\.tsx';/);
+  assert.match(component, /import \{ DisplayLightsBody \} from '\.\/DisplayLightsBody\.tsx';/);
   assert.match(
     component,
     /import\s+(?:[A-Za-z_$][\w$]*\s*,\s*)?\{[^}]*\buseSyncExternalStore\b[^}]*\}\s*from 'react';/,
@@ -624,9 +629,11 @@ test('the DisplayManager reads the session store and reuses every shipped body',
   assert.match(component, /aria-labelledby=\{`sw-display-manager-tab-\$\{tab\}`\}/);
   assert.match(component, /tabIndex=\{tab === entry\.id \? 0 : -1\}/);
   assert.match(component, /tab === 'appearance' \? \(/);
+  assert.match(component, /tab === 'lights' \? \([\s\S]*?<div className="concept-tray--default sw-display-manager__lights">\s*<div className="concept-tray__body">\s*<DisplayLightsBody \/>\s*<\/div>\s*<\/div>/);
   assert.match(component, /tab === 'cameras' \? \(\s*<DisplayCamerasBody \/>/);
   assert.match(component, /tab === 'scenes' \? \(/);
   assert.match(component, /<MaterialsBody \/>/);
+  assert.match(component, /<DisplayLightsBody \/>/);
   assert.match(component, /<DisplayCamerasBody \/>/);
   assert.match(component, /<ScenesBody \/>/);
   assert.match(component, /<DisplayBody part="shadows" \/>/);
@@ -697,6 +704,7 @@ test('both catalogs carry the DisplayManager label and the reused page labels', 
   assert.equal(en['mechanical.manager.display'], 'DisplayManager');
   for (const key of [
     'mechanical.manager.appearance',
+    'mechanical.manager.lights',
     'mechanical.manager.cameras',
     'concept.panel.scenes',
     'concept.panel.shadows',
@@ -707,6 +715,8 @@ test('both catalogs carry the DisplayManager label and the reused page labels', 
   }
   assert.equal(zh['mechanical.manager.cameras'], '相机');
   assert.equal(en['mechanical.manager.cameras'], 'Cameras');
+  assert.equal(zh['mechanical.manager.lights'], '灯光');
+  assert.equal(en['mechanical.manager.lights'], 'Lights');
   for (const value of [zh['mechanical.manager.display'], en['mechanical.manager.display']]) {
     assert.ok(value.length > 0);
     assert.doesNotMatch(value, /solidworks|sketchup|revit|autocad/i);
@@ -740,6 +750,7 @@ test('the DisplayManager stylesheet stays mechanical-scoped and self-contained',
     '.sw-display-manager__panel',
     '.sw-display-manager__appearance',
     '.sw-display-manager__display',
+    '.sw-display-manager__lights',
     '.sw-display-manager__cameras',
     '.sw-cameras__save',
     '.sw-cameras__list',
@@ -761,6 +772,7 @@ test('the DisplayManager files stay under the code-file ceiling', async () => {
   const files = [
     ['MechanicalDisplayManager.tsx', await readModule(COMPONENT)],
     ['DisplayCamerasBody.tsx', await readModule(CAMERAS_COMPONENT)],
+    ['DisplayLightsBody.tsx', await readModule(LIGHTS_COMPONENT)],
     ['display-manager.ts', await readModule(MODEL)],
     ['display-manager-store.ts', await readModule(STORE)],
     ['mechanical-display.css', await readModule(CSS)],
