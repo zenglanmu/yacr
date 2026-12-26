@@ -426,7 +426,7 @@ fn body_plane(controller: &HostController, id: u128) -> Line {
 fn body_line(controller: &HostController, id: u128) -> Line {
     match id {
         100 | 101 | 103 => body_axis(controller, id),
-        200 | 201 | 202 => body_edge(controller, id),
+        200..=202 => body_edge(controller, id),
         _ => body_plane(controller, id),
     }
 }
@@ -810,8 +810,9 @@ fn oblique_symmetry_plane_mirrors_linear_references() {
         "the X direction mirrors to the Z direction",
     );
 
-    // Edge/edge across the same oblique plane: the first edge (X at z = 6)
-    // mirrors to a line along Z at ((5 - 11/sqrt2), 0, (6 - 11/sqrt2)).
+    // Edge/edge across the same oblique plane: the first edge anchor (5, 0, 6)
+    // is 11/sqrt2 from x + z = 0, so reflecting twice along the normal
+    // (1, 0, 1)/sqrt2 subtracts 11 from x and z: the anchor becomes (-6, 0, -5).
     let mut edges = controller_with(database());
     select(
         &mut edges,
@@ -822,10 +823,9 @@ fn oblique_symmetry_plane_mirrors_linear_references() {
     let expected = mirror_line(body_edge(&edges, 200), plane_anchor, plane_normal);
     let moved = body_edge(&edges, 202);
     assert_collinear(moved, expected, "the edge mirrors across x + z = 0");
-    let s = std::f64::consts::FRAC_1_SQRT_2;
     approx_point(
         expected.0,
-        p(5.0 - 11.0 * s, 0.0, 6.0 - 11.0 * s),
+        p(-6.0, 0.0, -5.0),
         "the mirror anchor of (5, 0, 6)",
     );
     approx_point(expected.1, p(0.0, 0.0, -1.0), "the mirror direction of +X");
@@ -875,8 +875,8 @@ fn symmetric_linear_refuses_mixed_and_non_face_references_without_writing() {
         &[(105, None), (106, None), (102, None)],
     ];
     for refs in cases {
-        let error = refuse_symmetric(&mut controller, *refs);
-        assert_symmetric_reference(error, *refs);
+        let error = refuse_symmetric(&mut controller, refs);
+        assert_symmetric_reference(error, refs);
     }
 
     // The symmetry plane may not belong to the moved second component.
