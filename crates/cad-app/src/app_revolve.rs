@@ -2,10 +2,24 @@
 //!
 //! The profile selection and its validation are the same as `EXTRUDE`
 //! (`Application::profile_from_refs`): a closed LINE chain, a closed straight
-//! LWPOLYLINE or one CIRCLE in an XY-parallel plane. The axis is a **world** X/Y/Z
-//! through the origin and the angle is the session typed channel in degrees; the
-//! profile is revolved right-handed. The result is a new `AcDb3dSolid`; the
-//! profile rows stay exactly as they were.
+//! LWPOLYLINE or one CIRCLE in an XY-parallel plane. The axis is either:
+//!
+//! * **one selected construction LINE** (a centerline) in the same top-level
+//!   model space and profile plane: its start is the axis origin and its
+//!   direction is normalized to the unit axis; the selection must contain at
+//!   most one such line (`revolve.axis_ambiguous` otherwise). When one is
+//!   selected the `RevolveAxis` tool parameter is **ignored** (not even
+//!   validated);
+//! * otherwise the **world** X/Y/Z axis through the origin named by the
+//!   `RevolveAxis` tool parameter (0/1/2), exactly as before.
+//!
+//! The angle is the session typed channel in degrees; the profile is revolved
+//! right-handed. A construction axis must lie in the profile plane
+//! (`revolve.axis_plane`), have finite distinct endpoints (`revolve.axis_invalid`)
+//! and is otherwise passed to the kernel unchanged — whether an axis that
+//! crosses the profile interior is accepted is the kernel's answer, not a
+//! command-layer pre-check. The result is a new `AcDb3dSolid`; the profile rows
+//! (including the construction LINE) stay exactly as they were.
 //!
 //! The modeler is asked for `SolidOperation::RevolveProfile`. A profile the kernel
 //! cannot close/revolve is a named `Unsupported` from the seam, never an
@@ -15,7 +29,11 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::app_extrude::profile_plane_z;
 use cad_kernel_adapter::{execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest};
+
+/// Tolerance for the axis endpoints' Z against the profile plane's Z.
+const AXIS_PLANE_TOLERANCE: f64 = 1e-9;
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -57,8 +75,108 @@ fn revolve_axis(code: f64) -> CadResult<Point3> {
     }
 }
 
+/// One selected top-level model-space construction LINE offered as the axis.
+struct RevolveAxisCandidate {
+    start: Point3,
+    end: Point3,
+}
+
+/// The chosen revolution axis: a world parameter or a selected construction line.
+enum RevolveAxisChoice {
+    World(Point3),
+    Construction {
+        line: RevolveAxisCandidate,
+        origin: Point3,
+        direction: Point3,
+    },
+}
+
+/// A construction LINE as `(origin, unit_direction)`.
+///
+/// A non-finite coordinate or a zero-length segment is the stable
+/// `revolve.axis_invalid` refusal.
+fn construction_axis(line: &RevolveAxisCandidate) -> CadResult<(Point3, Point3)> {
+    let finite = [
+        line.start.x,
+        line.start.y,
+        line.start.z,
+        line.end.x,
+        line.end.y,
+        line.end.z,
+    ]
+    .into_iter()
+    .all(|value| value.is_finite());
+    let delta = Point3 {
+        x: line.end.x - line.start.x,
+        y: line.end.y - line.start.y,
+        z: line.end.z - line.start.z,
+    };
+    let length = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt();
+    if !finite || !length.is_finite() || length <= 0.0 {
+        return Err(invalid(
+            "revolve.axis_invalid",
+            "the selected construction line must have finite, distinct endpoints to serve as the \
+             revolve axis",
+        ));
+    }
+    Ok((
+        line.start,
+        Point3 {
+            x: delta.x / length,
+            y: delta.y / length,
+            z: delta.z / length,
+        },
+    ))
+}
+
 impl Application {
-    /// `REVOLVE`: revolve the selected closed profile about a world axis.
+    /// The selected top-level model-space construction LINEs in `refs`.
+    ///
+    /// Only a construction `LINE` row of this document in the top-level model
+    /// space is an axis candidate. Foreign-document, instance and sub-element
+    /// references are left to `profile_from_refs`, which keeps its own rules
+    /// and refusals for them; a construction row of another geometry kind is
+    /// simply skipped by the profile builder and is not an axis either.
+    fn revolve_axis_candidates(
+        &self,
+        document: DocumentId,
+        refs: &[SelectionRef],
+    ) -> Vec<RevolveAxisCandidate> {
+        let Some(state) = self.workspace.documents.get(&document) else {
+            return Vec::new();
+        };
+        let drawing = state.drawing.as_ref();
+        let mut seen: Vec<EntityId> = Vec::new();
+        let mut candidates = Vec::new();
+        for reference in refs {
+            if reference.document != document
+                || !reference.instance.0.is_empty()
+                || reference.sub_element.is_some()
+                || seen.contains(&reference.entity)
+            {
+                continue;
+            }
+            seen.push(reference.entity);
+            let Some(entity) = drawing.entity(reference.entity) else {
+                continue;
+            };
+            if entity.space != SpaceId::Model
+                || !drawing.entity_render_attributes(entity.id).construction
+            {
+                continue;
+            }
+            if let SemanticGeometry::Line { start, end } = &entity.geometry {
+                candidates.push(RevolveAxisCandidate {
+                    start: *start,
+                    end: *end,
+                });
+            }
+        }
+        candidates
+    }
+
+    /// `REVOLVE`: revolve the selected closed profile about a world or
+    /// construction-line axis.
     pub(crate) fn revolve_selected_profile(
         &mut self,
         session: &mut SessionState,
@@ -80,13 +198,62 @@ impl Application {
                 .number()
                 .unwrap_or(360.0),
         )?;
-        let axis = revolve_axis(
-            session
-                .tool_parameter(ToolParameter::RevolveAxis)
-                .number()
-                .unwrap_or(0.0),
-        )?;
+        let candidates = self.revolve_axis_candidates(command.document, refs);
+        if candidates.len() > 1 {
+            return Err(invalid(
+                "revolve.axis_ambiguous",
+                "select at most one construction line as the revolve axis",
+            ));
+        }
+        let choice = match candidates.into_iter().next() {
+            Some(line) => {
+                let (origin, direction) = construction_axis(&line)?;
+                RevolveAxisChoice::Construction {
+                    line,
+                    origin,
+                    direction,
+                }
+            }
+            None => RevolveAxisChoice::World(revolve_axis(
+                session
+                    .tool_parameter(ToolParameter::RevolveAxis)
+                    .number()
+                    .unwrap_or(0.0),
+            )?),
+        };
         let profile = self.profile_from_refs(command.document, refs)?;
+        let (origin, axis, construction) = match choice {
+            RevolveAxisChoice::Construction {
+                line,
+                origin,
+                direction,
+            } => {
+                let Some(plane_z) = profile_plane_z(&profile) else {
+                    return Err(invalid(
+                        "revolve.axis_plane",
+                        "the revolve axis must lie in the profile plane",
+                    ));
+                };
+                if (line.start.z - plane_z).abs() > AXIS_PLANE_TOLERANCE
+                    || (line.end.z - plane_z).abs() > AXIS_PLANE_TOLERANCE
+                {
+                    return Err(invalid(
+                        "revolve.axis_plane",
+                        "the revolve axis must lie in the profile plane",
+                    ));
+                }
+                (origin, direction, true)
+            }
+            RevolveAxisChoice::World(axis) => (
+                Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                axis,
+                false,
+            ),
+        };
         let Some(modeler) = self.solid_modeler.clone() else {
             return Err(CadError::Unsupported(
                 crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
@@ -104,11 +271,7 @@ impl Application {
             stamp: TaskStamp::new(command.document, session.generation),
             operation: SolidOperation::RevolveProfile {
                 profile: &profile.curves,
-                origin: Point3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                },
+                origin,
                 axis,
                 angle: radians,
             },
@@ -156,12 +319,17 @@ impl Application {
                 Some(angle),
             );
         }
+        let axis_label = if construction {
+            "the selected construction line"
+        } else {
+            "the world axis"
+        };
         outcome.diagnostics.push(Diagnostic {
             object: outcome.objects.first().copied(),
             code: "revolve.applied".into(),
             message: format!(
-                "REVOLVE: revolved the selected {} profile by {angle} degrees about the world axis",
-                profile.description
+                "REVOLVE: revolved the selected {} profile by {angle} degrees about {axis_label}",
+                profile.description,
             ),
         });
         Ok(outcome)

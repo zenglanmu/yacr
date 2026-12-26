@@ -2557,7 +2557,7 @@
   "draw.kind.polysolid": "3D 多段体",
   "draw.kind.polysolid.hint": "暂不支持 3D 实体图元。",
   "draw.kind.revolve": "旋转凸台/基体",
-  "draw.kind.revolve.hint": "选中一个闭合平面轮廓（LINE 闭环、闭合直线 LWPOLYLINE 或 CIRCLE）后执行：绕世界 X/Y/Z 轴（过原点）按角度旋转成新的精确实体；轮廓必须位于与 XY 平行的平面。角度取 revolveAngle（0–360 度），轴取 revolveAxis（0=X/1=Y/2=Z）。轮廓实体保留，一步事务/一步撤销。",
+  "draw.kind.revolve.hint": "选中一个闭合平面轮廓（LINE 闭环、闭合直线 LWPOLYLINE 或 CIRCLE），可选一条构造线（中心线）作旋转轴，然后按角度旋转成新的精确实体；轮廓与构造轴必须位于同一与 XY 平行的平面。未选构造线时绕世界 X/Y/Z 轴（过原点）旋转，轴取 revolveAxis（0=X/1=Y/2=Z）；选中一条构造线时忽略该参数。角度取 revolveAngle（0–360 度）。轮廓实体保留，一步事务/一步撤销。",
   "draw.kind.sweep": "扫掠",
   "draw.kind.sweep.hint": "把所选闭合轮廓（闭合多段线/LINE 环/CIRCLE，或一个平面 B-rep 面子元素）沿一条直线开放路径或采样后的弧/样条/带 bulge 多段线路径扫掠成精确实体；`sweepTwist` 让截面扭转，`sweepTwistLaw` 选择线性/每段等分/缓入缓出分布。第二条开放链是逐顶点引导线：顶点数必须等于轮廓、与轮廓共面，每个顶点向其引导点线性映射（标注近似）。曲面/非平面/多环面、闭合或回退路径会被拒绝。",
   "draw.kind.loft": "放样",

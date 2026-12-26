@@ -476,6 +476,8 @@ mod hole;
 mod hole_point;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
+// `REVOLVE`: world-axis or selected construction-line axis (fake-modeler contract).
+mod revolve;
 // `SWEEP`: single and multi-segment straight paths.
 mod sweep;
 // `DRAWMODELITEMS`: derived drawing dimensions from visible model lines.
