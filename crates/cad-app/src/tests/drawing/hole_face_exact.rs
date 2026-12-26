@@ -192,7 +192,7 @@ fn polygon_stats(points: &[[f64; 2]]) -> (f64, [f64; 2]) {
 
 fn assert_point_close(actual: Point3, expected: [f64; 3], label: &str) {
     let got = [actual.x, actual.y, actual.z];
-    for (axis, index) in ["x", "y", "z"].iter().enumerate() {
+    for (index, axis) in ["x", "y", "z"].iter().enumerate() {
         assert!(
             (got[index] - expected[index]).abs() < 1e-6,
             "{label}: {axis} expected {}, got {} (point {actual:?})",
@@ -457,20 +457,22 @@ fn hole_face_still_refuses_a_mixed_unsupported_loop_before_the_kernel() {
 #[test]
 fn hole_face_uses_the_exact_circle_area_and_centroid_for_an_inner_loop() {
     let outer = line_loop(&square_cycle(0.0, 0.0, 40.0));
-    let inner = circle_loop(p(8.0, 20.0, 1.0), 8.0);
+    // The inner circle stays strictly inside the square (its 64-chord ring
+    // would touch x = 0 when the centre is at x = 0 + radius).
+    let inner = circle_loop(p(10.0, 20.0, 1.0), 8.0);
     let entity = face_with_loops(vec![outer, inner]);
     let center = applied_face_hole_center(entity, 2.0, "the circular inner loop");
 
     let outer_area = 1600.0;
     let inner_area = 64.0 * PI;
-    let expected_x = (outer_area * 20.0 - inner_area * 8.0) / (outer_area - inner_area);
+    let expected_x = (outer_area * 20.0 - inner_area * 10.0) / (outer_area - inner_area);
     assert_point_close(center, [expected_x, 20.0, 1.0], "the circular inner loop");
 
     // The 64-chord inner polygon has area 2048·sin(π/32) ≈ 200.7391033949,
-    // giving a sampled region centroid x ≈ 21.7215297352, while the exact
-    // value is ≈ 21.7246961888 (difference ≈ 3.166e-3).
+    // giving a sampled region centroid x ≈ 21.4346, while the exact value is
+    // ≈ 21.4372 (difference ≈ 2.6e-3).
     let sampled_area = 0.5 * 64.0 * 8.0 * 8.0 * (PI / 32.0).sin();
-    let sampled_x = (outer_area * 20.0 - sampled_area * 8.0) / (outer_area - sampled_area);
+    let sampled_x = (outer_area * 20.0 - sampled_area * 10.0) / (outer_area - sampled_area);
     assert!(
         (center.x - sampled_x).abs() > 1e-3,
         "the exact centroid {} must differ from the sampled centroid {sampled_x}",

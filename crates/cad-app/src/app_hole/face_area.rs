@@ -188,12 +188,8 @@ fn exact_integrals(
                 radius,
             } => {
                 let radius_2d = radius_of(*radius)?;
-                let Some(sign) = curve_direction_sign(*normal, placement, face_normal) else {
-                    return None;
-                };
-                let Some((u_c, _v_c, _)) = frame_from(*normal, *u_dir) else {
-                    return None;
-                };
+                let sign = curve_direction_sign(*normal, placement, face_normal)?;
+                let (u_c, _v_c, _) = frame_from(*normal, *u_dir)?;
                 let center_2d = map_point(*center);
                 let start_2d = map_point(add(*center, scale(u_c, *radius)));
                 if !finite2(center_2d) || !finite2(start_2d) {
@@ -215,17 +211,13 @@ fn exact_integrals(
                 end,
             } => {
                 let radius_2d = radius_of(*radius)?;
-                let Some((u_c, v_c, _)) = frame_from(*normal, *u_dir) else {
-                    return None;
-                };
+                let (u_c, v_c, _) = frame_from(*normal, *u_dir)?;
                 // Same sweep rule as `sample_loop` (counter-clockwise about the
                 // curve normal); a failed arc falls back to the sampled polygon.
                 let Ok((_from, sweep)) = arc_angles(*center, u_c, v_c, *start, *end) else {
                     return None;
                 };
-                let Some(sign) = curve_direction_sign(*normal, placement, face_normal) else {
-                    return None;
-                };
+                let sign = curve_direction_sign(*normal, placement, face_normal)?;
                 let center_2d = map_point(*center);
                 let start_2d = map_point(*start);
                 if !finite2(center_2d) || !finite2(start_2d) {
