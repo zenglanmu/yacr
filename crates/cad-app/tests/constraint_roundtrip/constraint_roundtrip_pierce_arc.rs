@@ -82,6 +82,16 @@ fn close(actual: f64, expected: f64) {
     );
 }
 
+/// The solver may leave sub-nanometre round-off in a FIXed centre, so compare
+/// the whole arc with the same tolerance as scalar coordinates.
+fn assert_arc_close(actual: ([f64; 2], f64, f64, f64), expected: ([f64; 2], f64, f64, f64)) {
+    close(actual.0[0], expected.0[0]);
+    close(actual.0[1], expected.0[1]);
+    close(actual.1, expected.1);
+    close(actual.2, expected.2);
+    close(actual.3, expected.3);
+}
+
 fn undo_depth(controller: &HostController) -> usize {
     controller
         .application
@@ -233,11 +243,7 @@ pub(crate) fn pierce_point_outside_arc_sweep_lands_on_the_nearest_endpoint() {
     let at = point_of(&source, point_id);
     close(at[0], -5.0);
     close(at[1], 0.0);
-    assert_eq!(
-        arc_of(&source, arc_id),
-        fixed_arc,
-        "the FIXed arc does not move"
-    );
+    assert_arc_close(arc_of(&source, arc_id), fixed_arc);
     let relation = &source.session.constraint_relations[1];
     assert_eq!(relation.kind, SketchConstraint::Pierce);
     assert_eq!(relation.entities, vec![point_id, arc_id]);
@@ -261,11 +267,7 @@ pub(crate) fn pierce_point_inside_fixed_arc_lands_on_the_segment() {
     let at = point_of(&source, point_id);
     close(at[0], scale);
     close(at[1], scale);
-    assert_eq!(
-        arc_of(&source, arc_id),
-        fixed_arc,
-        "the FIXed arc does not move"
-    );
+    assert_arc_close(arc_of(&source, arc_id), fixed_arc);
 }
 
 #[test]

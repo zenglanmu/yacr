@@ -178,8 +178,7 @@ fn loft_closed_joins_three_squares_without_end_caps_and_undoes() {
     ]);
     select(&mut session, &[10, 20, 30]);
     let before = revision(&app);
-    let outcome =
-        run(&mut app, &mut session, CommandPayload::Loft(true)).expect("LOFT CLOSED");
+    let outcome = run(&mut app, &mut session, CommandPayload::Loft(true)).expect("LOFT CLOSED");
     assert_eq!(outcome.objects.len(), 1);
     assert_eq!(
         revision(&app),
@@ -223,14 +222,9 @@ fn closed_loft_drops_the_two_end_caps_the_open_loft_has() {
     assert_eq!(open.objects.len(), 1);
     assert_eq!(solid_face_count(&app), 10, "two caps + two 4-quad bands");
     undo(&mut app, &mut session);
-    let closed =
-        run(&mut app, &mut session, CommandPayload::Loft(true)).expect("LOFT CLOSED");
+    let closed = run(&mut app, &mut session, CommandPayload::Loft(true)).expect("LOFT CLOSED");
     assert_eq!(closed.objects.len(), 1);
-    assert_eq!(
-        solid_face_count(&app),
-        12,
-        "three 4-quad bands and no caps"
-    );
+    assert_eq!(solid_face_count(&app), 12, "three 4-quad bands and no caps");
 }
 
 #[test]
@@ -287,9 +281,8 @@ fn loft_closed_needs_three_sections_and_bare_loft_keeps_the_open_behavior() {
     let error = run(&mut app, &mut session, CommandPayload::Loft(true))
         .expect_err("two sections cannot close");
     assert!(
-        format!("{error}").contains(
-            "loft.closed_sections: a closed loft needs at least three sections, got 2"
-        ),
+        format!("{error}")
+            .contains("loft.closed_sections: a closed loft needs at least three sections, got 2"),
         "{error}"
     );
     assert_eq!(revision(&app), before, "the refusal writes nothing");
@@ -334,8 +327,7 @@ fn loft_closed_keeps_the_vertex_count_and_station_refusals() {
         square(30, 3.0, 10.0),
     ]);
     select(&mut session, &[10, 20, 30]);
-    let error =
-        run(&mut app, &mut session, CommandPayload::Loft(true)).expect_err("same station");
+    let error = run(&mut app, &mut session, CommandPayload::Loft(true)).expect_err("same station");
     assert!(format!("{error}").contains("loft.section_order"), "{error}");
     assert_eq!(solid_count(&app), 0);
 }

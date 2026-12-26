@@ -126,7 +126,6 @@ const DISTANCE_EPSILON: f64 = 1e-9;
 /// sampled boundary loops, which loop is the outer boundary and the clearance
 /// from the centroid to every loop boundary for the radius fit.
 pub(super) struct FaceRegion {
-    center: [f64; 2],
     loops: Vec<Vec<[f64; 2]>>,
     outer: usize,
     /// The distance from `center` to each loop boundary: the exact curve
@@ -809,7 +808,6 @@ impl FaceRegion {
         Ok((
             world,
             FaceRegion {
-                center,
                 loops,
                 outer,
                 clearances,

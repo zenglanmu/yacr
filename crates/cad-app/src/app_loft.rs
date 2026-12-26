@@ -631,10 +631,7 @@ fn push_side_band(
     Ok(())
 }
 
-fn loft_solid(
-    mut sections: Vec<Section>,
-    closed: bool,
-) -> CadResult<(BrepData, Mesh, bool, bool)> {
+fn loft_solid(mut sections: Vec<Section>, closed: bool) -> CadResult<(BrepData, Mesh, bool, bool)> {
     if sections.len() < 2 {
         return Err(invalid(
             "loft.profile_count",
@@ -721,9 +718,8 @@ fn loft_solid(
     for section in &sections {
         vertices.extend(section.points.iter().copied());
     }
-    let mut triangles = Vec::with_capacity(
-        if closed { 0 } else { 2 * (count - 2) } + 2 * count * band_count,
-    );
+    let mut triangles =
+        Vec::with_capacity(if closed { 0 } else { 2 * (count - 2) } + 2 * count * band_count);
     if !closed {
         for index in 1..count - 1 {
             triangles.push([0, (index + 1) as u32, index as u32]);

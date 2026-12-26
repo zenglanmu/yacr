@@ -236,7 +236,7 @@ fn count_ray_crossings(shapes: &[Edge2d], point: [f64; 2], angle: f64) -> Option
                     // already excluded): ambiguous.
                     return None;
                 }
-                if dy.abs() < radius {
+                if dy.abs() < *radius {
                     let half = (radius * radius - dy * dy).sqrt();
                     if c[0] - half > 0.0 {
                         crossings += 1;
@@ -267,7 +267,7 @@ fn count_ray_crossings(shapes: &[Edge2d], point: [f64; 2], angle: f64) -> Option
                     // Tangent to the ray line: ambiguous.
                     return None;
                 }
-                if dy.abs() >= radius {
+                if dy.abs() >= *radius {
                     continue;
                 }
                 let half = (radius * radius - dy * dy).sqrt();

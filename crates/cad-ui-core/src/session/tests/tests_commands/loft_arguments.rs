@@ -63,7 +63,12 @@ fn loft_is_a_work_only_command_with_an_optional_closed_token() {
 #[test]
 fn every_other_loft_argument_is_refused_before_dispatch() {
     let session = blank_session();
-    for refused in ["LOFT OPEN", "LOFT CLOSED X", "LOFT FOO", "LOFT closed extra"] {
+    for refused in [
+        "LOFT OPEN",
+        "LOFT CLOSED X",
+        "LOFT FOO",
+        "LOFT closed extra",
+    ] {
         let text = match session.command(refused) {
             Err(text) => text,
             Ok(()) => panic!("{refused} must be refused"),

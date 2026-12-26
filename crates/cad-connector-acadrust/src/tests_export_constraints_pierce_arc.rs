@@ -18,7 +18,7 @@ use super::export::{
 };
 use super::*;
 
-fn request(bytes: Vec<u8>) -> ImportRequest {
+fn arc_request(bytes: Vec<u8>) -> ImportRequest {
     ImportRequest {
         document: DocumentId(1),
         database: DatabaseId(1),
@@ -144,7 +144,7 @@ fn pierce_on_an_arc_round_trips_through_dxf_and_dwg_as_an_arc() {
         }
 
         let imported = AcadrustImporter::default()
-            .import(&request(bytes), &|| false)
+            .import(&arc_request(bytes), &|| false)
             .expect("the exported bytes import");
         assert_eq!(
             imported.constraint_rows.len(),
