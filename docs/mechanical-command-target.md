@@ -61,6 +61,7 @@ A new command counts only when all of these are true:
 | 25 (2026-12-26) | `SKETCHFILLET`/`SKETCHCHAMFER` generalized to non-shared corners (extension/trim; crossing/parallel refusals), Sketch tab PIERCE row no longer pending, active-configuration table edits re-derive bound geometry in one revision, ConfigurationManager parent selects (create + per row via CONFIGPARENT) | 0 | 4 | `crates/cad-app/src/tests/drawing/fillet_general.rs`, `crates/cad-app/src/tests/drawing/param/param_config_rederive.rs`, `crates/cad-ui-core/src/session/tests/tests_param/param_config_rederive.rs`, `crates/cad-db/src/drawing/param/apply_config_table.rs`, `config-parent-ui.test.ts`, `mechanical-copy-clean.test.ts`, `mechanical-help-center.test.ts`, `docs/validation-mechanical-ui-r114-filletgeneral.md` |
 | 26 (2026-12-26) | `SHEETFORMAT A4\|A3\|A2\|A1\|A0` (migrate the active sheet: border + title-block lines, title text anchors preserved, one undo), `MATEFLIP` for angle/perpendicular/distance mates, `DRAWSMARTDIM` parallel-line distance dimension, DisplayManager Decals page (explicit unavailable state) | 1 | 0 | `crates/cad-app/src/tests/drawing/sheet_format.rs`, `crates/cad-app/tests/assembly_mate_flip_more.rs`, `crates/cad-app/src/tests/drawing/smart_dim_parallel.rs`, `crates/cad-ui-core` sheetformat parser tests, `display-manager-decals.test.ts`, `agent-plugin.test.ts`, `docs/validation-mechanical-ui-r115-sheetformatcmd.md` |
 | 27 (2026-12-26) | TANGENT constraint persists its side (row `value` ±1; `.ymodel` minor 90), `HOLE FACE` area centroid + hole-fits-face containment (`hole.face_bounds`), `LAYOUTMERGE` sheet-number maintenance + Drawing-tray sheet-format buttons, `DETAILVIEW RECT x1 y1 x2 y2` rectangular detail | 0 | 0 | `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_tangent_side.rs`, `crates/cad-store-zip/tests/tangent_side_minor.rs`, `crates/cad-app/src/tests/drawing/hole_face_region.rs`, `crates/cad-app/src/tests/drawing/layout_merge_numbers.rs`, `crates/cad-app/src/tests/drawing/detail_rect.rs`, `sheet-format-tray.test.ts`, `docs/validation-mechanical-ui-r116-tangentside.md` |
+| 28 (2026-12-26) | `HOLE ... THREAD <nominal>` cosmetic thread construction circle (all three forms + Hole panel input), `MATE CONCENTRIC` for spherical B-Rep faces (sphere–sphere / sphere–axis), `SHEETFORMAT` also migrates the view-region frame lines, Drawing detail panel rectangular inputs | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread.rs`, `crates/cad-app/tests/assembly_sphere_concentric.rs`, `crates/cad-app/src/tests/drawing/sheet_format.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_thread_arguments.rs`, `detail-rect-panel.test.ts`, `mechanical-hole.test.ts`, `docs/validation-mechanical-ui-r117-holethread.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -155,7 +156,11 @@ count stays 31 / 100) and five capabilities (tangent side persistence,
 HOLE FACE area centroid + containment, LAYOUTMERGE sheet-number maintenance,
 Drawing-tray sheet-format buttons, rectangular DETAILVIEW; capability count
 100 → 105 — the 100-point capability scale was reached in round 115 and the
-counter continues to accumulate); `.ymodel` minor **90** (tangent side value).
+counter continues to accumulate); `.ymodel` minor **90** (tangent side value). Tranche 28 (2026-12-26, round 117)
+adds no new command ID (new-ID count stays 31 / 100) and four capabilities
+(HOLE THREAD cosmetic thread marker, spherical concentric mate, SHEETFORMAT
+view-frame migration, rectangular detail panel inputs; capability count
+105 → 109); no `.ymodel` minor change (stays 90).
 Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
