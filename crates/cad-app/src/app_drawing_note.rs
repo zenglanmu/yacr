@@ -2,22 +2,35 @@
 //!
 //! The note is an ordinary paper-space TEXT entity on layer 0 (paper
 //! millimetres, 3.5 mm text), so it persists in the `.ymodel`, undoes like any
-//! drawing entity and renders without a second model. There is no leader,
-//! background mask, symbol or associative attachment: those stay explicit
-//! pending rows.
+//! drawing entity and renders without a second model. An optional leader adds
+//! a paper LINE from the note insertion point to a target point plus a two-leg
+//! V arrowhead whose tip sits on that target (all in the same transaction).
+//! There is no background mask, symbol or associative attachment: those stay
+//! explicit pending rows.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
 
 use cad_db::DbEntity;
 use cad_domain::{
-    ObjectId, Point3, Revision, SemanticGeometry, SpaceId, TextAlignH, TextAlignV, TextLineSpacing,
-    DEFAULT_TEXT_WIDTH_FACTOR,
+    EntityId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, TextAlignH,
+    TextAlignV, TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR,
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
 /// The fixed note text height on paper (millimetres).
 const NOTE_HEIGHT: f64 = 3.5;
+/// Paper `draw_order` of the optional leader line: below the note TEXT (800)
+/// and the symbol band (810), above the sheet frame rows.
+const NOTE_LEADER_ORDER: i64 = 790;
+/// First paper `draw_order` of the two V arrowhead legs (791 then 792).
+const NOTE_ARROW_ORDER: i64 = 791;
+/// Length of each arrowhead leg on paper (millimetres).
+const NOTE_ARROW_LENGTH: f64 = 3.0;
+/// Half of the V arrowhead opening (15°, so the two legs span 30°).
+const NOTE_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
+/// Smallest note-to-target distance (paper millimetres) that counts as distinct.
+const NOTE_LEADER_MIN_DISTANCE: f64 = 1e-6;
 /// The BOM table owns `draw_order >= 1000`; notes stay below it.
 const NOTE_ORDER: i64 = 800;
 const NOTE_MAX_BYTES: usize = 256;
@@ -27,6 +40,8 @@ const NOTE_MAX_BYTES: usize = 256;
 pub struct DrawNoteInput {
     pub x: f64,
     pub y: f64,
+    /// Optional leader target `[tx, ty]` on paper; `None` writes only the note.
+    pub leader: Option<[f64; 2]>,
     pub text: String,
 }
 
@@ -34,8 +49,43 @@ fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
 
+/// One paper-space LINE on layer 0 (z = 0) with its own draw order.
+fn paper_line(
+    id: EntityId,
+    layout: LayoutId,
+    start: (f64, f64),
+    end: (f64, f64),
+    order: i64,
+) -> DbEntity {
+    DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: "AcDbLine".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer: LayerId(0),
+        space: SpaceId::Paper(layout),
+        geometry: SemanticGeometry::Line {
+            start: Point3 {
+                x: start.0,
+                y: start.1,
+                z: 0.0,
+            },
+            end: Point3 {
+                x: end.0,
+                y: end.1,
+                z: 0.0,
+            },
+        },
+        draw_order: order,
+    }
+}
+
 impl Application {
-    /// `DRAWNOTE x y <text>`: write one paper TEXT annotation.
+    /// `DRAWNOTE x y [LEADER <tx> <ty>] <text>`: write one paper TEXT
+    /// annotation and, with a leader, its LINE and V arrowhead.
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -46,7 +96,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.note_payload",
-                    "DRAWNOTE takes a DrawNote { x, y, text } payload",
+                    "DRAWNOTE takes a DrawNote { x, y, leader, text } payload",
                 ))
             }
         };
@@ -61,6 +111,21 @@ impl Application {
                 "drawing.note_position",
                 "DRAWNOTE needs finite paper coordinates",
             ));
+        }
+        if let Some([tx, ty]) = input.leader {
+            if !(tx.is_finite() && ty.is_finite()) {
+                return Err(invalid(
+                    "drawing.note_leader",
+                    "DRAWNOTE leader coordinates must be finite",
+                ));
+            }
+            let distance = (input.x - tx).hypot(input.y - ty);
+            if distance <= NOTE_LEADER_MIN_DISTANCE {
+                return Err(invalid(
+                    "drawing.note_leader",
+                    "the leader target must differ from the note position",
+                ));
+            }
         }
         let text = input.text.trim();
         if text.is_empty() {
@@ -97,8 +162,9 @@ impl Application {
         }
         let mut candidate = drawing;
         let transaction = next_transaction_id();
+        let mut entities = Vec::new();
         let id = candidate.allocate_entity_id();
-        let entity = DbEntity {
+        entities.push(DbEntity {
             object: cad_db::DbObject {
                 id: ObjectId(id.0),
                 type_key: "AcDbText".into(),
@@ -127,36 +193,75 @@ impl Application {
                 mirrored: false,
             },
             draw_order: NOTE_ORDER,
-        };
+        });
+        if let Some([tx, ty]) = input.leader {
+            entities.push(paper_line(
+                candidate.allocate_entity_id(),
+                layout,
+                (input.x, input.y),
+                (tx, ty),
+                NOTE_LEADER_ORDER,
+            ));
+            // `anchor` points from the target back toward the note. Both legs
+            // leave the target at ±15° around that anchor, so their tips meet
+            // on the target and the V opens toward the note.
+            let distance = (input.x - tx).hypot(input.y - ty);
+            let anchor = ((input.x - tx) / distance, (input.y - ty) / distance);
+            let (sin, cos) = NOTE_ARROW_HALF_ANGLE.sin_cos();
+            for (index, sign) in [1.0_f64, -1.0_f64].into_iter().enumerate() {
+                let s = sign * sin;
+                let vx = anchor.0 * cos - anchor.1 * s;
+                let vy = anchor.0 * s + anchor.1 * cos;
+                entities.push(paper_line(
+                    candidate.allocate_entity_id(),
+                    layout,
+                    (tx, ty),
+                    (tx + NOTE_ARROW_LENGTH * vx, ty + NOTE_ARROW_LENGTH * vy),
+                    NOTE_ARROW_ORDER + index as i64,
+                ));
+            }
+        }
         let label = "drawnote";
+        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
+            .iter()
+            .map(|entity| (entity.id, Some(entity.clone())))
+            .collect();
         let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
             label,
             transaction,
             &[],
-            vec![(id, Some(entity.clone()))],
+            entity_changes,
             &[],
             &[],
             &[],
         )?;
+        let patches = entities
+            .iter()
+            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
+            .collect();
         self.publish_candidate(
             document_id,
             candidate,
-            DrawingUndoRecord::entity_only(
-                transaction,
-                label,
-                vec![drawing_patch(id, None, Some(entity.clone()))],
-            ),
+            DrawingUndoRecord::entity_only(transaction, label, patches),
         )?;
+        let objects: Vec<ObjectId> = entities
+            .iter()
+            .map(|entity| ObjectId(entity.id.0))
+            .collect();
+        let leader_detail = match input.leader {
+            Some([tx, ty]) => format!(" with a leader line and arrow to ({tx} , {ty})"),
+            None => String::new(),
+        };
         Ok(CommandOutcome {
-            objects: vec![ObjectId(id.0)],
+            objects,
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![Diagnostic {
                 object: None,
                 code: "drawing.note_created".into(),
                 message: format!(
-                    "DRAWNOTE: wrote a {NOTE_HEIGHT} mm paper annotation at ({} , {}); leaders, \
+                    "DRAWNOTE: wrote a {NOTE_HEIGHT} mm paper annotation at ({} , {}){leader_detail}; \
                      background masks, symbols and associative attachment are NOT IMPLEMENTED",
-                    input.x, input.y
+                    input.x, input.y,
                 ),
             }],
             measurement: None,

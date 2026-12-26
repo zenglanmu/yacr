@@ -1,0 +1,138 @@
+//! The typed `DRAWNOTE x y [LEADER <tx> <ty>] <text>` line: admission,
+//! grammar and the plain-text/leader ambiguity boundary.
+//!
+//! These pin only the session-side parse; the host owns whether a paper sheet
+//! is active, the leader geometry and its finite/distinct checks. A parse
+//! refusal is a stable `drawing.note_*` code; an accepted line reaches the
+//! host, whose own refusal (`drawing.no_sheet` in a blank session) is a
+//! different code.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::super::super::*;
+use super::super::test_support::*;
+
+fn blank_session() -> CadSession {
+    session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }))
+}
+
+/// A valid line must not be refused by the session-side grammar. A blank
+/// session has no active paper sheet, so the host still refuses it; that
+/// refusal is not one of the parse codes.
+fn assert_parsed(result: Result<(), String>) {
+    if let Err(error) = result {
+        for code in [
+            "drawing.note_argument",
+            "drawing.note_position",
+            "drawing.note_empty",
+        ] {
+            assert!(
+                !error.contains(code),
+                "a valid DRAWNOTE form was refused with {code}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn drawnote_is_an_admitted_work_command_with_a_plain_text_form() {
+    assert_eq!(normalize_command("DRAWNOTE"), Some(CommandId::DrawNote));
+    assert_eq!(normalize_command("drawnote"), Some(CommandId::DrawNote));
+    assert!(CommandId::DrawNote.requires_work_mode());
+    assert!(ARGUMENT_SELECTORS.contains(&"DRAWNOTE"));
+    assert_eq!(
+        typed_command_argument("DRAWNOTE 35 200 ROUGH MACHINED FINISH"),
+        Some(("DRAWNOTE", "35 200 ROUGH MACHINED FINISH"))
+    );
+
+    let session = blank_session();
+    for argument in [
+        "35 200 ROUGH MACHINED FINISH",
+        "35 200 TWO  SPACES",
+        "35 200 LEADERED NOTE",
+        "35 200 LEADERSHIP NOTE",
+    ] {
+        assert_parsed(session.drawnote_argument(argument, &format!("DRAWNOTE {argument}")));
+    }
+}
+
+#[test]
+fn drawnote_leader_form_reads_two_finite_targets_then_the_text() {
+    let session = blank_session();
+    for argument in [
+        "35 200 LEADER 80 220 SEE DETAIL",
+        "35 200 leader 80 220 SEE DETAIL",
+        "35 200 Leader 80.5 -220 SEE DETAIL",
+        "35 200 LEADER 80 220 TWO  SPACES",
+    ] {
+        assert_parsed(session.drawnote_argument(argument, &format!("DRAWNOTE {argument}")));
+    }
+}
+
+#[test]
+fn drawnote_parse_refusals_keep_their_stable_codes_and_show_the_new_syntax() {
+    let session = blank_session();
+    for (argument, code) in [
+        ("", "drawing.note_argument"),
+        ("35", "drawing.note_argument"),
+        ("x 200 NOTE", "drawing.note_position"),
+        ("35 NaN NOTE", "drawing.note_position"),
+        ("35 inf NOTE", "drawing.note_position"),
+        ("35 200", "drawing.note_empty"),
+        ("35 200 LEADER", "drawing.note_argument"),
+        ("35 200 LEADER 80", "drawing.note_argument"),
+        ("35 200 LEADER x 220 SEE", "drawing.note_argument"),
+        ("35 200 LEADER 80 NaN SEE", "drawing.note_argument"),
+        ("35 200 LEADER 80 220", "drawing.note_empty"),
+    ] {
+        let error = session
+            .drawnote_argument(argument, &format!("DRAWNOTE {argument}"))
+            .expect_err("refused");
+        assert!(error.contains(code), "{argument:?}: {error}");
+    }
+    for argument in ["35", "35 200 LEADER 80"] {
+        let error = session
+            .drawnote_argument(argument, &format!("DRAWNOTE {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("DRAWNOTE takes <x> <y> [LEADER <tx> <ty>] <text>"),
+            "the note_argument message names the new syntax: {error}"
+        );
+    }
+    for argument in ["35 200 LEADER x 220 SEE", "35 200 LEADER 80 NaN SEE"] {
+        let error = session
+            .drawnote_argument(argument, &format!("DRAWNOTE {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("DRAWNOTE LEADER takes finite <tx> <ty>"),
+            "the leader parse refusal names the leader grammar: {error}"
+        );
+    }
+}
+
+#[test]
+fn drawnote_text_starting_with_leader_enters_the_leader_form() {
+    let session = blank_session();
+    // A plain note whose first word is `LEADER` is no longer plain text: the
+    // following tokens must be two finite target numbers, and the rest is the
+    // note text. This pins the documented ambiguity boundary.
+    let error = session
+        .drawnote_argument(
+            "35 200 LEADER NOTES NOW",
+            "DRAWNOTE 35 200 LEADER NOTES NOW",
+        )
+        .expect_err("the leader form is entered");
+    assert!(error.contains("drawing.note_argument"), "{error}");
+    let error = session
+        .drawnote_argument("35 200 LEADER 80 220", "DRAWNOTE 35 200 LEADER 80 220")
+        .expect_err("the leader form needs text");
+    assert!(error.contains("drawing.note_empty"), "{error}");
+    // The two numbers become the target and the remaining word is the text.
+    assert_parsed(session.drawnote_argument(
+        "35 200 LEADER 80 220 NOTES",
+        "DRAWNOTE 35 200 LEADER 80 220 NOTES",
+    ));
+}

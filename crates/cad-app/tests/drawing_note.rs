@@ -73,11 +73,35 @@ pub(crate) fn note(controller: &mut HostController, x: f64, y: f64, text: &str) 
                 payload: CommandPayload::DrawNote(cad_app::DrawNoteInput {
                     x,
                     y,
+                    leader: None,
                     text: text.into(),
                 }),
             },
         )
         .expect("note");
+}
+
+fn note_with_leader(controller: &mut HostController, x: f64, y: f64, text: &str, tx: f64, ty: f64) {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller
+        .application
+        .execute(
+            &mut controller.session,
+            Command {
+                schema_version: 1,
+                id: CommandId::DrawNote,
+                document,
+                viewport,
+                payload: CommandPayload::DrawNote(cad_app::DrawNoteInput {
+                    x,
+                    y,
+                    leader: Some([tx, ty]),
+                    text: text.into(),
+                }),
+            },
+        )
+        .expect("leader note");
 }
 
 #[test]
@@ -107,6 +131,7 @@ fn paper_notes_survive_save_and_reinstall() {
         .expect("sheet");
     note(&mut source, 35.0, 200.0, "ROUGH MACHINED FINISH");
     note(&mut source, 35.0, 195.0, "TOLERANCE ISO 2768-m");
+    note_with_leader(&mut source, 35.0, 190.0, "SEE DETAIL", 80.0, 160.0);
     let snapshot = source.snapshot_document().expect("snapshot");
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     reopened
@@ -127,4 +152,15 @@ fn paper_notes_survive_save_and_reinstall() {
         .collect();
     assert!(texts.iter().any(|text| text == "ROUGH MACHINED FINISH"));
     assert!(texts.iter().any(|text| text == "TOLERANCE ISO 2768-m"));
+    assert!(texts.iter().any(|text| text == "SEE DETAIL"));
+    let leader_rows = reopened
+        .drawing()
+        .expect("drawing")
+        .entities()
+        .filter(|entity| {
+            matches!(&entity.geometry, SemanticGeometry::Line { .. })
+                && (790..=792).contains(&entity.draw_order)
+        })
+        .count();
+    assert_eq!(leader_rows, 3, "leader line and two arrow legs persist");
 }

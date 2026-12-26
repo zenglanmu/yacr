@@ -62,6 +62,33 @@ pub(crate) fn note(
             payload: CommandPayload::DrawNote(crate::DrawNoteInput {
                 x,
                 y,
+                leader: None,
+                text: text.into(),
+            }),
+        },
+    )
+}
+
+fn note_with_leader(
+    app: &mut Application,
+    session: &mut SessionState,
+    x: f64,
+    y: f64,
+    text: &str,
+    tx: f64,
+    ty: f64,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::DrawNote,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::DrawNote(crate::DrawNoteInput {
+                x,
+                y,
+                leader: Some([tx, ty]),
                 text: text.into(),
             }),
         },
@@ -73,7 +100,8 @@ fn drawnote_writes_one_paper_text_and_undoes_in_one_step() {
     let (mut app, mut session) = note_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
-    note(&mut app, &mut session, 35.0, 200.0, "ROUGH MACHINED FINISH").expect("note");
+    let outcome = note(&mut app, &mut session, 35.0, 200.0, "ROUGH MACHINED FINISH").expect("note");
+    assert_eq!(outcome.objects.len(), 1, "a plain note is one TEXT");
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let notes: Vec<&DbEntity> = drawing
         .entities()
@@ -92,6 +120,8 @@ fn drawnote_writes_one_paper_text_and_undoes_in_one_step() {
     };
     assert!((position.x - 35.0).abs() < 1e-9 && (position.y - 200.0).abs() < 1e-9);
     assert!((height - 3.5).abs() < 1e-9);
+    assert_eq!(note.layer, LayerId(0));
+    assert_eq!(note.draw_order, 800);
     assert_eq!(
         app.workspace.documents[&DocumentId(1)].drawing.revision(),
         Revision(before.0 + 1)
@@ -101,6 +131,139 @@ fn drawnote_writes_one_paper_text_and_undoes_in_one_step() {
         .drawing
         .entities()
         .any(|entity| matches!(&entity.geometry, SemanticGeometry::Text { text, .. } if text == "ROUGH MACHINED FINISH")));
+}
+
+fn line_points(entity: &DbEntity) -> ((f64, f64), (f64, f64)) {
+    let SemanticGeometry::Line { start, end } = &entity.geometry else {
+        panic!("a leader row is a LINE: {entity:?}");
+    };
+    ((start.x, start.y), (end.x, end.y))
+}
+
+fn close(pair: (f64, f64), expected: (f64, f64)) -> bool {
+    (pair.0 - expected.0).abs() < 1e-9 && (pair.1 - expected.1).abs() < 1e-9
+}
+
+#[test]
+fn drawnote_leader_adds_a_paper_line_and_v_arrowhead_in_one_undo_step() {
+    let (mut app, mut session) = note_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let outcome = note_with_leader(
+        &mut app,
+        &mut session,
+        35.0,
+        200.0,
+        "SEE DETAIL",
+        80.0,
+        220.0,
+    )
+    .expect("leader note");
+    assert_eq!(
+        outcome.objects.len(),
+        4,
+        "TEXT + leader LINE + two arrow legs"
+    );
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let entities: Vec<&DbEntity> = outcome
+        .objects
+        .iter()
+        .map(|id| drawing.entity(EntityId(id.0)).expect("created entity"))
+        .collect();
+    for entity in &entities {
+        assert_eq!(entity.space, SpaceId::Paper(LayoutId(1)));
+        assert_eq!(entity.layer, LayerId(0));
+    }
+    assert_eq!(entities[0].object.type_key, "AcDbText");
+    assert!(matches!(
+        &entities[0].geometry,
+        SemanticGeometry::Text { text, .. } if text == "SEE DETAIL"
+    ));
+    assert_eq!(entities[0].draw_order, 800);
+    assert_eq!(entities[1].object.type_key, "AcDbLine");
+    assert_eq!(entities[2].object.type_key, "AcDbLine");
+    assert_eq!(entities[3].object.type_key, "AcDbLine");
+    assert_eq!(entities[1].draw_order, 790, "leader line band");
+    assert_eq!(entities[2].draw_order, 791, "first arrow leg");
+    assert_eq!(entities[3].draw_order, 792, "second arrow leg");
+    let (start, end) = line_points(entities[1]);
+    assert!(
+        close(start, (35.0, 200.0)),
+        "the leader starts on the note insertion point: {start:?}"
+    );
+    assert!(
+        close(end, (80.0, 220.0)),
+        "the leader ends on the leader target: {end:?}"
+    );
+    // The anchor runs from the target back toward the note; both 3 mm legs
+    // leave the target at ±15° around it.
+    let dx = 35.0 - 80.0;
+    let dy = 200.0 - 220.0;
+    let distance = dx.hypot(dy);
+    let (ux, uy) = (dx / distance, dy / distance);
+    let (sin, cos) = (std::f64::consts::PI / 12.0).sin_cos();
+    for (entity, sign) in [(entities[2], 1.0_f64), (entities[3], -1.0_f64)] {
+        let (start, end) = line_points(entity);
+        assert!(
+            close(start, (80.0, 220.0)),
+            "an arrow leg starts at the target: {start:?}"
+        );
+        let s = sign * sin;
+        let expected = (
+            80.0 + 3.0 * (ux * cos - uy * s),
+            220.0 + 3.0 * (ux * s + uy * cos),
+        );
+        assert!(
+            close(end, expected),
+            "arrow leg {sign} ends at {expected:?}, got {end:?}"
+        );
+    }
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1),
+        "a leader note is still one transaction"
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    for id in &outcome.objects {
+        assert!(
+            drawing.entity(EntityId(id.0)).is_none(),
+            "one undo removes leader row {id:?}"
+        );
+    }
+}
+
+#[test]
+fn drawnote_refuses_non_finite_or_coincident_leader_targets() {
+    let (mut app, mut session) = note_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    for (tx, ty) in [
+        (f64::NAN, 50.0),
+        (50.0, f64::INFINITY),
+        (f64::NEG_INFINITY, 50.0),
+    ] {
+        let error = note_with_leader(&mut app, &mut session, 40.0, 40.0, "NOTE", tx, ty)
+            .expect_err("refused");
+        let text = format!("{error}");
+        assert!(text.contains("drawing.note_leader"), "{text}");
+        assert!(text.contains("finite"), "{text}");
+    }
+    for (tx, ty) in [(40.0, 40.0), (40.0 + 1e-9, 40.0 - 1e-9)] {
+        let error = note_with_leader(&mut app, &mut session, 40.0, 40.0, "NOTE", tx, ty)
+            .expect_err("refused");
+        let text = format!("{error}");
+        assert!(text.contains("drawing.note_leader"), "{text}");
+        assert!(text.contains("must differ"), "{text}");
+    }
+    let error = note_with_leader(&mut app, &mut session, 40.0, 40.0, "   ", 80.0, 80.0)
+        .expect_err("empty text");
+    assert!(format!("{error}").contains("drawing.note_empty"), "{error}");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before,
+        "refused leader notes change nothing"
+    );
 }
 
 #[test]

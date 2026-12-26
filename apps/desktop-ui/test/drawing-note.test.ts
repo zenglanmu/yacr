@@ -1,0 +1,145 @@
+// The DRAWNOTE write line and note-panel contracts (round 102).
+//
+// The pure builder is imported and executed. The panel JSX is read as text
+// (no JSX loader in the Node runner): it must expose the optional leader
+// target inputs, dispatch through the single `cad_command` funnel, and report
+// invalid input through `role="alert"`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import { drawNoteCommand } from '../src/domains/drawing/note.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const PANEL_PATH = 'domains/drawing/NotePanel.tsx';
+const NOTE_PATH = 'domains/drawing/note.ts';
+
+function physicalLines(text) {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+test('drawNoteCommand keeps the plain DRAWNOTE line without a leader', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'ROUGH MACHINED FINISH'),
+    'DRAWNOTE 35 200 ROUGH MACHINED FINISH',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'ROUGH MACHINED FINISH', '', ''),
+    'DRAWNOTE 35 200 ROUGH MACHINED FINISH',
+  );
+  assert.equal(drawNoteCommand('35', '200', '  TWO SPACES  '), 'DRAWNOTE 35 200 TWO SPACES');
+  assert.equal(drawNoteCommand(35, 200, 'NOTE', '   ', '  '), 'DRAWNOTE 35 200 NOTE');
+  assert.equal(drawNoteCommand(35, 200, '   '), null);
+  assert.equal(drawNoteCommand(35, 200, 'x'.repeat(257)), null);
+  assert.equal(drawNoteCommand(35, 200, 'BAD\nLINE'), null);
+  assert.equal(drawNoteCommand('x', 200, 'NOTE'), null);
+});
+
+test('drawNoteCommand emits LEADER tx ty when both leader targets are finite numbers', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'SEE DETAIL', 80, 220),
+    'DRAWNOTE 35 200 LEADER 80 220 SEE DETAIL',
+  );
+  assert.equal(
+    drawNoteCommand('35', '200', '  TWO SPACES  ', '80', '220'),
+    'DRAWNOTE 35 200 LEADER 80 220 TWO SPACES',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '80.50', '-12.25'),
+    'DRAWNOTE 35 200 LEADER 80.5 -12.25 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '1e2', '2.5'),
+    'DRAWNOTE 35 200 LEADER 100 2.5 NOTE',
+  );
+  assert.equal(drawNoteCommand(35, 200, 'NOTE', 0, -0), 'DRAWNOTE 35 200 LEADER 0 0 NOTE');
+});
+
+test('drawNoteCommand refuses half-filled or non-numeric leader targets', () => {
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'NaN'],
+    ['Infinity', '220'],
+    [NaN, 220],
+    [80, Infinity],
+  ]) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'NOTE', leaderX, leaderY),
+      null,
+      `${String(leaderX)} / ${String(leaderY)}`,
+    );
+  }
+  assert.equal(
+    drawNoteCommand(35, 200, '   ', '80', '220'),
+    null,
+    'text validation still applies with a leader',
+  );
+  assert.equal(
+    drawNoteCommand('x', 200, 'NOTE', '80', '220'),
+    null,
+    'note coordinates stay validated',
+  );
+});
+
+test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
+  const source = await readModule(PANEL_PATH);
+  assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
+  assert.match(source, /const \[leaderY, setLeaderY\] = useState\(''\);/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY\)/);
+  assert.match(source, /drawing\.note_panel\.leader_x/);
+  assert.match(source, /drawing\.note_panel\.leader_y/);
+  assert.match(source, /t\('drawing\.note_panel\.invalid'\)/);
+  assert.match(source, /role="alert"/);
+  assert.equal(
+    source.match(/invoke\('cad_command'/g)?.length,
+    1,
+    'the panel dispatches through one funnel',
+  );
+  assert.match(source, /type="number" step="any" value=\{leaderX\}/);
+  assert.match(source, /type="number" step="any" value=\{leaderY\}/);
+
+  const applyAt = source.indexOf('const apply = async () =>');
+  const guardAt = source.indexOf('if (command === null)');
+  const invokeAt = source.indexOf("invoke('cad_command'");
+  assert.ok(applyAt >= 0 && guardAt > applyAt && invokeAt > guardAt, 'local validation precedes dispatch');
+});
+
+test('both catalogs carry the same note-panel keys with leader copy', () => {
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
+  for (const key of [
+    'drawing.note_panel.hint',
+    'drawing.note_panel.text',
+    'drawing.note_panel.add',
+    'drawing.note_panel.invalid',
+    'drawing.note_panel.leader_x',
+    'drawing.note_panel.leader_y',
+  ]) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].length > 0 && en[key].length > 0, `copy for ${key}`);
+  }
+  assert.match(zh['drawing.note_panel.hint'], /引线/);
+  assert.match(en['drawing.note_panel.hint'], /leader/i);
+  assert.match(zh['drawing.note_panel.invalid'], /引线/);
+  assert.match(en['drawing.note_panel.invalid'], /leader/i);
+  assert.match(zh['drawing.note_panel.leader_x'], /引线/);
+  assert.match(en['drawing.note_panel.leader_x'], /Leader/);
+});
+
+test('the note work stays within the code-file size gate', async () => {
+  for (const [name, text] of [
+    ['NotePanel.tsx', await readModule(PANEL_PATH)],
+    ['note.ts', await readModule(NOTE_PATH)],
+    [
+      'drawing-note.test.ts',
+      await readFile(new URL('./drawing-note.test.ts', import.meta.url), 'utf8'),
+    ],
+  ]) {
+    assert.ok(physicalLines(text) <= 1000, `${name} is ${physicalLines(text)} lines`);
+  }
+});

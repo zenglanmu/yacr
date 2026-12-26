@@ -474,12 +474,20 @@ impl super::super::CadSession {
     }
 }
 impl super::super::CadSession {
-    /// `DRAWNOTE x y <text>`: paper coordinates plus the free-text remainder.
+    /// `DRAWNOTE x y [LEADER <tx> <ty>] <text>`: paper coordinates plus the
+    /// free-text remainder and an optional leader target.
+    ///
+    /// The token `LEADER` (any case) after the two note coordinates starts the
+    /// leader form and must be followed by two finite paper target numbers.
+    /// A note whose text begins with that keyword therefore enters the leader
+    /// form: with two numbers it becomes a leader note, and without them the
+    /// line is refused rather than written as plain text.
     pub(crate) fn drawnote_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let mut words = argument.split_whitespace();
         let (Some(x), Some(y)) = (words.next(), words.next()) else {
             return self.refuse_argument(format!(
-                "drawing.note_argument: DRAWNOTE takes <x> <y> <text>; got {text}"
+                "drawing.note_argument: DRAWNOTE takes <x> <y> [LEADER <tx> <ty>] <text>; got \
+                 {text}"
             ));
         };
         let (Ok(x), Ok(y)) = (x.parse::<f64>(), y.parse::<f64>()) else {
@@ -492,7 +500,33 @@ impl super::super::CadSession {
                 "drawing.note_position: x and y must be finite paper coordinates".to_string(),
             );
         }
-        let note = words.collect::<Vec<_>>().join(" ");
+        let rest = words.collect::<Vec<_>>();
+        let mut leader = None;
+        let note = if rest
+            .first()
+            .is_some_and(|word| word.eq_ignore_ascii_case("LEADER"))
+        {
+            let (Some(tx), Some(ty)) = (rest.get(1).copied(), rest.get(2).copied()) else {
+                return self.refuse_argument(format!(
+                    "drawing.note_argument: DRAWNOTE takes <x> <y> [LEADER <tx> <ty>] <text>; \
+                     got {text}"
+                ));
+            };
+            let (Ok(tx), Ok(ty)) = (tx.parse::<f64>(), ty.parse::<f64>()) else {
+                return self.refuse_argument(format!(
+                    "drawing.note_argument: DRAWNOTE LEADER takes finite <tx> <ty>; got {text}"
+                ));
+            };
+            if !(tx.is_finite() && ty.is_finite()) {
+                return self.refuse_argument(format!(
+                    "drawing.note_argument: DRAWNOTE LEADER takes finite <tx> <ty>; got {text}"
+                ));
+            }
+            leader = Some([tx, ty]);
+            rest[3..].join(" ")
+        } else {
+            rest.join(" ")
+        };
         if note.trim().is_empty() {
             return self
                 .refuse_argument("drawing.note_empty: DRAWNOTE needs annotation text".to_string());
@@ -500,7 +534,12 @@ impl super::super::CadSession {
         self.dispatch_typed_argument(
             "DRAWNOTE",
             cad_app::CommandId::DrawNote,
-            cad_app::CommandPayload::DrawNote(cad_app::DrawNoteInput { x, y, text: note }),
+            cad_app::CommandPayload::DrawNote(cad_app::DrawNoteInput {
+                x,
+                y,
+                leader,
+                text: note,
+            }),
         )
     }
 }

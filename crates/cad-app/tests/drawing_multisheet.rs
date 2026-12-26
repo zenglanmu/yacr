@@ -167,6 +167,7 @@ fn two_sheets_keep_their_own_bom_template_and_notes_across_reopen() {
         CommandPayload::DrawNote(cad_app::DrawNoteInput {
             x: 35.0,
             y: 185.0,
+            leader: None,
             text: "SHEET TWO NOTE".into(),
         }),
     );

@@ -53,6 +53,7 @@ mod layout_status;
 mod measure_interval;
 mod mleader_arguments;
 mod modify_arguments;
+mod note_arguments;
 mod opening_arguments;
 mod orbit;
 mod paint_arguments;

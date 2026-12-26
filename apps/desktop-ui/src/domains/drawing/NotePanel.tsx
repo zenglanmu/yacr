@@ -8,6 +8,8 @@ export function DrawingNoteBody() {
   const { t } = useI18n();
   const [x, setX] = useState('35');
   const [y, setY] = useState('200');
+  const [leaderX, setLeaderX] = useState('');
+  const [leaderY, setLeaderY] = useState('');
   const [text, setText] = useState('ROUGH MACHINED FINISH');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -15,7 +17,7 @@ export function DrawingNoteBody() {
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = drawNoteCommand(x, y, text);
+    const command = drawNoteCommand(x, y, text, leaderX, leaderY);
     if (command === null) {
       setError(t('drawing.note_panel.invalid'));
       return;
@@ -46,6 +48,16 @@ export function DrawingNoteBody() {
             <input type="number" step="any" value={value} onChange={event => setter(event.currentTarget.value)} />
           </label>
         ))}
+      </div>
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.note_panel.leader_x')}</span>
+          <input type="number" step="any" value={leaderX} onChange={event => setLeaderX(event.currentTarget.value)} />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.note_panel.leader_y')}</span>
+          <input type="number" step="any" value={leaderY} onChange={event => setLeaderY(event.currentTarget.value)} />
+        </label>
       </div>
       <label className="drawing-fields__field">
         <span>{t('drawing.note_panel.text')}</span>
