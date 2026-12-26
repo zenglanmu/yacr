@@ -1,5 +1,5 @@
-//! Tangent mate placement delta for a conical B-rep face and a planar B-rep
-//! face (either selection order).
+//! Tangent mate placement delta for a conical B-rep face against a planar or
+//! spherical B-rep face (either selection order).
 //!
 //! A plane is tangent to a cone along one ruling exactly when the plane passes
 //! through the cone apex `A` and its unit normal `n` satisfies
@@ -21,6 +21,23 @@
 //! convention and are idempotent at the solved state. The cone must carry
 //! `radius: None`, a valid finite half angle and a finite world apex; anything
 //! else is refused.
+//!
+//! A sphere of radius `r_s` centred at `C` is tangent to the cone's lateral
+//! surface when its signed distance to that surface,
+//! `f = rho_c cos(theta) - u_c sin(theta)` (positive outside), equals
+//! `side * r_s` with `side = +1` outside the cone and `side = -1` inside it;
+//! the sign of the current `f` picks the family (`f >= -1e-12` picks `+1`)
+//! and `flipped` mirrors it. With `e` the unit radial direction from the axis
+//! to the centre and `d` the unit axis, the unit gradient
+//! `g = cos(theta) e - sin(theta) d` changes `f` by `t` under a centre move
+//! `t g`, so the sphere moves by `(side r_s - f) g` and the cone by
+//! `(f - side r_s) g`. The tangency point `T = C - side r_s g` must lie on
+//! the positive nappe: `u_T = dot(T - A, d) = u_c + side r_s sin(theta)` using
+//! the final geometry must be non-negative, else the pair is refused. On the
+//! axis (`rho_c <= 1e-12`) a deterministic perpendicular is used for `e`;
+//! when the gradient move would cross the axis (the inside family), the
+//! centre is moved onto the axis at the target axial station instead, keeping
+//! the solve one-shot and idempotent.
 
 use super::assembly_mate::{dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -66,6 +83,92 @@ fn side_target(target: f64, flipped: bool) -> f64 {
     } else {
         target
     }
+}
+
+/// Sphere–cone tangency geometry: the signed distance `f` from the cone
+/// lateral surface to the sphere centre (positive outside), the unit radial
+/// direction `e` from the axis to the centre, and the centre's axial and
+/// radial coordinates relative to the apex.
+struct SphereCone {
+    f: f64,
+    e: Point3,
+    u: f64,
+    rho: f64,
+}
+
+fn sphere_cone_geometry(center: Point3, direction: Point3, cone: &Cone) -> Option<SphereCone> {
+    let separation = sub(center, cone.apex);
+    let u = dot(separation, direction);
+    let radial = sub(separation, scale(direction, u));
+    let rho = radial.x.hypot(radial.y).hypot(radial.z);
+    if !u.is_finite() || !rho.is_finite() {
+        return None;
+    }
+    let e = if rho > 1e-12 {
+        scale(radial, 1.0 / rho)
+    } else {
+        perpendicular_to(direction)?
+    };
+    let f = rho * cone.cos - u * cone.sin;
+    if !f.is_finite() {
+        return None;
+    }
+    Some(SphereCone { f, e, u, rho })
+}
+
+/// Placement delta for a sphere/conical-face tangent pair. `move_sphere` is
+/// true when the sphere is the second (moved) reference; otherwise the cone
+/// moves. `flipped` selects the other tangent family (outside <-> inside).
+fn sphere_cone_delta(
+    sphere_anchor: Point3,
+    sphere_radius: f64,
+    direction: Point3,
+    half_angle: Option<f64>,
+    apex: Option<Point3>,
+    flipped: bool,
+    move_sphere: bool,
+) -> Option<Transform3> {
+    let radius = sphere_radius.abs();
+    if !radius.is_finite() || radius <= 0.0 {
+        return None;
+    }
+    let axis = normalized(direction)?;
+    let cone = cone_axis(None, half_angle, apex)?;
+    let geometry = sphere_cone_geometry(sphere_anchor, axis, &cone)?;
+    let side = if geometry.f >= -1e-12 { 1.0 } else { -1.0 };
+    let side = side_target(side, flipped);
+    let target = side * radius;
+    let t = target - geometry.f;
+    // The gradient move shifts the centre radially by `t cos(theta)`. When
+    // that would cross the axis the signed radial coordinate becomes
+    // negative and the radial direction flips, so the linear `f + t` formula
+    // no longer holds: the closest feasible tangent centre is on the axis.
+    let radial_after = geometry.rho + t * cone.cos;
+    let (radial_shift, axial_shift) = if radial_after >= -1e-12 {
+        (t * cone.cos, -t * cone.sin)
+    } else if side < 0.0 {
+        (-geometry.rho, radius / cone.sin - geometry.u)
+    } else {
+        return None;
+    };
+    let u_final = geometry.u + axial_shift;
+    let u_tangent = u_final + side * radius * cone.sin;
+    if !u_tangent.is_finite()
+        || u_tangent < -1e-12
+        || !radial_shift.is_finite()
+        || !axial_shift.is_finite()
+    {
+        return None;
+    }
+    let relative = Point3 {
+        x: radial_shift * geometry.e.x + axial_shift * axis.x,
+        y: radial_shift * geometry.e.y + axial_shift * axis.y,
+        z: radial_shift * geometry.e.z + axial_shift * axis.z,
+    };
+    // Moving the cone by `-relative` changes `C - A` by `relative`.
+    let sign = if move_sphere { 1.0 } else { -1.0 };
+    let shift = scale(relative, sign);
+    Some(Transform3::translation(shift))
 }
 
 /// The validated conical axis: apex and the halves of the half angle.
@@ -173,10 +276,11 @@ fn cone_plane_delta(
     Some(translation.matrix_mul(&rotated))
 }
 
-/// Whether a resolved tangent reference pair is a planar face and a conical
-/// axis with a known half angle and apex (either selection order). A conical
-/// axis with no half angle/apex is refused; cone/cone, cone/cylinder,
-/// cone/sphere and cone/edge are not handled here.
+/// Whether a resolved tangent reference pair is a plane/cone or a sphere/cone
+/// pair (either selection order) with a valid conical axis and, for a sphere,
+/// a valid positive radius and a tangency point on the positive nappe. A
+/// conical axis with no half angle/apex is refused; cone/cone, cone/cylinder
+/// and cone/edge are not handled here.
 fn valid_cone_ref(half_angle: f64, apex: Point3) -> bool {
     half_angle.is_finite()
         && half_angle > 0.0
@@ -206,15 +310,42 @@ pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option
             }),
             Some(MateRef::Face { .. }),
         ) => valid_cone_ref(half_angle, apex),
+        (
+            Some(MateRef::Center { anchor, radius }),
+            Some(MateRef::Axis {
+                direction,
+                radius: None,
+                half_angle: Some(half_angle),
+                apex,
+                ..
+            }),
+        ) => {
+            sphere_cone_delta(anchor, radius, direction, Some(half_angle), apex, false, false)
+                .is_some()
+        }
+        (
+            Some(MateRef::Axis {
+                direction,
+                radius: None,
+                half_angle: Some(half_angle),
+                apex,
+                ..
+            }),
+            Some(MateRef::Center { anchor, radius }),
+        ) => {
+            sphere_cone_delta(anchor, radius, direction, Some(half_angle), apex, false, true)
+                .is_some()
+        }
         _ => false,
     }
 }
 
-/// The placement delta for a plane/cone tangent pair. Returns `None` when the
-/// pair is not a planar face and a conical axis; `Some(None)` when the cone is
-/// degenerate (missing/invalid half angle, missing/non-finite apex, or a
-/// cylinder-style radius) and `Some(Some(delta))` otherwise. `flipped` selects
-/// the opposite tangent family.
+/// The placement delta for a plane/cone or sphere/cone tangent pair. Returns
+/// `None` when the pair is neither; `Some(None)` when the cone/sphere is
+/// degenerate (missing/invalid half angle, missing/non-finite apex, a
+/// cylinder-style radius, a non-positive/non-finite sphere radius, or a
+/// tangency point below the apex) and `Some(Some(delta))` otherwise. `flipped`
+/// selects the opposite tangent family.
 pub(crate) fn tangent_delta_cone(
     first: MateRef,
     second: MateRef,
@@ -262,6 +393,48 @@ pub(crate) fn tangent_delta_cone(
             Some(half_angle),
             apex,
             flipped,
+        )),
+        (
+            MateRef::Center {
+                anchor: sphere_anchor,
+                radius: sphere_radius,
+            },
+            MateRef::Axis {
+                direction,
+                radius: None,
+                half_angle: Some(half_angle),
+                apex,
+                ..
+            },
+        ) => Some(sphere_cone_delta(
+            sphere_anchor,
+            sphere_radius,
+            direction,
+            Some(half_angle),
+            apex,
+            flipped,
+            false,
+        )),
+        (
+            MateRef::Axis {
+                direction,
+                radius: None,
+                half_angle: Some(half_angle),
+                apex,
+                ..
+            },
+            MateRef::Center {
+                anchor: sphere_anchor,
+                radius: sphere_radius,
+            },
+        ) => Some(sphere_cone_delta(
+            sphere_anchor,
+            sphere_radius,
+            direction,
+            Some(half_angle),
+            apex,
+            flipped,
+            true,
         )),
         _ => None,
     }
@@ -497,5 +670,242 @@ mod tests {
         };
         assert!(tangent_delta_cone(plane, edge, false).is_none());
         assert!(!tangent_pair_supported_cone(Some(plane), Some(center)));
+    }
+
+    fn center(anchor: Point3, radius: f64) -> MateRef {
+        MateRef::Center { anchor, radius }
+    }
+
+    fn is_pure_translation(transform: &Transform3) -> bool {
+        let identity = Transform3::identity().matrix;
+        (0..3).all(|row| {
+            (0..3).all(|column| {
+                (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9
+            })
+        })
+    }
+
+    /// The signed distance from the cone's lateral surface to `center`
+    /// (positive outside), recomputed from the final world geometry.
+    fn lateral_distance(center: Point3, apex: Point3, direction: Point3, angle: f64) -> f64 {
+        let (sin, cos) = angle.sin_cos();
+        let separation = sub(center, apex);
+        let along = dot(separation, direction);
+        let radial = sub(separation, scale(direction, along));
+        let rho = radial.x.hypot(radial.y).hypot(radial.z);
+        rho * cos - along * sin
+    }
+
+    #[test]
+    fn sphere_then_cone_moves_the_cone_onto_the_external_family() {
+        let angle = std::f64::consts::FRAC_PI_6;
+        let apex = p(0.0, 0.0, 0.0);
+        let direction = p(0.0, 0.0, 1.0);
+        let sphere_center = p(10.0, 0.0, 4.0);
+        let sphere_radius = 2.0;
+        let sphere = center(sphere_center, sphere_radius);
+        let cone = cone_axis_ref(apex, direction, angle);
+        let (sin, cos) = angle.sin_cos();
+        let initial = lateral_distance(sphere_center, apex, direction, angle);
+        assert!((initial - (10.0 * cos - 4.0 * sin)).abs() < 1e-12);
+        assert!(initial > sphere_radius, "external initial distance: {initial}");
+
+        // Sphere first, cone second: the cone translates, the sphere stays put.
+        let delta = tangent_delta_cone(sphere, cone, false)
+            .expect("handled pair")
+            .expect("sphere/cone delta");
+        assert!(is_pure_translation(&delta), "{:?}", delta.matrix);
+        let moved_apex = apply_point(&delta, apex);
+        let final_distance = lateral_distance(sphere_center, moved_apex, direction, angle);
+        assert!(
+            (final_distance - sphere_radius).abs() < 1e-9,
+            "the cone lands the sphere on the external family: {final_distance}"
+        );
+        // The tangency point T = C - side r_s g lies on the positive nappe:
+        // u_T = u_c + side r_s sin(theta).
+        let gradient = p(cos, 0.0, -sin);
+        let tangent_point = sub(sphere_center, scale(gradient, sphere_radius));
+        let u_t = dot(sub(tangent_point, moved_apex), direction);
+        let u_c = dot(sub(sphere_center, moved_apex), direction);
+        let expected_ut = u_c + sphere_radius * sin;
+        assert!((u_t - expected_ut).abs() < 1e-9, "{u_t} vs {expected_ut}");
+        assert!(u_t >= 0.0, "tangent point on the positive nappe: {u_t}");
+
+        // Re-solving the settled pair is the identity.
+        let settled = cone_axis_ref(moved_apex, direction, angle);
+        let again = tangent_delta_cone(sphere, settled, false)
+            .expect("handled settled pair")
+            .expect("settled delta");
+        assert!(is_identity(&again), "{again:?}");
+
+        // The flipped family is the inside tangency (f = -r_s).
+        let flipped = tangent_delta_cone(sphere, cone, true)
+            .expect("handled flipped pair")
+            .expect("flipped delta");
+        let flipped_apex = apply_point(&flipped, apex);
+        let flipped_distance = lateral_distance(sphere_center, flipped_apex, direction, angle);
+        assert!((flipped_distance + sphere_radius).abs() < 1e-9, "{flipped_distance}");
+    }
+
+    #[test]
+    fn cone_then_sphere_moves_the_sphere_to_the_gradient_shift() {
+        let angle = std::f64::consts::FRAC_PI_6;
+        let apex = p(0.0, 0.0, 0.0);
+        let direction = p(0.0, 0.0, 1.0);
+        let sphere_center = p(10.0, 0.0, 4.0);
+        let sphere_radius = 2.0;
+        let cone = cone_axis_ref(apex, direction, angle);
+        let (sin, cos) = angle.sin_cos();
+        let initial = lateral_distance(sphere_center, apex, direction, angle);
+        let t = sphere_radius - initial;
+
+        // Cone first, sphere second: the sphere moves by `t g`,
+        // g = cos(theta) e - sin(theta) d = (cos, 0, -sin).
+        let delta = tangent_delta_cone(cone, center(sphere_center, sphere_radius), false)
+            .expect("handled pair")
+            .expect("cone/sphere delta");
+        assert!(is_pure_translation(&delta), "{:?}", delta.matrix);
+        let moved_center = apply_point(&delta, sphere_center);
+        assert!(
+            (moved_center.x - (10.0 + t * cos)).abs() < 1e-9
+                && moved_center.y.abs() < 1e-9
+                && (moved_center.z - (4.0 - t * sin)).abs() < 1e-9,
+            "the sphere follows t * g: {moved_center:?}"
+        );
+        let final_distance = lateral_distance(moved_center, apex, direction, angle);
+        assert!((final_distance - sphere_radius).abs() < 1e-9, "{final_distance}");
+        let u_t = dot(sub(moved_center, apex), direction) + sphere_radius * sin;
+        assert!(u_t >= 0.0, "{u_t}");
+
+        // Re-solving the settled pair is the identity.
+        let settled = center(moved_center, sphere_radius);
+        let again = tangent_delta_cone(cone, settled, false)
+            .expect("handled settled pair")
+            .expect("settled delta");
+        assert!(is_identity(&again), "{again:?}");
+    }
+
+    #[test]
+    fn inside_family_from_the_axis_or_off_it_is_solved_in_one_step() {
+        let angle = std::f64::consts::FRAC_PI_6;
+        let apex = p(0.0, 0.0, 0.0);
+        let direction = p(0.0, 0.0, 1.0);
+        let sphere_radius = 2.0;
+        let (sin, cos) = angle.sin_cos();
+        let cone = cone_axis_ref(apex, direction, angle);
+
+        // On-axis centre: rho = 0, f = -u sin = -1.5 < 0 -> inside family.
+        let on_axis = p(0.0, 0.0, 3.0);
+        let initial = lateral_distance(on_axis, apex, direction, angle);
+        assert!((initial + 1.5).abs() < 1e-12, "{initial}");
+        // Cone first, sphere second: the sphere moves straight up the axis to
+        // u = r_s / sin = 4 (a gradient move would cross the axis).
+        let delta = tangent_delta_cone(cone, center(on_axis, sphere_radius), false)
+            .expect("handled pair")
+            .expect("cone/sphere delta");
+        assert!(is_pure_translation(&delta), "{:?}", delta.matrix);
+        let moved_center = apply_point(&delta, on_axis);
+        assert!(
+            moved_center.x.abs() < 1e-9
+                && moved_center.y.abs() < 1e-9
+                && (moved_center.z - 4.0).abs() < 1e-9,
+            "{moved_center:?}"
+        );
+        let final_distance = lateral_distance(moved_center, apex, direction, angle);
+        assert!((final_distance + sphere_radius).abs() < 1e-9, "{final_distance}");
+        // u_T = u_c' + side r_s sin = 4 - 1 = 3.
+        assert!((dot(sub(moved_center, apex), direction) - 2.0 * sin - 3.0).abs() < 1e-9);
+        let again = tangent_delta_cone(cone, center(moved_center, sphere_radius), false)
+            .expect("handled settled pair")
+            .expect("settled delta");
+        assert!(is_identity(&again), "{again:?}");
+
+        // Sphere first, cone second: the cone moves down along the axis so the
+        // relative centre sits at u = 4.
+        let delta = tangent_delta_cone(center(on_axis, sphere_radius), cone, false)
+            .expect("handled pair")
+            .expect("sphere/cone delta");
+        let moved_apex = apply_point(&delta, apex);
+        assert!(
+            moved_apex.x.abs() < 1e-9
+                && moved_apex.y.abs() < 1e-9
+                && (moved_apex.z + 1.0).abs() < 1e-9,
+            "{moved_apex:?}"
+        );
+        let final_distance = lateral_distance(on_axis, moved_apex, direction, angle);
+        assert!((final_distance + sphere_radius).abs() < 1e-9, "{final_distance}");
+
+        // Off-axis inside centre C = (1, 0, 4): f = cos - 4 sin ~ -1.134; the
+        // generic gradient move keeps the radial side (radial_after > 0).
+        let off_axis = p(1.0, 0.0, 4.0);
+        let delta = tangent_delta_cone(cone, center(off_axis, sphere_radius), false)
+            .expect("handled pair")
+            .expect("cone/sphere delta");
+        let moved = apply_point(&delta, off_axis);
+        let final_distance = lateral_distance(moved, apex, direction, angle);
+        assert!((final_distance + sphere_radius).abs() < 1e-9, "{final_distance}");
+        // side = -1, so u_T = u_c' - r_s sin >= 0.
+        let u_t = dot(sub(moved, apex), direction) - sphere_radius * sin;
+        assert!(u_t >= 0.0 && cos > 0.0, "{u_t}");
+    }
+
+    #[test]
+    fn a_sphere_behind_the_apex_and_bad_sphere_radii_are_refused() {
+        let angle = std::f64::consts::FRAC_PI_6;
+        let apex = p(0.0, 0.0, 0.0);
+        let direction = p(0.0, 0.0, 1.0);
+        let cone = cone_axis_ref(apex, direction, angle);
+        // On the axis behind the apex: f = +1.5 > 0 picks the outside family,
+        // and the tangency point lands at u_T = -3.25 + 1 = -2.25 < 0.
+        let behind = center(p(0.0, 0.0, -3.0), 2.0);
+        assert!(tangent_delta_cone(behind, cone, false)
+            .expect("handled pair")
+            .is_none());
+        assert!(tangent_delta_cone(cone, behind, false)
+            .expect("handled pair")
+            .is_none());
+        assert!(!tangent_pair_supported_cone(Some(behind), Some(cone)));
+        assert!(!tangent_pair_supported_cone(Some(cone), Some(behind)));
+
+        // A valid external pair is supported in either order.
+        let valid = center(p(10.0, 0.0, 4.0), 2.0);
+        assert!(tangent_pair_supported_cone(Some(valid), Some(cone)));
+        assert!(tangent_pair_supported_cone(Some(cone), Some(valid)));
+
+        for radius in [0.0, f64::NAN, f64::INFINITY] {
+            let bad = center(p(10.0, 0.0, 4.0), radius);
+            assert!(
+                tangent_delta_cone(cone, bad, false)
+                    .expect("handled pair")
+                    .is_none(),
+                "{radius}"
+            );
+            assert!(!tangent_pair_supported_cone(Some(bad), Some(cone)), "{radius}");
+        }
+        // A negative radius is mirrored through abs like the other sphere branches.
+        let negative = center(p(10.0, 0.0, 4.0), -2.0);
+        assert!(tangent_delta_cone(cone, negative, false)
+            .expect("handled pair")
+            .is_some());
+
+        // Cylinder-radius axes, cone/cone and cone/edge stay unhandled here.
+        let cylinder = MateRef::Axis {
+            anchor: apex,
+            direction,
+            radius: Some(3.0),
+            half_angle: None,
+            apex: None,
+        };
+        let other_cone = cone_axis_ref(p(7.0, 0.0, 0.0), direction, angle);
+        let edge = MateRef::Edge {
+            anchor: apex,
+            direction: unit(p(1.0, 0.0, 0.0)),
+        };
+        assert!(tangent_delta_cone(valid, cylinder, false).is_none());
+        assert!(tangent_delta_cone(cone, other_cone, false).is_none());
+        assert!(tangent_delta_cone(cone, edge, false).is_none());
+        assert!(!tangent_pair_supported_cone(Some(valid), Some(cylinder)));
+        assert!(!tangent_pair_supported_cone(Some(cone), Some(other_cone)));
+        assert!(!tangent_pair_supported_cone(Some(cone), Some(edge)));
     }
 }

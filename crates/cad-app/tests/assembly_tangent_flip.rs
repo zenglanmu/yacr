@@ -4,7 +4,7 @@
 //! external `r1 + r2` and internal `|r1 - r2|` tangency on the same radial
 //! side, the flipped flag persists and re-solves after reopen, undo restores
 //! the geometry but keeps the session flag, and a tangent with no flipped
-//! solution (a cone against a non-plane reference, equal-radius cylinders,
+//! solution (a cone against a cone or cylinder reference, equal-radius cylinders,
 //! unresolvable or non-tangent references) is refused before any write.
 
 use std::sync::Arc;
@@ -836,7 +836,7 @@ fn equal_radius_cylinders_refuse_the_internal_flip_without_writing() {
 }
 
 #[test]
-fn cone_against_a_non_plane_reference_refuses_the_flip_without_writing() {
+fn cone_against_a_cone_or_cylinder_reference_refuses_the_flip_without_writing() {
     type TangentRefsCase = (Vec<EntityId>, Vec<Option<String>>);
     let cases: Vec<TangentRefsCase> = vec![
         // cone face + cone face

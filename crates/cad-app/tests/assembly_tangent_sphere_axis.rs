@@ -9,8 +9,7 @@
 //! perpendicular (`+Y` for a `+Z` axis). `MATEFLIP` has no other side for a
 //! sphere/cylinder tangent and refuses without writing; the steady-state solver
 //! keeps the current side, so a saved row survives reopen at the radius sum.
-//! Sphere–cone (a conical axis has no radius) and sphere–edge tangent pairs are
-//! still refused by name without writing.
+//! Sphere–edge tangent pairs are still refused by name without writing.
 
 use std::sync::Arc;
 
@@ -229,8 +228,8 @@ fn cone_body(id: u128, origin: [f64; 3], axis: [f64; 3]) -> DbEntity {
 
 /// Sphere A (centre `(10, 0, 5)`, radius 2), the cylinder B along `+Z` through
 /// the origin (radius 3), sphere C at `(0, 10, 5)` (radius 2), sphere D on the
-/// cylinder axis at `(0, 0, 5)` (radius 2), and cone E for the refused
-/// sphere/cone pair.
+/// cylinder axis at `(0, 0, 5)` (radius 2), and cone E for the untouched
+/// refusal fixture.
 fn database() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -875,7 +874,7 @@ fn a_sphere_cylinder_tangent_survives_reopen_at_the_radius_sum() {
 }
 
 #[test]
-fn tangent_refuses_sphere_cone_and_sphere_edge_without_writing() {
+fn tangent_refuses_sphere_edge_without_writing() {
     let mut controller = controller_with(database());
     let bodies = [100u128, 101, 102, 103, 104];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
@@ -887,15 +886,7 @@ fn tangent_refuses_sphere_cone_and_sphere_edge_without_writing() {
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
-    let cases: [TangentRefsCase<'_>; 3] = [
-        (
-            [(100, Some("brep:face:0/0")), (104, Some("brep:face:0/0"))],
-            "sphere-cone",
-        ),
-        (
-            [(104, Some("brep:face:0/0")), (100, Some("brep:face:0/0"))],
-            "cone-sphere",
-        ),
+    let cases: [TangentRefsCase<'_>; 1] = [
         (
             [(100, Some("brep:face:0/0")), (100, Some(edge_key))],
             "sphere-edge",

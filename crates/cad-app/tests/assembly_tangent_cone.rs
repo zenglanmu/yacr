@@ -6,8 +6,8 @@
 //! the plane, a second plane rotates about its anchor and translates through
 //! the apex. `MATEFLIP` moves to the mirror tangent family and back; the
 //! steady-state solver keeps the current family, the row survives reopen and
-//! one mate is one undo record. A cone against a cone, sphere or edge, and a
-//! cone with an invalid half angle, are refused by name without writing.
+//! one mate is one undo record. A cone against a cone or edge, and a cone with
+//! an invalid half angle, are refused by name without writing.
 
 use std::sync::Arc;
 
@@ -768,18 +768,10 @@ fn tangent_refuses_cone_pairs_without_a_valid_plane_pair_without_writing() {
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
     #[allow(clippy::type_complexity)]
-    let cases: [([(u128, Option<&str>); 2], &str); 8] = [
+    let cases: [([(u128, Option<&str>); 2], &str); 6] = [
         (
             [(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],
             "cone-cone",
-        ),
-        (
-            [(100, Some("brep:face:0/0")), (102, Some("brep:face:0/0"))],
-            "cone-sphere",
-        ),
-        (
-            [(102, Some("brep:face:0/0")), (100, Some("brep:face:0/0"))],
-            "sphere-cone",
         ),
         (
             [(100, Some("brep:face:0/0")), (100, Some(edge_key))],
