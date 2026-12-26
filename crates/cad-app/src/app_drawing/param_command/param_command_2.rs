@@ -191,14 +191,18 @@ impl Application {
     /// edits.
     ///
     /// The caller builds the next table from the current one; the database's
-    /// [`DrawingDatabase::apply_param_config_table`] validates the whole table
-    /// and the selection before anything mutates. Create/rename/non-active
-    /// delete/description edits never change the effective table. Override edits
-    /// (`CONFIGSET`/`CONFIGUNSET`), suppression edits
+    /// [`DrawingDatabase::apply_param_config_table_with_rederive`] validates the
+    /// whole table and the selection before anything mutates. Create/rename/
+    /// non-active delete/description edits never change the effective table, so
+    /// they keep the `ChangeSet` `TableKind::Configurations`-only with no object
+    /// changes. Override edits (`CONFIGSET`/`CONFIGUNSET`), suppression edits
     /// (`CONFIGSUPPRESS`/`CONFIGUNSUPPRESS`) and parent-link edits
-    /// (`CONFIGPARENT`) change the stored overlay; the derived geometry is
-    /// re-derived by the next `PARAM CONFIG` selection (this call marks only
-    /// `TableKind::Configurations`). `CONFIGPARENT` validates that the new
+    /// (`CONFIGPARENT`) change the active effective table: the bound geometry
+    /// is re-derived **in the same revision** as the table edit, the command
+    /// outcome reports the rewritten entity ids as `objects` and carries the
+    /// `param.blocked`/`param.suppressed` diagnostics. An edit that changes
+    /// only a non-active configuration (or any edit while no configuration is
+    /// active) does not move geometry. `CONFIGPARENT` validates that the new
     /// parent exists (`param.unknown_config`) and that the link would not close
     /// a parent cycle (`param.config_cycle`) before anything is committed.
     /// `CONFIGSET` validates the
@@ -407,7 +411,27 @@ impl Application {
         let reason = format!("param {label}");
         let transaction = next_transaction_id();
         let mut candidate = drawing.as_ref().clone();
-        let changes = candidate.apply_param_config_table(next, new_active, transaction, &reason)?;
+        let outcome = candidate.apply_param_config_table_with_rederive(
+            next,
+            new_active,
+            transaction,
+            &reason,
+        )?;
+        let ParametricOutcome {
+            changes,
+            updated,
+            diagnostics,
+            ..
+        } = outcome;
+        let objects: Vec<ObjectId> = updated.iter().map(|id| ObjectId(id.0)).collect();
+        let diagnostics = diagnostics
+            .into_iter()
+            .map(|diagnostic| Diagnostic {
+                object: diagnostic.entity.map(|id| ObjectId(id.0)),
+                code: diagnostic.code.into(),
+                message: diagnostic.detail,
+            })
+            .collect();
         let document = self
             .workspace
             .documents
@@ -415,9 +439,9 @@ impl Application {
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
         document.drawing = Arc::new(candidate);
         Ok(CommandOutcome {
-            objects: Vec::new(),
+            objects,
             changes: Some(Arc::new(changes)),
-            diagnostics: Vec::new(),
+            diagnostics,
             measurement: None,
             point_report: None,
         })

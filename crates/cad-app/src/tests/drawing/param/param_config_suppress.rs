@@ -269,24 +269,7 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_unsuppress_res
         }),
     )
     .expect("unsuppress r in small");
-    // The stored table edit does not re-derive geometry; re-select the config.
-    execute(
-        &mut app,
-        &mut session,
-        CommandId::Param,
-        CommandPayload::Param(crate::ParamOp::Config { name: None }),
-    )
-    .expect("base table");
-    assert_eq!(radius(&app, 1), 20.0);
-    execute(
-        &mut app,
-        &mut session,
-        CommandId::Param,
-        CommandPayload::Param(crate::ParamOp::Config {
-            name: Some("small".into()),
-        }),
-    )
-    .expect("activate small again");
+    // The active configuration re-derives the geometry in the same revision.
     let drawing = stored_drawing(&app);
     let status = drawing.param_config_status().expect("status");
     assert!(status.overridden.contains(&seq));
@@ -294,7 +277,7 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_unsuppress_res
     assert_eq!(
         radius(&app, 1),
         5.0,
-        "the retained override becomes effective again"
+        "the retained override becomes effective again immediately"
     );
     assert_eq!(undo_depth(&app), 0);
 }

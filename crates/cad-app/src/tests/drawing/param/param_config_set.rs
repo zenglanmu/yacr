@@ -206,27 +206,10 @@ pub(crate) fn a_child_override_wins_over_the_parent_and_unset_returns_to_inherit
         }),
     )
     .expect("child override");
-    // The stored table edit does not re-derive geometry; the next activation does.
-    execute(
-        &mut app,
-        &mut session,
-        CommandId::Param,
-        CommandPayload::Param(crate::ParamOp::Config { name: None }),
-    )
-    .expect("base table");
-    execute(
-        &mut app,
-        &mut session,
-        CommandId::Param,
-        CommandPayload::Param(crate::ParamOp::Config {
-            name: Some("child".into()),
-        }),
-    )
-    .expect("activate the child again");
     assert_eq!(
         radius(&app, 1),
         9.0,
-        "the child override wins over the parent"
+        "the active child re-derives geometry in the same revision"
     );
     assert_eq!(undo_depth(&app), 0);
 
@@ -240,26 +223,10 @@ pub(crate) fn a_child_override_wins_over_the_parent_and_unset_returns_to_inherit
         }),
     )
     .expect("unset the child override");
-    execute(
-        &mut app,
-        &mut session,
-        CommandId::Param,
-        CommandPayload::Param(crate::ParamOp::Config { name: None }),
-    )
-    .expect("base table");
-    execute(
-        &mut app,
-        &mut session,
-        CommandId::Param,
-        CommandPayload::Param(crate::ParamOp::Config {
-            name: Some("child".into()),
-        }),
-    )
-    .expect("activate the child again");
     assert_eq!(
         radius(&app, 1),
         5.0,
-        "unset returns to the inherited parent value"
+        "unset returns to the inherited parent value immediately"
     );
 }
 

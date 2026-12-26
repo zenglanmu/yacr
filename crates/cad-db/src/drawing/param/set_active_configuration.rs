@@ -1,63 +1,50 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// Derived geometry planned for one effective parameter table.
+///
+/// Planning is read-only: it checks the binding budget, resolves every bound
+/// element against `values`, constructs candidate geometries (keeping last-good
+/// when a construction fails or a referenced parameter is suppressed) and
+/// preflights locked layers. A refusal therefore leaves the database untouched;
+/// the caller commits the plan with [`DrawingDatabase::commit_bound_rederive`].
+///
+/// Shared by [`DrawingDatabase::set_active_configuration`] and
+/// [`DrawingDatabase::apply_param_config_table_with_rederive`] so a selection
+/// and a configuration-table edit derive geometry through exactly one path.
+pub(crate) struct BoundRederive {
+    pub(crate) evaluated: BTreeSet<EntityId>,
+    pub(crate) updated: Vec<EntityId>,
+    pub(crate) diagnostics: Vec<ParamDiagnostic>,
+    geometry_writes: Vec<(EntityId, SemanticGeometry)>,
+    hatch_writes: Vec<(EntityId, crate::DbEntity)>,
+}
+
+/// What [`DrawingDatabase::commit_bound_rederive`] changed.
+pub(crate) struct BoundRederiveCommit {
+    pub(crate) evaluated: BTreeSet<EntityId>,
+    pub(crate) updated: Vec<EntityId>,
+    pub(crate) diagnostics: Vec<ParamDiagnostic>,
+    pub(crate) geometry_changes: Vec<ObjectChange>,
+    pub(crate) scope: ChangeScope,
+}
+
 impl DrawingDatabase {
-    /// Select (or clear) the active parameter configuration (ADR-0043 P1).
+    /// Plan the derived geometry for every bound element under `values`.
     ///
-    /// The name is validated with [`cad_domain::param::resolve_active`] before
-    /// anything mutates, so an unknown name or a parent cycle refuses the whole
-    /// call. Selecting the name already active is a no-op (no revision bump).
-    ///
-    /// A configuration change is **global**: every bound element is re-derived
-    /// from the new effective table, in ascending [`EntityId`] order, as one
-    /// revision and one [`ChangeSet`]. The scope marks exactly the shards whose
-    /// `geometry` was rewritten; the configuration table and the header are
-    /// **not** marked (the overlays did not change and the selection is runtime
-    /// state, never persisted).
-    ///
-    /// # Not undoable
-    ///
-    /// No history patch type exists for a selection, so `PARAM CONFIG` is
-    /// deliberately not recorded as a [`cad_db::ParamPatch`] step. The geometry
-    /// it derives is re-derived from the current table on the next edit; undo
-    /// cannot restore "the other configuration" without recording runtime state.
-    /// `cad-app` must not push a history step for this call.
-    ///
-    /// Locked layers still apply: a rewritten geometry is a row modification and
-    /// refuses with `layer.locked` before anything mutates. A geometry that fails
-    /// to construct keeps last-good (`param.blocked`); a binding to a parameter
-    /// the new configuration suppresses keeps last-good (`param.suppressed`).
-    pub fn set_active_configuration(
-        &mut self,
-        name: Option<String>,
-        reason: &str,
-        transaction: TransactionId,
-    ) -> CadResult<ParametricOutcome> {
-        let before = self.revision;
-        if self.active_configuration.as_deref() == name.as_deref() {
-            return Ok(ParametricOutcome {
-                changes: ChangeSet {
-                    database: self.id,
-                    before,
-                    after: before,
-                    transaction,
-                    reason: reason.to_string(),
-                    changes: Vec::new(),
-                    scope: ChangeScope::default(),
-                },
-                values: self.param_values()?,
-                evaluated: BTreeSet::new(),
-                updated: Vec::new(),
-                diagnostics: Vec::new(),
-            });
-        }
-
-        // Validate the target overlay before touching any state.
-        let (effective, status) =
-            param::resolve_active(&self.parameters, &self.param_configs, name.as_deref())
-                .map_err(to_cad)?;
-        let values = param::evaluate_table(&effective).map_err(to_cad)?;
-
+    /// Elements are processed in ascending [`EntityId`] order. A geometry that
+    /// fails to construct keeps last-good (`param.blocked`); a binding to a
+    /// parameter the effective configuration suppresses keeps last-good
+    /// (`param.suppressed`). Every rewritten element passes
+    /// `ensure_change_allowed_on_locked_layer` before anything mutates, so a
+    /// locked layer refuses the whole call. The dependent HATCH rebuild hook
+    /// runs after every lock preflight, staging boundary changes without
+    /// mutating `self`.
+    pub(crate) fn plan_bound_rederive(
+        &self,
+        values: &ParamValues,
+        status: &param::ConfigStatus,
+    ) -> CadResult<BoundRederive> {
         if self.param_bindings.len() > param::PARAM_MAX_AFFECTED {
             return Err(to_cad(ParamError::new(
                 param::PARAM_BUDGET_EXCEEDED,
@@ -92,7 +79,7 @@ impl DrawingDatabase {
                     ),
                 ))
             })?;
-            let resolved = match bindings.resolve(type_key, &values) {
+            let resolved = match bindings.resolve(type_key, values) {
                 Ok(resolved) => resolved,
                 Err(error)
                     if error.code() == param::PARAM_UNKNOWN_REFERENCE
@@ -160,8 +147,29 @@ impl DrawingDatabase {
         }
         updated.sort();
 
-        // ---- commit: selection + derived geometry, one revision. -----------------
-        self.active_configuration = name;
+        Ok(BoundRederive {
+            evaluated,
+            updated,
+            diagnostics,
+            geometry_writes,
+            hatch_writes,
+        })
+    }
+
+    /// Install a planned re-derivation into `self` and report what changed.
+    ///
+    /// Moves geometry and staged dependency rows in place and returns the
+    /// `ObjectChange` list plus the shard scope of every rewritten element. The
+    /// caller owns the revision bump so the configuration table and the derived
+    /// geometry land in the same revision.
+    pub(crate) fn commit_bound_rederive(&mut self, plan: BoundRederive) -> BoundRederiveCommit {
+        let BoundRederive {
+            evaluated,
+            updated,
+            diagnostics,
+            geometry_writes,
+            hatch_writes,
+        } = plan;
         for (id, geometry) in &geometry_writes {
             if let Some(entity) = self.entities.get_mut(id) {
                 entity.geometry = geometry.clone();
@@ -178,6 +186,79 @@ impl DrawingDatabase {
                 scope.element(&entity.space, id.0);
             }
         }
+        let geometry_changes = updated
+            .iter()
+            .map(|id| ObjectChange::Update(ObjectId(id.0), ChangeMask::GEOMETRY))
+            .collect();
+        BoundRederiveCommit {
+            evaluated,
+            updated,
+            diagnostics,
+            geometry_changes,
+            scope,
+        }
+    }
+
+    /// Select (or clear) the active parameter configuration (ADR-0043 P1).
+    ///
+    /// The name is validated with [`cad_domain::param::resolve_active`] before
+    /// anything mutates, so an unknown name or a parent cycle refuses the whole
+    /// call. Selecting the name already active is a no-op (no revision bump).
+    ///
+    /// A configuration change is **global**: every bound element is re-derived
+    /// from the new effective table, in ascending [`EntityId`] order, as one
+    /// revision and one [`ChangeSet`]. The scope marks exactly the shards whose
+    /// `geometry` was rewritten; the configuration table and the header are
+    /// **not** marked (the overlays did not change and the selection is runtime
+    /// state, never persisted).
+    ///
+    /// # Not undoable
+    ///
+    /// No history patch type exists for a selection, so `PARAM CONFIG` is
+    /// deliberately not recorded as a [`cad_db::ParamPatch`] step. The geometry
+    /// it derives is re-derived from the current table on the next edit; undo
+    /// cannot restore "the other configuration" without recording runtime state.
+    /// `cad-app` must not push a history step for this call.
+    ///
+    /// Locked layers still apply: a rewritten geometry is a row modification and
+    /// refuses with `layer.locked` before anything mutates. A geometry that fails
+    /// to construct keeps last-good (`param.blocked`); a binding to a parameter
+    /// the new configuration suppresses keeps last-good (`param.suppressed`).
+    pub fn set_active_configuration(
+        &mut self,
+        name: Option<String>,
+        reason: &str,
+        transaction: TransactionId,
+    ) -> CadResult<ParametricOutcome> {
+        let before = self.revision;
+        if self.active_configuration.as_deref() == name.as_deref() {
+            return Ok(ParametricOutcome {
+                changes: ChangeSet {
+                    database: self.id,
+                    before,
+                    after: before,
+                    transaction,
+                    reason: reason.to_string(),
+                    changes: Vec::new(),
+                    scope: ChangeScope::default(),
+                },
+                values: self.param_values()?,
+                evaluated: BTreeSet::new(),
+                updated: Vec::new(),
+                diagnostics: Vec::new(),
+            });
+        }
+
+        // Validate the target overlay before touching any state.
+        let (effective, status) =
+            param::resolve_active(&self.parameters, &self.param_configs, name.as_deref())
+                .map_err(to_cad)?;
+        let values = param::evaluate_table(&effective).map_err(to_cad)?;
+        let plan = self.plan_bound_rederive(&values, &status)?;
+
+        // ---- commit: selection + derived geometry, one revision. -----------------
+        self.active_configuration = name;
+        let committed = self.commit_bound_rederive(plan);
         // The selection is runtime state: when no geometry was rewritten the
         // revision still advances (the command happened) but the scope stays
         // empty, so a saver has nothing to write.
@@ -189,16 +270,13 @@ impl DrawingDatabase {
                 after: self.revision,
                 transaction,
                 reason: reason.to_string(),
-                changes: updated
-                    .iter()
-                    .map(|id| ObjectChange::Update(ObjectId(id.0), ChangeMask::GEOMETRY))
-                    .collect(),
-                scope,
+                changes: committed.geometry_changes,
+                scope: committed.scope,
             },
             values,
-            evaluated,
-            updated,
-            diagnostics,
+            evaluated: committed.evaluated,
+            updated: committed.updated,
+            diagnostics: committed.diagnostics,
         })
     }
 }

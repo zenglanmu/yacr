@@ -219,9 +219,8 @@ pub(crate) fn the_typed_configparent_links_inherits_and_none_clears_the_parent()
         Some("Base")
     );
 
-    // NONE detaches the child again. The stored edit lands in one revision and
-    // the list projects the base value immediately; the bound geometry follows
-    // the next activation.
+    // NONE detaches the child again. The edit changes the active effective
+    // table, so the list and the bound geometry move in the same revision.
     let before = revision_of(&session);
     session
         .command("-PARAMETERS CONFIGPARENT Child NONE")
@@ -239,14 +238,9 @@ pub(crate) fn the_typed_configparent_links_inherits_and_none_clears_the_parent()
     assert_eq!(cell(r, "Child").status, "inherited");
     assert_eq!(
         radius_of(&session),
-        12.0,
-        "the stored table edit does not re-derive geometry by itself"
+        20.0,
+        "the active configuration re-derives the geometry in the same revision"
     );
-    session.command("-PARAMETERS CONFIG").expect("base table");
-    session
-        .command("-PARAMETERS CONFIG Child")
-        .expect("activate the detached Child again");
-    assert_eq!(radius_of(&session), 20.0);
 }
 
 #[test]

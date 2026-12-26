@@ -713,29 +713,21 @@ pub(crate) fn a_configuration_override_child_inherits_parent_and_unset_returns_t
     session
         .command("-PARAMETERS CONFIGSET child r 9")
         .expect("child override");
-    // Derived geometry re-derives on activation; switch away and back.
-    session.command("-PARAMETERS CONFIG").expect("base table");
-    session
-        .command("-PARAMETERS CONFIG child")
-        .expect("activate the child again");
+    // The active configuration re-derives in the same revision: no reactivation.
     let list = session.param_list().expect("list");
     let r = list.rows.iter().find(|row| row.name == "r").expect("r");
     assert_eq!(r.status, "overridden");
     assert_eq!(r.value, 9.0, "the child override wins over the parent");
-    assert_eq!(radius(), 9.0);
+    assert_eq!(radius(), 9.0, "the bound geometry follows immediately");
 
     session
         .command("-PARAMETERS CONFIGUNSET child r")
         .expect("unset the child override");
-    session.command("-PARAMETERS CONFIG").expect("base table");
-    session
-        .command("-PARAMETERS CONFIG child")
-        .expect("activate the child again");
     let list = session.param_list().expect("list");
     let r = list.rows.iter().find(|row| row.name == "r").expect("r");
     assert_eq!(r.status, "overridden");
     assert_eq!(r.value, 5.0, "unset returns to the inherited parent value");
-    assert_eq!(radius(), 5.0);
+    assert_eq!(radius(), 5.0, "the bound geometry returns immediately");
 }
 
 #[test]

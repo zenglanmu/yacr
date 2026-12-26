@@ -29,6 +29,7 @@ use super::super::commands::{
 
 mod circle;
 mod param_config_parent;
+mod param_config_rederive;
 mod param_config_suppress;
 mod typed_parameter_writes_round_trip_through_the_se;
 pub(crate) use circle::{
@@ -52,6 +53,11 @@ pub(crate) use param_config_parent::{
     the_typed_configparent_links_inherits_and_none_clears_the_parent,
     the_typed_configparent_refuses_unknown_names_self_references_and_cycles,
     the_unknown_option_reason_lists_the_configparent_form,
+};
+pub(crate) use param_config_rederive::{
+    the_active_configuration_parent_chain_edits_rederive_immediately,
+    the_active_configuration_rederives_immediately_on_configset_and_configunset,
+    the_active_configuration_suppressed_binding_keeps_last_good_and_unsuppress_rederives,
 };
 pub(crate) use param_config_suppress::{
     configuration_suppression_wins_over_an_override_and_child_override_re_enables_it,

@@ -280,6 +280,11 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_child_override
         r.value, 20.0,
         "a suppressed row falls back to its base value"
     );
+    assert_eq!(
+        radius_of(&session),
+        5.0,
+        "a binding to the suppressed parameter keeps its last-good geometry"
+    );
 
     // The binding keeps last-good geometry when its parameter is suppressed.
     session.command("-PARAMETERS CONFIG").expect("base table");
@@ -302,36 +307,40 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_child_override
     assert_eq!(r.status, "suppressed");
     assert_eq!(cell(r, "child").status, "suppressed");
 
-    // A child override re-enables the sequence its parent suppressed.
+    // A child override re-enables the sequence its parent suppressed and the
+    // active configuration re-derives the geometry in the same revision.
     session
         .command("-PARAMETERS CONFIGSET child r 9")
         .expect("child override");
-    session.command("-PARAMETERS CONFIG").expect("base table");
-    session
-        .command("-PARAMETERS CONFIG child")
-        .expect("activate the child again");
     let list = session.param_list().expect("list");
     let r = row(&list, "r");
     assert_eq!(r.status, "overridden");
     assert_eq!(r.value, 9.0);
     assert_eq!(cell(r, "child").status, "overridden");
-    assert_eq!(radius_of(&session), 9.0);
+    assert_eq!(
+        radius_of(&session),
+        9.0,
+        "the restored override moves the geometry immediately"
+    );
 
-    // Removing the child override returns to the parent suppression.
+    // Removing the child override returns to the parent suppression: the row is
+    // suppressed again and the binding keeps its last-good geometry.
     session
         .command("-PARAMETERS CONFIGUNSET child r")
         .expect("unset the child override");
-    session.command("-PARAMETERS CONFIG").expect("base table");
-    session
-        .command("-PARAMETERS CONFIG child")
-        .expect("activate the child again");
     let list = session.param_list().expect("list");
     let r = row(&list, "r");
     assert_eq!(r.status, "suppressed");
     assert_eq!(r.value, 20.0);
     assert_eq!(cell(r, "child").status, "suppressed");
+    assert_eq!(
+        radius_of(&session),
+        9.0,
+        "a suppressed binding keeps its last-good geometry"
+    );
 
-    // Unsuppressing in the parent makes its retained override effective again.
+    // Unsuppressing in the parent makes its retained override effective again
+    // and immediately moves the active child's geometry.
     session
         .command("-PARAMETERS CONFIGUNSUPPRESS mix r")
         .expect("unsuppress the parent parameter");
@@ -341,11 +350,6 @@ pub(crate) fn configuration_suppression_wins_over_an_override_and_child_override
     assert_eq!(r.value, 5.0, "the retained override returns");
     assert_eq!(cell(r, "child").status, "overridden");
     assert_eq!(cell(r, "mix").status, "overridden");
-
-    session.command("-PARAMETERS CONFIG").expect("base table");
-    session
-        .command("-PARAMETERS CONFIG child")
-        .expect("activate the child again");
     assert_eq!(
         radius_of(&session),
         5.0,

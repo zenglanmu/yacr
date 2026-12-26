@@ -16,6 +16,7 @@ use cad_domain::param::{
 
 mod circle;
 mod param_config_parent;
+mod param_config_rederive;
 mod param_config_set;
 mod param_config_suppress;
 mod param_config_switches_the_overlay_without_an_und;
@@ -30,6 +31,14 @@ pub(crate) use circle::{
 pub(crate) use param_config_parent::{
     configuration_parent_refuses_unknown_self_and_cycle_without_writes,
     configuration_parent_writes_the_link_without_an_undo_step,
+};
+pub(crate) use param_config_rederive::{
+    an_active_configuration_edit_on_a_locked_layer_refuses_without_writes,
+    configparent_on_the_active_configuration_rederives_immediately,
+    configset_and_configunset_on_the_active_configuration_rederive_in_one_revision,
+    configsuppress_on_the_active_configuration_keeps_last_good_and_unsuppress_rederives,
+    configuration_edit_while_the_base_table_active_does_not_rederive,
+    edits_that_leave_the_active_effective_table_unchanged_keep_geometry,
 };
 pub(crate) use param_config_set::{
     a_child_override_wins_over_the_parent_and_unset_returns_to_inheritance,
