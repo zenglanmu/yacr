@@ -104,7 +104,7 @@ impl SolidModeler for FakeFaceHoleModeler {
                 }),
             ),
             SolidOperation::Primitive { spec } => (
-                FaceHoleCall::Primitive { spec: spec.clone() },
+                FaceHoleCall::Primitive { spec },
                 SolidOutcome::Success(SolidProduct::Body {
                     brep: unit_box(),
                     diagnostics: Vec::new(),

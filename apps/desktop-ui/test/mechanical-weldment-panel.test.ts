@@ -237,7 +237,7 @@ test('weldProfileSummary renders the stored kind and real dimensions from the ca
   );
   assert.equal(
     weldProfileSummary({ name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 }, tEn),
-    'Square tube (TUBE) 40×40×3',
+    'Square tube (TUBE) 40×40×4',
   );
   assert.equal(
     weldProfileSummary({ name: 'R40x60', kind: 'rect', width: 40, height: 60 }, tZh),
@@ -245,7 +245,7 @@ test('weldProfileSummary renders the stored kind and real dimensions from the ca
   );
   assert.equal(
     weldProfileSummary({ name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 }, tZh),
-    '方管（TUBE） 40×40×3',
+    '方管（TUBE） 40×40×4',
   );
   assert.equal(
     weldProfileSummary({ name: 'T40', kind: 'tube', width: 40, height: 40, wall: null }, tEn),

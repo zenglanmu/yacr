@@ -141,7 +141,13 @@ fn explode_moves_selected_components_radially_in_one_undo() {
         app.workspace.documents[&DocumentId(1)].drawing.revision().0,
         before_revision.0 + 1
     );
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+    assert_eq!(
+        app.history
+            .get(&DocumentId(1))
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
+        1
+    );
     execute(
         &mut app,
         &mut session,
@@ -246,8 +252,7 @@ fn a_direction_payload_translates_components_by_the_world_vector() {
             z: 0.0,
         },
     ));
-    let (mut app, mut session) =
-        fixture_with_transforms(vec![(20, first.clone()), (21, second.clone())]);
+    let (mut app, mut session) = fixture_with_transforms(vec![(20, first), (21, second)]);
     // The repeated ref is deduplicated; both distinct components move once.
     session
         .selection
@@ -294,7 +299,13 @@ fn a_direction_payload_translates_components_by_the_world_vector() {
         app.workspace.documents[&DocumentId(1)].drawing.revision().0,
         before_revision.0 + 1
     );
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+    assert_eq!(
+        app.history
+            .get(&DocumentId(1))
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
+        1
+    );
     execute(
         &mut app,
         &mut session,
@@ -396,7 +407,13 @@ fn a_direction_payload_without_a_valid_vector_is_refused_by_name() {
             before_revision.0,
             "a refused direction writes nothing"
         );
-        assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+        assert_eq!(
+            app.history
+                .get(&DocumentId(1))
+                .map(|history| history.undo_depth())
+                .unwrap_or(0),
+            0
+        );
     }
 }
 
@@ -425,7 +442,13 @@ fn an_unsupported_payload_is_refused_by_name() {
         app.workspace.documents[&DocumentId(1)].drawing.revision().0,
         before_revision.0
     );
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+    assert_eq!(
+        app.history
+            .get(&DocumentId(1))
+            .map(|history| history.undo_depth())
+            .unwrap_or(0),
+        0
+    );
 }
 
 #[test]
