@@ -566,10 +566,13 @@ test('both catalogs carry the same Tree Order keys with the requested copy', asy
     );
     assert.equal(
       Object.keys(catalog).some(
-        key => /design.*table/i.test(key) && !key.startsWith('configurations.design_table.'),
+        key =>
+          /design.*table/i.test(key) &&
+          !key.startsWith('configurations.design_table.') &&
+          !key.startsWith('draw.kind.'),
       ),
       false,
-      'Design Table keys live only under the separate design_table namespace',
+      'Design Table panel keys live only under the separate design_table namespace (command labels live under draw.kind)',
     );
   }
   // The existing configuration panel copy is untouched.

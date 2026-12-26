@@ -684,7 +684,8 @@ fn concentric_centre_mates_reject_faces_edges_and_other_kinds() {
     assert!(sub_element_delta(MateKind::Concentric, None, sphere, sphere, false).is_some());
     assert!(sub_element_delta(MateKind::Coincident, None, sphere, sphere, false).is_none());
     assert!(sub_element_delta(MateKind::Parallel, None, sphere, sphere, false).is_none());
-    assert!(sub_element_delta(MateKind::Tangent, None, sphere, axis_ref, false).is_none());
-    assert!(sub_element_delta(MateKind::Tangent, None, axis_ref, sphere, false).is_none());
+    // A spherical face and a cylindrical axis are tangent at r_sphere + r_axis.
+    assert!(sub_element_delta(MateKind::Tangent, None, sphere, axis_ref, false).is_some());
+    assert!(sub_element_delta(MateKind::Tangent, None, axis_ref, sphere, false).is_some());
     assert!(sub_element_delta(MateKind::Symmetric, None, sphere, sphere, false).is_none());
 }
