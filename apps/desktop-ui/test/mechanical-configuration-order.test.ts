@@ -5,9 +5,11 @@
 // are read as text (there is no JSX loader in the Node test runner). The
 // official ConfigurationManager right-click `Tree Order` lists Numeric /
 // Literal / Manual (Drag and Drop) / History-Based (plus Design Table, which
-// this build cannot offer without an Excel model). Every test here checks that
-// the four real modes only reorder the host's existing rows and that no command,
-// IPC channel or document write is added.
+// this build cannot offer without an Excel model; the round-110 Design Table
+// section is a separate parameter x configuration matrix, not a Tree Order
+// mode). Every test here checks that the four real modes only reorder the
+// host's existing rows and that no command, IPC channel or document write is
+// added.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -467,7 +469,17 @@ test('the Tree Order menu is a four-item accessible radio menu with no Design Ta
   assert.equal(component.includes('design_table'), false);
   assert.equal(component.includes('designTable'), false);
   assert.equal(component.includes('Design Table'), false);
-  assert.equal(/design\s*table/i.test(component), false, 'no Design Table menu item is rendered');
+  // The round-110 Design Table is a separate section below the list, not a
+  // fifth Tree Order menu item; the menu still renders only the four modes.
+  assert.ok(component.includes('<DesignTable'), 'the separate Design Table section is rendered');
+  assert.ok(
+    component.indexOf('<DesignTable') > component.indexOf('</ul>'),
+    'the Design Table is below the configuration list, outside the Tree Order menu',
+  );
+  const menuStart = component.indexOf('role="menu"');
+  const menuEnd = component.indexOf('</ul>');
+  assert.ok(menuStart >= 0 && menuEnd > menuStart);
+  assert.equal(/design\s*table/i.test(component.slice(menuStart, menuEnd)), false);
 
   // Escape closes and returns focus; arrow keys cycle; pointer outside closes.
   for (const key of ["'Escape'", "'ArrowDown'", "'ArrowUp'", "'Home'", "'End'"]) {
@@ -550,11 +562,14 @@ test('both catalogs carry the same Tree Order keys with the requested copy', asy
     assert.deepEqual(
       Object.keys(catalog).filter(key => key.startsWith('configurations.order.')).sort(),
       Object.keys(expected).sort(),
-      'exactly these order keys exist — no Design Table key',
+      'exactly these order keys exist — no Design Table order key',
     );
     assert.equal(
-      Object.keys(catalog).some(key => /design.*table/i.test(key)),
+      Object.keys(catalog).some(
+        key => /design.*table/i.test(key) && !key.startsWith('configurations.design_table.'),
+      ),
       false,
+      'Design Table keys live only under the separate design_table namespace',
     );
   }
   // The existing configuration panel copy is untouched.

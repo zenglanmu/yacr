@@ -1,0 +1,139 @@
+/* ConfigurationManager Design Table matrix and override form chrome.
+ *
+ * Every rule is scoped to the mechanical application domain so the shared
+ * manager, tree and form classes keep their behaviour in the other domains.
+ * The matrix scrolls in a bounded box; values and status markers are plain
+ * text so the host's effective values stay readable without colour alone.
+ * The accepted ConfigurationManager geometry stays untouched. */
+
+:root[data-domain="mechanical"] .design-table {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+:root[data-domain="mechanical"] .design-table__heading {
+  margin: 0 0 3px;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .design-table__scroll {
+  max-height: 240px;
+  margin-top: 6px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: var(--field);
+}
+
+:root[data-domain="mechanical"] .design-table__matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .design-table__matrix th,
+:root[data-domain="mechanical"] .design-table__matrix td {
+  padding: 3px 6px;
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+:root[data-domain="mechanical"] .design-table__matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--chrome-2);
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .design-table__param {
+  font-weight: 600;
+}
+
+:root[data-domain="mechanical"] .design-table__param-name {
+  display: block;
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .design-table__meta,
+:root[data-domain="mechanical"] .design-table__active,
+:root[data-domain="mechanical"] .design-table__status {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+:root[data-domain="mechanical"] .design-table__active {
+  display: block;
+}
+
+:root[data-domain="mechanical"] .design-table__cell {
+  color: var(--text);
+}
+
+:root[data-domain="mechanical"] .design-table__cell.is-overridden {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-domain="mechanical"] .design-table__cell.is-suppressed {
+  color: var(--text-disabled);
+  text-decoration: line-through;
+}
+
+:root[data-domain="mechanical"] .design-table__value {
+  display: block;
+}
+
+:root[data-domain="mechanical"] .design-table__status {
+  display: block;
+}
+
+:root[data-domain="mechanical"] .design-table__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+:root[data-domain="mechanical"] .design-table__form:disabled {
+  opacity: .55;
+}
+
+:root[data-domain="mechanical"] .design-table__field {
+  display: flex;
+  flex: 1 1 140px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+:root[data-domain="mechanical"] .design-table__field select,
+:root[data-domain="mechanical"] .design-table__field input {
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .design-table__field select:focus-visible,
+:root[data-domain="mechanical"] .design-table__field input:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}

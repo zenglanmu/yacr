@@ -26,7 +26,9 @@
 // rename and delete keep addressing them by name. The chosen mode and the
 // manual name list live in one chrome-local preference store, never in the
 // document or over IPC. Design Table order is not offered because this build has
-// no Excel design-table model.
+// no Excel design-table model; the Design Table section below the list is the
+// host parameter × configuration matrix with the per-configuration override
+// form, fed by this panel's one `cad_param_list` read.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -40,7 +42,8 @@ import {
   parseParamListAnswer,
   renameConfigCommand,
 } from '../../params/params.ts';
-import type { ParamConfigRow } from '../../params/params.ts';
+import type { ParamConfigRow, ParamRow } from '../../params/params.ts';
+import { DesignTable } from './DesignTable.tsx';
 import {
   CONFIGURATION_ORDER_LABEL_KEY,
   CONFIGURATION_ORDER_MODES,
@@ -68,6 +71,7 @@ export function ConfigurationManagerBody() {
   );
   const [active, setActive] = useState<string | null>(null);
   const [configs, setConfigs] = useState<readonly ParamConfigRow[]>([]);
+  const [rows, setRows] = useState<readonly ParamRow[]>([]);
   const [error, setError] = useState('');
   const [draftName, setDraftName] = useState('');
   const [draftParent, setDraftParent] = useState('');
@@ -94,6 +98,7 @@ export function ConfigurationManagerBody() {
       const parsed = parseParamListAnswer(await invoke(PARAM_LIST_COMMAND));
       setActive(parsed.active);
       setConfigs(parsed.configurations);
+      setRows(parsed.rows);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
@@ -103,6 +108,7 @@ export function ConfigurationManagerBody() {
     if (documentLabel === null) {
       setActive(null);
       setConfigs([]);
+      setRows([]);
       return undefined;
     }
     let live = true;
@@ -112,6 +118,7 @@ export function ConfigurationManagerBody() {
         const parsed = parseParamListAnswer(answer);
         setActive(parsed.active);
         setConfigs(parsed.configurations);
+        setRows(parsed.rows);
       })
       .catch((reason: unknown) => {
         if (live) setError(reason instanceof Error ? reason.message : String(reason));
@@ -653,6 +660,13 @@ export function ConfigurationManagerBody() {
       {configs.length === 0 ? (
         <p className="concept-panel__hint">{t('configurations.empty')}</p>
       ) : null}
+      <DesignTable
+        configurations={configs}
+        rows={rows}
+        active={active}
+        disabled={documentLabel === null}
+        onRefresh={() => void load()}
+      />
       <p className="concept-panel__hint">{t('configurations.runtime_only')}</p>
       <p className="concept-panel__hint">{t('configurations.not_undoable')}</p>
     </div>

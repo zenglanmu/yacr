@@ -27,13 +27,19 @@
 //   "configurations": [{ "name": "Small", "parent": null, "description": "",
 //                        "active": true, "overrides": 2, "suppressed": 1 }],
 //   "rows": [{ "seq": 1, "name": "r", "kind": "length", "unit": "mm",
-//              "value": 5.0, "status": "overridden" }],
+//              "value": 5.0, "status": "overridden",
+//              "configs": [{ "name": "Small", "value": 6.0,
+//                            "status": "overridden" }] }],
 //   "total": 1 }
 // ```
 //
 // Nothing is fabricated: a row without a usable sequence or name is dropped (it
 // cannot be shown or addressed), a non-finite value renders as `—`, and an
 // unknown kind/status token is shown raw instead of being mapped to a claim.
+// Each row's optional `configs` carries one effective cell per named
+// configuration (same order as `configurations`); an older host that omits the
+// field normalises to `[]`, and the Design Table shows a placeholder instead of
+// inventing a value.
 
 /** The wire read: the document-level parameter list. */
 export const PARAM_LIST_COMMAND = 'cad_param_list';
@@ -52,6 +58,16 @@ export const PARAM_KINDS = Object.freeze(['length', 'number', 'angle'] as const)
 /** One parameter kind token. */
 export type ParamKindToken = typeof PARAM_KINDS[number];
 
+/** One parameter's effective cell under one named configuration. */
+export interface ParamConfigCell {
+  /** The exact stored configuration name this cell belongs to. */
+  readonly name: string;
+  /** The effective value under that configuration. */
+  readonly value: number;
+  /** `inherited` | `overridden` | `suppressed`, or the host's raw token. */
+  readonly status: string;
+}
+
 /** One normalised row of the host's answer. */
 export interface ParamRow {
   /** The base table sequence (identity across renames); always `>= 1`. */
@@ -66,6 +82,8 @@ export interface ParamRow {
   readonly value: number | null;
   /** `inherited` | `overridden` | `suppressed`, or the host's raw token. */
   readonly status: string;
+  /** One cell per named configuration; `[]` when an older host omits `configs`. */
+  readonly configs: readonly ParamConfigCell[];
 }
 
 /** One normalised named configuration. */
@@ -162,6 +180,49 @@ export function configDescriptionCommand(name: string, description: string): str
     : `${DASH_PARAMETERS_COMMAND} CONFIGDESC ${target} ${text}`;
 }
 
+/**
+ * One `-PARAMETERS CONFIGSET <config> <target> <expr>` line, or `null`.
+ *
+ * The configuration name follows the other configuration builders' rule
+ * (trimmed; an empty name, a quote or a control character refuses the line),
+ * the target follows `paramTargetToken` exactly (a stored name or a positive
+ * sequence; never trimmed, so an exact stored name is addressed), and the
+ * expression is trimmed and must be non-empty with no control character (the
+ * typed grammar has no escape for one).
+ */
+export function configSetCommand(config: string, target: string, expr: string): string | null {
+  const name = config.trim();
+  const expression = expr.trim();
+  if (target.trim() === '') return null;
+  if (
+    CONTROL_CHARACTER.test(name)
+    || CONTROL_CHARACTER.test(target)
+    || CONTROL_CHARACTER.test(expression)
+  ) {
+    return null;
+  }
+  const configToken = paramTargetToken(name);
+  const targetToken = paramTargetToken(target);
+  if (configToken === null || targetToken === null || expression === '') return null;
+  return `${DASH_PARAMETERS_COMMAND} CONFIGSET ${configToken} ${targetToken} ${expression}`;
+}
+
+/**
+ * One `-PARAMETERS CONFIGUNSET <config> <target>` line, or `null`.
+ *
+ * Same name/target rules as `configSetCommand`.
+ */
+export function configUnsetCommand(config: string, target: string): string | null {
+  const name = config.trim();
+  if (target.trim() === '' || CONTROL_CHARACTER.test(name) || CONTROL_CHARACTER.test(target)) {
+    return null;
+  }
+  const configToken = paramTargetToken(name);
+  const targetToken = paramTargetToken(target);
+  if (configToken === null || targetToken === null) return null;
+  return `${DASH_PARAMETERS_COMMAND} CONFIGUNSET ${configToken} ${targetToken}`;
+}
+
 /** Whether typed text is the bare `PARAMETERS` selector (`parameters` included). */
 export function isParametersCommand(text: unknown): boolean {
   return normalize(text) === PARAMETERS_COMMAND;
@@ -185,6 +246,35 @@ function recordOf(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null;
+}
+
+/**
+ * Normalise one row's optional `configs` array.
+ *
+ * A missing or non-array field is `[]`. A cell needs a non-empty name and a
+ * finite numeric value; anything else is dropped (it can neither be shown nor
+ * addressed), and a repeated name is kept only once. The status token is kept
+ * verbatim; a missing, non-string or empty status becomes `unknown` so an
+ * unfamiliar token is never mapped to a claim.
+ */
+function parseConfigCells(raw: unknown): readonly ParamConfigCell[] {
+  if (!Array.isArray(raw)) return [];
+  const cells: ParamConfigCell[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    const fields = recordOf(entry);
+    if (!fields) continue;
+    const name = typeof fields.name === 'string' ? fields.name : '';
+    if (name === '' || seen.has(name)) continue;
+    if (typeof fields.value !== 'number' || !Number.isFinite(fields.value)) continue;
+    seen.add(name);
+    cells.push({
+      name,
+      value: fields.value,
+      status: typeof fields.status === 'string' && fields.status !== '' ? fields.status : 'unknown',
+    });
+  }
+  return cells;
 }
 
 /**
@@ -219,6 +309,7 @@ export function parseParamListAnswer(answer: unknown): ParamListAnswer {
       unit: typeof fields.unit === 'string' && fields.unit !== '' ? fields.unit : null,
       value,
       status: typeof fields.status === 'string' && fields.status !== '' ? fields.status : 'unknown',
+      configs: parseConfigCells(fields.configs),
     });
   }
   const rawConfigs: unknown[] = Array.isArray(source?.configurations) ? source.configurations : [];
