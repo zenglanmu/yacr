@@ -48,16 +48,16 @@ fn finite2(point: [f64; 2]) -> bool {
     point[0].is_finite() && point[1].is_finite()
 }
 
-/// Map one 3D point into the face's 2D frame.
-fn map_point(point: Point3, frame: FaceFrame) -> [f64; 2] {
+/// Map one 3D point into the face's 2D frame (also used by `face_inside`).
+pub(crate) fn map_point(point: Point3, frame: FaceFrame) -> [f64; 2] {
     let world = frame.placement.apply(point);
     let d = sub(world, frame.origin);
     [dot(d, frame.u), dot(d, frame.v)]
 }
 
 /// The radius after the placement's uniform scale, or `None` when it is not a
-/// usable positive finite radius.
-fn map_radius(radius: f64, frame: FaceFrame) -> Option<f64> {
+/// usable positive finite radius (also used by `face_inside`).
+pub(crate) fn map_radius(radius: f64, frame: FaceFrame) -> Option<f64> {
     let mapped = radius * frame.placement.scale;
     (mapped.is_finite() && mapped > 0.0).then_some(mapped)
 }

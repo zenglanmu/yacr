@@ -1,9 +1,10 @@
 //! `HOLE FACE` exact hole-circle fit distance contracts.
 //!
-//! The fit keeps the sampled polygon for point containment (the centroid must
-//! belong to the material) and for loops that cannot be measured exactly, but
-//! the distance from the hole centre to every `Line`/`Circle`/`Arc` boundary is
-//! now the exact point-to-curve distance (`face_distance`). The 64-chord
+//! The fit keeps the sampled polygon for loops that cannot be measured exactly
+//! (the hole centre's material membership is exact for `Line`/`Circle`/`Arc`
+//! loops since r124, `hole_face_inside.rs`), and the distance from the hole
+//! centre to every `Line`/`Circle`/`Arc` boundary is the exact point-to-curve
+//! distance (`face_distance`). The 64-chord
 //! inscribed polygon of a circle is conservative: its edges sit at the
 //! apothem `r·cos(π/64)` and never reach the true curve.
 //!

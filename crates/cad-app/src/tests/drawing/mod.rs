@@ -508,6 +508,8 @@ mod hole_face_selfintersect;
 mod hole_face_exact;
 // `HOLE FACE` exact point-to-curve hole-circle fit distance (Line/Circle/Arc).
 mod hole_face_fit;
+// `HOLE FACE` exact point-in-loop hole-centre material membership (Line/Circle/Arc).
+mod hole_face_inside;
 // `HOLE ... THREAD <nominal>`: cosmetic thread decoration as a construction circle.
 mod hole_thread;
 // `HOLE ... THREAD M3|...|M20`: standard metric coarse thread table and tap-drill check.

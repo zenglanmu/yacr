@@ -64,17 +64,21 @@
 //! area is orientation-independent (`|A|`), so reversed loop directions (as
 //! produced by a neighbouring face) do not change the result.
 //!
-//! **The sampled polygon stays the authority for topology and point
-//! containment**: the simplicity test, the outer/inner classification and
-//! containment, and whether the hole centre belongs to the material all run on
-//! the sampled polygon. The hole-circle fit's distance check instead uses the
-//! exact point-to-curve distance for loops made of `Line`/`Circle`/`Arc` edges
-//! (`face_distance`); the chord-sampled polygon only approximates that
-//! distance (it understates the clearance to a circle from its centre and
-//! overstates the clearance from outside an inner circle). A loop with an
-//! `Unsupported` edge, or a curve whose
-//! projection is not a circle in the face plane, falls back to its sampled
-//! polygon edge distance, matching the area/centroid fallback. The exact
+//! **The sampled polygon stays the authority for topology**: the simplicity
+//! test and the outer/inner classification still run on the sampled polygon.
+//! The hole centre's material membership is exact for loops made of
+//! `Line`/`Circle`/`Arc` edges (`face_inside`): the centre is in the material
+//! when it is strictly inside the outer loop and strictly outside every inner
+//! loop (a boundary point is not strictly inside), and the sampled polygon
+//! decides only a loop whose edges cannot be projected to 2D lines, circles
+//! and arcs (`Unsupported`, a tilted circular edge, ...). The hole-circle
+//! fit's distance check uses the exact point-to-curve distance for the same
+//! supported loops (`face_distance`); the chord-sampled polygon only
+//! approximates that distance (it understates the clearance to a circle from
+//! its centre and overstates the clearance from outside an inner circle). A
+//! loop with an `Unsupported` edge, or a curve whose projection is not a
+//! circle in the face plane, falls back to its sampled polygon edge distance
+//! and membership, matching the area/centroid fallback. The exact
 //! area/centroid can differ from the sampled polygon's value, which is the
 //! intended change for the `HOLE FACE` centre.
 //!
@@ -86,11 +90,13 @@
 //!
 //! After the centroid is computed, [`FaceRegion::ensure_radius_fits`] requires
 //! the whole hole circle to lie in the face region: the centroid must be
-//! inside the outer loop and outside every inner loop, and its distance to
-//! every loop boundary must be at least `radius - DISTANCE_EPSILON` away (the
-//! exact curve distance for `Line`/`Circle`/`Arc` loops, the sampled polygon
-//! edge distance for a fallback loop). Failure is always `hole.face_bounds`,
-//! before any kernel work or transaction.
+//! strictly inside the outer loop and strictly outside every inner loop (the
+//! exact curve membership for `Line`/`Circle`/`Arc` loops, the sampled polygon
+//! for a fallback loop), and its distance to every loop boundary must be at
+//! least `radius - DISTANCE_EPSILON` away (the exact curve distance for
+//! `Line`/`Circle`/`Arc` loops, the sampled polygon edge distance for a
+//! fallback loop). Failure is always `hole.face_bounds`, before any kernel work
+//! or transaction.
 
 use super::*;
 use cad_domain::BrepLoop;
@@ -100,6 +106,9 @@ pub(crate) mod face_area;
 
 #[path = "face_distance.rs"]
 pub(crate) mod face_distance;
+
+#[path = "face_inside.rs"]
+pub(crate) mod face_inside;
 
 /// Full circles are sampled into this many chords; arcs use a proportional
 /// number of segments (at least one).
@@ -124,6 +133,11 @@ pub(super) struct FaceRegion {
     /// distance when the loop is exactly measurable, otherwise its sampled
     /// polygon edge distance (`face_distance::loop_clearance`).
     clearances: Vec<f64>,
+    /// Whether `center` is strictly inside each loop's exact curve boundary
+    /// (`face_inside::exact_point_strictly_inside_loop`); a loop without an
+    /// exact membership falls back to its sampled polygon
+    /// (`point_strictly_inside`).
+    center_inside: Vec<bool>,
 }
 
 fn add(a: Point3, b: Point3) -> Point3 {
@@ -784,6 +798,14 @@ impl FaceRegion {
                 face_distance::loop_clearance(loop_, frame, center, &loops[index])
             })
             .collect();
+        let center_inside: Vec<bool> = sampled_loops
+            .iter()
+            .enumerate()
+            .map(|(index, loop_)| {
+                face_inside::exact_point_strictly_inside_loop(loop_, frame, center)
+                    .unwrap_or_else(|| point_strictly_inside(center, &loops[index]))
+            })
+            .collect();
         Ok((
             world,
             FaceRegion {
@@ -791,16 +813,19 @@ impl FaceRegion {
                 loops,
                 outer,
                 clearances,
+                center_inside,
             },
         ))
     }
 
     /// Require the hole circle (`radius` in world units) to lie inside the face
-    /// region: the centroid is inside the outer loop and outside every inner
-    /// loop (the sampled polygon decides membership), and its distance to every
-    /// loop boundary is at least `radius - DISTANCE_EPSILON`. The distance is
-    /// the exact point-to-curve distance for a loop of `Line`/`Circle`/`Arc`
-    /// edges and the sampled polygon edge distance for a fallback loop.
+    /// region: the centroid is in the material (strictly inside the outer loop
+    /// and strictly outside every inner loop; the exact curve membership for
+    /// `Line`/`Circle`/`Arc` loops, the sampled polygon fallback otherwise),
+    /// and its distance to every loop boundary is at least
+    /// `radius - DISTANCE_EPSILON`. The distance is the exact point-to-curve
+    /// distance for a loop of `Line`/`Circle`/`Arc` edges and the sampled
+    /// polygon edge distance for a fallback loop.
     pub(super) fn ensure_radius_fits(&self, radius: f64) -> CadResult<()> {
         if !(radius.is_finite() && radius > 0.0) {
             return Err(invalid(
@@ -814,11 +839,11 @@ impl FaceRegion {
                 format!("the hole (radius {radius:.2}) does not fit inside the face boundary"),
             )
         };
-        if !self.contains_point(self.center, self.outer) {
+        if !self.center_inside[self.outer] {
             return Err(refusal());
         }
         for index in 0..self.loops.len() {
-            if index != self.outer && self.contains_point(self.center, index) {
+            if index != self.outer && self.center_inside[index] {
                 return Err(refusal());
             }
         }
@@ -829,9 +854,5 @@ impl FaceRegion {
             }
         }
         Ok(())
-    }
-
-    fn contains_point(&self, point: [f64; 2], loop_index: usize) -> bool {
-        polygon_contains(point, &self.loops[loop_index])
     }
 }
