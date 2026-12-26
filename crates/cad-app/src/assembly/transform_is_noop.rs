@@ -166,9 +166,10 @@ pub(crate) fn solved_mate_entities(
                     continue;
                 };
                 // The plane/cylinder and plane/sphere tangent pairs, the
-                // face/face, axis/axis, edge/edge, face/parallel-axis,
-                // axis-or-edge/sphere-centre, face/sphere-centre and
-                // sphere-centre/sphere-centre distance mates and every
+                // face/face, axis/axis, edge/edge, face/parallel-axis or
+                // face/parallel-edge, axis-or-edge/sphere-centre,
+                // face/sphere-centre and sphere-centre/sphere-centre distance
+                // mates and every
                 // angle/perpendicular mate
                 // (face/edge, whole component or two
                 // cylindrical/conical axes) are one-shot: their flipped

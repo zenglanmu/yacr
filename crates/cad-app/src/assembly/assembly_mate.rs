@@ -644,11 +644,11 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
     })
 }
 /// The placement delta for one face/edge/axis mate or one face/face,
-/// axis/axis, edge/edge, planar-face/sphere-centre, sphere-centre/sphere-
-/// centre or planar-face/parallel-axis distance mate (`concentric` aligns
-/// lines; `parallel`/`perpendicular`/`angle` rotate the second direction,
-/// mirrored when flipped; `distance` only translates along the separation
-/// direction, on the current side).
+/// axis/axis, edge/edge, planar-face/parallel-edge, planar-face/sphere-centre,
+/// sphere-centre/sphere-centre or planar-face/parallel-axis distance mate
+/// (`concentric` aligns lines; `parallel`/`perpendicular`/`angle` rotate the
+/// second direction, mirrored when flipped; `distance` only translates along
+/// the separation direction, on the current side).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -853,17 +853,19 @@ pub(crate) fn sub_element_delta(
         return Some(translation.matrix_mul(&rotated));
     }
     if kind == MateKind::Distance {
-        // Planar-face/sphere-centre (both orders) and sphere-centre/sphere-
-        // centre pairs are solved here; other pairs fall through to the
-        // face/edge formulas below.
+        // A planar face with a parallel linear edge (either order), a planar
+        // face with a spherical centre, two spherical centres or a linear
+        // edge with a spherical centre; other pairs fall through.
+        if let Some(delta) =
+            super::mate_distance::face_edge_distance_delta(first, second, value, flipped)
+        {
+            return Some(delta);
+        }
         if let Some(delta) =
             super::mate_distance::face_or_center_distance_delta(first, second, value, flipped)
         {
             return Some(delta);
         }
-        // A spherical centre with a linear mesh edge (either order) is the
-        // perpendicular point-to-line distance; only the second component
-        // translates, and other centre pairs fall through.
         if let Some(delta) =
             super::mate_distance::line_center_pair_distance_delta(first, second, value, flipped)
         {

@@ -4,8 +4,10 @@
 //! the side it currently is. `MATEFLIP` moves the second component to the
 //! other side once and keeps the row's toggled flag; the steady-state solver
 //! keeps the current side on reopen and on later solves. A zero distance has
-//! no side and refuses `MATEFLIP`; mixed face/edge/axis references (the
-//! edge/edge pair has its own coverage in `assembly_distance_edge`), a third
+//! no side and refuses `MATEFLIP`; mixed edge/axis references (a planar face
+//! with a parallel linear edge has its own coverage in
+//! `assembly_distance_face_edge`, and the edge/edge pair in
+//! `assembly_distance_edge`), a non-parallel face/edge pair, a third
 //! sub-element and a negative value are refused by name without writing.
 //! Whole-component `MATE DISTANCE` is unchanged.
 
@@ -612,7 +614,7 @@ fn a_zero_face_distance_mate_rejects_mateflip_without_writing() {
 }
 
 #[test]
-fn distance_refuses_mixed_face_edge_axis_sub_elements_without_writing() {
+fn distance_refuses_mixed_edge_axis_sub_elements_without_writing() {
     let mut controller = controller_with(database());
     let bodies = [100u128, 101, 102];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
@@ -625,8 +627,7 @@ fn distance_refuses_mixed_face_edge_axis_sub_elements_without_writing() {
     let depth_before = undo_depth(&controller);
     let face = "brep:face:0/0";
     let edge = "mesh:edge-vertices:0:1";
-    let cases: [DistanceRefsCase<'_>; 4] = [
-        ([(100, Some(face)), (101, Some(edge))], "face-edge"),
+    let cases: [DistanceRefsCase<'_>; 3] = [
         ([(101, Some(edge)), (102, Some(face))], "edge-axis"),
         ([(102, Some(face)), (101, Some(face))], "axis-face"),
         ([(100, Some(face)), (102, Some(face))], "face-axis"),

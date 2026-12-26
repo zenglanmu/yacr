@@ -316,17 +316,18 @@ impl Application {
                 || (second_center && first_face)
                 || (first_center && (second_center || second_axis || second_edge))
                 || (second_center && (first_axis || first_edge));
-            let face_axis = (first_face && second_axis) || (first_axis && second_face);
+            let face_line = (first_face && (second_axis || second_edge))
+                || ((first_axis || first_edge) && second_face);
             if kind == MateKind::Distance {
                 let axis_pair = first_axis && second_axis;
-                let degenerate = (axis_pair || edge_pair || face_axis)
+                let degenerate = (axis_pair || edge_pair || face_line)
                     && first_ref.zip(second_ref).is_some_and(|(f, s)| {
                         sub_element_delta(kind, value, f, s, false).is_none()
                     });
-                let valid = face_face || axis_pair || edge_pair || face_center || face_axis;
+                let valid = face_face || axis_pair || edge_pair || face_center || face_line;
                 if !valid || degenerate {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references, a planar face reference and an axis parallel to it, a cylindrical/conical axis or a linear edge reference and a spherical centre reference, a planar face reference and a spherical centre reference or two spherical centre references with a unique separation direction when applied to sub-elements"
+                        "assembly.mate.distance_reference: a distance mate needs two planar face references, two cylindrical/conical axis face references, two linear edge references, a planar face reference and an axis parallel to it or a planar face reference and a linear edge reference parallel to it, a cylindrical/conical axis or a linear edge reference and a spherical centre reference, a planar face reference and a spherical centre reference or two spherical centre references with a unique separation direction when applied to sub-elements"
                             .into(),
                     ));
                 }
@@ -648,11 +649,10 @@ impl Application {
     /// cone or a sphere and a plane, a cone and a sphere, two cylinders of
     /// different radii, or two spheres of different radii, an
     /// origin, face/edge or axis-pair `ANGLE`, origin, face/edge or axis-pair
-    /// `PERPENDICULAR`, or an origin, face/face, axis/axis, edge/edge or
-    /// planar-face/parallel-axis `DISTANCE`;
-    /// origin
-    /// `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused by kind
-    /// token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
+    /// `PERPENDICULAR`, or an origin, face/face, axis/axis, edge/edge,
+    /// planar-face/parallel-axis or planar-face/parallel-edge `DISTANCE`;
+    /// origin `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused
+    /// by kind token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
     /// solution (a conical axis with no known half angle, a tangency point
     /// below the apex, a sphere and a cylinder, two equal-radius cylinders or
     /// spheres whose internal tangency is degenerate, or an unresolvable reference) is

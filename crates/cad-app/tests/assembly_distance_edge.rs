@@ -11,8 +11,10 @@
 //! side and refuses `MATEFLIP`; collinear/coincident edges have no unique
 //! separation direction and are refused without writing. A linear mesh edge
 //! and a spherical centre are a line/centre distance
-//! (`assembly_distance_line_center.rs`); edge/face, edge/axis and the other
-//! mixed combinations stay refused under `assembly.mate.distance_reference`.
+//! (`assembly_distance_line_center.rs`); a planar face and a parallel linear
+//! edge are a face/edge distance (`assembly_distance_face_edge.rs`); a planar
+//! face and a non-parallel edge, edge/axis and the other mixed combinations
+//! stay refused under `assembly.mate.distance_reference`.
 
 use std::sync::Arc;
 
@@ -236,7 +238,8 @@ fn sphere_body(id: u128, center: [f64; 3], radius: f64) -> DbEntity {
 ///   (skew to 200, common-perpendicular separation 4 along Y)
 /// - 204: mesh edge 0:1 along +X collinear with 200's line, anchor (5.5, 0, 0)
 /// - 205: mesh edge 0:1 along +X coincident with 200's segment
-/// - 210: planar face (normal +Z) for the edge/face refusal
+/// - 210: planar face (normal +Z) parallel to edge 200's line (the face/edge
+///   pair is covered by `assembly_distance_face_edge`)
 /// - 211: cylindrical axis (along +Z) for the edge/axis refusal
 /// - 212: spherical centre (line/centre distance fixture)
 fn database() -> DrawingDatabase {
@@ -733,9 +736,9 @@ fn zero_edge_distance_coincides_or_intersects_and_refuses_mateflip() {
 }
 
 #[test]
-fn distance_refuses_edge_face_edge_axis_and_degenerate_edges_without_writing() {
+fn distance_refuses_edge_axis_and_degenerate_edges_without_writing() {
     let mut controller = controller_with(database());
-    let bodies = [200u128, 201, 203, 204, 205, 210, 211];
+    let bodies = [200u128, 201, 203, 204, 205, 211];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
         bodies
             .iter()
@@ -744,9 +747,7 @@ fn distance_refuses_edge_face_edge_axis_and_degenerate_edges_without_writing() {
     };
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
-    let cases: [DistanceRefsCase<'_>; 8] = [
-        ([(200, Some(EDGE)), (210, Some(FACE))], "edge-face"),
-        ([(210, Some(FACE)), (200, Some(EDGE))], "face-edge"),
+    let cases: [DistanceRefsCase<'_>; 6] = [
         ([(200, Some(EDGE)), (211, Some(FACE))], "edge-axis"),
         ([(211, Some(FACE)), (200, Some(EDGE))], "axis-edge"),
         ([(200, Some(EDGE)), (204, Some(EDGE))], "collinear edges"),

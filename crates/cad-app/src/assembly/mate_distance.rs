@@ -1,21 +1,23 @@
 //! Distance mate placement deltas for the sub-element pairs that are not
 //! face/face, axis/axis or edge/edge: a planar face with a spherical centre
-//! (either order), two spherical centres, a planar face with a parallel axis
-//! (either order), and a linear reference (a cylindrical/conical face axis or
+//! (either order), two spherical centres, a planar face with a parallel
+//! linear reference (a cylindrical/conical face axis or a linear mesh edge,
+//! either order), and a linear reference (a cylindrical/conical face axis or
 //! a linear mesh edge) with a spherical centre (either order).
 //!
 //! A face/centre pair is a side-aware signed centre-to-plane separation: the
 //! second component translates along the plane normal to the requested value
 //! on the current side, and `flipped` mirrors the target to the other side. A
-//! planar-face/axis pair uses the axis anchor's signed distance to the plane
-//! when the axis is parallel to it (an axis not parallel to the plane has no
-//! single axis-to-plane distance and returns `None`); the second component
-//! translates along the plane normal, and `flipped` mirrors the target to the
-//! other side. A centre/centre pair is a point-point distance along the current
-//! centre line (the second centre moves, no rotation); coincident centres have
-//! no direction yet and use `+X` deterministically, matching the sphere-sphere
-//! `MATE TANGENT` formula, and there is no other side, so a flipped solve
-//! returns `None` (the `MATEFLIP` command refuses the row without writing).
+//! planar-face/linear-reference pair uses the line anchor's signed distance to
+//! the plane when the line is parallel to it (a line not parallel to the plane
+//! has no single line-to-plane distance and returns `None`); the second
+//! component translates along the plane normal, and `flipped` mirrors the
+//! target to the other side. A centre/centre pair is a point-point distance
+//! along the current centre line (the second centre moves, no rotation);
+//! coincident centres have no direction yet and use `+X` deterministically,
+//! matching the sphere-sphere `MATE TANGENT` formula, and there is no other
+//! side, so a flipped solve returns `None` (the `MATEFLIP` command refuses the
+//! row without writing).
 //! A line/centre pair is the perpendicular point-to-line distance: the centre
 //! moves along the current radial direction (or the line anchor moves by the
 //! opposite shift) so the perpendicular distance is the value; `flipped`
@@ -142,7 +144,7 @@ pub(crate) fn face_axis_distance_delta(
                 direction,
                 ..
             },
-        ) => face_axis_delta(pa, pn, aa, direction, 1.0, value, flipped),
+        ) => face_line_distance_delta(pa, pn, aa, direction, 1.0, value, flipped),
         (
             MateRef::Axis {
                 anchor: aa,
@@ -153,15 +155,53 @@ pub(crate) fn face_axis_distance_delta(
                 anchor: pa,
                 normal: pn,
             },
-        ) => face_axis_delta(pa, pn, aa, direction, -1.0, value, flipped),
+        ) => face_line_distance_delta(pa, pn, aa, direction, -1.0, value, flipped),
         _ => None,
     }
 }
 
-/// A planar face and a parallel axis: the signed axis-anchor-to-plane distance
-/// along the normal. `dir` is `+1` when the face is first (the axis component
-/// moves) and `-1` when the axis is first (the plane component moves).
-fn face_axis_delta(
+/// The placement delta for a planar-face/linear-edge distance mate (both
+/// orders): the edge anchor's signed distance to the plane along the plane
+/// normal. An edge parallel to the plane (`|dot(edge_direction, plane_normal)|
+/// <= 1e-9`) has that distance; any other edge returns `None`. Only the second
+/// component translates (no rotation), and `flipped` mirrors the target to the
+/// other side.
+pub(crate) fn face_edge_distance_delta(
+    first: MateRef,
+    second: MateRef,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    match (first, second) {
+        (
+            MateRef::Face {
+                anchor: pa,
+                normal: pn,
+            },
+            MateRef::Edge {
+                anchor: ea,
+                direction,
+            },
+        ) => face_line_distance_delta(pa, pn, ea, direction, 1.0, value, flipped),
+        (
+            MateRef::Edge {
+                anchor: ea,
+                direction,
+            },
+            MateRef::Face {
+                anchor: pa,
+                normal: pn,
+            },
+        ) => face_line_distance_delta(pa, pn, ea, direction, -1.0, value, flipped),
+        _ => None,
+    }
+}
+
+/// A planar face and a parallel linear reference (axis or edge): the signed
+/// line-anchor-to-plane distance along the normal. `dir` is `+1` when the face
+/// is first (the line component moves) and `-1` when the line is first (the
+/// plane component moves).
+fn face_line_distance_delta(
     pa: Point3,
     pn: Point3,
     aa: Point3,
