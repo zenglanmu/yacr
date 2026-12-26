@@ -5,10 +5,11 @@
 // `MATE PARALLEL`, `MATE PERPENDICULAR`, `MATE DISTANCE <v>`, `MATE ANGLE
 // <deg>`, `MATE LOCK`, `MATE CONCENTRIC`, `MATE TANGENT`, `MATE SYMMETRIC`).
 // The host owns the authoritative refusal — selection arity, geometry
-// compatibility, face/edge lock, cylindrical-or-conical-face concentric,
-// cylinder/plane-only tangent, face/plane-only symmetric — so
-// this module only names the real commands and never grows a row for a kind
-// the backend cannot execute.
+// compatibility, face/edge lock, concentric on axes/axis-sphere-centre/
+// sphere-centre-sphere-centre, tangent on planes, cylinders, cones and
+// spheres (see the host validator for the exact supported pairs), and
+// face/plane-only symmetric — so this module only names the real commands and
+// never grows a row for a kind the backend cannot execute.
 import type { MateKindToken } from './mate-kind.ts';
 
 /** One implemented mate kind as the panel renders it. */

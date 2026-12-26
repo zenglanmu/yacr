@@ -55,8 +55,6 @@ function pending(
 
 /** The shared "no assembly model" sentence. */
 const NO_ASSEMBLY = 'mechanical.pending.assembly';
-/** The shared "no drawing/sheet model" sentence. */
-const NO_DRAWING = 'mechanical.pending.drawing';
 
 /** The seven standard views, shared with the drafting band (same typed IPC). */
 function standardViewItems(): readonly RibbonItem[] {

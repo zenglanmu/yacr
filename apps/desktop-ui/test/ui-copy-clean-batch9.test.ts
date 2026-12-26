@@ -91,7 +91,6 @@ const KEYS = [
   'measure.kind.area_object.hint',
   'measure.kind.measuregeom.hint',
   'measure.kind.measuregeom_volume.hint',
-  'mechanical.pending.drawing',
   'mechanical.pending.kernel',
   'mobile.refusal.unsupported',
   'open.notice.reverse.body',
@@ -134,7 +133,7 @@ const DEV_COPY =
 test('the batch-9 keys exist in both catalogs and never expose development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(KEYS.length, 116);
+  assert.equal(KEYS.length, 115);
   for (const key of KEYS) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key} must exist`);
     assert.equal(typeof en[key], 'string', `en ${key} must exist`);
@@ -244,12 +243,6 @@ test('measurement and mechanical-pending copy keeps their real capability limits
   assert.match(zh['mechanical.pending.kernel'], /不会创建任何对象/);
   assert.match(en['mechanical.pending.kernel'], /3D feature/i);
   assert.match(en['mechanical.pending.kernel'], /nothing is created/i);
-  assert.match(zh['mechanical.pending.drawing'], /活动图纸/);
-  assert.match(zh['mechanical.pending.drawing'], /MAKEDRAWING/);
-  assert.doesNotMatch(zh['mechanical.pending.drawing'], /没有工程图|不会创建视图或图纸/);
-  assert.match(en['mechanical.pending.drawing'], /active sheet/i);
-  assert.match(en['mechanical.pending.drawing'], /MAKEDRAWING/);
-  assert.doesNotMatch(en['mechanical.pending.drawing'], /no drawing\/sheet model|no view or sheet is created/i);
   assert.match(zh['assembly.mates.pending'], /相切配合支持/);
   assert.match(zh['assembly.mates.pending'], /平面与圆柱面、圆锥面或球面/);
   assert.match(zh['assembly.mates.pending'], /同轴心配合支持/);

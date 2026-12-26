@@ -5701,7 +5701,6 @@
   "mechanical.item.appearance": "外观",
   "mechanical.pending.kernel": "该工具需要当前版本不支持的三维特征操作；不会创建任何对象。",
   "mechanical.pending.assembly": "装配支持添加零部件与配合（重合/平行/垂直/距离/角度/锁定），并可替换组件；当前不能创建独立零件文档，组件以块引用呈现。",
-  "mechanical.pending.drawing": "工程图操作需要一张活动图纸：先用 MAKEDRAWING 创建图纸。",
   "mechanical.pending.material": "机械域没有独立的机械外观或材质库；文档材质与内置调色板见 MATERIALS 报告和材质浏览器。",
   "mechanical.tree.empty": "打开文档后可查看其特征树。",
   "mechanical.status.suppressed": "已抑制",

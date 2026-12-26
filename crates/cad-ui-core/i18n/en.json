@@ -5701,7 +5701,6 @@
   "mechanical.item.appearance": "Appearance",
   "mechanical.pending.kernel": "This tool needs a 3D feature operation that this version does not support; nothing is created.",
   "mechanical.pending.assembly": "Assemblies support adding components and mates (coincident, parallel, perpendicular, distance, angle and lock) and replacing components; a standalone part document cannot be created yet, and components are shown as block references.",
-  "mechanical.pending.drawing": "Drawing commands need an active sheet: create one with MAKEDRAWING first.",
   "mechanical.pending.material": "The mechanical domain has no separate mechanical appearance or material library; see the MATERIALS report and the Materials Browser for document materials and the built-in palette.",
   "mechanical.tree.empty": "Open a document to see its feature tree.",
   "mechanical.status.suppressed": "Suppressed",
