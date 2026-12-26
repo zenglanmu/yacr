@@ -54,6 +54,7 @@ A new command counts only when all of these are true:
 | 18 (2026-12-26) | `extrudeSymmetric` tool parameter (mid-plane EXTRUDE/EXTRUDECUT; `.ymodel` minor 85), adaptive revision column widths + CIRCLE `DRAWSMARTDIM`, WELDCUTLISTEXPORT entry in the Weldment panel, SWEEP construction-line precedence with an explicit open chain | 0 | 5 | `crates/cad-app/src/tests/drawing/extrude_profile/midplane.rs`, `crates/cad-store-zip/tests/extrude_symmetric_minor.rs`, `crates/cad-app/tests/drawing_revisions.rs`, `crates/cad-app/src/tests/drawing/smart_dim.rs`, `crates/cad-app/src/tests/construction.rs`, `mechanical-weldment-panel.test.ts`, `tool-parameters.test.ts`, `docs/validation-mechanical-ui-r107-extrudemidplane.md` |
 | 19 (2026-12-26) | `MIRRORCOMPONENT <X|Y|Z> [<offset>]` mirrored components + tray panel (new ID), `DRAWSMARTDIM` ARC radius callout, Customize drag-reorder of added commands, two-step weldment profile row delete | 1 | 4 | `crates/cad-app/src/tests/assembly_mirror.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/assembly_arguments.rs`, `crates/cad-app/src/tests/drawing/smart_dim.rs`, `mechanical-mirror-component.test.ts`, `added-command-drag.test.ts`, `custom-tabs.test.ts`, `builtin-tab-additions.test.ts`, `mechanical-weldment-panel.test.ts`, `docs/validation-mechanical-ui-r108-mirrorcomponent.md` |
 | 20 (2026-12-26) | Sheet formats `MAKEDRAWING [A4|A3|A2|A1|A0]`/`NEWSHEET [...]` (`.ymodel` unchanged; title anchors from frame), `-PARAMETERS CONFIGSET/CONFIGUNSET` config overrides, `DRAWSMARTDIM` two-line angle dimension, sheet-format selector in the Sheet List | 0 | 4 | `crates/cad-app/src/tests/drawing/drawing_sheet.rs`, `crates/cad-app/src/tests/drawing/multisheet.rs`, `crates/cad-app/src/tests/drawing/param/param_config_set.rs`, `crates/cad-app/src/tests/drawing/smart_dim_angle.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/sheet_format_arguments.rs`, `crates/cad-ui-core/src/session/tests/tests_param/circle.rs`, `drawing-sheet-format.test.ts`, `sheet-actions.test.ts`, `parameters.test.ts`, `docs/validation-mechanical-ui-r109-sheetformat.md` |
+| 21 (2026-12-26) | `GEOMCONSTRAINT TANGENT` line–circle/arc solver (`.ymodel` minor 86), sheet-format view region for drawing views, `cad_param_list` per-configuration effective cells, Design Table matrix + override form in ConfigurationManager | 0 | 4 | `crates/cad-constraint/src/tests.rs`, `crates/cad-app/tests/constraint_roundtrip/constraint_roundtrip_tangent.rs`, `crates/cad-store-zip/tests/tangent_constraint_minor.rs`, `crates/cad-app/src/tests/drawing/sheet_view_region.rs`, `crates/cad-host/src/tests/param_list.rs`, `design-table.test.ts`, `constraint-argument.test.ts`, `docs/validation-mechanical-ui-r110-tangentconstraint.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -118,7 +119,11 @@ row delete; capability count 67 → 71 / 100); no `.ymodel` minor change (stays
 stays 30 / 100) and four capabilities (sheet formats, configuration-specific
 parameter overrides, two-line angle smart dimension, sheet-format selector;
 capability count 71 → 75 / 100); no `.ymodel` minor change (stays 85).
-Round 98 also
+Tranche 21 (2026-12-26, round 110) adds no new command ID (new-ID count
+stays 30 / 100) and four capabilities (line–circle/arc tangency constraint,
+sheet-format view region, per-configuration parameter cells, Design Table UI;
+capability count 75 → 79 / 100); `.ymodel` minor **86** (tangent constraint
+tier). Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
