@@ -650,7 +650,12 @@ fn a_centre_distance_survives_reopen_and_is_a_no_op() {
         .expect("mates table");
     assert_eq!(rows[0]["kind"], "distance");
     assert_eq!(rows[0]["value"], serde_json::json!(5.0));
-    assert_eq!(rows[0]["flipped"], serde_json::json!(false));
+    // An unflipped row omits `flipped` (the table writes it only when true).
+    let saved_flipped = rows[0]
+        .get("flipped")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    assert!(!saved_flipped);
     assert_eq!(
         rows[0]["sub_elements"],
         serde_json::json!(["brep:face:0/0", "brep:face:0/0"])
@@ -706,6 +711,7 @@ fn distance_refuses_axis_center_edge_center_and_bad_values_without_writing() {
     };
     let before = placements(&controller);
     let depth_before = undo_depth(&controller);
+    #[allow(clippy::type_complexity)]
     let cases: [(&[(u128, Option<&str>)], &str); 4] = [
         (&[(100, Some(FACE)), (102, Some(FACE))], "sphere then axis"),
         (&[(102, Some(FACE)), (100, Some(FACE))], "axis then sphere"),
