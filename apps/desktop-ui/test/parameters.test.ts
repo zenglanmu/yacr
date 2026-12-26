@@ -255,6 +255,10 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('configset "Wide wall" r q * 2 + 1'), true);
   assert.equal(isDashParametersArgument('CONFIGUNSET Base radius'), true);
   assert.equal(isDashParametersArgument('configunset "Wide wall" 2'), true);
+  assert.equal(isDashParametersArgument('CONFIGSUPPRESS Base radius'), true);
+  assert.equal(isDashParametersArgument('configsuppress "Wide wall" 2'), true);
+  assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS Base radius'), true);
+  assert.equal(isDashParametersArgument('configunsuppress "Wide wall" 2'), true);
   // Malformed shapes are refused before IPC.
   assert.equal(isDashParametersArgument('CONFIGNEW'), false);
   assert.equal(isDashParametersArgument('CONFIGNEW Thin Base'), false);
@@ -273,6 +277,12 @@ test('the typed -PARAMETERS shape admits the configuration forms', () => {
   assert.equal(isDashParametersArgument('CONFIGUNSET'), false);
   assert.equal(isDashParametersArgument('CONFIGUNSET Base'), false);
   assert.equal(isDashParametersArgument('CONFIGUNSET Base radius extra'), false);
+  assert.equal(isDashParametersArgument('CONFIGSUPPRESS'), false);
+  assert.equal(isDashParametersArgument('CONFIGSUPPRESS Base'), false);
+  assert.equal(isDashParametersArgument('CONFIGSUPPRESS Base radius extra'), false);
+  assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS'), false);
+  assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS Base'), false);
+  assert.equal(isDashParametersArgument('CONFIGUNSUPPRESS Base radius extra'), false);
   assert.equal(isDashParametersArgument('CONFIGSET Base radius 10\n20'), false);
 });
 

@@ -116,6 +116,20 @@ impl CadSession {
                     seq: self.param_target_seq(target)?,
                 }),
             ),
+            DashParametersOps::ConfigSuppress { name, target } => (
+                cad_app::CommandId::Param,
+                cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigSuppress {
+                    name,
+                    seq: self.param_target_seq(target)?,
+                }),
+            ),
+            DashParametersOps::ConfigUnsuppress { name, target } => (
+                cad_app::CommandId::Param,
+                cad_app::CommandPayload::Param(cad_app::ParamOp::ConfigUnsuppress {
+                    name,
+                    seq: self.param_target_seq(target)?,
+                }),
+            ),
         };
         self.dispatch_typed_argument(DASH_PARAMETERS_SELECTOR, id, payload)
     }

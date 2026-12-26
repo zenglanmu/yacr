@@ -124,8 +124,29 @@ impl ParamConfig {
         self.overrides.remove(&seq).is_some()
     }
 
+    /// Mark `seq` as suppressed in this configuration.
+    ///
+    /// Suppressing an already suppressed sequence is a no-op. An override
+    /// stored for the same sequence is **kept**: the two entries coexist and
+    /// [`resolve_active`] lets suppression win within one configuration (the
+    /// sequence leaves the effective table). Calling [`ParamConfig::unsuppress`]
+    /// later makes that stored override effective again; clearing the override
+    /// while the suppression remains leaves the sequence suppressed.
     pub fn suppress(&mut self, seq: ParamSeq) {
         self.suppressed.insert(seq);
+    }
+
+    /// Remove the stored suppression for `seq`.
+    ///
+    /// Returns `true` when a suppression was removed and `false` when the
+    /// configuration did not suppress that sequence (a no-op, never an error).
+    /// Overrides are untouched: a configuration that both overrides and
+    /// suppresses `seq` keeps its override stored, and after this call the
+    /// override becomes effective again. Whether `seq` names a base row is a
+    /// table-level check ([`ParamConfig::validate`]), not a property of this
+    /// setter.
+    pub fn unsuppress(&mut self, seq: ParamSeq) -> bool {
+        self.suppressed.remove(&seq)
     }
 
     /// Structural validation against the base table (parent existence is a

@@ -63,6 +63,12 @@ pub enum DashParametersOps {
     /// `CONFIGUNSET <config> <target>`: remove one stored configuration's
     /// override for a base parameter.
     ConfigUnset { name: String, target: ParamTarget },
+    /// `CONFIGSUPPRESS <config> <target>`: suppress one base parameter in a
+    /// stored configuration. Stored table data, not a runtime mode.
+    ConfigSuppress { name: String, target: ParamTarget },
+    /// `CONFIGUNSUPPRESS <config> <target>`: remove one stored configuration's
+    /// suppression of a base parameter.
+    ConfigUnsuppress { name: String, target: ParamTarget },
 }
 /// A refusal carrying one stable `param.*` marker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,7 +114,8 @@ pub fn parse_dash_parameters_argument(
     if text.is_empty() {
         return Err(ParamArgumentError::invalid(
             "-PARAMETERS needs ?/LIST or one option: NEW, SET, RENAME, DELETE, CONFIG, \
-             CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET or CONFIGUNSET",
+             CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET, CONFIGUNSET, \
+             CONFIGSUPPRESS or CONFIGUNSUPPRESS",
         ));
     }
     let (keyword, rest) = take_token(text)
@@ -175,6 +182,8 @@ pub fn parse_dash_parameters_argument(
         "CONFIGDESC" => parse_config_description(rest),
         "CONFIGSET" => parse_config_set(rest, &resolve),
         "CONFIGUNSET" => parse_config_unset(rest, &resolve),
+        "CONFIGSUPPRESS" => parse_config_suppress(rest, &resolve),
+        "CONFIGUNSUPPRESS" => parse_config_unsuppress(rest, &resolve),
         "CONFIGRENAME" => {
             let (name, rest) = take_token(rest).ok_or_else(|| {
                 ParamArgumentError::invalid("CONFIGRENAME needs a name and a new name")
@@ -213,7 +222,8 @@ pub fn parse_dash_parameters_argument(
         }
         other => Err(ParamArgumentError::invalid(format!(
             "unknown -PARAMETERS option {other:?} (expected NEW, SET, RENAME, DELETE, CONFIG, \
-             CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET or CONFIGUNSET)"
+             CONFIGNEW, CONFIGRENAME, CONFIGDELETE, CONFIGDESC, CONFIGSET, CONFIGUNSET, \
+             CONFIGSUPPRESS or CONFIGUNSUPPRESS)"
         ))),
     }
 }
@@ -315,33 +325,70 @@ fn parse_config_unset(
     rest: &str,
     resolve: &impl Fn(&str) -> Option<u64>,
 ) -> Result<DashParametersOps, ParamArgumentError> {
-    let (name, rest) = take_token(rest).ok_or_else(|| {
-        ParamArgumentError::invalid("CONFIGUNSET needs a configuration name and a parameter target")
-    })?;
-    if name.is_empty() {
-        return Err(ParamArgumentError::invalid(
-            "CONFIGUNSET needs a non-empty configuration name",
-        ));
-    }
-    if name.chars().any(char::is_control) {
-        return Err(ParamArgumentError::invalid(
-            "CONFIGUNSET configuration name must not contain control characters",
-        ));
-    }
-    let (target, rest) = take_token(rest).ok_or_else(|| {
-        ParamArgumentError::invalid(
-            "CONFIGUNSET needs a parameter target after the configuration name",
-        )
-    })?;
-    if !rest.trim().is_empty() {
-        return Err(ParamArgumentError::invalid(
-            "CONFIGUNSET takes exactly a configuration name and a parameter target",
-        ));
-    }
+    let (name, target) = take_config_and_target(rest, "CONFIGUNSET")?;
     Ok(DashParametersOps::ConfigUnset {
         name,
         target: parse_target(&target, resolve),
     })
+}
+/// `CONFIGSUPPRESS <config> <target>`.
+fn parse_config_suppress(
+    rest: &str,
+    resolve: &impl Fn(&str) -> Option<u64>,
+) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, target) = take_config_and_target(rest, "CONFIGSUPPRESS")?;
+    Ok(DashParametersOps::ConfigSuppress {
+        name,
+        target: parse_target(&target, resolve),
+    })
+}
+/// `CONFIGUNSUPPRESS <config> <target>`.
+fn parse_config_unsuppress(
+    rest: &str,
+    resolve: &impl Fn(&str) -> Option<u64>,
+) -> Result<DashParametersOps, ParamArgumentError> {
+    let (name, target) = take_config_and_target(rest, "CONFIGUNSUPPRESS")?;
+    Ok(DashParametersOps::ConfigUnsuppress {
+        name,
+        target: parse_target(&target, resolve),
+    })
+}
+/// Exactly `<config> <target>` for the two-operand configuration forms.
+///
+/// The configuration name is one token (quote a name with spaces); the target
+/// is parsed by the caller (`parse_target`, the same exact-name/sequence rule
+/// as `SET`). An empty or control-character configuration name and a missing or
+/// extra operand are grammar refusals.
+fn take_config_and_target(
+    rest: &str,
+    option: &str,
+) -> Result<(String, String), ParamArgumentError> {
+    let (name, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(format!(
+            "{option} needs a configuration name and a parameter target"
+        ))
+    })?;
+    if name.is_empty() {
+        return Err(ParamArgumentError::invalid(format!(
+            "{option} needs a non-empty configuration name"
+        )));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(ParamArgumentError::invalid(format!(
+            "{option} configuration name must not contain control characters"
+        )));
+    }
+    let (target, rest) = take_token(rest).ok_or_else(|| {
+        ParamArgumentError::invalid(format!(
+            "{option} needs a parameter target after the configuration name"
+        ))
+    })?;
+    if !rest.trim().is_empty() {
+        return Err(ParamArgumentError::invalid(format!(
+            "{option} takes exactly a configuration name and a parameter target"
+        )));
+    }
+    Ok((name, target))
 }
 /// One `CONFIGDESC` name: a bare token or a double-quoted token, plus the
 /// remainder (the description tail).
@@ -375,9 +422,10 @@ pub fn invalid_dash_parameters_argument_reason(text: &str) -> String {
          NEW <name> <length|number|angle> <expr>, SET <target> <expr>, RENAME <target> <name>, \
          DELETE <target>, CONFIG [<name>], CONFIGNEW <name> [PARENT <parent>], \
          CONFIGRENAME <name> <new-name>, CONFIGDELETE <name>, CONFIGDESC <name> \
-         [<description...>], CONFIGSET <config> <target> <expr> or CONFIGUNSET <config> \
-         <target>; <target> is an exact name or a sequence and <expr> is a number or an \
-         arithmetic expression over parameter names)",
+         [<description...>], CONFIGSET <config> <target> <expr>, CONFIGUNSET <config> \
+         <target>, CONFIGSUPPRESS <config> <target> or CONFIGUNSUPPRESS <config> <target>; \
+         <target> is an exact name or a sequence and <expr> is a number or an arithmetic \
+         expression over parameter names)",
         text.trim()
     )
 }

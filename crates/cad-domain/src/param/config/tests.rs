@@ -248,6 +248,83 @@ fn a_child_override_re_enables_a_parent_suppression() {
 }
 
 #[test]
+fn unsuppressing_removes_the_row_mask_and_keeps_a_coexisting_override() {
+    let base = base();
+    let mut thin = config("thin");
+    thin.set_override(seq(1), Expr::num(4.0)).unwrap();
+    assert!(!thin.unsuppress(seq(1)), "no suppression yet: no-op");
+    thin.suppress(seq(1));
+    thin.suppress(seq(1));
+    assert_eq!(thin.suppressed, BTreeSet::from([seq(1)]));
+    assert_eq!(
+        thin.overrides.get(&seq(1)),
+        Some(&Expr::num(4.0)),
+        "suppression does not clear the stored override"
+    );
+
+    let mut configs = ParamConfigTable::new();
+    configs.insert(thin.clone()).unwrap();
+    let (effective, status) = resolve_active(&base, &configs, Some("thin")).unwrap();
+    assert!(
+        effective.get(seq(1)).is_none(),
+        "suppression wins over the override in the same configuration"
+    );
+    assert_eq!(status.suppressed, BTreeSet::from([seq(1)]));
+    assert!(status.overridden.is_empty());
+
+    assert!(
+        thin.unsuppress(seq(1)),
+        "the stored suppression is removed"
+    );
+    assert!(!thin.unsuppress(seq(1)), "a second unsuppress is a no-op");
+    assert_eq!(
+        thin.overrides.get(&seq(1)),
+        Some(&Expr::num(4.0)),
+        "unsuppression leaves the override in place"
+    );
+
+    let mut configs = ParamConfigTable::new();
+    configs.insert(thin).unwrap();
+    let (effective, status) = resolve_active(&base, &configs, Some("thin")).unwrap();
+    assert_eq!(effective.get(seq(1)).unwrap().expr, Expr::num(4.0));
+    assert_eq!(status.overridden, BTreeSet::from([seq(1)]));
+    assert!(status.suppressed.is_empty());
+}
+
+#[test]
+fn a_child_suppression_toggle_returns_to_the_parent_suppression() {
+    let base = base();
+    let mut parent = config("parent");
+    parent.suppress(seq(1));
+    let mut child = config("child");
+    child.parent = Some("parent".to_string());
+    let mut configs = ParamConfigTable::new();
+    configs.insert(parent).unwrap();
+    configs.insert(child).unwrap();
+
+    let (effective, status) = resolve_active(&base, &configs, Some("child")).unwrap();
+    assert!(effective.get(seq(1)).is_none());
+    assert_eq!(
+        status.suppressed,
+        BTreeSet::from([seq(1)]),
+        "the child inherits its parent's suppression"
+    );
+
+    assert!(
+        !configs.get_mut("child").unwrap().unsuppress(seq(1)),
+        "the child has no suppression of its own"
+    );
+    configs.get_mut("child").unwrap().suppress(seq(1));
+    assert!(configs.get_mut("child").unwrap().unsuppress(seq(1)));
+    let (effective, status) = resolve_active(&base, &configs, Some("child")).unwrap();
+    assert!(
+        effective.get(seq(1)).is_none(),
+        "clearing the child's own entry leaves the parent's suppression in force"
+    );
+    assert_eq!(status.suppressed, BTreeSet::from([seq(1)]));
+}
+
+#[test]
 fn a_child_suppression_wins_over_a_parent_override() {
     let base = base();
     let mut parent = config("parent");

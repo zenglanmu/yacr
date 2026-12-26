@@ -11,10 +11,11 @@
 /// One command performs exactly one op. [`ParamOp::Config`] is a runtime
 /// evaluation mode with no configuration-selection patch type, and
 /// [`ParamOp::ConfigCreate`], [`ParamOp::ConfigRename`], [`ParamOp::ConfigDelete`],
-/// [`ParamOp::ConfigDesc`], [`ParamOp::ConfigSet`] and [`ParamOp::ConfigUnset`]
-/// are stored table edits with no configuration-table history patch type yet, so
-/// those seven record no undo step. Every other op is one transaction and one
-/// undo step.
+/// [`ParamOp::ConfigDesc`], [`ParamOp::ConfigSet`], [`ParamOp::ConfigUnset`],
+/// [`ParamOp::ConfigSuppress`] and [`ParamOp::ConfigUnsuppress`] are stored
+/// table edits with no configuration-table history patch type yet, so those
+/// nine record no undo step. Every other op is one transaction and one undo
+/// step.
 ///
 /// [`ParamOp::SetValue`] is the table-level value/expression write: it replaces
 /// one row's expression and lets the merged write path re-derive every bound
@@ -100,6 +101,31 @@ pub enum ParamOp {
     /// the configuration does not carry is a no-op. A stored table edit with no
     /// undo step, like [`ParamOp::ConfigCreate`].
     ConfigUnset {
+        name: String,
+        seq: cad_domain::param::ParamSeq,
+    },
+    /// Suppress one base parameter in a stored configuration
+    /// (`tables/configurations.json`).
+    ///
+    /// The configuration must exist (`param.unknown_config`) and the sequence
+    /// must name a base row (`param.unknown_reference`). An override stored for
+    /// the same sequence is kept, never cleared: suppression wins over it
+    /// within one configuration, and unsuppressing makes that override
+    /// effective again. Suppressing an already suppressed row is a no-op. A
+    /// stored table edit with no undo step, like [`ParamOp::ConfigCreate`].
+    ConfigSuppress {
+        name: String,
+        seq: cad_domain::param::ParamSeq,
+    },
+    /// Remove one stored configuration's suppression of a base parameter.
+    ///
+    /// The configuration must exist (`param.unknown_config`) and the sequence
+    /// must name a base row (`param.unknown_reference`). An override stored for
+    /// the same sequence is kept and becomes effective again; a parent's
+    /// suppression is not affected. Removing a suppression the configuration
+    /// does not carry is a no-op. A stored table edit with no undo step, like
+    /// [`ParamOp::ConfigCreate`].
+    ConfigUnsuppress {
         name: String,
         seq: cad_domain::param::ParamSeq,
     },

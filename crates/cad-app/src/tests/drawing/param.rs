@@ -16,6 +16,7 @@ use cad_domain::param::{
 
 mod circle;
 mod param_config_set;
+mod param_config_suppress;
 mod param_config_switches_the_overlay_without_an_und;
 mod param_configuration_table_edits_round_trip;
 mod undo_and_redo_swap_the_parameter_row_and_rederiv;
@@ -30,6 +31,12 @@ pub(crate) use param_config_set::{
     configuration_set_refuses_unknown_names_and_invalid_expressions_without_writes,
     configuration_set_writes_an_override_without_an_undo_step,
     configuration_unset_removes_the_override_and_is_a_no_op_when_absent,
+};
+pub(crate) use param_config_suppress::{
+    a_child_override_re_enables_a_parent_suppression_and_unset_returns_to_it,
+    configuration_suppress_writes_a_suppression_without_an_undo_step,
+    configuration_suppression_wins_over_an_override_and_unsuppress_restores_it,
+    configuration_unsuppress_removes_the_suppression_and_is_a_no_op_when_absent,
 };
 pub(crate) use param_config_switches_the_overlay_without_an_und::{
     a_value_edit_refuses_a_parameter_the_active_config_overrides_or_suppresses,

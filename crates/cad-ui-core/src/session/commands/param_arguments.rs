@@ -20,6 +20,8 @@
 //! -PARAMETERS CONFIGDESC <name> [<description...>] set/clear a configuration's description
 //! -PARAMETERS CONFIGSET <config> <target> <expr>  set one configuration's override
 //! -PARAMETERS CONFIGUNSET <config> <target>       remove one configuration's override
+//! -PARAMETERS CONFIGSUPPRESS <config> <target>    suppress one parameter in a configuration
+//! -PARAMETERS CONFIGUNSUPPRESS <config> <target>  remove a configuration's suppression
 //! ```
 //!
 //! * `<name>` is one token; a name with spaces is quoted (`"My width"`). Names
@@ -39,9 +41,9 @@
 //!
 //! Every form performs exactly one `PARAM` op. Parameter-table edits are one
 //! transaction/revision/undo step; configuration-table edits (`CONFIGNEW`,
-//! `CONFIGRENAME`, `CONFIGDELETE`, `CONFIGDESC`, `CONFIGSET`, `CONFIGUNSET`) are
-//! stored table edits with one revision and no undo step (no configuration-table
-//! history patch type exists).
+//! `CONFIGRENAME`, `CONFIGDELETE`, `CONFIGDESC`, `CONFIGSET`, `CONFIGUNSET`,
+//! `CONFIGSUPPRESS`, `CONFIGUNSUPPRESS`) are stored table edits with one revision
+//! and no undo step (no configuration-table history patch type exists).
 //! Nothing is defaulted: a missing operand, an unknown keyword, an empty target
 //! or an unparsable expression is a stable refusal and writes nothing.
 //!

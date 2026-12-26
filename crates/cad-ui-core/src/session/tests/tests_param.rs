@@ -28,6 +28,7 @@ use super::super::commands::{
 };
 
 mod circle;
+mod param_config_suppress;
 mod typed_parameter_writes_round_trip_through_the_se;
 pub(crate) use circle::{
     a_session_with_no_document_answers_an_empty_list, circle, empty_session, names, param_database,
@@ -41,6 +42,14 @@ pub(crate) use circle::{
     the_session_lists_the_active_configuration_statuses,
     the_typed_config_line_switches_the_active_configuration_and_the_base_table,
     the_unknown_option_reason_lists_the_configuration_forms,
+};
+pub(crate) use param_config_suppress::{
+    configuration_suppression_wins_over_an_override_and_child_override_re_enables_it,
+    the_configuration_suppression_grammar_parses_config_names_and_targets,
+    the_configuration_suppression_grammar_refuses_missing_and_extra_operands,
+    the_typed_configsuppress_and_configunsuppress_round_trip_and_project_suppression,
+    the_typed_configsuppress_refuses_unknown_configurations_and_parameters,
+    the_unknown_option_reason_lists_the_suppression_forms,
 };
 pub(crate) use typed_parameter_writes_round_trip_through_the_se::{
     the_bare_dash_parameters_report_is_admitted_and_read_only,

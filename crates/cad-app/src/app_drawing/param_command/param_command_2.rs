@@ -36,7 +36,9 @@ impl Application {
             | crate::command_payload::ParamOp::ConfigDelete { .. }
             | crate::command_payload::ParamOp::ConfigDesc { .. }
             | crate::command_payload::ParamOp::ConfigSet { .. }
-            | crate::command_payload::ParamOp::ConfigUnset { .. } => {
+            | crate::command_payload::ParamOp::ConfigUnset { .. }
+            | crate::command_payload::ParamOp::ConfigSuppress { .. }
+            | crate::command_payload::ParamOp::ConfigUnsuppress { .. } => {
                 return self.param_config_edit(document_id, drawing, op);
             }
             _ => {}
@@ -183,18 +185,22 @@ impl Application {
             point_report: None,
         })
     }
-    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE|CONFIGDESC|CONFIGSET|CONFIGUNSET`:
-    /// stored configuration-table edits.
+    /// `PARAM CONFIGNEW|CONFIGRENAME|CONFIGDELETE|CONFIGDESC|CONFIGSET|CONFIGUNSET|
+    /// CONFIGSUPPRESS|CONFIGUNSUPPRESS`: stored configuration-table edits.
     ///
     /// The caller builds the next table from the current one; the database's
     /// [`DrawingDatabase::apply_param_config_table`] validates the whole table
     /// and the selection before anything mutates. Create/rename/non-active
     /// delete/description edits never change the effective table. Override edits
-    /// (`CONFIGSET`/`CONFIGUNSET`) change the stored overlay; the derived
-    /// geometry is re-derived by the next `PARAM CONFIG` selection (this call
-    /// marks only `TableKind::Configurations`). `CONFIGSET` validates the
+    /// (`CONFIGSET`/`CONFIGUNSET`) and suppression edits
+    /// (`CONFIGSUPPRESS`/`CONFIGUNSUPPRESS`) change the stored overlay; the
+    /// derived geometry is re-derived by the next `PARAM CONFIG` selection (this
+    /// call marks only `TableKind::Configurations`). `CONFIGSET` validates the
     /// override against the base row's kind and the base table's references and
-    /// cycles before the next table is committed.
+    /// cycles before the next table is committed. Suppression and unsuppression
+    /// keep any override stored for the same sequence; suppression wins over a
+    /// coexisting override inside one configuration, and unsuppressing returns
+    /// to that override (or to the parent chain's value).
     ///
     /// **Not undoable.** There is no configuration-table history patch type yet,
     /// so the candidate is published directly and no history step is pushed, the
@@ -301,6 +307,40 @@ impl Application {
                     ))
                 })?;
                 config.clear_override(*seq);
+            }
+            crate::command_payload::ParamOp::ConfigSuppress { name, seq } => {
+                if drawing.parameters().get(*seq).is_none() {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: this document has no parameter {}",
+                        param::PARAM_UNKNOWN_REFERENCE,
+                        seq.0
+                    )));
+                }
+                let config = next.get_mut(name).ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    ))
+                })?;
+                // An existing override is deliberately kept: the two entries
+                // coexist and `resolve_active` lets suppression win.
+                config.suppress(*seq);
+            }
+            crate::command_payload::ParamOp::ConfigUnsuppress { name, seq } => {
+                if drawing.parameters().get(*seq).is_none() {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: this document has no parameter {}",
+                        param::PARAM_UNKNOWN_REFERENCE,
+                        seq.0
+                    )));
+                }
+                let config = next.get_mut(name).ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "{}: configuration {name:?} does not exist",
+                        param::PARAM_UNKNOWN_CONFIG
+                    ))
+                })?;
+                config.unsuppress(*seq);
             }
             _ => {
                 return Err(CadError::Invariant(
@@ -431,6 +471,8 @@ impl crate::command_payload::ParamOp {
             Self::ConfigDesc { .. } => "configdesc",
             Self::ConfigSet { .. } => "configset",
             Self::ConfigUnset { .. } => "configunset",
+            Self::ConfigSuppress { .. } => "configsuppress",
+            Self::ConfigUnsuppress { .. } => "configunsuppress",
             Self::Delete { .. } => "delete",
             Self::Rename { .. } => "rename",
             Self::Bind { .. } => "bind",
@@ -511,7 +553,9 @@ impl crate::command_payload::ParamOp {
             | Self::ConfigDelete { .. }
             | Self::ConfigDesc { .. }
             | Self::ConfigSet { .. }
-            | Self::ConfigUnset { .. } => {
+            | Self::ConfigUnset { .. }
+            | Self::ConfigSuppress { .. }
+            | Self::ConfigUnsuppress { .. } => {
                 return Err(CadError::Invariant(
                     "a configuration-table op is handled before the patch planner".into(),
                 ));
