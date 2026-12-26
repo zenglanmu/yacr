@@ -129,8 +129,12 @@ fn big_top_face() -> DbEntity {
 fn hole_standard_thread_cuts_like_numeric_thread_and_adds_the_nominal_circle() {
     let (mut app_numeric, mut session_numeric, numeric_calls) = hole_fixture();
     select(&mut session_numeric, vec![ref_of(BODY)]);
-    run_hole(&mut app_numeric, &mut session_numeric, numeric_hole(5.0, 6.0))
-        .expect("numeric THREAD 6");
+    run_hole(
+        &mut app_numeric,
+        &mut session_numeric,
+        numeric_hole(5.0, 6.0),
+    )
+    .expect("numeric THREAD 6");
     let numeric_calls = numeric_calls.lock().unwrap().clone();
 
     let (mut app, mut session, calls) = hole_fixture();
@@ -301,10 +305,7 @@ fn hole_standard_thread_refuses_the_wrong_tap_drill_with_zero_writes() {
             "{name}: no entity written"
         );
         assert!(!app.can_undo(&DocumentId(1)), "{name}: no undo");
-        assert!(
-            calls.lock().unwrap().is_empty(),
-            "{name}: no kernel call"
-        );
+        assert!(calls.lock().unwrap().is_empty(), "{name}: no kernel call");
         assert!(thread_circles(&app).is_empty(), "{name}: no circle");
     }
 
@@ -389,11 +390,8 @@ fn hole_standard_thread_tolerance_unknown_names_and_numeric_threads() {
         } else {
             "hole.thread"
         };
-        assert!(
-            refusal_text(error).starts_with(expected),
-            "{name} d={diameter}: {}",
-            refusal_text(error)
-        );
+        let text = refusal_text(error);
+        assert!(text.starts_with(expected), "{name} d={diameter}: {text}");
         assert_eq!(revision(&app), before);
         assert!(!app.can_undo(&DocumentId(1)));
         assert!(calls.lock().unwrap().is_empty());

@@ -166,12 +166,7 @@ fn expect_face_bounds_code(label: &str, entity: DbEntity, detail: &str) {
     assert!(calls.lock().unwrap().is_empty(), "{label}: no kernel call");
 }
 
-fn expect_face_bounds_radius(
-    label: &str,
-    entity: DbEntity,
-    input: HoleInput,
-    radius_text: &str,
-) {
+fn expect_face_bounds_radius(label: &str, entity: DbEntity, input: HoleInput, radius_text: &str) {
     let (mut app, mut session, calls) = face_fixture(vec![entity]);
     select(&mut session, vec![face_of(BODY, 0, 1)]);
     let before = revision(&app);
@@ -257,12 +252,14 @@ fn hole_face_refuses_a_fold_back_outer_loop() {
     // (0,0)-(10,0) and (10,0)-(4,0) share (10,0) and overlap from (4,0) to
     // (10,0). The shoelace area is 28, so only the adjacent-edge overlap
     // (fold-back) test can refuse it.
+    // Start the cycle at a corner where the first three vertices are not
+    // collinear: the fixture's plane normal comes from the first three points.
     let fold_back = vec![
+        p(10.0, 4.0, 1.0),
+        p(0.0, 4.0, 1.0),
         p(0.0, 0.0, 1.0),
         p(10.0, 0.0, 1.0),
         p(4.0, 0.0, 1.0),
-        p(10.0, 4.0, 1.0),
-        p(0.0, 4.0, 1.0),
     ];
     let entity = face_from_cycles(&fold_back, &[]);
     expect_face_loops_refusal(
