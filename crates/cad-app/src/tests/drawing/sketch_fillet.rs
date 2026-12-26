@@ -1,12 +1,12 @@
 //! `SKETCHFILLET <radius>` contract tests: 2D rounding of one corner of two
-//! connected model-space LINEs, its single transaction / undo step and every
-//! named refusal.
+//! model-space LINEs (shared endpoints and general extension corners), its
+//! single transaction / undo step and every named refusal.
 
 use super::draw2_batch::{ent, entity, p3, ref_of, revision, select, undo, undo_depth};
 use super::*;
 use cad_domain::{InstancePath, SubElementId, Transform3};
 
-fn build_with_layers(entities: Vec<DbEntity>) -> (Application, SessionState) {
+pub(super) fn build_with_layers(entities: Vec<DbEntity>) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [(LayerId(0), "0"), (LayerId(1), "1")] {
         builder
@@ -42,7 +42,7 @@ fn build_with_layers(entities: Vec<DbEntity>) -> (Application, SessionState) {
     (app, SessionState::new(DocumentId(1), AppMode::Work))
 }
 
-fn two_line_app(
+pub(super) fn two_line_app(
     first: (Point3, Point3),
     second: (Point3, Point3),
     orders: (i64, i64),
@@ -77,7 +77,7 @@ fn right_angle_app() -> (Application, SessionState) {
     )
 }
 
-fn exec_sketch_fillet(
+pub(super) fn exec_sketch_fillet(
     app: &mut Application,
     session: &mut SessionState,
     radius: f64,
@@ -91,7 +91,7 @@ fn exec_sketch_fillet(
     )
 }
 
-fn assert_point(actual: Point3, expected: Point3) {
+pub(super) fn assert_point(actual: Point3, expected: Point3) {
     assert!(
         (actual.x - expected.x).abs() < 1e-9
             && (actual.y - expected.y).abs() < 1e-9
@@ -100,7 +100,7 @@ fn assert_point(actual: Point3, expected: Point3) {
     );
 }
 
-fn assert_line(app: &Application, id: u128, start: Point3, end: Point3) {
+pub(super) fn assert_line(app: &Application, id: u128, start: Point3, end: Point3) {
     match entity(app, id).geometry {
         SemanticGeometry::Line {
             start: actual_start,
@@ -113,7 +113,7 @@ fn assert_line(app: &Application, id: u128, start: Point3, end: Point3) {
     }
 }
 
-fn arc_of(app: &Application, id: u128) -> (Point3, Point3, f64, f64, f64) {
+pub(super) fn arc_of(app: &Application, id: u128) -> (Point3, Point3, f64, f64, f64) {
     match entity(app, id).geometry {
         SemanticGeometry::Arc {
             center,
@@ -126,7 +126,12 @@ fn arc_of(app: &Application, id: u128) -> (Point3, Point3, f64, f64, f64) {
     }
 }
 
-fn assert_refused(app: &mut Application, session: &mut SessionState, radius: f64, code: &str) {
+pub(super) fn assert_refused(
+    app: &mut Application,
+    session: &mut SessionState,
+    radius: f64,
+    code: &str,
+) {
     let before = revision(app);
     let depth = undo_depth(app);
     let count = app.workspace.documents[&DocumentId(1)]
@@ -346,12 +351,13 @@ fn sketch_fillet_refuses_non_addressable_block_and_sub_element_refs() {
 
 #[test]
 fn sketch_fillet_refuses_geometry_that_has_no_roundable_corner() {
+    // Parallel but distinct supporting lines: the infinite lines never meet.
     let (mut app, mut session) = two_line_app(
         (p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0)),
-        (p3(20.0, 0.0, 0.0), p3(20.0, 10.0, 0.0)),
+        (p3(0.0, 5.0, 0.0), p3(10.0, 5.0, 0.0)),
         (0, 1),
     );
-    assert_refused(&mut app, &mut session, 2.0, "sketchfillet.not_connected");
+    assert_refused(&mut app, &mut session, 2.0, "sketchfillet.parallel");
 
     // Same direction from the shared corner.
     let (mut app, mut session) = two_line_app(

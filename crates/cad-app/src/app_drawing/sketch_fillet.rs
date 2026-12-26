@@ -1,11 +1,15 @@
-//! `SKETCHFILLET <radius>`: round one corner of two connected model-space LINEs.
+//! `SKETCHFILLET <radius>`: round one corner of two model-space LINEs.
 //!
 //! The command reads the current selection (exactly two top-level model-space
-//! LINE entities, no block-instance path and no sub-element), finds their shared
-//! corner `P`, trims both lines to the tangent points `T_A`/`T_B` and inserts one
-//! `AcDbArc` on the first line's layer in model space. All geometry is resolved
-//! before the first write; a refusal changes nothing and records no undo entry.
-//! The accepted edit is one transaction and one undo step.
+//! LINE entities, no block-instance path and no sub-element), resolves their
+//! corner `P`, trims (or extends) both lines to the tangent points `T_A`/`T_B`
+//! and inserts one `AcDbArc` on the first line's layer in model space. Two
+//! lines that share an endpoint use that endpoint as the corner; two lines
+//! without a shared endpoint use the intersection of their infinite 2D lines,
+//! in which case the endpoint of each line nearer to `P` is replaced (so the
+//! line may be extended or trimmed). All geometry is resolved before the first
+//! write; a refusal changes nothing and records no undo entry. The accepted
+//! edit is one transaction and one undo step.
 //!
 //! Stable refusal codes:
 //!
@@ -17,11 +21,19 @@
 //! * `sketchfillet.layer` — the two lines are on different layers;
 //! * `sketchfillet.plane` — the four endpoints are not on one XY-parallel plane
 //!   (all z equal within 1e-9);
-//! * `sketchfillet.not_connected` — the two lines share no endpoint;
-//! * `sketchfillet.collinear` — the two arms have no corner angle (parallel,
-//!   collinear or a degenerate arm);
+//! * `sketchfillet.parallel` — the two lines' infinite supporting lines are
+//!   parallel and distinct (or their intersection is not finite); they never
+//!   meet at a corner;
+//! * `sketchfillet.crossing` — the intersection lies strictly inside at least
+//!   one segment (a crossing or a T-junction); the corner to fillet is
+//!   ambiguous;
+//! * `sketchfillet.collinear` — the supporting lines coincide, or the two arms
+//!   have no corner angle (parallel/collinear around a shared endpoint, or a
+//!   degenerate arm);
 //! * `sketchfillet.too_large` — the requested radius needs a tangent length
-//!   `t >= min(|A-P|, |B-P|)` (the tangent point would leave an arm).
+//!   `t >= |far-P|` on either line (the tangent point would pass the kept
+//!   endpoint; for a shared endpoint `far` is the other endpoint, exactly the
+//!   previous `min(|A-P|, |B-P|)` bound).
 //!
 //! The new ARC uses `normal = +Z`, `start = atan2(T_A - O)` and the signed
 //! shortest angular difference from `T_A` to `T_B` as `sweep` (equal to
@@ -30,6 +42,11 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
+
+#[path = "sketch_corner.rs"]
+pub(super) mod sketch_corner;
+
+use sketch_corner::{resolve_corner, CornerRefusal};
 
 const SKETCH_FILLET_TOL: f64 = 1e-9;
 
@@ -56,39 +73,8 @@ fn wrap_pi(mut angle: f64) -> f64 {
     angle
 }
 
-/// Find the one shared endpoint of two segments within the corner tolerance.
-///
-/// Returns `(P, first_start_is_shared, second_start_is_shared)`. The first
-/// matching endpoint pair wins; a degenerate pair sharing both endpoints then
-/// reaches the collinear refusal.
-fn shared_corner(
-    first: (Point3, Point3),
-    second: (Point3, Point3),
-) -> Option<(Point3, bool, bool)> {
-    let tol2 = SKETCH_FILLET_TOL * SKETCH_FILLET_TOL;
-    for (pa, a_is_start) in [(first.0, true), (first.1, false)] {
-        for (pb, b_is_start) in [(second.0, true), (second.1, false)] {
-            let dx = pa.x - pb.x;
-            let dy = pa.y - pb.y;
-            let dz = pa.z - pb.z;
-            if dx * dx + dy * dy + dz * dz <= tol2 {
-                return Some((
-                    Point3 {
-                        x: (pa.x + pb.x) * 0.5,
-                        y: (pa.y + pb.y) * 0.5,
-                        z: (pa.z + pb.z) * 0.5,
-                    },
-                    a_is_start,
-                    b_is_start,
-                ));
-            }
-        }
-    }
-    None
-}
-
 impl Application {
-    /// `SKETCHFILLET <radius>`: round the shared corner of two selected LINEs.
+    /// `SKETCHFILLET <radius>`: round the corner of two selected LINEs.
     pub(crate) fn sketch_fillet(
         &mut self,
         session: &SessionState,
@@ -198,39 +184,39 @@ impl Application {
                 "both lines must lie in one XY-parallel plane",
             ));
         }
-        let Some((corner, a_start_shared, b_start_shared)) =
-            shared_corner((a_start, a_end), (b_start, b_end))
-        else {
-            return Err(invalid(
-                "sketchfillet.not_connected",
-                "the selected lines do not share an endpoint",
-            ));
+        let geometry = match resolve_corner((a_start, a_end), (b_start, b_end)) {
+            Ok(geometry) => geometry,
+            Err(CornerRefusal::Degenerate) => {
+                return Err(invalid(
+                    "sketchfillet.collinear",
+                    "a line endpoint coincides with the corner; no angle is defined",
+                ));
+            }
+            Err(CornerRefusal::Collinear) => {
+                return Err(invalid(
+                    "sketchfillet.collinear",
+                    "the two lines are parallel or collinear; there is no corner to round",
+                ));
+            }
+            Err(CornerRefusal::Parallel) => {
+                return Err(invalid(
+                    "sketchfillet.parallel",
+                    "the two lines are parallel and never meet; there is no corner to round",
+                ));
+            }
+            Err(CornerRefusal::Crossing) => {
+                return Err(invalid(
+                    "sketchfillet.crossing",
+                    "the two lines cross; the corner to fillet is ambiguous",
+                ));
+            }
         };
-
-        let a_other = if a_start_shared { a_end } else { a_start };
-        let b_other = if b_start_shared { b_end } else { b_start };
-        let a_dx = a_other.x - corner.x;
-        let a_dy = a_other.y - corner.y;
-        let b_dx = b_other.x - corner.x;
-        let b_dy = b_other.y - corner.y;
-        let arm_a = a_dx.hypot(a_dy);
-        let arm_b = b_dx.hypot(b_dy);
-        if !arm_a.is_finite() || arm_a <= 1e-12 || !arm_b.is_finite() || arm_b <= 1e-12 {
-            return Err(invalid(
-                "sketchfillet.collinear",
-                "a line endpoint coincides with the corner; no angle is defined",
-            ));
-        }
-        let dir_a = (a_dx / arm_a, a_dy / arm_a);
-        let dir_b = (b_dx / arm_b, b_dy / arm_b);
-        let dot = (dir_a.0 * dir_b.0 + dir_a.1 * dir_b.1).clamp(-1.0, 1.0);
-        let theta = dot.acos();
-        if theta <= SKETCH_FILLET_TOL || theta >= std::f64::consts::PI - SKETCH_FILLET_TOL {
-            return Err(invalid(
-                "sketchfillet.collinear",
-                "the two lines are parallel or collinear; there is no corner to round",
-            ));
-        }
+        let corner = geometry.corner;
+        let dir_a = geometry.dir_a;
+        let dir_b = geometry.dir_b;
+        let theta = geometry.theta;
+        let arm_a = geometry.arm_a;
+        let arm_b = geometry.arm_b;
         let half = theta * 0.5;
         let tangent_length = radius / half.tan();
         let min_arm = arm_a.min(arm_b);
@@ -271,17 +257,19 @@ impl Application {
         let end = (tangent_b.y - center.y).atan2(tangent_b.x - center.x);
         let sweep = wrap_pi(end - start);
 
+        let trim_a_start = geometry.trim_a_start;
+        let trim_b_start = geometry.trim_b_start;
         let first_after = DbEntity {
             geometry: SemanticGeometry::Line {
-                start: if a_start_shared { tangent_a } else { a_start },
-                end: if a_start_shared { a_end } else { tangent_a },
+                start: if trim_a_start { tangent_a } else { a_start },
+                end: if trim_a_start { a_end } else { tangent_a },
             },
             ..first_before.clone()
         };
         let second_after = DbEntity {
             geometry: SemanticGeometry::Line {
-                start: if b_start_shared { tangent_b } else { b_start },
-                end: if b_start_shared { b_end } else { tangent_b },
+                start: if trim_b_start { tangent_b } else { b_start },
+                end: if trim_b_start { b_end } else { tangent_b },
             },
             ..second_before.clone()
         };

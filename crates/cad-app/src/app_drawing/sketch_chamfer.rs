@@ -1,15 +1,19 @@
-//! `SKETCHCHAMFER <distance> [<distance2>]`: chamfer one corner of two connected
+//! `SKETCHCHAMFER <distance> [<distance2>]`: chamfer one corner of two
 //! model-space LINEs.
 //!
 //! The command reads the current selection (exactly two top-level model-space
-//! LINE entities, no block-instance path and no sub-element), finds their shared
-//! corner `P`, pulls the first line's corner endpoint back along its own ray by
-//! `d1`, the second line's corner endpoint along its own ray by `d2`, and inserts
-//! one new `AcDbLine` from the two cut points on the first line's layer in model
-//! space. The selection order is `session.selection.refs()` order (the selection
-//! set is an insertion-ordered `Vec`): the first reference owns `d1`, the second
-//! owns `d2`; when only one distance is typed (`SKETCHCHAMFER <d>`) the host
-//! receives `second == first`, so the chamfer is symmetric.
+//! LINE entities, no block-instance path and no sub-element), resolves their
+//! corner `P`, pulls the first line's replaced endpoint along its own ray by
+//! `d1`, the second line's replaced endpoint along its own ray by `d2`, and
+//! inserts one new `AcDbLine` from the two cut points on the first line's layer
+//! in model space. Two lines that share an endpoint use that endpoint as the
+//! corner; two lines without a shared endpoint use the intersection of their
+//! infinite 2D lines, in which case the endpoint of each line nearer to `P` is
+//! replaced (so the line may be extended or trimmed). The selection order is
+//! `session.selection.refs()` order (the selection set is an insertion-ordered
+//! `Vec`): the first reference owns `d1`, the second owns `d2`; when only one
+//! distance is typed (`SKETCHCHAMFER <d>`) the host receives `second == first`,
+//! so the chamfer is symmetric.
 //!
 //! All geometry is resolved before the first write; a refusal changes nothing and
 //! records no undo entry. The accepted edit is one transaction and one undo step
@@ -26,20 +30,28 @@
 //! * `sketchchamfer.layer` — the two lines are on different layers;
 //! * `sketchchamfer.plane` — the four endpoints are not on one XY-parallel plane
 //!   (all z equal within 1e-9);
-//! * `sketchchamfer.not_connected` — the two lines share no endpoint;
-//! * `sketchchamfer.collinear` — the two arms have no corner angle (parallel,
-//!   collinear or a degenerate arm);
+//! * `sketchchamfer.parallel` — the two lines' infinite supporting lines are
+//!   parallel and distinct (or their intersection is not finite); they never
+//!   meet at a corner;
+//! * `sketchchamfer.crossing` — the intersection lies strictly inside at least
+//!   one segment (a crossing or a T-junction); the corner to chamfer is
+//!   ambiguous;
+//! * `sketchchamfer.collinear` — the supporting lines coincide, or the two arms
+//!   have no corner angle (parallel/collinear around a shared endpoint, or a
+//!   degenerate arm);
 //! * `sketchchamfer.too_large` — a requested distance is not strictly shorter
-//!   than its own arm (`d1 >= |A-P|` or `d2 >= |B-P|`), so the cut point would
-//!   leave that line.
+//!   than its own far arm (`d1 >= |far_a-P|` or `d2 >= |far_b-P|`), so the cut
+//!   point would pass that line's kept endpoint.
 //!
 //! The new chamfer line carries `type_key = "AcDbLine"`, the first line's layer,
 //! `SpaceId::Model`, and `draw_order = existing model max + 1` (the same
 //! allocation as `SKETCHFILLET`). A mixed-layer pair is refused rather than
-//! guessing which layer owns the chamfer line.
+//! guessing which layer owns the chamfer line. The corner geometry lives in
+//! `sketch_corner.rs`, shared with `SKETCHFILLET`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use super::sketch_fillet::sketch_corner::{resolve_corner, CornerRefusal};
 
 const SKETCH_CHAMFER_TOL: f64 = 1e-9;
 
@@ -54,39 +66,8 @@ fn selection_error(detail: impl std::fmt::Display) -> CadError {
     )
 }
 
-/// Find the one shared endpoint of two segments within the corner tolerance.
-///
-/// Returns `(P, first_start_is_shared, second_start_is_shared)`. The first
-/// matching endpoint pair wins; a degenerate pair sharing both endpoints then
-/// reaches the collinear refusal.
-fn shared_corner(
-    first: (Point3, Point3),
-    second: (Point3, Point3),
-) -> Option<(Point3, bool, bool)> {
-    let tol2 = SKETCH_CHAMFER_TOL * SKETCH_CHAMFER_TOL;
-    for (pa, a_is_start) in [(first.0, true), (first.1, false)] {
-        for (pb, b_is_start) in [(second.0, true), (second.1, false)] {
-            let dx = pa.x - pb.x;
-            let dy = pa.y - pb.y;
-            let dz = pa.z - pb.z;
-            if dx * dx + dy * dy + dz * dz <= tol2 {
-                return Some((
-                    Point3 {
-                        x: (pa.x + pb.x) * 0.5,
-                        y: (pa.y + pb.y) * 0.5,
-                        z: (pa.z + pb.z) * 0.5,
-                    },
-                    a_is_start,
-                    b_is_start,
-                ));
-            }
-        }
-    }
-    None
-}
-
 impl Application {
-    /// `SKETCHCHAMFER <distance> [<distance2>]`: chamfer the shared corner of two
+    /// `SKETCHCHAMFER <distance> [<distance2>]`: chamfer the corner of two
     /// selected LINEs.
     pub(crate) fn sketch_chamfer(
         &mut self,
@@ -198,39 +179,38 @@ impl Application {
                 "both lines must lie in one XY-parallel plane",
             ));
         }
-        let Some((corner, a_start_shared, b_start_shared)) =
-            shared_corner((a_start, a_end), (b_start, b_end))
-        else {
-            return Err(invalid(
-                "sketchchamfer.not_connected",
-                "the selected lines do not share an endpoint",
-            ));
+        let geometry = match resolve_corner((a_start, a_end), (b_start, b_end)) {
+            Ok(geometry) => geometry,
+            Err(CornerRefusal::Degenerate) => {
+                return Err(invalid(
+                    "sketchchamfer.collinear",
+                    "a line endpoint coincides with the corner; no angle is defined",
+                ));
+            }
+            Err(CornerRefusal::Collinear) => {
+                return Err(invalid(
+                    "sketchchamfer.collinear",
+                    "the two lines are parallel or collinear; there is no corner to chamfer",
+                ));
+            }
+            Err(CornerRefusal::Parallel) => {
+                return Err(invalid(
+                    "sketchchamfer.parallel",
+                    "the two lines are parallel and never meet; there is no corner to chamfer",
+                ));
+            }
+            Err(CornerRefusal::Crossing) => {
+                return Err(invalid(
+                    "sketchchamfer.crossing",
+                    "the two lines cross; the corner to chamfer is ambiguous",
+                ));
+            }
         };
-
-        let a_other = if a_start_shared { a_end } else { a_start };
-        let b_other = if b_start_shared { b_end } else { b_start };
-        let a_dx = a_other.x - corner.x;
-        let a_dy = a_other.y - corner.y;
-        let b_dx = b_other.x - corner.x;
-        let b_dy = b_other.y - corner.y;
-        let arm_a = a_dx.hypot(a_dy);
-        let arm_b = b_dx.hypot(b_dy);
-        if !arm_a.is_finite() || arm_a <= 1e-12 || !arm_b.is_finite() || arm_b <= 1e-12 {
-            return Err(invalid(
-                "sketchchamfer.collinear",
-                "a line endpoint coincides with the corner; no angle is defined",
-            ));
-        }
-        let dir_a = (a_dx / arm_a, a_dy / arm_a);
-        let dir_b = (b_dx / arm_b, b_dy / arm_b);
-        let dot = (dir_a.0 * dir_b.0 + dir_a.1 * dir_b.1).clamp(-1.0, 1.0);
-        let theta = dot.acos();
-        if theta <= SKETCH_CHAMFER_TOL || theta >= std::f64::consts::PI - SKETCH_CHAMFER_TOL {
-            return Err(invalid(
-                "sketchchamfer.collinear",
-                "the two lines are parallel or collinear; there is no corner to chamfer",
-            ));
-        }
+        let corner = geometry.corner;
+        let dir_a = geometry.dir_a;
+        let dir_b = geometry.dir_b;
+        let arm_a = geometry.arm_a;
+        let arm_b = geometry.arm_b;
         if d1 >= arm_a - 1e-12 * (1.0 + arm_a) {
             return Err(invalid(
                 "sketchchamfer.too_large",
@@ -255,17 +235,19 @@ impl Application {
             z: corner.z,
         };
 
+        let trim_a_start = geometry.trim_a_start;
+        let trim_b_start = geometry.trim_b_start;
         let first_after = DbEntity {
             geometry: SemanticGeometry::Line {
-                start: if a_start_shared { cut_a } else { a_start },
-                end: if a_start_shared { a_end } else { cut_a },
+                start: if trim_a_start { cut_a } else { a_start },
+                end: if trim_a_start { a_end } else { cut_a },
             },
             ..first_before.clone()
         };
         let second_after = DbEntity {
             geometry: SemanticGeometry::Line {
-                start: if b_start_shared { cut_b } else { b_start },
-                end: if b_start_shared { b_end } else { cut_b },
+                start: if trim_b_start { cut_b } else { b_start },
+                end: if trim_b_start { b_end } else { cut_b },
             },
             ..second_before.clone()
         };

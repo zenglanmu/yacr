@@ -1,6 +1,7 @@
 //! `SKETCHCHAMFER <distance> [<distance2>]` contract tests: 2D chamfer of one
-//! corner of two connected model-space LINEs, its single transaction / undo
-//! step, the selection-order d1/d2 assignment and every named refusal.
+//! corner of two model-space LINEs (shared endpoints and general extension
+//! corners), its single transaction / undo step, the selection-order d1/d2
+//! assignment and every named refusal.
 
 use super::draw2_batch::{ent, entity, p3, ref_of, revision, select, undo, undo_depth};
 use super::*;
@@ -78,7 +79,7 @@ fn right_angle_app() -> (Application, SessionState) {
     )
 }
 
-fn exec_sketch_chamfer(
+pub(super) fn exec_sketch_chamfer(
     app: &mut Application,
     session: &mut SessionState,
     first: f64,
@@ -115,7 +116,7 @@ fn assert_line(app: &Application, id: u128, start: Point3, end: Point3) {
     }
 }
 
-fn assert_refused(
+pub(super) fn assert_refused(
     app: &mut Application,
     session: &mut SessionState,
     first: f64,
@@ -352,18 +353,13 @@ fn sketch_chamfer_refuses_non_addressable_block_and_sub_element_refs() {
 
 #[test]
 fn sketch_chamfer_refuses_geometry_that_has_no_chamferable_corner() {
+    // Parallel but distinct supporting lines: the infinite lines never meet.
     let (mut app, mut session) = two_line_app(
         (p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0)),
-        (p3(20.0, 0.0, 0.0), p3(20.0, 10.0, 0.0)),
+        (p3(0.0, 5.0, 0.0), p3(10.0, 5.0, 0.0)),
         (0, 1),
     );
-    assert_refused(
-        &mut app,
-        &mut session,
-        2.0,
-        2.0,
-        "sketchchamfer.not_connected",
-    );
+    assert_refused(&mut app, &mut session, 2.0, 2.0, "sketchchamfer.parallel");
 
     // Same direction from the shared corner.
     let (mut app, mut session) = two_line_app(
